@@ -289,7 +289,7 @@ describe('SQL references only real schema tables/columns (src/persistence/schema
 
 const JOURNEY_ID = { systemIdentifier: '7000000000000000999', databaseOid: '16999', dbName: 'offscreen_journey_aaaa', containerId: 'a'.repeat(64), mountSource: '/mnt/journey', nonce: 'fedcba9876543210' };
 function scripted(opts = {}) {
-  const st = {
+  const st = { story: { roots: 0, slots: 0, versions: 0, batches: 0, max: 0 },
     t: 0, queries: 0, opened: 0, closed: 0, slots: 0, versions: 0, roots: 0, maxBatch: 0, batches: 0, dml: [],
     perRowBytes: opts.perRowBytes ?? 100, jumpAtRows: opts.jumpAtRows, jumped: false,
   };
@@ -319,6 +319,10 @@ function scripted(opts = {}) {
         return { rows: [{ slot_total: String(1 + st.slots * 100), slot_index: String(1 + st.slots * 50), version_total: String(1 + st.versions * 100), version_index: String(1 + st.versions * 60), db_bytes: String(1_000_000 + Math.floor(grow / 2)), wal_bytes: String(Math.ceil(grow / 2)) }] };
       }
       if (sql.startsWith('INSERT INTO library_scope') || sql.startsWith('INSERT INTO library_collection')) return { rows: [] };
+      if (sql.startsWith('INSERT INTO library_member_slot') && sql.includes("'story/'")) { const n0 = Number(values[3]) - Number(values[2]) + 1; st.story.slots += n0; st.story.batches += 1; st.story.max = Math.max(st.story.max, n0); return { rows: [] }; }
+      if (sql.startsWith('INSERT INTO library_member_version') && sql.includes("'story-witness-'")) { const n0 = Number(values[3]) - Number(values[2]) + 1; st.story.versions += n0; st.story.batches += 1; st.story.max = Math.max(st.story.max, n0); return { rows: [] }; }
+      if (sql.includes('AS storyKind')) return { rows: [{ roots: st.story.roots, slots: st.story.slots, versions: st.story.versions, marked: st.story.versions, passages: 2050, descriptive: 2046, genesis: 2, bornMismatch: 0, notOneVersion: 0, storyKind: 1 }] };
+      if (sql.startsWith('INSERT INTO library_root') && values[1] === 2049) { st.story.roots = 2049; return { rows: [] }; }
       if (sql.startsWith('INSERT INTO library_root')) { libs.set(values[0], { slots: 0, versions: 0 }); st.roots += values[1]; return { rows: [] }; }
       const n = Number(values[3]) - Number(values[2]) + 1;
       if (sql.startsWith('INSERT INTO library_member_slot')) {
@@ -405,6 +409,8 @@ describe('executor control flow with a scripted in-memory session (NOT native ev
     assert.ok(s.st.maxBatch <= 512);
     const expectedBatches = P.NATIVE_PLAN_CASES.reduce((a, c) => { const p = P.planTierInsert(c.tier); return a + p.slotBatches.length + p.versionBatches.length; }, 0);
     assert.equal(s.st.batches, expectedBatches);
+    assert.deepEqual(s.st.story, { roots: 2049, slots: 4096, versions: 4096, batches: 16, max: 512 });
+    assert.equal(r.receipts.at(-1).observed.cumulativeRowsInserted, P.CUMULATIVE_ROWS_INSERTED);
     assert.equal(s.st.closed, s.st.opened);
     const defensive = s.st.dml.filter(([k]) => k === 'version').map(([, lo, hi]) => hi - lo + 1);
     assert.ok(defensive.every((n) => n >= 1 && n <= 512));
@@ -604,5 +610,31 @@ describe('R12-09 stress database identity is separate from the journey database'
   it('run: actual SQL system identifier / database OID differing from the manifest is HOLD (identity mismatch)', async () => {
     const r = await P.runNativePlanStress(scripted({ sysid: '123' }).host());
     assert.match(r.receipts[0].reason, /database-identity-mismatch/);
+  });
+});
+
+describe('R12-09 Story witness executor discriminators', () => {
+  it('SQL born-ordinal mirror, class split and tier registration match the pure plan', () => {
+    const born = P.storyWitnessBornOrdinals();
+    assert.ok(P.STRESS_SQL.insertStorySlots.includes('CASE WHEN g < 2 THEN 0 WHEN g < 4094 THEN 1 + (g - 2) / 2 ELSE g - 4094 + 2047 END'));
+    const cls = born.map((_, g) => P.storyWitnessClassOf(g));
+    assert.equal(cls.filter((c) => c === 'descriptive').length, 2046);
+    assert.equal(cls.filter((c) => c === 'passage').length, 2050);
+    const last = P.NATIVE_PLAN_CASES.at(-1);
+    for (const c of P.NATIVE_PLAN_CASES.slice(0, -1)) assert.ok(!c.discriminators.some((d) => d.id.startsWith('story')));
+    const get = (id) => last.discriminators.find((d) => d.id === id)?.expected;
+    assert.equal(get('storySlotRows'), 4096); assert.equal(get('storyRootRows'), 2049); assert.equal(get('storyInsertRowsEqualPlan'), 8192);
+    assert.equal(get('cumulativeRowsInserted'), 1_077_248); assert.equal(get('storyNotOneVersionSlots'), 0);
+  });
+  it('NEGATIVE: narrower production cap is a contradiction, never fabricated history', () => {
+    assert.throws(() => P.storyWitnessBornOrdinals({ successorRoots: 2047, memberSlots: 4096 }), /story-witness-cap-contradiction/);
+    assert.throws(() => P.storyWitnessBornOrdinals({ successorRoots: 2048, memberSlots: 4095 }), /story-witness-cap-contradiction/);
+  });
+  it('NEGATIVE: missing or wrong Story observation is HOLD or FAIL (never PASS)', () => {
+    const last = P.NATIVE_PLAN_CASES.at(-1);
+    const all = Object.fromEntries(last.discriminators.map((d) => [d.id, d.expected]));
+    const { storySlotRows, ...m } = all; void storySlotRows;
+    assert.equal(P.evaluateNativePlanCase(last, { observed: m, evidence: { tierId: last.id, plans: {} } }).status, 'HOLD');
+    assert.equal(P.evaluateNativePlanCase(last, { observed: { ...all, cumulativeRowsInserted: 1_069_056 }, evidence: { tierId: last.id, plans: {} } }).status, 'FAIL');
   });
 });

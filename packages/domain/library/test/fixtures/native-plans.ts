@@ -212,6 +212,15 @@ export function summarizePlan(json: unknown): PlanSummary {
 // ------------------------------------------------------------------ SQL (every table/column is in src/persistence/schema.ts)
 
 /** One constant, plainly synthetic digest used for every stress revision id (never a valid committed body). */
+/** SQL mirror of storyWitnessBornOrdinals (g = slot position 0..4095): 2 genesis, then (passage, descriptive) pairs for successors 1..2046, then passages 2047, 2048. */
+const STORY_PAIR_END = STORY_WITNESS.genesisEntries + 2 * STORY_WITNESS.descriptiveSlots;
+const STORY_BORN_SQL = `(CASE WHEN g < ${STORY_WITNESS.genesisEntries} THEN 0 WHEN g < ${STORY_PAIR_END} THEN 1 + (g - ${STORY_WITNESS.genesisEntries}) / 2 ELSE g - ${STORY_PAIR_END} + ${STORY_WITNESS.descriptiveSlots + 1} END)`;
+/** Genesis entries and passages are player-known source passages; the per-successor descriptive slot is storyteller-private lore. */
+export function storyWitnessClassOf(g: number): 'passage' | 'descriptive' {
+  return g >= STORY_WITNESS.genesisEntries && g < STORY_PAIR_END && (g - STORY_WITNESS.genesisEntries) % 2 === 1 ? 'descriptive' : 'passage';
+}
+const STORY_DESC_SQL = `(g >= ${STORY_WITNESS.genesisEntries} AND g < ${STORY_PAIR_END} AND (g - ${STORY_WITNESS.genesisEntries}) % 2 = 1)`;
+const STORY_CLASS_SQL = { role: `(CASE WHEN ${STORY_DESC_SQL} THEN 'lore' ELSE 'source-passage' END)`, visibility: `(CASE WHEN ${STORY_DESC_SQL} THEN 'storyteller-private' ELSE 'player-known' END)` };
 export const STRESS_DUMMY_REVISION_DIGEST = 'f'.repeat(64);
 const MARKER = '{"synthetic":"stress-fixture"}';
 /** Deterministic v4-shaped UUID expression from library id + tag + integer (explicit deterministic IDs). */
@@ -251,6 +260,30 @@ SELECT $1::uuid, ${U(':slot:', 'g')}, o, ${U(':version:', 'k')}, $2::uuid, ${U('
        CASE WHEN ${bad} THEN 'stress-synthetic-visibility' WHEN g % 2 = 0 THEN 'player-known' ELSE 'storyteller-private' END, '${MARKER}'::jsonb
 FROM r`;
   },
+  /** Story witness (story-kind scope/collection; campaign_id is a plain unique column with no FK, so a synthetic nonplayable id is admissible). */
+  insertStoryScope: `INSERT INTO library_scope (id, kind, reservation_intent_id, namespace_descriptor, namespace_digest, deployment_id, bucket)
+VALUES ($1::uuid, 'story', $2::uuid, $3, $4, $5::uuid, $6)`,
+  insertStoryCollection: `INSERT INTO library_collection (id, scope_id, kind, campaign_id, owner_id, reference_purpose)
+VALUES ($1::uuid, $2::uuid, 'story', $3::uuid, NULL, NULL)`,
+  /** $1 library, $2 scope, $3 first slot position, $4 last (inclusive). One slot per position, born ordinal per storyWitnessBornOrdinals (SQL mirror). */
+  insertStorySlots: `INSERT INTO library_member_slot (library_id, id, scope_id, document_id, path, born_ordinal)
+SELECT $1::uuid, ${U(':slot:', 'g')}, $2::uuid, ${U(':doc:', 'g')}, 'story/' || lpad(g::text, 6, '0') || '.md', ${STORY_BORN_SQL}
+FROM generate_series($3::int, $4::int) AS g`,
+  /** $1 library, $2 scope, $3 first slot position, $4 last, $5 dummy digest. Exactly one version per slot at its born ordinal. */
+  insertStoryVersions: `INSERT INTO library_member_version (library_id, slot_id, ordinal, id, scope_id, document_id, revision_id, generation, title, role, authority, visibility, provenance)
+SELECT $1::uuid, ${U(':slot:', 'g')}, ${STORY_BORN_SQL}, ${U(':version:', 'g')}, $2::uuid, ${U(':doc:', 'g')}, $5::text, 1::bigint,
+       'story-witness-' || g::text, ${STORY_CLASS_SQL.role}, 'canon', ${STORY_CLASS_SQL.visibility}, '${MARKER}'::jsonb
+FROM generate_series($3::int, $4::int) AS g`,
+  storyCounts: `SELECT (SELECT count(*) FROM library_root WHERE library_id = $1)::int AS roots,
+  (SELECT count(*) FROM library_member_slot WHERE library_id = $1)::int AS slots,
+  (SELECT count(*) FROM library_member_version WHERE library_id = $1)::int AS versions,
+  (SELECT count(*) FROM library_member_version WHERE library_id = $1 AND provenance @> '${MARKER}'::jsonb AND revision_id = $2)::int AS marked,
+  (SELECT count(*) FROM library_member_version WHERE library_id = $1 AND role = 'source-passage' AND visibility = 'player-known' AND authority = 'canon')::int AS passages,
+  (SELECT count(*) FROM library_member_version WHERE library_id = $1 AND role = 'lore' AND visibility = 'storyteller-private' AND authority = 'canon')::int AS descriptive,
+  (SELECT count(*) FROM library_member_slot WHERE library_id = $1 AND born_ordinal = 0)::int AS genesis,
+  (SELECT count(*) FROM library_member_version v JOIN library_member_slot s ON s.library_id = v.library_id AND s.id = v.slot_id WHERE v.library_id = $1 AND v.ordinal <> s.born_ordinal)::int AS bornMismatch,
+  (SELECT count(*) FROM (SELECT 1 FROM library_member_version WHERE library_id = $1 GROUP BY slot_id HAVING count(*) <> 1) x)::int AS notOneVersion,
+  (SELECT count(*) FROM library_collection c JOIN library_scope sc ON sc.id = c.scope_id WHERE c.id = $1 AND c.kind = 'story' AND sc.kind = 'story' AND c.campaign_id IS NOT NULL)::int AS storyKind`,
   analyze: ['ANALYZE library_root', 'ANALYZE library_member_slot', 'ANALYZE library_member_version'],
   identity: `SELECT current_database() AS db, (SELECT system_identifier::text FROM pg_control_system()) AS sysid,
   (SELECT oid::text FROM pg_database WHERE datname = current_database()) AS dboid`,
@@ -531,6 +564,24 @@ function discriminatorsFor(tier: PlanTier): NativeDiscriminator[] {
     D('stressDatabaseSeparateFromJourney', 'stress manifest digest differs from the retained journey manifest', true),
     D('discoveryBroken', 'selected-version discovery reports no missing selected version', false),
   ];
+  if (tier.id === PLAN_TIERS[PLAN_TIERS.length - 1]?.id) {
+    const w = STORY_WITNESS;
+    out.push(
+      D('storyRootRows', 'Story witness roots incl genesis (2049 = 2048 successors + genesis)', w.rootsInclGenesis),
+      D('storySlotRows', 'Story witness slot rows', w.slots), D('storyVersionRows', 'Story witness version rows (one per slot)', w.versions),
+      D('storyMarkerRows', 'every Story witness version carries the synthetic marker and dummy digest', w.versions),
+      D('storyPassageRows', 'player-known canon source-passage versions (genesis entries + passages)', w.genesisEntries + w.passages),
+      D('storyDescriptiveRows', 'storyteller-private descriptive versions', w.descriptiveSlots),
+      D('storyGenesisSlots', 'slots born at genesis ordinal 0', w.genesisEntries),
+      D('storyBornMismatch', 'every version ordinal equals its slot born ordinal', 0), D('storyNotOneVersionSlots', 'no slot has other than one version (no slots x roots cross product)', 0),
+      D('storyKindBound', 'story-kind scope and collection with a campaign id', 1),
+      D('storyInsertRowsEqualPlan', 'Story witness slot+version rows inserted equal 8192', w.rowsInserted),
+      D('storyBatchCount', 'Story witness batches = 2 x ceil(4096/512)', 2 * Math.ceil(w.slots / STRESS_LIMITS.batchRows)),
+      D('storyMaxBatchRowsWithin512', 'no Story witness batch above 512 rows', true),
+      D('cumulativeRowsInserted', 'one cumulative rowsInserted count over reference datasets plus Story witness', CUMULATIVE_ROWS_INSERTED),
+      D('cumulativeGrowthWithinBudget', 'data+WAL growth after the Story witness < 6 GiB (same envelope)', true),
+    );
+  }
   for (const q of queryExpectations(tier)) {
     out.push(D(`${q.id}Rows`, q.membership === undefined ? `${q.id}: returned rows` : `${q.id}: JS-visible page+1 after the actual metadata-triple predicate and literal search`, q.expectedRows));
     if (q.membership !== undefined) {
@@ -793,7 +844,43 @@ async function executeTier(def: NativePlanCaseDefinition, host: NativePlanHost, 
   }
   observed.queriesWithinRegularDeadline = true;
   checkStop(run, 0, sizes.growthBytes);
+  if (tier.id === PLAN_TIERS[PLAN_TIERS.length - 1]?.id) await executeStoryWitness(host, run, observed);
   observed.stressPhaseWithinDeadline = true;
+}
+
+/** Metadata-only legal Story witness inside the SAME cumulative rows/time/growth envelope (runs after the final reference tier). Contradiction with production caps => HOLD. */
+async function executeStoryWitness(host: NativePlanHost, run: StressRun, observed: Record<string, NativeObservation>): Promise<void> {
+  const w = STORY_WITNESS;
+  try { storyWitnessBornOrdinals(); } catch (e) { throw new PlanHold(String((e as Error).message)); }
+  const label = 'lib-e1-12-stress:story-witness';
+  const library = detUuid(`${label}:library`); const scope = detUuid(`${label}:scope`);
+  await batchTx(run, STRESS_SQL.insertStoryScope, [scope, detUuid(`${label}:reservation`), 'stress-synthetic-no-origin',
+    createHash('sha256').update(`${label}:namespace`).digest('hex'), detUuid(`${label}:deployment`), 'stress-synthetic-story']);
+  await batchTx(run, STRESS_SQL.insertStoryCollection, [library, scope, detUuid(`${label}:campaign`)]);
+  await batchTx(run, STRESS_SQL.insertRoots, [library, w.rootsInclGenesis]);
+  let remaining = w.rowsInserted; let sinceCheck = 0; let maxRows = 0; let batches = 0; let inserted = 0;
+  for (const kind of ['slot', 'version'] as const) {
+    for (const b of planBatches(w.slots)) {
+      checkStop(run, remaining, run.lastGrowthBytes);
+      await batchTx(run, kind === 'slot' ? STRESS_SQL.insertStorySlots : STRESS_SQL.insertStoryVersions,
+        kind === 'slot' ? [library, scope, b.lo, b.hi - 1] : [library, scope, b.lo, b.hi - 1, STRESS_DUMMY_REVISION_DIGEST]);
+      const rows = b.hi - b.lo;
+      batches += 1; maxRows = Math.max(maxRows, rows); run.rowsInserted += rows; remaining -= rows; inserted += rows; sinceCheck += rows;
+      if (sinceCheck >= STRESS_LIMITS.growthCheckEveryRows) { sinceCheck = 0; run.lastGrowthBytes = (await readSizes(run)).growthBytes; checkStop(run, remaining, run.lastGrowthBytes); }
+    }
+  }
+  for (const a of STRESS_SQL.analyze) await guarded('analyze', () => run.setup.query(a));
+  const sizes = await readSizes(run);
+  run.lastGrowthBytes = sizes.growthBytes; checkStop(run, 0, sizes.growthBytes);
+  const c = (await guarded('story-counts', () => run.setup.query(STRESS_SQL.storyCounts, [library, STRESS_DUMMY_REVISION_DIGEST]))).rows[0];
+  Object.assign(observed, {
+    storyRootRows: intRow(c?.roots), storySlotRows: intRow(c?.slots), storyVersionRows: intRow(c?.versions), storyMarkerRows: intRow(c?.marked),
+    storyPassageRows: intRow(c?.passages), storyDescriptiveRows: intRow(c?.descriptive), storyGenesisSlots: intRow(c?.genesis),
+    storyBornMismatch: intRow(c?.bornMismatch), storyNotOneVersionSlots: intRow(c?.notOneVersion), storyKindBound: intRow(c?.storyKind),
+    storyInsertRowsEqualPlan: inserted, storyBatchCount: batches, storyMaxBatchRowsWithin512: maxRows <= STRESS_LIMITS.batchRows,
+    cumulativeRowsInserted: run.rowsInserted, cumulativeGrowthWithinBudget: sizes.growthBytes < STRESS_LIMITS.resources.growthBytesMax,
+  });
+  void host;
 }
 
 function planExecutor(def: () => NativePlanCaseDefinition) {

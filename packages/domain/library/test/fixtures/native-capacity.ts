@@ -28,6 +28,7 @@ import type {
   NativeIntentSeed, NativeObservation, NativeObservations, NativeSql,
 } from './native-history.js';
 import { assertAuthorized } from './native-target.js';
+import { parseMigrationCatalog, readMigrationSql, readActualCatalog, readResourceSnapshot, compareCatalog, validateResourceSnapshot } from './native-catalog.js';
 import { firstHolder, recoverSucceeds, NATIVE_MUTATION_ORDINALS } from './native-mutations.js';
 import type { MutationCustodyPorts, RecoverFinishContext, NativeMutationHost } from './native-mutations.js';
 import {
@@ -1357,7 +1358,25 @@ async function executeCatalog(host: NativeCapacityHost): Promise<NativeObservati
       JOIN pg_class f ON f.oid = c.conrelid JOIN pg_class t ON t.oid = c.confrelid
       WHERE c.contype = 'f' AND f.relname LIKE '${from}' AND t.relname LIKE '${to}'`);
     const afterRows = await countRows(control);
+    // Exact production catalog from the committed migrations; unavailable migrations or an unreadable catalog leave the discriminators absent (HOLD).
+    const catalog: Record<string, NativeObservation> = {};
+    const sql = readMigrationSql();
+    if (sql !== undefined) {
+      const exp = parseMigrationCatalog(sql);
+      const act = await readActualCatalog(control, exp.tables);
+      const v = compareCatalog(exp, act);
+      Object.assign(catalog, {
+        migrationTableSetExact: v.tableSetExact, migrationConstraintSetExact: v.constraintSetExact, migrationForeignKeyTargetsExact: v.foreignKeyTargetsExact,
+        migrationCheckLiteralsExact: v.checkLiteralsExact, migrationKeyColumnsExact: v.keyColumnsExact, migrationCollationExact: v.collationExact,
+        migrationRetainedIndexSetExact: v.retainedIndexSetExact, anyCrossOwnerFkCount: v.crossFkCount,
+      });
+      try {
+        const snap = await readResourceSnapshot(control, exp.tables);
+        if (validateResourceSnapshot(snap, exp.tables)) catalog.resourceSnapshotFromActualBytes = true;
+      } catch { /* resource observation unavailable => discriminator absent => HOLD */ }
+    }
     return {
+      ...catalog,
       productionTableSetExact: same(await names('library\\_%'), registryTables('production')),
       fixtureTableSetExact: same(await names('fixture\\_%'), registryTables('fixture')),
       productionColumnSetsExact: prod.set, productionDeclarationOrderExact: prod.order,
@@ -1480,6 +1499,15 @@ export const NATIVE_CAPACITY_CASES: readonly NativeCapacityCaseDefinition[] = [
     D('productionColumnSetsExact', 'production column sets equal registry', true), D('productionDeclarationOrderExact', 'production declaration order equals registry', true),
     D('fixtureColumnSetsExact', 'fixture column sets equal registry', true), D('fixtureDeclarationOrderExact', 'fixture declaration order equals registry', true),
     zero('libraryFkToFixtureCount', 'no D02 FK to fixture tables'), zero('libraryFkToNonLibraryCount', 'no cross-owner FK'),
+    D('migrationTableSetExact', 'library_ table set equals the migration CREATE TABLE set', true),
+    D('migrationConstraintSetExact', 'pk/unique/fk/check constraint names equal the migrations', true),
+    D('migrationForeignKeyTargetsExact', 'every FK references the migration table and columns', true),
+    D('migrationCheckLiteralsExact', 'every check definition carries the migration literals', true),
+    D('migrationKeyColumnsExact', 'pk/unique/fk column lists equal the migrations', true),
+    D('migrationCollationExact', 'exactly the migration COLLATE "C" columns are collated C', true),
+    D('migrationRetainedIndexSetExact', 'explicit retained indexes equal the migrations (unique/partial/columns)', true),
+    zero('anyCrossOwnerFkCount', 'no FK between library_ and any other table in either direction (fixture or legacy)'),
+    D('resourceSnapshotFromActualBytes', 'table bytes from pg_total_relation_size and WAL bytes from the LSN', true),
     zero('rowDelta', 'catalog read is read-only'), zero('originDelta', 'no origin')]),
 ];
 

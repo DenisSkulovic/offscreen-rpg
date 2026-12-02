@@ -352,3 +352,70 @@ describe('R12-08e worst-shape selected-slot SQL', () => {
     assert.doesNotMatch(q, /<> 2/);
   });
 });
+
+import { readFileSync } from 'node:fs';
+import { parseMigrationCatalog, readMigrationSql, compareCatalog, validateResourceSnapshot } from '../test-dist/fixtures/native-catalog.js';
+
+describe('A7 catalog expectation from migrations (offline)', () => {
+  const sql = readMigrationSql();
+  const exp = sql && parseMigrationCatalog(sql);
+  const cpl = (e) => ({
+    tables: [...e.tables],
+    constraints: e.constraints.map((c) => ({ name: c.name, table: c.table, type: c.type, columns: c.columns, refTable: c.refTable ?? null, refColumns: c.refColumns ?? [],
+      def: (c.literals ?? []).map((l) => `'${l}'`).join(' ') })),
+    indexes: e.indexes.filter((i) => true).map((i) => ({ ...i })),
+    collations: Object.fromEntries(e.cCollated.map((k) => [k, 'C'])),
+  });
+  it('parses the committed migrations to a nonempty exact expectation', () => {
+    assert.ok(exp, 'migrations located');
+    assert.equal(exp.tables.length, 20);
+    assert.ok(exp.constraints.some((c) => c.type === 'f') && exp.constraints.some((c) => c.type === 'c') && exp.indexes.length === 5);
+    assert.ok(exp.constraints.some((c) => c.name === 'library_member_version_revision_id_sha256'), 'later migration applied');
+    assert.ok(exp.cCollated.includes('library_member_slot.path'));
+    assert.equal(compareCatalog(exp, cpl(exp)).constraintSetExact, true);
+  });
+  const ok = (v) => Object.entries(v).every(([k, x]) => (k === 'crossFkCount' ? x === 0 : x === true));
+  it('faithful catalog is exact', () => assert.ok(ok(compareCatalog(exp, cpl(exp)))));
+  it('missing constraint', () => {
+    const a = cpl(exp); const v = compareCatalog(exp, { ...a, constraints: a.constraints.slice(1) });
+    assert.equal(v.constraintSetExact, false); assert.equal(v.foreignKeyTargetsExact, false);
+  });
+  it('extra cross FK (fixture or legacy) is counted', () => {
+    const a = cpl(exp);
+    const v = compareCatalog(exp, { ...a, constraints: [...a.constraints, { name: 'x_fk', table: 'library_root', type: 'f', columns: ['id'], refTable: 'fixture_allocation', refColumns: ['id'], def: '' }] });
+    assert.equal(v.crossFkCount, 1); assert.equal(v.constraintSetExact, false);
+  });
+  it('wrong collation', () => {
+    const a = cpl(exp); const v = compareCatalog(exp, { ...a, collations: { ...a.collations, 'library_member_slot.path': 'default' } });
+    assert.equal(v.collationExact, false);
+  });
+  it('missing index', () => {
+    const a = cpl(exp); assert.equal(compareCatalog(exp, { ...a, indexes: a.indexes.slice(1) }).retainedIndexSetExact, false);
+  });
+  it('wrong fk target and check literal', () => {
+    const a = cpl(exp);
+    const i = a.constraints.findIndex((c) => c.type === 'f');
+    const cs = a.constraints.map((c, j) => (j === i ? { ...c, refTable: 'library_stage', refColumns: ['zz'] } : c));
+    assert.equal(compareCatalog(exp, { ...a, constraints: cs }).foreignKeyTargetsExact, false);
+    const k = a.constraints.findIndex((c) => c.type === 'c' && (exp.constraints.find((e) => e.name === c.name).literals ?? []).length > 0);
+    const cs2 = a.constraints.map((c, j) => (j === k ? { ...c, def: '' } : c));
+    assert.equal(compareCatalog(exp, { ...a, constraints: cs2 }).checkLiteralsExact, false);
+  });
+  it('synthetic resource numbers are rejected', () => {
+    const t = exp.tables; const good = { source: 'pg_total_relation_size+pg_current_wal_lsn', tableBytes: Object.fromEntries(t.map((x) => [x, '8192'])), walLsnBytes: '123456' };
+    assert.equal(validateResourceSnapshot(good, t), true);
+    assert.equal(validateResourceSnapshot({ ...good, source: 'synthetic' }, t), false);
+    assert.equal(validateResourceSnapshot({ ...good, tableBytes: { ...good.tableBytes, [t[0]]: 8192 } }, t), false);
+    assert.equal(validateResourceSnapshot({ ...good, tableBytes: { ...good.tableBytes, [t[0]]: '0' } }, t), false);
+    assert.equal(validateResourceSnapshot({ ...good, tableBytes: Object.fromEntries(t.slice(1).map((x) => [x, '8192'])) }, t), false);
+    assert.equal(validateResourceSnapshot({ ...good, walLsnBytes: 'x' }, t), false);
+  });
+  it('catalog case HOLDs when a migration discriminator is absent', () => {
+    const def = NATIVE_CAPACITY_CASES.find((c) => c.id === 'a7-catalog-registry-exact');
+    const all = Object.fromEntries(def.discriminators.map((d) => [d.id, d.expected]));
+    assert.equal(evaluateNativeCapacityCase(def, all).status, 'PASS');
+    const { resourceSnapshotFromActualBytes, ...m } = all; void resourceSnapshotFromActualBytes;
+    assert.equal(evaluateNativeCapacityCase(def, m).status, 'HOLD');
+    assert.equal(evaluateNativeCapacityCase(def, { ...all, anyCrossOwnerFkCount: 1 }).status, 'FAIL');
+  });
+});
