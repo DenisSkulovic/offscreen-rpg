@@ -577,7 +577,7 @@ importers:
     devDependencies:
       '@offscreen/agents':
         specifier: workspace:*
-        version: link:../agent-core
+        version: link:../agents
       '@offscreen/config':
         specifier: workspace:*
         version: link:../../config
