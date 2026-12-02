@@ -355,3 +355,120 @@ test('reject non-plain field bags', () => {
   assert.equal(lines.length, 0);
   assert.equal(types.isMap(map), true);
 });
+
+test('construction reads options through data descriptors without executing getters', () => {
+  const traps = { service: 0, events: 0, sink: 0 };
+  const events = defineRuntimeEvents({
+    'svc.sample.empty': {
+      level: 'info',
+      message: 'Immutable message.',
+    },
+  });
+  const lines = [];
+  const options = {};
+  Object.defineProperty(options, 'service', {
+    enumerable: true,
+    get() {
+      traps.service += 1;
+      return 'svc';
+    },
+  });
+  Object.defineProperty(options, 'events', {
+    enumerable: true,
+    get() {
+      traps.events += 1;
+      return events;
+    },
+  });
+  Object.defineProperty(options, 'sink', {
+    enumerable: true,
+    get() {
+      traps.sink += 1;
+      return (line) => lines.push(line);
+    },
+  });
+  const logger = createRuntimeLogger(options);
+  assert.equal(traps.service, 0);
+  assert.equal(traps.events, 0);
+  assert.equal(traps.sink, 0);
+  logger.emit('svc.sample.empty', {});
+  assert.equal(lines.length, 0);
+});
+
+test('invalid sink type and accessor options yield a disabled logger without throwing', () => {
+  const events = defineRuntimeEvents({
+    'svc.sample.empty': {
+      level: 'info',
+      message: 'Immutable message.',
+    },
+  });
+  assert.doesNotThrow(() => {
+  const logger = createRuntimeLogger({
+    service: 'svc',
+    events,
+    sink: 'not-a-function',
+  });
+  logger.emit('svc.sample.empty', {});
+  });
+});
+
+test('promote is permitted only on the field named errorKind', () => {
+  const lines = [];
+  const events = defineRuntimeEvents({
+    'svc.sample.bad-promote': {
+      level: 'info',
+      message: 'Bad promote target.',
+      fields: {
+        operation: {
+          required: true,
+          values: ['get'],
+          promote: 'errorKind',
+        },
+      },
+    },
+  });
+  const logger = createRuntimeLogger({
+    service: 'svc',
+    events,
+    sink: (line) => lines.push(line),
+  });
+  logger.emit('svc.sample.bad-promote', { operation: 'get' });
+  assert.equal(lines.length, 0);
+});
+
+test('enum literal strings absent and invalid are admitted as field values', () => {
+  const lines = [];
+  const events = defineRuntimeEvents({
+    'svc.sample.sentinel': {
+      level: 'info',
+      message: 'Sentinel enum values.',
+      fields: {
+        state: { required: true, values: ['absent', 'invalid', 'ready'] },
+      },
+    },
+  });
+  const logger = createRuntimeLogger({
+    service: 'svc',
+    events,
+    sink: (line) => lines.push(line),
+  });
+  logger.emit('svc.sample.sentinel', { state: 'absent' });
+  logger.emit('svc.sample.sentinel', { state: 'invalid' });
+  assert.equal(lines.length, 2);
+  assert.equal(parseSinkLine(lines[0]).correlation.state, 'absent');
+  assert.equal(parseSinkLine(lines[1]).correlation.state, 'invalid');
+});
+
+test('serialized record contains exactly one level key and one message key', () => {
+  const { logger, lines } = captureLogger();
+  logger.emit('svc.sample.event', { operation: 'get', errorKind: 'Error' });
+  assert.equal(lines.length, 1);
+  const text = lines[0].slice(0, -1);
+  const levelCount = text.split('"level"').length - 1;
+  const messageCount = text.split('"message"').length - 1;
+  assert.equal(levelCount, 1);
+  assert.equal(messageCount, 1);
+  const record = parseSinkLine(lines[0]);
+  assert.equal(record.level, 'warn');
+  assert.equal(record.message, 'Sample diagnostic event.');
+});

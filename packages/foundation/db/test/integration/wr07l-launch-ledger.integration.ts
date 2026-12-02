@@ -20,8 +20,8 @@ if (host !== '127.0.0.1' && host !== 'localhost') {
   );
 }
 const config = readDatabaseConfig({ DATABASE_URL: url });
-const migrations = resolve(__dirname, '../../migrations');
-const journalPath = resolve(__dirname, '../../migrations/meta/_journal.json');
+const migrations = resolve(__dirname, '../../../migrations');
+const journalPath = resolve(__dirname, '../../../migrations/meta/_journal.json');
 
 const requestHash = 'ab'.repeat(32);
 

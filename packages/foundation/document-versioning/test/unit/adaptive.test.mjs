@@ -114,7 +114,7 @@ test('distance 31 delta-eligible, 32 snapshot', async () => {
     let n = 0;
     const env = await chooseEncodingWithDeltaEncoder(t.bytes, t.ref, anchor, async (b, x) => {
       n += 1;
-      const { encodeDelta } = await import('../dist/delta.js');
+      const { encodeDelta } = await import('../../dist/encoding/delta.js');
       return encodeDelta(b, x);
     });
     assert.equal(parseEnvelope(env).encoding, expected);

@@ -16,7 +16,7 @@
     "migrate": "node --env-file-if-exists=../../.env dist/src/migrations/cli.js",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "test": "node --test dist/test/unit/*.test.js",
+    "test": "tsc && node --test dist/test/unit/*.test.js",
     "test:integration": "node --test --test-concurrency=1 dist/test/integration/*.integration.js"
   },
   "dependencies": {

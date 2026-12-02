@@ -4,6 +4,10 @@
 
 **Proposed E1 decision candidate:** [E1.md](E1.md), including the reported pilot receipt, selected layout rules and explicit remaining proof gates. Awaiting owner ratification; construction not commissioned.
 
+## Foundation verification harmonization (2026-12-02)
+
+Owner-directed bounded foundations cleanup on main: shared `packages/foundation/README.md`, cache/db offline defect repair, runtime-logging module split, object-storage and document-versioning test path reconciliation. Receipt: [session entry](../../../sessions/entries/2026-12-02/hor--foundations-final-harmonization--e8f4c2b19a7d4036b9e1f0d8c3a5b7e1.md). Not D01 style ratification and not a new construction commission.
+
 ## Programme dependency correction (2026-12-02)
 
 Order: frozen-source consolidation on main, then owner-led [HOR-D02](../legacy-source-retirement/README.md#sequence-update-2026-12-02-source-consolidation-precedes-owner-led-inventory) inventory, then readability. Owner direction: [HOR-D02 Legacy Source Retirement](../legacy-source-retirement/README.md) precedes all D01 source construction and formatting. Retain the prototype and proposed style; rebaseline eligible source after D02 acceptance on main. No style ratification inferred from publication. This supersedes any earlier allowance for construction before retirement.

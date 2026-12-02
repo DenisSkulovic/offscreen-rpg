@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { S3ObjectStorage } from '../dist/index.js';
-import { runInjectedScopedProof } from './support/proof-matrix.mjs';
+import { S3ObjectStorage } from '../../dist/index.js';
+import { runInjectedScopedProof } from '../fixtures/proof-matrix.mjs';
 
 function forbidden() {
   const error = new Error('Forbidden');

@@ -159,7 +159,7 @@ test('locale-independent bytes in fresh processes (LC_ALL=C and C.UTF-8)', (t) =
       content: { kind: 'json', schemaId: ${JSON.stringify(SCHEMA)}, data } });
     process.stdout.write(r.bytes.toString('hex') + ' ' + r.ref.revisionId);
   `;
-  const url = new URL('../dist/logical-record.js', import.meta.url).href;
+  const url = new URL('../../dist/logical/logical-record.js', import.meta.url).href;
   for (const loc of ['C', 'C.UTF-8']) {
     const child = spawnSync(process.execPath, ['--input-type=module', '-e', script, url], {
       encoding: 'utf8',

@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os';
 import { AppliedMigrationPrefixError } from '../../src/migrations/journal';
 import { sql } from 'drizzle-orm';
 import { Client, Pool, type PoolClient, type QueryResult } from 'pg';
-import { createDatabase, readDatabaseConfig, DatabaseTransactionError } from '../src';
+import { createDatabase, readDatabaseConfig, DatabaseTransactionError } from '../../src';
 import { applyMigrations } from '../../src/migrations/migrate';
 import { createManagedClientRuntime } from '../../src/connection/managed-client';
 import { executeManagedTransaction } from '../../src/transaction/execute';
@@ -40,7 +40,7 @@ if (testHost !== '127.0.0.1' && testHost !== 'localhost') {
   );
 }
 const config = readDatabaseConfig({ DATABASE_URL: url });
-const fixtures = resolve(__dirname, '../fixtures/migrations');
+const fixtures = resolve(__dirname, '../../../test/fixtures/migrations');
 
 function componentPolicy(
   overrides: Partial<TransactionPolicy> = {},

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ObjectStorageError, readBoundedBody } from '../dist/index.js';
+import { ObjectStorageError, readBoundedBody } from '../../dist/index.js';
 
 test('bounded body stops streams without SDK whole-body transforms', async () => {
   let transformedString = false;
@@ -19,12 +19,12 @@ test('bounded body stops streams without SDK whole-body transforms', async () =>
     },
     async *[Symbol.asyncIterator]() {
       try {
+        chunksConsumed += 1;
         yield new Uint8Array([1, 2, 3]);
         chunksConsumed += 1;
         yield new Uint8Array([4, 5, 6, 7]);
         chunksConsumed += 1;
         yield new Uint8Array([8, 9]);
-        chunksConsumed += 1;
       } finally {
         iteratorCleaned = true;
       }

@@ -19,7 +19,7 @@ if (host !== '127.0.0.1' && host !== 'localhost') {
   );
 }
 const config = readDatabaseConfig({ DATABASE_URL: url });
-const migrations = resolve(__dirname, '../../migrations');
+const migrations = resolve(__dirname, '../../../migrations');
 
 const checkpointHash = 'ab'.repeat(32);
 

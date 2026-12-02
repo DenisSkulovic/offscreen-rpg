@@ -13,7 +13,7 @@ import {
 
 const packageRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  '../../..',
+  '../../../../..',
 );
 
 test('public strategies entry exports single-flight', async () => {

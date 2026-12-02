@@ -13,7 +13,7 @@ if (!url || new URL(url).pathname !== '/offscreen_db_test') {
   );
 }
 const config = readDatabaseConfig({ DATABASE_URL: url });
-const migrations = resolve(__dirname, '../../migrations');
+const migrations = resolve(__dirname, '../../../migrations');
 
 const digest = 'ef'.repeat(32);
 

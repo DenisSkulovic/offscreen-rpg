@@ -15,7 +15,7 @@ import { DOC, createMemoryOrigin, keyOf, largeBody, mdRecord } from '../fixtures
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const builtRoot = pathToFileURL(resolve(here, '../../dist/index.js')).href;
-const builtStorage = pathToFileURL(resolve(here, '../../../../object-storage/dist/index.js')).href;
+const builtStorage = pathToFileURL(resolve(here, '../../../object-storage/dist/index.js')).href;
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 
 const owned = [];

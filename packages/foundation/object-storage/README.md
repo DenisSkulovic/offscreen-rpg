@@ -38,11 +38,13 @@ src/
   local-object-storage.ts  Exclusive staged write + bounded file read
   s3-object-storage.ts     Conditional PutObject, bounded GetObject
 test/
-  local-object-storage.test.mjs
-  bounded-body.test.mjs
-  s3-object-storage.test.mjs
-  proof-matrix.test.mjs
-  support/proof-matrix.mjs   Injected scoped-access proof (verification only)
+  unit/
+    local-object-storage.test.mjs
+    bounded-body.test.mjs
+    s3-object-storage.test.mjs
+    proof-matrix.test.mjs
+  fixtures/
+    proof-matrix.mjs           Injected scoped-access proof (verification only)
 ```
 
 ## Write-once semantics
@@ -72,19 +74,18 @@ Local `get` reads in up to 64 KiB chunks with a `(maxBytes + 1)` per-iteration b
 
 ## Consumers (surviving)
 
-- **Documents** — `LocalDocumentStore` / `S3DocumentStore` wrap `LocalObjectStorage` / `S3ObjectStorage` with hash-keyed layout (`packages/foundation/documents/src/local-store.ts`, `s3-store.ts`).
-- **Document Versioning** — portability tests copy known keys into fresh `LocalObjectStorage` roots (`packages/foundation/document-versioning/test/portability.test.mjs`).
+- **Document Versioning** — `storage/origin.ts` binds private `ObjectStorage` implementations; the offline portability suite copies known physical keys into fresh `LocalObjectStorage` roots (`packages/foundation/document-versioning/test/integration/portability.test.mjs`).
 
 ## Tests
 
-Ten scenarios across four `test/*.test.mjs` files; proof helper under `test/support/`. Tests import compiled production exports from `dist/`.
+Ten scenarios across four `test/unit/*.test.mjs` files; proof helper under `test/fixtures/`. Tests import compiled production exports from `dist/`.
 
 ```bash
 pnpm --filter @offscreen/object-storage typecheck
 pnpm --filter @offscreen/object-storage test
 ```
 
-(`test` script runs `tsc` then `node --test test/*.test.mjs`.)
+(`test` script runs `tsc` then `node --test test/unit/*.test.mjs`.)
 
 Injected SDK clients and disposable `mkdtemp` directories only — **not** live S3, IAM qualification, or native platform install proof. Historical archive paths under `packages/object-storage/` are revision-bound evidence, not current navigation.
 

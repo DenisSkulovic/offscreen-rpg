@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { S3ObjectStorage, ObjectStorageError } from '../dist/index.js';
+import { S3ObjectStorage, ObjectStorageError } from '../../dist/index.js';
 
 test('S3 adapter keeps conditional put, tenant prefix, and bounded get', async () => {
   const objects = new Map();

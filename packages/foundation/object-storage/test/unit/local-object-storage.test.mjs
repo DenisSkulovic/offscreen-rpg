@@ -11,7 +11,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { LocalObjectStorage, ObjectStorageError } from '../dist/index.js';
+import { LocalObjectStorage, ObjectStorageError } from '../../dist/index.js';
 
 test('local put is exclusive and rejects traversal before disk access', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'offscreen-object-'));
@@ -142,7 +142,7 @@ test('local get returns exact bounds and refuses symlink, directory, and unread 
   }
 
   const source = await readFile(
-    new URL('../src/local-object-storage.ts', import.meta.url),
+    new URL('../../src/local-object-storage.ts', import.meta.url),
     'utf8',
   );
   const getSource = source.slice(

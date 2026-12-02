@@ -14,10 +14,12 @@ Offscreen owns event admission, field validation, privacy policy, promotion rule
 
 ```text
 src/
-  index.ts    Public re-exports
-  logger.ts   createRuntimeLogger, defineRuntimeEvents, default stderr sink
-  event.ts    Event catalog and emit payload types
-  error.ts    classifyRuntimeError, normalizeRuntimeErrorKind
+  index.ts        Public re-exports
+  event.ts        Event catalog and emit payload types
+  error.ts        classifyRuntimeError, normalizeRuntimeErrorKind
+  admission.ts    Options/catalog validation, field capture, record construction
+  destination.ts  Stderr lifecycle, backpressure, bounded encoded-line forwarding
+  logger.ts       createRuntimeLogger, defineRuntimeEvents, Pino dispatch
 ```
 
 ## Record shape

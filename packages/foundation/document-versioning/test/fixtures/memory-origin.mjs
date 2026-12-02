@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
 import { ObjectStorageError } from '@offscreen/object-storage';
-import { encodeDelta } from '../../dist/delta.js';
-import { encodeDeltaEnvelope, encodeSnapshot } from '../../dist/physical.js';
+import { encodeDelta } from '../../dist/encoding/delta.js';
+import { encodeDeltaEnvelope, encodeSnapshot } from '../../dist/encoding/physical.js';
 import { DocumentVersioningError } from '../../dist/model.js';
 
 export const sha = (b) => createHash('sha256').update(b).digest('hex');
