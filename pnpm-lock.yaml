@@ -1102,22 +1102,16 @@ importers:
 
   packages/domain/storyteller:
     dependencies:
-      '@offscreen/game':
-        specifier: workspace:*
-        version: link:../game
       '@offscreen/story-interface':
         specifier: workspace:*
         version: link:../story-interface
-      '@offscreen/entitlements':
-        specifier: workspace:*
-        version: link:../entitlements
       zod:
         specifier: 4.6.5
         version: 4.6.5
     devDependencies:
       '@offscreen/config':
         specifier: workspace:*
-        version: link:../config
+        version: link:../../foundation/config
       '@types/node':
         specifier: 22.20.3
         version: 22.20.3
