@@ -9,6 +9,9 @@ import * as path from 'node:path';
 import { URL, fileURLToPath } from 'node:url';
 import test from 'node:test';
 import {
+  NATIVE_CLOSURE_ROOTS,
+  NATIVE_HARNESS_FILES,
+  NATIVE_RECEIPT_SCHEMA,
   RECEIPT_SCHEMA,
   SQL_CLOSURE_ROOTS,
   SQL_HARNESS_FILES,
@@ -523,4 +526,184 @@ test('H04 build ownership: every deletable directory is a real package directory
     'packages/domain/story-execution',
     'packages/outbox',
   ]);
+});
+
+// ---- D6-N03 native scope: distinct receipt discriminator, native executable closure ----
+
+/** The SQL checkout plus the native closure: temporal-runtime workspace package and the agent-worker app's own dist. */
+function nativeCheckout() {
+  const c = checkout();
+  const app = path.join(c.root, 'apps', 'agent-worker');
+  write(
+    path.join(app, 'package.json'),
+    JSON.stringify({ name: '@offscreen/agent-worker', version: '0.0.0' }),
+  );
+  write(
+    path.join(app, 'dist', 'workloads', 'narrative', 'host.js'),
+    'export {};\n',
+  );
+  const rt = path.join(c.root, 'packages', 'platform', 'temporal-runtime');
+  write(
+    path.join(rt, 'package.json'),
+    JSON.stringify({
+      name: '@offscreen/temporal-runtime',
+      version: '0.0.0',
+      dependencies: { '@temporalio/common': '1.24.0' },
+    }),
+  );
+  write(path.join(rt, 'dist', 'index.js'), 'export const r = 1;\n');
+  fs.mkdirSync(path.join(rt, 'node_modules', '@temporalio'), {
+    recursive: true,
+  });
+  fs.symlinkSync(
+    c.store.temporal,
+    path.join(rt, 'node_modules', '@temporalio', 'common'),
+  );
+  fs.symlinkSync(
+    rt,
+    path.join(app, 'node_modules', '@offscreen', 'temporal-runtime'),
+  );
+  for (const rel of NATIVE_HARNESS_FILES)
+    if (!fs.existsSync(path.join(app, 'test', rel)))
+      write(path.join(app, 'test', rel), '// none\n');
+  return c;
+}
+function issueNative(c, over = {}) {
+  const identity = computeArtifactIdentity({
+    checkout: c.root,
+    sourceSha: SHA,
+    fs,
+    scope: 'native',
+  });
+  const receipt = {
+    ...makeBuildReceipt({ identity, command: ['install', 'build-native'] }),
+    ...over,
+  };
+  const file = receiptPath(c.root, SHA, 'native');
+  write(file, `${JSON.stringify(receipt)}\n`, 0o600);
+  fs.chmodSync(file, 0o600);
+  return { file, receipt, identity };
+}
+const verifyNative = (c) =>
+  verifyArtifactIdentity({
+    checkout: c.root,
+    sourceSha: SHA,
+    uid: UID,
+    fs,
+    scope: 'native',
+  });
+
+test('native identity covers the native roots, the app dist and the native harness; it differs from the SQL identity', () => {
+  const c = nativeCheckout();
+  const sql = computeArtifactIdentity({ checkout: c.root, sourceSha: SHA, fs });
+  const nat = computeArtifactIdentity({
+    checkout: c.root,
+    sourceSha: SHA,
+    fs,
+    scope: 'native',
+  });
+  assert.equal(nat.scope, 'native');
+  assert.notEqual(nat.closureSha256, sql.closureSha256);
+  assert.deepEqual(
+    nat.workspace.map((w) => w.name),
+    [...NATIVE_CLOSURE_ROOTS].sort(),
+  );
+  assert.equal(nat.app.name, '@offscreen/agent-worker');
+  assert.ok(nat.app.distFiles >= 1);
+  assert.equal(
+    NATIVE_RECEIPT_SCHEMA,
+    makeBuildReceipt({ identity: nat, command: ['x'] }).schema,
+  );
+  issueNative(c);
+  assert.equal(verifyNative(c).workspacePackages, NATIVE_CLOSURE_ROOTS.length);
+});
+
+test('a SQL-only receipt cannot authorize native execution, and a native receipt cannot authorize SQL', () => {
+  const c = nativeCheckout();
+  issue(c); // SQL receipt only
+  assert.throws(
+    () => verifyNative(c),
+    (e) =>
+      e.name === 'ArtifactRefusal' && e.code === 'artifact-receipt-missing',
+  );
+  // even placed at the native path, the SQL schema/identity is refused
+  const sqlReceipt = JSON.parse(
+    fs.readFileSync(receiptPath(c.root, SHA), 'utf8'),
+  );
+  write(
+    receiptPath(c.root, SHA, 'native'),
+    `${JSON.stringify(sqlReceipt)}\n`,
+    0o600,
+  );
+  fs.chmodSync(receiptPath(c.root, SHA, 'native'), 0o600);
+  assert.throws(
+    () => verifyNative(c),
+    (e) => e.name === 'ArtifactRefusal' && e.code === 'artifact-receipt-schema',
+  );
+  issueNative(c);
+  fs.rmSync(receiptPath(c.root, SHA));
+  assert.throws(
+    () => verify(c),
+    (e) =>
+      e.name === 'ArtifactRefusal' && e.code === 'artifact-receipt-missing',
+  );
+});
+
+test('native identity changes when the app dist or the temporal-runtime dist changes', () => {
+  for (const edit of [
+    (c) =>
+      write(
+        path.join(c.root, 'apps/agent-worker/dist/workloads/narrative/host.js'),
+        'tampered\n',
+      ),
+    (c) =>
+      write(
+        path.join(c.root, 'packages/platform/temporal-runtime/dist/index.js'),
+        'tampered\n',
+      ),
+  ]) {
+    const c = nativeCheckout();
+    issueNative(c);
+    edit(c);
+    assert.throws(
+      () => verifyNative(c),
+      (e) =>
+        e.name === 'ArtifactRefusal' && e.code === 'artifact-closure-changed',
+    );
+  }
+});
+
+test('the native build runs the native turbo filters (app included), clean and frozen, and writes the native receipt only', () => {
+  const c = nativeCheckout();
+  const argv = [];
+  const dists = [
+    ...Object.values(c.pkgs).map(({ dir }) => dir),
+    'packages/platform/temporal-runtime',
+    'apps/agent-worker',
+  ];
+  const out = runQualificationBuild({
+    checkout: c.root,
+    sourceSha: SHA,
+    scope: 'native',
+    fs,
+    git: fakeGit(c),
+    run: (a) => {
+      argv.push(a);
+      if (a.includes('turbo'))
+        for (const dir of dists)
+          write(path.join(c.root, dir, 'dist', 'index.js'), 'fresh\n');
+    },
+  });
+  assert.equal(out.file, receiptPath(c.root, SHA, 'native'));
+  assert.ok(!fs.existsSync(receiptPath(c.root, SHA)), 'no SQL receipt written');
+  assert.deepEqual(argv[0], [...BUILD_COMMANDS.install]);
+  assert.deepEqual(argv[1], [...BUILD_COMMANDS.buildNative]);
+  assert.ok(argv[1].includes('--filter=@offscreen/agent-worker...'));
+  assert.ok(argv[1].includes('--filter=@offscreen/temporal-runtime...'));
+  assert.ok(argv[1].includes('--force'));
+  assert.ok(
+    !BUILD_COMMANDS.build.includes('--filter=@offscreen/agent-worker...'),
+    'SQL build contract preserved',
+  );
+  assert.equal(verifyNative(c).workspacePackages, NATIVE_CLOSURE_ROOTS.length);
 });

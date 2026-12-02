@@ -275,14 +275,14 @@ test('direct run refuses bad command lines nonzero with no success output and no
   assert.deepEqual(fs.readdirSync(home), []);
 });
 
-test('direct run: native suites fail closed before reading the manifest; sql with no manifest fails nonzero', () => {
+test('direct run: every suite reads the protected manifest first; a missing manifest fails nonzero with no effect', () => {
   const home = tmp('se-cli-native-');
   const missing = path.join(home, 'missing.json');
   for (const suite of ['transport', 'recovery', 'joint']) {
     const r = direct(goodArgs({ suite, manifest: missing }), home);
     assert.equal(r.status, 1);
     assert.equal(r.stdout, '');
-    assert.match(r.stderr, /CliRefusal:native-suite-unavailable/);
+    assert.match(r.stderr, /CliRefusal:manifest-unreadable/);
   }
   const s = direct(goodArgs({ manifest: missing }), home);
   assert.equal(s.status, 1);
@@ -728,7 +728,7 @@ async function refusedBeforeEffects(w, h, argv, matcher) {
   );
 }
 
-test('refusals before any effect: native suites, mismatches, protection, env and source identity', async () => {
+test('refusals before any effect: native suite against a SQL manifest, mismatches, protection, env and source identity', async () => {
   for (const suite of ['transport', 'recovery', 'joint']) {
     const w = world();
     const h = harness(w);
@@ -736,7 +736,7 @@ test('refusals before any effect: native suites, mismatches, protection, env and
       w,
       h,
       goodArgs({ suite, manifest: w.manifestFile }),
-      /native-suite-unavailable/,
+      /manifest-suite-mismatch/,
     );
     assert.deepEqual(h.calls, [], 'not even the suite module is imported');
   }

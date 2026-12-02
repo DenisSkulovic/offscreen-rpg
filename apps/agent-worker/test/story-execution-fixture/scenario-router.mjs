@@ -114,6 +114,21 @@ export function createScenarioRouter() {
     },
     /** Composition-internal: the scenario identity of THIS invocation's own cell (sqlActivityFor). */
     currentScenarioId: () => open('scenario-id').scenarioId,
+    /**
+     * Explicit cell entry for callbacks that do NOT inherit a scenario's async context (SDK Activity callbacks run on
+     * the Worker's own context). The cell is named by the caller from trusted evidence (the owned-Run inventory entry
+     * of the Activity's exact Workflow/Run), never from a mutable "current scenario". A retired, closed or unknown
+     * cell refuses; the whole callback promise is tracked as a borrower of that cell.
+     */
+    runInCell(scenarioId, fn) {
+      const cell = cells.find((c) => c.scenarioId === scenarioId);
+      if (cell === undefined) return refuse('cell-entry:unknown-cell');
+      if (cell.state !== 'open') return refuse(`cell-entry:cell-${cell.state}`);
+      return register(
+        cell.borrowers,
+        Promise.resolve().then(() => storage.run(cell, fn)),
+      );
+    },
     /** Composition-internal: register an actual transaction/operation promise with its own cell. */
     track(p) {
       const cell = storage.getStore();

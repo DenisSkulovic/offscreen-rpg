@@ -25,6 +25,7 @@ import {
   createCredentialSnapshot,
 } from './story-execution-fixture/cli-custody.mjs';
 import { createScenarioRouter } from './story-execution-fixture/scenario-router.mjs';
+import { acquireNativeResources } from './story-execution-fixture/native-admission.mjs';
 
 export const SUITE_MODULES = Object.freeze({
   sql: './story-execution-fixture/sql-suite.mjs',
@@ -653,6 +654,24 @@ export const SQL_SCENARIO_PLAN = Object.freeze(
     Object.freeze({ id, assertions: Object.freeze([gate]) }),
   ),
 );
+/** Fixed native plan: one isolated native fixture scenario per suite (NOT the product J1-J4 acceptance). */
+export const NATIVE_SCENARIO_PLAN = Object.freeze({
+  transport: Object.freeze([
+    Object.freeze({
+      id: 'native-transport',
+      assertions: Object.freeze(['D6-A6']),
+    }),
+  ]),
+  recovery: Object.freeze([
+    Object.freeze({
+      id: 'native-recovery',
+      assertions: Object.freeze(['D6-A7']),
+    }),
+  ]),
+  joint: Object.freeze([
+    Object.freeze({ id: 'native-joint', assertions: Object.freeze(['D6-A8']) }),
+  ]),
+});
 const safeLabel = (label) =>
   String(label)
     .replace(/[^A-Za-z0-9 .:_/()=<>+-]/g, '?')
@@ -816,8 +835,8 @@ export async function runCli(argv, adapters) {
   if (adapters === null || typeof adapters !== 'object')
     throw new TypeError('runCli: adapters required');
   const args = parseCliArgs(argv);
-  // Native transport, recovery and joint composition are not part of this launcher: fail closed with no effect.
-  if (args.suite !== 'sql') cliRefuse('native-suite-unavailable');
+  const native = args.suite !== 'sql';
+  const plan = native ? NATIVE_SCENARIO_PLAN[args.suite] : SQL_SCENARIO_PLAN;
   const fs = adapters.fs;
   const proc = adapters.proc ?? defaultProc(fs);
   const uid = proc.uid();
@@ -833,7 +852,7 @@ export async function runCli(argv, adapters) {
   if (manifestObject.suite !== args.suite) cliRefuse('manifest-suite-mismatch');
   validateManifest(manifestObject, {
     suite: args.suite,
-    native: false,
+    native,
     authorizeDisposable: args.authorizeDisposable,
     home: adapters.home,
     checkout: adapters.checkout,
@@ -844,6 +863,8 @@ export async function runCli(argv, adapters) {
     await adapters.verifySource({
       checkout: adapters.checkout,
       sourceSha: args.sourceSha,
+      // A SQL-only receipt can never authorize native execution: the scope selects schema, closure and receipt file.
+      scope: native ? 'native' : 'sql',
     }),
     args.sourceSha,
   );
@@ -853,18 +874,20 @@ export async function runCli(argv, adapters) {
   const suiteModule = await adapters.importModule(
     new URL(specifier, import.meta.url).href,
   );
-  const scenarios = suiteModule?.SQL_SCENARIOS;
+  const scenarios = native
+    ? suiteModule?.NATIVE_SCENARIOS?.[args.suite]
+    : suiteModule?.SQL_SCENARIOS;
   if (!Array.isArray(scenarios)) cliRefuse('suite-run-missing');
   if (
-    scenarios.length !== SQL_SCENARIO_PLAN.length ||
-    !SQL_SCENARIO_PLAN.every((plan, i) => {
+    scenarios.length !== plan.length ||
+    !plan.every((entry, i) => {
       const m = scenarios[i];
       return (
-        m?.SCENARIO_ID === plan.id &&
-        m.scenarioMetadata?.id === plan.id &&
-        m.scenarioMetadata.suite === 'sql' &&
+        m?.SCENARIO_ID === entry.id &&
+        m.scenarioMetadata?.id === entry.id &&
+        m.scenarioMetadata.suite === (native ? 'native' : 'sql') &&
         JSON.stringify(m.scenarioMetadata.assertions) ===
-          JSON.stringify(plan.assertions) &&
+          JSON.stringify(entry.assertions) &&
         typeof m.run === 'function'
       );
     })
@@ -873,6 +896,29 @@ export async function runCli(argv, adapters) {
   // Resolve the rest of the executable module graph (composition, faults, db) now: still no connection, lease or
   // mutation, so a module-graph failure can never surface after the database has been touched.
   await adapters.preloadModules();
+  // Native adapters (namespace creation, Temporal client/host, bundle build) are resolved BEFORE admission: still no
+  // connection, lease or mutation. A native run without them refuses here, never part-way.
+  let nat = null;
+  if (native) {
+    if (typeof adapters.native?.load !== 'function')
+      cliRefuse('native-adapters-missing');
+    if (typeof adapters.verifyArtifact !== 'function')
+      cliRefuse('native-artifact-recheck-missing');
+    nat = await adapters.native.load();
+    for (const member of [
+      'baseRun',
+      'assertPlatformTarget',
+      'buildBundle',
+      'createNamespace',
+      'assertNamespace',
+      'createClientConnection',
+      'openTemporalHost',
+      'hostApi',
+      'createProofGenerationDeps',
+      'createTransportCounter',
+    ])
+      if (nat?.[member] === undefined) cliRefuse('native-adapters-incomplete');
+  }
 
   // ONE suite budget: it is never renewed per scenario and gates every setup stage and every scenario admission.
   const startedAt = adapters.now();
@@ -898,13 +944,19 @@ export async function runCli(argv, adapters) {
   const admission = await admitTarget({
     manifestObject,
     suite: args.suite,
-    native: false,
+    native,
     authorizeDisposable: args.authorizeDisposable,
     deps: {
       fs: cfs,
       proc,
       home: adapters.home,
       checkout: adapters.checkout,
+      ...(native
+        ? {
+            baseRun: nat.baseRun,
+            assertPlatformTarget: nat.assertPlatformTarget,
+          }
+        : {}),
       readDbIdentity: async () => {
         admittedIdentity = await readDbIdentity(makeClient, pgm.runtimeRole);
         return admittedIdentity;
@@ -918,7 +970,14 @@ export async function runCli(argv, adapters) {
     fs: cfs,
   });
   const background = [];
-  const resources = { db: null, composition: null };
+  const resources = {
+    db: null,
+    composition: null,
+    // Native resources are recorded the instant each one exists (see acquireNativeResources `record`).
+    nat: {},
+    counter: null,
+    clientAdapter: null,
+  };
   const router = createScenarioRouter();
   const timers = {
     setTimer: adapters.setTimer,
@@ -971,10 +1030,68 @@ export async function runCli(argv, adapters) {
     if (!setup.settled) await bounded('setup', () => setup.promise);
     if (!scenario.settled) await bounded('scenario', () => scenario.promise);
     await bounded('borrowers', () => router.facade.drain());
+    if (native) await settleNativeCustody();
     if (resources.composition)
       await bounded('composition', () => closeIfOpen('composition'));
+    if (native) await closeNativeResources();
     if (resources.db) await bounded('database', () => closeIfOpen('db'));
     setup.cleanupDone = true; // a resource created after this point is closed by its own sequence
+  }
+
+  // ---- native combined cleanup (one absolute deadline shared with the custody; the outer CLI owns the lease) ----
+  let nativeResult = null;
+  /** Remote + local settlement of the owned Runs and Worker generation within the REMAINING shared budget. */
+  async function settleNativeCustody() {
+    if (resources.nat.nsFailed?.residual)
+      unresolved.add('namespace:creation-uncertain'); // retained evidence: never blindly retried or deleted
+    const comp = resources.composition;
+    if (!comp || typeof comp.shutdown !== 'function') return;
+    const r = await boundedCall(
+      () => comp.shutdown({ deadlineMs: remaining() }),
+      remaining(),
+      timers,
+    );
+    if (r.state !== 'ok') {
+      unresolved.add(`native-custody:${r.state}`);
+      return;
+    }
+    nativeResult = r.value;
+    if (r.value?.remoteSettled !== true) unresolved.add('native-remote');
+    if (r.value?.localSettled !== true) unresolved.add('native-local');
+    if (r.value?.settled !== true && r.value?.quiescent !== true)
+      unresolved.add('native-unsettled');
+  }
+  const closedNative = new Set();
+  const closeNativeOnce = async (kind, resource) => {
+    if (resource === undefined || closedNative.has(kind)) return;
+    closedNative.add(kind);
+    await resource.close();
+  };
+  /**
+   * Host, client connection and counter are each attempted independently, but never closed underneath a pending
+   * borrower or a Worker generation that did not settle: that is left open, reported unresolved, never forced.
+   */
+  async function closeNativeResources() {
+    const settledLocal =
+      resources.composition === null || nativeResult?.localSettled === true;
+    const n = resources.nat;
+    if (n.host) {
+      if (settledLocal)
+        await bounded('host', () => closeNativeOnce('host', n.host));
+      else unresolved.add('host:left-open');
+    }
+    if (n['client-owner']) {
+      if (settledLocal)
+        await bounded('client-connection', () =>
+          closeNativeOnce('owner', n['client-owner']),
+        );
+      else unresolved.add('client-connection:left-open');
+    }
+    if (resources.counter && !closedNative.has('counter')) {
+      closedNative.add('counter');
+      await bounded('counter', async () => resources.counter.end());
+    }
+    if (journal.latched) unresolved.add('journal:latched');
   }
 
   async function settleAfterSetupFailure() {
@@ -1077,23 +1194,34 @@ export async function runCli(argv, adapters) {
       await verifyRuntimeIdentity(db);
       gate();
       // ONE composition per suite over the router's stable facade; each scenario gets its own cell/controller.
-      const composition = await adapters.composeFixture({
-        admission,
-        db,
-        journal,
-        controller: router.facade,
-        scenarioId: `sql-${args.runId}`,
-        namespaceAdmission: null,
-        bundleReceipt: null,
-      });
-      resources.composition = composition;
-      gate();
+      if (!native) {
+        const composition = await adapters.composeFixture({
+          admission,
+          db,
+          journal,
+          controller: router.facade,
+          scenarioId: `sql-${args.runId}`,
+          namespaceAdmission: null,
+          bundleReceipt: null,
+        });
+        resources.composition = composition;
+        gate();
+      } else {
+        await nativeSetup(db, gate);
+      }
     } finally {
       if (setup.cleanupDone) {
         try {
           await closeIfOpen('composition');
         } catch {
           /* best effort: cleanup already reported this sequence unresolved */
+        }
+        if (native) {
+          try {
+            await closeNativeResources();
+          } catch {
+            /* same */
+          }
         }
         try {
           await closeIfOpen('db');
@@ -1102,6 +1230,105 @@ export async function runCli(argv, adapters) {
         }
       }
     }
+  }
+
+  /** Authority boundaries rechecked before every native stage and every Worker generation (sync, fail closed). */
+  const recheckAuthority = () => {
+    admission.recheckNative(); // lease record, forward incarnation, target and service
+    const issued = resources.nat.namespace;
+    if (issued) nat.assertNamespace(issued, { run: admission.run });
+  };
+
+  /** Namespace, client, host, composition (one inventory, one client, one host), normal Worker and counter. */
+  async function nativeSetup(db, gate) {
+    const nativeGate = () => {
+      gate();
+      recheckAuthority();
+    };
+    // Subscribed before ANY client connection is created in this process.
+    const counter = nat.createTransportCounter();
+    counter.begin();
+    resources.counter = counter;
+    const acquired = await acquireNativeResources({
+      admission,
+      runId: args.runId,
+      sourceSha: args.sourceSha,
+      checkout: adapters.checkout,
+      nat,
+      gate: nativeGate,
+      record: (kind, value) => {
+        if (kind === 'namespace-failed') resources.nat.nsFailed = value;
+        else resources.nat[kind] = value;
+      },
+    });
+    nativeGate();
+    const namespaceBinding = Object.freeze({
+      id: acquired.issued.id,
+      name: acquired.issued.name,
+      owner: acquired.owner,
+      host: acquired.host,
+    });
+    const bundleReceipt = Object.freeze({
+      bundleSha256: acquired.bundle.bundleSha256,
+    });
+    const adapterOf = createTemporalClientAdapter;
+    const composition = await adapters.composeFixture({
+      admission,
+      db,
+      journal,
+      controller: router.facade,
+      scenarioId: `native-${args.runId}`,
+      namespaceAdmission: namespaceBinding,
+      bundleReceipt,
+      runDeps: {
+        normalBundle: acquired.bundle,
+        // The artifact identity is recomputed before every Worker generation (start and replacement).
+        hostApi: Object.freeze({
+          startNormalGeneration: async (input) => {
+            adapters.verifyArtifact({
+              checkout: adapters.checkout,
+              sourceSha: args.sourceSha,
+              scope: 'native',
+            });
+            return nat.hostApi.startNormalGeneration(input);
+          },
+        }),
+        recheck: recheckAuthority,
+        now: adapters.now,
+        timers,
+        pause: (ms) => new Promise((resolve) => adapters.setTimer(resolve, ms)),
+        canTerminate: true,
+        // ONE strict binding to the composition's own inventory and wrapped registration.
+        bind: ({ inventory, registration }) => {
+          const clientAdapter = adapterOf({
+            client: acquired.client,
+            inventory,
+            namespace: acquired.issued.name,
+            namespaceId: acquired.issued.id,
+          });
+          resources.clientAdapter = clientAdapter;
+          const proof = nat.createProofGenerationDeps({
+            host: acquired.host,
+            registration,
+          });
+          return {
+            client: clientAdapter,
+            verifyProof: proof.verifyProof,
+            startProofWorker: proof.startProofWorker,
+          };
+        },
+      },
+    });
+    resources.composition = composition;
+    nativeGate();
+    await composition.startNormalGeneration(); // the verified normal Worker is live before any scenario
+    nativeGate();
+    // Calibrate the observer against an actual DescribeNamespace, then reset only once the observed calls settled.
+    await counter.calibrate(
+      () => resources.clientAdapter.describeNamespace(),
+      true,
+    );
+    nativeGate();
   }
 
   async function trackedSetup() {
@@ -1145,10 +1372,7 @@ export async function runCli(argv, adapters) {
       // runAuthorized drains through this facade: observed within the cleanup bound, never indefinite.
       const facade = Object.freeze({
         assertConsumed: () => {
-          if (
-            executed.length !== SQL_SCENARIO_PLAN.length ||
-            router.openCount() !== 0
-          )
+          if (executed.length !== plan.length || router.openCount() !== 0)
             throw new Error('runner: scenario plan incomplete');
         },
         abort: () => router.facade.abort(),
@@ -1192,9 +1416,44 @@ export async function runCli(argv, adapters) {
     return { quiescent };
   }
 
+  /**
+   * Native-only ctx members: the control DescribeNamespace, exact owned-Run history, repoRoot/sourceSha, the
+   * suite-owned stream counter, and the relay entry that first returns the EXACT held leases through the real managed
+   * defer path (never clearing lease fields, selecting a notice or faking a relay result).
+   */
+  function nativeContextExtras(base) {
+    const held = new Set();
+    const extras = createNativeCtxExtras({
+      adapter: resources.clientAdapter,
+      repoRoot: adapters.checkout,
+      sourceSha: args.sourceSha,
+    });
+    const relayOnce = async () => {
+      let relinquished = false;
+      for (const notice of [...held]) {
+        held.delete(notice);
+        await base.custody.dispatch.defer(notice, 0); // 'deferred' or 'stale': either way it is no longer held
+        relinquished = true;
+      }
+      let outcome = await base.relayOnce();
+      // Bounded wait for eligibility after a relinquish (real elapsed time, never a retry of a start).
+      for (let n = 0; relinquished && outcome === 'idle' && n < 20; n += 1) {
+        await new Promise((resolve) => adapters.setTimer(resolve, 250));
+        outcome = await base.relayOnce();
+      }
+      return outcome;
+    };
+    return {
+      ...extras,
+      counter: resources.counter,
+      heldNotices: held,
+      relayOnce,
+    };
+  }
+
   /** One fixed scenario in its own cell. Throws on any failure; nothing after a failed scenario ever starts. */
   async function runOne(i) {
-    const plan = SQL_SCENARIO_PLAN[i];
+    const planned = plan[i];
     const mod = scenarios[i];
     if (journal.latched) throw new Error('runner: journal latched');
     assertBudget();
@@ -1203,22 +1462,22 @@ export async function runCli(argv, adapters) {
     const deadlineMs = t0 + scenarioMs;
     const controller = await adapters.createFaultController({
       journal,
-      scenarioId: plan.id,
+      scenarioId: planned.id,
       deadlineMs,
       suite: args.suite,
       now: adapters.now,
     });
     const cell = router.openCell({
-      scenarioId: plan.id,
+      scenarioId: planned.id,
       controller,
       deadlineMs,
     });
     const abort = new globalThis.AbortController();
     scenario.abort = abort;
     const seq = journal.intent('scenario', {
-      scenarioId: plan.id,
+      scenarioId: planned.id,
       ordinal: i + 1,
-      gates: [...plan.assertions],
+      gates: [...planned.assertions],
       budgetMs: scenarioMs,
     });
     let checks = 0;
@@ -1226,7 +1485,7 @@ export async function runCli(argv, adapters) {
     const finish = (completed, reason) => {
       try {
         journal.outcome(seq, 'scenario', {
-          scenarioId: plan.id,
+          scenarioId: planned.id,
           completed,
           checks,
           failed: failedChecks,
@@ -1257,22 +1516,36 @@ export async function runCli(argv, adapters) {
       checks += 1;
       if (!ok) failedChecks += 1;
       journal.outcome(seq, 'check', {
-        scenarioId: plan.id,
+        scenarioId: planned.id,
         n: checks,
         label: safeLabel(label),
         ok,
       });
       if (!ok) throw new Error(`scenario check failed: ${safeLabel(label)}`);
     };
+    // Native authority boundary before the scenario is admitted: lease, forward, service, namespace, artifact identity
+    // and the actual runtime role are all rechecked, and the budget/latch is checked again after every await.
+    if (native) {
+      recheckAuthority();
+      adapters.verifyArtifact({
+        checkout: adapters.checkout,
+        sourceSha: args.sourceSha,
+        scope: 'native',
+      });
+      await verifyRuntimeIdentity(resources.db);
+      assertWithinDeadline();
+    }
     const base = await adapters.createScenarioContext({
       composition: resources.composition,
       suite: args.suite,
-      scenarioId: plan.id,
+      scenarioId: planned.id,
       deadlineMs,
       signal: abort.signal,
-      custody: null,
+      // The composition itself carries the owned Run custody (start/stop generations, owned Runs, terminal waits).
+      custody: native ? resources.composition : null,
     });
-    const ctx = Object.freeze({ ...base, check });
+    const nativeExtras = native ? nativeContextExtras(base) : {};
+    const ctx = Object.freeze({ ...base, ...nativeExtras, check });
     assertWithinDeadline(); // admission: asynchronous setup above may already have spent the whole budget
 
     const running = cell.run(async () => mod.run(ctx));
@@ -1349,8 +1622,8 @@ export async function runCli(argv, adapters) {
     if (journal.latched) throw new Error('runner: journal latched');
     executed.push(
       Object.freeze({
-        id: plan.id,
-        assertions: [...plan.assertions],
+        id: planned.id,
+        assertions: [...planned.assertions],
         checks,
         failed: 0,
         elapsedMs: adapters.now() - t0,
@@ -1361,7 +1634,7 @@ export async function runCli(argv, adapters) {
 
   const runAll = async () => {
     invoked += 1;
-    for (let i = 0; i < SQL_SCENARIO_PLAN.length; i += 1) await runOne(i);
+    for (let i = 0; i < plan.length; i += 1) await runOne(i);
   };
 
   try {
@@ -1377,10 +1650,9 @@ export async function runCli(argv, adapters) {
       throw new Error('runner: background database error');
     // The receipt is built from what actually ran, in order; a skipped, missing or empty scenario cannot succeed.
     if (
-      executed.length !== SQL_SCENARIO_PLAN.length ||
+      executed.length !== plan.length ||
       !executed.every(
-        (e, i) =>
-          e.id === SQL_SCENARIO_PLAN[i].id && e.completed && e.checks > 0,
+        (e, i) => e.id === plan[i].id && e.completed && e.checks > 0,
       )
     )
       cliRefuse('suite-incomplete');
@@ -1393,8 +1665,9 @@ export async function runCli(argv, adapters) {
       scenarios: Object.freeze([...executed]),
       checksExecuted: executed.reduce((n, e) => n + e.checks, 0),
       journalLastHash: journal.lastHash,
-      claims:
-        'SQL scenario evidence only on a disposable database: no native, no A-gate is complete, A1-A8 NOT RUN',
+      claims: native
+        ? `Native ${args.suite} fixture-suite evidence on a fresh disposable namespace and database only: product J1-J4, the other native suites, owner acceptance and every non-listed A-gate are NOT RUN`
+        : 'SQL scenario evidence only on a disposable database: no native, no A-gate is complete, A1-A8 NOT RUN',
     });
   } finally {
     journal.close();

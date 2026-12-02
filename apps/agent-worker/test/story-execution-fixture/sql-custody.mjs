@@ -125,8 +125,44 @@ export function captureFor(ids, decision = null) {
   ];
 }
 
+const NATIVE_SUITES = Object.freeze(['transport', 'recovery', 'joint']);
+const NATIVE_CLAIM_WINDOW_MS = 60_000;
+const NATIVE_POLL_MS = 250;
+const NATIVE_FOREIGN_DEFER_MS = 1_000;
+
+/**
+ * Native claim: real elapsed time, bounded polling. A notice of a different operation is returned through the real
+ * managed defer path (short, so the real relay can still see it); nothing is forced, cleared or selected around the
+ * outbox. Exact claimed notices are registered in `ctx.heldNotices` so the actual relay can later reclaim them.
+ */
+async function claimNative(ctx, ops) {
+  const wanted = new Map(ops.map((o) => [o.operationId, o]));
+  let remaining = wanted.size;
+  const end = Date.now() + NATIVE_CLAIM_WINDOW_MS;
+  while (remaining > 0) {
+    ctx.signal?.throwIfAborted?.();
+    if (Date.now() >= end)
+      throw new Error('scenario check failed: all notices claimed (window)');
+    const notice = await ctx.custody.dispatch.claim();
+    if (notice === null) {
+      await sleep(NATIVE_POLL_MS);
+      continue;
+    }
+    const op = wanted.get(notice.operationId);
+    if (op === undefined || op.notice !== null) {
+      await ctx.custody.dispatch.defer(notice, NATIVE_FOREIGN_DEFER_MS);
+      await sleep(NATIVE_POLL_MS);
+      continue;
+    }
+    op.notice = notice;
+    ctx.heldNotices?.add(notice);
+    remaining -= 1;
+  }
+  ctx.check('all notices claimed', remaining === 0);
+}
+
 /** Admit n operations (fresh owner/campaign each unless `reuse` supplies owner/campaign/view and decision). */
-export async function admitOps(ctx, n, reuse = null) {
+export async function admitOps(ctx, n, reuse = null, opts = {}) {
   const ops = [];
   for (let i = 0; i < n; i += 1) {
     const ids =
@@ -144,20 +180,27 @@ export async function admitOps(ctx, n, reuse = null) {
     ctx.check('admitted fresh', admitted.replay === false);
     ops.push({ ...ids, notice: null, snapshot: null, st: null });
   }
-  const wanted = new Map(ops.map((o) => [o.operationId, o]));
-  let remaining = wanted.size;
-  for (let i = 0; i < CLAIM_BOUND && remaining > 0; i += 1) {
-    const notice = await ctx.custody.dispatch.claim();
-    ctx.check('notice available', notice !== null);
-    const op = wanted.get(notice.operationId);
-    if (op === undefined || op.notice !== null) {
-      await ctx.custody.dispatch.defer(notice, NOTICE_DEFER_MS);
-      continue;
+  if (NATIVE_SUITES.includes(ctx.suite)) {
+    // NATIVE: a pure relay case leaves its notice for the REAL relay; a direct-reservation case claims and
+    // initializes explicitly (below) and later relinquishes the exact lease through the managed defer path.
+    if (opts.relayOnly === true) return ops;
+    await claimNative(ctx, ops);
+  } else {
+    const wanted = new Map(ops.map((o) => [o.operationId, o]));
+    let remaining = wanted.size;
+    for (let i = 0; i < CLAIM_BOUND && remaining > 0; i += 1) {
+      const notice = await ctx.custody.dispatch.claim();
+      ctx.check('notice available', notice !== null);
+      const op = wanted.get(notice.operationId);
+      if (op === undefined || op.notice !== null) {
+        await ctx.custody.dispatch.defer(notice, NOTICE_DEFER_MS);
+        continue;
+      }
+      op.notice = notice;
+      remaining -= 1;
     }
-    op.notice = notice;
-    remaining -= 1;
+    ctx.check('all notices claimed', remaining === 0);
   }
-  ctx.check('all notices claimed', remaining === 0);
   for (const op of ops) {
     op.snapshot = await ctx.withOperation(op.operationId, 'initialize', () =>
       ctx.custody.dispatch.initialize(op.notice),

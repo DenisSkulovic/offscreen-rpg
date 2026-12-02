@@ -9,6 +9,11 @@ import * as path from 'node:path';
 import process from 'node:process';
 
 export const RECEIPT_SCHEMA = 'story-execution-build-receipt.v1';
+/** Distinct discriminator: a SQL receipt can never authorize native execution (and vice versa). */
+export const NATIVE_RECEIPT_SCHEMA = 'story-execution-build-receipt.native.v1';
+export const SCOPES = Object.freeze(['sql', 'native']);
+const schemaOf = (scope) =>
+  scope === 'native' ? NATIVE_RECEIPT_SCHEMA : RECEIPT_SCHEMA;
 /** Workspace packages whose compiled output the SQL suite executes (resolved from the agent-worker app). */
 export const SQL_CLOSURE_ROOTS = Object.freeze([
   '@offscreen/story-execution',
@@ -46,6 +51,34 @@ export const SQL_HARNESS_FILES = Object.freeze([
     'artifact-identity',
   ].map((n) => `story-execution-fixture/${n}.mjs`),
 ]);
+/**
+ * NATIVE executable closure (superset of the SQL one): the agent-worker app's own compiled dist (relay, transport,
+ * host, bundle builder), the Temporal runtime package, and the native scenario modules, counter, proof-bundle helper
+ * and the N02 start boundary. `proof-workflow.mjs` is Workflow bundle input, never loaded in this process.
+ */
+export const NATIVE_CLOSURE_ROOTS = Object.freeze([
+  ...SQL_CLOSURE_ROOTS,
+  '@offscreen/temporal-runtime',
+]);
+export const NATIVE_HARNESS_FILES = Object.freeze([
+  ...SQL_HARNESS_FILES,
+  ...[
+    'native-suite',
+    'native-transport',
+    'native-recovery',
+    'native-joint',
+    'native-proof-bundle',
+    'native-admission',
+    'transport-counter',
+    'start-boundary',
+  ].map((n) => `story-execution-fixture/${n}.mjs`),
+]);
+export const closureRootsOf = (scope) =>
+  scope === 'native' ? NATIVE_CLOSURE_ROOTS : SQL_CLOSURE_ROOTS;
+export const harnessFilesOf = (scope) =>
+  scope === 'native' ? NATIVE_HARNESS_FILES : SQL_HARNESS_FILES;
+export const receiptFileFor = (scope, sourceSha) =>
+  scope === 'native' ? `native-${sourceSha}.json` : `${sourceSha}.json`;
 export const EXPECTED_BUILD = Object.freeze({
   clean: true,
   frozen: true,
@@ -65,13 +98,13 @@ const refuse = (code) => {
 const sha256 = (data) => createHash('sha256').update(data).digest('hex');
 const SHA64 = /^[0-9a-f]{64}$/;
 
-export const receiptPath = (checkout, sourceSha) =>
+export const receiptPath = (checkout, sourceSha, scope = 'sql') =>
   path.join(
     checkout,
     '.offscreen',
     'qualification',
     'build-receipts',
-    `${sourceSha}.json`,
+    receiptFileFor(scope, sourceSha),
   );
 
 function readJson(fs, file, code) {
@@ -113,9 +146,9 @@ export function hashTree(fs, root, code = 'artifact-dist-missing') {
 const BARE = /(?:\bfrom\s*|\bimport\s*\(\s*)'([^'./][^']*)'/g;
 
 /** Sorted package names (scope-aware, subpath stripped) imported by the SQL harness files; node: builtins excluded. */
-export function harnessSpecifiers(fs, checkout) {
+export function harnessSpecifiers(fs, checkout, scope = 'sql') {
   const names = new Set();
-  for (const rel of SQL_HARNESS_FILES) {
+  for (const rel of harnessFilesOf(scope)) {
     let text;
     try {
       text = fs.readFileSync(
@@ -161,21 +194,39 @@ export function computeArtifactIdentity({
   sourceSha,
   fs = nodeFs,
   node = process.versions.node,
+  scope = 'sql',
 }) {
+  if (!SCOPES.includes(scope)) refuse('artifact-scope');
   const lockSha256 = sha256(
     fs.readFileSync(path.join(checkout, 'pnpm-lock.yaml')),
   );
   const appDir = path.join(checkout, 'apps', 'agent-worker');
   const workspace = new Map();
   const external = new Map();
-  const harness = harnessSpecifiers(fs, checkout);
+  const harness = harnessSpecifiers(fs, checkout, scope);
   // Direct harness imports resolve from the agent-worker app itself, not only through the three workspace roots.
-  const queue = [...new Set([...SQL_CLOSURE_ROOTS, ...harness])].map(
+  const queue = [...new Set([...closureRootsOf(scope), ...harness])].map(
     (name) => ({
       name,
       from: appDir,
     }),
   );
+  // Native only: the app's OWN compiled dist (relay, transport, reconcile, host, bundle builder) is executed too.
+  let app = null;
+  if (scope === 'native') {
+    const appPkg = readJson(
+      fs,
+      path.join(appDir, 'package.json'),
+      'artifact-package-json',
+    );
+    const dist = hashTree(fs, path.join(appDir, 'dist'));
+    app = {
+      name: appPkg.name,
+      version: appPkg.version ?? null,
+      distFiles: dist.files,
+      distSha256: dist.sha256,
+    };
+  }
   const checkoutReal = fs.realpathSync(checkout);
   const pnpmRoot = fs.realpathSync(
     path.join(checkout, 'node_modules', '.pnpm'),
@@ -223,10 +274,12 @@ export function computeArtifactIdentity({
       ? (a.version ?? '').localeCompare(b.version ?? '')
       : a.name.localeCompare(b.name);
   const identity = {
+    scope,
     sourceSha,
     lockSha256,
     node,
     harness,
+    ...(app === null ? {} : { app }),
     workspace: [...workspace.values()].sort(sortByName),
     external: [...external.values()].sort(
       (a, b) => sortByName(a, b) || a.installPath.localeCompare(b.installPath),
@@ -238,7 +291,7 @@ export function computeArtifactIdentity({
 /** Receipt body written by the explicit build step. */
 export function makeBuildReceipt({ identity, command }) {
   return {
-    schema: RECEIPT_SCHEMA,
+    schema: schemaOf(identity.scope),
     sourceSha: identity.sourceSha,
     lockSha256: identity.lockSha256,
     build: { ...EXPECTED_BUILD, command },
@@ -273,13 +326,16 @@ export function verifyArtifactIdentity({
   uid,
   fs = nodeFs,
   node = process.versions.node,
+  scope = 'sql',
 }) {
+  if (!SCOPES.includes(scope)) refuse('artifact-scope');
   const receipt = readReceipt({
     fs,
-    file: receiptPath(checkout, sourceSha),
+    file: receiptPath(checkout, sourceSha, scope),
     uid,
   });
-  if (receipt?.schema !== RECEIPT_SCHEMA) refuse('artifact-receipt-schema');
+  // The schema discriminates the scope: a SQL receipt never satisfies a native verification, nor the reverse.
+  if (receipt?.schema !== schemaOf(scope)) refuse('artifact-receipt-schema');
   if (receipt.sourceSha !== sourceSha) refuse('artifact-receipt-source');
   const b = receipt.build;
   if (
@@ -297,10 +353,12 @@ export function verifyArtifactIdentity({
   );
   if (receipt.lockSha256 !== lock || lock !== installed)
     refuse('artifact-lock-changed');
-  const now = computeArtifactIdentity({ checkout, sourceSha, fs, node });
+  if ((receipt.identity?.scope ?? 'sql') !== scope)
+    refuse('artifact-receipt-scope');
+  const now = computeArtifactIdentity({ checkout, sourceSha, fs, node, scope });
   if (JSON.stringify(now) !== JSON.stringify(receipt.identity))
     refuse('artifact-closure-changed');
-  if (now.workspace.length < SQL_CLOSURE_ROOTS.length)
+  if (now.workspace.length < closureRootsOf(scope).length)
     refuse('artifact-closure-incomplete');
   return Object.freeze({
     closureSha256: now.closureSha256,

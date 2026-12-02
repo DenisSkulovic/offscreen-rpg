@@ -8,7 +8,6 @@ import { setTimeout } from 'node:timers';
 import { isDeepStrictEqual } from 'node:util';
 import { sql } from 'drizzle-orm';
 import { admitOps, fixtureRows } from './sql-custody.mjs';
-import { createTransportCounter } from './transport-counter.mjs';
 import { buildAndVerifyProofBundle } from './native-proof-bundle.mjs';
 
 export const SCENARIO_ID = 'native-transport';
@@ -18,7 +17,8 @@ export const scenarioMetadata = Object.freeze({
   assertions: Object.freeze(['D6-A6']),
 });
 
-const RELAY_BOUND = 12;
+const RELAY_WINDOW_MS = 90_000;
+const RELAY_PAUSE_MS = 500;
 const POLL_BOUND = 60;
 const POLL_MS = 500;
 const NORMAL_TYPE = 'storyExecutionFixtureV1';
@@ -61,13 +61,19 @@ async function until(ctx, label, probe) {
 }
 /** Actual relay iterations until the probe holds; bounded, never a retry loop around a start. */
 async function relayUntil(ctx, label, probe) {
-  for (let i = 0; i < RELAY_BOUND; i += 1) {
+  // Real elapsed time and bounded polling: an idle relay (notice not yet eligible, lease not yet released) is waited
+  // for, never counted as an attempt.
+  const end = Date.now() + RELAY_WINDOW_MS;
+  for (;;) {
     ctx.signal?.throwIfAborted?.();
-    await ctx.relayOnce();
+    const outcome = await ctx.relayOnce();
     const value = await probe();
     if (value) return value;
+    if (Date.now() >= end)
+      throw new Error(`scenario check failed: ${label} (relay window)`);
+    if (outcome === 'idle' || outcome === 'deferred')
+      await sleep(RELAY_PAUSE_MS);
   }
-  throw new Error(`scenario check failed: ${label} (relay bound)`);
 }
 function budgetOf() {
   return 5000;
@@ -107,15 +113,18 @@ async function reserveAndSubmit(ctx, op, { armLost }) {
   return { snap, observation: sent.observation };
 }
 
-async function openCounter(ctx, op) {
-  const counter = createTransportCounter();
-  counter.begin();
-  // Control RPC proves the observer live before any scenario count (ctx.describeNamespace when supplied).
-  const control =
-    typeof ctx.describeNamespace === 'function'
-      ? () => ctx.describeNamespace()
-      : () => ctx.transport.discover(op.snapshot, budgetOf());
-  await counter.calibrate(control, typeof ctx.describeNamespace === 'function');
+/**
+ * The physical stream counter is SUITE-OWNED: it subscribed before any client connection and was calibrated against
+ * an actual DescribeNamespace during suite setup. A scenario only opens a fresh window, and only after every observed
+ * stream has actually closed.
+ */
+async function openCounter(ctx) {
+  const counter = ctx.counter;
+  ctx.check(
+    'suite-owned transport counter',
+    counter !== null && counter !== undefined,
+  );
+  await counter.settledReset();
   return counter;
 }
 
@@ -124,7 +133,7 @@ async function openCounter(ctx, op) {
 /** H02 zero-reservation: an actually matching direct unreserved Run is parked; no binding, no effects. */
 async function directUnreservedPark(ctx) {
   const [op] = await admitOps(ctx, 1);
-  const counter = await openCounter(ctx, op);
+  const counter = await openCounter(ctx);
   try {
     const before = await execRow(ctx, op);
     ctx.check('unreserved before direct start', before.start_count === 0);
@@ -140,8 +149,8 @@ async function directUnreservedPark(ctx) {
     counter.expectStarts(1, 'no additional start after relay');
     await ctx.interruptOwnedRun(run.workflowId, run.runId, 'terminate');
     // Positive control: a genuinely reserved start for a fresh operation binds exactly one actual Run.
-    counter.reset();
-    const [ok] = await admitOps(ctx, 1);
+    await counter.settledReset();
+    const [ok] = await admitOps(ctx, 1, null, { relayOnly: true });
     const bound = await relayUntil(ctx, 'control binds', async () => {
       const row = await execRow(ctx, ok);
       return row.run_id !== null ? row : null;
@@ -149,14 +158,15 @@ async function directUnreservedPark(ctx) {
     ctx.check('control: one reservation', bound.start_count === 1);
     counter.expectStarts(1, 'control one physical start');
   } finally {
-    counter.end();
+    // The suite owns the subscription: nothing is unsubscribed here, so a scenario cannot hide an open stream.
+    ctx.check('no stream left open', counter.snapshot().open === 0);
   }
 }
 
 /** H02 reserved: actual accepted start whose ACK is lost; fresh reconciliation without another start. */
 async function reservedLostAck(ctx) {
   const [op] = await admitOps(ctx, 1);
-  const counter = await openCounter(ctx, op);
+  const counter = await openCounter(ctx);
   try {
     const { observation } = await reserveAndSubmit(ctx, op, { armLost: true });
     ctx.check(
@@ -178,7 +188,8 @@ async function reservedLostAck(ctx) {
     );
     ctx.controller.assertConsumed();
   } finally {
-    counter.end();
+    // The suite owns the subscription: nothing is unsubscribed here, so a scenario cannot hide an open stream.
+    ctx.check('no stream left open', counter.snapshot().open === 0);
   }
 }
 
@@ -238,12 +249,17 @@ async function historicalProvenance(ctx) {
   const scenes = await sceneRows(ctx, a);
   ctx.check('A scene committed after attempt1', scenes.length === 1);
   await barrier.arrived; // actual attempt2 held; its native deadlines keep running (no extension)
-  const [d] = await admitOps(ctx, 1, {
-    ownerId: a.ownerId,
-    campaignId: a.campaignId,
-    viewId: a.viewId,
-    decision: { seq: 1, base: a.sceneId },
-  });
+  const [d] = await admitOps(
+    ctx,
+    1,
+    {
+      ownerId: a.ownerId,
+      campaignId: a.campaignId,
+      viewId: a.viewId,
+      decision: { seq: 1, base: a.sceneId },
+    },
+    { relayOnly: true },
+  );
   await relayUntil(
     ctx,
     'continuation binds',
