@@ -3,7 +3,7 @@
 // documented arguments and runs the SQL-only suite through the fixed table below; transport/recovery/joint are
 // unavailable here and fail closed before any effect. No module path is accepted from the CLI.
 import { Buffer } from 'node:buffer';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import * as nodeFs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -42,26 +42,87 @@ const TERMINAL = new Set([
 export const CLEANUP_DEADLINE_MS = 60_000;
 export const RPC_CAP_MS = 5_000;
 
-/** Owned remote Run inventory: one entry per physical start; unknown stays unresolved until exact verification. */
+/**
+ * Suite-owned remote Run inventory shared by relay, direct and proof-only starts: one entry per physical submission
+ * attempt (a repeated reservation for the same Workflow ID is a NEW entry; earlier evidence is never overwritten).
+ * The original start bytes are retained privately (detached copy) and are never journaled; the journal carries only
+ * the safe descriptor and the start digest. Ownership is established only here (and by exact verification against
+ * these original bytes), never by a caller-supplied descriptor or history.
+ */
 export function createInventory(journal) {
   const entries = [];
-  return {
+  const pending = new Set(); // actual start promises until real settlement
+  const inv = {
     entries,
-    /** Journal the exact intent BEFORE the actual start is sent. */
-    recordIntent(desc) {
-      const seq = journal.intent('start', desc);
-      const e = { seq, desc, outcome: null, runId: null };
+    pending,
+    /** True once an outcome could not be journaled after submission: in-memory ownership kept, no further work. */
+    latched: false,
+    /** Journal the exact intent BEFORE the actual start is sent. A journal failure throws and records nothing. */
+    recordIntent(desc, { startBytes = null } = {}) {
+      const bytes = startBytes === null ? null : Buffer.from(startBytes);
+      const safe = Object.freeze({
+        ...desc,
+        ...(bytes === null
+          ? {}
+          : { startSha: createHash('sha256').update(bytes).digest('hex') }),
+      });
+      const seq = journal.intent('start', safe);
+      const e = {
+        seq,
+        desc: safe,
+        startBytes: bytes,
+        outcome: null,
+        runId: null,
+      };
       entries.push(e);
       return e;
     },
+    /** In-memory ownership first (an accepted Run ID is never lost), then the journal; a journal failure latches. */
     settle(e, outcome, runId = null) {
       if (!['accepted', 'duplicate', 'not-sent', 'unknown'].includes(outcome))
         throw new TypeError('outcome invalid');
       e.outcome = outcome;
-      e.runId = outcome === 'accepted' ? runId : null;
-      journal.outcome(e.seq, 'start', { outcome, runId: e.runId });
+      if (outcome === 'accepted') e.runId = runId;
+      try {
+        journal.outcome(e.seq, 'start', { outcome, runId: e.runId });
+      } catch {
+        inv.latched = true;
+      }
     },
+    /** A Run found by bounded discovery AND independently verified against this entry's original intent. */
+    adopt(e, runId) {
+      if (e.runId !== null || typeof runId !== 'string')
+        return e.runId === runId;
+      e.runId = runId;
+      try {
+        journal.outcome(
+          journal.intent('adopt', { workflowId: e.desc.workflowId, runId }),
+          'adopt',
+          {},
+        );
+      } catch {
+        inv.latched = true;
+      }
+      return true;
+    },
+    /** Track the actual start promise until it truly settles. */
+    track(promise) {
+      const t = promise.then(
+        () => undefined,
+        () => undefined,
+      );
+      pending.add(t);
+      void t.then(() => pending.delete(t));
+      return promise;
+    },
+    entriesFor: (workflowId) =>
+      entries.filter((e) => e.desc.workflowId === workflowId),
+    ownerOf: (workflowId, runId) =>
+      entries.find(
+        (e) => e.runId === runId && e.desc.workflowId === workflowId,
+      ) ?? null,
   };
+  return inv;
 }
 
 /** Real timers for the cleanup observation window; tests inject a deterministic pair. */
@@ -116,12 +177,28 @@ export async function trackedShutdown({
     ops.awaitGeneration?.(),
   );
 
+  const verifiedRuns = new Set(); // one physical Run is verified/terminated once; every attempt keeps its evidence
   for (const e of inventory.entries) {
     if (e.outcome === 'not-sent') continue;
+    if (e.runId === null && typeof ops.discover === 'function') {
+      // Unknown/duplicate: bounded discovery of the ORIGINAL journaled Workflow ID only; the candidate is then
+      // independently verified below. Not-found/unavailable/mismatch stays unresolved (never dismissed).
+      const found = await step(
+        'remote',
+        'discover',
+        () => ops.discover(e),
+        2 * RPC_CAP_MS,
+      );
+      if (found.state === 'ok' && typeof found.value?.runId === 'string')
+        inventory.adopt?.(e, found.value.runId);
+    }
     if (e.runId === null) {
-      mark('remote', 'no-known-run', e.seq); // unknown/duplicate: never dismissed
+      mark('remote', 'no-known-run', e.seq); // unknown/duplicate: not dismissed
       continue;
     }
+    const physical = `${e.desc.workflowId}/${e.runId}`;
+    if (verifiedRuns.has(physical)) continue;
+    verifiedRuns.add(physical);
     const w = e.desc.workflowId;
     const described = async () => {
       const r = await step(
@@ -263,12 +340,13 @@ export function readFirstEvent(history) {
 /**
  * Verify an exact Run against its ORIGINAL journaled intent (CONSTRUCTION 5.3): descriptor type/queue, first-event
  * chain (event 1 STARTED, first and original Run equal the candidate, no continued/retry successor) and raw start
- * bytes equal to the journaled bytes. A known accepted Run ID must also match. Pure; returns a boolean.
+ * bytes equal to the retained original bytes. A known accepted Run ID must also match. Pure; returns a boolean.
  */
 export function verifyAgainstIntent({ intent, workflowId, runId, first }) {
   if (!intent || intent.descriptor.workflowId !== workflowId) return false;
   if (intent.runId !== null && intent.runId !== runId) return false;
   if (first === null || first === undefined) return false;
+  if (!Buffer.isBuffer(intent.startBytes)) return false;
   const d = intent.descriptor;
   return (
     first.eventId === 1 &&
@@ -285,30 +363,63 @@ export function verifyAgainstIntent({ intent, workflowId, runId, first }) {
   );
 }
 
+const FIRST_EVENT_FILTER = 1; // HISTORY_EVENT_FILTER_TYPE_ALL_EVENT, first page of one event only
+
 /**
- * Real Temporal client adapter over an INJECTED @temporalio/client Client (opened only by the authorized runner).
- * Exact handles only: followRuns false, no latest-Run lookup, no namespace-wide operation. Nothing connects here.
- * Every start records its original intent (descriptor + raw start bytes) privately BEFORE the send; describe and
- * history only verify Runs against that intent (a foreign Run, or a Run of an unknown workflowId, is refused).
+ * Real Temporal client adapter over an INJECTED @temporalio/client Client (opened only by the authorized runner) and
+ * the SHARED trusted inventory. Exact handles only: followRuns false, no latest-Run ownership, no namespace-wide
+ * operation, no history pagination (one bounded first-event read). Ownership comes only from inventory entries
+ * (each recorded with its original intent and start bytes BEFORE the send) plus exact verification against them; a
+ * caller-supplied descriptor or bytes may be compared with the trusted entry but never creates ownership. Nothing
+ * connects here.
  */
 export function createTemporalClientAdapter({
   client,
+  inventory,
   namespace = null,
+  namespaceId = null,
   encode = encodeStartBytes,
 }) {
-  const intents = new Map(); // workflowId -> { descriptor, startBytes, runId }
+  if (inventory === undefined || inventory === null)
+    throw new TypeError('adapter: the shared inventory is required');
   const handle = (workflowId, runId) =>
     client.workflow.getHandle(workflowId, runId, { followRuns: false });
   async function firstEventOf(workflowId, runId) {
-    return readFirstEvent(await handle(workflowId, runId).fetchHistory());
+    if (typeof namespace !== 'string')
+      throw new Error('adapter: namespace not configured');
+    const res = await client.workflowService.getWorkflowExecutionHistory({
+      namespace,
+      execution: { workflowId, runId },
+      maximumPageSize: 1,
+      skipArchival: true,
+      waitNewEvent: false,
+      historyEventFilterType: FIRST_EVENT_FILTER,
+    });
+    if (res?.archived === true) return null;
+    return readFirstEvent(res?.history);
   }
+  const intentOf = (e) => ({
+    descriptor: e.desc,
+    runId: e.runId,
+    startBytes: e.startBytes,
+  });
+  const namespaceOk = (e) =>
+    namespaceId === null || e.desc.namespaceId === namespaceId;
   return Object.freeze({
     async start({ descriptor, args }) {
-      intents.set(descriptor.workflowId, {
-        descriptor: Object.freeze({ ...descriptor }),
-        startBytes: encode([...args]),
-        runId: null,
-      });
+      // The trusted intent was recorded by the inventory owner before this call; refuse anything it does not match.
+      const bytes = encode([...args]);
+      const pendingEntry = inventory
+        .entriesFor(descriptor.workflowId)
+        .findLast((e) => e.outcome === null);
+      if (
+        pendingEntry === undefined ||
+        pendingEntry.desc.type !== descriptor.type ||
+        pendingEntry.desc.queue !== descriptor.queue ||
+        !Buffer.isBuffer(pendingEntry.startBytes) ||
+        Buffer.compare(pendingEntry.startBytes, bytes) !== 0
+      )
+        throw new Error('adapter: start does not match a recorded intent');
       try {
         const h = await client.workflow.start(descriptor.type, {
           workflowId: descriptor.workflowId,
@@ -319,7 +430,6 @@ export function createTemporalClientAdapter({
           workflowExecutionTimeout: '600s',
           retry: { maximumAttempts: 1 },
         });
-        intents.get(descriptor.workflowId).runId = h.firstExecutionRunId;
         return { kind: 'accepted', runId: h.firstExecutionRunId };
       } catch (error) {
         if (error?.name === 'WorkflowExecutionAlreadyStartedError')
@@ -328,41 +438,80 @@ export function createTemporalClientAdapter({
       }
     },
     async describe(workflowId, runId) {
-      const intent = intents.get(workflowId);
-      if (intent === undefined) return { verified: false, status: 'unknown' };
+      const e = inventory.ownerOf(workflowId, runId);
+      if (e === null) return { verified: false, status: 'unknown' };
       const d = await handle(workflowId, runId).describe();
       const first = await firstEventOf(workflowId, runId);
       const verified =
+        namespaceOk(e) &&
         d?.workflowId === workflowId &&
         d?.runId === runId &&
-        d?.type === intent.descriptor.type &&
-        verifyAgainstIntent({ intent, workflowId, runId, first });
+        d?.type === e.desc.type &&
+        verifyAgainstIntent({ intent: intentOf(e), workflowId, runId, first });
       return {
         verified,
         status: STATUS[d?.status?.name] ?? 'unknown',
       };
     },
-    /** Owned exact Run's first event and raw start bytes; refuses a Run that does not verify against its intent. */
-    async history(workflowId, runId, supplied = null) {
-      // Own start: stored intent. Relay start (made by the actual transport): the caller supplies the ORIGINAL
-      // journaled descriptor + start bytes; verification is identical and grants no ownership.
-      let intent = intents.get(workflowId);
+    /**
+     * Bounded discovery for an unknown/duplicate submission: the ORIGINAL journaled Workflow ID inside the admitted
+     * namespace only. The candidate must match the entry's type, queue, namespace, first-event chain and original
+     * bytes; a continued-as-new, crossed, missing or unreadable candidate yields null (unresolved). Successor Runs
+     * are never followed. Finding a candidate does not terminate anything: shutdown still verifies it exactly.
+     */
+    async discover(entry) {
+      if (!inventory.entries.includes(entry) || !namespaceOk(entry))
+        return null;
+      if (entry.runId !== null) return { runId: entry.runId };
+      let d;
+      try {
+        d = await handle(entry.desc.workflowId, undefined).describe();
+      } catch {
+        return null; // not found or unavailable is never proof of absence
+      }
+      const runId = d?.runId;
       if (
-        intent === undefined &&
-        supplied?.descriptor?.workflowId === workflowId
+        typeof runId !== 'string' ||
+        d?.workflowId !== entry.desc.workflowId ||
+        d?.type !== entry.desc.type ||
+        STATUS[d?.status?.name] === 'continued-as-new'
       )
-        intent = {
-          descriptor: Object.freeze({ ...supplied.descriptor }),
-          startBytes: Buffer.from(supplied.startBytes),
-          runId: null,
-        };
-      if (intent === undefined) throw new Error('adapter: Run not owned');
+        return null;
+      const first = await firstEventOf(entry.desc.workflowId, runId);
+      return verifyAgainstIntent({
+        intent: intentOf(entry),
+        workflowId: entry.desc.workflowId,
+        runId,
+        first,
+      })
+        ? { runId }
+        : null;
+    },
+    /** Owned exact Run's first event and original start bytes; refuses a Run that does not verify against them. */
+    async history(workflowId, runId, supplied = null) {
+      const e = inventory.ownerOf(workflowId, runId);
+      if (e === null || !namespaceOk(e))
+        throw new Error('adapter: Run not owned');
+      if (
+        supplied !== null &&
+        (supplied?.descriptor?.workflowId !== workflowId ||
+          !Buffer.isBuffer(supplied?.startBytes) ||
+          Buffer.compare(
+            Buffer.from(supplied.startBytes),
+            e.startBytes ?? Buffer.alloc(0),
+          ) !== 0)
+      )
+        throw new Error(
+          'adapter: supplied evidence disagrees with the trusted inventory',
+        );
       const first = await firstEventOf(workflowId, runId);
-      if (!verifyAgainstIntent({ intent, workflowId, runId, first }))
+      if (
+        !verifyAgainstIntent({ intent: intentOf(e), workflowId, runId, first })
+      )
         throw new Error('adapter: Run does not match its original intent');
       return Object.freeze({
         first,
-        startBytes: Buffer.from(intent.startBytes),
+        startBytes: Buffer.from(e.startBytes),
       });
     },
     /** Known DescribeNamespace control RPC through the same counted channel. */

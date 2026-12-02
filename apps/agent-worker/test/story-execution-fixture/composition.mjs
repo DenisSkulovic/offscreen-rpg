@@ -15,9 +15,14 @@ import {
 import { admit as admitFixture } from './admission.mjs';
 import { createFixtureAuthority } from './authority.mjs';
 import {
+  createInvocationScope,
+  wrapOwnerWithStartBoundary,
+} from './start-boundary.mjs';
+import {
   CLEANUP_DEADLINE_MS,
   REAL_TIMERS,
   createInventory,
+  encodeStartBytes,
   trackedShutdown,
 } from '../story-execution-qualification.mjs';
 
@@ -319,17 +324,38 @@ export async function composeFixture({
 
   let transport = null;
   let registration = null;
+  // ONE suite-owned inventory and no-new-work gate shared by relay, direct and proof-only starts.
+  const inventory = createInventory(journal);
+  const gate = { latched: false };
   if (native) {
     const { act, tr, Context } = nativeParts;
-    const actual = tr.createNativeTransport(namespaceAdmission.owner, {
-      name: namespaceAdmission.name,
-      id: namespaceAdmission.id,
-    });
+    const scope = createInvocationScope();
+    const currentScenario = () =>
+      typeof controller.currentScenarioId === 'function'
+        ? controller.currentScenarioId()
+        : scenarioId;
+    // The production transport is unchanged; only the injected connection owner's start boundary is intercepted.
+    const actual = tr.createNativeTransport(
+      wrapOwnerWithStartBoundary({
+        owner: namespaceAdmission.owner,
+        inventory,
+        scope,
+        isOpen: () => !gate.latched,
+        recheck: runDeps?.recheck ?? (() => {}),
+        scenarioId: currentScenario,
+        namespace: { id: namespaceAdmission.id, name: namespaceAdmission.name },
+      }),
+      {
+        name: namespaceAdmission.name,
+        id: namespaceAdmission.id,
+      },
+    );
     transport = Object.freeze({
       discover: (s, b) => actual.discover(s, b),
       verify: (s, b) => actual.verify(s, b),
       submit: async (s, b) => {
-        const observation = await actual.submit(s, b);
+        // The accepted Run ID is retained by the start boundary before this suppression point.
+        const observation = await scope.run(s, () => actual.submit(s, b));
         return controller.afterAcceptedStart(s, observation);
       },
       observeBound: (s, b) =>
@@ -395,6 +421,7 @@ export async function composeFixture({
     registration,
     controller,
     inspect,
+    inventory,
     close: async () => {
       controller.abort();
       await controller.drain();
@@ -411,6 +438,8 @@ export async function composeFixture({
           registration,
           bundleSha: bundleReceipt.bundleSha256,
           host: namespaceAdmission.host,
+          inventory,
+          gate,
         })
       : {}),
   };
@@ -455,6 +484,8 @@ export function createRunCustody({
   registration,
   bundleSha,
   host,
+  inventory = createInventory(journal),
+  gate = { latched: false },
   normalBundle,
   hostApi,
   verifyProof,
@@ -466,12 +497,11 @@ export function createRunCustody({
   pause = null,
   canTerminate = false,
 }) {
-  const inventory = createInventory(journal);
   const borrowers = new Set(); // pending RPC / start borrowers
   const acquisitions = new Set(); // pending asynchronous generation acquisitions
   const stopping = new WeakMap(); // generation -> its single stop promise (exactly-once)
   let generation = null; // { profile, stop }
-  let latched = false;
+  const isLatched = () => gate.latched || inventory.latched;
   let busy = null; // serialises generation transitions
 
   const track = (set, p) => {
@@ -485,7 +515,7 @@ export function createRunCustody({
   };
   const borrow = (p) => track(borrowers, p);
   const guard = () => {
-    if (latched) throw new Error('custody: no new work (latched)');
+    if (isLatched()) throw new Error('custody: no new work (latched)');
   };
   const transition = async (fn) => {
     if (busy !== null)
@@ -520,7 +550,7 @@ export function createRunCustody({
   async function acquire(profile, make) {
     const g = await track(acquisitions, make());
     generation = { profile, stop: () => g.stop() };
-    if (latched) {
+    if (isLatched()) {
       void stopOwned().catch(() => {});
       throw new Error('custody: no new work (latched)');
     }
@@ -573,9 +603,14 @@ export function createRunCustody({
     await startNormalGeneration();
   }
 
-  async function startRun(kind, descriptor, args) {
+  async function startRun(kind, descriptor, args, startBytes) {
     guard();
-    const entry = inventory.recordIntent({ scenarioId, kind, ...descriptor }); // before send
+    recheck(); // admission immediately before the start
+    // Durable intent BEFORE the send; a journal failure throws here and nothing is sent.
+    const entry = inventory.recordIntent(
+      { scenarioId, kind, ...descriptor },
+      { startBytes },
+    );
     let result;
     try {
       result = await borrow(client.start({ kind, descriptor, args }));
@@ -615,6 +650,7 @@ export function createRunCustody({
       // snapshot.start is ExactBytes {bytes, sha256}; the transport sends the
       // decoded start tuple as the sole json/plain argument.
       [...decodeStartTuple(snapshot.start)],
+      snapshot.start.bytes,
     );
   }
 
@@ -650,6 +686,7 @@ export function createRunCustody({
         reservationId: null,
       },
       args,
+      encodeStartBytes([...args]),
     );
   }
 
@@ -678,6 +715,11 @@ export function createRunCustody({
     if (!['cancel', 'terminate'].includes(kind))
       throw new TypeError('kind invalid');
     if (!owned(workflowId, runId)) throw new Error('custody: Run not owned');
+    // Inventory membership alone is not authority: recheck admission and independently verify the exact Run.
+    recheck();
+    const seen = await borrow(client.describe(workflowId, runId, 5000));
+    if (seen?.verified !== true || seen.status !== 'running')
+      throw new Error('custody: Run not verified as running');
     const seq = journal.intent('interrupt', { workflowId, runId, kind });
     await borrow(
       kind === 'cancel'
@@ -689,7 +731,7 @@ export function createRunCustody({
   }
 
   async function shutdown() {
-    latched = true;
+    gate.latched = true;
     const result = await trackedShutdown({
       inventory,
       journal,
@@ -700,8 +742,13 @@ export function createRunCustody({
       ops: {
         latchNoNewWork: async () => {},
         awaitBorrowers: async () => {
-          while (borrowers.size > 0) await Promise.all([...borrowers]);
+          while (borrowers.size > 0 || inventory.pending.size > 0)
+            await Promise.all([...borrowers, ...inventory.pending]);
         },
+        discover:
+          typeof client.discover === 'function'
+            ? (entry) => borrow(client.discover(entry))
+            : undefined,
         awaitGeneration: async () => {
           while (acquisitions.size > 0) await Promise.all([...acquisitions]);
         },
