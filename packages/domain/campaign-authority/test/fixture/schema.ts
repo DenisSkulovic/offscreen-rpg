@@ -483,7 +483,7 @@ export const fxEvent = fixtureSchema.table(
     primaryKey({ name: 'fx_event_pk', columns: [t.operationId, t.eventId] }),
     unique('fx_event_ordinal_uq').on(t.operationId, t.eventOrdinal),
     unique('fx_event_sha_uq').on(t.operationId, t.eventId, t.eventSha),
-    foreignKey({ name: 'fx_event_custody_fk', columns: [t.operationId], foreignColumns: [fxCustody.operationId] })
+    foreignKey({ name: 'fx_event_operation_fk', columns: [t.operationId], foreignColumns: [opId] })
       .onDelete('restrict')
       .onUpdate('restrict'),
     check('fx_event_uuid_ck', sql`${v4(t.operationId)} AND ${v4(t.eventId)}`),
@@ -494,7 +494,7 @@ export const fxEvent = fixtureSchema.table(
   ],
 );
 
-// Added after both tables exist (cyclic with fx_event_custody_fk); in ddl.sql as ALTER TABLE.
+// Added after both tables exist (fx_event references the operation row, not fx_custody: preadmission events precede custody); in ddl.sql as ALTER TABLE.
 export const fxCustodyTerminalFk = foreignKey({
   name: 'fx_custody_terminal_event_fk',
   columns: [fxCustody.operationId, fxCustody.terminalEventId, fxCustody.terminalEventSha],
