@@ -2,7 +2,7 @@
 
 **Selected contract:** owner-ratified 2026-11-30, exact candidate `54718c9bf7fd12dec1b4ce768d927915d4f03d19`; [independent DEFENDED pass 02](https://github.com/DenisSkulovic/offscreen-rpg/blob/0c11d82004f1a59d70ec698c934e86c49513ebda/work/designs/open/inference-foundation/committee/pass-02.md). Source construction and native/funded qualification NOT RUN. Not a grant, deployment, implementation commission or proof of implementation.
 
-`@offscreen/inference` is selected for Node-only activation in this grouped leaf. The package manifest, TypeScript build and guarded inference source are present under `packages/ai/inference/`. Owns guarded inference orchestration, internal route and provider adapter, immutable wire and normalized metering. Excludes agent iteration, commercial policy and ledger authority. `ai/model-routing` and `ai/ai-providers` stay placeholders until a real second route justifies a split.
+`@offscreen/inference` is selected for Node-only activation in this grouped leaf. The package manifest, TypeScript build and guarded inference source are present under `packages/ai/inference/`. Owns guarded inference orchestration, internal model routing, provider communication and adapters, immutable wire and normalized metering. Routing and provider adapters are **internal** responsibilities of this package (`src/routing/`, `src/providers/`), not separate workspaces. Excludes agent iteration, commercial policy and ledger authority.
 
 **Source layout**
 
