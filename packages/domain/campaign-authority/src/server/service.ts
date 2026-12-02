@@ -23,7 +23,15 @@ import { closeUndispatched, dispatchEffect, observeDispatch, reserveEffect, sett
 import type { DispatchDeps } from './dispatch.js';
 import { admitOpeningRecovery, observeRecoveryPreparation, prepareRecoveryPublication, reserveRecovery, retireRecovery } from './recovery.js';
 import type { RecoveryDeps } from './recovery.js';
-import type { Actor, ComponentPorts, Deadline, Origin, OwnerId } from './ports.js';
+import type { Actor, ActionContext, ComponentPorts, Deadline, Origin, OwnerId } from './ports.js';
+import { CampaignAuthorityFailure } from './errors.js';
+import { OrderedLockPlan, lockCampaign, lockOperation } from './locks.js';
+import { withWrite } from './transactions.js';
+import type { WriteSession } from './transactions.js';
+import { bind, mark, recordLateBind, reserveStart } from './transitions.js';
+import type { BindResult, LateBindResult, MarkResult, StartResult, TransitionDeps } from './transitions.js';
+import type { Scope } from './tuples.js';
+import type { Transaction } from '@offscreen/db';
 
 /** Every seam injected into the player closure (db + trusted ports + optional id/clock sources + stage persistence). */
 export type ServiceDeps = {
@@ -43,7 +51,36 @@ export type DriverDeps = {
   readonly publication: PublicationDeps;
   readonly dispatch: DispatchDeps;
   readonly recovery: RecoveryDeps;
+  readonly transitions: TransitionsDeps;
 };
+
+/** Driver-side transition seam (reserveStart/bind/recordLateBind/mark): trusted-composition bindings only. */
+export type TransitionsDeps = TransitionDeps & {
+  readonly db: Pick<Database, 'transaction'>;
+  /** Owner permission lock (first tier); the campaign and operation locks are taken by the kernel lock plan. */
+  readonly lockPermission: (tx: Transaction, scope: Scope) => Promise<unknown>;
+  readonly withWrite?: <T>(db: Pick<Database, 'transaction'>, name: string, deadline: Deadline, fn: (s: WriteSession) => Promise<T>) => Promise<T>;
+};
+type TransitionBase = { readonly origin: unknown; readonly binding: ActionContext['binding']; readonly scope: Scope; readonly deadline: Deadline };
+type Rolled = { readonly status: 'rolled-back'; readonly failure: CampaignAuthorityFailure['code'] | 'database' };
+type Managed<T> = T | Rolled | { readonly status: 'refused'; readonly reason: 'scope' };
+
+async function managed<T>(t: TransitionsDeps, name: string, action: 'reserveStart' | 'bind' | 'recordLateBind' | 'mark', input: TransitionBase, run: (tx: Transaction, ctx: ReturnType<WriteSession['mint']>) => Promise<T>): Promise<Managed<T>> {
+  try {
+    return await (t.withWrite ?? withWrite)(t.db, `campaign-authority.${name}`, input.deadline, async (session) => {
+      const ctx = session.mint(input.binding, action, input.scope, null);
+      const plan = new OrderedLockPlan('associated');
+      await plan.acquire('permission', () => t.lockPermission(session.tx, input.scope));
+      const campaign = await lockCampaign(plan, session.tx, input.scope[1]);
+      if (campaign === null || campaign.ownerId !== input.scope[0]) return { status: 'refused' as const, reason: 'scope' as const };
+      const op = await lockOperation(plan, session.tx, input.scope[2]);
+      if (op.status !== 'locked' || op.operation === null || op.operation.ownerId !== input.scope[0] || op.operation.campaignId !== input.scope[1]) return { status: 'refused' as const, reason: 'scope' as const };
+      return run(session.tx, ctx);
+    });
+  } catch (error) {
+    return { status: 'rolled-back', failure: error instanceof CampaignAuthorityFailure ? error.code : 'database' };
+  }
+}
 
 type Command = unknown;
 type Request = unknown;
@@ -99,6 +136,10 @@ export type DriverService = Readonly<{
   prepareRecoveryPublication: (capability: unknown, deadline: Deadline) => ReturnType<typeof prepareRecoveryPublication>;
   observeRecoveryPreparation: (capability: unknown, deadline: Deadline) => ReturnType<typeof observeRecoveryPreparation>;
   admitOpeningRecovery: (capability: unknown, deadline: Deadline) => ReturnType<typeof admitOpeningRecovery>;
+  reserveStart: (input: TransitionBase & Omit<Parameters<typeof reserveStart>[2], 'ctx'>) => Promise<Managed<StartResult>>;
+  bind: (input: TransitionBase & Omit<Parameters<typeof bind>[2], 'ctx'>) => Promise<Managed<BindResult>>;
+  recordLateBind: (input: TransitionBase & Omit<Parameters<typeof recordLateBind>[2], 'ctx'>) => Promise<Managed<LateBindResult>>;
+  mark: (input: TransitionBase & Omit<Parameters<typeof mark>[2], 'ctx'>) => Promise<Managed<MarkResult>>;
   retireRecovery: (parentObserver: unknown, subject: Third<typeof retireRecovery>, deadline: Deadline) => ReturnType<typeof retireRecovery>;
 }>;
 
@@ -130,5 +171,9 @@ export function createDriverService(deps: DriverDeps): DriverService {
         deadline,
       ),
     retireRecovery: (parentObserver, subject, deadline) => retireRecovery(d.recovery, parentObserver, subject, deadline),
+    reserveStart: (input) => managed(d.transitions, 'reserveStart', 'reserveStart', input, (tx, ctx) => reserveStart(d.transitions, tx, { ...input, ctx })),
+    bind: (input) => managed(d.transitions, 'bind', 'bind', input, (tx, ctx) => bind(d.transitions, tx, { ...input, ctx })),
+    recordLateBind: (input) => managed(d.transitions, 'recordLateBind', 'recordLateBind', input, (tx, ctx) => recordLateBind(d.transitions, tx, { ...input, ctx })),
+    mark: (input) => managed(d.transitions, 'mark', 'mark', input, (tx, ctx) => mark(d.transitions, tx, { ...input, ctx })),
   });
 }
