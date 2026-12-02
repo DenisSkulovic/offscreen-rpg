@@ -6,7 +6,7 @@
    path is a NATIVE-GATE-ONLY obligation and is NOT RUN here: ChildHandle is an injected interface, and offline
    tests use pure state/tuple witnesses that never certify actual reaping. Never imported by core. */
 import { randomUUID } from 'node:crypto';
-import type { UUID } from '@offscreen/story-interface/narrative-campaign';
+import type { UUID } from '@offscreen/campaign-contracts/narrative-campaign';
 import type { Actor, AuthorityAction, Origin, OriginRole, OwnerId, RegisteredOrigin } from '../../dist/server/ports.js';
 import type { Scope } from '../../dist/server/tuples.js';
 

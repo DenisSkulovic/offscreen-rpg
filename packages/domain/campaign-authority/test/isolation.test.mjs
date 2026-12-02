@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
-const interfaceDir = path.join(root, 'packages/domain/story-interface');
+const interfaceDir = path.join(root, 'packages/domain/campaign-contracts');
 const pureDir = path.join(interfaceDir, 'src/narrative-campaign');
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
 
@@ -31,23 +31,23 @@ test('portable source and compiled inventory is exactly the five pure files', ()
 });
 
 test('manifests expose only the explicit selected exports', () => {
-  const iface = readJson(path.join(interfaceDir, 'package.json'));
-  assert.deepEqual(iface.exports['./narrative-campaign'], {
+  const contracts = readJson(path.join(interfaceDir, 'package.json'));
+  assert.deepEqual(contracts.exports['./narrative-campaign'], {
     types: './dist/src/narrative-campaign/index.d.ts',
     default: './dist/src/narrative-campaign/index.js',
   });
   const own = readJson(path.join(root, 'packages/domain/campaign-authority/package.json'));
   assert.deepEqual(Object.keys(own.exports).sort(), ['./persistence', './server']);
-  for (const [name, manifest] of [['story-interface', iface], ['campaign-authority', own]]) {
+  for (const [name, manifest] of [['campaign-contracts', contracts], ['campaign-authority', own]]) {
     for (const key of Object.keys(manifest.exports)) {
       assert.notEqual(key, '.', `${name} root export`);
       assert.ok(!key.includes('*'), `${name} wildcard export ${key}`);
       assert.ok(!/contracts|fixture|native|custody|row/i.test(key), `${name} private export ${key}`);
     }
   }
-  assert.ok(!('./contracts' in iface.exports));
+  assert.ok(!('./contracts' in contracts.exports));
   assert.ok(!own.dependencies['@offscreen/web']);
-  assert.ok(!iface.dependencies['@offscreen/campaign-authority']);
+  assert.ok(!contracts.dependencies['@offscreen/campaign-authority']);
 });
 
 test('pure sources import only local relative .js files and no ambient host globals', () => {
@@ -81,10 +81,10 @@ test('pure sources import only local relative .js files and no ambient host glob
 });
 
 test('actual Node ESM named import of the public subpath exposes exactly the explicit barrel', async () => {
-  const ns = await import('@offscreen/story-interface/narrative-campaign');
+  const ns = await import('@offscreen/campaign-contracts/narrative-campaign');
   assert.deepEqual(Object.keys(ns).filter((k) => k !== 'default' && k !== '__esModule' && k !== 'module.exports').sort(), PURE_NAMES);
   const child = spawnSync(process.execPath, ['--input-type=module', '-e',
-    `import { ${PURE_NAMES.join(', ')} } from '@offscreen/story-interface/narrative-campaign';
+    `import { ${PURE_NAMES.join(', ')} } from '@offscreen/campaign-contracts/narrative-campaign';
      console.log(JSON.stringify([${PURE_NAMES.join(', ')}].map((v) => typeof v)));`],
   { cwd: path.join(root, 'packages/domain/campaign-authority'), encoding: 'utf8', timeout: 30000 });
   assert.equal(child.status, 0, child.stderr);
@@ -104,7 +104,7 @@ const PROBE_NAMES = ['parseOpening', 'parseDecision', 'requestCanonical', 'parse
 const PROBE_PROGRAM = `
 import { build } from 'vite';
 import { fileURLToPath } from 'node:url';
-const specifier = '@offscreen/story-interface/narrative-campaign';
+const specifier = '@offscreen/campaign-contracts/narrative-campaign';
 const resolved = fileURLToPath(import.meta.resolve(specifier));
 const cut = Math.max(resolved.lastIndexOf('/'), resolved.lastIndexOf('\\\\'));
 const directory = resolved.slice(0, cut + 1);
@@ -229,14 +229,14 @@ test('real repository graph is usable and no SQL-free closure reaches campaign-a
   assert.ok(report.packages.length > 0);
   const closure = report.errors.filter((e) => e.code === 'forbidden-sql-free-closure');
   assert.deepEqual(closure, []);
-  const own = report.declaredEdges.filter((e) => e.from === '@offscreen/campaign-authority' && e.to === '@offscreen/story-interface');
-  assert.ok(own.length > 0, 'declared campaign-authority -> story-interface edge');
+  const own = report.declaredEdges.filter((e) => e.from === '@offscreen/campaign-authority' && e.to === '@offscreen/campaign-contracts');
+  assert.ok(own.length > 0, 'declared campaign-authority -> campaign-contracts edge');
   const reverse = report.declaredEdges.filter((e) =>
-    e.to === '@offscreen/campaign-authority' && ['@offscreen/story-interface', '@offscreen/web'].includes(e.from));
+    e.to === '@offscreen/campaign-authority' && ['@offscreen/campaign-contracts', '@offscreen/web'].includes(e.from));
   assert.deepEqual(reverse, []);
 });
 
-for (const from of ['@offscreen/story-interface', '@offscreen/web']) {
+for (const from of ['@offscreen/campaign-contracts', '@offscreen/web']) {
   test(`synthetic ${from} -> campaign-authority manifest edge is rejected as an SQL-free closure`, () => {
     const dependsOn = { [from]: { '@offscreen/campaign-authority': 'workspace:*' } };
     const report = graph.buildModuleGraph({
@@ -244,8 +244,8 @@ for (const from of ['@offscreen/story-interface', '@offscreen/web']) {
       typescript: ts,
       packages: [
         packageRecord('apps/web', '@offscreen/web', { '.': './dist/index.js' }, dependsOn['@offscreen/web'] ?? {}),
-        packageRecord('packages/domain/story-interface', '@offscreen/story-interface',
-          { './narrative-campaign': './dist/src/narrative-campaign/index.js' }, dependsOn['@offscreen/story-interface'] ?? {}),
+        packageRecord('packages/domain/campaign-contracts', '@offscreen/campaign-contracts',
+          { './narrative-campaign': './dist/src/narrative-campaign/index.js' }, dependsOn['@offscreen/campaign-contracts'] ?? {}),
         packageRecord('packages/domain/campaign-authority', '@offscreen/campaign-authority',
           { './server': './dist/server/index.js' }, { '@offscreen/db': 'workspace:*', 'drizzle-orm': '0.45.2' }),
         packageRecord('packages/foundation/db', '@offscreen/db', { '.': './dist/index.js' }, { 'drizzle-orm': '0.45.2' }),
@@ -306,7 +306,7 @@ test('package manifest exports exactly ./server and ./persistence with dist-only
   }
   for (const field of ['main', 'module', 'types', 'bin', 'browser', 'imports']) assert.ok(!(field in own), `manifest ${field}`);
   assert.deepEqual(Object.keys(own.dependencies).sort(),
-    ['@offscreen/db', '@offscreen/identity-persistence', '@offscreen/outbox', '@offscreen/story-interface', 'drizzle-orm']);
+    ['@offscreen/campaign-contracts', '@offscreen/db', '@offscreen/identity-persistence', '@offscreen/outbox', 'drizzle-orm']);
   const tsconfig = readJson(path.join(ownDir, 'tsconfig.json'));
   assert.deepEqual(tsconfig.include, ['src/**/*.ts']);
   assert.ok(!existsSync(path.join(ownDir, 'dist/fixture')) && !existsSync(path.join(ownDir, 'dist/test')), 'fixture/test emitted');
@@ -316,7 +316,7 @@ test('package manifest exports exactly ./server and ./persistence with dist-only
 // Single predicate shared by the real source scan and the forged-edge scratch negatives below.
 const ALLOWED_BARE = {
   server: new Set(['node:async_hooks', 'node:crypto', 'node:util', 'drizzle-orm', 'drizzle-orm/pg-core', '@offscreen/db',
-    '@offscreen/outbox/enqueue', '@offscreen/identity-persistence/auth', '@offscreen/story-interface/narrative-campaign']),
+    '@offscreen/outbox/enqueue', '@offscreen/identity-persistence/auth', '@offscreen/campaign-contracts/narrative-campaign']),
   persistence: new Set(['drizzle-orm', 'drizzle-orm/pg-core', '@offscreen/identity-persistence/auth']),
 };
 const SERVER_TO_PERSISTENCE = new Set(['../persistence/index.js', '../persistence/columns.js']);
@@ -367,15 +367,16 @@ test('actual D04 production source edges are closed: only declared packages, the
   const inventory = walk(srcDir);
   assert.ok(inventory.every((f) => /^(server|persistence)\/[a-z-]+\.ts$/.test(f)), inventory.join());
   const used = new Set(inventory.flatMap((f) => importEdges(f, readFileSync(path.join(srcDir, f), 'utf8'))));
-  assert.ok(used.has('@offscreen/story-interface/narrative-campaign'), 'server uses the pure subpath');
-  assert.ok(![...used].some((s) => s === '@offscreen/story-interface' || /story-interface\/(?!narrative-campaign$)/.test(s)));
+  assert.ok(used.has('@offscreen/campaign-contracts/narrative-campaign'), 'server uses the pure subpath');
+  assert.ok(![...used].some((s) => s === '@offscreen/story-interface' || /^@offscreen\/story-interface\//.test(s)));
+  assert.ok(![...used].some((s) => s === '@offscreen/campaign-contracts' || /campaign-contracts\/(?!narrative-campaign$)/.test(s)));
   // Persistence never reaches the server; server reaches persistence only through index/columns.
   for (const f of inventory.filter((x) => x.startsWith('persistence/'))) {
     assert.ok(!importEdges(f, readFileSync(path.join(srcDir, f), 'utf8')).some((s) => s.includes('server')), f);
   }
   // The server's capture/digest uses the same pure named import, not a parallel encoder.
   const codec = readFileSync(path.join(srcDir, 'server/codec.ts'), 'utf8');
-  assert.match(codec, /from '@offscreen\/story-interface\/narrative-campaign'/);
+  assert.match(codec, /from '@offscreen\/campaign-contracts\/narrative-campaign'/);
   // The declared dependency set matches the actual workspace imports.
   const manifest = readJson(path.join(ownDir, 'package.json'));
   for (const spec of used) {
@@ -404,6 +405,8 @@ test('production edge predicate rejects forged edges in a scratch tree', () => {
       'D06 package': "import { d } from '@offscreen/story-persistence';",
       'story-interface root': "import { d } from '@offscreen/story-interface';",
       'story-interface other subpath': "import { d } from '@offscreen/story-interface/contracts';",
+      'campaign-contracts root': "import { d } from '@offscreen/campaign-contracts';",
+      'campaign-contracts other subpath': "import { d } from '@offscreen/campaign-contracts/stories';",
       'persistence internals': "import { d } from '../persistence/schema.js';",
       'unresolved relative': "import { d } from './missing.js';",
       'no .js suffix': "import { d } from './a';",

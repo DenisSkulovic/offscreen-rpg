@@ -3,8 +3,8 @@
    (campaign/mission ids, rootId, Binding) is NOT invented: it is accepted as an explicit, checked parameter or refused with
    the typed CampaignAuthorityFailure 'refused-shape'. Origins are process-local WeakMap identities (origin.ts), so they
    must be built INSIDE the process that owns the registry (the controlled child), never serialized. */
-import { isUuidV4, parseDecision, parseOpening, requestCanonical } from '@offscreen/story-interface/narrative-campaign';
-import type { DecisionV1, OpeningV1, UUID } from '@offscreen/story-interface/narrative-campaign';
+import { isUuidV4, parseDecision, parseOpening, requestCanonical } from '@offscreen/campaign-contracts/narrative-campaign';
+import type { DecisionV1, OpeningV1, UUID } from '@offscreen/campaign-contracts/narrative-campaign';
 import { fail } from '../../dist/server/errors.js';
 import type { Binding, Deadline, OwnerId } from '../../dist/server/ports.js';
 import type { Scope } from '../../dist/server/tuples.js';

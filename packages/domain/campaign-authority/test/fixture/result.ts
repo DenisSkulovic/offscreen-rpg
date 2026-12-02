@@ -5,7 +5,7 @@
    classification, event append and view bump belong to earlier Changes and are injected through ResultStoreBase.
    SQL is source-reviewed only (no database in this proof). */
 import { and, eq, sql } from 'drizzle-orm';
-import type { UUID } from '@offscreen/story-interface/narrative-campaign';
+import type { UUID } from '@offscreen/campaign-contracts/narrative-campaign';
 import { decodeExact } from '../../dist/server/codec.js';
 import type { Encoded, Exact } from '../../dist/server/codec.js';
 import { fail } from '../../dist/server/errors.js';

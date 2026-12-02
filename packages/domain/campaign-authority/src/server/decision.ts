@@ -8,8 +8,8 @@ import {
   projectReceipt,
   requestCanonical,
   requestTuple,
-} from '@offscreen/story-interface/narrative-campaign';
-import type { UUID } from '@offscreen/story-interface/narrative-campaign';
+} from '@offscreen/campaign-contracts/narrative-campaign';
+import type { UUID } from '@offscreen/campaign-contracts/narrative-campaign';
 import type { Transaction } from '@offscreen/db';
 import { BYTE_LIMITS } from '../persistence/columns.js';
 import { narrativeCampaign, narrativeOperation } from '../persistence/index.js';

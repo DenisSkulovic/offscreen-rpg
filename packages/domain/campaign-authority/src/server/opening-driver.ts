@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { enqueue } from '@offscreen/outbox/enqueue';
-import { projectReceipt } from '@offscreen/story-interface/narrative-campaign';
-import type { OperationReceiptV1, UUID } from '@offscreen/story-interface/narrative-campaign';
+import { projectReceipt } from '@offscreen/campaign-contracts/narrative-campaign';
+import type { OperationReceiptV1, UUID } from '@offscreen/campaign-contracts/narrative-campaign';
 import type { Database, Transaction } from '@offscreen/db';
 import { BYTE_LIMITS, CAMPAIGN_PROFILE } from '../persistence/columns.js';
 import { narrativeCampaign, narrativeOperation } from '../persistence/index.js';

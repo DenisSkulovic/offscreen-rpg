@@ -10,7 +10,7 @@ import type { IncomingMessage } from 'node:http';
 import {
   parseNarrativeTarget,
   type NarrativeRouteDescriptor,
-} from '@offscreen/story-interface/narrative-routes';
+} from '@offscreen/campaign-contracts/narrative-routes';
 import {
   WEB_V1_OWNER_HEADER,
   WEB_V1_PROTOCOL_HEADER,

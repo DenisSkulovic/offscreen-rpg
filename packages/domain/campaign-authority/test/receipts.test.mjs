@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { compareReceipt, parseReceipt, projectReceipt } from '@offscreen/story-interface/narrative-campaign';
+import { compareReceipt, parseReceipt, projectReceipt } from '@offscreen/campaign-contracts/narrative-campaign';
 
 const K = 'aaaaaaaa-1111-4111-8111-11111111111a';
 const C = '22222222-2222-4222-9222-222222222222';

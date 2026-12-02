@@ -19,7 +19,7 @@ import {
   writeNarrativeHostRefusal,
   writeNarrativeReply,
 } from '../dist/src/application/http/response.js';
-import { parseNarrativeTarget } from '@offscreen/story-interface/narrative-routes';
+import { parseNarrativeTarget } from '@offscreen/campaign-contracts/narrative-routes';
 
 const HEX = 'a'.repeat(64);
 const PTAG = `v1.player.${HEX}`;

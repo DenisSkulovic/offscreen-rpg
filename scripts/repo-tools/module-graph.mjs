@@ -81,6 +81,7 @@ const PERSISTENCE_LEAF_ALLOWED_RUNTIME = Object.freeze({
 /** Schema-only and pure packages that must not depend on Story Engine or Lab Support. */
 export const INTERFACE_LEAF_PACKAGES = new Set([
   '@offscreen/game',
+  '@offscreen/campaign-contracts',
   '@offscreen/story-interface',
   '@offscreen/admin-interface',
   '@offscreen/identity-interface',

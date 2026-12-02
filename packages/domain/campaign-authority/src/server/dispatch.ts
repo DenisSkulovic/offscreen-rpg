@@ -1,5 +1,5 @@
 import type { Database, Transaction } from '@offscreen/db';
-import type { UUID } from '@offscreen/story-interface/narrative-campaign';
+import type { UUID } from '@offscreen/campaign-contracts/narrative-campaign';
 import { decodeExact } from './codec.js';
 import type { Encoded, Exact } from './codec.js';
 import { CampaignAuthorityFailure } from './errors.js';

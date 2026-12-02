@@ -8,7 +8,7 @@
    taken first in the same transaction. */
 import { createHash, randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
-import type { UUID } from '@offscreen/story-interface/narrative-campaign';
+import type { UUID } from '@offscreen/campaign-contracts/narrative-campaign';
 import type { Transaction } from '@offscreen/db';
 import { fail } from '../../dist/server/errors.js';
 import { lookupOperationByClientKey } from '../../dist/server/rows.js';

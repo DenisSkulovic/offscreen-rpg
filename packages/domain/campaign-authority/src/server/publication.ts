@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Database, Transaction } from '@offscreen/db';
-import { parseOffer } from '@offscreen/story-interface/narrative-campaign';
-import type { UUID } from '@offscreen/story-interface/narrative-campaign';
+import { parseOffer } from '@offscreen/campaign-contracts/narrative-campaign';
+import type { UUID } from '@offscreen/campaign-contracts/narrative-campaign';
 import { decodeExact, encodeExact } from './codec.js';
 import type { Encoded, Exact } from './codec.js';
 import { CampaignAuthorityFailure } from './errors.js';

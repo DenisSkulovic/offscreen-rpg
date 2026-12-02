@@ -21,8 +21,8 @@ import type {
   HistoryV1,
   OpeningV1,
   OperationReceiptV1,
-} from '@offscreen/story-interface/narrative-campaign';
-import type { NarrativeDomainCode } from '@offscreen/story-interface/narrative-dto';
+} from '@offscreen/campaign-contracts/narrative-campaign';
+import type { NarrativeDomainCode } from '@offscreen/campaign-contracts/narrative-dto';
 import {
   decodeCompute,
   projectFixture,

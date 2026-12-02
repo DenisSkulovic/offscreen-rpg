@@ -1,5 +1,5 @@
-import { isInt31, isOwnerId, isScalarString, isSequence, isSha256, isUuidV4, utf8Length } from '@offscreen/story-interface/narrative-campaign';
-import type { Sha256, UUID } from '@offscreen/story-interface/narrative-campaign';
+import { isInt31, isOwnerId, isScalarString, isSequence, isSha256, isUuidV4, utf8Length } from '@offscreen/campaign-contracts/narrative-campaign';
+import type { Sha256, UUID } from '@offscreen/campaign-contracts/narrative-campaign';
 import type { Parser } from './codec.js';
 
 // Strict fixed tuples (PHYSICAL §4, FIXTURE §2, CUSTODY §4.2-4.4). Pure syntax: every tag exact, element

@@ -10,7 +10,7 @@
    SQL (loadSnapshot, planStage reads, insertStage) is source-reviewed only; selectStagePlan/buildStage are pure. */
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
-import type { UUID } from '@offscreen/story-interface/narrative-campaign';
+import type { UUID } from '@offscreen/campaign-contracts/narrative-campaign';
 import type { Transaction } from '@offscreen/db';
 import { CampaignAuthorityFailure, fail } from '../../dist/server/errors.js';
 import { lookupOperationById, lookupSceneInCampaign } from '../../dist/server/rows.js';

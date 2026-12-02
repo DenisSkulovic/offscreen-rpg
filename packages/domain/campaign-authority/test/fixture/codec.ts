@@ -2,8 +2,8 @@
    parsers and encodeExact/decodeExact (CONSTRUCTION 5): no copied D01/D02/D06 codec, no second tuple
    implementation. Only fixture-tagged records that tuples.ts does not own (revision, catalogue seed
    record, manifest, root members) get small strict parsers here. Never imported by core. */
-import { isOwnerId, isScalarString, isSha256, isUuidV4 } from '@offscreen/story-interface/narrative-campaign';
-import type { Sha256, UUID } from '@offscreen/story-interface/narrative-campaign';
+import { isOwnerId, isScalarString, isSha256, isUuidV4 } from '@offscreen/campaign-contracts/narrative-campaign';
+import type { Sha256, UUID } from '@offscreen/campaign-contracts/narrative-campaign';
 import { decodeExact, encodeExact } from '../../dist/server/codec.js';
 import type { Encoded, Exact, Parser } from '../../dist/server/codec.js';
 import { fail } from '../../dist/server/errors.js';

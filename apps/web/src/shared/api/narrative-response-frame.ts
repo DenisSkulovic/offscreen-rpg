@@ -2,7 +2,7 @@ import {
   decodeCompactNarrativeJson,
   type NarrativeFrameCap,
   type NarrativeFrameDecode,
-} from '@offscreen/story-interface/narrative-wire';
+} from '@offscreen/campaign-contracts/narrative-wire';
 
 export type NarrativeResponseCap = Extract<
   NarrativeFrameCap,

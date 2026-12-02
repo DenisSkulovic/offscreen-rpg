@@ -15,9 +15,9 @@ import {
   projectNarrativeDomainRefusal,
   projectNarrativeSuccess,
   type NarrativeDomainCode,
-} from '@offscreen/story-interface/narrative-dto';
-import type { CommandV1 } from '@offscreen/story-interface/narrative-campaign';
-import type { NarrativeRouteDescriptor } from '@offscreen/story-interface/narrative-routes';
+} from '@offscreen/campaign-contracts/narrative-dto';
+import type { CommandV1 } from '@offscreen/campaign-contracts/narrative-campaign';
+import type { NarrativeRouteDescriptor } from '@offscreen/campaign-contracts/narrative-routes';
 import type { RefusalCode } from './route-policy.js';
 
 export type FixtureReply =

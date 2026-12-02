@@ -6,8 +6,8 @@ import {
   projectReceipt,
   requestCanonical,
   requestTuple,
-} from '@offscreen/story-interface/narrative-campaign';
-import type { OperationReceiptV1, UUID } from '@offscreen/story-interface/narrative-campaign';
+} from '@offscreen/campaign-contracts/narrative-campaign';
+import type { OperationReceiptV1, UUID } from '@offscreen/campaign-contracts/narrative-campaign';
 import type { Database, Transaction } from '@offscreen/db';
 import { BYTE_LIMITS } from '../persistence/columns.js';
 import { narrativeOperation } from '../persistence/index.js';

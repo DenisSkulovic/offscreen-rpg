@@ -10,10 +10,10 @@
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Socket } from 'node:net';
-import { decodeCompactNarrativeJson } from '@offscreen/story-interface/narrative-wire';
-import { parseNarrativeCommand } from '@offscreen/story-interface/narrative-dto';
-import type { CommandV1 } from '@offscreen/story-interface/narrative-campaign';
-import type { NarrativeRouteDescriptor } from '@offscreen/story-interface/narrative-routes';
+import { decodeCompactNarrativeJson } from '@offscreen/campaign-contracts/narrative-wire';
+import { parseNarrativeCommand } from '@offscreen/campaign-contracts/narrative-dto';
+import type { CommandV1 } from '@offscreen/campaign-contracts/narrative-campaign';
+import type { NarrativeRouteDescriptor } from '@offscreen/campaign-contracts/narrative-routes';
 import type { Framing } from './route-policy.js';
 
 export type ReceiveResult =

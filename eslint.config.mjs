@@ -275,7 +275,10 @@ export default ts.config(
     },
   },
   {
-    files: ['packages/domain/story-interface/src/**/*.ts'],
+    files: [
+      'packages/domain/story-interface/src/**/*.ts',
+      'packages/domain/campaign-contracts/src/**/*.ts',
+    ],
     rules: {
       'no-restricted-imports': [
         'error',

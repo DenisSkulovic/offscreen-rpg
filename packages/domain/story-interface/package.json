@@ -14,22 +14,6 @@
     "./campaign-holds": {
       "types": "./dist/src/campaign-holds.d.ts",
       "default": "./dist/src/campaign-holds.js"
-    },
-    "./narrative-wire": {
-      "types": "./dist/src/narrative-wire.d.ts",
-      "default": "./dist/src/narrative-wire.js"
-    },
-    "./narrative-campaign": {
-      "types": "./dist/src/narrative-campaign/index.d.ts",
-      "default": "./dist/src/narrative-campaign/index.js"
-    },
-    "./narrative-routes": {
-      "types": "./dist/src/narrative-routes.d.ts",
-      "default": "./dist/src/narrative-routes.js"
-    },
-    "./narrative-dto": {
-      "types": "./dist/src/narrative-dto.d.ts",
-      "default": "./dist/src/narrative-dto.js"
     }
   },
   "scripts": {

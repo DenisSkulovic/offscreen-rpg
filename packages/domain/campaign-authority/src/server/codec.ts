@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { types } from 'node:util';
-import { isSha256 } from '@offscreen/story-interface/narrative-campaign';
-import type { Sha256 } from '@offscreen/story-interface/narrative-campaign';
+import { isSha256 } from '@offscreen/campaign-contracts/narrative-campaign';
+import type { Sha256 } from '@offscreen/campaign-contracts/narrative-campaign';
 import { fail } from './errors.js';
 
 export type Exact = { readonly canonical: string; readonly sha256: Sha256 };

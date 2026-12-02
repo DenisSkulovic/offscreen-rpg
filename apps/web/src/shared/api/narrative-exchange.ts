@@ -1,18 +1,18 @@
-import type { CommandV1 } from '@offscreen/story-interface/narrative-campaign';
+import type { CommandV1 } from '@offscreen/campaign-contracts/narrative-campaign';
 import {
   parseNarrativeCommand,
   parseNarrativeDomainRefusal,
   parseNarrativeSuccess,
   type NarrativeDomainRefusal,
   type NarrativeSuccess,
-} from '@offscreen/story-interface/narrative-dto';
+} from '@offscreen/campaign-contracts/narrative-dto';
 import {
   buildNarrativeTarget,
   parseNarrativeTarget,
   type NarrativeRoute,
   type NarrativeRouteDescriptor,
-} from '@offscreen/story-interface/narrative-routes';
-import { decodeCompactNarrativeJson } from '@offscreen/story-interface/narrative-wire';
+} from '@offscreen/campaign-contracts/narrative-routes';
+import { decodeCompactNarrativeJson } from '@offscreen/campaign-contracts/narrative-wire';
 import {
   beginNarrativeResponseFrame,
   type NarrativeResponseCap,

@@ -11,8 +11,8 @@
    end the attempt and call readOriginalPreparation (fresh primary observation) before deciding anything. */
 import { createHash } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
-import { isUuidV4 } from '@offscreen/story-interface/narrative-campaign';
-import type { Sha256, UUID } from '@offscreen/story-interface/narrative-campaign';
+import { isUuidV4 } from '@offscreen/campaign-contracts/narrative-campaign';
+import type { Sha256, UUID } from '@offscreen/campaign-contracts/narrative-campaign';
 import type { Transaction } from '@offscreen/db';
 import { checkRow, prospectiveRowBytes, ROW_CAP_BYTES } from '../../dist/server/bounds.js';
 import type { Row } from '../../dist/server/bounds.js';

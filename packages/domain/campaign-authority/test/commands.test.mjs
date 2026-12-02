@@ -6,7 +6,7 @@ import {
   parseRequestTuple,
   requestCanonical,
   requestTuple,
-} from '@offscreen/story-interface/narrative-campaign';
+} from '@offscreen/campaign-contracts/narrative-campaign';
 
 const K = 'aaaaaaaa-1111-4111-8111-11111111111a';
 const C = '22222222-2222-4222-9222-222222222222';

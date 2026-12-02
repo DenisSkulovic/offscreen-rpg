@@ -1027,6 +1027,36 @@ test('identity persistence leaf rejects workspace runtime dependencies', () => {
   assert.equal(report.result, 'fail');
 });
 
+test('SQL-free closure from campaign-contracts rejects forbidden SQL package dependency', () => {
+  const report = buildModuleGraph({
+    baselineSha: 'hor-dom-02',
+    typescript,
+    packages: [
+      packageRecord(
+        'packages/domain/campaign-contracts',
+        '@offscreen/campaign-contracts',
+        { './narrative-campaign': './dist/src/narrative-campaign/index.js' },
+        { '@offscreen/db': 'workspace:*' },
+      ),
+      packageRecord(
+        'packages/foundation/db',
+        DB_PACKAGE,
+        { '.': './dist/index.js' },
+        { 'drizzle-orm': '0.45.2' },
+      ),
+    ],
+    sources: [],
+  });
+  assert.ok(
+    report.errors.some(
+      (item) =>
+        item.code === 'forbidden-sql-free-closure' &&
+        item.message.includes('@offscreen/campaign-contracts'),
+    ),
+  );
+  assert.equal(report.result, 'fail');
+});
+
 test('SQL-free closure from web rejects transitive story-persistence type imports', () => {
   const report = buildModuleGraph({
     baselineSha: 'db10',

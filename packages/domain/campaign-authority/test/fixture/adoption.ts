@@ -8,7 +8,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import type { Transaction } from '@offscreen/db';
-import type { UUID } from '@offscreen/story-interface/narrative-campaign';
+import type { UUID } from '@offscreen/campaign-contracts/narrative-campaign';
 import { encodeExact } from '../../dist/server/codec.js';
 import type { Encoded } from '../../dist/server/codec.js';
 import { fail } from '../../dist/server/errors.js';

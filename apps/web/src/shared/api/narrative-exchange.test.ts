@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { parseReceipt } from '@offscreen/story-interface/narrative-campaign';
+import { parseReceipt } from '@offscreen/campaign-contracts/narrative-campaign';
 import {
   consumeNarrativeResponse,
   prepareNarrativeRequest,

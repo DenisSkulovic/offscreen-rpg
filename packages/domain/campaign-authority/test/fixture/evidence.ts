@@ -6,7 +6,7 @@
    SQL is injected-`tx` drizzle/`sql`; it is source-reviewed only (no database in this proof). */
 import { and, eq, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
-import type { Sha256, UUID } from '@offscreen/story-interface/narrative-campaign';
+import type { Sha256, UUID } from '@offscreen/campaign-contracts/narrative-campaign';
 import { checkRow, precheckHeadroom } from '../../dist/server/bounds.js';
 import { decodeExact, encodeExact } from '../../dist/server/codec.js';
 import type { Encoded, Exact } from '../../dist/server/codec.js';

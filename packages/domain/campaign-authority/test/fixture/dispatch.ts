@@ -5,7 +5,7 @@
    callback, I/O or post-transaction work. No capability, authorization, clock or version CAS here (T02 owns them).
    SQL is source-reviewed only (no database in this proof). */
 import { and, eq, sql } from 'drizzle-orm';
-import type { Sha256, UUID } from '@offscreen/story-interface/narrative-campaign';
+import type { Sha256, UUID } from '@offscreen/campaign-contracts/narrative-campaign';
 import { checkColumnOctets } from '../../dist/server/bounds.js';
 import { decodeExact } from '../../dist/server/codec.js';
 import type { Encoded, Exact } from '../../dist/server/codec.js';

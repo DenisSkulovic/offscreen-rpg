@@ -25,6 +25,7 @@ Physical layout is `packages/<family>/<leaf>/` for every maintained workspace ma
 | **domain** | admin | [domain/admin](domain/admin/) |
 | | admin-interface | [domain/admin-interface](domain/admin-interface/) |
 | | campaign-authority | [domain/campaign-authority](domain/campaign-authority/) |
+| | campaign-contracts | [domain/campaign-contracts](domain/campaign-contracts/) |
 | | content-packages | [domain/content-packages](domain/content-packages/) |
 | | game-authority-protocol | [domain/game-authority-protocol](domain/game-authority-protocol/) |
 | | library | [domain/library](domain/library/) |

@@ -9,7 +9,7 @@
  * No generic permission flag, no raw row writer, no tx minting, no lock/phase-edge export. Source-reviewed only.
  */
 import type { Database } from '@offscreen/db';
-import type { UUID } from '@offscreen/story-interface/narrative-campaign';
+import type { UUID } from '@offscreen/campaign-contracts/narrative-campaign';
 import { submitOpening } from './admission.js';
 import { submitDecision } from './decision.js';
 import { listCampaigns, readCurrent, readHistory, readOperation, readScene } from './reads.js';

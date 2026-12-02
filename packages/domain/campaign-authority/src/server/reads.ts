@@ -12,7 +12,7 @@ import {
   parseHistory,
   parseSceneMeta,
   projectReceipt,
-} from '@offscreen/story-interface/narrative-campaign';
+} from '@offscreen/campaign-contracts/narrative-campaign';
 import type {
   CollectionItemV1,
   CollectionV1,
@@ -23,7 +23,7 @@ import type {
   SceneMetaV1,
   SceneV1,
   UUID,
-} from '@offscreen/story-interface/narrative-campaign';
+} from '@offscreen/campaign-contracts/narrative-campaign';
 import type { Database, Transaction } from '@offscreen/db';
 import { BYTE_LIMITS } from '../persistence/columns.js';
 import { narrativeOperation, narrativeScene } from '../persistence/index.js';

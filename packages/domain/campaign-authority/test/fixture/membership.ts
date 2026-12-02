@@ -1,7 +1,7 @@
 /* TEST-ONLY fixture membership (D04-E1-07.T03; FIXTURE 2 H04, CUSTODY 4.2). Pure validators and plan
    derivation over injected, already-read rows. No SQL here; the caller supplies a FixtureReader. Selection is
    by exact IDs and digests only: there is never a latest/title/path fallback. */
-import type { Sha256, UUID } from '@offscreen/story-interface/narrative-campaign';
+import type { Sha256, UUID } from '@offscreen/campaign-contracts/narrative-campaign';
 import { fail } from '../../dist/server/errors.js';
 import type { Base, Scope } from '../../dist/server/tuples.js';
 import { MAP_PATH, POINTER_TAG, SEED, buildPlan, decodeCatalogue, decodeExact, encodeExact, parseRevision, parseRootMembers, parseRootTuple, pointerPayload } from './codec.js';

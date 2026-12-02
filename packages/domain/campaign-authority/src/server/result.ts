@@ -1,6 +1,6 @@
 import type { Database, Transaction } from '@offscreen/db';
-import { parseCandidate } from '@offscreen/story-interface/narrative-campaign';
-import type { UUID } from '@offscreen/story-interface/narrative-campaign';
+import { parseCandidate } from '@offscreen/campaign-contracts/narrative-campaign';
+import type { UUID } from '@offscreen/campaign-contracts/narrative-campaign';
 import { precheckHeadroom, checkColumnOctets, checkProspectiveRow } from './bounds.js';
 import type { Row } from './bounds.js';
 import { captureDecoded, decodeExact, encodeExact } from './codec.js';

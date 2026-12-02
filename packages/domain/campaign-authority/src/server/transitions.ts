@@ -1,5 +1,5 @@
 import type { Transaction } from '@offscreen/db';
-import type { Sha256, UUID } from '@offscreen/story-interface/narrative-campaign';
+import type { Sha256, UUID } from '@offscreen/campaign-contracts/narrative-campaign';
 import { precheckHeadroom } from './bounds.js';
 import type { SlotStatus } from './bounds.js';
 import { decodeExact, encodeExact } from './codec.js';

@@ -6,7 +6,7 @@
    fixture codec and compared with the stored bytes; any mismatch yields a typed `unavailable` (no raw SQL/row text).
    SQL is source-reviewed only (no database in this proof). */
 import { and, eq } from 'drizzle-orm';
-import type { Sha256, UUID } from '@offscreen/story-interface/narrative-campaign';
+import type { Sha256, UUID } from '@offscreen/campaign-contracts/narrative-campaign';
 import { CampaignAuthorityFailure } from '../../dist/server/errors.js';
 import { parseAdoption } from '../../dist/server/tuples.js';
 import type { D, F } from '../../dist/server/tuples.js';

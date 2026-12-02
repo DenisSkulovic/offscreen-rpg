@@ -8,9 +8,9 @@ import {
   isSha256,
   isUuidV4,
   parseRequestTuple,
-} from '@offscreen/story-interface/narrative-campaign';
-import type { Sha256, UUID } from '@offscreen/story-interface/narrative-campaign';
-import { parseOffer } from '@offscreen/story-interface/narrative-campaign';
+} from '@offscreen/campaign-contracts/narrative-campaign';
+import type { Sha256, UUID } from '@offscreen/campaign-contracts/narrative-campaign';
+import { parseOffer } from '@offscreen/campaign-contracts/narrative-campaign';
 import {
   BYTE_LIMITS,
   CAMPAIGN_PROFILE,

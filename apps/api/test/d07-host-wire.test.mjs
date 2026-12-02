@@ -13,8 +13,8 @@ import {
   productionLaneClock,
 } from '../dist/src/application/http/receive.js';
 import { writeNarrativeReply } from '../dist/src/application/http/response.js';
-import { parseReceipt } from '@offscreen/story-interface/narrative-campaign';
-import { parseNarrativeTarget } from '@offscreen/story-interface/narrative-routes';
+import { parseReceipt } from '@offscreen/campaign-contracts/narrative-campaign';
+import { parseNarrativeTarget } from '@offscreen/campaign-contracts/narrative-routes';
 
 const HEX = 'a'.repeat(64);
 const PTAG = `v1.player.${HEX}`;

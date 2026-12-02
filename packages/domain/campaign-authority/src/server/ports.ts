@@ -1,4 +1,4 @@
-import type { Sha256, UUID } from '@offscreen/story-interface/narrative-campaign';
+import type { Sha256, UUID } from '@offscreen/campaign-contracts/narrative-campaign';
 import type { Transaction } from '@offscreen/db';
 import type { Encoded, Exact } from './codec.js';
 import type {

@@ -6,7 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
-import type { UUID } from '@offscreen/story-interface/narrative-campaign';
+import type { UUID } from '@offscreen/campaign-contracts/narrative-campaign';
 import { fail } from '../../dist/server/errors.js';
 import { assertAllowed, buildCatalogue, buildManifest, catalogueIdsOf, decodeCatalogue, selectProfile, verifyManifest } from './codec.js';
 import type { CatalogueBuild, CatalogueIds, Exact, F, GEntry, KeyEntry, Member, OwnerEntry } from './codec.js';
