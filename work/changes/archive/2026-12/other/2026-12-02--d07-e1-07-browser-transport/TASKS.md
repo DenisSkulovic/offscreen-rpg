@@ -13,3 +13,5 @@ Serial T01 then T02, one bounded worker or coordinator directly. Review only exa
 - Write only `apps/web/src/shared/api/narrative-browser.ts` and `apps/web/src/shared/api/narrative-browser.test.ts` (new).
 - Read T01 exported functions, `web-owner.ts`, `web-transport.ts::endD08Owner`, D08 browser/test and SOURCE-MAP T02. Implement exact finite state/clock algorithm and two promises; use the actual global fetch and 03 reader. No generic transport or hidden global command permit. H01 caller owns exact token, same-document retry exclusion, original body and store. Profile gating stays future owner.
 - Use Node Vitest environment, existing owner fixture, real native streams and explicit deferred barriers. Mock only global fetch, monotonic/time controls where necessary; assert actual fetch and underlying cancellation counts and deferred completion, not just wrapper state. Run combined assigned tests/typecheck/graph in PROOF. Return actual focused evidence. Archive/join/normal push and remote read-back before retirement, no main merge.
+
+**Status:** DONE (source `12ebcd49c`): T01 and T02 complete.
