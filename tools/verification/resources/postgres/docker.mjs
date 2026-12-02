@@ -101,23 +101,102 @@ export function buildPostgresDockerCreateArgs(plan, envFilePath) {
   return args;
 }
 
+const POSTGRES_PORT_KEY = '5432/tcp';
+const LOOPBACK_HOST = '127.0.0.1';
+
+/** @param {unknown} hostIp */
+function hostIpRefusal(hostIp) {
+  return String(hostIp ?? '').includes(':')
+    ? { ok: false, reason: 'port-ipv6-rejected' }
+    : { ok: false, reason: 'port-not-loopback' };
+}
+
 /**
+ * The REQUESTED publication (`HostConfig.PortBindings`), valid in every container state: exactly one PostgreSQL mapping on literal
+ * 127.0.0.1 with a dynamic host-port request, no other published port, no automatic all-port publishing, no host network. An unstarted
+ * container has no allocated host port, so none is required here.
+ * @param {object} info docker inspect element
+ */
+export function assertRequestedLoopbackPortBinding(info) {
+  const hostConfig = info?.HostConfig ?? {};
+  if (hostConfig.NetworkMode === 'host') {
+    return { ok: false, reason: 'host-network-refused' };
+  }
+  if (hostConfig.PublishAllPorts === true) {
+    return { ok: false, reason: 'port-publish-all' };
+  }
+  const requested = hostConfig.PortBindings;
+  if (
+    requested === null ||
+    typeof requested !== 'object' ||
+    Array.isArray(requested) ||
+    !Object.hasOwn(requested, POSTGRES_PORT_KEY)
+  ) {
+    return { ok: false, reason: 'port-binding-invalid' };
+  }
+  if (Object.keys(requested).length !== 1) {
+    return { ok: false, reason: 'port-extra-published' };
+  }
+  const bindings = requested[POSTGRES_PORT_KEY];
+  if (!Array.isArray(bindings) || bindings.length !== 1) {
+    return { ok: false, reason: 'port-binding-invalid' };
+  }
+  const binding = bindings[0];
+  if (binding === null || typeof binding !== 'object') {
+    return { ok: false, reason: 'port-binding-invalid' };
+  }
+  if (binding.HostIp !== LOOPBACK_HOST) return hostIpRefusal(binding.HostIp);
+  const requestedPort = binding.HostPort ?? '';
+  if (requestedPort !== '' && requestedPort !== '0') {
+    return { ok: false, reason: 'port-not-dynamic' };
+  }
+  return { ok: true, host: LOOPBACK_HOST };
+}
+
+/**
+ * The ALLOCATED binding (`NetworkSettings.Ports`), meaningful only for a running container: exactly one `5432/tcp` loopback
+ * binding with a strictly decoded decimal port in 1-65535 and no other published port.
+ * @param {object} info docker inspect element
+ */
+export function assertAllocatedLoopbackPortBinding(info) {
+  const ports = info?.NetworkSettings?.Ports;
+  if (ports === null || typeof ports !== 'object' || Array.isArray(ports)) {
+    return { ok: false, reason: 'port-binding-invalid' };
+  }
+  for (const [key, list] of Object.entries(ports)) {
+    if (key !== POSTGRES_PORT_KEY && Array.isArray(list) && list.length > 0) {
+      return { ok: false, reason: 'port-extra-published' };
+    }
+  }
+  const allocated = ports[POSTGRES_PORT_KEY];
+  if (!Array.isArray(allocated) || allocated.length !== 1) {
+    return { ok: false, reason: 'port-binding-invalid' };
+  }
+  const binding = allocated[0];
+  if (binding === null || typeof binding !== 'object') {
+    return { ok: false, reason: 'port-binding-invalid' };
+  }
+  if (binding.HostIp !== LOOPBACK_HOST) return hostIpRefusal(binding.HostIp);
+  const text = binding.HostPort;
+  if (typeof text !== 'string' || !/^[1-9][0-9]{0,4}$/.test(text)) {
+    return { ok: false, reason: 'port-unavailable' };
+  }
+  const hostPort = Number(text);
+  if (hostPort > 65_535) return { ok: false, reason: 'port-unavailable' };
+  return { ok: true, host: LOOPBACK_HOST, port: hostPort };
+}
+
+/**
+ * State-aware gate. Created/exited: the requested publication only, `port: null`. Running: additionally the allocated binding.
  * @param {object} info docker inspect element
  */
 export function assertLoopbackPortBinding(info) {
-  const ports = info.NetworkSettings?.Ports?.['5432/tcp'];
-  if (!Array.isArray(ports) || ports.length !== 1) {
-    return { ok: false, reason: 'port-binding-invalid' };
+  const requested = assertRequestedLoopbackPortBinding(info);
+  if (!requested.ok) return requested;
+  if (info?.State?.Status !== 'running') {
+    return { ok: true, host: LOOPBACK_HOST, port: null };
   }
-  const binding = ports[0];
-  if (binding.HostIp !== '127.0.0.1') {
-    return { ok: false, reason: 'port-not-loopback' };
-  }
-  const hostPort = Number.parseInt(String(binding.HostPort ?? ''), 10);
-  if (!Number.isFinite(hostPort) || hostPort <= 0) {
-    return { ok: false, reason: 'port-unavailable' };
-  }
-  return { ok: true, host: '127.0.0.1', port: hostPort };
+  return assertAllocatedLoopbackPortBinding(info);
 }
 
 /**
@@ -198,6 +277,27 @@ export async function assertPreStartContainerState({
     runId: plan.runId,
     running: status === 'running',
   };
+}
+
+/**
+ * After `docker start` (or for a reconciled running container): require the running state and the actual allocated loopback
+ * binding, revalidating ownership, image and mounts. No PostgreSQL client may be constructed before this passes.
+ */
+async function resolveRunningBinding({ containerId, plan, run }) {
+  const state = await assertPreStartContainerState({
+    containerId,
+    plan,
+    run,
+    allowRunning: true,
+  });
+  if (!state.ok) return { ...state, containerId };
+  if (!state.running) {
+    return { ok: false, reason: 'container-not-running', containerId };
+  }
+  if (!Number.isInteger(state.port)) {
+    return { ok: false, reason: 'port-unavailable', containerId };
+  }
+  return state;
 }
 
 /**
@@ -425,6 +525,14 @@ export async function restartOwnedPostgresDockerContainer(input) {
     allowRunning: true,
   });
   if (!owned.ok) return owned;
+  // Restart continuity needs the verified running resource and its actual allocated port.
+  if (!owned.running || !Number.isInteger(owned.port)) {
+    return {
+      ok: false,
+      reason: 'restart-requires-running-resource',
+      containerId,
+    };
+  }
 
   const host = owned.host;
   const port = owned.port;
@@ -458,6 +566,9 @@ export async function restartOwnedPostgresDockerContainer(input) {
     allowRunning: true,
   });
   if (!after.ok) return after;
+  if (!after.running) {
+    return { ok: false, reason: 'container-not-running', containerId };
+  }
   if (after.host !== host || after.port !== port) {
     return { ok: false, reason: 'port-changed-after-restart', containerId };
   }
@@ -851,10 +962,12 @@ export async function createPostgresDockerResource(options) {
       run: /** @type {any} */ (run),
       allowRunning: true,
     });
-    if (!pre.ok) return pre;
-    host = pre.host;
-    port = pre.port;
-    if (!pre.running) {
+    if (!pre.ok) return { ...pre, containerId };
+    if (pre.running) {
+      // Reconciled already-running container: its real allocated binding was just validated; it is not started again.
+      host = pre.host;
+      port = pre.port;
+    } else {
       const started = await runBounded(
         'docker',
         ['start', containerId],
@@ -897,9 +1010,30 @@ export async function createPostgresDockerResource(options) {
       plan,
       run: /** @type {any} */ (run),
     });
-    if (!pre.ok) return pre;
-    host = pre.host;
-    port = pre.port;
+    if (!pre.ok) {
+      // The container exists and its ID is acknowledged: keep it for exact-ID cleanup.
+      return {
+        ...pre,
+        containerId,
+        ownerReceipt: buildPostgresDockerOwnerReceipt(
+          {
+            runId: plan.runId,
+            containerId,
+            containerName: plan.containerName,
+            profile: plan.profile,
+            imageId: plan.imageId,
+            host: null,
+            port: null,
+            database: VERIFY_DATABASE_NAME,
+            runtimeRole: VERIFY_RUNTIME_ROLE,
+            adminRole: VERIFY_ADMIN_ROLE,
+            serverVersion: null,
+            maxConnections: plan.limits.maxConnections,
+          },
+          { partial: true },
+        ),
+      };
+    }
 
     const started = await runBounded(
       'docker',
@@ -909,6 +1043,38 @@ export async function createPostgresDockerResource(options) {
     if (commandFailed(started)) {
       return { ok: false, reason: 'docker-start-failed', containerId };
     }
+  }
+
+  if (host === undefined) {
+    const bound = await resolveRunningBinding({
+      containerId,
+      plan,
+      run: /** @type {any} */ (run),
+    });
+    if (!bound.ok) {
+      return {
+        ...bound,
+        ownerReceipt: buildPostgresDockerOwnerReceipt(
+          {
+            runId: plan.runId,
+            containerId,
+            containerName: plan.containerName,
+            profile: plan.profile,
+            imageId: plan.imageId,
+            host: null,
+            port: null,
+            database: VERIFY_DATABASE_NAME,
+            runtimeRole: VERIFY_RUNTIME_ROLE,
+            adminRole: VERIFY_ADMIN_ROLE,
+            serverVersion: null,
+            maxConnections: plan.limits.maxConnections,
+          },
+          { partial: true },
+        ),
+      };
+    }
+    host = bound.host;
+    port = bound.port;
   }
 
   const startupAt = now();

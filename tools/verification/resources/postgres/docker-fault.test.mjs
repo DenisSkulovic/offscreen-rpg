@@ -59,10 +59,12 @@ function basePlan(overrides = {}) {
   };
 }
 
+/** Accurate states: requested publication always; an allocated binding only while running. */
 function containerInspectJson({
   runId = RUN_ID,
   status = 'running',
   hostPort = HOST_PORT,
+  allocatedPorts,
 } = {}) {
   return {
     Id: CONTAINER_ID,
@@ -70,11 +72,17 @@ function containerInspectJson({
     State: { Status: status },
     Config: { Labels: { [VERIFY_RUN_LABEL]: runId } },
     NetworkSettings: {
-      Ports: {
-        '5432/tcp': [{ HostIp: '127.0.0.1', HostPort: String(hostPort) }],
-      },
+      Ports:
+        status === 'running'
+          ? (allocatedPorts ?? {
+              '5432/tcp': [{ HostIp: '127.0.0.1', HostPort: String(hostPort) }],
+            })
+          : {},
     },
     HostConfig: {
+      NetworkMode: 'bridge',
+      PublishAllPorts: false,
+      PortBindings: { '5432/tcp': [{ HostIp: '127.0.0.1', HostPort: '' }] },
       Tmpfs: { '/var/lib/postgresql/data': 'rw,size=268435456' },
     },
     Mounts: [],
@@ -138,9 +146,15 @@ function buildLifecycleFakeDocker({
   wrongLabel = false,
   rmFails = false,
   removed = false,
+  initial = 'running',
+  portAfterRestart = HOST_PORT,
+  statusAfterRestart = 'running',
+  allocatedAfterRestart,
 } = {}) {
   const state = {
-    status: 'running',
+    status: initial,
+    port: HOST_PORT,
+    allocatedPorts: undefined,
     removed,
     restartCount: 0,
     execAttempts: 0,
@@ -154,11 +168,13 @@ function buildLifecycleFakeDocker({
     const body = containerInspectJson({
       runId: wrongLabel ? 'foreign-run' : RUN_ID,
       status: state.status,
+      hostPort: state.port,
+      allocatedPorts: state.allocatedPorts,
     });
     return ok(JSON.stringify([body]));
   }
 
-  return (command, args) => {
+  const lifecycle = (command, args) => {
     if (command !== 'docker') {
       return { ok: false, stdout: '', stderr: 'unexpected command' };
     }
@@ -175,7 +191,9 @@ function buildLifecycleFakeDocker({
     }
     if (args[0] === 'restart' && args[1] === CONTAINER_ID) {
       state.restartCount += 1;
-      state.status = 'running';
+      state.status = statusAfterRestart;
+      state.port = portAfterRestart;
+      state.allocatedPorts = allocatedAfterRestart;
       state.execAttempts = 0;
       return ok(CONTAINER_ID);
     }
@@ -194,6 +212,8 @@ function buildLifecycleFakeDocker({
     }
     return { ok: false, stdout: '', stderr: `unexpected docker ${args[0]}` };
   };
+  lifecycle.state = state;
+  return lifecycle;
 }
 
 function buildCreateFakeDocker() {
@@ -279,6 +299,74 @@ test('restartOwnedPostgresDockerContainer verifies label then preserves port', a
   assert.equal(result.port, HOST_PORT);
   assert.equal(result.containerId, CONTAINER_ID);
   assert.equal(result.ownerReceipt.partial, false);
+});
+
+test('restartOwnedPostgresDockerContainer requires a verified RUNNING resource with its actual allocated port before restarting', async () => {
+  const { plan, resource } = await createFixtureResource();
+  for (const [label, run, reason] of [
+    [
+      'exited',
+      buildLifecycleFakeDocker({ initial: 'exited' }),
+      'restart-requires-running-resource',
+    ],
+    [
+      'created',
+      buildLifecycleFakeDocker({ initial: 'created' }),
+      'restart-requires-running-resource',
+    ],
+  ]) {
+    const result = await restartOwnedPostgresDockerContainer({
+      resource,
+      plan,
+      verificationProfile: RECOVERY_VERIFICATION_PROFILE,
+      run,
+      Client: FaultFakePgClient,
+      sleep: async () => {},
+    });
+    assert.equal(result.ok, false, label);
+    assert.equal(result.reason, reason, label);
+    assert.equal(run.state.restartCount, 0, `${label}: never restarted`);
+  }
+  const noAllocation = buildLifecycleFakeDocker();
+  noAllocation.state.allocatedPorts = {};
+  const refused = await restartOwnedPostgresDockerContainer({
+    resource,
+    plan,
+    verificationProfile: RECOVERY_VERIFICATION_PROFILE,
+    run: noAllocation,
+    Client: FaultFakePgClient,
+    sleep: async () => {},
+  });
+  assert.equal(refused.reason, 'port-binding-invalid');
+  assert.equal(noAllocation.state.restartCount, 0);
+});
+
+test('restartOwnedPostgresDockerContainer verifies running state and an unchanged host/port after restart', async () => {
+  const { plan, resource } = await createFixtureResource();
+  const run = (extra) => buildLifecycleFakeDocker(extra);
+  const call = (r) =>
+    restartOwnedPostgresDockerContainer({
+      resource,
+      plan,
+      verificationProfile: RECOVERY_VERIFICATION_PROFILE,
+      run: r,
+      Client: FaultFakePgClient,
+      sleep: async () => {},
+    });
+  const changed = run({ portAfterRestart: HOST_PORT + 1 });
+  const changedResult = await call(changed);
+  assert.equal(changedResult.ok, false);
+  assert.equal(changedResult.reason, 'port-changed-after-restart');
+  assert.equal(changed.state.restartCount, 1);
+  const stopped = await call(run({ statusAfterRestart: 'exited' }));
+  assert.equal(stopped.ok, false);
+  assert.equal(stopped.reason, 'container-not-running');
+  const lost = await call(run({ allocatedAfterRestart: {} }));
+  assert.equal(lost.ok, false);
+  assert.equal(lost.reason, 'port-binding-invalid');
+  const same = await call(run());
+  assert.equal(same.ok, true);
+  assert.equal(same.port, HOST_PORT);
 });
 
 test('restartOwnedPostgresDockerContainer refuses foreign run label', async () => {
