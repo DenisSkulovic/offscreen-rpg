@@ -30,7 +30,7 @@ type Ids = { readonly newRootId: UUID; readonly passageSlotId: UUID; readonly pa
 
 async function lockedCustody(tx: Transaction, ctx: TxContext, action: 'preparePublication' | 'publish') {
   const bound = activeContextBinding(tx, ctx);
-  if (bound === null || bound.action !== action) return fail('refused-shape');
+  if (bound === null || (bound.action !== action && !(action === 'publish' && bound.action === 'recoveryPublish'))) return fail('refused-shape');
   const rows = await db(tx).select().from(fxCustody).where(eq(fxCustody.operationId, bound.scope[2])).for('update');
   const row = rows[0];
   if (rows.length !== 1 || row === undefined || row.ownerId !== bound.scope[0]) return fail('corrupt-retained');
