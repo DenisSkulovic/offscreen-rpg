@@ -653,6 +653,40 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
+  packages/domain/campaign-authority:
+    dependencies:
+      '@offscreen/db':
+        specifier: workspace:*
+        version: link:../../db
+      '@offscreen/identity-persistence':
+        specifier: workspace:*
+        version: link:../../identity-persistence
+      '@offscreen/outbox':
+        specifier: workspace:*
+        version: link:../../outbox
+      '@offscreen/story-interface':
+        specifier: workspace:*
+        version: link:../../story-interface
+      drizzle-orm:
+        specifier: 0.45.2
+        version: 0.45.2(@types/pg@8.23.1)(kysely@0.29.6)(pg@8.23.0)
+    devDependencies:
+      '@offscreen/config':
+        specifier: workspace:*
+        version: link:../../config
+      '@types/node':
+        specifier: 22.20.3
+        version: 22.20.3
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+      pg:
+        specifier: 8.23.0
+        version: 8.23.0
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+
   packages/domain/storyteller-developer:
     dependencies:
       '@offscreen/agent-core':
