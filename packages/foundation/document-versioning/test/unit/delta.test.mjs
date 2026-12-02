@@ -2,8 +2,8 @@
 // Expected patch bytes are hand-authored here (big-endian u32 headers), never taken from the encoder.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyDelta, encodeDelta } from '../dist/delta.js';
-import { DocumentVersioningError } from '../dist/model.js';
+import { applyDelta, encodeDelta } from '../../dist/encoding/delta.js';
+import { DocumentVersioningError } from '../../dist/model.js';
 
 const MAX = 1_048_576;
 const u32 = (n) => { const b = Buffer.alloc(4); b.writeUInt32BE(n); return b; };

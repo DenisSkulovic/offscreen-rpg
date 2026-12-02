@@ -4,11 +4,11 @@
 import assert from 'node:assert/strict';
 import { inflateSync } from 'node:zlib';
 import test from 'node:test';
-import { DocumentVersioning } from '../dist/index.js';
+import { DocumentVersioning } from '../../dist/index.js';
 import {
   DOC, DOC2, DOC3, DOC4, DOC5, MAX_PHYSICAL, SCHEMA_A,
   createMemoryOrigin, deltaObject, installChain, keyOf, largeBody, mdRecord, rejectsWith, settle, sha, snapshotObject,
-} from './fixtures/memory-origin.mjs';
+} from '../fixtures/memory-origin.mjs';
 
 const md = (body) => ({ kind: 'markdown', body });
 const gk = (doc = DOC) => `document-versioning/v1/${doc}/genesis.bin`;

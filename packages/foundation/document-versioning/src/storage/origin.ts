@@ -1,6 +1,7 @@
 import { ObjectStorageError, type ObjectStorage } from '@offscreen/object-storage';
-import { MAX_PHYSICAL_BYTES } from './physical.js';
-import { DocumentVersioningError, captureRef, type RevisionRef } from './model.js';
+import { MAX_PHYSICAL_BYTES } from '../encoding/physical.js';
+import { DocumentVersioningError, type RevisionRef } from '../model.js';
+import { captureRef } from '../validation.js';
 
 const PREFIX = 'document-versioning/v1/';
 const CONTENT_TYPE = 'application/octet-stream';
@@ -35,7 +36,7 @@ async function getByKey(store: ObjectStorage, key: string): Promise<Buffer> {
     throw new DocumentVersioningError('unavailable');
   }
   if (!(raw instanceof Uint8Array)) throw new DocumentVersioningError('corrupt');
-  const bytes = Buffer.from(raw); // copy before any further await
+  const bytes = Buffer.from(raw);
   if (bytes.length > MAX_PHYSICAL_BYTES) throw new DocumentVersioningError('corrupt');
   return bytes;
 }

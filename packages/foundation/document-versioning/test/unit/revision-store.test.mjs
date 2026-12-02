@@ -3,12 +3,12 @@
 import assert from 'node:assert/strict';
 import { inflateSync } from 'node:zlib';
 import test from 'node:test';
-import { DocumentVersioning, DocumentVersioningError } from '../dist/index.js';
+import { DocumentVersioning, DocumentVersioningError } from '../../dist/index.js';
 import {
   DOC, DOC2, DOC3, FORMAT, MAX_PHYSICAL, SCHEMA_A, SCHEMA_B,
   createMemoryOrigin, deltaObject, installChain, jsonRecord, keyOf, largeBody, mdRecord, rejectsWith, sha,
   snapshotBaseline, snapshotObject,
-} from './fixtures/memory-origin.mjs';
+} from '../fixtures/memory-origin.mjs';
 
 const fresh = () => {
   const origin = createMemoryOrigin();

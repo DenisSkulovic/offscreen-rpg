@@ -1,21 +1,17 @@
 import type { ObjectStorage } from '@offscreen/object-storage';
-import { chooseEncoding } from './adaptive.js';
-import { encodeRecord, sameContent } from './logical-record.js';
+import { chooseEncoding } from './encoding/adaptive.js';
+import { encodeRecord, sameContent } from './logical/logical-record.js';
 import {
   DocumentVersioningError,
-  captureCreate,
-  captureRef,
-  captureRevise,
-  compatibleContent,
   RECORD_FORMAT,
-  sameRef,
   type Content,
   type RevisionRecord,
   type RevisionRef,
 } from './model.js';
-import { putPhysical } from './origin.js';
-import { encodeSnapshot } from './physical.js';
-import { readGenesisWinner, readVerified, type VerifiedRevision } from './revision-reader.js';
+import { putPhysical } from './storage/origin.js';
+import { encodeSnapshot } from './encoding/physical.js';
+import { readGenesisWinner, readVerified, type VerifiedRevision } from './storage/revision-reader.js';
+import { captureCreate, captureRef, captureRevise, compatibleContent, sameRef } from './validation.js';
 
 const MAX_IN_FLIGHT = 4;
 
@@ -50,7 +46,10 @@ export class DocumentVersioning {
 
   constructor(private readonly store: ObjectStorage) {}
 
-  /** Synchronous acquire before any input capture or I/O; no queue; release exactly once. */
+  /**
+   * Synchronous four-permit gate: reject when saturated, capture inputs before any await,
+   * and release the permit exactly once on settlement (success or fixed-code failure).
+   */
   private withAdmission<T>(run: () => Promise<T>): Promise<T> {
     if (this.inFlight >= MAX_IN_FLIGHT) return Promise.reject(new DocumentVersioningError('busy'));
     this.inFlight += 1;
@@ -75,7 +74,7 @@ export class DocumentVersioning {
 
   create(input: { documentId: string; content: Content }): Promise<RevisionRef> {
     return this.withAdmission(() => {
-      const captured = captureCreate(input); // synchronous, before first await
+      const captured = captureCreate(input);
       return this.doCreate(captured);
     });
   }
@@ -104,6 +103,7 @@ export class DocumentVersioning {
   }
 
   private async doCreate(captured: { documentId: string; content: Content }): Promise<RevisionRef> {
+    // Phase 1 — encode genesis logical record and snapshot physical bytes.
     const requested = encodeRecord({
       format: RECORD_FORMAT,
       documentId: captured.documentId,
@@ -112,12 +112,15 @@ export class DocumentVersioning {
       content: captured.content,
     });
     const physical = await encodeSnapshot(requested.bytes);
+
+    // Phase 2 — conditional put; only `unavailable` survives to readback verification.
     try {
       await putPhysical(this.store, requested.ref, physical);
     } catch (error) {
-      // Possible dispatch: unavailable still gets the single readback; anything else is definitive.
       if (!(error instanceof DocumentVersioningError) || error.code !== 'unavailable') throw sanitize(error);
     }
+
+    // Phase 3 — read genesis winner; match ref and bytes or refuse identity-conflict.
     let winner: VerifiedRevision;
     try {
       winner = await readGenesisWinner(this.store, captured.documentId);
@@ -133,6 +136,7 @@ export class DocumentVersioning {
     expectedParent: RevisionRef;
     content: Content;
   }): Promise<RevisionRef> {
+    // Phase 1 — verify parent ref, document scope, content compatibility; no-op when bytes unchanged.
     const parent = await readVerified(this.store, captured.expectedParent);
     if (!sameRef(parent.ref, captured.expectedParent) || parent.record.documentId !== captured.documentId) {
       throw new DocumentVersioningError('parent-mismatch');
@@ -141,6 +145,8 @@ export class DocumentVersioning {
       throw new DocumentVersioningError('incompatible-content');
     }
     if (sameContent(parent.record.content, captured.content)) return copyRef(parent.ref);
+
+    // Phase 2 — encode child, choose adaptive physical representation, conditional put.
     const child = encodeRecord({
       format: RECORD_FORMAT,
       documentId: captured.documentId,
@@ -149,11 +155,14 @@ export class DocumentVersioning {
       content: captured.content,
     });
     const physical = await chooseEncoding(child.bytes, child.ref, parent.anchor);
+
     try {
       await putPhysical(this.store, child.ref, physical);
     } catch (error) {
       if (!(error instanceof DocumentVersioningError) || error.code !== 'unavailable') throw sanitize(error);
     }
+
+    // Phase 3 — read back exact child bytes or map uncertain verification to `unavailable`.
     let persisted: VerifiedRevision;
     try {
       persisted = await readVerified(this.store, child.ref);

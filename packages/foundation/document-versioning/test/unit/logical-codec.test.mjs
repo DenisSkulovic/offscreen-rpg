@@ -6,16 +6,11 @@ import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { types } from 'node:util';
-import * as root from '../dist/index.js';
-import { canonicalBytes } from '../dist/canonical.js';
-import { decodeRecord, encodeRecord, sameContent } from '../dist/logical-record.js';
-import {
-  DocumentVersioningError,
-  captureContent,
-  captureCreate,
-  captureRecord,
-  captureRevise,
-} from '../dist/model.js';
+import * as root from '../../dist/index.js';
+import { canonicalBytes } from '../../dist/logical/canonical.js';
+import { decodeRecord, encodeRecord, sameContent } from '../../dist/logical/logical-record.js';
+import { DocumentVersioningError } from '../../dist/model.js';
+import { captureContent, captureCreate, captureRecord, captureRevise } from '../../dist/validation.js';
 
 const DOC = '123e4567-e89b-42d3-a456-426614174000';
 const DOC2 = '123e4567-e89b-42d3-a456-426614174001';

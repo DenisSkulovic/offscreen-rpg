@@ -1,4 +1,4 @@
-import { DocumentVersioningError, MAX_LOGICAL_RECORD_BYTES } from './model.js';
+import { DocumentVersioningError, MAX_LOGICAL_RECORD_BYTES } from '../model.js';
 
 // Contract section 4.2: bounded greedy COPY/ADD delta. COPY = 0,u32 BE offset,u32 BE length.
 // ADD = 1,u32 BE length,literal. No search beyond the first aligned block per 8-byte key.
@@ -74,7 +74,7 @@ export async function encodeDelta(base: Buffer, target: Buffer): Promise<Buffer 
   requireBound(target.length);
   const work: Work = { sinceYield: 0 };
 
-  // Index nonoverlapping aligned complete blocks; first offset per key only.
+  // Phase 1 — index complete 64-byte blocks in the base; first offset per 8-byte key only.
   const index = new Map<bigint, number>();
   for (let off = 0; off + BLOCK <= base.length; off += BLOCK) {
     const wait = charge(work, BLOCK);
@@ -102,6 +102,7 @@ export async function encodeDelta(base: Buffer, target: Buffer): Promise<Buffer 
     return true;
   };
 
+  // Phase 2 — scan target for aligned block matches; extend runs with COPY, else buffer ADD literals.
   let i = 0;
   let start = 0;
   while (i + BLOCK <= target.length) {
@@ -162,6 +163,7 @@ export async function applyDelta(base: Buffer, payload: Buffer, targetBytes: num
   let p = 0;
   let w = 0;
   let ops = 0;
+
   while (p < payload.length) {
     if (ops >= MAX_OPS) corrupt();
     ops += 1;
@@ -170,6 +172,7 @@ export async function applyDelta(base: Buffer, payload: Buffer, targetBytes: num
     if (p + 4 > payload.length) corrupt();
     const first = payload.readUInt32BE(p);
     p += 4;
+
     if (tag === TAG_COPY) {
       if (p + 4 > payload.length) corrupt();
       const len = payload.readUInt32BE(p);
@@ -185,9 +188,11 @@ export async function applyDelta(base: Buffer, payload: Buffer, targetBytes: num
     } else {
       corrupt();
     }
+
     const wait = charge(work, 1);
     if (wait) await wait;
   }
+
   if (w !== targetBytes) corrupt();
   return out;
 }

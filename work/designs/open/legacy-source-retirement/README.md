@@ -111,6 +111,12 @@ Prepare source-grounded current topology and preliminary full-tree inventory; id
 
 **Integrated on main** under the same bounded owner exception. Sixteen production TypeScript files unchanged. Eleven `test/unit/*.test.mjs` files (58 scenarios); ordinary discovery `node --test test/unit/*.test.mjs` after `tsc`. Retained `verification/bench/library-v2.bench.mjs` (1 scenario; `canonicalBytesForNewNodes` byte metric misleading) and `verification/legacy/s3-store-probe.mjs` (2 network scenarios; **not authorized** for routine execution, no npm script). Added `t.after` cleanup for disposable `mkdtemp` roots in offline filesystem tests. Reconciled `docs/runbooks/content-package-authoring.md` test-script citation. **Not run:** install, package test, benchmark, legacy probe, live S3.
 
+### Document Versioning readability (HOR-D02, 2026-12-02)
+
+**Objective:** organize `@offscreen/document-versioning` production source and offline tests by responsibility; improve phase narration without changing contracts, bytes, keys or error codes.
+
+**Integrated on main** under the same bounded owner exception. Twelve TypeScript modules in `src/` (`model`, `validation`, `logical/`, `encoding/`, `storage/`, service entry). Eight unit + one integration test file in default discovery; `verification/legacy/isolation-app-closure.test.mjs` retains rollout-era app-closure topology outside `pnpm test`. README source map and create/revise/read paths; Content Packages UUID-v5-shaped id vs DV UUID-v4 capture noted as deferred Library obligation. **Evidence:** see published commit (typecheck/test when local deps permit).
+
 ### Documents legacy persistence retirement (HOR-D02, 2026-12-02)
 
 **Objective:** retire `@offscreen/documents` and all executable document-store wiring; keep authored source preparation in `@offscreen/content-packages`; preserve Document Versioning, Library, Object Storage, Cache, migrations, and `content/` assets unchanged.

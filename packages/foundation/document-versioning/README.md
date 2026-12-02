@@ -1,22 +1,62 @@
 # Document versioning
 
-**Status:** E1 implemented, jointly offline- and native-qualified, Owner-accepted 2026-11-30; all seven DV-A1–A7 gates PASS at `c9216b2cd91ca466f033334b61a69f89b960ec99`; cleanup PASS. No app adoption, legacy migration or production scale/HA claim. [owner acceptance](../../../work/designs/archive/document-versioning-foundation/OWNER-ACCEPTANCE.md) · [qualification evidence](../../../evidence/runs/2026-11-30-document-versioning-e1.md). Server-only leaf; existing `@offscreen/documents` and its hashes remain unchanged.
+**Status:** E1 implemented, jointly offline- and native-qualified, Owner-accepted 2026-11-30; all seven DV-A1–A7 gates PASS at `c9216b2cd91ca466f033334b61a69f89b960ec99`; cleanup PASS. No app adoption, legacy migration or production scale/HA claim. [owner acceptance](../../../work/designs/archive/document-versioning-foundation/OWNER-ACCEPTANCE.md) · [qualification evidence](../../../evidence/runs/2026-11-30-document-versioning-e1.md). Server-only leaf; historical qualification predates the retired `@offscreen/documents` package (recovery baseline `efcdb3844f999ef393e56c1edc294c33af402989`). [Canonical Storyteller boundary](../../../docs/technical/storyteller/canonical-documents-and-packages.md#document-versioning-foundation-e1).
 
-**Owns:** [logical and physical contract](CONTRACT.md): server-only `@offscreen/document-versioning`, immutable exact refs, restricted JCS + SHA-256, compressed snapshots and adaptive single-hop COPY/ADD anchor deltas, bounded origin reads, conditional writes and fail-closed reconstruction. The ref hashes the canonical logical record, not the physical bytes. No more than two cold GETs per exact read, one conditional PUT and four GETs per changed revise; per-instance four-operation admission. Private injected `ObjectStorage`; no second head, authorization, Library membership, campaign publication, SDK dependency, cache, service or SQL table. Domain schema meaning remains outside this foundation. [Canonical Storyteller boundary](../../../docs/technical/storyteller/canonical-documents-and-packages.md#document-versioning-foundation-e1).
+**Owns:** [logical and physical contract](CONTRACT.md): server-only `@offscreen/document-versioning`, immutable exact refs, restricted JCS + SHA-256, compressed snapshots and adaptive single-hop COPY/ADD anchor deltas, bounded origin reads, conditional writes and fail-closed reconstruction. The ref hashes the canonical logical record, not the physical bytes. No more than two cold GETs per exact read, one conditional PUT and four GETs per changed revise; per-instance four-operation admission. Private injected `ObjectStorage`; no second head, authorization, Library membership, campaign publication, SDK dependency, cache, service or SQL table. Domain schema meaning remains outside this foundation.
 
 **Evidence:** [joint offline receipt](../../../work/changes/archive/2026-11/other/2026-11-29--dv-e1-04-source-qualification/CHANGE.md) (142/142, Node v24.19.0, pnpm 11.19.0); [qualification evidence](../../../evidence/runs/2026-11-30-document-versioning-e1.md) (SeaweedFS 4.54, SDK 3.922.0, actual conditional races, new Pod with retained volume, exact reconstruction, fail-closed missing/corrupt/outage and exact retry). The 11,000-revision synthetic lab remains [research provenance](https://github.com/DenisSkulovic/offscreen-rpg/blob/47fed995d1675d039b637aa99e9c4f26d63b614c/work/designs/open/document-versioning-foundation/REPRESENTATION-LAB.md). D02/D04 integration is not yet demonstrated; compose the proved store/transport and separately establish scope, authorization and publication. No E1 deletion/GC, production erasure, backup, HA or million-user capacity claim.
 
-## Durable deferred obligations (committee pass 01)
+## Source layout
 
-| Finding | Owner, disposition and reactivation |
+```text
+src/
+  index.ts                 Public re-exports only
+  document-versioning.ts   DocumentVersioning service (create / revise / read / compare)
+  model.ts                 Types, error codes, format id, byte limits, MAX_ANCHOR_DISTANCE
+  validation.ts            Defensive input capture, JSON/markdown budgets, ref/content rules
+  logical/
+    canonical.ts           Restricted canonical JSON bytes
+    logical-record.ts      Encode/decode logical revision + content equality
+  encoding/
+    adaptive.ts            Snapshot vs delta selection policy
+    delta.ts               Bounded COPY/ADD patch codec
+    physical.ts            ODV1 zlib envelopes (snapshot and delta)
+  storage/
+    origin.ts              Object key layout and bounded get/putIfAbsent
+    revision-reader.ts       Verified read, delta reconstruction, genesis winner
+```
+
+| Module | Responsibility |
 | --- | --- |
-| M01 | Here and canonical technical owner: 65% encoded-size threshold is initial policy, not total economic optimum. Keep compressed snapshot control; measure size/edit locality, frequency, CPU/heap/p95/p99, requests/transfer and metadata per workload class before tuning or high-scale adoption. Trigger representative D02 traffic or cost regression. |
-| M02 | Here and canonical owner: one loose physical object per revision. [Storage lifecycle candidate](../../../work/designs/backlog/document-storage-lifecycle/README.md) must decide location/pack authority, verified copy, CAS route fencing, mixed readers/writers, rollback, recoverability, bounded migration; actual object count/metadata capacity, partition topology and tenant quotas required before large external scale, not after billions of objects accrue. No range API or in-place rewrite in E1. |
-| M03 | Here / D02: physical anchor dependencies survive independent logical history; generation distance bounds linear age, not sibling fanout. Inventory dependencies and corruption scope, protect staged/in-flight/export/read roots; privacy erasure may require verified re-encode/relocation even where logical target omitted private bytes. Coordinate [storage lifecycle](../../../work/designs/backlog/document-storage-lifecycle/README.md) and [player data lifecycle](../../../work/designs/backlog/player-data-lifecycle/README.md) before real retained-user data/deletion, with backup/restore semantics. No E1 delete. |
-| M04 | D02 / canonical owner: stable authorized namespace resolution, exact revision plus immutable domain metadata pinned in root/stage; shared shelves read-only, no cross-tenant probing or gratuitous copy; grant recheck, sanitized errors and foreign-scope/stale-root refusal. Ref has no locator or grant; no independent D01 head. Trigger D02 contract freeze. |
-| M05 | Codec and adapter tests: normal planning covers hostile mutable JS DTOs, proxies/accessors, aliases, array own extras, null-prototype keys, max strings/keys and cap boundaries, actual pinned Node inflate options, malformed/trailing/concatenated streams. Existing guarantees, not a new architecture gate. |
-| M06 | Here / object-storage runtime and D02/D04 composition: four permits are per instance, not process/fleet. Do not create an instance per request; observe actual attempts, transport/body settlement and resource use; no early permit release. Fleet admission and partition/CPU/memory tuning in [scale candidate](../../../work/designs/backlog/document-storage-scale/README.md); stop affected native adoption if adapter cannot settle. No hard latency SLA. |
-| M07 | Here / canonical owner: preserve old logical bytes and decoders, distinguish exact target from full ancestry audit. Kind/schema transition, portable import/export, encryption, mixed physical readers/migration remain separate decisions; trigger actual schema evolution, historical audit or recovery/export. |
-| L01 | Adapter fixtures: caller oversize `too-large`, stored physical/logical oversize `corrupt`; exact ref with valid different genesis digest refuses `corrupt` (not `identity-conflict` unless create on same UUID); wrong caller documentId/parent pair `parent-mismatch` before I/O. Stable sanitized errors, no overwrite. |
+| `model.ts` | Public tuple types, `DocumentVersioningError`, contract limits, `RECORD_FORMAT`, shared `MAX_ANCHOR_DISTANCE` (31) |
+| `validation.ts` | Synchronous capture of caller DTOs, hostile-JS rejection, depth/node/byte budgets |
+| `logical/*` | Canonical bytes and logical record digest binding |
+| `encoding/*` | Physical representation: zlib, adaptive delta policy, patch algebra |
+| `storage/*` | Keys under `document-versioning/v1/`, at-most-two-GET reconstruction |
+| `document-versioning.ts` | Four-permit admission, orchestration of capture → encode → put → verify |
 
-No automatic successor commission. E1 completion is not production-scale acceptance. Remaining limitations are retained above; no new successor work or application exposure is authorized.
+## Execution paths
+
+**Create (generation 1):** `captureCreate` → `encodeRecord` + `encodeSnapshot` → `putPhysical` (genesis key) → `readGenesisWinner` → return ref iff bytes match, else `identity-conflict`. Uncertain put surfaces as `unavailable` only when readback cannot settle.
+
+**Revise:** `captureRevise` → `readVerified(parent)` → content compatibility and no-op short-circuit → child `encodeRecord` → `chooseEncoding` (snapshot or verified delta vs parent anchor) → `putPhysical` → `readVerified(child)` → return ref iff logical bytes match.
+
+**Read:** `captureRef` → `getPhysical` → `parseEnvelope` → snapshot inflate or single-hop delta reconstruction (`reconstruct`) → defensive copies of record and bytes.
+
+## Tests
+
+| Layer | Path | Discovery |
+| --- | --- | --- |
+| Unit | `test/unit/*.test.mjs` | `pnpm test` after `tsc` |
+| Integration | `test/integration/*.test.mjs` | same (child-process portability) |
+| Fixtures | `test/fixtures/` | shared helpers |
+| Legacy verification | `verification/legacy/` | **not** in default `pnpm test` (rollout-era app-closure topology) |
+
+## Deferred obligations
+
+| Finding | Disposition |
+| --- | --- |
+| M01–M07, L01 | Unchanged from committee pass 01 (see prior revision of this README table in git history). |
+| Content Packages identity | `@offscreen/content-packages` uses a UUID-v5-shaped document id convention; Document Versioning validates UUID **v4** document ids (`validation.ts`). Reconcile at Library ingestion — **not** in this package slice. |
+
+No automatic successor commission. E1 completion is not production-scale acceptance.

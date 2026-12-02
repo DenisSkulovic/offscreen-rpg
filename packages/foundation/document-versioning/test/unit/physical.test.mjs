@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateSync, inflate } from 'node:zlib';
 import { createHash } from 'node:crypto';
-import { parseEnvelope, inflatePayload, encodeSnapshot, encodeDeltaEnvelope } from '../dist/physical.js';
-import { DocumentVersioningError } from '../dist/model.js';
+import { parseEnvelope, inflatePayload, encodeSnapshot, encodeDeltaEnvelope } from '../../dist/encoding/physical.js';
+import { DocumentVersioningError } from '../../dist/model.js';
 
 const HEX = 'ab'.repeat(32);
 const z = (b, o = {}) => deflateSync(b, { level: 6, ...o });

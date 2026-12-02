@@ -1,15 +1,7 @@
 import { createHash } from 'node:crypto';
 import { canonicalBytes } from './canonical.js';
-import {
-  DocumentVersioningError,
-  MAX_LOGICAL_RECORD_BYTES,
-  captureContent,
-  captureRecord,
-  captureRef,
-  type Content,
-  type RevisionRecord,
-  type RevisionRef,
-} from './model.js';
+import { DocumentVersioningError, MAX_LOGICAL_RECORD_BYTES, type Content, type RevisionRecord, type RevisionRef } from '../model.js';
+import { captureContent, captureRecord, captureRef } from '../validation.js';
 
 export type LogicalRevision = { record: RevisionRecord; ref: RevisionRef; bytes: Buffer };
 
@@ -39,7 +31,7 @@ export function decodeRecord(bytes: Uint8Array, expected?: RevisionRef): Logical
   let result: LogicalRevision;
   try {
     if (!(bytes instanceof Uint8Array) || bytes.length > MAX_LOGICAL_RECORD_BYTES) throw corrupt();
-    const input = Buffer.from(bytes); // private copy; the caller may mutate its own view
+    const input = Buffer.from(bytes);
     if (input.length >= 3 && input[0] === 0xef && input[1] === 0xbb && input[2] === 0xbf) throw corrupt();
     const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(input);
     const record = captureRecord(JSON.parse(text) as unknown);

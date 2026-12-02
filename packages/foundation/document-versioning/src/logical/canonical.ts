@@ -1,11 +1,5 @@
-import {
-  DocumentVersioningError,
-  MAX_LOGICAL_RECORD_BYTES,
-  escapedJsonStringBytes,
-  type Content,
-  type JsonValue,
-  type RevisionRecord,
-} from './model.js';
+import { DocumentVersioningError, MAX_LOGICAL_RECORD_BYTES, type Content, type JsonValue, type RevisionRecord } from '../model.js';
+import { escapedJsonStringBytes } from '../validation.js';
 
 // Defensive recursion bound for callers that bypass capture: JSON depth cap plus record/content wrappers.
 const MAX_WALK_DEPTH = 96;
@@ -30,7 +24,6 @@ class Sink {
   }
 
   string(value: string): void {
-    // Counts escaped UTF-8 within the remaining budget before any escaping/concatenation work.
     const n = escapedJsonStringBytes(value, MAX_LOGICAL_RECORD_BYTES - this.bytes);
     this.push(JSON.stringify(value), n);
   }
@@ -72,7 +65,6 @@ function walk(value: unknown, depth: number, sink: Sink): void {
     sink.ascii(']');
     return;
   }
-  // Default sort compares UTF-16 code units: explicit ordinal order, never locale-aware.
   const keys = Object.keys(value).sort();
   sink.ascii('{');
   for (let i = 0; i < keys.length; i += 1) {

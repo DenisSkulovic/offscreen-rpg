@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { deflateSync, inflateSync } from 'node:zlib';
-import { DocumentVersioning } from '../dist/index.js';
+import { DocumentVersioning } from '../../dist/index.js';
 import {
   DOC, DOC2, DOC3, DOC4, DOC5, FORMAT, SCHEMA_A, createMemoryOrigin, jsonRecord, keyOf, largeBody, mdRecord,
   rejectsWith, settle, snapshotBaseline,
-} from './fixtures/memory-origin.mjs';
-import { HISTORY_PLAN, contentText, createHistorySource } from './fixtures/history.mjs';
+} from '../fixtures/memory-origin.mjs';
+import { HISTORY_PLAN, contentText, createHistorySource } from '../fixtures/history.mjs';
 
 const TIMEOUT = { timeout: 20 * 60_000 };
 const sha = (b) => createHash('sha256').update(b).digest('hex');

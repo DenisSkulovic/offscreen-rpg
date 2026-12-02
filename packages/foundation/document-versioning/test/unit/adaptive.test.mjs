@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
-import { chooseEncoding, chooseEncodingWithDeltaEncoder, deltaWins } from '../dist/adaptive.js';
-import { applyDelta } from '../dist/delta.js';
-import { parseEnvelope, inflatePayload } from '../dist/physical.js';
-import { DocumentVersioningError } from '../dist/model.js';
-import * as root from '../dist/index.js';
+import { chooseEncoding, chooseEncodingWithDeltaEncoder, deltaWins } from '../../dist/encoding/adaptive.js';
+import { applyDelta } from '../../dist/encoding/delta.js';
+import { parseEnvelope, inflatePayload } from '../../dist/encoding/physical.js';
+import { DocumentVersioningError } from '../../dist/model.js';
+import * as root from '../../dist/index.js';
 
 const DOC = '123e4567-e89b-42d3-a456-426614174000';
 const sha = (b) => createHash('sha256').update(b).digest('hex');

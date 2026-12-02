@@ -1,15 +1,15 @@
 import type { ObjectStorage } from '@offscreen/object-storage';
-import { applyDelta } from './delta.js';
-import { decodeRecord, type LogicalRevision } from './logical-record.js';
+import { applyDelta } from '../encoding/delta.js';
+import { decodeRecord, type LogicalRevision } from '../logical/logical-record.js';
 import {
   DocumentVersioningError,
-  captureRef,
-  compatibleContent,
+  MAX_ANCHOR_DISTANCE,
   type RevisionRecord,
   type RevisionRef,
-} from './model.js';
+} from '../model.js';
+import { captureRef, compatibleContent } from '../validation.js';
 import { getGenesisPhysical, getPhysical } from './origin.js';
-import { inflatePayload, parseEnvelope, type PhysicalHeader } from './physical.js';
+import { inflatePayload, parseEnvelope, type PhysicalHeader } from '../encoding/physical.js';
 
 export type VerifiedRevision = {
   record: RevisionRecord;
@@ -17,8 +17,6 @@ export type VerifiedRevision = {
   bytes: Buffer;
   anchor: { ref: RevisionRef; bytes: Buffer };
 };
-
-const MAX_ANCHOR_DISTANCE = 31;
 
 const corrupt = (): DocumentVersioningError => new DocumentVersioningError('corrupt');
 
@@ -57,7 +55,8 @@ async function reconstruct(
     const target = decodeRecord(await snapshotBytes(header), expected);
     return finish(target, null);
   }
-  // Delta: generation 1 is never a delta; anchor lies 1..31 generations back in the same document.
+
+  // Delta path: verify anchor distance, fetch anchor snapshot (second GET), apply patch, check content compatibility.
   const distance = expected.generation - header.anchorGeneration;
   if (expected.generation === 1 || distance < 1 || distance > MAX_ANCHOR_DISTANCE) throw corrupt();
   const anchorRef: RevisionRef = {
@@ -66,7 +65,7 @@ async function reconstruct(
     revisionId: header.anchorRevisionId,
   };
   const anchorHeader = parseEnvelope(await getPhysical(store, anchorRef));
-  if (anchorHeader.encoding !== 'snapshot') throw corrupt(); // no third GET
+  if (anchorHeader.encoding !== 'snapshot') throw corrupt();
   const anchor = decodeRecord(await snapshotBytes(anchorHeader), anchorRef);
   const patch = await inflatePayload(header);
   const targetBytes = await applyDelta(anchor.bytes, patch, header.targetBytes);

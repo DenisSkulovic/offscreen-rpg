@@ -1,5 +1,5 @@
 import { deflate, inflate, type ZlibOptions } from 'node:zlib';
-import { DocumentVersioningError, MAX_LOGICAL_RECORD_BYTES, type RevisionRef } from './model.js';
+import { DocumentVersioningError, MAX_LOGICAL_RECORD_BYTES, type RevisionRef } from '../model.js';
 
 export const MAX_PHYSICAL_BYTES = 1_114_112;
 export const SNAPSHOT_HEADER_BYTES = 13;
@@ -28,7 +28,6 @@ export type DeltaHeader = Readonly<{
 
 export type PhysicalHeader = SnapshotHeader | DeltaHeader;
 
-// Local type extension: the pinned @types/node may predate this option; it must not be dropped.
 const INFLATE_BASE: ZlibOptions & { rejectGarbageAfterEnd: true } = { rejectGarbageAfterEnd: true };
 
 function corrupt(): never {
