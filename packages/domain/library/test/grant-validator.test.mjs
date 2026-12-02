@@ -80,7 +80,12 @@ describe('LIB-E1-R04 T02 complete grant vector (pure)', () => {
 // SOURCE-STRUCTURE tests only: they inspect text order, NOT runtime SQL lock behavior.
 describe('LIB-E1-R04 T02 source order (not runtime-proven)', () => {
   const src = (f) => readFileSync(new URL(`../src/server/${f}`, import.meta.url), 'utf8');
-  for (const file of ['workbench.ts', 'publication.ts']) {
+  const lockEligibleSites = [
+    ['workbench/mutations.ts', 4],
+    ['workbench/seal.ts', 2],
+    ['publication.ts', 4],
+  ];
+  for (const [file, minimum] of lockEligibleSites) {
     it(`${file}: every lockEligible is followed by validateCurrentGrants before any .for('update')`, () => {
       const text = src(file);
       let idx = text.indexOf('authority.lockEligible(');
@@ -93,7 +98,7 @@ describe('LIB-E1-R04 T02 source order (not runtime-proven)', () => {
         n += 1;
         idx = text.indexOf('authority.lockEligible(', idx + 1);
       }
-      assert.ok(n >= 4);
+      assert.ok(n >= minimum);
     });
   }
   it('publication opening: release lock precedes preparation row lock at verify/recheck/reserve', () => {

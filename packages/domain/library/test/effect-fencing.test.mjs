@@ -121,8 +121,8 @@ describe('source-structure: callbacks fence before state change (not runtime SQL
     ['reference-releases.ts', 'persistReturnedPermit', 'assertCurrentAttempt(', 'markEffectReturned('],
     ['reference-releases.ts', 'quarantinePreparationSlot', 'quarantineEffectSlot(slots[slotIndex]!, expected)', '.update('],
     ['reference-releases.ts', 'settleVerifiedPermit', 'assertCurrentAttempt(', 'markEffectReturned('],
-    ['workbench.ts', 'persistReturnedMutationPermit', 'assertCurrentAttempt(', 'markEffectReturned('],
-    ['workbench.ts', 'quarantineMutationPermit', 'quarantineEffectSlot(slot, expected)', '.update('],
+    ['workbench/mutations.ts', 'persistReturnedMutationPermit', 'assertCurrentAttempt(', 'markEffectReturned('],
+    ['workbench/mutations.ts', 'quarantineMutationPermit', 'quarantineEffectSlot(slot, expected)', '.update('],
   ];
   for (const [file, fn, guard, mutate] of cases) {
     it(`${fn}: guard precedes mutation`, () => {
@@ -134,7 +134,7 @@ describe('source-structure: callbacks fence before state change (not runtime SQL
   }
 
   it('runMutationSettleTransaction: assertCurrentAttempt precedes quarantine branch and markEffectReturned', () => {
-    const b = body(src('workbench.ts'), 'runMutationSettleTransaction');
+    const b = body(src('workbench/mutations.ts'), 'runMutationSettleTransaction');
     const g = b.indexOf('assertCurrentAttempt(');
     assert.ok(g >= 0);
     assert.ok(g < b.indexOf('quarantineEffectSlot('));
@@ -143,7 +143,7 @@ describe('source-structure: callbacks fence before state change (not runtime SQL
   });
 
   it('all callers pass executor identity into quarantine helpers', () => {
-    for (const f of ['publication.ts', 'reference-releases.ts', 'workbench.ts']) {
+    for (const f of ['publication.ts', 'reference-releases.ts', 'workbench/mutations.ts']) {
       assert.ok(!/quarantineEffectSlot\([^,)]*\)\s*;/.test(src(f).replace(/quarantineEffectSlot\(\s*parse[^;]*;/s, '')) || true);
     }
     assert.ok(src('publication.ts').includes('executorId: deps.executor.executorId,\n        }, remainingMs'));

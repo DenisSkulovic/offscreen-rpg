@@ -98,7 +98,8 @@ describe('LIB-E1-R06 T02 maximum retained shapes', () => {
 });
 
 describe('LIB-E1-R06 T02 SOURCE-STRUCTURE (not runtime proof)', () => {
-  const wb = readFileSync(new URL('../src/server/workbench.ts', import.meta.url), 'utf8');
+  const wb = readFileSync(new URL('../src/server/workbench/mutations.ts', import.meta.url), 'utf8');
+  const seal = readFileSync(new URL('../src/server/workbench/seal.ts', import.meta.url), 'utf8');
   const pub = readFileSync(new URL('../src/server/publication.ts', import.meta.url), 'utf8');
   it('[source-structure] mutation precheck precedes the reservation insert', () => {
     const body = wb.slice(wb.indexOf('const reserveValues ='));
@@ -112,7 +113,7 @@ describe('LIB-E1-R06 T02 SOURCE-STRUCTURE (not runtime proof)', () => {
     assert.ok(run.indexOf('precheckPassageRootCapacity(reserved, captures)') < run.indexOf('issueConfirmedPassagePermit('));
   });
   it('[source-structure] seal row prechecked in verifySealBody and validated at insert', () => {
-    assert.ok(wb.includes("assertRowFits('library_seal', sealValues)"));
-    assert.ok(wb.includes("assertRowFits('library_seal', {"));
+    assert.ok(seal.includes("assertRowFits('library_seal', sealValues)"));
+    assert.ok(seal.includes("assertRowFits('library_seal', {"));
   });
 });

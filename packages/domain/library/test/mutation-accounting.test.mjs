@@ -57,7 +57,10 @@ describe('LIB-E1-R03 T03 retained accounting (runtime, pure)', () => {
   });
 });
 
-const workbench = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/server/workbench.ts'), 'utf8');
+const workbench = readFileSync(
+  join(dirname(fileURLToPath(import.meta.url)), '../src/server/workbench/mutations.ts'),
+  'utf8',
+);
 describe('LIB-E1-R03 T03 transaction structure (source-level, NOT runtime-proven)', () => {
   it('reserve checks accounting and custody before every insert', () => {
     assert.equal((workbench.match(/await assertRetainedAccounting\(/g) ?? []).length, 2);
@@ -73,7 +76,7 @@ describe('LIB-E1-R03 T03 transaction structure (source-level, NOT runtime-proven
 
   it('abandonment verifies terminal custody and pointer, clears only the matching pointer', () => {
     const start = workbench.indexOf('export async function abandonMutation');
-    const body = workbench.slice(start, workbench.indexOf('export type SealBodyVerifiedSnapshot', start));
+    const body = workbench.slice(start, workbench.indexOf('export function distinctConsultationIdsFromEvidence', start));
     assert.match(body, /custody\.phase !== 'terminated'/);
     assert.match(body, /missionScopeEqual\(custody\.scope, parsedScope\)/);
     assert.match(body, /stagePendingInvocationId: stageRow\.pendingInvocationId/);
@@ -115,7 +118,7 @@ describe('LIB-E1-R03R T02 abandonment eligibility (pure; SQL NOT runtime-proven)
   });
   it('source: no origin call, restoration or history rewrite in abandonMutation', () => {
     const start = workbench.indexOf('export async function abandonMutation');
-    const body = workbench.slice(start, workbench.indexOf('export type SealBodyVerifiedSnapshot', start));
+    const body = workbench.slice(start, workbench.indexOf('export function distinctConsultationIdsFromEvidence', start));
     assert.match(body, /decideAbandonEligibility\(/);
     assert.match(body, /abandonEffectSlot\(slot, parsedKey\)/);
     assert.doesNotMatch(body, /retireHolder|quarantineEffectSlot|attempts\s*:|deps\.origin|fetch\(|libraryActiveArtifact|\.delete\(/);

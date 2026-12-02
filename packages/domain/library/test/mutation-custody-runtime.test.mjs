@@ -87,7 +87,7 @@ describe('LIB-E1-R03 T02 permit custody (runtime, pure state machine)', () => {
 });
 
 describe('LIB-E1-R03 T02 server rules (source-structure only; NOT runtime-proven)', () => {
-  const src = readFileSync(new URL('../src/server/workbench.ts', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../src/server/workbench/mutations.ts', import.meta.url), 'utf8');
   it('settlement has no attempt-ceiling rejection; quarantine is bound to the permit; busy is returned', () => {
     assert.ok(!src.includes('slot.attemptCount >= 2 && current'));
     assert.match(src, /quarantineEffectSlot\(slot, expected\)/);
@@ -96,7 +96,7 @@ describe('LIB-E1-R03 T02 server rules (source-structure only; NOT runtime-proven
 });
 
 describe('LIB-E1-R03 T02 recovery revalidation (source-order structure; NOT runtime-proven)', () => {
-  const src = readFileSync(new URL('../src/server/workbench.ts', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../src/server/workbench/mutations.ts', import.meta.url), 'utf8');
   const body = src.slice(src.indexOf('async function issueRecoveredMutationPermit('), src.indexOf('export async function recoverMutation('));
   const at = (needle) => {
     const i = body.indexOf(needle);

@@ -104,8 +104,9 @@ describe('evidence snapshot codec (pure)', () => {
 });
 
 describe('evidence snapshot call ordering (source-structure, not behavioral)', () => {
-  const src = readFileSync(join(here, '..', 'src', 'server', 'workbench.ts'), 'utf8');
-  const sliceFn = (name) => {
+  const mutations = readFileSync(join(here, '..', 'src', 'server', 'workbench', 'mutations.ts'), 'utf8');
+  const seal = readFileSync(join(here, '..', 'src', 'server', 'workbench', 'seal.ts'), 'utf8');
+  const sliceFn = (name, src) => {
     const start = src.indexOf(`async function ${name}(`);
     assert.ok(start >= 0, name);
     const next = src.indexOf('\nasync function ', start + 10);
@@ -114,7 +115,7 @@ describe('evidence snapshot call ordering (source-structure, not behavioral)', (
     return src.slice(start, Math.min(...ends));
   };
   it('settle compares the snapshot before any write', () => {
-    const body = sliceFn('runMutationSettleTransaction');
+    const body = sliceFn('runMutationSettleTransaction', mutations);
     const cmp = body.indexOf('recheckEvidenceSnapshot(');
     assert.ok(cmp > 0);
     for (const w of ['.update(', '.insert(', '.delete(']) {
@@ -123,13 +124,13 @@ describe('evidence snapshot call ordering (source-structure, not behavioral)', (
     }
   });
   it('seal commit compares the snapshot before sealing', () => {
-    const body = sliceFn('runCommitSealTransaction');
+    const body = sliceFn('runCommitSealTransaction', seal);
     const cmp = body.indexOf('recheckEvidenceSnapshot(');
     assert.ok(cmp > 0);
     assert.ok(cmp < body.indexOf('.insert(librarySeal)'));
     assert.ok(cmp < body.indexOf("state: 'sealed'"));
   });
   it('no null-captured leniency remains', () => {
-    assert.ok(!src.includes('recheckSelectedSources'));
+    assert.ok(!mutations.includes('recheckSelectedSources') && !seal.includes('recheckSelectedSources'));
   });
 });

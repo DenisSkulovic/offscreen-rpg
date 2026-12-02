@@ -13,7 +13,9 @@ import { commitmentSeal } from '../dist/server/identity-codec.js';
 import { LibraryError } from '../dist/server/capture.js';
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
-const WORKBENCH_SOURCE = join(MODULE_DIR, '../src/server/workbench.ts');
+const WORKBENCH_FACADE_SOURCE = join(MODULE_DIR, '../src/server/workbench.ts');
+const WORKBENCH_MUTATIONS_SOURCE = join(MODULE_DIR, '../src/server/workbench/mutations.ts');
+const WORKBENCH_SEAL_SOURCE = join(MODULE_DIR, '../src/server/workbench/seal.ts');
 
 const DIGEST_SEAL =
   '78bc488a29482fe858a216fa26dffe585e85f027523e3a3f12e8e5b6a4ac1526';
@@ -237,7 +239,7 @@ describe('PROOF §3.1 seal commitment binding', () => {
 
 describe('seal verify preconditions (pure / source)', () => {
   it('scratch active pointer is refused via candidate-only load', () => {
-    const source = readFileSync(WORKBENCH_SOURCE, 'utf8');
+    const source = readFileSync(WORKBENCH_SEAL_SOURCE, 'utf8');
     const verifyBody = functionBody(source, 'verifySealBodyTransaction', { exported: false });
     assert.match(verifyBody, /loadActiveArtifactVersion\([\s\S]*?'candidate'/);
     const commitBody = functionBody(source, 'runCommitSealTransaction', { exported: false });
@@ -245,7 +247,7 @@ describe('seal verify preconditions (pure / source)', () => {
   });
 
   it('duplicate target path detection refuses conflict in verify and commit paths', () => {
-    const source = readFileSync(WORKBENCH_SOURCE, 'utf8');
+    const source = readFileSync(WORKBENCH_SEAL_SOURCE, 'utf8');
     const verifyBody = functionBody(source, 'verifySealBodyTransaction', { exported: false });
     assert.match(verifyBody, /seenTargets\.has\(versionRow\.targetPath\)/);
     assert.match(verifyBody, /throw new LibraryError\('conflict'\)/);
@@ -254,8 +256,8 @@ describe('seal verify preconditions (pure / source)', () => {
   });
 
   it('stale active version pointer mismatch is refused before seal insert', () => {
-    const source = readFileSync(WORKBENCH_SOURCE, 'utf8');
-    const loader = functionBody(source, 'loadActiveArtifactVersion', { exported: false });
+    const source = readFileSync(WORKBENCH_MUTATIONS_SOURCE, 'utf8');
+    const loader = functionBody(source, 'loadActiveArtifactVersion', { exported: true });
     assert.match(
       loader,
       /pointer\.versionId\) !== ref\.versionId[\s\S]*throw new LibraryError\('not-found'\)/,
@@ -290,7 +292,7 @@ describe('seal verify preconditions (pure / source)', () => {
 
 describe('CONTRACT §5.2 commitSeal transaction (workbench source)', () => {
   it('inserts library_seal and sets stage sealed inside one seal transaction', () => {
-    const source = readFileSync(WORKBENCH_SOURCE, 'utf8');
+    const source = readFileSync(WORKBENCH_SEAL_SOURCE, 'utf8');
     const commitBody = functionBody(source, 'runCommitSealTransaction', { exported: false });
     const txOpen = commitBody.indexOf("libraryPolicy('seal'");
     const insertIdx = commitBody.indexOf('.insert(librarySeal)');
@@ -304,7 +306,7 @@ describe('CONTRACT §5.2 commitSeal transaction (workbench source)', () => {
   });
 
   it('recomputes commitmentSeal before insert and refuses digest mismatch', () => {
-    const source = readFileSync(WORKBENCH_SOURCE, 'utf8');
+    const source = readFileSync(WORKBENCH_SEAL_SOURCE, 'utf8');
     const commitBody = functionBody(source, 'runCommitSealTransaction', { exported: false });
     const recomputeIdx = commitBody.indexOf('const sealCommitment = commitmentSeal({');
     const mismatchIdx = commitBody.indexOf('sealCommitment.digest !== captured.sealCommitment.digest');
@@ -316,7 +318,7 @@ describe('CONTRACT §5.2 commitSeal transaction (workbench source)', () => {
   });
 
   it('exact replay returns existing seal without stage mutation', () => {
-    const source = readFileSync(WORKBENCH_SOURCE, 'utf8');
+    const source = readFileSync(WORKBENCH_SEAL_SOURCE, 'utf8');
     const commitBody = functionBody(source, 'runCommitSealTransaction', { exported: false });
     const sealedIdx = commitBody.indexOf("if (stageRow.state === 'sealed')");
     const openIdx = commitBody.indexOf("if (stageRow.state !== 'open')");
@@ -330,7 +332,7 @@ describe('CONTRACT §5.2 commitSeal transaction (workbench source)', () => {
   });
 
   it('makeWorkbench exposes seal path without package index export', () => {
-    const source = readFileSync(WORKBENCH_SOURCE, 'utf8');
+    const source = readFileSync(WORKBENCH_FACADE_SOURCE, 'utf8');
     assert.match(source, /export function makeWorkbench/);
     assert.match(source, /commitSeal: bind\(commitSeal\)/);
     assert.match(source, /verifySealBody: bind\(verifySealBody\)/);

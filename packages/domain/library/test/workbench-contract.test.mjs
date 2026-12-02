@@ -13,7 +13,7 @@ import { LibraryError } from '../dist/server/capture.js';
 import { mutationCommitment } from '../dist/server/identity-codec.js';
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
-const WORKBENCH_SOURCE = join(MODULE_DIR, '../src/server/workbench.ts');
+const WORKBENCH_SOURCE = join(MODULE_DIR, '../src/server/workbench/mutations.ts');
 
 const DIGEST_MUTATION =
   'dca8a9353079f5e2514836114cf2b5f22c5e1e05c420b7cd02109cbcbbc8e0c5';
