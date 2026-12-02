@@ -8,7 +8,7 @@ import test from 'node:test';
 
 // Private test-only relative paths into built owner output (not package exports).
 import * as inferenceRecipe from '../../dist/requests/recipe-contract.js';
-import * as coreTyped from '../../../agent-core/dist/missions/typed-contracts.js';
+import * as coreTyped from '../../../agents/dist/missions/typed-contracts.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -19,7 +19,7 @@ const custodyRequire = createRequire(
 );
 const { getTableConfig } = custodyRequire('drizzle-orm/pg-core');
 
-const coreDist = resolve(here, '../../../agent-core/dist');
+const coreDist = resolve(here, '../../../agents/dist');
 const repoRoot = resolve(here, '../../../../..');
 
 // Independent canonicalization: sorted-key JSON, no owner helper is used.
@@ -118,9 +118,9 @@ test('Workflow-side agent-core entry does not import the Node inference package'
 });
 
 test('original MissionV1 synthetic contracts are unchanged by typed contracts', async () => {
-  const contractsJs = await import('../../../agent-core/dist/missions/contracts.js');
+  const contractsJs = await import('../../../agents/dist/missions/contracts.js');
   assert.deepEqual(Object.keys(contractsJs), [], 'runtime contracts module stays type-only');
-  const validate = await import('../../../agent-core/dist/missions/validate.js');
+  const validate = await import('../../../agents/dist/missions/validate.js');
   assert.equal(typeof validate.admitMission, 'function');
   const dts = readFileSync(resolve(coreDist, 'missions/contracts.d.ts'), 'utf8');
   for (const name of ['AgentDefinitionV1', 'MissionV1', 'MissionOutcomeV1']) {
@@ -129,7 +129,7 @@ test('original MissionV1 synthetic contracts are unchanged by typed contracts', 
   assert.doesNotMatch(dts, /Typed|E1_RECIPE/);
   const typedJs = readFileSync(resolve(coreDist, 'missions/typed-contracts.js'), 'utf8');
   assert.doesNotMatch(typedJs, /contracts\.js|validate\.js/);
-  const index = await import('../../../agent-core/dist/index.js');
+  const index = await import('../../../agents/dist/index.js');
   assert.equal(typeof index.missionWorkflowId, 'function');
   assert.equal(index.missionWorkflowId('m1'), index.missionWorkflowId('m1'));
   assert.notEqual(index.missionWorkflowId('m1'), index.typedMissionWorkflowId('m1'));

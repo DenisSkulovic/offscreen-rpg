@@ -1,6 +1,6 @@
 # Agent Core
 
-`@offscreen/agent-core` is the selected E1 grouped workspace for generic mission contracts and Workflow-safe execution, accepted as a bounded E1 engineering foundation. Selected meaning stays in the [Agent Core technical contract](../../../docs/technical/platform/agent-core.md#concrete-mission-contract) and the [package map](../../README.md). This package does not own story fiction, storage adapters, billing, or provider wire protocols.
+`@offscreen/agents` is the selected E1 grouped workspace for Agent Core for generic mission contracts and Workflow-safe execution, accepted as a bounded E1 engineering foundation. Selected meaning stays in the [Agent Core technical contract](../../../docs/technical/platform/agent-core.md#concrete-mission-contract) and the [package map](../../README.md). This package does not own story fiction, storage adapters, billing, or provider wire protocols.
 
 ## Current source
 
@@ -10,7 +10,7 @@ Internal admission is `admitMission` and `assembleContext`. `createMissionLedger
 
 `selectCapabilities` returns only names present in the static binding list, in request order. Duplicate or illegal registry names throw `invalid-registry`. A name outside that list throws `tool-not-allowed`. `validateToolInput` rejects non-JSON and arguments over 1024 UTF-16 code units before schema parsing. `createSdkTools` builds SDK tools only for that selected list. It denies a bad argument, reserves a tool attempt before dispatch, and records `tool-failed` when the synthetic Activity result is not a string of at most 4096 units. Cancellation is not recorded as an ordinary failure. There is no dynamic function lookup and no real tool.
 
-`pnpm --filter @offscreen/agent-core build` and `typecheck` compile `src`. `pnpm --filter @offscreen/agent-core exec tsc -p tsconfig.test.json` checks the test Workflow adapter (`test/fixtures/mission.workflow.ts`). Offline discovery:
+`pnpm --filter @offscreen/agents build` and `typecheck` compile `src`. `pnpm --filter @offscreen/agents exec tsc -p tsconfig.test.json` checks the test Workflow adapter (`test/fixtures/mission.workflow.ts`). Offline discovery:
 
 | Area | Path | Discovery |
 | --- | --- | --- |

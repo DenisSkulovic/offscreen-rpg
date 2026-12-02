@@ -1,6 +1,6 @@
 # Guarded model construction | IF-E1-14
 
-Authority: canonical inference/custody contracts; CUSTODY-CONSTRUCTION §§1,3–5; WIRE-CONSTRUCTION §§1–4; CORE-CONSTRUCTION. Native pinned SDK sources in owner archive; existing `apps/agent-worker/src/models/synthetic.ts` and `packages/ai/agent-core/test/fixtures/model.mjs` demonstrate ProviderV4 and AiSdkPlugin. Do not edit the existing synthetic Worker/profile, runtime queue, bundle or native tests. API/DER successor work touches those owners; isolated inference fixture does not import their application internals. D06 owns actual deployment and funded profile. New package source is provider-free when exercised by tests. No credential from env or model options; no public raw transport.
+Authority: canonical inference/custody contracts; CUSTODY-CONSTRUCTION §§1,3–5; WIRE-CONSTRUCTION §§1–4; CORE-CONSTRUCTION. Native pinned SDK sources in owner archive; existing `apps/agent-worker/src/models/synthetic.ts` and `packages/ai/agents/test/fixtures/model.mjs` demonstrate ProviderV4 and AiSdkPlugin. Do not edit the existing synthetic Worker/profile, runtime queue, bundle or native tests. API/DER successor work touches those owners; isolated inference fixture does not import their application internals. D06 owns actual deployment and funded profile. New package source is provider-free when exercised by tests. No credential from env or model options; no public raw transport.
 
 ## 1. Exact shared port and result mapping
 

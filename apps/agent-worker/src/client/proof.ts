@@ -14,7 +14,7 @@ import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
-import { missionWorkflowId, type MissionV1 } from '@offscreen/agent-core';
+import { missionWorkflowId, type MissionV1 } from '@offscreen/agents';
 import { defaultPayloadConverter } from '@temporalio/common';
 import { historyToJSON } from '@temporalio/common/lib/proto-utils.js';
 import { verifyBundle, verifyNamespace } from '../admission.js';

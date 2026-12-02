@@ -102,7 +102,7 @@ test('normal receipt is closed, sorted, pinned and matches the bundle bytes', ()
 
 test('normal closure contains no server, persistence, provider, plugin or test module', () => {
   const forbidden =
-    /(?:^|\/)(?:test|fixtures?)\/|@offscreen\/(?:db|outbox|agent-core|storyteller-developer|temporal-runtime)|\/(?:db|outbox|persistence|server)\/|\/ai@|vercel-ai-sdk|@ai-sdk|drizzle|\/pg@|story-execution-fixture\/|proof-workflow/;
+    /(?:^|\/)(?:test|fixtures?)\/|@offscreen\/(?:db|outbox|agents|storyteller-developer|temporal-runtime)|\/(?:db|outbox|persistence|server)\/|\/ai@|vercel-ai-sdk|@ai-sdk|drizzle|\/pg@|story-execution-fixture\/|proof-workflow/;
   for (const r of receipt.resources)
     assert.equal(forbidden.test(r.path), false, r.path);
   const code = readFileSync(bundlePath, 'utf8');
@@ -271,7 +271,7 @@ test('resource classifier rejects missing, extra, foreign and duplicate resource
       repoRoot,
       'apps/agent-worker/test/story-execution-fixture/proof-workflow.mjs',
     ),
-    path.join(repoRoot, 'packages/ai/agent-core/dist/loop/generate.js'),
+    path.join(repoRoot, 'packages/ai/agents/dist/loop/generate.js'),
     path.join(
       repoRoot,
       'node_modules/.pnpm/ai@7.0.183/node_modules/ai/dist/index.mjs',

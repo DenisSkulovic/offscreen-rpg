@@ -3,7 +3,7 @@
  * Pure: no process, Worker or app imports. Semantics and refusal codes are
  * unchanged from the legacy CLI.
  */
-import { missionWorkflowId, type MissionV1 } from '@offscreen/agent-core';
+import { missionWorkflowId, type MissionV1 } from '@offscreen/agents';
 import { defaultPayloadConverter } from '@temporalio/common';
 import { DEFINITION_ID, parseMission } from './profile.js';
 

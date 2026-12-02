@@ -45,7 +45,7 @@ const COMPILED = [
     ['usageBudgetScopeCurrent', 'object'], ['usageBudgetScopeRevision', 'object']]],
   ['plugin.js', () => esm('../../../../../packages/ai/inference/dist/plugin.js'), [['createFixtureGuardedPlugin', 'function', 1]]],
   ['recipe-contract.js', () => esm('../../../../../packages/ai/inference/dist/requests/recipe-contract.js'), [['E1_RECIPE_REGISTRY', 'object']]],
-  ['typed-contracts.js', () => esm('../../../../../packages/ai/agent-core/dist/missions/typed-contracts.js'), [['E1_RECIPE_REGISTRY', 'object']]],
+  ['typed-contracts.js', () => esm('../../../../../packages/ai/agents/dist/missions/typed-contracts.js'), [['E1_RECIPE_REGISTRY', 'object']]],
   ['docker-plan.mjs', () => esm('../../../resources/postgres/docker-plan.mjs'), [['planPostgresDockerResource', 'function', 1]]],
   ['docker.mjs', () => esm('../../../resources/postgres/docker.mjs'), [['createPostgresDockerResource', 'function', 1], ['releasePostgresDockerResource', 'function', 1]]],
   ['namespaces.mjs', () => esm('../../../../../infra/platform/temporal/namespaces.mjs'), [['createQualificationNamespace', 'function'], ['assertQualificationNamespaceAdmission', 'function']]],
@@ -146,7 +146,7 @@ test('typed fixture Workflow inline instructions equal E1_RECIPE_REGISTRY byte-f
   for (const m of src.matchAll(/'([a-z-]+\.v1)':\s*'((?:[^'\\]|\\.)*)'/g)) inline[m[1]] = m[2];
   const modelId = /const MODEL_ID = '([^']*)'/.exec(src)?.[1];
   const registry = (await esm('../../../../../packages/ai/inference/dist/requests/recipe-contract.js')).E1_RECIPE_REGISTRY;
-  const agent = (await esm('../../../../../packages/ai/agent-core/dist/missions/typed-contracts.js')).E1_RECIPE_REGISTRY;
+  const agent = (await esm('../../../../../packages/ai/agents/dist/missions/typed-contracts.js')).E1_RECIPE_REGISTRY;
   assert.deepEqual(Object.keys(inline).sort(), registry.recipes.map((r) => r.id).sort());
   for (const r of registry.recipes) {
     assert.ok(!inline[r.id].includes('\\'), 'no escapes in inline text');

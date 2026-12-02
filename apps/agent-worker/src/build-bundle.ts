@@ -15,7 +15,7 @@ import { createSyntheticPlugin } from './models/synthetic.js';
 
 export const RECEIPT_FORMAT = 1;
 export const PLUGIN_NAME = '@temporalio/vercel-ai-sdk';
-export const CORE_NAME = '@offscreen/agent-core';
+export const CORE_NAME = '@offscreen/agents';
 export const DEVELOPER_NAME = '@offscreen/storyteller-developer';
 export const DEVELOPER_PROFILE_SPECIFIER = `${DEVELOPER_NAME}/profile`;
 /** Node-only modules of the developer package; never admitted to a Workflow bundle. */
@@ -228,7 +228,7 @@ export function parseImporter(lock: string, importer: string): Importer {
 /** The app importer must resolve the same full snapshots as Agent Core's. */
 export function assertLockfileComposition(lock: string): string {
   const app = parseImporter(lock, 'apps/agent-worker');
-  const core = parseImporter(lock, 'packages/ai/agent-core');
+  const core = parseImporter(lock, 'packages/ai/agents');
   const key = app[PLUGIN_NAME]?.version;
   if (key === undefined || key !== core[PLUGIN_NAME]?.version) {
     throw new Error('lockfile-plugin-snapshot-mismatch');

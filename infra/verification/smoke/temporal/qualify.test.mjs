@@ -15,7 +15,7 @@ import {
 } from './qualify.mjs';
 import { REQUIRED_CASES, RESOURCE, SCOPE_NAME, buildSpan, hex } from '../../../../packages/foundation/temporal-runtime/verification/traces.mjs';
 import { runProbeQualification } from '../../../../packages/foundation/temporal-runtime/verification/qualification.mjs';
-import { createHarness, settledStatus, validateQualificationEnv } from '../../../../packages/ai/agent-core/verification/qualification.mjs';
+import { createHarness, settledStatus, validateQualificationEnv } from '../../../../packages/ai/agents/verification/qualification.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const runnerPath = join(here, 'qualify.mjs');
@@ -115,7 +115,7 @@ test('import is side-effect free and raw direct invocation refuses before any co
 });
 
 test('both package qualify scripts route to the common runner', () => {
-  for (const pkg of ['packages/foundation/temporal-runtime', 'packages/ai/agent-core']) {
+  for (const pkg of ['packages/foundation/temporal-runtime', 'packages/ai/agents']) {
     const root = join(here, '../../../..', pkg);
     const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
     assert.equal(manifest.scripts.qualify, 'node ../../../infra/verification/smoke/temporal/qualify.mjs');
@@ -891,7 +891,7 @@ test('Agent consumer: a passing scenario status cannot survive a residual or an 
 });
 
 test('Agent consumer: an unknown or unspecified status never certifies settlement', async () => {
-  const { isTerminalStatus } = await import('../../../../packages/ai/agent-core/verification/qualification.mjs');
+  const { isTerminalStatus } = await import('../../../../packages/ai/agents/verification/qualification.mjs');
   for (const status of ['COMPLETED', 'FAILED', 'CANCELLED', 'TERMINATED', 'TIMED_OUT', 'CONTINUED_AS_NEW']) {
     assert.equal(isTerminalStatus(status), true, status);
   }

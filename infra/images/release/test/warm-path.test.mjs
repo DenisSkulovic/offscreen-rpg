@@ -88,7 +88,7 @@ test('workspace manifest edits require rebuilding every image', () => {
     false,
   );
   assert.equal(
-    requiresFullImageRebuild(['packages/ai/agent-core/package.json']),
+    requiresFullImageRebuild(['packages/ai/agents/package.json']),
     true,
   );
   assert.equal(
@@ -96,7 +96,7 @@ test('workspace manifest edits require rebuilding every image', () => {
     true,
   );
   assert.equal(
-    requiresFullImageRebuild(['packages/ai/agent-core/src/index.ts']),
+    requiresFullImageRebuild(['packages/ai/agents/src/index.ts']),
     false,
   );
   assert.equal(
@@ -104,7 +104,7 @@ test('workspace manifest edits require rebuilding every image', () => {
     false,
   );
   assert.equal(
-    requiresFullImageRebuild(['packages/ai/agent-core/nested/extra/package.json']),
+    requiresFullImageRebuild(['packages/ai/agents/nested/extra/package.json']),
     false,
   );
   assert.equal(

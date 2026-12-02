@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 [[ "$(git branch --show-current)" == main ]] || { echo 'Expected main' >&2; exit 1; }
 git merge-base --is-ancestor c69c9b684ffa7fb5a30c8655ca10bec98a8e14d4 HEAD || { echo 'Evidence revision is not an ancestor' >&2; exit 1; }
-git diff --quiet c69c9b684ffa7fb5a30c8655ca10bec98a8e14d4 -- packages/ai/agent-core apps/agent-worker pnpm-lock.yaml pnpm-workspace.yaml || { echo 'Relevant source/pin drift; stop' >&2; exit 1; }
+git diff --quiet c69c9b684ffa7fb5a30c8655ca10bec98a8e14d4 -- packages/ai/agents apps/agent-worker pnpm-lock.yaml pnpm-workspace.yaml || { echo 'Relevant source/pin drift; stop' >&2; exit 1; }
 printf 'HEAD: %s\n' "$(git rev-parse HEAD)"
 # Isolated process environment; fixed synthetic model and no credential lookup.
 # No server, database, provider, install, build, or repo mutation.
@@ -14,7 +14,7 @@ import { resolve, dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { readFileSync, realpathSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-const req = createRequire(resolve('packages/ai/agent-core/package.json'));
+const req = createRequire(resolve('packages/ai/agents/package.json'));
 const workerReq = createRequire(resolve('apps/agent-worker/package.json'));
 const pins = {'ai':'7.0.183','@ai-sdk/provider':'4.0.39','@temporalio/vercel-ai-sdk':'2.0.0','@temporalio/activity':'1.24.0','@temporalio/workflow':'1.24.0','@temporalio/worker':'1.24.0','@ai-sdk/mcp':'2.0.66'};
 for (const [name, version] of Object.entries(pins)) {

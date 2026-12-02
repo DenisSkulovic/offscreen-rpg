@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@offscreen/agent-core": "workspace:*",
+    "@offscreen/agents": "workspace:*",
     "@offscreen/cache": "workspace:*",
     "@offscreen/db": "workspace:*",
     "@offscreen/inference": "workspace:*",

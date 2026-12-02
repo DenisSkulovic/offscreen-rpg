@@ -12,7 +12,7 @@ import { readFile } from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { missionWorkflowId } from '@offscreen/agent-core';
+import { missionWorkflowId } from '@offscreen/agents';
 import { defaultPayloadConverter } from '@temporalio/common';
 import { Worker, type ReplayWorkerOptions } from '@temporalio/worker';
 import { classify, Refusal } from '../diagnostics.js';

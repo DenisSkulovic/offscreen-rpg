@@ -327,7 +327,7 @@ function readActivities(counter, checkpoint = null) {
 async function startRun(ctx, { recipeId, control, readCounter }) {
   const { native } = ctx;
   const mod = native.clientModule;
-  const { typedMissionWorkflowId } = await import('@offscreen/agent-core');
+  const { typedMissionWorkflowId } = await import('@offscreen/agents');
   ctx.checkpoint?.(); // immediately before the intent and the new Workflow start (no await in between)
   const missionId = randomUUID();
   const workflowId = typedMissionWorkflowId(missionId);

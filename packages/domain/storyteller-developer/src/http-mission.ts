@@ -4,7 +4,7 @@
  * RpcScope (deadline/abort/custody owner); this module issues no SDK call
  * outside a scope. Never retries, cancels, follows runs or starts eagerly.
  */
-import { missionWorkflowId, type MissionV1 } from '@offscreen/agent-core';
+import { missionWorkflowId, type MissionV1 } from '@offscreen/agents';
 import proto from '@temporalio/proto';
 import { defaultPayloadConverter } from '@temporalio/common';
 import {

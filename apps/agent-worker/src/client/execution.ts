@@ -4,7 +4,7 @@
  * Never auto-cancels, retries, replaces the caller UUID or follows the run
  * chain; every result is bound to an explicit Run ID.
  */
-import { missionWorkflowId, type MissionV1 } from '@offscreen/agent-core';
+import { missionWorkflowId, type MissionV1 } from '@offscreen/agents';
 import {
   acknowledgedRunId,
   assertExactDescription,

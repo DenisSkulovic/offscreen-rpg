@@ -8,7 +8,7 @@ import {
   proxyActivities,
   setHandler,
 } from '@temporalio/workflow';
-import { executeTypedMission } from '@offscreen/agent-core/workflow';
+import { executeTypedMission } from '@offscreen/agents/workflow';
 
 const release = defineSignal('if-e1-release');
 const continueSignal = defineSignal('if-e1-continue');

@@ -4,7 +4,7 @@ The **ai** family has two active workspace owners under `packages/ai/`. Family d
 
 | Workspace | Package | Role |
 | --- | --- | --- |
-| [agent-core](agent-core/README.md) | `@offscreen/agent-core` | Workflow-safe agent execution (Vercel AI SDK + Temporal). |
+| [agents](agents/README.md) | `@offscreen/agents` | Workflow-safe agent execution (Vercel AI SDK + Temporal); Agent Core E1 contracts. |
 | [inference](inference/README.md) | `@offscreen/inference` | Authorized model requests, internal model routing, provider adapters, wire and normalized usage metering. |
 
 ## Adjacent owners

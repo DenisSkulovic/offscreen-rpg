@@ -1,5 +1,5 @@
 /** Pure storyteller-developer v1 profile. No Temporal, Node or SDK imports. */
-import type { AgentDefinitionV1, MissionV1 } from '@offscreen/agent-core';
+import type { AgentDefinitionV1, MissionV1 } from '@offscreen/agents';
 
 export const DEFINITION_ID = 'storyteller-developer';
 export const MODEL_ID = 'storyteller-synthetic-v1';

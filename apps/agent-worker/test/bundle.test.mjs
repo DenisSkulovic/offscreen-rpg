@@ -41,7 +41,7 @@ test('comparator rejects wrong pin and distinct instances', () => {
 
 test('lockfile comparator rejects a distinct plugin snapshot or peer resolution', () => {
   const key = assertLockfileComposition(lock);
-  const core = lock.indexOf('  packages/ai/agent-core:');
+  const core = lock.indexOf('  packages/ai/agents:');
   const changed = lock.slice(0, core) + lock.slice(core).replace(key, key.replace('long@5.3.2', 'long@5.3.1'));
   assert.throws(() => assertLockfileComposition(changed), /lockfile-plugin-snapshot-mismatch/);
   const peer = lock.slice(0, core) + lock.slice(core).replace('version: 7.0.183(zod@4.6.7)', 'version: 7.0.183(zod@4.6.5)');

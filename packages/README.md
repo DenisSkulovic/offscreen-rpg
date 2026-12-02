@@ -33,7 +33,7 @@ Physical layout is `packages/<family>/<leaf>/` for every maintained workspace ma
 | | story-persistence | [domain/story-persistence](domain/story-persistence/) |
 | | storyteller | [domain/storyteller](domain/storyteller/) |
 | | storyteller-developer | [domain/storyteller-developer](domain/storyteller-developer/) |
-| **ai** | agent-core | [ai/agent-core](ai/agent-core/) |
+| **ai** | agents | [ai/agents](ai/agents/) |
 | | inference | [ai/inference](ai/inference/) |
 | **commerce** | usage | [commerce/usage](commerce/usage/) |
 | | entitlements | [commerce/entitlements](commerce/entitlements/) |
@@ -65,7 +65,7 @@ Selected workspace activations are described above; other candidate names and sp
 | domain | library | E1 architecture owner-ratified; README-only, construction pending | Governed collections, paths, roots, visibility, mounts, document revision references | Generic revision algorithms, game authority |
 | domain | story-engine / story-authority | Candidate, boundary open | Campaign lifecycle, scene/clock/history/fork/publication authority | Generic AI execution |
 | domain | storyteller | Candidate | Creative behavior, domain prompts, skills, mission definitions, domain tools | Generic loop, authoritative world mutation |
-| ai | agent-core | Initial foundation, owner-accepted (E1); further capability remains a candidate | Generic mission execution, context, tool lifecycle, loop, delegation, bounded execution semantics | Story fiction, storage adapters, billing, concrete provider wire protocols, Node-side inference |
+| ai | agents (`@offscreen/agents`) | Initial foundation, owner-accepted (E1); further capability remains a candidate | Agent Core: generic mission execution, context, tool lifecycle, loop, delegation, bounded execution semantics | Story fiction, storage adapters, billing, concrete provider wire protocols, Node-side inference |
 | ai | inference | E1 ratified; source activation pending | Guarded inference, internal model routing and provider adapters, exact wire and normalized metering | Agent loop, commercial policy and ledger authority |
 | commerce | pricing | README-only (HOR 2026-12-02) | Product catalogue, versioned plans/offers, tariffs, Stripe Price ID binding | Payment execution, entitlements, usage custody |
 | commerce | billing | README-only (HOR 2026-12-02) | Stripe customer mapping, Checkout/Portal, subscription/invoice lifecycle, idempotent webhooks, verified purchase outcomes for entitlements/usage | Catalogue/tariffs, direct usage balance mutation, provider dispatch |

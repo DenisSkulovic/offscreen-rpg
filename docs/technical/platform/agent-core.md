@@ -4,7 +4,7 @@
 
 ## Selected boundary
 
-E1 selects one new grouped workspace `packages/ai/agent-core` (`@offscreen/agent-core`) with pure mission contracts and a Workflow-safe execution entrypoint. Temporal owns execution history/progress; Vercel AI SDK owns model/tool iteration; Agent Core owns admission, context, static capabilities, limits and outcome mapping. Host/test composition owns Worker/client, plugin and fixture effects. Production workflows and Worker remain unchanged. Use five organizational families (domain, ai, commerce, platform, foundation), preserve all 23 existing flat workspaces and activate no other new workspace. README-only future packages grant no authority. Existing package identity, production dependencies, data and deployment behavior must remain unchanged. See the [package organization map](../../../packages/README.md) for physical placement and non-activated responsibility candidates.
+E1 selects one new grouped workspace `packages/ai/agents` (`@offscreen/agents`) with pure mission contracts and a Workflow-safe execution entrypoint. Temporal owns execution history/progress; Vercel AI SDK owns model/tool iteration; Agent Core owns admission, context, static capabilities, limits and outcome mapping. Host/test composition owns Worker/client, plugin and fixture effects. Production workflows and Worker remain unchanged. Use five organizational families (domain, ai, commerce, platform, foundation), preserve all 23 existing flat workspaces and activate no other new workspace. README-only future packages grant no authority. Existing package identity, production dependencies, data and deployment behavior must remain unchanged. See the [package organization map](../../../packages/README.md) for physical placement and non-activated responsibility candidates.
 
 Evidence: three native integrations passed 12 synthetic missions; patched Vercel passed four additional missions and replayed one completed 23-event history. Selected pins: `ai` 7.0.183, `@temporalio/vercel-ai-sdk` 2.0.0, aligned Temporal SDK 1.24.0, `@ai-sdk/provider` 4.0.39, `@ai-sdk/mcp` 2.0.66 where required, Zod 4.6.7. Isolated npm audit reported zero vulnerabilities after Zod upgrade; packaged unionfs license was inspected. These are owner-operated isolated experiments, not monorepo lockfile/security assurance, scale benchmarks, crash recovery or production proof. Detailed experimental provenance is in the immutable reviewed candidate above. Final pnpm closure, notices and security verification remain required.
 
@@ -13,7 +13,7 @@ Evidence: three native integrations passed 12 synthetic missions; patched Vercel
 ## E1 source shape
 
 ```text
-packages/ai/agent-core/
+packages/ai/agents/
   README.md
   package.json
   tsconfig.json

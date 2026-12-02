@@ -1,6 +1,6 @@
 /** Workflow entry. Workflow-safe: no Node, network or fixture imports. */
-import { missionWorkflowId, type MissionOutcomeV1 } from '@offscreen/agent-core';
-import { executeMission } from '@offscreen/agent-core/workflow';
+import { missionWorkflowId, type MissionOutcomeV1 } from '@offscreen/agents';
+import { executeMission } from '@offscreen/agents/workflow';
 import { workflowInfo } from '@temporalio/workflow';
 import {
   DEFINITION,

@@ -266,7 +266,7 @@ async function loadDefaults() {
   const owner = await import('../../../platform/temporal/namespaces.mjs');
   const commands = await import('../../../platform/common/commands.mjs');
   const probe = await import('../../../../packages/foundation/temporal-runtime/verification/qualification.mjs');
-  const agent = await import('../../../../packages/ai/agent-core/verification/qualification.mjs');
+  const agent = await import('../../../../packages/ai/agents/verification/qualification.mjs');
   return {
     createNamespace: owner.createQualificationNamespace,
     assertAdmission: owner.assertQualificationNamespaceAdmission,

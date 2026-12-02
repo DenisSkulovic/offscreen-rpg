@@ -1,5 +1,5 @@
 {
-  "name": "@offscreen/agent-core",
+  "name": "@offscreen/agents",
   "version": "0.0.0",
   "private": true,
   "type": "module",
