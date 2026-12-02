@@ -771,17 +771,23 @@ export function createRunCustody({
         awaitBorrowers: async () => {
           while (borrowers.size > 0 || inventory.pending.size > 0)
             await Promise.all([...borrowers, ...inventory.pending]);
+          // A raced RPC timeout is not settlement: the ACTUAL SDK promises must have settled too.
+          await client.settled?.();
         },
         discover:
           typeof client.discover === 'function'
-            ? (entry) => borrow(client.discover(entry))
+            ? (entry, end) => borrow(client.discover(entry, end))
             : undefined,
         awaitGeneration: async () => {
           while (acquisitions.size > 0) await Promise.all([...acquisitions]);
         },
         pause,
-        describe: (w, r, ms) => borrow(client.describe(w, r, ms)),
-        terminate: (w, r) => borrow(client.terminate(w, r)),
+        describe: (w, r, ms, end) => borrow(client.describe(w, r, ms, end)),
+        // Admission is rechecked before every cleanup mutation; a lost admission leaves the Run unresolved.
+        terminate: (w, r, end) => {
+          recheck();
+          return borrow(client.terminate(w, r, end));
+        },
         stopLocal: () => stopOwned(),
         closeLocal: async () => {},
       },

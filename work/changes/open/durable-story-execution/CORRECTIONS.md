@@ -238,3 +238,13 @@ Focused closure assessment returned **SOURCE PASS** on the exact candidate `3d94
 
 **First transport-suite prerequisites.** Native build receipt for the exact published SHA (`node apps/agent-worker/test/story-execution-qualification-build.mjs --source-sha <sha> --native`); a protected `0600` manifest with `suite: transport`, `authorization.nativeNamespaceAndOwnedRuns: true`, the fresh PostgreSQL identity and unused DB-claim lease, `temporal.target` (`ok/profileId:dev/clusterName/contextName/port/baselineUid` equal to the live assertion) and the operator-owned `temporal.forward` (pid, start ticks, `127.0.0.1:7233`, absolute kubectl and kubeconfig paths and kubeconfig sha) already running; Node v24.19.0 (counter pin); no provider credentials in the environment.
 
+## D6-N04-T00 | two focused custody defects closed before the native campaign (source, offline only, 2026-12-02)
+
+**Baseline `5b44e13259c89ed2330c7af8cf951a80c14a652f`.** Harness only; production source untouched; no live resource used.
+
+**(1) Close safety.** `settleOwned`/`closeNativeResources` closed the composition, host, client connection and database after a bounded wait had merely TIMED OUT, and treated an absent composition as safe while setup was still pending. Safety to close now requires ACTUAL settlement: `setup.settled`, `scenario.settled`, a successful borrower drain and no router borrower left. Otherwise nothing is closed, `close-deferred:unsettled-borrowers` is recorded unresolved (lease never quiescent) and one late cleanup runs when the actual setup/scenario/borrower promises settle: custody shutdown, composition, host, client connection, database, each attempted independently and exactly once.
+
+**(2) RPC budget.** `createTemporalClientAdapter` `describe`/`discover`/first-event verification/`history`/`describeNamespace`/`terminate`/`cancel` now share the operation's ABSOLUTE deadline (passed from `trackedShutdown`), cap each SDK call at 5 s clipped to what remains, apply the SDK deadline and abort signal through `connection.withDeadline`/`withAbortSignal`, refuse any RPC after expiry without touching the SDK, and track the ACTUAL SDK promise (`settled()`, `pendingRpcs()`): a raced timeout is not settlement and the custody waits for the actual promises before local close. Admission is rechecked before every cleanup `terminate`.
+
+**Evidence (offline, deferred promises, injected clock):** `story-execution-n04-custody.test.mjs` (5), native-launcher +1 (hung scenario then late exactly-once close); three H02 CLI expectations tightened from "closed after a timeout" to "not closed under an unsettled scenario/borrower". Serial `story-execution-*` batch PASS.
+

@@ -673,3 +673,31 @@ test('the SQL suite never loads or touches native adapters', async () => {
     },
   };
 });
+
+test('N04 T00: a scenario that never settles keeps host, client and database open; each closes exactly once, late, after it actually settles', async () => {
+  const hold = deferred();
+  const s = nativeSetup(
+    'transport',
+    {
+      setTimer: (fn, ms) =>
+        ms >= 1000 && ms < 1_000_000
+          ? setImmediate(fn) // scenario deadline and cleanup window fire at once
+          : realSetTimeout(fn, ms),
+    },
+    { scenario: () => hold.promise },
+  );
+  await assert.rejects(() => runCli(argvFor(s.w, 'transport'), s.adapters));
+  assert.deepEqual(
+    { host: s.st.closed.host, owner: s.st.closed.owner, db: s.st.closed.db },
+    { host: 0, owner: 0, db: 0 },
+    'nothing closed underneath the unsettled scenario',
+  );
+  assert.equal(leasePhase(s.w), 'unresolved');
+  hold.resolve();
+  for (let i = 0; i < 20; i += 1) await new Promise((r) => setImmediate(r));
+  assert.deepEqual(
+    { host: s.st.closed.host, owner: s.st.closed.owner, db: s.st.closed.db },
+    { host: 1, owner: 1, db: 1 },
+    'late cleanup exactly once',
+  );
+});
