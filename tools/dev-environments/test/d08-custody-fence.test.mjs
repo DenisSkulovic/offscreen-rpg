@@ -511,3 +511,41 @@ test('authority loss mid-park (lock lost) stops effects and leaves session and r
     e.cleanup();
   }
 });
+
+// ---- residual: namespace replaced between inventory namespace read and list ----
+
+test('mixed inventory: namespace and Deployments replaced between namespace read and list read send no patch', () => {
+  const e = env('mixed-inventory', { registryUid: NS_UID });
+  try {
+    const c = cluster();
+    const before = bytes(e.registryFile);
+    const orig = c.run;
+    let nsReads = 0;
+    c.run = (args) => {
+      const isNs = args.includes('namespace');
+      const res = orig(args);
+      if (isNs) {
+        nsReads += 1;
+        // Reads: preflight (1), pre-scale check (2), fenced inventory (3).
+        // Replace right after the 3rd namespace response, before its list read.
+        if (nsReads === 3) {
+          c.nsUid = NS_UID_B;
+          c.items.forEach((o, i) => {
+            if (o.kind === 'Deployment') o.metadata.uid = `bbbbbbbb-bbbb-4bbb-8bbb-0000000000${String(i).padStart(2, '0')}`;
+          });
+        }
+      }
+      return res;
+    };
+    const lines = [];
+    const r = rollbackFailedOwnedStartup(rollbackInput(e, c, { log: (l) => lines.push(l) }));
+    assert.equal(r.ok, false);
+    assert.equal(r.parked, false);
+    assert.ok(nsReads >= 4, `post-plan confirmation read happened (ns reads ${nsReads})`);
+    assert.match(lines.join('|'), /scale-refused:game-web:namespace-uid-changed/);
+    assert.deepEqual(c.patches(), []);
+    assert.equal(bytes(e.registryFile), before);
+  } finally {
+    e.cleanup();
+  }
+});

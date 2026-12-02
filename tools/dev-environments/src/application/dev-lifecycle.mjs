@@ -1983,6 +1983,20 @@ function makeD08FencedScale({ deps, owner, identity }) {
     // Bind the first positively observed identity; a conflict refuses.
     if (!identity.adopt(first.namespaceUid))
       throw new Error(`scale-refused:${role}:namespace-uid-changed`);
+    // The namespace read inside the inventory precedes the Deployment list, so
+    // a replaced namespace could present fresh Deployments under a stale
+    // namespace UID. Require a fresh positive observation of the same bound
+    // UID after planning, before a no-op or any patch. No retry or adoption.
+    const physical = identity.check(owner);
+    if (
+      !physical.ok ||
+      physical.state !== 'present' ||
+      physical.uid !== identity.bound ||
+      physical.uid !== first.namespaceUid
+    )
+      throw new Error(
+        `scale-refused:${role}:${physical.ok ? 'namespace-not-confirmed' : physical.reason}`,
+      );
     if (first.noop) return namespace;
     const patched = d08PatchAdapter(run)(owner, {
       name: first.name,
