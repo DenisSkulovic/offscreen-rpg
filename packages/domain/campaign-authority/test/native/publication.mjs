@@ -15,6 +15,17 @@
 //   expectedDelta({fact, recovery, generation}) -> exact count deltas for one published result
 //   expirePermit(client, ids) / revokePermission(client, ids)  (diagnostic-path primary mutation, test-only)
 //   connectionOf(client) -> {host, port, user, password, database}  (from the owned lease client, passed only over IPC)
+// Additional adapter functions for B09-B14 (checked per scenario by needAdapter, typed `absent-mapping` when missing):
+//   stageHistory({client, manifest, nonce, label, source:'local'|'mounted', outcome:'fact'|'caretaker'|'reference-only', variant}) ->
+//       {ids, payload, steps:[stageSubject-shaped x3, scene1..scene3 on one campaign], expected:{facts:[...], retained:[...3 exact retained
+//        scene records {sceneId, rootId, offerId, fact, sourceBinding}], views:[...3 exact HistoricalScene views], current, history:[...newest first]}}
+//   readRetained(client, ids) -> exact retained records (same shape as expected.retained), fresh primary read
+//   readView({client, ids, action:'read-current'|'read-scene'|'read-history'|'list-campaigns', args}) ->
+//       {status:'ok'|'unavailable'|'refused', code, view, nextCursor}  (read-only; the production read paths, no write)
+//   attempt({client, staged, action:'complete'|'publish'}) -> {status:'refused'|'done', code}  (no injection; crossed-source refusal)
+//   childActions additionally: 'read-current-expect-current' and 'read-current-expect-unavailable' (throw when the decoded result is
+//       otherwise; declare txRoles current-selector-initial / passage-read / current-selector-final through ctx.controller)
+//   withdrawUnrelatedGrant(client, ids) / corruptRetained(client, ids, kind:'bytes'|'title')  (diagnostic-path primary mutation, test-only)
 import { fileURLToPath } from 'node:url';
 import { realpathSync } from 'node:fs';
 import { fork } from 'node:child_process';
@@ -157,7 +168,7 @@ const idScope = (ids, keys) => Object.fromEntries(keys.map((k) => [k, ids[k]]));
 const SCOPE_BY_POINT = Object.freeze({
   'owner-lock': ['ownerId'], 'adopt-revision': ['libraryId'], 'adopt-root': ['libraryId', 'rootId'], 'adopt-receipt': ['operationId'],
   'adopt-stage': ['operationId'], 'publish-scene': ['operationId'], 'publish-operation': ['id', 'ownerId'], 'publish-head': ['campaignId', 'ownerId'],
-  'permit-consume': ['operationId', 'ownerId'], 'publication-prepare': ['operationId'], commit: [], 'final-clock': [], 'permission-epoch': ['ownerId'],
+  'permit-consume': ['operationId', 'ownerId'], 'publication-prepare': ['operationId'], commit: [], 'final-clock': [], 'permission-epoch': ['ownerId'], 'initial-selector-commit': [],
 });
 function scopeFor(point, ids) {
   const keys = SCOPE_BY_POINT[point];
@@ -420,6 +431,186 @@ async function B08(ctx) {
   return { id: 'B08', variants: 5 };
 }
 
+/* ------------------------------------------------------------------------------------------ B09-B14 history */
+function needAdapter(env, names) {
+  for (const fn of names) must(typeof env.adapter[fn] === 'function', 'absent-mapping', `adapter.${fn}`);
+}
+const same = (a, b, what) => must(JSON.stringify(a) === JSON.stringify(b), 'view-mismatch', what);
+const HISTORY_ADAPTER = Object.freeze(['stageHistory', 'readRetained', 'readView']);
+
+async function publishStep(env, id, step, label) {
+  const pre = await read(env, step.ids);
+  await runFault(env, step, id, spec('publish', 'publish', 'final-clock', 1, 'pause-after', step.ids), { exactHits: 1 });
+  const post = await read(env, step.ids);
+  assertDelta(pre, post, env.adapter.expectedDelta({ fact: Boolean(step.fact), recovery: false, generation: 1 }), label);
+  return post;
+}
+
+/** Three scenes published in order; retained earlier root/offer stay immutable; reads exact and independent of later head. */
+async function threeScenes(env, id, label, source, outcome) {
+  needAdapter(env, HISTORY_ADAPTER);
+  requirePoint('final-clock');
+  const h = await env.adapter.stageHistory({ client: env.client, manifest: env.ctx.manifest, nonce: env.nonce, label: `${env.owner}:${label}`, source, outcome, variant: 'live' });
+  must(h && Array.isArray(h.steps) && h.steps.length === 3 && h.expected && h.ids, 'bad-history-stage');
+  let prior = [];
+  for (let i = 0; i < 3; i += 1) {
+    const before = await read(env, h.steps[i].ids);
+    await publishStep(env, id, h.steps[i], `${label}-scene${i + 1}`);
+    const retained = await env.adapter.readRetained(env.client, h.ids);
+    must(Array.isArray(retained) && retained.length === i + 1, 'retained-count', String(retained?.length));
+    same(retained.slice(0, prior.length), prior, `immutable-earlier-${label}-${i + 1}`); // earlier root/offer/fact never rewritten
+    same(retained[i], h.expected.retained[i], `retained-${label}-${i + 1}`);
+    prior = retained;
+    if (source === 'mounted') must(retained[i].sourceBinding !== undefined && retained[i].sourceBinding !== null, 'no-source-binding', String(i + 1));
+    must(before !== undefined, 'read');
+  }
+  const idsAll = new Set(prior.flatMap((r) => [r.sceneId, r.rootId, r.offerId]));
+  must(idsAll.size === 9, 'ids-not-distinct', String(idsAll.size)); // each scene/root/offer UUID allocated once
+  const before = await read(env, h.ids);
+  for (let i = 0; i < 3; i += 1) {
+    const v = await env.adapter.readView({ client: env.client, ids: h.ids, action: 'read-scene', args: { sceneId: prior[i].sceneId } });
+    must(v.status === 'ok', 'historical-unavailable', String(i + 1)); // historical reads independent of the later head/mount
+    same(v.view, h.expected.views[i], `view-${label}-${i + 1}`);
+  }
+  const cur = await env.adapter.readView({ client: env.client, ids: h.ids, action: 'read-current', args: {} });
+  must(cur.status === 'ok', 'current-unavailable');
+  same(cur.view, h.expected.current, `current-${label}`); // selected head only, never latest/foreign
+  assertSame(before, await read(env, h.ids), `reads-no-write-${label}`);
+  return { h, retained: prior };
+}
+
+async function B09(ctx) {
+  const env = await openEnv(ctx);
+  requirePoint('adopt-revision');
+  const { h, retained } = await threeScenes(env, 'B09', 'b09', 'local', 'fact');
+  must(h.expected.facts.length >= 1 && retained[2].fact !== null && retained[2].fact !== undefined, 'scene3-fact-missing'); // retained scene3 fact exact
+  same(retained[2].fact, h.expected.facts[h.expected.facts.length - 1], 'scene3-fact');
+  return { id: 'B09', scenes: 3 };
+}
+
+async function B10(ctx) {
+  const env = await openEnv(ctx);
+  const { retained } = await threeScenes(env, 'B10', 'b10', 'mounted', 'fact');
+  must(retained.every((r) => r.sourceBinding && typeof r.sourceBinding === 'object'), 'mounted-binding'); // exact retained mounted source binding
+  return { id: 'B10', scenes: 3 };
+}
+
+async function B11(ctx) {
+  const env = await openEnv(ctx);
+  requirePoint('adopt-revision');
+  const out = [];
+  for (const outcome of ['caretaker', 'reference-only']) {
+    needAdapter(env, HISTORY_ADAPTER);
+    const h = await env.adapter.stageHistory({ client: env.client, manifest: env.ctx.manifest, nonce: env.nonce, label: `${env.owner}:b11-${outcome}`, source: 'local', outcome, variant: 'live' });
+    must(h && h.steps?.length === 3 && h.expected.facts.length === 0, 'caretaker-must-have-no-expected-fact');
+    for (let i = 0; i < 3; i += 1) {
+      const pre = await read(env, h.steps[i].ids);
+      await runFault(env, h.steps[i], 'B11', spec('publish', 'publish', 'adopt-revision', 1, 'pause-after', h.steps[i].ids), { exactHits: 1 });
+      const post = await read(env, h.steps[i].ids);
+      assertDelta(pre, post, env.adapter.expectedDelta({ fact: false, recovery: false, generation: 1 }), `no-fact-${outcome}-${i + 1}`);
+    }
+    const retained = await env.adapter.readRetained(env.client, h.ids);
+    must(retained.every((r) => r.fact === null || r.fact === undefined), 'invented-fact', outcome); // no invented substitution
+    same(retained, h.expected.retained, `retained-${outcome}`);
+    out.push(outcome);
+  }
+  return { id: 'B11', outcomes: out };
+}
+
+const B12_FIELDS = Object.freeze(['owner', 'choice', 'root', 'slot', 'version', 'path', 'role', 'revision', 'attachment', 'epochs', 'plan', 'source']);
+async function B12(ctx) {
+  const env = await openEnv(ctx);
+  needAdapter(env, ['attempt']);
+  for (const field of B12_FIELDS) {
+    for (const action of ['complete', 'publish']) {
+      const st = await stage(env, `b12-${field}-${action}`, { variant: `crossed-source:${field}` });
+      const pre = await read(env, st.ids);
+      env.ctx.reserveConnections(1);
+      let r;
+      try { r = await env.adapter.attempt({ client: env.client, staged: st, action }); } finally { env.ctx.releaseConnections(1); }
+      must(r && r.status === 'refused' && typeof r.code === 'string' && r.code.length > 0, 'crossed-source-not-refused', `${field}:${action}`);
+      assertSame(pre, await read(env, st.ids), `crossed-source ${field}:${action}`); // zero complete/adopt writes; no latest fallback
+    }
+  }
+  return { id: 'B12', crossed: B12_FIELDS.length };
+}
+
+async function B13(ctx) {
+  const env = await openEnv(ctx);
+  needAdapter(env, [...HISTORY_ADAPTER, 'withdrawUnrelatedGrant', 'corruptRetained']);
+  requirePoint('initial-selector-commit');
+  const h = await env.adapter.stageHistory({ client: env.client, manifest: env.ctx.manifest, nonce: env.nonce, label: `${env.owner}:b13`, source: 'local', outcome: 'fact', variant: 'live' });
+  must(h && h.steps?.length === 3, 'bad-history-stage');
+  await publishStep(env, 'B13', h.steps[0], 'b13-scene1');
+  await publishStep(env, 'B13', h.steps[1], 'b13-scene2');
+  // positive control: the same paused read with no head advance returns the exact current (discriminates stale from valid)
+  {
+    const pre = await read(env, h.ids);
+    await runFault(env, h, 'B13', spec('read-current-expect-current', 'current-selector-initial', 'initial-selector-commit', 1, 'pause-after', h.ids), { exactHits: 1 }, async () => {
+      assertSame(pre, await read(env, h.ids), 'control-read-only');
+    });
+    assertSame(pre, await read(env, h.ids), 'control-no-write');
+  }
+  // the hit is the real read-only ACK: the first RR selector COMMIT was forwarded and acknowledged; only then the head advances
+  {
+    const pre = await read(env, h.ids);
+    let advanced = false;
+    await runFault(env, h, 'B13', spec('read-current-expect-unavailable', 'current-selector-initial', 'initial-selector-commit', 1, 'pause-after', h.ids), { exactHits: 1 }, async (hit) => {
+      must(hit.txRole === 'current-selector-initial', 'wrong-barrier-role');
+      assertSame(pre, await read(env, h.ids), 'read-wrote-before-barrier');
+      await publishStep(env, 'B13', h.steps[2], 'b13-head-advance-between-snapshots'); // other client advances; reader still holds its first snapshot result
+      advanced = true;
+    });
+    must(advanced, 'head-not-advanced');
+    // exact current final recheck: the child asserts `unavailable`, never a stale current; the read added no write of its own
+    const post = await read(env, h.ids);
+    assertDelta(pre, post, env.adapter.expectedDelta({ fact: true, recovery: false, generation: 1 }), 'only-the-advance-wrote');
+  }
+  // exact historical read after unrelated grant withdrawal remains exact; corrupt bytes / title mismatch is unavailable
+  const retained = await env.adapter.readRetained(env.client, h.ids);
+  await env.adapter.withdrawUnrelatedGrant(env.client, h.ids);
+  const hv = await env.adapter.readView({ client: env.client, ids: h.ids, action: 'read-scene', args: { sceneId: retained[0].sceneId } });
+  must(hv.status === 'ok', 'historical-after-withdrawal');
+  same(hv.view, h.expected.views[0], 'historical-after-withdrawal');
+  for (const kind of ['bytes', 'title']) {
+    const pre = await read(env, h.ids);
+    await env.adapter.corruptRetained(env.client, h.ids, kind);
+    const bad = await env.adapter.readView({ client: env.client, ids: h.ids, action: 'read-scene', args: { sceneId: retained[1].sceneId } });
+    must(bad.status === 'unavailable' && bad.view === undefined, 'corrupt-not-unavailable', kind);
+    assertSame(pre, await read(env, h.ids), `corrupt-${kind}-no-write`);
+  }
+  return { id: 'B13', advanced: true };
+}
+
+async function B14(ctx) {
+  const env = await openEnv(ctx);
+  const { h } = await threeScenes(env, 'B14', 'b14', 'local', 'fact');
+  const foreign = await env.adapter.stageHistory({ client: env.client, manifest: env.ctx.manifest, nonce: env.nonce, label: `${env.owner}:b14-foreign`, source: 'local', outcome: 'caretaker', variant: 'live' });
+  const before = await read(env, h.ids);
+  const total = h.expected.history.length;
+  must(total >= 3, 'history-too-short');
+  const page = (args, ids = h.ids) => env.adapter.readView({ client: env.client, ids, action: 'read-history', args });
+  const first = await page({ limit: 2 });
+  must(first.status === 'ok' && first.view.items.length === 2 && typeof first.nextCursor === 'string', 'limit-plus-one'); // limit+1 probe => cursor
+  const second = await page({ limit: 2, cursor: first.nextCursor });
+  must(second.status === 'ok', 'second-page');
+  const all = [...first.view.items, ...second.view.items];
+  same(all, h.expected.history.slice(0, all.length), 'cursor-continuation'); // same-timestamp ties break stably, no gap/duplicate
+  must(new Set(all.map((x) => x.sceneId)).size === all.length, 'duplicate-across-pages');
+  if (total === 3) must(second.nextCursor === undefined || second.nextCursor === null, 'exact-limit-no-extra-cursor');
+  same(await page({ limit: 2 }), first, 'stable-history');
+  same(await page({ limit: 2, cursor: first.nextCursor }), second, 'stable-second-page');
+  for (const [what, args, ids] of [['invalid-cursor', { limit: 2, cursor: 'not-a-cursor' }, h.ids], ['foreign-cursor', { limit: 2, cursor: first.nextCursor }, foreign.ids], ['limit-zero', { limit: 0 }, h.ids]]) {
+    const r = await page(args, ids);
+    must(r.status === 'unavailable' || r.status === 'refused', 'bad-cursor-accepted', what);
+    must(r.view === undefined, 'bad-cursor-leaked-view', what);
+  }
+  const opening = await env.adapter.readView({ client: env.client, ids: h.ids, action: 'list-campaigns', args: { limit: 1 } });
+  must(opening.status === 'ok', 'opening-unavailable');
+  assertSame(before, await read(env, h.ids), 'reads-no-write-b14'); // no GET mutation
+  return { id: 'B14', pages: 2 };
+}
+
 const def = (id, owner, points, run) => Object.freeze({ id, owner, points: Object.freeze(points), run });
 export const scenarios = Object.freeze([
   def('B01', 'pub-b01', ['final-clock', ...WRITE_POINTS, 'publication-prepare'], B01),
@@ -430,6 +621,12 @@ export const scenarios = Object.freeze([
   def('B06', 'pub-b06', ['owner-lock', 'publication-prepare', 'commit'], B06),
   def('B07', 'pub-b07', ['owner-lock', 'permission-epoch', 'final-clock', 'mount-epoch'], B07),
   def('B08', 'pub-b08', ['owner-lock', 'publication-prepare', 'permit-consume', 'final-clock'], B08),
+  def('B09', 'pub-b09', ['final-clock', 'adopt-revision'], B09),
+  def('B10', 'pub-b10', ['final-clock'], B10),
+  def('B11', 'pub-b11', ['adopt-revision'], B11),
+  def('B12', 'pub-b12', [], B12),
+  def('B13', 'pub-b13', ['initial-selector-commit', 'final-clock'], B13),
+  def('B14', 'pub-b14', ['final-clock'], B14),
 ]);
 export const __testing = Object.freeze({ openEnv, requirePoint, grantRaceVariant, OCCURRENCES });
 
