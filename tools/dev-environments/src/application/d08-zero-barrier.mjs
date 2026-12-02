@@ -1314,3 +1314,187 @@ export function ensureD08DisabledZero(args) {
     return fail(error instanceof Refusal ? error.reason : 'barrier-fault');
   }
 }
+
+/* ------------------------------------------------------------------------ *
+ * D08-SA-H01: physical namespace identity and Deployment-fenced scale.
+ * Pure planning over an already-observed inventory plus one bounded
+ * namespace read. No mutation here; the caller sends the returned patch
+ * through its single cluster adapter.
+ * ------------------------------------------------------------------------ */
+
+/** Application Deployments a park may scale (never the optional roles). */
+const SCALABLE_APPS = Object.freeze(
+  new Set([
+    'game-web',
+    'game-api',
+    'game-authority',
+    'game-control',
+    'game-executor',
+    'game-relay',
+  ]),
+);
+
+/**
+ * Validates one observed Namespace object against the owner. Throws Refusal.
+ *
+ * @param {Record<string, any>} owner
+ * @param {unknown} ns
+ */
+function ownedNamespaceUid(owner, ns) {
+  if (
+    !isObject(ns) ||
+    !isObject(ns.metadata) ||
+    ns.metadata.name !== owner.namespace ||
+    !UUID.test(String(ns.metadata.uid))
+  ) {
+    return refuse('namespace-invalid');
+  }
+  if (ns.metadata.deletionTimestamp !== undefined)
+    return refuse('namespace-deleting');
+  const nsLabels = ns.metadata.labels;
+  if (nsLabels !== undefined && !isObject(nsLabels))
+    return refuse('inventory-malformed');
+  if (nsLabels?.['offscreen.dev/slot'] !== owner.slotId)
+    return refuse('namespace-foreign');
+  return /** @type {string} */ (ns.metadata.uid);
+}
+
+/**
+ * Bounded read of only the owned Namespace identity. Never throws.
+ * Returns `{ok:true,state:'absent'}`, `{ok:true,state:'present',uid}` or
+ * `{ok:false,reason}`; every doubt (failed run, foreign, deleting, malformed)
+ * is a refusal, never absence.
+ *
+ * @param {Record<string, any>} owner `{slotId,namespace}`
+ * @param {{run: Function, timeoutMs?: number}} adapters
+ */
+export function observeD08NamespaceIdentity(
+  owner,
+  { run, timeoutMs = CALL_TIMEOUT_MS } = /** @type {any} */ ({}),
+) {
+  try {
+    if (
+      !isObject(owner) ||
+      typeof owner.slotId !== 'string' ||
+      typeof owner.namespace !== 'string' ||
+      !DNS_LABEL.test(owner.namespace)
+    )
+      return refuse('owner-invalid');
+    if (typeof run !== 'function') return refuse('run-missing');
+    const t = Math.max(
+      1,
+      Math.min(
+        CALL_TIMEOUT_MS,
+        Number.isFinite(timeoutMs) ? timeoutMs : CALL_TIMEOUT_MS,
+      ),
+    );
+    const text = stdoutOf(
+      run(
+        [
+          '--context',
+          KUBE_CONTEXT,
+          REQUEST_TIMEOUT_ARG,
+          'get',
+          'namespace',
+          owner.namespace,
+          '--ignore-not-found',
+          '-o',
+          'json',
+        ],
+        { encoding: 'utf8', timeout: t, timeoutMs: t, maxBuffer: MAX_OUTPUT_BYTES },
+      ),
+    );
+    if (text.trim() === '') return { ok: true, state: 'absent' };
+    const ns = parseJson(text);
+    if (!isObject(ns) || ns.kind !== 'Namespace') return refuse('run-malformed');
+    return { ok: true, state: 'present', uid: ownedNamespaceUid(owner, ns) };
+  } catch (error) {
+    return {
+      ok: false,
+      reason: error instanceof Refusal ? error.reason : 'namespace-read-fault',
+    };
+  }
+}
+
+/**
+ * Plans the scale-to-zero of exactly one owned application Deployment from a
+ * fresh complete inventory. The patch carries atomic server-side
+ * preconditions on the Deployment's UID and resourceVersion (and the replica
+ * count just observed), so a replacement or any concurrent change between this
+ * observation and the mutation fails instead of scaling a different object.
+ * A missing, duplicate, foreign, deleting or replaced resource refuses.
+ *
+ * Returns `{ok:true,namespaceUid,name,uid,resourceVersion,noop,patch}` or
+ * `{ok:false,reason}`. `noop` is true when the Deployment is already at zero
+ * (nothing to mutate, no unconditional write is ever issued).
+ *
+ * @param {Record<string, any>} owner `{slotId,namespace}`
+ * @param {Record<string, any>} inventory from readD08Inventory
+ * @param {string} role Deployment name
+ * @param {string | null} expectedNamespaceUid bound identity (never adopted from a replacement)
+ */
+export function planOwnedDeploymentScale(
+  owner,
+  inventory,
+  role,
+  expectedNamespaceUid = null,
+) {
+  try {
+    if (!SCALABLE_APPS.has(role)) return refuse('role-unknown');
+    if (expectedNamespaceUid !== null && !UUID.test(String(expectedNamespaceUid)))
+      return refuse('expected-invalid');
+    if (!isObject(owner) || typeof owner.slotId !== 'string')
+      return refuse('owner-invalid');
+    if (!isObject(inventory)) return refuse('inventory-unknown');
+    if (inventory.kind === 'absent') return refuse('namespace-missing');
+    if (inventory.kind !== 'present') return refuse('inventory-unknown');
+    const namespaceUid = ownedNamespaceUid(owner, inventory.namespace);
+    if (expectedNamespaceUid !== null && expectedNamespaceUid !== namespaceUid)
+      return refuse('namespace-uid-drift');
+    if (!Array.isArray(inventory.items)) return refuse('inventory-incomplete');
+    const named = inventory.items.filter(
+      (/** @type {any} */ o) =>
+        isObject(o) &&
+        o.kind === 'Deployment' &&
+        isObject(o.metadata) &&
+        o.metadata.name === role,
+    );
+    if (named.length === 0) return refuse('deployment-missing');
+    if (named.length !== 1) return refuse('deployment-ambiguous');
+    const dep = metaOf(named[0], owner.namespace);
+    if (!ownedLabels(dep, role, owner.slotId)) return refuse('deployment-foreign');
+    if (dep.metadata.deletionTimestamp !== undefined)
+      return refuse('deployment-deleting');
+    const m = dep.metadata;
+    if (typeof m.uid !== 'string' || !UUID.test(m.uid))
+      return refuse('deployment-uid-invalid');
+    if (typeof m.resourceVersion !== 'string' || m.resourceVersion === '')
+      return refuse('deployment-version-invalid');
+    const replicas = isObject(dep.spec) ? dep.spec.replicas : undefined;
+    if (!isCount(replicas)) return refuse('deployment-replicas-invalid');
+    const noop = replicas === 0;
+    return {
+      ok: true,
+      namespaceUid,
+      name: role,
+      uid: m.uid,
+      resourceVersion: m.resourceVersion,
+      noop,
+      patch: noop
+        ? []
+        : [
+            { op: 'test', path: '/metadata/uid', value: m.uid },
+            {
+              op: 'test',
+              path: '/metadata/resourceVersion',
+              value: m.resourceVersion,
+            },
+            { op: 'test', path: '/spec/replicas', value: replicas },
+            { op: 'replace', path: '/spec/replicas', value: 0 },
+          ],
+    };
+  } catch (error) {
+    if (error instanceof Refusal) return { ok: false, reason: error.reason };
+    return { ok: false, reason: 'scale-plan-fault' };
+  }
+}
