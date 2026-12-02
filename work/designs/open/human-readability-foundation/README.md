@@ -6,7 +6,7 @@
 
 ## Programme dependency correction (2026-12-02)
 
-Owner direction: [HOR-D02 Legacy Source Retirement](../legacy-source-retirement/README.md) precedes all D01 source construction and formatting. Retain the prototype and proposed style; rebaseline eligible source after D02 acceptance on main. No style ratification inferred from publication. This supersedes any earlier allowance for construction before retirement.
+Order: frozen-source consolidation on main, then owner-led [HOR-D02](../legacy-source-retirement/README.md#sequence-update-2026-12-02-source-consolidation-precedes-owner-led-inventory) inventory, then readability. Owner direction: [HOR-D02 Legacy Source Retirement](../legacy-source-retirement/README.md) precedes all D01 source construction and formatting. Retain the prototype and proposed style; rebaseline eligible source after D02 acceptance on main. No style ratification inferred from publication. This supersedes any earlier allowance for construction before retirement.
 
 ## E1 target
 
