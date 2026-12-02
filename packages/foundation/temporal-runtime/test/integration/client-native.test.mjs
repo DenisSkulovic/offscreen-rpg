@@ -54,7 +54,7 @@ console.log(
 );
 
 // ---- compiled modules: 04 adapter and 05 scope ----------------------------
-const ADAPTER_DIR = join(REPO, 'packages/domain/storyteller-developer/dist');
+const ADAPTER_DIR = join(REPO, 'packages/platform/storyteller-developer/dist');
 const SCOPE_JS = join(REPO, 'apps/api/dist/src/foundation/http/rpc-scope.js');
 const { createImmediateMissionClient } = await import(pathToFileURL(join(ADAPTER_DIR, 'http-mission.js')).href);
 const { createMission } = await import(pathToFileURL(join(ADAPTER_DIR, 'profile.js')).href);

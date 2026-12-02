@@ -79,7 +79,7 @@ importers:
         version: link:../../packages/domain/story-execution
       '@offscreen/storyteller-developer':
         specifier: workspace:*
-        version: link:../../packages/domain/storyteller-developer
+        version: link:../../packages/platform/storyteller-developer
       '@offscreen/temporal-runtime':
         specifier: workspace:*
         version: link:../../packages/foundation/temporal-runtime
@@ -185,7 +185,7 @@ importers:
         version: link:../../packages/domain/storyteller
       '@offscreen/storyteller-developer':
         specifier: workspace:*
-        version: link:../../packages/domain/storyteller-developer
+        version: link:../../packages/platform/storyteller-developer
       '@offscreen/temporal-runtime':
         specifier: workspace:*
         version: link:../../packages/foundation/temporal-runtime
@@ -774,7 +774,7 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
-  packages/domain/storyteller-developer:
+  packages/platform/storyteller-developer:
     dependencies:
       '@offscreen/agents':
         specifier: workspace:*
@@ -791,7 +791,7 @@ importers:
     devDependencies:
       '@offscreen/config':
         specifier: workspace:*
-        version: link:../../config
+        version: link:../../foundation/config
       '@types/node':
         specifier: 22.20.3
         version: 22.20.3

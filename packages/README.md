@@ -32,7 +32,6 @@ Physical layout is `packages/<family>/<leaf>/` for every maintained workspace ma
 | | story-interface | [domain/story-interface](domain/story-interface/) |
 | | story-persistence | [domain/story-persistence](domain/story-persistence/) |
 | | storyteller | [domain/storyteller](domain/storyteller/) |
-| | storyteller-developer | [domain/storyteller-developer](domain/storyteller-developer/) |
 | **ai** | agents | [ai/agents](ai/agents/) |
 | | models | [ai/models](ai/models/) |
 | **commerce** | usage | [commerce/usage](commerce/usage/) |
@@ -41,6 +40,7 @@ Physical layout is `packages/<family>/<leaf>/` for every maintained workspace ma
 | | identity-persistence | [platform/identity-persistence](platform/identity-persistence/) |
 | | lab-support | [platform/lab-support](platform/lab-support/) |
 | | outbox | [platform/outbox](platform/outbox/) |
+| | storyteller-developer | [platform/storyteller-developer](platform/storyteller-developer/) |
 | **foundation** | cache | [foundation/cache](foundation/cache/) |
 | | config | [foundation/config](foundation/config/) |
 | | db | [foundation/db](foundation/db/) |
