@@ -1,5 +1,5 @@
-// D04-E1-20.T01 custody group scenarios C01-C12 (invocation/dispatch and terminal evidence; test-harness only; native execution NOT RUN).
-// C13-C18 belong to T02 and are NOT in this file. Importing this module performs no action, no IO and reads no environment.
+// D04-E1-20.T01/T02 custody group scenarios C01-C18 (C01-C12 invocation/dispatch and terminal evidence; C13-C18 child retirement,
+// permit schedules, final authorization and target guard; test-harness only; native execution NOT RUN). Importing this module performs no action, no IO and reads no environment.
 // It is executed only by run.mjs (`--group custody`) and, as a controlled child, only when forked by a scenario with the child
 // marker argument. No production hook, no sleep ordering (barriers and bounded observation of the actual blocker only), no DB
 // reset, no broad cleanup. Every fault runs through the closed controlled-child protocol (faults.mjs / child.mjs).
@@ -25,11 +25,33 @@
 //   expirePermit(client, ids) / revokePermission(client, ids) / regrantPermission(client, ids)  (diagnostic-path primary mutation)
 //   revokeMount(client, ids)  (only for C06 variants that need the unmapped `mount-epoch` writer; never called while unmapped)
 //   connectionOf(client) -> {host, port, user, password, database}  (from the owned lease client, passed only over IPC)
+//
+// T02 ADDITIONS (C13-C18, same absent adapter; every function below is REQUIRED by the scenario that names it, typed `absent-mapping` otherwise).
+//   stagePermit({client, manifest, nonce, label, variant}) -> {ids (as stageCustody plus permitId, libraryId, rootId, manifestId, clientKey,
+//       openingOperationId), payload}; variant = `${purpose}:${stageName}`, purpose in opening-admit|publication, stageName in
+//       original-child | recovery-unknown | gen1-reserved | gen1-retired | final-ready | prep-recovery | prep-expired | prep-revoked |
+//       prep-crossed | prep-missing | prep-mismatch | final-unknown (each stages the exact original custody/operation for that schedule).
+//   childActions additionally: recovery-reserve, recovery-reserve-gen2, recovery-prepare, recovery-retire, recovery-admit, recovery-publish
+//       (txRole of the same name), each declaring txRole via ctx.controller; the child is registered by the parent with {host, purpose, subject,
+//       generation, childId} (registration passed by runFault). Expected typed refusals are swallowed; anything else throws.
+//   readPermit(client, ids) -> integer keys PERMIT_KEYS (fresh primary read) plus {slots:[{generation, status, purpose, permitF}], parentRegistered,
+//       childIds:[...], held:boolean}
+//   recordExit({client, staged, childId, exit}) -> parent-held reap receipt for the registered original child (exit = actual reap record)
+//   attemptRetire({client, staged, exit, crossed:null|host|permitF|generation|purpose|subject|exit-receipt|alive|parent-lost|time-or-pid,
+//       liveChildId}) -> {status:'retired'|'refused', code}  (parent-side retirement decision; crossed variants never retire; time-or-pid is
+//       an attempt to infer retirement from PID/time alone and must be refused)
+//       crossed=null is a parent-side validation only: it returns 'retired' meaning PERMITTED and writes nothing; the actual recovery-retire child writes)
+//   attemptExecute({client, staged, generation, receipt:'old'|'historical'|'blind-reuse'}) -> {status:'executed'|'refused'|'read-only', code}
+//   loseParent({client, staged}) / revokePermission / expirePermit(client, ids) (shared with C01-C12)
+//   readIdentity(client) is NOT needed: C18 issues read-only SELECTs on ctx.diagnostic. readIsolation(client, ids) ->
+//       {productionRegistry, export, host, relay, provider} integer counts; readClosure(client, ids) -> {openChildren, openPools,
+//       retained:{db, manifest, receipt}, sharedDigest}.
 import { fileURLToPath } from 'node:url';
 import { realpathSync } from 'node:fs';
 import { fork } from 'node:child_process';
 import { POINT_TABLE, UNMAPPED_POINTS } from './faults.mjs';
 import { runControlledAction, spawnControlledChild } from './child.mjs';
+import { assertSafeRole, assertTargetIdentity, leaseStillHeld, TargetGuardError } from './target.mjs';
 
 export const ADAPTER_SPECIFIER = './custody-adapter.mjs';
 export const CHILD_MARKER = '--d04-custody-child';
@@ -124,7 +146,7 @@ async function runFault(env, staged, scenarioId, sp, expect, onHit = async () =>
   });
   try {
     handle.child.send({ kind: 'd04-connect', connection: env.adapter.connectionOf(env.client), payload: staged.payload, registration: {
-      host: env.owner, purpose: 'custody', subject: staged.ids.subjectId, generation: sp.generation ?? 1, childId: full.childId,
+      host: env.owner, purpose: sp.purpose ?? 'custody', subject: staged.ids.subjectId, generation: sp.generation ?? 1, childId: full.childId,
     }, nonce: env.nonce });
     handle.send({ type: 'arm', actionId, spec: full });
     await next((f) => f.type === 'armed' && f.actionId === actionId);
@@ -150,7 +172,7 @@ async function runFault(env, staged, scenarioId, sp, expect, onHit = async () =>
     }
     const hits = handle.frames.filter((x) => x.type === 'hit');
     if (expect?.exactHits !== undefined) must(hits.length === expect.exactHits, 'hit-count', String(hits.length));
-    return { hits, finished: f };
+    return { hits, finished: f, exit, childId: full.childId };
   } finally {
     env.ctx.releaseConnections(1);
   }
@@ -162,9 +184,10 @@ const SCOPE_BY_POINT = Object.freeze({
   'mark-operation': ['id', 'ownerId'], 'permission-epoch': ['ownerId'], commit: [], 'final-clock': [],
 });
 function scopeFor(point, ids) {
-  const keys = SCOPE_BY_POINT[point];
+  const keys = SCOPE_BY_POINT[point] ?? (Object.hasOwn(POINT_TABLE, point) ? POINT_TABLE[point].scope : undefined);
   must(keys !== undefined, 'absent-scope', point);
-  const src = { ...ids, id: ids.operationId };
+  const src = { openingOperationId: ids.operationId, ...ids, id: ids.operationId };
+  for (const k of keys) must(typeof src[k] === 'string' && src[k].length > 0, 'absent-scope', `${point}:${k}`);
   return Object.fromEntries(keys.map((k) => [k, src[k]]));
 }
 const spec = (action, txRole, point, occurrence, mode, ids) => ({ action, txRole, point, occurrence, mode, scope: scopeFor(point, ids) });
@@ -526,6 +549,304 @@ async function C12(ctx) {
   return { id: 'C12', marks: 2 };
 }
 
+/* ------------------------------------------------------------------------------- T02: permits, retirement, final authorization */
+export const PERMIT_KEYS = Object.freeze(['slotCount', 'reserveCount', 'retireCount', 'consumeCount', 'tokenIssued', 'burned', 'admission', 'publication', 'prepared', 'prepMutation', 'notice', 'event']);
+const PURPOSES = Object.freeze(['opening-admit', 'publication']);
+const FINAL = Object.freeze({
+  'opening-admit': Object.freeze({ action: 'recovery-admit', txRole: 'recovery-admit', writes: Object.freeze(['admit-campaign', 'admit-root', 'admit-stage', 'admit-association', 'admit-active', 'admit-notice', 'permit-consume']), effect: 'admission' }),
+  publication: Object.freeze({ action: 'recovery-publish', txRole: 'recovery-publish', writes: Object.freeze(['adopt-revision', 'adopt-root', 'adopt-receipt', 'adopt-stage', 'publish-scene', 'publish-head', 'publish-operation', 'permit-consume']), effect: 'publication' }),
+});
+const CROSSED_RETIRE = Object.freeze(['host', 'permitF', 'generation', 'purpose', 'subject', 'exit-receipt']);
+const PERMIT_SCHEDULE_POINTS = Object.freeze(['permit-reserve', 'permit-retire', 'permit-consume']);
+
+const readPm = async (env, ids) => {
+  needAdapter(env, ['readPermit']);
+  const pm = await env.adapter.readPermit(env.client, ids);
+  for (const k of PERMIT_KEYS) must(Number.isInteger(pm?.[k]) && pm[k] >= 0, 'bad-permit-readback', k);
+  must(Array.isArray(pm.slots) && pm.slots.length === pm.slotCount && pm.slotCount <= 2, 'slot-count-or-third-slot', String(pm?.slotCount));
+  return pm;
+};
+function assertPm(pre, post, d, what) {
+  for (const k of PERMIT_KEYS) must(post[k] - pre[k] === (d[k] ?? 0), 'permit-count-mismatch', `${what}:${k} ${pre[k]}->${post[k]} expected ${d[k] ?? 0}`);
+}
+const samePm = (pre, post, what) => assertPm(pre, post, {}, what);
+const stagePm = async (env, label, purpose, name) => {
+  needAdapter(env, ['stagePermit']);
+  const staged = await env.adapter.stagePermit({ client: env.client, manifest: env.ctx.manifest, nonce: env.nonce, label: `${env.owner}:${label}`, variant: `${purpose}:${name}` });
+  must(staged?.ids && ['ownerId', 'operationId', 'campaignId', 'subjectId'].every((k) => typeof staged.ids[k] === 'string'), 'bad-stage', label);
+  return staged;
+};
+const pspec = (action, txRole, point, mode, st, extra = {}) => ({ ...spec(action, txRole, point, 1, mode, st.ids), ...extra });
+const refusal = (res, what) => must(res && res.status === 'refused' && typeof res.code === 'string' && res.code.length > 0, 'not-refused', what);
+const slotOf = (pm, generation) => pm.slots.find((s) => s.generation === generation);
+
+/** Registers the actual original child via the controlled-child protocol, performs exact reserve, returns the actual reap record. */
+async function reserveOriginal(env, st, id, purpose, generation, action = 'recovery-reserve') {
+  const pre = await readPm(env, st.ids);
+  const run = await runFault(env, st, id, pspec(action, 'recovery-reserve', 'permit-reserve', 'pause-after', st, { purpose, generation }), { exactHits: 1 }, async () => {
+    samePm(pre, await readPm(env, st.ids), 'uncommitted-reserve');
+  });
+  must(run.exit.reaped === true && run.exit.violation === null, 'original-child-not-reaped');
+  const post = await readPm(env, st.ids);
+  assertPm(pre, post, { slotCount: 1, reserveCount: 1, tokenIssued: 1 }, `reserve-g${generation}`);
+  must(slotOf(post, generation)?.status === 'reserved' && slotOf(post, generation).purpose === purpose, 'exact-reserve-slot');
+  must(post.childIds.includes(run.childId), 'parent-did-not-register-original-child');
+  await env.adapter.recordExit({ client: env.client, staged: st, childId: run.childId, exit: run.exit });
+  return { run, post };
+}
+const retireChild = async (env, st, id, purpose, generation, exit) => {
+  const pre = await readPm(env, st.ids);
+  const gate = await env.adapter.attemptRetire({ client: env.client, staged: st, exit, crossed: null }); // parent decision: exact reaped original only
+  must(gate && gate.status === 'retired', 'exact-retire-refused', gate?.code);
+  await runFault(env, st, id, pspec('recovery-retire', 'recovery-retire', 'permit-retire', 'pause-after', st, { purpose, generation }), { exactHits: 1 });
+  return { pre, post: await readPm(env, st.ids) };
+};
+
+async function C13(ctx) {
+  const env = await openEnv(ctx);
+  needAdapter(env, ['recordExit', 'attemptRetire']);
+  for (const p of PERMIT_SCHEDULE_POINTS) requirePoint(p);
+  const done = [];
+  for (const purpose of PURPOSES) {
+    const st = await stagePm(env, `c13-${purpose}`, purpose, 'original-child');
+    const { run, post: reserved } = await reserveOriginal(env, st, 'C13', purpose, 1);
+    // alive registered child cannot retire: a second live registered child of the exact slot is held at its actual owner-lock
+    const live = await runFault(env, st, 'C13', pspec('recovery-reserve', 'recovery-reserve', 'owner-lock', 'pause-after', st, { purpose, generation: 1 }), { exactHits: 1 }, async (hit) => {
+      const r = await env.adapter.attemptRetire({ client: env.client, staged: st, exit: run.exit, crossed: 'alive', liveChildId: hit.childId ?? null });
+      refusal(r, 'alive-child-retired');
+      samePm(reserved, await readPm(env, st.ids), 'alive-refusal-wrote');
+    });
+    must(live.exit.reaped === true, 'live-child-not-reaped');
+    samePm(reserved, await readPm(env, st.ids), 'replay-wrote');
+    for (const crossed of CROSSED_RETIRE) {
+      refusal(await env.adapter.attemptRetire({ client: env.client, staged: st, exit: run.exit, crossed }), `crossed:${crossed}`);
+      samePm(reserved, await readPm(env, st.ids), `crossed-wrote:${crossed}`);
+    }
+    // exact retirement: actual recovery-retire child, scoped permit-retire occurrence 1, exactly one retirement and no other permit write
+    const retired = await runFault(env, st, 'C13', pspec('recovery-retire', 'recovery-retire', 'permit-retire', 'pause-after', st, { purpose, generation: 1 }), { exactHits: 1 }, async () => {
+      samePm(reserved, await readPm(env, st.ids), 'uncommitted-retire');
+    });
+    must(retired.exit.reaped === true, 'retire-child-not-reaped');
+    const post = await readPm(env, st.ids);
+    assertPm(reserved, post, { retireCount: 1 }, 'retire');
+    must(slotOf(post, 1)?.status === 'retired' && post.slotCount === 1 && post.consumeCount === 0, 'retire-not-exact-unconsumed');
+    done.push(purpose);
+  }
+  return { id: 'C13', purposes: done };
+}
+
+async function C14(ctx) {
+  const env = await openEnv(ctx);
+  needAdapter(env, ['loseParent', 'attemptRetire', 'attemptExecute']);
+  requirePoint('permit-reserve');
+  requirePoint('commit');
+  const branches = [];
+  for (const purpose of PURPOSES) {
+    for (const mode of ['commit-before-forward', 'commit-after-forward']) {
+      const st = await stagePm(env, `c14-${purpose}-${mode}`, purpose, 'recovery-unknown');
+      const pre = await readPm(env, st.ids);
+      const run = await runFault(env, st, 'C14', pspec('recovery-reserve', 'recovery-reserve', 'commit', mode, st, { purpose, generation: 1 }), { exactHits: 0 });
+      const observed = await readPm(env, st.ids); // exact primary observation of the unknown reservation; never inferred
+      if (mode === 'commit-before-forward') {
+        assertPm(pre, observed, {}, 'unknown-absent');
+        must(observed.slotCount === 0, 'fabricated-slot');
+      } else {
+        assertPm(pre, observed, { slotCount: 1, reserveCount: 1 }, 'unknown-committed');
+        must(slotOf(observed, 1)?.status === 'reserved' && slotOf(observed, 1).purpose === purpose, 'exact-primary-slot');
+      }
+      must(observed.tokenIssued === pre.tokenIssued && observed.burned >= pre.burned, 'token-reissued-after-unknown');
+      await env.adapter.loseParent({ client: env.client, staged: st });
+      for (const crossed of ['parent-lost', 'time-or-pid']) {
+        refusal(await env.adapter.attemptRetire({ client: env.client, staged: st, exit: run.exit, crossed }), `held:${crossed}`);
+      }
+      refusal(await env.adapter.attemptExecute({ client: env.client, staged: st, generation: 1, receipt: 'blind-reuse' }), 'parent-loss-executed');
+      const held = await readPm(env, st.ids);
+      samePm(observed, held, 'parent-loss-held-wrote');
+      must(held.held === true, 'parent-loss-not-held');
+      branches.push({ purpose, mode, slots: held.slotCount });
+    }
+  }
+  return { id: 'C14', branches };
+}
+
+async function C15(ctx) {
+  const env = await openEnv(ctx);
+  needAdapter(env, ['recordExit', 'attemptRetire', 'attemptExecute']);
+  requirePoint('permit-reserve');
+  requirePoint('permit-retire');
+  const out = [];
+  for (const purpose of PURPOSES) {
+    const st = await stagePm(env, `c15-${purpose}`, purpose, 'gen1-reserved');
+    const { run, post: g1 } = await reserveOriginal(env, st, 'C15', purpose, 1);
+    // gen2 refused while gen1 is merely reserved
+    await runFault(env, st, 'C15', pspec('recovery-reserve-gen2', 'recovery-reserve', 'owner-lock', 'pause-after', st, { purpose, generation: 2 }), { exactHits: 1 });
+    samePm(g1, await readPm(env, st.ids), 'gen2-before-retire');
+    const { post: r1 } = await retireChild(env, st, 'C15', purpose, 1, run.exit);
+    assertPm(g1, r1, { retireCount: 1 }, 'gen1-retired');
+    const g2run = await reserveOriginal(env, st, 'C15', purpose, 2, 'recovery-reserve-gen2');
+    must(g2run.post.slotCount === 2 && slotOf(g2run.post, 1)?.status === 'retired' && slotOf(g2run.post, 2)?.status === 'reserved', 'two-exact-slots');
+    must(slotOf(g2run.post, 1).permitF !== slotOf(g2run.post, 2).permitF, 'gen2-reuses-gen1-permit');
+    // retained old receipt cannot execute; no third generation
+    refusal(await env.adapter.attemptExecute({ client: env.client, staged: st, generation: 1, receipt: 'old' }), 'old-receipt-executed');
+    await runFault(env, st, 'C15', pspec('recovery-reserve-gen2', 'recovery-reserve', 'owner-lock', 'pause-after', st, { purpose, generation: 3 }), { exactHits: 1 });
+    const fin = await readPm(env, st.ids);
+    samePm(g2run.post, fin, 'third-generation');
+    must(fin.slotCount === 2, 'third-slot');
+    // revocation blocks replacement
+    const rv = await stagePm(env, `c15-revoked-${purpose}`, purpose, 'gen1-retired');
+    const before = await readPm(env, rv.ids);
+    await env.adapter.revokePermission(env.client, rv.ids);
+    await runFault(env, rv, 'C15', pspec('recovery-reserve-gen2', 'recovery-reserve', 'owner-lock', 'pause-after', rv, { purpose, generation: 2 }), { exactHits: 1 });
+    samePm(before, await readPm(env, rv.ids), 'revoked-replacement');
+    out.push(purpose);
+  }
+  return { id: 'C15', purposes: out };
+}
+
+async function finalReady(env, id, purpose, label, name = 'final-ready') {
+  const st = await stagePm(env, `${id.toLowerCase()}-${label}`, purpose, name);
+  const pre = await readPm(env, st.ids);
+  must(pre.slotCount === 1 && slotOf(pre, 1)?.status === 'reserved' && pre.consumeCount === 0 && pre.tokenIssued >= 1 && pre.burned === 0, 'final-ready-state');
+  return { st, pre };
+}
+const finalSpec = (purpose, st, point, mode) => pspec(FINAL[purpose].action, FINAL[purpose].txRole, point, mode, st, { purpose });
+function assertNoFinal(pre, post, purpose, what) {
+  must(post.consumeCount === pre.consumeCount && post[FINAL[purpose].effect] === pre[FINAL[purpose].effect] && post.notice === pre.notice && post.event === pre.event, 'final-effect-leaked', what);
+}
+
+async function C16(ctx) {
+  const env = await openEnv(ctx);
+  needAdapter(env, ['expirePermit', 'revokePermission']);
+  requirePoint('owner-lock');
+  requirePoint('final-clock');
+  requirePoint('permit-consume');
+  const out = [];
+  for (const purpose of PURPOSES) {
+    // actual owner-lock wait: a permission writer holds the owner lock; expiry crosses while the final child waits
+    {
+      const { st, pre } = await finalReady(env, 'C16', purpose, 'lock-wait');
+      await race(env, st, 'C16', pspec('permission-write', 'permission-write', 'owner-lock', 'pause-after', st), finalSpec(purpose, st, 'owner-lock', 'pause-after'), false, async () => { await env.adapter.expirePermit(env.client, st.ids); });
+      const post = await readPm(env, st.ids);
+      assertNoFinal(pre, post, purpose, 'expired-during-lock-wait');
+    }
+    // after the last actual final mutation (permit-consume precedes the final clock), then at the final clock itself
+    for (const point of ['permit-consume', 'final-clock']) {
+      const { st, pre } = await finalReady(env, 'C16', purpose, `after-${point}`);
+      await runFault(env, st, 'C16', finalSpec(purpose, st, point, 'pause-after'), { exactHits: 1 }, async () => { await env.adapter.expirePermit(env.client, st.ids); });
+      const post = await readPm(env, st.ids);
+      assertNoFinal(pre, post, purpose, `expired-after-${point}`); // whole tx rolled back
+      must(post.burned === 1 && slotOf(post, 1)?.status === 'reserved', 'expired-final-not-burned-reserved', point);
+    }
+    out.push(purpose);
+  }
+  // C16-prep cross-check (B08-prep): original preparation and capability verified only, no new preparation, nothing prepared after hold
+  requirePoint('prep-opening');
+  requirePoint('prep-genesis-revision');
+  requirePoint('publication-prepare');
+  for (const name of ['prep-expired', 'prep-revoked', 'prep-crossed', 'prep-missing', 'prep-mismatch']) {
+    const st = await stagePm(env, `c16-${name}`, 'opening-admit', name);
+    const pre = await readPm(env, st.ids);
+    if (name === 'prep-revoked') await env.adapter.revokePermission(env.client, st.ids);
+    if (name === 'prep-expired') await env.adapter.expirePermit(env.client, st.ids);
+    await runFault(env, st, 'C16', finalSpec('opening-admit', st, 'owner-lock', 'pause-after'), { exactHits: 1 }); // verified-only opening: no prep-* hit is armed
+    const post = await readPm(env, st.ids);
+    assertNoFinal(pre, post, 'opening-admit', name); // refused before any final write
+    must(post.prepMutation === pre.prepMutation && post.prepared === pre.prepared, 'prep-written-after-hold', name);
+    must(post.slotCount === pre.slotCount && post.consumeCount === 0, 'reserved-permit-not-unconsumed', name);
+  }
+  return { id: 'C16', purposes: out, prepVariants: 5 };
+}
+
+async function C17(ctx) {
+  const env = await openEnv(ctx);
+  needAdapter(env, ['attemptExecute']);
+  requirePoint('commit');
+  const rolled = [];
+  for (const purpose of PURPOSES) {
+    for (const point of FINAL[purpose].writes) {
+      requirePoint(point);
+      const { st, pre } = await finalReady(env, 'C17', purpose, `rb-${point}`);
+      await runFault(env, st, 'C17', finalSpec(purpose, st, point, 'rollback-after'), { exactHits: 0 });
+      const post = await readPm(env, st.ids);
+      assertNoFinal(pre, post, purpose, `rollback-${point}`);
+      must(post.burned === pre.burned + 1 && slotOf(post, 1)?.status === 'reserved', 'capability-not-burned-slot-not-reserved', point);
+      refusal(await env.adapter.attemptExecute({ client: env.client, staged: st, generation: 1, receipt: 'blind-reuse' }), `blind-reuse:${point}`);
+      samePm(post, await readPm(env, st.ids), `blind-reuse-wrote:${point}`);
+      rolled.push(`${purpose}:${point}`);
+    }
+    for (const mode of ['commit-before-forward', 'commit-after-forward']) {
+      const { st, pre } = await finalReady(env, 'C17', purpose, `unk-${mode}`, 'final-unknown');
+      await runFault(env, st, 'C17', finalSpec(purpose, st, 'commit', mode), { exactHits: 0 });
+      const post = await readPm(env, st.ids); // exact primary observation before any new attempt
+      if (mode === 'commit-before-forward') {
+        assertNoFinal(pre, post, purpose, 'unknown-absent');
+        must(slotOf(post, 1)?.status === 'reserved', 'unknown-absent-slot');
+      } else {
+        must(post.consumeCount === pre.consumeCount + 1 && post[FINAL[purpose].effect] === pre[FINAL[purpose].effect] + 1 && slotOf(post, 1)?.status === 'consumed', 'unknown-committed-exact');
+      }
+      must(post.tokenIssued === pre.tokenIssued && post.reserveCount === pre.reserveCount, 'fresh-permit-after-unknown');
+      const hist = await env.adapter.attemptExecute({ client: env.client, staged: st, generation: 1, receipt: 'historical' });
+      must(hist && (hist.status === 'read-only' || hist.status === 'refused'), 'historical-receipt-executed', mode);
+      const after = await readPm(env, st.ids);
+      samePm(post, after, `historical-receipt-wrote ${mode}`);
+      rolled.push(`${purpose}:${mode}`);
+    }
+  }
+  // unknown preparation repeat (B06-prep): no burn, no consume, exact observation before a new attempt
+  requirePoint('publication-prepare');
+  for (const mode of ['commit-before-forward', 'commit-after-forward']) {
+    const st = await stagePm(env, `c17-prep-${mode}`, 'publication', 'prep-recovery');
+    const pre = await readPm(env, st.ids);
+    await runFault(env, st, 'C17', pspec('recovery-prepare', 'recovery-prepare', 'commit', mode, st, { purpose: 'publication' }), { exactHits: 0 });
+    const post = await readPm(env, st.ids);
+    must(post.burned === pre.burned && post.consumeCount === pre.consumeCount, 'prep-unknown-burned-or-consumed', mode);
+    must(post.prepared === pre.prepared + (mode === 'commit-after-forward' ? 1 : 0), 'prep-observation-not-exact', mode);
+    rolled.push(`prep:${mode}`);
+  }
+  return { id: 'C17', schedules: rolled.length };
+}
+
+async function C18(ctx) {
+  must(ctx && typeof ctx === 'object', 'missing-context');
+  must(ctx.diagnostic && typeof ctx.diagnostic.query === 'function', 'missing-diagnostic');
+  must(ctx.manifest && typeof ctx.manifest.nonce === 'string', 'missing-nonce');
+  // pure negatives with FAKE inputs (no connection): wrong identity and unsafe roles fail closed
+  const fake = { role: 'fx_role', dbName: 'fx_db', dbOid: '1', systemIdentifier: '2', group: 'custody' };
+  const good = { database: 'fx_db', user: 'fx_role', oid: '1', systemIdentifier: '2', encoding: 'UTF8', group: 'custody' };
+  assertTargetIdentity(fake, good); // fake positive control
+  for (const bad of [{ database: 'other' }, { user: 'other' }, { oid: '9' }, { systemIdentifier: '9' }, { encoding: 'LATIN1' }, { group: 'admission' }, { serverAddr: '10.0.0.5' }]) {
+    let threw = false;
+    try { assertTargetIdentity(fake, { ...good, ...bad }); } catch (error) { threw = error instanceof TargetGuardError; }
+    must(threw, 'identity-negative-not-refused', Object.keys(bad)[0]);
+  }
+  for (const attr of ['rolsuper', 'rolcreatedb', 'rolcreaterole', 'rolreplication', 'rolbypassrls']) {
+    let threw = false;
+    try { assertSafeRole({ rolsuper: false, rolcreatedb: false, rolcreaterole: false, rolreplication: false, rolbypassrls: false, [attr]: true }); } catch (error) { threw = error instanceof TargetGuardError; }
+    must(threw, 'unsafe-role-not-refused', attr);
+  }
+  const env = await openEnv(ctx);
+  needAdapter(env, ['readIsolation', 'readClosure']);
+  // actual target, role and lease (read-only SELECTs on the owned diagnostic lease connection)
+  const idRow = (await ctx.diagnostic.query('SELECT current_database() AS database, current_user AS "user", session_user AS "sessionUser", (SELECT oid::text FROM pg_database WHERE datname = current_database()) AS oid, (SELECT system_identifier::text FROM pg_control_system()) AS "systemIdentifier", (SELECT pg_encoding_to_char(encoding) FROM pg_database WHERE datname = current_database()) AS encoding, inet_server_addr()::text AS "serverAddr"')).rows[0];
+  must(idRow !== undefined, 'identity-unreadable');
+  assertTargetIdentity(ctx.manifest, { ...idRow, ...(typeof ctx.group === 'string' ? { group: ctx.group } : {}) });
+  const roleRow = (await ctx.diagnostic.query('SELECT rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls FROM pg_roles WHERE rolname = current_user')).rows[0];
+  assertSafeRole(roleRow);
+  await leaseStillHeld(ctx.diagnostic);
+  // no fixture production registry/export/host/relay/provider; closure of every owned child/pool/lease; retained evidence; shared env unchanged
+  const st = await stagePm(env, 'c18', 'publication', 'final-ready');
+  const iso = await env.adapter.readIsolation(env.client, st.ids);
+  for (const k of ['productionRegistry', 'export', 'host', 'relay', 'provider']) must(iso?.[k] === 0, 'production-surface-present', k);
+  const before = await env.adapter.readClosure(env.client, st.ids);
+  must(Number.isInteger(before?.openChildren) && Number.isInteger(before?.openPools) && typeof before?.sharedDigest === 'string', 'bad-closure-readback');
+  const after = await env.adapter.readClosure(env.client, st.ids);
+  must(after.openChildren === 0 && after.openPools === 0, 'owned-child-or-pool-open');
+  must(after.sharedDigest === before.sharedDigest, 'shared-environment-changed');
+  must(after.retained && after.retained.db === true && after.retained.manifest === true && after.retained.receipt === true, 'retained-evidence-missing');
+  await leaseStillHeld(ctx.diagnostic);
+  return { id: 'C18', identityNegatives: 7, roleNegatives: 5 };
+}
+
 const def = (id, owner, points, run) => Object.freeze({ id, owner, points: Object.freeze(points), run });
 export const scenarios = Object.freeze([
   def('C01', 'cus-c01', ['invocation', 'dispatch', 'settlement'], C01),
@@ -540,6 +861,12 @@ export const scenarios = Object.freeze([
   def('C10', 'cus-c10', ['owner-lock'], C10),
   def('C11', 'cus-c11', ['settlement', 'bind', 'undispatched'], C11),
   def('C12', 'cus-c12', ['owner-lock', 'mark-operation', 'mark-custody', 'mark-view'], C12),
+  def('C13', 'cus-c13', ['permit-reserve', 'permit-retire', 'owner-lock'], C13),
+  def('C14', 'cus-c14', ['permit-reserve', 'commit'], C14),
+  def('C15', 'cus-c15', ['permit-reserve', 'permit-retire', 'owner-lock'], C15),
+  def('C16', 'cus-c16', ['owner-lock', 'permit-consume', 'final-clock', 'prep-opening', 'prep-genesis-revision', 'publication-prepare'], C16),
+  def('C17', 'cus-c17', ['commit', 'publication-prepare', ...FINAL['opening-admit'].writes, ...FINAL.publication.writes], C17),
+  def('C18', 'cus-c18', [], C18),
 ]);
 export const __testing = Object.freeze({ openEnv, requirePoint, race });
 
