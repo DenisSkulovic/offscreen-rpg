@@ -6,20 +6,19 @@ import type {
   WorkbenchDependencies,
 } from './workbench/mutations.js';
 import {
-  abandonMutation,
   discardArtifact,
   dispatchMutation,
   loadMemberBaseTargetFacts,
   loadMemberVersionMetadata,
   MEMBER_VERSION_METADATA_COLUMNS,
   precheckMutationReservation,
-  recoverMutation,
   reserveMutation,
   resolveArtifactVersionWrite,
   resolvePendingTargetFacts,
   settleMutation,
   verifyOperationCharge,
 } from './workbench/mutations.js';
+import { abandonMutation, recoverMutation } from './workbench/recovery.js';
 import { commitSeal, verifySealBody, type SealBodyVerifiedSnapshot } from './workbench/seal.js';
 
 export type {
