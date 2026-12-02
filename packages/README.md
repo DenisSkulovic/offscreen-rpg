@@ -49,7 +49,7 @@ Physical layout is `packages/<family>/<leaf>/` for every maintained workspace ma
 | | runtime-logging | [foundation/runtime-logging](foundation/runtime-logging/) |
 | | temporal-runtime | [foundation/temporal-runtime](foundation/temporal-runtime/) |
 
-**README-only candidates (no workspace manifest):** [ai/ai-providers](ai/ai-providers/README.md), [ai/model-routing](ai/model-routing/README.md).
+**README-only candidates (no workspace manifest):** [ai/ai-providers](ai/ai-providers/README.md), [ai/model-routing](ai/model-routing/README.md), [commerce/pricing](commerce/pricing/README.md), [commerce/billing](commerce/billing/README.md). The four intended **commerce** owners are pricing, billing, entitlements, and usage (the last two are active workspaces in the inventory table).
 
 **Deleted legacy identities (provenance only, not workspaces):** `packages/application`, `packages/game`, `packages/story-engine`, `packages/workflows`, `packages/lab-interface`, and other removed owners referenced in historical evidence. Agent Core has no API or Web consumer.
 
@@ -69,12 +69,11 @@ Selected workspace activations are described above; other candidate names and sp
 | ai | ai-providers | Candidate | Provider protocol adapters, request encoding, normalization, streaming and error semantics | Mission policy, subscription decisions |
 | ai | inference | E1 ratified; source activation pending | Guarded inference, internal route and provider adapter, exact wire and normalized metering | Agent loop, commercial policy and ledger authority |
 | ai | model-routing | Direction to separate concern; name provisional | Catalog, model/route capability, eligibility and selection for text/image/video etc. | Agent loop, provider request dispatch, granting money |
-| commerce | billing | Candidate | Plans, invoices, subscriptions, payments and commercial settlement | Agent execution or provider retry policy |
-| commerce | entitlements | Candidate | Account feature/model eligibility | Actual spending custody |
-| commerce | usage-metering | Candidate | Attributed usage facts, normalized units and reconciliation inputs | Authorizing spend, commercial charges |
-| commerce | entitlements | Entitlement and dispatch-authority resolution (`@offscreen/entitlements`) | Pure eligibility, restriction intersection and storyteller dispatch registry | SQL mutation, provider transport, payment processing, creative settings |
+| commerce | pricing | README-only (HOR 2026-12-02) | Product catalogue, versioned plans/offers, tariffs, Stripe Price ID binding | Payment execution, entitlements, usage custody |
+| commerce | billing | README-only (HOR 2026-12-02) | Stripe customer mapping, Checkout/Portal, subscription/invoice lifecycle, idempotent webhooks, verified purchase outcomes for entitlements/usage | Catalogue/tariffs, direct usage balance mutation, provider dispatch |
+| commerce | entitlements | Active (`@offscreen/entitlements`) | Pure eligibility, restriction intersection and storyteller dispatch registry | SQL mutation, provider transport, payment processing, creative settings |
 | commerce | usage budgets | `@offscreen/usage/budgets` export | Metric definitions, scope budget rules and allocation plans | — |
-| commerce | usage | E1 ratified; source activation pending | Atomic reservation/dispatch/settlement, effect and supplier receipt identity, recovery, independent budget revision authority | Provider protocol, creative behavior, commercial checkout |
+| commerce | usage | Active (`@offscreen/usage`) | Atomic reservation/dispatch/settlement, effect and supplier receipt identity, recovery, independent budget revision authority | Provider protocol, creative behavior, commercial checkout, Stripe |
 | platform | identity/access | Candidate family | Principals, tenancy, membership, access policies | Creative profile or provider selection |
 | platform | notifications | Discovery candidate | User-facing event delivery and preferences | Agent authority |
 | platform | observability | Candidate | Shared tracing/metrics/log conventions, correlation and redaction | Authoritative execution or financial ledger |
