@@ -337,7 +337,39 @@ const SPACING_1_MS = 10_000;
 const SPACING_2_MS = 20_000;
 const PUB_WINDOW_MS = 60_000;
 
-const ms = (d) => (d instanceof Date ? d.getTime() : null);
+const PG_TIMESTAMPTZ =
+  /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?(Z|[+-]\d{2}(?::?\d{2})?)$/;
+
+/**
+ * Epoch milliseconds of a timestamptz as the raw driver path returns it: SQL null -> null, a valid Date, or a
+ * timezone-qualified PostgreSQL text timestamp (`2026-12-02 14:03:25.217+00`). Anything else (undefined, an invalid
+ * Date, a malformed or zone-less string, any other type) throws a fixed message and is never read as SQL null.
+ */
+function ms(d) {
+  if (d === null) return null;
+  if (d instanceof Date) {
+    const t = d.getTime();
+    if (!Number.isFinite(t)) throw new Error('timestamp: invalid Date');
+    return t;
+  }
+  if (typeof d === 'string') {
+    const m = PG_TIMESTAMPTZ.exec(d);
+    if (m !== null) {
+      const frac = (m[7] ?? '').padEnd(3, '0').slice(0, 3);
+      let zone = m[8];
+      if (zone !== 'Z') {
+        const digits = zone.slice(1).replace(':', '');
+        zone = `${zone[0]}${digits.slice(0, 2)}:${digits.slice(2) || '00'}`;
+      }
+      const t = Date.parse(
+        `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}.${frac}${zone}`,
+      );
+      if (Number.isFinite(t)) return t;
+    }
+    throw new Error('timestamp: malformed string');
+  }
+  throw new Error('timestamp: unsupported type');
+}
 const token = (v) =>
   typeof v === 'string' && /^[a-z][a-z0-9-]{0,40}$/.test(v) ? v : 'other';
 
@@ -684,7 +716,7 @@ async function dueLane(ctx) {
     r1.until !== null &&
       r1.until - r1.reservedAt === PUB_WINDOW_MS &&
       r1.nextAt - r1.reservedAt === SPACING_1_MS &&
-      r1.dueAt === r1.nextAt,
+      r1.dueAt === Math.min(r1.nextAt, r1.until),
   );
   ctx.check(
     'reservation 1: observation lane columns untouched by the publication lane',
@@ -746,7 +778,7 @@ async function dueLane(ctx) {
       r2.token !== r1.token &&
       r2.reservedAt - r1.reservedAt >= SPACING_1_MS &&
       r2.nextAt - r2.reservedAt === SPACING_2_MS &&
-      r2.dueAt === r2.nextAt &&
+      r2.dueAt === Math.min(r2.nextAt, r2.until) &&
       r2.until === r1.until &&
       r2.phase === 'held' &&
       r2.ownerPhase === 'held',
@@ -885,7 +917,7 @@ async function exhaustion(ctx) {
       u1.ownerPhase === 'held' &&
       u1.until - u1.reservedAt === PUB_WINDOW_MS &&
       u1.nextAt - u1.reservedAt === SPACING_1_MS &&
-      u1.dueAt === u1.nextAt,
+      u1.dueAt === Math.min(u1.nextAt, u1.until),
   );
   const forged = Object.freeze({
     operationId: x.operationId,
@@ -1036,7 +1068,13 @@ async function exhaustion(ctx) {
 }
 
 /** Test-only access to the lane driver for offline proof with a fake scheduler. */
-export const laneInternals = Object.freeze({ driveTo, newLane, laneNote });
+export const laneInternals = Object.freeze({
+  driveTo,
+  newLane,
+  laneNote,
+  ms,
+  laneState,
+});
 
 const SCENARIOS = Object.freeze([
   ['rollback-versus-lost-ack', rollbackVersusLostAck],
