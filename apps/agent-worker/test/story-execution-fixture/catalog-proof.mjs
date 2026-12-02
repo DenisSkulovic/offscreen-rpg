@@ -1,7 +1,7 @@
 // D06 E1 PostgreSQL catalog proof (D6-PGCAT). Pure and offline-testable: no database, driver or file import.
 //
 // expectedFromMigration(text): derives the expected relations, named constraints (CHECK/UNIQUE/FOREIGN KEY),
-//   NOT NULL columns, primary keys, scope foreign keys and the explicit index from the maintained, generated 0025
+//   NOT NULL columns, primary keys, scope foreign keys and the explicit index from the maintained, generated 0028
 //   migration. It parses only the bounded generated shapes (CREATE TABLE with column lines and one-line CONSTRAINT
 //   lines, ALTER TABLE ... ADD CONSTRAINT ... FOREIGN KEY, CREATE INDEX ... btree ... WHERE) and FAILS CLOSED on any
 //   other statement or line; it is not a SQL parser.

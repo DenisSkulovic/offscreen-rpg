@@ -204,6 +204,13 @@
       "when": 1796077178767,
       "tag": "0028_polite_eternity",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796219210926,
+      "tag": "0029_campaign_authority_e1",
+      "breakpoints": true
     }
   ]
 }

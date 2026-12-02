@@ -1,0 +1,8 @@
+# D04-E1-17 | assigned proof
+
+[Component proof matrix](../../../../open/campaign-scene-authority/PROOF.md) owns P01/source P07. [Permanent qualification](../../../../../packages/domain/campaign-authority/QUALIFICATION.md) remains binding. Source join requires actual task postconditions and the assigned cheap checks only; for each task use its exact command or source-only gate in TASKS.md, with negative discriminator. All actual native qualification is NOT RUN and separate operator authorization/target guard; no live command here.
+
+- T01: Construct server codec and fixture tests; read and preserve 02 portable suites. Source gate only; full P01 at T02. Negative: malformed/crossed/oversized/private fields, optional absence vs null, exact server digest, full prospective row and fixture predicates.
+- T02: From root: pnpm exec turbo run build --filter=@offscreen/campaign-authority... --filter=@offscreen/db-migrations...; pnpm --filter @offscreen/campaign-authority exec tsc -p tsconfig.fixture.json; pnpm --filter @offscreen/campaign-authority test; pnpm --filter @offscreen/db-migrations test. Run root `node scripts/repo-tools/module-graph.mjs --json` and `node --test scripts/repo-tools/module-graph.test.mjs`, and exact compiled Node and browser-target probe in group PROOF §1 (reuse 02 isolation.test.mjs; extend with full component and registry checks, rerun unchanged portable predicates). Record actual counts and failures, not design specimen counts. Negative: Forged tags/pairs, oversized whole rows, private fixture export/host or fx registry fail.
+
+Parent records actual evidence and downstream obligation; fail closed on missing source or failed check. No fixture result substitutes for joint integration.

@@ -12,6 +12,7 @@ import {
 } from '../src/registry/auth.js';
 import * as admin from '../src/registry/admin.js';
 import * as auth from '../src/registry/auth.js';
+import * as campaignAuthority from '../src/registry/campaign-authority.js';
 import * as outbox from '../src/registry/outbox.js';
 import * as qa from '../src/registry/qa.js';
 import * as library from '../src/registry/library.js';
@@ -85,9 +86,9 @@ const LIBRARY_TERMINAL_TABLES = [
 ] as const;
 
 const MIGRATION_JOURNAL_DIGEST =
-  '26e6818c1f380acead69b5c20ffff65e3c85367488ea6874dc26f973d441716a';
+  '5a3d3abd9cf801cb7d704810957dd2f27e018e180617e5f0da069053e22b9e5f';
 
-const MIGRATION_TERMINAL_TAG = '0028_polite_eternity';
+const MIGRATION_TERMINAL_TAG = '0029_campaign_authority_e1';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 function loadBaseline(): Record<string, unknown> {
@@ -135,7 +136,7 @@ function assertRegistry(
   assert.deepEqual([...names].sort(), [...expectedNames].sort(), 'terminal/registry table inventory mismatch');
 }
 
-const partitions = [auth, story, storyExecution, admin, qa, outbox, library, inference];
+const partitions = [auth, story, storyExecution, admin, qa, outbox, library, inference, campaignAuthority];
 
 test('actual explicit registry and root exports match rolling terminal identity', () => {
   assertRegistry(partitions, registry, terminalNames());
@@ -148,8 +149,8 @@ test('duplicate, omitted, unexpected and shadowed table exports are refused', ()
   assert.equal(omitted, auth.user);
   const { user: omittedRoot, ...withoutRootUser } = registry;
   assert.equal(omittedRoot, auth.user);
-  assert.throws(() => assertRegistry([withoutUser, story, storyExecution, admin, qa, outbox, library, inference], registry, expected), /root\/partition/);
-  assert.throws(() => assertRegistry([withoutUser, story, storyExecution, admin, qa, outbox, library, inference], withoutRootUser, expected), /terminal\/registry/);
+  assert.throws(() => assertRegistry([withoutUser, story, storyExecution, admin, qa, outbox, library, inference, campaignAuthority], registry, expected), /root\/partition/);
+  assert.throws(() => assertRegistry([withoutUser, story, storyExecution, admin, qa, outbox, library, inference, campaignAuthority], withoutRootUser, expected), /terminal\/registry/);
   const extra = pgTable('dbf_guard_unexpected', { id: integer('id').primaryKey() });
   assert.throws(() => assertRegistry([...partitions, { extra }], { ...registry, extra }, expected), /terminal\/registry/);
   assert.throws(() => assertRegistry(partitions, { ...registry, user: extra }, expected), /root export object identity/);
@@ -222,7 +223,7 @@ test('migration journal on this branch is unchanged', () => {
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
   const journal = JSON.parse(journalText) as { entries: { tag: string }[] };
-  assert.equal(journal.entries.length, 29);
+  assert.equal(journal.entries.length, 30);
   assert.equal(journal.entries.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 
