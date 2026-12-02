@@ -9,7 +9,7 @@ All 20 Changes / 47 task cards are READY and explicitly commissioned as one boun
 | Change | Outcome | Source predecessors | Tasks | Proof |
 | --- | --- | --- | ---: | --- |
 | [D04-E1-01](../archive/2026-12/other/2026-12-01--d04-e1-01-package-commands/CHANGE.md) **DONE, joined `4420e9c93d138f0f4e94697bb7be85e72976659a`, archived** | Private SQL package and canonical pure request codec in story-interface | Root | 2 | P01 |
-| [D04-E1-02](../archive/2026-12/other/2026-12-01--d04-e1-02-read-contracts/CHANGE.md) **DONE, joined `32fcfa05913671fb621c0e38122eece009e407ba`, archived** | Exact pure receipt and reader DTO contracts in story-interface plus early portable compiled proof | 01 | 2 | P01 portable/P03/P05 |
+| [D04-E1-02](../archive/2026-12/other/2026-12-01--d04-e1-02-read-contracts/CHANGE.md) **DONE, joined `32fcfa05913671fb621c0e38122eece009e407ba`, archived; [portable P01 receipt](PORTABLE-P01-RECEIPT.md)** | Exact pure receipt and reader DTO contracts in story-interface plus early portable compiled proof | 01 | 2 | P01 portable/P03/P05 |
 | [D04-E1-03](2026-12-01--d04-e1-03-server-codecs/CHANGE.md) | Trusted exact tuple and bounded row codecs | 02 | 3 | P01 |
 | [D04-E1-04](../archive/2026-12/other/2026-12-01--d04-e1-04-permanent-schema/CHANGE.md) **DONE, joined `ab73f6a2994a63faaa40f96065e33d005ba4220b`, archived** | Three permanent relation declarations | 01 | 1 | P02 |
 | [D04-E1-05](../archive/2026-12/other/2026-12-01--d04-e1-05-registry-migration/CHANGE.md) **DONE, joined `76acd3bb7afd95b5df4d6973f064e95d3fb22ae3`, archived** | Register and generate provisional D04 migration; canonical custody §2.1 | 04 | 2 | P02/P07 |
