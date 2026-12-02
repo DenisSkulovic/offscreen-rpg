@@ -58,60 +58,61 @@ test('public wrappers route null input to invalid-capture (supplemental routing 
 });
 
 // Independent expectations: not derived from the manifest under test.
-const legacyPaths = [
-  'profiles/index',
-  'context/index',
-  'context/story-retrieval',
-  'context/creative-exploration',
-  'tasks/index',
-  'providers/openrouter',
-  'providers/writer-round-transport',
-  'providers/writer-provider-authorization-policy',
-  'providers/request-audit',
-  'providers/request-audit-fixtures',
-  'providers/operation-trace',
-  'providers/operation-trace-fixtures',
-  'providers/evidence-lineage',
-  'providers/evidence-lineage-fixtures',
-  'providers/model-route-capabilities',
-  'providers/model-route-capability-fixtures',
-  'fixtures/index',
-];
-const legacySubpaths: Record<string, string> = {
-  './profiles': 'profiles/index',
-  './context': 'context/index',
-  './context/story-retrieval': 'context/story-retrieval',
-  './context/creative-exploration': 'context/creative-exploration',
-  './tasks': 'tasks/index',
-  './fixtures': 'fixtures/index',
+const expectedExports: Record<string, { types: string; default: string }> = {
+  './providers/openrouter': {
+    types: './dist/src/providers/openrouter.d.ts',
+    default: './dist/src/providers/openrouter.js',
+  },
+  './providers/request-audit-fixtures': {
+    types: './dist/src/providers/request-audit-fixtures.d.ts',
+    default: './dist/src/providers/request-audit-fixtures.js',
+  },
+  './providers/writer-provider-authorization-policy': {
+    types: './dist/src/providers/writer-provider-authorization-policy.d.ts',
+    default: './dist/src/providers/writer-provider-authorization-policy.js',
+  },
+  './providers/writer-round-transport': {
+    types: './dist/src/providers/writer-round-transport.d.ts',
+    default: './dist/src/providers/writer-round-transport.js',
+  },
+  './narrative-v1': {
+    types: './dist/src/narrative-v1/index.d.ts',
+    default: './dist/src/narrative-v1/index.js',
+  },
 };
-for (const p of legacyPaths) {
-  if (p.startsWith('providers/')) legacySubpaths[`./${p}`] = p;
-}
 
-test('manifest: 17 legacy exports plus exactly one new entry, deps and scripts pinned', () => {
+const retainedProviderSubpaths: Record<string, string> = {
+  './providers/openrouter': 'providers/openrouter',
+  './providers/request-audit-fixtures': 'providers/request-audit-fixtures',
+  './providers/writer-provider-authorization-policy': 'providers/writer-provider-authorization-policy',
+  './providers/writer-round-transport': 'providers/writer-round-transport',
+};
+
+const retiredSubpaths = [
+  './profiles',
+  './context',
+  './context/story-retrieval',
+  './context/creative-exploration',
+  './tasks',
+  './fixtures',
+  './providers/evidence-lineage',
+  './providers/evidence-lineage-fixtures',
+  './providers/operation-trace',
+  './providers/operation-trace-fixtures',
+  './providers/model-route-capabilities',
+  './providers/model-route-capability-fixtures',
+  './providers/request-audit',
+] as const;
+
+test('manifest: exactly five exports, runtime deps and scripts pinned', () => {
   const manifest = JSON.parse(readFileSync(path.join(packageRoot, 'package.json'), 'utf8')) as {
     exports: Record<string, unknown>;
     dependencies: Record<string, string>;
     devDependencies: Record<string, string>;
     scripts: Record<string, string>;
   };
-  const expected: Record<string, unknown> = {};
-  for (const [sub, target] of Object.entries(legacySubpaths)) {
-    expected[sub] = {
-      types: `./dist/src/${target}.d.ts`,
-      default: `./dist/src/${target}.js`,
-    };
-  }
-  assert.equal(Object.keys(expected).length, 17);
-  expected['./narrative-v1'] = {
-    types: './dist/src/narrative-v1/index.d.ts',
-    default: './dist/src/narrative-v1/index.js',
-  };
-  assert.deepEqual(manifest.exports, expected);
+  assert.deepEqual(manifest.exports, expectedExports);
   assert.deepEqual(manifest.dependencies, {
-    '@offscreen/entitlements': 'workspace:*',
-    '@offscreen/game': 'workspace:*',
     zod: '4.6.5',
     '@offscreen/story-interface': 'workspace:*',
   });
@@ -127,10 +128,23 @@ test('manifest: 17 legacy exports plus exactly one new entry, deps and scripts p
   });
 });
 
-test('legacy subpaths still resolve to their compiled files (resolution only, no loading)', () => {
-  for (const [sub, target] of Object.entries(legacySubpaths)) {
+test('retained provider subpaths resolve to their compiled files (resolution only, no loading)', () => {
+  for (const [sub, target] of Object.entries(retainedProviderSubpaths)) {
     const resolved = realpathSync(requireFromTest.resolve(`@offscreen/storyteller/${sub.slice(2)}`));
     assert.equal(resolved, realpathSync(path.join(packageRoot, 'dist', 'src', `${target}.js`)), sub);
+  }
+});
+
+test('retired subpaths reject resolution with ERR_PACKAGE_PATH_NOT_EXPORTED', () => {
+  for (const sub of retiredSubpaths) {
+    assert.throws(
+      () => requireFromTest.resolve(`@offscreen/storyteller/${sub.slice(2)}`),
+      (error: unknown) => {
+        assert.ok(error instanceof Error && 'code' in error);
+        return (error as NodeJS.ErrnoException).code === 'ERR_PACKAGE_PATH_NOT_EXPORTED';
+      },
+      sub,
+    );
   }
 });
 
