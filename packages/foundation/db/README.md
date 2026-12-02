@@ -1,55 +1,84 @@
-# Database: connection, runtime and historical migrations
+# `@offscreen/db` — connection, runtime, and historical migrations
 
-`@offscreen/db` owns generic PostgreSQL connection configuration, pools, bounded admission, managed `withClient` / `transaction` execution, redacted telemetry helpers, controlled migration running, and the historical ordered SQL assets under [migrations/](migrations). It does **not** declare domain business tables. For durable-record semantics start with [data and consistency](../../docs/technical/platform/data-and-persistence.md); for application command boundaries use [Story Engine operations](../story-engine/README.md).
+Generic PostgreSQL connection configuration, bounded admission, managed `withClient` / `transaction` execution, redacted telemetry helpers, controlled migration running, and the ordered SQL assets under [migrations/](migrations). This package does **not** declare domain business tables. For durable-record semantics start with [data and consistency](../../docs/technical/platform/data-and-persistence.md); for managed execution contracts see [database infrastructure](../../docs/technical/platform/database-infrastructure.md) (active owner). Retired monolithic `packages/db` paths in old docs are not live layout — use `packages/foundation/db`.
 
-## Package navigation map
+## Package tree and public entrypoints
 
-| Surface | What it is | Admission? |
+```text
+packages/foundation/db/
+  src/
+    index.ts              # package root export
+    config.ts             # readDatabaseConfig
+    database.ts           # createDatabase, withClient, transaction
+    connection/           # admission, managed client, probe
+    transaction/          # execute, attempt, errors, policy, concurrency
+    migrations/           # migrate, cli, journal, runner, diagnostics
+    telemetry/
+  migrations/             # historical deployment SQL + meta (immutable)
+  test/
+    unit/                 # 10 offline suites
+    integration/          # 4 PostgreSQL suites (destructive)
+    typecheck/            # transaction vocabulary (tsc only)
+    fixtures/
+```
+
+| Export | Compiled path | Role |
 | --- | --- | --- |
-| `@offscreen/db` (package root) | Public runtime: `createDatabase`, `readDatabaseConfig`, transaction types/errors, telemetry factory, concurrency helpers — see [index.ts](src/index.ts) and [package.json](package.json) `exports["."]` | Managed paths only |
-| `@offscreen/db/migrate` | `applyMigrations` and migrate CLI — [migrate.ts](src/migrate.ts), [migrate-cli.ts](src/migrate-cli.ts); post-DDL ledger assert + allowlisted CLI failure text ([diagnostics.ts](src/migrations/diagnostics.ts)) | Dedicated migration connection (session advisory lock) |
-| `createDatabase(...).db` | Untyped Drizzle client on the shared pool — [database.ts](src/database.ts) | **Bypasses** managed admission; legacy or direct SQL |
-| `withClient` / `transaction` | Bounded queue, deadlines, policy-driven retries — [connection/managed-client.ts](src/connection/managed-client.ts), [transaction/execute.ts](src/transaction/execute.ts) | **Yes** — the supported application seam |
+| `@offscreen/db` | `dist/src/index.js` | `createDatabase`, `readDatabaseConfig`, transaction types/errors, telemetry factory, concurrency helpers |
+| `@offscreen/db/migrate` | `dist/src/migrations/migrate.js` | `applyMigrations` — session advisory lock, journal validation, post-DDL ledger assert |
+| `pnpm --filter @offscreen/db migrate` | `dist/src/migrations/cli.js` | Reads env config and applies `migrations/` assets |
 
-| Migration artifact | Role |
+| Surface | Admission? |
 | --- | --- |
-| `migrations/meta/_journal.json` | Ordered deployment journal (tags, hashes); runner validates the applied prefix before DDL and again after verified migrate |
-| Applied ledger (`__drizzle_migrations` in PostgreSQL) | Per-database record of which journal entries have run; success requires full prefix length match under lock |
-| `tools/db-migrations` generator snapshots (`meta/*_snapshot.json`) | Synthetic schema-diff input for `check:schema` / `generate`; not deployment history |
+| `createDatabase(...).db` | **No** — untyped Drizzle on the shared pool; bypasses managed admission (legacy or direct SQL) |
+| `withClient` / `transaction` | **Yes** — bounded queue, deadlines, policy-driven retries via [connection/managed-client.ts](src/connection/managed-client.ts) and [transaction/execute.ts](src/transaction/execute.ts) |
 
-Historical generator metadata drift (journal idx 24 vs snapshot idx 4) was recovered and technically qualified in G1 at `ca70eeb6fc3062efbea6f7a55b84cb26ed020d94`, integrated and owner-accepted at bounded scope. Keep rolling `check:history`/`check:schema` guards and immutable historical SQL/journal. [DBOPS01](../../work/changes/backlog/platform-operations/2026-11-22--dbops01-safe-schema-migrations-and-release-compatibility/CHANGE.md) retains mixed-version, interruption/backfill, nontransactional DDL and release sequencing proof.
+## Execution paths
 
-| Tests | Permission |
+**Managed connection:** `createDatabase` → `createManagedClientRuntime` → [connection/admission.ts](src/connection/admission.ts) (FIFO queue, permit ownership, late connect settlement) → pool checkout → caller callback → release and drain.
+
+**Managed transaction:** `database.transaction` → [transaction/execute.ts](src/transaction/execute.ts) (absolute deadline, attempt budget, retry decision) → `withTransactionClient` (`settled-transaction` completion policy) → [transaction/attempt.ts](src/transaction/attempt.ts) (BEGIN, session timeouts, callback, COMMIT uncertainty handling, rollback).
+
+**Migration execution:** [src/migrations/cli.ts](src/migrations/cli.ts) or `applyMigrations` → [src/migrations/migrate.ts](src/migrations/migrate.ts) → [src/migrations/runner.ts](src/migrations/runner.ts) (lock, pre/post ledger validation, verified Drizzle migrate, cleanup). **Migration generation** (schema diff, snapshots, registry) lives in `tools/db-migrations` — not in this package.
+
+## Migration artifacts
+
+| Artifact | Role |
 | --- | --- |
-| `pnpm --filter @offscreen/db test` | Source/fixture only (fake pool, journal and runner units); no running PostgreSQL |
-| `pnpm --filter @offscreen/db test:integration` | **Destructive**: requires disposable `offscreen_db_test`, drops fixture schema; never point at a real account or tenant |
+| `migrations/meta/_journal.json` | Ordered deployment journal; runner validates applied prefix before and after DDL |
+| Applied ledger (`drizzle.__drizzle_migrations`) | Per-database applied history; full journal length required under lock |
+| `tools/db-migrations` `meta/*_snapshot.json` | Generator input for `check:schema`; not deployment history |
 
-Deferred live transaction, migration recovery, telemetry workload, and replicated-topology proof belong to **[VER04](../../work/changes/backlog/platform-operations/2026-11-25--ver04-db-transaction-migration-recovery-programme/CHANGE.md)** and **[VER05](../../work/changes/backlog/platform-operations/2026-11-25--ver05-db-replicated-topology-programme/CHANGE.md)** (`pnpm verify package @offscreen/db` sections); see [verification programmes](../../docs/technical/platform/verification-programmes.md) and [database infrastructure](../../docs/technical/platform/database-infrastructure.md).
+Historical generator metadata drift was recovered in G1; keep `check:history`/`check:schema` guards and byte-stable historical SQL. [DBOPS01](../../work/changes/backlog/platform-operations/2026-11-22--dbops01-safe-schema-migrations-and-release-compatibility/CHANGE.md) retains mixed-version and release sequencing proof.
 
-## Find the persisted record
+## Tests
 
-| Need | Source |
+| Script | Permission |
 | --- | --- |
-| Connection and config | [database.ts](src/database.ts) `createDatabase`, [config.ts](src/config.ts) `readDatabaseConfig` |
-| Managed admission / withClient | [connection/admission.ts](src/connection/admission.ts) (controller; reexports error/clock), [connection/admission-error.ts](src/connection/admission-error.ts), [connection/admission-deadline.ts](src/connection/admission-deadline.ts), [connection/managed-client.ts](src/connection/managed-client.ts) |
-| Health probe | [connection/probe.ts](src/connection/probe.ts) `checkDatabaseConnection`; [database.ts](src/database.ts) `checkConnection` delegates with factory-computed timeout |
-| Managed SQL transactions and errors | [database.ts](src/database.ts) `transaction`, [transaction/execute.ts](src/transaction/execute.ts), [transaction/errors.ts](src/transaction/errors.ts), [transaction/policy.ts](src/transaction/policy.ts) |
-| Telemetry sink and snapshot | [telemetry/runtime.ts](src/telemetry/runtime.ts) `createDatabaseTelemetry` + explicit `AdmissionInstrumentation` options; [database.ts](src/database.ts) optional observer / `telemetrySnapshot` |
-| Narrow concurrency helpers | [transaction/concurrency.ts](src/transaction/concurrency.ts) `expectOneAffected`, `acquireTransactionAdvisoryLock` |
-| Controlled migration execution | [migrate.ts](src/migrate.ts), [migrate-cli.ts](src/migrate-cli.ts) (`packages/foundation/db/migrations` asset folder) |
-| Schema registry / verification | `tools/db-migrations` (`check:schema`, guarded `generate`, read-only `review:change`) — [package.json](../../tools/db-migrations/package.json), [README](../../tools/db-migrations/README.md) |
-| Durable delivery (outbox) | `@offscreen/outbox` (`./schema`, `./enqueue`, `./relay`) |
+| `pnpm --filter @offscreen/db test` | Offline unit suites under `test/unit/`; fake pool and migration fixtures only |
+| `pnpm --filter @offscreen/db test:integration` | **Destructive** — disposable `offscreen_db_test`; never point at a real tenant |
+
+`test/typecheck/transaction-vocabulary.typecheck.ts` is compiled with `tsc` to guard policy/telemetry vocabularies; it is not part of `node --test`.
+
+Deferred live transaction, migration recovery, and replicated-topology proof: **[VER04](../../work/changes/backlog/platform-operations/2026-11-25--ver04-db-transaction-migration-recovery-programme/CHANGE.md)**, **[VER05](../../work/changes/backlog/platform-operations/2026-11-25--ver05-db-replicated-topology-programme/CHANGE.md)**.
+
+## Where domain SQL lives
+
+| Need | Owner |
+| --- | --- |
 | Identity / auth tables | `@offscreen/identity-persistence` |
-| Story Engine durable schema | `@offscreen/story-persistence` (`drafts`, `generations`, `stories`, `launch`, `campaign`, `storyteller`) |
-| Admin staff / audit tables | `@offscreen/admin/persistence/schema` |
-| Lab QA run/stage tables | `@offscreen/lab-support/persistence/schema` |
+| Story Engine durable schema | `@offscreen/story-persistence` |
+| Admin / lab tables | `@offscreen/admin/persistence`, `@offscreen/lab-support/persistence` |
+| Outbox delivery | `@offscreen/outbox` |
+| Schema registry / generation | `tools/db-migrations` |
 
-`@offscreen/db` supplies the pool, Drizzle client factory, migrations runner, and low-level persistence helpers. Delivery table declaration, enqueue and relay live in `@offscreen/outbox`. It does not own domain business tables, campaign authorization, story-state mutation, Writer spend, or the transaction boundary those commands use. Table owners are mapped in [Story Engine SQL ownership](../story-engine/SQL-OWNERSHIP.md).
+Table-to-module mapping: [Story Engine SQL ownership](../story-engine/SQL-OWNERSHIP.md). [Canonical files](../../docs/technical/storyteller/context-and-memory.md) describes a **future** file-ownership target; do not infer live migration state from it alone.
 
-[Canonical files](../../docs/technical/storyteller/context-and-memory.md) also defines a **future/mixed** file-ownership target; do not infer live migration completion from that design alone.
+## Deferred improvements (recorded, not in scope)
 
-## Side effects and verification
+1. **Direct Drizzle consumer census** — enumerate remaining `database.db` bypass callers and classify migration vs managed-SQL ownership.
+2. **Library-specific telemetry `operationName` coupling** — align registered operation names with Library admission paths when that package is next touched.
 
-DBF-E1-IR-M01 (nonblocking test-maintenance guidance): strengthen the queued late-COMMIT regression by advancing a nonzero fake clock interval while queued, then settling COMMIT between the original absolute deadline and a hypothetical restarted deadline. Existing admission continuity and settlement tests remain valid; this is not a new mandatory gate. The native component suite passed 19/19 at `746115b614e017df76490c5bfe47fbf5a4c0e118` on owned PostgreSQL 17.11. Synthetic acknowledgement loss is not real wire-level DB-R04.
+## Side effects
 
-`build` and `typecheck` do not require a running DB. Schema generation lives in `@offscreen/db-migrations` (`check:schema`, guarded `generate`); `migrate` and `test:integration` have materially different effects. Read [development](../../docs/runbooks/local-development.md) and [verification policy](../../.agents/rules/verification.md) before invoking them. Never reset or migrate an arbitrary database for routine checking. SQL constraints are not proof of correct concurrent application commands; follow the transaction owner and one genuine failure/retry case.
+`build` and `typecheck` do not require PostgreSQL. `migrate` and `test:integration` are destructive to the target database. Read [local development](../../docs/runbooks/local-development.md) and [verification policy](../../.agents/rules/verification.md) before running them.

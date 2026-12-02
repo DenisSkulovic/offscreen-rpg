@@ -97,6 +97,7 @@ export function createManagedClientRuntime<C extends ReleasableClient>(
   let closePromise: Promise<void> | undefined;
   let ended = false;
 
+  // Lease policy: callback-deadline for withClient; settled-transaction for executeManagedTransaction.
   const lease = async <T>(
     completionPolicy: CompletionPolicy,
     acquireOptions: Pick<
@@ -126,6 +127,7 @@ export function createManagedClientRuntime<C extends ReleasableClient>(
   const withTransactionClient: ManagedClientRuntime<C>['withTransactionClient'] =
     (acquireOptions, run) => lease('settled-transaction', acquireOptions, run);
 
+  // Shutdown drainage: stop admission, wait for in-flight leases, then end the pool once.
   const close = (): Promise<void> => {
     if (closePromise) {
       return closePromise;

@@ -185,7 +185,10 @@ export async function startOwnedPgPortForward(port, spawnForward, deps = {}) {
  */
 export function buildMigrationPackage(worktree, deps = {}) {
   const run = deps.spawnSync ?? spawnSync;
-  const built = resolve(worktree, 'packages/foundation/db/dist/src/migrate.js');
+  const built = resolve(
+    worktree,
+    'packages/foundation/db/dist/src/migrations/migrate.js',
+  );
   const compiled = run('pnpm', ['--filter', '@offscreen/db...', 'build'], {
     cwd: worktree,
     encoding: 'utf8',
@@ -204,7 +207,10 @@ export function buildMigrationPackage(worktree, deps = {}) {
  */
 export async function loadCompiledMigrationModules(worktree) {
   const migrationsFolder = resolve(worktree, 'packages/foundation/db/migrations');
-  const migratePath = resolve(worktree, 'packages/foundation/db/dist/src/migrate.js');
+  const migratePath = resolve(
+    worktree,
+    'packages/foundation/db/dist/src/migrations/migrate.js',
+  );
   const journalPath = resolve(
     worktree,
     'packages/foundation/db/dist/src/migrations/journal.js',

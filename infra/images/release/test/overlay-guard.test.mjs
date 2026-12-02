@@ -371,7 +371,7 @@ test('migrate Job uses API image and is not chaos-eligible', () => {
   assert.match(image, /offscreen-lab-app-release-api:turn02/);
   assert.match(
     JSON.stringify(migrate.spec?.template?.spec?.containers?.[0]?.command ?? []),
-    /packages\/db\/dist\/src\/migrate-cli\.js/,
+    /packages\/foundation\/db\/dist\/src\/migrations\/cli\.js/,
   );
   assert.equal(migrate.spec?.backoffLimit, 0);
   assert.equal(migrate.spec?.template?.spec?.restartPolicy, 'Never');

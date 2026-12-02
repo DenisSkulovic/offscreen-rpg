@@ -3,12 +3,12 @@ import { test } from 'node:test';
 import {
   AppliedMigrationPrefixError,
   MigrationJournalError,
-} from '../src/migrations/journal';
+} from '../../src/migrations/journal';
 import {
   formatMigrationFailure,
   GENERIC_MIGRATION_FAILURE_MESSAGE,
-} from '../src/migrations/diagnostics';
-import { MigrationLockBusyError } from '../src/migrations/runner';
+} from '../../src/migrations/diagnostics';
+import { MigrationLockBusyError } from '../../src/migrations/runner';
 
 test('formatMigrationFailure maps known journal, applied, and lock errors', () => {
   assert.equal(

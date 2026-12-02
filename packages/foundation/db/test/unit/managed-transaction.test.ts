@@ -8,19 +8,19 @@ import {
   DatabaseAdmissionError,
   type AdmissionClock,
   type ReleasableClient,
-} from '../src/connection/admission';
-import { createManagedClientRuntime } from '../src/connection/managed-client';
+} from '../../src/connection/admission';
+import { createManagedClientRuntime } from '../../src/connection/managed-client';
 import {
   DatabaseTransactionError,
   type JitterFn,
   MAX_TRANSACTION_ATTEMPTS,
-} from '../src/transaction/errors';
+} from '../../src/transaction/errors';
 import {
   executeManagedTransaction,
   validateTransactionPolicy,
-} from '../src/transaction/execute';
-import type { TransactionPolicy } from '../src/transaction/policy';
-import type { Transaction } from '../src/transaction/types';
+} from '../../src/transaction/execute';
+import type { TransactionPolicy } from '../../src/transaction/policy';
+import type { Transaction } from '../../src/transaction/types';
 
 type QueryCall = {
   text: string;

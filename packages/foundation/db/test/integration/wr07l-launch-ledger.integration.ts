@@ -4,8 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { resolve } from 'node:path';
 import { Client } from 'pg';
-import { readDatabaseConfig } from '../src/config';
-import { applyMigrations } from '../src/migrate';
+import { readDatabaseConfig } from '../../src/config';
+import { applyMigrations } from '../../src/migrations/migrate';
 
 const url = process.env['DATABASE_TEST_URL'];
 if (!url || new URL(url).pathname !== '/offscreen_db_test') {

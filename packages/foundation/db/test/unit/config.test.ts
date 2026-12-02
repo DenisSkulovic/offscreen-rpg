@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readDatabaseConfig } from '../src/config';
+import { readDatabaseConfig } from '../../src/config';
 
 test('requires an explicit PostgreSQL database and never echoes its URL', () => {
   for (const value of [

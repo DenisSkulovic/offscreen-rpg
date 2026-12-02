@@ -11,15 +11,15 @@ import {
   copyFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { AppliedMigrationPrefixError } from '../src/migrations/journal';
+import { AppliedMigrationPrefixError } from '../../src/migrations/journal';
 import { sql } from 'drizzle-orm';
 import { Client, Pool, type PoolClient, type QueryResult } from 'pg';
 import { createDatabase, readDatabaseConfig, DatabaseTransactionError } from '../src';
-import { applyMigrations } from '../src/migrate';
-import { createManagedClientRuntime } from '../src/connection/managed-client';
-import { executeManagedTransaction } from '../src/transaction/execute';
-import type { TransactionPolicy } from '../src/transaction/policy';
-import type { AdmissionClock } from '../src/connection/admission';
+import { applyMigrations } from '../../src/migrations/migrate';
+import { createManagedClientRuntime } from '../../src/connection/managed-client';
+import { executeManagedTransaction } from '../../src/transaction/execute';
+import type { TransactionPolicy } from '../../src/transaction/policy';
+import type { AdmissionClock } from '../../src/connection/admission';
 
 const url = process.env['DATABASE_TEST_URL'];
 if (!url) {
@@ -40,7 +40,7 @@ if (testHost !== '127.0.0.1' && testHost !== 'localhost') {
   );
 }
 const config = readDatabaseConfig({ DATABASE_URL: url });
-const fixtures = resolve(__dirname, '../../test/fixtures/migrations');
+const fixtures = resolve(__dirname, '../fixtures/migrations');
 
 function componentPolicy(
   overrides: Partial<TransactionPolicy> = {},

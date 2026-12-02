@@ -91,7 +91,7 @@ release:
   runtimeSecret: game-runtime
   migrateCommand:
     - node
-    - packages/foundation/db/dist/src/migrate-cli.js
+    - packages/foundation/db/dist/src/migrations/cli.js
   migrateResources:
     requests:
       cpu: 50m

@@ -4,16 +4,16 @@ import type { MigrationConfig, MigrationMeta } from 'drizzle-orm/migrator';
 import type { NodePgQueryResultHKT } from 'drizzle-orm/node-postgres/session';
 import type { PgDialect } from 'drizzle-orm/pg-core/dialect';
 import type { PgSession } from 'drizzle-orm/pg-core/session';
-import type { DatabaseConfig } from './config';
+import type { DatabaseConfig } from '../config';
 import {
   assertAppliedPrefix,
   validateMigrationJournal,
   type AppliedMigrationLedgerRow,
-} from './migrations/journal';
+} from './journal';
 import {
   runMigrationWithOps,
   type MigrationRunnerOps,
-} from './migrations/runner';
+} from './runner';
 
 const migrationLock = 683291351;
 

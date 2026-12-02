@@ -5,18 +5,18 @@ import {
   type AdmissionClock,
   type ReleasableClient,
   DatabaseAdmissionError,
-} from '../src/connection/admission';
-import { createManagedClientRuntime } from '../src/connection/managed-client';
-import { DatabaseTransactionError } from '../src/transaction/errors';
-import { executeManagedTransaction } from '../src/transaction/execute';
-import type { TransactionPolicy } from '../src/transaction/policy';
+} from '../../src/connection/admission';
+import { createManagedClientRuntime } from '../../src/connection/managed-client';
+import { DatabaseTransactionError } from '../../src/transaction/errors';
+import { executeManagedTransaction } from '../../src/transaction/execute';
+import type { TransactionPolicy } from '../../src/transaction/policy';
 import {
   createDatabaseTelemetry,
   type AdmissionInstrumentation,
   type DatabaseTelemetryHandle,
-} from '../src/telemetry/runtime';
-import type { DatabaseTelemetryEvent } from '../src/telemetry/types';
-import { resolveRegisteredOperationName } from '../src/telemetry/types';
+} from '../../src/telemetry/runtime';
+import type { DatabaseTelemetryEvent } from '../../src/telemetry/types';
+import { resolveRegisteredOperationName } from '../../src/telemetry/types';
 
 class FakeClock implements AdmissionClock {
   nowValue = 0;

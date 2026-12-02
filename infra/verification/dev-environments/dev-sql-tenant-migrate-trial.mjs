@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { applyDevTenantMigration } from '../../../tools/dev-environments/src/rendering/dev-sql-tenant-grants.mjs';
-import { applyMigrations } from '../../../../packages/foundation/db/dist/src/migrate.js';
+import { applyMigrations } from '../../../../packages/foundation/db/dist/src/migrations/migrate.js';
 
 const require = createRequire(resolve('packages/foundation/db/package.json'));
 const { Client } = require('pg');

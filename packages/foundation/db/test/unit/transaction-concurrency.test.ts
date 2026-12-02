@@ -7,12 +7,12 @@ import type { ExtractTablesWithRelations } from 'drizzle-orm';
 import {
   acquireTransactionAdvisoryLock,
   expectOneAffected,
-} from '../src/transaction/concurrency';
+} from '../../src/transaction/concurrency';
 import {
   AffectedRowConflictError,
   DatabaseTransactionError,
-} from '../src/transaction/errors';
-import type { Transaction } from '../src/transaction/types';
+} from '../../src/transaction/errors';
+import type { Transaction } from '../../src/transaction/types';
 
 type FullSchema = Record<string, never>;
 type Schema = ExtractTablesWithRelations<FullSchema>;

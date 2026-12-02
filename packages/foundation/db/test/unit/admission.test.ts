@@ -5,7 +5,7 @@ import {
   DatabaseAdmissionError,
   type AdmissionClock,
   type ReleasableClient,
-} from '../src/connection/admission';
+} from '../../src/connection/admission';
 
 class FakeClock implements AdmissionClock {
   nowValue = 0;

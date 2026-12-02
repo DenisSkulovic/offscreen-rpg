@@ -277,7 +277,9 @@ test('migration artifact build includes workspace dependencies', () => {
 test('prepareMigrationArtifact invokes injected pnpm build when dist is missing', async () => {
   const root = mkdtempSync(join(tmpdir(), 'inf50-artifact-'));
   const registryRoot = join(root, 'reg');
-  mkdirSync(join(root, 'packages/foundation/db/dist/src'), { recursive: true });
+  mkdirSync(join(root, 'packages/foundation/db/dist/src/migrations'), {
+    recursive: true,
+  });
   const calls = [];
   const result = await prepareMigrationArtifact(
     { worktree: root, registryRoot },
@@ -286,7 +288,7 @@ test('prepareMigrationArtifact invokes injected pnpm build when dist is missing'
       spawnSync: (cmd, args, opts) => {
         calls.push({ cmd, args, opts });
         writeFileSync(
-          join(root, 'packages/foundation/db/dist/src/migrate.js'),
+          join(root, 'packages/foundation/db/dist/src/migrations/migrate.js'),
           'export {};\n',
         );
         return { status: 0, stderr: '', stdout: '' };
@@ -303,7 +305,9 @@ test('prepareMigrationArtifact invokes injected pnpm build when dist is missing'
 test('prepareMigrationArtifact refuses before tenant mutation on build failure', async () => {
   const root = mkdtempSync(join(tmpdir(), 'inf50-artifact-fail-'));
   const registryRoot = join(root, 'reg');
-  mkdirSync(join(root, 'packages/foundation/db/dist/src'), { recursive: true });
+  mkdirSync(join(root, 'packages/foundation/db/dist/src/migrations'), {
+    recursive: true,
+  });
   const result = await prepareMigrationArtifact(
     { worktree: root, registryRoot },
     { slotId: 'dev-2' },

@@ -121,6 +121,8 @@ function isDefinitiveCommitRefusal(error: unknown): boolean {
   return DEFINITIVE_COMMIT_SQLSTATE.test(code.toUpperCase());
 }
 
+// --- Commit uncertainty vs definitive PostgreSQL refusals ---
+
 export function classifyCommitRejection(
   error: unknown,
 ): DatabaseTransactionError {
@@ -129,6 +131,8 @@ export function classifyCommitRejection(
   }
   return databaseTransactionError('commit-unknown', error);
 }
+
+// Walk error.cause links and map sqlState / admission errors to stable categories.
 
 export function classifyDatabaseError(
   error: unknown,
@@ -211,6 +215,8 @@ function computeRetryDelayMs(
   const cappedMax = Math.min(MAX_RETRY_JITTER_MS, remainingMs);
   return jitter(MIN_RETRY_JITTER_MS, cappedMax);
 }
+
+// Retry eligibility: sql-only-conflicts, confirmed rollback, retryable sqlState, budget left.
 
 export function decideTransactionRetry(
   error: unknown,

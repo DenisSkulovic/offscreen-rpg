@@ -37,19 +37,26 @@ export async function runMigrationWithOps(
   let closeStep: StepResult = { outcome: 'success' };
 
   try {
+    // Connect and take the session-scoped migration advisory lock.
     await ops.connect();
     const acquired = await ops.tryLock();
     if (!acquired) {
       throw new MigrationLockBusyError();
     }
     await ops.setLockTimeout();
+
+    // Pre-DDL ledger validation: applied prefix must match journal order.
     const ledger = await ops.readLedger();
     assertLedger(ledger);
+
+    // Execute verified journal entries under the held lock.
     await ops.migrateVerified(verifiedEntries);
     let connectionError = ops.connectionError;
     if (connectionError) {
       throw connectionError;
     }
+
+    // Post-DDL verification: ledger length and prefix must match journal.
     const postRows = await ops.readLedger();
     assertLedger(postRows);
     if (postRows.length !== verifiedEntries.length) {
@@ -62,6 +69,7 @@ export async function runMigrationWithOps(
   } catch (error) {
     primary = { outcome: 'failure', error };
   } finally {
+    // Cleanup: close the migration connection; a close failure is recorded separately.
     try {
       await ops.close();
     } catch (error) {

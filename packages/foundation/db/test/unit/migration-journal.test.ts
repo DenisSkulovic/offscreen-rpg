@@ -9,7 +9,7 @@ import {
   assertAppliedPrefix,
   MigrationJournalError,
   validateMigrationJournal,
-} from '../src/migrations/journal';
+} from '../../src/migrations/journal';
 
 function must<T>(items: readonly T[], index: number): T {
   const item = items[index];

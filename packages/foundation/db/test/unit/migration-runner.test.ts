@@ -5,11 +5,11 @@ import {
   assertAppliedPrefix,
   AppliedMigrationPrefixError,
   type AppliedMigrationLedgerRow,
-} from '../src/migrations/journal';
+} from '../../src/migrations/journal';
 import {
   runMigrationWithOps,
   type MigrationRunnerOps,
-} from '../src/migrations/runner';
+} from '../../src/migrations/runner';
 
 const verifiedEntries: MigrationMeta[] = [
   {

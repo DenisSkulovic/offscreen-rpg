@@ -4,11 +4,11 @@ import {
   DatabaseAdmissionError,
   type AdmissionClock,
   type ReleasableClient,
-} from '../src/connection/admission';
+} from '../../src/connection/admission';
 import {
   createManagedClientRuntime,
   safeBackgroundErrorSink,
-} from '../src/connection/managed-client';
+} from '../../src/connection/managed-client';
 
 class FakeClock implements AdmissionClock {
   nowValue = 0;

@@ -4,8 +4,8 @@ import type {
   TransactionIsolation,
   TransactionPolicy,
   TransactionRetry,
-} from '../src/transaction/policy';
-import type { DatabaseTelemetryEvent } from '../src/telemetry/types';
+} from '../../src/transaction/policy';
+import type { DatabaseTelemetryEvent } from '../../src/telemetry/types';
 
 function assertInvalidPolicyVocabulary(): void {
   const policy: TransactionPolicy = {

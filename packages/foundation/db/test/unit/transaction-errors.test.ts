@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DatabaseAdmissionError } from '../src/connection/admission.js';
+import { DatabaseAdmissionError } from '../../src/connection/admission.js';
 import {
   classifyDatabaseError,
   databaseTransactionError,
@@ -9,7 +9,7 @@ import {
   MAX_RETRY_JITTER_MS,
   MIN_RETRY_JITTER_MS,
   type JitterFn,
-} from '../src/transaction/errors.js';
+} from '../../src/transaction/errors.js';
 
 function pgError(code: string, message = 'postgres failure'): Error {
   const error = new Error(message);

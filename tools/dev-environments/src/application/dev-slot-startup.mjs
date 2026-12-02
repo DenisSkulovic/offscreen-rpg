@@ -572,7 +572,10 @@ export async function reconcileDevSlot(input, deps) {
 export async function prepareMigrationArtifact(input, record, deps = {}) {
   const { spawnSync: defaultSpawnSync } = await import('node:child_process');
   const spawnSync = deps.spawnSync ?? defaultSpawnSync;
-  const built = join(input.worktree, 'packages/foundation/db/dist/src/migrate.js');
+  const built = join(
+    input.worktree,
+    'packages/foundation/db/dist/src/migrations/migrate.js',
+  );
   if (!existsSync(built)) {
     const { assertExclusiveHostWrite } =
       await import('../domain/dev-host-output-guard.mjs');
