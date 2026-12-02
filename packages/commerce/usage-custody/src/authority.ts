@@ -41,6 +41,7 @@ import type {
   RouteAuthority,
   TrustedAuthority,
 } from './contracts.js';
+import { inferenceOperation } from './schema/operations.js';
 import { sha256CanonicalJson, sha256LowerHex } from './encoding.js';
 import { ok, refused } from './result.js';
 
@@ -536,6 +537,76 @@ export function parseOperationEnvelope(
   } catch {
     return refused('invalid-binding');
   }
+}
+
+export type AuthorityVectorV1 = Readonly<{
+  schemaVersion: 1;
+  sourceDigest: string;
+}>;
+
+export function activationReceiptMatches(
+  stored: unknown,
+  fixture: NonNullable<TrustedAuthority['fixtureActivation']>,
+): boolean {
+  if (typeof stored !== 'object' || stored === null) {
+    return false;
+  }
+  const row = stored as Record<string, unknown>;
+  return (
+    row.runId === fixture.runId &&
+    row.sourceSha === fixture.sourceSha &&
+    row.verifiedEvidenceDigest === fixture.verifiedEvidenceDigest
+  );
+}
+
+export function envelopeForRecipe(
+  authority: TrustedAuthority,
+  recipeId: AdmissionEvidence['recipeId'],
+): Result<MetricVectorV1> {
+  const recipeEnvelope =
+    authority.route.recipeEnvelopes[
+      recipeId === 'read-then-result.v1' ? 'read-then-result.v1' : 'direct.v1'
+    ];
+  if (recipeEnvelope === undefined) {
+    return refused('invalid-binding');
+  }
+  return parseOperationEnvelope(recipeEnvelope);
+}
+
+export function parseAuthorityVector(
+  value: unknown,
+): Result<AuthorityVectorV1> {
+  if (typeof value !== 'object' || value === null) {
+    return refused('authority-drift');
+  }
+  const row = value as Record<string, unknown>;
+  if (row.schemaVersion !== 1 || typeof row.sourceDigest !== 'string') {
+    return refused('authority-drift');
+  }
+  if (row.sourceDigest !== E1_SOURCE_DIGEST) {
+    return refused('authority-drift');
+  }
+  return ok({
+    schemaVersion: 1,
+    sourceDigest: row.sourceDigest,
+  });
+}
+
+export function loadVerifiedPlan(
+  operation: typeof inferenceOperation.$inferSelect,
+): Result<UsageAllocationPlanV1> {
+  if (typeof operation.plan !== 'object' || operation.plan === null) {
+    return refused('invalid-receipt');
+  }
+  const plan = operation.plan as UsageAllocationPlanV1;
+  try {
+    if (computePlanHash(plan) !== operation.planHash) {
+      return refused('receipt-conflict');
+    }
+  } catch {
+    return refused('invalid-receipt');
+  }
+  return ok(plan);
 }
 
 export async function readGrantBindingForVerification(

@@ -4,6 +4,8 @@ import type { KnownFacts, KnownUsage, StoredResult } from '../src/contracts.js';
 import {
   decideSettledReplay,
   settledReplayReturnsStoredFailure,
+} from '../src/terminal-receipts.js';
+import {
   validateDeliveredResult,
   validateKnownUsage,
 } from '../src/observation-validation.js';

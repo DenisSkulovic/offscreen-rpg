@@ -1,3 +1,4 @@
+import type { UsageAllocationPlanEntryV1 } from '@offscreen/usage-policy/budget-policy';
 import type {
   EnvelopePartition,
   OperationAccountingState,
@@ -60,4 +61,22 @@ export function windowFromRow(
     pendingQuantity: row.pendingQuantity,
     releasedQuantity: row.releasedQuantity,
   };
+}
+
+export function buildWindowDefinition(
+  entry: UsageAllocationPlanEntryV1,
+): Record<string, unknown> {
+  const definition: Record<string, unknown> = {
+    id: entry.budgetId,
+    scope: entry.scope,
+    metric: entry.metric,
+    version: entry.definitionRevision,
+    unit: entry.unit,
+    window: entry.window,
+    limit: entry.limit,
+  };
+  if (entry.selector !== undefined) {
+    definition.selector = entry.selector;
+  }
+  return definition;
 }

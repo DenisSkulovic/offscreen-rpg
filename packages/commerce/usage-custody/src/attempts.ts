@@ -12,8 +12,10 @@ import type {
 } from '@offscreen/usage-policy/budget-policy';
 import {
   E1_SOURCE_DIGEST,
-  computePlanHash,
+  activationReceiptMatches,
   loadGrantBinding,
+  loadVerifiedPlan,
+  parseAuthorityVector,
   readGrantBindingForVerification,
   resolveCurrentAuthority,
   type ResolvedCurrentAuthority,
@@ -48,14 +50,15 @@ import type {
 import {
   isTerminalSettledAttempt,
   validateStoredTerminalCommitment,
-} from './observation-validation.js';
+} from './terminal-receipts.js';
+import type { CustodyStore } from './storage.js';
+import { readDbNowMs } from './storage.js';
 import { inferencePaidLane } from './schema/authority.js';
 import {
   inferenceOperationWindow,
   inferenceUsageAllocation,
 } from './schema/allocations.js';
 import { inferenceAttempt, inferenceOperation } from './schema/operations.js';
-import type { CustodyStore } from './storage.js';
 
 const INVOKE_MODEL_ACTIVITY_TYPE = 'invokeModel';
 
@@ -83,11 +86,6 @@ export type ReserveAttemptOutcome =
       outcome: 'failed-known-usage' | 'refused-unsent';
       code: string;
     }>;
-
-type AuthorityVectorV1 = Readonly<{
-  schemaVersion: 1;
-  sourceDigest: string;
-}>;
 
 class LiveReserveHandle implements ReserveHandle {
   readonly [reserveHandleBrand] = true as const;
@@ -169,54 +167,6 @@ function validateRegisteredNativeContext(
   return ok(undefined);
 }
 
-async function readDbNowMs(tx: Transaction): Promise<number | null> {
-  const [clock] = await tx
-    .select({ now: sql<Date>`clock_timestamp()` })
-    .from(inferenceOperation)
-    .limit(1);
-  if (!clock) {
-    return Date.now();
-  }
-  const ms = clock.now.getTime();
-  return Number.isSafeInteger(ms) ? ms : null;
-}
-
-function parseAuthorityVector(
-  value: unknown,
-): Result<AuthorityVectorV1> {
-  if (typeof value !== 'object' || value === null) {
-    return refused('authority-drift');
-  }
-  const row = value as Record<string, unknown>;
-  if (row.schemaVersion !== 1 || typeof row.sourceDigest !== 'string') {
-    return refused('authority-drift');
-  }
-  if (row.sourceDigest !== E1_SOURCE_DIGEST) {
-    return refused('authority-drift');
-  }
-  return ok({
-    schemaVersion: 1,
-    sourceDigest: row.sourceDigest,
-  });
-}
-
-function loadVerifiedPlan(
-  operation: typeof inferenceOperation.$inferSelect,
-): Result<UsageAllocationPlanV1> {
-  if (typeof operation.plan !== 'object' || operation.plan === null) {
-    return refused('invalid-receipt');
-  }
-  const plan = operation.plan as UsageAllocationPlanV1;
-  try {
-    if (computePlanHash(plan) !== operation.planHash) {
-      return refused('receipt-conflict');
-    }
-  } catch {
-    return refused('invalid-receipt');
-  }
-  return ok(plan);
-}
-
 function parsePriorToolCall(
   result: unknown,
 ): ResolvedInvocation['priorToolCall'] {
@@ -263,21 +213,6 @@ function parseStoredResult(value: unknown): Result<StoredResult> {
     return refused('invalid-receipt');
   }
   return ok(row as unknown as StoredResult);
-}
-
-function activationReceiptMatches(
-  stored: unknown,
-  fixture: NonNullable<TrustedAuthority['fixtureActivation']>,
-): boolean {
-  if (typeof stored !== 'object' || stored === null) {
-    return false;
-  }
-  const row = stored as Record<string, unknown>;
-  return (
-    row.runId === fixture.runId &&
-    row.sourceSha === fixture.sourceSha &&
-    row.verifiedEvidenceDigest === fixture.verifiedEvidenceDigest
-  );
 }
 
 async function admissionEvidenceFromOperation(
@@ -656,6 +591,13 @@ function reservationMetricForEntry(
   }
 }
 
+/**
+ * Attempt reservation: moves envelope unallocated → pending under locks (no storyteller funding delta).
+ * Phase 1 — idempotency and lane: return terminal attempt outcomes when activity already exists; verify paid lane activation.
+ * Phase 2 — operation CAS: revision, open state, deadline, stored authority vector, recipe phase vs wire, single outstanding attempt.
+ * Phase 3 — live authority: re-resolve grant and plan hash before touching allocations.
+ * Phase 4 — durable reserve: insert attempt, window/allocation rows, and operation pending partition (liability now held in pending).
+ */
 async function reserveAttemptLocked(
   tx: Transaction,
   native: NativeAttemptBinding,

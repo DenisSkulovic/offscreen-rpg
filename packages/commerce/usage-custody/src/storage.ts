@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import { inferenceOperation } from './schema/operations.js';
 import {
   acquireTransactionAdvisoryLock,
   DatabaseTransactionError,
@@ -190,4 +191,16 @@ export function createCustodyStore(
     authority,
     runLocked,
   });
+}
+
+export async function readDbNowMs(tx: Transaction): Promise<number | null> {
+  const [clock] = await tx
+    .select({ now: sql<Date>`clock_timestamp()` })
+    .from(inferenceOperation)
+    .limit(1);
+  if (!clock) {
+    return Date.now();
+  }
+  const ms = clock.now.getTime();
+  return Number.isSafeInteger(ms) ? ms : null;
 }

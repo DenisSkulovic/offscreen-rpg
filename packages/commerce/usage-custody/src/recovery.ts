@@ -59,7 +59,8 @@ import {
   inferenceUsageAllocation,
 } from './schema/allocations.js';
 import { inferenceAttempt, inferenceOperation } from './schema/operations.js';
-import type { CustodyStore } from './storage.js';
+import { readDbNowMs, type CustodyStore } from './storage.js';
+import { computeObservationDigest } from './observation-validation.js';
 
 const INVOKE_MODEL_ACTIVITY_TYPE = 'invokeModel';
 
@@ -131,18 +132,6 @@ export type RecoveryPort = Readonly<{
     lookup: (input: ClaimedLookupRequest) => Promise<ProviderObservation>,
   ) => Promise<Result<FinishAttemptOutcome>>;
 }>;
-
-function computeObservationDigest(
-  observation: ProviderObservation,
-  evidence: Omit<ObservationEvidence, 'observationDigest'>,
-): string {
-  return sha256CanonicalJson({
-    observation,
-    attemptId: evidence.attemptId,
-    wireHash: evidence.wireHash,
-    transport: evidence.transport,
-  });
-}
 
 type CloseEligibility =
   | Readonly<{ kind: 'terminal'; evidence: TerminalEvidence; reason: 'terminal' }>
@@ -229,18 +218,6 @@ function reservationVectorFromAttempt(
     microusd: attempt.reservationMicrousd,
     background_jobs: attempt.reservationBackgroundJobs,
   };
-}
-
-async function readDbNowMs(tx: Transaction): Promise<number | null> {
-  const [clock] = await tx
-    .select({ now: sql<Date>`clock_timestamp()` })
-    .from(inferenceOperation)
-    .limit(1);
-  if (!clock) {
-    return Date.now();
-  }
-  const ms = clock.now.getTime();
-  return Number.isSafeInteger(ms) ? ms : null;
 }
 
 function computeCloseRequestHash(request: CloseRequest): string {
@@ -600,6 +577,13 @@ async function releaseReservedAttempts(
   return ok(accounting);
 }
 
+/**
+ * Operation close under locks: refuses while dispatched/uncertain attempts remain.
+ * Phase 1 — bind request hash and revision; idempotent when already closed.
+ * Phase 2 — eligibility: terminal evidence or post-deadline abandonment.
+ * Phase 3 — release pending/unallocated envelope and window quantities; adjust funding reserved microusd.
+ * Phase 4 — durable closed state and close receipt (no further reservations allowed).
+ */
 async function executeCloseLocked(
   tx: Transaction,
   request: CloseRequest,

@@ -2,7 +2,6 @@ import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { Transaction } from '@offscreen/db';
 import { expectOneAffected } from '@offscreen/db';
 import {
-  storytellerAttempt,
   storytellerFunding,
   storytellerRun,
 } from '@offscreen/story-persistence/storyteller';
@@ -16,9 +15,10 @@ import { projectNewUsageLocked, readDatabaseClockMs } from './history.js';
 import { projectLegacyUsageLocked } from './legacy-history.js';
 import {
   E1_SOURCE_DIGEST,
+  activationReceiptMatches,
   buildUsageClassification,
   computePlanHash,
-  parseOperationEnvelope,
+  envelopeForRecipe,
   readGrantBindingForVerification,
   resolveAllocationPlanFromAuthority,
   resolveCurrentAuthority,
@@ -26,6 +26,8 @@ import {
   verifyStoryMembership,
   type ResolvedCurrentAuthority,
 } from './authority.js';
+import { buildWindowDefinition } from './accounting-rows.js';
+import { verifyNoLegacyUnresolvedExposure } from './legacy-cutover.js';
 import {
   readScopePointerVector,
   type ScopePointerVector,
@@ -58,7 +60,6 @@ import { ok, refused } from './result.js';
 
 const OPEN_DEADLINE_MAX_MS = 150_000;
 const ACTIVE_OPERATION_STATES = ['open', 'held', 'uncertain'] as const;
-const UNRESOLVED_LEGACY_STATES = ['reserved', 'dispatched', 'uncertain'] as const;
 const MAX_HISTORY_CANDIDATES = 10_000;
 const CANDIDATE_FETCH_LIMIT = MAX_HISTORY_CANDIDATES + 1;
 
@@ -129,65 +130,6 @@ function nativeBindingMatches(
 
 function recipeRoundCount(recipeId: OperationIntent['recipeId']): number {
   return recipeId === 'read-then-result.v1' ? 2 : 1;
-}
-
-function activationReceiptMatches(
-  stored: unknown,
-  fixture: NonNullable<TrustedAuthority['fixtureActivation']>,
-): boolean {
-  if (typeof stored !== 'object' || stored === null) {
-    return false;
-  }
-  const row = stored as Record<string, unknown>;
-  return (
-    row.runId === fixture.runId &&
-    row.sourceSha === fixture.sourceSha &&
-    row.verifiedEvidenceDigest === fixture.verifiedEvidenceDigest
-  );
-}
-
-function envelopeForRecipe(
-  authority: TrustedAuthority,
-  recipeId: AdmissionEvidence['recipeId'],
-): Result<MetricVectorV1> {
-  const recipeEnvelope =
-    authority.route.recipeEnvelopes[
-      recipeId === 'read-then-result.v1' ? 'read-then-result.v1' : 'direct.v1'
-    ];
-  if (recipeEnvelope === undefined) {
-    return refused('invalid-binding');
-  }
-  return parseOperationEnvelope(recipeEnvelope);
-}
-
-function buildWindowDefinition(entry: UsageAllocationPlanEntryV1): Record<string, unknown> {
-  const definition: Record<string, unknown> = {
-    id: entry.budgetId,
-    scope: entry.scope,
-    metric: entry.metric,
-    version: entry.definitionRevision,
-    unit: entry.unit,
-    window: entry.window,
-    limit: entry.limit,
-  };
-  if (entry.selector !== undefined) {
-    definition.selector = entry.selector;
-  }
-  return definition;
-}
-
-async function verifyNoLegacyUnresolvedExposure(
-  tx: Transaction,
-): Promise<Result<void>> {
-  const legacy = await tx
-    .select({ id: storytellerAttempt.id })
-    .from(storytellerAttempt)
-    .where(inArray(storytellerAttempt.state, [...UNRESOLVED_LEGACY_STATES]))
-    .limit(2);
-  if (legacy.length > 0) {
-    return refused('unresolved-liability');
-  }
-  return ok(undefined);
 }
 
 async function computeKnownReservedMicrousd(
@@ -587,6 +529,13 @@ async function prepareOpenSnapshot(
   });
 }
 
+/**
+ * Durable open path inside one advisory-locked transaction.
+ * Phase 1 — lane and legacy exposure: confirm new-exclusive activation receipt and no unresolved storyteller attempts.
+ * Phase 2 — exclusivity: at most one active operation and one native binding; idempotent return if the row already matches the snapshot.
+ * Phase 3 — headroom and funding locks: verify plan against live scopes, reconcile reserved microusd, and refuse when limits would be exceeded.
+ * Phase 4 — irreversible insert: persist operation envelope, plan, windows, and bump storyteller reserved counters (no rollback once committed).
+ */
 async function executeOpenOperation(
   tx: Transaction,
   snapshot: ImmutableOpenSnapshot,

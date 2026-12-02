@@ -20,12 +20,14 @@ import {
 } from './encoding.js';
 import { validateOpaqueGenerationId } from './generation-claims.js';
 import {
-  parseSettlementReceiptV1,
   parseStoredPartialFactsStrict,
   validateDeliveredResult,
   validateKnownUsage,
-  validateStoredTerminalCommitment,
 } from './observation-validation.js';
+import {
+  parseSettlementReceiptV1,
+  validateStoredTerminalCommitment,
+} from './terminal-receipts.js';
 import { inferenceGenerationClaim } from './schema/allocations.js';
 import type { inferenceAttempt, inferenceOperation } from './schema/operations.js';
 

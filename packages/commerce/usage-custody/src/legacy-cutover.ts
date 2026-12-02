@@ -701,6 +701,20 @@ async function readLane(
   return { kind: 'ok', value: lane };
 }
 
+export async function verifyNoLegacyUnresolvedExposure(
+  tx: Transaction,
+): Promise<Result<void>> {
+  const legacy = await tx
+    .select({ id: storytellerAttempt.id })
+    .from(storytellerAttempt)
+    .where(inArray(storytellerAttempt.state, [...UNRESOLVED_LEGACY_STATES]))
+    .limit(2);
+  if (legacy.length > 0) {
+    return refused('unresolved-liability');
+  }
+  return { kind: 'ok', value: undefined };
+}
+
 async function verifyQuiescence(tx: Transaction): Promise<Result<void>> {
   const legacyUnresolved = await tx
     .select({ id: storytellerAttempt.id })

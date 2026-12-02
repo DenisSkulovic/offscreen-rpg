@@ -2,7 +2,6 @@ import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { Transaction } from '@offscreen/db';
 import { expectOneAffected } from '@offscreen/db';
 import {
-  storytellerAttempt,
   storytellerFunding,
   storytellerRun,
 } from '@offscreen/story-persistence/storyteller';
@@ -14,15 +13,20 @@ import type {
 import { periodAt } from '@offscreen/usage-policy/budget-policy';
 import {
   E1_SOURCE_DIGEST,
+  activationReceiptMatches,
   buildUsageClassification,
   computePlanHash,
+  envelopeForRecipe,
   loadGrantBinding,
-  parseOperationEnvelope,
+  loadVerifiedPlan,
+  parseAuthorityVector,
   readGrantBindingForVerification,
   resolveAllocationPlanFromAuthority,
   resolveCurrentAuthority,
   type ResolvedCurrentAuthority,
 } from './authority.js';
+import { buildWindowDefinition } from './accounting-rows.js';
+import { verifyNoLegacyUnresolvedExposure } from './legacy-cutover.js';
 import { readScopePointerVector } from './scope-pointers.js';
 import {
   accountingFromOperation,
@@ -71,7 +75,6 @@ import type {
 const INVOKE_MODEL_ACTIVITY_TYPE = 'invokeModel';
 const DISPATCH_MIN_REMAINING_MS = 32_000;
 const ACTIVE_OPERATION_STATES = ['open', 'held', 'uncertain'] as const;
-const UNRESOLVED_LEGACY_STATES = ['reserved', 'dispatched', 'uncertain'] as const;
 
 export type DispatchNowBudget = Readonly<{
   activityDeadlineMs: number;
@@ -166,87 +169,6 @@ function validateRegisteredNativeContext(
   return ok(undefined);
 }
 
-function activationReceiptMatches(
-  stored: unknown,
-  fixture: NonNullable<TrustedAuthority['fixtureActivation']>,
-): boolean {
-  if (typeof stored !== 'object' || stored === null) {
-    return false;
-  }
-  const row = stored as Record<string, unknown>;
-  return (
-    row.runId === fixture.runId &&
-    row.sourceSha === fixture.sourceSha &&
-    row.verifiedEvidenceDigest === fixture.verifiedEvidenceDigest
-  );
-}
-
-function parseAuthorityVector(
-  value: unknown,
-): Result<{ schemaVersion: 1; sourceDigest: string }> {
-  if (typeof value !== 'object' || value === null) {
-    return refused('authority-drift');
-  }
-  const row = value as Record<string, unknown>;
-  if (row.schemaVersion !== 1 || typeof row.sourceDigest !== 'string') {
-    return refused('authority-drift');
-  }
-  if (row.sourceDigest !== E1_SOURCE_DIGEST) {
-    return refused('authority-drift');
-  }
-  return ok({
-    schemaVersion: 1,
-    sourceDigest: row.sourceDigest,
-  });
-}
-
-function loadVerifiedPlan(
-  operation: typeof inferenceOperation.$inferSelect,
-): Result<UsageAllocationPlanV1> {
-  if (typeof operation.plan !== 'object' || operation.plan === null) {
-    return refused('invalid-receipt');
-  }
-  const plan = operation.plan as UsageAllocationPlanV1;
-  try {
-    if (computePlanHash(plan) !== operation.planHash) {
-      return refused('receipt-conflict');
-    }
-  } catch {
-    return refused('invalid-receipt');
-  }
-  return ok(plan);
-}
-
-function envelopeForRecipe(
-  authority: TrustedAuthority,
-  recipeId: 'direct.v1' | 'read-then-result.v1',
-) {
-  const recipeEnvelope =
-    authority.route.recipeEnvelopes[
-      recipeId === 'read-then-result.v1' ? 'read-then-result.v1' : 'direct.v1'
-    ];
-  if (recipeEnvelope === undefined) {
-    return refused('invalid-binding');
-  }
-  return parseOperationEnvelope(recipeEnvelope);
-}
-
-function buildWindowDefinition(entry: UsageAllocationPlanEntryV1): Record<string, unknown> {
-  const definition: Record<string, unknown> = {
-    id: entry.budgetId,
-    scope: entry.scope,
-    metric: entry.metric,
-    version: entry.definitionRevision,
-    unit: entry.unit,
-    window: entry.window,
-    limit: entry.limit,
-  };
-  if (entry.selector !== undefined) {
-    definition.selector = entry.selector;
-  }
-  return definition;
-}
-
 async function admissionEvidenceFromOperation(
   tx: Transaction,
   row: typeof inferenceOperation.$inferSelect,
@@ -271,20 +193,6 @@ async function admissionEvidenceFromOperation(
     admissionHash: row.admissionHash,
     dispatchMode: 'unheld-guarded-fixture',
   });
-}
-
-async function verifyNoLegacyUnresolvedExposure(
-  tx: Transaction,
-): Promise<Result<void>> {
-  const legacy = await tx
-    .select({ id: storytellerAttempt.id })
-    .from(storytellerAttempt)
-    .where(inArray(storytellerAttempt.state, [...UNRESOLVED_LEGACY_STATES]))
-    .limit(2);
-  if (legacy.length > 0) {
-    return refused('unresolved-liability');
-  }
-  return ok(undefined);
 }
 
 function remainingBudgetSufficient(
@@ -569,6 +477,13 @@ function buildMintReceipt(input: {
   };
 }
 
+/**
+ * Provider dispatch authorization under row locks.
+ * Phase 1 — binding and lane: native context, route hash, fixture activation receipt, and legacy exposure quiescence.
+ * Phase 2 — operation and grant authority: open operation CAS, deadline, stored authority vector, live grant re-check.
+ * Phase 3 — budget and wire: verified plan headroom, monotonic time budget, legacy exposure, dispatch accounting transition.
+ * Phase 4 — durable dispatch: burn permit eligibility, persist dispatch receipt and move attempt reserved → dispatched (irreversible provider call boundary).
+ */
 async function authorizeDispatchLocked(
   tx: Transaction,
   reservation: ReservedAttempt,

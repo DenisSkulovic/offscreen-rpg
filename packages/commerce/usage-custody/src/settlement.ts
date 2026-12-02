@@ -17,7 +17,7 @@ import {
   accountingFromOperation,
   windowFromRow,
 } from './accounting-rows.js';
-import { computePlanHash } from './authority.js';
+import { loadVerifiedPlan } from './authority.js';
 import {
   precomputeKnownSettlement,
   settleKnownConsumption,
@@ -31,7 +31,6 @@ import type {
   KnownFacts,
   KnownUsage,
   ObservationEvidence,
-  PartialFacts,
   ProviderObservation,
   Result,
   StoredResult,
@@ -58,18 +57,24 @@ import {
 } from './generation-claims.js';
 import { dispatchPermitIdentityMatches } from './dispatch-identity.js';
 import {
-  decideSettledReplay,
+  computeObservationDigest,
   factsDigestForObservation,
+  partialFromKnownFacts,
+  partialFromObservation,
+  validateAndDetachObservationForSettlement,
+  validateDeliveredResult,
+  validateKnownUsage,
+} from './observation-validation.js';
+import {
+  decideSettledReplay,
   isTerminalSettledAttempt,
   parseSettlementReceiptV1,
   settledReplayIdentityMatches,
   settledReplayReturnsStoredFailure,
   storedDeliveredResultMatchesObservation,
-  validateAndDetachObservationForSettlement,
-  validateDeliveredResult,
-  validateKnownUsage,
   validateStoredTerminalCommitment,
-} from './observation-validation.js';
+  type SettlementReceiptV1,
+} from './terminal-receipts.js';
 import type { DispatchReceipt } from './permits.js';
 import {
   inferenceGenerationClaim,
@@ -79,6 +84,7 @@ import {
 import { inferenceAttempt, inferenceOperation } from './schema/operations.js';
 import { inferencePaidLane } from './schema/authority.js';
 import type { CustodyStore } from './storage.js';
+import { readDbNowMs } from './storage.js';
 
 const OBSERVATION_DIGEST_PATTERN = /^[a-f0-9]{64}$/;
 const WIRE_HASH_PATTERN = /^[a-f0-9]{64}$/;
@@ -107,78 +113,12 @@ function freezeResult(result: StoredResult): StoredResult {
   });
 }
 
-async function readDbNowMs(tx: Transaction): Promise<number | null> {
-  const [clock] = await tx
-    .select({ now: sql<Date>`clock_timestamp()` })
-    .from(inferenceOperation)
-    .limit(1);
-  if (!clock) {
-    return Date.now();
-  }
-  const ms = clock.now.getTime();
-  return Number.isSafeInteger(ms) ? ms : null;
-}
-
-function loadVerifiedPlan(
-  operation: typeof inferenceOperation.$inferSelect,
-): Result<UsageAllocationPlanV1> {
-  if (typeof operation.plan !== 'object' || operation.plan === null) {
-    return refused('invalid-receipt');
-  }
-  const plan = operation.plan as UsageAllocationPlanV1;
-  try {
-    if (computePlanHash(plan) !== operation.planHash) {
-      return refused('receipt-conflict');
-    }
-  } catch {
-    return refused('invalid-receipt');
-  }
-  return ok(plan);
-}
-
-function computeObservationDigest(
-  observation: ProviderObservation,
-  evidence: Omit<ObservationEvidence, 'observationDigest'>,
-): string {
-  return sha256CanonicalJson({
-    observation,
-    attemptId: evidence.attemptId,
-    wireHash: evidence.wireHash,
-    transport: evidence.transport,
-  });
-}
-
 function boundedFailureCode(code: string): string | null {
   const buffer = Buffer.from(code, 'utf8');
   if (buffer.length === 0 || buffer.length > 100) {
     return null;
   }
   return code;
-}
-
-function partialFromKnownFacts(facts: KnownFacts): PartialFacts {
-  return Object.freeze({
-    issuer: facts.issuer,
-    externalGenerationId: facts.externalGenerationId,
-    reportedModel: facts.reportedModel,
-    reportedProvider: facts.reportedProvider,
-    inputTokens: facts.inputTokens,
-    generatedTokens: facts.generatedTokens,
-    totalTokens: facts.totalTokens,
-    reasoningTokens: facts.reasoningTokens,
-    cachedRead: facts.cachedRead,
-    cachedWrite: facts.cachedWrite,
-    costLexeme: facts.costLexeme,
-    chargedMicrousd: facts.chargedMicrousd,
-    calculatedMicrousd: facts.calculatedMicrousd,
-  });
-}
-
-function partialFromObservation(observation: ProviderObservation): PartialFacts {
-  if (observation.kind === 'unknown') {
-    return observation.partial;
-  }
-  return partialFromKnownFacts(observation.facts);
 }
 
 function claimIssuerAndId(
@@ -260,18 +200,6 @@ function parseStoredResult(value: unknown): Result<StoredResult> {
   }
   return ok(row as unknown as StoredResult);
 }
-
-type SettlementReceiptV1 = Readonly<{
-  schemaVersion: 1;
-  observationDigest: string;
-  transport: ObservationEvidence['transport'];
-  wireHash: string;
-  observationKind: ProviderObservation['kind'];
-  dispatchHash: string;
-  factsDigest: string | null;
-  resultHash: string | null;
-  failureCode: string | null;
-}>;
 
 function buildSettlementReceipt(input: {
   observationDigest: string;
@@ -505,6 +433,13 @@ async function markUncertain(
   }
 }
 
+/**
+ * Terminal settlement for one dispatched attempt.
+ * Phase 1 — evidence binding: permit, observation digest, and wire hash must match; lookup transport is refused.
+ * Phase 2 — settled replay: when already terminal, validate stored commitment and return stored outcome without mutating funding.
+ * Phase 3 — fresh charge path: validate observation, generation claim, accounting precompute, and route anomalies.
+ * Phase 4 — durable finish: generation claim, settlement receipt, applyFinancialUpdates, or mark uncertain / stop lane on overrun.
+ */
 async function finishAttemptLocked(
   tx: Transaction,
   permitReceipt: DispatchReceipt,
@@ -1035,6 +970,11 @@ async function applyKnownDelivery(
   return ok({ outcome: 'delivered', result: freezeResult(input.result) });
 }
 
+/**
+ * Persists settlement accounting after observation acceptance.
+ * Re-validates allocation correspondence, applies partition and window settle vectors, updates funding reserved/settled microusd,
+ * and writes terminal attempt receipt columns (irreversible committed consumption).
+ */
 async function applyFinancialUpdates(
   tx: Transaction,
   input: {

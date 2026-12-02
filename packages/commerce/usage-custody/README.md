@@ -21,7 +21,7 @@ Operation envelopes use **E = A + U + P** (envelope = actual + unallocated + pen
 
 Per-budget **window** rows mirror the same identity on a single metric quantity, updated independently during reserve/settle/close paths.
 
-Pure transitions live in `src/accounting.ts`. Row hydration (`partitionFromOperation`, `accountingFromOperation`, `windowFromRow`) lives in internal `src/accounting-rows.ts`.
+Pure transitions live in `src/accounting.ts`. Row hydration (`partitionFromOperation`, `accountingFromOperation`, `windowFromRow`, `buildWindowDefinition`) lives in internal `src/accounting-rows.ts`. Shared authority helpers (`activationReceiptMatches`, `envelopeForRecipe`, `loadVerifiedPlan`, `parseAuthorityVector`) live in `src/authority.ts`; DB clock (`readDbNowMs`) in `src/storage.ts`; legacy admission guard (`verifyNoLegacyUnresolvedExposure`) in `src/legacy-cutover.ts`.
 
 ## Source map
 
@@ -31,7 +31,7 @@ Pure transitions live in `src/accounting.ts`. Row hydration (`partitionFromOpera
 | Accounting | `src/accounting.ts`, `src/accounting-rows.ts` |
 | Authority & scope | `src/authority.ts`, `src/scope-pointers.ts`, `src/scope-policies.ts`, `src/history.ts`, `src/legacy-history.ts` |
 | Lifecycle ports | `src/admission.ts`, `src/attempts.ts`, `src/dispatch.ts`, `src/dispatch-identity.ts`, `src/permits.ts`, `src/settlement.ts`, `src/recovery.ts` |
-| Claims & correspondence | `src/generation-claims.ts`, `src/allocation-correspondence.ts`, `src/observation-validation.ts` |
+| Claims & correspondence | `src/generation-claims.ts`, `src/allocation-correspondence.ts`, `src/observation-validation.ts`, `src/terminal-receipts.ts` |
 | Operator | `src/operator.ts` |
 | Legacy cutover | `src/legacy-cutover.ts`, `src/legacy-history.ts`, `src/new-history.ts` |
 | Protected session | `src/session-policy.ts`, `src/session-catalog.ts`, `src/storage.ts` |
