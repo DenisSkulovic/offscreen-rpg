@@ -34,4 +34,4 @@ contracts.ts  encoding.ts  index.ts  operator.ts  result.ts  runtime-factory.ts
 
 ## Publication
 
-Published SHA: `3fa45ddc5` on `origin/main`.
+Published SHA: `9d919a90c` on `origin/main` (HOR body `3fa45ddc5`, receipt follow-up included).
