@@ -1,6 +1,12 @@
 // D04-E1-18.T01 admission native scenarios A01-A08 (test-harness only; scenario execution NOT RUN, correctness against a
 // real PostgreSQL UNVERIFIED). Loaded by run.mjs as the fixed `admission` group module. Importing performs no action or IO.
 // The same file is the controlled-child entry (`node admission.mjs --d04-child`, forked only by the parent helper below).
+// D04-E1-18.T02 appends A09-A14 (decision/authorization read schedules; same status: NOT RUN, real-PG correctness UNVERIFIED).
+// Authority for the case text is PROOF.md section 2 rows A09-A14 (the commission summary labels differ for A10-A14; PROOF wins).
+// Extra adapter/diagnostic reads used by A09-A14 (all read-only on the diagnostic connection): narrative_operation.campaign_id and a
+// row digest md5(row::text) per owner/key (exact-receipt replay proof). The stored offer (scene/offer/choice ids) is NOT mapped by
+// any adapter and is refused with typed `scope-underived` (never guessed). Replays/refusals are observed at the decision tx owner-lock
+// (pause-after) because a zero-write path hits no other mapped point; a read other than readCurrent hits no mapped point at all.
 // No environment lookup, no production hook, no reset/cleanup, no sleep-ordered races (barriers only; the single bounded
 // poll below only OBSERVES a lock wait on the diagnostic connection).
 import { readFileSync, realpathSync } from 'node:fs';
@@ -60,15 +66,20 @@ const one = async (ctx, sql, params) => { const r = await q(ctx, sql, params); e
 
 /* ------------------------------------------------------------------------------------------------- seeding */
 // Seed uses the diagnostic client (separate, unpatched path); one manifest/budget/owner pair per schedule.
-async function seedSchedule(ctx, openings = 2) {
+async function seedSchedule(ctx, openings = 2, extra = {}) {
   const { drizzle } = await import('drizzle-orm/node-postgres');
   const { seedFixture } = await import('../../dist-test/fixture/seed.js');
   await loadInputs();
   const keysA = Array.from({ length: openings }, () => [randomUUID(), 'opening']);
   const keysB = [[keysA[0][0], 'opening']]; // owner B same key: independent
+  const decisionKeys = Array.from({ length: extra.decisionsA ?? 0 }, () => randomUUID());
+  const decisionKeysB = Array.from({ length: extra.decisionsB ?? 0 }, () => randomUUID());
+  for (const k of decisionKeys) keysA.push([k, 'decision']);
+  for (const k of decisionKeysB) keysB.push([k, 'decision']);
+  if (extra.crossKind) keysA.push([keysA[0][0], 'decision']); // same key under both kinds, for the cross-kind conflict case
   const db = drizzle(ctx.diagnostic);
   const seed = await db.transaction((tx) => seedFixture(tx, { allowlist: { A: keysA, B: keysB } }));
-  return Object.freeze({ seed, keys: keysA.map((k) => k[0]), ownerA: seed.owners.A.ownerId, ownerB: seed.owners.B.ownerId });
+  return Object.freeze({ seed, keys: keysA.filter((k) => k[1] === 'opening').map((k) => k[0]), decisionKeys, decisionKeysB, ownerA: seed.owners.A.ownerId, ownerB: seed.owners.B.ownerId });
 }
 
 /* --------------------------------------------------------------------------------------------- primary reads */
@@ -112,6 +123,11 @@ function buildInputs(kind, s, scope = {}) {
     if (typeof scope.operationId !== 'string') refuse('absent-mapping', 'drive-opening operationId');
     return { ref: INPUTS.operationRef(s.seed, owner, scope.operationId), hostId: randomUUID() };
   }
+  if (kind === 'decide') {
+    if (typeof scope.clientKey !== 'string' || !scope.offer || typeof scope.choiceId !== 'string') refuse('absent-mapping', 'decide clientKey/offer/choiceId');
+    return { command: INPUTS.decisionCommand(s.seed, owner, scope.clientKey, scope.offer, scope.choiceId), actorLabel: owner === s.ownerB ? 'B' : 'A' };
+  }
+  if (kind === 'read-current') return underived('read-current request shape (no request builder in the fixture inputs module)');
   // start/bind/mark need the stored campaign/mission ids, the live Binding and the Start/Bind/classified tuples (all database state).
   return underived(`${kind} scope/binding`);
 }
@@ -252,6 +268,12 @@ const SCENARIO_POINTS = Object.freeze({
   A06: ['admit-campaign', 'admit-root', 'admit-association', 'admit-stage', 'admit-active', 'admit-notice'],
   A07: ['commit', 'admit-campaign', 'admit-notice', 'initial-selector-commit', 'final-clock'],
   A08: ['owner-lock', 'start', 'bind', 'mark-event', 'mark-custody', 'mark-operation', 'mark-view'],
+  A09: ['owner-lock', 'decision-budget', 'decision-operation', 'decision-stage', 'decision-active', 'decision-notice'],
+  A10: ['owner-lock'],
+  A11: ['owner-lock'],
+  A12: ['owner-lock', 'mark-operation'],
+  A13: ['owner-lock', 'initial-selector-commit'],
+  A14: ['initial-selector-commit'],
 });
 for (const ids of Object.values(SCENARIO_POINTS)) requirePoints(ids);
 
@@ -421,14 +443,151 @@ async function a08(ctx) {
   return { orders: orders.length };
 }
 
+/* ------------------------------------------------------------------------------- T02 decision/read schedules */
+const opDigest = async (ctx, ownerId, key) => (await one(ctx, "SELECT coalesce(md5(row_to_json(o)::text),'') d FROM narrative_operation o WHERE owner_id=$1 AND client_key=$2::uuid", [ownerId, key])).d;
+const campaignOf = async (ctx, ownerId, key) => {
+  const c = (await one(ctx, 'SELECT campaign_id::text c FROM narrative_operation WHERE owner_id=$1 AND client_key=$2::uuid', [ownerId, key])).c;
+  if (typeof c !== 'string') refuse('absent-mapping', 'opening not associated (no campaign_id)');
+  return c;
+};
+// The stored current offer (scene/offer/choice ids, sequence) is not exposed by any adapter read: refused, never guessed.
+const storedOffer = async () => underived('stored current offer (sceneId/offerId/choiceIds/sequence)');
+// Seed, reserve, prepare and admit one opening (no fault beyond observed final-clock hits), then resolve campaign and offer.
+async function admittedCampaign(ctx, scenarioId, extra, keyIndex = 0) {
+  const s = await seedSchedule(ctx, 2, extra);
+  const key = s.keys[keyIndex];
+  await reserveBaseline(ctx, s, `${scenarioId}-r${keyIndex}`, s.ownerA, key);
+  const operationId = await operationIdOf(ctx, s.ownerA, key);
+  await faultRun(ctx, s, { scenarioId: `${scenarioId}-prep`, action: 'drive-opening', txRole: 'original-prep', point: 'final-clock', occurrence: 1, mode: 'pause-after', scope: { manifestId: s.seed.manifestId, ownerId: s.ownerA, operationId } });
+  await faultRun(ctx, s, { scenarioId: `${scenarioId}-admit`, action: 'drive-opening', txRole: 'opening-admit', point: 'final-clock', occurrence: 1, mode: 'pause-after', scope: { manifestId: s.seed.manifestId, ownerId: s.ownerA, operationId } });
+  const campaignId = await campaignOf(ctx, s.ownerA, key);
+  return { s, key, operationId, campaignId, offer: await storedOffer(ctx, s, campaignId) };
+}
+const decideScope = (f, ownerId, clientKey, choiceId, extraScope = {}) => ({ scope: { manifestId: f.s.seed.manifestId, ownerId, clientKey, ...extraScope }, inputs: buildInputs('decide', f.s, { ownerId, clientKey, offer: f.offer, choiceId }) });
+// One decision observed at its owner-lock (pause-after): the only mapped hit shared by write, replay and refusal paths.
+const observeDecision = (ctx, f, scenarioId, child, ownerId, clientKey, choiceId, extraScope) => {
+  const d = decideScope(f, ownerId, clientKey, choiceId, extraScope);
+  return faultRun(ctx, f.s, { scenarioId, action: 'decide', txRole: 'decision', point: 'owner-lock', occurrence: 1, mode: 'pause-after', child, scope: d.scope, inputs: d.inputs });
+};
+const decisionDelta = (a, b) => [a.ops - b.ops, a.budget.operations - b.budget.operations, a.stages - b.stages, a.notices - b.notices];
+
+async function a09(ctx) {
+  requireCtx(ctx);
+  const done = [];
+  for (const order of ['first-wins', 'second-wins']) { // two different keys/choices at the same head, both winner orders
+    const f = await admittedCampaign(ctx, `A09-${order}`, { decisionsA: 2 });
+    if (f.offer.choiceIds.length < 2) refuse('absent-mapping', 'offer needs two distinct choices');
+    const [k1, k2] = f.s.decisionKeys;
+    const [c1, c2] = f.offer.choiceIds;
+    const wFirst = order === 'first-wins';
+    const mk = (key, choice, child) => ({ scenarioId: `A09-${order}`, txRole: 'decision', action: 'decide', child, ...decideScope(f, f.s.ownerA, key, choice) });
+    const win = wFirst ? mk(k1, c1, 'client-1') : mk(k2, c2, 'client-2');
+    const lose = wFirst ? mk(k2, c2, 'client-2') : mk(k1, c1, 'client-1');
+    const loserKey = wFirst ? k2 : k1;
+    const before = await snapshot(ctx, f.s, f.s.ownerA);
+    await lockRace(ctx, f.s, { scenarioId: `A09-${order}`, ownerId: f.s.ownerA, winner: win, loser: lose }); // proves the ungranted Lock wait and winner PID among pg_blocking_pids
+    const after = await snapshot(ctx, f.s, f.s.ownerA);
+    expectEqual('winner: one decision op, one charge, one stage, one notice', decisionDelta(after, before), [1, 1, 1, 1]);
+    expectEqual('loser unchanged: no operation for its key', (await snapshot(ctx, f.s, f.s.ownerA, loserKey)).ops, 0);
+    done.push(order);
+  }
+  for (const point of ['decision-budget', 'decision-operation', 'decision-stage', 'decision-active', 'decision-notice']) { // each physical decision-* write exactly once for the winner
+    for (let occurrence = 1; occurrence <= occurrencesOf(point); occurrence += 1) {
+      const f = await admittedCampaign(ctx, `A09-${point}-${occurrence}`, { decisionsA: 1 });
+      const before = await snapshot(ctx, f.s, f.s.ownerA);
+      const d = decideScope(f, f.s.ownerA, f.s.decisionKeys[0], f.offer.choiceIds[0], point === 'decision-active' ? { campaignId: f.campaignId } : point === 'decision-notice' ? { operationId: f.operationId } : {});
+      await faultRun(ctx, f.s, { scenarioId: `A09-${point}-${occurrence}`, action: 'decide', txRole: 'decision', point, occurrence, mode: 'pause-after', scope: d.scope, inputs: d.inputs }); // done() proves exactly one hit/forward
+      expectEqual(`${point}#${occurrence} one decision effect`, decisionDelta(await snapshot(ctx, f.s, f.s.ownerA), before), [1, 1, 1, 1]);
+      done.push(`${point}#${occurrence}`);
+    }
+  }
+  return { checked: done.length };
+}
+
+async function a10(ctx) {
+  requireCtx(ctx);
+  const f = await admittedCampaign(ctx, 'A10', { decisionsA: 1, decisionsB: 1, crossKind: true });
+  const [c1, c2] = f.offer.choiceIds;
+  const key = f.s.decisionKeys[0];
+  await observeDecision(ctx, f, 'A10-first', 'first', f.s.ownerA, key, c1);
+  const committed = await snapshot(ctx, f.s, f.s.ownerA);
+  const digest = await opDigest(ctx, f.s.ownerA, key);
+  await observeDecision(ctx, f, 'A10-replay', 'replay', f.s.ownerA, key, c1); // exact replay: original receipt, zero writes
+  expectEqual('exact replay: no new writes, same receipt row', [await snapshot(ctx, f.s, f.s.ownerA), await opDigest(ctx, f.s.ownerA, key)], [committed, digest]);
+  if (c2 !== undefined && c2 !== c1) { // changed bytes under the same key: key-conflict, nothing probed or written
+    await observeDecision(ctx, f, 'A10-changed', 'changed', f.s.ownerA, key, c2);
+    expectEqual('changed bytes: unchanged', [await snapshot(ctx, f.s, f.s.ownerA), await opDigest(ctx, f.s.ownerA, key)], [committed, digest]);
+  }
+  await observeDecision(ctx, f, 'A10-cross-kind', 'cross-kind', f.s.ownerA, f.s.keys[0], c1); // opening key re-used as decision key
+  expectEqual('cross-kind: unchanged', await snapshot(ctx, f.s, f.s.ownerA), committed);
+  await observeDecision(ctx, f, 'A10-foreign', 'foreign', f.s.ownerB, f.s.decisionKeysB[0], c1); // foreign campaign concealed
+  expectEqual('foreign/missing concealed: owner A unchanged, owner B no operation', [await snapshot(ctx, f.s, f.s.ownerA), (await snapshot(ctx, f.s, f.s.ownerB)).ops], [committed, 0]);
+  return underived('A10 replay after head advance (head advance needs the Change-19 publication writer)');
+}
+
+async function a11(ctx) {
+  requireCtx(ctx);
+  const f = await admittedCampaign(ctx, 'A11', { decisionsA: 3 });
+  const before = await snapshot(ctx, f.s, f.s.ownerA);
+  const stale = { ...f.offer, sequence: f.offer.sequence + 1 };
+  const d = decideScope({ ...f, offer: stale }, f.s.ownerA, f.s.decisionKeys[0], f.offer.choiceIds[0]);
+  await faultRun(ctx, f.s, { scenarioId: 'A11-stale', action: 'decide', txRole: 'decision', point: 'owner-lock', occurrence: 1, mode: 'pause-after', scope: d.scope, inputs: d.inputs });
+  expectEqual('stale base: zero charge/effect/refused writes', await snapshot(ctx, f.s, f.s.ownerA), before);
+  return underived('A11 wrong offered choice/unsupported profile/no slot/no grant/exhausted sequence+budget (fixture inputs cannot build them; no permission or budget writer)');
+}
+
+async function a12(ctx) {
+  requireCtx(ctx);
+  const f = await admittedCampaign(ctx, 'A12', { decisionsA: 2 });
+  const [k1, k2] = f.s.decisionKeys;
+  await observeDecision(ctx, f, 'A12-first', 'first', f.s.ownerA, k1, f.offer.choiceIds[0]);
+  // Terminal rejection of the decision op needs the controlled mark writer on the decision operation (mark-operation), never a direct SQL write.
+  underived('A12 terminal rejected mark of the decision operation (stored campaign/mission/Binding tuple)');
+  const consumed = await snapshot(ctx, f.s, f.s.ownerA);
+  await observeDecision(ctx, f, 'A12-same', 'same', f.s.ownerA, k1, f.offer.choiceIds[0]);
+  await observeDecision(ctx, f, 'A12-different', 'different', f.s.ownerA, k2, f.offer.choiceIds[0]);
+  expectEqual('replay/replacement: no new decision-* writes, no reroll', await snapshot(ctx, f.s, f.s.ownerA), consumed);
+  return { replays: 2 };
+}
+
+async function a13(ctx) {
+  requireCtx(ctx);
+  const f = await admittedCampaign(ctx, 'A13', { decisionsA: 1 });
+  const before = await snapshot(ctx, f.s, f.s.ownerA);
+  // permission-epoch controlled writer (txRole permission-write) has no registered child action: canChoose=false / revoke-not-visible unprovable.
+  underived('A13 permission-epoch writer action (read-only grant, revoke read)');
+  void before;
+  return { campaignId: f.campaignId };
+}
+
+// A read hits a mapped fault point only for readCurrent (initial-selector-commit); every other read has none and is refused, never skipped.
+async function readObserved(ctx, s, scenarioId, name, scope) {
+  if (name !== 'readCurrent') refuse('absent-mapping', `${name}: no mapped fault point is hit by this read`);
+  return faultRun(ctx, s, { scenarioId, action: 'read-current', txRole: 'current-selector-initial', point: 'initial-selector-commit', occurrence: 1, mode: 'pause-after', scope });
+}
+
+async function a14(ctx) {
+  requireCtx(ctx);
+  const { s, key, operationId } = await reserved(ctx, 'A14');
+  const preparing = await snapshot(ctx, s, s.ownerA);
+  const digest = await opDigest(ctx, s.ownerA, key);
+  for (const name of ['readCurrent', 'readOperation', 'readScene', 'readHistory', 'listCampaigns']) {
+    await readObserved(ctx, s, `A14-${name}`, name, { manifestId: s.seed.manifestId, ownerId: s.ownerA, operationId });
+    expectEqual(`${name}: zero writes, no notice/wake`, [await snapshot(ctx, s, s.ownerA), await opDigest(ctx, s.ownerA, key)], [preparing, digest]);
+  }
+  return { reads: 5 };
+}
+
 const entries = [
   ['A01', 'a01-catalog', a01], ['A02', 'a02-owner-lock', a02], ['A03', 'a03-reserve-counts', a03], ['A04', 'a04-reserve-commit', a04],
   ['A05', 'a05-original-prep', a05], ['A06', 'a06-admit-rollback', a06], ['A07', 'a07-admit-commit', a07], ['A08', 'a08-start-bind-mark', a08],
+  ['A09', 'a09-decision-owner-lock', a09], ['A10', 'a10-decision-replay-conflict', a10], ['A11', 'a11-decision-refusals', a11],
+  ['A12', 'a12-consumed-slot', a12], ['A13', 'a13-read-only-grant', a13], ['A14', 'a14-collection-no-wake', a14],
 ];
 export const scenarios = Object.freeze(entries.map(([id, owner, run]) => Object.freeze({ id, owner, points: SCENARIO_POINTS[id], run })));
 
 /* --------------------------------------------------------------------------------------------- child entry */
-const CHILD_ACTIONS = ['submit-opening', 'drive-opening', 'start', 'bind', 'mark'];
+const CHILD_ACTIONS = ['submit-opening', 'drive-opening', 'start', 'bind', 'mark', 'decide', 'read-current'];
 async function childMain() {
   const init = await new Promise((resolve, reject) => {
     if (typeof process.send !== 'function') reject(new AdmissionRefusal('no-channel'));
@@ -446,6 +605,8 @@ async function childMain() {
     const deadline = deadlineOf(20_000);
     const i = init.inputs;
     if (name === 'submit-opening') return fx.player.submitOpening(fx.actors.A, i.command, deadline);
+    if (name === 'decide') return fx.player.submitDecision(fx.actors[i.actorLabel], i.command, deadline);
+    if (name === 'read-current') return fx.player.readCurrent(fx.actors.A, i.request, deadline);
     if (name === 'drive-opening') {
       const { driverOrigin } = await import('../../dist-test/fixture/inputs.js');
       return fx.driver.driveOpening(driverOrigin(fx.registry, i.hostId), i.ref, deadline); // origin built in the owning (child) process
