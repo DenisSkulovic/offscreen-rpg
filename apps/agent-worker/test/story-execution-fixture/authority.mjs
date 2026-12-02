@@ -183,7 +183,7 @@ async function lockScope(tx, operationId) {
   if (campaigns.length !== 1 || campaigns[0].owner_id !== ownerId) return null;
   const operations = await selectRows(
     tx,
-    sql`SELECT operation_id, campaign_id, mission_id, scene_id, capture_bytes, capture_sha, base_sequence, phase, version, status_evidence_bytes, status_evidence_sha FROM fixture_operation WHERE operation_id = ${operationId} FOR UPDATE`,
+    sql`SELECT operation_id, campaign_id, mission_id, scene_id, capture_bytes, capture_sha, base_sequence, phase, version, status_evidence_bytes, status_evidence_sha, result_sha, publication_bytes FROM fixture_operation WHERE operation_id = ${operationId} FOR UPDATE`,
   );
   if (operations.length !== 1 || operations[0].campaign_id !== campaignId) {
     return null;

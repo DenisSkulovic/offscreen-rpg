@@ -17,6 +17,7 @@ import {
   outcomeOf,
   refusalOf,
   rollbackOf,
+  rollbackOutcome,
 } from './story-execution-fixture/refusal-proof.mjs';
 
 const root = new URL('../../../', import.meta.url);
@@ -305,8 +306,9 @@ test('the scenario modules use only the shared recognition', () => {
   const pub = fixture('sql-publication.mjs');
   assert.match(
     pub,
-    /rollbackOf\(\s*act\(ctx, a, 'publish', null, refsA\.result\),\s*FixtureRollback/,
+    /rollbackOutcome\(\s*act\(ctx, a, 'publish', null, refsA\.result\),\s*FixtureRollback/,
   );
+  assert.match(pub, /\[observed: \$\{rolled\.outcome\}\]/);
   assert.match(pub, /commitUnknown\(act\(ctx, b, 'publish'/);
   assert.match(
     pub,
@@ -439,4 +441,66 @@ test('crossedChoice expects exactly stale from the admission source, through a d
     'FROM outbox WHERE id = ${attempt.operationId}',
   ])
     assert.ok(crossed.includes(needle), needle);
+});
+
+test('rollbackOutcome keeps the exact rollbackOf acceptance and reports only a safe finite outcome', async () => {
+  const rb = new FixtureRollback();
+  const cases = [
+    [asyncThrow(rb), true, 'rollback'],
+    [asyncThrow(wrap('application', rb)), true, 'rollback-wrapped'],
+    [async () => 'ok', false, 'resolved'],
+    [
+      asyncThrow(new CustodyRefusal('custody-conflict')),
+      false,
+      'refusal:custody-conflict',
+    ],
+    [
+      asyncThrow(wrap('application', new CustodyRefusal('stale'))),
+      false,
+      'database-error:application',
+    ],
+    [asyncThrow(wrap('timeout', rb)), false, 'database-error:timeout'],
+    [asyncThrow(new Error('secret message')), false, 'unexpected'],
+    [
+      asyncThrow(Object.assign(new Error('x'), { name: 'FixtureRollback' })),
+      false,
+      'unexpected',
+    ],
+  ];
+  for (const [subject, ok, outcome] of cases) {
+    const r = await rollbackOutcome(subject, FixtureRollback);
+    assert.equal(r.ok, ok, outcome);
+    assert.equal(r.outcome, outcome);
+    assert.equal(r.ok, await rollbackOf(subject, FixtureRollback));
+    assert.doesNotMatch(r.outcome, /secret|message/);
+  }
+  assert.equal((await rollbackOutcome(asyncThrow(rb), null)).ok, false);
+});
+
+test('D6-PUBPROJ: lockScope projects result_sha and publication_bytes so an unpublished row reads SQL null, not undefined', () => {
+  const src = fixture('authority.mjs');
+  const m =
+    /SELECT (operation_id, campaign_id[^`]*?) FROM fixture_operation WHERE/.exec(
+      src,
+    );
+  assert.ok(m, 'explicit fixture_operation SELECT in lockScope');
+  const cols = m[1].split(',').map((c) => c.trim());
+  for (const c of [
+    'result_sha',
+    'publication_bytes',
+    'phase',
+    'version',
+    'status_evidence_sha',
+  ])
+    assert.ok(cols.includes(c), c);
+  assert.equal(new Set(cols).size, cols.length);
+  assert.match(
+    src,
+    /fixture_operation WHERE operation_id = \$\{operationId\} FOR UPDATE/,
+  );
+  const owner = fixture('owner-publication.mjs');
+  assert.match(
+    owner,
+    /locked\.op\.result_sha !== null \|\|\s*locked\.op\.publication_bytes !== null/,
+  );
 });

@@ -7,7 +7,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { sql } from 'drizzle-orm';
 import { FixtureRollback } from './faults.mjs';
-import { admissionRefusalOf } from './refusal-proof.mjs';
+import { admissionRefusalOf, rollbackOutcome } from './refusal-proof.mjs';
 import {
   act,
   admitOps,
@@ -22,7 +22,6 @@ import {
   isRefusal,
   commitUnknown,
   refusalOf,
-  rollbackOf,
   setOwner,
   sleep,
   snapshotRows,
@@ -70,12 +69,18 @@ async function rollbackVersusLostAck(ctx) {
     resultSha: refsA.result.resultSha,
     action: 'rollback',
   });
+  const rollbackLabel =
+    'rolled-back publish surfaces as the actual FixtureRollback (direct or direct application cause)';
+  const rolled = await rollbackOutcome(
+    act(ctx, a, 'publish', null, refsA.result),
+    FixtureRollback,
+  );
+  // The check throws on failure with its label, so a failed label carries the safe finite observed outcome.
   ctx.check(
-    'rolled-back publish surfaces as the actual FixtureRollback (direct or direct application cause)',
-    await rollbackOf(
-      act(ctx, a, 'publish', null, refsA.result),
-      FixtureRollback,
-    ),
+    rolled.ok
+      ? rollbackLabel
+      : `${rollbackLabel} [observed: ${rolled.outcome}]`,
+    rolled.ok,
   );
   await armed.arrived;
   ctx.check('no scene after rollback', (await sceneCount(ctx, a)) === 0);
