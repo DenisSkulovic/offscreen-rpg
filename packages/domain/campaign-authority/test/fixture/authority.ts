@@ -181,9 +181,9 @@ function parseOpening(command: Exact): OpeningRequest {
   if (createHash('sha256').update(command.canonical, 'utf8').digest('hex') !== command.sha256) return fail('refused-shape');
   let t: unknown;
   try { t = JSON.parse(command.canonical); } catch { return fail('refused-shape'); }
-  if (!Array.isArray(t) || t.length !== 5 || t[0] !== 'narrative.request.v1' || t[1] !== 'opening.v1') return fail('refused-shape');
+  if (!Array.isArray(t) || t.length !== 4 || t[0] !== 'narrative.request.v1' || t[1] !== 'opening.v1') return fail('refused-shape');
   const src: unknown = t[2];
-  const h: unknown = t[4];
+  const h: unknown = t[3];
   if (!Array.isArray(src)) return fail('refused-shape');
   let hints: { profile: unknown; invention: Invention } = { profile: undefined, invention: undefined };
   if (h !== null) {
