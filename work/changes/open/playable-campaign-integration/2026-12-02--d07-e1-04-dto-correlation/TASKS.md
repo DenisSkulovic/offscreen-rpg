@@ -1,7 +1,7 @@
 # D07-E1-04 | ordered task card
 
-PROPOSED. One coordinator, one bounded direct task or one worker; no parallel writers. Existing target and predecessors per CHANGE. Independent READY and explicit named commission before any source edit. Use current branch guard and worktree rules; preserve shared manifest custody.
+READY (Pass 04), commissioned. One coordinator, one bounded direct task or one worker; no parallel writers. Existing target and predecessors per CHANGE. Independent READY and explicit named commission before any source edit. Use current branch guard and worktree rules; preserve shared manifest custody.
 
-## T01 | Construct and prove route-bound DTO mapping | PROPOSED
+## T01 | Construct and prove route-bound DTO mapping | READY
 
 DEPTH=PATCH; type CODE/TEST. Writes only `packages/story-interface/src/narrative-dto.ts`, `packages/story-interface/test/narrative-dto.test.ts`, `packages/story-interface/package.json` one export. Read SOURCE-MAP exact code, PROOF, actual `src/narrative-routes.ts`, actual `src/narrative-campaign/index.ts` and the selected canonical route/status/identity sections. Implement supplied source and focused independent literal tests. No other edit, dependency/lockfile, imported codec changes, D04 private source, actual app, headers/fetch/host registration, legacy repair, live/native or provider. Use the actual compiled exported codec and route constructors; no mocks, source-path bypass of public export or duplicated codec oracle. Execute only assigned PROOF commands. One bounded diagnosis/correction of ordinary local defect within scope; material contract/source/custody mismatch or affected proof failure stops. Report actual build/test counts, source SHA/diff, graph global versus differential result and remaining downstream obligations. Parent completes archival, serialized target join, normal push/read-back and authorized Change retirement without intermediate approvals. No successor dispatch or main integration.
