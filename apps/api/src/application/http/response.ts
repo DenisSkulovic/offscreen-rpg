@@ -157,7 +157,8 @@ export type NarrativeReply =
     }
   | { readonly kind: 'domain'; readonly code: NarrativeDomainCode }
   | { readonly kind: 'host'; readonly code: RefusalCode };
-export type NarrativeWriteResult = 'committed' | 'invalid' | 'lost';
+export type NarrativeWriteResult =
+  'committed' | 'invalid' | 'ineligible' | 'lost';
 
 const HOST_CODES: ReadonlySet<RefusalCode> = new Set([
   'web_not_found',
@@ -178,6 +179,7 @@ export function writeNarrativeReply(
   expectedTag: string | null,
   reply: NarrativeReply,
   closeConnection = false,
+  canCommit?: () => boolean,
 ): NarrativeWriteResult {
   if (!open(res)) {
     if (res.headersSent && !res.writableEnded) destroySafely(res);
@@ -228,6 +230,28 @@ export function writeNarrativeReply(
   } catch {
     return 'invalid';
   }
+  // Last synchronous gate: after full projection, before any header mutation.
+  if (!open(res)) {
+    if (res.headersSent && !res.writableEnded) destroySafely(res);
+    return 'lost';
+  }
+  if (canCommit !== undefined) {
+    let eligible: boolean;
+    try {
+      eligible = canCommit() === true;
+    } catch {
+      return 'invalid';
+    }
+    if (!eligible) return 'ineligible';
+  }
+  return commitNarrative(res, built, closeConnection);
+}
+
+function commitNarrative(
+  res: ServerResponse,
+  built: { status: number; bytes: Buffer; tag: string | null },
+  closeConnection: boolean,
+): NarrativeWriteResult {
   try {
     // Native selected narrative profile has no compression or alternate framing.
     res.removeHeader('Content-Encoding');
@@ -238,4 +262,28 @@ export function writeNarrativeReply(
     destroySafely(res);
     return 'lost';
   }
+}
+
+/**
+ * Host-only refusal for a request that has no descriptor or no permit. Same
+ * allow-list, cap, native commit and no owner as the narrative host branch;
+ * never a success or a domain reply.
+ */
+export function writeNarrativeHostRefusal(
+  res: ServerResponse,
+  code: RefusalCode,
+  closeConnection = false,
+): NarrativeWriteResult {
+  if (!open(res)) {
+    if (res.headersSent && !res.writableEnded) destroySafely(res);
+    return 'lost';
+  }
+  if (!HOST_CODES.has(code)) return 'invalid';
+  const bytes = Buffer.from(JSON.stringify({ code }), 'utf8');
+  if (bytes.byteLength > 1024) return 'invalid';
+  return commitNarrative(
+    res,
+    { status: statusForRefusal(code), bytes, tag: null },
+    closeConnection,
+  );
 }

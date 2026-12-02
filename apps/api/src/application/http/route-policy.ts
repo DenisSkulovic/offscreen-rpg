@@ -64,8 +64,7 @@ export type RoutePolicy = Readonly<{
 const NAMESPACE_HEAD = ['api', 'application'] as const;
 const MAX_TARGET_BYTES = 128;
 const MAX_HEADER_BYTES = 16384;
-/** Sentinel for any canonical decimal length above the 1024 byte cap. */
-const OVERSIZE_LENGTH = 1025;
+/** D08 fixture request cap; lengths above it become the cap+1 sentinel. */
 const FIXTURE_CAP = 1024;
 
 type RouteRow = Readonly<{ method: 'GET' | 'POST'; route: FixtureRoute }>;
