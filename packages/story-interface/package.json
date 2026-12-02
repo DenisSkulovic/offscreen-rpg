@@ -50,6 +50,10 @@
     "./narrative-routes": {
       "types": "./dist/src/narrative-routes.d.ts",
       "default": "./dist/src/narrative-routes.js"
+    },
+    "./narrative-dto": {
+      "types": "./dist/src/narrative-dto.d.ts",
+      "default": "./dist/src/narrative-dto.js"
     }
   },
   "scripts": {
