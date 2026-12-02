@@ -6,6 +6,18 @@
     "./usage-policy": {
       "types": "./dist/src/usage-policy.d.ts",
       "default": "./dist/src/usage-policy.js"
+    },
+    "./usage-policy-resolution": {
+      "types": "./dist/src/usage-policy-resolution.d.ts",
+      "default": "./dist/src/usage-policy-resolution.js"
+    },
+    "./dispatch-authority-policy": {
+      "types": "./dist/src/dispatch-authority-policy.d.ts",
+      "default": "./dist/src/dispatch-authority-policy.js"
+    },
+    "./budget-policy": {
+      "types": "./dist/src/budget-policy.d.ts",
+      "default": "./dist/src/budget-policy.js"
     }
   },
   "scripts": {

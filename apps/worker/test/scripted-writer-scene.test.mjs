@@ -30,6 +30,7 @@ import { saveOfferPlans } from '../../../packages/story-engine/dist/campaign/per
 import { initializeCampaign } from '../../../packages/story-engine/dist/campaign/settings.js';
 import { createStoryInitialization } from '../../../packages/story-engine/dist/stories/initialization.js';
 import { lockStoryById } from '../../../packages/story-engine/dist/stories/persistence.js';
+import { withLegacyFinancialFence } from '../../../packages/story-engine/dist/storyteller/legacy-financial-fence.js';
 import { selectNoticeDispatch } from '../dist/src/outbox/dispatch.js';
 import { runScriptedWriterScene } from '../dist/src/activities/scripted-writer-scene.js';
 
@@ -248,20 +249,22 @@ async function admitAndSettle(database, storyId, offerId) {
       { kind: 'player' },
     );
   });
-  await database.db.transaction(async (tx) => {
-    const current = await lockStoryById(tx, storyId);
-    const [execution] = await tx
-      .select()
-      .from(gameActionExecution)
-      .where(eq(gameActionExecution.operationId, operationId));
-    assert.ok(execution);
-    const [state] = await tx
-      .select()
-      .from(campaign)
-      .where(eq(campaign.storyId, storyId));
-    assert.ok(state);
-    await settleActionExecution(tx, current, state, execution, Date.now() + 60_000);
-  });
+  await database.db.transaction(async (tx) =>
+    withLegacyFinancialFence(tx, async () => {
+      const current = await lockStoryById(tx, storyId);
+      const [execution] = await tx
+        .select()
+        .from(gameActionExecution)
+        .where(eq(gameActionExecution.operationId, operationId));
+      assert.ok(execution);
+      const [state] = await tx
+        .select()
+        .from(campaign)
+        .where(eq(campaign.storyId, storyId));
+      assert.ok(state);
+      await settleActionExecution(tx, current, state, execution, Date.now() + 60_000);
+    }),
+  );
   const missions = await database.db
     .select()
     .from(storytellerWriterMission)

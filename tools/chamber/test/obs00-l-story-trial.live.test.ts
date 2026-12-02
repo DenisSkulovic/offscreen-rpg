@@ -289,7 +289,7 @@ async function runOne(
 test('trial Run is DB-bounded: four attempts accepted, fifth denied by attempt count with no transport', async () => {
   await withDisposable(async (database) => {
     const boot = await bootstrapLocalStoryFunding(
-      database.db.$client,
+      database,
       trialInput(),
     );
     assert.equal(boot.state, 'ready');
@@ -336,7 +336,7 @@ test('trial Run is DB-bounded: four attempts accepted, fifth denied by attempt c
 
     // Restart with the same saved trial id: caps and counters are not re-minted.
     const restart = await bootstrapLocalStoryFunding(
-      database.db.$client,
+      database,
       trialInput(),
     );
     assert.equal(restart.state, 'denied');
@@ -356,7 +356,7 @@ test('trial Run is DB-bounded: four attempts accepted, fifth denied by attempt c
 
 test('a reservation that would exceed the remaining total cap is denied before transport and leaves the ledger unchanged', async () => {
   await withDisposable(async (database) => {
-    await bootstrapLocalStoryFunding(database.db.$client, trialInput());
+    await bootstrapLocalStoryFunding(database, trialInput());
     const ownerId = await seedUser(database);
     // Expensive route: each worst-case reservation is a large share of 250,000.
     const execution = executionFor(trialRunId, {
@@ -411,7 +411,7 @@ test('a reservation that would exceed the remaining total cap is denied before t
 
 test('explicit stronger/more expensive route exceeding the per-operation microusd cap fails before transport, no fallback', async () => {
   await withDisposable(async (database) => {
-    await bootstrapLocalStoryFunding(database.db.$client, trialInput());
+    await bootstrapLocalStoryFunding(database, trialInput());
     const ownerId = await seedUser(database);
     const execution = executionFor(trialRunId, {
       input: '1000000',
@@ -444,7 +444,7 @@ test('explicit stronger/more expensive route exceeding the per-operation microus
 
 test('restart never resurrects a stopped account: still stopped, zero provider calls', async () => {
   await withDisposable(async (database) => {
-    await bootstrapLocalStoryFunding(database.db.$client, trialInput());
+    await bootstrapLocalStoryFunding(database, trialInput());
     await database.db.$client.query(
       'update storyteller_funding set stopped = true where id = $1',
       [accountId],
@@ -454,7 +454,7 @@ test('restart never resurrects a stopped account: still stopped, zero provider c
 
     for (const input of [trialInput(), trialInput({ trial: null })]) {
       const restart = await bootstrapLocalStoryFunding(
-        database.db.$client,
+        database,
         input,
       );
       assert.equal(restart.state, 'denied');
@@ -495,13 +495,13 @@ test('restart never resurrects a stopped account: still stopped, zero provider c
 
 test('restart never re-enables a disabled run: no active trial is granted', async () => {
   await withDisposable(async (database) => {
-    await bootstrapLocalStoryFunding(database.db.$client, trialInput());
+    await bootstrapLocalStoryFunding(database, trialInput());
     await database.db.$client.query(
       'update storyteller_run set enabled = false where id = $1',
       [trialRunId],
     );
     const restart = await bootstrapLocalStoryFunding(
-      database.db.$client,
+      database,
       trialInput(),
     );
     assert.equal(restart.state, 'denied');
@@ -531,7 +531,7 @@ test('restart never re-enables a disabled run: no active trial is granted', asyn
 
     // The default (non-trial) Run is also never revived by restart.
     await bootstrapLocalStoryFunding(
-      database.db.$client,
+      database,
       trialInput({ trial: null }),
     );
     await database.db.$client.query(
@@ -539,7 +539,7 @@ test('restart never re-enables a disabled run: no active trial is granted', asyn
       [defaultRunId],
     );
     const defaultRestart = await bootstrapLocalStoryFunding(
-      database.db.$client,
+      database,
       trialInput({ trial: null }),
     );
     assert.ok(
@@ -552,7 +552,7 @@ test('restart never re-enables a disabled run: no active trial is granted', asyn
 
 test('uncertain dispatched attempt keeps its liability across restart and blocks any new send', async () => {
   await withDisposable(async (database) => {
-    await bootstrapLocalStoryFunding(database.db.$client, trialInput());
+    await bootstrapLocalStoryFunding(database, trialInput());
     const ownerId = await seedUser(database);
     const execution = executionFor(trialRunId);
     const task = taskFor(execution);
@@ -571,7 +571,7 @@ test('uncertain dispatched attempt keeps its liability across restart and blocks
     assert.equal(before.run.admitted_attempts, 1);
 
     const restart = await bootstrapLocalStoryFunding(
-      database.db.$client,
+      database,
       trialInput(),
     );
     assert.equal(restart.state, 'denied');
@@ -604,7 +604,7 @@ test('uncertain dispatched attempt keeps its liability across restart and blocks
 
 test('restart with the same saved trial id never mints a second budget; a changed cap is refused', async () => {
   await withDisposable(async (database) => {
-    await bootstrapLocalStoryFunding(database.db.$client, trialInput());
+    await bootstrapLocalStoryFunding(database, trialInput());
     const ownerId = await seedUser(database);
     const fake = fakeProvider(80n);
     const options = {
@@ -616,7 +616,7 @@ test('restart with the same saved trial id never mints a second budget; a change
     assert.equal(before.run.admitted_attempts, 1);
 
     const same = await bootstrapLocalStoryFunding(
-      database.db.$client,
+      database,
       trialInput(),
     );
     assert.equal(same.state, 'ready');
@@ -624,7 +624,7 @@ test('restart with the same saved trial id never mints a second budget; a change
 
     // A larger/different cap under the same id must not widen the saved run.
     const widened = await bootstrapLocalStoryFunding(
-      database.db.$client,
+      database,
       trialInput({
         trial: { runId: trialRunId, maxMicrousd: 250_000n, maxAttempts: 3 },
       }),
@@ -640,7 +640,7 @@ test('restart with the same saved trial id never mints a second budget; a change
 
 test('two concurrent attempts on the last remaining slot: SQL serializes admission, no fifth dispatch', async () => {
   await withDisposable(async (database) => {
-    await bootstrapLocalStoryFunding(database.db.$client, trialInput());
+    await bootstrapLocalStoryFunding(database, trialInput());
     const ownerId = await seedUser(database);
     const execution = executionFor(trialRunId);
     const task = taskFor(execution);
@@ -673,7 +673,7 @@ test('two concurrent attempts on the last remaining slot: SQL serializes admissi
 
 test('captured task policy that differs from the independently pinned local policy is denied; no transport', async () => {
   await withDisposable(async (database) => {
-    await bootstrapLocalStoryFunding(database.db.$client, trialInput());
+    await bootstrapLocalStoryFunding(database, trialInput());
     const ownerId = await seedUser(database);
     const execution = executionFor(trialRunId);
     // Task captured under one policy; the local launcher pins a different one.
@@ -705,7 +705,7 @@ test('captured task policy that differs from the independently pinned local poli
 
 test('stopped account is denied at budget.dispatch even when the pinned policy equals the captured one', async () => {
   await withDisposable(async (database) => {
-    await bootstrapLocalStoryFunding(database.db.$client, trialInput());
+    await bootstrapLocalStoryFunding(database, trialInput());
     const ownerId = await seedUser(database);
     const execution = executionFor(trialRunId);
     const policy = localPolicy();
@@ -744,7 +744,7 @@ test('generic worker options without OBS00-B stay denied and carry no local tria
   assert.equal('dispatchAuthority' in options, false);
 
   await withDisposable(async (database) => {
-    await bootstrapLocalStoryFunding(database.db.$client, trialInput());
+    await bootstrapLocalStoryFunding(database, trialInput());
     const ownerId = await seedUser(database);
     const task = taskFor(executionFor(trialRunId));
     const fake = fakeProvider(10n);

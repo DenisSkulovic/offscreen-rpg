@@ -17,6 +17,7 @@ import {
   type WriterContinuationAdmission,
   WRITER_CONTINUATION_ADMISSION_SCRIPTED,
 } from '../storyteller/writer-continuation';
+import { requireLegacyFinancialFence } from '../storyteller/legacy-financial-fence';
 
 type ActionExecutionRecord = typeof gameActionExecution.$inferSelect;
 
@@ -40,6 +41,7 @@ export async function settleNarrativeIntentExecution(
   now: number,
   writerContinuationAdmission: WriterContinuationAdmission = WRITER_CONTINUATION_ADMISSION_SCRIPTED,
 ): Promise<NarrativeActionExecutionTransition> {
+  requireLegacyFinancialFence(tx);
   const plan = narrativeIntentPlanSchema.parse(execution.plan);
   if (execution.state === 'settled') {
     return { state: 'settled' as const, campaign: state };

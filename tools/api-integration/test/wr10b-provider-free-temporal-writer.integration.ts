@@ -43,6 +43,7 @@ import { settleActionExecution } from '@offscreen/story-engine/campaign/action-e
 import { saveOfferPlans } from '@offscreen/story-engine/campaign/persistence';
 import { createStoryInitialization } from '@offscreen/story-engine/stories/initialization';
 import { lockStoryById } from '@offscreen/story-engine/stories/persistence';
+import { withLegacyFinancialFence } from '@offscreen/story-engine/storyteller/legacy-financial-fence';
 import {
   startWr10bTemporalLabStack,
   WR10B_GA_CONTROL_TOKEN,
@@ -333,20 +334,22 @@ async function admitAndSettle(
       { kind: 'player' },
     );
   });
-  await database.db.transaction(async (tx) => {
-    const current = await lockStoryById(tx, storyId);
-    const [execution] = await tx
-      .select()
-      .from(gameActionExecution)
-      .where(eq(gameActionExecution.operationId, operationId));
-    assert.ok(execution);
-    const [state] = await tx
-      .select()
-      .from(campaign)
-      .where(eq(campaign.storyId, storyId));
-    assert.ok(state);
-    await settleActionExecution(tx, current, state, execution, Date.now() + 60_000);
-  });
+  await database.db.transaction(async (tx) =>
+    withLegacyFinancialFence(tx, async () => {
+      const current = await lockStoryById(tx, storyId);
+      const [execution] = await tx
+        .select()
+        .from(gameActionExecution)
+        .where(eq(gameActionExecution.operationId, operationId));
+      assert.ok(execution);
+      const [state] = await tx
+        .select()
+        .from(campaign)
+        .where(eq(campaign.storyId, storyId));
+      assert.ok(state);
+      await settleActionExecution(tx, current, state, execution, Date.now() + 60_000);
+    }),
+  );
   const missions = await database.db
     .select({ id: storytellerWriterMission.id })
     .from(storytellerWriterMission)

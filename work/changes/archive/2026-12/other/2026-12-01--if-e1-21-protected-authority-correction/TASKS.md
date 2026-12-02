@@ -1,0 +1,12 @@
+# IF-E1-21 | Dispatch cards
+
+C = packages/commerce/usage-custody; H = tools/verification/suites/packages/inference. Parent serial, one bounded worker; no design decisions delegated.
+
+## T01 | Effective matrix and realistic pure tests (CODE)
+Requires exact IF20 joined source. May write C/src/storage.ts types + validateProtectedSession predicate/helpers only, C/test/{authority,operator}.test.ts and C/test/fixture/protected-session.ts (new). Read EXECUTION §1, storage.ts:130–246,348–535, authority.test.ts::columnRowsForTable/baseSessionSnapshot, operator.test.ts same. Implement exact per-right matrix, qualified identities/count/duplicate validation, shared realistic fixtures, both roles positive and named negatives. T02 owns loader shape; intermediate build deliberately deferred. Receipt lists private shape changes and callers. Stop if schema import unavailable; no package dependency additions or privilege relaxation.
+
+## T02 | Strict catalog producer and real locked-entry offline transcript (CODE)
+Requires T01 private snapshot ABI. May write C/src/storage.ts loader/helpers/emptySnapshot, C/test/authority.test.ts and new test fixture only. Read EXECUTION §2; storage.ts::loadSessionCatalog/verifyProtectedSession/runLocked; authority.test.ts existing method gate tests. Exact SQL and decoders, realistic statement-aware runLocked test (no mock validator); keep all transaction and role/lock boundaries. Build `pnpm exec turbo run build --filter=@offscreen/usage-custody... --filter=@offscreen/inference-custody-cli...`; `node --test packages/commerce/usage-custody/dist/test/{authority,operator}.test.js` (Bash). Stop on unsupported catalog semantics or actual dependency contradiction, not grant widening.
+
+## T03 | Owned fixture grants and role discriminators (WIRING)
+Requires T02 compiled and positive/negative tests. May write H/{fixture-db,sql-cases,qualify.test}.mjs only grants, wrong-role helper, migrationsRoles and assigned test fixtures. Read EXECUTION §3; fixture-db.mjs::buildRoleGrantStatements/asRole/wrongRoleOrDatabase/ports; sql-cases.mjs::migrationsRoles; recovery.ts::inspectOperationLocked. Exact GRANT generator, real absent operation crossing and negatives, same 25 segments. Fake proof shapes distinguish missing refusal/writes, actual execution NOT RUN. `node --test --test-timeout=60000 H/qualify.test.mjs` (expand H), node --check affected MJS. Parent final gates PROOF. No live SQL or native. Source join archive preserves both prior proof matrices.

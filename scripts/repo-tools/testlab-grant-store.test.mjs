@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import {
   buildTestlabSuiteApprovalIdentity,
   ensureTestlabGrant,
+  LEGACY_FINANCIAL_ADVISORY_LOCK_KEY,
   testlabGrantAdvisoryLockKeys,
 } from './testlab-grant-store.mjs';
 import {
@@ -42,15 +43,35 @@ function defaultInput(overrides = {}) {
  *   failOnInsert?: 'grant' | null,
  * }}
  */
+/**
+ * @param {Record<string, unknown> | 'missing' | 'duplicate'} laneFixture
+ */
+function defaultPristineLane(laneFixture) {
+  if (laneFixture === 'missing') {
+    return 'missing';
+  }
+  if (laneFixture === 'duplicate') {
+    return 'duplicate';
+  }
+  if (laneFixture && typeof laneFixture === 'object') {
+    return laneFixture;
+  }
+  return { mode: 'disabled', activation_receipt: null };
+}
+
 function createFakeStore(options = {}) {
-  /** @type {{ users: Set<string>, funding: Map<string, Record<string, unknown>>, runs: Map<string, Record<string, unknown>>, grants: Map<string, Record<string, unknown>>, committed: boolean }} */
+  /** @type {{ users: Set<string>, funding: Map<string, Record<string, unknown>>, runs: Map<string, Record<string, unknown>>, grants: Map<string, Record<string, unknown>>, committed: boolean, lane: Record<string, unknown> | 'missing' | 'duplicate' }} */
   const state = {
     users: new Set(options.users ?? [OWNER]),
     funding: new Map(),
     runs: new Map(),
     grants: new Map(),
     committed: true,
+    lane: defaultPristineLane(options.lane),
   };
+
+  /** @type {{ kind: 'bigint' | 'suite', params: unknown[] }[]} */
+  const advisoryLockCalls = [];
 
   /** @type {Promise<void>} */
   let transactionGate = Promise.resolve();
@@ -122,7 +143,26 @@ function createFakeStore(options = {}) {
    */
   function query(sql, params = []) {
     if (sql.includes('pg_advisory_xact_lock')) {
+      if (sql.includes('::bigint')) {
+        advisoryLockCalls.push({ kind: 'bigint', params: [...params] });
+        return Promise.resolve({ rows: [] });
+      }
+      advisoryLockCalls.push({ kind: 'suite', params: [...params] });
       return Promise.resolve({ rows: [] });
+    }
+    if (sql.includes('inference_paid_lane')) {
+      if (state.lane === 'missing') {
+        return Promise.resolve({ rows: [] });
+      }
+      if (state.lane === 'duplicate') {
+        return Promise.resolve({
+          rows: [
+            { mode: 'disabled', activation_receipt: null },
+            { mode: 'disabled', activation_receipt: null },
+          ],
+        });
+      }
+      return Promise.resolve({ rows: [state.lane] });
     }
     if (sql.includes('FROM "user"')) {
       const userId = String(params[0]);
@@ -206,7 +246,7 @@ function createFakeStore(options = {}) {
     },
   };
 
-  return { deps, state };
+  return { deps, state, advisoryLockCalls };
 }
 
 /**
@@ -313,6 +353,51 @@ test('negative: concurrent ensures serialize and reuse one grant', async () => {
   assert.equal(state.grants.size, 1);
   assert.ok(a.outcome === 'created' || a.outcome === 'reused');
   assert.ok(b.outcome === 'created' || b.outcome === 'reused');
+});
+
+test('positive: legacy bigint advisory lock precedes per-suite lock', async () => {
+  const { deps, advisoryLockCalls } = createFakeStore();
+  const result = await ensureTestlabGrant(deps, defaultInput());
+  assert.equal(result.ok, true);
+  assert.equal(advisoryLockCalls.length, 2);
+  assert.equal(advisoryLockCalls[0].kind, 'bigint');
+  assert.equal(
+    Number(advisoryLockCalls[0].params[0]),
+    LEGACY_FINANCIAL_ADVISORY_LOCK_KEY,
+  );
+  assert.equal(advisoryLockCalls[1].kind, 'suite');
+  const expectedSuite = testlabGrantAdvisoryLockKeys(OWNER, SUITE);
+  assert.deepEqual(advisoryLockCalls[1].params, expectedSuite);
+});
+
+test('negative: missing inference paid lane refuses without writes', async () => {
+  const { deps, state } = createFakeStore({ lane: 'missing' });
+  const result = await ensureTestlabGrant(deps, defaultInput());
+  assert.equal(result.ok, false);
+  assert.equal(result.refusals[0].id, 'legacy-financial-fence');
+  assert.equal(state.funding.size, 0);
+  assert.equal(state.runs.size, 0);
+  assert.equal(state.grants.size, 0);
+});
+
+test('negative: new-exclusive lane refuses without writes', async () => {
+  const { deps, state } = createFakeStore({
+    lane: { mode: 'new-exclusive', activation_receipt: null },
+  });
+  const result = await ensureTestlabGrant(deps, defaultInput());
+  assert.equal(result.ok, false);
+  assert.equal(result.refusals[0].id, 'legacy-financial-fence');
+  assert.equal(state.grants.size, 0);
+});
+
+test('negative: past activation receipt refuses without writes', async () => {
+  const { deps, state } = createFakeStore({
+    lane: { mode: 'disabled', activation_receipt: { schemaVersion: 1 } },
+  });
+  const result = await ensureTestlabGrant(deps, defaultInput());
+  assert.equal(result.ok, false);
+  assert.equal(result.refusals[0].id, 'legacy-financial-fence');
+  assert.equal(state.grants.size, 0);
 });
 
 test('advisory lock keys are stable for owner and suite', () => {

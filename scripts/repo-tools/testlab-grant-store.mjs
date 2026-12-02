@@ -11,6 +11,23 @@ import {
 /** Stable operator identity for testlab-provisioned grants. */
 export const TESTLAB_PROVISIONER_OPERATOR_ID = 'testlab:provisioner';
 
+/** Shared legacy financial advisory lock (one-argument bigint namespace). */
+export const LEGACY_FINANCIAL_ADVISORY_LOCK_KEY = 714092631;
+
+const INFERENCE_PAID_LANE_SQL = `
+  SELECT mode, activation_receipt
+  FROM inference_paid_lane
+  WHERE id = 'primary'
+`;
+
+const ALLOWED_PISTINE_LANE_MODES = new Set(['disabled', 'legacy-retained']);
+
+const LEGACY_FINANCIAL_FENCE_REFUSAL = Object.freeze({
+  id: 'legacy-financial-fence',
+  message:
+    'Legacy financial mutation is not permitted under the current inference paid lane.',
+});
+
 const TESTLAB_SUITE_APPROVAL_PREFIX = 'testlab:suite:';
 
 /**
@@ -224,6 +241,49 @@ function grantFingerprintMatches(row, plan, suiteId) {
   return profilesMatchCanonical(profile);
 }
 
+/**
+ * @param {TestlabGrantQueryRunner} tx
+ */
+async function assertLegacyFinancialWriteForGrant(tx) {
+  await tx.query('SELECT pg_advisory_xact_lock($1::bigint)', [
+    LEGACY_FINANCIAL_ADVISORY_LOCK_KEY,
+  ]);
+
+  const laneResult = await tx.query(INFERENCE_PAID_LANE_SQL, []);
+  const rows = laneResult.rows;
+
+  if (rows.length !== 1) {
+    return Object.freeze({
+      ok: false,
+      outcome: 'refused',
+      refusals: Object.freeze([LEGACY_FINANCIAL_FENCE_REFUSAL]),
+    });
+  }
+
+  const row = rows[0];
+  const mode =
+    typeof row?.mode === 'string'
+      ? row.mode
+      : row?.mode == null
+        ? null
+        : String(row.mode);
+  const activationReceipt = row?.activation_receipt ?? null;
+
+  if (
+    mode === null ||
+    !ALLOWED_PISTINE_LANE_MODES.has(mode) ||
+    activationReceipt !== null
+  ) {
+    return Object.freeze({
+      ok: false,
+      outcome: 'refused',
+      refusals: Object.freeze([LEGACY_FINANCIAL_FENCE_REFUSAL]),
+    });
+  }
+
+  return null;
+}
+
 const GRANTS_FOR_OWNER_SQL = `
   SELECT
     g.id AS grant_id,
@@ -280,6 +340,11 @@ export async function ensureTestlabGrant(deps, rawInput) {
   const now = new Date(nowMs);
 
   return deps.withTransaction(async (tx) => {
+    const fenceRefusal = await assertLegacyFinancialWriteForGrant(tx);
+    if (fenceRefusal) {
+      return fenceRefusal;
+    }
+
     const [lockKey1, lockKey2] = testlabGrantAdvisoryLockKeys(
       plan.ownerId,
       plan.suiteId,

@@ -37,6 +37,7 @@ import {
   UsageWindowError,
 } from './window-accounting';
 import { loadCurrentDispatchAuthority } from './load-current-dispatch-authority';
+import { assertLegacyFinancialWrite } from './legacy-financial-fence';
 
 export class StorytellerBudgetError extends Error {
   constructor(
@@ -131,7 +132,7 @@ function taskAttribution(task: StorytellerTask) {
 }
 
 async function lockAllowance(tx: Transaction, execution: ProviderExecution) {
-  await tx.execute(sql`SELECT pg_advisory_xact_lock(714092631)`);
+  await assertLegacyFinancialWrite(tx);
   const [account] = await tx
     .select()
     .from(funding)
@@ -973,10 +974,25 @@ export function createStorytellerBudget(database: Database) {
       return record?.state;
     },
     async stop(accountId: string) {
-      await database.db
-        .update(funding)
-        .set({ stopped: true })
-        .where(eq(funding.id, accountId));
+      await database.transaction(
+        {
+          name: 'database.transaction',
+          workload: 'admin',
+          isolation: 'read committed',
+          readOnly: false,
+          retry: 'none',
+          timeoutMs: 3_000,
+          statementTimeoutMs: 2_000,
+          lockTimeoutMs: 1_000,
+        },
+        async (tx) => {
+          await assertLegacyFinancialWrite(tx);
+          await tx
+            .update(funding)
+            .set({ stopped: true })
+            .where(eq(funding.id, accountId));
+        },
+      );
     },
     async inspect(accountId: string) {
       const [account] = await database.db

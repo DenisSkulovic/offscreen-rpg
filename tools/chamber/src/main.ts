@@ -497,7 +497,7 @@ const database = createDatabase(config, () => {});
 if (storyAuthority) {
   // OBS00-L: a restart creates missing rows only. It never clears a stop, re-enables
   // a disabled run, widens a saved trial cap or resets a counter.
-  const funding = await bootstrapLocalStoryFunding(database.db.$client, {
+  const funding = await bootstrapLocalStoryFunding(database, {
     accountId: storyAccountId,
     defaultRunId: storyDefaultRunId,
     accountLimitMicrousd: 1_000_000n,

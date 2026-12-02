@@ -38,6 +38,10 @@ import { recordExecutionStage } from './execution-stages';
 import { storytellerKind } from './records';
 import type { Transaction } from '@offscreen/db';
 import {
+  requireLegacyFinancialFence,
+  withLegacyFinancialFence,
+} from './legacy-financial-fence';
+import {
   acceptWriterSceneProposal,
   type WriterSceneProposalAccepted,
 } from './writer-scene-proposal';
@@ -376,6 +380,7 @@ export async function insertScriptedCustodyAttempt(
   tx: Transaction,
   row: ScriptedClaimInsert,
 ) {
+  requireLegacyFinancialFence(tx);
   const now = row.attempt.createdAt;
   if (row.createStoppedFunding) {
     await tx.insert(storytellerFunding).values({
@@ -438,6 +443,7 @@ export async function saveCustodyResultOnAttempt(
   tx: Transaction,
   update: ClaimResultUpdate,
 ) {
+  requireLegacyFinancialFence(tx);
   await tx
     .update(storytellerAttempt)
     .set(
@@ -458,7 +464,8 @@ export async function saveCustodyResultOnAttempt(
 function createDrizzleClaimStore(database: Database): StorytellerClaimStore {
   return {
     async transaction(body) {
-      return database.db.transaction(async (tx) => {
+      return database.db.transaction(async (tx) =>
+        withLegacyFinancialFence(tx, async () => {
         const adapter: StorytellerClaimTx = {
           async lockGeneration(id) {
             const [row] = await tx
@@ -506,7 +513,8 @@ function createDrizzleClaimStore(database: Database): StorytellerClaimStore {
           },
         };
         return body(adapter);
-      });
+        }),
+      );
     },
   };
 }

@@ -45,7 +45,8 @@
     "@offscreen/worker": "workspace:*",
     "better-auth": "1.7.5",
     "playwright": "1.63.0",
-    "@offscreen/story-interface": "workspace:*"
+    "@offscreen/story-interface": "workspace:*",
+    "drizzle-orm": "0.45.2"
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",

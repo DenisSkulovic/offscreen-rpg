@@ -16,6 +16,8 @@ Generic inference serves agent and eventual direct consumers; model work never c
 
 ## Realization and qualification
 
+**Retained qualification limitation (IF-SA-P02-M01, 2026-12-02):** The native custody callback in `tools/verification/suites/packages/inference/qualify.mjs` uses the current attached phase control (or active cleanup control), rather than a captured originating-phase token. The existing serial phase protocol has no demonstrated successor-overlap defect; this is nonblocking at source acceptance. Reconsider the ownership binding if future changes introduce detached callbacks or overlapping native phases. See [final corrective source acceptance Pass 03](../../../work/changes/open/inference-foundation/readiness/final-source-acceptance-pass-03.md). This is not live qualification evidence.
+
 Installed SDK specimen PASS (owner-run 6f0bca8dc70c32e8d223758c53a680573491463f): tool then terminal schema, direct typed, invalid output and failure without retry, Activity cancellation/heartbeat with injected context, download refused. No native Workflow, actual guard, SQL or provider exercised. See [reviewed specimen and investigation](https://github.com/DenisSkulovic/offscreen-rpg/blob/54718c9bf7fd12dec1b4ce768d927915d4f03d19/work/designs/open/inference-foundation/INVESTIGATION.md). Construction and every new proof below remain NOT RUN. Preserve original native Worker/DER/API/Next requirements; an offline model specimen cannot replace native compatibility proof.
 
 - Source qualification: actual guard, pure selector, exact wire projection, limits and refusal, normalized metering/cache counts, privacy and no automatic retry; preserve old synthetic contracts and closure. No provider spend.

@@ -6,7 +6,7 @@
 
 **Authenticated API & Web Integration E1 (D08):** archived at bounded inactive source scope, 2026-12-02, `3786ec56b6f54bed48a22947154a4a9d0861aa51`. 12 Changes / 37 cards plus three corrective Changes / 12 cards, the R02 continuation and both D08-SA-H01 corrections joined; [retired register](../../designs/archive/authenticated-api-web-integration/implementation-record/README.md), [acceptance](../../designs/archive/authenticated-api-web-integration/ACCEPTANCE.md), [permanent proof](../../../docs/technical/platform/verification-programmes.md#d08-authenticated-application-integration-e1). Native NOT RUN; no active batch or live permission.
 
-**Inference Foundation E1:** [IF-E1-01–16](inference-foundation/README.md); owner-ratified at `54718c9bf7fd12dec1b4ce768d927915d4f03d19`, DEFENDED pass 02. All 16 READY (59 tasks; 01/03/13 immediately eligible, 13 dependency-gated) per [readiness-02](inference-foundation/committee/readiness-02.md) at `0501353425e163d59eb8ccdb72a12ced68870c49`. Explicit commission separate; no live operation or queue change.
+**Inference Foundation E1:** [IF-E1-01–16](inference-foundation/README.md); owner-ratified at `54718c9bf7fd12dec1b4ce768d927915d4f03d19`, DEFENDED pass 02. Commissioned 2026-11-30 onto `implementation/inference-foundation`. IF-E1-01 through IF-E1-16 source Done; joint proof NOT RUN. Remaining Changes stay in the open group. No live operation or queue change.
 
 **Whole-wiki integration E5:** closed 2026-11-30 at `24c180ca5b9dd807727090b1068c55854305a83c`; PWR-E5-01–03 are [archived](../archive/2026-11/README.md) and the Design is in [the Design archive](../../designs/archive/whole-wiki-integration/README.md). No queue change.
 

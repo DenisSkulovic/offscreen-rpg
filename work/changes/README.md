@@ -12,7 +12,7 @@
 
 **Storyteller Mission E1:** archived at the qualified isolated component `7763ad3e6185810e7ad457daa917828b6b09405e`. ST-E1-01–06 joined; ST-A1–A9 satisfied. [Retired register](../designs/archive/storyteller-mission/implementation-record/README.md). ST-J1–J4 held. No real execution, native qualification, provider eligibility, or production activation.
 
-**Inference Foundation E1:** [IF-E1-01–16](open/inference-foundation/README.md); owner-ratified at `54718c9bf7fd12dec1b4ce768d927915d4f03d19`, DEFENDED pass 02. All 16 READY (59 tasks; 01/03/13 immediately eligible, 13 dependency-gated) per [readiness-02](open/inference-foundation/committee/readiness-02.md) at `0501353425e163d59eb8ccdb72a12ced68870c49`. Explicit commission separate; no live operation or queue change.
+**Inference Foundation E1:** [IF-E1-01–16](open/inference-foundation/README.md); owner-ratified at `54718c9bf7fd12dec1b4ce768d927915d4f03d19`, DEFENDED pass 02. Commissioned 2026-11-30 onto `implementation/inference-foundation`. IF-E1-01 through IF-E1-16 source Done; joint proof NOT RUN. Remaining Changes stay in the open group. No live operation or queue change.
 
 **Whole-wiki integration E5:** closed 2026-11-30 at `24c180ca5b9dd807727090b1068c55854305a83c`; PWR-E5-01–03 are [archived](archive/2026-11/README.md) and the Design is in [the Design archive](../designs/archive/whole-wiki-integration/README.md). No queue change.
 

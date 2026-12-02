@@ -1,6 +1,12 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { sql } from 'drizzle-orm';
 import type { Database } from '@offscreen/db';
+import {
+  assertLegacyFinancialWrite,
+  chamberLegacyFinancialTransactionPolicy,
+  executeChamberSql,
+} from './legacy-financial-fence.js';
 import { preflightLiveEvaluation } from '@offscreen/lab-support';
 import type {
   EvaluationPacketConfig,
@@ -133,26 +139,26 @@ export async function provisionAndPreflightLiveEvaluation(input: {
   credits: CreditSnapshot;
 }) {
   const localLimit = BigInt(input.config.recipe.maxMicrousd);
-  await input.database.db.$client.query('BEGIN');
-  try {
-    await input.database.db.$client.query(
-      'INSERT INTO storyteller_funding (id, limit_microusd, stopped, verified_at) VALUES ($1, $2, true, $3)',
-      [input.config.accountId, localLimit.toString(), input.credits.verifiedAt],
-    );
-    await input.database.db.$client.query(
-      'INSERT INTO storyteller_run (id, account_id, limit_microusd, max_attempts, enabled) VALUES ($1, $2, $3, $4, false)',
-      [
-        input.config.runId,
-        input.config.accountId,
-        localLimit.toString(),
-        input.config.recipe.primaryCalls,
-      ],
-    );
-    await input.database.db.$client.query('COMMIT');
-  } catch (error) {
-    await input.database.db.$client.query('ROLLBACK');
-    throw error;
-  }
+  await input.database.transaction(
+    chamberLegacyFinancialTransactionPolicy,
+    async (tx) => {
+      await assertLegacyFinancialWrite(tx);
+      await executeChamberSql(tx, sql`
+        INSERT INTO storyteller_funding (id, limit_microusd, stopped, verified_at)
+        VALUES (${input.config.accountId}, ${localLimit.toString()}, true, ${input.credits.verifiedAt})
+      `);
+      await executeChamberSql(tx, sql`
+        INSERT INTO storyteller_run (id, account_id, limit_microusd, max_attempts, enabled)
+        VALUES (
+          ${input.config.runId},
+          ${input.config.accountId},
+          ${localLimit.toString()},
+          ${input.config.recipe.primaryCalls},
+          false
+        )
+      `);
+    },
+  );
   const availableMicrousd =
     input.credits.availableMicrousd < localLimit
       ? input.credits.availableMicrousd
@@ -364,45 +370,42 @@ export async function enableSingleLiveAttempt(
   database: Database,
   config: Pick<EvaluationPacketConfig, 'accountId' | 'runId'>,
 ) {
-  await database.db.$client.query('BEGIN');
-  try {
-    const account = await database.db.$client.query(
-      'UPDATE storyteller_funding SET stopped = false WHERE id = $1 AND stopped = true',
-      [config.accountId],
-    );
-    const run = await database.db.$client.query(
-      'UPDATE storyteller_run SET enabled = true WHERE id = $2 AND account_id = $1 AND enabled = false',
-      [config.accountId, config.runId],
-    );
-    if (account.rowCount !== 1 || run.rowCount !== 1) {
-      throw new Error('One-shot allowance could not be enabled exactly once');
-    }
-    await database.db.$client.query('COMMIT');
-  } catch (error) {
-    await database.db.$client.query('ROLLBACK');
-    throw error;
-  }
+  await database.transaction(
+    chamberLegacyFinancialTransactionPolicy,
+    async (tx) => {
+      await assertLegacyFinancialWrite(tx);
+      const account = await executeChamberSql(tx, sql`
+        UPDATE storyteller_funding SET stopped = false
+        WHERE id = ${config.accountId} AND stopped = true
+      `);
+      const run = await executeChamberSql(tx, sql`
+        UPDATE storyteller_run SET enabled = true
+        WHERE id = ${config.runId} AND account_id = ${config.accountId} AND enabled = false
+      `);
+      if (account.rowCount !== 1 || run.rowCount !== 1) {
+        throw new Error('One-shot allowance could not be enabled exactly once');
+      }
+    },
+  );
 }
 
 export async function closeSingleLiveAttempt(
   database: Database,
   config: Pick<EvaluationPacketConfig, 'accountId' | 'runId'>,
 ) {
-  await database.db.$client.query('BEGIN');
-  try {
-    await database.db.$client.query(
-      'UPDATE storyteller_run SET enabled = false WHERE id = $2 AND account_id = $1',
-      [config.accountId, config.runId],
-    );
-    await database.db.$client.query(
-      'UPDATE storyteller_funding SET stopped = true WHERE id = $1',
-      [config.accountId],
-    );
-    await database.db.$client.query('COMMIT');
-  } catch (error) {
-    await database.db.$client.query('ROLLBACK');
-    throw error;
-  }
+  await database.transaction(
+    chamberLegacyFinancialTransactionPolicy,
+    async (tx) => {
+      await assertLegacyFinancialWrite(tx);
+      await executeChamberSql(tx, sql`
+        UPDATE storyteller_run SET enabled = false
+        WHERE id = ${config.runId} AND account_id = ${config.accountId}
+      `);
+      await executeChamberSql(tx, sql`
+        UPDATE storyteller_funding SET stopped = true WHERE id = ${config.accountId}
+      `);
+    },
+  );
 }
 
 export async function saveLiveEvaluationReport(input: {

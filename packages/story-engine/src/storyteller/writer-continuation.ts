@@ -24,6 +24,7 @@ import {
   type WriterMissionParentStepInsert,
   type WriterMissionRowInsert,
 } from './writer-mission-store';
+import { requireLegacyFinancialFence } from './legacy-financial-fence';
 
 export const WRITER_SCENE_WAKE_TOPIC = 'writer.scene.v1';
 
@@ -252,6 +253,7 @@ export async function scheduleWriterContinuation(
   tx: Transaction,
   input: ScheduleWriterContinuationInput,
 ): Promise<ScheduleWriterContinuationResult> {
+  requireLegacyFinancialFence(tx);
   const existingMissionId = await findExistingWriterSceneMission(
     tx,
     input.storyId,
