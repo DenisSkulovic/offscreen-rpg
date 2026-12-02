@@ -2,6 +2,10 @@
 
 **Checked:** 2026-12-02 · **Outcome target:** `main` · **Evidence baseline:** [`2ac2a57d5875113c6fbc5b4ab04d1752c5675866`](https://github.com/DenisSkulovic/offscreen-rpg/commit/2ac2a57d5875113c6fbc5b4ab04d1752c5675866) · **Evidence limit:** published source/policy and owner-reported three-file prototype; no independent local inspection, final plugin, migration or runtime verification. [Programme and Design map](UNDERTAKING.md).
 
+## Sequence correction (2026-12-02)
+
+The owner directed legacy retirement before any readability source mutation. [D02](../../../designs/open/legacy-source-retirement/README.md) now owns complete-tree inventory, evidence-based cutover and deletion. D01 remains a proposed standard; no construction or mass formatting until accepted retirement. Overall remains ~10% rounded (8% weighted), now with expanded scope and uncertainty ±20 points; weights 35% retirement, 20% formatting machinery, 15% migration, 30% semantic renewal; retirement 0%, tooling 40%, migration and semantic renewal 0%. No deletion proven. Historical pilot numbers below remain evidence only.
+
 ## Why
 
 The owner wants to read, understand and maintain the platform personally. Dense AI-authored code slows down even the first reading. Make the source visually consistent first, then use Cursor Composer for meaningful narration and bounded local readability improvements across the maintained tree.
@@ -13,9 +17,10 @@ Updated judgment of engineering effort and integration risk, not measured code c
 | Track | Complete | Remaining | Why / progress |
 | --- | ---: | ---: | --- |
 | Standards and automated tooling | ~40% | ~60% | `■■■■■■■■□□□□□□□□□□□□` Three source specimens and negative padding prototype reported PASS; proposed D01 candidate, final plugin and full pipeline unproved |
+| Legacy source retirement | 0% | 100% | `□□□□□□□□□□□□□□□□□□□□` Initial candidate evidence only; full inventory and safe cutover unproved |
 | Mechanical migration | 0% | 100% | `□□□□□□□□□□□□□□□□□□□□` Prototype only; final eligible inventory and branch convergence not verified |
 | Module renewal and human navigation | 0% | 100% | `□□□□□□□□□□□□□□□□□□□□` Existing craft policy is useful but no new sweep or module acceptance |
-| **Overall** | **~10%** | **~90%** | `■■□□□□□□□□□□□□□□□□□□` Rough weights 30/20/50; weighted 12%, rounded to 10%. Prototype reduced uncertainty, not migration coverage. |
+| **Overall** | **~10%** | **~90%** | `■■□□□□□□□□□□□□□□□□□□` Expanded scope, weights 35/20/15/30 (retirement/tooling/migration/renewal); weighted 8%, rounded to 10% |
 
 ## At a glance
 
@@ -29,11 +34,11 @@ Updated judgment of engineering effort and integration risk, not measured code c
 
 ```mermaid
 flowchart LR
-    A[Existing rules and tooling] --> B[D01 standard and pilot]
-    B --> C[Converge branches]
-    C --> D[Mechanical migration]
-    D --> E[Cursor module batches]
-    E --> F[Cold-reader walkthrough and acceptance]
+    A[In-flight product cycles] --> B[D02 inventory and cutover]
+    B --> C[Delete proven legacy]
+    C --> D[D01 formatting machinery and migration]
+    D --> E[Composer module renewal]
+    E --> F[Human acceptance]
 ```
 
 ## Achieved so far
@@ -50,7 +55,7 @@ The published repository already contains code-craft and scan-first narration ru
 
 ## Now and next decision
 
-**Current focus:** [HOR-D01 E1 proposed decision](../../../designs/open/human-readability-foundation/E1.md); owner-reported prototype passed on three real files and a negative fixture at `2ac2a57d5875113c6fbc5b4ab04d1752c5675866`. **Next milestone:** ratify visual standard and bounded pipeline; then prepare isolated construction and verify pinned Stylistic integration. No implementation commission, migration or module sweep yet.
+**Current focus:** D02 source ownership inventory and cutover design. **Next milestone:** complete candidate map at the integrated baseline and review deletion groups with precise evidence. D01 style candidate remains unratified; D01 source changes held behind accepted retirement. **Supervisor decisions:** ratify exact retirement boundaries and commission deletion only after evidence; no live/destructive resource authorization.
 
 **Risks:** concurrent source drift, formatter transformations that change semantics (including whitespace-sensitive content), inaccurate comments or local refactors that alter authority/failure paths, and existing qualification evidence mistaken for proof of new source. Keep each gate explicit and work proportionate.
 
