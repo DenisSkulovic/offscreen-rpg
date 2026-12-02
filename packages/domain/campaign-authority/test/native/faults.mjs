@@ -21,7 +21,7 @@ const fail = (code, detail) => { throw new FaultError(code, detail); };
 /* ------------------------------------------------------------------------------------------ signatures */
 // Full SQL text + ordered parameter names, rendered offline with drizzle PgDialect (builder form identical to the
 // joined writers; sample values only). Never normalized, never regex/substring matched.
-export const SIGS = Object.freeze(Object.fromEntries(Object.entries({
+const BASE_SIGS = ({
  "owner-lock": {
   "text": "select \"owner_id\", \"enabled\", \"epoch\", \"read_allowed\", \"write_allowed\" from \"campaign_authority_fixture\".\"fx_permission\" where \"campaign_authority_fixture\".\"fx_permission\".\"owner_id\" = $1 for update",
   "params": [
@@ -331,11 +331,414 @@ export const SIGS = Object.freeze(Object.fromEntries(Object.entries({
   "text": "SELECT floor(extract(epoch from clock_timestamp())*1000)::bigint AS now_ms",
   "params": []
  }
-}).map(([k,v])=>[k,Object.freeze(v)])));
+});
 
+/* Additional exact signatures rendered offline (drizzle PgDialect via a recording client for builders; verbatim joined raw-sql templates for raw statements).
+   Variable statements are CLOSED variant tables (revision row count N=1..4 per opening-entry bound; permit purpose x generation 2x2; operation CAS patch shapes). */
+const GEN = {
+ "rev-1": {
+  "text": "insert into \"campaign_authority_fixture\".\"fx_revision\" (\"library_id\", \"document_id\", \"revision_id\", \"generation\", \"version_id\", \"storage_scope_id\", \"slot_id\", \"origin\", \"role\", \"path\", \"tuple_canonical\", \"tuple_sha\") values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
+  "params": [
+   "libraryId",
+   "documentId",
+   "revisionId",
+   "generation",
+   "versionId",
+   "storageScopeId",
+   "slotId",
+   "origin",
+   "role",
+   "path",
+   "tupleCanonical",
+   "tupleSha"
+  ]
+ },
+ "rev-2": {
+  "text": "insert into \"campaign_authority_fixture\".\"fx_revision\" (\"library_id\", \"document_id\", \"revision_id\", \"generation\", \"version_id\", \"storage_scope_id\", \"slot_id\", \"origin\", \"role\", \"path\", \"tuple_canonical\", \"tuple_sha\") values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12), ($13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)",
+  "params": [
+   "libraryId",
+   "documentId",
+   "revisionId",
+   "generation",
+   "versionId",
+   "storageScopeId",
+   "slotId",
+   "origin",
+   "role",
+   "path",
+   "tupleCanonical",
+   "tupleSha",
+   "libraryId",
+   "documentId",
+   "revisionId",
+   "generation",
+   "versionId",
+   "storageScopeId",
+   "slotId",
+   "origin",
+   "role",
+   "path",
+   "tupleCanonical",
+   "tupleSha"
+  ]
+ },
+ "rev-3": {
+  "text": "insert into \"campaign_authority_fixture\".\"fx_revision\" (\"library_id\", \"document_id\", \"revision_id\", \"generation\", \"version_id\", \"storage_scope_id\", \"slot_id\", \"origin\", \"role\", \"path\", \"tuple_canonical\", \"tuple_sha\") values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12), ($13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24), ($25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36)",
+  "params": [
+   "libraryId",
+   "documentId",
+   "revisionId",
+   "generation",
+   "versionId",
+   "storageScopeId",
+   "slotId",
+   "origin",
+   "role",
+   "path",
+   "tupleCanonical",
+   "tupleSha",
+   "libraryId",
+   "documentId",
+   "revisionId",
+   "generation",
+   "versionId",
+   "storageScopeId",
+   "slotId",
+   "origin",
+   "role",
+   "path",
+   "tupleCanonical",
+   "tupleSha",
+   "libraryId",
+   "documentId",
+   "revisionId",
+   "generation",
+   "versionId",
+   "storageScopeId",
+   "slotId",
+   "origin",
+   "role",
+   "path",
+   "tupleCanonical",
+   "tupleSha"
+  ]
+ },
+ "rev-4": {
+  "text": "insert into \"campaign_authority_fixture\".\"fx_revision\" (\"library_id\", \"document_id\", \"revision_id\", \"generation\", \"version_id\", \"storage_scope_id\", \"slot_id\", \"origin\", \"role\", \"path\", \"tuple_canonical\", \"tuple_sha\") values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12), ($13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24), ($25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36), ($37, $38, $39, $40, $41, $42, $43, $44, $45, $46, $47, $48)",
+  "params": [
+   "libraryId",
+   "documentId",
+   "revisionId",
+   "generation",
+   "versionId",
+   "storageScopeId",
+   "slotId",
+   "origin",
+   "role",
+   "path",
+   "tupleCanonical",
+   "tupleSha",
+   "libraryId",
+   "documentId",
+   "revisionId",
+   "generation",
+   "versionId",
+   "storageScopeId",
+   "slotId",
+   "origin",
+   "role",
+   "path",
+   "tupleCanonical",
+   "tupleSha",
+   "libraryId",
+   "documentId",
+   "revisionId",
+   "generation",
+   "versionId",
+   "storageScopeId",
+   "slotId",
+   "origin",
+   "role",
+   "path",
+   "tupleCanonical",
+   "tupleSha",
+   "libraryId",
+   "documentId",
+   "revisionId",
+   "generation",
+   "versionId",
+   "storageScopeId",
+   "slotId",
+   "origin",
+   "role",
+   "path",
+   "tupleCanonical",
+   "tupleSha"
+  ]
+ },
+ "admit-association": {
+  "text": "UPDATE \"narrative_operation\" SET \"campaign_id\" = $1, \"capture_canonical\" = $2, \"capture_sha\" = $3, \"phase\" = 'admitted', \"obstruction\" = NULL, \"reason\" = NULL, \"version\" = \"version\" + 1, \"updated_at\" = $4 WHERE \"id\" = $5 AND \"owner_id\" = $6 AND \"version\" = $7 AND \"phase\" = 'opening-preparing' AND \"campaign_id\" IS NULL AND \"capture_sha\" IS NULL AND \"obstruction\" IS NOT DISTINCT FROM $8 RETURNING \"id\"",
+  "params": [
+   "campaignId",
+   "captureCanonical",
+   "captureSha",
+   "updatedAt",
+   "operationId",
+   "ownerId",
+   "version",
+   "obstruction"
+  ]
+ },
+ "admit-active": {
+  "text": "UPDATE \"narrative_campaign\" SET \"active_operation_id\" = $1 WHERE \"id\" = $2 AND \"owner_id\" = $3 AND \"active_operation_id\" IS NULL AND \"view_version\" = 1 RETURNING \"id\"",
+  "params": [
+   "operationId",
+   "campaignId",
+   "ownerId"
+  ]
+ },
+ "decision-active": {
+  "text": "UPDATE \"narrative_campaign\" SET \"active_operation_id\" = $1, \"view_version\" = \"view_version\" + 1 WHERE \"id\" = $2 AND \"owner_id\" = $3 AND \"active_operation_id\" IS NULL AND \"view_version\" = $4 RETURNING \"id\"",
+  "params": [
+   "operationId",
+   "campaignId",
+   "ownerId",
+   "viewVersion"
+  ]
+ },
+ "fx-event-insert": {
+  "text": "insert into \"campaign_authority_fixture\".\"fx_event\" (\"operation_id\", \"event_id\", \"event_ordinal\", \"event_kind\", \"event_canonical\", \"event_sha\") values ($1, $2, $3, $4, $5, $6) returning \"operation_id\", \"event_id\", \"event_ordinal\", \"event_kind\", \"event_canonical\", \"event_sha\"",
+  "params": [
+   "operationId",
+   "eventId",
+   "eventOrdinal",
+   "eventKind",
+   "eventCanonical",
+   "eventSha"
+  ]
+ },
+ "mark-custody": {
+  "text": "update \"campaign_authority_fixture\".\"fx_custody\" set \"terminal_event_id\" = $1, \"terminal_event_sha\" = $2 where (\"campaign_authority_fixture\".\"fx_custody\".\"operation_id\" = $3 and \"campaign_authority_fixture\".\"fx_custody\".\"terminal_event_id\" IS NULL) returning \"operation_id\"",
+  "params": [
+   "terminalEventId",
+   "terminalEventSha",
+   "operationId"
+  ]
+ },
+ "bump-view": {
+  "text": "update \"narrative_campaign\" set \"view_version\" = view_version + 1 where \"narrative_campaign\".\"id\" = $1 returning \"id\", \"owner_id\", \"opening_operation_id\", \"profile\", \"head_scene_id\", \"head_sequence\", \"active_operation_id\", \"view_version\", \"created_at\"",
+  "params": [
+   "campaignId"
+  ]
+ },
+ "cas-mark": {
+  "text": "UPDATE \"narrative_operation\" SET \"phase\" = $1, \"obstruction\" = $2, \"reason\" = $3, \"version\" = \"version\" + 1, \"updated_at\" = $4, \"last_mark_canonical\" = $5, \"last_mark_sha\" = $6 WHERE \"id\" = $7 AND \"owner_id\" = $8 AND \"version\" = $9 AND \"phase\" = $10 AND \"obstruction\" IS NOT DISTINCT FROM $11 AND \"reason\" IS NOT DISTINCT FROM $12 RETURNING \"id\"",
+  "params": [
+   "phase",
+   "obstruction",
+   "reason",
+   "updatedAt",
+   "lastMarkCanonical",
+   "lastMarkSha",
+   "id",
+   "ownerId",
+   "version",
+   "phase",
+   "obstruction",
+   "reason"
+  ]
+ },
+ "cas-result": {
+  "text": "UPDATE \"narrative_operation\" SET \"phase\" = $1, \"obstruction\" = $2, \"reason\" = $3, \"version\" = \"version\" + 1, \"updated_at\" = $4, \"last_mark_canonical\" = $5, \"last_mark_sha\" = $6, \"result_canonical\" = $7, \"result_sha\" = $8 WHERE \"id\" = $9 AND \"owner_id\" = $10 AND \"version\" = $11 AND \"phase\" = $12 AND \"obstruction\" IS NOT DISTINCT FROM $13 AND \"reason\" IS NOT DISTINCT FROM $14 AND \"capture_sha\" IS NOT DISTINCT FROM $15 RETURNING \"id\"",
+  "params": [
+   "phase",
+   "obstruction",
+   "reason",
+   "updatedAt",
+   "lastMarkCanonical",
+   "lastMarkSha",
+   "resultCanonical",
+   "resultSha",
+   "id",
+   "ownerId",
+   "version",
+   "phase",
+   "obstruction",
+   "reason",
+   "captureSha"
+  ]
+ },
+ "cas-published": {
+  "text": "UPDATE \"narrative_operation\" SET \"phase\" = $1, \"obstruction\" = $2, \"reason\" = $3, \"version\" = \"version\" + 1, \"updated_at\" = $4, \"published_scene_id\" = $5, \"published_sequence\" = $6 WHERE \"id\" = $7 AND \"owner_id\" = $8 AND \"version\" = $9 AND \"phase\" = $10 AND \"obstruction\" IS NOT DISTINCT FROM $11 AND \"reason\" IS NOT DISTINCT FROM $12 RETURNING \"id\"",
+  "params": [
+   "phase",
+   "obstruction",
+   "reason",
+   "updatedAt",
+   "publishedSceneId",
+   "publishedSequence",
+   "id",
+   "ownerId",
+   "version",
+   "phase",
+   "obstruction",
+   "reason"
+  ]
+ },
+ "publish-head": {
+  "text": "UPDATE \"narrative_campaign\" SET \"head_scene_id\" = $1, \"head_sequence\" = $2, \"active_operation_id\" = $3, \"view_version\" = \"view_version\" + 1 WHERE \"id\" = $4 AND \"owner_id\" = $5 AND \"view_version\" = $6 AND \"head_sequence\" IS NOT DISTINCT FROM $7 AND \"active_operation_id\" IS NOT DISTINCT FROM $8 RETURNING \"id\"",
+  "params": [
+   "headSceneId",
+   "headSequence",
+   "activeOperationId",
+   "campaignId",
+   "ownerId",
+   "viewVersion",
+   "expectedHeadSequence",
+   "expectedActiveOperationId"
+  ]
+ },
+ "notice-insert": {
+  "text": "insert into \"outbox\" (\"id\", \"topic\", \"operation_id\", \"available_at\", \"lease_id\", \"delivered_at\") values ($1, $2, $3, default, default, default) on conflict do nothing",
+  "params": [
+   "operationId",
+   "topic",
+   "operationId"
+  ]
+ },
+ "notice-select": {
+  "text": "select \"id\", \"topic\", \"operation_id\", \"available_at\", \"lease_id\", \"delivered_at\" from \"outbox\" where \"outbox\".\"id\" = $1",
+  "params": [
+   "operationId"
+  ]
+ },
+ "permission-update": {
+  "text": "update \"campaign_authority_fixture\".\"fx_permission\" set \"enabled\" = $1, \"epoch\" = $2, \"read_allowed\" = $3, \"write_allowed\" = $4 where \"campaign_authority_fixture\".\"fx_permission\".\"owner_id\" = $5",
+  "params": [
+   "enabled",
+   "epoch",
+   "readAllowed",
+   "writeAllowed",
+   "ownerId"
+  ]
+ },
+ "permit-reserve-opening-admit-1": {
+  "text": "UPDATE \"campaign_authority_fixture\".\"fx_opening\" SET \"rec1_permit_canonical\" = $1, \"rec1_permit_sha\" = $2, \"rec1_status\" = 'reserved'\n    WHERE \"operation_id\" = $3 AND \"owner_id\" = $4 AND \"rec1_permit_canonical\" IS NULL AND \"rec2_permit_canonical\" IS NULL RETURNING \"operation_id\"",
+  "params": [
+   "permitCanonical",
+   "permitSha",
+   "operationId",
+   "ownerId"
+  ]
+ },
+ "permit-consume-opening-admit-1": {
+  "text": "UPDATE \"campaign_authority_fixture\".\"fx_opening\" SET \"rec1_status\" = 'consumed'\n    WHERE \"operation_id\" = $1 AND \"owner_id\" = $2 AND \"rec1_status\" = 'reserved'\n    AND \"rec1_permit_sha\" = $3 AND \"rec1_retire_canonical\" IS NULL RETURNING \"operation_id\"",
+  "params": [
+   "operationId",
+   "ownerId",
+   "permitSha"
+  ]
+ },
+ "permit-retire-opening-admit-1": {
+  "text": "UPDATE \"campaign_authority_fixture\".\"fx_opening\" SET \"rec1_status\" = 'retired', \"rec1_retire_canonical\" = $1, \"rec1_retire_sha\" = $2\n    WHERE \"operation_id\" = $3 AND \"owner_id\" = $4 AND \"rec1_status\" = 'reserved'\n    AND \"rec1_permit_sha\" = $5 AND \"rec1_retire_canonical\" IS NULL RETURNING \"operation_id\"",
+  "params": [
+   "retireCanonical",
+   "retireSha",
+   "operationId",
+   "ownerId",
+   "permitSha"
+  ]
+ },
+ "permit-reserve-opening-admit-2": {
+  "text": "UPDATE \"campaign_authority_fixture\".\"fx_opening\" SET \"rec2_permit_canonical\" = $1, \"rec2_permit_sha\" = $2, \"rec2_status\" = 'reserved'\n    WHERE \"operation_id\" = $3 AND \"owner_id\" = $4 AND \"rec1_status\" = 'retired' AND \"rec1_retire_canonical\" IS NOT NULL AND \"rec2_permit_canonical\" IS NULL RETURNING \"operation_id\"",
+  "params": [
+   "permitCanonical",
+   "permitSha",
+   "operationId",
+   "ownerId"
+  ]
+ },
+ "permit-consume-opening-admit-2": {
+  "text": "UPDATE \"campaign_authority_fixture\".\"fx_opening\" SET \"rec2_status\" = 'consumed'\n    WHERE \"operation_id\" = $1 AND \"owner_id\" = $2 AND \"rec2_status\" = 'reserved'\n    AND \"rec2_permit_sha\" = $3 AND \"rec2_retire_canonical\" IS NULL RETURNING \"operation_id\"",
+  "params": [
+   "operationId",
+   "ownerId",
+   "permitSha"
+  ]
+ },
+ "permit-retire-opening-admit-2": {
+  "text": "UPDATE \"campaign_authority_fixture\".\"fx_opening\" SET \"rec2_status\" = 'retired', \"rec2_retire_canonical\" = $1, \"rec2_retire_sha\" = $2\n    WHERE \"operation_id\" = $3 AND \"owner_id\" = $4 AND \"rec2_status\" = 'reserved'\n    AND \"rec2_permit_sha\" = $5 AND \"rec2_retire_canonical\" IS NULL RETURNING \"operation_id\"",
+  "params": [
+   "retireCanonical",
+   "retireSha",
+   "operationId",
+   "ownerId",
+   "permitSha"
+  ]
+ },
+ "permit-reserve-publication-1": {
+  "text": "UPDATE \"campaign_authority_fixture\".\"fx_custody\" SET \"rec1_permit_canonical\" = $1, \"rec1_permit_sha\" = $2, \"rec1_status\" = 'reserved'\n    WHERE \"operation_id\" = $3 AND \"owner_id\" = $4 AND \"rec1_permit_canonical\" IS NULL AND \"rec2_permit_canonical\" IS NULL RETURNING \"operation_id\"",
+  "params": [
+   "permitCanonical",
+   "permitSha",
+   "operationId",
+   "ownerId"
+  ]
+ },
+ "permit-consume-publication-1": {
+  "text": "UPDATE \"campaign_authority_fixture\".\"fx_custody\" SET \"rec1_status\" = 'consumed'\n    WHERE \"operation_id\" = $1 AND \"owner_id\" = $2 AND \"rec1_status\" = 'reserved'\n    AND \"rec1_permit_sha\" = $3 AND \"rec1_retire_canonical\" IS NULL RETURNING \"operation_id\"",
+  "params": [
+   "operationId",
+   "ownerId",
+   "permitSha"
+  ]
+ },
+ "permit-retire-publication-1": {
+  "text": "UPDATE \"campaign_authority_fixture\".\"fx_custody\" SET \"rec1_status\" = 'retired', \"rec1_retire_canonical\" = $1, \"rec1_retire_sha\" = $2\n    WHERE \"operation_id\" = $3 AND \"owner_id\" = $4 AND \"rec1_status\" = 'reserved'\n    AND \"rec1_permit_sha\" = $5 AND \"rec1_retire_canonical\" IS NULL RETURNING \"operation_id\"",
+  "params": [
+   "retireCanonical",
+   "retireSha",
+   "operationId",
+   "ownerId",
+   "permitSha"
+  ]
+ },
+ "permit-reserve-publication-2": {
+  "text": "UPDATE \"campaign_authority_fixture\".\"fx_custody\" SET \"rec2_permit_canonical\" = $1, \"rec2_permit_sha\" = $2, \"rec2_status\" = 'reserved'\n    WHERE \"operation_id\" = $3 AND \"owner_id\" = $4 AND \"rec1_status\" = 'retired' AND \"rec1_retire_canonical\" IS NOT NULL AND \"rec2_permit_canonical\" IS NULL RETURNING \"operation_id\"",
+  "params": [
+   "permitCanonical",
+   "permitSha",
+   "operationId",
+   "ownerId"
+  ]
+ },
+ "permit-consume-publication-2": {
+  "text": "UPDATE \"campaign_authority_fixture\".\"fx_custody\" SET \"rec2_status\" = 'consumed'\n    WHERE \"operation_id\" = $1 AND \"owner_id\" = $2 AND \"rec2_status\" = 'reserved'\n    AND \"rec2_permit_sha\" = $3 AND \"rec2_retire_canonical\" IS NULL RETURNING \"operation_id\"",
+  "params": [
+   "operationId",
+   "ownerId",
+   "permitSha"
+  ]
+ },
+ "permit-retire-publication-2": {
+  "text": "UPDATE \"campaign_authority_fixture\".\"fx_custody\" SET \"rec2_status\" = 'retired', \"rec2_retire_canonical\" = $1, \"rec2_retire_sha\" = $2\n    WHERE \"operation_id\" = $3 AND \"owner_id\" = $4 AND \"rec2_status\" = 'reserved'\n    AND \"rec2_permit_sha\" = $5 AND \"rec2_retire_canonical\" IS NULL RETURNING \"operation_id\"",
+  "params": [
+   "retireCanonical",
+   "retireSha",
+   "operationId",
+   "ownerId",
+   "permitSha"
+  ]
+ }
+};
+
+export const SIGS = Object.freeze(Object.fromEntries(Object.entries({ ...BASE_SIGS, ...GEN }).map(([k, v]) => [k, Object.freeze(v)])));
 const WRITER_ROLES = ['reserve', 'original-prep', 'opening-admit', 'decision', 'start', 'bind', 'mark', 'permission-write', 'mount-write', 'invocation-reserve', 'dispatch', 'settlement', 'close-undispatched', 'complete', 'ordinary-prepare', 'recovery-reserve', 'recovery-prepare', 'recovery-retire', 'recovery-admit', 'publish', 'recovery-publish'];
 const WRITE_MODES = ['pause-after', 'rollback-after'];
 const W = (id, sig, roles, scope) => ({ id, sig, kind: 'write', roles, scope, modes: WRITE_MODES });
+const WV = (id, sigs, roles, scope) => ({ id, sig: sigs[0], sigs, kind: 'write', roles, scope, modes: WRITE_MODES });
+const PERMIT = (op) => ['opening-admit', 'publication'].flatMap((p) => [1, 2].map((g) => `permit-${op}-${p}-${g}`));
+const CAS_MARK = ['mark-operation', 'cas-mark'];
 export const POINT_TABLE = Object.freeze(Object.fromEntries([
   { id: 'owner-lock', sig: 'owner-lock', kind: 'lock', roles: WRITER_ROLES, scope: ['ownerId'], modes: ['pause-before', 'pause-after', 'pause-before-and-after'] },
   { id: 'mount-lock', sig: 'mount-lock', kind: 'lock', roles: WRITER_ROLES, scope: ['ownerId', 'grantId'], modes: ['pause-before', 'pause-after', 'pause-before-and-after'] },
@@ -347,7 +750,28 @@ export const POINT_TABLE = Object.freeze(Object.fromEntries([
   W('admit-stage', 'admit-stage', ['opening-admit', 'recovery-admit'], ['ownerId', 'operationId']),
   W('start', 'start', ['start'], ['operationId']),
   W('bind', 'bind', ['bind'], ['operationId']),
-  W('mark-operation', 'mark-operation', ['mark'], ['id', 'ownerId']),
+  WV('mark-operation', CAS_MARK, ['mark', 'bind'], ['id', 'ownerId']),
+  WV('prep-genesis-revision', ['rev-1', 'rev-2', 'rev-3', 'rev-4'], ['original-prep'], ['libraryId']),
+  W('admit-association', 'admit-association', ['opening-admit', 'recovery-admit'], ['ownerId', 'operationId']),
+  W('admit-active', 'admit-active', ['opening-admit', 'recovery-admit'], ['ownerId', 'campaignId']),
+  W('admit-notice', 'notice-insert', ['opening-admit', 'recovery-admit'], ['operationId']),
+  W('decision-budget', 'reserve-budget', ['decision'], ['manifestId']),
+  W('decision-operation', 'reserve-operation', ['decision'], ['ownerId', 'clientKey']),
+  W('decision-stage', 'admit-stage', ['decision'], ['ownerId', 'operationId']),
+  W('decision-active', 'decision-active', ['decision'], ['ownerId', 'campaignId']),
+  W('decision-notice', 'notice-insert', ['decision'], ['operationId']),
+  W('mark-event', 'fx-event-insert', ['mark', 'bind'], ['operationId']),
+  W('mark-custody', 'mark-custody', ['mark'], ['operationId']),
+  W('mark-view', 'bump-view', ['mark', 'bind'], ['campaignId']),
+  W('permission-epoch', 'permission-update', ['permission-write'], ['ownerId']),
+  W('complete-event', 'fx-event-insert', ['complete'], ['operationId']),
+  WV('complete-operation', ['cas-result', ...CAS_MARK], ['complete'], ['id', 'ownerId']),
+  W('complete-view', 'bump-view', ['complete'], ['campaignId']),
+  WV('permit-reserve', PERMIT('reserve'), ['recovery-reserve'], ['operationId', 'ownerId']),
+  WV('permit-consume', PERMIT('consume'), ['recovery-admit', 'recovery-publish'], ['operationId', 'ownerId']),
+  WV('permit-retire', PERMIT('retire'), ['recovery-retire'], ['operationId', 'ownerId']),
+  WV('publish-operation', ['cas-published'], ['publish', 'recovery-publish'], ['id', 'ownerId']),
+  W('publish-head', 'publish-head', ['publish', 'recovery-publish'], ['campaignId', 'ownerId']),
   W('invocation', 'invocation', ['invocation-reserve'], ['operationId']),
   W('dispatch', 'dispatch', ['dispatch'], ['operationId']),
   W('settlement', 'settlement', ['settlement'], ['operationId']),
@@ -365,28 +789,7 @@ export const POINT_TABLE = Object.freeze(Object.fromEntries([
 ].map((p) => [p.id, Object.freeze(p)])));
 
 export const UNMAPPED_POINTS = Object.freeze([
-  ['prep-genesis-revision', 'multi-row batch insert into fx_revision: text and parameter count depend on revision row count N from the opening plan; no fixed signature derivable offline'],
-  ['admit-association', 'raw sql UPDATE narrative_operation (opening-driver.ts ~299) not rendered in this pass; derivable, not derived'],
-  ['admit-active', 'raw sql UPDATE narrative_campaign active (opening-driver.ts ~315) not rendered in this pass; derivable, not derived'],
-  ['admit-notice', 'outbox enqueue lives in @offscreen/outbox; physical statement not inspected'],
-  ['decision-budget', 'decision.ts writers (budget charge reuse) not derived'],
-  ['decision-operation', 'decision.ts narrative_operation insert (~234) not derived'],
-  ['decision-stage', 'decision stage custody write not located/derived'],
-  ['decision-active', 'decision.ts raw sql active UPDATE (~239) not derived'],
-  ['decision-notice', 'outbox enqueue not inspected'],
-  ['mark-event', 'evidence.ts fx_event insert (~326) takes a dynamic values object; keys not fixed/derived'],
-  ['mark-custody', 'evidence.ts terminal custody UPDATE (~350) not rendered in this pass; derivable, not derived'],
-  ['mark-view', 'composition.ts narrative_campaign viewVersion UPDATE (~212) not rendered; derivable, not derived'],
-  ['permission-epoch', 'authority.ts mutatePermission set({...change, epoch}): set keys vary with PermissionChange; fixed signature not derived'],
-  ['mount-epoch', 'no joined writer for fx_mount epoch located (authority.ts states mount rows are never written)'],
-  ['complete-event', 'result-ready fx_event mark writer not located/derived'],
-  ['complete-operation', 'narrative_operation result/mark writer not derived; same-statement alias with mark-operation unproven'],
-  ['complete-view', 'narrative_campaign viewVersion writer not derived'],
-  ['permit-reserve', 'recovery.ts fixture UPDATE targets a per-purpose/generation dynamic table and column set (tableOf/gcol); per-variant signatures not derived'],
-  ['permit-retire', 'same dynamic table/column construction as permit-reserve; not derived'],
-  ['permit-consume', 'same dynamic table/column construction as permit-reserve; not derived'],
-  ['publish-operation', 'narrative_operation published-receipt writer not derived'],
-  ['publish-head', 'narrative_campaign head/active-clear/version writer not derived'],
+  ['mount-epoch', 'no joined writer exists: test/fixture/authority.ts states mount rows are never written (mutatePermission is the only fixture authority mutation, fx_mount only locked FOR UPDATE and seeded at seed.ts). Needed fixture change: add a mount-epoch mutation function in test/fixture/authority.ts (UPDATE fx_mount SET release_epoch/grant_epoch WHERE owner_id AND grant_id) and a driver route with txRole mount-write; not invented here.'],
 ].map((r) => Object.freeze({ id: r[0], reason: r[1] })));
 
 const BEGIN_TEXTS = new Set(['BEGIN ISOLATION LEVEL READ COMMITTED', 'BEGIN ISOLATION LEVEL REPEATABLE READ', 'BEGIN ISOLATION LEVEL SERIALIZABLE', 'BEGIN ISOLATION LEVEL READ COMMITTED READ ONLY', 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY', 'BEGIN ISOLATION LEVEL SERIALIZABLE READ ONLY']);
@@ -489,30 +892,46 @@ export function parseQueryArgs(args) {
 }
 
 /** Exact full-text signature + parameter count + scoped value positions. No normalization. */
-export function matchPoint(pointId, parsed, scope) {
-  const p = POINT_TABLE[pointId];
-  if (p === undefined) return false;
-  if (p.sig === null) return parsed.text === p.text && parsed.values.length === 0;
-  const sig = SIGS[p.sig];
+export const sigListOf = (p) => (p.sigs !== undefined ? p.sigs : p.sig === null ? [] : [p.sig]);
+const matchSig = (sig, p, parsed, scope) => {
   if (parsed.text !== sig.text || parsed.values.length !== sig.params.length) return false;
   for (const need of p.scope) {
     const positions = sig.params.flatMap((n, i) => (n === need ? [i] : []));
     if (positions.length === 0 || positions.some((i) => parsed.values[i] !== scope[need])) return false;
   }
   return true;
+};
+/** Exact full-text signature (any ONE entry of the point's closed variant table) + parameter count + scoped value positions. No normalization. */
+export function matchPoint(pointId, parsed, scope) {
+  const p = POINT_TABLE[pointId];
+  if (p === undefined) return false;
+  if (p.sig === null) return parsed.text === p.text && parsed.values.length === 0;
+  return sigListOf(p).some((name) => matchSig(SIGS[name], p, parsed, scope));
+}
+
+/** Every point whose closed variant table contains this exact text/param count (aliases share one physical statement). */
+export function classifyAll(parsed) {
+  const ids = [];
+  for (const id of Object.keys(POINT_TABLE)) {
+    const p = POINT_TABLE[id];
+    if (sigListOf(p).some((n) => SIGS[n].text === parsed.text && parsed.values.length === SIGS[n].params.length)) ids.push(id);
+  }
+  return ids;
 }
 
 export function classifyStatement(parsed) {
-  for (const id of Object.keys(POINT_TABLE)) {
-    const p = POINT_TABLE[id];
-    if (p.sig !== null && SIGS[p.sig].text === parsed.text && parsed.values.length === SIGS[p.sig].params.length) return id;
-  }
+  const all = classifyAll(parsed);
+  if (all.length > 0) return all[0];
+  if (parsed.text === SIGS['notice-select'].text && parsed.values.length === 1) return 'other'; // outbox identity SELECT: read, never a write point
   if (BEGIN_TEXTS.has(parsed.text)) return 'begin';
   if (parsed.text === 'COMMIT') return 'commit';
   if (parsed.text === 'ROLLBACK') return 'rollback';
   if (/^\s*(insert|update|delete)\b/i.test(parsed.text)) return 'unclassified-write'; // detection only, never a match
   return 'other';
 }
+
+/** Expected ordered first statements (from BEGIN) per transaction role, checked against the OBSERVED sequence. */
+export const ROLE_PREFIX = Object.freeze(Object.fromEntries(WRITER_ROLES.map((r) => [r, Object.freeze(['owner-lock'])])));
 
 /* ------------------------------------------------------------------------------------------ controller */
 export function installFaultController({ send, registration, expectedTarget }) {
@@ -526,7 +945,7 @@ export function installFaultController({ send, registration, expectedTarget }) {
   const fresh = (spec) => ({
     spec, role: null, inTx: false, seen: 0, matched: 0, hits: [], barriers: new Map(), released: new Set(),
     forwardCount: 0, commits: 0, ackedCommits: 0, rollbacks: 0, confirmedRollbacks: 0, discards: [], faulted: false, afterFaultAcks: 0,
-    unclassified: 0, errors: [], points: [], roles: [], barrierSeq: 0, finished: false,
+    unclassified: 0, errors: [], seqObs: [], points: [], roles: [], barrierSeq: 0, finished: false,
   });
 
   const barrier = (stage, pid, point, result) => {
@@ -573,7 +992,17 @@ export function installFaultController({ send, registration, expectedTarget }) {
       let parsed = null;
       let kind = 'other';
       try { parsed = parseQueryArgs(args); kind = classifyStatement(parsed); } catch (e) { if (!(e instanceof FaultError)) throw e; kind = 'unparsed'; }
-      if (kind === 'begin') { st.inTx = true; return forward(); }
+      if (kind === 'begin') { st.inTx = true; st.seqObs = []; return forward(); }
+      if (st.inTx && st.role !== null && parsed !== null) {
+        // Gap 3: declared role is cross-checked against the observed statement sequence.
+        const all = classifyAll(parsed);
+        if (all.length > 0 && !all.some((id) => POINT_TABLE[id].roles.includes(st.role))) st.errors.push('role-mismatch');
+        const prefix = ROLE_PREFIX[st.role];
+        if (prefix !== undefined && st.seqObs.length < prefix.length) {
+          if (!all.includes(prefix[st.seqObs.length])) st.errors.push('role-sequence-mismatch');
+          st.seqObs.push(kind);
+        }
+      }
       const runPlain = async () => {
         const out = await forward();
         if (kind === 'rollback') { st.rollbacks += 1; if (out?.command === 'ROLLBACK') st.confirmedRollbacks += 1; st.inTx = false; }

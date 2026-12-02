@@ -68,7 +68,7 @@ test('wrong txRole does not match; spec validation vs point kind', async () => {
   ctrl.arm(spec);
   await withClient(ctrl, async (c) => {
     ctrl.declareRole('dispatch'); // not the selected role
-    await c.query('BEGIN ISOLATION LEVEL READ COMMITTED');
+    await c.query('BEGIN ISOLATION LEVEL READ COMMITTED'); await c.query(SIGS['owner-lock'].text, [OWNER]);
     await c.query(...START_ARGS());
     await c.query('COMMIT');
   });
@@ -87,7 +87,7 @@ test('occurrence selects the nth physical match only', async () => {
   ctrl.arm(spec);
   await withClient(ctrl, async (c) => {
     ctrl.declareRole('start');
-    await c.query('BEGIN ISOLATION LEVEL READ COMMITTED');
+    await c.query('BEGIN ISOLATION LEVEL READ COMMITTED'); await c.query(SIGS['owner-lock'].text, [OWNER]);
     await c.query(...START_ARGS());
     assert.equal(sent.filter((f) => f.type === 'hit').length, 0);
     const p = c.query(...START_ARGS());
@@ -133,7 +133,7 @@ test('rollback-after throws private Error after awaited write; ROLLBACK ack requ
   ctrl.arm(spec);
   await withClient(ctrl, async (c) => {
     ctrl.declareRole('start');
-    await c.query('BEGIN ISOLATION LEVEL READ COMMITTED');
+    await c.query('BEGIN ISOLATION LEVEL READ COMMITTED'); await c.query(SIGS['owner-lock'].text, [OWNER]);
     await assert.rejects(c.query(...START_ARGS()), (e) => !(e instanceof FaultError) && e.code === undefined);
     assert.ok(c.calls.some((a) => a[0].text === SIGS.start.text), 'write was forwarded and awaited');
     await c.query('ROLLBACK'); c.release();
@@ -143,7 +143,7 @@ test('rollback-after throws private Error after awaited write; ROLLBACK ack requ
   r2.ctrl.arm(r2.spec);
   await withClient(r2.ctrl, async (c) => {
     r2.ctrl.declareRole('start');
-    await c.query('BEGIN ISOLATION LEVEL READ COMMITTED');
+    await c.query('BEGIN ISOLATION LEVEL READ COMMITTED'); await c.query(SIGS['owner-lock'].text, [OWNER]);
     await assert.rejects(c.query(...START_ARGS()));
     c.release();
   });
@@ -156,7 +156,7 @@ async function commitRun(mode, afterFaultCommit = false) {
   await withClient(ctrl, async (c) => {
     client = c;
     ctrl.declareRole('start');
-    await c.query('BEGIN ISOLATION LEVEL READ COMMITTED');
+    await c.query('BEGIN ISOLATION LEVEL READ COMMITTED'); await c.query(SIGS['owner-lock'].text, [OWNER]);
     await c.query(...START_ARGS());
     await assert.rejects(c.query('COMMIT'), (e) => !(e instanceof FaultError) && /connection terminated/.test(e.message));
     if (afterFaultCommit) await c.query('COMMIT');
@@ -180,7 +180,7 @@ test('fake ACK after ambiguity and missing discard fail finish', async () => {
   ctrl.arm(spec);
   await withClient(ctrl, async (c) => {
     ctrl.declareRole('start');
-    await c.query('BEGIN ISOLATION LEVEL READ COMMITTED');
+    await c.query('BEGIN ISOLATION LEVEL READ COMMITTED'); await c.query(SIGS['owner-lock'].text, [OWNER]);
     await assert.rejects(c.query('COMMIT'));
     c.release(); // not discarded
   });
@@ -192,7 +192,7 @@ test('missing hit, unclassified write and duplicate arm / cross-child / wrong ta
   assert.throws(() => ctrl.arm({ ...spec, actionId: 'a2' }), (e) => e.code === 'already-armed');
   await withClient(ctrl, async (c) => {
     ctrl.declareRole('start');
-    await c.query('BEGIN ISOLATION LEVEL READ COMMITTED');
+    await c.query('BEGIN ISOLATION LEVEL READ COMMITTED'); await c.query(SIGS['owner-lock'].text, [OWNER]);
     await c.query('UPDATE "mystery" SET x = $1', [1]); // never classified
     c.release();
   });
@@ -253,7 +253,7 @@ test('child.runControlledAction drives arm/release over a fake channel; spawn st
   const FP = class extends FakePool {};
   const run = runControlledAction({
     registration: REG, expectedTarget: { nonce: NONCE }, channel, Pool: FP,
-    actions: { act: async (ctx) => { const p = new FP(); ctx.registerPool(p); const c = await p.connect(); ctx.controller.declareRole('start'); await c.query('BEGIN ISOLATION LEVEL READ COMMITTED'); await c.query(...START_ARGS()); await c.query('COMMIT'); c.release(); return { ok: true }; } },
+    actions: { act: async (ctx) => { const p = new FP(); ctx.registerPool(p); const c = await p.connect(); ctx.controller.declareRole('start'); await c.query('BEGIN ISOLATION LEVEL READ COMMITTED'); await c.query(SIGS['owner-lock'].text, [OWNER]); await c.query(...START_ARGS()); await c.query('COMMIT'); c.release(); return { ok: true }; } },
   });
   const { spec } = rig();
   handlers[0]({ type: 'arm', actionId: 'a1', seq: 1, spec });
@@ -280,4 +280,62 @@ test('real pg resolvability only (no connection)', (t) => {
   let Pool;
   try { Pool = createRequire(createRequire(import.meta.url).resolve('@offscreen/db')); } catch (e) { t.skip(`@offscreen/db not resolvable: ${e.code}`); return; }
   try { assert.equal(typeof Pool('pg').Pool.prototype.connect, 'function'); } catch (e) { t.skip(`pg not resolvable: ${e.code}`); }
+});
+
+/* ---- T03 completion: every mapped write point matches each variant's exact text and rejects perturbations ---- */
+const scopeFor = (p) => Object.fromEntries(p.scope.map((k) => [k, `S-${k}`]));
+const valuesFor = (sig, p) => sig.params.map((n, i) => (p.scope.includes(n) ? `S-${n}` : `v${i}`));
+test('every mapped write point: each variant matches exactly and rejects perturbed text / count / scope value', () => {
+  let variants = 0;
+  for (const p of Object.values(POINT_TABLE)) {
+    if (p.sig === null || p.kind !== 'write') continue;
+    const names = p.sigs ?? [p.sig];
+    for (const name of names) {
+      const sig = SIGS[name]; variants += 1;
+      const parsed = { text: sig.text, values: valuesFor(sig, p) };
+      assert.equal(matchPoint(p.id, parsed, scopeFor(p)), true, `${p.id}/${name}`);
+      assert.equal(matchPoint(p.id, { text: sig.text + ' ', values: parsed.values }, scopeFor(p)), false, `${p.id}/${name} text`);
+      assert.equal(matchPoint(p.id, { text: sig.text, values: [...parsed.values, 'x'] }, scopeFor(p)), false, `${p.id}/${name} count`);
+      assert.equal(matchPoint(p.id, { text: sig.text, values: parsed.values.slice(1) }, scopeFor(p)), false, `${p.id}/${name} short`);
+      for (const k of p.scope) assert.equal(matchPoint(p.id, parsed, { ...scopeFor(p), [k]: 'other' }), false, `${p.id}/${name} scope ${k}`);
+    }
+  }
+  assert.equal(variants, Object.values(POINT_TABLE).filter((p) => p.sig !== null && p.kind === 'write').reduce((n, p) => n + (p.sigs ?? [p.sig]).length, 0));
+  assert.ok(variants >= 50, `variants ${variants}`);
+});
+test('closed variant tables: revision N=1..4 (12N params), permit 2x2 per op, aliases share one physical text, no variant crosses points', () => {
+  for (let n = 1; n <= 4; n += 1) assert.equal(SIGS[`rev-${n}`].params.length, 12 * n);
+  assert.equal(matchPoint('prep-genesis-revision', { text: SIGS['rev-5']?.text ?? 'x', values: [] }, { libraryId: 'L' }), false);
+  for (const op of ['reserve', 'consume', 'retire']) assert.equal(POINT_TABLE[`permit-${op}`].sigs.length, 4);
+  assert.equal(POINT_TABLE['mark-event'].sig, POINT_TABLE['complete-event'].sig);
+  assert.equal(POINT_TABLE['mark-view'].sig, POINT_TABLE['complete-view'].sig);
+  assert.equal(POINT_TABLE['admit-notice'].sig, POINT_TABLE['decision-notice'].sig);
+  assert.ok(POINT_TABLE['mark-operation'].sigs.includes('mark-operation') && POINT_TABLE['mark-operation'].sigs.includes('cas-mark'));
+  assert.notEqual(SIGS['cas-mark'].text, SIGS['cas-result'].text);
+  assert.notEqual(SIGS['permit-consume-opening-admit-1'].text, SIGS['permit-consume-publication-1'].text);
+  assert.deepEqual(UNMAPPED_POINTS.map((u) => u.id), ['mount-epoch']);
+});
+test('role cross-check: observed sequence must start with owner lock and statements must belong to the declared role', async () => {
+  const a = rig(); a.ctrl.arm(a.spec);
+  await withClient(a.ctrl, async (c) => {
+    a.ctrl.declareRole('start');
+    await c.query('BEGIN ISOLATION LEVEL READ COMMITTED');
+    await c.query(SIGS.bind.text, SIGS.bind.params.map((_, i) => `v${i}`)); // no owner lock first; not the armed point
+    await c.query('COMMIT');
+    c.release();
+  });
+  assert.throws(() => a.ctrl.finish('a1'), (e) => /role-sequence-mismatch/.test(e.message));
+  const b = rig({ point: 'owner-lock', mode: 'pause-after', scope: { nonce: NONCE, ownerId: OWNER } }); b.ctrl.arm(b.spec);
+  await withClient(b.ctrl, async (c) => {
+    b.ctrl.declareRole('start');
+    await c.query('BEGIN ISOLATION LEVEL READ COMMITTED');
+    const p = c.query(SIGS['owner-lock'].text, [OWNER]);
+    for (let i = 0; i < 50 && !b.sent.some((f) => f.type === 'hit'); i += 1) await tick();
+    const hit = b.sent.find((f) => f.type === 'hit');
+    assert.ok(hit, 'owner-lock hit expected'); // fail fast, never wait on an unreleased barrier
+    b.ctrl.release(hit.barrierId); await p;
+    await c.query(SIGS.dispatch.text, SIGS.dispatch.params.map((_, i) => `v${i}`)); // dispatch statement under declared role start
+    await c.query('COMMIT'); c.release();
+  });
+  assert.throws(() => b.ctrl.finish('a1'), (e) => /role-mismatch/.test(e.message));
 });
