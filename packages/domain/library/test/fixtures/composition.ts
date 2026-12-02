@@ -6,7 +6,7 @@ import { createLibraryService } from '@offscreen/library/server';
 import { createFixtureAuthority } from './authority.js';
 import type { FiniteBarrierController } from './fault-controller.js';
 
-type OriginEvent = Readonly<{
+export type OriginEvent = Readonly<{
   scopeId: UUID;
   sequence: number;
   event: 'send-start' | 'send-settled' | 'body-terminal';
@@ -23,6 +23,11 @@ const transactionActive = new AsyncLocalStorage<boolean>();
 
 export function isFixtureDatabaseTransactionActive(): boolean {
   return transactionActive.getStore() === true;
+}
+
+/** Tagged scenario id of the active fixture invocation, when one is active. */
+export function currentFixtureScenarioId(): string | undefined {
+  return invocationState.getStore()?.scenarioId;
 }
 
 export function runFixtureInvocation<T>(scenarioId: string, run: () => Promise<T>): Promise<T> {
@@ -76,14 +81,13 @@ export function wrapDatabase(
       if (state) {
         state.ordinal += 1;
       }
-      const scenarioId = state?.scenarioId ?? controller?.spec.scenarioId ?? '';
 
       const gate = async (edge: 'before' | 'after-commit'): Promise<void> => {
-        if (controller === null) {
+        if (controller === null || state === undefined) {
           return;
         }
         await controller.awaitGate({
-          scenarioId,
+          scenarioId: state.scenarioId,
           policyName: policy.name,
           ordinal,
           edge,
@@ -110,6 +114,10 @@ export type ComposeFixtureInput = Readonly<{
   executor: ExecutorContext;
   observeOrigin?: (event: OriginEvent) => void;
   barrierController?: FiniteBarrierController | null;
+  /** Test-only: wraps ONLY the service's lockOpening (receives the REAL one). composed.authority stays real. */
+  lockOpening?: (real: ReturnType<typeof createFixtureAuthority>['lockOpening']) => ReturnType<typeof createFixtureAuthority>['lockOpening'];
+  /** Test-only (R12-07): wraps the SERVICE's whole authority port (receives the real one). composed.authority stays real. */
+  serviceAuthority?: (real: ReturnType<typeof createFixtureAuthority>) => ReturnType<typeof createFixtureAuthority>;
 }>;
 
 export type ComposeFixtureResult = Readonly<{
@@ -128,9 +136,11 @@ export function composeFixture(input: ComposeFixtureInput): ComposeFixtureResult
   const database = wrapDatabase(input.database, input.barrierController ?? null);
   const observations = createFixtureObservations();
   const observeOrigin = createPassthroughOriginObserver(input.observeOrigin, observations);
+  const lockWrapped = input.lockOpening === undefined ? authority : { ...authority, lockOpening: input.lockOpening(authority.lockOpening.bind(authority)) };
+  const serviceAuthority = input.serviceAuthority === undefined ? lockWrapped : input.serviceAuthority(lockWrapped);
   const service = createLibraryService({
     database,
-    authority,
+    authority: serviceAuthority,
     namespaces: input.namespaces,
     executor: input.executor,
     observeOrigin,

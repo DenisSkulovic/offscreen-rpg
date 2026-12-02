@@ -31,12 +31,20 @@ export type FiniteBarrierController = Readonly<{
   spec: FiniteBarrierSpec;
   arrived: Promise<void>;
   release: () => void;
+  assertTriggered: () => void;
   awaitGate: (invocation: FixtureBarrierInvocation) => Promise<void>;
 }>;
 
 export function createFiniteBarrierController(spec: FiniteBarrierSpec): FiniteBarrierController {
+  if (spec.action === 'suppress-ack' && spec.edge !== 'after-commit') {
+    throw new FixtureBarrierError('unsupported fixture barrier action for edge');
+  }
   let consumed = false;
   let released = false;
+  let seenBefore = false;
+  let seenAfterCommit = false;
+  let arrivalFailure: FixtureBarrierError | undefined;
+  let arrivalTimer: ReturnType<typeof setTimeout> | undefined;
 
   let resolveRelease!: () => void;
   const releaseWait = new Promise<void>((resolve) => {
@@ -44,17 +52,37 @@ export function createFiniteBarrierController(spec: FiniteBarrierSpec): FiniteBa
   });
 
   let resolveArrived!: () => void;
-  const arrived = new Promise<void>((resolve) => {
+  let rejectArrived!: (error: FixtureBarrierError) => void;
+  const arrived = new Promise<void>((resolve, reject) => {
     resolveArrived = resolve;
+    rejectArrived = reject;
   });
+  // A scenario may fail before anyone awaits its arrival. Keep the rejection
+  // observable to every later await without an unhandled-rejection side effect.
+  void arrived.catch(() => {});
+
+  const clearArrivalTimer = (): void => {
+    if (arrivalTimer !== undefined) clearTimeout(arrivalTimer);
+    arrivalTimer = undefined;
+  };
+  const failArrival = (message: string): FixtureBarrierError => {
+    const error = new FixtureBarrierError(message);
+    if (!consumed && arrivalFailure === undefined) {
+      arrivalFailure = error;
+      clearArrivalTimer();
+      rejectArrived(error);
+    }
+    return error;
+  };
+  const assertTriggered = (): void => {
+    if (!consumed) throw failArrival('expected fixture barrier was not reached');
+  };
 
   const release = (): void => {
-    if (released) {
-      return;
-    }
+    if (!consumed) throw new FixtureBarrierError('fixture barrier released before arrival');
+    if (released) return;
     released = true;
     resolveRelease();
-    resolveArrived();
   };
 
   const awaitGate = async (invocation: FixtureBarrierInvocation): Promise<void> => {
@@ -65,13 +93,21 @@ export function createFiniteBarrierController(spec: FiniteBarrierSpec): FiniteBa
     if (!matches) {
       return;
     }
-    if (invocation.edge !== spec.edge) {
-      throw new FixtureBarrierError('wrong fixture barrier edge');
+    if (arrivalFailure !== undefined) throw arrivalFailure;
+    // The wrapper emits BOTH edges for each successful managed transaction.
+    // Only the selected edge fires the fault; the other is a normal event.
+    if (invocation.edge === 'before') {
+      if (seenBefore) throw failArrival('duplicate fixture barrier edge');
+      seenBefore = true;
+    } else {
+      if (seenAfterCommit) throw failArrival('duplicate fixture barrier edge');
+      if (!seenBefore) throw failArrival('fixture barrier commit before transaction start');
+      seenAfterCommit = true;
     }
-    if (consumed) {
-      throw new FixtureBarrierError('duplicate fixture barrier edge');
-    }
+    if (invocation.edge !== spec.edge) return;
+    if (consumed) throw failArrival('duplicate fixture barrier edge');
     consumed = true;
+    clearArrivalTimer();
     resolveArrived();
 
     if (spec.action === 'pause') {
@@ -105,5 +141,18 @@ export function createFiniteBarrierController(spec: FiniteBarrierSpec): FiniteBa
     throw new FixtureBarrierError('unsupported fixture barrier action for edge');
   };
 
-  return { spec, arrived, release, awaitGate };
+  return {
+    spec,
+    get arrived() {
+      if (!consumed && arrivalFailure === undefined && arrivalTimer === undefined) {
+        arrivalTimer = setTimeout(() => {
+          failArrival('fixture barrier arrival deadline exceeded');
+        }, FIXTURE_BARRIER_DEADLINE_MS);
+      }
+      return arrived;
+    },
+    release,
+    assertTriggered,
+    awaitGate,
+  };
 }
