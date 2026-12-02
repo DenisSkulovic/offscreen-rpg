@@ -46,6 +46,10 @@
     "./narrative-campaign": {
       "types": "./dist/src/narrative-campaign/index.d.ts",
       "default": "./dist/src/narrative-campaign/index.js"
+    },
+    "./narrative-routes": {
+      "types": "./dist/src/narrative-routes.d.ts",
+      "default": "./dist/src/narrative-routes.js"
     }
   },
   "scripts": {
