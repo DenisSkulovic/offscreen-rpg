@@ -222,37 +222,38 @@ export function createGuardedProvider(
         throw refusal('concurrent-refused');
       }
       active = true;
-      const startedMono = config.clock.monotonicMs();
       let binding: NativeActivityBinding | null = null;
-      let operationId: string | null = null;
-      let attemptId: string | null = null;
+      try {
+        const startedMono = config.clock.monotonicMs();
+        let operationId: string | null = null;
+        let attemptId: string | null = null;
 
-      const reject = (
-        code: string,
-        phase: 'refused' | 'uncertain' = 'refused',
-      ): never => {
-        emit(phase, startedMono, {
-          code,
+        const reject = (
+          code: string,
+          phase: 'refused' | 'uncertain' = 'refused',
+        ): never => {
+          emit(phase, startedMono, {
+            code,
+            operationId,
+            attemptId,
+            usage: null,
+          });
+          throw refusal(code);
+        };
+
+        const bindingOptions: ReadActivityBindingOptions | undefined =
+          options.abortSignal !== undefined
+            ? { signal: options.abortSignal }
+            : undefined;
+
+        emit('started', startedMono, {
+          code: null,
           operationId,
           attemptId,
           usage: null,
         });
-        throw refusal(code);
-      };
 
-      const bindingOptions: ReadActivityBindingOptions | undefined =
-        options.abortSignal !== undefined
-          ? { signal: options.abortSignal }
-          : undefined;
-
-      emit('started', startedMono, {
-        code: null,
-        operationId,
-        attemptId,
-        usage: null,
-      });
-
-      try {
+        try {
         // 1. Resolve the authorized invocation.
         let activityContext: Context;
         try {
@@ -312,7 +313,7 @@ export function createGuardedProvider(
 
         const monoClock = createMonotonicRemainingClock(
           earliestDeadline,
-          config.clock.wallMs(),
+          config.clock,
         );
         if (monoClock === null) {
           return reject('deadline');
@@ -427,11 +428,7 @@ export function createGuardedProvider(
         const dispatchReceipt = consumeResult.value;
 
         // 5. Execute provider request when permitted.
-        const postClock = createMonotonicRemainingClock(
-          earliestDeadline,
-          config.clock.wallMs(),
-        );
-        const remainingAfterCommit = postClock?.remainingMs() ?? 0;
+        const remainingAfterCommit = monoClock.remainingMs();
         const cancelledAfterCommit = binding.cancellation.signal.aborted;
         const transportBudget = postCommitTransportTimeoutMs(remainingAfterCommit);
         const postCommitOk =
@@ -517,8 +514,10 @@ export function createGuardedProvider(
         }
 
         return mapped;
+        } finally {
+          binding?.cancellation.close();
+        }
       } finally {
-        binding?.cancellation.close();
         active = false;
       }
     },

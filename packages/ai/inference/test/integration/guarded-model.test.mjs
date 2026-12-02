@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import { createGuardedProvider } from '../../dist/execution/guarded-model.js';
 import {
+  createMonotonicRemainingClock,
   FIXTURE_ACTIVITY_TYPE,
   FIXTURE_TASK_QUEUE,
   FIXTURE_WORKFLOW_TYPE,
@@ -587,6 +588,139 @@ test('no permit failed consume cancellation ambiguous commit and deadline after 
       assert.ok(callLog.some(([name]) => name === 'finishAttempt'), scenario.name);
     }
   }
+});
+
+test('authorize monotonic elapsed exceeds wall advance and skips transport', async () => {
+  const callLog = [];
+  let postCount = 0;
+  let finishObservationKind = null;
+  const clock = makeClock();
+  const custody = createFakeCustody({
+    clock,
+    callLog,
+    handlers: {
+      authorizeDispatch: async (_handle, budget) => {
+        assert.ok(
+          budget.monotonicRemainingMs >= PRE_CAS_MIN_REMAINING_MS,
+          'permit authorization must still see pre-CAS budget',
+        );
+        clock.advanceMono(30_000);
+        clock.advanceWall(10_000);
+        return { kind: 'ok', value: PERMIT };
+      },
+      finishAttempt: async (_receipt, observation) => {
+        finishObservationKind = observation.kind;
+        return {
+          kind: 'ok',
+          value: { outcome: 'uncertain', code: 'provider-unknown' },
+        };
+      },
+    },
+  });
+  const fakeFetch = async () => {
+    postCount += 1;
+    return new Response(transportOkBody('must-not-ship'), { status: 200 });
+  };
+  const provider = buildProvider({
+    clock,
+    custody,
+    fakeFetch,
+    readContext: () => fakeContext(clock),
+  });
+  await assert.rejects(() => modelGenerate(provider, directTerminalOptions()), {
+    name: 'GuardModelRefusal',
+  });
+  assert.equal(postCount, 0);
+  assert.equal(finishObservationKind, 'unknown');
+  assert.equal(callLog.filter(([name]) => name === 'finishAttempt').length, 1);
+  assert.equal(globalFetchCalls, 0);
+});
+
+test('clock callback exception during start releases guard for a follow-up call', async () => {
+  let monoCalls = 0;
+  const clock = makeClock();
+  const throwingClock = {
+    wallMs: clock.wallMs,
+    monotonicMs: () => {
+      monoCalls += 1;
+      if (monoCalls === 1) {
+        throw new Error('one-time clock fault');
+      }
+      return clock.monotonicMs();
+    },
+  };
+  let postCount = 0;
+  const custody = createFakeCustody({ clock, callLog: [] });
+  const fakeFetch = async () => {
+    postCount += 1;
+    return new Response(transportOkBody('recovered'), {
+      status: 200,
+      headers: new Headers({ 'x-generation-id': 'gen-recovered' }),
+    });
+  };
+  const provider = createGuardedProvider({
+    custody,
+    trustedNative: { namespaceId: NAMESPACE_ID, namespaceName: NAMESPACE_NAME },
+    credential: 'if-e1-provider-free-fixture',
+    fetchFn: fakeFetch,
+    clock: throwingClock,
+    readContext: () => fakeContext(clock),
+  });
+  await assert.rejects(
+    () => modelGenerate(provider, directTerminalOptions()),
+    /one-time clock fault/,
+  );
+  const result = await modelGenerate(provider, directTerminalOptions());
+  assert.equal(postCount, 1);
+  assert.equal(result.content[0].type, 'text');
+});
+
+test('createMonotonicRemainingClock applies conservative wall progression', () => {
+  const DEADLINE = WALL_BASE + 100_000;
+  const state = { wall: WALL_BASE, mono: 1_000 };
+  const clock = {
+    wallMs: () => state.wall,
+    monotonicMs: () => state.mono,
+  };
+
+  const monoClock = createMonotonicRemainingClock(DEADLINE, clock);
+  assert.ok(monoClock);
+  const initial = monoClock.remainingMs();
+  assert.equal(initial, 100_000);
+
+  state.mono += 5_000;
+  state.wall += 5_000;
+  assert.equal(monoClock.remainingMs(), 95_000);
+
+  state.mono += 1_000;
+  state.wall += 60_000;
+  assert.equal(monoClock.remainingMs(), 35_000);
+
+  state.mono += 1_000;
+  state.wall -= 30_000;
+  assert.equal(monoClock.remainingMs(), 34_000);
+
+  state.mono -= 1;
+  assert.equal(monoClock.remainingMs(), 0);
+  assert.equal(monoClock.remainingMs(), 0);
+
+  const invalidWall = createMonotonicRemainingClock(DEADLINE, {
+    wallMs: () => 0,
+    monotonicMs: () => 0,
+  });
+  assert.equal(invalidWall, null);
+
+  let sample = 0;
+  const badSample = createMonotonicRemainingClock(DEADLINE, {
+    wallMs: () => WALL_BASE,
+    monotonicMs: () => {
+      sample += 1;
+      return sample === 1 ? 0 : Number.NaN;
+    },
+  });
+  assert.ok(badSample);
+  assert.equal(badSample.remainingMs(), 0);
+  assert.equal(badSample.remainingMs(), 0);
 });
 
 test('overlapping doGenerate refuses the second call without a second post', async () => {

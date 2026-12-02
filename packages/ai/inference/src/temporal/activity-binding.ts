@@ -142,27 +142,76 @@ export function earliestWallDeadlineMs(
   );
 }
 
+function isValidWallSample(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+}
+
+function isValidMonotonicSample(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
 /**
  * Conservative remaining time that does not increase when the wall clock jumps forward.
  */
 export function createMonotonicRemainingClock(
   earliestWallDeadlineMs: number,
-  wallNowMs: number = Date.now(),
+  clock: Readonly<{ wallMs: () => number; monotonicMs: () => number }>,
 ): MonotonicRemainingClock | null {
   if (!Number.isSafeInteger(earliestWallDeadlineMs) || earliestWallDeadlineMs <= 0) {
     return null;
   }
-  if (!Number.isSafeInteger(wallNowMs) || wallNowMs <= 0) {
+
+  let lastMonotonicMs: number;
+  let conservativeWallMs: number;
+  try {
+    const wall0 = clock.wallMs();
+    const mono0 = clock.monotonicMs();
+    if (!isValidWallSample(wall0) || !isValidMonotonicSample(mono0)) {
+      return null;
+    }
+    lastMonotonicMs = mono0;
+    conservativeWallMs = wall0;
+  } catch {
     return null;
   }
-  const monotonicOriginMs = performance.now();
-  const wallOriginMs = wallNowMs;
+
+  let failClosed = false;
+
   return {
     earliestWallDeadlineMs,
     remainingMs(): number {
-      const elapsed = performance.now() - monotonicOriginMs;
-      const conservativeWallNow = wallOriginMs + elapsed;
-      const remaining = earliestWallDeadlineMs - conservativeWallNow;
+      if (failClosed) {
+        return 0;
+      }
+
+      let wallNow: number;
+      let monoNow: number;
+      try {
+        wallNow = clock.wallMs();
+        monoNow = clock.monotonicMs();
+      } catch {
+        failClosed = true;
+        return 0;
+      }
+
+      if (!isValidWallSample(wallNow)) {
+        failClosed = true;
+        return 0;
+      }
+      if (!isValidMonotonicSample(monoNow)) {
+        failClosed = true;
+        return 0;
+      }
+
+      const elapsed = monoNow - lastMonotonicMs;
+      if (elapsed < 0) {
+        failClosed = true;
+        return 0;
+      }
+
+      conservativeWallMs = Math.max(conservativeWallMs + elapsed, wallNow);
+      lastMonotonicMs = monoNow;
+      const remaining = earliestWallDeadlineMs - conservativeWallMs;
       return Math.max(0, Math.floor(remaining));
     },
   };
