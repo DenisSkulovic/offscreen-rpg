@@ -324,6 +324,64 @@ test('SR-L01 fresh reservation alone does not deliver model content', () => {
   assert.equal(parsed.code, 'not-terminal');
 });
 
+test('post-commit transport uses calculated budget not fixed twenty second deadline', async () => {
+  const callLog = [];
+  let postCount = 0;
+  let abortObserved = false;
+  const reducedTransportBudgetMs = 300;
+  const clock = makeClock();
+  const custody = createFakeCustody({
+    clock,
+    callLog,
+    handlers: {
+      authorizeDispatch: async (handle, budget) => {
+        clock.advanceWall(
+          START_TO_CLOSE_TIMEOUT_MS -
+            POST_COMMIT_MIN_REMAINING_MS -
+            reducedTransportBudgetMs,
+        );
+        return { kind: 'ok', value: PERMIT };
+      },
+      finishAttempt: async () => ({
+        kind: 'ok',
+        value: { outcome: 'uncertain', code: 'provider-unknown' },
+      }),
+    },
+  });
+  const startedAtMs = performance.now();
+  const fakeFetch = async (_url, options) => {
+    postCount += 1;
+    callLog.push(['fetch']);
+    assert.ok(options.signal);
+    return await new Promise((resolve, reject) => {
+      options.signal.addEventListener('abort', () => {
+        abortObserved = true;
+        reject(new DOMException('aborted', 'AbortError'));
+      });
+    });
+  };
+  const provider = buildProvider({
+    clock,
+    custody,
+    fakeFetch,
+    readContext: () => fakeContext(clock),
+  });
+  await assert.rejects(() => modelGenerate(provider, directTerminalOptions()), {
+    name: 'GuardModelRefusal',
+  });
+  const elapsedMs = performance.now() - startedAtMs;
+  assert.equal(postCount, 1);
+  assert.ok(abortObserved);
+  assert.ok(elapsedMs < 5_000, 'must abort under reduced budget, not twenty seconds');
+  assert.ok(elapsedMs < reducedTransportBudgetMs + 2_000);
+  assert.equal(
+    callLog.filter(([name]) => name === 'consumePermit').length,
+    1,
+  );
+  assert.equal(callLog.filter(([name]) => name === 'finishAttempt').length, 1);
+  assert.equal(globalFetchCalls, 0);
+});
+
 test('successful direct generation posts once after consume and returns settled result', async () => {
   const callLog = [];
   let postCount = 0;

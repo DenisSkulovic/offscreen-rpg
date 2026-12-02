@@ -450,6 +450,7 @@ export function createGuardedProvider(
               body: prepared.body,
               expectedPhase: invocation.phase,
               recipe: recipeId,
+              timeoutMs: transportBudget,
               signal: binding.cancellation.signal,
             });
             observation = transportResult.observation;

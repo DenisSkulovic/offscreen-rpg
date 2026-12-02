@@ -34,6 +34,7 @@ export type CompletionTransportInput = Readonly<{
   body: string;
   expectedPhase: WirePhase;
   recipe: RecipeId;
+  timeoutMs: number;
   signal?: AbortSignal;
 }>;
 
@@ -60,6 +61,14 @@ function emptyUnknownObservation(): ProviderObservation {
 function hasCompleteKnownMetering(observation: ProviderObservation): boolean {
   return (
     observation.kind === 'known-valid' || observation.kind === 'known-invalid'
+  );
+}
+
+function isValidTransportTimeoutMs(timeoutMs: number): boolean {
+  return (
+    Number.isSafeInteger(timeoutMs) &&
+    timeoutMs > 0 &&
+    timeoutMs <= TRANSPORT_DEADLINE_MS
   );
 }
 
@@ -161,10 +170,6 @@ export function createTransport(fetchFn: typeof fetch, credential: string) {
       }
     }
 
-    timer = setTimeout(() => {
-      controller.abort();
-    }, TRANSPORT_DEADLINE_MS);
-
     const finish = (
       observation: ProviderObservation,
       status: number | null,
@@ -177,9 +182,16 @@ export function createTransport(fetchFn: typeof fetch, credential: string) {
     });
 
     try {
+      if (!isValidTransportTimeoutMs(input.timeoutMs)) {
+        return finish(emptyUnknownObservation(), null);
+      }
       if (controller.signal.aborted) {
         return finish(emptyUnknownObservation(), null);
       }
+
+      timer = setTimeout(() => {
+        controller.abort();
+      }, input.timeoutMs);
 
       const response = await fetchFn(inferenceRoute.origin, {
         method: 'POST',

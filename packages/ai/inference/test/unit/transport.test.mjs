@@ -6,6 +6,7 @@ import { MAX_RESPONSE_BODY_BYTES } from '../../dist/providers/openrouter/decimal
 import { createTransport } from '../../dist/providers/openrouter/transport.js';
 
 const CANARY_SECRET = 'canary-sk-openrouter-DEADBEEF-not-real';
+const DEFAULT_TIMEOUT_MS = 20_000;
 const SENSITIVE_PROMPT = 'SECRET_PROMPT_LEAK_TEST_42';
 const POST_BODY = JSON.stringify({
   model: 'openai/gpt-4o-mini',
@@ -94,6 +95,7 @@ test('fake fetch uses exact POST URL headers body redirect error and one call', 
     body: POST_BODY,
     expectedPhase: 'terminal',
     recipe: 'direct.v1',
+    timeoutMs: DEFAULT_TIMEOUT_MS,
   });
 
   assert.equal(calls, 1);
@@ -115,6 +117,7 @@ test('caller cancellation yields unknown without retry', async () => {
     body: POST_BODY,
     expectedPhase: 'terminal',
     recipe: 'direct.v1',
+    timeoutMs: DEFAULT_TIMEOUT_MS,
     signal: controller.signal,
   });
   assert.equal(calls, 0);
@@ -123,8 +126,9 @@ test('caller cancellation yields unknown without retry', async () => {
   assertNoSecrets(result);
 });
 
-test('transport deadline aborts hanging fetch once', { timeout: 25_000 }, async () => {
+test('transport deadline aborts hanging fetch once', { timeout: 5_000 }, async () => {
   let calls = 0;
+  let abortObserved = false;
   const fakeFetch = async (_url, options) => {
     calls += 1;
     return await new Promise((resolve, reject) => {
@@ -133,6 +137,7 @@ test('transport deadline aborts hanging fetch once', { timeout: 25_000 }, async 
         return;
       }
       options.signal.addEventListener('abort', () => {
+        abortObserved = true;
         reject(new DOMException('aborted', 'AbortError'));
       });
     });
@@ -142,10 +147,34 @@ test('transport deadline aborts hanging fetch once', { timeout: 25_000 }, async 
     body: POST_BODY,
     expectedPhase: 'terminal',
     recipe: 'direct.v1',
+    timeoutMs: 100,
   });
   assert.equal(calls, 1);
+  assert.ok(abortObserved);
   assert.equal(result.observation.kind, 'unknown');
   assertNoSecrets(result);
+});
+
+test('invalid timeoutMs skips fetch and yields unknown', async () => {
+  let calls = 0;
+  const fakeFetch = async () => {
+    calls += 1;
+    throw new Error('fetch must not run');
+  };
+  const post = createTransport(fakeFetch, CANARY_SECRET);
+  const invalidValues = [0, -1, 0.5, Number.NaN, 20_001];
+  for (const timeoutMs of invalidValues) {
+    const result = await post({
+      body: POST_BODY,
+      expectedPhase: 'terminal',
+      recipe: 'direct.v1',
+      timeoutMs,
+    });
+    assert.equal(result.observation.kind, 'unknown');
+    assert.equal(result.httpStatus, null);
+    assertNoSecrets(result);
+  }
+  assert.equal(calls, 0);
 });
 
 test('chunked overflow over 65536 bytes yields unknown', async () => {
@@ -165,6 +194,7 @@ test('chunked overflow over 65536 bytes yields unknown', async () => {
     body: POST_BODY,
     expectedPhase: 'terminal',
     recipe: 'direct.v1',
+    timeoutMs: DEFAULT_TIMEOUT_MS,
   });
   assert.equal(calls, 1);
   assert.equal(result.observation.kind, 'unknown');
@@ -211,6 +241,7 @@ test('chunked read preserves multibyte UTF-8 across chunk boundary', async () =>
     body: POST_BODY,
     expectedPhase: 'terminal',
     recipe: 'direct.v1',
+    timeoutMs: DEFAULT_TIMEOUT_MS,
   });
   assert.equal(calls, 1);
   assert.equal(result.observation.kind, 'known-valid');
@@ -228,6 +259,7 @@ test('fatal UTF-8 in response body yields unknown', async () => {
     body: POST_BODY,
     expectedPhase: 'terminal',
     recipe: 'direct.v1',
+    timeoutMs: DEFAULT_TIMEOUT_MS,
   });
   assert.equal(calls, 1);
   assert.equal(result.observation.kind, 'unknown');
@@ -247,6 +279,7 @@ test('non-2xx without complete known metering is unknown not free', async () => 
     body: POST_BODY,
     expectedPhase: 'terminal',
     recipe: 'direct.v1',
+    timeoutMs: DEFAULT_TIMEOUT_MS,
   });
   assert.equal(calls, 1);
   assert.equal(result.httpStatus, 429);
@@ -286,6 +319,7 @@ test('non-2xx with known-invalid metering is preserved', async () => {
     body: POST_BODY,
     expectedPhase: 'terminal',
     recipe: 'direct.v1',
+    timeoutMs: DEFAULT_TIMEOUT_MS,
   });
   assert.equal(calls, 1);
   assert.equal(result.httpStatus, 500);
