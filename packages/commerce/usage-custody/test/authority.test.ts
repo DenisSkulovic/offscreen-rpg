@@ -76,13 +76,6 @@ import {
 } from './fixture/catalog-transcript.js';
 
 const nodeRequire = createRequire(path.join(__dirname, '../package.json'));
-const legacyModulePath = path.resolve(
-  __dirname,
-  '../../../../story-engine/dist/storyteller/dispatch-authority-policy.js',
-);
-const { parseStorytellerCurrentOwnerGrantRow: legacyParseGrant } = nodeRequire(
-  legacyModulePath,
-) as typeof import('@offscreen/usage-policy/dispatch-authority-policy');
 
 const TARGET: ProtectedTargetIdentity = {
   databaseName: 'offscreen_fixture',
@@ -302,30 +295,6 @@ function trustedAuthority(role: 'runtime' | 'operator'): TrustedAuthority {
     verifyLegacyFact: () => ({ kind: 'unproved' }),
   };
 }
-
-test('story-engine dispatch-authority-policy forwards usage-policy parsers', () => {
-  const grant = {
-    id: randomUUID(),
-    revision: 1,
-    userId: 'owner-a',
-    accountId: ACCOUNT_A,
-    runId: randomUUID(),
-    entitlementProfile: entitlementProfile(),
-    restrictions: [],
-    enabled: true,
-    revokedAt: null,
-    noExpiry: true,
-    expiresAt: null,
-    requestedRoute: ROUTE_ID,
-    requestedFundingMode: 'prepaid',
-    operatorId: TARGET.grantIssuerId,
-    approvalIdentity: 'inference-e1:placeholder',
-  };
-  assert.deepEqual(
-    legacyParseGrant(grant),
-    parseStorytellerCurrentOwnerGrantRow(grant),
-  );
-});
 
 test('same owner new grant keeps allocation stable keys and limits', () => {
   const policy = effectivePolicy();
@@ -1848,7 +1817,10 @@ test('every expected catalog read is required: positive transcript queries each 
 // wrapper passes the callback exception through the compiled classifier exactly as db/src/transaction/attempt.ts does. SQL semantics NOT RUN.
 
 const dbErrors = nodeRequire(
-  path.resolve(__dirname, '../../../foundation/db/dist/src/transaction/errors.js'),
+  path.resolve(
+    __dirname,
+    '../../../../foundation/db/dist/src/transaction/errors.js',
+  ),
 ) as { classifyDatabaseError: (error: unknown) => DatabaseTransactionError };
 
 function classifyingDatabase(

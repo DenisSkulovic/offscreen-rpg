@@ -46,6 +46,7 @@ import type {
   RouteAuthority,
 } from './contracts.js';
 import { sha256CanonicalJson, sha256LowerHex } from './encoding.js';
+import { ok, refused } from './result.js';
 
 export const E1_SOURCE_DIGEST =
   '05a48763efdad0f56f43a62e65b811d1422f04788eff08a45b6e1333d5d357ae' as const;
@@ -130,14 +131,6 @@ export type ResolvedCurrentAuthority = Readonly<{
   policy: EffectiveUsagePolicy;
   routeEntry: StorytellerDispatchRouteEntry;
 }>;
-
-function refused<T = never>(code: CustodyCode): Result<T> {
-  return { kind: 'refused', code };
-}
-
-function ok<T>(value: T): Result<T> {
-  return { kind: 'ok', value };
-}
 
 export function computeExecutionPolicyDigest(route: RouteAuthority): string {
   return sha256CanonicalJson({

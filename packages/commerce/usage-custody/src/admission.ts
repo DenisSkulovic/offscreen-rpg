@@ -52,6 +52,7 @@ import { inferencePaidLane } from './schema/authority.js';
 import { inferenceOperationWindow } from './schema/allocations.js';
 import { inferenceAttempt, inferenceOperation } from './schema/operations.js';
 import type { CustodyStore } from './storage.js';
+import { ok, refused } from './result.js';
 
 const OPEN_DEADLINE_MAX_MS = 150_000;
 const ACTIVE_OPERATION_STATES = ['open', 'held', 'uncertain'] as const;
@@ -90,13 +91,6 @@ type ImmutableOpenSnapshot = Readonly<{
   accounting: OperationAccountingState;
 }>;
 
-function refused<T = never>(code: CustodyCode): Result<T> {
-  return { kind: 'refused', code };
-}
-
-function ok<T>(value: T): Result<T> {
-  return { kind: 'ok', value };
-}
 
 function encodeOpaqueUtf8(value: string): Buffer {
   const buffer = Buffer.from(value, 'utf8');

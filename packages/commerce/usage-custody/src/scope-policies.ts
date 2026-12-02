@@ -18,6 +18,7 @@ import {
 import type { CustodyCode, Result } from './contracts.js';
 import { sha256CanonicalJson } from './encoding.js';
 import { readScopePointer } from './authority.js';
+import { ok, refused } from './result.js';
 
 export type ScopePublicationHistoryRequest = Readonly<{
   scope: BudgetScopeV1;
@@ -58,14 +59,6 @@ export type PublishScopeSnapshotReceipt = Readonly<{
   /** Newly committed canonical tombstones; present only when nonempty. */
   retired?: readonly UsageBudgetRetirementV1[];
 }>;
-
-function refused<T = never>(code: CustodyCode): Result<T> {
-  return { kind: 'refused', code };
-}
-
-function ok<T>(value: T): Result<T> {
-  return { kind: 'ok', value };
-}
 
 function selectorKey(selector: UsageBudgetPolicyV1['selector']): string {
   if (selector === undefined) {

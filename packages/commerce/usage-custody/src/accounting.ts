@@ -134,6 +134,7 @@ export function assertReservationHeadroom(
   }
 }
 
+/** Operation envelope partition: envelope = actual + unallocated + pending (E = A + U + P) per metric. */
 export type EnvelopePartition = Readonly<{
   envelope: MetricVectorBigint;
   actual: MetricVectorBigint;
@@ -146,6 +147,7 @@ export type OperationAccountingState = Readonly<{
   dispatchedRounds: number;
 }>;
 
+/** Per-budget window scalar: same E = A + U + P identity as the operation envelope, tracked independently. */
 export type WindowProjectionQuantity = Readonly<{
   envelopeQuantity: bigint;
   actualQuantity: bigint;
@@ -219,10 +221,12 @@ export function sumUnallocatedPending(
   return addMetricVectors(partition.unallocated, partition.pending);
 }
 
+/** Child attempt reserve moves envelope quantity from unallocated to pending only; storyteller funding counters are unchanged. */
 export function accountReservedDeltaForChildReserve(): MetricVectorBigint {
   return zeroMetricVectorBigint();
 }
 
+/** Phase: child reservation — peel a per-attempt vector off unallocated into pending while E stays fixed. */
 export function reserveChildFromUnallocated(
   state: OperationAccountingState,
   reservation: MetricVectorBigint,
@@ -263,6 +267,7 @@ export function releaseChildPendingToUnallocated(
   return { partition, dispatchedRounds: state.dispatchedRounds };
 }
 
+/** Phase: committed dispatch — consume one pending request into actual and advance dispatchedRounds. */
 export function applyCommittedDispatch(
   state: OperationAccountingState,
 ): OperationAccountingState {
@@ -310,7 +315,7 @@ function settleScalarQuantity(
   const combined = checkedAddBigint(unallocated, pending, 'unallocated+pending');
   const remainder = checkedSubBigint(combined, consumed, 'settle.remainder');
   const nextUnallocated = maxBigint(0n, remainder);
-  const overrun = maxBigint(0n, checkedSubBigint(consumed, pending, 'overrun.base'));
+  const overrun = maxBigint(0n, checkedSubBigint(consumed, pending, 'overrun.base')); // over pending caps record liability, not envelope
   const nextActual = preserveRequestActual
     ? actual
     : checkedAddBigint(actual, consumed, 'settle.actual');
@@ -322,6 +327,7 @@ function settleScalarQuantity(
   };
 }
 
+/** Phase: known settlement — apply provider consumption across metrics; release reserved microusd up to consumption. */
 export function settleKnownConsumption(
   state: OperationAccountingState,
   consumption: MetricVectorBigint,
@@ -409,6 +415,7 @@ function minBigint(left: bigint, right: bigint): bigint {
   return left <= right ? left : right;
 }
 
+/** Phase: closure — zero remaining unallocated and pending; surfaced as releasable return to funding. */
 export function computeCloseRelease(
   partition: EnvelopePartition,
 ): CloseReleaseOutcome {

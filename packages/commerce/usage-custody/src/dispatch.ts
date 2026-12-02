@@ -25,10 +25,16 @@ import {
   type ResolvedCurrentAuthority,
 } from './authority.js';
 import {
+  accountingFromOperation,
+  partitionFromOperation,
+} from './accounting-rows.js';
+import {
   applyCommittedDispatch,
   type EnvelopePartition,
   type OperationAccountingState,
 } from './accounting.js';
+import { wireExactMatch, wireFromAttempt } from './dispatch-identity.js';
+import { ok, refused } from './result.js';
 import type { ReserveHandle } from './attempts.js';
 import type {
   AdmissionEvidence,
@@ -80,14 +86,6 @@ export type DispatchPort = Readonly<{
   ) => Promise<Result<DispatchPermit>>;
 }>;
 
-function refused<T = never>(code: CustodyCode): Result<T> {
-  return { kind: 'refused', code };
-}
-
-function ok<T>(value: T): Result<T> {
-  return { kind: 'ok', value };
-}
-
 function encodeOpaqueUtf8(value: string): Buffer {
   const buffer = Buffer.from(value, 'utf8');
   if (buffer.length === 0 || buffer.length > 256) {
@@ -102,24 +100,6 @@ function bufferToUtf8(value: Buffer): string {
 
 function bufferEquals(left: Buffer, right: Buffer): boolean {
   return left.length === right.length && left.equals(right);
-}
-
-function wireFromAttempt(row: typeof inferenceAttempt.$inferSelect): WireBinding {
-  return {
-    wireHash: row.wireHash,
-    wireBytes: row.wireBytes,
-    phase: row.phase,
-    routeHash: row.routeHash,
-  };
-}
-
-function wireExactMatch(left: WireBinding, right: WireBinding): boolean {
-  return (
-    left.wireHash === right.wireHash &&
-    left.wireBytes === right.wireBytes &&
-    left.phase === right.phase &&
-    left.routeHash === right.routeHash
-  );
 }
 
 function nativeRunFromRow(
@@ -538,50 +518,6 @@ async function recheckCurrentAuthority(
     return refused('invalid-binding');
   }
   return ok({ authority: current.value, bindingExpiresAtMs });
-}
-
-function partitionFromOperation(
-  row: typeof inferenceOperation.$inferSelect,
-): EnvelopePartition {
-  return {
-    envelope: {
-      requests: row.envelopeRequests,
-      input_tokens: row.envelopeInputTokens,
-      generated_tokens: row.envelopeGeneratedTokens,
-      microusd: row.envelopeMicrousd,
-      background_jobs: row.envelopeBackgroundJobs,
-    },
-    actual: {
-      requests: row.actualRequests,
-      input_tokens: row.actualInputTokens,
-      generated_tokens: row.actualGeneratedTokens,
-      microusd: row.actualMicrousd,
-      background_jobs: row.actualBackgroundJobs,
-    },
-    unallocated: {
-      requests: row.unallocatedRequests,
-      input_tokens: row.unallocatedInputTokens,
-      generated_tokens: row.unallocatedGeneratedTokens,
-      microusd: row.unallocatedMicrousd,
-      background_jobs: row.unallocatedBackgroundJobs,
-    },
-    pending: {
-      requests: row.pendingRequests,
-      input_tokens: row.pendingInputTokens,
-      generated_tokens: row.pendingGeneratedTokens,
-      microusd: row.pendingMicrousd,
-      background_jobs: row.pendingBackgroundJobs,
-    },
-  };
-}
-
-function accountingFromOperation(
-  row: typeof inferenceOperation.$inferSelect,
-): OperationAccountingState {
-  return {
-    partition: partitionFromOperation(row),
-    dispatchedRounds: row.dispatchedRounds,
-  };
 }
 
 function buildPersistedDispatchReceipt(input: {

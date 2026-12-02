@@ -28,6 +28,7 @@ import {
 } from './scope-policies.js';
 import { createCustodyStore } from './storage.js';
 import type { FinishAttemptOutcome } from './settlement.js';
+import { ok, refused } from './result.js';
 
 function freezeTrustedAuthority(authority: TrustedAuthority): TrustedAuthority {
   return Object.freeze({
@@ -42,14 +43,6 @@ function freezeTrustedAuthority(authority: TrustedAuthority): TrustedAuthority {
     verifyTerminal: authority.verifyTerminal,
     verifyLegacyFact: authority.verifyLegacyFact,
   });
-}
-
-function refused<T = never>(code: import('./contracts.js').CustodyCode): Result<T> {
-  return { kind: 'refused', code };
-}
-
-function ok<T>(value: T): Result<T> {
-  return { kind: 'ok', value };
 }
 
 export type BindGrantRequest = Readonly<{

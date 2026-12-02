@@ -16,6 +16,7 @@ import {
 import { inferenceGenerationClaim } from './schema/allocations.js';
 import { inferenceAttempt } from './schema/operations.js';
 import type { CustodyStore } from './storage.js';
+import { ok, refused } from './result.js';
 
 const ISSUER_PATTERN = /^[a-z0-9][a-z0-9._:-]{0,99}$/;
 const OBSERVATION_DIGEST_PATTERN = /^[a-f0-9]{64}$/;
@@ -104,14 +105,6 @@ export type GenerationClaimsPort = Readonly<{
     input: ClaimObservationInput,
   ) => Promise<Result<ClaimEstablishmentOutcome>>;
 }>;
-
-function refused<T = never>(code: CustodyCode): Result<T> {
-  return { kind: 'refused', code };
-}
-
-function ok<T>(value: T): Result<T> {
-  return { kind: 'ok', value };
-}
 
 export function validateOpaqueGenerationId(value: string): boolean {
   try {

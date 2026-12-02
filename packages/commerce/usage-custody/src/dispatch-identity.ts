@@ -1,7 +1,27 @@
-import type { NativeAttemptBinding } from './contracts.js';
+import type { NativeAttemptBinding, WireBinding } from './contracts.js';
 import { sha256CanonicalJson } from './encoding.js';
 import { inferenceAttempt, inferenceOperation } from './schema/operations.js';
 import type { DispatchReceipt } from './permits.js';
+
+export function wireFromAttempt(
+  row: typeof inferenceAttempt.$inferSelect,
+): WireBinding {
+  return {
+    wireHash: row.wireHash,
+    wireBytes: row.wireBytes,
+    phase: row.phase,
+    routeHash: row.routeHash,
+  };
+}
+
+export function wireExactMatch(left: WireBinding, right: WireBinding): boolean {
+  return (
+    left.wireHash === right.wireHash &&
+    left.wireBytes === right.wireBytes &&
+    left.phase === right.phase &&
+    left.routeHash === right.routeHash
+  );
+}
 
 const INVOKE_MODEL_ACTIVITY_TYPE = 'invokeModel';
 

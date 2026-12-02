@@ -1,4 +1,8 @@
 import type { VerifyLegacyFact } from './legacy-cutover.js';
+import type {
+  MetricVectorV1 as UsagePolicyMetricVectorV1,
+  UsageClassificationV1 as UsagePolicyUsageClassificationV1,
+} from '@offscreen/usage-policy/budget-policy';
 
 export type ProtectedTargetIdentity = Readonly<{
   databaseName: string;
@@ -10,23 +14,9 @@ export type ProtectedTargetIdentity = Readonly<{
   namespaceId: string;
 }>;
 
-export type MetricVectorV1 = Readonly<{
-  requests: string;
-  input_tokens: string;
-  generated_tokens: string;
-  microusd: string;
-  background_jobs: string;
-}>;
+export type MetricVectorV1 = Readonly<UsagePolicyMetricVectorV1>;
 
-export type UsageClassificationV1 = Readonly<{
-  capability: 'text.generate';
-  route: string;
-  model: string;
-  provider: string;
-  purpose: string;
-  accountId: string;
-  storyId: string | null;
-}>;
+export type UsageClassificationV1 = Readonly<UsagePolicyUsageClassificationV1>;
 
 export type NativeRunBinding = Readonly<{
   namespaceId: string;

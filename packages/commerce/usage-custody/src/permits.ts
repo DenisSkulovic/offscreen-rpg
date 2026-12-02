@@ -7,6 +7,8 @@ import type {
   WireBinding,
 } from './contracts.js';
 import type { CustodyStore } from './storage.js';
+import { wireExactMatch } from './dispatch-identity.js';
+import { ok, refused } from './result.js';
 
 const dispatchPermitBrand: unique symbol = Symbol(
   'offscreen.usage-custody.dispatch-permit',
@@ -33,14 +35,6 @@ class LiveDispatchPermit implements DispatchPermit {
   readonly [dispatchPermitBrand] = true as const;
 }
 
-function refused<T = never>(code: CustodyCode): Result<T> {
-  return { kind: 'refused', code };
-}
-
-function ok<T>(value: T): Result<T> {
-  return { kind: 'ok', value };
-}
-
 function freezeWire(wire: WireBinding): WireBinding {
   return Object.freeze({ ...wire });
 }
@@ -55,15 +49,6 @@ function freezeDispatchReceipt(receipt: DispatchReceipt): DispatchReceipt {
     wire: freezeWire(receipt.wire),
     native: freezeNative(receipt.native),
   });
-}
-
-function wireExactMatch(left: WireBinding, right: WireBinding): boolean {
-  return (
-    left.wireHash === right.wireHash &&
-    left.wireBytes === right.wireBytes &&
-    left.phase === right.phase &&
-    left.routeHash === right.routeHash
-  );
 }
 
 const DISPATCH_HASH_PATTERN = /^[a-f0-9]{64}$/;

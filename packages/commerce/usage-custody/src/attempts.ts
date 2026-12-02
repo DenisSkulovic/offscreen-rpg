@@ -19,15 +19,20 @@ import {
   type ResolvedCurrentAuthority,
 } from './authority.js';
 import {
+  accountingFromOperation,
+  windowFromRow,
+} from './accounting-rows.js';
+import {
   assertReservationHeadroom,
   metricVectorBigintFromV1,
   reserveChildFromUnallocated,
   reserveWindowFromUnallocated,
-  type EnvelopePartition,
   type MetricVectorBigint,
   type OperationAccountingState,
   type WindowProjectionQuantity,
 } from './accounting.js';
+import { wireFromAttempt } from './dispatch-identity.js';
+import { ok, refused } from './result.js';
 import type {
   AdmissionEvidence,
   CustodyCode,
@@ -90,13 +95,6 @@ class LiveReserveHandle implements ReserveHandle {
   constructor(readonly reservation: ReservedAttempt) {}
 }
 
-function refused<T = never>(code: CustodyCode): Result<T> {
-  return { kind: 'refused', code };
-}
-
-function ok<T>(value: T): Result<T> {
-  return { kind: 'ok', value };
-}
 
 function encodeOpaqueUtf8(value: string): Buffer {
   const buffer = Buffer.from(value, 'utf8');
@@ -217,73 +215,6 @@ function loadVerifiedPlan(
     return refused('invalid-receipt');
   }
   return ok(plan);
-}
-
-function partitionFromOperation(
-  row: typeof inferenceOperation.$inferSelect,
-): EnvelopePartition {
-  return {
-    envelope: {
-      requests: row.envelopeRequests,
-      input_tokens: row.envelopeInputTokens,
-      generated_tokens: row.envelopeGeneratedTokens,
-      microusd: row.envelopeMicrousd,
-      background_jobs: row.envelopeBackgroundJobs,
-    },
-    actual: {
-      requests: row.actualRequests,
-      input_tokens: row.actualInputTokens,
-      generated_tokens: row.actualGeneratedTokens,
-      microusd: row.actualMicrousd,
-      background_jobs: row.actualBackgroundJobs,
-    },
-    unallocated: {
-      requests: row.unallocatedRequests,
-      input_tokens: row.unallocatedInputTokens,
-      generated_tokens: row.unallocatedGeneratedTokens,
-      microusd: row.unallocatedMicrousd,
-      background_jobs: row.unallocatedBackgroundJobs,
-    },
-    pending: {
-      requests: row.pendingRequests,
-      input_tokens: row.pendingInputTokens,
-      generated_tokens: row.pendingGeneratedTokens,
-      microusd: row.pendingMicrousd,
-      background_jobs: row.pendingBackgroundJobs,
-    },
-  };
-}
-
-function accountingFromOperation(
-  row: typeof inferenceOperation.$inferSelect,
-): OperationAccountingState {
-  return {
-    partition: partitionFromOperation(row),
-    dispatchedRounds: row.dispatchedRounds,
-  };
-}
-
-function windowFromRow(
-  row: typeof inferenceOperationWindow.$inferSelect,
-): WindowProjectionQuantity {
-  return {
-    envelopeQuantity: row.envelopeQuantity,
-    actualQuantity: row.actualQuantity,
-    unallocatedQuantity: row.unallocatedQuantity,
-    pendingQuantity: row.pendingQuantity,
-    releasedQuantity: row.releasedQuantity,
-  };
-}
-
-function wireFromAttempt(
-  row: typeof inferenceAttempt.$inferSelect,
-): WireBinding {
-  return {
-    wireHash: row.wireHash,
-    wireBytes: row.wireBytes,
-    phase: row.phase,
-    routeHash: row.routeHash,
-  };
 }
 
 function parsePriorToolCall(
