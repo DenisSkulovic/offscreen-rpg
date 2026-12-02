@@ -43,8 +43,8 @@ const COMPILED = [
     ['inferencePaidLane', 'object'], ['inferenceOperation', 'object'], ['inferenceAttempt', 'object'], ['inferenceOperationWindow', 'object'],
     ['inferenceUsageAllocation', 'object'], ['inferenceGenerationClaim', 'object'], ['inferenceGrantBinding', 'object'],
     ['usageBudgetScopeCurrent', 'object'], ['usageBudgetScopeRevision', 'object']]],
-  ['plugin.js', () => esm('../../../../../packages/ai/inference/dist/plugin.js'), [['createFixtureGuardedPlugin', 'function', 1]]],
-  ['recipe-contract.js', () => esm('../../../../../packages/ai/inference/dist/requests/recipe-contract.js'), [['E1_RECIPE_REGISTRY', 'object']]],
+  ['plugin.js', () => esm('../../../../../packages/ai/models/dist/plugin.js'), [['createFixtureGuardedPlugin', 'function', 1]]],
+  ['recipe-contract.js', () => esm('../../../../../packages/ai/models/dist/requests/recipe-contract.js'), [['E1_RECIPE_REGISTRY', 'object']]],
   ['typed-contracts.js', () => esm('../../../../../packages/ai/agents/dist/missions/typed-contracts.js'), [['E1_RECIPE_REGISTRY', 'object']]],
   ['docker-plan.mjs', () => esm('../../../resources/postgres/docker-plan.mjs'), [['planPostgresDockerResource', 'function', 1]]],
   ['docker.mjs', () => esm('../../../resources/postgres/docker.mjs'), [['createPostgresDockerResource', 'function', 1], ['releasePostgresDockerResource', 'function', 1]]],
@@ -126,7 +126,7 @@ test('factory constructors are inert with throwing adapters', async () => {
   assert.equal(typeof operator.inspectOperation, 'function');
   assert.throws(() => custodyMod.createUsageAdmin(database, trusted('runtime'), boom));
 
-  const plugins = await esm('../../../../../packages/ai/inference/dist/plugin.js');
+  const plugins = await esm('../../../../../packages/ai/models/dist/plugin.js');
   const plugin = plugins.createFixtureGuardedPlugin({
     custody: { resolveInvocation: boom, reserveAttempt: boom, authorizeDispatch: boom, consumePermit: boom, finishAttempt: boom },
     namespaceId: 'ns-id', namespaceName: 'ns-name', fakeFetch: boom,
@@ -141,11 +141,11 @@ test('factory constructors are inert with throwing adapters', async () => {
 });
 
 test('typed fixture Workflow inline instructions equal E1_RECIPE_REGISTRY byte-for-byte', async () => {
-  const src = readFileSync(here('../../../../../packages/ai/inference/test/native/typed-inference.workflow.ts'), 'utf8');
+  const src = readFileSync(here('../../../../../packages/ai/models/test/native/typed-inference.workflow.ts'), 'utf8');
   const inline = {};
   for (const m of src.matchAll(/'([a-z-]+\.v1)':\s*'((?:[^'\\]|\\.)*)'/g)) inline[m[1]] = m[2];
   const modelId = /const MODEL_ID = '([^']*)'/.exec(src)?.[1];
-  const registry = (await esm('../../../../../packages/ai/inference/dist/requests/recipe-contract.js')).E1_RECIPE_REGISTRY;
+  const registry = (await esm('../../../../../packages/ai/models/dist/requests/recipe-contract.js')).E1_RECIPE_REGISTRY;
   const agent = (await esm('../../../../../packages/ai/agents/dist/missions/typed-contracts.js')).E1_RECIPE_REGISTRY;
   assert.deepEqual(Object.keys(inline).sort(), registry.recipes.map((r) => r.id).sort());
   for (const r of registry.recipes) {
@@ -1058,7 +1058,7 @@ test('harness: operation close is distinct from dispose; no duplicate close; the
 
 test('real-route authority: passes verifyTrustedRouteDigests, equals inferenceRouteHash, tamper fails', async () => {
   const route = await fixtureDb.buildE1RouteAuthority(Date.now());
-  const { inferenceRoute, inferenceRouteHash } = await esm('../../../../../packages/ai/inference/dist/routing/route.js');
+  const { inferenceRoute, inferenceRouteHash } = await esm('../../../../../packages/ai/models/dist/routing/route.js');
   const A = cjs('../../../../../packages/commerce/usage/dist/src/authority/authority.js');
   assert.equal(route.routeHash, inferenceRouteHash);
   assert.equal(route.routeId, inferenceRoute.routeId);
@@ -1076,7 +1076,7 @@ test('real-route authority: passes verifyTrustedRouteDigests, equals inferenceRo
 });
 
 test('normalized observation: real normalizer output unmodified; digest covers {observation, attemptId, wireHash, transport}', async () => {
-  const { normalizeCompletion } = await esm('../../../../../packages/ai/inference/dist/providers/openrouter/normalize.js');
+  const { normalizeCompletion } = await esm('../../../../../packages/ai/models/dist/providers/openrouter/normalize.js');
   const { sha256CanonicalJson } = cjs('../../../../../packages/commerce/usage/dist/src/encoding.js');
   for (const [phase, recipe] of [['terminal', 'direct.v1'], ['tool', 'read-then-result.v1'], ['terminal', 'read-then-result.v1']]) {
     const body = fixtureDb.synthesizeCompletionBody({ phase, id: 'gen-fixed', input: 78000, output: 500, charge: 12000 });

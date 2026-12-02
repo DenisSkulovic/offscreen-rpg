@@ -6,6 +6,8 @@ Owns the Node-side model boundary, wire, route, normalization and guard. [Platfo
 
 ## Package composition
 
+**Maintained workspace (HOR-AI-09, 2026-12-03):** `packages/ai/models` (`@offscreen/models`). E1 selection below records the original Inference Foundation package identity at acceptance.
+
 Selected physical layout: activate `packages/ai/inference` as `@offscreen/inference` (Node-only; no Workflow import); internal route, wire, normalize, guarded-model, routing and provider adapter modules. Entitlement resolution lives in `@offscreen/entitlements`; the typed E1 budget rule/metric registry and pure resolved allocation-plan contract live in `@offscreen/usage/budgets` per [entitlements](../../commerce/entitlements/CONTRACT.md). Custody consumes the complete trusted plan, not model-specific quota branches. Select the Node-only commerce custody owner `packages/commerce/usage` (`@offscreen/usage`), preserving existing legacy SQL declaration placement and adding generic tables at the new owner. See [usage custody](../../commerce/usage/CONTRACT.md) for the exclusive paid-lane cutover and migration ownership. Inference depends on this narrow authority port, not Story Engine. Core never imports either Node owner. Worker composition creates the provider and ledger clients. No API or public endpoint for paid transport.
 
 ```mermaid

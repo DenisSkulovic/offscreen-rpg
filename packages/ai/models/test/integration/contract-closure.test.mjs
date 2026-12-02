@@ -105,16 +105,20 @@ test('Workflow-side agent-core entry does not import the Node inference package'
     const text = readFileSync(file, 'utf8');
     assert.doesNotMatch(
       text,
-      /['"]@offscreen\/(inference|usage)(\/[^'"]*)?['"]/,
-      `${file} must not import Node inference/custody packages`,
+      /['"]@offscreen\/(models|inference|usage)(\/[^'"]*)?['"]/,
+      `${file} must not import Node models/inference/custody packages`,
     );
-    assert.doesNotMatch(text, /inference\/dist|packages\/ai\/inference/);
+    assert.doesNotMatch(
+      text,
+      /models\/dist|packages\/ai\/models|inference\/dist|packages\/ai\/inference/,
+    );
   }
   const pkg = JSON.parse(
     readFileSync(resolve(coreDist, '../package.json'), 'utf8'),
   );
   const deps = { ...pkg.dependencies, ...pkg.devDependencies, ...pkg.peerDependencies };
   assert.equal(deps['@offscreen/inference'], undefined);
+  assert.equal(deps['@offscreen/models'], undefined);
 });
 
 test('original MissionV1 synthetic contracts are unchanged by typed contracts', async () => {

@@ -7,9 +7,9 @@ import { createDisposalRegistry, synthesizeCompletionBody } from './fixture-db.m
 import { checkDeadline, deriveCleanupControl } from './deadline-control.mjs';
 
 const WORKFLOW_PATH = fileURLToPath(
-  new URL('../../../../../packages/ai/inference/test/native/typed-inference.workflow.ts', import.meta.url),
+  new URL('../../../../../packages/ai/models/test/native/typed-inference.workflow.ts', import.meta.url),
 );
-const PLUGIN_URL = new URL('../../../../../packages/ai/inference/dist/plugin.js', import.meta.url).href;
+const PLUGIN_URL = new URL('../../../../../packages/ai/models/dist/plugin.js', import.meta.url).href;
 const importFixed = (rel) => import(new URL(rel, import.meta.url).href);
 
 export const NATIVE_QUEUE = 'if-e1-typed-fixture';

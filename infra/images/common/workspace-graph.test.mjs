@@ -115,7 +115,7 @@ test('grouped leaves join the same closure and placeholders do not', () => {
   writeWorkspace(root, 'packages/domain/grouped-build', {
     name: '@offscreen/grouped-build',
   });
-  const placeholder = path.join(root, 'packages/ai/inference');
+  const placeholder = path.join(root, 'packages/ai/models');
   mkdirSync(placeholder, { recursive: true });
   writeFileSync(path.join(placeholder, 'README.md'), '# placeholder\n');
   mkdirSync(path.join(root, 'packages/ai/grouped-runtime/nested/extra'), {
@@ -141,7 +141,7 @@ test('grouped leaves join the same closure and placeholders do not', () => {
     'packages/ai/grouped-runtime',
   );
   assert.equal(
-    workspaceDirectoryForPath(root, 'packages/ai/inference/README.md'),
+    workspaceDirectoryForPath(root, 'packages/ai/models/README.md'),
     null,
   );
   rmSync(root, { recursive: true, force: true });

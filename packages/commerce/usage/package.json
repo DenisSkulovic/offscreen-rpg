@@ -20,7 +20,7 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "test": "pnpm run build && node --test 'dist/test/unit/**/*.test.js'",
-    "test:integration": "pnpm run build && pnpm exec turbo run build --filter=@offscreen/inference... && node --test dist/test/integration/*.test.js"
+    "test:integration": "pnpm run build && pnpm exec turbo run build --filter=@offscreen/models... && node --test dist/test/integration/*.test.js"
   },
   "dependencies": {
     "@offscreen/db": "workspace:*",

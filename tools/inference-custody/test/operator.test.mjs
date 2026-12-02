@@ -13,7 +13,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { createStoredClaimLookup } from '@offscreen/inference/operator-lookup';
+import { createStoredClaimLookup } from '@offscreen/models/operator-lookup';
 
 const TOOL_ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const { main } = await import(path.join(TOOL_ROOT, 'dist/src/cli.js'));

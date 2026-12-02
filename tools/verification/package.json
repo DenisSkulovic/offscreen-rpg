@@ -7,7 +7,7 @@
     "@offscreen/agents": "workspace:*",
     "@offscreen/cache": "workspace:*",
     "@offscreen/db": "workspace:*",
-    "@offscreen/inference": "workspace:*",
+    "@offscreen/models": "workspace:*",
     "@offscreen/temporal-runtime": "workspace:*",
     "@offscreen/usage": "workspace:*",
     "@temporalio/client": "1.24.0",

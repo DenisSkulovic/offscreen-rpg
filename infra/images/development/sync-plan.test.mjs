@@ -163,8 +163,8 @@ test('grouped leaf source, manifest and tsconfig rebuild only dependents', () =>
   write('apps/worker', { name: '@offscreen/worker' });
   write('packages/ai/grouped-runtime', { name: '@offscreen/grouped-runtime' });
   write('packages/domain/grouped-build', { name: '@offscreen/grouped-build' });
-  mkdirSync(join(root, 'packages/ai/inference'), { recursive: true });
-  writeFileSync(join(root, 'packages/ai/inference/README.md'), '# placeholder\n');
+  mkdirSync(join(root, 'packages/ai/models'), { recursive: true });
+  writeFileSync(join(root, 'packages/ai/models/README.md'), '# placeholder\n');
   write('packages/foundation/unused', { name: '@offscreen/unused' });
 
   const source = resolveDevSync(
@@ -193,12 +193,12 @@ test('grouped leaf source, manifest and tsconfig rebuild only dependents', () =>
   assert.equal(tsconfig.mode, 'rebuild');
   assert.deepEqual(tsconfig.images, ['web']);
 
-  const placeholder = resolveDevSync('packages/ai/inference/README.md', root);
+  const placeholder = resolveDevSync('packages/ai/models/README.md', root);
   assert.equal(placeholder.mode, 'none');
   assert.deepEqual(placeholder.workloads, []);
 
   const nested = resolveDevSync(
-    'packages/ai/inference/src/index.ts',
+    'packages/ai/models/src/index.ts',
     root,
   );
   assert.equal(nested.mode, 'none');

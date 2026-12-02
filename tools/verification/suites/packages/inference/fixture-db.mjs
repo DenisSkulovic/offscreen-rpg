@@ -923,7 +923,7 @@ const E1_ATTEMPT_ENVELOPE = Object.freeze({ requests: '1', input_tokens: '128000
 const E1_TWO_ROUND_ENVELOPE = Object.freeze({ requests: '2', input_tokens: '256000', generated_tokens: '2048', microusd: '39630', background_jobs: '0' });
 const SYNTHETIC_ISSUER = 'fixture-issuer-b';
 const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
-const inferenceDist = (rel) => import(new URL(`../../../../../packages/ai/inference/dist/${rel}`, import.meta.url).href);
+const inferenceDist = (rel) => import(new URL(`../../../../../packages/ai/models/dist/${rel}`, import.meta.url).href);
 const LIMITS = {
   maxInputTokensPerRequest: 128_000, maxSerializedBytesPerRequest: 50_000, maxGeneratedTokensPerRequest: 1_024,
   maxReasoningTokensPerRequest: 2_000, maxInputTokensPerOperation: 256_000, maxGeneratedTokensPerOperation: 2_048,

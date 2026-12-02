@@ -67,6 +67,6 @@ Both modules stay necessary after source retirement: runtime and projection path
 
 Offline qualification: `pnpm --filter @offscreen/usage test` (build, then compiled `'dist/test/unit/**/*.test.js'`).
 
-Cross-package integration (requires `@offscreen/inference` dist): `pnpm --filter @offscreen/usage test:integration` → `dist/test/integration/*.test.js`.
+Cross-package integration (requires `@offscreen/models` dist): `pnpm --filter @offscreen/usage test:integration` → `dist/test/integration/*.test.js`.
 
 `tools/verification` custody suites are **NOT RUN** by the package `test` script.

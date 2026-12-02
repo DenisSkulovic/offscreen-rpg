@@ -100,7 +100,7 @@ test('workspace manifest edits require rebuilding every image', () => {
     false,
   );
   assert.equal(
-    requiresFullImageRebuild(['packages/ai/inference/README.md']),
+    requiresFullImageRebuild(['packages/ai/models/README.md']),
     false,
   );
   assert.equal(
