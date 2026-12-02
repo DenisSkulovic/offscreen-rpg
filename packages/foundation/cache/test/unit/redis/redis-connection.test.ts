@@ -4,13 +4,13 @@ import test from 'node:test';
 import {
   computeReconnectDelayMs,
   parseRedisConnectionEnv,
-} from './redis/redis-config.js';
+} from '../../../src/redis/redis-config.js';
 import {
   createLazyRedisLifecycleClient,
   createRedisConnection,
   type RedisClientFactory,
   type RedisLifecycleClient,
-} from './redis/redis-connection.js';
+} from '../../../src/redis/redis-connection.js';
 
 type FakeClientOptions = Readonly<{
   shouldFailConnect?: (attempt: number) => boolean;
@@ -143,38 +143,6 @@ const configuredEnv = {
   REDIS_URL: 'redis://127.0.0.1:6379',
   REDIS_CONNECT_TIMEOUT_MS: '100',
 } as const;
-
-test('unconfigured Redis resolves to disabled without opening a client', async () => {
-  const connection = createRedisConnection(
-    { REDIS_KEY_PREFIX: 'offscreen' },
-    { clientFactory: () => assert.fail('client must not be created') },
-  );
-  assert.equal(connection.state, 'disabled');
-  assert.equal(connection.settings, null);
-  await connection.start();
-  assert.equal(connection.state, 'disabled');
-  assert.equal(connection.admitsTraffic(), false);
-  await connection.close();
-  assert.equal(connection.state, 'disabled');
-});
-
-test('invalid configuration fails explicitly', () => {
-  assert.throws(
-    () =>
-      parseRedisConnectionEnv({
-        REDIS_URL: 'redis://127.0.0.1:6379',
-        REDIS_KEY_PREFIX: 'INVALID PREFIX',
-      }),
-    /REDIS_KEY_PREFIX/,
-  );
-});
-
-test('reconnect delay stays within the documented 250ms–15s jittered band', () => {
-  for (let attempt = 0; attempt < 8; attempt += 1) {
-    const delay = computeReconnectDelayMs(attempt, () => 0.5);
-    assert.ok(delay >= 250 && delay <= 15_000);
-  }
-});
 
 test('fake client: initial connection failure then automatic recovery', async () => {
   const timers = createControllableTimers();

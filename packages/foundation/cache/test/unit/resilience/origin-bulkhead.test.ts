@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createOriginBulkhead } from './resilience/bulkhead.js';
-import { CacheOverloadError } from './resilience/single-flight.js';
+import { createOriginBulkhead } from '../../../src/resilience/bulkhead.js';
+import { CacheOverloadError } from '../../../src/resilience/single-flight.js';
 
 test('bulkhead overload, fifo admission, and queue timeout', async () => {
   const bulkhead = createOriginBulkhead({

@@ -3,14 +3,15 @@ import test from 'node:test';
 
 import {
   createRedisStore,
+  REDIS_ENTRY_MAX_BYTES,
   type RedisStoreCommands,
-} from './redis/redis-store.js';
-import { createRedisCircuitBreaker } from './redis/redis-circuit-breaker.js';
+} from '../../../src/redis/redis-store.js';
+import { createRedisCircuitBreaker } from '../../../src/redis/redis-circuit-breaker.js';
 import {
   createRedisConnection,
   type RedisClientFactory,
   type RedisLifecycleClient,
-} from './redis/redis-connection.js';
+} from '../../../src/redis/redis-connection.js';
 
 type StoreHarness = Readonly<{
   store: ReturnType<typeof createRedisStore>;
@@ -372,4 +373,113 @@ test('shutdown stops admitting new work while in-flight settles', async () => {
   release?.();
   await inFlight;
   assert.equal(readOutstanding(harness.store), 0);
+});
+
+function createRedisHarness(clockStart = 1_000) {
+  const nowMs = { value: clockStart };
+  let wire: string | null = null;
+  const commands: RedisStoreCommands = {
+    async get() {
+      return wire;
+    },
+    async set(_key, value) {
+      wire = value;
+    },
+  };
+  const connection = createRedisConnection(
+    { REDIS_URL: 'redis://127.0.0.1:6379' },
+    {
+      clientFactory: (() =>
+        createLifecycleClient()) satisfies RedisClientFactory,
+    },
+  );
+  const store = createRedisStore({
+    connection,
+    clock: () => nowMs.value,
+    commands,
+    breaker: createRedisCircuitBreaker({ now: () => nowMs.value }),
+  });
+  return { store, connection, nowMs };
+}
+
+test('redis-store: canonical empty bytes round-trip', async () => {
+  const { store, connection } = createRedisHarness(3_000);
+  await connection.start();
+
+  const write = await store.set('empty', {
+    bytes: new Uint8Array(0),
+    observedAtMs: 2_000,
+    expiresAtMs: 8_000,
+  });
+  assert.equal(write.kind, 'stored');
+
+  const lookup = await store.get('empty');
+  assert.equal(lookup.kind, 'hit');
+  if (lookup.kind === 'hit') {
+    assert.equal(lookup.entry.bytes.byteLength, 0);
+  }
+});
+
+test('redis-store: non-canonical base64 bypasses invalid before decode allocation', async () => {
+  const nowMs = 5_000;
+  const raw = JSON.stringify({
+    v: 1,
+    p: `SGVsbG8${'A'.repeat(8)}`,
+    o: nowMs,
+    e: nowMs + 60_000,
+  });
+  const connection = createRedisConnection(
+    { REDIS_URL: 'redis://127.0.0.1:6379' },
+    { clientFactory: () => createLifecycleClient() },
+  );
+  await connection.start();
+  const store = createRedisStore({
+    connection,
+    clock: () => nowMs,
+    commands: {
+      async get() {
+        return raw;
+      },
+      async set() {},
+    },
+    breaker: createRedisCircuitBreaker({ now: () => nowMs }),
+  });
+
+  const lookup = await store.get('malformed-b64');
+  assert.equal(lookup.kind, 'bypass');
+  assert.equal(lookup.reason, 'invalid');
+});
+
+test('redis-store: oversize encoded payload bypasses invalid within envelope bound', async () => {
+  const nowMs = 8_000;
+  const maxEncoded = Math.ceil(REDIS_ENTRY_MAX_BYTES / 3) * 4;
+  const tooLongPayload = 'A'.repeat(maxEncoded + 4);
+  const raw = JSON.stringify({
+    v: 1,
+    p: tooLongPayload,
+    o: nowMs,
+    e: nowMs + 120_000,
+  });
+  assert.ok(raw.length <= maxEncoded + 256);
+
+  const connection = createRedisConnection(
+    { REDIS_URL: 'redis://127.0.0.1:6379' },
+    { clientFactory: () => createLifecycleClient() },
+  );
+  await connection.start();
+  const store = createRedisStore({
+    connection,
+    clock: () => nowMs,
+    commands: {
+      async get() {
+        return raw;
+      },
+      async set() {},
+    },
+    breaker: createRedisCircuitBreaker({ now: () => nowMs }),
+  });
+
+  const lookup = await store.get('oversize-encoded');
+  assert.equal(lookup.kind, 'bypass');
+  assert.equal(lookup.reason, 'invalid');
 });

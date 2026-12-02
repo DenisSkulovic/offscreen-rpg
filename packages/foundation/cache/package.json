@@ -31,8 +31,8 @@
   },
   "scripts": {
     "build": "tsc",
-    "typecheck": "tsc --noEmit",
-    "test": "tsc && node --test dist/*.test.js"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
+    "test": "tsc && rm -rf build/cache-tests && tsc -p tsconfig.test.json && node --test build/cache-tests/test/unit/**/*.test.js"
   },
   "dependencies": {
     "redis": "5.8.2",

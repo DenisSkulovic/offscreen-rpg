@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "build/cache-tests",
+    "declaration": false,
+    "baseUrl": ".",
+    "paths": {
+      "@offscreen/cache/strategies": ["./src/strategies/index.ts"]
+    }
+  },
+  "include": ["src/**/*.ts", "test/unit/**/*.ts"]
+}

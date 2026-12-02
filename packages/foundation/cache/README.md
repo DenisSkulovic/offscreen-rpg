@@ -9,7 +9,7 @@
 | `.` | `@offscreen/cache` | Redis connection adapter: `createCacheAdapter`, `buildCacheAdapterFromConnection`, adapter types |
 | `./core` | `@offscreen/cache/core` | Typed `CacheStore`, policy, keys, telemetry, `createDisabledStore`, `createFakeStore` |
 | `./codecs` | `@offscreen/cache/codecs` | JSON and bytes codecs |
-| `./redis` | `@offscreen/cache/redis` | `createRedisStore` (v1 byte envelope), connection and circuit breaker |
+| `./redis` | `@offscreen/cache/redis` | `createRedisStore` (v1 byte envelope) |
 | `./strategies` | `@offscreen/cache/strategies` | `bindCache`, `createSingleFlight`, `CacheOverloadError`, `SingleFlight` |
 | `./memory` | `@offscreen/cache/memory` | Weighted in-process store and tier composition (`createTieredStore`) |
 
@@ -31,7 +31,23 @@ Package `exports` keys and emitted `dist/` paths match these six subpaths. VER07
 | Memory store | [`src/memory/memory-store.ts`](src/memory/memory-store.ts) |
 | Tiered store | [`src/memory/tiered-store.ts`](src/memory/tiered-store.ts); reexported via [`src/memory/`](src/memory/) |
 
-Behavioral package tests live under `src/*.test.ts` with behavior-based names (for example `cache-adapter.test.ts`, `single-flight.test.ts`, `bounded-cache.test.ts`). The test script builds then runs `node --test dist/*.test.js`.
+## Source and tests
+
+Production TypeScript lives under `src/` and compiles to `dist/` via `tsc` (`rootDir: src`). Unit tests live under `test/unit/` by responsibility and compile separately to `build/cache-tests/` via `tsconfig.test.json` so production builds never emit test sources.
+
+| Responsibility | Test files |
+| --- | --- |
+| Core keys, policy, store fakes | `test/unit/core/cache-key.test.ts`, `cache-policy.test.ts`, `stores.test.ts` |
+| Codecs | `test/unit/codecs/codecs.test.ts` |
+| Memory / tiering | `test/unit/memory/weighted-lru.test.ts`, `memory-store.test.ts`, `tiered-store.test.ts` |
+| Cache-aside and telemetry | `test/unit/strategies/cache-aside.test.ts`, `cache-telemetry.test.ts` |
+| Resilience | `test/unit/resilience/single-flight.test.ts`, `origin-bulkhead.test.ts` |
+| Redis adapter and transport | `test/unit/redis/cache-adapter.test.ts`, `redis-config.test.ts`, `redis-connection.test.ts`, `redis-store.test.ts`, `command-admission.test.ts` |
+| Public export boundaries | `test/unit/public/exports.test.ts` |
+
+Seventeen TypeScript test files currently declare **106** scenarios. Dissolved miscellaneous suites: `bounded-cache.test.ts`, `cache-boundary-regressions.test.ts`, `cache-aside-public.test.ts` (cases redistributed above).
+
+`pnpm --filter @offscreen/cache test` runs: production `tsc`, clears `build/cache-tests/`, compiles tests with `tsconfig.test.json`, then `node --test build/cache-tests/test/unit/**/*.test.js`. `typecheck` runs production and test TypeScript (`tsc --noEmit` and `tsc --noEmit -p tsconfig.test.json`).
 
 ## Semantics (no new guarantees)
 

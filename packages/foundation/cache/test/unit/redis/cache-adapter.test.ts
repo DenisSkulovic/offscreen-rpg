@@ -1,18 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { CacheEntry } from './core/cache-store.js';
+import type { CacheEntry } from '../../../src/core/cache-store.js';
 import {
   buildCacheAdapterFromConnection,
   createCacheAdapter,
   type CacheAdapterRedisCommands,
-} from './index.js';
+} from '../../../src/index.js';
 import {
   createLazyRedisLifecycleClient,
   createRedisConnection,
   type RedisClientFactory,
   type RedisLifecycleClient,
-} from './redis/redis-connection.js';
+} from '../../../src/redis/redis-connection.js';
+import type { RedisConnection } from '../../../src/redis/redis-connection.js';
+import type { RedisConnectionSettings } from '../../../src/redis/redis-config.js';
+
 type FakeClientOptions = Readonly<{
   shouldFailConnect?: (attempt: number) => boolean;
 }>;
@@ -361,3 +364,58 @@ function sampleEntry(): CacheEntry {
     expiresAtMs: nowMs + 30_000,
   };
 }
+
+function readyConnection(operationTimeoutMs: number): RedisConnection {
+  const settings: RedisConnectionSettings = {
+    url: 'redis://127.0.0.1:6379',
+    keyPrefix: 'offscreen',
+    connectTimeoutMs: 500,
+    operationTimeoutMs,
+  };
+  return {
+    state: 'ready',
+    settings,
+    async start() {},
+    async close() {},
+    admitsTraffic: () => true,
+    getClient: () => null,
+  };
+}
+
+test('production Redis transport keeps the outstanding slot until the SDK command settles', async () => {
+  let releaseSdk: (value: string | null) => void = () => {};
+  const sdkCall = new Promise<string | null>((resolve) => {
+    releaseSdk = resolve;
+  });
+  let sdkSettled = false;
+  sdkCall.then(() => {
+    sdkSettled = true;
+  });
+
+  const commands: CacheAdapterRedisCommands = {
+    get: () => sdkCall,
+    set: async () => 'OK',
+  };
+  const adapter = buildCacheAdapterFromConnection({
+    connection: readyConnection(20),
+    getCommands: () => commands,
+    startupReady: true,
+  });
+  const store = adapter.store as typeof adapter.store & {
+    __outstanding?: () => number;
+  };
+
+  const lookup = await store.get('canonical-key');
+  assert.equal(lookup.kind, 'bypass');
+  if (lookup.kind === 'bypass') {
+    assert.equal(lookup.reason, 'timeout');
+  }
+  assert.equal(sdkSettled, false);
+  assert.equal(store.__outstanding?.(), 1);
+
+  releaseSdk(null);
+  await sdkCall;
+  await Promise.resolve();
+  assert.equal(sdkSettled, true);
+  assert.equal(store.__outstanding?.(), 0);
+});

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createFakeStore } from './core/test-stores.js';
-import { createMemoryStore, createTieredStore } from './memory/index.js';
-import type { CacheEntry, CacheStore } from './core/cache-store.js';
+import { createFakeStore } from '../../../src/core/test-stores.js';
+import { createMemoryStore, createTieredStore } from '../../../src/memory/index.js';
+import type { CacheEntry, CacheStore } from '../../../src/core/cache-store.js';
 
 function liveEntry(
   payload: string,
@@ -125,4 +125,29 @@ test('createTieredStore: expired L2 entry is not promoted or returned as hit', a
 
   const l1Miss = await l1.get('stale');
   assert.equal(l1Miss.kind, 'miss');
+});
+
+test('tiered-store: L1 bypass still returns stored when L2 writes', async () => {
+  const clock = () => 2_000;
+  const l1: CacheStore = {
+    async get() {
+      return { kind: 'miss' };
+    },
+    async set() {
+      return { kind: 'bypass', reason: 'oversize' };
+    },
+  };
+  const l2 = createFakeStore(clock);
+  const tiered = createTieredStore({ l1, l2, clock });
+
+  const entry = {
+    bytes: new TextEncoder().encode('remote-only'),
+    observedAtMs: 1_000,
+    expiresAtMs: 9_000,
+  };
+  const write = await tiered.set('tier-key', entry);
+  assert.equal(write.kind, 'stored');
+
+  const l2Hit = await l2.get('tier-key');
+  assert.equal(l2Hit.kind, 'hit');
 });

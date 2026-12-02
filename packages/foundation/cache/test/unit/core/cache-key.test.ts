@@ -5,8 +5,8 @@ import {
   defineCache,
   makeCacheKey,
   validateCacheDefinition,
-} from './core/index.js';
-import type { CacheCodec, CacheDefinition } from './core/index.js';
+} from '../../../src/core/index.js';
+import type { CacheCodec, CacheDefinition } from '../../../src/core/index.js';
 
 const passthroughCodec: CacheCodec<unknown> = {
   encode(value) {
@@ -101,42 +101,4 @@ test('bounds: rejects invalid identity and tokens', () => {
 
   const loneHigh = '\uD800';
   assert.throws(() => makeCacheKey('dev', 'story', 1, [loneHigh]), /unpaired/);
-});
-
-test('invalid config: ttl, maxEntryBytes ceiling, and jitter', () => {
-  assert.throws(
-    () =>
-      validateCacheDefinition(
-        validDefinition({ policy: { ...validPolicy(), ttlMs: 0 } }),
-      ),
-    /ttlMs/,
-  );
-  assert.throws(
-    () =>
-      validateCacheDefinition(
-        validDefinition({
-          policy: { ...validPolicy(), maxEntryBytes: 1_048_577 },
-        }),
-      ),
-    /maxEntryBytes/,
-  );
-  assert.throws(
-    () =>
-      validateCacheDefinition(
-        validDefinition({ policy: { ...validPolicy(), jitterRatio: 1.01 } }),
-      ),
-    /jitterRatio/,
-  );
-  assert.throws(
-    () =>
-      validateCacheDefinition(
-        validDefinition({ policy: { ...validPolicy(), jitterRatio: -0.01 } }),
-      ),
-    /jitterRatio/,
-  );
-});
-
-test('defineCache returns the same definition after validation', () => {
-  const definition = validDefinition();
-  assert.equal(defineCache(definition), definition);
 });

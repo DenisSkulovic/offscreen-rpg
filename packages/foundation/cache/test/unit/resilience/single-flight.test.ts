@@ -4,7 +4,7 @@ import test from 'node:test';
 import {
   CacheOverloadError,
   createSingleFlight,
-} from './resilience/single-flight.js';
+} from '../../../src/resilience/single-flight.js';
 
 test('100 same-key callers coalesce to one loader', async () => {
   const flight = createSingleFlight<number>({
@@ -291,4 +291,136 @@ test('cancelled coalesced waiter frees a waiter slot', async () => {
   const w3 = flight.run('slot', async () => 1);
   release();
   await Promise.all([leader, w2, w3]);
+});
+
+test('single-flight: 10k distinct settled keys without capacity leak', async () => {
+  const flight = createSingleFlight<number>({
+    maxActiveKeys: 32,
+    maxWaitersPerKey: 4,
+  });
+  for (let index = 0; index < 10_000; index += 1) {
+    const result = await flight.run(`seq-${index}`, async () => index);
+    assert.equal(result.value, index);
+    assert.equal(result.coalesced, false);
+  }
+
+  const admitted = await flight.run('after-10k', async () => 10_001);
+  assert.equal(admitted.value, 10_001);
+});
+
+test('single-flight: pre-aborted leader never starts the loader', async () => {
+  const flight = createSingleFlight<string>({
+    maxActiveKeys: 4,
+    maxWaitersPerKey: 8,
+  });
+  let loads = 0;
+  const controller = new AbortController();
+  controller.abort();
+
+  await assert.rejects(
+    flight.run(
+      'pre-aborted',
+      async () => {
+        loads += 1;
+        return 'never';
+      },
+      controller.signal,
+    ),
+    (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.equal(error.name, 'AbortError');
+      return true;
+    },
+  );
+  assert.equal(loads, 0);
+
+  const admitted = await flight.run('pre-aborted', async () => {
+    loads += 1;
+    return 'after';
+  });
+  assert.equal(admitted.value, 'after');
+  assert.equal(loads, 1);
+});
+
+test('single-flight: cancelled waiter churn does not retain detached slots', async () => {
+  const flight = createSingleFlight<number>({
+    maxActiveKeys: 4,
+    maxWaitersPerKey: 2,
+  });
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let loads = 0;
+
+  const leader = flight.run('churn', async () => {
+    loads += 1;
+    await gate;
+    return 9;
+  });
+  await Promise.resolve();
+
+  try {
+    for (let cycle = 0; cycle < 100; cycle += 1) {
+      const controller = new AbortController();
+      const pending = flight.run('churn', async () => 9, controller.signal);
+      await Promise.resolve();
+      controller.abort();
+      await assert.rejects(pending, (error: unknown) => {
+        assert.ok(error instanceof Error);
+        assert.equal(error.name, 'AbortError');
+        return true;
+      });
+    }
+
+    const waiter = flight.run('churn', async () => 9);
+    release();
+    const [leaderResult, waiterResult] = await Promise.all([leader, waiter]);
+    assert.equal(leaderResult.value, 9);
+    assert.equal(waiterResult.value, 9);
+    assert.equal(leaderResult.coalesced, false);
+    assert.equal(waiterResult.coalesced, true);
+    assert.equal(loads, 1);
+  } finally {
+    release();
+    await leader.catch(() => undefined);
+  }
+});
+
+test('single-flight: repeated invalidate respects total active generation cap', async () => {
+  const flight = createSingleFlight<string>({
+    maxActiveKeys: 2,
+    maxWaitersPerKey: 8,
+  });
+  const releases: Array<(value: string) => void> = [];
+
+  function hungKey(
+    tag: string,
+  ): Promise<{ value: string; coalesced: boolean }> {
+    return flight.run(
+      tag,
+      () =>
+        new Promise<string>((resolve) => {
+          releases.push(resolve);
+        }),
+    );
+  }
+
+  const hungA = hungKey('a');
+  const hungB = hungKey('b');
+  await Promise.resolve();
+
+  flight.invalidate('a');
+  assert.throws(() => {
+    void flight.run('a', async () => 'replaced');
+  }, CacheOverloadError);
+
+  releases.shift()?.('done-a');
+  await hungA;
+
+  const admitted = await flight.run('a', async () => 'fresh');
+  assert.equal(admitted.value, 'fresh');
+
+  releases.shift()?.('done-b');
+  await hungB;
 });

@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { jsonCodec } from './codecs/json-codec.js';
+import { jsonCodec } from '../../../src/codecs/json-codec.js';
 import {
   defineCache,
   makeCacheKey,
   type CacheDefinition,
   type CacheEntry,
   type CacheStore,
-} from './core/index.js';
-import { createFakeStore } from './core/test-stores.js';
-import { bindCache } from './strategies/index.js';
+} from '../../../src/core/index.js';
+import { createFakeStore } from '../../../src/core/test-stores.js';
+import { bindCache } from '../../../src/strategies/index.js';
 
 type Payload = string | null;
 
@@ -343,4 +343,127 @@ test('downward jitter shortens expiry when random approaches one', async () => {
   const expectedShort = now + Math.max(1, Math.floor(ttlMs * (1 - 0.15)));
   assert.equal(shortEntry.expiresAtMs, expectedShort);
   assert.ok(shortEntry.expiresAtMs < now + ttlMs);
+});
+
+test('readCache: oversize cached hit bypasses decode and reloads origin', async () => {
+  const now = 12_000;
+  const inner = createFakeStore(() => now);
+  const key = makeCacheKey(env, 'story', 1, ['big']);
+  const oversized = new Uint8Array(512);
+  oversized.fill(0x7a);
+  await inner.set(key, {
+    bytes: oversized,
+    observedAtMs: now,
+    expiresAtMs: now + 60_000,
+  });
+
+  let decodeCalls = 0;
+  const baseCodec = jsonCodec((v: unknown) => v as string);
+  const countingCodec = {
+    encode(value: string) {
+      return baseCodec.encode(value);
+    },
+    decode(bytes: Uint8Array) {
+      decodeCalls += 1;
+      return baseCodec.decode(bytes);
+    },
+  };
+
+  const definition = defineCache({
+    namespace: 'story',
+    version: 1,
+    consistency: 'versioned',
+    codec: countingCodec,
+    policy: {
+      ttlMs: 60_000,
+      maxEntryBytes: 64,
+      jitterRatio: 0,
+      maxActiveKeys: 8,
+      maxWaitersPerKey: 8,
+      originConcurrency: 2,
+      originQueueLimit: 8,
+      originQueueTimeoutMs: 1_000,
+    },
+  });
+  const bound = bindCache(definition, {
+    store: inner,
+    environment: env,
+    clock: () => now,
+  });
+  let loads = 0;
+
+  const value = await bound.getOrLoad(['big'], async () => {
+    loads += 1;
+    return { value: 'fresh', identity: ['big'], observedAtMs: now };
+  });
+
+  assert.equal(value, 'fresh');
+  assert.equal(loads, 1);
+  assert.equal(decodeCalls, 0);
+});
+
+test('encode and publication-key failures still return the origin value', async () => {
+  const now = 1_000;
+  const store = createFakeStore(() => now);
+  const policy = {
+    ttlMs: 60_000,
+    maxEntryBytes: 4096,
+    jitterRatio: 0,
+    maxActiveKeys: 8,
+    maxWaitersPerKey: 4,
+    originConcurrency: 2,
+    originQueueLimit: 4,
+    originQueueTimeoutMs: 1_000,
+  } as const;
+
+  const encodeBound = bindCache(
+    defineCache({
+      namespace: 'story',
+      version: 1,
+      consistency: 'versioned',
+      codec: {
+        encode() {
+          throw new Error('encode failed');
+        },
+        decode(bytes: Uint8Array) {
+          return jsonCodec((value: unknown) => value).decode(bytes);
+        },
+      },
+      policy,
+    }),
+    {
+      store,
+      environment: env,
+      clock: () => now,
+      random: () => 0,
+    },
+  );
+  const encoded = await encodeBound.getOrLoad(['chapter'], async () => ({
+    value: 'authoritative',
+    identity: ['chapter'],
+    observedAtMs: now,
+  }));
+  assert.equal(encoded, 'authoritative');
+
+  const keyBound = bindCache(
+    defineCache({
+      namespace: 'story',
+      version: 1,
+      consistency: 'versioned',
+      codec: jsonCodec((value: unknown) => value as string),
+      policy,
+    }),
+    {
+      store,
+      environment: env,
+      clock: () => now,
+      random: () => 0,
+    },
+  );
+  const keyed = await keyBound.getOrLoad(['chapter'], async () => ({
+    value: 'authoritative',
+    identity: ['bad\uD800'],
+    observedAtMs: now,
+  }));
+  assert.equal(keyed, 'authoritative');
 });

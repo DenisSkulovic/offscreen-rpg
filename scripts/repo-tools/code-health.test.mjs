@@ -110,7 +110,8 @@ test('tracked test inventory is separate from production sizing', () => {
 test('new packet-style test basenames are advisory naming debt', () => {
   const legacy = 'packages/foundation/cache/src/cache03-strategies.test.ts';
   const fresh = 'packages/foundation/cache/src/cq06-new-behavior.test.ts';
-  const good = 'packages/foundation/cache/src/redis-connection.test.ts';
+  const good =
+    'packages/foundation/cache/test/unit/redis/redis-connection.test.ts';
   const paths = [legacy, fresh, good];
   const { readText } = memoryReader(
     Object.fromEntries(

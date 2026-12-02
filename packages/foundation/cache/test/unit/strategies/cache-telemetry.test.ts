@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { jsonCodec } from './codecs/json-codec.js';
+import { jsonCodec } from '../../../src/codecs/json-codec.js';
 import {
   defineCache,
   makeCacheKey,
@@ -9,10 +9,10 @@ import {
   type CacheEntry,
   type CacheStore,
   type CacheTelemetry,
-} from './core/index.js';
-import { createFakeStore } from './core/test-stores.js';
-import { CacheOverloadError } from './resilience/single-flight.js';
-import { bindCache } from './strategies/index.js';
+} from '../../../src/core/index.js';
+import { createFakeStore } from '../../../src/core/test-stores.js';
+import { CacheOverloadError } from '../../../src/resilience/single-flight.js';
+import { bindCache } from '../../../src/strategies/index.js';
 
 type Payload = string;
 
