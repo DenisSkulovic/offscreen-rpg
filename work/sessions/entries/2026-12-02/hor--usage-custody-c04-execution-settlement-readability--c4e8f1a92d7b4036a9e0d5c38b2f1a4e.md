@@ -57,4 +57,4 @@ Cross-package `tools/verification` custody suites: **NOT RUN** (out of package s
 
 ## Publication
 
-Published SHA: *(filled at commit)* on `origin/main`.
+Published SHA: `cb592fe2f1044026f880a5e9970e183cb4704c1e` on `origin/main` (matches remote HEAD).
