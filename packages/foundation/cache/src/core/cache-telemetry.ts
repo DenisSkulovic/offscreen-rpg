@@ -10,6 +10,10 @@ export type CacheTelemetry = (
   }>,
 ) => void;
 
+/**
+ * Invokes a diagnostic sink. Failures are swallowed so observability hooks
+ * cannot change cache hits, misses, bypasses or origin outcomes.
+ */
 export function emitCacheTelemetry(
   sink: CacheTelemetry,
   event: Parameters<CacheTelemetry>[0],

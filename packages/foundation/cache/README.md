@@ -1,63 +1,105 @@
-# Cache: optional Redis projection adapter
+# `@offscreen/cache` — foundation read-cache
 
-`@offscreen/cache` is a **foundation** workspace for optional read-cache acceleration. It is a performance dependency, not a new authority for story state, choices, billing or time. [Persistence and caching](../../../docs/technical/platform/persistence-and-caching.md#redis-boundary) owns the intended behavior. One typed `CacheStore` contract spans in-process memory, optional Redis, cache-aside strategies, codecs and resilience helpers. Deployable composition roots own runtime configuration, lifetime, diagnostics and shutdown.
+Optional read acceleration for deployable apps. This package does **not** own authoritative game or SQL state, invalidation policy, or domain schemas. It provides typed storage, codecs, resilience helpers, and an optional Redis adapter. [Persistence and caching](../../../docs/technical/platform/persistence-and-caching.md#redis-boundary) owns product behavior.
 
-## Public import paths
+## Public entry points (six)
 
-| Export | Import | Purpose |
+| Export | Import | Role |
 | --- | --- | --- |
-| `.` | `@offscreen/cache` | Redis connection adapter: `createCacheAdapter`, `buildCacheAdapterFromConnection`, adapter types |
-| `./core` | `@offscreen/cache/core` | Typed `CacheStore`, policy, keys, telemetry, `createDisabledStore`, `createFakeStore` |
+| `.` | `@offscreen/cache` | `createCacheAdapter`, `buildCacheAdapterFromConnection`, adapter types |
+| `./core` | `@offscreen/cache/core` | `CacheStore`, keys, policy, telemetry, `createDisabledStore`, `createFakeStore` |
 | `./codecs` | `@offscreen/cache/codecs` | JSON and bytes codecs |
-| `./redis` | `@offscreen/cache/redis` | `createRedisStore` (v1 byte envelope) |
-| `./strategies` | `@offscreen/cache/strategies` | `bindCache`, `createSingleFlight`, `CacheOverloadError`, `SingleFlight` |
-| `./memory` | `@offscreen/cache/memory` | Weighted in-process store and tier composition (`createTieredStore`) |
+| `./memory` | `@offscreen/cache/memory` | In-process store, weighted LRU, `createTieredStore` |
+| `./redis` | `@offscreen/cache/redis` | `createRedisStore` and Redis transport helpers |
+| `./strategies` | `@offscreen/cache/strategies` | `bindCache`, `createSingleFlight`, origin bulkhead |
 
-Package `exports` keys and emitted `dist/` paths match these six subpaths. VER07/VER08 and other consumers keep these public import contracts.
+## Source layout
 
-## Implementation owners (navigation)
+```
+src/
+  core/          Contract, keys, policy, telemetry, disabled/fake stores
+  codecs/        JSON and bytes codecs
+  memory/        Weighted LRU, memory store, tiered composition
+  resilience/    Single-flight coalescing, origin bulkhead
+  strategies/    Cache-aside bindCache
+  redis/         Adapter composition, connection, store, envelope, executor
+  index.ts       Reexports root adapter from redis/cache-adapter.ts
+```
 
-| Concern | Owner modules |
-| --- | --- |
-| Root adapter barrel | [`src/index.ts`](src/index.ts) reexports from [`src/cache-adapter.ts`](src/cache-adapter.ts) |
-| Redis connection adapter | [`src/cache-adapter.ts`](src/cache-adapter.ts), [`src/redis/adapter-commands.ts`](src/redis/adapter-commands.ts), [`src/redis/redis-connection.ts`](src/redis/redis-connection.ts) |
-| Redis byte store | [`src/redis/redis-store.ts`](src/redis/redis-store.ts), [`envelope.ts`](src/redis/envelope.ts), [`command-executor.ts`](src/redis/command-executor.ts), [`redis-circuit-breaker.ts`](src/redis/redis-circuit-breaker.ts); public reexport via [`src/redis/`](src/redis/) |
-| Cache-aside `bindCache` | [`src/cache-aside/bind-cache.ts`](src/cache-aside/bind-cache.ts); reexported via [`src/strategies/`](src/strategies/) |
-| Local single-flight (process-local coalescing, not distributed locks) | [`src/resilience/single-flight.ts`](src/resilience/single-flight.ts) |
-| Origin bulkhead | [`src/resilience/bulkhead.ts`](src/resilience/bulkhead.ts) |
-| Disabled store (production bypass) | [`src/core/disabled-store.ts`](src/core/disabled-store.ts) |
-| Test fakes | [`src/core/test-stores.ts`](src/core/test-stores.ts) (`createFakeStore`; compatibility reexport of `createDisabledStore`) |
-| Weighted LRU | [`src/memory/weighted-lru.ts`](src/memory/weighted-lru.ts) |
-| Memory store | [`src/memory/memory-store.ts`](src/memory/memory-store.ts) |
-| Tiered store | [`src/memory/tiered-store.ts`](src/memory/tiered-store.ts); reexported via [`src/memory/`](src/memory/) |
+Production TypeScript compiles to `dist/` (`rootDir: src`). **No tests live under `src/`.**
 
-## Source and tests
+## Core concepts
 
-Production TypeScript lives under `src/` and compiles to `dist/` via `tsc` (`rootDir: src`). Unit tests live under `test/unit/` by responsibility and compile separately to `build/cache-tests/` via `tsconfig.test.json` so production builds never emit test sources.
+- **`CacheStore`** — byte-oriented get/set with hit, miss, and bypass outcomes. Bypass means “could not answer,” not “data absent at origin.”
+- **Cache-aside** — `bindCache` reads the store, loads from origin on miss, and optionally populates after a successful load. Population rules depend on consistency mode (expiring skips writes today).
+- **Implementations** — disabled (always bypass), in-memory LRU, tiered L1+L2, Redis envelope store. Redis is optional; misses and bypasses must not change authority elsewhere.
 
-| Responsibility | Test files |
-| --- | --- |
-| Core keys, policy, store fakes | `test/unit/core/cache-key.test.ts`, `cache-policy.test.ts`, `stores.test.ts` |
-| Codecs | `test/unit/codecs/codecs.test.ts` |
-| Memory / tiering | `test/unit/memory/weighted-lru.test.ts`, `memory-store.test.ts`, `tiered-store.test.ts` |
-| Cache-aside and telemetry | `test/unit/strategies/cache-aside.test.ts`, `cache-telemetry.test.ts` |
-| Resilience | `test/unit/resilience/single-flight.test.ts`, `origin-bulkhead.test.ts` |
-| Redis adapter and transport | `test/unit/redis/cache-adapter.test.ts`, `redis-config.test.ts`, `redis-connection.test.ts`, `redis-store.test.ts`, `command-admission.test.ts` |
-| Public export boundaries | `test/unit/public/exports.test.ts` |
+## Walkthrough: `getOrLoad`
 
-Seventeen TypeScript test files currently declare **106** scenarios. Dissolved miscellaneous suites: `bounded-cache.test.ts`, `cache-boundary-regressions.test.ts`, `cache-aside-public.test.ts` (cases redistributed above).
+```mermaid
+sequenceDiagram
+  participant Caller
+  participant bindCache
+  participant SingleFlight
+  participant Store
+  participant Origin
 
-`pnpm --filter @offscreen/cache test` runs: production `tsc`, clears `build/cache-tests/`, compiles tests with `tsconfig.test.json`, then `node --test build/cache-tests/test/unit/**/*.test.js`. `typecheck` runs production and test TypeScript (`tsc --noEmit` and `tsc --noEmit -p tsconfig.test.json`).
+  Caller->>bindCache: getOrLoad(identity, load)
+  bindCache->>bindCache: makeCacheKey(identity)
+  bindCache->>SingleFlight: run(key, work)
+  SingleFlight->>Store: get(key)
+  alt hit
+    Store-->>SingleFlight: hit + bytes
+    SingleFlight-->>Caller: decoded value
+  else miss/bypass
+    SingleFlight->>Origin: bulkhead.run(load)
+    Origin-->>SingleFlight: value + observed identity
+    SingleFlight->>Store: set under observed identity (if allowed)
+    SingleFlight-->>Caller: authoritative value
+  end
+```
 
-## Semantics (no new guarantees)
+## Walkthrough: Redis command execution
 
-- **Optional accelerator:** cache miss, bypass, or Redis unavailability must not change command authority or SQL truth. A missing/stopped Redis instance must not grant different command semantics.
-- **Root adapter:** `createCacheAdapter` returns a typed `CacheStore` on the shared Redis connection plus startup `enabled` snapshot semantics. Prefer `CacheStore` + `bindCache` for new work.
-- **Local single-flight:** coalescing is in-process only. This package does not implement distributed locks or cross-replica flight coordination.
-- **Bounded command settlement:** Redis operations use admission caps, deadlines, and actual-settlement distinctions documented in the technical owner; package tests use injected clients/fakes and are not live Redis proof.
+```mermaid
+sequenceDiagram
+  participant Store as redis-store
+  participant Exec as command-executor
+  participant Conn as redis-connection
+  participant SDK as Redis SDK
 
-If a public snapshot looks stale, follow the **application read projection and invalidation identity** first, then this adapter. Never "repair" correctness by assuming a Redis value overrides PostgreSQL.
+  Store->>Exec: execute(dispatch)
+  Exec->>Conn: admitsTraffic?
+  Exec->>Exec: breaker.admit, capacity check
+  Exec->>SDK: dispatch(signal)
+  Note over Exec,SDK: Slot held until SDK settles,<br/>not when caller timeout fires
+  SDK-->>Exec: result
+  Exec-->>Store: ok or bypass
+```
 
-## Tests and verification status
+## Recommended reading order
 
-The package exposes `build`, `typecheck` and `test`. Package tests use fakes and do not start Redis. `test/distributed/` contains the historical CACHE07 harness. **Do not run its legacy live CLI**: cleanup and verdict defects found in the 2026-11-25 source audit. VER06 migrates its scenarios to the shared verification runner; VER07 owns Redis/memory acceptance, VER08 SQL-origin and actual story snapshot acceptance. CACHE08 source Done for residual Redis lifecycle, single-flight retention, tier write verdict and envelope/decode bounds defects (package tests with fakes). CACHE09 is navigation and test naming only; public contracts and runtime guarantees are unchanged. CACHE10 source Done split memory/single-flight/tier owners (package tests with fakes; live NOT-RUN); public contracts unchanged. CACHE11 source Done colocates Redis modules under `src/redis/`, extracts envelope and shared command executor, and keeps adapter composition thin; package tests with fakes; live Redis/SQL acceptance remains NOT-RUN under VER07/VER08. Planned verification entry points (not claiming live PASS): `pnpm verify package cache --plan`, `pnpm verify package cache --profile recovery --live`. Consumer domain authority remains unchanged.
+1. `core/cache-store.ts`, `core/cache-key.ts`, `core/cache-policy.ts`
+2. `codecs/*`
+3. `memory/weighted-lru.ts`, `memory/memory-store.ts`, `memory/tiered-store.ts`
+4. `resilience/single-flight.ts`, `resilience/bulkhead.ts`
+5. `strategies/bind-cache.ts`
+6. `redis/cache-adapter.ts`, `redis/redis-connection.ts`, `redis/command-executor.ts`, `redis/redis-store.ts`, `redis/envelope.ts`
+
+## Invariants (correctness and protection)
+
+- Cache is acceleration only; origin/SQL remains authoritative.
+- Absolute `expiresAtMs` is preserved on copy and tier promotion (no implicit TTL extension).
+- Single-flight: aborting one waiter does not cancel the shared loader; invalidation drops the key mapping but retains generation capacity until settlement.
+- Redis: outstanding-command slots release on SDK settlement; racing caller timeout must not release early.
+- Telemetry and incident callbacks must not throw into cache control flow.
+
+## Tests and verification limits
+
+| Layer | Location | Scope |
+| --- | --- | --- |
+| Unit | `test/unit/**` | 17 TypeScript files, **106** scenarios (fakes/injected clients) |
+| Build | `pnpm --filter @offscreen/cache test` | `tsc` prod + `build/cache-tests/` + `node --test` |
+| Distributed | `test/distributed/harness.mjs` | Historical harness; live Redis proof owned by verification tooling |
+
+Package tests do **not** prove live Redis, SQL-origin story snapshots, or cross-replica single-flight. Do not infer production PASS from unit tests alone.

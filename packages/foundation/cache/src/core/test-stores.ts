@@ -1,5 +1,7 @@
 import {
   classifyCacheLookup,
+  copyCacheEntry,
+  isCacheEntryLive,
   type CacheClock,
   type CacheEntry,
   type CacheStore,
@@ -8,25 +10,8 @@ import {
 const FAKE_STORE_MAX_ENTRY_BYTES = 1_048_576;
 const FAKE_STORE_MAX_ENTRIES = 10_000;
 
-function copyEntry(entry: CacheEntry): CacheEntry {
-  return {
-    bytes: new Uint8Array(entry.bytes),
-    expiresAtMs: entry.expiresAtMs,
-    observedAtMs: entry.observedAtMs,
-  };
-}
-
 function isExpiredForWrite(entry: CacheEntry, nowMs: number): boolean {
-  if (
-    !Number.isSafeInteger(entry.expiresAtMs) ||
-    !Number.isSafeInteger(entry.observedAtMs)
-  ) {
-    return true;
-  }
-  if (entry.observedAtMs > entry.expiresAtMs) {
-    return true;
-  }
-  return entry.expiresAtMs <= nowMs;
+  return !isCacheEntryLive(entry, nowMs);
 }
 
 export { createDisabledStore } from './disabled-store.js';
@@ -45,7 +30,7 @@ export function createFakeStore(clock: CacheClock): CacheStore {
       }
       const lookup = classifyCacheLookup(stored, clock());
       if (lookup.kind === 'hit') {
-        return { kind: 'hit', entry: copyEntry(lookup.entry) };
+        return { kind: 'hit', entry: copyCacheEntry(lookup.entry) };
       }
       return lookup;
     },
@@ -60,7 +45,7 @@ export function createFakeStore(clock: CacheClock): CacheStore {
       if (isExpiredForWrite(entry, clock())) {
         return { kind: 'skipped', reason: 'expired' };
       }
-      entries.set(key, copyEntry(entry));
+      entries.set(key, copyCacheEntry(entry));
       return { kind: 'stored' };
     },
   };

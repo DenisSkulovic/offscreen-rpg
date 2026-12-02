@@ -1,7 +1,8 @@
 import type { CacheCodec } from '../core/cache-store.js';
 
 /**
- * JSON cache codec: values round-trip through JSON.stringify/parse with caller-side schema validation.
+ * JSON cache codec: serialization here; domain validation in the caller-supplied `parse`.
+ * Decode uses strict UTF-8 and rejects malformed JSON before validation runs.
  */
 export function jsonCodec<T>(parse: (value: unknown) => T): CacheCodec<T> {
   const encoder = new TextEncoder();

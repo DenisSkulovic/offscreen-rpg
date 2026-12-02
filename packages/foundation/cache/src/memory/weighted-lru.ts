@@ -1,3 +1,4 @@
+/** Accounting estimate per entry, not measured V8 heap usage. */
 const ENTRY_OVERHEAD_BYTES = 128;
 
 function isValidatedWeight(weight: number): boolean {
@@ -26,6 +27,11 @@ type WeightedRecord<T> = {
   cost: number;
 };
 
+/**
+ * Weighted LRU: Map insertion order is recency; reads move accepted entries newest.
+ * Rejected predicate reads remove the entry. Admission respects entry count and
+ * total byte cost; oversized weights fail before evicting neighbors.
+ */
 export function createWeightedLruHandle<T>(options: {
   maxBytes: number;
   maxEntries: number;

@@ -1,3 +1,17 @@
+/**
+ * Process-local request coalescing per cache key.
+ *
+ * Vocabulary:
+ * - **Mapped generation** — the in-flight record for a key in `mappedByKey`.
+ * - **Active generations** — all generations counted toward `maxActiveKeys`,
+ *   including those still settling after invalidation removed the mapping.
+ * - **Leader** — the first waiter on a generation; only the leader starts the loader.
+ * - **Coalesced waiters** — later waiters that share the leader's loader.
+ * - **Detached waiter** — aborted caller removed from the waiter set; does not stop the loader.
+ * - **canPublish** — true only while this generation still owns the key mapping
+ *   (a newer generation must not publish under a stale observation).
+ */
+
 export class CacheOverloadError extends Error {
   override readonly name = 'CacheOverloadError';
 
@@ -40,6 +54,8 @@ function abortError(signal: AbortSignal): Error {
   error.name = 'AbortError';
   return error;
 }
+
+// --- Waiter lifecycle ---
 
 function detachWaiter<T>(
   generation: InFlightGeneration<T>,
@@ -91,6 +107,8 @@ function attachWaiter<T>(
   });
 }
 
+// --- Generation settlement ---
+
 function settleGeneration<T>(
   generation: InFlightGeneration<T>,
   outcome:
@@ -130,11 +148,15 @@ export function createSingleFlight<T>(options: {
     key: string,
     generation: InFlightGeneration<T>,
   ): void {
+    // Delete only when this generation still owns the mapping; a newer generation
+    // may have replaced it before this finally block runs.
     if (mappedByKey.get(key) === generation) {
       mappedByKey.delete(key);
     }
     activeGenerations -= 1;
   }
+
+  // --- Loader execution ---
 
   async function executeLoader(
     generation: InFlightGeneration<T>,
@@ -204,7 +226,10 @@ export function createSingleFlight<T>(options: {
     return startLoaderWhenLeaderActive(key, generation, load, leader);
   }
 
+  // --- Invalidation ---
+
   function invalidate(key: string): void {
+    // Drop the mapping but keep activeGenerations until the loader settles.
     mappedByKey.delete(key);
   }
 

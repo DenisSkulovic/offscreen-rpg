@@ -51,6 +51,7 @@ function hasUnpairedSurrogates(value: string): boolean {
   return false;
 }
 
+/** Rejects malformed Unicode so cache keys never depend on surrogate repair behavior. */
 function assertWellFormedUtf8(component: string, index: number): Uint8Array {
   if (hasUnpairedSurrogates(component)) {
     throw new Error(
@@ -116,18 +117,28 @@ function hashIdentityComponents(encoded: readonly Uint8Array[]): string {
   return createHash('sha256').update(payload).digest('hex');
 }
 
+/**
+ * Builds a namespaced, versioned cache key from identity components.
+ * Length-prefixed UTF-8 serialization prevents ambiguous tuple concatenation
+ * (for example `["ab","c"]` versus `["a","bc"]`) before SHA-256 hashing.
+ */
 export function makeCacheKey(
   environment: string,
   namespace: string,
   version: number,
   identity: CacheIdentity,
 ): string {
+  // 1. Validate namespace, environment and version tokens.
   assertEnvironmentToken(environment);
   assertNamespaceToken(namespace);
   if (!isPositiveSafeInteger(version)) {
     throw new Error('Cache version must be a positive safe integer');
   }
+
+  // 2–3. Validate identity components and build length-prefixed representation.
   const encoded = validateCacheIdentity(identity);
+
+  // 4. Hash and assemble the namespaced key string.
   const digest = hashIdentityComponents(encoded);
   return `${environment}:${namespace}:v${version}:${digest}`;
 }

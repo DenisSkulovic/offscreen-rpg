@@ -8,6 +8,15 @@ const CONSISTENCY_VALUES: readonly CacheConsistency[] = [
   'expiring',
 ];
 
+/**
+ * Typed cache binding: domain codec, consistency mode and resource policy.
+ * Policy fields are independent limits:
+ * - `ttlMs` / `jitterRatio` — nominal entry lifetime (jitter shortens it).
+ * - `maxEntryBytes` — per-entry size cap for get/set and population.
+ * - `maxActiveKeys` / `maxWaitersPerKey` — single-flight coalescing bounds.
+ * - `originConcurrency` / `originQueueLimit` / `originQueueTimeoutMs` —
+ *   authoritative loader bulkhead (queue timeout is admission wait, not work duration).
+ */
 export type CacheDefinition<T> = Readonly<{
   namespace: string;
   version: number;

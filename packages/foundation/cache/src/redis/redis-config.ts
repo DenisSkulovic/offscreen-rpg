@@ -61,6 +61,7 @@ export function resolveRedisConnectionSettings(
   };
 }
 
+/** Exponential backoff from {@link REDIS_RECONNECT_MIN_MS} with jitter up to max. */
 export function computeReconnectDelayMs(
   attempt: number,
   random: () => number = Math.random,

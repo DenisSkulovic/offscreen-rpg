@@ -22,6 +22,10 @@ export type RedisCircuitBreakerOptions = Readonly<{
 const DEFAULT_FAILURE_THRESHOLD = 5;
 const DEFAULT_COOLDOWN_MS = 5_000;
 
+/**
+ * Redis connectivity breaker: closed allows traffic; open rejects until cooldown;
+ * half-open admits one probe. Counts connectivity failures, not invalid cache content.
+ */
 export function createRedisCircuitBreaker(
   options: RedisCircuitBreakerOptions = {},
 ): RedisCircuitBreaker {

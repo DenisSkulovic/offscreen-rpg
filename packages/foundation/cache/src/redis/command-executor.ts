@@ -91,6 +91,7 @@ export function createRedisCommandExecutor(
   async function execute<T>(
     dispatch: (signal: AbortSignal) => Promise<T>,
   ): Promise<RedisCommandResult<T>> {
+    // 1. Connection, breaker and outstanding-capacity admission.
     const admission = breaker.admit();
     const blocked = preflightBypass(
       connection,
@@ -101,10 +102,13 @@ export function createRedisCommandExecutor(
     if (blocked !== null) {
       return { kind: 'bypass', reason: blocked };
     }
+
+    // 2. Half-open probe bookkeeping when applicable.
     if (admission === 'probe') {
       breaker.startProbe();
     }
 
+    // 3. Acquire an outstanding-command slot before dispatch.
     outstanding += 1;
     let breakerSettled = false;
     const timeoutCtl = createOperationTimeout(operationTimeoutMs);
@@ -124,6 +128,7 @@ export function createRedisCommandExecutor(
 
     const command = (async (): Promise<RedisCommandResult<T>> => {
       try {
+        // 4. SDK dispatch (AbortSignal does not cancel an in-flight SDK command).
         let sdkPromise: Promise<T>;
         try {
           sdkPromise = dispatch(timeoutCtl.signal);
@@ -132,6 +137,7 @@ export function createRedisCommandExecutor(
           return { kind: 'bypass', reason: 'unavailable' };
         }
 
+        // 5–6. Await actual SDK settlement; caller timeout may already have fired.
         const value = await sdkPromise;
         settleConnectivity(true);
         if (timedOut) {
@@ -146,6 +152,7 @@ export function createRedisCommandExecutor(
         return { kind: 'bypass', reason: 'unavailable' };
       } finally {
         timeoutCtl.dispose();
+        // 7. Release slot only after SDK settlement, not on caller timeout alone.
         outstanding -= 1;
       }
     })();

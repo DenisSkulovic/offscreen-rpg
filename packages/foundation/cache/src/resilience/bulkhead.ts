@@ -19,6 +19,10 @@ export type OriginBulkhead = {
   advance?(ms: number): void;
 };
 
+/**
+ * Limits concurrent authoritative loads and bounds queue wait time.
+ * `queueTimeoutMs` caps time waiting for admission, not execution after start.
+ */
 export function createOriginBulkhead(options: {
   concurrency: number;
   queueLimit: number;
@@ -32,10 +36,6 @@ export function createOriginBulkhead(options: {
 
   let running = 0;
   const queue: QueueEntry<unknown>[] = [];
-
-  function now(): number {
-    return useManualClock ? simulatedNow : Date.now();
-  }
 
   function scheduleQueueTimeout(onTimeout: () => void): () => void {
     if (!useManualClock) {
@@ -100,6 +100,7 @@ export function createOriginBulkhead(options: {
   }
 
   function run<T>(work: () => Promise<T>): Promise<T> {
+    // Immediate admission when capacity is available.
     if (running < concurrency) {
       return new Promise<T>((resolve, reject) => {
         const entry: QueueEntry<T> = {
@@ -116,6 +117,7 @@ export function createOriginBulkhead(options: {
       throw new CacheOverloadError();
     }
 
+    // Bounded queue admission with queue-timeout rejection.
     return new Promise<T>((resolve, reject) => {
       const entry: QueueEntry<T> = {
         work,

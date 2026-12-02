@@ -8,6 +8,9 @@ const REDIS_ENVELOPE_RAW_MAX_LENGTH =
 const CANONICAL_BASE64_PATTERN =
   /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=|[A-Za-z0-9+/]{4})$/;
 
+/**
+ * Wire envelope v1: `v` version, `p` Base64 payload, `o` observedAtMs, `e` expiresAtMs.
+ */
 type EnvelopeV1 = Readonly<{
   v: 1;
   p: string;
@@ -41,6 +44,7 @@ export function decodeEnvelope(
 ):
   | { kind: 'hit'; entry: CacheEntry }
   | { kind: 'bypass'; reason: 'invalid' | 'expired' | 'oversize' } {
+  // Bounds-check raw JSON before parse/allocation.
   if (raw.length > REDIS_ENVELOPE_RAW_MAX_LENGTH) {
     return { kind: 'bypass', reason: 'invalid' };
   }

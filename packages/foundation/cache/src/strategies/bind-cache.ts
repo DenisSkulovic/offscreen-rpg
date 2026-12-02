@@ -26,6 +26,7 @@ type BindCacheRuntime = {
   telemetry?: CacheTelemetry;
 };
 
+/** Jitter always shortens the nominal TTL; it never extends cache lifetime. */
 function effectiveTtlMs(
   ttlMs: number,
   jitterRatio: number,
@@ -35,6 +36,10 @@ function effectiveTtlMs(
   return Math.max(1, Math.floor(ttlMs * factor));
 }
 
+/**
+ * Cache-aside helper: coalesce loads, protect the origin, and optionally populate
+ * the store after authoritative data is available.
+ */
 export function bindCache<T>(
   definition: CacheDefinition<T>,
   runtime: BindCacheRuntime,
@@ -116,6 +121,7 @@ export function bindCache<T>(
     loaded: LoaderResult<T>,
     canPublish: () => boolean,
   ): Promise<void> {
+    // Consistency: immutable and versioned may populate; expiring skips writes today.
     if (definition.consistency === 'expiring') {
       telemetryEvent({ tier: 'l2', operation: 'set', outcome: 'skipped' });
       return;
@@ -142,6 +148,7 @@ export function bindCache<T>(
         return;
       }
 
+      // Publish under the identity the loader observed, not the caller's request.
       const publishKey = makeCacheKey(
         runtime.environment,
         definition.namespace,
@@ -170,6 +177,7 @@ export function bindCache<T>(
     load: () => Promise<LoaderResult<T>>,
     options?: { signal?: AbortSignal },
   ): Promise<T> {
+    // 1. Construct the requested cache identity.
     const key = makeCacheKey(
       runtime.environment,
       definition.namespace,
@@ -179,14 +187,17 @@ export function bindCache<T>(
 
     let runPromise: ReturnType<typeof singleFlight.run>;
     try {
+      // 2. Join or start a single-flight generation for this key.
       runPromise = singleFlight.run(
         key,
         async (canPublish) => {
+          // 3. Read and decode a usable cache entry.
           const cached = await readCache(key);
           if (cached.kind === 'hit') {
             return cached.value;
           }
 
+          // 4. On miss or bypass, admit authoritative origin work.
           const originStart = clock();
           let loaded: LoaderResult<T>;
           try {
@@ -215,7 +226,10 @@ export function bindCache<T>(
             throw error;
           }
 
+          // 5. Attempt cache population when consistency and publication allow.
           await populateCache(loaded, canPublish);
+
+          // 6. Return the authoritative result regardless of cache write outcome.
           return loaded.value;
         },
         options?.signal,

@@ -144,7 +144,7 @@ test('new packet-style test basenames are advisory naming debt', () => {
 });
 
 test('production static imports from test paths are advisory with reason and line', () => {
-  const prod = 'packages/foundation/cache/src/cache-adapter.ts';
+  const prod = 'packages/foundation/cache/src/redis/cache-adapter.ts';
   const source = `
 import { createDisabledStore } from './core/test-stores.js';
 import type { Fake } from './core/test-stores.js';

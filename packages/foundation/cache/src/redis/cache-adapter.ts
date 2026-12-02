@@ -1,20 +1,20 @@
-import { createRedisStore } from './redis/redis-store.js';
-import type { CacheStore } from './core/cache-store.js';
-import { createDisabledStore } from './core/disabled-store.js';
+import { createRedisStore } from './redis-store.js';
+import type { CacheStore } from '../core/cache-store.js';
+import { createDisabledStore } from '../core/disabled-store.js';
 import {
   parseRedisConnectionEnv,
   resolveRedisConnectionSettings,
-} from './redis/redis-config.js';
+} from './redis-config.js';
 import {
   createCommandCapturingClientFactory,
   createRedisStoreCommands,
   type CacheAdapterRedisCommands,
-} from './redis/adapter-commands.js';
+} from './adapter-commands.js';
 import {
   createRedisConnectionFromRedisEnv,
   type RedisClientFactory,
   type RedisConnection,
-} from './redis/redis-connection.js';
+} from './redis-connection.js';
 
 export type { CacheAdapterRedisCommands };
 
@@ -24,6 +24,7 @@ export type CacheAdapterIncident = Readonly<{
 }>;
 
 export type CacheAdapter = Readonly<{
+  /** Startup readiness snapshot; the store may become usable later without flipping this. */
   enabled: boolean;
   store: CacheStore;
   close(): Promise<void>;
@@ -106,8 +107,14 @@ export function buildCacheAdapterFromConnection(
 }
 
 /**
- * Redis is loaded only when explicitly configured. Connection failure selects
- * the disabled adapter so an optional accelerator cannot stop the API.
+ * Composes optional Redis into a typed {@link CacheStore}.
+ *
+ * Startup outcomes:
+ * - No Redis URL → disabled store, `enabled: false`.
+ * - Invalid env → parse throws before adapter construction.
+ * - Configured but not ready after {@link RedisConnection.start} → live store that
+ *   may recover; `enabled` reflects the startup readiness snapshot only.
+ * - Ready at startup → same recoverable store with `enabled: true`.
  */
 export async function createCacheAdapter(
   env: Record<string, string | undefined>,

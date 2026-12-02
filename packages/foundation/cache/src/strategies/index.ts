@@ -1,4 +1,4 @@
-export { bindCache } from '../cache-aside/bind-cache.js';
+export { bindCache } from './bind-cache.js';
 export {
   CacheOverloadError,
   createSingleFlight,

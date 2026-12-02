@@ -1,4 +1,5 @@
 import {
+  copyCacheEntry,
   isCacheEntryLive,
   type CacheEntry,
   type CacheClock,
@@ -6,14 +7,6 @@ import {
   type CacheStore,
   type CacheWriteResult,
 } from '../core/cache-store.js';
-
-function copyCacheEntry(entry: CacheEntry): CacheEntry {
-  return {
-    bytes: new Uint8Array(entry.bytes),
-    expiresAtMs: entry.expiresAtMs,
-    observedAtMs: entry.observedAtMs,
-  };
-}
 
 async function safeGet(
   store: CacheStore,
@@ -40,6 +33,10 @@ async function safeSet(
   }
 }
 
+/**
+ * Two-tier {@link CacheStore}: L1-first lookup, L2 fallback, promotion without
+ * extending expiry, and best-effort dual writes (stored if either tier succeeds).
+ */
 export function createTieredStore(options: {
   l1: CacheStore;
   l2: CacheStore;
@@ -59,24 +56,11 @@ export function createTieredStore(options: {
 
       const l2Attempt = await safeGet(l2, key);
 
-      if (!l1Attempt.ok && !l2Attempt.ok) {
-        return { kind: 'bypass', reason: 'unavailable' };
-      }
-
       if (!l2Attempt.ok) {
-        if (!l1Attempt.ok) {
-          return { kind: 'bypass', reason: 'unavailable' };
+        if (l1Attempt.ok) {
+          return l1Attempt.lookup;
         }
-        if (l1Attempt.lookup.kind === 'miss') {
-          return { kind: 'miss' };
-        }
-        if (
-          l1Attempt.lookup.kind === 'bypass' &&
-          l1Attempt.lookup.reason === 'expired'
-        ) {
-          return { kind: 'bypass', reason: 'expired' };
-        }
-        return l1Attempt.lookup;
+        return { kind: 'bypass', reason: 'unavailable' };
       }
 
       const l2Lookup = l2Attempt.lookup;
@@ -94,6 +78,8 @@ export function createTieredStore(options: {
         if (!isCacheEntryLive(entry, nowMs)) {
           return { kind: 'bypass', reason: 'expired' };
         }
+
+        // Promote to L1 preserving absolute expiry (no TTL extension).
         const promoted = copyCacheEntry(entry);
         await safeSet(l1, key, promoted);
         return { kind: 'hit', entry: promoted };

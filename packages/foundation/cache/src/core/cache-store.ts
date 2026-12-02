@@ -1,3 +1,8 @@
+/**
+ * Serialized cache payload plus absolute expiry and the time it was observed.
+ * Readonly metadata does not make the underlying {@link Uint8Array} immutable;
+ * stores defensively copy bytes at storage boundaries.
+ */
 export type CacheEntry = Readonly<{
   bytes: Uint8Array;
   expiresAtMs: number;
@@ -24,6 +29,11 @@ export type CacheWriteResult =
   | { kind: 'skipped'; reason: 'oversize' | 'expired' }
   | { kind: 'bypass'; reason: CacheBypassReason };
 
+/**
+ * Optional read acceleration over authoritative origin data.
+ * A hit returns stored bytes; a miss means no usable entry; a bypass means the
+ * store could not answer without implying absence of data elsewhere.
+ */
 export interface CacheStore {
   get(key: string): Promise<CacheLookup>;
   set(key: string, entry: CacheEntry): Promise<CacheWriteResult>;
@@ -63,6 +73,15 @@ export function assertCacheEntry(entry: CacheEntry, nowMs: number): void {
 /**
  * Returns true when the entry is still valid at {@link nowMs} (non-expired, well-formed times).
  */
+/** Copies bytes and timestamps; promotion must not extend {@link expiresAtMs}. */
+export function copyCacheEntry(entry: CacheEntry): CacheEntry {
+  return {
+    bytes: new Uint8Array(entry.bytes),
+    expiresAtMs: entry.expiresAtMs,
+    observedAtMs: entry.observedAtMs,
+  };
+}
+
 export function isCacheEntryLive(entry: CacheEntry, nowMs: number): boolean {
   if (
     !Number.isSafeInteger(entry.expiresAtMs) ||

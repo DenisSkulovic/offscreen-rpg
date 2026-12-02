@@ -163,6 +163,12 @@ export function createDefaultRedisClientFactory(): RedisClientFactory {
   return (settings) => createLazyRedisLifecycleClient(settings);
 }
 
+/**
+ * Connection state owner: disabled (no URL), connecting, ready, degraded, closed.
+ * SDK offline queuing and SDK-owned reconnect are disabled; this module schedules reconnects.
+ * `connectionGeneration` fences handlers so stale clients cannot mutate current state.
+ * Discarding a client detaches listeners; it does not necessarily close the socket.
+ */
 export function createRedisConnection(
   env: Record<string, string | undefined>,
   options: RedisConnectionOptions = {},

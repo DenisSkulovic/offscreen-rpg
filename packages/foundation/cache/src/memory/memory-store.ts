@@ -1,4 +1,5 @@
 import {
+  copyCacheEntry,
   isCacheEntryLive,
   type CacheEntry,
   type CacheClock,
@@ -9,18 +10,11 @@ import {
   ENTRY_OVERHEAD_BYTES,
 } from './weighted-lru.js';
 
-function copyCacheEntry(entry: CacheEntry): CacheEntry {
-  return {
-    bytes: new Uint8Array(entry.bytes),
-    expiresAtMs: entry.expiresAtMs,
-    observedAtMs: entry.observedAtMs,
-  };
-}
-
 function isExpiredForWrite(entry: CacheEntry, nowMs: number): boolean {
   return !isCacheEntryLive(entry, nowMs);
 }
 
+/** In-process {@link CacheStore} backed by weighted LRU eviction. */
 export function createMemoryStore(options: {
   maxBytes: number;
   maxEntries: number;
@@ -70,6 +64,8 @@ export function createMemoryStore(options: {
       if (isExpiredForWrite(entry, nowMs)) {
         return { kind: 'skipped', reason: 'expired' };
       }
+
+      // Remove expired entries before evicting live ones for capacity.
       purgeExpired(nowMs);
       const admitted = lru.set(key, entry);
       if (!admitted) {

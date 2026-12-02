@@ -1,4 +1,5 @@
 import {
+  isCacheEntryLive,
   type CacheClock,
   type CacheEntry,
   type CacheLookup,
@@ -45,16 +46,7 @@ export type RedisStoreOptions = Readonly<{
 }>;
 
 function isExpiredWrite(entry: CacheEntry, nowMs: number): boolean {
-  if (
-    !Number.isSafeInteger(entry.expiresAtMs) ||
-    !Number.isSafeInteger(entry.observedAtMs)
-  ) {
-    return true;
-  }
-  if (entry.observedAtMs > entry.expiresAtMs) {
-    return true;
-  }
-  return entry.expiresAtMs <= nowMs;
+  return !isCacheEntryLive(entry, nowMs);
 }
 
 function mapCommandBypass(reason: RedisCommandBypassReason): CacheLookup {
@@ -67,6 +59,10 @@ function mapCommandBypassWrite(
   return { kind: 'bypass', reason };
 }
 
+/**
+ * Typed {@link CacheStore} over Redis commands (not the connection manager).
+ * Writes use PX with remaining lifetime in milliseconds, not a fresh TTL duration.
+ */
 export function createRedisStore(options: RedisStoreOptions): CacheStore {
   const {
     connection,
