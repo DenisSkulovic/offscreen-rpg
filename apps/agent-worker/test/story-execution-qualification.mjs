@@ -1807,6 +1807,12 @@ export async function main(argv, adapterFactory, io = process) {
         ? `${error.name}:${error.code}`
         : `${error?.name ?? 'Error'}: ${redact(error?.message)}`;
     io.stderr.write(`story-execution-qualification FAILED: ${code}\n`);
+    // Diagnostic only: the first stack frames (URLs redacted) so a live failure is attributable to a stage.
+    const frames = String(error?.stack ?? '')
+      .split('\n')
+      .slice(1, 7)
+      .map((l) => redact(l.trim()).replaceAll(process.env.HOME ?? '\0', '~'));
+    if (frames.length > 0) io.stderr.write(`  stack: ${frames.join(' | ')}\n`);
     return 1;
   }
 }

@@ -248,3 +248,7 @@ Focused closure assessment returned **SOURCE PASS** on the exact candidate `3d94
 
 **Evidence (offline, deferred promises, injected clock):** `story-execution-n04-custody.test.mjs` (5), native-launcher +1 (hung scenario then late exactly-once close); three H02 CLI expectations tightened from "closed after a timeout" to "not closed under an unsettled scenario/borrower". Serial `story-execution-*` batch PASS.
 
+## D6-N04-A1 | transport attempt 1 (live, 2026-12-02) and diagnostic stack
+
+Transport attempt 1 (run `cf6a80bf-32e7-4694-9141-040cd5805b30`, DB `7714739400323936299-16386`, namespace `offscreen-agent-poc-cf6a80bf32e746949141040cd5805b30` id `dbb90295-f8fe-4ea4-8c21-a18cd582f991`, executed `822dfed7f`): admission, database setup, runtime identity and namespace creation succeeded (journal 20 records); setup then failed with `Error: Failed to connect before the deadline` (grpc-js waitForReady), shutdown recorded `quiescent:false unresolved:1`, lease `unresolved`. No scenario started, no Run existed. The same connection settings, `openTemporalHost` and the full acquisition sequence connect in isolation against the retained namespace, so the stage was not attributable from the redacted one-line message. `main()` now also prints the first six stack frames (URLs redacted) on failure. Database and namespace of this attempt are consumed and retained.
+
