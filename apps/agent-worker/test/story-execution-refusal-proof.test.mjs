@@ -519,8 +519,23 @@ const fakeCtx = (actions) => {
       if (!ok) throw new Error(`scenario check failed: ${label}`);
     },
     inspect: async () => ({
-      story_execution: [{ phase: 'result-ready', reason: null, pub_count: 0 }],
-      fixture_operation: [{ phase: 'running' }],
+      story_execution: [
+        {
+          phase: 'result-ready',
+          reason: null,
+          version: 1,
+          pub_count: 0,
+          pub_reservation_id: null,
+          pub_reserved_at: null,
+          pub_next_at: null,
+          pub_until: null,
+          due_at: '2026-12-02 14:03:25.217+00',
+          terminal_seen_at: null,
+          observe_count: 1,
+          observe_until: '2026-12-02 14:05:25.217+00',
+        },
+      ],
+      fixture_operation: [{ phase: 'running', version: 1 }],
     }),
     custody: {
       recovery: {
@@ -630,4 +645,93 @@ test('the H05 scenarios use the real scheduler, the real terminal observation pa
   assert.match(pub, /\['due-lane-exhaustion', exhaustion\]/);
   // the lane note carries finite counts only, and never an error message
   assert.doesNotMatch(pub, /error\.message|\.stack/);
+});
+
+test('lane timestamp helper: raw PostgreSQL strings, Date equivalence, offsets, fractions and null', () => {
+  const { ms } = laneInternals;
+  const base = Date.UTC(2026, 11, 2, 14, 3, 25, 217);
+  assert.equal(ms(null), null);
+  assert.equal(ms('2026-12-02 14:03:25.217+00'), base);
+  assert.equal(ms('2026-12-02 14:03:25.217+00:00'), base);
+  assert.equal(ms('2026-12-02T14:03:25.217Z'), base);
+  assert.equal(ms(new Date(base)), base);
+  assert.equal(ms('2026-12-02 14:03:25.217+00'), ms(new Date(base)));
+  assert.equal(ms('2026-12-02 16:03:25.217+02'), base);
+  assert.equal(ms('2026-12-02 19:33:25.217+05:30'), base);
+  assert.equal(ms('2026-12-02 19:33:25.217+0530'), base);
+  assert.equal(ms('2026-12-02 09:03:25.217-05'), base);
+  assert.equal(ms('2026-12-02 14:03:25+00'), base - 217);
+  assert.equal(ms('2026-12-02 14:03:25.2+00'), base - 17);
+  assert.equal(ms('2026-12-02 14:03:25.217654+00'), base);
+});
+
+test('lane timestamp helper fails explicitly instead of reading a bad value as SQL null', () => {
+  const { ms } = laneInternals;
+  for (const bad of [
+    undefined,
+    new Date(Number.NaN),
+    '',
+    'not a date',
+    '2026-12-02 14:03:25.217', // no zone
+    '2026-13-02 14:03:25+00',
+    '2026-12-02 25:03:25+00',
+    'infinity',
+    1764684205217,
+    {},
+    true,
+  ]) {
+    assert.throws(() => ms(bad), /^Error: timestamp: /, String(bad));
+  }
+});
+
+test('laneState reads realistic raw driver rows (string timestamps) and rejects a missing column', async () => {
+  const raw = {
+    phase: 'result-ready',
+    reason: null,
+    version: 9,
+    pub_count: 1,
+    pub_reservation_id: 'r',
+    pub_reserved_at: '2026-12-02 14:03:25.217+00',
+    pub_next_at: '2026-12-02 14:03:35.217+00',
+    pub_until: '2026-12-02 14:04:25.217+00',
+    due_at: '2026-12-02 14:03:35.217+00',
+    terminal_seen_at: '2026-12-02 14:03:20.100+00',
+    observe_count: 1,
+    observe_until: null,
+  };
+  const ctx = (x) => ({
+    inspect: async () => ({
+      story_execution: [x],
+      fixture_operation: [{ phase: 'running', version: 2 }],
+    }),
+  });
+  const st = await laneInternals.laneState(ctx(raw), { operationId: 'o' });
+  const t = Date.UTC(2026, 11, 2, 14, 3, 25, 217);
+  assert.equal(st.reservedAt, t);
+  assert.equal(st.nextAt - st.reservedAt, 10_000);
+  assert.equal(st.until - st.reservedAt, 60_000);
+  assert.equal(st.dueAt, st.nextAt);
+  assert.equal(st.terminalAt, Date.UTC(2026, 11, 2, 14, 3, 20, 100));
+  assert.equal(st.observeUntil, null);
+  const dated = await laneInternals.laneState(
+    ctx({ ...raw, pub_reserved_at: new Date(t) }),
+    { operationId: 'o' },
+  );
+  assert.equal(dated.reservedAt, st.reservedAt);
+  const missing = { ...raw };
+  delete missing.due_at;
+  await assert.rejects(
+    laneInternals.laneState(ctx(missing), { operationId: 'o' }),
+    /timestamp: unsupported type|timestamp: /,
+  );
+});
+
+test('H05 assertions compare the clipped deadline min(nextAt, until) and keep exact spacing', () => {
+  const src = readFileSync(
+    new URL('./story-execution-fixture/sql-publication.mjs', import.meta.url),
+    'utf8',
+  );
+  assert.match(src, /r2\.dueAt === Math\.min\(r2\.nextAt, r2\.until\)/);
+  assert.match(src, /r2\.nextAt - r2\.reservedAt === SPACING_2_MS/);
+  assert.match(src, /u1\.dueAt === Math\.min\(u1\.nextAt, u1\.until\)/);
 });
