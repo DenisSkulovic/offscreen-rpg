@@ -2583,6 +2583,81 @@ test('IF-E1-22 T02 guardFixturePort: refused BEFORE invocation at/after the dead
   assert.equal(src.match(/rawCreateUsageCustodyOperator\(/g).length, 1);
 });
 
+// ---------------------------------------------------------------- IF-E1-23 T01: frozen-port facade
+test('IF-E1-23 T01 guardFixturePort: a frozen own-method port is gated by a fresh facade (no Proxy invariant TypeError), results and promise identity untouched', async () => {
+  const clock = { t: 0 }; const calls = [];
+  const ctx = { checkpoint: () => { if (clock.t >= 100) throw Object.assign(new Error('group-timeout'), { code: 'group-timeout' }); } };
+  const receipt = { kind: 'ok', value: 'receipt' }; const permit = { kind: 'ok', value: 'permit' };
+  const inFlight = Promise.resolve(receipt);
+  const original = Object.freeze({
+    consumePermit(p) { calls.push('consume'); clock.t = 150; return permit; }, // crosses the deadline DURING the call
+    async inspectOperation() { calls.push('inspect'); clock.t = 150; return receipt; },
+    finishAttempt() { calls.push('finish'); return inFlight; }, // sync function returning a promise: identity must survive
+    marker: 7,
+  });
+  const g = fixtureDb.guardFixturePort(ctx, original); // a Proxy over this frozen object would throw a TypeError on first method access
+  assert.ok(Object.isFrozen(g)); assert.notEqual(g, original);
+  assert.deepEqual(Reflect.ownKeys(g), Reflect.ownKeys(original));
+  assert.equal(Object.getPrototypeOf(g), Object.getPrototypeOf(original));
+  assert.equal(g.marker, 7);
+  assert.equal(g.consumePermit('x'), permit, 'sync result identity preserved; never thrown away after the call returned');
+  assert.throws(() => g.consumePermit('y'), (e) => e.code === 'group-timeout', 'sync refusal stays synchronous');
+  await assert.rejects(g.inspectOperation(), (e) => e.code === 'group-timeout');
+  clock.t = 0;
+  assert.equal(g.finishAttempt(), inFlight, 'exact promise identity survives');
+  clock.t = 0; const pending = g.inspectOperation(); assert.ok(pending instanceof Promise);
+  assert.equal(await pending, receipt);
+  assert.deepEqual(calls, ['consume', 'finish', 'inspect'], 'refused calls never reached the original; no extra invocation');
+  assert.ok(Object.isFrozen(original) && Object.getOwnPropertyDescriptor(original, 'consumePermit').writable === false, 'original unchanged');
+  // a mutable port stays mutable; non-frozen stays non-frozen
+  assert.ok(!Object.isFrozen(fixtureDb.guardFixturePort(ctx, { a() {} })));
+});
+
+test('IF-E1-23 T01 guardFixturePort over the ACTUAL compiled frozen runtime and operator factory objects', async () => {
+  const { createUsageCustody } = cjs('../../../../../packages/commerce/usage-custody/dist/src/runtime-factory.js');
+  const { createUsageCustodyOperator } = cjs('../../../../../packages/commerce/usage-custody/dist/src/operator.js');
+  let txCount = 0;
+  const database = { transaction: async () => { txCount += 1; throw new Error('inert-sentinel: no SQL'); } };
+  const authorityFor = (role) => ({ role, target: {}, route: {}, fixtureActivation: null, verifyAdmission: async () => null, verifyTerminal: async () => null, verifyLegacyFact: () => ({ kind: 'unproved' }) });
+  const runtime = createUsageCustody(database, authorityFor('runtime'));
+  const operator = createUsageCustodyOperator(database, authorityFor('operator'), async () => { throw new Error('no lookup'); });
+  assert.ok(Object.isFrozen(runtime) && Object.isFrozen(operator));
+  const clock = { t: 0 };
+  const ctx = { checkpoint: () => { if (clock.t >= 100) throw Object.assign(new Error('group-timeout'), { code: 'group-timeout' }); } };
+  const runtimeKeys = Reflect.ownKeys(runtime); const operatorKeys = Reflect.ownKeys(operator);
+  const snapshot = (o) => Reflect.ownKeys(o).map((k) => [k, Object.getOwnPropertyDescriptor(o, k).value]);
+  const before = [snapshot(runtime), snapshot(operator)];
+  const gr = fixtureDb.guardFixturePort(ctx, runtime); const go = fixtureDb.guardFixturePort(ctx, operator);
+  assert.ok(Object.isFrozen(gr) && Object.isFrozen(go));
+  assert.deepEqual(Reflect.ownKeys(gr), runtimeKeys); assert.deepEqual(Reflect.ownKeys(go), operatorKeys);
+  for (const k of runtimeKeys) assert.equal(typeof gr[k], 'function', `runtime.${String(k)} accessible and callable`);
+  for (const k of operatorKeys) assert.equal(typeof go[k], 'function', `operator.${String(k)} accessible and callable`);
+  // live before D: the call reaches the inert transaction sentinel (the actual method ran)
+  const live = await go.inspectOperation('op-1');
+  assert.equal(txCount, 1, 'live inspectOperation entered the transaction sentinel');
+  assert.equal(live.kind, 'refused');
+  // at/after D: rejection BEFORE the transaction
+  clock.t = 100;
+  await assert.rejects(go.inspectOperation('op-1'), (e) => e.code === 'group-timeout');
+  await assert.rejects(gr.inspectOperation('op-1'), (e) => e.code === 'group-timeout');
+  assert.equal(txCount, 1, 'expired invocation never reaches the transaction');
+  // runtime consumePermit: refusal is a synchronous throw, never a promise (the actual method is not async)
+  assert.notEqual(runtime.consumePermit.constructor.name, 'AsyncFunction');
+  let thrown = null; let returned;
+  try { returned = gr.consumePermit({}); } catch (e) { thrown = e; }
+  assert.equal(thrown?.code, 'group-timeout'); assert.equal(returned, undefined, 'synchronous refusal');
+  // value custody: a sync accepted receipt and promise identity survive crossing D after admission
+  clock.t = 0;
+  const receipt = { kind: 'ok', value: 'receipt' }; const inFlight = Promise.resolve(receipt);
+  const fake = Object.freeze({ consumePermit() { clock.t = 200; return receipt; }, finishAttempt() { clock.t = 200; return inFlight; } });
+  const gf = fixtureDb.guardFixturePort(ctx, fake);
+  assert.equal(gf.consumePermit(), receipt);
+  clock.t = 0;
+  assert.equal(gf.finishAttempt(), inFlight, 'the exact promise survives the crossing, unwrapped');
+  assert.equal(await inFlight, receipt);
+  assert.deepEqual([snapshot(runtime), snapshot(operator)], before, 'original ports unchanged');
+});
+
 test('IF-E1-22 T02 liveDeps.acquireSql forwards signal/deadline/now/cleanupDeadline/owns to createFixtureDb', async () => {
   const captured = [];
   const seams = {
