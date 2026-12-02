@@ -59,6 +59,8 @@ import {
   classifyD08Inventory,
   inspectD08Layout,
   ensureD08DisabledZero,
+  observeD08NamespaceIdentity,
+  planOwnedDeploymentScale,
   readD08Inventory,
 } from '../application/d08-zero-barrier.mjs';
 import { observeD08Ready } from '../application/d08-ready.mjs';
@@ -424,6 +426,17 @@ export function rollbackFailedOwnedStartup(input) {
   const signal =
     input.signal ?? ((childPid, sig) => process.kill(childPid, sig));
   const workloadsTouched = input.workloadsTouched !== false;
+  // v2 only: one authoritative namespace identity for this whole attempt.
+  const identity =
+    input.v2 === true
+      ? makeD08NamespaceIdentity({
+          deps: input,
+          boundNamespaceUid: input.boundNamespaceUid ?? null,
+        })
+      : null;
+  const fencedScale = identity
+    ? makeD08FencedScale({ deps: input, owner: input.owner, identity })
+    : null;
   // The selected current durable record, never the stale session or a flag.
   const agentInputs = buildAgentParkInputs({
     registryRoot: input.registryRoot,
@@ -443,7 +456,11 @@ export function rollbackFailedOwnedStartup(input) {
     if (input.v2 === true) {
       // Positive absent session: read-only layout check before any signal or
       // scale, even when no workload was touched.
-      const pre = makeD08ParkPreflight({ deps: input, boundNamespaceUid: input.boundNamespaceUid ?? null })({
+      const pre = makeD08ParkPreflight({
+        deps: input,
+        boundNamespaceUid: input.boundNamespaceUid ?? null,
+        identity,
+      })({
         owner: input.owner,
         session: null,
       });
@@ -509,9 +526,17 @@ export function rollbackFailedOwnedStartup(input) {
           ownedResources,
         };
       }
+      if (identity) {
+        // No-session route has no park custody guard: fresh physical identity
+        // is verified here, immediately before the first affected mutation.
+        const physical = identity.check(input.owner);
+        if (!physical.ok) throw new Error(`custody_namespace:${physical.reason}`);
+      }
       const scaleAll = input.scaleRole
         ? SLOT_WORKLOADS.forEach((role) => input.scaleRole(namespace, role))
-        : scaleDevSlotWorkloads(namespace);
+        : fencedScale
+          ? SLOT_WORKLOADS.forEach((role) => fencedScale(namespace, role))
+          : scaleDevSlotWorkloads(namespace);
       void scaleAll;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -552,6 +577,7 @@ export function rollbackFailedOwnedStartup(input) {
         },
         deps: input,
         boundNamespaceUid: input.boundNamespaceUid ?? null,
+        identity,
       })({ owner: input.owner, session: null });
       if (
         zero?.ok !== true ||
@@ -606,6 +632,7 @@ export function rollbackFailedOwnedStartup(input) {
       },
       scaleRole:
         input.scaleRole ??
+        fencedScale ??
         ((ns, role) => scaleDevSlotWorkloads(ns, spawnSync, [role])),
       readDesiredReplicas:
         input.readDesiredReplicas ?? ((ns) => readDevSlotDesiredReplicas(ns)),
@@ -617,6 +644,7 @@ export function rollbackFailedOwnedStartup(input) {
       d08Preflight: makeD08ParkPreflight({
         deps: input,
         boundNamespaceUid: input.boundNamespaceUid ?? null,
+        identity,
       }),
       d08Custody: makeD08Custody({
         registryRoot: input.registryRoot,
@@ -626,6 +654,7 @@ export function rollbackFailedOwnedStartup(input) {
           readStartTicks:
             input.readStartTicks ?? ((pid) => readProcessStartTicks(pid)),
         },
+        identity,
       }),
       d08Barrier: makeD08ParkBarrier({
         registryRoot: input.registryRoot,
@@ -637,6 +666,7 @@ export function rollbackFailedOwnedStartup(input) {
         },
         deps: input,
         boundNamespaceUid: input.boundNamespaceUid ?? null,
+        identity,
       }),
       d08Cleanup: makeD08HandoffCleanup({
         registryRoot: input.registryRoot,
@@ -1371,8 +1401,13 @@ function runOwnedEnvironmentParkOperation(input, slotLockHandle = null) {
     environmentSession &&
     environmentSession.slotId === input.owner.slotId
   ) {
+    const parkOwner = { ...input.owner, worktreePath: input.worktree };
+    const identity = makeD08NamespaceIdentity({
+      deps,
+      boundNamespaceUid: input.boundNamespaceUid ?? null,
+    });
     const park = parkSelectedEnvironment({
-      owner: { ...input.owner, worktreePath: input.worktree },
+      owner: parkOwner,
       sessionRoot,
       session: environmentSession,
       signal: deps.signal,
@@ -1383,8 +1418,7 @@ function runOwnedEnvironmentParkOperation(input, slotLockHandle = null) {
       },
       scaleRole:
         deps.scaleRole ??
-        ((namespace, role) =>
-          scaleDevSlotWorkloads(namespace, spawnSync, [role])),
+        makeD08FencedScale({ deps, owner: parkOwner, identity }),
       readDesiredReplicas:
         deps.readDesiredReplicas ?? ((ns) => readDevSlotDesiredReplicas(ns)),
       // Production default: both owned loopback ports must be positively free.
@@ -1393,7 +1427,11 @@ function runOwnedEnvironmentParkOperation(input, slotLockHandle = null) {
       ...agentInputs,
       ...apiInputs,
       slotLock,
-      d08Preflight: makeD08ParkPreflight({ deps, boundNamespaceUid: input.boundNamespaceUid ?? null }),
+      d08Preflight: makeD08ParkPreflight({
+        deps,
+        boundNamespaceUid: input.boundNamespaceUid ?? null,
+        identity,
+      }),
       d08Custody: makeD08Custody({
         registryRoot: input.registryRoot,
         slotLock,
@@ -1401,6 +1439,7 @@ function runOwnedEnvironmentParkOperation(input, slotLockHandle = null) {
           pidAlive: deps.pidAlive ?? pidAlive,
           readStartTicks: readStart,
         },
+        identity,
       }),
       d08Barrier: makeD08ParkBarrier({
         registryRoot: input.registryRoot,
@@ -1411,6 +1450,7 @@ function runOwnedEnvironmentParkOperation(input, slotLockHandle = null) {
         },
         deps,
         boundNamespaceUid: input.boundNamespaceUid ?? null,
+        identity,
       }),
       d08Cleanup: makeD08HandoffCleanup({
         registryRoot: input.registryRoot,
@@ -1858,13 +1898,117 @@ export function d08OwnerObserver({
 }
 
 /**
+ * Per-attempt authoritative namespace identity (D08-SA-H01). One instance is
+ * shared by the preflight, custody guard, fenced scale and barrier of a single
+ * park/rollback attempt under the held slot lock. The UID is the launch-bound
+ * value, valid fixture metadata, the registry UID, or the first positively
+ * observed owned namespace; once bound it is never replaced: any different
+ * physical UID, or a conflict between recorded sources, refuses.
+ *
+ * @param {{ boundNamespaceUid?: string | null, deps: any }} input
+ */
+function makeD08NamespaceIdentity({ deps, boundNamespaceUid = null }) {
+  let bound = boundNamespaceUid ?? null;
+  /** @param {...(string | null | undefined)} recorded */
+  const reconcileRecorded = (...recorded) => {
+    for (const uid of recorded) {
+      if (uid === null || uid === undefined) continue;
+      if (bound === null) bound = uid;
+      else if (bound !== uid) return false;
+    }
+    return true;
+  };
+  return {
+    get bound() {
+      return bound;
+    },
+    /** Bind (or confirm) a UID positively observed in an owned namespace. */
+    adopt(uid) {
+      if (typeof uid !== 'string') return false;
+      return reconcileRecorded(uid);
+    },
+    /** Recorded identity (fixture, registry) must agree with the bound one. */
+    recorded(...uids) {
+      return reconcileRecorded(...uids);
+    },
+    /**
+     * Fresh physical read of the owned namespace identity. Refuses unknown,
+     * absent-with-identity, foreign, deleting or replaced; binds on the first
+     * positive observation only when nothing is bound yet.
+     */
+    check(owner, fixtureUid = null) {
+      if (!reconcileRecorded(fixtureUid, owner?.resourceUids?.namespace ?? null))
+        return { ok: false, reason: 'namespace-uid-conflict' };
+      const run = d08Runner(deps, (args, opts) =>
+        spawnSync('kubectl', args, { encoding: 'utf8', ...(opts ?? {}) }),
+      );
+      const seen = observeD08NamespaceIdentity(owner, { run });
+      if (!seen.ok) return { ok: false, reason: seen.reason };
+      if (seen.state === 'absent')
+        return bound === null
+          ? { ok: true, state: 'absent' }
+          : { ok: false, reason: 'namespace-missing' };
+      if (bound !== null && seen.uid !== bound)
+        return { ok: false, reason: 'namespace-uid-changed' };
+      bound = seen.uid;
+      return { ok: true, state: 'present', uid: seen.uid };
+    },
+  };
+}
+
+/**
+ * Production v2 scale of one application role, fenced on actual physical
+ * identity: fresh inventory, bound namespace UID, exactly one owned Deployment,
+ * and a JSON patch whose `test` operations on the Deployment UID and
+ * resourceVersion make the server reject a replaced or changed object. A
+ * name-based unconditional scale is never issued. Throws on any doubt.
+ *
+ * @param {{ deps: any, owner: Record<string, any>, identity: ReturnType<typeof makeD08NamespaceIdentity> }} input
+ */
+function makeD08FencedScale({ deps, owner, identity }) {
+  return (namespace, role) => {
+    if (namespace !== owner.namespace || !SLOT_NAMESPACE.test(namespace))
+      throw new Error(`refusing to scale workloads in ${namespace}`);
+    const run = d08Runner(deps, (args, opts) =>
+      spawnSync('kubectl', args, { encoding: 'utf8', ...(opts ?? {}) }),
+    );
+    const inventory = readD08Inventory(owner, { run });
+    const first = planOwnedDeploymentScale(
+      owner,
+      inventory,
+      role,
+      identity.bound ?? owner.resourceUids?.namespace ?? null,
+    );
+    if (!first.ok) throw new Error(`scale-refused:${role}:${first.reason}`);
+    // Bind the first positively observed identity; a conflict refuses.
+    if (!identity.adopt(first.namespaceUid))
+      throw new Error(`scale-refused:${role}:namespace-uid-changed`);
+    if (first.noop) return namespace;
+    const patched = d08PatchAdapter(run)(owner, {
+      name: first.name,
+      patch: first.patch,
+      timeoutMs: 5000,
+    });
+    if (patched.kind !== 'patched')
+      throw new Error(`scale-refused:${role}:${patched.reason}`);
+    const after = patched.deployment;
+    if (
+      after?.metadata?.uid !== first.uid ||
+      after?.spec?.replicas !== 0
+    )
+      throw new Error(`scale-refused:${role}:scale-not-confirmed`);
+    return namespace;
+  };
+}
+
+/**
  * Private custody guard for `parkSelectedEnvironment` (exact-prior transition):
  * fresh registry owner and captured session bytes must still describe the
  * same owner. After the authorized reservation release only the immutable
  * identity (slot, checkout, ports, namespace and UID) is compared and the
  * lease must be gone.
  */
-function makeD08Custody({ registryRoot, slotLock, processDeps }) {
+function makeD08Custody({ registryRoot, slotLock, processDeps, identity = null }) {
   return ({ expectedPrior, expectedOwner, released }) => {
     try {
       if (!expectedOwner) return { ok: false, reason: 'custody_owner_missing' };
@@ -1901,7 +2045,17 @@ function makeD08Custody({ registryRoot, slotLock, processDeps }) {
         session: prior?.d08Fixture ? prior : null,
         processDeps,
       })();
-      return ok ? { ok: true } : { ok: false, reason: 'custody_owner_changed' };
+      if (!ok) return { ok: false, reason: 'custody_owner_changed' };
+      // Fresh physical namespace identity before any affected effect or write.
+      if (identity) {
+        const physical = identity.check(
+          expectedOwner,
+          prior?.d08Fixture?.namespaceUid ?? null,
+        );
+        if (!physical.ok)
+          return { ok: false, reason: `custody_namespace:${physical.reason}` };
+      }
+      return { ok: true };
     } catch {
       return { ok: false, reason: 'custody_owner_changed' };
     }
@@ -1972,10 +2126,12 @@ function makeD08ParkBarrier({
   slotLock,
   processDeps,
   deps,
-  boundNamespaceUid = null,
+  boundNamespaceUid: staticBound = null,
+  identity = null,
 }) {
   return ({ owner, session }) => {
     try {
+      const boundNamespaceUid = identity?.bound ?? staticBound;
       const run = d08Runner(deps, (args, opts) =>
         spawnSync('kubectl', args, { encoding: 'utf8', ...(opts ?? {}) }),
       );
@@ -2023,9 +2179,14 @@ function makeD08ParkBarrier({
  * metadata: any positively classified layout bound to the recorded UID.
  * Unknown, foreign or partial-without-metadata is a refusal.
  */
-function makeD08ParkPreflight({ deps, boundNamespaceUid = null }) {
+function makeD08ParkPreflight({
+  deps,
+  boundNamespaceUid: staticBound = null,
+  identity = null,
+}) {
   return ({ owner, session }) => {
     try {
+      const boundNamespaceUid = identity?.bound ?? staticBound;
       const run = d08Runner(deps, (args, opts) =>
         spawnSync('kubectl', args, { encoding: 'utf8', ...(opts ?? {}) }),
       );
@@ -2040,6 +2201,9 @@ function makeD08ParkPreflight({ deps, boundNamespaceUid = null }) {
       );
       if (!lay.ok) return { ok: false, reason: lay.reason };
       if (held && boundNamespaceUid && held.namespaceUid !== boundNamespaceUid)
+        return { ok: false, reason: 'namespace-uid-changed' };
+      // First positive physical observation binds the attempt identity.
+      if (identity && lay.namespaceUid && !identity.adopt(lay.namespaceUid))
         return { ok: false, reason: 'namespace-uid-changed' };
       if (!held && lay.state !== 'absent' && lay.state !== 'disabled')
         return { ok: false, reason: `${lay.state}-without-metadata` };
@@ -3736,6 +3900,7 @@ export async function runDevEnvironmentStop(selection, deps = {}) {
                 reason: 'selection-scope-mismatch',
               };
             }
+            const identity = makeD08NamespaceIdentity({ deps });
             return parkSelectedEnvironment({
               ...buildAgentParkInputs({
                 registryRoot,
@@ -3760,8 +3925,7 @@ export async function runDevEnvironmentStop(selection, deps = {}) {
               },
               scaleRole:
                 deps.scaleRole ??
-                ((namespace, role) =>
-                  scaleDevSlotWorkloads(namespace, spawnSync, [role])),
+                makeD08FencedScale({ deps, owner: actual, identity }),
               readDesiredReplicas:
                 deps.readDesiredReplicas ??
                 ((namespace) => readDevSlotDesiredReplicas(namespace)),
@@ -3769,7 +3933,7 @@ export async function runDevEnvironmentStop(selection, deps = {}) {
                 deps.portOccupied ??
                 ((ports) => observeOwnedLoopbackPortsSync(ports)),
               slotLock,
-              d08Preflight: makeD08ParkPreflight({ deps: deps }),
+              d08Preflight: makeD08ParkPreflight({ deps: deps, identity }),
               d08Custody: makeD08Custody({
                 registryRoot,
                 slotLock,
@@ -3779,6 +3943,7 @@ export async function runDevEnvironmentStop(selection, deps = {}) {
                     deps.readStartTicks ??
                     ((pid) => readProcessStartTicks(pid)),
                 },
+                identity,
               }),
               d08Barrier: makeD08ParkBarrier({
                 registryRoot,
@@ -3790,6 +3955,7 @@ export async function runDevEnvironmentStop(selection, deps = {}) {
                     ((pid) => readProcessStartTicks(pid)),
                 },
                 deps,
+                identity,
               }),
               d08Cleanup: makeD08HandoffCleanup({ registryRoot, deps }),
             });
