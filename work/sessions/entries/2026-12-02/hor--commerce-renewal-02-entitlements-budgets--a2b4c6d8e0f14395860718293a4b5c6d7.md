@@ -34,4 +34,4 @@
 
 ## Publication
 
-Published SHA: `e0d2b2e3a` (`origin/main` equals local HEAD at push).  
+Published SHA: `7b899b3de32400da03469b604d03fb1e7a1d01ff` (`origin/main` equals local HEAD at push).  
