@@ -18,6 +18,7 @@ import {
 import { inferencePaidLane } from '../schema/authority.js';
 import { inferenceGenerationClaim } from '../schema/allocations.js';
 import { inferenceAttempt, inferenceOperation } from '../schema/operations.js';
+import { CUSTODY_ADVISORY_LOCK_KEY } from '../persistence/storage.js';
 import {
   digestLegacyRow,
   normalizeRow,
@@ -25,8 +26,6 @@ import {
   resolveLegacyFactLocked,
   type VerifyLegacyFact,
 } from './legacy-facts.js';
-
-const LEGACY_FINANCIAL_ADVISORY_LOCK_KEY = 714092631;
 
 const MAX_HISTORY_CANDIDATES = 10_000;
 const CANDIDATE_FETCH_LIMIT = MAX_HISTORY_CANDIDATES + 1;
@@ -412,7 +411,7 @@ export async function planLegacyCutover(
   tx: Transaction,
   verifyLegacyFact: VerifyLegacyFact,
 ): Promise<Result<LegacyCutoverPlan>> {
-  await acquireTransactionAdvisoryLock(tx, LEGACY_FINANCIAL_ADVISORY_LOCK_KEY);
+  await acquireTransactionAdvisoryLock(tx, CUSTODY_ADVISORY_LOCK_KEY);
 
   const lane = await readLane(tx);
   if (lane.kind !== 'ok') {

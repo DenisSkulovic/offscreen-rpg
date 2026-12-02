@@ -11,9 +11,15 @@ Contract: [CONTRACT.md](CONTRACT.md). Allocation semantics live in [@offscreen/u
 | `createUsageCustody(database, authority)` | `runtime` | `openOperation`, `resolveInvocation`, `reserveAttempt`, `authorizeDispatch`, `consumePermit`, `finishAttempt`, `inspectOperation`, `closeOperation` |
 | `createUsageCustodyOperator(database, authority, lookupClaimed)` | `operator` | `publishScopeSnapshot`, `bindGrant`, `closeAbandonedOperation`, `reconcileClaimedAttempt`, plus shared inspection |
 
-Both factories require a frozen `TrustedAuthority` (protected target identity, trusted route, optional fixture activation, and injected admission/terminal/legacy verifiers). Every mutating call runs through `createCustodyStore` → `runLocked`, which validates the live session against the protected target, then opens a **read committed** transaction, acquires the advisory lock, and re-verifies the protected session inside that transaction before mutation.
+Both factories require a frozen `TrustedAuthority` (protected target identity, trusted route, optional fixture activation, and injected admission/terminal/legacy verifiers). Every mutating call runs through `createCustodyStore` → `runLocked`: method authorization, a **read committed** transaction, `SET LOCAL search_path`, advisory lock, protected-session verification, callback, commit.
 
 Package exports: root factory types, `createUsageCustody` / `createUsageCustodyOperator`, and `./schema` for migration registration. Internal modules stay private to the package.
+
+## Accounting lifecycle
+
+Operation envelopes use **E = A + U + P** (envelope = actual + unallocated + pending) across five metrics. Admission opens the envelope from the resolved allocation plan; each child reservation moves vectors from unallocated → pending without touching storyteller funding counters (`accountReservedDeltaForChildReserve` is zero). Dispatch commits one pending request into actual. Settlement applies known provider consumption, may record overrun beyond pending caps, and adjusts reserved/settled microusd on funding rows. Close releases remaining unallocated + pending.
+
+Per-budget **window** rows mirror the same identity on a single metric quantity, updated independently during reserve, dispatch, settlement and close paths. Pure transitions live in `accounting/accounting.ts`; row hydration (`partitionFromOperation`, `accountingFromOperation`, `windowFromRow`) lives in `accounting/accounting-rows.ts`.
 
 ## Source layout
 
@@ -55,7 +61,7 @@ Both modules stay necessary after source retirement: runtime and projection path
 
 ## Qualification and tests
 
-Offline qualification: `pnpm --filter @offscreen/usage-custody test` (build, then compiled `dist/test/unit/**/*.test.js`).
+Offline qualification: `pnpm --filter @offscreen/usage-custody test` (build, then compiled `'dist/test/unit/**/*.test.js'`).
 
 Cross-package integration (requires `@offscreen/inference` dist): `pnpm --filter @offscreen/usage-custody test:integration` → `dist/test/integration/*.test.js`.
 

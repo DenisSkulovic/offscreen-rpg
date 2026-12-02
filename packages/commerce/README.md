@@ -15,7 +15,7 @@ Node-only workspaces for entitlement semantics and inference financial custody. 
 | --- | --- | --- |
 | `build` | `tsc` | `tsc` |
 | `typecheck` | `tsc --noEmit` | `tsc --noEmit` |
-| `test` | `build` + `dist/test/unit/*.test.js` | `build` + recursive `dist/test/unit/**/*.test.js` |
+| `test` | `build` + `dist/test/unit/*.test.js` | `build` + quoted recursive `'dist/test/unit/**/*.test.js'` |
 | `test:integration` | — | `build` + inference closure build + `dist/test/integration/*.test.js` |
 
 Public export paths (`@offscreen/usage-custody`, `./schema`, and the four `@offscreen/usage-policy/*` entrypoints) are unchanged; only internal module paths moved under responsibility directories.
