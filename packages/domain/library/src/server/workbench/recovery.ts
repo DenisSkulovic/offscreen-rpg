@@ -36,12 +36,9 @@ import {
   assertNamespaceBinding,
   grantTuplesFromStageRow,
   grantsEqual,
-  invokeMutationDocumentOrigin,
   latestEffectAttempt,
   libraryQuery,
   loadKnowledgeViewForStage,
-  loadMutationNamespace,
-  loadPendingMutationContext,
   maxMutationAttemptCount,
   missionScopeEqual,
   mutationProvenance,
@@ -49,11 +46,17 @@ import {
   mutationRequestFromStoredCanonical,
   parseMutationPermitState,
   propagateTransactionError,
-  recheckEvidenceSnapshot,
   slotRecoveryKey,
-  verifyMutationConsultationsOffLock,
 } from './mutations.js';
-import type { ConfirmedMutationPermit, HeldReceipt, WorkbenchDependencies } from './mutations.js';
+import type { HeldReceipt, WorkbenchDependencies } from './mutations.js';
+import {
+  invokeMutationDocumentOrigin,
+  loadMutationNamespace,
+  loadPendingMutationContext,
+  recheckEvidenceSnapshot,
+  verifyMutationConsultationsOffLock,
+} from './dispatch.js';
+import type { ConfirmedMutationPermit } from './dispatch.js';
 import { settleMutation } from './settlement.js';
 
 type RecoverPermitIssue = Readonly<{

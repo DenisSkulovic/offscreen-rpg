@@ -166,12 +166,14 @@ import {
   assertNamespaceBinding,
   artifactSummaryFromVersionRow,
   loadActiveArtifactVersion,
-  type ConsultationSourceRef,
+  distinctConsultationIdsFromEvidence,
+} from './mutations.js';
+import {
   computeEvidenceSnapshotDigest,
   recheckEvidenceSnapshot,
   resolveConsultationSource,
-  distinctConsultationIdsFromEvidence,
-} from './mutations.js';
+} from './dispatch.js';
+import type { ConsultationSourceRef } from './dispatch.js';
 
 export type SealBodyVerifiedSnapshot = Readonly<{
   body: BodyRef;

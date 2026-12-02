@@ -121,8 +121,8 @@ describe('source-structure: callbacks fence before state change (not runtime SQL
     ['reference-releases.ts', 'persistReturnedPermit', 'assertCurrentAttempt(', 'markEffectReturned('],
     ['reference-releases.ts', 'quarantinePreparationSlot', 'quarantineEffectSlot(slots[slotIndex]!, expected)', '.update('],
     ['reference-releases.ts', 'settleVerifiedPermit', 'assertCurrentAttempt(', 'markEffectReturned('],
-    ['workbench/mutations.ts', 'persistReturnedMutationPermit', 'assertCurrentAttempt(', 'markEffectReturned('],
-    ['workbench/mutations.ts', 'quarantineMutationPermit', 'quarantineEffectSlot(slot, expected)', '.update('],
+    ['workbench/dispatch.ts', 'persistReturnedMutationPermit', 'assertCurrentAttempt(', 'markEffectReturned('],
+    ['workbench/dispatch.ts', 'quarantineMutationPermit', 'quarantineEffectSlot(slot, expected)', '.update('],
   ];
   for (const [file, fn, guard, mutate] of cases) {
     it(`${fn}: guard precedes mutation`, () => {
@@ -146,6 +146,7 @@ describe('source-structure: callbacks fence before state change (not runtime SQL
     for (const f of [
       'publication.ts',
       'reference-releases.ts',
+      'workbench/dispatch.ts',
       'workbench/mutations.ts',
       'workbench/settlement.ts',
       'workbench/recovery.ts',

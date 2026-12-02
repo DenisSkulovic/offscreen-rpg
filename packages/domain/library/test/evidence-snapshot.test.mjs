@@ -105,6 +105,7 @@ describe('evidence snapshot codec (pure)', () => {
 
 describe('evidence snapshot call ordering (source-structure, not behavioral)', () => {
   const mutations = readFileSync(join(here, '..', 'src', 'server', 'workbench', 'mutations.ts'), 'utf8');
+  const dispatch = readFileSync(join(here, '..', 'src', 'server', 'workbench', 'dispatch.ts'), 'utf8');
   const settlement = readFileSync(join(here, '..', 'src', 'server', 'workbench', 'settlement.ts'), 'utf8');
   const seal = readFileSync(join(here, '..', 'src', 'server', 'workbench', 'seal.ts'), 'utf8');
   const sliceFn = (name, src) => {
@@ -134,6 +135,7 @@ describe('evidence snapshot call ordering (source-structure, not behavioral)', (
   it('no null-captured leniency remains', () => {
     assert.ok(
       !mutations.includes('recheckSelectedSources')
+        && !dispatch.includes('recheckSelectedSources')
         && !settlement.includes('recheckSelectedSources')
         && !seal.includes('recheckSelectedSources'),
     );

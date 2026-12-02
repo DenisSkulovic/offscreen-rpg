@@ -35,9 +35,9 @@ import {
   parseMutationPermitState,
   projectMutationReceipt,
   propagateTransactionError,
-  recheckEvidenceSnapshot,
   resolveArtifactVersionWrite,
 } from './mutations.js';
+import { recheckEvidenceSnapshot } from './dispatch.js';
 import type {
   MutationDispatchResult,
   WorkbenchBoundMission,

@@ -5,9 +5,9 @@ import type {
   WorkbenchBoundMission,
   WorkbenchDependencies,
 } from './workbench/mutations.js';
+import { dispatchMutation } from './workbench/dispatch.js';
 import {
   discardArtifact,
-  dispatchMutation,
   loadMemberBaseTargetFacts,
   loadMemberVersionMetadata,
   MEMBER_VERSION_METADATA_COLUMNS,
