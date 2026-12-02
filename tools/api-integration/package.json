@@ -68,7 +68,6 @@
   },
   "devDependencies": {
     "@offscreen/lab-interface": "workspace:*",
-    "@offscreen/cache-port": "workspace:*",
     "@offscreen/usage-policy": "workspace:*",
     "@offscreen/config": "workspace:*",
     "@types/node": "22.20.3",

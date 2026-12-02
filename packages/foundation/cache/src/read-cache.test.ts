@@ -4,7 +4,7 @@ import {
   disabledReadCache,
   type ReadCache,
   type ReadCacheWrite,
-} from '../src/read-cache';
+} from './read-cache.js';
 
 type GetReturn = Awaited<ReturnType<ReadCache['get']>>;
 const getReturnsUnknownOrNull: GetReturn extends unknown | null

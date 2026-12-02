@@ -27,6 +27,10 @@
     "./memory": {
       "types": "./dist/memory/index.d.ts",
       "default": "./dist/memory/index.js"
+    },
+    "./read-cache": {
+      "types": "./dist/read-cache.d.ts",
+      "default": "./dist/read-cache.js"
     }
   },
   "scripts": {
@@ -35,7 +39,6 @@
     "test": "tsc && node --test dist/*.test.js"
   },
   "dependencies": {
-    "@offscreen/cache-port": "workspace:*",
     "redis": "5.8.2",
     "zod": "4.6.5"
   },

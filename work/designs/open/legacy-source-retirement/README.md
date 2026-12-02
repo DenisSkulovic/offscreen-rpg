@@ -51,3 +51,18 @@ Prepare source-grounded current topology and preliminary full-tree inventory; id
 **Integrated on main** by direct commit under exclusive main write custody (authorizes override of ordinary Change worktree requirement for this operation only). Parent `40a4b732e2032a03976bd7ba9b51ebcb77f90142`. Nineteen former flat directories relocated with `git mv` (337 tracked renames, migration tree rename-only). Mechanical path reconciliation in apps, tools, scripts, infra, packages, active docs, `pnpm-lock.yaml` importer links and `packages/README.md` grouped inventory. **Not run:** install, build, typecheck, tests, deployments. Main remains intentionally non-buildable beyond this scoped relocation.
 
 **Unresolved by design:** `work/`, `evidence/`, and `research/` retain revision-bound flat paths as historical references. Demolition-era references to deleted workspaces (`story-engine`, `application`, demolished apps) are not repaired. HOR-D02 remains open and unaccepted; `Current work: none` and the development freeze stand. Record: [session entry](../../../sessions/entries/2026-12-02/hor--package-grouping--8f3c2a91b7e54d0c9f1e6b82a4d05e73.md).
+
+## Cache-port absorption (owner exception 2026-12-02)
+
+**Objective:** retire `@offscreen/cache-port` as an independent workspace while preserving `ReadCache`, `ReadCacheWrite`, and `disabledReadCache` on `@offscreen/cache/read-cache`.
+
+**Disposition (foundation survivors, scoped):**
+
+| Workspace | Disposition |
+| --- | --- |
+| `@offscreen/config` | KEEP |
+| `@offscreen/cache-port` | ABSORBED into `@offscreen/cache` (`./read-cache` subpath) |
+
+**Integrated on main** by direct commit under exclusive main write custody (same exception as package grouping). Parent at operation start: `2558c3e1f263f5dac6f5c5b20b216653cc14ad8c`. Moved `read-cache.ts` and its test into `packages/foundation/cache/src/`; removed `packages/foundation/cache-port/`; reconciled surviving manifests, lockfile importer entries, ESLint boundary, module-graph rules, production closure assertion, and active topology docs. Historical `work/` and archive Change citations to `@offscreen/cache-port` remain revision-bound evidence.
+
+**Unresolved by design:** same as package grouping; plus any demolished consumer (for example `packages/story-engine`) still named in stale lockfile importers until broader reconciliation.

@@ -44,7 +44,6 @@ Physical layout is `packages/<family>/<leaf>/` for every maintained workspace ma
 | | runtime-logging | [platform/runtime-logging](platform/runtime-logging/) |
 | | temporal-runtime | [platform/temporal-runtime](platform/temporal-runtime/) |
 | **foundation** | cache | [foundation/cache](foundation/cache/) |
-| | cache-port | [foundation/cache-port](foundation/cache-port/) |
 | | config | [foundation/config](foundation/config/) |
 | | db | [foundation/db](foundation/db/) |
 | | document-versioning | [foundation/document-versioning](foundation/document-versioning/) |

@@ -319,7 +319,7 @@ export default ts.config(
     },
   },
   {
-    files: ['packages/foundation/cache-port/src/**/*.ts'],
+    files: ['packages/foundation/cache/src/read-cache.ts'],
     rules: {
       'no-restricted-imports': [
         'error',

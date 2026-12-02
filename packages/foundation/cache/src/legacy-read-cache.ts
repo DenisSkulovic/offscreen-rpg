@@ -1,4 +1,4 @@
-import type { ReadCache } from '@offscreen/cache-port/read-cache';
+import type { ReadCache } from './read-cache.js';
 
 import type { CacheAdapterRedisCommands } from './redis/adapter-commands.js';
 

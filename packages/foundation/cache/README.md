@@ -1,6 +1,6 @@
 # Cache: optional Redis projection adapter
 
-`@offscreen/cache` provides an **optional** Redis-backed adapter for application read caching. It is a performance dependency, not a new authority for story state, choices, billing or time. [Persistence and caching](../../docs/technical/platform/persistence-and-caching.md#redis-boundary) owns the intended behavior. The neutral port is [`@offscreen/cache-port/read-cache`](../cache-port/src/read-cache.ts) (`ReadCache`, `ReadCacheWrite`, `disabledReadCache`). Story Engine read paths import that port directly. This package depends on `@offscreen/cache-port`, not Story Engine.
+`@offscreen/cache` provides an **optional** Redis-backed adapter for application read caching. It is a performance dependency, not a new authority for story state, choices, billing or time. [Persistence and caching](../../docs/technical/platform/persistence-and-caching.md#redis-boundary) owns the intended behavior. The neutral port is [`@offscreen/cache/read-cache`](src/read-cache.ts) (`ReadCache`, `ReadCacheWrite`, `disabledReadCache`) via the `./read-cache` subpath export. Memory-only consumers import that subpath without loading Redis. Story read paths import the port directly; Redis adapters live in this package's other exports.
 
 ## Public import paths
 

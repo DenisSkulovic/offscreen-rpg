@@ -52,7 +52,6 @@ test('Game Authority, Worker and Web closures keep their runtime workspace depen
     'apps/web',
     'packages/domain/admin-interface',
     'packages/foundation/cache',
-    'packages/foundation/cache-port',
     'packages/foundation/documents',
     'packages/game',
     'packages/platform/identity-interface',

@@ -22,7 +22,7 @@ import {
   createStoryUpdateHub,
   type StoryUpdateHub,
 } from './modules/stories/story-update-hub.js';
-import type { ReadCache } from '@offscreen/cache-port/read-cache';
+import type { ReadCache } from '@offscreen/cache/read-cache';
 import type {
   CacheIncident,
   StorySnapshotCache,
