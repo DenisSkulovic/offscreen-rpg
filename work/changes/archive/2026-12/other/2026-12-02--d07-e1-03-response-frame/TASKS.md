@@ -1,6 +1,6 @@
 # D07-E1-03 | one bounded implementation task
 
-READY ([Pass 02](../readiness/pass-02.md)); commissioned. Joined 01 actual source and joined 01 actual source and verified target required. No dependency on D04/02/D08. Parent may directly execute T01 rather than dispatching another agent.
+DONE (source `7de08c802`; [Pass 02](../../../../open/playable-campaign-integration/readiness/pass-02.md)). Joined 01 actual source and verified target required. No dependency on D04/02/D08. Parent may directly execute T01 rather than dispatching another agent.
 
 ## T01 | Implement and prove bounded narrative response frame custody
 
