@@ -18,7 +18,7 @@ All 20 Changes / 47 task cards are READY and explicitly commissioned as one boun
 | [D04-E1-08](../archive/2026-12/other/2026-12-01--d04-e1-08-fixture-admission/CHANGE.md) **DONE, joined `0240e9631edcf281f5938cb9b3687deb658e72fd`, archived** | Fixture permission, budget, opening prep and stage | 07 | 3 | P02/P03/P05 |
 | [D04-E1-09](2026-12-01--d04-e1-09-command-admission/CHANGE.md) | Owner-key reservation, opening driving and decision admission | 08 | 3 | P02/P03 |
 | [D04-E1-10](../archive/2026-12/other/2026-12-01--d04-e1-10-transition-evidence/CHANGE.md) **DONE, joined `fee00cfb5a8aa3a4929c89325bd092df191bdd88`, archived** | Start, bind, classified mark and durable terminal evidence | 07 | 2 | P02/P06/P07 |
-| [D04-E1-11](2026-12-01--d04-e1-11-dispatch-settlement/CHANGE.md) | One-use SQL-only invocation, dispatch and settlement | 07, 10 | 2 | P06/P07 |
+| [D04-E1-11](../archive/2026-12/other/2026-12-01--d04-e1-11-dispatch-settlement/CHANGE.md) **DONE, joined `9302610cdee7cb9ec0891b3481b48d2fdc13eaa3`, archived** | One-use SQL-only invocation, dispatch and settlement | 07, 10 | 2 | P06/P07 |
 | [D04-E1-12](2026-12-01--d04-e1-12-result-adoption/CHANGE.md) | Saved result, ordinary/private locked preparation and caller-transaction adoption | 07, 11 | 2 | P04/P05 |
 | [D04-E1-13](2026-12-01--d04-e1-13-recovery-publication/CHANGE.md) | Bounded recovery including distinct authorized preparation and atomic publication | 09, 10, 12 | 3 | P04/P06/P07 |
 | [D04-E1-14](2026-12-01--d04-e1-14-authorized-reads/CHANGE.md) | Current, history, collection and exact historical membership | 09, 12 | 2 | P03/P05/P07 |
