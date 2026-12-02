@@ -1172,8 +1172,24 @@ export type CustodyStore = Readonly<{
   ) => Promise<Result<T>>;
 }>;
 
-function mapTransactionError(error: unknown): CustodyCode {
+/**
+ * The database transaction wrapper rolls back and rethrows the callback exception as an application-category DatabaseTransactionError whose
+ * immediate cause is the original exception. The protected-session refusal is recognized directly or exactly one link deep, by identity of the
+ * private class only: no message matching and no further cause traversal.
+ */
+function isProtectedSessionRefusal(error: unknown): boolean {
   if (error instanceof ProtectedSessionRefusedError) {
+    return true;
+  }
+  return (
+    error instanceof DatabaseTransactionError &&
+    error.category === 'application' &&
+    error.cause instanceof ProtectedSessionRefusedError
+  );
+}
+
+function mapTransactionError(error: unknown): CustodyCode {
+  if (isProtectedSessionRefusal(error)) {
     return 'not-authorized';
   }
   if (
