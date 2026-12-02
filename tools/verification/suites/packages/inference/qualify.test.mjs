@@ -2340,7 +2340,8 @@ async function ownerEnv(over = {}) {
   };
   const info = () => ({
     Id: T02_ID, Image: `sha256:${plan.imageId}`, State: { Status: st.status }, Config: { Labels: { [planMod.VERIFY_RUN_LABEL]: over.wrongLabel ? 'foreign' : 'run-abc123' } },
-    NetworkSettings: { Ports: { '5432/tcp': [{ HostIp: '127.0.0.1', HostPort: '55432' }] } }, HostConfig: { Tmpfs: { '/var/lib/postgresql/data': 'rw,size=268435456' } }, Mounts: [],
+    NetworkSettings: { Ports: st.status === 'running' ? { '5432/tcp': [{ HostIp: '127.0.0.1', HostPort: '55432' }] } : {} },
+    HostConfig: { NetworkMode: 'bridge', PublishAllPorts: false, PortBindings: { '5432/tcp': [{ HostIp: '127.0.0.1', HostPort: '' }] }, Tmpfs: { '/var/lib/postgresql/data': 'rw,size=268435456' } }, Mounts: [],
   });
   const run = (command, args) => {
     cmds.push(`${command} ${args.join(' ')}`); log.push(`cmd:${args[0]}`);
