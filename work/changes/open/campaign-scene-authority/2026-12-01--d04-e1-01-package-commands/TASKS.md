@@ -1,6 +1,6 @@
 # D04-E1-01 | ordered task cards
 
-Proposed; predecessor none (root). All tasks serial within this Change. DEPTH=PATCH, exact target and ownership per CHANGE.md. Parent launches one bounded worker at a time; no discovery/re-architecture. Use selected implementation contracts and actual source anchors; new D04 paths are planned predecessors, not source at planning baseline. Each card ends with compact receipt.
+READY, commissioned; predecessor none (root). All tasks serial within this Change. DEPTH=PATCH, exact target and ownership per CHANGE.md. Parent launches one bounded worker at a time; no discovery/re-architecture. Use selected implementation contracts and actual source anchors; new D04 paths are planned predecessors, not source at planning baseline. Each card ends with compact receipt.
 
 ## T01 | Create isolated workspace package | PROPOSED
 
@@ -21,7 +21,7 @@ Proposed; predecessor none (root). All tasks serial within this Change. DEPTH=PA
 - Must not write: other Changes, unlisted source/config, actual host integration, private user data or real provider path.
 - Read: `work/changes/open/campaign-scene-authority/CONSTRUCTION.md §1`; `packages/domain/campaign-authority/PHYSICAL.md §2`; `packages/story-interface/src/story-launch.ts`; `work/designs/open/campaign-scene-authority/specimens/request-codec.mjs`.
 - Algorithm: Implement exact scalar/UUID/int/ref validators and discriminated request DTO/tuple parser, exact canonical bytes and cap. Retain optional absence vs null/empty hints, preserve NUL/CRLF and full prompt. Explicit exports.
-- Test/source gate: From root: pnpm exec turbo run build --filter=@offscreen/campaign-authority...; inspect actual compiled narrative-campaign subpath via Node named import from D04 package (no Node/DB imports in pure leaf). Run root `node scripts/repo-tools/module-graph.mjs --json`; apply PROOF §1 gate. P01 final vectors and browser-target compilation in Change 17.
+- Test/source gate: From root: pnpm exec turbo run build --filter=@offscreen/campaign-authority...; inspect actual compiled narrative-campaign subpath via Node named import from D04 package (no Node/DB imports in pure leaf). Run root `node scripts/repo-tools/module-graph.mjs --json`; apply PROOF §1 gate. Portable P01 vectors/browser-target compilation at 02 completion; full P01 at 17.
 - Negative: Reject malformed Unicode, wrong ref, extra key, changed key shape, over-cap; no legacy alias.
 - Stop: any material mismatch, unsafe boundary or failed assigned proof; return exact file/symbol and evidence, no speculative workaround.
 - Receipt: changed paths, commit/base, source postcondition, exact focused commands/counts if run (otherwise NOT RUN), remaining P01 obligations and stop reason.

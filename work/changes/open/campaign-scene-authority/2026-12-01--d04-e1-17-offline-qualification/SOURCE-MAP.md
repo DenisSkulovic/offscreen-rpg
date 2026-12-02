@@ -2,14 +2,12 @@
 
 Baseline `63b593469dcb47fbbb4962308df94767f7e1c618`. [Inspected source and ownership](../SOURCE-MAP.md) establishes actual platform anchors. [Construction](../CONSTRUCTION.md) names planned D04 files and selected algorithms. D04 runtime source is absent at baseline; predecessors D04-E1-05, D04-E1-15 supply their declared postconditions. This Change owns only:
 
-- `packages/domain/campaign-authority/test/commands.test.mjs`
-- `packages/domain/campaign-authority/test/receipts.test.mjs`
-- `packages/domain/campaign-authority/test/scene.test.mjs`
+<!-- commands/receipts/scene tests are 02-owned read/run inputs, not 17 writes. -->
 - `packages/domain/campaign-authority/test/codec.test.mjs`
 - `packages/domain/campaign-authority/test/fixture-contract.test.mjs`
 - `packages/domain/campaign-authority/test/isolation.test.mjs`
 
-Task-specific exact read route:
+Task-specific exact read route (read/run the 02-owned commands.test.mjs, receipts.test.mjs and scene.test.mjs; verify portable isolation predicates in existing isolation.test.mjs before extending it):
 
 - `work/changes/open/campaign-scene-authority/CONSTRUCTION.md §6`
 - `packages/domain/campaign-authority/PHYSICAL.md §§2,5`
