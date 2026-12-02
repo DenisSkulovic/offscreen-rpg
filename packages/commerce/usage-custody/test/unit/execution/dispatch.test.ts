@@ -15,7 +15,7 @@ import {
 import { createDispatchPort } from '../../../src/execution/dispatch.js';
 import { computePlanHash, resolveAllocationPlanFromAuthority } from '../../../src/authority/authority.js';
 import { sha256CanonicalJson } from '../../../src/encoding.js';
-import { createLegacyFactVerifier } from '../../../src/history/legacy-cutover.js';
+import { createLegacyFactVerifier } from '../../../src/history/legacy-facts.js';
 import {
   ACCOUNT_ID,
   DB_NOW_MS,

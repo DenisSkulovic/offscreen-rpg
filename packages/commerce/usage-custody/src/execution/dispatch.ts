@@ -26,7 +26,7 @@ import {
   type ResolvedCurrentAuthority,
 } from '../authority/authority.js';
 import { buildWindowDefinition } from '../accounting/accounting-rows.js';
-import { verifyNoLegacyUnresolvedExposure } from '../history/legacy-cutover.js';
+import { verifyNoLegacyUnresolvedExposure } from '../history/legacy-facts.js';
 import { readScopePointerVector } from '../authority/scope-pointers.js';
 import {
   accountingFromOperation,

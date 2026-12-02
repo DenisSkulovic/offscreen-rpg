@@ -27,7 +27,7 @@ import type {
   Result,
 } from '../contracts.js';
 import { sha256CanonicalJson } from '../encoding.js';
-import type { VerifyLegacyFact } from './legacy-cutover.js';
+import type { VerifyLegacyFact } from './legacy-facts.js';
 import {
   CANDIDATE_FETCH_LIMIT,
   MAX_HISTORY_CANDIDATES,

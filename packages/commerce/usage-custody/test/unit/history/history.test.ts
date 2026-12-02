@@ -19,7 +19,7 @@ import { storytellerOperation } from '@offscreen/story-persistence/storyteller';
 import { computePlanHash } from '../../../src/authority/authority.js';
 import type { LegacyFactEvidence, PartialFacts } from '../../../src/contracts.js';
 import { sha256CanonicalJson } from '../../../src/encoding.js';
-import { createLegacyFactVerifier, digestLegacyRow, type LegacyRowFacts } from '../../../src/history/legacy-cutover.js';
+import { createLegacyFactVerifier, digestLegacyRow, type LegacyRowFacts } from '../../../src/history/legacy-facts.js';
 import {
   createScopePublicationHistoryVerifier,
   definitionStableBudgetKey,

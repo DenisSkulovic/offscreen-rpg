@@ -7,9 +7,9 @@ import { EncodingError } from '../../../src/encoding.js';
 import {
   createLegacyFactVerifier,
   digestLegacyRow,
-  planLegacyCutover,
   type LegacyRowFacts,
-} from '../../../src/history/legacy-cutover.js';
+} from '../../../src/history/legacy-facts.js';
+import { planLegacyCutover } from '../../../src/history/legacy-cutover.js';
 import { inferencePaidLane } from '../../../src/schema/authority.js';
 import { inferenceGenerationClaim } from '../../../src/schema/allocations.js';
 import {

@@ -27,7 +27,7 @@ import {
   type ResolvedCurrentAuthority,
 } from '../authority/authority.js';
 import { buildWindowDefinition } from '../accounting/accounting-rows.js';
-import { verifyNoLegacyUnresolvedExposure } from '../history/legacy-cutover.js';
+import { verifyNoLegacyUnresolvedExposure } from '../history/legacy-facts.js';
 import {
   readScopePointerVector,
   type ScopePointerVector,

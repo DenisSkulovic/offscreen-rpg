@@ -46,7 +46,7 @@ import {
   resolveAllocationPlanFromAuthority,
 } from '../../src/authority/authority.js';
 import type { ReserveHandle } from '../../src/execution/attempts.js';
-import { digestLegacyRow, type LegacyRowFacts } from '../../src/history/legacy-cutover.js';
+import { digestLegacyRow, type LegacyRowFacts } from '../../src/history/legacy-facts.js';
 import { computeScopeSnapshotHash } from '../../src/authority/scope-policies.js';
 import type { UsageAllocationPlanEntryV1 } from '@offscreen/usage-policy/budget-policy';
 import type { DispatchReceipt } from '../../src/execution/permits.js';

@@ -1,4 +1,4 @@
-import type { VerifyLegacyFact } from './history/legacy-cutover.js';
+import type { VerifyLegacyFact } from './history/legacy-facts.js';
 import type {
   MetricVectorV1 as UsagePolicyMetricVectorV1,
   UsageClassificationV1 as UsagePolicyUsageClassificationV1,
@@ -227,7 +227,7 @@ export type TerminalEvidence = Readonly<{
   evidenceDigest: string;
 }>;
 
-export type { LegacyFactVerification, VerifyLegacyFact } from './history/legacy-cutover.js';
+export type { LegacyFactVerification, VerifyLegacyFact } from './history/legacy-facts.js';
 
 export type LegacyFactEvidence = Readonly<{
   legacyAttemptId: string;

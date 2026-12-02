@@ -13,7 +13,7 @@ import {
   createLegacyFactVerifier,
   digestLegacyRow,
   type LegacyRowFacts,
-} from '../../../src/history/legacy-cutover.js';
+} from '../../../src/history/legacy-facts.js';
 import { projectLegacyUsageLocked } from '../../../src/history/legacy-history.js';
 import { inferenceGenerationClaim } from '../../../src/schema/allocations.js';
 import { inferencePaidLane } from '../../../src/schema/authority.js';

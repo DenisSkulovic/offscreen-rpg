@@ -32,6 +32,9 @@ const managedClient = lazy(
 const executeMod = lazy(
   '../../../../../packages/foundation/db/dist/src/transaction/execute.js',
 );
+const legacyFacts = lazy(
+  '../../../../../packages/commerce/usage-custody/dist/src/history/legacy-facts.js',
+);
 const legacyCutover = lazy(
   '../../../../../packages/commerce/usage-custody/dist/src/history/legacy-cutover.js',
 );
@@ -307,7 +310,7 @@ export function createSeedWitnessVerifier(w, bind) {
 }
 async function readSeedFacts({ adminDatabase, witness, verifier }) {
   const db = await import('@offscreen/db');
-  const { resolveLegacyFactLocked } = legacyCutover();
+  const { resolveLegacyFactLocked } = legacyFacts();
   const { storytellerAttempt } = storytellerSchema();
   return adminDatabase.transaction(ADMIN_POLICY, async (tx) => {
     await db.acquireTransactionAdvisoryLock(tx, LEGACY_ADVISORY_LOCK_KEY);
@@ -335,7 +338,7 @@ export function frozenLegacyVerifierFor(owned) {
   if (!w) throw fail('seed-witness-missing');
   if (w.runId !== owned.runId || w.sourceSha !== owned.sourceSha || w.database !== owned.database || w.databaseOid !== owned.databaseOid
     || w.evidence?.legacyAttemptId !== w.attemptId || w.evidence?.originalRowDigest !== w.originalRowDigest) throw fail('seed-witness-crossed');
-  return legacyCutover().createLegacyFactVerifier([w.evidence]);
+  return legacyFacts().createLegacyFactVerifier([w.evidence]);
 }
 
 const GUARDED = new WeakSet();
@@ -1621,7 +1624,7 @@ function makeSqlHarness(deps, synthetic) {
       finally { await ctx.q('DELETE FROM storyteller_attempt WHERE id=$1', [id]); }
     });
     const cutoverWithUnknownProvenance = () => withPristineLane(async () => {
-      const { createLegacyFactVerifier } = legacyCutover();
+      const { createLegacyFactVerifier } = legacyFacts();
       const o = await planOutcome(createLegacyFactVerifier([]));
       return { refused: o.refused && o.code === 'invalid-history', treatedAsNoUsage: !o.refused };
     });

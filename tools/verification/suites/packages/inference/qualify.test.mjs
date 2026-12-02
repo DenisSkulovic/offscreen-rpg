@@ -32,7 +32,8 @@ const COMPILED = [
   ['managed-client.js', () => cjs('../../../../../packages/foundation/db/dist/src/connection/managed-client.js'), [['createManagedClientRuntime', 'function', 1]]],
   // real signature (options, policy, run, jitter?) -> length 4 (table lists the three required)
   ['execute.js', () => cjs('../../../../../packages/foundation/db/dist/src/transaction/execute.js'), [['executeManagedTransaction', 'function', 4]]],
-  ['legacy-cutover.js', () => cjs('../../../../../packages/commerce/usage-custody/dist/src/history/legacy-cutover.js'), [['createLegacyFactVerifier', 'function', 1], ['digestLegacyRow', 'function', 1], ['planLegacyCutover', 'function', 2]]],
+  ['legacy-facts.js', () => cjs('../../../../../packages/commerce/usage-custody/dist/src/history/legacy-facts.js'), [['createLegacyFactVerifier', 'function', 1], ['digestLegacyRow', 'function', 1], ['resolveLegacyFactLocked', 'function', 3], ['verifyNoLegacyUnresolvedExposure', 'function', 1]]],
+  ['legacy-cutover.js', () => cjs('../../../../../packages/commerce/usage-custody/dist/src/history/legacy-cutover.js'), [['planLegacyCutover', 'function', 2]]],
   // real verifyIssuedGrantApproval takes ONE object {grant,binding,route,target,now?} (table shorthand lists its fields)
   ['authority.js', () => cjs('../../../../../packages/commerce/usage-custody/dist/src/authority/authority.js'), [['E1_SOURCE_DIGEST', 'string'], ['computeGrantApprovalHash', 'function', 1], ['verifyIssuedGrantApproval', 'function', 1]]],
   ['@offscreen/db', () => import('@offscreen/db'), [['createDatabase', 'function', 3], ['acquireTransactionAdvisoryLock', 'function', 2]]],
@@ -109,8 +110,8 @@ test('factory constructors are inert with throwing adapters', async () => {
   assert.throws(() => fixtureDb.composeSqlFixture({}), (e) => e.code === 'adapter-missing');
   await assert.rejects(() => composed.runCase('no-such-case'), (e) => e.code === 'unknown-case');
 
-  const legacy = cjs('../../../../../packages/commerce/usage-custody/dist/src/history/legacy-cutover.js');
-  const verifier = legacy.createLegacyFactVerifier([]);
+  const legacyFacts = cjs('../../../../../packages/commerce/usage-custody/dist/src/history/legacy-facts.js');
+  const verifier = legacyFacts.createLegacyFactVerifier([]);
   assert.ok(verifier !== undefined && verifier !== null);
 
   const custodyMod = await import('@offscreen/usage-custody');
@@ -1526,7 +1527,7 @@ test('T05 owned seed: real createFixtureDb freezes the witness for the exact own
   const ctx = await fixtureDb.createFixtureDb(ADM, b.deps);
   const verifier = fixtureDb.frozenLegacyVerifierFor(ctx.owned);
   const rows = T05.rowsOf(b.w);
-  const { digestLegacyRow } = cjs('../../../../../packages/commerce/usage-custody/dist/src/history/legacy-cutover.js');
+  const { digestLegacyRow } = cjs('../../../../../packages/commerce/usage-custody/dist/src/history/legacy-facts.js');
   assert.equal(verifier({ legacyAttemptId: b.w.attemptId, originalRowDigest: digestLegacyRow(rows), row: rows }).kind, 'payable');
   const tampered = T05.rowsOf(b.w); tampered.attempt.promptTokens += 1;
   assert.equal(verifier({ legacyAttemptId: b.w.attemptId, originalRowDigest: digestLegacyRow(tampered), row: tampered }).kind, 'unproved', 'original row digest bound');
@@ -1554,7 +1555,7 @@ test('T05 harness hands the exact frozen verifier to authority after activation;
   const h = await fixtureDb.createSqlHarness({ fetchCounter: { post: async () => {}, count: () => 0 } })(live);
   const verifier = await h.authorityVerifier('runtime');
   const rows = T05.rowsOf(b.w);
-  const { digestLegacyRow } = cjs('../../../../../packages/commerce/usage-custody/dist/src/history/legacy-cutover.js');
+  const { digestLegacyRow } = cjs('../../../../../packages/commerce/usage-custody/dist/src/history/legacy-facts.js');
   assert.equal(verifier({ legacyAttemptId: b.w.attemptId, originalRowDigest: digestLegacyRow(rows), row: rows }).kind, 'payable');
   // a stand-in context whose owned object was never admitted with a witness: unproved, and planLegacy refuses before any effect
   const bare = { ...live, owned: { ...ctx.owned } };

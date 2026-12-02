@@ -23,7 +23,7 @@ src/
   authority/           Grants, scope pointers and publication policies
   execution/           Admission, attempts, dispatch, permits
   settlement/          Settlement, recovery, claims and terminal validation
-  history/             Usage projection, legacy cutover and new-history facts
+  history/             Usage projection, legacy facts, cutover planning and new-history facts
   persistence/         Protected session catalog, policy and transactional store
   schema/              Drizzle table declarations (unchanged public subpath)
   contracts.ts         Shared types and result codes
@@ -42,6 +42,16 @@ src/
 - `drizzle-orm`, `zod` (authority parsing only in selected paths)
 
 No Story Engine import; story-persistence does not depend on usage-custody.
+
+## Historical liability vs cutover planning
+
+Story Engine source retirement removed the live writer path, but PostgreSQL still holds settled Storyteller attempts, generation rows and optional operation links. Those rows remain budget liabilities until a trusted witness map proves each settled attempt payable or provider-free.
+
+`history/legacy-facts.ts` owns that enforcement surface: canonical row normalization and digests, bounded legacy-fact evidence validation, the synchronous `VerifyLegacyFact` port, locked `resolveLegacyFactLocked` reconstruction, and `verifyNoLegacyUnresolvedExposure` (admission/dispatch must refuse while legacy attempts stay reserved, dispatched or uncertain).
+
+`history/legacy-cutover.ts` is the administrative cutover planner only: lane/readiness checks, lane-wide quiescence, deterministic history-digest construction, generation-claim addition planning, and `planLegacyCutover` under the shared financial advisory lock. Cutover consumes verified facts from the legacy-facts module; it does not redefine liability rules.
+
+Both modules stay necessary after source retirement: runtime and projection paths must honor historical metering without Story Engine code, while operators still need a bounded, hash-stable plan before activating a new-exclusive lane.
 
 ## Qualification and tests
 

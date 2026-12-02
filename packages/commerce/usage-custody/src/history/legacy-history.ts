@@ -18,7 +18,7 @@ import {
 import {
   resolveLegacyFactLocked,
   type VerifyLegacyFact,
-} from './legacy-cutover.js';
+} from './legacy-facts.js';
 import { inferenceGenerationClaim } from '../schema/allocations.js';
 import { inferencePaidLane } from '../schema/authority.js';
 

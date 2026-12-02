@@ -10,7 +10,7 @@ import type {
   WireBinding,
 } from '../../../src/contracts.js';
 import { createAdmissionPort, type OpenOperationReceipt } from '../../../src/execution/admission.js';
-import { createLegacyFactVerifier } from '../../../src/history/legacy-cutover.js';
+import { createLegacyFactVerifier } from '../../../src/history/legacy-facts.js';
 import {
   ACCOUNT_ID,
   BASE_NATIVE,
