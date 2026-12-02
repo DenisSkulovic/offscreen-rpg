@@ -51,6 +51,9 @@ export type OpeningDriverDeps = {
 /** Seam implemented by Change 13: consumes the exact authorized one-use opening recovery permit in the SAME tx. */
 export type ConsumeRecoveryHook = (tx: Transaction, ctx: TxContext, operation: OperationRecord) => Promise<PortResult<true>>;
 
+/** Recovery-only final authorization fence, run after all writes immediately before the callback returns (throw => rollback). */
+export type FinalFence = (tx: Transaction) => Promise<void>;
+
 export type OperationRef = { readonly ownerId: OwnerId; readonly operationId: UUID };
 export type DriveRefusal =
   | 'origin' | 'absent' | 'not-opening' | 'obstructed' | 'rights' | 'stale-epoch' | 'grants' | 'preparation' | 'verify' | 'stage' | 'illegal-edge' | 'unavailable';
@@ -216,7 +219,7 @@ function replayOf(row: OperationRecord | null): DriveResult {
 
 /** Ordinary final admission: obstruction must be null, no recovery permit exists or is consumed. */
 export function admitOpening(deps: OpeningDriverDeps, ref: OperationRef, prepared: PreparedOpening, deadline: Deadline): Promise<DriveResult> {
-  return admitCore(deps, ref, prepared, deadline, null);
+  return admitCore(deps, ref, prepared, deadline, null, null);
 }
 
 /**
@@ -226,15 +229,16 @@ export function admitOpening(deps: OpeningDriverDeps, ref: OperationRef, prepare
  */
 export function recoveryFinalAdmit(
   deps: OpeningDriverDeps, ref: OperationRef, prepared: PreparedOpening, deadline: Deadline, consumeRecoveryHook: ConsumeRecoveryHook,
+  finalFence?: FinalFence,
 ): Promise<DriveResult> {
-  return admitCore(deps, ref, prepared, deadline, consumeRecoveryHook);
+  return admitCore(deps, ref, prepared, deadline, consumeRecoveryHook, finalFence ?? null);
 }
 
 type Mut<T> = { -readonly [K in keyof T]: T[K] };
 type Cell = Omit<Mut<Binding>, 'operation'> & { operation: Mut<Binding['operation']> };
 
 async function admitCore(
-  deps: OpeningDriverDeps, ref: OperationRef, prepared: PreparedOpening, deadline: Deadline, hook: ConsumeRecoveryHook | null,
+  deps: OpeningDriverDeps, ref: OperationRef, prepared: PreparedOpening, deadline: Deadline, hook: ConsumeRecoveryHook | null, fence: FinalFence | null,
 ): Promise<DriveResult> {
   const { ports, db } = deps;
   const now = deps.now ?? sqlNowMs;
@@ -315,6 +319,7 @@ async function admitCore(
 
       const receipt = receiptOf({ ...row, version: row.version + 1, phase: 'admitted', obstruction: null, reason: null });
       if (receipt === null) return fail1(); // rolls everything back
+      if (fence !== null) await fence(tx);
       commitPending = true;
       return { status: 'admitted', receipt };
     });
