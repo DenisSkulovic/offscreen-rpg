@@ -12,7 +12,7 @@ All 20 Changes / 47 task cards are READY and explicitly commissioned as one boun
 | [D04-E1-02](2026-12-01--d04-e1-02-read-contracts/CHANGE.md) | Exact pure receipt and reader DTO contracts in story-interface plus early portable compiled proof | 01 | 2 | P01 portable/P03/P05 |
 | [D04-E1-03](2026-12-01--d04-e1-03-server-codecs/CHANGE.md) | Trusted exact tuple and bounded row codecs | 02 | 3 | P01 |
 | [D04-E1-04](../archive/2026-12/other/2026-12-01--d04-e1-04-permanent-schema/CHANGE.md) **DONE, joined `ab73f6a2994a63faaa40f96065e33d005ba4220b`, archived** | Three permanent relation declarations | 01 | 1 | P02 |
-| [D04-E1-05](2026-12-01--d04-e1-05-registry-migration/CHANGE.md) | Register and generate provisional D04 migration; canonical custody §2.1 | 04 | 2 | P02/P07 |
+| [D04-E1-05](../archive/2026-12/other/2026-12-01--d04-e1-05-registry-migration/CHANGE.md) **DONE, joined `76acd3bb7afd95b5df4d6973f064e95d3fb22ae3`, archived** | Register and generate provisional D04 migration; canonical custody §2.1 | 04 | 2 | P02/P07 |
 | [D04-E1-06](2026-12-01--d04-e1-06-authority-kernel/CHANGE.md) | Trusted actor, transaction and binding kernel | 03, 04 | 3 | P02/P03/P06/P07 |
 | [D04-E1-07](2026-12-01--d04-e1-07-fixture-foundation/CHANGE.md) | Test-only SQL fixture, membership and origin | 06 | 4 | P01/P02/P05/P07 |
 | [D04-E1-08](2026-12-01--d04-e1-08-fixture-admission/CHANGE.md) | Fixture permission, budget, opening prep and stage | 07 | 3 | P02/P03/P05 |
