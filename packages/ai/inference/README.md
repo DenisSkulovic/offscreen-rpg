@@ -12,10 +12,10 @@
 | `src/plugin.ts` | Temporal AiSdk plugin composition around the guarded provider. |
 | `src/operator-lookup.ts` | Stored-claim generation lookup adapter for operator recovery. |
 | `src/requests/` | E1 recipe registry and canonical JSON (`recipe-contract.ts`, `canonical-json.ts`); shared prompt/data helpers (`data.ts`); call-option and header validation (`options.ts`); prompt parsing and OpenRouter message assembly (`messages.ts`); wire types and `prepareWire` orchestration (`wire-types.ts`, `wire.ts`). |
-| `src/execution/` | Custody guard contract port and one-use guarded model/provider (`guard-contract.ts`, `guarded-model.ts`). |
+| `src/execution/` | Custody guard port and guarded provider (`guard-contract.ts`, `guarded-model.ts`); SDK-facing stored-result projection (`model-result.ts`). |
 | `src/temporal/` | Activity context binding, time budgets and native skew checks (`activity-binding.ts`). |
 | `src/routing/` | Immutable E1 route descriptor, recipe envelopes, effective bounds, observation preflight. |
-| `src/providers/openrouter/` | Bounded transport, decimal cost helpers, and completion normalization. |
+| `src/providers/openrouter/` | Bounded JSON and cost lexemes (`decimal.ts`); transport (`transport.ts`); observation types and partial facts (`observation.ts`); generation identity (`identity.ts`); completion and lookup metering (`metering.ts`); stored content validation (`content.ts`); operator generation lookup (`generation-lookup.ts`); completion normalization facade (`normalize.ts`). |
 | `test/` | Offline package tests against compiled `dist/` (including native workflow fixture sources). |
 
 **Test layout**
