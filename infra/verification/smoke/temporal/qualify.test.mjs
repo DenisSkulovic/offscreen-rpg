@@ -15,7 +15,7 @@ import {
 } from './qualify.mjs';
 import { REQUIRED_CASES, RESOURCE, SCOPE_NAME, buildSpan, hex } from '../../../../packages/foundation/temporal-runtime/verification/traces.mjs';
 import { runProbeQualification } from '../../../../packages/foundation/temporal-runtime/verification/qualification.mjs';
-import { createHarness, settledStatus, validateQualificationEnv } from '../../../../packages/ai/agent-core/test/qualification.mjs';
+import { createHarness, settledStatus, validateQualificationEnv } from '../../../../packages/ai/agent-core/verification/qualification.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const runnerPath = join(here, 'qualify.mjs');
@@ -891,7 +891,7 @@ test('Agent consumer: a passing scenario status cannot survive a residual or an 
 });
 
 test('Agent consumer: an unknown or unspecified status never certifies settlement', async () => {
-  const { isTerminalStatus } = await import('../../../../packages/ai/agent-core/test/qualification.mjs');
+  const { isTerminalStatus } = await import('../../../../packages/ai/agent-core/verification/qualification.mjs');
   for (const status of ['COMPLETED', 'FAILED', 'CANCELLED', 'TERMINATED', 'TIMED_OUT', 'CONTINUED_AS_NEW']) {
     assert.equal(isTerminalStatus(status), true, status);
   }

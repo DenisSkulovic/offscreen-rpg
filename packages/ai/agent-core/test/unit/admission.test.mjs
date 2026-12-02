@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { missionWorkflowId } from '../dist/index.js';
-import { assembleContext } from '../dist/context/assemble.js';
-import { admitMission } from '../dist/missions/validate.js';
+import { missionWorkflowId } from '../../dist/index.js';
+import { assembleContext } from '../../dist/context/assemble.js';
+import { admitMission } from '../../dist/missions/validate.js';
 
 const missionId = '11111111-1111-4111-8111-111111111111';
 

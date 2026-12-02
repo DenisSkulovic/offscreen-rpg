@@ -18,4 +18,14 @@
 | `src/providers/openrouter/` | Bounded transport, decimal cost helpers, and completion normalization. |
 | `test/` | Offline package tests against compiled `dist/` (including native workflow fixture sources). |
 
+**Test layout**
+
+| Area | Path | Discovery |
+| --- | --- | --- |
+| Unit | `test/unit/*.test.mjs` | `pnpm test` (after `tsc`) |
+| Integration | `test/integration/*.test.mjs` | `pnpm test` |
+| Native workflow fixture | `test/native/typed-inference.workflow.ts` | Bundled by `tools/verification/suites/packages/inference/native-cases.mjs`; not in `pnpm test` |
+
+`pnpm --filter @offscreen/inference build` and `typecheck` compile `src`. `test` runs `node --test test/unit/*.test.mjs test/integration/*.test.mjs` against compiled `dist/` and sibling `packages/ai/agent-core/dist` where assigned; it does not invoke providers, SQL, or native Temporal. Private operator qualification is owned by `tools/verification/suites/packages/inference/qualify.mjs` (separate permission; not the package `test` script).
+
 [Contract](CONTRACT.md) · [Platform integration and proof](../../../docs/technical/platform/inference.md) · [Usage custody](../../commerce/usage/README.md). Core calls the native Workflow-safe model proxy, never imports this package. Worker composition supplies the Node adapter.

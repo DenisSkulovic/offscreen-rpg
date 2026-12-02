@@ -12,8 +12,8 @@ import { assertQualificationNamespaceAdmission } from '../../../../infra/platfor
 import { createCustody, verifyEndpointNamespace } from '../../../foundation/temporal-runtime/verification/qualification.mjs';
 import { createTraceSession, exportCase, REQUIRED_CASES, summarizeTraceReceipt } from '../../../foundation/temporal-runtime/verification/traces.mjs';
 import { missionWorkflowId } from '../dist/index.js';
-import { createFixtureActivities } from './fixtures/tools.mjs';
-import { createFixturePlugin } from './fixtures/model.mjs';
+import { createFixtureActivities } from '../test/fixtures/tools.mjs';
+import { createFixturePlugin } from '../test/fixtures/model.mjs';
 import { runRecovery } from './qualification-recovery.mjs';
 import { runScenarios } from './qualification-scenarios.mjs';
 
@@ -200,7 +200,7 @@ export async function createHarness(admission, options = {}, deps = {}) {
     throw error;
   }
   const taskQueue = `agent-core-e1-${randomUUID()}`;
-  const workflowsPath = deps.workflowsPath ?? fileURLToPath(new URL('./mission.workflow.ts', import.meta.url));
+  const workflowsPath = deps.workflowsPath ?? fileURLToPath(new URL('../test/fixtures/mission.workflow.ts', import.meta.url));
   const suiteDeadline = Date.now() + limits.suiteMs;
   // Telemetry is local and never changes native behavior; only when the runner enabled E1_TRACE.
   const trace = options?.trace === true

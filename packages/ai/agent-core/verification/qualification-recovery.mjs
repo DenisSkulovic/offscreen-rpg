@@ -1,7 +1,7 @@
 import { Worker } from '@temporalio/worker';
 import { AiSdkPlugin } from '@temporalio/vercel-ai-sdk';
-import { createFixturePlugin } from './fixtures/model.mjs';
-import { FIXTURE } from './fixtures/scenarios.mjs';
+import { createFixturePlugin } from '../test/fixtures/model.mjs';
+import { FIXTURE } from '../test/fixtures/scenarios.mjs';
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);

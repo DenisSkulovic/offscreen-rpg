@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createMissionLedger, resolveOutcome } from '../dist/policy/limits.js';
+import { createMissionLedger, resolveOutcome } from '../../dist/policy/limits.js';
 
 test('third reservation is refused and a last normal step can succeed', () => {
   const ledger = createMissionLedger(3);

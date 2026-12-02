@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { canonicalJson } from '../dist/requests/canonical-json.js';
+import { canonicalJson } from '../../dist/requests/canonical-json.js';
 import {
   normalizeCompletion,
   normalizeGenerationLookup,
-} from '../dist/providers/openrouter/normalize.js';
+} from '../../dist/providers/openrouter/normalize.js';
 
 const GEN_ID = 'gen-test-receipt-01';
 const MODEL = 'openai/gpt-4o-mini';

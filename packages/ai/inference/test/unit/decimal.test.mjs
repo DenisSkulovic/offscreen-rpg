@@ -7,7 +7,7 @@ import {
   boundResponseText,
   parseBoundedJson,
   parseNonnegativeCostLexeme,
-} from '../dist/providers/openrouter/decimal.js';
+} from '../../dist/providers/openrouter/decimal.js';
 
 test('parseNonnegativeCostLexeme ceilings 0.0000001 to 1 microusd', () => {
   const result = parseNonnegativeCostLexeme('0.0000001');

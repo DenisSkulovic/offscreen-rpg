@@ -6,5 +6,5 @@
     "allowJs": true,
     "checkJs": false
   },
-  "include": ["test/mission.workflow.ts", "test/fixtures/definitions.ts"]
+  "include": ["test/fixtures/mission.workflow.ts", "test/fixtures/definitions.ts"]
 }

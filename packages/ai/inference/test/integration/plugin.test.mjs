@@ -4,10 +4,10 @@ import test from 'node:test';
 
 import { AiSdkPlugin, createActivities } from '@temporalio/vercel-ai-sdk';
 
-import { createGuardedProvider } from '../dist/execution/guarded-model.js';
-import { createGuardedPlugin } from '../dist/index.js';
-import { createFixtureGuardedPlugin } from '../dist/plugin.js';
-import { inferenceRoute } from '../dist/index.js';
+import { createGuardedProvider } from '../../dist/execution/guarded-model.js';
+import { createGuardedPlugin } from '../../dist/index.js';
+import { createFixtureGuardedPlugin } from '../../dist/plugin.js';
+import { inferenceRoute } from '../../dist/index.js';
 
 const NAMESPACE_ID = '33333333-4444-4555-8666-777777777701';
 const NAMESPACE_NAME = 'offscreen-fixture';
@@ -84,7 +84,7 @@ function guardedProviderFromFixtureConfig(config) {
 }
 
 test('createFixtureGuardedPlugin is importable from plugin only, not the package index', async () => {
-  const indexModule = await import('../dist/index.js');
+  const indexModule = await import('../../dist/index.js');
   assert.equal(indexModule.createFixtureGuardedPlugin, undefined);
   assert.equal(typeof createFixtureGuardedPlugin, 'function');
   assert.equal(typeof indexModule.createGuardedPlugin, 'function');
@@ -142,7 +142,7 @@ test('missing custody method throws before custody or fetch effects', async () =
 test('download is refused and fixture plugin wires explicit download handler', async () => {
   const config = inertFixtureConfig();
   const plugin = createFixtureGuardedPlugin(config);
-  const compiled = readFileSync(new URL('../dist/plugin.js', import.meta.url), 'utf8');
+  const compiled = readFileSync(new URL('../../dist/plugin.js', import.meta.url), 'utf8');
   assert.match(compiled, /download-refused/);
   assert.ok(plugin instanceof AiSdkPlugin);
 

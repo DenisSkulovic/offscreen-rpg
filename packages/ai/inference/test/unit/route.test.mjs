@@ -7,9 +7,9 @@ import {
   inferenceRoute,
   inferenceRouteHash,
   validateRouteObservation,
-} from '../dist/index.js';
+} from '../../dist/index.js';
 
-/** @returns {import('../dist/index.js').EffectiveUsageLimits} */
+/** @returns {import('../../dist/index.js').EffectiveUsageLimits} */
 function permissiveLimits(overrides = {}) {
   return {
     maxInputTokensPerRequest: 128_000,

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { DEFINITIONS, FIXTURE, MODEL_ID } from './fixtures/scenarios.mjs';
-import { CANCEL_HOLD_MS, TIMEOUT_HOLD_MS, decideFixture, createFixturePlugin } from './fixtures/model.mjs';
-import { createFixtureActivities, evaluateFixtureTool, missionWorkflowId } from './fixtures/tools.mjs';
+import { DEFINITIONS, FIXTURE, MODEL_ID } from '../fixtures/scenarios.mjs';
+import { CANCEL_HOLD_MS, TIMEOUT_HOLD_MS, decideFixture, createFixturePlugin } from '../fixtures/model.mjs';
+import { createFixtureActivities, evaluateFixtureTool, missionWorkflowId } from '../fixtures/tools.mjs';
 
 const MISSION = '11111111-1111-4111-8111-111111111111';
 
@@ -170,8 +170,8 @@ test('arithmetic sentinel is admitted and then fails without a result', async ()
 });
 
 test('cancel and timeout holds match the pinned heartbeat and cancellation contract', () => {
-  const workflow = readFileSync(new URL('./mission.workflow.ts', import.meta.url), 'utf8');
-  const runtime = readFileSync(new URL('../src/loop/generate.ts', import.meta.url), 'utf8');
+  const workflow = readFileSync(new URL('../fixtures/mission.workflow.ts', import.meta.url), 'utf8');
+  const runtime = readFileSync(new URL('../../src/loop/generate.ts', import.meta.url), 'utf8');
   for (const source of [workflow, runtime]) {
     assert.match(source, /startToCloseTimeout: '10s'/);
     assert.match(source, /heartbeatTimeout: '2s'/);

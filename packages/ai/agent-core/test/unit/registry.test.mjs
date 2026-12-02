@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { selectCapabilities, validateToolInput } from '../dist/tools/registry.js';
+import { selectCapabilities, validateToolInput } from '../../dist/tools/registry.js';
 
 const echo = {
   name: 'readDocument',

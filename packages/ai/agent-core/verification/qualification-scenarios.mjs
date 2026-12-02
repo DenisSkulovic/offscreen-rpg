@@ -1,6 +1,6 @@
 import { WorkflowExecutionAlreadyStartedError, WorkflowFailedError } from '@temporalio/client';
 import { isCancellation } from '@temporalio/workflow';
-import { FIXTURE } from './fixtures/scenarios.mjs';
+import { FIXTURE } from '../test/fixtures/scenarios.mjs';
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);

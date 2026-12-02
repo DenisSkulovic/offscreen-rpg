@@ -9,9 +9,9 @@ import {
 import {
   executeMission,
   type SyntheticToolRequest,
-} from '../dist/workflow.js';
-import { fixtureDefinitions, fixtureToolSchemas } from './fixtures/definitions.js';
-import { DEFINITIONS, MODEL_ID } from './fixtures/scenarios.mjs';
+} from '../../dist/workflow.js';
+import { fixtureDefinitions, fixtureToolSchemas } from './definitions.js';
+import { DEFINITIONS, MODEL_ID } from './scenarios.mjs';
 
 const TRUSTED_MODEL_ID = MODEL_ID;
 const UNKNOWN_MODEL_ID = 'e1-unregistered-model';

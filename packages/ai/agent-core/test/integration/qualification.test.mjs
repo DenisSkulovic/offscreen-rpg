@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { publicFailure, scopeObservations, summarizeHistory, validateQualificationEnv } from './qualification.mjs';
-import { replayCompletedMission, toolCompletionSettled } from './qualification-recovery.mjs';
+import { publicFailure, scopeObservations, summarizeHistory, validateQualificationEnv } from '../../verification/qualification.mjs';
+import { replayCompletedMission, toolCompletionSettled } from '../../verification/qualification-recovery.mjs';
 
-import { waitForHeldDuplicateBaseline } from './qualification-scenarios.mjs';
+import { waitForHeldDuplicateBaseline } from '../../verification/qualification-scenarios.mjs';
 
 test('replay passes original Workflow identity and refuses a foreign or noncompleted run', async () => {
   const identity = { workflowId: 'original-workflow', runId: 'original-run' };
@@ -83,7 +83,7 @@ const base = {
 };
 
 test('qualification import does not require a live endpoint', async () => {
-  const loaded = await import('./qualification.mjs');
+  const loaded = await import('../../verification/qualification.mjs');
   assert.equal(typeof loaded.createHarness, 'function');
   assert.equal(typeof loaded.main, 'function');
 });
@@ -202,8 +202,8 @@ test('qualification env refuses missing opt-in, unsafe endpoint, namespace, and 
 
 // --- DE-E1-02 T02: host-routed harness, active await guard, exact M01 proof ---
 import { WorkflowExecutionAlreadyStartedError } from '@temporalio/client';
-import { createHarness, isHarnessFailure, main, runAgentQualification } from './qualification.mjs';
-import { assertRestartProof } from './qualification-recovery.mjs';
+import { createHarness, isHarnessFailure, main, runAgentQualification } from '../../verification/qualification.mjs';
+import { assertRestartProof } from '../../verification/qualification-recovery.mjs';
 
 const admission = { name: base.POC_NAMESPACE, id: 'ns-id' };
 const options = { address: '127.0.0.1:7233', recordCustody: () => undefined, attemptId: 'a'.repeat(32) };
@@ -461,7 +461,7 @@ test('custody: ambiguous start stays an unpaired intent; a late acknowledgment i
 });
 
 test('direct CLI with a valid env but no in-process admission refuses before any host', () => {
-  const file = fileURLToPath(new URL('./qualification.mjs', import.meta.url));
+  const file = fileURLToPath(new URL('../../verification/qualification.mjs', import.meta.url));
   const child = spawnSync(process.execPath, [file], { encoding: 'utf8', timeout: 10_000, env: { PATH: process.env.PATH, E1_QUALIFY: '1', POC_TEMPORAL_ADDRESS: '127.0.0.1:7233', POC_NAMESPACE: base.POC_NAMESPACE } });
   assert.equal(child.status, 1);
   assert.equal(JSON.parse(child.stdout).reason, 'joint-runner-required');

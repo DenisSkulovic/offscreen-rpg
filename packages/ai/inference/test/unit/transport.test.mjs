@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { inferenceRoute } from '../dist/index.js';
-import { MAX_RESPONSE_BODY_BYTES } from '../dist/providers/openrouter/decimal.js';
-import { createTransport } from '../dist/providers/openrouter/transport.js';
+import { inferenceRoute } from '../../dist/index.js';
+import { MAX_RESPONSE_BODY_BYTES } from '../../dist/providers/openrouter/decimal.js';
+import { createTransport } from '../../dist/providers/openrouter/transport.js';
 
 const CANARY_SECRET = 'canary-sk-openrouter-DEADBEEF-not-real';
 const SENSITIVE_PROMPT = 'SECRET_PROMPT_LEAK_TEST_42';

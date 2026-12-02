@@ -5,9 +5,9 @@ import {
   admitTypedMission,
   typedMissionWorkflowId,
   utf8ByteLength,
-} from '../dist/missions/typed-contracts.js';
-import { typedPrepareStep } from '../dist/loop/generate-typed.js';
-import { validateReadToolInput } from '../dist/tools/typed-read.js';
+} from '../../dist/missions/typed-contracts.js';
+import { typedPrepareStep } from '../../dist/loop/generate-typed.js';
+import { validateReadToolInput } from '../../dist/tools/typed-read.js';
 
 const WIRE_DIRECT_INSTRUCTIONS =
   'Return one JSON object with the answer field. Do not call tools.';
