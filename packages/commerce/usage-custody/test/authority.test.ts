@@ -14,7 +14,6 @@ import type { BudgetScopeSnapshotV1, MetricVectorV1 } from '@offscreen/usage-pol
 import type { EffectiveUsagePolicy } from '@offscreen/usage-policy/usage-policy';
 import {
   E1_SOURCE_DIGEST,
-  assembleScopePointerVector,
   buildGrantApprovalTuple,
   computeExecutionPolicyDigest,
   computeGrantApprovalHash,
@@ -24,6 +23,7 @@ import {
   verifyTrustedRouteDigests,
   type GrantBindingRecord,
 } from '../src/authority.js';
+import { assembleScopePointerVector } from '../src/scope-pointers.js';
 import {
   computeScopeSnapshotHash,
   isExplicitEmptySnapshot,

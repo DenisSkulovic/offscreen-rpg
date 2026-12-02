@@ -19,11 +19,11 @@ import {
   loadGrantBinding,
   parseOperationEnvelope,
   readGrantBindingForVerification,
-  readScopePointerVector,
   resolveAllocationPlanFromAuthority,
   resolveCurrentAuthority,
   type ResolvedCurrentAuthority,
 } from './authority.js';
+import { readScopePointerVector } from './scope-pointers.js';
 import {
   accountingFromOperation,
   partitionFromOperation,

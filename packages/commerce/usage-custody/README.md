@@ -29,12 +29,13 @@ Pure transitions live in `src/accounting.ts`. Row hydration (`partitionFromOpera
 | --- | --- |
 | Schema | `src/schema/{authority,operations,allocations,index}.ts` |
 | Accounting | `src/accounting.ts`, `src/accounting-rows.ts` |
-| Authority & scope | `src/authority.ts`, `src/scope-policies.ts`, `src/history.ts`, `src/legacy-history.ts` |
+| Authority & scope | `src/authority.ts`, `src/scope-pointers.ts`, `src/scope-policies.ts`, `src/history.ts`, `src/legacy-history.ts` |
 | Lifecycle ports | `src/admission.ts`, `src/attempts.ts`, `src/dispatch.ts`, `src/dispatch-identity.ts`, `src/permits.ts`, `src/settlement.ts`, `src/recovery.ts` |
 | Claims & correspondence | `src/generation-claims.ts`, `src/allocation-correspondence.ts`, `src/observation-validation.ts` |
 | Operator | `src/operator.ts` |
 | Legacy cutover | `src/legacy-cutover.ts`, `src/legacy-history.ts`, `src/new-history.ts` |
-| Shared | `src/contracts.ts`, `src/encoding.ts`, `src/result.ts`, `src/storage.ts`, `src/runtime-factory.ts` |
+| Protected session | `src/session-policy.ts`, `src/session-catalog.ts`, `src/storage.ts` |
+| Shared | `src/contracts.ts`, `src/encoding.ts`, `src/result.ts`, `src/runtime-factory.ts` |
 
 ## Dependencies
 

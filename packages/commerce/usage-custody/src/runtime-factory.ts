@@ -2,26 +2,12 @@ import type { Database } from '@offscreen/db';
 import { createAdmissionPort } from './admission.js';
 import { createAttemptsPort } from './attempts.js';
 import type { TrustedAuthority } from './contracts.js';
+import { freezeTrustedAuthority } from './authority.js';
 import { createDispatchPort } from './dispatch.js';
 import { createPermitsPort } from './permits.js';
 import { createRecoveryPort } from './recovery.js';
 import { createSettlementPort } from './settlement.js';
 import { createCustodyStore } from './storage.js';
-
-function freezeTrustedAuthority(authority: TrustedAuthority): TrustedAuthority {
-  return Object.freeze({
-    ...authority,
-    target: Object.freeze({ ...authority.target }),
-    route: Object.freeze({ ...authority.route }),
-    fixtureActivation:
-      authority.fixtureActivation === null
-        ? null
-        : Object.freeze({ ...authority.fixtureActivation }),
-    verifyAdmission: authority.verifyAdmission,
-    verifyTerminal: authority.verifyTerminal,
-    verifyLegacyFact: authority.verifyLegacyFact,
-  });
-}
 
 export function createUsageCustody(
   database: Pick<Database, 'transaction'>,

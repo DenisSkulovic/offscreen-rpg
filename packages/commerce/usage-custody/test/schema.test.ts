@@ -17,7 +17,7 @@ import {
   inferenceGenerationClaim,
 } from '../src/schema/index.js';
 
-const migrationsRoot = path.resolve(__dirname, '../../../foundation/db/migrations');
+const migrationsRoot = path.resolve(__dirname, '../../../../foundation/db/migrations');
 
 const TABLES = [
   inferencePaidLane,

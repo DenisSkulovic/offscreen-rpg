@@ -17,7 +17,7 @@ import {
 } from './schema/authority.js';
 import type { CustodyCode, Result } from './contracts.js';
 import { sha256CanonicalJson } from './encoding.js';
-import { readScopePointer } from './authority.js';
+import { readScopePointer } from './scope-pointers.js';
 import { ok, refused } from './result.js';
 
 export type ScopePublicationHistoryRequest = Readonly<{

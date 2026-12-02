@@ -9,7 +9,7 @@ import {
   approvalIdentityFromHash,
   buildGrantApprovalTuple,
   computeGrantApprovalHash,
-  readScopePointerVector,
+  freezeTrustedAuthority,
   resolveCurrentAuthority,
   type GrantBindingRecord,
   verifyIssuedGrantApproval,
@@ -26,24 +26,10 @@ import {
   type PublishScopeSnapshotReceipt,
   type PublishScopeSnapshotRequest,
 } from './scope-policies.js';
+import { readScopePointerVector } from './scope-pointers.js';
 import { createCustodyStore } from './storage.js';
 import type { FinishAttemptOutcome } from './settlement.js';
 import { ok, refused } from './result.js';
-
-function freezeTrustedAuthority(authority: TrustedAuthority): TrustedAuthority {
-  return Object.freeze({
-    ...authority,
-    target: Object.freeze({ ...authority.target }),
-    route: Object.freeze({ ...authority.route }),
-    fixtureActivation:
-      authority.fixtureActivation === null
-        ? null
-        : Object.freeze({ ...authority.fixtureActivation }),
-    verifyAdmission: authority.verifyAdmission,
-    verifyTerminal: authority.verifyTerminal,
-    verifyLegacyFact: authority.verifyLegacyFact,
-  });
-}
 
 export type BindGrantRequest = Readonly<{
   operationId: string;

@@ -20,14 +20,16 @@ import {
   computePlanHash,
   parseOperationEnvelope,
   readGrantBindingForVerification,
-  readScopePointerVector,
   resolveAllocationPlanFromAuthority,
   resolveCurrentAuthority,
   verifyAdmissionAgainstAuthority,
   verifyStoryMembership,
   type ResolvedCurrentAuthority,
-  type ScopePointerVector,
 } from './authority.js';
+import {
+  readScopePointerVector,
+  type ScopePointerVector,
+} from './scope-pointers.js';
 import {
   assertEnvelopePartition,
   initializeWindowProjection,
