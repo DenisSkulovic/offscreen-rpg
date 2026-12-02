@@ -20,7 +20,8 @@ import type { AccountId } from '@offscreen/library/contracts';
 import type { ComposeFixtureResult } from './composition.js';
 import { runFixtureInvocation } from './composition.js';
 import { createFiniteBarrierController } from './fault-controller.js';
-import { NATIVE_ORDINALS, countRows, originTotal } from './native-history.js';
+import { NATIVE_ORDINALS, NATIVE_ACK_LOSS_CODES, NativeRestartHold, countRows, originTotal, parsePermitSlots, r as route, PREP, O as FIRST_PUBLIC, stoppedHolderPorts, verifiedAttemptOf } from './native-history.js';
+import type { NativeRestartPorts, PermitSlotView, StoppedHolderSpec, StoppedHolderRecoveryContext } from './native-history.js';
 import type {
   NativeBarrierRoute, NativeCaseBudget, NativeCaseHost, NativeCaseStatus, NativeDiscriminator,
   NativeIntentSeed, NativeObservation, NativeObservations, NativeSql,
@@ -566,7 +567,7 @@ export function createCapacitySeedPort(lc: SeedLifecycle): NativeCapacitySeedPor
         // HOLD (R12-08e): a selected effect slot with TWO actual attempts needs two legitimate custody transitions (stopped/returned holder, fresh
         // recoverer) which only the native supervisor (R12-04, separate worker processes with exit receipts) can produce; a single-process capacity
         // stage cannot do it without raw writes. Never fabricated.
-        seedWorstShapes: async () => { throw new JourneySeedError('seed-unimplemented:R12-08e-hold:seedWorstShapes:two-attempt-slot-needs-supervised-custody'); },
+        seedWorstShapes: async () => { throw new JourneySeedError(WORST_SHAPE_AGGREGATE_HOLD); },
         perOp: perOpSeeds(lc, caseId, perOpOpened),
         get races(): NativeCapacityStage['races'] {
           if (races === undefined) throw new JourneySeedError(`seed-unimplemented:R12-08c-pending:races:${caseId}`);
@@ -942,6 +943,134 @@ async function executeWorstShapes(host: NativeCapacityHost): Promise<NativeObser
   });
 }
 
+
+// ------------------------------------------------------------------ worst-shape families (R12-08e, stopped-holder custody)
+
+/** Aggregate obligation id: NOT an executable case that repeats allocations; it only judges the four independent family receipts. */
+export const WORST_SHAPE_AGGREGATE_ID = 'a6-worst-shape-row-measurement';
+export const WORST_SHAPE_AGGREGATE_HOLD = 'seed-unimplemented:aggregate-obligation:needs-four-family-receipts';
+export const WORST_SHAPE_FAMILY_IDS = ['a6-worst-shape-opening', 'a6-worst-shape-reference', 'a6-worst-shape-mutation', 'a6-worst-shape-passage'] as const;
+export const WORST_SHAPE_STOPPED_HOLDER_IDS: readonly string[] = ['a6-worst-shape-opening', 'a6-worst-shape-reference'];
+
+export type WorstShapeFamilyReceipt = Readonly<{ caseId: string; status: NativeCaseStatus; observed: NativeObservations }>;
+/** PASS only if all four family receipts are present and PASS with complete witnesses, zero synthetic rows and no skipped witness. */
+export function evaluateWorstShapeAggregate(receipts: readonly (WorstShapeFamilyReceipt | undefined)[]): Readonly<{ status: NativeCaseStatus; reason: string }> {
+  for (const id of WORST_SHAPE_FAMILY_IDS) {
+    const rc = receipts.find((x) => x !== undefined && x.caseId === id);
+    if (rc === undefined) return { status: 'HOLD', reason: `missing-family-receipt:${id}` };
+    if (rc.status === 'FAIL') return { status: 'FAIL', reason: `family-failed:${id}` };
+    if (rc.status !== 'PASS') return { status: 'HOLD', reason: `family-not-pass:${id}` };
+    if (rc.observed.syntheticRows !== 0) return { status: 'FAIL', reason: `synthetic-rows:${id}` };
+    if (rc.observed.witnessesComplete !== true) return { status: 'HOLD', reason: `skipped-witness:${id}` };
+  }
+  return { status: 'PASS', reason: 'all-four-families-pass' };
+}
+
+const TABLE_OF = { opening: 'library_opening_preparation', reference: 'library_reference_preparation' } as const;
+
+/** Worker A stopped shape: selected first slot holds exactly attempt #1 issued; every remaining slot pristine. */
+export function assertIssuedFirstAttempt(slots: readonly PermitSlotView[]): void {
+  if (slots.length < 2) throw new NativeRestartHold('permit-state-not-partial');
+  const first = slots[0]!;
+  const a = first.attempts[0];
+  if (first.attempts.length !== 1 || a === undefined || a.state !== 'issued' || first.attemptCount !== 1) throw new NativeRestartHold('first-slot-not-issued-attempt-one');
+  if (typeof a.executorId !== 'string' || typeof a.attemptId !== 'string' || typeof a.permitId !== 'string') throw new NativeRestartHold('first-attempt-identity-invalid');
+  if (a.attemptNumber !== undefined && a.attemptNumber !== 1) throw new NativeRestartHold('first-attempt-not-number-one');
+  for (const slot of slots.slice(1)) if (slot.attempts.length !== 0) throw new NativeRestartHold('remaining-slots-not-pristine');
+}
+
+/** Pure judgement of the recovered selected slot (exported for offline negatives). */
+export function twoAttemptObservations(before: PermitSlotView, after: PermitSlotView | undefined, rowAttemptCount: number, rowMaxAttempts: number): NativeObservations {
+  const a1 = before.attempts[0];
+  const f1 = after?.attempts[0];
+  const f2 = after?.attempts[1];
+  return {
+    selectedSlotTwoAttempts: after !== undefined && after.attempts.length === 2,
+    originalAttemptConserved: a1 !== undefined && f1 !== undefined && f1.attemptId === a1.attemptId && f1.permitId === a1.permitId && f1.executorId === a1.executorId && f1.attemptNumber === a1.attemptNumber,
+    distinctExecutorIds: typeof f1?.executorId === 'string' && typeof f2?.executorId === 'string' && f1.executorId !== f2.executorId,
+    firstAttemptRetired: f1?.state === 'retired-unknown',
+    secondAttemptVerified: after !== undefined && verifiedAttemptOf(after) !== undefined && f2?.state === 'verified',
+    attemptCountEqualsMaxActual: rowAttemptCount === rowMaxAttempts && rowMaxAttempts === 2,
+  };
+}
+
+const sameRows = (a: ReadonlyMap<string, string>, b: ReadonlyMap<string, string> | undefined): boolean =>
+  b !== undefined && a.size === b.size && [...a].every(([k, v]) => b.get(k) === v);
+
+function worstShapeSpec(kind: 'opening' | 'reference', caseId: string): StoppedHolderSpec {
+  const table = TABLE_OF[kind];
+  return {
+    route: route(PREP(kind), FIRST_PUBLIC.permit, 'after-commit', 'suppress-ack'),
+    ackCode: NATIVE_ACK_LOSS_CODES.permit,
+    originMustBeZero: true,
+    assertRetained: assertIssuedFirstAttempt,
+    evaluate: async (ctx: StoppedHolderRecoveryContext) => {
+      const def = NATIVE_CAPACITY_CASES.find((c) => c.id === caseId)!;
+      const { cap, finalCap, control } = ctx;
+      const base = {
+        firstWorkerOriginObserved: ctx.checkpoint.originDelta === 0,
+        sqlCaptureMatchesCheckpoint: true,
+        recoveredOriginalIds: (ctx.recovered as { id?: unknown } | undefined)?.id === cap.originalId && finalCap?.originalId === cap.originalId,
+        chargeRowsExactlyConserved: sameRows(cap.chargeRows, finalCap?.chargeRows),
+        originUnderTransaction: ctx.noTxOrigin,
+        recoveryWorkerOriginDelta: ctx.originDelta,
+        recoveryReseededOrReset: false,
+        syntheticRows: 0,
+      } as const;
+      let observed: NativeObservations = base;
+      if (finalCap !== undefined) {
+        const row = (await control.query(
+          `SELECT attempt_count::int AS ac, (SELECT max(jsonb_array_length(s->'attempts')) FROM jsonb_array_elements(permit_state) s)::int AS mx FROM ${table} WHERE id = $1::uuid`,
+          [cap.originalId])).rows[0];
+        const snap = await capacitySnapshot(control);
+        const idRows = await n(control, `SELECT count(*)::int AS n FROM fixture_intent WHERE strpos(client_key, chr(34)) > 0 OR strpos(client_key, chr(92)) > 0 OR strpos(owner_id, chr(34)) > 0 OR strpos(owner_id, chr(92)) > 0`);
+        const nulTexts = Object.values(snap.readback).reduce((a, x) => a + x.escapedNulTexts, 0);
+        const admission = kind === 'opening'
+          ? countOf(snap, 'fixture_intent') >= 1 && countOf(snap, 'fixture_campaign') >= 1 && countOf(snap, 'fixture_operation') >= 1 && countOf(snap, 'library_opening_preparation') >= 1 && countOf(snap, 'library_budget_charge') >= 1
+          : countOf(snap, 'fixture_intent') >= 1 && countOf(snap, 'library_reference_preparation') >= 1 && countOf(snap, 'library_budget_charge') >= 1;
+        // Witnesses are family-distributed: opening carries escaped IDs, reference carries NUL canonical text; the other is not required here.
+        const witness = kind === 'opening' ? { escapedIdRows: idRows >= 1 } : { nulCanonicalTexts: nulTexts >= 1 };
+        observed = {
+          ...base,
+          ...twoAttemptObservations(cap.slots[0]!, finalCap.slots[0], Number(row?.ac), Number(row?.mx)),
+          preparationVerifiedAfterRecovery: finalCap.status === 'verified',
+          receiptDigestExact: typeof (ctx.recovered as { digest?: unknown } | undefined)?.digest === 'string' && finalCap.verifiedReceiptDigest === (ctx.recovered as { digest: string }).digest,
+          noExtraChargeOnRecovery: (ctx.after.library_budget_charge ?? -1) === (ctx.before.library_budget_charge ?? -2),
+          fullAdmissionRows: admission, productionRowsMeasured: totalRows(snap, (t) => !isFixtureTable(t)) >= 1, fixtureRowsMeasured: totalRows(snap, isFixtureTable) >= 1,
+          ...witness,
+          witnessesComplete: Object.values(witness).every((v) => v === true) && admission,
+          ...measureObservations(snap),
+        };
+      }
+      const receipt = evaluateNativeCapacityCase(def, observed, ctx.failure);
+      return { receipt: receipt as never, ledger: { originDelta: ctx.originDelta, permitDelta: (finalCap?.slots ?? []).reduce((a, sl, k) => a + Math.max(0, sl.attempts.length - (cap.slots[k]?.attempts.length ?? 0)), 0) } };
+    },
+  };
+}
+
+/** Capacity-side stopped-holder ports (same structure as the A3 restart ports; capacity-specific retained shape + evaluator). */
+export function capacityRestartPortsOf(caseId: string): NativeRestartPorts | undefined {
+  if (caseId === 'a6-worst-shape-opening') return stoppedHolderPorts('opening', caseId, worstShapeSpec('opening', caseId));
+  if (caseId === 'a6-worst-shape-reference') return stoppedHolderPorts('reference', caseId, worstShapeSpec('reference', caseId));
+  return undefined;
+}
+
+const FAMILY_DISC = (witness: string): NativeDiscriminator[] => [
+  D('firstWorkerOriginObserved', 'worker A stopped strictly before the selected origin dispatch (origin delta 0)', true),
+  D('sqlCaptureMatchesCheckpoint', 'checkpoint equals retained SQL before recovery', true),
+  D('recoveredOriginalIds', 'actual recovery returned the original id', true),
+  D('selectedSlotTwoAttempts', 'targeted selected slot has attempts 1 and 2', true),
+  D('originalAttemptConserved', 'original attempt identity conserved', true),
+  D('distinctExecutorIds', 'attempt executor ids distinct', true),
+  D('firstAttemptRetired', 'attempt 1 retired-unknown', true), D('secondAttemptVerified', 'attempt 2 verified', true),
+  D('attemptCountEqualsMaxActual', 'attempt_count of the targeted row == max actual slot attempts == 2', true),
+  D('preparationVerifiedAfterRecovery', 'preparation verified', true), D('receiptDigestExact', 'receipt digest exact', true),
+  D('chargeRowsExactlyConserved', 'recovery added no charge', true), D('noExtraChargeOnRecovery', 'charge count stable', true),
+  zero('originUnderTransaction', 'no origin in tx'), D('recoveryReseededOrReset', 'no reseed/reset', false), zero('syntheticRows', 'no synthetic rows'),
+  D('fullAdmissionRows', 'full admission rows persisted', true), D('productionRowsMeasured', 'production rows measured', true), D('fixtureRowsMeasured', 'fixture rows measured', true),
+  D(witness, 'family witness persisted', true), D('witnessesComplete', 'every family witness present', true), ...MEASURE_DISC(),
+];
+
 // ------------------------------------------------------------------ A7 catalog executor
 
 async function executeCatalog(host: NativeCapacityHost): Promise<NativeObservations> {
@@ -987,6 +1116,9 @@ async function executeCatalog(host: NativeCapacityHost): Promise<NativeObservati
 }
 
 // ------------------------------------------------------------------ registry
+
+/** The family cases run only through the two-worker custody; a direct single-worker run is a HOLD, never a fabricated pass. */
+const stoppedHolderOnly = (id: string) => async (): Promise<NativeObservations> => { throw new JourneySeedError(`seed-unimplemented:stopped-holder-custody-required:${id}`); };
 
 const C = (id: string, proof: NativeCapacityProof, title: string, key: string, routes: readonly NativeBarrierRoute[],
   execute: NativeCapacityCaseDefinition['execute'], discriminators: readonly NativeDiscriminator[]): NativeCapacityCaseDefinition =>
@@ -1072,6 +1204,10 @@ export const NATIVE_CAPACITY_CASES: readonly NativeCapacityCaseDefinition[] = [
     perOpDisc(CAPACITY_CONTRACT.perOp.body, 'conflict')),
   C('a6-per-op-result-duplicate', 'LIB-A6', 'One result per operation; a duplicate with different content conflicts', 'a6-op-result', [], perOpCase('a6-per-op-result-duplicate', 'result'),
     perOpDisc(CAPACITY_CONTRACT.perOp.result, 'conflict')),
+  C('a6-worst-shape-opening', 'LIB-A6', 'Worst shape (opening family): selected slot with two attempts via stopped holder, escaped IDs, measured from SQL', 'a6-worst-opening',
+    [route(PREP('opening'), FIRST_PUBLIC.permit, 'after-commit', 'suppress-ack')], stoppedHolderOnly('a6-worst-shape-opening'), FAMILY_DISC('escapedIdRows')),
+  C('a6-worst-shape-reference', 'LIB-A6', 'Worst shape (reference family): selected slot with two attempts via stopped holder, NUL canonical text, measured from SQL', 'a6-worst-reference',
+    [route(PREP('reference'), FIRST_PUBLIC.permit, 'after-commit', 'suppress-ack')], stoppedHolderOnly('a6-worst-shape-reference'), FAMILY_DISC('nulCanonicalTexts')),
   C('a6-worst-shape-row-measurement', 'LIB-A6', 'Worst legal shapes: both attempt slots, escaped IDs, NUL canonical text, full admission rows measured from SQL', 'a6-worst-shapes', [], executeWorstShapes, [
     D('bothAttemptSlotsMutation', 'mutation row with both attempts', true), D('bothAttemptSlotsPreparation', 'preparation row with both attempts', true),
     D('bothAttemptSlotsOpening', 'opening row with both attempts per item', true), D('bothAttemptSlotsReference', 'reference row with both attempts per item', true),

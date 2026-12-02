@@ -324,7 +324,7 @@ async function pausedRun<T>(
 }
 
 /** Run op with a suppressed caller ACK after a real commit; returns the observed error code. */
-async function suppressedRun(
+export async function suppressedRun(
   caseId: string,
   route: NativeBarrierRoute,
   host: NativeCaseHost,
@@ -366,28 +366,28 @@ const libraryRefused = (d: Readonly<{ code: string; library: boolean }>): boolea
 const keyOf = (o: Readonly<{ ownerId: string; intentId: UUID; key: NativeIntentSeed['key'] }>): NativeIntentSeed =>
   ({ ownerId: o.ownerId, intentId: o.intentId, key: o.key });
 
-function noTxOrigin(composed: ComposeFixtureResult): number {
+export function noTxOrigin(composed: ComposeFixtureResult): number {
   return composed.observations.originUnderTransaction.length + composed.observations.observerErrors.length;
 }
 
 /** Policy name is mandatory: there is no default (the old library.mutation default was wrong for opening/reference). */
-const r = (
+export const r = (
   policyName: string,
   ordinal: number,
   edge: FixtureBarrierEdge,
   action: 'pause' | 'suppress-ack' = 'pause',
   requiresBodyTerminal = false,
 ): NativeBarrierRoute => ({ policyName, ordinal, edge, action, requiresBodyTerminal });
-const PREP = (kind: 'opening' | 'reference'): string => NATIVE_HISTORY_POLICIES[kind];
+export const PREP = (kind: 'opening' | 'reference'): string => NATIVE_HISTORY_POLICIES[kind];
 
-const O = NATIVE_ORDINALS.firstPublic;
+export const O = NATIVE_ORDINALS.firstPublic;
 const D = (id: string, description: string, expected: NativeObservation): NativeDiscriminator => ({
   id,
   description,
   expected,
 });
 
-async function withSessions<T>(host: NativeCaseHost, run: (control: NativeSql) => Promise<T>): Promise<T> {
+export async function withSessions<T>(host: NativeCaseHost, run: (control: NativeSql) => Promise<T>): Promise<T> {
   assertAuthorized(host.target);
   const control = await host.openSession('control');
   try {
@@ -700,7 +700,7 @@ function readRevokeCase(
 
 // ---------------------------------------------------------------- LIB-A3
 
-function prepareOf(kind: 'opening' | 'reference') {
+export function prepareOf(kind: 'opening' | 'reference') {
   return (c: ComposeFixtureResult, s: NativeIntentSeed): Promise<unknown> =>
     kind === 'opening' ? c.service.publication.prepareOpening(s.intentId) : c.service.reference.prepareReference(s.intentId);
 }
@@ -760,12 +760,12 @@ export type NativeRestartPorts = Readonly<{
   recover: (host: NativeCaseHost, checkpoint: NativeRestartCheckpoint) => Promise<NativeRestartRecovery>;
 }>;
 
-const KEY_RE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}):([0-9a-f]{64})$/;
+export const KEY_RE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}):([0-9a-f]{64})$/;
 const HEX64 = /^[0-9a-f]{64}$/;
 
 type PermitAttempt = Readonly<{ attemptNumber?: unknown; attemptId?: unknown; executorId?: unknown; permitId?: unknown; state?: unknown; confirmedRef?: Readonly<{ documentId?: unknown; revisionId?: unknown; generation?: unknown }> }>;
 export type PermitSlotView = Readonly<{ originalItemId?: unknown; attemptCount?: unknown; attempts: readonly PermitAttempt[] }>;
-type RetainedCapture = Readonly<{
+export type RetainedCapture = Readonly<{
   originalId: string; expectedRequestDigest: string; key: string; namespace: string; sqlStateDigest: string; status: string;
   slots: readonly PermitSlotView[]; verifiedReceiptDigest: string | null; chargeRows: ReadonlyMap<string, string>;
 }>;
@@ -931,6 +931,66 @@ const restartPorts = (kind: 'opening' | 'reference', caseId: string): NativeRest
     };
     const receipt = evaluateNativeCase(def, observed, failure);
     return { receipt, ledger: { originDelta, permitDelta } };
+  }),
+});
+
+export type StoppedHolderRecoveryContext = Readonly<{
+  host: NativeCaseHost; control: NativeSql; kind: 'opening' | 'reference'; checkpoint: NativeRestartCheckpoint;
+  cap: RetainedCapture; finalCap: RetainedCapture | undefined; recovered: unknown; failure: unknown;
+  before: Readonly<Record<string, number>>; after: Readonly<Record<string, number>>; originDelta: number; noTxOrigin: number;
+}>;
+/** Family-specific part of a stopped-holder custody: where worker A stops, what retained shape it must leave, and how worker B's result is judged. */
+export type StoppedHolderSpec = Readonly<{
+  route: NativeBarrierRoute; ackCode: string;
+  /** Throws NativeRestartHold when the retained slots are not the exact expected stopped shape. */
+  assertRetained: (slots: readonly PermitSlotView[]) => void;
+  /** true => worker A must observe zero origin dispatch (stop strictly before the selected origin). */
+  originMustBeZero: boolean;
+  evaluate: (ctx: StoppedHolderRecoveryContext) => Promise<NativeRestartRecovery>;
+}>;
+
+/**
+ * Same supervised structure as the A3 restart ports (worker A -> checkpoint from SQL-read key -> exit; worker B verifies the exact
+ * checkpoint against retained SQL BEFORE recovery, recovers through the public facade with the SQL key; no reseed/reset), but the stopped
+ * shape and the receipt evaluator are supplied by the caller (capacity worst-shape families).
+ */
+export const stoppedHolderPorts = (kind: 'opening' | 'reference', caseId: string, spec: StoppedHolderSpec): NativeRestartPorts => ({
+  first: (host) => withSessions(host, async (control) => {
+    const seed = await (kind === 'opening' ? host.seed.seedOpening(caseId) : host.seed.seedReference(caseId));
+    const originBefore = await originTotal(host);
+    const ack = await suppressedRun(caseId, spec.route, host, (c) => prepareOf(kind)(c, seed));
+    if (ack !== spec.ackCode) throw new NativeRestartHold('first-ack-not-suppressed');
+    const originDelta = (await originTotal(host)) - originBefore;
+    if (!Number.isSafeInteger(originDelta) || originDelta < 0) throw new NativeRestartHold('first-origin-not-observed');
+    if (spec.originMustBeZero && originDelta !== 0) throw new NativeRestartHold('first-origin-dispatched-early');
+    const cap = await readRetainedCapture(control, kind, seed.key.originalId);
+    if (cap.originalId !== seed.key.originalId || cap.expectedRequestDigest !== seed.key.expectedRequestDigest) throw new NativeRestartHold('seed-key-capture-mismatch');
+    spec.assertRetained(cap.slots);
+    return { key: cap.key, namespace: cap.namespace, sqlStateDigest: cap.sqlStateDigest, originDelta };
+  }),
+  recover: (host, checkpoint) => withSessions(host, async (control) => {
+    if (checkpoint.selection.id !== caseId) throw new NativeRestartHold('checkpoint-selection-mismatch');
+    const m = KEY_RE.exec(checkpoint.key);
+    if (m === null) throw new NativeRestartHold('checkpoint-key-malformed');
+    const cap = await readRetainedCapture(control, kind, m[1]!);
+    if (cap.key !== checkpoint.key) throw new NativeRestartHold('checkpoint-key-mismatch');
+    if (cap.namespace !== checkpoint.namespace) throw new NativeRestartHold('checkpoint-namespace-mismatch');
+    if (cap.sqlStateDigest !== checkpoint.sqlStateDigest) throw new NativeRestartHold('checkpoint-state-mismatch');
+    try { spec.assertRetained(cap.slots); } catch (e) { throw new NativeRestartHold(`checkpoint-${(e as NativeRestartHold).code}`); }
+    const before = await countRows(control);
+    const originBefore = await originTotal(host);
+    const sqlKey = { originalId: cap.originalId, expectedRequestDigest: cap.expectedRequestDigest };
+    const restart = host.compose({ scenarioId: `${caseId}-restart`, barrier: null, variant: 'original' });
+    let failure: unknown;
+    let recovered: unknown;
+    try {
+      recovered = await runFixtureInvocation<unknown>(`${caseId}-restart`, () =>
+        kind === 'opening' ? restart.service.recovery.recoverOpening(sqlKey as never) : restart.service.recovery.recoverReference(sqlKey as never));
+    } catch (error) { failure = error; }
+    const after = await countRows(control);
+    const originDelta = (await originTotal(host)) - originBefore;
+    const finalCap = failure === undefined ? await readRetainedCapture(control, kind, cap.originalId) : undefined;
+    return spec.evaluate({ host, control, kind, checkpoint, cap, finalCap, recovered, failure, before, after, originDelta, noTxOrigin: noTxOrigin(restart) });
   }),
 });
 

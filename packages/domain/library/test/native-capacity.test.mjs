@@ -151,7 +151,7 @@ describe('R12-08b exact 4/12/4 accounting (offline, actual-row verification)', (
     await stage.extraGroup();
     assert.equal(calls.at(-1), 'reserveRef:world0:W2');
     for (const m of ['seedWorstShapes']) {
-      await assert.rejects(() => stage[m](), { code: 'seed-unimplemented:R12-08e-hold:seedWorstShapes:two-attempt-slot-needs-supervised-custody' });
+      await assert.rejects(() => stage[m](), { code: 'seed-unimplemented:aggregate-obligation:needs-four-family-receipts' });
     }
     // R12-08c members are real now: not-seeded refusals (never a silent pass), not the pending stub
     await assert.rejects(() => stage.settleReserved(), { code: 'zero-unallocated-not-seeded' });
