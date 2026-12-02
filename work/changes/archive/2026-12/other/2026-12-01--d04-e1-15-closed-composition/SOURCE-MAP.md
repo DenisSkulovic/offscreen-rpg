@@ -1,6 +1,6 @@
 # D04-E1-15 | source map
 
-Baseline `63b593469dcb47fbbb4962308df94767f7e1c618`. [Inspected source and ownership](../SOURCE-MAP.md) establishes actual platform anchors. [Construction](../CONSTRUCTION.md) names planned D04 files and selected algorithms. D04 runtime source is absent at baseline; predecessors D04-E1-08, D04-E1-09, D04-E1-10, D04-E1-11, D04-E1-12, D04-E1-13, D04-E1-14 supply their declared postconditions. This Change owns only:
+Baseline `63b593469dcb47fbbb4962308df94767f7e1c618`. [Inspected source and ownership](../../../../open/campaign-scene-authority/SOURCE-MAP.md) establishes actual platform anchors. [Construction](../../../../open/campaign-scene-authority/CONSTRUCTION.md) names planned D04 files and selected algorithms. D04 runtime source is absent at baseline; predecessors D04-E1-08, D04-E1-09, D04-E1-10, D04-E1-11, D04-E1-12, D04-E1-13, D04-E1-14 supply their declared postconditions. This Change owns only:
 
 - `packages/domain/campaign-authority/src/server/service.ts`
 - `packages/domain/campaign-authority/src/server/index.ts`
