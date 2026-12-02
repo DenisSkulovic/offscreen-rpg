@@ -281,6 +281,8 @@ export type ReferenceSeedOptions = Readonly<{
   ownerId?: AccountId;
   /** Legal opaque client key override (quote/backslash are legal; NUL is not). Default `ref-<id8>`. */
   clientKey?: string;
+  /** Reference purpose; default 'world'. 'rules' authors a rule release (role rule-reference, rules author permission). */
+  purpose?: 'world' | 'rules';
 }>;
 export type ReservedReference = Readonly<{
   caseId: string;
@@ -326,7 +328,7 @@ export type AdmittedReference = Readonly<{
   preparation?: unknown;
   admission?: unknown;
 }>;
-export type OpeningSeedOptions = Readonly<{ collection?: string; ownerId?: AccountId; clientKey?: string }>;
+export type OpeningSeedOptions = Readonly<{ collection?: string; ownerId?: AccountId; clientKey?: string; /** Optional admitted rules release attached as a second pinned attachment (alias 'rules'). */ rules?: AdmittedReference }>;
 export type ReservedOpening = Readonly<{
   caseId: string;
   ownerId: AccountId;
@@ -570,7 +572,7 @@ export type NamespaceSwapScenario = Readonly<{
 
 // ------------------------------------------------------------------ lifecycle
 
-const META = (role: 'world-reference' | 'premise' | 'creative-guidance', title: string): EntryMetadata =>
+const META = (role: 'world-reference' | 'rule-reference' | 'premise' | 'creative-guidance', title: string): EntryMetadata =>
   ({ role, authority: 'source', visibility: 'storyteller-private', title, provenance: [] }) as unknown as EntryMetadata;
 /** Genesis STORY_PROMPT.md premise body of every seeded Story opening. */
 export const STORY_PROMPT_BODY = 'story prompt';
@@ -719,7 +721,9 @@ export function createSeedLifecycle(env: SeedEnv) {
       scope = allocator.scopeFor(collection);
     }
     const budget = await ensureBudget(caseId);
-    const permission = { permissionId: L('author-permission'), epoch: PERMISSION_EPOCH, ownerId, libraryId: L('library'), purpose: 'world' as const };
+    const purpose = options.purpose ?? 'world';
+    const refRole = purpose === 'world' ? 'world-reference' as const : 'rule-reference' as const;
+    const permission = { permissionId: L('author-permission'), epoch: PERMISSION_EPOCH, ownerId, libraryId: L('library'), purpose };
     const succ = options.successor;
     if (succ !== undefined && (succ.predecessor.libraryId !== L('library') || succ.predecessor.reserved.scope.scopeId !== scope.scopeId)) {
       throw new JourneySeedError('successor-collection-mismatch');
@@ -727,22 +731,22 @@ export function createSeedLifecycle(env: SeedEnv) {
     const entries: ReferenceData['entries'] = succ === undefined
       ? entriesIn.map((e, i) => ({
         slotId: R(`slot${i + 1}`), versionId: R(`version${i + 1}`), documentId: (e as { documentId?: UUID }).documentId ?? R(`doc${i + 1}`), path: e.path,
-        metadata: META('world-reference', e.title), body: e.body, base: null,
+        metadata: META(refRole, e.title), body: e.body, base: null,
       }))
       : [
         ...succ.revise.map((x, i) => ({
           slotId: x.member.slotId, versionId: R(`rev${i + 1}-version`), documentId: x.member.documentId, path: x.member.path,
-          metadata: META('world-reference', x.title), body: x.body,
+          metadata: META(refRole, x.title), body: x.body,
           base: { versionId: x.member.versionId, revision: { documentId: x.member.documentId, revisionId: x.member.revisionId, generation: Number(x.member.generation) } },
         })),
         ...succ.add.map((x, i) => ({
           slotId: R(`add${i + 1}-slot`), versionId: R(`add${i + 1}-version`), documentId: R(`add${i + 1}-doc`), path: x.path,
-          metadata: META('world-reference', x.title), body: x.body, base: null,
+          metadata: META(refRole, x.title), body: x.body, base: null,
         })),
       ] as ReferenceData['entries'];
     const data: ReferenceData = {
       intentId, authorId: ownerId, clientKey: (options.clientKey ?? `ref-${intentId.slice(0, 8)}`) as ReferenceData['clientKey'], budgetId: budget.id,
-      libraryId: L('library'), namespace: scope as ReferenceData['namespace'], purpose: 'world', parent: succ === undefined ? null : succ.predecessor.root,
+      libraryId: L('library'), namespace: scope as ReferenceData['namespace'], purpose, parent: succ === undefined ? null : succ.predecessor.root,
       rootId: R('root'), releaseId: R('release'), label: release, permission, entries,
     };
     const composed = options.ownerId === undefined ? env.compose(`${caseId}-${collection}-reserve`) : env.compose(`${caseId}-${collection}-reserve`, options.ownerId);
@@ -755,7 +759,7 @@ export function createSeedLifecycle(env: SeedEnv) {
     await managed(b.composed, SEED_POLICY, async (tx) => {
       await ops.createOwner(tx, b.ownerId);
       await ops.createPermission(tx, {
-        permissionId: b.permission.permissionId, ownerId: b.ownerId, permissionKind: 'author', purpose: 'world', collectionId: b.data.libraryId,
+        permissionId: b.permission.permissionId, ownerId: b.ownerId, permissionKind: 'author', purpose: b.data.purpose, collectionId: b.data.libraryId,
       });
     });
     return b;
@@ -767,7 +771,7 @@ export function createSeedLifecycle(env: SeedEnv) {
     const out = await managed(composed, SEED_POLICY, async (tx) => {
       await ops.createOwner(tx, ownerId);
       await ops.createPermission(tx, {
-        permissionId: permission.permissionId, ownerId, permissionKind: 'author', purpose: 'world', collectionId: data.libraryId,
+        permissionId: permission.permissionId, ownerId, permissionKind: 'author', purpose: data.purpose, collectionId: data.libraryId,
       });
       return ops.reserveReference(tx, data);
     });
@@ -898,6 +902,10 @@ export function createSeedLifecycle(env: SeedEnv) {
     const storyLibraryId = S('library');
     const attachPermissionId = S('attach-permission');
     const grantId = S('grant');
+    const rules = options.rules;
+    const rulesAttachmentId = S('rules-attachment');
+    const rulesGrantId = S('rules-grant');
+    const rulesPermissionId = S('rules-attach-permission');
     const issuer = {
       permissionId: attachPermissionId, epoch: PERMISSION_EPOCH, ownerId, libraryId: world.libraryId,
       purpose: 'world' as const, releaseId: world.releaseId,
@@ -914,8 +922,13 @@ export function createSeedLifecycle(env: SeedEnv) {
       attachments: [{
         attachmentId, alias: 'world', purpose: 'world', releaseId: world.releaseId, root: world.root, label: world.label,
         releaseEpoch: world.releaseEpoch, grantId, issuer,
-      }],
-      grants: [[attachmentId, world.releaseId, world.releaseEpoch, grantId, GRANT_EPOCH]] as unknown as OpeningGrants,
+      }, ...(rules === undefined ? [] : [{
+        attachmentId: rulesAttachmentId, alias: 'rules', purpose: 'rules', releaseId: rules.releaseId, root: rules.root, label: rules.label,
+        releaseEpoch: rules.releaseEpoch, grantId: rulesGrantId,
+        issuer: { permissionId: rulesPermissionId, epoch: PERMISSION_EPOCH, ownerId, libraryId: rules.libraryId, purpose: 'rules' as const, releaseId: rules.releaseId },
+      }])] as OpeningData['attachments'],
+      grants: [[attachmentId, world.releaseId, world.releaseEpoch, grantId, GRANT_EPOCH],
+        ...(rules === undefined ? [] : [[rulesAttachmentId, rules.releaseId, rules.releaseEpoch, rulesGrantId, GRANT_EPOCH]])] as unknown as OpeningGrants,
     };
     const composed = options.ownerId === undefined ? env.compose(`${caseId}-${collection}-reserve`) : env.compose(`${caseId}-${collection}-reserve`, options.ownerId);
     const out = await managed(composed, SEED_POLICY, async (tx) => {
@@ -924,6 +937,12 @@ export function createSeedLifecycle(env: SeedEnv) {
         permissionId: attachPermissionId, ownerId, permissionKind: 'attach', purpose: 'world', collectionId: world.libraryId,
         releaseId: world.releaseId, reservedCollectionId: storyLibraryId, epoch: PERMISSION_EPOCH,
       });
+      if (rules !== undefined) {
+        await ops.createPermission(tx, {
+          permissionId: rulesPermissionId, ownerId, permissionKind: 'attach', purpose: 'rules', collectionId: rules.libraryId,
+          releaseId: rules.releaseId, reservedCollectionId: storyLibraryId, epoch: PERMISSION_EPOCH,
+        });
+      }
       return ops.reserveOpening(tx, data);
     });
     const { grants, ...input } = data;

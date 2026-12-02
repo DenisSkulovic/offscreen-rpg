@@ -31,6 +31,7 @@ import { NATIVE_CAPACITY_CASES, capacityRestartPortsOf, capacityMutationPortsOf,
 import type { NativePlanHost } from './native-plans.js';
 import { NATIVE_PLAN_CASES, runNativePlanStress } from './native-plans.js';
 import type { AuthorizedTarget, NativeCheckpoint } from './native-target.js';
+import { createJourneySteps } from './native-journey-steps.js';
 import { assertAuthorized, CHECKPOINT_FORMAT, parseCheckpoint } from './native-target.js';
 
 export type JourneyStepId =
@@ -130,7 +131,8 @@ async function runSteps(
       const r = def.action === 'restart' ? await ports.restart() : await (exec as (c: JourneyStepContext) => Promise<JourneyStepResult>)({ host, sourceSha });
       await finish(r.passed ? 'PASS' : 'FAIL', r.passed ? 'all-discriminators-observed' : 'discriminator-not-met', r);
     } catch (error) {
-      await finish('FAIL', `executor-error:${error instanceof Error ? error.name : 'unknown'}`);
+      if (error instanceof Error && error.name === 'JourneyStepHold') await finish('HOLD', `hold:${(error as Error & { code?: string }).code ?? 'unknown'}`);
+      else await finish('FAIL', `executor-error:${error instanceof Error ? error.name : 'unknown'}`);
     }
     if (out[out.length - 1]?.status !== 'PASS') stop = true;
   }
@@ -716,7 +718,7 @@ export type NativeWorkerInput = Readonly<{
   host?: NativeJourneyHost;
   planHost?: NativePlanHost;
   priorReceipts?: readonly NativeCaseOutcome[];
-  /** Journey step executors; none are implemented yet, so every journey step is HOLD no-executor. */
+  /** Journey step executors; default: createJourneySteps(host.seedLifecycle) (steps 1-2 only; the rest are HOLD no-executor). */
   journeySteps?: JourneyPorts['steps'];
   /** Custody (stopped-holder) inputs: the supervisor's session nonce and this worker's executor id. */
   sessionNonce?: string;
@@ -794,7 +796,8 @@ export async function runNativeWorker(input: NativeWorkerInput): Promise<void> {
   if (host === undefined) throw new NativeSelectionError('host-missing');
   const segment: JourneySegment = input.phase === 'run' ? 'pre-restart' : 'post-restart';
   const ports: JourneyPorts = {
-    steps: input.journeySteps ?? {},
+    // Only the steps with a real executor are wired (R12-10a: authoring, pinned campaigns); every other step stays HOLD no-executor.
+    steps: input.journeySteps ?? (host.seedLifecycle === undefined ? {} : createJourneySteps(host.seedLifecycle)),
     restart: () => { throw new NativeSelectionError('restart-is-supervisor-owned'); },
     now: input.now,
   };

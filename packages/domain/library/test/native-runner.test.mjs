@@ -180,7 +180,8 @@ describe('unimplemented seeds surface as HOLD, never PASS', () => {
     assert.equal(seg.segment, 'pre-restart');
     assert.equal(seg.restartRequired, false);
     assert.equal(seg.steps[0].status, 'HOLD');
-    assert.equal(seg.steps[0].reason, 'no-executor');
+    // Step 1 is wired (R12-10a); the empty owned scope pool makes the real executor HOLD on the seed refusal, not PASS.
+    assert.match(seg.steps[0].reason, /^hold:seed:/);
     assert.ok(seg.steps.slice(1).every((s) => s.status === 'SKIPPED'));
     const all = J.assembleJourney(seg.steps, { sourceSha: SHA, targetIds: {}, nowMs: 0 });
     assert.equal(all.status, 'NOT PASS');
