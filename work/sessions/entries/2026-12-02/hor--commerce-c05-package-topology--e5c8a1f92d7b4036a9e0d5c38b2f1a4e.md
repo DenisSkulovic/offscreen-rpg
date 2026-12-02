@@ -34,4 +34,4 @@ contracts.ts  encoding.ts  index.ts  operator.ts  result.ts  runtime-factory.ts
 
 ## Publication
 
-Published SHA: `c8b1ce85e` on `origin/main`.
+Published SHA: `3fa45ddc5` on `origin/main`.
