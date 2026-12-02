@@ -386,7 +386,8 @@ export type Disposition = { readonly phase: Phase; readonly obstruction: Obstruc
 /** Phase edges (CUSTODY 4.1/4.3). `fromObstruction` is the set of obstruction states the edge may leave. Terminal phases have none. */
 type PhaseEdge = { readonly from: Phase; readonly to: Phase; readonly fromObstruction: readonly (Obstruction | null)[] };
 const RAW_EDGES: readonly PhaseEdge[] = [
-  { from: 'opening-preparing', to: 'admitted', fromObstruction: [null] },
+  // held is legal only for the private recovery final admit (CUSTODY 4.1 recovery admit); the ordinary admit path refuses any obstruction itself.
+  { from: 'opening-preparing', to: 'admitted', fromObstruction: [null, 'held'] },
   { from: 'opening-preparing', to: 'rejected', fromObstruction: [null, 'held', 'uncertain'] },
   { from: 'admitted', to: 'running', fromObstruction: [null] },
   { from: 'admitted', to: 'rejected', fromObstruction: [null, 'held', 'uncertain'] },
