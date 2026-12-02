@@ -154,6 +154,7 @@ export type NarrativeLaneOptions = {
   readonly onDrainSettled?: () => void;
 };
 
+const ANY_TAG = /^v1\.(player|staff)\.[0-9a-f]{64}$(?![\s\S])/;
 const PLAYER_TAG = /^v1\.player\.[0-9a-f]{64}$(?![\s\S])/;
 
 export type FixtureLaneOptions = {
@@ -932,12 +933,16 @@ export class FixtureLane {
       if (
         proof.kind !== 'admitted' ||
         typeof proof.ownerTag !== 'string' ||
-        !PLAYER_TAG.test(proof.ownerTag)
+        !ANY_TAG.test(proof.ownerTag)
       ) {
         this.nHost(p, 'web_unavailable');
         return;
       }
-      if (proof.ownerTag !== ctx.expectedTag) {
+      // Staff or foreign tags never reach a use case; the player tag must match.
+      if (
+        !PLAYER_TAG.test(proof.ownerTag) ||
+        proof.ownerTag !== ctx.expectedTag
+      ) {
         this.nHost(p, 'web_owner_changed');
         return;
       }
