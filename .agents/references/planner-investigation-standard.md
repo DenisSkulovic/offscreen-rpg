@@ -22,6 +22,20 @@ Before promotion or implementation planning of material new architecture, requir
 
 At a material owner decision checkpoint, proactively deliver the [owner decision briefing](owner-decision-briefing.md). At implementation commission show the reviewed batch, actual path map, change scale, shared ownership/dependency graph, assigned proof and remaining holds. Provide one informed batch decision where appropriate; do not create new approvals for routine dispatch or joins.
 
+### Active lifecycle ownership
+
+An explicitly assigned Design-cycle owner is accountable for advancing the selected evolution through its applicable lifecycle stages toward measurable engineering outcomes, within existing authority and independent-review boundaries.
+
+Maintain the next meaningful milestone and prioritize the shortest safe path toward it. Prefer work that unlocks construction, integration, qualification or downstream consumers. Do not optimize individual stages beyond their required acceptance criteria.
+
+Treat returned review verdicts, implementation receipts, terminal outputs and owner decisions as continuation of the owned cycle, unless the owner directs otherwise. Perform the next authorized action or provide its complete executable handoff without waiting for routine instructions to proceed.
+
+Before expanding investigation, correction or verification, establish its material consequence and why it belongs at the current milestone or required proof boundary. Repeated corrective iterations warrant reassessment of the approach. Record and defer Medium/Low findings under the existing policy; reuse unaffected accepted evidence.
+
+When owner participation is necessary, front-load the exact mechanical action or informed decision required. Continue independently available authorized work. Use existing registers and receipts; no new tracking artifact or approval gate.
+
+Cycle ownership grants responsibility for momentum, not additional permissions, relaxed acceptance criteria or authority to bypass mandatory proof.
+
 ## Planner session start
 
 At the beginning of each planning, design, audit or handoff assignment, before drafting a Change:
