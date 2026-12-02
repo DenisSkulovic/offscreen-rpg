@@ -113,23 +113,25 @@ export function createCredentialSnapshot({ fs = nodeFs, postgres, uid }) {
 }
 
 /**
- * Bounded call: runs `fn`, resolves {state:'ok'|'failed'|'timeout'}. A timeout does NOT cancel or settle anything; the
- * underlying promise stays tracked by the caller. A zero/negative budget times out on the next timer turn.
+ * Bounded call: runs `fn`, resolves {state:'ok'|'failed'|'timeout'}; `ok` also carries the call's `value`. A timeout
+ * does NOT cancel or settle anything; the underlying promise stays tracked by the caller and a late result is
+ * discarded here (never promoted to success). A zero/negative budget times out on the next timer turn, but `fn` is
+ * still started: a caller that must not act after its deadline checks the budget BEFORE calling.
  */
 export function boundedCall(fn, ms, { setTimer, clearTimer }) {
   return new Promise((resolve) => {
     let done = false;
-    const finish = (state) => {
+    const finish = (state, value) => {
       if (done) return;
       done = true;
       clearTimer(timer);
-      resolve({ state });
+      resolve(state === 'ok' ? { state, value } : { state });
     };
     const timer = setTimer(() => finish('timeout'), Math.max(0, ms));
     Promise.resolve()
       .then(fn)
       .then(
-        () => finish('ok'),
+        (value) => finish('ok', value),
         () => finish('failed'),
       );
   });

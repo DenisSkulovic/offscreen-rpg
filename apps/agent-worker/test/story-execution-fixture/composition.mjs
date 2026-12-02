@@ -16,6 +16,7 @@ import { admit as admitFixture } from './admission.mjs';
 import { createFixtureAuthority } from './authority.mjs';
 import {
   CLEANUP_DEADLINE_MS,
+  REAL_TIMERS,
   createInventory,
   trackedShutdown,
 } from '../story-execution-qualification.mjs';
@@ -430,7 +431,9 @@ const TERMINAL = new Set([
 /**
  * Owned native Run custody and generations (5.3, 7.2). Every dependency is injected (fakes offline):
  * hostApi.startNormalGeneration (host.ts), verifyProof(token) / startProofWorker(token) (proof-only, test
- * composition), client.{start,describe,terminate,cancel}, lease.{markQuiescent,markUnresolved}, recheck().
+ * composition), client.{start,describe,terminate,cancel}, recheck(), timers (injected clock/timer for the cleanup
+ * deadline). The custody reports a settlement RESULT from shutdown(); it never writes the lease (the outer CLI owns
+ * the final disposition over every local and remote resource).
  * Every actual start journals its exact intent BEFORE the client call; no caller selects a profile.
  */
 function decodeStartTuple(start) {
@@ -457,27 +460,30 @@ export function createRunCustody({
   verifyProof,
   startProofWorker,
   client,
-  lease,
   recheck = () => {},
   now = Date.now,
+  timers = REAL_TIMERS,
   pause = null,
   canTerminate = false,
 }) {
   const inventory = createInventory(journal);
-  const borrowers = new Set();
+  const borrowers = new Set(); // pending RPC / start borrowers
+  const acquisitions = new Set(); // pending asynchronous generation acquisitions
+  const stopping = new WeakMap(); // generation -> its single stop promise (exactly-once)
   let generation = null; // { profile, stop }
   let latched = false;
   let busy = null; // serialises generation transitions
 
-  const borrow = (p) => {
+  const track = (set, p) => {
     const t = p.then(
       () => undefined,
       () => undefined,
     );
-    borrowers.add(t);
-    void t.then(() => borrowers.delete(t));
+    set.add(t);
+    void t.then(() => set.delete(t));
     return p;
   };
+  const borrow = (p) => track(borrowers, p);
   const guard = () => {
     if (latched) throw new Error('custody: no new work (latched)');
   };
@@ -492,17 +498,48 @@ export function createRunCustody({
     }
   };
 
+  // Stop the exact owned generation once, and only after the borrowers truly settled (never underneath one).
+  function stopOwned() {
+    const g = generation;
+    if (g === null) return Promise.resolve();
+    if (!stopping.has(g)) {
+      stopping.set(
+        g,
+        (async () => {
+          while (borrowers.size > 0) await Promise.all([...borrowers]);
+          await g.stop();
+          if (generation === g) generation = null;
+        })(),
+      );
+      stopping.get(g).catch(() => {}); // observed here; shutdown reports a failure from the same promise
+    }
+    return stopping.get(g);
+  }
+
+  // Register the acquired generation BEFORE checking the latch, so a late acquisition is owned and stopped once.
+  async function acquire(profile, make) {
+    const g = await track(acquisitions, make());
+    generation = { profile, stop: () => g.stop() };
+    if (latched) {
+      void stopOwned().catch(() => {});
+      throw new Error('custody: no new work (latched)');
+    }
+  }
+
   async function startNormalGeneration() {
     guard();
     return transition(async () => {
       if (generation !== null) throw new Error('custody: generation overlap');
       recheck();
-      const g = await hostApi.startNormalGeneration({
-        host,
-        bundle: normalBundle,
-        activities: registration,
-      });
-      generation = { profile: 'normal', stop: () => g.stop() };
+      await acquire('normal', () =>
+        Promise.resolve().then(() =>
+          hostApi.startNormalGeneration({
+            host,
+            bundle: normalBundle,
+            activities: registration,
+          }),
+        ),
+      );
     });
   }
 
@@ -510,8 +547,8 @@ export function createRunCustody({
     return transition(async () => {
       if (generation === null) return;
       const g = generation;
-      await borrow(g.stop()); // actual termination awaited before the slot frees
-      generation = null;
+      await borrow(stopOwned()); // actual termination awaited before the slot frees
+      if (generation === g) generation = null;
     });
   }
 
@@ -522,8 +559,9 @@ export function createRunCustody({
         throw new Error('custody: old generation not stopped (overlap)');
       verifyProof(verifiedProof); // throws on wrong/tampered/unissued artifact
       recheck();
-      const g = await startProofWorker(verifiedProof);
-      generation = { profile: 'proof', stop: () => g.stop() };
+      await acquire('proof', () =>
+        Promise.resolve().then(() => startProofWorker(verifiedProof)),
+      );
     });
   }
 
@@ -652,31 +690,32 @@ export function createRunCustody({
 
   async function shutdown() {
     latched = true;
-    return trackedShutdown({
+    const result = await trackedShutdown({
       inventory,
       journal,
       now,
+      timers,
       canTerminate,
-      lease,
       deadlineMs: CLEANUP_DEADLINE_MS,
       ops: {
         latchNoNewWork: async () => {},
         awaitBorrowers: async () => {
           while (borrowers.size > 0) await Promise.all([...borrowers]);
         },
+        awaitGeneration: async () => {
+          while (acquisitions.size > 0) await Promise.all([...acquisitions]);
+        },
         pause,
         describe: (w, r, ms) => borrow(client.describe(w, r, ms)),
         terminate: (w, r) => borrow(client.terminate(w, r)),
-        stopLocal: async () => {
-          while (borrowers.size > 0) await Promise.all([...borrowers]); // actual borrowers, not timers
-          if (generation !== null) {
-            await generation.stop();
-            generation = null;
-          }
-        },
+        stopLocal: () => stopOwned(),
         closeLocal: async () => {},
       },
     });
+    // A timed-out borrower or acquisition is not settlement and the result stays failed, but the owned generation is
+    // still stopped exactly once after its borrowers truly settle (late completion is observed, never abandoned).
+    if (!result.localSettled) void stopOwned().catch(() => {});
+    return result;
   }
 
   return {

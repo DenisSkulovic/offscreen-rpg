@@ -2,7 +2,7 @@
 // Not SQL or native evidence.
 import { TextEncoder } from 'node:util';
 import process from 'node:process';
-import { setTimeout } from 'node:timers';
+import { setImmediate, setTimeout } from 'node:timers';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { Buffer } from 'node:buffer';
@@ -248,7 +248,9 @@ test('unknown suite has no module path; native shutdown leaves unknown remote Ru
     },
   });
   assert.equal(stopped, 1); // local stopped, yet remote unknown => unresolved
-  assert.equal(res.quiescent, false);
+  assert.equal(res.settled, false);
+  assert.equal(res.localSettled, true);
+  assert.equal(res.remoteSettled, false);
   assert.equal(res.unresolved.length, 1);
 });
 
@@ -286,6 +288,7 @@ function custodyFixture(over = {}) {
       terminate: async () => {},
       cancel: async () => {},
     },
+    // The native custody must never write the lease: the outer CLI owns the final disposition.
     lease: {
       markQuiescent: async () => events.push('quiescent'),
       markUnresolved: async () => events.push('unresolved'),
@@ -363,7 +366,7 @@ test('wrong artifact and overlapping generations are refused; profiles are disti
   await assert.rejects(g.c.replaceWorker(), /only a normal/);
 });
 
-test('unknown remote Run leaves the lease unresolved even though local stop ran', async () => {
+test('unknown remote Run is unresolved even though local stop ran; the lease is untouched', async () => {
   const f = custodyFixture();
   f.deps.client.start = async () => {
     throw new Error('rpc lost');
@@ -375,12 +378,13 @@ test('unknown remote Run leaves the lease unresolved even though local stop ran'
   );
   const res = await f.c.shutdown();
   assert.ok(f.events.includes('stop-normal'));
-  assert.equal(res.quiescent, false);
-  assert.ok(f.events.includes('unresolved'));
-  assert.ok(!f.events.includes('quiescent'));
+  assert.equal(res.settled, false);
+  assert.ok(
+    !f.events.includes('unresolved') && !f.events.includes('quiescent'),
+  );
 });
 
-test('tracked borrowers are awaited before the generation stops; known terminal Run is quiescent', async () => {
+test('tracked borrowers are awaited before the generation stops; known terminal Run settles (no lease write)', async () => {
   const f = custodyFixture();
   let release;
   const gate = new Promise((r) => (release = r));
@@ -397,8 +401,8 @@ test('tracked borrowers are awaited before the generation stops; known terminal 
   await started.catch(() => {});
   const res = await down;
   assert.ok(f.events.indexOf('stop-normal') >= 0);
-  assert.equal(res.quiescent, true);
-  assert.ok(f.events.includes('quiescent'));
+  assert.equal(res.settled, true);
+  assert.ok(!f.events.includes('quiescent')); // result only; no lease authority here
   await assert.rejects(f.c.startNormalGeneration(), /latched/);
 });
 
@@ -412,6 +416,323 @@ test('replaceWorker stops, awaits, rechecks and restarts the same normal profile
     ['start-normal', 'stop-normal', 'start-normal'],
   );
   assert.equal(rechecks, 2);
+});
+
+// ---- N01: bounded native resource settlement (deterministic injected clock/timer, deferred promises) ----------
+const flush = () => new Promise((r) => setImmediate(r));
+function fakeClock(start = 1_000_000) {
+  let t = start;
+  let seq = 0;
+  const pending = [];
+  return {
+    now: () => t,
+    timers: {
+      setTimer: (fn, ms) => {
+        const h = { fn, at: t + Math.max(0, ms), id: (seq += 1) };
+        pending.push(h);
+        return h;
+      },
+      clearTimer: (h) => {
+        const i = pending.indexOf(h);
+        if (i >= 0) pending.splice(i, 1);
+      },
+    },
+    async advance(ms) {
+      const target = t + ms;
+      await flush();
+      for (;;) {
+        pending.sort((a, b) => a.at - b.at || a.id - b.id);
+        const h = pending[0];
+        if (h === undefined || h.at > target) break;
+        pending.shift();
+        t = Math.max(t, h.at);
+        h.fn();
+        await flush();
+      }
+      t = target;
+      await flush();
+    },
+  };
+}
+const deferred = () => {
+  let resolve;
+  let reject;
+  const promise = new Promise((a, b) => {
+    resolve = a;
+    reject = b;
+  });
+  return { promise, resolve, reject };
+};
+const DIRECT = { snapshot: { ...snap(), count: 0, runId: null } };
+const clocked = (over = {}) => {
+  const clock = fakeClock();
+  const f = custodyFixture({ now: clock.now, timers: clock.timers, ...over });
+  return { clock, ...f };
+};
+
+test('N01 normal shutdown settles, stops once, and never writes the lease', async () => {
+  const f = clocked();
+  await f.c.startNormalGeneration();
+  await f.c.startDirectTestRun(DIRECT);
+  const res = await f.c.shutdown();
+  assert.equal(res.settled, true);
+  assert.equal(res.localSettled && res.remoteSettled, true);
+  assert.deepEqual(
+    f.events.filter((e) => typeof e === 'string'),
+    ['start-normal', 'stop-normal'],
+  );
+  assert.ok(
+    !f.events.includes('quiescent') && !f.events.includes('unresolved'),
+  );
+});
+
+test('N01 hung borrower: unresolved at the absolute deadline, no early close, late completion cleans up once', async () => {
+  const f = clocked();
+  const gate = deferred();
+  f.deps.client.start = () => gate.promise;
+  await f.c.startNormalGeneration();
+  const started = f.c.startDirectTestRun(DIRECT).catch(() => {});
+  const down = f.c.shutdown();
+  await f.clock.advance(59_999);
+  assert.ok(!f.events.includes('stop-normal'));
+  let done = false;
+  void down.then(() => (done = true));
+  await flush();
+  assert.equal(done, false);
+  await f.clock.advance(1);
+  const res = await down;
+  assert.equal(res.settled, false);
+  assert.equal(res.localSettled, false);
+  assert.ok(res.unresolved.some((u) => u.why === 'borrowers:timeout'));
+  assert.ok(!f.events.includes('stop-normal')); // never underneath an unresolved borrower
+  gate.resolve({ kind: 'accepted', runId: RUN });
+  await started;
+  await flush();
+  assert.equal(f.events.filter((e) => e === 'stop-normal').length, 1);
+  assert.equal(res.settled, false); // the failed result is never promoted
+  assert.ok(!f.events.includes('quiescent'));
+});
+
+test('N01 Worker acquisition completing after the deadline is owned, stopped exactly once and never authorizes work', async () => {
+  const f = clocked();
+  const acq = deferred();
+  let starts = 0;
+  f.deps.hostApi.startNormalGeneration = () => {
+    starts += 1;
+    return acq.promise;
+  };
+  const starting = f.c.startNormalGeneration();
+  const settledStart = starting.then(
+    () => 'ok',
+    (e) => e.message,
+  );
+  await flush();
+  const down = f.c.shutdown();
+  await f.clock.advance(60_000);
+  const res = await down;
+  assert.equal(res.settled, false);
+  assert.ok(
+    res.unresolved.some((u) => u.why === 'generation-acquisition:timeout'),
+  );
+  let stops = 0;
+  acq.resolve({
+    stop: async () => {
+      stops += 1;
+    },
+  });
+  assert.match(await settledStart, /latched/); // the late generation never authorizes the caller
+  await flush();
+  await flush();
+  assert.equal(stops, 1);
+  await assert.rejects(f.c.startNormalGeneration(), /latched/);
+  await assert.rejects(f.c.replaceWorker(), /latched/);
+  await assert.rejects(f.c.startProofGeneration({}), /latched/);
+  await assert.rejects(f.c.startDirectTestRun(DIRECT), /latched/);
+  assert.equal(starts, 1);
+  await f.c.shutdown(); // a second shutdown does not stop the generation again
+  await flush();
+  assert.equal(stops, 1);
+});
+
+test('N01 an acquisition that completes before the deadline is stopped once by shutdown', async () => {
+  const f = clocked();
+  const acq = deferred();
+  let stops = 0;
+  f.deps.hostApi.startNormalGeneration = () => acq.promise;
+  const starting = f.c.startNormalGeneration().catch((e) => e.message);
+  await flush();
+  const down = f.c.shutdown();
+  await f.clock.advance(1_000);
+  acq.resolve({
+    stop: async () => {
+      stops += 1;
+    },
+  });
+  const res = await down;
+  assert.match(await starting, /latched/);
+  assert.equal(res.settled, true);
+  assert.equal(stops, 1);
+});
+
+test('N01 a failing cleanup action does not stop the independent ones; failures are unresolved, not settlement', async () => {
+  const f = clocked({ canTerminate: true });
+  const seen = [];
+  let runs = 0;
+  f.deps.client.start = async () => ({
+    kind: 'accepted',
+    runId: `4444444${(runs += 1)}-4444-4444-8444-444444444444`,
+  });
+  await f.c.startNormalGeneration();
+  await f.c.startDirectTestRun(DIRECT);
+  await f.c.startDirectTestRun(DIRECT);
+  await f.c.startDirectTestRun(DIRECT);
+  f.deps.client.describe = async (w, r) => {
+    seen.push(r);
+    if (r.startsWith('44444441')) throw new Error('rpc down');
+    if (r.startsWith('44444442')) return { verified: true, status: 'running' };
+    return { verified: true, status: 'completed' };
+  };
+  f.deps.client.terminate = async (w, r) => {
+    seen.push(`terminate-${r.slice(0, 8)}`);
+    throw new Error('terminate rejected');
+  };
+  const res = await f.c.shutdown();
+  assert.equal(res.settled, false);
+  assert.equal(seen.filter((x) => x.startsWith('terminate-')).length, 1); // at most once
+  assert.ok(seen.some((x) => x.startsWith('44444443'))); // later Run still described
+  assert.ok(f.events.includes('stop-normal')); // local cleanup still ran
+  assert.ok(res.unresolved.some((u) => u.why === 'describe:failed'));
+  assert.ok(res.unresolved.some((u) => u.why === 'terminate:failed'));
+  assert.equal(res.localSettled, true);
+});
+
+test('N01 a rejecting generation stop is reported and remote proof is unaffected', async () => {
+  const f = clocked();
+  f.deps.hostApi.startNormalGeneration = async () => ({
+    stop: async () => {
+      throw new Error('stop failed');
+    },
+  });
+  await f.c.startNormalGeneration();
+  await f.c.startDirectTestRun(DIRECT);
+  const res = await f.c.shutdown();
+  assert.equal(res.remoteSettled, true);
+  assert.equal(res.localSettled, false);
+  assert.ok(res.unresolved.some((u) => u.why === 'stop-generation:failed'));
+});
+
+test('N01 unverified, foreign-looking or unknown Runs stay unresolved and are never terminated', async () => {
+  const f = clocked({ canTerminate: true });
+  await f.c.startNormalGeneration();
+  await f.c.startDirectTestRun(DIRECT);
+  let terminated = 0;
+  f.deps.client.terminate = async () => {
+    terminated += 1;
+  };
+  for (const probe of [
+    { verified: false, status: 'running' },
+    { verified: true, status: 'continued-as-new' },
+    { verified: false, status: 'terminated' },
+    null,
+  ]) {
+    const g = clocked({ canTerminate: true });
+    await g.c.startNormalGeneration();
+    await g.c.startDirectTestRun(DIRECT);
+    g.deps.client.describe = async () => probe;
+    g.deps.client.terminate = async () => {
+      terminated += 1;
+    };
+    const res = await g.c.shutdown();
+    assert.equal(res.settled, false, JSON.stringify(probe));
+    assert.equal(res.remoteSettled, false);
+  }
+  assert.equal(terminated, 0);
+  const u = clocked({ canTerminate: true });
+  u.deps.client.start = async () => {
+    throw new Error('lost');
+  };
+  await u.c.startNormalGeneration();
+  await assert.rejects(u.c.startDirectTestRun(DIRECT), /unknown/);
+  u.deps.client.describe = async () => assert.fail('no Run to describe');
+  const res = await u.c.shutdown();
+  assert.ok(res.unresolved.some((x) => x.why === 'no-known-run'));
+  assert.equal(res.localSettled, true);
+});
+
+test('N01 the 60 s budget is absolute: hung remote describes expire and no remote action starts afterwards', async () => {
+  const f = clocked({ canTerminate: true });
+  let runs = 0;
+  f.deps.client.start = async () => ({
+    kind: 'accepted',
+    runId: `5555555${(runs += 1) % 10}-5555-4555-8555-555555555555`,
+  });
+  await f.c.startNormalGeneration();
+  for (let i = 0; i < 15; i += 1) await f.c.startDirectTestRun(DIRECT);
+  let describes = 0;
+  const hang = deferred();
+  f.deps.client.describe = () => {
+    describes += 1;
+    return hang.promise;
+  };
+  const down = f.c.shutdown();
+  await f.clock.advance(60_000);
+  const res = await down;
+  assert.equal(describes, 12); // 5 s cap each, 60 s total
+  assert.equal(res.settled, false);
+  assert.equal(
+    res.unresolved.filter((u) => u.why === 'describe:timeout').length,
+    12,
+  );
+  assert.equal(
+    res.unresolved.filter((u) => u.why === 'describe:expired').length,
+    3,
+  );
+  const after = describes;
+  hang.resolve({ verified: true, status: 'completed' });
+  await flush();
+  assert.equal(describes, after); // late completion does not start more remote work
+  assert.equal(res.settled, false);
+});
+
+test('N01 a running verified owned Run is terminated once and polled only within the remaining budget', async () => {
+  const f = clocked({ canTerminate: true });
+  await f.c.startNormalGeneration();
+  await f.c.startDirectTestRun(DIRECT);
+  let terminates = 0;
+  let status = 'running';
+  f.deps.client.describe = async () => ({ verified: true, status });
+  f.deps.client.terminate = async () => {
+    terminates += 1;
+    status = 'terminated';
+  };
+  const first = f.c.shutdown();
+  let ended = false;
+  void first.then(() => (ended = true));
+  for (let i = 0; i < 20 && !ended; i += 1) await f.clock.advance(250);
+  const res = await first;
+  assert.equal(terminates, 1);
+  assert.equal(res.settled, true);
+  const stuck = clocked({ canTerminate: true, pause: null });
+  await stuck.c.startNormalGeneration();
+  await stuck.c.startDirectTestRun(DIRECT);
+  let t2 = 0;
+  stuck.deps.client.describe = async () => ({
+    verified: true,
+    status: 'running',
+  });
+  stuck.deps.client.terminate = async () => {
+    t2 += 1;
+  };
+  const down = stuck.c.shutdown();
+  for (let i = 0; i < 260; i += 1) await stuck.clock.advance(250); // step so every poll timer is armed before time moves
+  const r2 = await down;
+  assert.equal(t2, 1); // no blind retry
+  assert.equal(r2.settled, false);
+  assert.ok(
+    r2.unresolved.some(
+      (u) => u.scope === 'remote' && /expired|not-terminal/.test(u.why),
+    ),
+  );
 });
 
 const APP = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');

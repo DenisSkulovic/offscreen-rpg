@@ -8,7 +8,10 @@ import * as nodeFs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import process from 'node:process';
-import { setTimeout as nodeSetTimeout } from 'node:timers';
+import {
+  clearTimeout as nodeClearTimeout,
+  setTimeout as nodeSetTimeout,
+} from 'node:timers';
 import { URL, fileURLToPath } from 'node:url';
 import {
   admitTarget,
@@ -61,74 +64,136 @@ export function createInventory(journal) {
   };
 }
 
+/** Real timers for the cleanup observation window; tests inject a deterministic pair. */
+export const REAL_TIMERS = Object.freeze({
+  setTimer: (fn, ms) => nodeSetTimeout(fn, ms),
+  clearTimer: (t) => nodeClearTimeout(t),
+});
+
 /**
- * Tracked shutdown. `ops` is injected: describe(workflowId,runId,ms)->{status,verified}, terminate(workflowId,runId),
- * stopLocal() (worker generation + borrowers), closeLocal(). Remote unresolved => unresolved result even if local
- * resources settled; foreign/continued-as-new/unverified Runs are never terminated.
+ * Tracked native shutdown (CONSTRUCTION 5.3). ONE absolute cleanup deadline (`deadlineMs`, 60 s) is fixed on entry;
+ * the remaining budget is rechecked before EVERY remote operation and no new remote action starts after expiry.
+ * `ops` is injected: latchNoNewWork(), awaitBorrowers(), awaitGeneration() (pending generation acquisition),
+ * describe(workflowId,runId,ms)->{status,verified}, terminate(workflowId,runId), stopLocal() (owned generation, only
+ * after its borrowers truly settled), closeLocal(), pause(ms). Every independent action is attempted despite an
+ * earlier failure. A timeout or failure is recorded as unresolved and is never settlement. Remote Run terminal proof
+ * is kept apart from local Worker/RPC settlement; an unverified, foreign, continued or unknown Run is never
+ * terminated and stays unresolved. This function reports a settlement RESULT only: it never writes a lease. The
+ * outer CLI owns the final lease disposition across every local and remote resource.
  */
 export async function trackedShutdown({
   inventory,
   ops,
   journal,
   now = Date.now,
+  timers = REAL_TIMERS,
   deadlineMs = CLEANUP_DEADLINE_MS,
   canTerminate = false,
-  lease = null,
 }) {
   const end = now() + deadlineMs;
+  const remaining = () => Math.max(0, end - now());
   const unresolved = [];
-  await ops.latchNoNewWork();
-  await ops.awaitBorrowers?.();
+  const mark = (scope, why, seq = null) =>
+    unresolved.push(Object.freeze({ scope, why, seq }));
+  // One bounded step. Expired budget => the action is NOT started. Returns {state, value}.
+  const step = async (scope, why, fn, capMs = Infinity) => {
+    if (remaining() <= 0) {
+      mark(scope, `${why}:expired`);
+      return { state: 'expired' };
+    }
+    const r = await boundedCall(fn, Math.min(capMs, remaining()), timers);
+    if (r.state !== 'ok') mark(scope, `${why}:${r.state}`);
+    return r;
+  };
+  const wait =
+    ops.pause ?? ((ms) => new Promise((r) => timers.setTimer(r, ms)));
+
+  await step('local', 'latch', () => ops.latchNoNewWork());
+  const borrowers = await step('local', 'borrowers', () =>
+    ops.awaitBorrowers?.(),
+  );
+  const generation = await step('local', 'generation-acquisition', () =>
+    ops.awaitGeneration?.(),
+  );
+
   for (const e of inventory.entries) {
     if (e.outcome === 'not-sent') continue;
     if (e.runId === null) {
-      unresolved.push({ seq: e.seq, why: 'no-known-run' }); // unknown/duplicate: not dismissed
+      mark('remote', 'no-known-run', e.seq); // unknown/duplicate: never dismissed
       continue;
     }
-    let state = await ops.describe(
-      e.desc.workflowId,
-      e.runId,
-      Math.min(RPC_CAP_MS, end - now()),
-    );
+    const w = e.desc.workflowId;
+    const described = async () => {
+      const r = await step(
+        'remote',
+        `describe`,
+        () => ops.describe(w, e.runId, Math.min(RPC_CAP_MS, remaining())),
+        RPC_CAP_MS,
+      );
+      return r.state === 'ok' ? r.value : null;
+    };
+    const before = unresolved.length;
+    let state = await described();
     if (
       state?.verified === true &&
       state.status === 'running' &&
-      canTerminate
+      canTerminate &&
+      remaining() > 0
     ) {
       const seq = journal.intent('terminate', {
-        workflowId: e.desc.workflowId,
+        workflowId: w,
         runId: e.runId,
       });
-      await ops.terminate(e.desc.workflowId, e.runId); // at most once
-      journal.outcome(seq, 'terminate', {});
-      while (now() < end && state?.status === 'running') {
-        await ops.pause?.(250);
-        state = await ops.describe(
-          e.desc.workflowId,
-          e.runId,
-          Math.min(RPC_CAP_MS, end - now()),
+      const t = await step(
+        'remote',
+        'terminate',
+        () => ops.terminate(w, e.runId), // at most once, no blind retry
+        RPC_CAP_MS,
+      );
+      if (t.state === 'ok') journal.outcome(seq, 'terminate', {});
+      while (
+        t.state === 'ok' &&
+        remaining() > 0 &&
+        state?.status === 'running'
+      ) {
+        await boundedCall(
+          () => wait(Math.min(250, remaining())),
+          remaining(),
+          timers,
         );
+        state = await described();
       }
     }
-    if (!(state?.verified === true && TERMINAL.has(state.status)))
-      unresolved.push({ seq: e.seq, why: 'not-terminal' });
+    if (
+      unresolved.length === before &&
+      !(state?.verified === true && TERMINAL.has(state.status))
+    )
+      mark('remote', 'not-terminal', e.seq);
   }
-  await ops.stopLocal();
-  await ops.closeLocal();
-  const quiescent = unresolved.length === 0;
-  if (lease !== null) {
-    if (quiescent) await lease.markQuiescent();
-    else await lease.markUnresolved(unresolved.length);
+
+  // Local close only after the respective borrowers truly settled; never underneath an unresolved borrower.
+  if (borrowers.state === 'ok' && generation.state === 'ok') {
+    const stopped = await step('local', 'stop-generation', () =>
+      ops.stopLocal(),
+    );
+    if (stopped.state === 'ok')
+      await step('local', 'close-local', () => ops.closeLocal());
+  } else {
+    mark('local', 'local-close-skipped-unsettled-borrowers');
   }
+
+  const settled = unresolved.length === 0;
   journal.outcome(
     journal.intent('shutdown', { count: inventory.entries.length }),
     'shutdown',
-    {
-      quiescent,
-      unresolved: unresolved.length,
-    },
+    { settled, unresolved: unresolved.length },
   );
-  return Object.freeze({ quiescent, unresolved });
+  return Object.freeze({
+    settled,
+    remoteSettled: !unresolved.some((u) => u.scope === 'remote'),
+    localSettled: !unresolved.some((u) => u.scope === 'local'),
+    unresolved: Object.freeze(unresolved),
+  });
 }
 
 /** Run one scenario function against an already admitted composition; unconsumed arms or latches fail it. */
@@ -404,9 +469,12 @@ export async function runAuthorized({
   } catch (error) {
     failure = error;
   }
-  const res = shutdown === null ? { quiescent: true } : await shutdown();
+  // SQL cell: `quiescent` (it owns and writes its own lease). Native custody: `settled` is a RESULT only; the outer
+  // CLI owns the final lease disposition (next source increment), so nothing here marks a lease for native.
+  const res = shutdown === null ? { settled: true } : await shutdown();
   if (failure !== null) throw failure;
-  if (res.quiescent !== true) throw new Error('runner: unresolved remote Run');
+  if (res.settled !== true && res.quiescent !== true)
+    throw new Error('runner: unresolved custody');
 }
 
 // ---------------------------------------------------------------------------------------------------------------
