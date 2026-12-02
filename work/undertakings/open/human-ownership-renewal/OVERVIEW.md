@@ -1,6 +1,6 @@
 # Human Ownership Renewal | the big picture
 
-**Checked:** 2026-12-02 · **Outcome target:** `main` · **Evidence baseline:** [`eb79e7a30439c932dbbffd7b1926fa7bbafab39f`](https://github.com/DenisSkulovic/offscreen-rpg/commit/eb79e7a30439c932dbbffd7b1926fa7bbafab39f) · **Evidence limit:** published source and policy inspection only; no local worktree, full inventory or runtime verification. [Programme and Design map](UNDERTAKING.md).
+**Checked:** 2026-12-02 · **Outcome target:** `main` · **Evidence baseline:** [`2ac2a57d5875113c6fbc5b4ab04d1752c5675866`](https://github.com/DenisSkulovic/offscreen-rpg/commit/2ac2a57d5875113c6fbc5b4ab04d1752c5675866) · **Evidence limit:** published source/policy and owner-reported three-file prototype; no independent local inspection, final plugin, migration or runtime verification. [Programme and Design map](UNDERTAKING.md).
 
 ## Why
 
@@ -8,22 +8,22 @@ The owner wants to read, understand and maintain the platform personally. Dense 
 
 ## Rough progress
 
-Initial judgment of engineering effort and integration risk, not measured code coverage or a schedule. Uncertainty approximately ±20 percentage points before the inventory and pilot. Existing machinery earns limited credit; none of the new migration or module sweep is demonstrated.
+Updated judgment of engineering effort and integration risk, not measured code coverage or a schedule. Uncertainty remains approximately ±20 percentage points before full inventory and final pipeline proof. Prototype reduces tooling uncertainty; none of the new migration or module sweep is demonstrated.
 
 | Track | Complete | Remaining | Why / progress |
 | --- | ---: | ---: | --- |
-| Standards and automated tooling | ~25% | ~75% | `■■■■■□□□□□□□□□□□□□□□` Prettier, ESLint, EditorConfig, changed-file quality checks and narration rules exist; selected new style/pipeline unresolved |
-| Mechanical migration | 0% | 100% | `□□□□□□□□□□□□□□□□□□□□` No pilot, eligible inventory or branch convergence verified |
+| Standards and automated tooling | ~40% | ~60% | `■■■■■■■■□□□□□□□□□□□□` Three source specimens and negative padding prototype reported PASS; proposed D01 candidate, final plugin and full pipeline unproved |
+| Mechanical migration | 0% | 100% | `□□□□□□□□□□□□□□□□□□□□` Prototype only; final eligible inventory and branch convergence not verified |
 | Module renewal and human navigation | 0% | 100% | `□□□□□□□□□□□□□□□□□□□□` Existing craft policy is useful but no new sweep or module acceptance |
-| **Overall** | **~10%** | **~90%** | `■■□□□□□□□□□□□□□□□□□□` Initial estimate, rough weights 30/20/50; weighted 7.5%, rounded to 10% |
+| **Overall** | **~10%** | **~90%** | `■■□□□□□□□□□□□□□□□□□□` Rough weights 30/20/50; weighted 12%, rounded to 10%. Prototype reduced uncertainty, not migration coverage. |
 
 ## At a glance
 
 | Outcome | Standing |
 | --- | --- |
 | Existing quality baseline | Source-inspected; formatting and structural reporting already exist |
-| Human-readable standard | D01 selected for investigation; exact settings not ratified |
-| Automatic reformat | Held until D01 decisions, pilot and overlapping branches settle |
+| Human-readable standard | D01 E1 proposed decision recorded; exact settings not ratified |
+| Automatic reformat | Held until ratification, final pipeline proof and overlapping branches settle |
 | Cursor module batches | Held until formatting migration lands on main |
 | Human ownership | Not demonstrated |
 
@@ -50,7 +50,7 @@ The published repository already contains code-craft and scan-first narration ru
 
 ## Now and next decision
 
-**Current focus:** [HOR-D01](../../../designs/open/human-readability-foundation/README.md) investigation only. **Next milestone:** representative before/after source and a concrete, compatible automatic formatting pipeline. **Supervisor decision:** ratify the selected D01 standard and migration boundaries after inspection; no implementation commission yet.
+**Current focus:** [HOR-D01 E1 proposed decision](../../../designs/open/human-readability-foundation/E1.md); owner-reported prototype passed on three real files and a negative fixture at `2ac2a57d5875113c6fbc5b4ab04d1752c5675866`. **Next milestone:** ratify visual standard and bounded pipeline; then prepare isolated construction and verify pinned Stylistic integration. No implementation commission, migration or module sweep yet.
 
 **Risks:** concurrent source drift, formatter transformations that change semantics (including whitespace-sensitive content), inaccurate comments or local refactors that alter authority/failure paths, and existing qualification evidence mistaken for proof of new source. Keep each gate explicit and work proportionate.
 

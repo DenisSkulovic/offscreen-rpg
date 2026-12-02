@@ -2,6 +2,8 @@
 
 **Standing:** owner-selected evolutionary investigation, 2026-12-02. **Entry:** main `eb79e7a30439c932dbbffd7b1926fa7bbafab39f` (published source). **Design owner:** ChatGPT or owner-assigned planner. **Next review:** source-grounded visual specimens, concrete formatter/lint pipeline and migration/renewal boundary for owner ratification. **Not ratified, not implementation-ready, not commissioned.** [Undertaking](../../../undertakings/open/human-ownership-renewal/UNDERTAKING.md) · [overview](../../../undertakings/open/human-ownership-renewal/OVERVIEW.md).
 
+**Proposed E1 decision candidate:** [E1.md](E1.md), including the reported pilot receipt, selected layout rules and explicit remaining proof gates. Awaiting owner ratification; construction not commissioned.
+
 ## E1 target
 
 One durable, humane source standard and mechanically enforceable formatting pipeline for the maintained codebase. A reusable compact module-renewal contract enables owner-selected Composer to improve human scanability without redesigning accepted behavior. Mechanical formatting must land before the broad semantic renewal campaign. Do not turn every module into its own Design.

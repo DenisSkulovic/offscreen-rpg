@@ -32,4 +32,4 @@ Do not change existing First Playable Campaign or Player Experience selections, 
 
 ## Status / next checkpoint
 
-Kickoff source inspection only. No style migration, tool installation, implementation, review verdict or runtime test has occurred. D01 investigation and representative specimen are next; return to owner for the actual style/automation decision. Refresh actual main and work inventory at each material milestone; maintain [overview](OVERVIEW.md) estimates and reconcile existing proof owners before archival.
+Owner-reported read-only prototype at `2ac2a57d5875113c6fbc5b4ab04d1752c5675866`: 3/3 specimens and negative padding fixture PASS; exact proposed [D01 E1 standard](../../../designs/open/human-readability-foundation/E1.md) awaits owner ratification. Final Stylistic integration, migration, CI and runtime NOT RUN; no implementation commission. Refresh actual main and work inventory at each material milestone; maintain [overview](OVERVIEW.md) estimates and reconcile existing proof owners before archival.
