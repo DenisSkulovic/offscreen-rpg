@@ -30,4 +30,4 @@
 
 ## Publication
 
-Published SHA: recorded after commit and `origin/main` equality check.
+Published SHA: `13570e4696ed18e0a97050dbd6e0e8cc212b0d07` (`origin/main` equals local HEAD at push).
