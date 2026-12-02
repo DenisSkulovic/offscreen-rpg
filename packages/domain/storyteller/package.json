@@ -7,14 +7,6 @@
       "types": "./dist/src/providers/openrouter.d.ts",
       "default": "./dist/src/providers/openrouter.js"
     },
-    "./providers/writer-round-transport": {
-      "types": "./dist/src/providers/writer-round-transport.d.ts",
-      "default": "./dist/src/providers/writer-round-transport.js"
-    },
-    "./providers/writer-provider-authorization-policy": {
-      "types": "./dist/src/providers/writer-provider-authorization-policy.d.ts",
-      "default": "./dist/src/providers/writer-provider-authorization-policy.js"
-    },
     "./providers/request-audit-fixtures": {
       "types": "./dist/src/providers/request-audit-fixtures.d.ts",
       "default": "./dist/src/providers/request-audit-fixtures.js"
@@ -30,8 +22,7 @@
     "test": "node --test dist/test/*.test.js"
   },
   "dependencies": {
-    "zod": "4.6.5",
-    "@offscreen/story-interface": "workspace:*"
+    "zod": "4.6.5"
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",

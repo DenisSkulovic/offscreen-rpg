@@ -1102,9 +1102,6 @@ importers:
 
   packages/domain/storyteller:
     dependencies:
-      '@offscreen/story-interface':
-        specifier: workspace:*
-        version: link:../story-interface
       zod:
         specifier: 4.6.5
         version: 4.6.5

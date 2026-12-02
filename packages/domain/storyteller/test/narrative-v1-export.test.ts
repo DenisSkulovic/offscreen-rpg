@@ -67,14 +67,6 @@ const expectedExports: Record<string, { types: string; default: string }> = {
     types: './dist/src/providers/request-audit-fixtures.d.ts',
     default: './dist/src/providers/request-audit-fixtures.js',
   },
-  './providers/writer-provider-authorization-policy': {
-    types: './dist/src/providers/writer-provider-authorization-policy.d.ts',
-    default: './dist/src/providers/writer-provider-authorization-policy.js',
-  },
-  './providers/writer-round-transport': {
-    types: './dist/src/providers/writer-round-transport.d.ts',
-    default: './dist/src/providers/writer-round-transport.js',
-  },
   './narrative-v1': {
     types: './dist/src/narrative-v1/index.d.ts',
     default: './dist/src/narrative-v1/index.js',
@@ -84,8 +76,6 @@ const expectedExports: Record<string, { types: string; default: string }> = {
 const retainedProviderSubpaths: Record<string, string> = {
   './providers/openrouter': 'providers/openrouter',
   './providers/request-audit-fixtures': 'providers/request-audit-fixtures',
-  './providers/writer-provider-authorization-policy': 'providers/writer-provider-authorization-policy',
-  './providers/writer-round-transport': 'providers/writer-round-transport',
 };
 
 const retiredSubpaths = [
@@ -102,9 +92,11 @@ const retiredSubpaths = [
   './providers/model-route-capabilities',
   './providers/model-route-capability-fixtures',
   './providers/request-audit',
+  './providers/writer-provider-authorization-policy',
+  './providers/writer-round-transport',
 ] as const;
 
-test('manifest: exactly five exports, runtime deps and scripts pinned', () => {
+test('manifest: exactly three exports, runtime deps and scripts pinned', () => {
   const manifest = JSON.parse(readFileSync(path.join(packageRoot, 'package.json'), 'utf8')) as {
     exports: Record<string, unknown>;
     dependencies: Record<string, string>;
@@ -114,7 +106,6 @@ test('manifest: exactly five exports, runtime deps and scripts pinned', () => {
   assert.deepEqual(manifest.exports, expectedExports);
   assert.deepEqual(manifest.dependencies, {
     zod: '4.6.5',
-    '@offscreen/story-interface': 'workspace:*',
   });
   assert.deepEqual(manifest.devDependencies, {
     '@offscreen/config': 'workspace:*',
