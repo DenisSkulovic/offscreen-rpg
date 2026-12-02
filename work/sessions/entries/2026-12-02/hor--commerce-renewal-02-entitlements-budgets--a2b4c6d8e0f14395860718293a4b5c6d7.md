@@ -34,4 +34,4 @@
 
 ## Publication
 
-Published SHA: `7b899b3de32400da03469b604d03fb1e7a1d01ff` (`origin/main` equals local HEAD at push).  
+Published SHA: `7b899b3de32400da03469b604d03fb1e7a1d01ff` (HOR scope); receipt SHA fix on `0119c32388eb0f8371c468b2c988acc8174d3c3b` (`origin/main` equals local HEAD).  
