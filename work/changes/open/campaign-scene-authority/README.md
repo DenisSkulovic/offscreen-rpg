@@ -8,7 +8,7 @@ All 20 Changes / 47 task cards are READY and explicitly commissioned as one boun
 
 | Change | Outcome | Source predecessors | Tasks | Proof |
 | --- | --- | --- | ---: | --- |
-| [D04-E1-01](2026-12-01--d04-e1-01-package-commands/CHANGE.md) | Private SQL package and canonical pure request codec in story-interface | Root | 2 | P01 |
+| [D04-E1-01](../archive/2026-12/other/2026-12-01--d04-e1-01-package-commands/CHANGE.md) **DONE, joined `4420e9c93d138f0f4e94697bb7be85e72976659a`, archived** | Private SQL package and canonical pure request codec in story-interface | Root | 2 | P01 |
 | [D04-E1-02](2026-12-01--d04-e1-02-read-contracts/CHANGE.md) | Exact pure receipt and reader DTO contracts in story-interface plus early portable compiled proof | 01 | 2 | P01 portable/P03/P05 |
 | [D04-E1-03](2026-12-01--d04-e1-03-server-codecs/CHANGE.md) | Trusted exact tuple and bounded row codecs | 02 | 3 | P01 |
 | [D04-E1-04](2026-12-01--d04-e1-04-permanent-schema/CHANGE.md) | Three permanent relation declarations | 01 | 1 | P02 |
