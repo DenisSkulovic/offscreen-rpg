@@ -1,0 +1,5 @@
+# D04-E1-21 | assigned proof (all NOT RUN at planning)
+
+From root: `pnpm exec turbo run build --filter=@offscreen/campaign-authority...` then `pnpm --filter @offscreen/campaign-authority exec node --test test/recovery-entry.test.mjs test/transition-outcome.test.mjs`; `pnpm --filter @offscreen/campaign-authority exec tsc -p tsconfig.fixture.json`. Actual compiled factory and entrypoints, negative/positive entry-control regressions per TASKS. No PG, process child, provider, migration or app start. No changes to public five source blobs, manifest, DB owner or lockfile. Source inspection confirms no exported claim-consuming path, no new token mint; record full target SHA, exact test names/counts/exits and affected caller review.
+
+Native C01/H02 proof remains assigned to corrected B06/B08/C02/C13/C16/C17 and transition ambiguity schedules after harness closure: actual registered live child, before/after forwarded COMMIT, exact retained primary observation, no capability recreation or automatic retry. Offline doubles cannot satisfy these. Return actual failure; no join on missing mandatory offline proof. No native authorization.

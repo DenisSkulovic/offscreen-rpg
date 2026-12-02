@@ -4,7 +4,7 @@
 
 **Navigation and placement:** follow the linked group or packet on its actual integration target for readiness, commission, prerequisites and receipts. Reconcile required links and material placement/disposition through the [target custodian](../../.agents/rules/git-lifecycle.md#shared-work-management-file-custody); do not duplicate every task or branch progress update here.
 
-**Campaign and Scene Authority E1 (D04):** [proposed batch](open/campaign-scene-authority/README.md); owner-ratified `d393d956244753659401d019780fb7005a36d4c4`, independent DEFENDED pass 03. Readiness, explicit commission and native P01–P07 pending; real joint gates held. No queue change.
+**Campaign and Scene Authority E1 (D04):** [construction and corrective register](open/campaign-scene-authority/README.md); owner-ratified `d393d956244753659401d019780fb7005a36d4c4`, original 20 joined. Independent source acceptance Pass 01 BLOCKED; corrective planning, native P02–P07 NOT RUN; real joint gates held. No queue change.
 
 **Player Experience Renewal E1 (PX-D01):** closed 2026-12-01. All ten Changes joined and archived under [archive/2026-11/experience](archive/2026-11/experience/); [implementation record](../designs/archive/player-experience-renewal/implementation-record/README.md); [acceptance](../designs/archive/player-experience-renewal/ACCEPTANCE.md) at `fcf6fb31149c969dc8f67685fffcfcae0ca5c727`.
 
