@@ -38,6 +38,10 @@
     "./campaign-holds": {
       "types": "./dist/src/campaign-holds.d.ts",
       "default": "./dist/src/campaign-holds.js"
+    },
+    "./narrative-campaign": {
+      "types": "./dist/src/narrative-campaign/index.d.ts",
+      "default": "./dist/src/narrative-campaign/index.js"
     }
   },
   "scripts": {
