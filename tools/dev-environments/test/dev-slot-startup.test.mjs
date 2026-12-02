@@ -277,7 +277,7 @@ test('migration artifact build includes workspace dependencies', () => {
 test('prepareMigrationArtifact invokes injected pnpm build when dist is missing', async () => {
   const root = mkdtempSync(join(tmpdir(), 'inf50-artifact-'));
   const registryRoot = join(root, 'reg');
-  mkdirSync(join(root, 'packages/db/dist/src'), { recursive: true });
+  mkdirSync(join(root, 'packages/foundation/db/dist/src'), { recursive: true });
   const calls = [];
   const result = await prepareMigrationArtifact(
     { worktree: root, registryRoot },
@@ -286,7 +286,7 @@ test('prepareMigrationArtifact invokes injected pnpm build when dist is missing'
       spawnSync: (cmd, args, opts) => {
         calls.push({ cmd, args, opts });
         writeFileSync(
-          join(root, 'packages/db/dist/src/migrate.js'),
+          join(root, 'packages/foundation/db/dist/src/migrate.js'),
           'export {};\n',
         );
         return { status: 0, stderr: '', stdout: '' };
@@ -303,7 +303,7 @@ test('prepareMigrationArtifact invokes injected pnpm build when dist is missing'
 test('prepareMigrationArtifact refuses before tenant mutation on build failure', async () => {
   const root = mkdtempSync(join(tmpdir(), 'inf50-artifact-fail-'));
   const registryRoot = join(root, 'reg');
-  mkdirSync(join(root, 'packages/db/dist/src'), { recursive: true });
+  mkdirSync(join(root, 'packages/foundation/db/dist/src'), { recursive: true });
   const result = await prepareMigrationArtifact(
     { worktree: root, registryRoot },
     { slotId: 'dev-2' },
@@ -314,7 +314,7 @@ test('prepareMigrationArtifact refuses before tenant mutation on build failure',
   assert.equal(result.ok, false);
   assert.equal(
     result.detail,
-    'packages/db build failed before tenant mutation',
+    'packages/foundation/db build failed before tenant mutation',
   );
 });
 
@@ -1195,7 +1195,7 @@ test('migration artifact failure refuses before sql with empty retained', async 
   const used = deps({
     prepareMigrationArtifact: async () => ({
       ok: false,
-      detail: 'packages/db build failed before tenant mutation',
+      detail: 'packages/foundation/db build failed before tenant mutation',
     }),
   });
   const result = await reconcileDevSlot(

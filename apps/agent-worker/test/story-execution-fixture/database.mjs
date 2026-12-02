@@ -321,7 +321,7 @@ export async function installDatabase({ admission, deps }) {
       journal.outcome(id, kind, { ok: true });
     };
 
-    await step('db-migrate', { folder: 'packages/db/migrations' }, () =>
+    await step('db-migrate', { folder: 'packages/foundation/db/migrations' }, () =>
       deps.applyMigrations(migrationConfig, deps.migrationsFolder),
     );
     admission.recheckLease();

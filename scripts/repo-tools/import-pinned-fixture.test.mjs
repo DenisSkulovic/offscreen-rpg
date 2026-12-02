@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { LocalDocumentStore } from '../../packages/documents/dist/index.js';
+import { LocalDocumentStore } from '../../packages/foundation/documents/dist/index.js';
 import { requireRuntimeBucket } from './import-pinned-fixture.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../..');

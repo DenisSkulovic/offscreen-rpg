@@ -10,8 +10,8 @@ const toolRoot = path.resolve(
 );
 const repoRoot = path.resolve(toolRoot, '../..');
 
-const JOURNAL_GIT_PATH = 'packages/db/migrations/meta/_journal.json';
-const MIGRATIONS_GIT_PREFIX = 'packages/db/migrations';
+const JOURNAL_GIT_PATH = 'packages/foundation/db/migrations/meta/_journal.json';
+const MIGRATIONS_GIT_PREFIX = 'packages/foundation/db/migrations';
 
 const LEXICAL_HEURISTIC_NOTICE =
   'Lexical hints are heuristic only: they may match comments and miss dynamic SQL. Absence of hints does not classify a migration as safe.';

@@ -1076,7 +1076,7 @@
               "imagePullPolicy": "Never",
               "command": [
                 "node",
-                "packages/db/dist/src/migrate-cli.js"
+                "packages/foundation/db/dist/src/migrate-cli.js"
               ],
               "env": [
                 {

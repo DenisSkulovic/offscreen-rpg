@@ -351,7 +351,7 @@ describe('native preflight order and exact identity (fake deps: refusal logic on
   });
 
   it('repository HEAD mismatch or dirty proof paths refuse before docker', async () => {
-    for (const [key, value, code] of [['head', 'b'.repeat(40), 'repo-mismatch'], ['dirty', ' M packages/db/x.ts\n', 'repo-dirty']]) {
+    for (const [key, value, code] of [['head', 'b'.repeat(40), 'repo-mismatch'], ['dirty', ' M packages/foundation/db/x.ts\n', 'repo-dirty']]) {
       const f = authorizedFixture();
       const world = makeWorld(f.manifest);
       world[key] = value;
@@ -468,7 +468,7 @@ describe('migration, journal and cleanup guards', () => {
       applyMigrations: async (env, folder) => { applied.push([env, folder]); },
     });
     assert.equal(applied.length, 1);
-    assert.equal(applied[0][1], path.resolve(manifest.repoRoot, 'packages/db/migrations'));
+    assert.equal(applied[0][1], path.resolve(manifest.repoRoot, 'packages/foundation/db/migrations'));
     assert.equal(applied[0][0].DB_STATEMENT_TIMEOUT_MS, '60000');
     assert.match(applied[0][0].DATABASE_URL, /@127\.0\.0\.1:55432\//);
 

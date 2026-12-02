@@ -56,7 +56,7 @@ try {
         'Drizzle did not produce exactly one baseline migration.',
       );
     }
-    console.log(`Baseline ready: packages/db/migrations/${generatedSql[0]}`);
+    console.log(`Baseline ready: packages/foundation/db/migrations/${generatedSql[0]}`);
   } catch (error) {
     rmSync(migrations, { recursive: true, force: true });
     cpSync(backup, migrations, { recursive: true });

@@ -83,7 +83,7 @@ describe('schema and migration 0026', () => {
     ['library_artifact_version', persistence.libraryArtifactVersion, 'library_artifact_version_revision_id_sha256'],
   ];
   const dir = dirname(fileURLToPath(import.meta.url));
-  const sql = readFileSync(join(dir, '../../../db/migrations/0026_library_revision_id_sha256.sql'), 'utf8');
+  const sql = readFileSync(join(dir, '../../../foundation/db/migrations/0026_library_revision_id_sha256.sql'), 'utf8');
   for (const [name, table, check] of tables) {
     it(`${name}.revision_id is text with CHECK ${check}`, () => {
       const cfg = getTableConfig(table);

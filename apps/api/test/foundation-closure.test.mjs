@@ -38,7 +38,7 @@ const FORBIDDEN_PACKAGES = [
 const FORBIDDEN_WORKSPACE = [
   '/apps/agent-worker/',
   '/apps/web/',
-  '/packages/identity-persistence/',
+  '/packages/platform/identity-persistence/',
 ];
 
 const HOOK = `

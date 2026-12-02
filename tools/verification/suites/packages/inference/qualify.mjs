@@ -782,7 +782,7 @@ export function liveDeps(args, env, seams = {}) {
     const migrate = await pkg('@offscreen/db/migrate');
     return createFixtureDb(admission, {
       run: cmd, Client, Pool, custodyDir: admission.custodyDir, sourceSha: admission.sourceSha,
-      migrationsDir: join(ROOT, 'packages/db/migrations'), createDatabase: db.createDatabase, applyMigrations: migrate.applyMigrations, env,
+      migrationsDir: join(ROOT, 'packages/foundation/db/migrations'), createDatabase: db.createDatabase, applyMigrations: migrate.applyMigrations, env,
       signal: ctl.signal ?? null, deadlineMs: ctl.deadlineMs ?? null,
       now: ctl.now ?? null, cleanupDeadlineMs: ctl.cleanupDeadlineMs ?? null, owns: ctl.owns ?? null,
       journal: ctl.journal?.child ? ctl.journal.child('postgres') : ctl.journal, registry: shared.registry,

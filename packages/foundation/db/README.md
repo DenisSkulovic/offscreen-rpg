@@ -36,7 +36,7 @@ Deferred live transaction, migration recovery, telemetry workload, and replicate
 | Managed SQL transactions and errors | [database.ts](src/database.ts) `transaction`, [transaction/execute.ts](src/transaction/execute.ts), [transaction/errors.ts](src/transaction/errors.ts), [transaction/policy.ts](src/transaction/policy.ts) |
 | Telemetry sink and snapshot | [telemetry/runtime.ts](src/telemetry/runtime.ts) `createDatabaseTelemetry` + explicit `AdmissionInstrumentation` options; [database.ts](src/database.ts) optional observer / `telemetrySnapshot` |
 | Narrow concurrency helpers | [transaction/concurrency.ts](src/transaction/concurrency.ts) `expectOneAffected`, `acquireTransactionAdvisoryLock` |
-| Controlled migration execution | [migrate.ts](src/migrate.ts), [migrate-cli.ts](src/migrate-cli.ts) (`packages/db/migrations` asset folder) |
+| Controlled migration execution | [migrate.ts](src/migrate.ts), [migrate-cli.ts](src/migrate-cli.ts) (`packages/foundation/db/migrations` asset folder) |
 | Schema registry / verification | `tools/db-migrations` (`check:schema`, guarded `generate`, read-only `review:change`) — [package.json](../../tools/db-migrations/package.json), [README](../../tools/db-migrations/README.md) |
 | Durable delivery (outbox) | `@offscreen/outbox` (`./schema`, `./enqueue`, `./relay`) |
 | Identity / auth tables | `@offscreen/identity-persistence` |

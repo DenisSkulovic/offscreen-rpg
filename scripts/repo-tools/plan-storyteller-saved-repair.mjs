@@ -1,7 +1,7 @@
 import { lstat, readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createDatabase } from '../../packages/db/dist/src/index.js';
+import { createDatabase } from '../../packages/foundation/db/dist/src/index.js';
 import {
   applySavedRepair,
   SavedRepairApplyError,

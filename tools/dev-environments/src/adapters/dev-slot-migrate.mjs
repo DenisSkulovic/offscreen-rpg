@@ -185,7 +185,7 @@ export async function startOwnedPgPortForward(port, spawnForward, deps = {}) {
  */
 export function buildMigrationPackage(worktree, deps = {}) {
   const run = deps.spawnSync ?? spawnSync;
-  const built = resolve(worktree, 'packages/db/dist/src/migrate.js');
+  const built = resolve(worktree, 'packages/foundation/db/dist/src/migrate.js');
   const compiled = run('pnpm', ['--filter', '@offscreen/db...', 'build'], {
     cwd: worktree,
     encoding: 'utf8',
@@ -193,7 +193,7 @@ export function buildMigrationPackage(worktree, deps = {}) {
   if (compiled.status !== 0) {
     return refusal(
       'migrate-build',
-      redactMigrationFailure(compiled.stderr ?? 'packages/db build failed'),
+      redactMigrationFailure(compiled.stderr ?? 'packages/foundation/db build failed'),
     );
   }
   return { ok: true, built };
@@ -203,11 +203,11 @@ export function buildMigrationPackage(worktree, deps = {}) {
  * @param {string} worktree
  */
 export async function loadCompiledMigrationModules(worktree) {
-  const migrationsFolder = resolve(worktree, 'packages/db/migrations');
-  const migratePath = resolve(worktree, 'packages/db/dist/src/migrate.js');
+  const migrationsFolder = resolve(worktree, 'packages/foundation/db/migrations');
+  const migratePath = resolve(worktree, 'packages/foundation/db/dist/src/migrate.js');
   const journalPath = resolve(
     worktree,
-    'packages/db/dist/src/migrations/journal.js',
+    'packages/foundation/db/dist/src/migrations/journal.js',
   );
   const { applyMigrations } = await import(pathToFileURL(migratePath).href);
   const { validateMigrationJournal, assertAppliedPrefix } = await import(
@@ -371,7 +371,7 @@ export async function migrateOwnedDevSlot(owner, worktree, deps = {}) {
       deps.createPgClient ??
       ((root) => {
         const nodeRequire = createRequire(
-          resolve(root, 'packages/db/package.json'),
+          resolve(root, 'packages/foundation/db/package.json'),
         );
         return nodeRequire('pg').Client;
       });

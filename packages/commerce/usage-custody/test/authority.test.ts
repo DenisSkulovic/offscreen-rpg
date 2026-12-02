@@ -1848,7 +1848,7 @@ test('every expected catalog read is required: positive transcript queries each 
 // wrapper passes the callback exception through the compiled classifier exactly as db/src/transaction/attempt.ts does. SQL semantics NOT RUN.
 
 const dbErrors = nodeRequire(
-  path.resolve(__dirname, '../../../../db/dist/src/transaction/errors.js'),
+  path.resolve(__dirname, '../../../foundation/db/dist/src/transaction/errors.js'),
 ) as { classifyDatabaseError: (error: unknown) => DatabaseTransactionError };
 
 function classifyingDatabase(

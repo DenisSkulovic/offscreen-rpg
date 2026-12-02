@@ -8,7 +8,7 @@ Use `packages/<family>/<leaf>/` with one family level and short globally unique 
 
 Retain `packages/*` and add the five explicit `packages/<family>/*` workspace globs. The Agent Core E1 activation was limited to `packages/ai/agent-core`; all existing flat paths and package identities remain. AC03 source created those globs, the `@offscreen/agent-core` manifest, and the five README leaves. AC08 compiled `@offscreen/agent-core` and ran its offline package tests. The original AC08 source gate was offline. Durable Execution E1 subsequently qualified the maintained synthetic Agent Core suite (29/29, dev-only) and plain host probe (5/5) at `7da9ad3de205122207d997f3954433717cbd89d6`; [exact evidence](../evidence/runs/2026-11-29-durable-execution-e1.md). This does not qualify the full production dependency closure or a domain consumer. At original Agent Core E1 acceptance the five README-only candidates were `ai/inference`, `ai/model-routing`, `ai/ai-providers`, `domain/library`, `foundation/document-versioning`; no manifests, source, exports or dependencies for placeholders. A family itself must not have a package manifest. No duplicate workspace names. Physical relocation requires later path/build/migration/rollback audit. Existing app runtime/build closures must not change in original Agent Core E1; dev image copy/install of all packages is not equivalent to a production closure.
 
-**Selected Inference Foundation E1 (2026-11-30):** activate [ai/inference](ai/inference/README.md) and [commerce/usage-custody](commerce/usage-custody/README.md), both Node-only, and extend existing flat `@offscreen/usage-policy` without relocation. The [selected contract](../docs/technical/platform/inference.md) owns inference and spending boundaries. Source activation NOT RUN; no new service, second funding ledger or Node import in Core Workflow. `ai/model-routing` and `ai/ai-providers` remain README-only candidates. Preserve all original synthetic profile/history and legacy financial facts.
+**Selected Inference Foundation E1 (2026-11-30):** activate [ai/inference](ai/inference/README.md) and [commerce/usage-custody](commerce/usage-custody/README.md), both Node-only, and extend `@offscreen/usage-policy` at [commerce/usage-policy](commerce/usage-policy/README.md). The [selected contract](../docs/technical/platform/inference.md) owns inference and spending boundaries. Source activation NOT RUN; no new service, second funding ledger or Node import in Core Workflow. `ai/model-routing` and `ai/ai-providers` remain README-only candidates. Preserve all original synthetic profile/history and legacy financial facts.
 
 **Selected Document Versioning E1 (2026-11-29):** [foundation/document-versioning](foundation/document-versioning/README.md) is ratified for activation as `@offscreen/document-versioning` using the existing grouped glob; activated, source and native component qualified, owner-accepted 2026-11-30 ([qualification evidence](../evidence/runs/2026-11-30-document-versioning-e1.md)). Private server-only leaf, one runtime workspace edge to `@offscreen/object-storage`, normal config/types/TS development edges. No legacy relocation, app dependency, new service or database. Exact logical identity and bounded adaptive physical representation; D02/D04 own selection/authority. Keep all existing app build/runtime closures unchanged.
 
@@ -16,19 +16,44 @@ Retain `packages/*` and add the five explicit `packages/<family>/*` workspace gl
 
 Durable Execution E1 was owner-ratified 2026-11-28, architecture defended at `a2e5eea430df62bc9527c85978f8b93f5e9fc154`. Select exactly one additional grouped workspace, `packages/platform/temporal-runtime` (`@offscreen/temporal-runtime`), under the existing `platform/*` glob. Source constructed by DE-E1-01 and natively qualified at the bounded E1 scope (PASS at `7da9ad3de205122207d997f3954433717cbd89d6`, [evidence](../evidence/runs/2026-11-29-durable-execution-e1.md); no production consumer). Native SDK host custody only, Node root, no Workflow-sandbox entrypoint; Agent Core consumes it as a test-only dev dependency. The two maintained native qualification consumers are not two Workflow types. Legacy `packages/workflows`, app closures and identities stay unchanged. See [execution contract](../docs/technical/platform/execution-and-delivery.md#native-temporal-host-foundation-durable-execution-e1). The T01 offline receipt shows identical four-app runtime and build closures against the accepted post-E2 baseline (retained, not rerun at the final candidate); no new production consumer.
 
-## Existing flat packages and possible placement
+## Grouped workspace inventory (2026-12-02, HOR-D02 package grouping)
 
-The former `packages/application` workspace no longer exists; its retained mechanisms live in `packages/story-engine` and its siblings listed below, and the existing Game Authority app owns committed mechanical truth. Treat a path under the deleted package as provenance only. Routes here point to source owners, not to proof; Agent Core has no API or Web consumer.
+Physical layout is `packages/<family>/<leaf>/` for every maintained workspace manifest. Family directories are navigation only. Each row is one pnpm workspace with a unique `@offscreen/<name>` identity. README-only folders under a family are not workspaces and are listed separately.
 
-The inventory below is the 23 flat workspaces observed at the reviewed baseline, not a move order. Verify source before any relocation.
+| Family | Workspace (`@offscreen/…`) | Path |
+| --- | --- | --- |
+| **domain** | admin | [domain/admin](domain/admin/) |
+| | admin-interface | [domain/admin-interface](domain/admin-interface/) |
+| | campaign-authority | [domain/campaign-authority](domain/campaign-authority/) |
+| | content-packages | [domain/content-packages](domain/content-packages/) |
+| | game-authority-protocol | [domain/game-authority-protocol](domain/game-authority-protocol/) |
+| | library | [domain/library](domain/library/) |
+| | story-execution | [domain/story-execution](domain/story-execution/) |
+| | story-interface | [domain/story-interface](domain/story-interface/) |
+| | story-persistence | [domain/story-persistence](domain/story-persistence/) |
+| | storyteller | [domain/storyteller](domain/storyteller/) |
+| | storyteller-developer | [domain/storyteller-developer](domain/storyteller-developer/) |
+| **ai** | agent-core | [ai/agent-core](ai/agent-core/) |
+| | inference | [ai/inference](ai/inference/) |
+| **commerce** | usage-custody | [commerce/usage-custody](commerce/usage-custody/) |
+| | usage-policy | [commerce/usage-policy](commerce/usage-policy/) |
+| **platform** | identity-interface | [platform/identity-interface](platform/identity-interface/) |
+| | identity-persistence | [platform/identity-persistence](platform/identity-persistence/) |
+| | lab-support | [platform/lab-support](platform/lab-support/) |
+| | outbox | [platform/outbox](platform/outbox/) |
+| | runtime-logging | [platform/runtime-logging](platform/runtime-logging/) |
+| | temporal-runtime | [platform/temporal-runtime](platform/temporal-runtime/) |
+| **foundation** | cache | [foundation/cache](foundation/cache/) |
+| | cache-port | [foundation/cache-port](foundation/cache-port/) |
+| | config | [foundation/config](foundation/config/) |
+| | db | [foundation/db](foundation/db/) |
+| | document-versioning | [foundation/document-versioning](foundation/document-versioning/) |
+| | documents | [foundation/documents](foundation/documents/) |
+| | object-storage | [foundation/object-storage](foundation/object-storage/) |
 
-| Family | Existing flat packages |
-| --- | --- |
-| domain | admin, admin-interface, content-packages, game, game-authority-protocol, story-engine, story-interface, story-persistence, storyteller |
-| ai | Agent Core (initial foundation) |
-| commerce | usage-policy |
-| platform | identity-interface, identity-persistence, lab-interface, lab-support, outbox, runtime-logging, workflows |
-| foundation | cache, cache-port, config, db, documents, object-storage |
+**README-only candidates (no workspace manifest):** [ai/ai-providers](ai/ai-providers/README.md), [ai/model-routing](ai/model-routing/README.md).
+
+**Deleted legacy identities (provenance only, not workspaces):** `packages/application`, `packages/game`, `packages/story-engine`, `packages/workflows`, `packages/lab-interface`, and other removed owners referenced in historical evidence. Agent Core has no API or Web consumer.
 
 ## Longer-term responsibility candidates
 
@@ -77,6 +102,6 @@ Source investigation at `de6417da7a035f06bd18c9da35e368b1e84567a1`. These are un
 
 ## Known limitations and next triggers
 
-Mixed flat/grouped discovery must work in pnpm/Turbo, image closure, dev sync and repository source/knowledge checks. See [repo tooling findings](../scripts/repo-tools/README.md); proof remains NOT RUN until maintained E1 qualification. Existing fixed database and domain paths are intentionally preserved. Future package moves require source-grounded compatibility and ownership audit. No speculative split, global rename or second active workspace for an existing identity. Preserve [existing execution](../docs/technical/platform/execution-and-delivery.md), [canonical documents](../docs/technical/storyteller/canonical-documents-and-packages.md), and [spending](../docs/technical/platform/spending-and-entitlements.md) authority.
+All maintained package workspaces use the grouped paths above. pnpm discovers them via `packages/*` and `packages/<family>/*` globs without recursive family nesting. Image closure, dev sync and repository source/knowledge checks remain NOT RUN at full qualification scope; see [repo tooling findings](../scripts/repo-tools/README.md). No speculative split, global rename or second active workspace for an existing identity. Preserve [existing execution](../docs/technical/platform/execution-and-delivery.md), [canonical documents](../docs/technical/storyteller/canonical-documents-and-packages.md), and [spending](../docs/technical/platform/spending-and-entitlements.md) authority.
 
-**E1-IR-M01 (Medium; focused classifier proof observed, joint qualification NOT RUN):** `requiresFullImageRebuild` now treats a flat leaf manifest and `packages/(domain|ai|commerce|platform|foundation)/<leaf>/package.json` as a full-image rebuild, including a deleted path, and rejects grouped source, a README-only placeholder, an unrelated deeper manifest and an unknown family. AC01 focused tests cover that classifier together with grouped image closure and dev sync. The actual four-app runtime/build workspace closure comparison is recorded at bounded integration; further release/native qualification retains its original proof boundary. No grouped production package is activated by this record.
+**E1-IR-M01 (Medium; focused classifier proof observed, joint qualification NOT RUN):** `requiresFullImageRebuild` classifies `packages/(domain|ai|commerce|platform|foundation)/<leaf>/package.json`, including deleted grouped paths, and rejects README-only placeholders, unrelated deeper manifests and unknown families. AC01 focused tests cover that classifier together with grouped image closure and dev sync. The actual four-app runtime/build workspace closure comparison is recorded at bounded integration; further release/native qualification retains its original proof boundary.

@@ -22,10 +22,10 @@ import {
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../../..');
 
 const migrationSample = existsSync(
-  join(repoRoot, 'packages/db/migrations/meta/_journal.json'),
+  join(repoRoot, 'packages/foundation/db/migrations/meta/_journal.json'),
 )
-  ? 'packages/db/migrations/meta/_journal.json'
-  : 'packages/db/migrations/0000_init.sql';
+  ? 'packages/foundation/db/migrations/meta/_journal.json'
+  : 'packages/foundation/db/migrations/0000_init.sql';
 
 test('packages/story-engine source triggers rebuild not live sync', () => {
   const result = resolveDevSync('packages/story-engine/src/index.ts', repoRoot);
@@ -222,7 +222,7 @@ test('grouped leaf source, manifest and tsconfig rebuild only dependents', () =>
 
 test('rebuild paths include migration directory when present', () => {
   const paths = rebuildPathsForImage('api', repoRoot);
-  if (existsSync(join(repoRoot, 'packages/db/migrations'))) {
-    assert.ok(paths.includes('packages/db/migrations'));
+  if (existsSync(join(repoRoot, 'packages/foundation/db/migrations'))) {
+    assert.ok(paths.includes('packages/foundation/db/migrations'));
   }
 });

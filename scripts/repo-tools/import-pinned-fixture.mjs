@@ -26,12 +26,12 @@ import {
   importRulePackageDirectory,
   importStartPackageDirectory,
   importWorldPackageDirectory,
-} from '../../packages/content-packages/dist/index.js';
+} from '../../packages/domain/content-packages/dist/index.js';
 import {
   LocalDocumentStore,
   canonicalJson,
   createDocumentStoreFromEnv,
-} from '../../packages/documents/dist/index.js';
+} from '../../packages/foundation/documents/dist/index.js';
 
 const PIN_NAME = 'fixture-pin.json';
 

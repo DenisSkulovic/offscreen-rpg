@@ -196,7 +196,7 @@ export async function expectApplicationRefusal(fn, message) {
   return false;
 }
 
-/** The exact source refusals the outbox scenario relies on (packages/outbox/src/managed-relay.ts). */
+/** The exact source refusals the outbox scenario relies on (packages/platform/outbox/src/managed-relay.ts). */
 export const OUTBOX_REFUSALS = Object.freeze({
   notice: 'Managed outbox notice mismatch',
   delay: 'Managed outbox delay out of range',

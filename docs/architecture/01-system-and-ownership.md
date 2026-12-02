@@ -101,7 +101,7 @@ Columns two and three give the **inspected owner** and what was true at the 2026
 | Transactional game state | packages/story-engine/src/stories, packages/game | Existing deterministic logic; keep one write decision |
 | Durable workflow | packages/workflows/src/index.ts, apps/worker/src | Baseline: one combined storytellerV1 Activity. Later: storytellerDistributedV1 beside it |
 | Task custody | packages/story-engine/src/storyteller/execution.ts | Claim and saved validated result exist; independent worker-to-GA transport was absent at baseline |
-| Canon storage | packages/documents and packages/story-engine/src/stories/scene-checkpoint.ts | Immutable object+SQL selector pattern exists; deploy with shared S3 and prove cross-Pod |
+| Canon storage | packages/foundation/documents and packages/story-engine/src/stories/scene-checkpoint.ts | Immutable object+SQL selector pattern exists; deploy with shared S3 and prove cross-Pod |
 | Broader infra | infra/{platform,environments,verification,images,dev} per [infra/README.md](../../infra/README.md) | Several independent component smokes and **synthetic** workloads; real application join pending |
 
 **Diagnostic test for a supposed distribution win:** can a Nest Pod start/fork/publish directly when distributed mode is configured and GA is down? If yes, routing isolation is incomplete. If an executor has a general story-write DB credential, architectural isolation is weaker than the diagram. Both cases must be explicitly checked; a pretty Pod chart is not proof.

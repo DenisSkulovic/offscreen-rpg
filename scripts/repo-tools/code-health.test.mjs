@@ -108,9 +108,9 @@ test('tracked test inventory is separate from production sizing', () => {
 });
 
 test('new packet-style test basenames are advisory naming debt', () => {
-  const legacy = 'packages/cache/src/cache03-strategies.test.ts';
-  const fresh = 'packages/cache/src/cq06-new-behavior.test.ts';
-  const good = 'packages/cache/src/redis-connection.test.ts';
+  const legacy = 'packages/foundation/cache/src/cache03-strategies.test.ts';
+  const fresh = 'packages/foundation/cache/src/cq06-new-behavior.test.ts';
+  const good = 'packages/foundation/cache/src/redis-connection.test.ts';
   const paths = [legacy, fresh, good];
   const { readText } = memoryReader(
     Object.fromEntries(
@@ -143,7 +143,7 @@ test('new packet-style test basenames are advisory naming debt', () => {
 });
 
 test('production static imports from test paths are advisory with reason and line', () => {
-  const prod = 'packages/cache/src/cache-adapter.ts';
+  const prod = 'packages/foundation/cache/src/cache-adapter.ts';
   const source = `
 import { createDisabledStore } from './core/test-stores.js';
 import type { Fake } from './core/test-stores.js';
@@ -159,7 +159,7 @@ import { jsonCodec } from './codecs/json-codec.js';
   assert.match(boundary[0].reason, /test-stores/);
   assert.equal(
     boundary[0].resolvedTarget,
-    'packages/cache/src/core/test-stores.js',
+    'packages/foundation/cache/src/core/test-stores.js',
   );
 });
 
@@ -169,7 +169,7 @@ test('resolveStaticRelativeImport normalizes Windows-style separators', () => {
     from,
     '..\\core\\test-stores.js',
   );
-  assert.equal(resolved, 'packages/cache/core/test-stores.js');
+  assert.equal(resolved, 'packages/foundation/cache/core/test-stores.js');
   assert.equal(
     normalizePath('packages\\sample\\cq06-new.test.ts'),
     'packages/sample/cq06-new.test.ts',
@@ -177,7 +177,7 @@ test('resolveStaticRelativeImport normalizes Windows-style separators', () => {
 });
 
 test('unchanged legacy production test helper imports stay below new-debt gate', () => {
-  const prod = 'packages/cache/src/index.ts';
+  const prod = 'packages/foundation/cache/src/index.ts';
   const legacySource = `import { createDisabledStore } from './core/test-stores.js';\n`;
   const { readText } = memoryReader({ [prod]: legacySource });
   const withBaseline = scanCodeHealth([prod], {

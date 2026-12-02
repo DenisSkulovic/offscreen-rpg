@@ -70,10 +70,10 @@ importers:
         version: link:../../packages/ai/agent-core
       '@offscreen/db':
         specifier: workspace:*
-        version: link:../../packages/db
+        version: link:../../packages/foundation/db
       '@offscreen/outbox':
         specifier: workspace:*
-        version: link:../../packages/outbox
+        version: link:../../packages/platform/outbox
       '@offscreen/story-execution':
         specifier: workspace:*
         version: link:../../packages/domain/story-execution
@@ -119,7 +119,7 @@ importers:
     devDependencies:
       '@offscreen/config':
         specifier: workspace:*
-        version: link:../../packages/config
+        version: link:../../packages/foundation/config
       '@types/node':
         specifier: 22.20.3
         version: 22.20.3
@@ -149,49 +149,49 @@ importers:
         version: 12.0.3(@nestjs/common@12.0.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.0.3)(supports-color@8.1.1)
       '@offscreen/admin':
         specifier: workspace:*
-        version: link:../../packages/admin
+        version: link:../../packages/domain/admin
       '@offscreen/admin-interface':
         specifier: workspace:*
-        version: link:../../packages/admin-interface
+        version: link:../../packages/domain/admin-interface
       '@offscreen/cache':
         specifier: workspace:*
-        version: link:../../packages/cache
+        version: link:../../packages/foundation/cache
       '@offscreen/cache-port':
         specifier: workspace:*
-        version: link:../../packages/cache-port
+        version: link:../../packages/foundation/cache-port
       '@offscreen/content-packages':
         specifier: workspace:*
-        version: link:../../packages/content-packages
+        version: link:../../packages/domain/content-packages
       '@offscreen/db':
         specifier: workspace:*
-        version: link:../../packages/db
+        version: link:../../packages/foundation/db
       '@offscreen/documents':
         specifier: workspace:*
-        version: link:../../packages/documents
+        version: link:../../packages/foundation/documents
       '@offscreen/game-authority':
         specifier: workspace:*
         version: link:../game-authority
       '@offscreen/game-authority-protocol':
         specifier: workspace:*
-        version: link:../../packages/game-authority-protocol
+        version: link:../../packages/domain/game-authority-protocol
       '@offscreen/identity-interface':
         specifier: workspace:*
-        version: link:../../packages/identity-interface
+        version: link:../../packages/platform/identity-interface
       '@offscreen/identity-persistence':
         specifier: workspace:*
-        version: link:../../packages/identity-persistence
+        version: link:../../packages/platform/identity-persistence
       '@offscreen/runtime-logging':
         specifier: workspace:*
-        version: link:../../packages/runtime-logging
+        version: link:../../packages/platform/runtime-logging
       '@offscreen/story-engine':
         specifier: workspace:*
         version: link:../../packages/story-engine
       '@offscreen/story-interface':
         specifier: workspace:*
-        version: link:../../packages/story-interface
+        version: link:../../packages/domain/story-interface
       '@offscreen/storyteller':
         specifier: workspace:*
-        version: link:../../packages/storyteller
+        version: link:../../packages/domain/storyteller
       '@offscreen/storyteller-developer':
         specifier: workspace:*
         version: link:../../packages/domain/storyteller-developer
@@ -200,7 +200,7 @@ importers:
         version: link:../../packages/platform/temporal-runtime
       '@offscreen/usage-policy':
         specifier: workspace:*
-        version: link:../../packages/usage-policy
+        version: link:../../packages/commerce/usage-policy
       better-auth:
         specifier: 1.7.5
         version: 1.7.5(drizzle-kit@0.31.10)(drizzle-orm@0.45.2(@types/pg@8.23.1)(kysely@0.29.6)(pg@8.23.0))(next@16.3.5(@babel/core@7.29.7(supports-color@8.1.1))(@types/node@22.20.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(pg@8.23.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(vitest@3.2.7(@types/debug@4.1.13)(@types/node@22.20.3)(happy-dom@18.0.1)(jiti@2.7.0)(jsdom@26.1.0(supports-color@8.1.1))(msw@2.11.3(@types/node@22.20.3)(typescript@5.9.3))(supports-color@8.1.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.8.2))
@@ -225,7 +225,7 @@ importers:
     devDependencies:
       '@offscreen/config':
         specifier: workspace:*
-        version: link:../../packages/config
+        version: link:../../packages/foundation/config
       '@types/express':
         specifier: 5.0.6
         version: 5.0.6
@@ -249,41 +249,41 @@ importers:
     dependencies:
       '@offscreen/content-packages':
         specifier: workspace:*
-        version: link:../../packages/content-packages
+        version: link:../../packages/domain/content-packages
       '@offscreen/db':
         specifier: workspace:*
-        version: link:../../packages/db
+        version: link:../../packages/foundation/db
       '@offscreen/documents':
         specifier: workspace:*
-        version: link:../../packages/documents
+        version: link:../../packages/foundation/documents
       '@offscreen/game-authority-protocol':
         specifier: workspace:*
-        version: link:../../packages/game-authority-protocol
+        version: link:../../packages/domain/game-authority-protocol
       '@offscreen/runtime-logging':
         specifier: workspace:*
-        version: link:../../packages/runtime-logging
+        version: link:../../packages/platform/runtime-logging
       '@offscreen/story-engine':
         specifier: workspace:*
         version: link:../../packages/story-engine
       '@offscreen/story-interface':
         specifier: workspace:*
-        version: link:../../packages/story-interface
+        version: link:../../packages/domain/story-interface
       '@offscreen/story-persistence':
         specifier: workspace:*
-        version: link:../../packages/story-persistence
+        version: link:../../packages/domain/story-persistence
       '@offscreen/storyteller':
         specifier: workspace:*
-        version: link:../../packages/storyteller
+        version: link:../../packages/domain/storyteller
       zod:
         specifier: 4.6.5
         version: 4.6.5
     devDependencies:
       '@offscreen/config':
         specifier: workspace:*
-        version: link:../../packages/config
+        version: link:../../packages/foundation/config
       '@offscreen/lab-support':
         specifier: workspace:*
-        version: link:../../packages/lab-support
+        version: link:../../packages/platform/lab-support
       '@types/node':
         specifier: 22.20.3
         version: 22.20.3
@@ -304,19 +304,19 @@ importers:
         version: 5.2.2(react-hook-form@7.92.0(@types/react@19.3.0)(react@19.3.0))
       '@offscreen/admin-interface':
         specifier: workspace:*
-        version: link:../../packages/admin-interface
+        version: link:../../packages/domain/admin-interface
       '@offscreen/game':
         specifier: workspace:*
         version: link:../../packages/game
       '@offscreen/identity-interface':
         specifier: workspace:*
-        version: link:../../packages/identity-interface
+        version: link:../../packages/platform/identity-interface
       '@offscreen/lab-interface':
         specifier: workspace:*
         version: link:../../packages/lab-interface
       '@offscreen/story-interface':
         specifier: workspace:*
-        version: link:../../packages/story-interface
+        version: link:../../packages/domain/story-interface
       '@tanstack/react-query':
         specifier: 5.107.1
         version: 5.107.1(@types/react@19.3.0)(react@19.3.0)
@@ -344,7 +344,7 @@ importers:
     devDependencies:
       '@offscreen/config':
         specifier: workspace:*
-        version: link:../../packages/config
+        version: link:../../packages/foundation/config
       '@storybook/addon-a11y':
         specifier: 10.6.7
         version: 10.6.7(storybook@10.6.7(@types/react@19.3.0)(prettier@3.9.7)(react@19.3.0))
@@ -410,34 +410,34 @@ importers:
     dependencies:
       '@offscreen/db':
         specifier: workspace:*
-        version: link:../../packages/db
+        version: link:../../packages/foundation/db
       '@offscreen/documents':
         specifier: workspace:*
-        version: link:../../packages/documents
+        version: link:../../packages/foundation/documents
       '@offscreen/game-authority-protocol':
         specifier: workspace:*
-        version: link:../../packages/game-authority-protocol
+        version: link:../../packages/domain/game-authority-protocol
       '@offscreen/lab-support':
         specifier: workspace:*
-        version: link:../../packages/lab-support
+        version: link:../../packages/platform/lab-support
       '@offscreen/outbox':
         specifier: workspace:*
-        version: link:../../packages/outbox
+        version: link:../../packages/platform/outbox
       '@offscreen/runtime-logging':
         specifier: workspace:*
-        version: link:../../packages/runtime-logging
+        version: link:../../packages/platform/runtime-logging
       '@offscreen/story-engine':
         specifier: workspace:*
         version: link:../../packages/story-engine
       '@offscreen/story-interface':
         specifier: workspace:*
-        version: link:../../packages/story-interface
+        version: link:../../packages/domain/story-interface
       '@offscreen/story-persistence':
         specifier: workspace:*
-        version: link:../../packages/story-persistence
+        version: link:../../packages/domain/story-persistence
       '@offscreen/storyteller':
         specifier: workspace:*
-        version: link:../../packages/storyteller
+        version: link:../../packages/domain/storyteller
       '@offscreen/workflows':
         specifier: workspace:*
         version: link:../../packages/workflows
@@ -456,7 +456,7 @@ importers:
     devDependencies:
       '@offscreen/config':
         specifier: workspace:*
-        version: link:../../packages/config
+        version: link:../../packages/foundation/config
       '@offscreen/game':
         specifier: workspace:*
         version: link:../../packages/game
@@ -473,7 +473,7 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
-  packages/admin:
+  packages/domain/admin:
     dependencies:
       '@offscreen/admin-interface':
         specifier: workspace:*
@@ -504,7 +504,7 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
-  packages/admin-interface:
+  packages/domain/admin-interface:
     dependencies:
       zod:
         specifier: 4.6.5
@@ -603,7 +603,7 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
-  packages/cache:
+  packages/foundation/cache:
     dependencies:
       '@offscreen/cache-port':
         specifier: workspace:*
@@ -625,7 +625,7 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
-  packages/cache-port:
+  packages/foundation/cache-port:
     devDependencies:
       '@offscreen/config':
         specifier: workspace:*
@@ -665,9 +665,9 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
-  packages/config: {}
+  packages/foundation/config: {}
 
-  packages/content-packages:
+  packages/domain/content-packages:
     dependencies:
       '@offscreen/documents':
         specifier: workspace:*
@@ -686,7 +686,7 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
-  packages/db:
+  packages/foundation/db:
     dependencies:
       drizzle-orm:
         specifier: 0.45.2
@@ -711,7 +711,7 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
-  packages/documents:
+  packages/foundation/documents:
     dependencies:
       '@offscreen/cache':
         specifier: workspace:*
@@ -883,7 +883,7 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
-  packages/game-authority-protocol:
+  packages/domain/game-authority-protocol:
     dependencies:
       '@offscreen/story-interface':
         specifier: workspace:*
@@ -902,7 +902,7 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
-  packages/identity-interface:
+  packages/platform/identity-interface:
     dependencies:
       zod:
         specifier: 4.6.5
@@ -918,7 +918,7 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
-  packages/identity-persistence:
+  packages/platform/identity-persistence:
     dependencies:
       drizzle-orm:
         specifier: 0.45.2
@@ -956,7 +956,7 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
-  packages/lab-support:
+  packages/platform/lab-support:
     dependencies:
       '@offscreen/db':
         specifier: workspace:*
@@ -1008,7 +1008,7 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
-  packages/object-storage:
+  packages/foundation/object-storage:
     dependencies:
       '@aws-sdk/client-s3':
         specifier: 3.922.0
@@ -1024,7 +1024,7 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
-  packages/outbox:
+  packages/platform/outbox:
     dependencies:
       '@offscreen/db':
         specifier: workspace:*
@@ -1068,7 +1068,7 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
-  packages/runtime-logging:
+  packages/platform/runtime-logging:
     devDependencies:
       '@offscreen/config':
         specifier: workspace:*
@@ -1132,7 +1132,7 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
-  packages/story-interface:
+  packages/domain/story-interface:
     dependencies:
       '@offscreen/documents':
         specifier: workspace:*
@@ -1154,7 +1154,7 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
-  packages/story-persistence:
+  packages/domain/story-persistence:
     dependencies:
       '@offscreen/identity-persistence':
         specifier: workspace:*
@@ -1173,7 +1173,7 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
-  packages/storyteller:
+  packages/domain/storyteller:
     dependencies:
       '@offscreen/game':
         specifier: workspace:*
@@ -1198,7 +1198,7 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
-  packages/usage-policy:
+  packages/commerce/usage-policy:
     dependencies:
       zod:
         specifier: 4.6.5
@@ -1231,10 +1231,10 @@ importers:
     dependencies:
       '@offscreen/admin':
         specifier: workspace:*
-        version: link:../../packages/admin
+        version: link:../../packages/domain/admin
       '@offscreen/admin-interface':
         specifier: workspace:*
-        version: link:../../packages/admin-interface
+        version: link:../../packages/domain/admin-interface
       '@offscreen/api':
         specifier: workspace:*
         version: link:../../apps/api
@@ -1243,43 +1243,43 @@ importers:
         version: link:../api-lab
       '@offscreen/cache':
         specifier: workspace:*
-        version: link:../../packages/cache
+        version: link:../../packages/foundation/cache
       '@offscreen/content-packages':
         specifier: workspace:*
-        version: link:../../packages/content-packages
+        version: link:../../packages/domain/content-packages
       '@offscreen/db':
         specifier: workspace:*
-        version: link:../../packages/db
+        version: link:../../packages/foundation/db
       '@offscreen/documents':
         specifier: workspace:*
-        version: link:../../packages/documents
+        version: link:../../packages/foundation/documents
       '@offscreen/game':
         specifier: workspace:*
         version: link:../../packages/game
       '@offscreen/game-authority-protocol':
         specifier: workspace:*
-        version: link:../../packages/game-authority-protocol
+        version: link:../../packages/domain/game-authority-protocol
       '@offscreen/identity-persistence':
         specifier: workspace:*
-        version: link:../../packages/identity-persistence
+        version: link:../../packages/platform/identity-persistence
       '@offscreen/lab-support':
         specifier: workspace:*
-        version: link:../../packages/lab-support
+        version: link:../../packages/platform/lab-support
       '@offscreen/outbox':
         specifier: workspace:*
-        version: link:../../packages/outbox
+        version: link:../../packages/platform/outbox
       '@offscreen/story-engine':
         specifier: workspace:*
         version: link:../../packages/story-engine
       '@offscreen/story-interface':
         specifier: workspace:*
-        version: link:../../packages/story-interface
+        version: link:../../packages/domain/story-interface
       '@offscreen/story-persistence':
         specifier: workspace:*
-        version: link:../../packages/story-persistence
+        version: link:../../packages/domain/story-persistence
       '@offscreen/storyteller':
         specifier: workspace:*
-        version: link:../../packages/storyteller
+        version: link:../../packages/domain/storyteller
       '@offscreen/web':
         specifier: workspace:*
         version: link:../../apps/web
@@ -1304,16 +1304,16 @@ importers:
     devDependencies:
       '@offscreen/cache-port':
         specifier: workspace:*
-        version: link:../../packages/cache-port
+        version: link:../../packages/foundation/cache-port
       '@offscreen/config':
         specifier: workspace:*
-        version: link:../../packages/config
+        version: link:../../packages/foundation/config
       '@offscreen/lab-interface':
         specifier: workspace:*
         version: link:../../packages/lab-interface
       '@offscreen/usage-policy':
         specifier: workspace:*
-        version: link:../../packages/usage-policy
+        version: link:../../packages/commerce/usage-policy
       '@types/node':
         specifier: 22.20.3
         version: 22.20.3
@@ -1331,19 +1331,19 @@ importers:
         version: link:../../apps/api
       '@offscreen/db':
         specifier: workspace:*
-        version: link:../../packages/db
+        version: link:../../packages/foundation/db
       '@offscreen/lab-interface':
         specifier: workspace:*
         version: link:../../packages/lab-interface
       '@offscreen/lab-support':
         specifier: workspace:*
-        version: link:../../packages/lab-support
+        version: link:../../packages/platform/lab-support
       '@offscreen/story-engine':
         specifier: workspace:*
         version: link:../../packages/story-engine
       '@offscreen/story-interface':
         specifier: workspace:*
-        version: link:../../packages/story-interface
+        version: link:../../packages/domain/story-interface
       reflect-metadata:
         specifier: 0.2.2
         version: 0.2.2
@@ -1353,7 +1353,7 @@ importers:
     devDependencies:
       '@offscreen/config':
         specifier: workspace:*
-        version: link:../../packages/config
+        version: link:../../packages/foundation/config
       '@types/express':
         specifier: 5.0.6
         version: 5.0.6
@@ -1374,13 +1374,13 @@ importers:
         version: link:../api-lab
       '@offscreen/content-packages':
         specifier: workspace:*
-        version: link:../../packages/content-packages
+        version: link:../../packages/domain/content-packages
       '@offscreen/db':
         specifier: workspace:*
-        version: link:../../packages/db
+        version: link:../../packages/foundation/db
       '@offscreen/documents':
         specifier: workspace:*
-        version: link:../../packages/documents
+        version: link:../../packages/foundation/documents
       '@offscreen/game':
         specifier: workspace:*
         version: link:../../packages/game
@@ -1389,25 +1389,25 @@ importers:
         version: link:../../packages/lab-interface
       '@offscreen/lab-support':
         specifier: workspace:*
-        version: link:../../packages/lab-support
+        version: link:../../packages/platform/lab-support
       '@offscreen/outbox':
         specifier: workspace:*
-        version: link:../../packages/outbox
+        version: link:../../packages/platform/outbox
       '@offscreen/story-engine':
         specifier: workspace:*
         version: link:../../packages/story-engine
       '@offscreen/story-interface':
         specifier: workspace:*
-        version: link:../../packages/story-interface
+        version: link:../../packages/domain/story-interface
       '@offscreen/story-persistence':
         specifier: workspace:*
-        version: link:../../packages/story-persistence
+        version: link:../../packages/domain/story-persistence
       '@offscreen/storyteller':
         specifier: workspace:*
-        version: link:../../packages/storyteller
+        version: link:../../packages/domain/storyteller
       '@offscreen/usage-policy':
         specifier: workspace:*
-        version: link:../../packages/usage-policy
+        version: link:../../packages/commerce/usage-policy
       '@offscreen/web':
         specifier: workspace:*
         version: link:../../apps/web
@@ -1426,7 +1426,7 @@ importers:
     devDependencies:
       '@offscreen/config':
         specifier: workspace:*
-        version: link:../../packages/config
+        version: link:../../packages/foundation/config
       '@types/node':
         specifier: 22.20.3
         version: 22.20.3
@@ -1438,28 +1438,28 @@ importers:
     dependencies:
       '@offscreen/admin':
         specifier: workspace:*
-        version: link:../../packages/admin
+        version: link:../../packages/domain/admin
       '@offscreen/campaign-authority':
         specifier: workspace:*
         version: link:../../packages/domain/campaign-authority
       '@offscreen/identity-persistence':
         specifier: workspace:*
-        version: link:../../packages/identity-persistence
+        version: link:../../packages/platform/identity-persistence
       '@offscreen/lab-support':
         specifier: workspace:*
-        version: link:../../packages/lab-support
+        version: link:../../packages/platform/lab-support
       '@offscreen/library':
         specifier: workspace:*
         version: link:../../packages/domain/library
       '@offscreen/outbox':
         specifier: workspace:*
-        version: link:../../packages/outbox
+        version: link:../../packages/platform/outbox
       '@offscreen/story-execution':
         specifier: workspace:*
         version: link:../../packages/domain/story-execution
       '@offscreen/story-persistence':
         specifier: workspace:*
-        version: link:../../packages/story-persistence
+        version: link:../../packages/domain/story-persistence
       '@offscreen/usage-custody':
         specifier: workspace:*
         version: link:../../packages/commerce/usage-custody
@@ -1469,7 +1469,7 @@ importers:
     devDependencies:
       '@offscreen/config':
         specifier: workspace:*
-        version: link:../../packages/config
+        version: link:../../packages/foundation/config
       '@types/node':
         specifier: 22.20.3
         version: 22.20.3
@@ -1488,7 +1488,7 @@ importers:
     devDependencies:
       '@offscreen/config':
         specifier: workspace:*
-        version: link:../../packages/config
+        version: link:../../packages/foundation/config
       '@types/node':
         specifier: 22.20.3
         version: 22.20.3
@@ -1503,7 +1503,7 @@ importers:
     dependencies:
       '@offscreen/db':
         specifier: workspace:*
-        version: link:../../packages/db
+        version: link:../../packages/foundation/db
       '@offscreen/inference':
         specifier: workspace:*
         version: link:../../packages/ai/inference
@@ -1519,7 +1519,7 @@ importers:
     devDependencies:
       '@offscreen/config':
         specifier: workspace:*
-        version: link:../../packages/config
+        version: link:../../packages/foundation/config
       '@types/node':
         specifier: 22.20.3
         version: 22.20.3
@@ -1531,17 +1531,17 @@ importers:
     dependencies:
       '@offscreen/identity-interface':
         specifier: workspace:*
-        version: link:../../packages/identity-interface
+        version: link:../../packages/platform/identity-interface
       '@offscreen/story-interface':
         specifier: workspace:*
-        version: link:../../packages/story-interface
+        version: link:../../packages/domain/story-interface
       zod:
         specifier: 4.6.5
         version: 4.6.5
     devDependencies:
       '@offscreen/config':
         specifier: workspace:*
-        version: link:../../packages/config
+        version: link:../../packages/foundation/config
       '@types/node':
         specifier: 22.20.3
         version: 22.20.3
@@ -1556,10 +1556,10 @@ importers:
         version: link:../../packages/ai/agent-core
       '@offscreen/cache':
         specifier: workspace:*
-        version: link:../../packages/cache
+        version: link:../../packages/foundation/cache
       '@offscreen/db':
         specifier: workspace:*
-        version: link:../../packages/db
+        version: link:../../packages/foundation/db
       '@offscreen/inference':
         specifier: workspace:*
         version: link:../../packages/ai/inference

@@ -29,7 +29,7 @@ export function isRootGlobalInput(filePath) {
   if (ROOT_GLOBAL_EXACT.has(p)) return true;
   if (/^tsconfig[^/]*\.json$/.test(p)) return true;
   if (/^eslint[^/]*\.mjs$/.test(p)) return true;
-  if (p.startsWith('packages/config/')) return true;
+  if (p.startsWith('packages/foundation/config/')) return true;
   if (p.startsWith('.github/workflows/')) return true;
   if (p.startsWith('scripts/repo-tools/') && !isDocsPath(p)) return true;
   return false;

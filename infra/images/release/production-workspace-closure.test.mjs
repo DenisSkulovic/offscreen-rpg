@@ -21,12 +21,12 @@ test('API production closure keeps Game Authority and drops Lab packages', () =>
   assert.ok(closure.includes('apps/api'));
   assert.ok(closure.includes('apps/game-authority'));
   assert.ok(closure.includes('packages/story-engine'));
-  assert.ok(closure.includes('packages/identity-persistence'));
-  assert.ok(closure.includes('packages/story-persistence'));
-  assert.equal(closure.includes('packages/lab-support'), false);
+  assert.ok(closure.includes('packages/platform/identity-persistence'));
+  assert.ok(closure.includes('packages/domain/story-persistence'));
+  assert.equal(closure.includes('packages/platform/lab-support'), false);
   assert.equal(closure.includes('packages/lab-interface'), false);
   assert.equal(closure.includes('tools/api-lab'), false);
-  assert.equal(closure.includes('packages/config'), false);
+  assert.equal(closure.includes('packages/foundation/config'), false);
 });
 
 test('Game Authority, Worker and Web closures keep their runtime workspace dependencies', () => {
@@ -35,37 +35,37 @@ test('Game Authority, Worker and Web closures keep their runtime workspace depen
     'apps/game-authority',
   );
   assert.ok(gameAuthority.includes('packages/story-engine'));
-  assert.ok(gameAuthority.includes('packages/documents'));
-  assert.equal(gameAuthority.includes('packages/lab-support'), false);
+  assert.ok(gameAuthority.includes('packages/foundation/documents'));
+  assert.equal(gameAuthority.includes('packages/platform/lab-support'), false);
   assert.equal(gameAuthority.includes('packages/lab-interface'), false);
 
   const worker = productionWorkspaceClosure(repoRoot, 'apps/worker');
-  assert.ok(worker.includes('packages/lab-support'));
+  assert.ok(worker.includes('packages/platform/lab-support'));
   assert.ok(worker.includes('packages/workflows'));
-  assert.ok(worker.includes('packages/outbox'));
-  assert.ok(worker.includes('packages/identity-persistence'));
-  assert.ok(worker.includes('packages/story-persistence'));
+  assert.ok(worker.includes('packages/platform/outbox'));
+  assert.ok(worker.includes('packages/platform/identity-persistence'));
+  assert.ok(worker.includes('packages/domain/story-persistence'));
   assert.equal(worker.includes('apps/game-authority'), false);
 
   const web = productionWorkspaceClosure(repoRoot, 'apps/web');
   assert.deepEqual(web, [
     'apps/web',
-    'packages/admin-interface',
-    'packages/cache',
-    'packages/cache-port',
-    'packages/documents',
+    'packages/domain/admin-interface',
+    'packages/foundation/cache',
+    'packages/foundation/cache-port',
+    'packages/foundation/documents',
     'packages/game',
-    'packages/identity-interface',
+    'packages/platform/identity-interface',
     'packages/lab-interface',
-    'packages/object-storage',
-    'packages/story-interface',
+    'packages/foundation/object-storage',
+    'packages/domain/story-interface',
   ]);
   for (const forbidden of [
     'packages/story-engine',
-    'packages/db',
-    'packages/admin',
-    'packages/lab-support',
-    'packages/game-authority-protocol',
+    'packages/foundation/db',
+    'packages/domain/admin',
+    'packages/platform/lab-support',
+    'packages/domain/game-authority-protocol',
   ]) {
     assert.equal(web.includes(forbidden), false, forbidden);
   }
@@ -127,7 +127,7 @@ test('prepared API runtime tree resolves @offscreen/db and omits Lab', {
     );
     assert.equal(prepared.status, 0, prepared.stderr || prepared.stdout);
     assert.equal(
-      spawnSync('test', ['-d', path.join(output, 'packages/lab-support')])
+      spawnSync('test', ['-d', path.join(output, 'packages/platform/lab-support')])
         .status,
       1,
     );
@@ -140,7 +140,7 @@ test('prepared API runtime tree resolves @offscreen/db and omits Lab', {
     ).resolve('@offscreen/db');
     assert.equal(resolved.startsWith(`${output}${path.sep}`), true);
 
-    rmSync(path.join(output, 'packages/db'), { recursive: true, force: true });
+    rmSync(path.join(output, 'packages/foundation/db'), { recursive: true, force: true });
     assert.throws(() =>
       createRequire(path.join(output, 'apps/api/package.json')).resolve(
         '@offscreen/db',

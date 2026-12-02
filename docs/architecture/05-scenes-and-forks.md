@@ -63,7 +63,7 @@ sequenceDiagram
     Child->>Child: Generate narrative proposal, no canonical write
 ```
 
-**SELECTED TARGET / partially implemented source:** packages/story-engine/src/storyteller/context-capture.ts already has a bounded capture with storyId, revision and root hash; packages/story-engine/src/storyteller/canonical-knowledge.ts loads the supplied root and checks campaignId/revision; packages/storyteller/src/tasks/memory-exploration.ts (with packages/story-engine/src/storyteller/memory-exploration.ts) defines bounded ask_memory/read_memory shapes. A fully remote, branch-pinned tool/evidence resolver for the separated Storyteller executor remains a gap. The index is a retrieval aid; even a cached “hit” must be validated against the active branch and actor permission.
+**SELECTED TARGET / partially implemented source:** packages/story-engine/src/storyteller/context-capture.ts already has a bounded capture with storyId, revision and root hash; packages/story-engine/src/storyteller/canonical-knowledge.ts loads the supplied root and checks campaignId/revision; packages/domain/storyteller/src/tasks/memory-exploration.ts (with packages/story-engine/src/storyteller/memory-exploration.ts) defines bounded ask_memory/read_memory shapes. A fully remote, branch-pinned tool/evidence resolver for the separated Storyteller executor remains a gap. The index is a retrieval aid; even a cached “hit” must be validated against the active branch and actor permission.
 
 ## Source and effect authority are different
 

@@ -10,7 +10,7 @@ The game adapter stays on [Selected document store](../technical/platform/data-a
 
 The smoke then runs two Jobs in `lab-document-access`:
 
-- `document-writer` puts one object. The key is `objects/sha256/<first two hex>/<sha256>.json`, the same key shape as `packages/documents/src/s3-store.ts`. The bytes are `{"probe":"data05-document-access","role":"shared-object"}`.
+- `document-writer` puts one object. The key is `objects/sha256/<first two hex>/<sha256>.json`, the same key shape as `packages/foundation/documents/src/s3-store.ts`. The bytes are `{"probe":"data05-document-access","role":"shared-object"}`.
 - `document-reader` is a different Pod. It gets those bytes and checks the SHA-256.
 
 The writer Job is deleted before the first reader runs, so the reader cannot be reading a file from the writer container. The writer Job is then created again. Its new Pod uid must differ. The reader Job runs again and must still return the same SHA-256.
@@ -115,4 +115,4 @@ Deleting that kind cluster does not preserve the local-path files and is not a b
 
 ## Pending integration
 
-`apps/api` and `apps/worker` already resolve `OFFSCREEN_DOCUMENT_STORE` in source. This procedure does not start either process, and it does not add a Deployment for them. Wiring those processes to `object-store.lab-objects.svc.cluster.local` remains pending. The rule in `packages/documents/src/document-store-config.ts` stays: S3 mode does not fall back to the local store.
+`apps/api` and `apps/worker` already resolve `OFFSCREEN_DOCUMENT_STORE` in source. This procedure does not start either process, and it does not add a Deployment for them. Wiring those processes to `object-store.lab-objects.svc.cluster.local` remains pending. The rule in `packages/foundation/documents/src/document-store-config.ts` stays: S3 mode does not fall back to the local store.

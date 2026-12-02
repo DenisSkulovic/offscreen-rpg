@@ -572,7 +572,7 @@ export async function reconcileDevSlot(input, deps) {
 export async function prepareMigrationArtifact(input, record, deps = {}) {
   const { spawnSync: defaultSpawnSync } = await import('node:child_process');
   const spawnSync = deps.spawnSync ?? defaultSpawnSync;
-  const built = join(input.worktree, 'packages/db/dist/src/migrate.js');
+  const built = join(input.worktree, 'packages/foundation/db/dist/src/migrate.js');
   if (!existsSync(built)) {
     const { assertExclusiveHostWrite } =
       await import('../domain/dev-host-output-guard.mjs');
@@ -581,7 +581,7 @@ export async function prepareMigrationArtifact(input, record, deps = {}) {
       registryRoot: input.registryRoot,
       selfSlotId: record.slotId,
       operation: 'database build',
-      outputPath: 'packages/db/dist',
+      outputPath: 'packages/foundation/db/dist',
     });
     const compiled = await timePhase('database-build', 'reconcile', () =>
       Promise.resolve(
@@ -595,7 +595,7 @@ export async function prepareMigrationArtifact(input, record, deps = {}) {
     if (compiled.status !== 0 || !existsSync(built)) {
       return {
         ok: false,
-        detail: 'packages/db build failed before tenant mutation',
+        detail: 'packages/foundation/db build failed before tenant mutation',
       };
     }
   }

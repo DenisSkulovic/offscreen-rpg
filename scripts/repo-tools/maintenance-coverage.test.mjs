@@ -110,46 +110,46 @@ test('classifies only the five bounded source boundaries', () => {
   assert.equal(classifyKnowledgeBoundary('packages/widgets/src/index.ts', 'export {}\n'), null);
 
   const persistedFixtures = [
-    ['packages/identity-persistence/src/auth.ts', 'export const user = pgTable("user", {});\n'],
+    ['packages/platform/identity-persistence/src/auth.ts', 'export const user = pgTable("user", {});\n'],
     [
-      'packages/identity-persistence/src/terminal-auth.ts',
+      'packages/platform/identity-persistence/src/terminal-auth.ts',
       'export const terminalDevicePairing = pgTable("terminal_device_pairing", {});\n',
     ],
-    ['packages/story-persistence/src/stories.ts', 'export const story = pgTable("story", {});\n'],
+    ['packages/domain/story-persistence/src/stories.ts', 'export const story = pgTable("story", {});\n'],
     [
-      'packages/story-persistence/src/storyteller/writer.ts',
+      'packages/domain/story-persistence/src/storyteller/writer.ts',
       'export const storytellerRun = pgTable("storyteller_run", {});\n',
     ],
     [
-      'packages/admin/src/persistence/schema.ts',
+      'packages/domain/admin/src/persistence/schema.ts',
       'export const adminStaffPrincipal = pgTable("admin_staff_principal", {});\n',
     ],
     [
-      'packages/lab-support/src/persistence/schema.ts',
+      'packages/platform/lab-support/src/persistence/schema.ts',
       'export const labQaRun = pgTable("lab_qa_run", {});\n',
     ],
-    ['packages/outbox/src/schema.ts', 'export const outbox = pgTable("outbox", {});\n'],
+    ['packages/platform/outbox/src/schema.ts', 'export const outbox = pgTable("outbox", {});\n'],
   ];
   for (const [rel, text] of persistedFixtures) {
     assert.equal(classifyKnowledgeBoundary(rel, text).kind, 'persisted-entity', rel);
   }
   assert.equal(
     classifyKnowledgeBoundary(
-      'packages/story-persistence/src/storyteller.ts',
+      'packages/domain/story-persistence/src/storyteller.ts',
       'export { storytellerRun } from "./storyteller/writer.js";\n',
     ),
     null,
   );
   assert.equal(
     classifyKnowledgeBoundary(
-      'packages/db/src/schema/widget.ts',
+      'packages/foundation/db/src/schema/widget.ts',
       'export const widget = pgTable("widget", {});\n',
     ),
     null,
   );
   assert.equal(
     classifyKnowledgeBoundary(
-      'packages/db/src/read.ts',
+      'packages/foundation/db/src/read.ts',
       'import { eq } from "drizzle-orm";\nexport function readRow() { return eq; }\n',
     ),
     null,
@@ -164,7 +164,7 @@ test('classifies only the five bounded source boundaries', () => {
   assert.match(classifyKnowledgeBoundary(content, contentText).why, /widget-orientation/);
   assert.equal(classifyKnowledgeBoundary('content/worlds/example/WORLD.md', '# World\n'), null);
 
-  const command = 'packages/story-interface/src/widget.ts';
+  const command = 'packages/domain/story-interface/src/widget.ts';
   const commandText = 'export const widgetCommandSchema = z.strictObject({ kind: z.literal("widget") });\n';
   assert.equal(classifyKnowledgeBoundary(command, commandText).kind, 'command-authority');
   assert.equal(
@@ -174,7 +174,7 @@ test('classifies only the five bounded source boundaries', () => {
 });
 
 test('review records a disposition and never treats code as the product bible', () => {
-  const command = 'packages/story-interface/src/widget.ts';
+  const command = 'packages/domain/story-interface/src/widget.ts';
   const commandText = 'export const widgetCommandSchema = z\n  .strictObject({ kind: z.literal("widget") });\n';
   const unowned = reviewKnowledgeCoverage([{ path: command, text: commandText, owners: [] }], '');
   assert.equal(unowned.status, 'unknown review needed');

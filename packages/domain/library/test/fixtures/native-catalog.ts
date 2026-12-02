@@ -1,6 +1,6 @@
 /**
  * LIB-E1-12 R12-09: exact production catalog expectation derived from the committed migrations
- * (packages/db/migrations 0025 + 0026), a pure parser (offline-testable), and a pure comparator
+ * (packages/foundation/db/migrations 0025 + 0026), a pure parser (offline-testable), and a pure comparator
  * against rows read from the real PostgreSQL catalog. No expected value is hand-typed: every name,
  * column list, FK target, check literal, index and collation comes from the migration SQL text.
  */
@@ -63,7 +63,7 @@ export function parseMigrationCatalog(sqlTexts: readonly string[]): ExpectedCata
   return { tables, constraints, indexes, cCollated };
 }
 
-/** Walks up from this module to the repository's packages/db/migrations; undefined => the caller must HOLD. */
+/** Walks up from this module to the repository's packages/foundation/db/migrations; undefined => the caller must HOLD. */
 export function readMigrationSql(): readonly string[] | undefined {
   let dir = dirname(fileURLToPath(import.meta.url));
   for (let i = 0; i < 8; i += 1) {

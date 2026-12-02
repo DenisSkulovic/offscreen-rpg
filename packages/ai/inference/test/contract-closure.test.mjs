@@ -150,7 +150,7 @@ function migrationTables(sql) {
 
 test('nine custody table declarations equal inference_foundation_e1 migration tables and columns', () => {
   const sql = readFileSync(
-    resolve(repoRoot, 'packages/db/migrations/0027_inference_foundation_e1.sql'),
+    resolve(repoRoot, 'packages/foundation/db/migrations/0027_inference_foundation_e1.sql'),
     'utf8',
   );
   const fromSql = migrationTables(sql);

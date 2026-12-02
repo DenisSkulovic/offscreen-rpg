@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 
 export const toolRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const migrationsDir = path.resolve(toolRoot, '../../packages/db/migrations');
+export const migrationsDir = path.resolve(toolRoot, '../../packages/foundation/db/migrations');
 const rootId = '00000000-0000-0000-0000-000000000000';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const record = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);

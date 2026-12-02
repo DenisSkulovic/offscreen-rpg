@@ -32,7 +32,7 @@ const expectTrue = (label, value) => { if (value !== true) refuse('assertion', l
 
 const CHILD_FLAG = '--d04-child';
 const MODULE_PATH = fileURLToPath(import.meta.url);
-const MIGRATIONS = fileURLToPath(new URL('../../../../db/migrations/', import.meta.url));
+const MIGRATIONS = fileURLToPath(new URL('../../../../foundation/db/migrations/', import.meta.url));
 const OUTBOX_RELATION = 'public.outbox'; // ASSUMPTION: verified to exist via to_regclass before use; absent => typed refusal.
 const NOTICE_TOPIC = 'narrative.operation.v1';
 

@@ -98,8 +98,8 @@ export function isUnsafeDevSyncPath(filePath, root = defaultRepoRoot()) {
   if (isReleaseOnlyPath(file)) return false;
   if (BUILD_CRITICAL_ROOT_FILE_SET.has(file)) return true;
   if (
-    file === 'packages/db/migrations' ||
-    file.startsWith('packages/db/migrations/') ||
+    file === 'packages/foundation/db/migrations' ||
+    file.startsWith('packages/foundation/db/migrations/') ||
     file === 'tools/db-migrations/drizzle.config.ts'
   ) {
     return true;
@@ -214,9 +214,9 @@ export function rebuildPathsForImage(image, root) {
     }
   }
 
-  const migrationDir = path.join(root, 'packages/db/migrations');
+  const migrationDir = path.join(root, 'packages/foundation/db/migrations');
   if (existsSync(migrationDir) && statSync(migrationDir).isDirectory()) {
-    paths.add('packages/db/migrations');
+    paths.add('packages/foundation/db/migrations');
   }
   const drizzleConfig = path.join(
     root,

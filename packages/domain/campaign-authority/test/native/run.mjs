@@ -18,7 +18,7 @@ export const SCENARIO_MODULES = Object.freeze({
   publication: './publication.mjs',
   custody: './custody.mjs',
 });
-const MIGRATIONS_FOLDER = fileURLToPath(new URL('../../../../db/migrations', import.meta.url));
+const MIGRATIONS_FOLDER = fileURLToPath(new URL('../../../../foundation/db/migrations', import.meta.url));
 
 export class RunnerRefusal extends Error {
   constructor(code, detail) {

@@ -12,9 +12,9 @@ const REPO_ROOT = join(
  * Used only for verification source/fixture tiers (not LIVE PASS).
  */
 export async function createImmediateAdmissionSubject(options) {
-  await import(join(REPO_ROOT, 'packages/db/dist/src/connection/admission.js'));
+  await import(join(REPO_ROOT, 'packages/foundation/db/dist/src/connection/admission.js'));
   const managedModule = await import(
-    join(REPO_ROOT, 'packages/db/dist/src/connection/managed-client.js')
+    join(REPO_ROOT, 'packages/foundation/db/dist/src/connection/managed-client.js')
   );
   const { createManagedClientRuntime } = managedModule;
 
@@ -48,9 +48,9 @@ export async function createImmediateAdmissionSubject(options) {
 }
 
 export async function createControllerAdmissionSubject(options) {
-  await import(join(REPO_ROOT, 'packages/db/dist/src/connection/admission.js'));
+  await import(join(REPO_ROOT, 'packages/foundation/db/dist/src/connection/admission.js'));
   const managedModule = await import(
-    join(REPO_ROOT, 'packages/db/dist/src/connection/managed-client.js')
+    join(REPO_ROOT, 'packages/foundation/db/dist/src/connection/managed-client.js')
   );
 
   const { createManagedClientRuntime } = managedModule;

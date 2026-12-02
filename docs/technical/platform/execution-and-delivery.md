@@ -44,7 +44,7 @@ The local distributed Storyteller stack starts relay, control and executor in th
 
 ## Implemented opening flow
 
-Dated realization, source-inspected 2026-11-27 against `packages/outbox/src/relay.ts`, `apps/worker/src/outbox/dispatch.ts`, `packages/workflows/src/{index,contracts}.ts`. Chamber scripted opening and continuation; no provider call. The relay, lease, acknowledgement and replay conditions below are exact and bind only these fixtures.
+Dated realization, source-inspected 2026-11-27 against `packages/platform/outbox/src/relay.ts`, `apps/worker/src/outbox/dispatch.ts`, `packages/workflows/src/{index,contracts}.ts`. Chamber scripted opening and continuation; no provider call. The relay, lease, acknowledgement and replay conditions below are exact and bind only these fixtures.
 
 **Relay (shared by every Implemented section).** The relay claims one eligible notice at a time with `FOR UPDATE SKIP LOCKED`, a fresh lease token and a 30-second expiry, and releases the transaction before the start RPC, whose deadline is 10 seconds. Failure leaves the notice available after lease expiry. Acknowledgement checks the lease token, so an older attempt cannot acknowledge a newer claim. Polling is every second when idle or after failure. Unknown topics stay untouched for a compatible dispatcher rather than being discarded. The API has no Temporal connection, so a saved request can stay pending while Temporal or the worker is down and completes when processing resumes. `packages/workflows` holds deterministic control flow and a compact Activity contract. `apps/worker` binds it to server operations and runs the relay.
 

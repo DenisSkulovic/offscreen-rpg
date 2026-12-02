@@ -15,9 +15,9 @@ import { SQL_HARNESS_FILES } from './story-execution-fixture/artifact-identity.m
 
 const root = new URL('../../../', import.meta.url);
 const read = (rel) => readFileSync(new URL(rel, root), 'utf8');
-const journal = JSON.parse(read('packages/db/migrations/meta/_journal.json'));
+const journal = JSON.parse(read('packages/foundation/db/migrations/meta/_journal.json'));
 const entry = journal.entries.find((e) => e.idx === 28);
-const MIGRATION = read(`packages/db/migrations/${entry.tag}.sql`);
+const MIGRATION = read(`packages/foundation/db/migrations/${entry.tag}.sql`);
 const CANONICAL = [
   'story_execution',
   'story_execution_delivery',

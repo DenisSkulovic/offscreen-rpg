@@ -47,7 +47,7 @@ function checkout(name) {
   const root = mkdtempSync(join(tmpdir(), name));
   mkdirSync(join(root, 'infra/images/development'), { recursive: true });
   mkdirSync(join(root, 'infra/images/common'), { recursive: true });
-  mkdirSync(join(root, 'packages/db'), { recursive: true });
+  mkdirSync(join(root, 'packages/foundation/db'), { recursive: true });
   writeFileSync(join(root, 'infra/images/common/toolchain.pin'), TOOLCHAIN);
   writeFileSync(join(root, 'infra/images/development/Dockerfile'), RECIPE);
   writeFileSync(
@@ -56,7 +56,7 @@ function checkout(name) {
   );
   writeFileSync(join(root, 'pnpm-lock.yaml'), 'lock: v1\n');
   writeFileSync(
-    join(root, 'packages/db/index.ts'),
+    join(root, 'packages/foundation/db/index.ts'),
     'export const value = 1;\n',
   );
   return root;
@@ -72,7 +72,7 @@ test('size and mtime cannot stand in for image identity', () => {
   const root = checkout('ctx-cache-');
   const cachePath = join(tmpdir(), `fp-cache-${process.pid}.json`);
   const filter = '@offscreen/api^...';
-  const source = join(root, 'packages/db/index.ts');
+  const source = join(root, 'packages/foundation/db/index.ts');
   const first = fingerprintDevImageContextCached(root, {
     roleFilter: filter,
     cachePath,
@@ -82,7 +82,7 @@ test('size and mtime cannot stand in for image identity', () => {
     cachePath,
     JSON.stringify({
       fingerprint: first.fingerprint,
-      entries: [{ path: 'packages/db/index.ts', size: 1, mtimeMs: 1 }],
+      entries: [{ path: 'packages/foundation/db/index.ts', size: 1, mtimeMs: 1 }],
     }),
   );
   const bytes = Buffer.from('export const value = 1;\n');
@@ -154,12 +154,12 @@ test('included source, lockfile, Dockerfile and role argument change the fingerp
   const root = checkout('ctx-edit-');
   const original = fingerprint(root).fingerprint;
   writeFileSync(
-    join(root, 'packages/db/index.ts'),
+    join(root, 'packages/foundation/db/index.ts'),
     'export const value = 2;\n',
   );
   assert.notEqual(fingerprint(root).fingerprint, original);
   writeFileSync(
-    join(root, 'packages/db/index.ts'),
+    join(root, 'packages/foundation/db/index.ts'),
     'export const value = 1;\n',
   );
   writeFileSync(join(root, 'pnpm-lock.yaml'), 'lock: v2\n');
@@ -180,21 +180,21 @@ test('a dirty untracked included file changes the fingerprint and ignored files 
   const root = checkout('ctx-dirty-');
   const original = fingerprint(root).fingerprint;
   writeFileSync(
-    join(root, 'packages/db/untracked.ts'),
+    join(root, 'packages/foundation/db/untracked.ts'),
     'export const extra = true;\n',
   );
   const dirty = fingerprint(root).fingerprint;
   assert.notEqual(dirty, original);
   mkdirSync(join(root, 'docs'), { recursive: true });
-  mkdirSync(join(root, 'packages/db/node_modules'), { recursive: true });
-  mkdirSync(join(root, 'packages/db/dist'), { recursive: true });
-  mkdirSync(join(root, 'packages/db/.cache'), { recursive: true });
+  mkdirSync(join(root, 'packages/foundation/db/node_modules'), { recursive: true });
+  mkdirSync(join(root, 'packages/foundation/db/dist'), { recursive: true });
+  mkdirSync(join(root, 'packages/foundation/db/.cache'), { recursive: true });
   writeFileSync(join(root, 'docs/notes.md'), 'ignore me\n');
   writeFileSync(join(root, '.env'), 'SECRET=should-not-affect\n');
-  writeFileSync(join(root, 'packages/db/token.pem'), '-----BEGIN\n');
-  writeFileSync(join(root, 'packages/db/node_modules/pkg.js'), 'x\n');
-  writeFileSync(join(root, 'packages/db/dist/index.js'), 'x\n');
-  writeFileSync(join(root, 'packages/db/.cache/turbo.log'), 'x\n');
+  writeFileSync(join(root, 'packages/foundation/db/token.pem'), '-----BEGIN\n');
+  writeFileSync(join(root, 'packages/foundation/db/node_modules/pkg.js'), 'x\n');
+  writeFileSync(join(root, 'packages/foundation/db/dist/index.js'), 'x\n');
+  writeFileSync(join(root, 'packages/foundation/db/.cache/turbo.log'), 'x\n');
   const afterIgnored = fingerprint(root).fingerprint;
   assert.equal(afterIgnored, dirty);
   assert.equal(afterIgnored.includes('should-not-affect'), false);
@@ -601,7 +601,7 @@ test('agent artifact identity is distinct, full-length and role/recipe/source se
   const noTarget = fingerprintDevImageContext(root, { roleFilter: AGENT_ROLE_FILTER });
   assert.notEqual(noTarget.fingerprint, base.fingerprint);
   // source change
-  writeFileSync(join(root, 'packages/db/index.ts'), 'export const value = 3;\n');
+  writeFileSync(join(root, 'packages/foundation/db/index.ts'), 'export const value = 3;\n');
   assert.notEqual(agent(root).fingerprint, base.fingerprint);
   // recipe change
   const other = checkout('ctx-agent-r-');

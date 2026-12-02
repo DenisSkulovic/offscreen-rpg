@@ -32,7 +32,7 @@ test('one active consumer may write; a second active session refuses before the 
     registryRoot,
     selfSlotId: 'dev-1',
     operation: 'database build',
-    outputPath: 'packages/db/dist',
+    outputPath: 'packages/foundation/db/dist',
     procRoot: proc,
   });
   assert.equal(alone.ok, true);
@@ -72,7 +72,7 @@ test('a failed ownership read refuses and a dead session is not a conflict', () 
     registryRoot,
     selfSlotId: 'dev-1',
     operation: 'database build',
-    outputPath: 'packages/db/dist',
+    outputPath: 'packages/foundation/db/dist',
     procRoot: proc,
   });
   assert.equal(clear.ok, true);
@@ -83,7 +83,7 @@ test('a failed ownership read refuses and a dead session is not a conflict', () 
       registryRoot,
       selfSlotId: 'dev-1',
       operation: 'database build',
-      outputPath: 'packages/db/dist',
+      outputPath: 'packages/foundation/db/dist',
       procRoot: proc,
     }),
     (error) => isAllocatorRefusal(error) && error.id === 'ownership-unreadable',
@@ -105,7 +105,7 @@ test('an active legacy session conflicts when the v2 session directory is absent
       registryRoot,
       selfSlotId: 'dev-1',
       operation: 'database build',
-      outputPath: 'packages/db/dist',
+      outputPath: 'packages/foundation/db/dist',
       procRoot: proc,
     }),
     (error) => isAllocatorRefusal(error) && error.id === 'shared-host-output' && String(error.message).includes('dev-3'),
@@ -119,7 +119,7 @@ test('a dead or absent legacy session is not a consumer, and a broken one refuse
     registryRoot,
     selfSlotId: 'dev-1',
     operation: 'database build',
-    outputPath: 'packages/db/dist',
+    outputPath: 'packages/foundation/db/dist',
     procRoot: proc,
   });
   assert.equal(clear.ok, true);
@@ -135,7 +135,7 @@ test('a dead or absent legacy session is not a consumer, and a broken one refuse
     registryRoot,
     selfSlotId: 'dev-1',
     operation: 'database build',
-    outputPath: 'packages/db/dist',
+    outputPath: 'packages/foundation/db/dist',
     procRoot: proc,
   });
   assert.equal(dead.ok, true);
@@ -146,7 +146,7 @@ test('a dead or absent legacy session is not a consumer, and a broken one refuse
       registryRoot,
       selfSlotId: 'dev-1',
       operation: 'database build',
-      outputPath: 'packages/db/dist',
+      outputPath: 'packages/foundation/db/dist',
       procRoot: proc,
     }),
     (error) => isAllocatorRefusal(error) && error.id === 'ownership-unreadable',

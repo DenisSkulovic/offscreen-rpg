@@ -96,7 +96,7 @@ function loadBaseline(): Record<string, unknown> {
 }
 
 function terminalNames(): string[] {
-  const meta = path.resolve('../../packages/db/migrations/meta');
+  const meta = path.resolve('../../packages/foundation/db/migrations/meta');
   const journal = JSON.parse(readFileSync(path.join(meta, '_journal.json'), 'utf8'));
   const idx = journal.entries.at(-1).idx;
   const terminal = JSON.parse(readFileSync(path.join(meta, `${String(idx).padStart(4, '0')}_snapshot.json`), 'utf8'));
@@ -218,7 +218,7 @@ test('fixture authority tables are absent from registry and terminal snapshot', 
 });
 
 test('migration journal on this branch is unchanged', () => {
-  const journalPath = path.resolve('../../packages/db/migrations/meta/_journal.json');
+  const journalPath = path.resolve('../../packages/foundation/db/migrations/meta/_journal.json');
   const journalText = readFileSync(journalPath, 'utf8');
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);

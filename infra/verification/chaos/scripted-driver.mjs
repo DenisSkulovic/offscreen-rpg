@@ -7,7 +7,7 @@ import { assertOraclePass, readOnlyOracle } from './oracle.mjs';
 
 export const DRIVER_SCHEMA = 'offscreen.chaos-scripted-driver.v1';
 
-/** Mirrors packages/storyteller/src/tasks/policy.ts offlineExecution */
+/** Mirrors packages/domain/storyteller/src/tasks/policy.ts offlineExecution */
 export const OFFLINE_SCRIPTED_EXECUTION = Object.freeze({
   mode: 'scripted',
   version: 'offline-rehearsal.v1',

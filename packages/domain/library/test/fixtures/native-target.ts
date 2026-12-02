@@ -1204,9 +1204,9 @@ export function verifyRepoBinding(manifest: NativeManifest, deps: PreflightDeps)
     refuse('repo-mismatch', 'HEAD differs from authorized sourceSha');
   }
   const dirty = git(
-    'status', '--porcelain', '--', 'packages/domain/library', 'packages/db',
+    'status', '--porcelain', '--', 'packages/domain/library', 'packages/foundation/db',
     ':(exclude)packages/domain/library/test-dist', ':(exclude)packages/domain/library/dist',
-    ':(exclude)packages/db/dist',
+    ':(exclude)packages/foundation/db/dist',
   );
   if (dirty.length > 0) {
     refuse('repo-dirty', 'affected proof paths are not clean');
@@ -1293,7 +1293,7 @@ export async function applyOwnedMigrations(target: AuthorizedTarget, deps: Migra
   verifyPostgresIdentity(manifest, await deps.verifyIdentity());
   await deps.applyMigrations(
     buildNativeDatabaseEnv(buildPostgresDatabaseUrl(manifest, credentials.postgresPassword), 'migration'),
-    path.resolve(manifest.repoRoot, 'packages/db/migrations'),
+    path.resolve(manifest.repoRoot, 'packages/foundation/db/migrations'),
   );
 }
 

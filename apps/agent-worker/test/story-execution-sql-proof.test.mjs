@@ -338,7 +338,7 @@ const DECLARING = {
     'packages/domain/story-execution/src/persistence/delivery.ts',
   fixture_operation:
     'apps/agent-worker/test/story-execution-fixture/fixture-schema.sql',
-  outbox: 'packages/outbox/src/schema.ts',
+  outbox: 'packages/platform/outbox/src/schema.ts',
 };
 
 test('every declared constraint and co-violation exists in the actual declaring source', () => {

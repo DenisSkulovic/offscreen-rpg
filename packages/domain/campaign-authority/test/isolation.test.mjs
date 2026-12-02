@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
-const interfaceDir = path.join(root, 'packages/story-interface');
+const interfaceDir = path.join(root, 'packages/domain/story-interface');
 const pureDir = path.join(interfaceDir, 'src/narrative-campaign');
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
 
@@ -244,11 +244,11 @@ for (const from of ['@offscreen/story-interface', '@offscreen/web']) {
       typescript: ts,
       packages: [
         packageRecord('apps/web', '@offscreen/web', { '.': './dist/index.js' }, dependsOn['@offscreen/web'] ?? {}),
-        packageRecord('packages/story-interface', '@offscreen/story-interface',
+        packageRecord('packages/domain/story-interface', '@offscreen/story-interface',
           { './narrative-campaign': './dist/src/narrative-campaign/index.js' }, dependsOn['@offscreen/story-interface'] ?? {}),
         packageRecord('packages/domain/campaign-authority', '@offscreen/campaign-authority',
           { './server': './dist/server/index.js' }, { '@offscreen/db': 'workspace:*', 'drizzle-orm': '0.45.2' }),
-        packageRecord('packages/db', '@offscreen/db', { '.': './dist/index.js' }, { 'drizzle-orm': '0.45.2' }),
+        packageRecord('packages/foundation/db', '@offscreen/db', { '.': './dist/index.js' }, { 'drizzle-orm': '0.45.2' }),
       ],
       sources: [],
     });
@@ -447,7 +447,7 @@ test('db-migrations registry exposes the three permanent tables only and no fixt
 });
 
 test('migration 0029_campaign_authority_e1 creates and references exactly the three permanent tables', () => {
-  const sql = readFileSync(path.join(root, 'packages/db/migrations/0029_campaign_authority_e1.sql'), 'utf8');
+  const sql = readFileSync(path.join(root, 'packages/foundation/db/migrations/0029_campaign_authority_e1.sql'), 'utf8');
   const created = [...sql.matchAll(/CREATE TABLE\s+"([^"]+)"/g)].map((m) => m[1]).sort();
   assert.deepEqual(created, ['narrative_campaign', 'narrative_operation', 'narrative_scene']);
   const own = new Set(created);
@@ -458,6 +458,6 @@ test('migration 0029_campaign_authority_e1 creates and references exactly the th
   const indexed = [...sql.matchAll(/CREATE (?:UNIQUE )?INDEX\s+"[^"]+"\s+ON\s+"([^"]+)"/g)].map((m) => m[1]);
   assert.ok(indexed.every((t) => own.has(t)), indexed.join());
   assert.ok(!/\bfx_|fixture|CREATE SCHEMA|CREATE (OR REPLACE )?(FUNCTION|TRIGGER|VIEW)|DROP |TRUNCATE|DELETE FROM|INSERT INTO|UPDATE "/i.test(sql));
-  const journal = readJson(path.join(root, 'packages/db/migrations/meta/_journal.json'));
+  const journal = readJson(path.join(root, 'packages/foundation/db/migrations/meta/_journal.json'));
   assert.equal(journal.entries.filter((e) => e.tag === '0029_campaign_authority_e1').length, 1);
 });

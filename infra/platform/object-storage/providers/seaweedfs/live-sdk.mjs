@@ -2,7 +2,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { readPlatformProfile } from '../../../common/profile.mjs';
 
-const requireSdk = createRequire(new URL('../../../../../packages/object-storage/package.json', import.meta.url));
+const requireSdk = createRequire(new URL('../../../../../packages/foundation/object-storage/package.json', import.meta.url));
 
 function credentials(profile, name, slotId, expected) {
   const raw = execFileSync('kubectl', ['--context', profile.contextName, '-n',

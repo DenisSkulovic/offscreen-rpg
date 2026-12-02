@@ -275,7 +275,7 @@ export default ts.config(
     },
   },
   {
-    files: ['packages/story-interface/src/**/*.ts'],
+    files: ['packages/domain/story-interface/src/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -286,7 +286,7 @@ export default ts.config(
     },
   },
   {
-    files: ['packages/admin-interface/src/**/*.ts'],
+    files: ['packages/domain/admin-interface/src/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -297,7 +297,7 @@ export default ts.config(
     },
   },
   {
-    files: ['packages/identity-interface/src/**/*.ts'],
+    files: ['packages/platform/identity-interface/src/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -308,7 +308,7 @@ export default ts.config(
     },
   },
   {
-    files: ['packages/usage-policy/src/**/*.ts'],
+    files: ['packages/commerce/usage-policy/src/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -319,7 +319,7 @@ export default ts.config(
     },
   },
   {
-    files: ['packages/cache-port/src/**/*.ts'],
+    files: ['packages/foundation/cache-port/src/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -472,7 +472,7 @@ export default ts.config(
     },
   },
   {
-    files: ['packages/storyteller/src/**/*.ts'],
+    files: ['packages/domain/storyteller/src/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',

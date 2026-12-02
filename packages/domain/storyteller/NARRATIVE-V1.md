@@ -19,7 +19,7 @@ The 256 KiB private preparation commitment is enforced. The preparation suite ac
 Keep existing `packages/storyteller` and `@offscreen/storyteller`. Add exactly one subpath `@offscreen/storyteller/narrative-v1` in its existing manifest, with `types: ./dist/src/narrative-v1/index.d.ts` and `default: ./dist/src/narrative-v1/index.js`, matching the current manifest's conditions and compilation paths. No root export, wildcard or changes to existing export definitions. Do not relocate the package or activate `packages/domain/storyteller`. Use current package format (no new `type` field), TS NodeNext module/resolution and existing Zod 4.6.5. Node-only component: synchronous deterministic functions may use `node:crypto` SHA-256 and UTF-8 byte measurement. No use inside Workflow or browser closure; eventual D06 prepares and interprets in trusted Node Activities/composition. Purity here means no effects on domain state, no I/O except deterministic computation, no time/randomness, not a portable runtime claim.
 
 ```text
-packages/storyteller/
+packages/domain/storyteller/
   package.json                       # add one subpath; retain dependencies
   src/narrative-v1/
     index.ts                        # narrow public component functions/types

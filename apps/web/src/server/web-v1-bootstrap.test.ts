@@ -141,7 +141,7 @@ describe('requireViewer', () => {
 const adminInterfaceBuilt = existsSync(
   join(
     dirname(fileURLToPath(import.meta.url)),
-    '../../../../packages/admin-interface/dist/src/admin.js',
+    '../../../../packages/domain/admin-interface/dist/src/admin.js',
   ),
 );
 

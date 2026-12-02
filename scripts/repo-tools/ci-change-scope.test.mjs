@@ -35,7 +35,7 @@ test('web-only source push runs code but not integration', () => {
 
 test('interface packages or lockfile changes are never docs-only and force integration', () => {
   for (const path of [
-    'packages/story-interface/src/stories.ts',
+    'packages/domain/story-interface/src/stories.ts',
     'pnpm-lock.yaml',
     'Tiltfile',
     'infra/images/release/Dockerfile.services',

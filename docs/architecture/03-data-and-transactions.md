@@ -82,7 +82,7 @@ erDiagram
     }
 ```
 
-**Conceptual ER, not migration DDL.** These are representative identities and relationships; not every edge is necessarily a physical foreign-key constraint. See packages/db/src/schema/{stories,generations,storyteller,outbox}.ts for actual columns/constraints. Never generate a migration from this diagram.
+**Conceptual ER, not migration DDL.** These are representative identities and relationships; not every edge is necessarily a physical foreign-key constraint. See packages/foundation/db/src/schema/{stories,generations,storyteller,outbox}.ts for actual columns/constraints. Never generate a migration from this diagram.
 
 ## Current checkpoint commit is stage-then-select, not S3 within a SQL transaction
 
@@ -132,7 +132,7 @@ stateDiagram-v2
     }
 ```
 
-**Physical database constraint, CURRENT:** generation_state_shape in packages/db/src/schema/generations.ts requires:
+**Physical database constraint, CURRENT:** generation_state_shape in packages/foundation/db/src/schema/generations.ts requires:
 - pending: no attempt ID, output or failure code;
 - running/uncertain: attempt ID, no output or failure code;
 - succeeded: **attempt ID AND output**;

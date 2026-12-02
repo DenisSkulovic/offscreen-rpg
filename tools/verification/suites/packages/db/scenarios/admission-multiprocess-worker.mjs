@@ -94,7 +94,7 @@ async function runChildWorkload() {
 async function runFixtureWorkload() {
   const runtimeModule = await import(
     new URL(
-      '../../../../../../packages/db/dist/src/connection/managed-client.js',
+      '../../../../../../packages/foundation/db/dist/src/connection/managed-client.js',
       import.meta.url,
     ).href
   );

@@ -13,7 +13,7 @@ import { refusedKindReadArgv } from './testlab-kind-observer.mjs';
 const requireFromDb = createRequire(
   path.join(
     path.dirname(fileURLToPath(import.meta.url)),
-    '../../packages/db/package.json',
+    '../../packages/foundation/db/package.json',
   ),
 );
 

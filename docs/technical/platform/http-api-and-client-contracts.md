@@ -14,7 +14,7 @@ Guarded scope: existing web-used stories, drafts, storytellers, optional Chamber
 
 The launch and fork parts of rule 2 are selected targets for those routes, not source-inspected behavior. Handler headings below were source-inspected at `b3113814`; the named integration tests were read and not re-run, and no provider call was made. This page adds no player right, no retry and no player route.
 
-**Does not own:** the route inventory ([API map](../../../apps/api/README.md), [story routes](../../../apps/api/src/modules/stories/README.md), [draft and opening routes](../../../apps/api/src/modules/drafts/README.md)), Zod shapes ([story-interface](../../../packages/story-interface/package.json) and sibling domain interface packages), session policy ([Authentication and sessions](identities-and-access.md#authentication-and-sessions)), client cache and reload UX ([Commands and hints](../client/state-and-server-boundary.md#commands-and-hints)), Temporal delivery ([Story execution with Temporal](execution-and-delivery.md)), service ownership ([Proposed service ownership](topology.md#proposed-service-ownership)), or staff grants ([Admin topology](../admin/topology-and-authorization.md)).
+**Does not own:** the route inventory ([API map](../../../apps/api/README.md), [story routes](../../../apps/api/src/modules/stories/README.md), [draft and opening routes](../../../apps/api/src/modules/drafts/README.md)), Zod shapes ([story-interface](../../../packages/domain/story-interface/package.json) and sibling domain interface packages), session policy ([Authentication and sessions](identities-and-access.md#authentication-and-sessions)), client cache and reload UX ([Commands and hints](../client/state-and-server-boundary.md#commands-and-hints)), Temporal delivery ([Story execution with Temporal](execution-and-delivery.md)), service ownership ([Proposed service ownership](topology.md#proposed-service-ownership)), or staff grants ([Admin topology](../admin/topology-and-authorization.md)).
 
 **Reader question:** What must a second client respect on every authenticated player route, even when the route list lives in a controller map?
 
@@ -236,10 +236,10 @@ Read at `b3113814`, and not re-executed (the `packages/story-engine/src` links b
 - [scripted opening busy check](../../../packages/story-engine/src/generations/openings.ts)
 - [draft save](../../../packages/story-engine/src/drafts/index.ts)
 - [receipt reader](../../../packages/story-engine/src/stories/resolution-receipt.ts)
-- [story wire shapes](../../../packages/story-interface/src/stories.ts)
-- [opening wire shapes](../../../packages/story-interface/src/openings.ts)
-- [interaction wire shapes](../../../packages/story-interface/src/interactions.ts)
-- [playable presentation](../../../packages/storyteller/src/tasks/playable-proposal.ts)
+- [story wire shapes](../../../packages/domain/story-interface/src/stories.ts)
+- [opening wire shapes](../../../packages/domain/story-interface/src/openings.ts)
+- [interaction wire shapes](../../../packages/domain/story-interface/src/interactions.ts)
+- [playable presentation](../../../packages/domain/storyteller/src/tasks/playable-proposal.ts)
 - [resolution HTTP test](../../../tools/api-integration/test/story-resolution.integration.ts)
 - [SSE HTTP test](../../../tools/api-integration/test/story-updates.integration.ts)
 - [draft HTTP test](../../../tools/api-integration/test/drafts.integration.ts)

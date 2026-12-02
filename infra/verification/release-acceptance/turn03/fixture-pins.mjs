@@ -3,10 +3,10 @@ import { createRequire } from 'node:module';
 import {
   rulePackageManifestSchema,
   startPackageManifestSchema,
-} from '../../../../packages/documents/dist/schema.js';
+} from '../../../../packages/foundation/documents/dist/schema.js';
 
 const require = createRequire(
-  new URL('../../../../packages/documents/dist/schema.js', import.meta.url),
+  new URL('../../../../packages/foundation/documents/dist/schema.js', import.meta.url),
 );
 const { z } = require('zod');
 

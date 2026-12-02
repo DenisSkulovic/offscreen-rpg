@@ -29,9 +29,9 @@ const GOOD_ARGS = ['--live', '--source-sha', SHA, '--custody-dir', DIR];
 
 // Each entry: [label, module loader, [[name, kind, arity?]]]. Arity is the REAL compiled `function.length`.
 const COMPILED = [
-  ['managed-client.js', () => cjs('../../../../../packages/db/dist/src/connection/managed-client.js'), [['createManagedClientRuntime', 'function', 1]]],
+  ['managed-client.js', () => cjs('../../../../../packages/foundation/db/dist/src/connection/managed-client.js'), [['createManagedClientRuntime', 'function', 1]]],
   // real signature (options, policy, run, jitter?) -> length 4 (table lists the three required)
-  ['execute.js', () => cjs('../../../../../packages/db/dist/src/transaction/execute.js'), [['executeManagedTransaction', 'function', 4]]],
+  ['execute.js', () => cjs('../../../../../packages/foundation/db/dist/src/transaction/execute.js'), [['executeManagedTransaction', 'function', 4]]],
   ['legacy-cutover.js', () => cjs('../../../../../packages/commerce/usage-custody/dist/src/legacy-cutover.js'), [['createLegacyFactVerifier', 'function', 1], ['digestLegacyRow', 'function', 1], ['planLegacyCutover', 'function', 2]]],
   // real verifyIssuedGrantApproval takes ONE object {grant,binding,route,target,now?} (table shorthand lists its fields)
   ['authority.js', () => cjs('../../../../../packages/commerce/usage-custody/dist/src/authority.js'), [['E1_SOURCE_DIGEST', 'string'], ['computeGrantApprovalHash', 'function', 1], ['verifyIssuedGrantApproval', 'function', 1]]],
@@ -1344,7 +1344,7 @@ function fakeOwner(calls, over = {}) {
 function fixtureDeps(calls, journal, over = {}) {
   return {
     run: () => ({ ok: true }), Client: class {}, Pool: class {}, custodyDir: privateDir(), sourceSha: SHA,
-    migrationsDir: join(dirname(fileURLToPath(import.meta.url)), '../../../../../packages/db/migrations'),
+    migrationsDir: join(dirname(fileURLToPath(import.meta.url)), '../../../../../packages/foundation/db/migrations'),
     createDatabase: () => ({ close: async () => {} }), applyMigrations: over.applyMigrations ?? (async () => {}), seedHistorical: async () => ({}),
     journal, resource: fakeOwner(calls, over),
   };
@@ -2322,7 +2322,7 @@ test('IF-E1-22 T02 strict cleanup command: timeout/skip/missing/malformed throw;
 });
 
 const T02_ID = 'abcabcabcabc123456789abc';
-const T02_MIGRATIONS = join(dirname(fileURLToPath(import.meta.url)), '../../../../../packages/db/migrations');
+const T02_MIGRATIONS = join(dirname(fileURLToPath(import.meta.url)), '../../../../../packages/foundation/db/migrations');
 /** Real createFixtureDb + the REAL shared docker.mjs owner; only the plan, the docker command and the raw pg Client are functional fakes. */
 async function ownerEnv(over = {}) {
   const real = await esm('../../../resources/postgres/docker.mjs');

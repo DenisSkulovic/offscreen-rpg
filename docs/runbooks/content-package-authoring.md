@@ -6,7 +6,7 @@
 
 **Normative status:** task guide. This page is not a product rule and not a technical contract. Immutable package roots, adapter identity, visibility and start activation stay in [Context and memory](../technical/storyteller/context-and-memory.md).
 
-**Owner:** this page, for the authoring task. Storage behavior stays in [Campaign documents](../../packages/documents/README.md). Schema and admission stay in the import modules named below.
+**Owner:** this page, for the authoring task. Storage behavior stays in [Campaign documents](../../packages/foundation/documents/README.md). Schema and admission stay in the import modules named below.
 
 **Explore by question:** [world directory](#write-a-world-directory) · [rule directory](#write-a-rule-directory) · [start directory](#write-a-start-directory) · [publish a root](#validate-the-source-and-publish-an-immutable-root) · [instantiate](#instantiate-from-the-pinned-roots) · [commands](#commands) · [negative cases](#negative-cases).
 
@@ -23,11 +23,11 @@ The checked-in sample is [content/worlds/vvardenfell-poc](../../content/worlds/v
 - `locations/census-and-excise-office.md`
 - `routes/seyda-neen-to-balmora.md`
 
-`WORLD.md` is the orientation. Every other `.md` file is lore. Directory import assigns authority `canon` and visibility `player-known`. Front matter in those files is body text; it does not set kind, authority or visibility. A `.txt` file is stored as `.md`. Dotfiles and other extensions are ignored. The importer limits are 256 files, 512 KiB each and 8 MiB total (`maximumWorldImportFiles`, `maximumWorldImportFileBytes`, `maximumWorldImportBytes` in [world-import.ts](../../packages/content-packages/src/world-import.ts)).
+`WORLD.md` is the orientation. Every other `.md` file is lore. Directory import assigns authority `canon` and visibility `player-known`. Front matter in those files is body text; it does not set kind, authority or visibility. A `.txt` file is stored as `.md`. Dotfiles and other extensions are ignored. The importer limits are 256 files, 512 KiB each and 8 MiB total (`maximumWorldImportFiles`, `maximumWorldImportFileBytes`, `maximumWorldImportBytes` in [world-import.ts](../../packages/domain/content-packages/src/world-import.ts)).
 
 The sample's world id, revision and root hash are the pin in [start-package.json](../../content/starts/seyda-neen-prisoner/start-package.json) (`mount`: `vvardenfell`). [Chamber story startup](../../tools/chamber/src/main.ts) passes that same world id and refuses to continue when a fresh import hashes to something other than the checked-in root literal. At this revision that literal is the start descriptor's world root hash. The error tells the operator to update the start package. Campaign objects already stored under the previous hash stay on that hash.
 
-Directory import stores `WORLD.md` as player-known canon orientation and every other Markdown page as player-known canon lore. A campaign uses that package as source canon when it pins the published root. Lifecycle, overlays and invention ceilings are [Reusable world libraries and campaign overlays](../technical/storyteller/canonical-documents-and-packages.md#reusable-world-libraries-and-campaign-overlays). Allowed world document kinds are `worldPackageDocumentKindSchema` in [schema.ts](../../packages/documents/src/schema.ts). That schema excludes `private-possibility` and `world-obligation`.
+Directory import stores `WORLD.md` as player-known canon orientation and every other Markdown page as player-known canon lore. A campaign uses that package as source canon when it pins the published root. Lifecycle, overlays and invention ceilings are [Reusable world libraries and campaign overlays](../technical/storyteller/canonical-documents-and-packages.md#reusable-world-libraries-and-campaign-overlays). Allowed world document kinds are `worldPackageDocumentKindSchema` in [schema.ts](../../packages/foundation/documents/src/schema.ts). That schema excludes `private-possibility` and `world-obligation`.
 
 ## Write a rule directory
 
@@ -44,7 +44,7 @@ Each page lists one or more topic tags. Tags let a later task select a section. 
 
 Use an adapter id the application already runs. A new string does not create an adapter. The sample `license` object records a name, a source URL and an attribution string. Recording those fields is not legal approval.
 
-`importRulePackageDirectory` reads only declared pages, rejects a path that leaves the directory, and rejects a symlink. Published orientation text must stay within the compact limit enforced by `rulePackageManifestSchema`. File limits match the world importer (`maximumRuleImportFiles` and its byte limits in [rule-import.ts](../../packages/content-packages/src/rule-import.ts)).
+`importRulePackageDirectory` reads only declared pages, rejects a path that leaves the directory, and rejects a symlink. Published orientation text must stay within the compact limit enforced by `rulePackageManifestSchema`. File limits match the world importer (`maximumRuleImportFiles` and its byte limits in [rule-import.ts](../../packages/domain/content-packages/src/rule-import.ts)).
 
 Rule pages remain evidence. Binding them to an effect is [Reusable rule libraries](../technical/storyteller/canonical-documents-and-packages.md#reusable-rule-libraries).
 
@@ -89,7 +89,7 @@ Validation is the import function for that directory:
 
 Each function parses the source, rejects unsafe paths and writes new content-addressed objects plus a manifest root. The current directory importers always publish `revision: 1` and `previousRootHash: null`. They return the new root hash. They do not open a campaign, and they do not schedule an obligation.
 
-Publication stores a new object. It does not overwrite an older hash. That storage rule is [Campaign documents](../../packages/documents/README.md) and [Publication across files and the execution ledger](../technical/storyteller/canonical-documents-and-packages.md#publication-across-files-and-the-execution-ledger).
+Publication stores a new object. It does not overwrite an older hash. That storage rule is [Campaign documents](../../packages/foundation/documents/README.md) and [Publication across files and the execution ledger](../technical/storyteller/canonical-documents-and-packages.md#publication-across-files-and-the-execution-ledger).
 
 A campaign adopts a later library revision only through the explicit conflict-checked operation in the world-library contract. No importer in this tree performs that adoption, and no root `package.json` script publishes revision 2.
 
@@ -107,7 +107,7 @@ These commands were checked against `package.json` files at the inspected revisi
 
 | Command | Where it is defined | What it does for this task |
 | --- | --- | --- |
-| `pnpm --filter @offscreen/documents test` | `packages/documents/package.json` script `test` (`pnpm run build && node --test test/*.test.mjs`); the workspace includes `packages/*` | Builds `@offscreen/documents` and runs that package's importer tests. It takes no author-directory argument. |
+| `pnpm --filter @offscreen/documents test` | `packages/foundation/documents/package.json` script `test` (`pnpm run build && node --test test/*.test.mjs`); the workspace includes `packages/*` | Builds `@offscreen/documents` and runs that package's importer tests. It takes no author-directory argument. |
 | `pnpm fixture:import -- --store <directory>` | Root `package.json` script `fixture:import` (`node scripts/repo-tools/import-pinned-fixture.mjs`) | Imports the checked-in Seyda Neen world, rule, and start directories into that local document store. Checks the pinned world, rule, and start checksums. Writes `fixture-pin.json` in the store when the three root hashes match. A second run prints the same hashes. |
 | `infra/verification/release-acceptance/content-bootstrap/smoke.sh` | `infra/verification/release-acceptance/content-bootstrap/smoke.sh` | On an already created `offscreen-release` cluster, imports that same fixture into the existing SeaweedFS lab store and reads the three pinned hashes from a second Job. Downstream release and start boundaries are [Integration handoff (BOOT03, TURN02)](kubernetes-content-bootstrap.md#integration-handoff-boot03-turn02). |
 
@@ -151,7 +151,7 @@ These outcomes remain false. Do not describe them as success.
 | --- | --- |
 | Which package root, adapter, visibility and start activation are binding? | [Campaign bootstrap](../technical/storyteller/canonical-documents-and-packages.md#campaign-bootstrap) |
 | Which record kind owns a fact? | [One owner per kind of truth](../technical/storyteller/canonical-documents-and-packages.md#one-owner-per-kind-of-truth) |
-| How are immutable objects stored? | [Campaign documents](../../packages/documents/README.md) |
-| Which schema rejects a bad manifest? | [schema.ts](../../packages/documents/src/schema.ts) (`worldPackageManifestSchema`, `rulePackageManifestSchema`, `startPackageManifestSchema`) |
-| Which function admits a directory? | [world-import.ts](../../packages/content-packages/src/world-import.ts), [rule-import.ts](../../packages/content-packages/src/rule-import.ts), [start-import.ts](../../packages/content-packages/src/start-import.ts) |
+| How are immutable objects stored? | [Campaign documents](../../packages/foundation/documents/README.md) |
+| Which schema rejects a bad manifest? | [schema.ts](../../packages/foundation/documents/src/schema.ts) (`worldPackageManifestSchema`, `rulePackageManifestSchema`, `startPackageManifestSchema`) |
+| Which function admits a directory? | [world-import.ts](../../packages/domain/content-packages/src/world-import.ts), [rule-import.ts](../../packages/domain/content-packages/src/rule-import.ts), [start-import.ts](../../packages/domain/content-packages/src/start-import.ts) |
 | Which function stages a campaign from a start root? | [start-package-instantiation.ts](../../packages/story-engine/src/stories/start-package-instantiation.ts) |

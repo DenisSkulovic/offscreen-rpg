@@ -100,7 +100,7 @@ The Book UX is selected. Cognee was rejected. This prose is not a claim-impact t
   );
   assert.equal(
     classifyKnowledgeBoundary(
-      'packages/identity-persistence/src/auth.ts',
+      'packages/platform/identity-persistence/src/auth.ts',
       'export const users = pgTable("users", {});\n',
     )?.kind,
     'persisted-entity',

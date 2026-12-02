@@ -29,7 +29,7 @@
     "build": "tsc -p tsconfig.json",
     "dev": "node ../../tools/dev-environments/runtime/compile-watch.mjs api dist/src/main.js",
     "start": "node --env-file-if-exists=../../.env dist/src/main.js",
-    "schema:generate": "auth generate --config auth.generate.ts --output ../../packages/identity-persistence/src/auth.ts --yes",
+    "schema:generate": "auth generate --config auth.generate.ts --output ../../packages/platform/identity-persistence/src/auth.ts --yes",
     "typecheck": "tsc --noEmit",
     "test": "pnpm run build && node --test test/*.test.mjs"
   },

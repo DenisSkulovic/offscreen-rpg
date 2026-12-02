@@ -27,7 +27,7 @@ function sourceScenarioSpec(repoRoot, scenarioId) {
       command: process.execPath,
       args: [
         '--test',
-        join(repoRoot, 'packages/cache/test/distributed/harness.test.mjs'),
+        join(repoRoot, 'packages/foundation/cache/test/distributed/harness.test.mjs'),
       ],
       timeoutMs: 120_000,
     };

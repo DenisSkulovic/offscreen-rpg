@@ -132,18 +132,18 @@ export function runChangeGuardSelfTest() {
     );
     write(root, 'STATUS.md', '# Status\n\n## Orientation\n\nBounded loop is source-observed.\n');
     write(root, 'apps/api/README.md', '# API\n\nSource map for the bounded loop.\n');
-    write(root, 'packages/storyteller/src/loop.ts', 'export const loop = true;\n');
+    write(root, 'packages/domain/storyteller/src/loop.ts', 'export const loop = true;\n');
     const change = 'work/changes/open/loop/CHANGE.md';
     write(
       root,
       change,
       packet({
         authority: 'Technical owner docs/technical/storyteller/prompts-and-tools.md#selected-loop stays the ratified target.',
-        code: 'packages/storyteller/src/loop.ts',
+        code: 'packages/domain/storyteller/src/loop.ts',
         negative: 'a one-shot call is still rejected when the bounded loop is the tested path.',
         ledger: [
           LEDGER_HEAD,
-          '| docs/technical/storyteller/prompts-and-tools.md#selected-loop | technical | unchanged: the selected loop contract did not change when the bounded source loop landed | packages/storyteller/src/loop.ts, STATUS.md, apps/api/README.md inspected at abcdef1 | source-observed | one-shot path still rejected | apps/api/README.md route updated |',
+          '| docs/technical/storyteller/prompts-and-tools.md#selected-loop | technical | unchanged: the selected loop contract did not change when the bounded source loop landed | packages/domain/storyteller/src/loop.ts, STATUS.md, apps/api/README.md inspected at abcdef1 | source-observed | one-shot path still rejected | apps/api/README.md route updated |',
         ].join('\n'),
       }),
     );
@@ -151,7 +151,7 @@ export function runChangeGuardSelfTest() {
       repo: root,
       mode: 'close',
       changePath: change,
-      changedPaths: ['packages/storyteller/src/loop.ts', 'STATUS.md', 'apps/api/README.md'],
+      changedPaths: ['packages/domain/storyteller/src/loop.ts', 'STATUS.md', 'apps/api/README.md'],
     });
     assert.equal(result.status, 'ok', JSON.stringify(result.findings, null, 2));
     assert.equal(result.findings.some((item) => /product page/i.test(item.message)), false);
@@ -311,22 +311,22 @@ export function runChangeGuardSelfTest() {
   check('missing heading is reported and not invented', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'wiki-guard-heading-'));
     write(root, 'docs/technical/storyteller/prompts-and-tools.md', '# Prompts\n\n## Selected loop\n\nStay.\n');
-    write(root, 'packages/storyteller/src/loop.ts', 'export {};\n');
+    write(root, 'packages/domain/storyteller/src/loop.ts', 'export {};\n');
     write(
       root,
       'work/changes/open/heading/CHANGE.md',
       packet({
         authority: 'docs/technical/storyteller/prompts-and-tools.md.',
-        code: 'packages/storyteller/src/loop.ts',
+        code: 'packages/domain/storyteller/src/loop.ts',
         negative: 'a renamed heading must fail rather than match a neighbor.',
-        ledger: `${LEDGER_HEAD}\n| docs/technical/storyteller/prompts-and-tools.md#not-a-real-heading | technical | unchanged: the contract text was not edited | packages/storyteller/src/loop.ts @ abcdef1 | source-observed | unknown anchor fails | N/A |`,
+        ledger: `${LEDGER_HEAD}\n| docs/technical/storyteller/prompts-and-tools.md#not-a-real-heading | technical | unchanged: the contract text was not edited | packages/domain/storyteller/src/loop.ts @ abcdef1 | source-observed | unknown anchor fails | N/A |`,
       }),
     );
     const result = guardChange({
       repo: root,
       mode: 'close',
       changePath: 'work/changes/open/heading/CHANGE.md',
-      changedPaths: ['packages/storyteller/src/loop.ts'],
+      changedPaths: ['packages/domain/storyteller/src/loop.ts'],
     });
     assert.equal(result.status, 'failed');
     assert.ok(result.findings.some((item) => item.code === 'missing-heading'));
@@ -334,13 +334,13 @@ export function runChangeGuardSelfTest() {
 
   check('source-observed tier without a path or SHA fails', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'wiki-guard-sha-'));
-    write(root, 'packages/storyteller/src/loop.ts', 'export {};\n');
+    write(root, 'packages/domain/storyteller/src/loop.ts', 'export {};\n');
     write(
       root,
       'work/changes/open/sha/CHANGE.md',
       packet({
         authority: 'No product/technical behavior impacted.',
-        code: 'packages/storyteller/src/loop.ts',
+        code: 'packages/domain/storyteller/src/loop.ts',
         negative: 'a tier without an inspection is not evidence.',
         ledger: `${LEDGER_HEAD}\n| no product/technical behavior impacted | none | unchanged: tooling only and the selected contract stayed put | inspected somewhere | source-observed | no path is not an inspection | N/A |`,
       }),
@@ -349,7 +349,7 @@ export function runChangeGuardSelfTest() {
       repo: root,
       mode: 'close',
       changePath: 'work/changes/open/sha/CHANGE.md',
-      changedPaths: ['packages/storyteller/src/loop.ts'],
+      changedPaths: ['packages/domain/storyteller/src/loop.ts'],
     });
     assert.equal(result.status, 'failed');
     assert.ok(result.findings.some((item) => item.code === 'status-without-inspection'));

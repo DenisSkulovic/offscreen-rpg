@@ -6,7 +6,7 @@ dist
 docs
 README.md
 AGENTS.md
-packages/db/migrations/meta
+packages/foundation/db/migrations/meta
 infra/workloads/chart/templates/**
 infra/platform/postgres/chart/templates/**
 infra/platform/temporal/chart/templates/**

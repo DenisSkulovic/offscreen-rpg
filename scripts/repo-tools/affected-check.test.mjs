@@ -400,7 +400,7 @@ test('collectGitScopeState uses argument arrays via injected invoker', () => {
 
 test('classifyChangedPath covers workspace, docs, and unknown', () => {
   assert.equal(classifyChangedPath('docs/foo.md'), 'docs');
-  assert.equal(classifyChangedPath('packages/db/src/x.ts'), 'workspace');
+  assert.equal(classifyChangedPath('packages/foundation/db/src/x.ts'), 'workspace');
   assert.equal(classifyChangedPath('infra/k8s.yaml'), 'unknown');
   assert.equal(
     classifyChangedPath('scripts/repo-tools/affected-check.mjs'),

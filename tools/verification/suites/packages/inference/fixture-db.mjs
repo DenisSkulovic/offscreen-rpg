@@ -27,10 +27,10 @@ const lazy = (rel) => {
   return () => (m ??= cjs(rel));
 };
 const managedClient = lazy(
-  '../../../../../packages/db/dist/src/connection/managed-client.js',
+  '../../../../../packages/foundation/db/dist/src/connection/managed-client.js',
 );
 const executeMod = lazy(
-  '../../../../../packages/db/dist/src/transaction/execute.js',
+  '../../../../../packages/foundation/db/dist/src/transaction/execute.js',
 );
 const legacyCutover = lazy(
   '../../../../../packages/commerce/usage-custody/dist/src/legacy-cutover.js',
@@ -275,7 +275,7 @@ export function copyHistoricalPrefix(migrationsDir, tmpRoot = tmpdir()) {
 // ---- owned-object registry for admin-only transitions ----
 const OWNED = new WeakSet();
 export const isOwnedFixture = (o) => typeof o === 'object' && o !== null && OWNED.has(o);
-const storytellerSchema = lazy('../../../../../packages/story-persistence/dist/src/storyteller.js');
+const storytellerSchema = lazy('../../../../../packages/domain/story-persistence/dist/src/storyteller.js');
 /** Module-private: exact admitted owned object -> frozen seed witness bound to DB/OID/run/source SHA. */
 const WITNESS = new WeakMap();
 const SEED_KEYS = ['userId', 'generationId', 'accountId', 'runId', 'attemptId', 'externalId'];
@@ -763,7 +763,7 @@ export function createFaultDatabase({ pool, afterCommit, registry = null }) {
 
 // ---- observed contention (IF-E1-17 T03): recording client proxy + gate ----
 // The custody lock is issued by acquireTransactionAdvisoryLock as drizzle `sql\`SELECT pg_advisory_xact_lock(${key}::bigint)\``,
-// i.e. text `SELECT pg_advisory_xact_lock($1::bigint)` with the key as a bound parameter (packages/db concurrency.ts). The
+// i.e. text `SELECT pg_advisory_xact_lock($1::bigint)` with the key as a bound parameter (packages/foundation/db concurrency.ts). The
 // recognition rule therefore accepts both an inline literal and a bound first parameter, on a string or a {text, values} config.
 export function lockStatement(args) {
   const first = args[0];
@@ -867,7 +867,7 @@ export async function runObservedContention({ order, winner, loser, winnerNth, s
   return { order, gateSeq: pausedEvent.seq, winnerPid, loserPid, waiterObserved: true, grantEvents, winner: settledOutcome(w), loser: settledOutcome(l) };
 }
 
-// ---- DatabaseConfig (packages/db/src/config.ts shape: connectionString-based) ----
+// ---- DatabaseConfig (packages/foundation/db/src/config.ts shape: connectionString-based) ----
 export function toDatabaseConfig(conn, extra = {}) {
   const cs = `postgresql://${encodeURIComponent(conn.user)}:${encodeURIComponent(conn.password)}@${conn.host}:${conn.port}/${encodeURIComponent(conn.database)}`;
   return {
@@ -1844,7 +1844,7 @@ export function wrapDatabaseForRefusalProbe(database, { isRefusal, onRefusal }) 
   return wrapped;
 }
 
-const dbPgModule = () => createRequire(new URL('../../../../../packages/db/package.json', import.meta.url))('pg');
+const dbPgModule = () => createRequire(new URL('../../../../../packages/foundation/db/package.json', import.meta.url))('pg');
 
 // Observer session probes, run from a second pooled admin session while the actor's refusing transaction is still open.
 async function runProbes(ctx, category) {
@@ -1907,8 +1907,8 @@ async function runLegacyEntry(ctx, ensureActive, rec, spec) {
 
 // Pure helper: capturedPolicy/execution.policy exactly as obs00-b-dispatch-authority (call ~281-289), no DB.
 async function buildLegacyAuthorityInputs({ ownerId, accountId, runId }) {
-  const { storytellerCatalogue } = await importFixed('../../../../../packages/storyteller/dist/src/profiles/index.js');
-  const { prepareStorytellerTask } = await importFixed('../../../../../packages/storyteller/dist/src/tasks/index.js');
+  const { storytellerCatalogue } = await importFixed('../../../../../packages/domain/storyteller/dist/src/profiles/index.js');
+  const { prepareStorytellerTask } = await importFixed('../../../../../packages/domain/storyteller/dist/src/tasks/index.js');
   const { resolveIndependentAuthorityFromStore } = await importFixed('../../../../../packages/story-engine/dist/storyteller/current-authority.js');
   const digest = 'ef'.repeat(32); const route = 'fake:economy'; const priceVersion = 'obs00-dispatch.v1';
   const profile = (revision, id) => ({
@@ -1940,8 +1940,8 @@ function legacyEntrySpecs(ctx, fx) {
   const A = (row, id, invoke, extra = {}) => ({ row, id, category: 'A', invoke, ...extra });
   const B = (row, id, fn) => ({ row, id, category: 'B', invoke: rawTx(fn) });
   const providerTask = async (f) => {
-    const { createRequestAuditFixtureCases } = await importFixed('../../../../../packages/storyteller/dist/src/providers/request-audit-fixtures.js');
-    const { executionPolicySchema } = await importFixed('../../../../../packages/storyteller/dist/src/tasks/index.js');
+    const { createRequestAuditFixtureCases } = await importFixed('../../../../../packages/domain/storyteller/dist/src/providers/request-audit-fixtures.js');
+    const { executionPolicySchema } = await importFixed('../../../../../packages/domain/storyteller/dist/src/tasks/index.js');
     const base = createRequestAuditFixtureCases({ caseIds: ['opening-narrative'] })[0].task;
     const task = { ...base, execution: { ...base.execution, accountId: f.accountId, runId: f.runId } };
     executionPolicySchema.parse(task.execution);

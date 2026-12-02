@@ -63,11 +63,11 @@ function checkout() {
   const temporal = store('@temporalio/common', '1.24.0');
   const pkgs = {
     '@offscreen/db': {
-      dir: 'packages/db',
+      dir: 'packages/foundation/db',
       deps: { pg: '8.23.0', 'drizzle-orm': '0.45.2' },
     },
     '@offscreen/outbox': {
-      dir: 'packages/outbox',
+      dir: 'packages/platform/outbox',
       deps: { '@offscreen/db': 'workspace:*', 'drizzle-orm': '0.45.2' },
     },
     '@offscreen/story-execution': {
@@ -187,11 +187,11 @@ test('a matching receipt verifies and reports only safe facts', () => {
 test('stale, changed, missing or unbound compiled evidence is refused', () => {
   const edits = {
     'artifact-closure-changed (dist file edited)': (c) =>
-      write(path.join(c.root, 'packages/db/dist/index.js'), 'tampered\n'),
+      write(path.join(c.root, 'packages/foundation/db/dist/index.js'), 'tampered\n'),
     'artifact-closure-changed (dist file added)': (c) =>
-      write(path.join(c.root, 'packages/outbox/dist/extra.js'), 'x\n'),
+      write(path.join(c.root, 'packages/platform/outbox/dist/extra.js'), 'x\n'),
     'artifact-closure-changed (dist file removed)': (c) =>
-      fs.rmSync(path.join(c.root, 'packages/outbox/dist/sub/x.js')),
+      fs.rmSync(path.join(c.root, 'packages/platform/outbox/dist/sub/x.js')),
     'artifact-closure-changed (external version moved)': (c) =>
       write(
         path.join(c.store.pg, 'package.json'),
@@ -217,14 +217,14 @@ test('stale, changed, missing or unbound compiled evidence is refused', () => {
   {
     const c = checkout();
     issue(c);
-    fs.rmSync(path.join(c.root, 'packages/db/dist'), { recursive: true });
+    fs.rmSync(path.join(c.root, 'packages/foundation/db/dist'), { recursive: true });
     refused(c, 'artifact-dist-missing');
   }
   {
     const c = checkout();
     issue(c);
-    fs.rmSync(path.join(c.root, 'packages/db/dist/sub'), { recursive: true });
-    fs.rmSync(path.join(c.root, 'packages/db/dist/index.js'));
+    fs.rmSync(path.join(c.root, 'packages/foundation/db/dist/sub'), { recursive: true });
+    fs.rmSync(path.join(c.root, 'packages/foundation/db/dist/index.js'));
     refused(c, 'artifact-dist-missing'); // an empty dist is not evidence
   }
   {
@@ -509,7 +509,7 @@ test('H04 workspace packages must belong to the selected checkout before anythin
     'foreign dist untouched',
   );
   assert.equal(
-    fs.existsSync(path.join(c.root, 'packages/outbox/dist/index.js')),
+    fs.existsSync(path.join(c.root, 'packages/platform/outbox/dist/index.js')),
     true,
     'owned dist untouched',
   );
@@ -522,9 +522,9 @@ test('H04 build ownership: every deletable directory is a real package directory
     .map((d) => path.relative(c.root, d))
     .sort();
   assert.deepEqual(dirs, [
-    'packages/db',
+    'packages/foundation/db',
     'packages/domain/story-execution',
-    'packages/outbox',
+    'packages/platform/outbox',
   ]);
 });
 

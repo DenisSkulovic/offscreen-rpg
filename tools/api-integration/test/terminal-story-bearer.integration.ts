@@ -77,7 +77,7 @@ async function withStoryBearerApp(run: (context: AppContext) => Promise<void>) {
   await applyMigrations(
     config,
     fileURLToPath(
-      new URL('../../../../packages/db/migrations', import.meta.url),
+      new URL('../../../../packages/foundation/db/migrations', import.meta.url),
     ),
   );
   const database = createDatabase(config, () => {});

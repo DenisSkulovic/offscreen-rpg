@@ -30,8 +30,8 @@ Stop until these four identities are written down. If one is missing, or two row
 | --- | --- |
 | Story | `storyteller_attempt.story_id`, and `game_action_receipt.story_id` or `game_action_execution.story_id` when the work is a played action |
 | Operation | `storyteller_operation.generation_id` for a Storyteller operation. `game_action_execution.operation_id` or `game_action_receipt.operation_id` for a played action. `outbox.operation_id` for a delivery notice |
-| Generation | `generation.id` and `generation.state` in [generations.ts](../../packages/story-persistence/src/generations.ts) |
-| Attempt | `generation.attempt_id` and `storyteller_attempt.id` in [storyteller.ts](../../packages/story-persistence/src/storyteller/funding.ts) |
+| Generation | `generation.id` and `generation.state` in [generations.ts](../../packages/domain/story-persistence/src/generations.ts) |
+| Attempt | `generation.attempt_id` and `storyteller_attempt.id` in [storyteller.ts](../../packages/domain/story-persistence/src/storyteller/funding.ts) |
 
 Generation states are `pending`, `running`, `succeeded`, `failed`, and `uncertain`. A `pending` generation has no attempt id and no output. A `running` or `uncertain` generation has an attempt id and no output. A `succeeded` generation has an output. A `failed` generation has a failure code and no output. Read `generation.state`. The nulls do not distinguish `running` from `uncertain`.
 
@@ -47,8 +47,8 @@ Read the owner for the fact you are about to decide. A second copy of the fact o
 | --- | --- |
 | Accepted command, committed story content, and spending rows | PostgreSQL. [Responsibility at the database boundary](../technical/platform/execution-and-delivery.md#responsibility-at-the-database-boundary) and [Commands and durable delivery](../technical/platform/execution-and-delivery.md#commands-and-durable-delivery) |
 | Waiting, waking, and Activity retry | Temporal history. [Outages and recovery](../technical/platform/execution-and-delivery.md#outages-and-recovery) |
-| Notice handed from PostgreSQL to Temporal | The `outbox` row in [outbox.ts](../../packages/outbox/src/schema.ts). Delivery is not the game effect. [Worker exact-once note](../../apps/worker/README.md#exact-once-business-effects-vs-repeatable-delivery) |
-| Mechanical outcome of a played offer | `game_action_receipt` in [campaign.ts](../../packages/story-persistence/src/campaign.ts). One receipt for a story and offer |
+| Notice handed from PostgreSQL to Temporal | The `outbox` row in [outbox.ts](../../packages/platform/outbox/src/schema.ts). Delivery is not the game effect. [Worker exact-once note](../../apps/worker/README.md#exact-once-business-effects-vs-repeatable-delivery) |
+| Mechanical outcome of a played offer | `game_action_receipt` in [campaign.ts](../../packages/domain/story-persistence/src/campaign.ts). One receipt for a story and offer |
 | Provider usage for one attempt | `storyteller_attempt`, including `reconciliation`. [Attempt custody and an unknown call](../technical/storyteller/provider-boundary.md#attempt-custody-and-an-unknown-call) and [Window accounting and admission](../technical/platform/spending-and-entitlements.md#window-accounting-and-admission) |
 | Short-lock capture and publication | [Before, during, and after the lock](../technical/engine/concurrency-and-recovery.md#before-during-and-after-the-lock) |
 
@@ -108,7 +108,7 @@ Narration can still be `uncertain` while the receipt is present. The receipt rem
 
 Use this branch when the command or generation is stored and Temporal completion is not established.
 
-`outbox.delivered_at` null means the notice is not in the delivered shape. A `lease_id` without `delivered_at` is a claim. The delivered check in [outbox.ts](../../packages/outbox/src/schema.ts) allows a delivery timestamp only when the lease is clear. Delivery means Temporal accepted the notice or the command was already processed, as [Commands and durable delivery](../technical/platform/execution-and-delivery.md#commands-and-durable-delivery) defines it. Delivery does not mean the fictional consequence committed. An accepted HTTP receipt means the command was durably received. It does not mean the consequence finished.
+`outbox.delivered_at` null means the notice is not in the delivered shape. A `lease_id` without `delivered_at` is a claim. The delivered check in [outbox.ts](../../packages/platform/outbox/src/schema.ts) allows a delivery timestamp only when the lease is clear. Delivery means Temporal accepted the notice or the command was already processed, as [Commands and durable delivery](../technical/platform/execution-and-delivery.md#commands-and-durable-delivery) defines it. Delivery does not mean the fictional consequence committed. An accepted HTTP receipt means the command was durably received. It does not mean the consequence finished.
 
 Hold when the notice is undelivered, when the workflow id cannot be confirmed from history, or when the worker was down. Worker downtime can delay publication. [Implemented solo response deadline](../technical/platform/execution-and-delivery.md#implemented-solo-response-deadline) says that delay does not extend answer eligibility. This page does not delete the notice, does not acknowledge it, and does not start the workflow.
 

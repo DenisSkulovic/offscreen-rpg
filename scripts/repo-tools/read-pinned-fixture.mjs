@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import {
   canonicalJson,
   createDocumentStoreFromEnv,
-} from '../../packages/documents/dist/index.js';
+} from '../../packages/foundation/documents/dist/index.js';
 
 const TRUSTED = {
   fixtureId: 'seyda-neen-prisoner',

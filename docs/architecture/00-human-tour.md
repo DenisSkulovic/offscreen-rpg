@@ -64,7 +64,7 @@ This is a **composite** picture of the important journeys, not a claim that open
 | `packages/story-engine` | Core story, campaign, generation and Storyteller use cases | Implements authority and state transitions invoked by app composition |
 | `packages/storyteller` | Task shapes, profiles, scripted/provider generation helpers | A writer library, not the game ledger |
 | `packages/workflows` | Temporal workflows and contracts | Timing/orchestration, not final business authority |
-| `packages/db` | Schema and DB access tools | Official relational ledger |
+| `packages/foundation/db` | Schema and DB access tools | Official relational ledger |
 | `packages/documents` | Exact-version immutable documents/Library and checkpoint storage | Official content-addressed source, with DB references |
 | Domain interface packages (`story-interface`, `admin-interface`, `identity-interface`, `lab-interface`, …) | Shared wire validation and transport types (retired monolithic `@offscreen/contracts`) | Makes components agree about data |
 | `packages/admin` | Staff identity, permissions and support operations | Separate staff powers with explicit gates |

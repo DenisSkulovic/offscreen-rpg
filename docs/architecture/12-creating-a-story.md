@@ -76,7 +76,7 @@ There are three levels that should not be confused:
 2. **Frozen task input:** a validated input and exact Library/rule/source references used when generation starts. It must not silently change halfway through.
 3. **Execution authority:** whether a scripted fixture or a paid provider is permitted to act, with reserved limits and provider custody. A profile choice is **not** an authorization to spend.
 
-For deeper source after these routes, read [Story Engine](../../packages/story-engine/README.md), [documents](../../packages/documents/README.md) and [Storyteller generation/publication](../technical/storyteller/generation-and-publication.md). Avoid diving into every Writer helper before understanding which path called it.
+For deeper source after these routes, read [Story Engine](../../packages/story-engine/README.md), [documents](../../packages/foundation/documents/README.md) and [Storyteller generation/publication](../technical/storyteller/generation-and-publication.md). Avoid diving into every Writer helper before understanding which path called it.
 
 ## Failures worth understanding
 

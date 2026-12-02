@@ -40,7 +40,7 @@ export const scenarioMetadata = Object.freeze({
 });
 
 const MIGRATIONS_URL = new URL(
-  '../../../../packages/db/migrations/',
+  '../../../../packages/foundation/db/migrations/',
   import.meta.url,
 );
 const NIL = '00000000-0000-0000-0000-000000000000';

@@ -17,7 +17,7 @@ import {
   inferenceGenerationClaim,
 } from '../src/schema/index.js';
 
-const migrationsRoot = path.resolve(__dirname, '../../../../db/migrations');
+const migrationsRoot = path.resolve(__dirname, '../../../foundation/db/migrations');
 
 const TABLES = [
   inferencePaidLane,
@@ -106,7 +106,7 @@ test('historical migration SQL before 0025 is unchanged', () => {
     if (entry.idx >= 25) {
       break;
     }
-    const sqlPath = `packages/db/migrations/${entry.tag}.sql`;
+    const sqlPath = `packages/foundation/db/migrations/${entry.tag}.sql`;
     const sqlExpected = execSync(`git show HEAD:${sqlPath}`, {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],

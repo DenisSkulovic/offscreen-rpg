@@ -6,33 +6,33 @@ import {
   createStorytellerRequestAudit,
   formatStorytellerRequestAudit,
   selectStorytellerRequestSections,
-} from '../../packages/storyteller/dist/src/providers/request-audit.js';
+} from '../../packages/domain/storyteller/dist/src/providers/request-audit.js';
 import {
   createRequestAuditFixtureCases,
   requestAuditCaseIds,
-} from '../../packages/storyteller/dist/src/providers/request-audit-fixtures.js';
+} from '../../packages/domain/storyteller/dist/src/providers/request-audit-fixtures.js';
 import {
   formatStorytellerOperationTrace,
   serializeStorytellerOperationTrace,
-} from '../../packages/storyteller/dist/src/providers/operation-trace.js';
+} from '../../packages/domain/storyteller/dist/src/providers/operation-trace.js';
 import {
   createOperationTraceFixtureTraces,
   operationTraceScenarioIds,
-} from '../../packages/storyteller/dist/src/providers/operation-trace-fixtures.js';
+} from '../../packages/domain/storyteller/dist/src/providers/operation-trace-fixtures.js';
 import {
   formatStorytellerEvidenceLineage,
-} from '../../packages/storyteller/dist/src/providers/evidence-lineage.js';
+} from '../../packages/domain/storyteller/dist/src/providers/evidence-lineage.js';
 import {
   createEvidenceLineageFixtures,
   evidenceLineageScenarioIds,
-} from '../../packages/storyteller/dist/src/providers/evidence-lineage-fixtures.js';
+} from '../../packages/domain/storyteller/dist/src/providers/evidence-lineage-fixtures.js';
 import {
   formatModelRoutePacketReport,
-} from '../../packages/storyteller/dist/src/providers/model-route-capabilities.js';
+} from '../../packages/domain/storyteller/dist/src/providers/model-route-capabilities.js';
 import {
   createModelRouteCapabilityFixtures,
   modelRouteCapabilityScenarioIds,
-} from '../../packages/storyteller/dist/src/providers/model-route-capability-fixtures.js';
+} from '../../packages/domain/storyteller/dist/src/providers/model-route-capability-fixtures.js';
 
 const option = (name) =>
   process.argv

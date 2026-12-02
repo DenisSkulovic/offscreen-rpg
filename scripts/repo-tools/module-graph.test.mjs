@@ -109,7 +109,7 @@ test('a declared workspace import is a resolved source edge', () => {
     baselineSha: 'abc',
     typescript,
     packages: [
-      packageRecord('packages/story-interface', '@offscreen/story-interface', {
+      packageRecord('packages/domain/story-interface', '@offscreen/story-interface', {
         './stories': './dist/stories.js',
       }),
       packageRecord(
@@ -137,7 +137,7 @@ test('an undeclared production import and a missing export name the source file'
     baselineSha: 'abc',
     typescript,
     packages: [
-      packageRecord('packages/story-interface', '@offscreen/story-interface', {
+      packageRecord('packages/domain/story-interface', '@offscreen/story-interface', {
         './stories': './dist/stories.js',
       }),
       packageRecord('packages/application', '@offscreen/application', {
@@ -206,15 +206,15 @@ test('a JSON import resolves when the file exists beside the source scan', () =>
     baselineSha: 'abc',
     typescript,
     exists: (relative) =>
-      relative === 'packages/storyteller/src/profiles/definitions/quiet.json',
+      relative === 'packages/domain/storyteller/src/profiles/definitions/quiet.json',
     packages: [
-      packageRecord('packages/storyteller', '@offscreen/storyteller', {
+      packageRecord('packages/domain/storyteller', '@offscreen/storyteller', {
         '.': './dist/index.js',
       }),
     ],
     sources: [
       {
-        path: 'packages/storyteller/src/profiles/index.ts',
+        path: 'packages/domain/storyteller/src/profiles/index.ts',
         text: "import quiet from './definitions/quiet.json';\nexport const profile = quiet;\n",
       },
     ],
@@ -245,7 +245,7 @@ test('tests may use devDependencies and stay off the production graph', () => {
     baselineSha: 'abc',
     typescript,
     packages: [
-      packageRecord('packages/story-interface', '@offscreen/story-interface', {
+      packageRecord('packages/domain/story-interface', '@offscreen/story-interface', {
         '.': './dist/index.js',
       }),
       packageRecord(
@@ -285,7 +285,7 @@ test('a manifest dependency cycle fails and a missing baseline cannot pass', () 
     typescript,
     packages: [
       packageRecord(
-        'packages/cache',
+        'packages/foundation/cache',
         '@offscreen/cache',
         { '.': './dist/index.js' },
         { '@offscreen/application': 'workspace:*' },
@@ -500,7 +500,7 @@ test('application domains are the first source subdirectory', () => {
     'storyteller',
   );
   assert.equal(applicationDomain('packages/application/src/index.ts'), null);
-  assert.equal(applicationDomain('packages/cache/src/index.ts'), null);
+  assert.equal(applicationDomain('packages/foundation/cache/src/index.ts'), null);
 });
 
 test('story engine domains map the four production namespaces', () => {
@@ -701,7 +701,7 @@ test('forbidden engine-to-lab and pure-to-engine package runtime imports fail', 
     typescript,
     packages: [
       storyEnginePackage,
-      packageRecord('packages/lab-support', '@offscreen/lab-support', {
+      packageRecord('packages/platform/lab-support', '@offscreen/lab-support', {
         '.': './dist/index.js',
       }),
     ],
@@ -762,7 +762,7 @@ test('legacy application graph fields and schema stay stable', () => {
 });
 
 const gameAuthorityProtocolPackage = packageRecord(
-  'packages/game-authority-protocol',
+  'packages/domain/game-authority-protocol',
   '@offscreen/game-authority-protocol',
   { './game-authority': './dist/src/game-authority.js' },
 );
@@ -899,13 +899,13 @@ test('leaf interface type-only import of story-engine fails', () => {
     typescript,
     packages: [
       storyEnginePackage,
-      packageRecord('packages/story-interface', '@offscreen/story-interface', {
+      packageRecord('packages/domain/story-interface', '@offscreen/story-interface', {
         '.': './dist/index.js',
       }),
     ],
     sources: [
       {
-        path: 'packages/story-interface/src/stories.ts',
+        path: 'packages/domain/story-interface/src/stories.ts',
         text: "import type { StoryResolution } from '@offscreen/story-engine';\nexport type Probe = StoryResolution;\n",
       },
     ],
@@ -947,7 +947,7 @@ test('DB manifest rejects domain workspace dependencies outside dev config', () 
     typescript,
     packages: [
       packageRecord(
-        'packages/db',
+        'packages/foundation/db',
         DB_PACKAGE,
         { '.': './dist/index.js', './migrate': './dist/migrate.js' },
         {
@@ -973,7 +973,7 @@ test('retired @offscreen/db schema subpaths fail even when aliased in exports', 
     typescript,
     packages: [
       packageRecord(
-        'packages/db',
+        'packages/foundation/db',
         DB_PACKAGE,
         {
           '.': './dist/index.js',
@@ -1011,7 +1011,7 @@ test('identity persistence leaf rejects workspace runtime dependencies', () => {
     typescript,
     packages: [
       packageRecord(
-        'packages/identity-persistence',
+        'packages/platform/identity-persistence',
         '@offscreen/identity-persistence',
         { './auth': './dist/auth.js' },
         { '@offscreen/db': 'workspace:*', 'drizzle-orm': '0.45.2' },
@@ -1037,7 +1037,7 @@ test('SQL-free closure from web rejects transitive story-persistence type import
         '.': './dist/index.js',
       }),
       packageRecord(
-        'packages/story-persistence',
+        'packages/domain/story-persistence',
         '@offscreen/story-persistence',
         { './stories': './dist/stories.js' },
         {
@@ -1073,7 +1073,7 @@ test('SQL-free closure reports a path without revisiting nodes', () => {
       packageRecord('packages/game', '@offscreen/game', {
         '.': './dist/index.js',
       }),
-      packageRecord('packages/outbox', '@offscreen/outbox', {
+      packageRecord('packages/platform/outbox', '@offscreen/outbox', {
         './schema': './dist/schema.js',
       }),
     ],

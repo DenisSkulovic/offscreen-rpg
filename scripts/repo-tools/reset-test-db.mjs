@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { fail, runPnpm } from './process.mjs';
 
 const requireFromDatabasePackage = createRequire(
-  new URL('../../packages/db/package.json', import.meta.url),
+  new URL('../../packages/foundation/db/package.json', import.meta.url),
 );
 const { Client } = requireFromDatabasePackage('pg');
 

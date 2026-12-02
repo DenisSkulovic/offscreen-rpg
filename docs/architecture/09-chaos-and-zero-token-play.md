@@ -42,7 +42,7 @@ The bot plays the **actual supported public API**, not direct SQL calls. It crea
 
 ## We already have the right no-provider fixture
 
-The actual `packages/storyteller/src/fixtures/index.ts:scriptedStorytellerResult` is a repeatable schema-valid Storyteller response, using authored rehearsal content and `scriptedMechanicalConsequence`. `packages/story-engine/src/storyteller/execution.ts:createStorytellerExecution.generate` has an explicit scripted branch. `packages/story-engine/src/storyteller/config.ts:readStorytellerExecution` defaults to offline unless `STORYTELLER_LIVE_ENABLED=true` **and** a valid approved JSON policy exists. This is a better contract than lorem ipsum: it exercises validation, documented choices, mechanical consequences, canonical source, result hashes and publication while avoiding LLM calls.
+The actual `packages/domain/storyteller/src/fixtures/index.ts:scriptedStorytellerResult` is a repeatable schema-valid Storyteller response, using authored rehearsal content and `scriptedMechanicalConsequence`. `packages/story-engine/src/storyteller/execution.ts:createStorytellerExecution.generate` has an explicit scripted branch. `packages/story-engine/src/storyteller/config.ts:readStorytellerExecution` defaults to offline unless `STORYTELLER_LIVE_ENABLED=true` **and** a valid approved JSON policy exists. This is a better contract than lorem ipsum: it exercises validation, documented choices, mechanical consequences, canonical source, result hashes and publication while avoiding LLM calls.
 
 ```mermaid
 flowchart TD
