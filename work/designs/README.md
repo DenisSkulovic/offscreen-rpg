@@ -30,6 +30,7 @@ Existing classifications below are historical starting points, not fresh disposi
 
 | Item | Status |
 | --- | --- |
+| [HOR-D01 Human Readability Foundation](open/human-readability-foundation/README.md) | OPEN; owner-selected evolutionary investigation 2026-12-02; style, automation, pilot and migration decisions unratified. [Undertaking](../undertakings/open/human-ownership-renewal/UNDERTAKING.md). No implementation commission. |
 | [FPC-D08 Authenticated API and Web Integration](archive/authenticated-api-web-integration/README.md) | Owner-accepted bounded inactive source 2026-12-02 at `3786ec56b6f54bed48a22947154a4a9d0861aa51`; 12 + 3 corrective Changes and both D08-SA-H01 corrections joined; native A2/C2/A4/A5 NOT RUN, activation and D07/M1 proof outstanding. [Permanent proof owner](../../docs/technical/platform/verification-programmes.md#d08-authenticated-application-integration-e1), [receipt](archive/authenticated-api-web-integration/ACCEPTANCE.md). |
 | [FPC-D06 Durable Story Execution](open/durable-story-execution/README.md) | OPEN; architecture ratified `46ced04f1a68f4238a55e8223a0a68fdb48d0e38`; construction pass 03: 16/16 READY (01/02 roots, 03–16 dependency-gated) at `410edccc8b91853f9cc0c6ca9bf1a350bc57abae`. No commission. |
 | [FPC-D07 Playable Campaign Integration](open/playable-campaign-integration/README.md) | OPEN; scoped owner-ratified application edge, [independent Pass 02](open/playable-campaign-integration/committee/pass-02.md); implementation planning, real M1 held. No commission. |
