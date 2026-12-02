@@ -8,6 +8,15 @@ Preparation validates `WORLD.md`, `RULES.md`, and `START.md`, licenses, engine
 pins, activation classes, path limits, and the checks formerly enforced by
 legacy manifest schemas. It does not select a campaign head.
 
+## Source layout
+
+| Path | Responsibility |
+| --- | --- |
+| `src/world/` | World source preparation and schemas |
+| `src/rules/` | Rule source preparation and schemas |
+| `src/start/` | Start source preparation and activation classification |
+| `src/shared/` | Common document validation, deterministic IDs, and Markdown metadata/section utilities |
+
 ## Public API
 
 | Export | Purpose |

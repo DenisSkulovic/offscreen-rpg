@@ -5,14 +5,16 @@ import {
   documentAuthoritySchema,
   documentVisibilitySchema,
   logicalDocumentPathSchema,
-  preparedWorldPackageSchema,
-  worldPackageDocumentKindSchema,
-} from './source-schema.js';
+} from '../shared/document-schema.js';
 import {
   markdownSections,
   markdownTitle,
   stableNamespacedDocumentId,
-} from './markdown-metadata.js';
+} from '../shared/markdown-metadata.js';
+import {
+  preparedWorldPackageSchema,
+  worldPackageDocumentKindSchema,
+} from './schema.js';
 
 export const maximumWorldImportFiles = 256;
 export const maximumWorldImportFileBytes = 512 * 1024;

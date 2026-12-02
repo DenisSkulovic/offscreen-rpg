@@ -5,15 +5,17 @@ import {
   documentAuthoritySchema,
   documentVisibilitySchema,
   logicalDocumentPathSchema,
-  preparedStartPackageSchema,
-  rulePackageReferenceSchema,
-  startPackageDocumentKindSchema,
-  worldPackageReferenceSchema,
-} from './source-schema.js';
+} from '../shared/document-schema.js';
+import { rulePackageReferenceSchema } from '../rules/schema.js';
 import {
   markdownTitle,
   stableNamespacedDocumentId,
-} from './markdown-metadata.js';
+} from '../shared/markdown-metadata.js';
+import {
+  preparedStartPackageSchema,
+  startPackageDocumentKindSchema,
+} from './schema.js';
+import { worldPackageReferenceSchema } from '../world/schema.js';
 
 export const maximumStartImportFiles = 512;
 export const maximumStartImportFileBytes = 512 * 1024;

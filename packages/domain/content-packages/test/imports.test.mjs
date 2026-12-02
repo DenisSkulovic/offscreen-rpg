@@ -79,6 +79,7 @@ test('default rule source prepares focused Markdown pages without inference', as
       '..',
       '..',
       '..',
+      '..',
       'content',
       'rules',
       'srd-5.2.1-subset',

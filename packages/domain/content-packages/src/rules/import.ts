@@ -1,12 +1,13 @@
 import { z } from 'zod';
 import { lstat, readFile, realpath } from 'node:fs/promises';
 import { isAbsolute, relative, resolve } from 'node:path';
-import { logicalDocumentPathSchema, preparedRulePackageSchema } from './source-schema.js';
+import { logicalDocumentPathSchema } from '../shared/document-schema.js';
 import {
   markdownSections,
   markdownTitle,
   stableNamespacedDocumentId,
-} from './markdown-metadata.js';
+} from '../shared/markdown-metadata.js';
+import { preparedRulePackageSchema } from './schema.js';
 
 export const maximumRuleImportFiles = 256;
 export const maximumRuleImportFileBytes = 512 * 1024;

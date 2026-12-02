@@ -645,7 +645,7 @@ importers:
     devDependencies:
       '@offscreen/config':
         specifier: workspace:*
-        version: link:../config
+        version: link:../../foundation/config
       '@types/node':
         specifier: 22.20.3
         version: 22.20.3
