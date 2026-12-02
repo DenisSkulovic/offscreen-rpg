@@ -48,6 +48,7 @@ export function resolveEffectiveUsagePolicy(input: {
   requestedRoute?: string;
   requestedFundingMode: unknown;
 }): UsagePolicyResolution {
+  // Phase 1 — validate every authority contributor and the requested funding mode.
   const platform = usageEntitlementProfileSchema.parse(input.platform);
   const entitlement = usageEntitlementProfileSchema.parse(input.entitlement);
   const restrictions = (input.restrictions ?? []).map((restriction) =>
@@ -65,6 +66,7 @@ export function resolveEffectiveUsagePolicy(input: {
     })),
   ];
 
+  // Phase 2 — intersect capability: any disabled layer denies; routes and funding narrow by intersection.
   const disabled = sources.find(({ policy }) => policy.enabled === false);
   if (disabled) {
     return {
@@ -109,6 +111,7 @@ export function resolveEffectiveUsagePolicy(input: {
     };
   }
 
+  // Phase 3 — collect per-limit candidates, apply microusd/string minima, and reconcile reasoning against generated output.
   const recoveries = sources.flatMap(({ source, policy }) =>
     policy.recovery ? [{ source, recovery: policy.recovery }] : [],
   );
@@ -154,6 +157,7 @@ export function resolveEffectiveUsagePolicy(input: {
     policy.windows.map((window) => ({ ...window, source })),
   );
 
+  // Phase 4 — emit a durable effective-policy snapshot with limit provenance and window attribution.
   return {
     kind: 'allowed',
     policy: effectiveUsagePolicySchema.parse({

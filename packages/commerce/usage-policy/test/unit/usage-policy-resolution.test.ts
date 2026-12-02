@@ -4,8 +4,8 @@ import {
   effectiveUsagePolicySchema,
   usageLimitKeys,
   type UsageLimits,
-} from '../src/usage-policy.js';
-import { resolveEffectiveUsagePolicy } from '../src/usage-policy-resolution.js';
+} from '../../src/usage-policy.js';
+import { resolveEffectiveUsagePolicy } from '../../src/usage-policy-resolution.js';
 
 const ROUTE = 'fake:economy';
 

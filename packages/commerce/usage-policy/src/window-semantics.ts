@@ -1,8 +1,5 @@
 import type { UsageWindowDefinition } from './usage-policy.js';
 
-type FixedWindow = Extract<UsageWindowDefinition['window'], { kind: 'fixed' }>;
-type RollingWindow = Extract<UsageWindowDefinition['window'], { kind: 'rolling' }>;
-
 export type WindowPeriodV1 =
   | {
       kind: 'fixed';
@@ -52,8 +49,8 @@ export function periodAt(
     const cutoffMs = nowMs - durationMs;
     return { kind: 'rolling', cutoffMs, nowMs };
   }
-  const durationMs = (window as FixedWindow).durationSeconds * 1000;
-  const anchorMs = parseAnchorUtc((window as FixedWindow).anchorUtc);
+  const durationMs = window.durationSeconds * 1000;
+  const anchorMs = parseAnchorUtc(window.anchorUtc);
   if (!Number.isSafeInteger(durationMs)) {
     throw new WindowSemanticsError();
   }

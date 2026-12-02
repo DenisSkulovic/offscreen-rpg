@@ -571,6 +571,7 @@ export function resolveUsageAllocationPlan(input: {
   scopeSnapshots: unknown;
   envelope: unknown;
 }): UsageAllocationPlanResult {
+  // Phase 1 — validate classification, policy, grant, envelope, registry, and scope snapshots.
   const classification = parseOrDeny(
     usageClassificationV1Schema,
     input.classification,
@@ -631,6 +632,7 @@ export function resolveUsageAllocationPlan(input: {
     return deny('invalid-budget-authority');
   }
 
+  // Phase 2 — verify scope authority: required snapshots present, keys match, no duplicates.
   if (!Array.isArray(input.scopeSnapshots)) {
     return deny('invalid-budget-authority');
   }
@@ -655,6 +657,7 @@ export function resolveUsageAllocationPlan(input: {
     return orderedSnapshots;
   }
 
+  // Phase 3 — collect policy and snapshot budget definitions as normalized candidates.
   const allCandidates = collectCandidates(
     registry,
     classification,
@@ -665,6 +668,7 @@ export function resolveUsageAllocationPlan(input: {
     return allCandidates;
   }
 
+  // Phase 4 — match selectors and scope keys to the trusted classification.
   const applicable = allCandidates.filter((candidate) => {
     if (!selectorMatches(candidate.selector, classification)) {
       return false;
@@ -681,6 +685,7 @@ export function resolveUsageAllocationPlan(input: {
     return true;
   });
 
+  // Phase 5 — merge compatible entries per budget id by minimum limit and sorted sources.
   const merged = mergeCandidates(applicable);
   if ('kind' in merged) {
     return merged;
@@ -716,6 +721,7 @@ export function resolveUsageAllocationPlan(input: {
     });
   }
 
+  // Phase 6 — attach envelope reservations and emit a canonically sorted allocation plan.
   const plan: UsageAllocationPlanV1 = {
     schemaVersion: 1,
     classification,

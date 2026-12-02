@@ -62,28 +62,9 @@ export const usageLimitKeys = Object.keys(usageLimitShape) as Array<
   keyof UsageLimits
 >;
 
-const usageLimitOverrideShape = {
-  maxInputTokensPerRequest: usageLimitShape.maxInputTokensPerRequest.optional(),
-  maxSerializedBytesPerRequest:
-    usageLimitShape.maxSerializedBytesPerRequest.optional(),
-  maxGeneratedTokensPerRequest:
-    usageLimitShape.maxGeneratedTokensPerRequest.optional(),
-  maxReasoningTokensPerRequest:
-    usageLimitShape.maxReasoningTokensPerRequest.optional(),
-  maxInputTokensPerOperation:
-    usageLimitShape.maxInputTokensPerOperation.optional(),
-  maxGeneratedTokensPerOperation:
-    usageLimitShape.maxGeneratedTokensPerOperation.optional(),
-  maxModelRoundsPerOperation:
-    usageLimitShape.maxModelRoundsPerOperation.optional(),
-  maxReadsPerOperation: usageLimitShape.maxReadsPerOperation.optional(),
-  maxRetainedReadBytes: usageLimitShape.maxRetainedReadBytes.optional(),
-  maxMicrousdPerOperation: usageLimitShape.maxMicrousdPerOperation.optional(),
-  maxInFlightDispatches: usageLimitShape.maxInFlightDispatches.optional(),
-  maxBackgroundJobsPerWindow:
-    usageLimitShape.maxBackgroundJobsPerWindow.optional(),
-};
-export const usageLimitOverrideSchema = z.strictObject(usageLimitOverrideShape);
+export const usageLimitOverrideSchema = z
+  .strictObject(usageLimitShape)
+  .partial();
 export type UsageLimitOverride = z.infer<typeof usageLimitOverrideSchema>;
 
 const fixedWindowSchema = z.strictObject({
