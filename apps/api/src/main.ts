@@ -4,10 +4,6 @@ import { readConfig } from './config.js';
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
 import { createAuth } from './modules/auth/auth.js';
 import { readAuthConfig } from './modules/auth/config.js';
-import {
-  classifyRuntimeError,
-  writeRuntimeLog,
-} from '@offscreen/runtime-logging';
 import { createCacheAdapter } from '@offscreen/cache';
 import {
   createStorySnapshotCache,
@@ -17,8 +13,20 @@ import { refuseLegacyDocumentModes } from './legacy-document-modes.js';
 import { readD08Binding } from './application/config.js';
 import type { FixtureLane } from './application/http/request-lane.js';
 import { startApiWithCustody } from './bootstrap/startup-custody.js';
+import {
+  apiRuntimeLogger,
+  classifyRuntimeError,
+  normalizeCacheOperation,
+  normalizeCacheProjection,
+  normalizeRuntimeErrorKind,
+} from './runtime-logging.js';
 
-let startupStage = 'configuration';
+let startupStage:
+  | 'configuration'
+  | 'cache'
+  | 'database-connection'
+  | 'application-construction'
+  | 'listen' = 'configuration';
 
 async function main() {
   refuseLegacyDocumentModes(process.env);
@@ -29,26 +37,16 @@ async function main() {
   let d08Lane: FixtureLane | undefined;
   const databaseConfig = readDatabaseConfig(process.env);
   const database = createDatabase(databaseConfig, () =>
-    writeRuntimeLog({
-      level: 'error',
-      event: 'api.database.background_error',
-      message: 'API database connection failed outside a request.',
-      service: 'api',
-    }),
+    apiRuntimeLogger.emit('api.database.background_error', {}),
   );
   await startApiWithCustody({
     database,
     createCache: () => {
       startupStage = 'cache';
       return createCacheAdapter(process.env, (incident) =>
-        writeRuntimeLog({
-          level: 'warn',
-          event: 'api.cache.adapter_unavailable',
-          message:
-            'Optional Redis cache operation failed; database reads remain authoritative.',
-          service: 'api',
-          correlation: { operation: incident.operation },
-          errorKind: incident.errorKind,
+        apiRuntimeLogger.emit('api.cache.adapter_unavailable', {
+          operation: normalizeCacheOperation(incident.operation),
+          errorKind: normalizeRuntimeErrorKind(incident.errorKind),
         }),
       );
     },
@@ -79,17 +77,10 @@ async function main() {
           ),
           closeCache,
           onCacheIncident: (incident) =>
-            writeRuntimeLog({
-              level: 'warn',
-              event: 'api.cache.read_fallback',
-              message:
-                'Cached projection was unavailable; PostgreSQL fallback is in use.',
-              service: 'api',
-              correlation: {
-                operation: incident.operation,
-                projection: incident.projection,
-              },
-              errorKind: incident.errorKind,
+            apiRuntimeLogger.emit('api.cache.read_fallback', {
+              operation: normalizeCacheOperation(incident.operation),
+              projection: normalizeCacheProjection(incident.projection),
+              errorKind: normalizeRuntimeErrorKind(incident.errorKind),
             }),
         },
       );
@@ -103,37 +94,19 @@ async function main() {
       const lane = d08Lane;
       if (lane === undefined) return;
       await lane.drain();
-      try {
-        writeRuntimeLog({
-          level: 'info',
-          event: 'api.d08.database_close_begin',
-          message: 'D08 fixture lane drained; closing the database.',
-          service: 'api',
-          correlation: { path: 'fallback' },
-        });
-      } catch {
-        /* diagnostics must not block the actual close */
-      }
+      apiRuntimeLogger.emit('api.d08.database_close_begin', { path: 'fallback' });
     },
     reportCleanup: (resource, error) =>
-      writeRuntimeLog({
-        level: 'error',
-        event: 'api.runtime.cleanup_failed',
-        message: 'API startup cleanup failed for an acquired resource.',
-        correlation: { resource },
-        service: 'api',
+      apiRuntimeLogger.emit('api.runtime.cleanup_failed', {
+        resource,
         errorKind: classifyRuntimeError(error),
       }),
   });
 }
 
 void main().catch((error) => {
-  writeRuntimeLog({
-    level: 'error',
-    event: 'api.runtime.startup_failed',
-    message: 'API startup failed at the reported initialization stage.',
-    correlation: { stage: startupStage },
-    service: 'api',
+  apiRuntimeLogger.emit('api.runtime.startup_failed', {
+    stage: startupStage,
     errorKind: classifyRuntimeError(error),
   });
   process.exitCode = 1;

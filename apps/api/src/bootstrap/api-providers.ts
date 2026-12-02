@@ -1,9 +1,9 @@
 import { Inject, Injectable, Optional, type Provider } from '@nestjs/common';
 import type { Database } from '@offscreen/db';
 import {
+  apiRuntimeLogger,
   classifyRuntimeError,
-  writeRuntimeLog,
-} from '@offscreen/runtime-logging';
+} from '../runtime-logging.js';
 import type { Auth } from '../modules/auth/auth.js';
 import {
   AUTH,
@@ -97,17 +97,7 @@ export class DatabaseLifecycle {
   /** Same drain promise as the lane hook; a drain failure leaves the pool open. */
   private async closeAfterDrain(drain: () => Promise<void>): Promise<void> {
     await drain();
-    try {
-      writeRuntimeLog({
-        level: 'info',
-        event: 'api.d08.database_close_begin',
-        message: 'D08 fixture lane drained; closing the database.',
-        service: 'api',
-        correlation: { path: 'nest' },
-      });
-    } catch {
-      /* diagnostics must not block the actual close */
-    }
+    apiRuntimeLogger.emit('api.d08.database_close_begin', { path: 'nest' });
     await this.database.close();
   }
 }
@@ -137,17 +127,9 @@ export class StoryUpdateHubLifecycle {
     try {
       await this.hub.close();
     } catch (error) {
-      try {
-        writeRuntimeLog({
-          level: 'error',
-          event: 'api.database.listener_cleanup_failed',
-          message: 'Story update LISTEN cleanup failed during shutdown.',
-          service: 'api',
-          errorKind: classifyRuntimeError(error),
-        });
-      } catch {
-        /* diagnostics must not block remaining shutdown hooks */
-      }
+      apiRuntimeLogger.emit('api.database.listener_cleanup_failed', {
+        errorKind: classifyRuntimeError(error),
+      });
       if (!process.exitCode) {
         process.exitCode = 1;
       }

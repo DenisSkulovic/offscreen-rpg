@@ -29,9 +29,9 @@ import type {
 import type { ApiOptionalExtension } from './lab-host-contract.js';
 import { buildApiControllers } from './bootstrap/api-controllers.js';
 import {
+  apiRuntimeLogger,
   classifyRuntimeError,
-  writeRuntimeLog,
-} from '@offscreen/runtime-logging';
+} from './runtime-logging.js';
 import {
   buildApiProviders,
   resolveWebV1Authority,
@@ -129,18 +129,15 @@ function isCanonicalLifecyclePath(rawUrl: string): boolean {
   return /^\/api\/session(\/|$)/i.test(path.replace(/\\/g, '/'));
 }
 
-function d08Log(event: string, correlation?: Record<string, string>): void {
-  try {
-    writeRuntimeLog({
-      level: 'info',
-      event,
-      message: 'D08 fixture lane lifecycle.',
-      service: 'api',
-      ...(correlation ? { correlation } : {}),
-    });
-  } catch {
-    /* diagnostics never change custody */
+function d08Log(
+  event: 'api.d08.drain_started' | 'api.d08.drain_settled',
+  fields?: { occupied: 'yes' | 'no' },
+): void {
+  if (event === 'api.d08.drain_started') {
+    apiRuntimeLogger.emit(event, { occupied: fields?.occupied ?? 'no' });
+    return;
   }
+  apiRuntimeLogger.emit(event, {});
 }
 
 function swallowCleanup(): void {
@@ -167,18 +164,13 @@ function validateD08Options(
   return secret;
 }
 
-function reportCleanupFailure(event: string, error: unknown) {
-  try {
-    writeRuntimeLog({
-      level: 'error',
-      event,
-      message: 'API application cleanup failed after a startup failure.',
-      service: 'api',
-      errorKind: classifyRuntimeError(error),
-    });
-  } catch {
-    /* diagnostics must not replace the startup failure */
-  }
+function reportCleanupFailure(
+  event: 'api.runtime.cleanup_failed' | 'api.database.listener_cleanup_failed',
+  error: unknown,
+) {
+  apiRuntimeLogger.emit(event, {
+    errorKind: classifyRuntimeError(error),
+  });
 }
 
 export async function createApp(
@@ -195,7 +187,9 @@ export async function createApp(
       binding: d08Binding,
       lookup: (ctx) => resolveD08Player(auth, ctx, secret),
       onDrainStart: (occupied) =>
-        d08Log('api.d08.drain_started', { occupied: occupied ? 'yes' : 'no' }),
+        d08Log('api.d08.drain_started', {
+          occupied: occupied ? 'yes' : 'no',
+        }),
       onDrainSettled: () => d08Log('api.d08.drain_settled'),
     });
     options.onD08Lane?.(d08Lane);

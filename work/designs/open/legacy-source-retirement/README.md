@@ -123,6 +123,12 @@ Prepare source-grounded current topology and preliminary full-tree inventory; id
 
 **Integrated on main** under the bounded owner HOR direct-main exception. Package identity and exports (`.` and `./client`) unchanged. `src/` remains three files (`index.ts`, `client.ts`, `host.ts`). Tests: `test/unit/` (default `pnpm test`), `test/integration/client-native.test.mjs` (`test:integration:client-native` only), native probe suite under `verification/` (joint `infra/verification/smoke/temporal/qualify.mjs` only). Reconciled lockfile importers, Agent Core qualification imports, inference verification suites, and active navigation docs; archive and evidence paths retain historical `packages/platform/temporal-runtime` citations.
 
+### Runtime Logging foundation renewal (HOR, 2026-12-02)
+
+**Objective:** relocate `@offscreen/runtime-logging` to `packages/foundation/`; replace unrestricted `writeRuntimeLog` with typed `createRuntimeLogger`, finite safe `classifyRuntimeError`, and API-local event definitions; preserve stderr JSON custody and D08 diagnostics.
+
+**Integrated on main** under the bounded owner HOR direct-main exception. Package identity unchanged; `src/` modules `index.ts`, `logger.ts`, `event.ts`, `error.ts`; unit tests under `test/unit/`. API producers consolidated in `apps/api/src/runtime-logging.ts`. Removed legacy `packages/platform/runtime-logging`. No OTLP export, collector admission change, or worker/agent-worker producer migration in this slice. Deferred: governed application log lane and Loki verification.
+
 ### Documents legacy persistence retirement (HOR-D02, 2026-12-02)
 
 **Objective:** retire `@offscreen/documents` and all executable document-store wiring; keep authored source preparation in `@offscreen/content-packages`; preserve Document Versioning, Library, Object Storage, Cache, migrations, and `content/` assets unchanged.

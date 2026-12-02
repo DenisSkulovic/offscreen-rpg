@@ -41,12 +41,12 @@ Physical layout is `packages/<family>/<leaf>/` for every maintained workspace ma
 | | identity-persistence | [platform/identity-persistence](platform/identity-persistence/) |
 | | lab-support | [platform/lab-support](platform/lab-support/) |
 | | outbox | [platform/outbox](platform/outbox/) |
-| | runtime-logging | [platform/runtime-logging](platform/runtime-logging/) |
 | **foundation** | cache | [foundation/cache](foundation/cache/) |
 | | config | [foundation/config](foundation/config/) |
 | | db | [foundation/db](foundation/db/) |
 | | document-versioning | [foundation/document-versioning](foundation/document-versioning/) |
 | | object-storage | [foundation/object-storage](foundation/object-storage/) |
+| | runtime-logging | [foundation/runtime-logging](foundation/runtime-logging/) |
 | | temporal-runtime | [foundation/temporal-runtime](foundation/temporal-runtime/) |
 
 **README-only candidates (no workspace manifest):** [ai/ai-providers](ai/ai-providers/README.md), [ai/model-routing](ai/model-routing/README.md).

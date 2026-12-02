@@ -176,7 +176,7 @@ importers:
         version: link:../../packages/platform/identity-persistence
       '@offscreen/runtime-logging':
         specifier: workspace:*
-        version: link:../../packages/platform/runtime-logging
+        version: link:../../packages/foundation/runtime-logging
       '@offscreen/story-engine':
         specifier: workspace:*
         version: link:../../packages/story-engine
@@ -252,7 +252,7 @@ importers:
         version: link:../../packages/domain/game-authority-protocol
       '@offscreen/runtime-logging':
         specifier: workspace:*
-        version: link:../../packages/platform/runtime-logging
+        version: link:../../packages/foundation/runtime-logging
       '@offscreen/story-engine':
         specifier: workspace:*
         version: link:../../packages/story-engine
@@ -413,7 +413,7 @@ importers:
         version: link:../../packages/platform/outbox
       '@offscreen/runtime-logging':
         specifier: workspace:*
-        version: link:../../packages/platform/runtime-logging
+        version: link:../../packages/foundation/runtime-logging
       '@offscreen/story-engine':
         specifier: workspace:*
         version: link:../../packages/story-engine
@@ -1013,7 +1013,7 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
-  packages/platform/runtime-logging:
+  packages/foundation/runtime-logging:
     devDependencies:
       '@offscreen/config':
         specifier: workspace:*
