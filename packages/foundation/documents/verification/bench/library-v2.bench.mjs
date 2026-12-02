@@ -7,7 +7,7 @@ import {
   documentManifestSchema,
   getLibraryTrieValue,
   hashCanonicalJson,
-} from '../dist/index.js';
+} from '../../dist/index.js';
 
 const PLACEHOLDER_HASH = 'a'.repeat(64);
 const EMPTY_LIBRARY_ROOT_HASH =

@@ -5,7 +5,7 @@ import {
   applyLibraryBatch,
   createEmptyLibraryIndex,
   pageLibraryPaths,
-} from '../dist/index.js';
+} from '../../dist/index.js';
 
 function loreEntry(index) {
   const path = `lore/scene-${String(index).padStart(3, '0')}.md`;

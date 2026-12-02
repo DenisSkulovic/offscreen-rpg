@@ -9,7 +9,7 @@ import {
   hashCanonicalJson,
   libraryNodeV2Schema,
   loadLibraryIndex,
-} from '../dist/index.js';
+} from '../../dist/index.js';
 
 const PLACEHOLDER_HASH = 'a'.repeat(64);
 

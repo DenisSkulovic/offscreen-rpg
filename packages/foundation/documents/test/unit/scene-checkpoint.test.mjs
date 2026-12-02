@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -13,7 +13,7 @@ import {
   hashCanonicalJson,
   maximumSceneCheckpointBytes,
   sceneCheckpointSchema,
-} from '../dist/index.js';
+} from '../../dist/index.js';
 
 const STABLE_STORY_ID = '11111111-1111-4111-8111-111111111111';
 const STABLE_PASSAGE_ID = '22222222-2222-4222-8222-222222222222';
@@ -430,9 +430,12 @@ test('v1 checkpoint hash and parse are stable', () => {
   assert.equal(hash, STABLE_V1_CHECKPOINT_HASH);
 });
 
-test('v2 checkpoint with open work parses and round-trips locally', async () => {
+test('v2 checkpoint with open work parses and round-trips locally', async (t) => {
   const checkpoint = activeV2Checkpoint();
   const root = await mkdtemp(join(tmpdir(), 'offscreen-checkpoint-v2-'));
+  t.after(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
   const store = new LocalDocumentStore(root);
   const hash = await store.putSceneCheckpoint(checkpoint);
   assert.equal(await store.putSceneCheckpoint(checkpoint), hash);
@@ -598,8 +601,11 @@ test('v2 schema rejects duplicate ids, oversized payloads, and invalid pairings'
   assert.throws(() => sceneCheckpointSchema.parse(v2WithMechanics), ZodError);
 });
 
-test('local scene checkpoint round-trips, rejects a bad hash, and does not overwrite bytes', async () => {
+test('local scene checkpoint round-trips, rejects a bad hash, and does not overwrite bytes', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'offscreen-checkpoint-'));
+  t.after(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
   const store = new LocalDocumentStore(root);
   const checkpoint = quiescentCheckpoint();
   const hash = await store.putSceneCheckpoint(checkpoint);
@@ -633,7 +639,7 @@ test('local scene checkpoint round-trips, rejects a bad hash, and does not overw
   );
 });
 
-test('mock S3 scene checkpoint round-trips and an S3 failure does not write locally', async () => {
+test('mock S3 scene checkpoint round-trips and an S3 failure does not write locally', async (t) => {
   const memory = memoryS3();
   const store = new S3DocumentStore({
     bucket: 'offscreen-cas',
@@ -669,6 +675,9 @@ test('mock S3 scene checkpoint round-trips and an S3 failure does not write loca
   const localRoot = await mkdtemp(
     join(tmpdir(), 'offscreen-checkpoint-local-'),
   );
+  t.after(async () => {
+    await rm(localRoot, { recursive: true, force: true });
+  });
   const failing = new S3DocumentStore({
     bucket: 'offscreen-cas',
     region: 'us-east-1',

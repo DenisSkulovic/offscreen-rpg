@@ -6,7 +6,7 @@ import {
   emptyLibraryRootHash,
   getLibraryTrieValue,
   setLibraryTrieValue,
-} from '../dist/index.js';
+} from '../../dist/index.js';
 
 function makeKeys(count) {
   return Array.from({ length: count }, (_, index) => `corpus/entry-${index}.md`);

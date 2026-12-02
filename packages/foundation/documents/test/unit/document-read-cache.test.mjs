@@ -17,7 +17,7 @@ import {
   packEnvelope,
   sha256,
   canonicalJson,
-} from '../dist/index.js';
+} from '../../dist/index.js';
 
 function memoryS3() {
   const objects = new Map();
@@ -153,8 +153,11 @@ test('corrupt cached bytes reload origin once', async () => {
   assert.equal(originLoads, 2);
 });
 
-test('cache absent uses direct origin on every readValidated', async () => {
+test('cache absent uses direct origin on every readValidated', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'offscreen-doc-cache-off-'));
+  t.after(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
   try {
     const store = new LocalDocumentStore(root);
     const document = sampleDocument();
@@ -249,8 +252,11 @@ test('corrupt origin schema bytes are not cached', async () => {
   assert.equal(originLoads, 1);
 });
 
-test('write verification still reads storage when cache is warm', async () => {
+test('write verification still reads storage when cache is warm', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'offscreen-doc-cache-verify-'));
+  t.after(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
   const cache = createDocumentImmutableReadCache();
   const store = new LocalDocumentStore(root, { immutableReadCache: cache });
   const document = sampleDocument();

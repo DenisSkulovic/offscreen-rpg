@@ -107,7 +107,7 @@ These commands were checked against `package.json` files at the inspected revisi
 
 | Command | Where it is defined | What it does for this task |
 | --- | --- | --- |
-| `pnpm --filter @offscreen/documents test` | `packages/foundation/documents/package.json` script `test` (`pnpm run build && node --test test/*.test.mjs`); the workspace includes `packages/*` | Builds `@offscreen/documents` and runs that package's importer tests. It takes no author-directory argument. |
+| `pnpm --filter @offscreen/documents test` | `packages/foundation/documents/package.json` script `test` (`pnpm run build && node --test test/unit/*.test.mjs`); the workspace includes `packages/*` | Builds `@offscreen/documents` and runs that package's offline unit tests (not the retained benchmark or legacy S3 probe under `verification/`). It takes no author-directory argument. |
 | `pnpm fixture:import -- --store <directory>` | Root `package.json` script `fixture:import` (`node scripts/repo-tools/import-pinned-fixture.mjs`) | Imports the checked-in Seyda Neen world, rule, and start directories into that local document store. Checks the pinned world, rule, and start checksums. Writes `fixture-pin.json` in the store when the three root hashes match. A second run prints the same hashes. |
 | `infra/verification/release-acceptance/content-bootstrap/smoke.sh` | `infra/verification/release-acceptance/content-bootstrap/smoke.sh` | On an already created `offscreen-release` cluster, imports that same fixture into the existing SeaweedFS lab store and reads the three pinned hashes from a second Job. Downstream release and start boundaries are [Integration handoff (BOOT03, TURN02)](kubernetes-content-bootstrap.md#integration-handoff-boot03-turn02). |
 

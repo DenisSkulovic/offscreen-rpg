@@ -8,7 +8,7 @@ import {
   getLibraryTrieValue,
   hashCanonicalJson,
   setLibraryTrieValue,
-} from '../dist/index.js';
+} from '../../dist/index.js';
 
 const PLACEHOLDER_HASH = 'a'.repeat(64);
 

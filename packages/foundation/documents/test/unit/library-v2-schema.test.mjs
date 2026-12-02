@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { libraryNodeV2Schema, libraryRootV2Schema } from '../dist/index.js';
+import { libraryNodeV2Schema, libraryRootV2Schema } from '../../dist/index.js';
 
 const HASH = 'a'.repeat(64);
 

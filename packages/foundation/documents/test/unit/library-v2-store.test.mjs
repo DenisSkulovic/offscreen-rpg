@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -11,7 +11,7 @@ import {
   hashCanonicalJson,
   libraryNodeV2Schema,
   libraryRootV2Schema,
-} from '../dist/index.js';
+} from '../../dist/index.js';
 
 const HASH = 'a'.repeat(64);
 const OTHER_HASH = 'b'.repeat(64);
@@ -118,8 +118,11 @@ async function assertLibraryV2RoundTrip(store, objects, rootDir) {
   );
 }
 
-test('local library v2 round-trips and rejects missing or corrupt hashes', async () => {
+test('local library v2 round-trips and rejects missing or corrupt hashes', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'offscreen-library-v2-'));
+  t.after(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
   const store = new LocalDocumentStore(root);
   await assertLibraryV2RoundTrip(store, null, root);
 });

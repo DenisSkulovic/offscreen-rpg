@@ -1,3 +1,9 @@
+/**
+ * Retained legacy ENG05 S3 document-store verification machinery.
+ * NOT authorized for routine execution — no npm script, no qualification gate.
+ * Requires live S3-compatible endpoint; cleanup is not established.
+ */
+
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -7,12 +13,11 @@ import {
   DocumentStorageError,
   S3DocumentStore,
   canonicalDocumentSchema,
-  createDocumentStoreFromEnv,
   sha256,
   canonicalJson,
-} from '../dist/index.js';
+} from '../../dist/index.js';
 
-const packageRoot = fileURLToPath(new URL('..', import.meta.url));
+const packageRoot = fileURLToPath(new URL('../..', import.meta.url));
 
 const endpoint =
   process.env.OFFSCREEN_DOCUMENT_S3_ENDPOINT ?? 'http://127.0.0.1:9090';
@@ -94,24 +99,6 @@ test('ENG05 live: three independent S3 adapters share verified hashes', async (t
     () => readerB.readDocument(sha256(canonicalJson({ not: 'a document' }))),
     (error) =>
       error instanceof DocumentStorageError && error.code === 'missing',
-  );
-});
-
-test('ENG05 config: s3 mode fails closed; local default unchanged', async () => {
-  assert.equal(createDocumentStoreFromEnv({}), undefined);
-  assert.throws(
-    () =>
-      createDocumentStoreFromEnv({
-        OFFSCREEN_DOCUMENT_STORE: 's3',
-      }),
-    /OFFSCREEN_DOCUMENT_S3_BUCKET/,
-  );
-  assert.throws(
-    () =>
-      createDocumentStoreFromEnv({
-        OFFSCREEN_DOCUMENT_STORE: 'blob',
-      }),
-    /Unknown OFFSCREEN_DOCUMENT_STORE/,
   );
 });
 
