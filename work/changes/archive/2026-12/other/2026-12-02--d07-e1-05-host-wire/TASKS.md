@@ -1,6 +1,6 @@
 # D07-E1-05 | ordered tasks
 
-READY (Pass 05), commissioned. One coordinator, T00 before Change worktree, then T01/T02/T03 serial. Independent readiness against both pinned trees; explicit commission includes only T00 upstream sync plus named Change. Verify exact source postconditions on merged target before dispatch. No additional approval for routine joins.
+DONE (source `43c8b5ac1`). One coordinator, T00 before Change worktree, then T01/T02/T03 serial. Independent readiness against both pinned trees; explicit commission includes only T00 upstream sync plus named Change. Verify exact source postconditions on merged target before dispatch. No additional approval for routine joins.
 
 ## T00 | Converge accepted D08 upstream source (coordinator, not child)
 

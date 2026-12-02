@@ -10,6 +10,10 @@
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Socket } from 'node:net';
+import { decodeCompactNarrativeJson } from '@offscreen/story-interface/narrative-wire';
+import { parseNarrativeCommand } from '@offscreen/story-interface/narrative-dto';
+import type { CommandV1 } from '@offscreen/story-interface/narrative-campaign';
+import type { NarrativeRouteDescriptor } from '@offscreen/story-interface/narrative-routes';
 import type { Framing } from './route-policy.js';
 
 export type ReceiveResult =
@@ -46,6 +50,10 @@ const TOO_LARGE: FailedReceive = Object.freeze({
   kind: 'refused',
   code: 'web_body_too_large',
 });
+const UNAVAILABLE: FailedReceive = Object.freeze({
+  kind: 'refused',
+  code: 'web_unavailable',
+});
 const LOST: FailedReceive = Object.freeze({ kind: 'lost' });
 
 export type FixtureReceive = {
@@ -58,12 +66,66 @@ export function beginFixtureReceive(
   req: IncomingMessage,
   framing: Framing,
 ): FixtureReceive {
+  return beginBoundedReceive(req, framing, MAX_MESSAGE_BYTES, false);
+}
+
+/**
+ * Narrative receiver (D07-E1-05). Called only after the lane has acquired its
+ * permit with the captured classifier descriptor; `cap` is that descriptor's
+ * trusted request cap, never a caller-selected value. The bytes returned are
+ * the exact original framed bytes: no string chunk is ever re-encoded.
+ */
+export function beginNarrativeReceive(
+  req: IncomingMessage,
+  framing: Framing,
+  cap: NarrativeRouteDescriptor['requestCap'],
+): FixtureReceive {
+  if (cap !== 0 && cap !== 2048 && cap !== 196608)
+    return refusedReceive(req, MALFORMED);
+  return beginBoundedReceive(req, framing, cap, true);
+}
+
+/** An already-settled refused receiver; the unread stream is paused, never consumed. */
+function refusedReceive(
+  req: IncomingMessage,
+  failure: FailedReceive,
+): FixtureReceive {
+  req.pause();
+  return {
+    result: Promise.resolve(failure),
+    stop: () => undefined,
+    dispose: () => undefined,
+  };
+}
+
+function beginBoundedReceive(
+  req: IncomingMessage,
+  framing: Framing,
+  cap: number,
+  rawOnly: boolean,
+): FixtureReceive {
+  // Early determinations that need no stream events and no allocation.
+  if (framing.kind === 'length') {
+    if (!Number.isSafeInteger(framing.bytes) || framing.bytes < 0)
+      return refusedReceive(req, MALFORMED);
+    if (framing.bytes > cap)
+      return refusedReceive(req, cap === 0 ? MALFORMED : TOO_LARGE);
+  } else if (cap === 0) {
+    return refusedReceive(req, MALFORMED);
+  }
+  // One bounded allocation, never proportional to an untrusted declared length.
+  let buffer: Buffer;
+  try {
+    buffer = cap === 0 ? Buffer.alloc(0) : Buffer.alloc(cap);
+  } catch {
+    return refusedReceive(req, UNAVAILABLE);
+  }
+
   let settled = false;
   let resolveResult!: (result: ReceiveResult) => void;
   const result = new Promise<ReceiveResult>((resolve) => {
     resolveResult = resolve;
   });
-  let chunks: Buffer[] = [];
   let count = 0;
   let installed = false;
 
@@ -71,7 +133,7 @@ export function beginFixtureReceive(
     if (settled) return;
     settled = true;
     if (value.kind !== 'complete') {
-      chunks = [];
+      buffer = Buffer.alloc(0);
       // Never resume unbounded unread data after a failure.
       if (installed) req.removeListener('data', onData);
       req.pause();
@@ -79,20 +141,29 @@ export function beginFixtureReceive(
     resolveResult(value);
   };
 
-  // Overflow is judged on the framed byte count; nothing is concatenated after it.
+  // Overflow is judged on the framed byte count before any copy.
   const onData = (chunk: Buffer | string): void => {
     if (settled) return;
-    const piece = typeof chunk === 'string' ? Buffer.from(chunk) : chunk;
-    count += piece.length;
-    if (count > MAX_MESSAGE_BYTES) {
+    let piece: Buffer;
+    if (Buffer.isBuffer(chunk)) {
+      piece = chunk;
+    } else if (rawOnly) {
+      // A prior setEncoding would have transcoded the original bytes.
+      settle(MALFORMED);
+      return;
+    } else {
+      piece = Buffer.from(chunk);
+    }
+    if (piece.length > cap - count) {
       settle(TOO_LARGE);
       return;
     }
-    if (framing.kind === 'length' && count > framing.bytes) {
+    if (framing.kind === 'length' && piece.length > framing.bytes - count) {
       settle(MALFORMED);
       return;
     }
-    chunks.push(piece);
+    piece.copy(buffer, count);
+    count += piece.length;
   };
   const onEnd = (): void => {
     if (settled) return;
@@ -106,7 +177,7 @@ export function beginFixtureReceive(
     }
     settle({
       kind: 'complete',
-      bytes: count === 0 ? Buffer.alloc(0) : Buffer.concat(chunks, count),
+      bytes: count === 0 ? Buffer.alloc(0) : buffer.subarray(0, count),
     });
   };
   const onAborted = (): void => settle(LOST);
@@ -116,14 +187,7 @@ export function beginFixtureReceive(
     if (!settled && !req.complete) settle(LOST);
   };
 
-  // Early determinations that need no stream events.
   const expectedZero = framing.kind === 'length' && framing.bytes === 0;
-  if (framing.kind === 'length' && framing.bytes > MAX_MESSAGE_BYTES) {
-    req.pause();
-    resolveResult(TOO_LARGE);
-    settled = true;
-    return { result, stop: () => undefined, dispose: () => undefined };
-  }
 
   // Listener registration is synchronous and completes before any flow starts.
   req.on('error', onError);
@@ -161,6 +225,43 @@ export function beginFixtureReceive(
     req.on('error', swallow);
   };
   return { result, stop, dispose };
+}
+
+export type NarrativeRequestInput =
+  | { readonly kind: 'read' }
+  | { readonly kind: 'command'; readonly command: CommandV1 }
+  | {
+      readonly kind: 'refused';
+      readonly code: 'web_malformed' | 'web_body_too_large';
+    };
+
+/**
+ * Decodes the complete received bytes against the trusted captured descriptor
+ * with the actual 01 framing guard and 04 command binding. No separate parser,
+ * no authority; a GET never reaches the decoder with a nonempty payload.
+ */
+export function decodeNarrativeRequest(
+  descriptor: NarrativeRouteDescriptor,
+  bytes: Uint8Array,
+): NarrativeRequestInput {
+  if (descriptor.method === 'GET') {
+    return descriptor.requestCap === 0 && bytes.byteLength === 0
+      ? { kind: 'read' }
+      : { kind: 'refused', code: 'web_malformed' };
+  }
+  const cap = descriptor.requestCap;
+  if (descriptor.method !== 'PUT' || (cap !== 2048 && cap !== 196608))
+    return { kind: 'refused', code: 'web_malformed' };
+  const framed = decodeCompactNarrativeJson(bytes, cap);
+  if (!framed.ok)
+    return {
+      kind: 'refused',
+      code: framed.reason === 'size' ? 'web_body_too_large' : 'web_malformed',
+    };
+  const command = parseNarrativeCommand(descriptor.route, framed.value);
+  return command === null
+    ? { kind: 'refused', code: 'web_malformed' }
+    : { kind: 'command', command };
 }
 
 function swallow(): void {
