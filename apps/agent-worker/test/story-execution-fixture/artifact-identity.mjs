@@ -73,6 +73,11 @@ export const NATIVE_HARNESS_FILES = Object.freeze([
     'start-boundary',
   ].map((n) => `story-execution-fixture/${n}.mjs`),
 ]);
+/** Run-time generated bundle output directories under the app dist (rebuilt and verified by the launcher itself). */
+export const GENERATED_APP_DIST = Object.freeze([
+  'story-execution-fixture',
+  'story-execution-proof',
+]);
 export const closureRootsOf = (scope) =>
   scope === 'native' ? NATIVE_CLOSURE_ROOTS : SQL_CLOSURE_ROOTS;
 export const harnessFilesOf = (scope) =>
@@ -116,7 +121,12 @@ function readJson(fs, file, code) {
 }
 
 /** Sorted, symlink-refusing digest of one directory tree: path + content hash per file. */
-export function hashTree(fs, root, code = 'artifact-dist-missing') {
+export function hashTree(
+  fs,
+  root,
+  code = 'artifact-dist-missing',
+  skipTop = [],
+) {
   let top;
   try {
     top = fs.lstatSync(root);
@@ -127,6 +137,7 @@ export function hashTree(fs, root, code = 'artifact-dist-missing') {
   const lines = [];
   const walk = (dir) => {
     for (const name of fs.readdirSync(dir).sort()) {
+      if (dir === root && skipTop.includes(name)) continue;
       const full = path.join(dir, name);
       const st = fs.lstatSync(full);
       if (st.isSymbolicLink()) refuse('artifact-dist-symlink');
@@ -219,7 +230,14 @@ export function computeArtifactIdentity({
       path.join(appDir, 'package.json'),
       'artifact-package-json',
     );
-    const dist = hashTree(fs, path.join(appDir, 'dist'));
+    // The workflow bundles the launcher itself builds and verifies at run time (own receipt, in-memory build record)
+    // live under dist/; they are generated evidence, not the executed compiled closure, so they are excluded.
+    const dist = hashTree(
+      fs,
+      path.join(appDir, 'dist'),
+      'artifact-dist-missing',
+      GENERATED_APP_DIST,
+    );
     app = {
       name: appPkg.name,
       version: appPkg.version ?? null,

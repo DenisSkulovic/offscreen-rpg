@@ -707,3 +707,21 @@ test('the native build runs the native turbo filters (app included), clean and f
   );
   assert.equal(verifyNative(c).workspacePackages, NATIVE_CLOSURE_ROOTS.length);
 });
+
+test('N04: bundles the launcher builds at run time under the app dist do not change the native identity; other dist files still do', () => {
+  const c = nativeCheckout();
+  issueNative(c);
+  const dist = path.join(c.root, 'apps/agent-worker/dist');
+  write(
+    path.join(dist, 'story-execution-fixture', 'workflow-bundle.js'),
+    'built at run time\n',
+  );
+  write(path.join(dist, 'story-execution-proof', 'receipt.json'), '{}\n');
+  assert.doesNotThrow(() => verifyNative(c));
+  write(path.join(dist, 'workloads', 'narrative', 'extra.js'), 'x\n');
+  assert.throws(
+    () => verifyNative(c),
+    (e) =>
+      e.name === 'ArtifactRefusal' && e.code === 'artifact-closure-changed',
+  );
+});
