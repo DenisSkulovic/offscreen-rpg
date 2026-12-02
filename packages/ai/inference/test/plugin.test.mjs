@@ -4,7 +4,7 @@ import test from 'node:test';
 
 import { AiSdkPlugin, createActivities } from '@temporalio/vercel-ai-sdk';
 
-import { createGuardedProvider } from '../dist/guarded-model.js';
+import { createGuardedProvider } from '../dist/execution/guarded-model.js';
 import { createGuardedPlugin } from '../dist/index.js';
 import { createFixtureGuardedPlugin } from '../dist/plugin.js';
 import { inferenceRoute } from '../dist/index.js';

@@ -5,8 +5,8 @@ import test from 'node:test';
 import {
   E1_PINNED_SOURCE_DIGEST,
   prepareWire,
-} from '../dist/wire.js';
-import { E1_RECIPE_REGISTRY } from '../dist/recipe-contract.js';
+} from '../dist/requests/wire.js';
+import { E1_RECIPE_REGISTRY } from '../dist/requests/recipe-contract.js';
 
 const BYTE_LIMIT = 32_768;
 
@@ -41,7 +41,7 @@ const MULTIBYTE_USER_TEXT = 'café ☕';
 const LITERAL_MULTIBYTE_SHA256 =
   '20fa7088681091192ba133aad01e5a65b01803afbc5a801808b32b5be35540fc';
 
-/** @returns {import('../dist/wire.js').PrepareWireInput} */
+/** @returns {import('../dist/requests/wire.js').PrepareWireInput} */
 function wireInput(overrides) {
   return {
     sourceDigest: E1_PINNED_SOURCE_DIGEST,

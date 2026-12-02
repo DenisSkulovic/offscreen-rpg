@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createGuardedProvider } from '../dist/guarded-model.js';
+import { createGuardedProvider } from '../dist/execution/guarded-model.js';
 import {
   FIXTURE_ACTIVITY_TYPE,
   FIXTURE_TASK_QUEUE,
@@ -10,10 +10,10 @@ import {
   START_TO_CLOSE_TIMEOUT_MS,
   PRE_CAS_MIN_REMAINING_MS,
   POST_COMMIT_MIN_REMAINING_MS,
-} from '../dist/activity-binding.js';
-import { guardStoredResultFromReserveAttempt } from '../dist/guard-contract.js';
-import { E1_PINNED_SOURCE_DIGEST } from '../dist/wire.js';
-import { E1_RECIPE_REGISTRY } from '../dist/recipe-contract.js';
+} from '../dist/temporal/activity-binding.js';
+import { guardStoredResultFromReserveAttempt } from '../dist/execution/guard-contract.js';
+import { E1_PINNED_SOURCE_DIGEST } from '../dist/requests/wire.js';
+import { E1_RECIPE_REGISTRY } from '../dist/requests/recipe-contract.js';
 import { inferenceRoute } from '../dist/index.js';
 
 const CANARY_SECRET = 'canary-guard-leak-DEADBEEF-not-production';

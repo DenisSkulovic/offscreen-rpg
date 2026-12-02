@@ -1,6 +1,6 @@
 import { Context, type Info } from '@temporalio/activity';
 
-import type { GuardModelResult } from './guard-contract.js';
+import type { GuardModelResult } from '../execution/guard-contract.js';
 
 /** Fixture Workflow and queue from GUARD-CONSTRUCTION / CORE-CONSTRUCTION. */
 export const FIXTURE_WORKFLOW_TYPE = 'typedInferenceMission' as const;

@@ -6,8 +6,8 @@ import {
   type GuardObservation,
   type GuardedClock,
   type GuardedProviderConfig,
-} from './guarded-model.js';
-import type { RuntimeCustody } from './guard-contract.js';
+} from './execution/guarded-model.js';
+import type { RuntimeCustody } from './execution/guard-contract.js';
 
 const FIXTURE_CREDENTIAL = 'if-e1-provider-free-fixture' as const;
 

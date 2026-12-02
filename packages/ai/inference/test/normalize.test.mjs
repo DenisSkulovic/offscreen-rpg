@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { canonicalJson } from '../dist/canonical-json.js';
+import { canonicalJson } from '../dist/requests/canonical-json.js';
 import {
   normalizeCompletion,
   normalizeGenerationLookup,

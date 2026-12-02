@@ -4,6 +4,18 @@
 
 `@offscreen/inference` is selected for Node-only activation in this grouped leaf. The package manifest, TypeScript build and guarded inference source are present under `packages/ai/inference/`. Owns guarded inference orchestration, internal route and provider adapter, immutable wire and normalized metering. Excludes agent iteration, commercial policy and ledger authority. `ai/model-routing` and `ai/ai-providers` stay placeholders until a real second route justifies a split.
 
-**Source layout:** `src/routing/` holds the immutable E1 route descriptor (`route.ts`), recipe envelope and effective-bounds checks (`reservation.ts`), and observation preflight (`preflight.ts`). These modules are pure routing and bound semantics; they are re-exported from the package root index and are not separate public entry points. Provider wire and normalize code lives under `src/providers/`; guarded plugin and model surfaces sit alongside them at `src/` root.
+**Source layout**
+
+| Path | Responsibility |
+| --- | --- |
+| `src/index.ts` | Public package exports (routing, preflight, guarded plugin surface). |
+| `src/plugin.ts` | Temporal AiSdk plugin composition around the guarded provider. |
+| `src/operator-lookup.ts` | Stored-claim generation lookup adapter for operator recovery. |
+| `src/requests/` | Immutable E1 recipe registry, canonical JSON, and SDK wire projection (`canonical-json.ts`, `recipe-contract.ts`, `wire.ts`). |
+| `src/execution/` | Custody guard contract port and one-use guarded model/provider (`guard-contract.ts`, `guarded-model.ts`). |
+| `src/temporal/` | Activity context binding, time budgets and native skew checks (`activity-binding.ts`). |
+| `src/routing/` | Immutable E1 route descriptor, recipe envelopes, effective bounds, observation preflight. |
+| `src/providers/openrouter/` | Bounded transport, decimal cost helpers, and completion normalization. |
+| `test/` | Offline package tests against compiled `dist/` (including native workflow fixture sources). |
 
 [Contract](CONTRACT.md) · [Platform integration and proof](../../../docs/technical/platform/inference.md) · [Usage custody](../../commerce/usage/README.md). Core calls the native Workflow-safe model proxy, never imports this package. Worker composition supplies the Node adapter.

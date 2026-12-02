@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 
 import type { createUsageService } from '@offscreen/usage';
 
-import { canonicalJson } from './canonical-json.js';
-import type { ProviderObservation } from './providers/openrouter/normalize.js';
+import { canonicalJson } from '../requests/canonical-json.js';
+import type { ProviderObservation } from '../providers/openrouter/normalize.js';
 
 type UsageCustodyRuntime = ReturnType<typeof createUsageService>;
 

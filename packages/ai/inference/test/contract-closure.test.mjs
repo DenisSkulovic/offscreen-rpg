@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 // Private test-only relative paths into built owner output (not package exports).
-import * as inferenceRecipe from '../dist/recipe-contract.js';
+import * as inferenceRecipe from '../dist/requests/recipe-contract.js';
 import * as coreTyped from '../../agent-core/dist/missions/typed-contracts.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -59,9 +59,9 @@ test('registry mutation changes the digest (discriminating negative)', () => {
 
 test('sibling-relied exports exist with expected types', async () => {
   const plugin = await import('../dist/plugin.js');
-  const guarded = await import('../dist/guarded-model.js');
+  const guarded = await import('../dist/execution/guarded-model.js');
   const index = await import('../dist/index.js');
-  const wire = await import('../dist/wire.js');
+  const wire = await import('../dist/requests/wire.js');
   const route = await import('../dist/routing/route.js');
   assert.equal(typeof plugin.createFixtureGuardedPlugin, 'function');
   assert.equal(typeof plugin.createGuardedPlugin, 'function');

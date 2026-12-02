@@ -21,7 +21,7 @@ import {
   type NativeActivityBinding,
   type ReadActivityBindingOptions,
   type TrustedNativeBindingConfig,
-} from './activity-binding.js';
+} from '../temporal/activity-binding.js';
 import {
   computeObservationDigest,
   guardResolvedInvocationFacts,
@@ -30,11 +30,11 @@ import {
   type DeliveredStoredResult,
   type RuntimeCustody,
 } from './guard-contract.js';
-import type { KnownUsage, ProviderObservation, StoredResult, StoredResultContent } from './providers/openrouter/normalize.js';
-import { createTransport } from './providers/openrouter/transport.js';
-import { isToolCallId, validateReadArguments } from './recipe-contract.js';
-import { inferenceRoute, inferenceRouteHash } from './routing/route.js';
-import { E1_PINNED_SOURCE_DIGEST, prepareWire, type RecipeId, type WirePhase } from './wire.js';
+import type { KnownUsage, ProviderObservation, StoredResult, StoredResultContent } from '../providers/openrouter/normalize.js';
+import { createTransport } from '../providers/openrouter/transport.js';
+import { isToolCallId, validateReadArguments } from '../requests/recipe-contract.js';
+import { inferenceRoute, inferenceRouteHash } from '../routing/route.js';
+import { E1_PINNED_SOURCE_DIGEST, prepareWire, type RecipeId, type WirePhase } from '../requests/wire.js';
 
 const GUARDED_MODEL_ID = inferenceRoute.model;
 const GUARDED_PROVIDER_ID = 'offscreen-inference-e1';

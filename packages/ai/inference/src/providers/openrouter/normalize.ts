@@ -1,9 +1,9 @@
-import { canonicalJson } from '../../canonical-json.js';
+import { canonicalJson } from '../../requests/canonical-json.js';
 import {
   E1_RECIPE_REGISTRY,
   isToolCallId,
   validateReadArguments,
-} from '../../recipe-contract.js';
+} from '../../requests/recipe-contract.js';
 import {
   boundResponseText,
   numericLexemeAt,
