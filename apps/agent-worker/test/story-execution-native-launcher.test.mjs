@@ -411,6 +411,12 @@ for (const suite of nativeSuites) {
     );
     assert.deepEqual([...s.st.connection.interceptors], []);
     assert.equal(s.st.connection.namespace, NAME);
+    assert.equal(
+      s.st.connection.address,
+      '127.0.0.1:7233',
+      'the verified loopback forward, not the cluster API port',
+    );
+    assert.notEqual(s.w.manifest.temporal.target.port, 7233);
     assert.ok(
       s.st.asserted.length > 0 &&
         s.st.asserted.every((a) => a === s.st.issued[0]),

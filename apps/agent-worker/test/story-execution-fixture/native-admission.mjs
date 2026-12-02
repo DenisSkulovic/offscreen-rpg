@@ -118,7 +118,9 @@ export async function acquireNativeResources({
   if (issued.name !== name || issued.retentionSeconds !== RETENTION_SECONDS)
     refuse('namespace-admission-mismatch');
 
-  const address = `127.0.0.1:${m.temporal.target.port}`;
+  // The operator-owned loopback forward the admission verified (NOT target.port, which is the cluster API port).
+  const fwd = m.temporal.forward;
+  const address = `${fwd.localAddress}:${fwd.localPort}`;
   // Client-only connection: relay, direct and proof starts, ownership verification and scenario history. The host's
   // own client is never a submission route.
   const owner = nat.createClientConnection({
