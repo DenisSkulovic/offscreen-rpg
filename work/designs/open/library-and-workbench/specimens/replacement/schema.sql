@@ -1,6 +1,4 @@
--- Non-production specimen schema: not registered in the migration journal.
-CREATE SCHEMA IF NOT EXISTS specimen_lib_wb_replacement;
-
+-- Non-production specimen objects: schema creation is test-owned and transactional.
 CREATE TABLE specimen_lib_wb_replacement.workbench (
   id uuid PRIMARY KEY,
   owner_id text NOT NULL,
