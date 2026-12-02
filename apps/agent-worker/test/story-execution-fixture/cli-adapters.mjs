@@ -2,7 +2,8 @@
 // ONLY by a direct run of story-execution-qualification.mjs; its own imports are node builtins, and every package or
 // fixture module that needs an installed workspace (pg, @offscreen/db, composition, faults) is imported lazily inside
 // the function that uses it, so loading this file alone connects and mutates nothing.
-// SQL path only: there is deliberately no Temporal, kubectl or native adapter here.
+// The `native` member (below) is the ONLY place Temporal, kubectl and namespace adapters are loaded, lazily, and only
+// after the launcher's admission steps; the SQL suite never touches it.
 import { execFileSync } from 'node:child_process';
 import { Buffer } from 'node:buffer';
 import * as nodeFs from 'node:fs';
@@ -10,6 +11,7 @@ import * as path from 'node:path';
 import process from 'node:process';
 import { clearTimeout, setTimeout } from 'node:timers';
 import { createRequire } from 'node:module';
+import { URL, pathToFileURL } from 'node:url';
 
 // Not imported from the launcher: the launcher loads this module from its own top-level await, so a static import
 // back would deadlock the module graph.
@@ -34,7 +36,10 @@ const git = (checkout, ...args) =>
   });
 
 /** Clean exact checkout, frozen install and actual Node/pg pins. Read-only; throws CliRefusal on any mismatch. */
-export function verifyRealSource({ checkout, sourceSha }, fs = nodeFs) {
+export function verifyRealSource(
+  { checkout, sourceSha, scope = 'sql' },
+  fs = nodeFs,
+) {
   let top;
   let head;
   let dirty;
@@ -84,6 +89,7 @@ export function verifyRealSource({ checkout, sourceSha }, fs = nodeFs) {
       sourceSha,
       uid: process.getuid(),
       fs,
+      scope,
     });
   } catch (error) {
     throw new CliRefusal(
@@ -138,6 +144,23 @@ export async function createDefaultAdapters({ checkout, home }) {
       await harness();
     },
     verifySource: async (input) => verifyRealSource(input),
+    native: createNativeAdapters({ checkout }),
+    /** Synchronous artifact-identity recheck (authority boundary: before scenarios and every Worker generation). */
+    verifyArtifact: ({ checkout: dir, sourceSha, scope }) => {
+      try {
+        return verifyArtifactIdentity({
+          checkout: dir,
+          sourceSha,
+          uid: process.getuid(),
+          fs: nodeFs,
+          scope,
+        });
+      } catch (error) {
+        throw new CliRefusal(
+          typeof error?.code === 'string' ? error.code : 'artifact-identity',
+        );
+      }
+    },
     /** Migration-role session only; the runtime role is never connected here. */
     async makeClient(role, { connectionString }) {
       if (role !== 'migration') throw new CliRefusal('client-role');
@@ -178,5 +201,63 @@ export async function createDefaultAdapters({ checkout, home }) {
       (await harness()).composition.composeFixture(input),
     createScenarioContext: async (input) =>
       (await harness()).composition.createScenarioContext(input),
+  });
+}
+
+/**
+ * Real native adapter set (D6-N03). Nothing here runs until the launcher calls a member after strict admission:
+ * every workspace/infra import is lazy. Namespace creation, Temporal connections and the Worker host are created only
+ * through these members, with the launcher's admitted explicit-kubeconfig runner.
+ */
+export function createNativeAdapters({ checkout }) {
+  const dist = (name) =>
+    import(
+      new URL(`../../dist/workloads/narrative/${name}`, import.meta.url).href
+    );
+  const infra = (rel) =>
+    import(
+      pathToFileURL(path.join(checkout, 'infra', 'platform', ...rel.split('/')))
+        .href
+    );
+  return Object.freeze({
+    // The admission needs these synchronously: they are bound by `load()` before admitTarget is called.
+    async load() {
+      const [
+        commands,
+        namespaces,
+        runtime,
+        client,
+        proofBundle,
+        host,
+        bundle,
+        counter,
+      ] = await Promise.all([
+        infra('common/commands.mjs'),
+        infra('temporal/namespaces.mjs'),
+        import('@offscreen/temporal-runtime'),
+        import('@offscreen/temporal-runtime/client'),
+        import('./native-proof-bundle.mjs'),
+        dist('host.js'),
+        dist('build-bundle.js'),
+        import('./transport-counter.mjs'),
+      ]);
+      return Object.freeze({
+        baseRun: commands.runPlatformCommand,
+        assertPlatformTarget: commands.assertPlatformTarget,
+        createNamespace: namespaces.createQualificationNamespace,
+        assertNamespace: namespaces.assertQualificationNamespaceAdmission,
+        createClientConnection: client.createClientConnection,
+        openTemporalHost: runtime.openTemporalHost,
+        hostApi: Object.freeze({
+          startNormalGeneration: host.startNormalGeneration,
+        }),
+        buildBundle: async ({ repoRoot, sourceSha }) => {
+          const built = await bundle.buildNormalBundle({ repoRoot, sourceSha });
+          return bundle.verifyNormalBundle({ repoRoot, sourceSha, built });
+        },
+        createProofGenerationDeps: proofBundle.createProofGenerationDeps,
+        createTransportCounter: counter.createTransportCounter,
+      });
+    },
   });
 }

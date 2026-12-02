@@ -219,15 +219,16 @@ export function sqlActivityFor({ custody, controller, scenarioId, sqlRoute }) {
 }
 
 /** Native registration wrapper: actual SDK context; attempt hooks around the real Activity. */
-function wrapNativeActivities({
+export function wrapNativeActivities({
   inner,
   controller,
   translateFailure,
   Context,
+  inventory,
 }) {
   const out = {};
   for (const name of ACTIVITY_METHODS) {
-    out[name] = async (...args) => {
+    const body = async (...args) => {
       const i = Context.current().info;
       const info = {
         operationId: args[0]?.operationId,
@@ -246,6 +247,20 @@ function wrapNativeActivities({
       }
       controller.afterActivity(info);
       return result;
+    };
+    // SDK callbacks do not inherit a scenario's async context. When the controller is the scenario router, enter the
+    // cell that OWNS this exact Run (trusted inventory evidence); a stale, retired or unowned callback refuses.
+    out[name] = async (...args) => {
+      if (typeof controller.runInCell !== 'function') return body(...args);
+      const i = Context.current().info;
+      const entry = inventory.ownerOf(
+        i.workflowExecution?.workflowId,
+        i.workflowExecution?.runId,
+      );
+      const scenarioId = entry?.desc?.scenarioId;
+      if (typeof scenarioId !== 'string')
+        throw new Error('activity: Run not owned by a cell');
+      return controller.runInCell(scenarioId, () => body(...args));
     };
   }
   return Object.freeze(out);
@@ -367,6 +382,7 @@ export async function composeFixture({
       controller,
       translateFailure: act.translateFailure,
       Context,
+      inventory,
     });
   }
 
@@ -432,8 +448,17 @@ export async function composeFixture({
     ...(native && runDeps !== null
       ? createRunCustody({
           ...runDeps,
+          // ONE strict binding of the inventory-dependent adapters: the composition's own inventory and its own
+          // wrapped registration (proof generation included), never a second inventory/client/host.
+          ...(typeof runDeps.bind === 'function'
+            ? runDeps.bind({ inventory, registration })
+            : {}),
           journal,
           scenarioId,
+          scenarioOf: () =>
+            typeof controller.currentScenarioId === 'function'
+              ? controller.currentScenarioId()
+              : scenarioId,
           namespace: namespaceAdmission,
           registration,
           bundleSha: bundleReceipt.bundleSha256,
@@ -480,6 +505,7 @@ function decodeStartTuple(start) {
 export function createRunCustody({
   journal,
   scenarioId,
+  scenarioOf = () => scenarioId,
   namespace,
   registration,
   bundleSha,
@@ -608,7 +634,7 @@ export function createRunCustody({
     recheck(); // admission immediately before the start
     // Durable intent BEFORE the send; a journal failure throws here and nothing is sent.
     const entry = inventory.recordIntent(
-      { scenarioId, kind, ...descriptor },
+      { scenarioId: scenarioOf(), kind, ...descriptor },
       { startBytes },
     );
     let result;
@@ -730,7 +756,8 @@ export function createRunCustody({
     return awaitExactTerminal(workflowId, runId);
   }
 
-  async function shutdown() {
+  // `deadlineMs` is the REMAINING budget of the one absolute cleanup deadline shared with the outer CLI.
+  async function shutdown({ deadlineMs = CLEANUP_DEADLINE_MS } = {}) {
     gate.latched = true;
     const result = await trackedShutdown({
       inventory,
@@ -738,7 +765,7 @@ export function createRunCustody({
       now,
       timers,
       canTerminate,
-      deadlineMs: CLEANUP_DEADLINE_MS,
+      deadlineMs,
       ops: {
         latchNoNewWork: async () => {},
         awaitBorrowers: async () => {

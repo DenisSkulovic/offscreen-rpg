@@ -4,6 +4,7 @@
 // logical SDK call. Created-without-start is distinct; bodySent is local send evidence, not remote acceptance.
 // Keeps only safe counters (path text, stream ids); never headers, payloads or secrets. Nothing runs on import.
 import process from 'node:process';
+import { setTimeout as nodeSetTimeout } from 'node:timers';
 import { subscribe, unsubscribe } from 'node:diagnostics_channel';
 
 export const REQUIRED_NODE = 'v24.19.0';
@@ -154,6 +155,16 @@ export function createTransportCounter({
     startedStreams = startedStarts = closedStarts = 0;
     createdWithoutStart = bodySentStarts = unmatchedClose = totalSeen = 0;
   }
+  /** Real elapsed time, bounded: wait until every observed stream actually closed, then reset the window. */
+  async function settledReset({ timeoutMs = 10_000, pollMs = 50 } = {}) {
+    const end = Date.now() + timeoutMs;
+    while (open !== 0) {
+      if (failure !== null || Date.now() >= end)
+        throw new Error('transport counter: observed calls did not settle');
+      await new Promise((resolve) => nodeSetTimeout(resolve, pollMs));
+    }
+    reset();
+  }
   /**
    * Known control RPC (DescribeNamespace): run `fn` (which performs it), require exactly the matching
    * started+closed stream on the loopback peer, then reset the window. Proves the observer is live.
@@ -186,6 +197,7 @@ export function createTransportCounter({
     begin,
     end,
     reset,
+    settledReset,
     calibrate,
     expectStarts,
     snapshot,

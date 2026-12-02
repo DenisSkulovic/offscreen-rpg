@@ -9,10 +9,12 @@ import { SQL_SCENARIO_PLAN } from './story-execution-qualification.mjs';
 import * as realSuite from './story-execution-fixture/sql-suite.mjs';
 import { createScenarioRouter } from './story-execution-fixture/scenario-router.mjs';
 import { createFaultController } from './story-execution-fixture/faults.mjs';
+import { createInventory } from './story-execution-qualification.mjs';
 import {
   composeFixture,
   createScenarioContext,
   wrapDatabase,
+  wrapNativeActivities,
 } from './story-execution-fixture/composition.mjs';
 import { storyExecutionPolicies } from '@offscreen/story-execution/server';
 
@@ -433,4 +435,119 @@ test('single-controller behavior is preserved: with a plain fault controller adm
   await assert.rejects(() => composition.admit({}), /fake tx/);
   await assert.rejects(() => composition.inspect(randomUUID()), /fake tx/);
   assert.equal(raw.started, 2);
+});
+
+// ---- D6-N03: SDK Activity callbacks enter the originating scenario cell through the generation's registration ----
+
+function nativeActivityRig() {
+  const { router, cell } = rig();
+  const inventory = createInventory(journal);
+  const own = (scenarioId, workflowId, runId) => {
+    const e = inventory.recordIntent({ scenarioId, kind: 'relay', workflowId });
+    inventory.settle(e, 'accepted', runId);
+  };
+  let current = { workflowId: 'w1', runId: 'r1' };
+  const Context = {
+    current: () => ({
+      info: {
+        workflowExecution: current,
+        activityId: 'fixture.gate.v1',
+        activityType: 'gate',
+        attempt: 1,
+      },
+    }),
+  };
+  const gateOpen = { release: null };
+  const inner = {
+    gate: async () => {
+      if (gateOpen.release !== null) await gateOpen.release;
+      return router.facade.currentScenarioId();
+    },
+  };
+  const registration = wrapNativeActivities({
+    inner,
+    controller: router.facade,
+    translateFailure: (error) => error,
+    Context,
+    inventory,
+  });
+  return {
+    router,
+    cell,
+    own,
+    registration,
+    gateOpen,
+    at: (workflowId, runId) => {
+      current = { workflowId, runId };
+    },
+  };
+}
+
+test('native callback outside every cell enters the cell that OWNS its Run, never a global current scenario', async () => {
+  const r = nativeActivityRig();
+  const a = r.cell('native-a');
+  r.own('native-a', 'w1', 'r1');
+  const got = await r.registration.gate({ operationId: 'op-1' });
+  assert.equal(
+    got,
+    'native-a',
+    'cell derived from the inventory entry of this exact Run',
+  );
+  a.retire();
+  await assert.rejects(
+    () => r.registration.gate({ operationId: 'op-1' }),
+    /cell-entry:cell-closing/,
+    'a retired cell refuses new Activity work',
+  );
+  await a.close();
+  await assert.rejects(
+    () => r.registration.gate({ operationId: 'op-1' }),
+    /cell-entry:cell-closed/,
+  );
+});
+
+test('native callback for an unowned or unknown Run is refused before any controller edge', async () => {
+  const r = nativeActivityRig();
+  r.cell('native-a');
+  r.at('w-unknown', 'r-unknown');
+  await assert.rejects(
+    () => r.registration.gate({ operationId: 'op-1' }),
+    /Run not owned by a cell/,
+  );
+  r.own('native-gone', 'w2', 'r2');
+  r.at('w2', 'r2');
+  await assert.rejects(
+    () => r.registration.gate({ operationId: 'op-2' }),
+    /cell-entry:unknown-cell/,
+  );
+});
+
+test('the whole Activity promise is a borrower of its cell until it settles', async () => {
+  const r = nativeActivityRig();
+  const a = r.cell('native-a');
+  r.own('native-a', 'w1', 'r1');
+  let release;
+  r.gateOpen.release = new Promise((resolve) => {
+    release = resolve;
+  });
+  const pending = r.registration.gate({ operationId: 'op-1' });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(a.borrowers, 1);
+  release();
+  assert.equal(await pending, 'native-a');
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(a.borrowers, 0);
+});
+
+test('a second scenario cell never receives the first scenario Run callbacks', async () => {
+  const r = nativeActivityRig();
+  const a = r.cell('native-a');
+  r.own('native-a', 'w1', 'r1');
+  a.retire();
+  await a.close();
+  r.cell('native-b'); // a different cell is open now; the old Run must NOT migrate into it
+  await assert.rejects(
+    () => r.registration.gate({ operationId: 'op-1' }),
+    /cell-entry:cell-closed/,
+  );
 });

@@ -17,7 +17,8 @@ export const scenarioMetadata = Object.freeze({
   assertions: Object.freeze(['D6-A7']),
 });
 
-const RELAY_BOUND = 12;
+const RELAY_WINDOW_MS = 90_000;
+const RELAY_PAUSE_MS = 500;
 const POLL_BOUND = 60;
 const POLL_MS = 500;
 const DRIVE_MS = 250;
@@ -73,13 +74,19 @@ async function custodyState(ctx, op) {
   };
 }
 async function relayUntil(ctx, label, probe) {
-  for (let i = 0; i < RELAY_BOUND; i += 1) {
+  // Real elapsed time and bounded polling: an idle relay (notice not yet eligible, lease not yet released) is waited
+  // for, never counted as an attempt.
+  const end = Date.now() + RELAY_WINDOW_MS;
+  for (;;) {
     ctx.signal?.throwIfAborted?.();
-    await ctx.relayOnce();
+    const outcome = await ctx.relayOnce();
     const value = await probe();
     if (value) return value;
+    if (Date.now() >= end)
+      throw new Error(`scenario check failed: ${label} (relay window)`);
+    if (outcome === 'idle' || outcome === 'deferred')
+      await sleep(RELAY_PAUSE_MS);
   }
-  throw new Error(`scenario check failed: ${label} (relay bound)`);
 }
 async function until(ctx, label, probe) {
   for (let i = 0; i < POLL_BOUND; i += 1) {
