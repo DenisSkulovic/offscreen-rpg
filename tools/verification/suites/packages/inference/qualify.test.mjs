@@ -2583,6 +2583,81 @@ test('IF-E1-22 T02 guardFixturePort: refused BEFORE invocation at/after the dead
   assert.equal(src.match(/rawCreateUsageCustodyOperator\(/g).length, 1);
 });
 
+// ---------------------------------------------------------------- IF-E1-23 T01: frozen-port facade
+test('IF-E1-23 T01 guardFixturePort: a frozen own-method port is gated by a fresh facade (no Proxy invariant TypeError), results and promise identity untouched', async () => {
+  const clock = { t: 0 }; const calls = [];
+  const ctx = { checkpoint: () => { if (clock.t >= 100) throw Object.assign(new Error('group-timeout'), { code: 'group-timeout' }); } };
+  const receipt = { kind: 'ok', value: 'receipt' }; const permit = { kind: 'ok', value: 'permit' };
+  const inFlight = Promise.resolve(receipt);
+  const original = Object.freeze({
+    consumePermit(p) { calls.push('consume'); clock.t = 150; return permit; }, // crosses the deadline DURING the call
+    async inspectOperation() { calls.push('inspect'); clock.t = 150; return receipt; },
+    finishAttempt() { calls.push('finish'); return inFlight; }, // sync function returning a promise: identity must survive
+    marker: 7,
+  });
+  const g = fixtureDb.guardFixturePort(ctx, original); // a Proxy over this frozen object would throw a TypeError on first method access
+  assert.ok(Object.isFrozen(g)); assert.notEqual(g, original);
+  assert.deepEqual(Reflect.ownKeys(g), Reflect.ownKeys(original));
+  assert.equal(Object.getPrototypeOf(g), Object.getPrototypeOf(original));
+  assert.equal(g.marker, 7);
+  assert.equal(g.consumePermit('x'), permit, 'sync result identity preserved; never thrown away after the call returned');
+  assert.throws(() => g.consumePermit('y'), (e) => e.code === 'group-timeout', 'sync refusal stays synchronous');
+  await assert.rejects(g.inspectOperation(), (e) => e.code === 'group-timeout');
+  clock.t = 0;
+  assert.equal(g.finishAttempt(), inFlight, 'exact promise identity survives');
+  clock.t = 0; const pending = g.inspectOperation(); assert.ok(pending instanceof Promise);
+  assert.equal(await pending, receipt);
+  assert.deepEqual(calls, ['consume', 'finish', 'inspect'], 'refused calls never reached the original; no extra invocation');
+  assert.ok(Object.isFrozen(original) && Object.getOwnPropertyDescriptor(original, 'consumePermit').writable === false, 'original unchanged');
+  // a mutable port stays mutable; non-frozen stays non-frozen
+  assert.ok(!Object.isFrozen(fixtureDb.guardFixturePort(ctx, { a() {} })));
+});
+
+test('IF-E1-23 T01 guardFixturePort over the ACTUAL compiled frozen runtime and operator factory objects', async () => {
+  const { createUsageCustody } = cjs('../../../../../packages/commerce/usage-custody/dist/src/runtime-factory.js');
+  const { createUsageCustodyOperator } = cjs('../../../../../packages/commerce/usage-custody/dist/src/operator.js');
+  let txCount = 0;
+  const database = { transaction: async () => { txCount += 1; throw new Error('inert-sentinel: no SQL'); } };
+  const authorityFor = (role) => ({ role, target: {}, route: {}, fixtureActivation: null, verifyAdmission: async () => null, verifyTerminal: async () => null, verifyLegacyFact: () => ({ kind: 'unproved' }) });
+  const runtime = createUsageCustody(database, authorityFor('runtime'));
+  const operator = createUsageCustodyOperator(database, authorityFor('operator'), async () => { throw new Error('no lookup'); });
+  assert.ok(Object.isFrozen(runtime) && Object.isFrozen(operator));
+  const clock = { t: 0 };
+  const ctx = { checkpoint: () => { if (clock.t >= 100) throw Object.assign(new Error('group-timeout'), { code: 'group-timeout' }); } };
+  const runtimeKeys = Reflect.ownKeys(runtime); const operatorKeys = Reflect.ownKeys(operator);
+  const snapshot = (o) => Reflect.ownKeys(o).map((k) => [k, Object.getOwnPropertyDescriptor(o, k).value]);
+  const before = [snapshot(runtime), snapshot(operator)];
+  const gr = fixtureDb.guardFixturePort(ctx, runtime); const go = fixtureDb.guardFixturePort(ctx, operator);
+  assert.ok(Object.isFrozen(gr) && Object.isFrozen(go));
+  assert.deepEqual(Reflect.ownKeys(gr), runtimeKeys); assert.deepEqual(Reflect.ownKeys(go), operatorKeys);
+  for (const k of runtimeKeys) assert.equal(typeof gr[k], 'function', `runtime.${String(k)} accessible and callable`);
+  for (const k of operatorKeys) assert.equal(typeof go[k], 'function', `operator.${String(k)} accessible and callable`);
+  // live before D: the call reaches the inert transaction sentinel (the actual method ran)
+  const live = await go.inspectOperation('op-1');
+  assert.equal(txCount, 1, 'live inspectOperation entered the transaction sentinel');
+  assert.equal(live.kind, 'refused');
+  // at/after D: rejection BEFORE the transaction
+  clock.t = 100;
+  await assert.rejects(go.inspectOperation('op-1'), (e) => e.code === 'group-timeout');
+  await assert.rejects(gr.inspectOperation('op-1'), (e) => e.code === 'group-timeout');
+  assert.equal(txCount, 1, 'expired invocation never reaches the transaction');
+  // runtime consumePermit: refusal is a synchronous throw, never a promise (the actual method is not async)
+  assert.notEqual(runtime.consumePermit.constructor.name, 'AsyncFunction');
+  let thrown = null; let returned;
+  try { returned = gr.consumePermit({}); } catch (e) { thrown = e; }
+  assert.equal(thrown?.code, 'group-timeout'); assert.equal(returned, undefined, 'synchronous refusal');
+  // value custody: a sync accepted receipt and promise identity survive crossing D after admission
+  clock.t = 0;
+  const receipt = { kind: 'ok', value: 'receipt' }; const inFlight = Promise.resolve(receipt);
+  const fake = Object.freeze({ consumePermit() { clock.t = 200; return receipt; }, finishAttempt() { clock.t = 200; return inFlight; } });
+  const gf = fixtureDb.guardFixturePort(ctx, fake);
+  assert.equal(gf.consumePermit(), receipt);
+  clock.t = 0;
+  assert.equal(gf.finishAttempt(), inFlight, 'the exact promise survives the crossing, unwrapped');
+  assert.equal(await inFlight, receipt);
+  assert.deepEqual([snapshot(runtime), snapshot(operator)], before, 'original ports unchanged');
+});
+
 test('IF-E1-22 T02 liveDeps.acquireSql forwards signal/deadline/now/cleanupDeadline/owns to createFixtureDb', async () => {
   const captured = [];
   const seams = {
@@ -2645,7 +2720,7 @@ test('IF-E1-22 T02 createFixtureDb seam: no next grant after time crosses; relea
 // ---------------------------------------------------------------- IF-E1-22 T03: native phase/cleanup control (real createNativeFixture over functional fakes)
 async function nativeRig(over = {}) {
   const qual = await esm('../../../../../packages/platform/temporal-runtime/test/qualification.mjs');
-  const st = { nsOpts: [], assertOpts: [], targetOpts: [], starts: 0, describes: 0, terminates: 0, hostClosed: 0, status: over.status ?? 'RUNNING' };
+  const st = { nsOpts: [], assertOpts: [], targetOpts: [], starts: 0, describes: 0, terminates: 0, hostClosed: 0, hostStops: 0, status: over.status ?? 'RUNNING' };
   st.hostOpens = 0;
   const handle = {
     describe: async () => { st.describes += 1; return { status: { name: st.status } }; },
@@ -2658,8 +2733,8 @@ async function nativeRig(over = {}) {
       assertQualificationNamespaceAdmission: (a, o) => { st.assertOpts.push(o); return a; },
     },
     commands: { assertPlatformTarget: (p, o) => { st.targetOpts.push(o); return { ok: true }; } },
-    qualification: { createCustody: qual.createCustody, verifyEndpointNamespace: async () => {} },
-    runtime: { openTemporalHost: async () => (st.hostOpens += 1, { client, close: async () => { st.hostClosed += 1; }, stopWorker: async () => {}, startWorker: async () => { over.onStartWorker?.(st); return {}; } }) },
+    qualification: { createCustody: qual.createCustody, verifyEndpointNamespace: over.verifyEndpoint ? async (...a) => over.verifyEndpoint(st, ...a) : async () => {} },
+    runtime: { openTemporalHost: async () => (st.hostOpens += 1, { client, close: async () => { st.hostClosed += 1; }, stopWorker: async () => { st.hostStops += 1; return over.stopWorker ? over.stopWorker(st) : undefined; }, startWorker: async () => { over.onStartWorker?.(st); return {}; } }) },
     worker: { bundleWorkflowCode: async () => ({}) }, clientModule: over.clientModule ?? {},
   };
   const c = await composed({ nativeDeps, ...over.composed });
@@ -2902,4 +2977,148 @@ test('IF-E1-22 T04 signal and cancel are refused at/after the deadline through t
     assert.equal(counts.cancel, 0, `${which}: no cancel sent at/after D`);
     void armed; void origStart;
   }
+});
+
+// ---------------------------------------------------------------- IF-E1-23 T02: native cleanup authority (real composed acquisition + real createNativeFixture/native cases)
+const deferred = () => { let resolve; let reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };
+
+test('IF-E1-23 T02 endpoint rejection while cleanup is authorized drains the registered worker and host through the composed owner (no direct close)', async () => {
+  const rig = await nativeRig({ verifyEndpoint: async () => { throw Object.assign(new Error('endpoint-refused'), { code: 'endpoint-refused' }); } });
+  const clock = rig.c.tm.clock; clock.t = 1000;
+  await assert.rejects(() => rig.c.live.fixtures.acquireNative(nativeAdm(rig.c), ctlOf(clock, 100_000, 110_000).ctl), (e) => e.code === 'endpoint-refused' || e.code === 'setup-failed');
+  assert.equal(rig.st.hostStops, 1, 'registered worker disposed exactly once by the composed registry');
+  assert.equal(rig.st.hostClosed, 1, 'registered host/client closed exactly once (not a second direct close)');
+  assert.ok(!/host\.close\(\)\.catch/.test(srcText('./native-cases.mjs')), 'no direct host.close catch remains around endpoint verification');
+});
+
+test('IF-E1-23 T02 endpoint rejection continuing after G (direct acquisition): zero stop/close/rm, withheld outcomes', async () => {
+  const gate = deferred();
+  const rig = await nativeRig({ verifyEndpoint: () => gate.promise });
+  const clock = rig.c.tm.clock; clock.t = 1000;
+  const ja = recJournal();
+  const p = rig.c.live.fixtures.acquireNative(nativeAdm(rig.c), ctlOf(clock, 100_000, 110_000, { journal: ja.j }).ctl);
+  const settled = p.then(() => null, (e) => e);
+  await flush();
+  clock.t = 115_000; // fence: the setup phase no longer owns anything
+  const rows = rig.c.custodyRows.length; const events = ja.ev.length; const rms = rmCount(rig.c);
+  gate.reject(Object.assign(new Error('late'), { code: 'late-refusal' }));
+  const err = await settled;
+  assert.ok(err, 'setup failed');
+  assert.deepEqual([rig.st.hostStops, rig.st.hostClosed, rmCount(rig.c) - rms], [0, 0, 0], 'no new worker stop, host close or container rm at/after G');
+  assert.deepEqual(err.outcomes, { native: 'withheld', registry: 'withheld', sql: 'withheld' });
+  assert.equal(rig.c.custodyRows.length, rows); assert.equal(ja.ev.length, events, 'no journal append after the fence');
+});
+
+test('IF-E1-23 T02 endpoint rejection through the real runner after fence/finalization: sealed journal and unresolved owner custody are unchanged, nothing is shut down', async () => {
+  const gate = deferred();
+  const rig = await nativeRig({ verifyEndpoint: () => gate.promise });
+  const r = await rig.c.run('native');
+  assert.notEqual(r.verdict, 'PASS');
+  assert.ok(r.owned.some((o) => o.state === 'unresolved'), JSON.stringify(r.owned));
+  const sealed = readFileSync(r.journal.path); const rows = rig.c.custodyRows.length; const rms = rmCount(rig.c);
+  gate.reject(Object.assign(new Error('late'), { code: 'late-refusal' }));
+  await flush(); await flush();
+  assert.deepEqual([rig.st.hostStops, rig.st.hostClosed, rmCount(rig.c) - rms], [0, 0, 0]);
+  assert.ok(readFileSync(r.journal.path).equals(sealed), 'sealed journal bytes unchanged');
+  assert.equal(rig.c.custodyRows.length, rows);
+});
+
+/** Real createNativeFixture through composed acquisition + the REAL native-cancel case code with the ACTUAL native.stopWorker (not stubbed). */
+async function cancelRig({ known = true, over = {} } = {}) {
+  const counts = { signal: 0, cancel: 0, result: 0 };
+  const gates = { cancel: deferred() };
+  const mkHandle = (workflowId, runId) => ({
+    workflowId, runId,
+    describe: async () => ({ workflowId, runId, taskQueue: nativeCases.NATIVE_QUEUE, type: nativeCases.NATIVE_WORKFLOW_TYPE, status: { name: 'RUNNING' } }),
+    signal: async () => { counts.signal += 1; }, cancel: async () => { counts.cancel += 1; return gates.cancel.promise; }, result: async () => { counts.result += 1; return {}; },
+    fetchHistory: async () => ({ events: [] }),
+  });
+  let seq = 0; const handles = new Map();
+  const rig = await nativeRig({
+    clientModule: { WorkflowIdConflictPolicy: { FAIL: 1 }, WorkflowIdReusePolicy: { REJECT_DUPLICATE: 2 } },
+    start: async (type, o) => { seq += 1; const h = mkHandle(o.workflowId, `run-${seq}`); handles.set(o.workflowId, h); return { firstExecutionRunId: h.runId }; },
+    getHandle: (wf, run) => handles.get(wf) ?? mkHandle(wf, run), ...over,
+  });
+  const clock = rig.c.tm.clock; clock.t = 1000;
+  let lost = false;
+  const caseCtl = ctlOf(clock, 50_000, 60_000, { owns: () => clock.t < 60_000 && !lost });
+  const fx = await rig.c.live.fixtures.acquireNative(nativeAdm(rig.c), ctlOf(clock, 100_000, 110_000).ctl);
+  fx.attach(caseCtl.ctl);
+  const harness = {
+    ports: async () => ({ runtime: { resolveInvocation() {}, reserveAttempt() {}, authorizeDispatch() {}, consumePermit() {}, finishAttempt() {} } }),
+    newScenario: async () => ({ operationId: 'op', accountId: 'a', runId: 'r' }),
+    open: async () => ({ kind: 'ok' }),
+    operationNative: async () => { const h = [...handles.values()].at(-1); return { workflowId: h.workflowId, runNativeId: h.runId, namespaceId: fx.native.admission.id }; },
+    attemptCounts: async () => ({ attempts: 0, settled: 0 }), closeOperation: async () => ({ kind: 'ok' }),
+  };
+  const sql = { q: async (t) => (/count\(\*\)::int c FROM inference_attempt WHERE operation_id/.test(t) ? [{ c: 1 }] : /unresolved|state IN \('dispatched','uncertain'\) AND o\.state/.test(t) ? [{ c: 0 }] : [{ c: 0, s: '0', r: '0' }]) };
+  const fake = { count: () => 0, setMode() {}, releaseHold() {}, arrived: async () => undefined, fetch: async () => ({}) };
+  const ctx = { ...fx, sql, harness, fake }; // `native` is the ACTUAL fixture API: its own checkpoint, cleanup derivation and host.stopWorker
+  const cancelCase = (await nativeCases.createNativeCases({})).find((x) => x.id === 'native-cancel');
+  return { rig, clock, ctx, cancelCase, gates, counts, lose: () => { lost = true; }, st: rig.st, fx };
+}
+
+test('IF-E1-23 T02 actual native-cancel: continuation resuming at/after G (or after ownership loss) starts NO new worker stop or host close and cannot pass', async () => {
+  for (const mode of ['after-G', 'lost-ownership']) {
+    const t = await cancelRig();
+    const p = t.cancelCase.run(t.ctx).then(() => ({ ok: true }), (e) => ({ ok: false, e }));
+    await flush();
+    assert.equal(t.counts.cancel, 1, 'the cancel request was sent before the deadline');
+    if (mode === 'after-G') t.clock.t = 65_000; else { t.lose(); t.clock.t = 55_000; } // lost ownership while still < G
+    t.gates.cancel.resolve();
+    const out = await p;
+    assert.equal(out.ok, false, `${mode}: the case cannot succeed`);
+    assert.equal(out.e.code, 'group-timeout', mode);
+    assert.equal(t.st.hostStops, 0, `${mode}: no new worker stop`); assert.equal(t.st.hostClosed, 0, `${mode}: no host close`);
+    assert.equal(rmCount(t.rig.c), 0);
+  }
+});
+
+test('IF-E1-23 T02 actual native-cancel: expired ordinary phase inside grace still performs ONE bounded cleanup stop, then the case still fails (no ordinary effect after expiry)', async () => {
+  const t = await cancelRig();
+  const p = t.cancelCase.run(t.ctx).then(() => ({ ok: true }), (e) => ({ ok: false, e }));
+  await flush();
+  t.clock.t = 55_000; // [D,G): ordinary phase expired, cleanup authority intact
+  t.gates.cancel.resolve();
+  const out = await p;
+  assert.equal(t.st.hostStops, 1, 'bounded cleanup stop reached the host exactly once');
+  assert.equal(t.st.hostClosed, 0);
+  assert.equal(out.ok, false); assert.equal(out.e.code, 'group-timeout', 'the checkpoint after cleanup refuses every ordinary RPC/SQL effect');
+});
+
+test('IF-E1-23 T02 native-cancel finally: a cleanup stop FAILURE is not swallowed and the redundant second stop is gone', async () => {
+  const t = await cancelRig({ over: { stopWorker: () => { throw Object.assign(new Error('stop-failed'), { code: 'stop-failed' }); } } });
+  const p = t.cancelCase.run(t.ctx).then(() => ({ ok: true }), (e) => ({ ok: false, e }));
+  await flush();
+  t.gates.cancel.resolve(); // within D
+  const out = await p;
+  assert.equal(out.ok, false); assert.equal(out.e.code, 'stop-failed');
+  assert.equal(t.st.hostStops, 1, 'one attempt only');
+  const src = srcText('./native-cases.mjs');
+  assert.ok(!/stopWorker\(\)\.catch/.test(src), 'no swallowed stop remains in native-cases');
+});
+
+test('IF-E1-23 T02 stopWorker: ordinary stop is admitted before the host call (rejection, never invoked at/after D); cleanup stop never at/after G; started stop settles later; isolated fixture unchanged', async () => {
+  const gate = deferred();
+  const t = await cancelRig({ over: { stopWorker: (st) => (st.hostStops === 2 ? gate.promise : undefined) } });
+  const api = t.fx.native;
+  assert.equal(await api.stopWorker(), undefined); // live: ordinary stop reaches the host and returns its actual result
+  assert.equal(t.st.hostStops, 1);
+  const started = api.stopWorker({ cleanup: true }); // second host call returns the deferred promise (admitted while live)
+  assert.equal(t.st.hostStops, 2);
+  t.clock.t = 70_000; // at/after G: the already admitted stop is not interrupted and no new effects occur
+  gate.resolve('stopped-late');
+  assert.equal(await started, 'stopped-late', 'actual host result returned');
+  await assert.rejects(() => api.stopWorker(), (e) => e.code === 'group-timeout');
+  await assert.rejects(() => api.stopWorker({ cleanup: true }), (e) => e.code === 'group-timeout');
+  assert.equal(t.st.hostStops, 2, 'refusals never reached the host');
+  // an ordinary stop at/after D but inside grace is refused, the cleanup mode is not
+  t.clock.t = 55_000;
+  await assert.rejects(() => api.stopWorker(), (e) => e.code === 'group-timeout');
+  assert.equal(t.st.hostStops, 2);
+  // isolated no-control fixture (no phase): both modes call the host
+  const iso = await nativeRig();
+  const fx = await nativeCases.createNativeFixture({ address: '127.0.0.1:7233', attemptId: 'x1', recordCustody: () => undefined }, iso.nativeDeps);
+  await fx.stopWorker(); await fx.stopWorker({ cleanup: true });
+  assert.equal(iso.st.hostStops, 2);
 });

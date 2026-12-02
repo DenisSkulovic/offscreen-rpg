@@ -88,12 +88,9 @@ export async function createNativeFixture(admission, deps = {}) {
   let generation = 0;
   let closeP = null;
   let bundle = null;
-  try {
-    await qual.verifyEndpointNamespace(host.client, nsAdmission);
-  } catch (error) {
-    await host.close().catch(() => {});
-    throw error;
-  }
+  // IF-E1-23 T02: a refusal propagates to the composed acquisition owner, which already registered host and worker, derives the bounded
+  // cleanup control and withholds disposal after the fence. No direct close here (it would bypass the registry and the deadline gate).
+  await qual.verifyEndpointNamespace(host.client, nsAdmission);
   const getBundle = async () => (bundle ??= await bundleTypedFixture(worker.bundleWorkflowCode));
   /** Fresh bounded cleanup control: the runner-granted one, else derived from the phase (capped, inside absolute grace); null only for isolated fixtures. */
   const cleanupControl = (given) => {
@@ -121,7 +118,17 @@ export async function createNativeFixture(admission, deps = {}) {
         throw error;
       }
     },
-    stopWorker: () => host.stopWorker(),
+    /**
+     * IF-E1-23 T02: the new host stop is admitted immediately before invocation, with NO await between check and call. Ordinary stops use the
+     * phase checkpoint; `{cleanup:true}` (cancellation `finally`) derives a fresh bounded cleanup control from the attached phase (same owns/G,
+     * fresh signal, NATIVE_CLEANUP_MS cap) so an expired ordinary phase inside grace may still stop, never at/after G or after lost ownership.
+     * A refusal is a rejection. The host's actual result is returned and an already-started stop is never interrupted. Isolated fixtures
+     * without a bounded control stay supported (no check).
+     */
+    async stopWorker({ cleanup = false } = {}) {
+      if (cleanup) { const cc = cleanupControl(); if (cc !== null) checkDeadline(cc); } else checkpoint();
+      return host.stopWorker();
+    },
     registry, checkpoint,
     remainingMs: () => { checkpoint(); return control.deadlineMs === null ? Infinity : Math.max(1, Math.floor(control.deadlineMs - control.now())); },
     attach: (next = {}) => { control = mkControl(next); },
@@ -419,7 +426,7 @@ async function successCase(ctx, recipeId) {
   must(db.fundingSettled === charged && db.runSettled === charged, 'settled-amount');
   must(db.fundingReserved === remainder && db.runReserved === remainder, 'remainder-before-close');
   must(outcome.value && typeof outcome.value.answer === 'string', 'valid-result');
-  await ctx.native.stopWorker();
+  await ctx.native.stopWorker(); ctx.checkpoint?.(); // after an ordinary stop, before the next ordinary effect
   // Real terminal path: runtime closeOperation verifies the actual COMPLETED Run via verifyNativeTerminal (no synthetic registry).
   const closed = await ctx.harness.closeOperation(s, { reason: 'terminal' });
   must(closed?.kind === 'ok', 'close-refused');
@@ -438,7 +445,7 @@ async function unboundCase(ctx) {
   await withWorker(ctx, reads, async () => { ctx.checkpoint?.(); await run.handle.signal('if-e1-release'); await run.handle.result().catch(() => {}); });
   const d = await run.handle.describe();
   const h = await history(run);
-  await ctx.native.stopWorker();
+  await ctx.native.stopWorker(); ctx.checkpoint?.(); // after an ordinary stop, before the next ordinary effect
   must(ctx.fake.count() === before, 'unbound-fetch');
   must(reads.n === 0 && h.count('dispatchRead') === 0, 'unbound-read');
   let outcome = null;
@@ -461,7 +468,7 @@ async function replacementReplayCase(ctx) {
   const mid = await history(run);
   must(ctx.fake.count() - before === 1 && mid.count('invokeModel') === 1, 'pre-replacement-count');
   const midDb = await dbReceipts(ctx, s);
-  await ctx.native.stopWorker();
+  await ctx.native.stopWorker(); ctx.checkpoint?.(); // after an ordinary stop, before the next ordinary effect
   // Replacement: same namespace/queue/fake guard, same Run; no resend.
   await withWorker(ctx, reads, async () => {
     const d = await run.handle.describe();
@@ -477,7 +484,7 @@ async function replacementReplayCase(ctx) {
   must(h.count('invokeModel') === 2 && h.count('dispatchRead') === 1 && reads.n === 1, 'history-no-resend');
   must(db.attempts === 2 && db.settled === 2 && db.fundingSettled === 24000 && midDb.attempts === 1, 'db-no-second-grant');
   must(outcome.status === 'completed', 'replacement-outcome');
-  await ctx.native.stopWorker();
+  await ctx.native.stopWorker(); ctx.checkpoint?.(); // after an ordinary stop, before the next ordinary effect
   // Replay of completed exact history with inert guard: zero provider/DB effects.
   const { Worker } = ctx.workerModule ?? await import('@temporalio/worker');
   const fetchBefore = ctx.fake.count();
@@ -516,7 +523,12 @@ async function cancelCase(ctx, known) {
       ctx.fake.releaseHold();
       await run.handle.result().catch(() => {});
     });
-  } finally { ctx.fake.setMode('normal'); await ctx.native.stopWorker().catch(() => {}); }
+  } finally {
+    ctx.fake.setMode('normal');
+    // IF-E1-23 T02: bounded cleanup stop; a refusal/failure fails the case (never swallowed) and cannot flow into ordinary effects below.
+    await ctx.native.stopWorker({ cleanup: true });
+  }
+  ctx.checkpoint?.();
   const d = await run.handle.describe();
   must(TERMINAL_ALLOWLIST.includes(statusName(d)) && statusName(d) !== 'COMPLETED', 'cancel-terminal');
   const rows = await ctx.sql.q(`SELECT state FROM inference_attempt WHERE operation_id=$1`, [s.operationId]);
@@ -526,7 +538,8 @@ async function cancelCase(ctx, known) {
     must(rows.length === 1 && rows[0].state === 'settled' && db.fundingSettled === 12000, 'known-not-settled');
     // The Run is verified terminal and its attempt settled: close through the ACTUAL native terminal verification path so no
     // reservation or open operation remains before the unknown-cancellation Run starts.
-    await ctx.native.stopWorker().catch(() => {});
+    // (no second stop: the cancellation `finally` stop above must already have succeeded to reach this point)
+    ctx.checkpoint?.();
     const closed = await ctx.harness.closeOperation(s, { reason: 'terminal' });
     must(closed?.kind === 'ok', 'known-close-refused');
     const after = await dbReceipts(ctx, s);

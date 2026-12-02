@@ -996,17 +996,23 @@ export async function buildOrdinaryObservation({ phase, recipe, ...o }) {
  */
 export function guardFixturePort(ctx, port) {
   if (port === null || (typeof port !== 'object' && typeof port !== 'function')) return port;
-  return new Proxy(port, {
-    get(target, prop) {
-      const v = Reflect.get(target, prop, target);
-      if (typeof v !== 'function') return v;
-      const isAsync = v.constructor?.name === 'AsyncFunction';
-      return (...args) => {
+  // IF-E1-23 T01: a fresh facade, never a Proxy over the original. The production factories return a frozen object of own data-property
+  // methods; a Proxy `get` trap may not substitute a value for a non-configurable, non-writable own data property (invariant TypeError).
+  // Copy every own descriptor onto a new object with the original prototype and replace only function-valued data descriptors.
+  const facade = Object.create(Object.getPrototypeOf(port));
+  for (const key of Reflect.ownKeys(port)) {
+    const desc = Object.getOwnPropertyDescriptor(port, key);
+    if (typeof desc.value === 'function') {
+      const original = desc.value;
+      const isAsync = original.constructor?.name === 'AsyncFunction';
+      desc.value = (...args) => {
         try { ctx.checkpoint?.(); } catch (e) { if (isAsync) return Promise.reject(e); throw e; }
-        return v.apply(target, args);
+        return Reflect.apply(original, port, args);
       };
-    },
-  });
+    }
+    Object.defineProperty(facade, key, desc);
+  }
+  return Object.isFrozen(port) ? Object.freeze(facade) : facade;
 }
 
 /** deps: { fetchCounter:{post():Promise<void>,count():number}, sourceSha?, sleep? } */
