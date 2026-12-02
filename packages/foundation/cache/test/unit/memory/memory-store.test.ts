@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createMemoryStore, createWeightedLru } from '../../../src/memory/index.js';
+import { createMemoryStore } from '../../../src/memory/index.js';
 
 const OVERHEAD = 128;
 
@@ -20,33 +20,6 @@ function liveEntry(
     expiresAtMs,
   };
 }
-
-type TagBuffer = { data: number[]; tag: string };
-
-import assert from 'node:assert/strict';
-import test from 'node:test';
-
-import { createMemoryStore, createWeightedLru } from '../../../src/memory/index.js';
-
-const OVERHEAD = 128;
-
-function liveEntry(
-  payload: string,
-  observedAtMs: number,
-  expiresAtMs: number,
-): {
-  bytes: Uint8Array;
-  observedAtMs: number;
-  expiresAtMs: number;
-} {
-  return {
-    bytes: new TextEncoder().encode(payload),
-    observedAtMs,
-    expiresAtMs,
-  };
-}
-
-type TagBuffer = { data: number[]; tag: string };
 
 test('createMemoryStore: removes expired entries before evicting live ones on set', async () => {
   const clockMs = { now: 1_000 };
@@ -54,8 +27,8 @@ test('createMemoryStore: removes expired entries before evicting live ones on se
   const maxBytes = OVERHEAD + 4 + OVERHEAD + 4;
   const store = createMemoryStore({ maxBytes, maxEntries: 2, clock });
 
-  await store.set('stale', liveEntry('dead', 100, 500));
-  clockMs.now = 2_000;
+  await store.set('stale', liveEntry('dead', 100, 5_000));
+  clockMs.now = 6_000;
 
   const fresh1 = liveEntry('one', 1_500, 9_000);
   const write = await store.set('live', fresh1);

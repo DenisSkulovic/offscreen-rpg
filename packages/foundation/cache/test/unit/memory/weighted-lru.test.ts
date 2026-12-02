@@ -1,52 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createMemoryStore, createWeightedLru } from '../../../src/memory/index.js';
+import { createWeightedLru } from '../../../src/memory/index.js';
+import { createWeightedLruHandle } from '../../../src/memory/weighted-lru.js';
 
 const OVERHEAD = 128;
-
-function liveEntry(
-  payload: string,
-  observedAtMs: number,
-  expiresAtMs: number,
-): {
-  bytes: Uint8Array;
-  observedAtMs: number;
-  expiresAtMs: number;
-} {
-  return {
-    bytes: new TextEncoder().encode(payload),
-    observedAtMs,
-    expiresAtMs,
-  };
-}
-
-type TagBuffer = { data: number[]; tag: string };
-
-import assert from 'node:assert/strict';
-import test from 'node:test';
-
-import { createMemoryStore, createWeightedLru } from '../../../src/memory/index.js';
-
-const OVERHEAD = 128;
-
-function liveEntry(
-  payload: string,
-  observedAtMs: number,
-  expiresAtMs: number,
-): {
-  bytes: Uint8Array;
-  observedAtMs: number;
-  expiresAtMs: number;
-} {
-  return {
-    bytes: new TextEncoder().encode(payload),
-    observedAtMs,
-    expiresAtMs,
-  };
-}
-
-type TagBuffer = { data: number[]; tag: string };
 
 test('createWeightedLru: mutation isolation via copy on get and set', () => {
   const lru = createWeightedLru<TagBuffer>({
@@ -142,3 +100,73 @@ test('createWeightedLru: zero payload weight is admitted with overhead only', ()
   assert.equal(lru.set('third', new Uint8Array(0)), true);
   assert.equal(lru.get('also'), undefined);
 });
+
+test('createWeightedLruHandle: oversized replacement preserves entry and neighbors', () => {
+  const unitCost = OVERHEAD + 2;
+  const lru = createWeightedLruHandle<string>({
+    maxBytes: unitCost * 2,
+    maxEntries: 4,
+    weight: (v) => v.length,
+    copy: (v) => v,
+  });
+
+  assert.equal(lru.set('a', 'aa'), true);
+  assert.equal(lru.set('b', 'bb'), true);
+
+  const oversizedCost = unitCost * 2 + 1;
+  assert.equal(lru.set('a', 'x'.repeat(oversizedCost - OVERHEAD)), false);
+  assert.equal(lru.get('a'), 'aa');
+  assert.equal(lru.get('b'), 'bb');
+});
+
+test('createWeightedLruHandle: get promotes recency but peek does not', () => {
+  const unitCost = OVERHEAD + 2;
+  const lru = createWeightedLruHandle<string>({
+    maxBytes: unitCost * 2,
+    maxEntries: 4,
+    weight: (v) => v.length,
+    copy: (v) => v,
+  });
+
+  assert.equal(lru.set('a', 'aa'), true);
+  assert.equal(lru.set('b', 'bb'), true);
+  assert.equal(lru.get('a'), 'aa');
+  assert.equal(lru.peek('b'), 'bb');
+  assert.equal(lru.set('c', 'cc'), true);
+
+  assert.equal(lru.get('b'), undefined);
+  assert.equal(lru.get('a'), 'aa');
+  assert.equal(lru.get('c'), 'cc');
+});
+
+test('createWeightedLru: replacement updates byte accounting within capacity', () => {
+  const unitCost = OVERHEAD + 2;
+  const lru = createWeightedLru<string>({
+    maxBytes: unitCost * 3,
+    maxEntries: 10,
+    weight: (v) => v.length,
+    copy: (v) => v,
+  });
+
+  assert.equal(lru.set('a', 'aa'), true);
+  assert.equal(lru.set('b', 'bb'), true);
+  assert.equal(lru.set('c', 'cc'), true);
+  assert.equal(lru.set('a', 'aaaa'), true);
+  assert.equal(lru.get('b'), undefined);
+  assert.equal(lru.get('a'), 'aaaa');
+  assert.equal(lru.get('c'), 'cc');
+});
+
+test('createWeightedLru: zero effective capacity refuses insertion', () => {
+  const lru = createWeightedLru<string>({
+    maxBytes: 64,
+    maxEntries: 10,
+    weight: (v) => v.length,
+    copy: (v) => v,
+  });
+
+  assert.equal(lru.set('x', 'hi'), false);
+  assert.equal(lru.get('x'), undefined);
+});
+
+type TagBuffer = { data: number[]; tag: string };

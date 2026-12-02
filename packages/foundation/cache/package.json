@@ -35,6 +35,7 @@
     "test": "tsc && rm -rf build/cache-tests && tsc -p tsconfig.test.json && node --test build/cache-tests/test/unit/**/*.test.js"
   },
   "dependencies": {
+    "lru-cache": "11.5.3",
     "redis": "5.8.2",
     "zod": "4.6.5"
   },

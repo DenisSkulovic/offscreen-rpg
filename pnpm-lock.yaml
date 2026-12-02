@@ -593,6 +593,9 @@ importers:
 
   packages/foundation/cache:
     dependencies:
+      lru-cache:
+        specifier: 11.5.3
+        version: 11.5.3
       redis:
         specifier: 5.8.2
         version: 5.8.2

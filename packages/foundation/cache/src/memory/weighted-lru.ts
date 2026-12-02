@@ -1,3 +1,5 @@
+import { LRUCache } from 'lru-cache';
+
 /** Accounting estimate per entry, not measured V8 heap usage. */
 const ENTRY_OVERHEAD_BYTES = 128;
 
@@ -9,8 +11,16 @@ function entryByteCost(weight: number): number {
   return weight + ENTRY_OVERHEAD_BYTES;
 }
 
+function assertNonnegativeSafeInteger(value: number, label: string): void {
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new RangeError(`${label} must be a nonnegative safe integer`);
+  }
+}
+
 type GetIfOutcome<T> =
-  { kind: 'missing' } | { kind: 'rejected' } | { kind: 'hit'; value: T };
+  | { kind: 'missing' }
+  | { kind: 'rejected' }
+  | { kind: 'hit'; value: T };
 
 export type WeightedLruHandle<T> = {
   get(key: string): T | undefined;
@@ -28,9 +38,9 @@ type WeightedRecord<T> = {
 };
 
 /**
- * Weighted LRU: Map insertion order is recency; reads move accepted entries newest.
- * Rejected predicate reads remove the entry. Admission respects entry count and
- * total byte cost; oversized weights fail before evicting neighbors.
+ * Weighted LRU backed by {@link https://www.npmjs.com/package/lru-cache | lru-cache} for
+ * eviction; rejected predicate reads remove the entry. Oversized weights fail before evicting
+ * neighbors or replacing existing values.
  */
 export function createWeightedLruHandle<T>(options: {
   maxBytes: number;
@@ -39,75 +49,35 @@ export function createWeightedLruHandle<T>(options: {
   copy: (value: T) => T;
 }): WeightedLruHandle<T> {
   const { maxBytes, maxEntries, weight, copy } = options;
-  const entries = new Map<string, WeightedRecord<T>>();
-  let totalBytes = 0;
+  assertNonnegativeSafeInteger(maxBytes, 'maxBytes');
+  assertNonnegativeSafeInteger(maxEntries, 'maxEntries');
 
-  const touch = (key: string): void => {
-    const record = entries.get(key);
-    if (record === undefined) {
-      return;
-    }
-    entries.delete(key);
-    entries.set(key, record);
-  };
+  const effectiveMaxEntries = Math.min(
+    maxEntries,
+    Math.floor(maxBytes / ENTRY_OVERHEAD_BYTES),
+  );
+  const canAdmit = effectiveMaxEntries > 0;
 
-  const removeKey = (key: string): void => {
-    const record = entries.get(key);
-    if (record === undefined) {
-      return;
-    }
-    entries.delete(key);
-    totalBytes -= record.cost;
-  };
-
-  const evictLeastRecent = (): void => {
-    const oldest = entries.keys().next().value as string | undefined;
-    if (oldest === undefined) {
-      return;
-    }
-    removeKey(oldest);
-  };
-
-  const admit = (key: string, value: T, cost: number): boolean => {
-    const replacing = entries.has(key);
-    if (replacing) {
-      removeKey(key);
-    }
-    if (!replacing) {
-      while (entries.size >= maxEntries && entries.size > 0) {
-        evictLeastRecent();
-      }
-      if (entries.size >= maxEntries) {
-        return false;
-      }
-    }
-    while (totalBytes + cost > maxBytes && entries.size > 0) {
-      evictLeastRecent();
-    }
-    if (totalBytes + cost > maxBytes) {
-      return false;
-    }
-    const stored = copy(value);
-    entries.set(key, { value: stored, cost });
-    totalBytes += cost;
-    return true;
-  };
+  const cache = new LRUCache<string, WeightedRecord<T>>({
+    max: canAdmit ? effectiveMaxEntries : 1,
+    maxSize: maxBytes,
+    sizeCalculation: (record) => record.cost,
+  });
 
   const getIf = (
     key: string,
     predicate: (value: T) => boolean,
   ): GetIfOutcome<T> => {
-    const record = entries.get(key);
+    const record = cache.peek(key);
     if (record === undefined) {
       return { kind: 'missing' };
     }
     if (!predicate(record.value)) {
-      removeKey(key);
+      cache.delete(key);
       return { kind: 'rejected' };
     }
-    const stored = copy(record.value);
-    touch(key);
-    return { kind: 'hit', value: stored };
+    cache.get(key);
+    return { kind: 'hit', value: copy(record.value) };
   };
 
   return {
@@ -119,7 +89,7 @@ export function createWeightedLruHandle<T>(options: {
     getIf,
 
     peek(key: string): T | undefined {
-      const record = entries.get(key);
+      const record = cache.peek(key);
       if (record === undefined) {
         return undefined;
       }
@@ -127,6 +97,9 @@ export function createWeightedLruHandle<T>(options: {
     },
 
     set(key: string, value: T): boolean {
+      if (!canAdmit) {
+        return false;
+      }
       const w = weight(value);
       if (!isValidatedWeight(w)) {
         return false;
@@ -135,22 +108,23 @@ export function createWeightedLruHandle<T>(options: {
       if (cost > maxBytes) {
         return false;
       }
-      return admit(key, value, cost);
+      const stored = copy(value);
+      cache.set(key, { value: stored, cost });
+      return cache.has(key);
     },
 
     delete(key: string): void {
-      removeKey(key);
+      cache.delete(key);
     },
 
     clear(): void {
-      entries.clear();
-      totalBytes = 0;
+      cache.clear();
     },
 
     forEach(fn: (value: T, key: string) => void): void {
-      for (const [key, record] of entries) {
+      cache.rforEach((record, key) => {
         fn(record.value, key);
-      }
+      });
     },
   };
 }

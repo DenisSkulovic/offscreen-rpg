@@ -19,7 +19,7 @@ Optional read acceleration for deployable apps. This package does **not** own au
 src/
   core/          Contract, keys, policy, telemetry, disabled/fake stores
   codecs/        JSON and bytes codecs
-  memory/        Weighted LRU, memory store, tiered composition
+  memory/        Weighted LRU ([lru-cache](https://www.npmjs.com/package/lru-cache) eviction), memory store, tiered composition
   resilience/    Single-flight coalescing, origin bulkhead
   strategies/    Cache-aside bindCache
   redis/         Adapter composition, connection, store, envelope, executor
@@ -32,7 +32,7 @@ Production TypeScript compiles to `dist/` (`rootDir: src`). **No tests live unde
 
 - **`CacheStore`** — byte-oriented get/set with hit, miss, and bypass outcomes. Bypass means “could not answer,” not “data absent at origin.”
 - **Cache-aside** — `bindCache` reads the store, loads from origin on miss, and optionally populates after a successful load. Population rules depend on consistency mode (expiring skips writes today).
-- **Implementations** — disabled (always bypass), in-memory LRU, tiered L1+L2, Redis envelope store. Redis is optional; misses and bypasses must not change authority elsewhere.
+- **Implementations** — disabled (always bypass), in-memory LRU (byte-weighted eviction via pinned `lru-cache`), tiered L1+L2, Redis envelope store. Redis is optional; misses and bypasses must not change authority elsewhere.
 
 ## Walkthrough: `getOrLoad`
 
@@ -98,7 +98,7 @@ sequenceDiagram
 
 | Layer | Location | Scope |
 | --- | --- | --- |
-| Unit | `test/unit/**` | 17 TypeScript files, **106** scenarios (fakes/injected clients) |
+| Unit | `test/unit/**` | 17 TypeScript files, **110** scenarios (fakes/injected clients) |
 | Build | `pnpm --filter @offscreen/cache test` | `tsc` prod + `build/cache-tests/` + `node --test` |
 | Distributed | `test/distributed/harness.mjs` | Historical harness; live Redis proof owned by verification tooling |
 
