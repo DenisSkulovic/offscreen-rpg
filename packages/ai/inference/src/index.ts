@@ -1,4 +1,4 @@
-export { inferenceRoute, inferenceRouteHash } from './route.js';
+export { inferenceRoute, inferenceRouteHash } from './routing/route.js';
 export {
   checkEffectiveBounds,
   envelopeForRecipe,
@@ -6,12 +6,12 @@ export {
   type EffectiveUsageLimits,
   type MetricVectorV1,
   type RecipeKind,
-} from './reservation.js';
+} from './routing/reservation.js';
 export {
   validateRouteObservation,
   type PreflightValidationResult,
   type RouteObservation,
-} from './preflight.js';
+} from './routing/preflight.js';
 export {
   createGuardedPlugin,
   type GuardObservation,

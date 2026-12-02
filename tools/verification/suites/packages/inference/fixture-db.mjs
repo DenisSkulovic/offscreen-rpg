@@ -937,7 +937,7 @@ const def = (id, scope, metric, limit, version = 1, window = rolling) => ({ id, 
 /** Real E1 custody RouteAuthority derived from the compiled inference route and custody digest functions. */
 export async function buildE1RouteAuthority(dbNowMs) {
   const A = usageCustodyAuthority();
-  const { inferenceRoute, inferenceRouteHash } = await inferenceDist('route.js');
+  const { inferenceRoute, inferenceRouteHash } = await inferenceDist('routing/route.js');
   const base = {
     routeId: inferenceRoute.routeId, routeRevision: 1, priceVersion: inferenceRoute.priceVersion, routeHash: inferenceRouteHash,
     executionPolicyDigest: '', sourceDigest: A.E1_SOURCE_DIGEST, model: inferenceRoute.model, provider: inferenceRoute.baseProvider,

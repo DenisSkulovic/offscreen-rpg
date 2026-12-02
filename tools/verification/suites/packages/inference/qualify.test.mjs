@@ -1058,7 +1058,7 @@ test('harness: operation close is distinct from dispose; no duplicate close; the
 
 test('real-route authority: passes verifyTrustedRouteDigests, equals inferenceRouteHash, tamper fails', async () => {
   const route = await fixtureDb.buildE1RouteAuthority(Date.now());
-  const { inferenceRoute, inferenceRouteHash } = await esm('../../../../../packages/ai/inference/dist/route.js');
+  const { inferenceRoute, inferenceRouteHash } = await esm('../../../../../packages/ai/inference/dist/routing/route.js');
   const A = cjs('../../../../../packages/commerce/usage/dist/src/authority/authority.js');
   assert.equal(route.routeHash, inferenceRouteHash);
   assert.equal(route.routeId, inferenceRoute.routeId);

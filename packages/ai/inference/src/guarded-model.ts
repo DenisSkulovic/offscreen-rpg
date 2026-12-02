@@ -33,7 +33,7 @@ import {
 import type { KnownUsage, ProviderObservation, StoredResult, StoredResultContent } from './providers/openrouter/normalize.js';
 import { createTransport } from './providers/openrouter/transport.js';
 import { isToolCallId, validateReadArguments } from './recipe-contract.js';
-import { inferenceRoute, inferenceRouteHash } from './route.js';
+import { inferenceRoute, inferenceRouteHash } from './routing/route.js';
 import { E1_PINNED_SOURCE_DIGEST, prepareWire, type RecipeId, type WirePhase } from './wire.js';
 
 const GUARDED_MODEL_ID = inferenceRoute.model;

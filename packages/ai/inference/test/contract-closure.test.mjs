@@ -62,7 +62,7 @@ test('sibling-relied exports exist with expected types', async () => {
   const guarded = await import('../dist/guarded-model.js');
   const index = await import('../dist/index.js');
   const wire = await import('../dist/wire.js');
-  const route = await import('../dist/route.js');
+  const route = await import('../dist/routing/route.js');
   assert.equal(typeof plugin.createFixtureGuardedPlugin, 'function');
   assert.equal(typeof plugin.createGuardedPlugin, 'function');
   assert.equal(typeof guarded.createGuardedProvider, 'function');

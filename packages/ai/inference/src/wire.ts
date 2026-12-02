@@ -6,7 +6,7 @@ import {
   isToolCallId,
   validateReadArguments,
 } from './recipe-contract.js';
-import { inferenceRoute } from './route.js';
+import { inferenceRoute } from './routing/route.js';
 
 const textEncoder = new TextEncoder();
 

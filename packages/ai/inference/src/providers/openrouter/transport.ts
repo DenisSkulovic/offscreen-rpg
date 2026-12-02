@@ -9,7 +9,7 @@ import {
   type RecipeId,
   type WirePhase,
 } from './normalize.js';
-import { inferenceRoute } from '../../route.js';
+import { inferenceRoute } from '../../routing/route.js';
 
 const TRANSPORT_DEADLINE_MS = 20_000;
 const ISSUER_ATTRIBUTABLE = 'openrouter:production' as const;
