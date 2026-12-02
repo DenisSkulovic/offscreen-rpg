@@ -1,6 +1,6 @@
 # Changes | active catalog
 
-**D07/D09 playable campaign integration E1:** [proposed planning register](open/playable-campaign-integration/README.md); scoped owner-ratified application edge, independent compact framing packet proposed, remaining material composition held. Follow scoped register for exact state; no commission.
+**D07/D09 playable campaign integration E1:** [planning register](open/playable-campaign-integration/README.md); scoped owner-ratified application edge, compact framing 01 READY, fixed route grammar 02 PROPOSED, remaining material composition held. Follow scoped register for exact state; no commission.
 
 **Navigation and placement:** follow the linked group or packet on its actual integration target for readiness, commission, prerequisites and receipts. Reconcile required links and material placement/disposition through the [target custodian](../../.agents/rules/git-lifecycle.md#shared-work-management-file-custody); do not duplicate every task or branch progress update here.
 

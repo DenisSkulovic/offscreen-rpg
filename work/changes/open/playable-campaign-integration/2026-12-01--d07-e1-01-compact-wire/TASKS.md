@@ -1,8 +1,8 @@
 # D07-E1-01 | task queue
 
-Base `9ad97a9e293f824b45441a02407c6b4ace4d3be0`; recheck latest. Proposed; one parent, T01 then T02. No local worktree observed. Contract [SOURCE-MAP](SOURCE-MAP.md) and [PROOF](PROOF.md), no separate context dump. Branch and authority per CHANGE.md. Shared path `packages/story-interface/package.json` serialize against D04 codec placement and other export writers, exact export addition only.
+Base `9ad97a9e293f824b45441a02407c6b4ace4d3be0`; recheck latest. READY ([Pass 01](../readiness/pass-01.md)); explicit commission pending; one parent, T01 then T02. No local worktree observed. Contract [SOURCE-MAP](SOURCE-MAP.md) and [PROOF](PROOF.md), no separate context dump. Branch and authority per CHANGE.md. Shared path `packages/story-interface/package.json` serialize against D04 codec placement and other export writers, exact export addition only.
 
-## T01 | Implement portable compact frame guard | PROPOSED
+## T01 | Implement portable compact frame guard | READY
 
 DEPTH=PATCH; type CODE. Requires verified target/commission and clean owned paths, no predecessor Change.
 
@@ -13,7 +13,7 @@ DEPTH=PATCH; type CODE. Requires verified target/commission and clean owned path
 - Test/source gate: focused diff/API/export review, no independent executable check assigned here; T02 owns compiled guard proof and build/graph. Negative: duplicate key cannot be accepted by parse alone; no dependency/route/legacy code change.
 - Stop: changed selected bound, missing baseline, incompatible graph or required design choice -> planner with exact evidence. Receipt: exact files/commit/base, source postcondition, commands/results or NOT RUN, T02 pending.
 
-## T02 | Prove compiled framing and SQL-free boundary | PROPOSED
+## T02 | Prove compiled framing and SQL-free boundary | READY
 
 DEPTH=PATCH; type TEST. Requires T01 verified source and export, same Change worktree.
 
