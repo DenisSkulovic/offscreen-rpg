@@ -24,11 +24,20 @@ CREATE TABLE "campaign_authority_fixture"."fx_catalogue" (
 	"source_ref" text COLLATE "C" NOT NULL,
 	"profile_ref" text COLLATE "C" NOT NULL,
 	"policy_ref" text COLLATE "C" NOT NULL,
+	"catalogue_sha" text COLLATE "C" NOT NULL,
 	"mounted_root_id" uuid NOT NULL,
+	"mounted_root_canonical" text COLLATE "C" NOT NULL,
+	"mounted_root_sha" text COLLATE "C" NOT NULL,
 	"revision_canonical" text COLLATE "C" NOT NULL,
 	"revision_sha" text COLLATE "C" NOT NULL,
+	"allowed_attachment_id" uuid NOT NULL,
+	"allowed_release_id" uuid NOT NULL,
+	"allowed_grant_id" uuid NOT NULL,
 	CONSTRAINT "fx_catalogue_pk" PRIMARY KEY ("owner_id", "catalogue_id"),
-	CONSTRAINT "fx_catalogue_uuid_ck" CHECK ((substr(("campaign_authority_fixture"."fx_catalogue"."catalogue_id")::text, 15, 1) = '4' AND substr(("campaign_authority_fixture"."fx_catalogue"."catalogue_id")::text, 20, 1) IN ('8', '9', 'a', 'b')) AND (substr(("campaign_authority_fixture"."fx_catalogue"."mounted_root_id")::text, 15, 1) = '4' AND substr(("campaign_authority_fixture"."fx_catalogue"."mounted_root_id")::text, 20, 1) IN ('8', '9', 'a', 'b'))),
+	CONSTRAINT "fx_catalogue_binding_uq" UNIQUE ("owner_id", "catalogue_id", "catalogue_sha", "mounted_root_id", "mounted_root_sha", "allowed_attachment_id", "allowed_release_id", "allowed_grant_id"),
+	CONSTRAINT "fx_catalogue_uuid_ck" CHECK ((substr(("campaign_authority_fixture"."fx_catalogue"."catalogue_id")::text, 15, 1) = '4' AND substr(("campaign_authority_fixture"."fx_catalogue"."catalogue_id")::text, 20, 1) IN ('8', '9', 'a', 'b')) AND (substr(("campaign_authority_fixture"."fx_catalogue"."mounted_root_id")::text, 15, 1) = '4' AND substr(("campaign_authority_fixture"."fx_catalogue"."mounted_root_id")::text, 20, 1) IN ('8', '9', 'a', 'b')) AND (substr(("campaign_authority_fixture"."fx_catalogue"."allowed_attachment_id")::text, 15, 1) = '4' AND substr(("campaign_authority_fixture"."fx_catalogue"."allowed_attachment_id")::text, 20, 1) IN ('8', '9', 'a', 'b')) AND (substr(("campaign_authority_fixture"."fx_catalogue"."allowed_release_id")::text, 15, 1) = '4' AND substr(("campaign_authority_fixture"."fx_catalogue"."allowed_release_id")::text, 20, 1) IN ('8', '9', 'a', 'b')) AND (substr(("campaign_authority_fixture"."fx_catalogue"."allowed_grant_id")::text, 15, 1) = '4' AND substr(("campaign_authority_fixture"."fx_catalogue"."allowed_grant_id")::text, 20, 1) IN ('8', '9', 'a', 'b'))),
+	CONSTRAINT "fx_catalogue_sha_ck" CHECK (("campaign_authority_fixture"."fx_catalogue"."catalogue_sha" ~ '^[0-9a-f]{64}$')),
+	CONSTRAINT "fx_catalogue_root_ck" CHECK ((octet_length("campaign_authority_fixture"."fx_catalogue"."mounted_root_canonical") BETWEEN 1 AND 32768) AND ("campaign_authority_fixture"."fx_catalogue"."mounted_root_sha" ~ '^[0-9a-f]{64}$')),
 	CONSTRAINT "fx_catalogue_seed_ck" CHECK ((octet_length("campaign_authority_fixture"."fx_catalogue"."seed_canonical") BETWEEN 1 AND 65536) AND ("campaign_authority_fixture"."fx_catalogue"."seed_sha" ~ '^[0-9a-f]{64}$')),
 	CONSTRAINT "fx_catalogue_revision_ck" CHECK ((octet_length("campaign_authority_fixture"."fx_catalogue"."revision_canonical") BETWEEN 1 AND 65536) AND ("campaign_authority_fixture"."fx_catalogue"."revision_sha" ~ '^[0-9a-f]{64}$')),
 	CONSTRAINT "fx_catalogue_refs_ck" CHECK ((octet_length("campaign_authority_fixture"."fx_catalogue"."source_ref") BETWEEN 1 AND 256) AND (octet_length("campaign_authority_fixture"."fx_catalogue"."profile_ref") BETWEEN 1 AND 256) AND (octet_length("campaign_authority_fixture"."fx_catalogue"."policy_ref") BETWEEN 1 AND 256))
@@ -40,12 +49,15 @@ CREATE TABLE "campaign_authority_fixture"."fx_mount" (
 	"attachment_id" uuid NOT NULL,
 	"release_id" uuid NOT NULL,
 	"catalogue_id" uuid NOT NULL,
+	"catalogue_sha" text COLLATE "C" NOT NULL,
 	"mounted_root_id" uuid NOT NULL,
+	"mounted_root_sha" text COLLATE "C" NOT NULL,
 	"release_epoch" integer NOT NULL,
 	"grant_epoch" integer NOT NULL,
 	"enabled" boolean NOT NULL,
 	CONSTRAINT "fx_mount_pk" PRIMARY KEY ("owner_id", "grant_id"),
 	CONSTRAINT "fx_mount_uuid_ck" CHECK ((substr(("campaign_authority_fixture"."fx_mount"."grant_id")::text, 15, 1) = '4' AND substr(("campaign_authority_fixture"."fx_mount"."grant_id")::text, 20, 1) IN ('8', '9', 'a', 'b')) AND (substr(("campaign_authority_fixture"."fx_mount"."attachment_id")::text, 15, 1) = '4' AND substr(("campaign_authority_fixture"."fx_mount"."attachment_id")::text, 20, 1) IN ('8', '9', 'a', 'b')) AND (substr(("campaign_authority_fixture"."fx_mount"."release_id")::text, 15, 1) = '4' AND substr(("campaign_authority_fixture"."fx_mount"."release_id")::text, 20, 1) IN ('8', '9', 'a', 'b')) AND (substr(("campaign_authority_fixture"."fx_mount"."catalogue_id")::text, 15, 1) = '4' AND substr(("campaign_authority_fixture"."fx_mount"."catalogue_id")::text, 20, 1) IN ('8', '9', 'a', 'b')) AND (substr(("campaign_authority_fixture"."fx_mount"."mounted_root_id")::text, 15, 1) = '4' AND substr(("campaign_authority_fixture"."fx_mount"."mounted_root_id")::text, 20, 1) IN ('8', '9', 'a', 'b'))),
+	CONSTRAINT "fx_mount_sha_ck" CHECK (("campaign_authority_fixture"."fx_mount"."catalogue_sha" ~ '^[0-9a-f]{64}$') AND ("campaign_authority_fixture"."fx_mount"."mounted_root_sha" ~ '^[0-9a-f]{64}$')),
 	CONSTRAINT "fx_mount_epoch_ck" CHECK (("campaign_authority_fixture"."fx_mount"."release_epoch" BETWEEN 1 AND 2147483647) AND ("campaign_authority_fixture"."fx_mount"."grant_epoch" BETWEEN 1 AND 2147483647))
 );
 
@@ -125,15 +137,18 @@ CREATE TABLE "campaign_authority_fixture"."fx_root" (
 	"ordinal" integer NOT NULL,
 	"root_id" uuid NOT NULL,
 	"root_digest" text COLLATE "C" NOT NULL,
+	"parent_ordinal" integer,
 	"parent_root_id" uuid,
 	"members_canonical" text COLLATE "C" NOT NULL,
 	"members_sha" text COLLATE "C" NOT NULL,
 	CONSTRAINT "fx_root_pk" PRIMARY KEY ("library_id", "ordinal"),
 	CONSTRAINT "fx_root_id_uq" UNIQUE ("library_id", "root_id"),
+	CONSTRAINT "fx_root_ordinal_id_uq" UNIQUE ("library_id", "ordinal", "root_id"),
 	CONSTRAINT "fx_root_uuid_ck" CHECK ((substr(("campaign_authority_fixture"."fx_root"."library_id")::text, 15, 1) = '4' AND substr(("campaign_authority_fixture"."fx_root"."library_id")::text, 20, 1) IN ('8', '9', 'a', 'b')) AND (substr(("campaign_authority_fixture"."fx_root"."root_id")::text, 15, 1) = '4' AND substr(("campaign_authority_fixture"."fx_root"."root_id")::text, 20, 1) IN ('8', '9', 'a', 'b')) AND (("campaign_authority_fixture"."fx_root"."parent_root_id" IS NULL) OR ("campaign_authority_fixture"."fx_root"."parent_root_id" IS NOT NULL AND (substr(("campaign_authority_fixture"."fx_root"."parent_root_id")::text, 15, 1) = '4' AND substr(("campaign_authority_fixture"."fx_root"."parent_root_id")::text, 20, 1) IN ('8', '9', 'a', 'b'))))),
 	CONSTRAINT "fx_root_ordinal_ck" CHECK (("campaign_authority_fixture"."fx_root"."ordinal" BETWEEN 0 AND 2048)),
 	CONSTRAINT "fx_root_digest_ck" CHECK (("campaign_authority_fixture"."fx_root"."root_digest" ~ '^[0-9a-f]{64}$')),
-	CONSTRAINT "fx_root_parent_ck" CHECK (("campaign_authority_fixture"."fx_root"."ordinal" = 0 AND "campaign_authority_fixture"."fx_root"."parent_root_id" IS NULL) OR ("campaign_authority_fixture"."fx_root"."ordinal" > 0 AND "campaign_authority_fixture"."fx_root"."parent_root_id" IS NOT NULL AND "campaign_authority_fixture"."fx_root"."parent_root_id" <> "campaign_authority_fixture"."fx_root"."root_id")),
+	CONSTRAINT "fx_root_parent_ck" CHECK (("campaign_authority_fixture"."fx_root"."ordinal" = 0 AND "campaign_authority_fixture"."fx_root"."parent_root_id" IS NULL AND "campaign_authority_fixture"."fx_root"."parent_ordinal" IS NULL) OR ("campaign_authority_fixture"."fx_root"."ordinal" > 0 AND "campaign_authority_fixture"."fx_root"."parent_root_id" IS NOT NULL AND "campaign_authority_fixture"."fx_root"."parent_ordinal" IS NOT NULL AND "campaign_authority_fixture"."fx_root"."parent_ordinal" = "campaign_authority_fixture"."fx_root"."ordinal" - 1 AND "campaign_authority_fixture"."fx_root"."parent_root_id" <> "campaign_authority_fixture"."fx_root"."root_id")),
+	CONSTRAINT "fx_root_member_count_ck" CHECK (CASE WHEN jsonb_typeof(("campaign_authority_fixture"."fx_root"."members_canonical")::jsonb) = 'array' THEN jsonb_array_length(("campaign_authority_fixture"."fx_root"."members_canonical")::jsonb) BETWEEN 1 AND 28 ELSE false END),
 	CONSTRAINT "fx_root_members_ck" CHECK ((octet_length("campaign_authority_fixture"."fx_root"."members_canonical") BETWEEN 1 AND 32768) AND ("campaign_authority_fixture"."fx_root"."members_sha" ~ '^[0-9a-f]{64}$'))
 );
 
@@ -268,9 +283,9 @@ CREATE TABLE "campaign_authority_fixture"."fx_event" (
 -- Foreign keys added after all tables exist (cyclic custody/event/root references).
 ALTER TABLE "campaign_authority_fixture"."fx_permission" ADD CONSTRAINT "fx_permission_owner_fk" FOREIGN KEY ("owner_id") REFERENCES "public"."user" ("id") ON DELETE restrict ON UPDATE restrict;
 ALTER TABLE "campaign_authority_fixture"."fx_catalogue" ADD CONSTRAINT "fx_catalogue_owner_fk" FOREIGN KEY ("owner_id") REFERENCES "campaign_authority_fixture"."fx_permission" ("owner_id") ON DELETE restrict ON UPDATE restrict;
-ALTER TABLE "campaign_authority_fixture"."fx_mount" ADD CONSTRAINT "fx_mount_catalogue_fk" FOREIGN KEY ("owner_id", "catalogue_id") REFERENCES "campaign_authority_fixture"."fx_catalogue" ("owner_id", "catalogue_id") ON DELETE restrict ON UPDATE restrict;
+ALTER TABLE "campaign_authority_fixture"."fx_mount" ADD CONSTRAINT "fx_mount_catalogue_fk" FOREIGN KEY ("owner_id", "catalogue_id", "catalogue_sha", "mounted_root_id", "mounted_root_sha", "attachment_id", "release_id", "grant_id") REFERENCES "campaign_authority_fixture"."fx_catalogue" ("owner_id", "catalogue_id", "catalogue_sha", "mounted_root_id", "mounted_root_sha", "allowed_attachment_id", "allowed_release_id", "allowed_grant_id") ON DELETE restrict ON UPDATE restrict;
 ALTER TABLE "campaign_authority_fixture"."fx_opening" ADD CONSTRAINT "fx_opening_operation_fk" FOREIGN KEY ("owner_id", "operation_id") REFERENCES "public"."narrative_operation" ("owner_id", "id") ON DELETE restrict ON UPDATE restrict;
-ALTER TABLE "campaign_authority_fixture"."fx_root" ADD CONSTRAINT "fx_root_parent_fk" FOREIGN KEY ("library_id", "parent_root_id") REFERENCES "campaign_authority_fixture"."fx_root" ("library_id", "root_id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "campaign_authority_fixture"."fx_root" ADD CONSTRAINT "fx_root_parent_fk" FOREIGN KEY ("library_id", "parent_ordinal", "parent_root_id") REFERENCES "campaign_authority_fixture"."fx_root" ("library_id", "ordinal", "root_id") ON DELETE no action ON UPDATE no action;
 ALTER TABLE "campaign_authority_fixture"."fx_custody" ADD CONSTRAINT "fx_custody_operation_fk" FOREIGN KEY ("owner_id", "operation_id") REFERENCES "public"."narrative_operation" ("owner_id", "id") ON DELETE restrict ON UPDATE restrict;
 ALTER TABLE "campaign_authority_fixture"."fx_adoption" ADD CONSTRAINT "fx_adoption_custody_fk" FOREIGN KEY ("operation_id", "stage_id", "result_id", "prepared_id") REFERENCES "campaign_authority_fixture"."fx_custody" ("operation_id", "stage_id", "result_id", "prepared_id") ON DELETE restrict ON UPDATE restrict;
 ALTER TABLE "campaign_authority_fixture"."fx_adoption" ADD CONSTRAINT "fx_adoption_root_fk" FOREIGN KEY ("library_id", "new_root_id") REFERENCES "campaign_authority_fixture"."fx_root" ("library_id", "root_id") ON DELETE restrict ON UPDATE restrict;

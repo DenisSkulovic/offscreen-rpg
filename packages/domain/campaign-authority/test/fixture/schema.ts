@@ -150,16 +150,33 @@ export const fxCatalogue = fixtureSchema.table(
     sourceRef: cText('source_ref').notNull(),
     profileRef: cText('profile_ref').notNull(),
     policyRef: cText('policy_ref').notNull(),
+    catalogueSha: cText('catalogue_sha').notNull(),
     mountedRootId: uuid('mounted_root_id').notNull(),
+    mountedRootCanonical: cText('mounted_root_canonical').notNull(),
+    mountedRootSha: cText('mounted_root_sha').notNull(),
     revisionCanonical: cText('revision_canonical').notNull(),
     revisionSha: cText('revision_sha').notNull(),
+    allowedAttachmentId: uuid('allowed_attachment_id').notNull(),
+    allowedReleaseId: uuid('allowed_release_id').notNull(),
+    allowedGrantId: uuid('allowed_grant_id').notNull(),
   },
   (t): PgTableExtraConfigValue[] => [
     primaryKey({ name: 'fx_catalogue_pk', columns: [t.ownerId, t.catalogueId] }),
+    // catalogueF = [catalogue_id, catalogue_sha] commits the complete record; mounts bind it exactly.
+    unique('fx_catalogue_binding_uq').on(
+      t.ownerId, t.catalogueId, t.catalogueSha, t.mountedRootId, t.mountedRootSha,
+      t.allowedAttachmentId, t.allowedReleaseId, t.allowedGrantId,
+    ),
     foreignKey({ name: 'fx_catalogue_owner_fk', columns: [t.ownerId], foreignColumns: [fxPermission.ownerId] })
       .onDelete('restrict')
       .onUpdate('restrict'),
-    check('fx_catalogue_uuid_ck', sql`${v4(t.catalogueId)} AND ${v4(t.mountedRootId)}`),
+    check(
+      'fx_catalogue_uuid_ck',
+      sql`${v4(t.catalogueId)} AND ${v4(t.mountedRootId)} AND ${v4(t.allowedAttachmentId)} AND ${v4(t.allowedReleaseId)} AND ${v4(t.allowedGrantId)}`,
+    ),
+    check('fx_catalogue_sha_ck', digest(t.catalogueSha)),
+    // Mounted root canonical (single member) + digest, <=32KiB like any fixture root.
+    check('fx_catalogue_root_ck', sql`${bytes(t.mountedRootCanonical, 32 * KiB)} AND ${digest(t.mountedRootSha)}`),
     check('fx_catalogue_seed_ck', sql`${bytes(t.seedCanonical, 64 * KiB)} AND ${digest(t.seedSha)}`),
     check('fx_catalogue_revision_ck', sql`${bytes(t.revisionCanonical, 64 * KiB)} AND ${digest(t.revisionSha)}`),
     check(
@@ -177,7 +194,9 @@ export const fxMount = fixtureSchema.table(
     attachmentId: uuid('attachment_id').notNull(),
     releaseId: uuid('release_id').notNull(),
     catalogueId: uuid('catalogue_id').notNull(),
+    catalogueSha: cText('catalogue_sha').notNull(),
     mountedRootId: uuid('mounted_root_id').notNull(),
+    mountedRootSha: cText('mounted_root_sha').notNull(),
     releaseEpoch: integer('release_epoch').notNull(),
     grantEpoch: integer('grant_epoch').notNull(),
     enabled: boolean('enabled').notNull(),
@@ -186,8 +205,11 @@ export const fxMount = fixtureSchema.table(
     primaryKey({ name: 'fx_mount_pk', columns: [t.ownerId, t.grantId] }),
     foreignKey({
       name: 'fx_mount_catalogue_fk',
-      columns: [t.ownerId, t.catalogueId],
-      foreignColumns: [fxCatalogue.ownerId, fxCatalogue.catalogueId],
+      columns: [t.ownerId, t.catalogueId, t.catalogueSha, t.mountedRootId, t.mountedRootSha, t.attachmentId, t.releaseId, t.grantId],
+      foreignColumns: [
+        fxCatalogue.ownerId, fxCatalogue.catalogueId, fxCatalogue.catalogueSha, fxCatalogue.mountedRootId,
+        fxCatalogue.mountedRootSha, fxCatalogue.allowedAttachmentId, fxCatalogue.allowedReleaseId, fxCatalogue.allowedGrantId,
+      ],
     })
       .onDelete('restrict')
       .onUpdate('restrict'),
@@ -195,6 +217,7 @@ export const fxMount = fixtureSchema.table(
       'fx_mount_uuid_ck',
       sql`${v4(t.grantId)} AND ${v4(t.attachmentId)} AND ${v4(t.releaseId)} AND ${v4(t.catalogueId)} AND ${v4(t.mountedRootId)}`,
     ),
+    check('fx_mount_sha_ck', sql`${digest(t.catalogueSha)} AND ${digest(t.mountedRootSha)}`),
     check('fx_mount_epoch_ck', sql`${intIn(t.releaseEpoch, 1, INT31_MAX)} AND ${intIn(t.grantEpoch, 1, INT31_MAX)}`),
   ],
 );
@@ -298,6 +321,7 @@ export const fxRoot = fixtureSchema.table(
     ordinal: integer('ordinal').notNull(),
     rootId: uuid('root_id').notNull(),
     rootDigest: cText('root_digest').notNull(),
+    parentOrdinal: integer('parent_ordinal'),
     parentRootId: uuid('parent_root_id'),
     membersCanonical: cText('members_canonical').notNull(),
     membersSha: cText('members_sha').notNull(),
@@ -305,10 +329,11 @@ export const fxRoot = fixtureSchema.table(
   (t): PgTableExtraConfigValue[] => [
     primaryKey({ name: 'fx_root_pk', columns: [t.libraryId, t.ordinal] }),
     unique('fx_root_id_uq').on(t.libraryId, t.rootId),
+    unique('fx_root_ordinal_id_uq').on(t.libraryId, t.ordinal, t.rootId),
     foreignKey({
       name: 'fx_root_parent_fk',
-      columns: [t.libraryId, t.parentRootId],
-      foreignColumns: [t.libraryId, t.rootId],
+      columns: [t.libraryId, t.parentOrdinal, t.parentRootId],
+      foreignColumns: [t.libraryId, t.ordinal, t.rootId],
     })
       .onDelete('no action')
       .onUpdate('no action'),
@@ -318,7 +343,12 @@ export const fxRoot = fixtureSchema.table(
     // Parent null iff ordinal 0; never self-parent.
     check(
       'fx_root_parent_ck',
-      sql`(${t.ordinal} = 0 AND ${t.parentRootId} IS NULL) OR (${t.ordinal} > 0 AND ${t.parentRootId} IS NOT NULL AND ${t.parentRootId} <> ${t.rootId})`,
+      sql`(${t.ordinal} = 0 AND ${t.parentRootId} IS NULL AND ${t.parentOrdinal} IS NULL) OR (${t.ordinal} > 0 AND ${t.parentRootId} IS NOT NULL AND ${t.parentOrdinal} IS NOT NULL AND ${t.parentOrdinal} = ${t.ordinal} - 1 AND ${t.parentRootId} <> ${t.rootId})`,
+    ),
+    // members_canonical is a JSON array of at most 28 member tuples (sorted order is not DB-checked).
+    check(
+      'fx_root_member_count_ck',
+      sql`CASE WHEN jsonb_typeof((${t.membersCanonical})::jsonb) = 'array' THEN jsonb_array_length((${t.membersCanonical})::jsonb) BETWEEN 1 AND 28 ELSE false END`,
     ),
     check('fx_root_members_ck', sql`${bytes(t.membersCanonical, 32 * KiB)} AND ${digest(t.membersSha)}`),
   ],
