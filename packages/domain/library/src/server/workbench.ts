@@ -15,9 +15,9 @@ import {
   reserveMutation,
   resolveArtifactVersionWrite,
   resolvePendingTargetFacts,
-  settleMutation,
   verifyOperationCharge,
 } from './workbench/mutations.js';
+import { settleMutation } from './workbench/settlement.js';
 import { abandonMutation, recoverMutation } from './workbench/recovery.js';
 import { commitSeal, verifySealBody, type SealBodyVerifiedSnapshot } from './workbench/seal.js';
 

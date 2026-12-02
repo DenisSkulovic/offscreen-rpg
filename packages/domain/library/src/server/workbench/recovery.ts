@@ -30,7 +30,6 @@ import { libraryMutation, libraryStage } from '../../persistence/schema.js';
 import { captureLibraryValue, LibraryError } from '../capture.js';
 import {
   MUTATION_REQUEST_BYTE_CAP,
-  WorkbenchDependencies,
   assertEligibleRunning,
   assertInvocationBinding,
   assertMutationEligibleForRecover,
@@ -51,11 +50,11 @@ import {
   parseMutationPermitState,
   propagateTransactionError,
   recheckEvidenceSnapshot,
-  settleMutation,
   slotRecoveryKey,
   verifyMutationConsultationsOffLock,
 } from './mutations.js';
-import type { ConfirmedMutationPermit, HeldReceipt } from './mutations.js';
+import type { ConfirmedMutationPermit, HeldReceipt, WorkbenchDependencies } from './mutations.js';
+import { settleMutation } from './settlement.js';
 
 type RecoverPermitIssue = Readonly<{
   view: KnowledgeView;

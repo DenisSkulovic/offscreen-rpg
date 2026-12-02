@@ -105,6 +105,7 @@ describe('evidence snapshot codec (pure)', () => {
 
 describe('evidence snapshot call ordering (source-structure, not behavioral)', () => {
   const mutations = readFileSync(join(here, '..', 'src', 'server', 'workbench', 'mutations.ts'), 'utf8');
+  const settlement = readFileSync(join(here, '..', 'src', 'server', 'workbench', 'settlement.ts'), 'utf8');
   const seal = readFileSync(join(here, '..', 'src', 'server', 'workbench', 'seal.ts'), 'utf8');
   const sliceFn = (name, src) => {
     const start = src.indexOf(`async function ${name}(`);
@@ -115,7 +116,7 @@ describe('evidence snapshot call ordering (source-structure, not behavioral)', (
     return src.slice(start, Math.min(...ends));
   };
   it('settle compares the snapshot before any write', () => {
-    const body = sliceFn('runMutationSettleTransaction', mutations);
+    const body = sliceFn('runMutationSettleTransaction', settlement);
     const cmp = body.indexOf('recheckEvidenceSnapshot(');
     assert.ok(cmp > 0);
     for (const w of ['.update(', '.insert(', '.delete(']) {
@@ -131,6 +132,10 @@ describe('evidence snapshot call ordering (source-structure, not behavioral)', (
     assert.ok(cmp < body.indexOf("state: 'sealed'"));
   });
   it('no null-captured leniency remains', () => {
-    assert.ok(!mutations.includes('recheckSelectedSources') && !seal.includes('recheckSelectedSources'));
+    assert.ok(
+      !mutations.includes('recheckSelectedSources')
+        && !settlement.includes('recheckSelectedSources')
+        && !seal.includes('recheckSelectedSources'),
+    );
   });
 });

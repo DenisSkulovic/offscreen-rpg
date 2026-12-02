@@ -61,6 +61,10 @@ const workbench = readFileSync(
   join(dirname(fileURLToPath(import.meta.url)), '../src/server/workbench/mutations.ts'),
   'utf8',
 );
+const settlement = readFileSync(
+  join(dirname(fileURLToPath(import.meta.url)), '../src/server/workbench/settlement.ts'),
+  'utf8',
+);
 const recovery = readFileSync(
   join(dirname(fileURLToPath(import.meta.url)), '../src/server/workbench/recovery.ts'),
   'utf8',
@@ -72,8 +76,8 @@ describe('LIB-E1-R03 T03 transaction structure (source-level, NOT runtime-proven
   });
 
   it('settle never throws after the quarantine update inside the transaction', () => {
-    const start = workbench.indexOf('const quarantinedSlot = quarantineEffectSlot(slot, {');
-    const tail = workbench.slice(start, workbench.indexOf('const stageGrants', start));
+    const start = settlement.indexOf('const quarantinedSlot = quarantineEffectSlot(slot, {');
+    const tail = settlement.slice(start, settlement.indexOf('const stageGrants', start));
     assert.match(tail, /return SETTLE_REFUSED_AFTER_QUARANTINE;/);
     assert.doesNotMatch(tail, /throw new LibraryError/);
   });

@@ -87,11 +87,13 @@ describe('LIB-E1-R03 T02 permit custody (runtime, pure state machine)', () => {
 });
 
 describe('LIB-E1-R03 T02 server rules (source-structure only; NOT runtime-proven)', () => {
-  const src = readFileSync(new URL('../src/server/workbench/mutations.ts', import.meta.url), 'utf8');
+  const mutations = readFileSync(new URL('../src/server/workbench/mutations.ts', import.meta.url), 'utf8');
+  const settlement = readFileSync(new URL('../src/server/workbench/settlement.ts', import.meta.url), 'utf8');
   it('settlement has no attempt-ceiling rejection; quarantine is bound to the permit; busy is returned', () => {
-    assert.ok(!src.includes('slot.attemptCount >= 2 && current'));
-    assert.match(src, /quarantineEffectSlot\(slot, expected\)/);
-    assert.match(src, /code === 'unavailable' \|\| code === 'busy'/);
+    assert.ok(!mutations.includes('slot.attemptCount >= 2 && current'));
+    assert.ok(!settlement.includes('slot.attemptCount >= 2 && current'));
+    assert.match(mutations, /quarantineEffectSlot\(slot, expected\)/);
+    assert.match(mutations, /code === 'unavailable' \|\| code === 'busy'/);
   });
 });
 

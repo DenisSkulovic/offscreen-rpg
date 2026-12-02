@@ -81,7 +81,8 @@ describe('LIB-E1-R04 T02 complete grant vector (pure)', () => {
 describe('LIB-E1-R04 T02 source order (not runtime-proven)', () => {
   const src = (f) => readFileSync(new URL(`../src/server/${f}`, import.meta.url), 'utf8');
   const lockEligibleSites = [
-    ['workbench/mutations.ts', 3],
+    ['workbench/mutations.ts', 2],
+    ['workbench/settlement.ts', 1],
     ['workbench/recovery.ts', 1],
     ['workbench/seal.ts', 2],
     ['publication.ts', 4],

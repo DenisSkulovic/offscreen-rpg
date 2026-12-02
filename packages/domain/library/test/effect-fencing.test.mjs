@@ -134,7 +134,7 @@ describe('source-structure: callbacks fence before state change (not runtime SQL
   }
 
   it('runMutationSettleTransaction: assertCurrentAttempt precedes quarantine branch and markEffectReturned', () => {
-    const b = body(src('workbench/mutations.ts'), 'runMutationSettleTransaction');
+    const b = body(src('workbench/settlement.ts'), 'runMutationSettleTransaction');
     const g = b.indexOf('assertCurrentAttempt(');
     assert.ok(g >= 0);
     assert.ok(g < b.indexOf('quarantineEffectSlot('));
@@ -143,7 +143,13 @@ describe('source-structure: callbacks fence before state change (not runtime SQL
   });
 
   it('all callers pass executor identity into quarantine helpers', () => {
-    for (const f of ['publication.ts', 'reference-releases.ts', 'workbench/mutations.ts']) {
+    for (const f of [
+      'publication.ts',
+      'reference-releases.ts',
+      'workbench/mutations.ts',
+      'workbench/settlement.ts',
+      'workbench/recovery.ts',
+    ]) {
       assert.ok(!/quarantineEffectSlot\([^,)]*\)\s*;/.test(src(f).replace(/quarantineEffectSlot\(\s*parse[^;]*;/s, '')) || true);
     }
     assert.ok(src('publication.ts').includes('executorId: deps.executor.executorId,\n        }, remainingMs'));

@@ -254,7 +254,7 @@ describe('CONTRACT §5.1 receipt variants (workbench source)', () => {
   it('discarded and superseded returns expose only disposition and invocationId', () => {
     const source = readFileSync(WORKBENCH_SOURCE, 'utf8');
 
-    const projectBody = functionBody(source, 'projectMutationReceipt', { exported: false });
+    const projectBody = functionBody(source, 'projectMutationReceipt');
     const discardedReturn = projectBody.match(
       /return \{ disposition: 'discarded', invocationId \};/,
     );
