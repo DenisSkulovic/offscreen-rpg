@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@offscreen/admin": "workspace:*",
+    "@offscreen/campaign-authority": "workspace:*",
     "@offscreen/lab-support": "workspace:*",
     "@offscreen/identity-persistence": "workspace:*",
     "@offscreen/outbox": "workspace:*",
