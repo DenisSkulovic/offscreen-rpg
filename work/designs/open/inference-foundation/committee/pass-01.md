@@ -10,7 +10,7 @@ Critical: 0. High: 4. Architectural direction supported. No ratification, promot
 
 Loaded current `AGENTS.md`, `CHATGPT.md`, review policy, target-driven renewal including design-for-change and independent committee protocol, applicable independent-design-review and transactional-correctness-review instructions, planning-artifact-quality, professional knowledge index and relevant architecture-decision-space and durable-operations guidance. Reviewed the Undertaking OVERVIEW/UNDERTAKING and relevant package, Core, Worker, usage and provider canonical contracts. Read the dossier's six linked prose files (README, ARCHITECTURE, CUSTODY, USAGE-MODEL, INVESTIGATION, DEFENSE) and `sdk-specimen.sh` in full. The following actual source was inspected at the observed HEAD (selected functions/sections where indicated):
 
-- `packages/ai/agents/src/loop/generate.ts`, `missions/contracts.ts`; `apps/agent-worker/src/models/synthetic.ts`.
+- `packages/ai/agent-core/src/loop/generate.ts`, `missions/contracts.ts`; `apps/agent-worker/src/models/synthetic.ts`.
 - `packages/usage-policy/src/usage-policy.ts`; `packages/story-engine/src/storyteller/usage-policy-resolution.ts`, `window-accounting.ts`, `budget.ts`, relevant Writer custody paths in `writer-mission-custody.ts`.
 - `packages/story-persistence/src/storyteller/funding.ts`, `policy.ts`; `tools/chamber/src/story-funding.ts`.
 - `packages/db/src/transaction/execute.ts`, `validate-policy.ts`; `tools/db-migrations/src/registry/index.ts`; relevant `packages/storyteller/src/providers/openrouter.ts` functions.
