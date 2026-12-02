@@ -4,7 +4,7 @@
  * executor CONTROL FLOW (batching, STOP/HOLD/FAIL, not-run); it is never a native observation or plan evidence.
  */
 import assert from 'node:assert/strict';
-import { chmodSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { describe, it } from 'node:test';
@@ -255,7 +255,7 @@ describe('SQL references only real schema tables/columns (src/persistence/schema
       S.insertScope, S.insertCollection, S.insertRoots, S.insertSlots('legal-reference'), S.insertSlots('defensive-metadata-only'),
       S.insertVersions('legal-reference'), S.insertVersions('defensive-metadata-only'), ...S.analyze, S.emptiness, S.counts, S.sizes,
       S.versionShapeViolations('legal-reference'), S.versionShapeViolations('defensive-metadata-only'), S.slotIdByPath, S.versionIdByPath,
-      S.exactPath, S.pathRange, S.exactVersionId, S.asOf, S.discovery({ after: false, query: false }), S.discovery({ after: true, query: true }),
+      S.exactPath, S.pathRange, S.exactVersionId, S.asOf, S.discovery({ range: false, after: false }), S.discovery({ range: true, after: true }),
     ];
   };
   it('every referenced library_ table exists; INSERT column lists and alias-qualified columns are schema columns', () => {
@@ -287,6 +287,7 @@ describe('SQL references only real schema tables/columns (src/persistence/schema
 
 // ---- scripted in-memory session (control flow only) ----
 
+const JOURNEY_ID = { systemIdentifier: '7000000000000000999', databaseOid: '16999', dbName: 'offscreen_journey_aaaa', containerId: 'a'.repeat(64), mountSource: '/mnt/journey', nonce: 'fedcba9876543210' };
 function scripted(opts = {}) {
   const st = {
     t: 0, queries: 0, opened: 0, closed: 0, slots: 0, versions: 0, roots: 0, maxBatch: 0, batches: 0, dml: [],
@@ -309,7 +310,7 @@ function scripted(opts = {}) {
       if (st.jumpAtRows !== undefined && !st.jumped && rows() >= st.jumpAtRows && sql.includes('pg_total_relation_size')) { st.t += 16 * 60 * 1000; st.jumped = true; }
       if (opts.timeoutOn !== undefined && opts.timeoutOn(sql, st)) { throw Object.assign(new Error('canceling statement due to statement timeout'), { code: '57014' }); }
       if (/^(SET|BEGIN|COMMIT|ROLLBACK|ANALYZE)/.test(sql)) return { rows: [] };
-      if (sql.startsWith('SELECT current_database() AS db')) return { rows: [{ db: opts.db ?? `offscreen_lib_${NONCE}` }] };
+      if (sql.startsWith('SELECT current_database() AS db')) return { rows: [{ db: opts.db ?? `offscreen_lib_${NONCE}`, sysid: opts.sysid ?? '7000000000000000001', dboid: opts.dboid ?? '16384' }] };
       if (sql.includes('AS scopes')) return { rows: [{ scopes: 0, collections: 0, roots: 0, slots: 0, versions: 0 }] };
       if (sql.startsWith('SELECT pg_database_size(current_database())::text AS db_bytes, pg_current_wal_lsn()')) return { rows: [{ db_bytes: '1000000', lsn: '0/1000' }] };
       if (sql.includes('pg_total_relation_size')) {
@@ -332,13 +333,22 @@ function scripted(opts = {}) {
       if (sql.includes('JOIN library_member_slot s') && sql.includes('v.ordinal = $3')) return { rows: [{ id: 'version-0' }] };
       const explain = sql.startsWith('EXPLAIN');
       const body = explain ? sql.replace(/^EXPLAIN \(ANALYZE, BUFFERS, FORMAT JSON\) /, '') : sql;
-      const lib = values[0]; const l = libs.get(lib);
+      const membership = body.includes('WITH chosen AS MATERIALIZED');
+      const lib = membership ? values[1] : values[0]; const l = libs.get(lib);
       const ctx = { library: lib, slotPath: P.slotPath, versionId: 'version-0', slotId: { first: `slot:${P.slotPath(0)}`, last: `slot:${P.slotPath(l.slots - 1)}` } };
       const tier = P.NATIVE_PLAN_CASES.map((c) => c.tier).find((x) => x.shape === (l.versions === l.slots ? 'legal-reference' : 'defensive-metadata-only') && x.slots === l.slots);
-      const spec = P.queryExpectations(tier).find((q) => q.sql === body && JSON.stringify(q.params(ctx)) === JSON.stringify(values));
+      const spec = P.queryExpectations(tier).find((q) => q.sql.trim() === body.trim() && JSON.stringify(q.params(ctx)) === JSON.stringify(values));
       assert.ok(spec, `unmatched query ${body.slice(0, 60)}`);
       if (explain) return { rows: [{ 'QUERY PLAN': planFor(spec, tier.shape) }] };
-      if (spec.count === 'page_rows') return { rows: [{ broken: false, page_rows: spec.expectedRows, entries: null }] };
+      if (spec.count === 'membership') {
+        const m = spec.membership; const out = [];
+        for (let g = m.lo; g < m.hi; g += 1) {
+          const o = P.selectedOrdinalOf(m.shape, g, m.ordinal);
+          out.push({ path: P.slotPath(g), slot_id: `s${g}`, scope_id: 'sc', document_id: `d${g}`, version_id: `v${g}`, revision_id: 'f', generation: String(1 + o + (opts.generationOff ?? 0)),
+            title: `stress-title-${g}${g % 1024 === 0 ? '-needle' : ''}`, ...P.metadataOf(m.shape, g, o) });
+        }
+        return { rows: out };
+      }
       return { rows: Array.from({ length: spec.expectedRows }, () => ({ ordinal: spec.expectedOrdinal, id: 'x' })) };
     },
   };
@@ -346,7 +356,7 @@ function scripted(opts = {}) {
     target: opts.target ?? authorizedTarget(), journeyManifestDigest: 'b'.repeat(64),
     openSession: async () => { st.opened += 1; return session; },
     freeDiskBytes: async () => (opts.free === undefined ? 20 * GIB : opts.free),
-    now: () => st.t, ...over,
+    now: () => st.t, journey: opts.journey ?? JOURNEY_ID, ...over,
   });
   return { st, host };
 }
@@ -447,5 +457,152 @@ describe('executor control flow with a scripted in-memory session (NOT native ev
     assert.equal(b.status, 'HOLD');
     const c = await P.runNativePlanStress(scripted({ tick: 16_000 }).host());
     assert.equal(c.receipts[0].reason, 'hold:setup-batch-deadline');
+  });
+});
+
+
+// ---- R12-09: exact production discovery SQL, SQL-vs-JS split, totals, Story witness, identity separation ----
+
+const norm = (t) => t.replace(/\s+/g, ' ').trim();
+const navSource = () => readFileSync(new URL('../src/server/navigation.ts', import.meta.url), 'utf8');
+function productionMembershipSql(o) {
+  const src = navSource();
+  const start = src.indexOf('async function queryMembership(');
+  const body = src.slice(start, src.indexOf('const rows = result.rows', start));
+  const tpl = /execute\(sql`([\s\S]*?)`\);/.exec(body)[1];
+  let n = 0;
+  const bound = tpl.replace(/\$\{(ordinal|libraryId)\}/g, () => `$${++n}`.replace('$1', '$1'));
+  // production binding order: ordinal, libraryId, ordinal -> $1, $2, $3; range then after follow
+  const rangeSql = o.range ? `AND s.path >= $${n + 1} AND s.path < $${n + 2}` : '';
+  const afterN = n + (o.range ? 3 : 1);
+  return bound.replace('${rangeSql}', rangeSql).replace('${afterSql}', o.after ? `AND s.path > $${afterN}` : '');
+}
+describe('R12-09 discovery SQL is the exact production queryMembership', () => {
+  it('text-normalized equal for all four range/after variants, with production bound-arg order', () => {
+    for (const range of [false, true]) for (const after of [false, true]) {
+      assert.equal(norm(P.STRESS_SQL.discovery({ range, after })), norm(productionMembershipSql({ range, after })), `range=${range} after=${after}`);
+    }
+  });
+  it('NEGATIVE: invented LIMIT, outer filter, aggregation or changed order is not equal; only the production lateral LIMIT 1 exists', () => {
+    const base = P.STRESS_SQL.discovery({ range: false, after: false });
+    const prod = norm(productionMembershipSql({ range: false, after: false }));
+    for (const mutated of [`${base} LIMIT 65`, base.replace('FROM chosen', 'FROM chosen WHERE version_id IS NOT NULL'), base.replace('SELECT\n      path,', 'SELECT count(*), path,'), base.replace('ORDER BY path COLLATE "C"', 'ORDER BY path')]) {
+      assert.notEqual(norm(mutated), prod);
+    }
+    assert.equal((base.match(/\bLIMIT\b/g) ?? []).length, 1);
+    assert.ok(/ORDER BY v\.ordinal DESC\s+LIMIT 1\s+\) v ON true/.test(base));
+    assert.ok(!/count\(|jsonb_agg|EXISTS|strpos|page_rows/.test(base));
+    assert.ok(!P.queryExpectations(byId('a7-plan-legal-2048').tier).some((q) => /LIMIT 65/.test(q.sql) && q.count === 'membership'));
+  });
+  it('specs bind production args (ordinal, library, ordinal, [lower, upper], [afterPath]) and use the actual prefix range', () => {
+    const c = { library: 'LIB', slotPath: P.slotPath, slotId: {}, versionId: 'v' };
+    const specs = P.queryExpectations(byId('a7-plan-legal-2048').tier);
+    assert.deepEqual(specs.find((q) => q.id === 'discoveryFirstPageDeep').params(c), [63, 'LIB', 63]);
+    assert.deepEqual(specs.find((q) => q.id === 'discoveryPrefixRange').params(c), [63, 'LIB', 63, 'stress/', 'stress0']);
+    assert.deepEqual(specs.find((q) => q.id === 'discoveryLastPage').params(c), [63, 'LIB', 63, P.slotPath(2048 - 65)]);
+  });
+});
+
+describe('R12-09 SQL selection is observed separately from JS visibility/pagination', () => {
+  it('defensive deep: every slot is SQL-selected, odd latest versions are invalid with no fallback, class split is separate', () => {
+    const t = byId('a7-plan-defensive-256').tier;
+    const deep = P.queryExpectations(t).find((q) => q.id === 'discoveryFirstPageDeep');
+    assert.equal(deep.membership.selected, 256);
+    assert.equal(deep.membership.invalidSelected, 128);
+    assert.equal(deep.membership.visible, 128);
+    assert.equal(deep.membership.knownCanonVisible, 128);
+    assert.equal(deep.membership.privateVisible, 0);
+    assert.equal(deep.expectedRows, 65);
+    const mid = P.queryExpectations(t).find((q) => q.id === 'discoveryFirstPageMid');
+    assert.deepEqual([mid.membership.selected, mid.membership.invalidSelected, mid.membership.knownCanonVisible, mid.membership.privateVisible], [256, 0, 128, 128]);
+  });
+  it('legal: selected count follows born_ordinal<=ordinal while visible page+1 is capped at 65; ordinal is born ordinal', () => {
+    const t = byId('a7-plan-legal-2048').tier;
+    const mid = P.queryExpectations(t).find((q) => q.id === 'discoveryFirstPageMid');
+    assert.deepEqual([mid.membership.selected, mid.membership.visible, mid.expectedRows], [1024, 1024, 65]);
+    assert.equal(P.selectedOrdinalOf('legal-reference', 1000, 63), 31);
+  });
+  it('observeMembership uses the actual predicate: invalid latest with an earlier valid version is NOT visible, null version is broken', () => {
+    const row = (over) => ({ path: 'stress/000001.md', version_id: 'v', generation: '64', title: 't', role: 'lore', authority: 'canon', visibility: 'storyteller-private', ...over });
+    assert.equal(P.observeMembership([row({})], null).visible, 1);
+    assert.equal(P.observeMembership([row({ role: 'stress-synthetic-role' })], null).visible, 0);
+    assert.equal(P.observeMembership([row({ role: 'stress-synthetic-role' })], null).selected, 1);
+    assert.equal(P.observeMembership([row({ version_id: null })], null).broken, true);
+    assert.equal(P.observeMembership([row({ visibility: 'player-known', role: 'lore' })], null).visible, 0);
+  });
+  it('NEGATIVE scripted: wrong selected generation (ordinal) is FAIL; per-class observations are discriminators', async () => {
+    const r = await P.runNativePlanStress(scripted({ generationOff: 1 }).host(), [byId('a7-plan-legal-2048')]);
+    assert.equal(r.receipts[0].status, 'FAIL');
+    assert.match(r.receipts[0].reason, /SelectedRowsExact/);
+    const ids = byId('a7-plan-defensive-256').discriminators.map((d) => d.id);
+    for (const x of ['discoveryFirstPageDeepSelectedRows', 'discoveryFirstPageDeepInvalidSelectedRows', 'discoveryFirstPageDeepKnownCanonVisible', 'discoveryFirstPageDeepPrivateVisible']) assert.ok(ids.includes(x), x);
+  });
+  it('version insert SQL uses allowed triples and a defensive-only invalid latest class', () => {
+    assert.ok(!/stress-synthetic-role/.test(P.STRESS_SQL.insertVersions('legal-reference')) || /WHEN false/.test(P.STRESS_SQL.insertVersions('legal-reference')));
+    assert.ok(/o = 63 AND g % 2 = 1/.test(P.STRESS_SQL.insertVersions('defensive-metadata-only')));
+  });
+});
+
+describe('R12-09 dataset totals and Story witness', () => {
+  it('reference totals: 18,432 slots, 1,050,624 versions, 128 roots, 2 scopes, 2 collections, rowsInserted 1,069,056; prefix tiers not repeated', () => {
+    assert.deepEqual(P.computeReferenceTotals(), P.REFERENCE_TOTALS);
+    assert.deepEqual(P.REFERENCE_TOTALS, { datasets: 2, slots: 18432, versions: 1050624, roots: 128, scopes: 2, collections: 2, rowsInserted: 1069056 });
+    const planned = P.NATIVE_PLAN_CASES.reduce((a, c) => a + P.planTierInsert(c.tier).rows, 0);
+    assert.equal(planned, 1069056);
+  });
+  it('NEGATIVE: counting prefix tiers repeatedly or a wrong tier set does not equal the totals', () => {
+    const repeated = P.NATIVE_PLAN_CASES.reduce((a, c) => a + c.tier.slots + c.tier.versionRows, 0);
+    assert.notEqual(repeated, 1069056);
+    assert.notDeepEqual(P.computeReferenceTotals(P.PLAN_TIERS.slice(0, 4)), P.REFERENCE_TOTALS);
+  });
+  it('Story witness: 4096 slots, 2048 successors (2049 incl genesis), 2+2048+2046 slots, one version each, no cross product; cumulative rows', () => {
+    const w = P.STORY_WITNESS;
+    assert.equal(w.genesisEntries + w.passages + w.descriptiveSlots, 4096);
+    assert.equal(w.rootsInclGenesis, w.successorRoots + 1);
+    assert.equal(w.versions, w.slots);
+    assert.ok(w.versions < 4096 * 2049);
+    const born = P.storyWitnessBornOrdinals();
+    assert.equal(born.length, 4096);
+    assert.equal(born.filter((o) => o === 0).length, 2);
+    assert.equal(born.filter((o) => o >= 1).length, 4094);
+    assert.equal(Math.max(...born), 2048);
+    assert.equal(born.filter((o) => o === 2047 || o === 2048).length, 2);
+    assert.equal(P.CUMULATIVE_ROWS_INSERTED, 1069056 + 8192);
+  });
+  it('production caps are pinned to publication.ts; a narrower cap is a precise contradiction, never fabricated history', () => {
+    const src = readFileSync(new URL('../src/server/publication.ts', import.meta.url), 'utf8');
+    assert.equal(Number(/const MAX_STORY_SUCCESSOR_ROOTS = (\d+);/.exec(src)[1]), P.STORY_PRODUCTION_CAPS.successorRoots);
+    assert.equal(Number(/const MAX_STORY_MEMBER_SLOTS = (\d+);/.exec(src)[1]), P.STORY_PRODUCTION_CAPS.memberSlots);
+    assert.throws(() => P.storyWitnessBornOrdinals({ successorRoots: 1024, memberSlots: 4096 }), /story-witness-cap-contradiction:successor-roots:1024<2048/);
+    assert.throws(() => P.storyWitnessBornOrdinals({ successorRoots: 2048, memberSlots: 2048 }), /story-witness-cap-contradiction:member-slots:2048<4096/);
+  });
+});
+
+describe('R12-09 stress database identity is separate from the journey database', () => {
+  const sId = { systemIdentifier: '1', databaseOid: '2', dbName: 'a', containerId: 'c1', mountSource: '/m1', nonce: 'n1' };
+  it('pure: separate passes; each aliased field is named', () => {
+    assert.equal(P.identityAliasing(sId, { ...sId, systemIdentifier: '9', databaseOid: '9', dbName: 'b', containerId: 'c2', mountSource: '/m2', nonce: 'n2' }), null);
+    const other = { systemIdentifier: '9', databaseOid: '9', dbName: 'b', containerId: 'c2', mountSource: '/m2', nonce: 'n2' };
+    assert.equal(P.identityAliasing(sId, { ...other, systemIdentifier: '1', databaseOid: '2' }), 'system-identifier+database-oid');
+    for (const k of ['dbName', 'containerId', 'mountSource', 'nonce']) assert.equal(P.identityAliasing(sId, { ...other, [k]: sId[k] }), k);
+  });
+  it('run: aliased cluster (same system id + OID) with a different manifest digest is FAIL before any plan; no journey identity is HOLD', async () => {
+    const aliased = { ...JOURNEY_ID, systemIdentifier: '7000000000000000001', databaseOid: '16384' };
+    const s = scripted({ journey: aliased });
+    const r = await P.runNativePlanStress(s.host());
+    assert.equal(r.receipts[0].status, 'FAIL');
+    assert.match(r.receipts[0].reason, /stress-target-aliases-journey:system-identifier\+database-oid/);
+    assert.equal(s.st.slots, 0);
+    assert.equal(s.st.closed, s.st.opened);
+    const s2 = scripted();
+    const r2 = await P.runNativePlanStress(s2.host({ journey: undefined }));
+    assert.equal(r2.receipts[0].status, 'HOLD');
+    assert.match(r2.receipts[0].reason, /journey-identity-unobservable/);
+    const aliasedMount = await P.runNativePlanStress(scripted().host({ journey: { ...JOURNEY_ID, mountSource: '/mnt/pg' } }));
+    assert.match(aliasedMount.receipts[0].reason, /aliases-journey:mountSource/);
+  });
+  it('run: actual SQL system identifier / database OID differing from the manifest is HOLD (identity mismatch)', async () => {
+    const r = await P.runNativePlanStress(scripted({ sysid: '123' }).host());
+    assert.match(r.receipts[0].reason, /database-identity-mismatch/);
   });
 });

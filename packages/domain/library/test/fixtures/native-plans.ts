@@ -22,6 +22,8 @@ import type {
 } from './native-history.js';
 import type { AuthorizedTarget } from './native-target.js';
 import { assertAuthorized } from './native-target.js';
+import { isAllowedMetadataTriple } from '../../dist/contracts/identity.js';
+import { prefixDescendantRange } from '../../dist/internal/selection.js';
 
 const GIB = 1024 * 1024 * 1024;
 
@@ -70,6 +72,50 @@ export const PLAN_TIERS: readonly PlanTier[] = [
     versionRows: STRESS_LIMITS.legal.releases * STRESS_LIMITS.legal.changedSlotsPerRelease, fromSlots: 0, assertSlotPathIndexes: true },
   ...STRESS_LIMITS.slotTiers.map(defensiveTier),
 ];
+
+/** Final reference-tier totals (no repeated prefix tiers): legal 2,048/2,048/64 + defensive 16,384 slots x 64 = 1,048,576 versions/64 roots. */
+export function computeReferenceTotals(tiers: readonly PlanTier[] = PLAN_TIERS) {
+  const finalByShape = new Map<PlanShape, PlanTier>();
+  for (const t of tiers) { const cur = finalByShape.get(t.shape); if (cur === undefined || t.slots > cur.slots) finalByShape.set(t.shape, t); }
+  let slots = 0; let versions = 0;
+  for (const t of finalByShape.values()) { slots += t.slots; versions += t.versionRows; }
+  const datasets = finalByShape.size;
+  return { datasets, slots, versions, roots: datasets * STRESS_LIMITS.rootsPerDataset, scopes: datasets, collections: datasets, rowsInserted: slots + versions };
+}
+export const REFERENCE_TOTALS = { datasets: 2, slots: 18_432, versions: 1_050_624, roots: 128, scopes: 2, collections: 2, rowsInserted: 1_069_056 } as const;
+
+/** Production Story caps (publication.ts MAX_STORY_SUCCESSOR_ROOTS / MAX_STORY_MEMBER_SLOTS); the offline test pins them against the source text. */
+export const STORY_PRODUCTION_CAPS = { successorRoots: 2048, memberSlots: 4096 } as const;
+/**
+ * Bounded legal Story metadata-only witness: root ordinal 0 = genesis (2 genesis entries), successor k = 1..2048 each adds one
+ * passage slot, successors 1..2046 also add one descriptive slot; ONE version per slot, no slots x roots cross product.
+ * Synthetic nonplayable metadata only; counted in the same cumulative growth/time envelope as the reference datasets.
+ */
+export const STORY_WITNESS = {
+  genesisEntries: 2, successorRoots: 2048, rootsInclGenesis: 2049, passages: 2048, descriptiveSlots: 2046,
+  slots: 4096, versions: 4096, versionsPerSlot: 1, rowsInserted: 8192,
+} as const;
+export const CUMULATIVE_ROWS_INSERTED = REFERENCE_TOTALS.rowsInserted + STORY_WITNESS.rowsInserted;
+/** Born ordinal of each Story witness slot, in slot order; throws a precise contradiction if the production caps are narrower. */
+export function storyWitnessBornOrdinals(caps: Readonly<{ successorRoots: number; memberSlots: number }> = STORY_PRODUCTION_CAPS): readonly number[] {
+  const w = STORY_WITNESS;
+  if (caps.successorRoots < w.successorRoots) throw new Error(`story-witness-cap-contradiction:successor-roots:${caps.successorRoots}<${w.successorRoots}`);
+  if (caps.memberSlots < w.slots) throw new Error(`story-witness-cap-contradiction:member-slots:${caps.memberSlots}<${w.slots}`);
+  const out: number[] = [];
+  for (let i = 0; i < w.genesisEntries; i += 1) out.push(0);
+  for (let k = 1; k <= w.successorRoots; k += 1) { out.push(k); if (k <= w.descriptiveSlots) out.push(k); }
+  if (out.length !== w.slots) throw new Error('story-witness-slot-count');
+  return out;
+}
+
+/** Identity of one PostgreSQL target as declared by its manifest. */
+export type StressIdentity = Readonly<{ systemIdentifier: string; databaseOid: string; dbName: string; containerId: string; mountSource: string; nonce: string }>;
+/** Name of the first aliased identity field between the stress and journey targets, or null when fully separate. */
+export function identityAliasing(stress: StressIdentity, journey: StressIdentity): string | null {
+  if (stress.systemIdentifier === journey.systemIdentifier && stress.databaseOid === journey.databaseOid) return 'system-identifier+database-oid';
+  for (const k of ['dbName', 'containerId', 'mountSource', 'nonce'] as const) if (stress[k] === journey[k]) return k;
+  return null;
+}
 
 // ------------------------------------------------------------------ pure planning helpers
 
@@ -194,15 +240,20 @@ FROM generate_series($3::int, $4::int) AS g`;
   insertVersions(shape: PlanShape): string {
     const g = shape === 'legal-reference' ? 'k' : `k / ${STRESS_LIMITS.versionsPerSlot}`;
     const o = shape === 'legal-reference' ? `k / ${STRESS_LIMITS.legal.changedSlotsPerRelease}` : `k % ${STRESS_LIMITS.versionsPerSlot}`;
+    /** Defensive only: the LATEST selected version (ordinal 63) of every odd slot is deliberately invalid; earlier versions stay valid (no-fallback witness, not reachable through legitimate authoring). */
+    const bad = shape === 'legal-reference' ? 'false' : `(o = ${STRESS_LIMITS.versionsPerSlot - 1} AND g % 2 = 1)`;
     return `WITH r AS (SELECT k, ${g} AS g, ${o} AS o FROM generate_series($3::int, $4::int) AS k)
 INSERT INTO library_member_version (library_id, slot_id, ordinal, id, scope_id, document_id, revision_id, generation, title, role, authority, visibility, provenance)
 SELECT $1::uuid, ${U(':slot:', 'g')}, o, ${U(':version:', 'k')}, $2::uuid, ${U(':doc:', 'g')}, $5::text, (1 + o)::bigint,
        'stress-title-' || g::text || CASE WHEN g % 1024 = 0 THEN '-needle' ELSE '' END,
-       'stress-synthetic-role', 'stress-synthetic-authority', 'stress-synthetic-visibility', '${MARKER}'::jsonb
+       CASE WHEN ${bad} THEN 'stress-synthetic-role' WHEN g % 2 = 0 THEN 'source-passage' ELSE 'lore' END,
+       CASE WHEN ${bad} THEN 'stress-synthetic-authority' ELSE 'canon' END,
+       CASE WHEN ${bad} THEN 'stress-synthetic-visibility' WHEN g % 2 = 0 THEN 'player-known' ELSE 'storyteller-private' END, '${MARKER}'::jsonb
 FROM r`;
   },
   analyze: ['ANALYZE library_root', 'ANALYZE library_member_slot', 'ANALYZE library_member_version'],
-  identity: 'SELECT current_database() AS db',
+  identity: `SELECT current_database() AS db, (SELECT system_identifier::text FROM pg_control_system()) AS sysid,
+  (SELECT oid::text FROM pg_database WHERE datname = current_database()) AS dboid`,
   emptiness: `SELECT (SELECT count(*) FROM library_scope)::int AS scopes, (SELECT count(*) FROM library_collection)::int AS collections,
   (SELECT count(*) FROM library_root)::int AS roots, (SELECT count(*) FROM library_member_slot)::int AS slots,
   (SELECT count(*) FROM library_member_version)::int AS versions`,
@@ -230,25 +281,68 @@ WHERE s.library_id = $1 AND s.path = $2 AND v.ordinal = $3`,
   exactVersionId: `SELECT v.slot_id FROM library_member_version v JOIN library_member_slot s ON s.library_id = v.library_id AND s.id = v.slot_id
 WHERE v.library_id = $1 AND v.id = $2`,
   asOf: 'SELECT ordinal FROM library_member_version WHERE library_id = $1 AND slot_id = $2 AND ordinal <= $3 ORDER BY ordinal DESC LIMIT 1',
-  /** SCHEMA 3 selected-version discovery (empty prefix; permitted predicate omitted; plus a page_rows count for observation). */
-  discovery(o: { after: boolean; query: boolean }): string {
-    const after = o.after ? ' AND s.path > $3::text' : '';
-    const q = o.query ? `$${o.after ? 4 : 3}::text` : '';
-    const filter = o.query ? ` AND (strpos(title, ${q}) > 0 OR strpos(path, ${q}) > 0)` : '';
-    return `WITH chosen AS MATERIALIZED (
-  SELECT s.path, s.id AS slot_id, lv.id AS version_id, lv.title, lv.role, lv.authority, lv.visibility
-  FROM library_member_slot s
-  LEFT JOIN LATERAL (
-    SELECT v.id, v.title, v.role, v.authority, v.visibility FROM library_member_version v
-    WHERE v.library_id = s.library_id AND v.slot_id = s.id AND v.ordinal <= $2 ORDER BY v.ordinal DESC LIMIT 1
-  ) lv ON true
-  WHERE s.library_id = $1 AND s.born_ordinal <= $2${after}
-), page AS (
-  SELECT * FROM chosen WHERE version_id IS NOT NULL${filter}
-  ORDER BY path COLLATE "C" LIMIT ${STRESS_LIMITS.pageLimit + 1}
-)
-SELECT EXISTS(SELECT 1 FROM chosen WHERE version_id IS NULL) AS broken, (SELECT count(*) FROM page)::int AS page_rows,
-       (SELECT jsonb_agg(to_jsonb(page) ORDER BY path COLLATE "C") FROM page) AS entries`;
+  /**
+   * EXACT production `src/server/navigation.ts::queryMembership` SQL (same selected columns, MATERIALIZED chosen CTE, lateral
+   * latest-version-at-or-below-ordinal LIMIT 1, `born_ordinal <= ordinal`, optional C range and afterPath, C order). Bound
+   * args in production order: $1 ordinal, $2 library, $3 ordinal, then [$4 lower, $5 upper] when `range`, then afterPath.
+   * There is NO outer LIMIT, filter or aggregation: metadata-triple visibility, literal search and pagination happen in JS.
+   */
+  discovery(o: { range: boolean; after: boolean }): string {
+    const rangeSql = o.range ? 'AND s.path >= $4 AND s.path < $5' : '';
+    const afterSql = o.after ? `AND s.path > $${o.range ? 6 : 4}` : '';
+    return `
+    WITH chosen AS MATERIALIZED (
+      SELECT
+        s.path,
+        s.id AS slot_id,
+        s.scope_id,
+        s.document_id,
+        v.id AS version_id,
+        v.revision_id,
+        v.generation,
+        v.title,
+        v.role,
+        v.authority,
+        v.visibility
+      FROM library_member_slot s
+      LEFT JOIN LATERAL (
+        SELECT
+          id,
+          revision_id,
+          generation,
+          scope_id,
+          document_id,
+          title,
+          role,
+          authority,
+          visibility
+        FROM library_member_version v
+        WHERE v.library_id = s.library_id
+          AND v.slot_id = s.id
+          AND v.ordinal <= $1
+        ORDER BY v.ordinal DESC
+        LIMIT 1
+      ) v ON true
+      WHERE s.library_id = $2
+        AND s.born_ordinal <= $3
+        ${rangeSql}
+        ${afterSql}
+    )
+    SELECT
+      path,
+      slot_id,
+      scope_id,
+      document_id,
+      version_id,
+      revision_id,
+      generation,
+      title,
+      role,
+      authority,
+      visibility
+    FROM chosen
+    ORDER BY path COLLATE "C"
+  `;
   },
 } as const;
 
@@ -259,6 +353,8 @@ export type NativePlanHost = Readonly<{
   target: AuthorizedTarget;
   /** manifestDigest of the retained-body journey manifest; the stress manifest must differ (no shared DB). */
   journeyManifestDigest: string;
+  /** Declared identity of the retained-body journey target (system identifier + DB OID + names/mount/nonce). Absent => HOLD. */
+  journey?: StressIdentity;
   /** Separate SQL session (own connection) on the stress database only. */
   openSession: (label: string) => Promise<NativeSql>;
   /** Actual free bytes on the PostgreSQL data directory (e.g. `df -PB1` through the owned container), null if unobservable. */
@@ -272,8 +368,11 @@ export type QuerySpec = Readonly<{
   id: string;
   sql: string;
   params: (c: ParamCtx) => readonly unknown[];
-  count: 'rows' | 'page_rows';
+  count: 'rows' | 'membership';
+  /** For `membership` specs: the JS-visible page+1 count; for `rows` specs the returned row count. */
   expectedRows: number;
+  /** `membership` only: the actual queryMembership selection and the expected SQL-selected / JS-visible split. */
+  membership?: MembershipExpectation;
   /** Optional exact selected ordinal read from the first returned row. */
   expectedOrdinal?: number;
   /** Index names of which at least one must appear in the plan. */
@@ -286,19 +385,82 @@ const SLOT_PATH = 'library_member_slot_library_id_path';
 const pad6 = (n: number): string => String(n).padStart(6, '0');
 export const slotPath = (i: number): string => `stress/${pad6(i)}.md`;
 
+// ---- actual navigation split: SQL selection (queryMembership, no filter) vs JS visibility/search/pagination
+
+const STRESS_RANGE = prefixDescendantRange('stress');
+export type Meta = Readonly<{ role: string; authority: string; visibility: string }>;
+/** JS mirror of the version metadata written by insertVersions (SQL CASE); `o` is the version ordinal. */
+export function metadataOf(shape: PlanShape, g: number, o: number): Meta {
+  if (shape === 'defensive-metadata-only' && o === STRESS_LIMITS.versionsPerSlot - 1 && g % 2 === 1) {
+    return { role: 'stress-synthetic-role', authority: 'stress-synthetic-authority', visibility: 'stress-synthetic-visibility' };
+  }
+  return g % 2 === 0 ? { role: 'source-passage', authority: 'canon', visibility: 'player-known' } : { role: 'lore', authority: 'canon', visibility: 'storyteller-private' };
+}
+/** Version ordinal the SQL selection must pick for slot g at as-of `ordinal`. */
+export const selectedOrdinalOf = (shape: PlanShape, g: number, ordinal: number): number =>
+  shape === 'legal-reference' ? Math.floor(g / STRESS_LIMITS.legal.changedSlotsPerRelease) : ordinal;
+export type MembershipSpec = Readonly<{ ordinal: number; range: boolean; afterIdx: number | null; query: string | null }>;
+export type MembershipExpectation = Readonly<MembershipSpec & {
+  shape: PlanShape; lo: number; hi: number;
+  selected: number; visible: number; page: number; knownCanonVisible: number; privateVisible: number; invalidSelected: number;
+}>;
+export type MembershipRowLike = Readonly<{ path: string; version_id: unknown; generation: unknown; title: string; role: string; authority: string; visibility: string }>;
+export type MembershipObservation = Readonly<{
+  broken: boolean; selected: number; visible: number; page: number; knownCanonVisible: number; privateVisible: number; invalidSelected: number;
+}>;
+/** Literal matching exactly as navigation.ts::matchesMetadataQuery. */
+const matchesQuery = (title: string, path: string, q: string | null): boolean => q === null || title.includes(q) || path.includes(q);
+/** Apply the ACTUAL exported metadata-triple predicate, literal search and page+1 cut to rows already selected by SQL. */
+export function observeMembership(rows: readonly MembershipRowLike[], query: string | null, limit: number = STRESS_LIMITS.pageLimit): MembershipObservation {
+  const broken = rows.some((r) => r.version_id === undefined || r.version_id === null);
+  let visible = 0; let known = 0; let priv = 0; let invalid = 0;
+  for (const r of rows) {
+    if (r.version_id === undefined || r.version_id === null) continue;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    if (!isAllowedMetadataTriple(r.role as any, r.authority as any, r.visibility as any)) { invalid += 1; continue; }
+    if (!matchesQuery(r.title, r.path, query)) continue;
+    visible += 1;
+    if (r.visibility === 'player-known' && r.role === 'source-passage' && r.authority === 'canon') known += 1;
+    else if (r.visibility === 'storyteller-private') priv += 1;
+  }
+  return { broken, selected: rows.length, visible, page: Math.min(limit + 1, visible), knownCanonVisible: known, privateVisible: priv, invalidSelected: invalid };
+}
+/** Expected membership split, derived from the dataset definition (not from an observation). */
+export function expectMembership(shape: PlanShape, S: number, m: MembershipSpec): MembershipExpectation {
+  const born = (g: number): number => (shape === 'legal-reference' ? Math.floor(g / STRESS_LIMITS.legal.changedSlotsPerRelease) : 0);
+  const lo = m.afterIdx === null ? 0 : m.afterIdx + 1;
+  let hi = lo;
+  while (hi < S && born(hi) <= m.ordinal) hi += 1; // legal born ordinals are non-decreasing in slot index
+  const rows: MembershipRowLike[] = [];
+  for (let g = lo; g < hi; g += 1) {
+    const meta = metadataOf(shape, g, selectedOrdinalOf(shape, g, m.ordinal));
+    rows.push({ path: slotPath(g), version_id: 'x', generation: 0, title: `stress-title-${g}${g % 1024 === 0 ? '-needle' : ''}`, ...meta });
+  }
+  const o = observeMembership(rows, m.query);
+  return { ...m, shape, lo, hi, selected: o.selected, visible: o.visible, page: o.page, knownCanonVisible: o.knownCanonVisible, privateVisible: o.privateVisible, invalidSelected: o.invalidSelected };
+}
+const membershipSpec = (id: string, shape: PlanShape, S: number, m: MembershipSpec, extra: object): QuerySpec => {
+  const e = expectMembership(shape, S, m);
+  return {
+    id, sql: STRESS_SQL.discovery({ range: m.range, after: m.afterIdx !== null }), count: 'membership', expectedRows: e.page, membership: e,
+    params: (c) => [m.ordinal, c.library, m.ordinal, ...(m.range ? [STRESS_RANGE.lower, STRESS_RANGE.upper] : []), ...(m.afterIdx === null ? [] : [c.slotPath(m.afterIdx)])],
+    ...extra,
+  };
+};
+
 /** Static query expectations of a tier (also the source of the registry discriminators). */
 export function queryExpectations(tier: PlanTier): readonly QuerySpec[] {
   const S = tier.slots; const legal = tier.shape === 'legal-reference';
   const lim = STRESS_LIMITS.pageLimit + 1;
-  const visibleAt = (ord: number): number => (legal ? Math.min(S, (ord + 1) * STRESS_LIMITS.legal.changedSlotsPerRelease) : S);
   const discoveryIndex = { indexAnyOf: [VERSION_PKEY], noSeqScanOn: ['library_member_version'] } as const;
   const deep = STRESS_LIMITS.versionsPerSlot - 1;
   const specs: QuerySpec[] = [
-    { id: 'discoveryFirstPageDeep', sql: STRESS_SQL.discovery({ after: false, query: false }), params: (c) => [c.library, deep], count: 'page_rows', expectedRows: Math.min(lim, visibleAt(deep)), ...discoveryIndex },
-    { id: 'discoveryFirstPageMid', sql: STRESS_SQL.discovery({ after: false, query: false }), params: (c) => [c.library, 31], count: 'page_rows', expectedRows: Math.min(lim, visibleAt(31)), ...discoveryIndex },
-    { id: 'discoveryLastPage', sql: STRESS_SQL.discovery({ after: true, query: false }), params: (c) => [c.library, deep, c.slotPath(S - lim)], count: 'page_rows', expectedRows: STRESS_LIMITS.pageLimit, ...discoveryIndex },
-    { id: 'discoverySparseHits', sql: STRESS_SQL.discovery({ after: false, query: true }), params: (c) => [c.library, deep, 'needle'], count: 'page_rows', expectedRows: Math.ceil(S / 1024), ...discoveryIndex },
-    { id: 'discoveryZeroHits', sql: STRESS_SQL.discovery({ after: false, query: true }), params: (c) => [c.library, deep, 'no-such-stress-needle'], count: 'page_rows', expectedRows: 0, ...discoveryIndex },
+    membershipSpec('discoveryFirstPageDeep', tier.shape, S, { ordinal: deep, range: false, afterIdx: null, query: null }, discoveryIndex),
+    membershipSpec('discoveryFirstPageMid', tier.shape, S, { ordinal: 31, range: false, afterIdx: null, query: null }, discoveryIndex),
+    membershipSpec('discoveryPrefixRange', tier.shape, S, { ordinal: deep, range: true, afterIdx: null, query: null }, discoveryIndex),
+    membershipSpec('discoveryLastPage', tier.shape, S, { ordinal: legal ? deep : 31, range: false, afterIdx: S - lim, query: null }, discoveryIndex),
+    membershipSpec('discoverySparseHits', tier.shape, S, { ordinal: deep, range: false, afterIdx: null, query: 'needle' }, discoveryIndex),
+    membershipSpec('discoveryZeroHits', tier.shape, S, { ordinal: deep, range: false, afterIdx: null, query: 'no-such-stress-needle' }, discoveryIndex),
     { id: 'exactVersionId', sql: STRESS_SQL.exactVersionId, params: (c) => [c.library, c.versionId], count: 'rows', expectedRows: 1,
       indexAnyOf: ['library_member_version_id', 'library_member_version_library_id_slot_id_id'] },
   ];
@@ -370,7 +532,15 @@ function discriminatorsFor(tier: PlanTier): NativeDiscriminator[] {
     D('discoveryBroken', 'selected-version discovery reports no missing selected version', false),
   ];
   for (const q of queryExpectations(tier)) {
-    out.push(D(`${q.id}Rows`, `${q.id}: returned rows`, q.expectedRows));
+    out.push(D(`${q.id}Rows`, q.membership === undefined ? `${q.id}: returned rows` : `${q.id}: JS-visible page+1 after the actual metadata-triple predicate and literal search`, q.expectedRows));
+    if (q.membership !== undefined) {
+      const m = q.membership;
+      out.push(D(`${q.id}SelectedRows`, `${q.id}: rows selected by the actual queryMembership SQL (before any JS filtering; no physical LIMIT)`, m.selected));
+      out.push(D(`${q.id}SelectedRowsExact`, `${q.id}: exact selected path order, selected generation (= 1 + selected ordinal) and non-null version`, true));
+      out.push(D(`${q.id}InvalidSelectedRows`, `${q.id}: selected rows whose latest selected metadata is not an allowed triple (no fallback to an earlier valid version)`, m.invalidSelected));
+      out.push(D(`${q.id}KnownCanonVisible`, `${q.id}: visible player-known canon source-passage class`, m.knownCanonVisible));
+      out.push(D(`${q.id}PrivateVisible`, `${q.id}: visible storyteller-private descriptive class`, m.privateVisible));
+    }
     out.push(D(`${q.id}PlanObserved`, `${q.id}: EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) captured`, true));
     if (q.indexAnyOf !== undefined) out.push(D(`${q.id}UsesExpectedIndex`, `${q.id}: plan uses ${q.indexAnyOf.join(' or ')}`, true));
     if (q.noSeqScanOn !== undefined) out.push(D(`${q.id}NoSeqScanOnVersion`, `${q.id}: no Seq Scan on ${q.noSeqScanOn.join(',')}`, true));
@@ -450,6 +620,12 @@ export async function createStressRun(host: NativePlanHost): Promise<StressRun> 
     for (const s of sessionSettings(STRESS_LIMITS.deadlines.regular)) await regular.query(s);
     const id = await guarded('preflight', () => setup.query(STRESS_SQL.identity));
     if (String(id.rows[0]?.db) !== m.postgres.dbName) throw new PlanHold('database-identity-mismatch');
+    const stressId: StressIdentity = { systemIdentifier: String(id.rows[0]?.sysid), databaseOid: String(id.rows[0]?.dboid), dbName: String(id.rows[0]?.db),
+      containerId: m.postgres.containerId, mountSource: m.postgres.mountSource, nonce: m.nonce };
+    if (stressId.systemIdentifier !== m.postgres.systemIdentifier || stressId.databaseOid !== m.postgres.databaseOid) throw new PlanHold('database-identity-mismatch');
+    if (host.journey === undefined) throw new PlanHold('journey-identity-unobservable');
+    const alias = identityAliasing(stressId, host.journey);
+    if (alias !== null) throw new PlanRefusal(`stress-target-aliases-journey:${alias}`);
     const empty = (await guarded('preflight', () => setup.query(STRESS_SQL.emptiness))).rows[0];
     if (empty === undefined || Object.values(empty).some((v) => intRow(v) !== 0)) throw new PlanHold('stress-database-not-empty');
     const base = (await guarded('preflight', () => setup.query(STRESS_SQL.baseline))).rows[0];
@@ -588,8 +764,20 @@ async function executeTier(def: NativePlanCaseDefinition, host: NativePlanHost, 
     const t = host.now();
     const res = await guarded(`query:${q.id}`, () => run.regular.query(q.sql, params));
     const elapsed = host.now() - t;
-    const rows = q.count === 'page_rows' ? intRow(res.rows[0]?.page_rows) : res.rows.length;
-    if (q.id.startsWith('discovery')) observed.discoveryBroken = observed.discoveryBroken === true || res.rows[0]?.broken === true;
+    let rows = res.rows.length;
+    if (q.membership !== undefined) {
+      const m = q.membership;
+      const sel = res.rows as unknown as readonly MembershipRowLike[];
+      const o = observeMembership(sel, m.query);
+      rows = o.page;
+      observed.discoveryBroken = observed.discoveryBroken === true || o.broken;
+      observed[`${q.id}SelectedRows`] = o.selected;
+      observed[`${q.id}InvalidSelectedRows`] = o.invalidSelected;
+      observed[`${q.id}KnownCanonVisible`] = o.knownCanonVisible;
+      observed[`${q.id}PrivateVisible`] = o.privateVisible;
+      observed[`${q.id}SelectedRowsExact`] = o.selected === m.hi - m.lo && sel.every((r, i) =>
+        r.path === slotPath(m.lo + i) && r.version_id !== null && Number(r.generation) === 1 + selectedOrdinalOf(m.shape, m.lo + i, m.ordinal));
+    }
     observed[`${q.id}Rows`] = rows;
     if (q.expectedOrdinal !== undefined) observed[`${q.id}Ordinal`] = Number(res.rows[0]?.ordinal);
     const ex = await guarded(`explain:${q.id}`, () => run.regular.query(`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${q.sql}`, params));
