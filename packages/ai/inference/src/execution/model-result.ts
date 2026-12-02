@@ -26,10 +26,14 @@ export function storedResultDeliverable(result: StoredResult, expectedPhase: Wir
   if (result.content.length !== 1) return false;
   const item = result.content[0];
   if (item === undefined) return false;
-  if (item.type === 'text') {
+  if (expectedPhase === 'terminal') {
+    if (item.type !== 'text') return false;
+    if (result.finishReason !== 'stop') return false;
     return validateTerminalAnswerShape(item.text);
   }
-  if (item.type === 'tool-call') {
+  if (expectedPhase === 'tool') {
+    if (item.type !== 'tool-call') return false;
+    if (result.finishReason !== 'tool-calls') return false;
     if (item.toolName !== 'read_source') return false;
     if (!isToolCallId(item.toolCallId)) return false;
     try {

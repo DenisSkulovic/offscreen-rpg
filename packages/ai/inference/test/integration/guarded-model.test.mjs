@@ -434,6 +434,114 @@ test('successful direct generation posts once after consume and returns settled 
   assert.equal(globalFetchCalls, 0);
 });
 
+test('historical terminal replay with mismatched stored shape refuses before transport', async () => {
+  for (const replayed of [
+    Object.freeze({
+      phase: 'terminal',
+      content: Object.freeze([
+        Object.freeze({
+          type: 'tool-call',
+          toolName: 'read_source',
+          toolCallId: 'call_abc123',
+          input: JSON.stringify({ id: 'src-1' }),
+        }),
+      ]),
+      finishReason: 'tool-calls',
+      usage: baseUsage(),
+    }),
+    Object.freeze({
+      ...storedTerminalText('wrong-finish'),
+      finishReason: 'tool-calls',
+    }),
+  ]) {
+    let postCount = 0;
+    const callLog = [];
+    const clock = makeClock();
+    const custody = createFakeCustody({
+      clock,
+      callLog,
+      handlers: {
+        reserveAttempt: async (_native, wire) => ({
+          kind: 'ok',
+          value: {
+            kind: 'terminal',
+            outcome: 'delivered',
+            result: replayed,
+          },
+        }),
+      },
+    });
+    const fakeFetch = async () => {
+      postCount += 1;
+      throw new Error(CANARY_SECRET);
+    };
+    const provider = buildProvider({
+      clock,
+      custody,
+      fakeFetch,
+      readContext: () => fakeContext(clock),
+    });
+    await assert.rejects(() => modelGenerate(provider, directTerminalOptions()), {
+      message: 'provider-invalid',
+    });
+    assert.equal(postCount, 0);
+    assert.deepEqual(
+      callLog.map(([name]) => name),
+      ['resolveInvocation', 'reserveAttempt'],
+    );
+  }
+});
+
+test('fresh finishAttempt delivered shape mismatch refuses after one post', async () => {
+  let postCount = 0;
+  const callLog = [];
+  const clock = makeClock();
+  const custody = createFakeCustody({
+    clock,
+    callLog,
+    handlers: {
+      finishAttempt: async () => ({
+        kind: 'ok',
+        value: {
+          outcome: 'delivered',
+          result: Object.freeze({
+            phase: 'terminal',
+            content: Object.freeze([
+              Object.freeze({
+                type: 'tool-call',
+                toolName: 'read_source',
+                toolCallId: 'call_abc123',
+                input: JSON.stringify({ id: 'src-1' }),
+              }),
+            ]),
+            finishReason: 'tool-calls',
+            usage: baseUsage(),
+          }),
+        },
+      }),
+    },
+  });
+  const fakeFetch = async () => {
+    postCount += 1;
+    return new Response(transportOkBody('should-not-deliver'), {
+      status: 200,
+      headers: new Headers({ 'x-generation-id': 'gen-mismatch' }),
+    });
+  };
+  const provider = buildProvider({
+    clock,
+    custody,
+    fakeFetch,
+    readContext: () => fakeContext(clock),
+  });
+  await assert.rejects(() => modelGenerate(provider, directTerminalOptions()), {
+    message: 'provider-invalid',
+  });
+  assert.equal(postCount, 1);
+  assert.equal(callLog.filter(([name]) => name === 'finishAttempt').length, 1);
+  assert.equal(globalFetchCalls, 0);
+});
+
 test('historical delivered replay uses zero posts and stored settled content', async () => {
   const callLog = [];
   let postCount = 0;
