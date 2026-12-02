@@ -11,6 +11,13 @@ import {
   WEB_V1_PROTOCOL_HEADER,
 } from '../../modules/auth/web-v1-protocol.js';
 import type { FixtureDto } from '../fixtures/contract.js';
+import {
+  projectNarrativeDomainRefusal,
+  projectNarrativeSuccess,
+  type NarrativeDomainCode,
+} from '@offscreen/story-interface/narrative-dto';
+import type { CommandV1 } from '@offscreen/story-interface/narrative-campaign';
+import type { NarrativeRouteDescriptor } from '@offscreen/story-interface/narrative-routes';
 import type { RefusalCode } from './route-policy.js';
 
 export type FixtureReply =
@@ -138,5 +145,97 @@ export function writeFixtureReply(
     // Headers may or may not be committed: never attempt a second status.
     destroySafely(res);
     return false;
+  }
+}
+
+export type NarrativeReply =
+  | {
+      readonly kind: 'success';
+      readonly value: unknown;
+      readonly command: CommandV1 | null;
+      readonly ownerTag: string;
+    }
+  | { readonly kind: 'domain'; readonly code: NarrativeDomainCode }
+  | { readonly kind: 'host'; readonly code: RefusalCode };
+export type NarrativeWriteResult = 'committed' | 'invalid' | 'lost';
+
+const HOST_CODES: ReadonlySet<RefusalCode> = new Set([
+  'web_not_found',
+  'web_malformed',
+  'invalid_origin',
+  'web_owner_required',
+  'web_unavailable',
+  'web_rate_limited',
+  'web_body_too_large',
+  'unauthenticated',
+  'web_owner_changed',
+  'web_forbidden',
+]);
+
+export function writeNarrativeReply(
+  res: ServerResponse,
+  descriptor: NarrativeRouteDescriptor,
+  expectedTag: string | null,
+  reply: NarrativeReply,
+  closeConnection = false,
+): NarrativeWriteResult {
+  if (!open(res)) {
+    if (res.headersSent && !res.writableEnded) destroySafely(res);
+    return 'lost';
+  }
+  let built: { status: number; bytes: Buffer; tag: string | null };
+  try {
+    switch (reply.kind) {
+      case 'success': {
+        if (
+          typeof reply.ownerTag !== 'string' ||
+          !PLAYER_TAG.test(reply.ownerTag) ||
+          reply.ownerTag !== expectedTag
+        )
+          return 'invalid';
+        const projected = projectNarrativeSuccess(
+          descriptor.route,
+          reply.value,
+          reply.command,
+        );
+        if (projected === null) return 'invalid';
+        const bytes = Buffer.from(JSON.stringify(projected.dto), 'utf8');
+        if (bytes.byteLength > descriptor.responseCap) return 'invalid';
+        built = { status: projected.status, bytes, tag: reply.ownerTag };
+        break;
+      }
+      case 'domain': {
+        const projected = projectNarrativeDomainRefusal(
+          descriptor.route,
+          reply.code,
+        );
+        if (projected === null) return 'invalid';
+        const bytes = Buffer.from(JSON.stringify(projected.body), 'utf8');
+        if (bytes.byteLength > 1024) return 'invalid';
+        built = { status: projected.status, bytes, tag: null };
+        break;
+      }
+      case 'host': {
+        if (!HOST_CODES.has(reply.code)) return 'invalid';
+        const bytes = Buffer.from(JSON.stringify({ code: reply.code }), 'utf8');
+        if (bytes.byteLength > 1024) return 'invalid';
+        built = { status: statusForRefusal(reply.code), bytes, tag: null };
+        break;
+      }
+      default:
+        return 'invalid';
+    }
+  } catch {
+    return 'invalid';
+  }
+  try {
+    // Native selected narrative profile has no compression or alternate framing.
+    res.removeHeader('Content-Encoding');
+    res.removeHeader('Transfer-Encoding');
+    commit(res, built, closeConnection);
+    return 'committed';
+  } catch {
+    destroySafely(res);
+    return 'lost';
   }
 }
