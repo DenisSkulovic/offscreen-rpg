@@ -23,7 +23,7 @@ import {
 import { ok, refused } from '../result.js';
 import type {
   CloseRequest,
-  CustodyCode,
+  UsageErrorCode,
   MetricVectorV1,
   NativeAttemptBinding,
   NativeRunBinding,
@@ -59,7 +59,7 @@ import {
   inferenceUsageAllocation,
 } from '../schema/allocations.js';
 import { inferenceAttempt, inferenceOperation } from '../schema/operations.js';
-import { readDbNowMs, type CustodyStore } from '../persistence/storage.js';
+import { readDbNowMs, type UsageStore } from '../persistence/storage.js';
 import { computeObservationDigest } from './observation-validation.js';
 
 const INVOKE_MODEL_ACTIVITY_TYPE = 'invokeModel';
@@ -139,7 +139,7 @@ type CloseEligibility =
 
 type IdempotentPeek =
   | Readonly<{ kind: 'idempotent'; receipt: OperationCloseReceiptV1 }>
-  | Readonly<{ kind: 'refused'; code: CustodyCode }>
+  | Readonly<{ kind: 'refused'; code: UsageErrorCode }>
   | Readonly<{ kind: 'continue' }>;
 
 function encodeOpaqueUtf8(value: string): Buffer {
@@ -1186,7 +1186,7 @@ async function inspectOperationLocked(
   return ok(view);
 }
 
-export function createRecoveryPort(store: CustodyStore): RecoveryPort {
+export function createRecoveryPort(store: UsageStore): RecoveryPort {
   const { authority, runLocked } = store;
 
   return Object.freeze({

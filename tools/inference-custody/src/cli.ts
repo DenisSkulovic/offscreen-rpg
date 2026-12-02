@@ -9,7 +9,7 @@ import {
 import { dirname, isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { createUsageCustodyOperator } from '@offscreen/usage';
+import { createUsageAdmin } from '@offscreen/usage';
 import { z } from 'zod';
 
 import {
@@ -94,7 +94,7 @@ const reconcileClaimedRequestSchema = z
   })
   .strict();
 
-type OperatorAuthority = Parameters<typeof createUsageCustodyOperator>[1];
+type OperatorAuthority = Parameters<typeof createUsageAdmin>[1];
 
 type CustodyResult<T> =
   | Readonly<{ kind: 'ok'; value: T }>
@@ -279,7 +279,7 @@ function parseCli(argv: readonly string[]): Readonly<{
 }
 
 type OperatorDatabase = ReturnType<ReturnType<typeof createOperatorDatabaseFactory>>;
-type OperatorPort = ReturnType<typeof createUsageCustodyOperator>;
+type OperatorPort = ReturnType<typeof createUsageAdmin>;
 
 export type NativeClientHandle = Readonly<{
   client: NativeTemporalClient;
@@ -298,10 +298,10 @@ export type CliDependencies = Readonly<{
   createOperator?: (
     database: OperatorDatabase,
     authority: OperatorAuthority,
-    lookupClaimed: Parameters<typeof createUsageCustodyOperator>[2],
+    lookupClaimed: Parameters<typeof createUsageAdmin>[2],
   ) => OperatorPort;
   openNativeClient?: () => Promise<NativeClientHandle>;
-  lookupClaimed?: Parameters<typeof createUsageCustodyOperator>[2];
+  lookupClaimed?: Parameters<typeof createUsageAdmin>[2];
 }>;
 
 function lookupClaimedDisabled(): never {
@@ -431,7 +431,7 @@ async function runCommand(
   )(target);
 
   try {
-    const operator = (deps.createOperator ?? createUsageCustodyOperator)(
+    const operator = (deps.createOperator ?? createUsageAdmin)(
       database,
       authority,
       deps.lookupClaimed ?? lookupClaimedDisabled,

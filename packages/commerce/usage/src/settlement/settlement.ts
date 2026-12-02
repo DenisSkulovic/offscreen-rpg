@@ -27,7 +27,7 @@ import {
 } from '../accounting/accounting.js';
 import { ok, refused } from '../result.js';
 import type {
-  CustodyCode,
+  UsageErrorCode,
   KnownFacts,
   KnownUsage,
   ObservationEvidence,
@@ -83,7 +83,7 @@ import {
 } from '../schema/allocations.js';
 import { inferenceAttempt, inferenceOperation } from '../schema/operations.js';
 import { inferencePaidLane } from '../schema/authority.js';
-import type { CustodyStore } from '../persistence/storage.js';
+import type { UsageStore } from '../persistence/storage.js';
 import { readDbNowMs } from '../persistence/storage.js';
 
 const OBSERVATION_DIGEST_PATTERN = /^[a-f0-9]{64}$/;
@@ -1398,7 +1398,7 @@ export async function finishClaimedAttemptLocked(
   });
 }
 
-export function createSettlementPort(store: CustodyStore): SettlementPort {
+export function createSettlementPort(store: UsageStore): SettlementPort {
   const { authority, runLocked } = store;
 
   return Object.freeze({

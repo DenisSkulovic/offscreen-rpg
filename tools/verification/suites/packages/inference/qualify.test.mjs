@@ -38,7 +38,7 @@ const COMPILED = [
   ['authority.js', () => cjs('../../../../../packages/commerce/usage/dist/src/authority/authority.js'), [['E1_SOURCE_DIGEST', 'string'], ['computeGrantApprovalHash', 'function', 1], ['verifyIssuedGrantApproval', 'function', 1]]],
   ['@offscreen/db', () => import('@offscreen/db'), [['createDatabase', 'function', 3], ['acquireTransactionAdvisoryLock', 'function', 2]]],
   ['@offscreen/db/migrate', () => import('@offscreen/db/migrate'), [['applyMigrations', 'function', 2]]],
-  ['@offscreen/usage', () => import('@offscreen/usage'), [['createUsageCustody', 'function', 2], ['createUsageCustodyOperator', 'function', 3]]],
+  ['@offscreen/usage', () => import('@offscreen/usage'), [['createUsageService', 'function', 2], ['createUsageAdmin', 'function', 3]]],
   ['@offscreen/usage/schema', () => import('@offscreen/usage/schema'), [
     ['inferencePaidLane', 'object'], ['inferenceOperation', 'object'], ['inferenceAttempt', 'object'], ['inferenceOperationWindow', 'object'],
     ['inferenceUsageAllocation', 'object'], ['inferenceGenerationClaim', 'object'], ['inferenceGrantBinding', 'object'],
@@ -117,14 +117,14 @@ test('factory constructors are inert with throwing adapters', async () => {
   const custodyMod = await import('@offscreen/usage');
   const trusted = (role) => ({ target: {}, role, route: {}, fixtureActivation: null, verifyAdmission: boom, verifyTerminal: boom, verifyLegacyFact: boom });
   const database = { transaction: boom };
-  const runtime = custodyMod.createUsageCustody(database, trusted('runtime'));
+  const runtime = custodyMod.createUsageService(database, trusted('runtime'));
   for (const n of ['openOperation', 'resolveInvocation', 'reserveAttempt', 'authorizeDispatch', 'consumePermit', 'finishAttempt', 'inspectOperation', 'closeOperation']) {
     assert.equal(typeof runtime[n], 'function', n);
   }
-  assert.throws(() => custodyMod.createUsageCustody(database, trusted('operator')));
-  const operator = custodyMod.createUsageCustodyOperator(database, trusted('operator'), boom);
+  assert.throws(() => custodyMod.createUsageService(database, trusted('operator')));
+  const operator = custodyMod.createUsageAdmin(database, trusted('operator'), boom);
   assert.equal(typeof operator.inspectOperation, 'function');
-  assert.throws(() => custodyMod.createUsageCustodyOperator(database, trusted('runtime'), boom));
+  assert.throws(() => custodyMod.createUsageAdmin(database, trusted('runtime'), boom));
 
   const plugins = await esm('../../../../../packages/ai/inference/dist/plugin.js');
   const plugin = plugins.createFixtureGuardedPlugin({
@@ -2040,7 +2040,7 @@ test('IF-E1-21 T03 source: wrongRoleOrDatabase no longer connects to another dat
   const fx = srcText('./fixture-db.mjs');
   const body = fx.slice(fx.indexOf('const wrongRoleOrDatabase = async'), fx.indexOf('const reconcile = async'));
   assert.ok(body.length > 200 && !/database: 'postgres'|new Client|roleConn\(/.test(body));
-  assert.ok(/createUsageCustody\(wrongRoleHandle/.test(body) && /closers\.push/.test(body) && /not-authorized/.test(body));
+  assert.ok(/createUsageService\(wrongRoleHandle/.test(body) && /closers\.push/.test(body) && /not-authorized/.test(body));
   assert.equal(Object.values(qualify.SQL_SEGMENT_IDS).reduce((n, v) => n + v.length, 0), 25);
   assert.equal(sqlCases.createSqlCases({}).length, 7);
 });
@@ -2580,9 +2580,9 @@ test('IF-E1-22 T02 guardFixturePort: refused BEFORE invocation at/after the dead
   assert.equal(fixtureDb.guardFixturePort(ctx, null), null);
   // source gate: every fixture-initiated port constructor is wrapped, post/lookup/synthetic/adminTx check first, teardown does not use the gate
   const src = srcText('./fixture-db.mjs');
-  assert.ok(/const createUsageCustody = \(\.\.\.a\) => guardFixturePort\(ctx, rawCreateUsageCustody/.test(src) && /const createUsageCustodyOperator = \(\.\.\.a\) => guardFixturePort\(ctx, rawCreateUsageCustodyOperator/.test(src));
-  assert.equal(src.match(/rawCreateUsageCustody\(/g).length, 1, 'the only raw port construction is the guarded constructor; wrongRoleOrDatabase uses the guarded name');
-  assert.equal(src.match(/rawCreateUsageCustodyOperator\(/g).length, 1);
+  assert.ok(/const createUsageService = \(\.\.\.a\) => guardFixturePort\(ctx, rawCreateUsageService/.test(src) && /const createUsageAdmin = \(\.\.\.a\) => guardFixturePort\(ctx, rawCreateUsageAdmin/.test(src));
+  assert.equal(src.match(/rawCreateUsageService\(/g).length, 1, 'the only raw port construction is the guarded constructor; wrongRoleOrDatabase uses the guarded name');
+  assert.equal(src.match(/rawCreateUsageAdmin\(/g).length, 1);
 });
 
 // ---------------------------------------------------------------- IF-E1-23 T01: frozen-port facade
@@ -2616,13 +2616,13 @@ test('IF-E1-23 T01 guardFixturePort: a frozen own-method port is gated by a fres
 });
 
 test('IF-E1-23 T01 guardFixturePort over the ACTUAL compiled frozen runtime and operator factory objects', async () => {
-  const { createUsageCustody } = cjs('../../../../../packages/commerce/usage/dist/src/runtime-factory.js');
-  const { createUsageCustodyOperator } = cjs('../../../../../packages/commerce/usage/dist/src/operator.js');
+  const { createUsageService } = cjs('../../../../../packages/commerce/usage/dist/src/runtime-factory.js');
+  const { createUsageAdmin } = cjs('../../../../../packages/commerce/usage/dist/src/operator.js');
   let txCount = 0;
   const database = { transaction: async () => { txCount += 1; throw new Error('inert-sentinel: no SQL'); } };
   const authorityFor = (role) => ({ role, target: {}, route: {}, fixtureActivation: null, verifyAdmission: async () => null, verifyTerminal: async () => null, verifyLegacyFact: () => ({ kind: 'unproved' }) });
-  const runtime = createUsageCustody(database, authorityFor('runtime'));
-  const operator = createUsageCustodyOperator(database, authorityFor('operator'), async () => { throw new Error('no lookup'); });
+  const runtime = createUsageService(database, authorityFor('runtime'));
+  const operator = createUsageAdmin(database, authorityFor('operator'), async () => { throw new Error('no lookup'); });
   assert.ok(Object.isFrozen(runtime) && Object.isFrozen(operator));
   const clock = { t: 0 };
   const ctx = { checkpoint: () => { if (clock.t >= 100) throw Object.assign(new Error('group-timeout'), { code: 'group-timeout' }); } };

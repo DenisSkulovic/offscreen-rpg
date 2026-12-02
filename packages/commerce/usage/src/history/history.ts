@@ -23,7 +23,7 @@ import {
   periodAt,
 } from '@offscreen/usage/budgets';
 import type {
-  CustodyCode,
+  UsageErrorCode,
   Result,
 } from '../contracts.js';
 import { sha256CanonicalJson } from '../encoding.js';
@@ -69,7 +69,7 @@ const UNRESOLVED_ATTEMPT_STATES = new Set([
 
 const OPEN_OPERATION_STATES = new Set(['open', 'held', 'uncertain']);
 
-function refused(code: CustodyCode): Result<void> {
+function refused(code: UsageErrorCode): Result<void> {
   return { kind: 'refused', code };
 }
 

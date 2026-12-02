@@ -69,7 +69,7 @@ import {
   storytellerFunding,
   storytellerRun,
 } from '@offscreen/story-persistence/storyteller';
-import type { CustodyStore } from '../../src/persistence/storage.js';
+import type { UsageStore } from '../../src/persistence/storage.js';
 
 export const ROUTE_HASH = 'c'.repeat(64);
 export const WIRE_HASH = 'b'.repeat(64);
@@ -1219,7 +1219,7 @@ export function knownValidObservation() {
 export function custodyStore(
   tx: Transaction,
   authority: TrustedAuthority = trustedAuthority(),
-): CustodyStore {
+): UsageStore {
   return Object.freeze({
     authority,
     runLocked: async (_method, _family, callback) => {

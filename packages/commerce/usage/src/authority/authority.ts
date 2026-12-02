@@ -34,7 +34,7 @@ import type { EffectiveUsagePolicy } from '@offscreen/entitlements/policy';
 import { inferenceGrantBinding } from '../schema/authority.js';
 import type {
   AdmissionEvidence,
-  CustodyCode,
+  UsageErrorCode,
   OperationIntent,
   ProtectedTargetIdentity,
   Result,

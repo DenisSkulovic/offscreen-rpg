@@ -1,19 +1,21 @@
-# Usage custody
+# Usage
 
-`@offscreen/usage` is the Node-only commerce workspace that owns inference financial persistence: Drizzle schema for operations, attempts, allocations, generation claims and budget-scope authority rows; transactional admission, reservation, dispatch, settlement, recovery and operator scope publication; and the pure accounting algebra that maps envelope partitions and per-window scalar projections onto those rows.
+`@offscreen/usage` is the Node-only commerce workspace for **provider expense**, **budget enforcement**, and (future) **service-credit accounting**. It owns Drizzle schema for operations, attempts, allocations, generation claims and budget-scope authority rows; transactional admission, reservation, dispatch, settlement, recovery and operator scope publication; and the pure accounting algebra that maps envelope partitions and per-window scalar projections onto those rows.
 
-Contract: [CONTRACT.md](CONTRACT.md). Entitlement intersection lives in [@offscreen/entitlements](../entitlements/CONTRACT.md); budget allocation semantics are exported from `@offscreen/usage/budgets` (`src/budgets/`). This package enforces atomic reserves, debits and physical records under PostgreSQL role isolation.
+Existing Storyteller **funding**, **run**, **attempt**, and **allocation** tables are future Usage ownership candidates—they are not Pricing or Billing tables. Grant and platform-policy schema ownership stays **deferred** until foreign-key reconciliation. **Service credits**, **subscriptions**, and **payments** are **not implemented** in this package.
+
+Contract: [CONTRACT.md](CONTRACT.md). Capability and permission semantics live in [@offscreen/entitlements](../entitlements/CONTRACT.md); budget allocation math is exported from `@offscreen/usage/budgets` (`src/budgets/`). This package enforces atomic reserves, debits and physical records under PostgreSQL role isolation.
 
 ## Runtime and operator entrypoints
 
 | Factory | Role | Surface |
 | --- | --- | --- |
-| `createUsageCustody(database, authority)` | `runtime` | `openOperation`, `resolveInvocation`, `reserveAttempt`, `authorizeDispatch`, `consumePermit`, `finishAttempt`, `inspectOperation`, `closeOperation` |
-| `createUsageCustodyOperator(database, authority, lookupClaimed)` | `operator` | `publishScopeSnapshot`, `bindGrant`, `closeAbandonedOperation`, `reconcileClaimedAttempt`, plus shared inspection |
+| `createUsageService(database, authority)` | `runtime` | `openOperation`, `resolveInvocation`, `reserveAttempt`, `authorizeDispatch`, `consumePermit`, `finishAttempt`, `inspectOperation`, `closeOperation` |
+| `createUsageAdmin(database, authority, lookupClaimed)` | `operator` | `publishScopeSnapshot`, `bindGrant`, `closeAbandonedOperation`, `reconcileClaimedAttempt`, plus shared inspection |
 
-Both factories require a frozen `TrustedAuthority` (protected target identity, trusted route, optional fixture activation, and injected admission/terminal/legacy verifiers). Every mutating call runs through `createCustodyStore` → `runLocked`: method authorization, a **read committed** transaction, `SET LOCAL search_path`, advisory lock, protected-session verification, callback, commit.
+Both factories require a frozen `TrustedAuthority` (protected target identity, trusted route, optional fixture activation, and injected admission/terminal/legacy verifiers). Every mutating call runs through `createUsageStore` → `runLocked`: method authorization, a **read committed** transaction, `SET LOCAL search_path`, advisory lock, protected-session verification, callback, commit.
 
-Package exports: root factory types, `createUsageCustody` / `createUsageCustodyOperator`, and `./schema` for migration registration. Internal modules stay private to the package.
+Package exports: root factory types, `createUsageService` / `createUsageAdmin`, and `./schema` for migration registration. Internal modules stay private to the package.
 
 ## Accounting lifecycle
 

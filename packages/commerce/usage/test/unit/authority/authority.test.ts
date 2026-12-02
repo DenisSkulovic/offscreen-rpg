@@ -39,7 +39,7 @@ import type {
   TrustedAuthority,
 } from '../../../src/contracts.js';
 import {
-  createCustodyStore,
+  createUsageStore,
   validateProtectedSession,
   type ProtectedSessionSnapshot,
 } from '../../../src/persistence/storage.js';
@@ -1080,7 +1080,7 @@ test('validateProtectedSession refuses any sequence right, duplicate or malforme
 
 test('runLocked method gate and commit-unknown are distinct from confirmed refusal', async () => {
   let callbackInvoked = false;
-  const store = createCustodyStore(
+  const store = createUsageStore(
     {
       transaction: async () => {
         throw new Error('transaction must not run for disallowed method');
@@ -1101,7 +1101,7 @@ test('runLocked method gate and commit-unknown are distinct from confirmed refus
   assert.equal(wrongMethod.code, 'not-authorized');
   assert.equal(callbackInvoked, false);
 
-  const operatorStore = createCustodyStore(
+  const operatorStore = createUsageStore(
     {
       transaction: async () => {
         throw new Error('transaction must not run for runtime dispatch');
@@ -1117,7 +1117,7 @@ test('runLocked method gate and commit-unknown are distinct from confirmed refus
   assert.equal(operatorWrong.kind, 'refused');
   assert.equal(operatorWrong.code, 'not-authorized');
 
-  const ambiguous = createCustodyStore(
+  const ambiguous = createUsageStore(
     {
       transaction: async () => {
         throw new DatabaseTransactionError('commit-unknown', 'ambiguous commit');
@@ -1129,7 +1129,7 @@ test('runLocked method gate and commit-unknown are distinct from confirmed refus
   assert.equal(unknown.kind, 'unknown');
   assert.equal(unknown.code, 'commit-unknown');
 
-  const confirmed = createCustodyStore(
+  const confirmed = createUsageStore(
     {
       transaction: async () => {
         throw new DatabaseTransactionError('application', 'definite rollback');
@@ -1586,7 +1586,7 @@ async function drive(
   const transcript = positiveTranscript(role, TARGET);
   mutate(transcript);
   const harness = fakeDatabase(transcript, override);
-  const store = createCustodyStore(harness.database, trustedAuthority(role));
+  const store = createUsageStore(harness.database, trustedAuthority(role));
   let calls = 0;
   const result = await store.runLocked('inspectOperation', 'inspection', async () => {
     calls += 1;
@@ -1846,7 +1846,7 @@ async function driveClassified(role: Role, mutate: (t: Transcript) => void = () 
   const transcript = positiveTranscript(role, TARGET);
   mutate(transcript);
   const wrapped = classifyingDatabase(transcript);
-  const store = createCustodyStore(wrapped.database, trustedAuthority(role));
+  const store = createUsageStore(wrapped.database, trustedAuthority(role));
   let calls = 0;
   const result = await store.runLocked('inspectOperation', 'inspection', async () => {
     calls += 1;
@@ -1889,7 +1889,7 @@ test('IF-E1-24 wrapped refusal mapping is exact: lookalikes, deeper causes, unre
   };
   const refusal = await grabRefusal();
   const run = async (thrownByTransaction: unknown) => {
-    const store = createCustodyStore(
+    const store = createUsageStore(
       {
         transaction: async () => {
           throw thrownByTransaction;

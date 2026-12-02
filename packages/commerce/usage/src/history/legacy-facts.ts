@@ -7,7 +7,7 @@ import {
 } from '@offscreen/story-persistence/storyteller';
 import { usageClassificationV1Schema } from '@offscreen/usage/budgets';
 import type {
-  CustodyCode,
+  UsageErrorCode,
   LegacyFactEvidence,
   MetricVectorV1,
   Result,
@@ -59,7 +59,7 @@ export type VerifyLegacyFact = (input: {
   row: LegacyRowFacts;
 }) => LegacyFactVerification;
 
-function refused(code: CustodyCode): Result<never> {
+function refused(code: UsageErrorCode): Result<never> {
   return { kind: 'refused', code };
 }
 

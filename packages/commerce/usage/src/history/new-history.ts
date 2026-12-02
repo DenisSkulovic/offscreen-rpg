@@ -5,7 +5,7 @@ import type { UsageClassificationV1 } from '@offscreen/usage/budgets';
 import { computePlanHash } from '../authority/authority.js';
 import type { MetricVectorBigint } from '../accounting/accounting.js';
 import type {
-  CustodyCode,
+  UsageErrorCode,
   KnownFacts,
   PartialFacts,
   Result,
@@ -83,7 +83,7 @@ const PROVENANCE_KEYS = [
   'partial',
 ];
 
-function refused(code: CustodyCode): Result<never> {
+function refused(code: UsageErrorCode): Result<never> {
   return { kind: 'refused', code };
 }
 

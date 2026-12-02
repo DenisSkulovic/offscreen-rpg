@@ -2,7 +2,7 @@
 
 **Selected contract:** owner-ratified 2026-11-30, exact candidate `54718c9bf7fd12dec1b4ce768d927915d4f03d19`; [independent DEFENDED pass 02](https://github.com/DenisSkulovic/offscreen-rpg/blob/0c11d82004f1a59d70ec698c934e86c49513ebda/work/designs/open/inference-foundation/committee/pass-02.md). Source construction and native/funded qualification NOT RUN. Not a grant, deployment, implementation commission or proof of implementation.
 
-Pure policy and allocation semantics; [usage custody](../commerce/usage/CONTRACT.md) owns transactions and physical persistence. The existing strict policy shapes and legacy behavior remain compatible.
+Pure policy and allocation semantics; [Usage](../usage/CONTRACT.md) owns provider expense, budget enforcement, transactions and physical persistence. The existing strict policy shapes and legacy behavior remain compatible. Service credits, subscriptions and payments are not implemented in either package.
 
 ## Separate facts, valuation, entitlement, allocation and funding
 

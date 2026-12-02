@@ -1,5 +1,5 @@
 import type {
-  CustodyCode,
+  UsageErrorCode,
   KnownFacts,
   KnownUsage,
   ObservationEvidence,
@@ -718,7 +718,7 @@ export function parseStoredPartialFactsStrict(value: unknown): PartialFacts | nu
 }
 
 export type DetachedSettlementObservation =
-  | Readonly<{ kind: 'refused'; code: CustodyCode }>
+  | Readonly<{ kind: 'refused'; code: UsageErrorCode }>
   | Readonly<{
       kind: 'ok';
       observation: ProviderObservation;

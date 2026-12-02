@@ -37,7 +37,7 @@ import { wireFromAttempt } from './dispatch-identity.js';
 import { ok, refused } from '../result.js';
 import type {
   AdmissionEvidence,
-  CustodyCode,
+  UsageErrorCode,
   NativeAttemptBinding,
   NativeRunBinding,
   ReservedAttempt,
@@ -51,7 +51,7 @@ import {
   isTerminalSettledAttempt,
   validateStoredTerminalCommitment,
 } from '../settlement/terminal-receipts.js';
-import type { CustodyStore } from '../persistence/storage.js';
+import type { UsageStore } from '../persistence/storage.js';
 import { readDbNowMs } from '../persistence/storage.js';
 import { inferencePaidLane } from '../schema/authority.js';
 import {
@@ -920,7 +920,7 @@ export type AttemptsPort = Readonly<{
   ) => Result<ReservedAttempt>;
 }>;
 
-export function createAttemptsPort(store: CustodyStore): AttemptsPort {
+export function createAttemptsPort(store: UsageStore): AttemptsPort {
   const { authority, runLocked } = store;
   const reserveHandles = new WeakSet<LiveReserveHandle>();
 

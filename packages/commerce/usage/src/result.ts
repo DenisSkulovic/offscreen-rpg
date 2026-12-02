@@ -1,6 +1,6 @@
-import type { CustodyCode, Result } from './contracts.js';
+import type { UsageErrorCode, Result } from './contracts.js';
 
-export function refused<T = never>(code: CustodyCode): Result<T> {
+export function refused<T = never>(code: UsageErrorCode): Result<T> {
   return { kind: 'refused', code };
 }
 

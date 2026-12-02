@@ -7,9 +7,9 @@ import { createDispatchPort } from './execution/dispatch.js';
 import { createPermitsPort } from './execution/permits.js';
 import { createRecoveryPort } from './settlement/recovery.js';
 import { createSettlementPort } from './settlement/settlement.js';
-import { createCustodyStore } from './persistence/storage.js';
+import { createUsageStore } from './persistence/storage.js';
 
-export function createUsageCustody(
+export function createUsageService(
   database: Pick<Database, 'transaction'>,
   authority: TrustedAuthority,
 ) {
@@ -18,7 +18,7 @@ export function createUsageCustody(
     throw new Error('usage-custody runtime factory requires runtime role');
   }
 
-  const store = createCustodyStore(database, frozenAuthority);
+  const store = createUsageStore(database, frozenAuthority);
   const attempts = createAttemptsPort(store);
   const permits = createPermitsPort(store, attempts);
   const dispatch = createDispatchPort(store, permits);

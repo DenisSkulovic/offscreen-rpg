@@ -15,7 +15,7 @@ import {
   usageBudgetScopeCurrent,
   usageBudgetScopeRevision,
 } from '../schema/authority.js';
-import type { CustodyCode, Result } from '../contracts.js';
+import type { UsageErrorCode, Result } from '../contracts.js';
 import { sha256CanonicalJson } from '../encoding.js';
 import { readScopePointer } from './scope-pointers.js';
 import { ok, refused } from '../result.js';

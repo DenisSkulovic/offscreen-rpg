@@ -41,7 +41,7 @@ import {
 } from '../accounting/accounting.js';
 import type {
   AdmissionEvidence,
-  CustodyCode,
+  UsageErrorCode,
   NativeRunBinding,
   OperationIntent,
   Result,
@@ -55,7 +55,7 @@ import {
 import { inferencePaidLane } from '../schema/authority.js';
 import { inferenceOperationWindow } from '../schema/allocations.js';
 import { inferenceAttempt, inferenceOperation } from '../schema/operations.js';
-import type { CustodyStore } from '../persistence/storage.js';
+import type { UsageStore } from '../persistence/storage.js';
 import { ok, refused } from '../result.js';
 
 const OPEN_DEADLINE_MAX_MS = 150_000;
@@ -510,7 +510,7 @@ async function prepareOpenSnapshot(
     envelope: envelopeResult.value,
   });
   if (planResult.kind === 'denied') {
-    const code: CustodyCode =
+    const code: UsageErrorCode =
       planResult.code === 'invalid-envelope'
         ? 'invalid-binding'
         : planResult.code === 'budget-plan-limit'
@@ -820,7 +820,7 @@ async function executeOpenOperation(
   );
 }
 
-export function createAdmissionPort(store: CustodyStore) {
+export function createAdmissionPort(store: UsageStore) {
   const { authority, runLocked } = store;
   return Object.freeze({
     async openOperation(

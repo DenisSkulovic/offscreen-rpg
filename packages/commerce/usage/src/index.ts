@@ -4,6 +4,6 @@ export {
   usageBudgetScopeCurrent,
   inferenceGrantBinding,
 } from './schema/authority.js';
-export { createUsageCustody } from './runtime-factory.js';
-export { createUsageCustodyOperator } from './operator.js';
+export { createUsageService } from './runtime-factory.js';
+export { createUsageAdmin } from './operator.js';
 export type { ProtectedTargetIdentity, RouteAuthority } from './contracts.js';

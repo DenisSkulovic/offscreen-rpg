@@ -2,7 +2,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import type { Transaction } from '@offscreen/db';
 import { expectOneAffected } from '@offscreen/db';
 import type {
-  CustodyCode,
+  UsageErrorCode,
   ObservationEvidence,
   PartialFacts,
   Result,
@@ -15,7 +15,7 @@ import {
 } from '../encoding.js';
 import { inferenceGenerationClaim } from '../schema/allocations.js';
 import { inferenceAttempt } from '../schema/operations.js';
-import type { CustodyStore } from '../persistence/storage.js';
+import type { UsageStore } from '../persistence/storage.js';
 import { ok, refused } from '../result.js';
 
 const ISSUER_PATTERN = /^[a-z0-9][a-z0-9._:-]{0,99}$/;
@@ -95,7 +95,7 @@ export type ClaimEstablishmentOutcome =
     }>
   | Readonly<{
       kind: 'conflict';
-      code: Extract<CustodyCode, 'conflict' | 'receipt-conflict'>;
+      code: Extract<UsageErrorCode, 'conflict' | 'receipt-conflict'>;
       conflictEvidence: GenerationClaimConflictEvidenceV1;
     }>;
 
@@ -340,7 +340,7 @@ function buildConflictEvidence(
   return Object.freeze(evidence);
 }
 
-function validateClaimInput(input: ClaimObservationInput): CustodyCode | null {
+function validateClaimInput(input: ClaimObservationInput): UsageErrorCode | null {
   if (!ISSUER_PATTERN.test(input.issuer)) {
     return 'invalid-receipt';
   }
@@ -514,7 +514,7 @@ export async function establishGenerationClaimInTransaction(
 
   async function recordConflict(
     existing: ClaimOwner,
-    code: Extract<CustodyCode, 'conflict' | 'receipt-conflict'>,
+    code: Extract<UsageErrorCode, 'conflict' | 'receipt-conflict'>,
   ): Promise<Result<ClaimEstablishmentOutcome>> {
     const conflictEvidence = buildConflictEvidence(
       input.issuer,
@@ -676,7 +676,7 @@ export async function verifyExclusiveClaimForSettledReplay(
   return true;
 }
 
-export function createGenerationClaimsPort(store: CustodyStore): GenerationClaimsPort {
+export function createGenerationClaimsPort(store: UsageStore): GenerationClaimsPort {
   const { runLocked } = store;
 
   return Object.freeze({

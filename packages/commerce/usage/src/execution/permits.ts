@@ -1,12 +1,12 @@
 import type { AttemptsPort, ReserveHandle } from './attempts.js';
 import type {
-  CustodyCode,
+  UsageErrorCode,
   NativeAttemptBinding,
   Result,
   ReservedAttempt,
   WireBinding,
 } from '../contracts.js';
-import type { CustodyStore } from '../persistence/storage.js';
+import type { UsageStore } from '../persistence/storage.js';
 import { wireExactMatch } from './dispatch-identity.js';
 import { ok, refused } from '../result.js';
 
@@ -92,7 +92,7 @@ export type PermitsLifecycleBridge = PermitsPort &
   }>;
 
 export function createPermitsPort(
-  store: CustodyStore,
+  store: UsageStore,
   attempts: Pick<AttemptsPort, 'consumeReserveHandleOnce'>,
 ): PermitsLifecycleBridge {
   void store;

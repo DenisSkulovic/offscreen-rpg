@@ -7,7 +7,7 @@ import {
   type Transaction,
 } from '@offscreen/db';
 import type {
-  CustodyCode,
+  UsageErrorCode,
   LockedMethod,
   LockedTransactionKind,
   ProtectedTargetIdentity,
@@ -25,7 +25,7 @@ import {
 
 export { validateProtectedSession, type ProtectedSessionSnapshot };
 
-export const CUSTODY_ADVISORY_LOCK_KEY = 714_092_631;
+export const USAGE_ADVISORY_LOCK_KEY = 714_092_631;
 
 const RUNTIME_METHODS = new Set<RuntimeLockedMethod>([
   'openOperation',
@@ -106,7 +106,7 @@ export async function verifyProtectedSession(
   }
 }
 
-export type CustodyStore = Readonly<{
+export type UsageStore = Readonly<{
   authority: TrustedAuthority;
   runLocked: <T>(
     method: LockedMethod,
@@ -131,7 +131,7 @@ function isProtectedSessionRefusal(error: unknown): boolean {
   );
 }
 
-function mapTransactionError(error: unknown): CustodyCode {
+function mapTransactionError(error: unknown): UsageErrorCode {
   if (isProtectedSessionRefusal(error)) {
     return 'not-authorized';
   }
@@ -144,10 +144,10 @@ function mapTransactionError(error: unknown): CustodyCode {
   return 'invalid-state';
 }
 
-export function createCustodyStore(
+export function createUsageStore(
   database: Pick<Database, 'transaction'>,
   trustedAuthority: TrustedAuthority,
-): CustodyStore {
+): UsageStore {
   const authority = Object.freeze({
     ...trustedAuthority,
     target: Object.freeze({ ...trustedAuthority.target }),
@@ -170,7 +170,7 @@ export function createCustodyStore(
           await tx.execute(
             sql`SET LOCAL search_path TO pg_catalog, public`,
           );
-          await acquireTransactionAdvisoryLock(tx, CUSTODY_ADVISORY_LOCK_KEY);
+          await acquireTransactionAdvisoryLock(tx, USAGE_ADVISORY_LOCK_KEY);
           await verifyProtectedSession(tx, authority.target, authority.role);
           return callback(tx);
         },

@@ -27,7 +27,7 @@ import {
   type PublishScopeSnapshotRequest,
 } from './authority/scope-policies.js';
 import { readScopePointerVector } from './authority/scope-pointers.js';
-import { createCustodyStore } from './persistence/storage.js';
+import { createUsageStore } from './persistence/storage.js';
 import type { FinishAttemptOutcome } from './settlement/settlement.js';
 import { ok, refused } from './result.js';
 
@@ -298,7 +298,7 @@ export async function bindGrantInTransaction(
   return ok(bindingFromRow(row));
 }
 
-export function createUsageCustodyOperator(
+export function createUsageAdmin(
   database: Pick<Database, 'transaction'>,
   authority: TrustedAuthority,
   lookupClaimed: (input: ClaimedLookupRequest) => Promise<ProviderObservation>,
@@ -311,7 +311,7 @@ export function createUsageCustodyOperator(
   const verifyHistory = createScopePublicationHistoryVerifier(
     frozenAuthority.verifyLegacyFact,
   );
-  const store = createCustodyStore(database, frozenAuthority);
+  const store = createUsageStore(database, frozenAuthority);
   const recovery = createRecoveryPort(store);
 
   return Object.freeze({

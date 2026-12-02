@@ -25,7 +25,7 @@ import {
 import { platformProfile, snapshotsForAccount } from '../../fixtures/settlement-harness.js';
 import {
   bindGrantInTransaction,
-  createUsageCustodyOperator,
+  createUsageAdmin,
   type BindGrantRequest,
 } from '../../../src/operator.js';
 import {
@@ -43,9 +43,9 @@ import type {
 } from '../../../src/contracts.js';
 import { inferenceGrantBinding } from '../../../src/schema/authority.js';
 import { inferenceOperation } from '../../../src/schema/operations.js';
-import { createUsageCustody } from '../../../src/runtime-factory.js';
+import { createUsageService } from '../../../src/runtime-factory.js';
 import {
-  createCustodyStore,
+  createUsageStore,
   validateProtectedSession,
   type ProtectedSessionSnapshot,
 } from '../../../src/persistence/storage.js';
@@ -427,11 +427,11 @@ function baseBindRequest(overrides?: Partial<BindGrantRequest>): BindGrantReques
   };
 }
 
-test('createUsageCustodyOperator refuses runtime role without opening a transaction', () => {
+test('createUsageAdmin refuses runtime role without opening a transaction', () => {
   let transactionInvoked = false;
   assert.throws(
     () =>
-      createUsageCustodyOperator(
+      createUsageAdmin(
         {
           transaction: async () => {
             transactionInvoked = true;
@@ -450,7 +450,7 @@ test('createUsageCustodyOperator refuses runtime role without opening a transact
 
 test('operator and runtime factories expose the narrowed method surfaces', () => {
   const noopDb = { transaction: async () => undefined as never };
-  const operator = createUsageCustodyOperator(
+  const operator = createUsageAdmin(
     noopDb,
     trustedAuthority('operator'),
     async () => {
@@ -477,7 +477,7 @@ test('operator and runtime factories expose the narrowed method surfaces', () =>
     assert.equal((operator as Record<string, unknown>)[forbidden], undefined);
   }
 
-  const runtime = createUsageCustody(noopDb, trustedAuthority('runtime'));
+  const runtime = createUsageService(noopDb, trustedAuthority('runtime'));
   for (const forbidden of [
     'bindGrant',
     'publishScopeSnapshot',
@@ -488,9 +488,9 @@ test('operator and runtime factories expose the narrowed method surfaces', () =>
   }
 });
 
-test('createCustodyStore rejects cross-role locked methods without transactions', async () => {
+test('createUsageStore rejects cross-role locked methods without transactions', async () => {
   let callbackInvoked = false;
-  const runtimeStore = createCustodyStore(
+  const runtimeStore = createUsageStore(
     {
       transaction: async () => {
         throw new Error('transaction must not run');
@@ -513,7 +513,7 @@ test('createCustodyStore rejects cross-role locked methods without transactions'
   }
   assert.equal(callbackInvoked, false);
 
-  const operatorStore = createCustodyStore(
+  const operatorStore = createUsageStore(
     {
       transaction: async () => {
         throw new Error('transaction must not run');

@@ -1,6 +1,8 @@
 # Entitlements
 
-Pure constraint and entitlement semantics for inference metering. [Usage custody](../usage/CONTRACT.md) owns transactional reserves, debits and physical persistence; budget allocation and window math live in [`@offscreen/usage/budgets`](../usage/src/budgets/). This package resolves what limits apply and how platform, entitlement and restriction layers intersect—it never spends.
+Pure constraint and entitlement semantics for inference metering. [Usage](../usage/CONTRACT.md) owns provider expense, budget enforcement, transactional reserves, debits and physical persistence; budget allocation and window math live in [`@offscreen/usage/budgets`](../usage/src/budgets/). This package resolves capability permissions, restrictions, and (future) account grants—how platform, entitlement and restriction layers intersect. It never spends and never records provider expense.
+
+Grant and platform-policy schema ownership remains **deferred** pending foreign-key reconciliation. **Service credits**, **subscriptions**, and **payments** are **not implemented** here.
 
 ## Source layout
 

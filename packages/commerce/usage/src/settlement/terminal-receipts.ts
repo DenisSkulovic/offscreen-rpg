@@ -1,5 +1,5 @@
 import type {
-  CustodyCode,
+  UsageErrorCode,
   ProviderObservation,
   Result,
   StoredResult,
@@ -178,7 +178,7 @@ export type TerminalCommitmentAttemptLike = Readonly<{
   resultHash: string | null;
 }>;
 
-function terminalRefused(code: CustodyCode): Result<void> {
+function terminalRefused(code: UsageErrorCode): Result<void> {
   return { kind: 'refused', code };
 }
 

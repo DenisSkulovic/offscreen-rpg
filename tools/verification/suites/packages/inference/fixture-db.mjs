@@ -1041,10 +1041,10 @@ function makeSqlHarness(deps, synthetic) {
   async function build(ctx) {
     // IF-E1-22 2: every fixture-initiated runtime/operator port (ordinary, unproved, fresh, fault, recording, wrong-role/OID probes) is
     // entered through the deadline gate; production code is untouched and an in-flight call keeps its actual permit/receipt result.
-    const { createUsageCustody: rawCreateUsageCustody } = usageCustodyRuntime();
-    const { createUsageCustodyOperator: rawCreateUsageCustodyOperator } = usageCustodyOperator();
-    const createUsageCustody = (...a) => guardFixturePort(ctx, rawCreateUsageCustody(...a));
-    const createUsageCustodyOperator = (...a) => guardFixturePort(ctx, rawCreateUsageCustodyOperator(...a));
+    const { createUsageService: rawCreateUsageService } = usageCustodyRuntime();
+    const { createUsageAdmin: rawCreateUsageAdmin } = usageCustodyOperator();
+    const createUsageService = (...a) => guardFixturePort(ctx, rawCreateUsageService(...a));
+    const createUsageAdmin = (...a) => guardFixturePort(ctx, rawCreateUsageAdmin(...a));
     const A = usageCustodyAuthority();
     const { sha256CanonicalJson } = usageCustodyEncoding();
     const { sql } = await import('drizzle-orm');
@@ -1089,8 +1089,8 @@ function makeSqlHarness(deps, synthetic) {
     const closers = [];
     let runtimeCustody; let operatorCustody; let verifyLegacyFact = (() => ({ kind: 'unproved' }));
     const getRuntime = async (database) => {
-      if (database) return createUsageCustody(database, await authorityFor('runtime'));
-      if (!runtimeCustody) { const d = ctx.database('runtime'); closers.push(() => d.close?.()); runtimeCustody = createUsageCustody(d, await authorityFor('runtime')); }
+      if (database) return createUsageService(database, await authorityFor('runtime'));
+      if (!runtimeCustody) { const d = ctx.database('runtime'); closers.push(() => d.close?.()); runtimeCustody = createUsageService(d, await authorityFor('runtime')); }
       return runtimeCustody;
     };
     // Positive lookup path: real createStoredClaimLookup over an injected fixture transport (no network). The transport
@@ -1107,7 +1107,7 @@ function makeSqlHarness(deps, synthetic) {
       if (!operatorCustody) {
         const { createStoredClaimLookup } = await inferenceDist('operator-lookup.js');
         const d = ctx.database('operator'); closers.push(() => d.close?.());
-        operatorCustody = createUsageCustodyOperator(d, await authorityFor('operator'), createStoredClaimLookup(deps.lookupTransport ?? lookupTransport));
+        operatorCustody = createUsageAdmin(d, await authorityFor('operator'), createStoredClaimLookup(deps.lookupTransport ?? lookupTransport));
       }
       return operatorCustody;
     };
@@ -1272,7 +1272,7 @@ function makeSqlHarness(deps, synthetic) {
       const { createStoredClaimLookup } = await inferenceDist('operator-lookup.js');
       const d = ctx.database('operator'); closers.push(() => d.close?.());
       const authority = { ...(await authorityFor('operator')), verifyLegacyFact: () => ({ kind: 'unproved' }) };
-      const unproved = createUsageCustodyOperator(d, authority, createStoredClaimLookup(deps.lookupTransport ?? lookupTransport));
+      const unproved = createUsageAdmin(d, authority, createStoredClaimLookup(deps.lookupTransport ?? lookupTransport));
       const before = await scopeState(scope, scopeKey);
       const expected = expectedRevision === undefined ? before.revision : expectedRevision;
       const next = revision ?? (expected ?? 0) + 1;
@@ -1451,13 +1451,13 @@ function makeSqlHarness(deps, synthetic) {
       const pool = ctx.pool('runtime');
       const fault = createFaultDatabase({ pool, registry: ctx.registry, afterCommit: () => { if (armed) { armed = false; throw new Error('lost-commit-ack'); } } });
       try {
-        const custody = createUsageCustody(fault, await authorityFor('runtime'));
+        const custody = createUsageService(fault, await authorityFor('runtime'));
         result = await fn({ custody, arm: () => { if (!disarmed) armed = true; } });
         if (result && typeof result.kind === 'string') outcome = { kind: result.kind, code: result.code ?? null };
       } catch (e) { threw = true; code = e?.code ?? 'error'; outcome = e?.custody ?? null; } finally { await fault.close().catch(() => {}); }
       return { threw, code, outcome, fired: fault.fired, disarmed, result };
     };
-    const freshCustody = async () => { const d = ctx.database('runtime'); closers.push(() => d.close?.()); return createUsageCustody(d, await authorityFor('runtime')); };
+    const freshCustody = async () => { const d = ctx.database('runtime'); closers.push(() => d.close?.()); return createUsageService(d, await authorityFor('runtime')); };
     const mutateAuthorityUnderLock = async (s, kind) => {
       if (kind === 'stop') return adminExec(sql`UPDATE storyteller_funding SET stopped=true WHERE id=${s.accountId}`);
       if (kind === 'grant-revoke') return adminExec(sql`UPDATE storyteller_current_owner_grant SET enabled=false, revoked_at=now() WHERE id=${s.grantId}`);
@@ -1486,7 +1486,7 @@ function makeSqlHarness(deps, synthetic) {
       const log = createContentionLog();
       const make = async (actor) => {
         const rec = createRecordingDatabase({ pool: ctx.pool('runtime'), actor, log, registry: ctx.registry });
-        return { ...rec, custody: createUsageCustody(rec, await authorityFor('runtime')) };
+        return { ...rec, custody: createUsageService(rec, await authorityFor('runtime')) };
       };
       const closer = await make('close'); const dispatcher = await make('dispatch');
       try {
@@ -1701,8 +1701,8 @@ function makeSqlHarness(deps, synthetic) {
       const wrongOid = realOid === 1 ? 2 : 1;
       const wrongRoleHandle = ctx.database('operator'); closers.push(() => wrongRoleHandle.close?.());
       const wrongOidHandle = ctx.database('runtime'); closers.push(() => wrongOidHandle.close?.());
-      const crossRole = await createUsageCustody(wrongRoleHandle, base).inspectOperation(ABSENT_OPERATION_ID);
-      const wrongDatabaseOid = await createUsageCustody(wrongOidHandle, { ...base, target: { ...base.target, databaseOid: wrongOid } }).inspectOperation(ABSENT_OPERATION_ID);
+      const crossRole = await createUsageService(wrongRoleHandle, base).inspectOperation(ABSENT_OPERATION_ID);
+      const wrongDatabaseOid = await createUsageService(wrongOidHandle, { ...base, target: { ...base.target, databaseOid: wrongOid } }).inspectOperation(ABSENT_OPERATION_ID);
       for (const r of [crossRole, wrongDatabaseOid]) if (r?.kind !== 'refused' || r?.code !== 'not-authorized') throw Object.assign(fail('wrong-role-or-database-not-refused'), { custody: { kind: r?.kind ?? 'unknown', code: r?.code ?? null } });
       return Object.freeze({ crossRole, wrongDatabaseOid });
     };

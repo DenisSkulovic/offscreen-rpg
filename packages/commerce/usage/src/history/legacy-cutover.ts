@@ -10,7 +10,7 @@ import {
   storytellerOperation,
   storytellerRun,
 } from '@offscreen/story-persistence/storyteller';
-import type { CustodyCode, LegacyFactEvidence, Result } from '../contracts.js';
+import type { UsageErrorCode, LegacyFactEvidence, Result } from '../contracts.js';
 import {
   EncodingError,
   sha256CanonicalJson,
@@ -18,7 +18,7 @@ import {
 import { inferencePaidLane } from '../schema/authority.js';
 import { inferenceGenerationClaim } from '../schema/allocations.js';
 import { inferenceAttempt, inferenceOperation } from '../schema/operations.js';
-import { CUSTODY_ADVISORY_LOCK_KEY } from '../persistence/storage.js';
+import { USAGE_ADVISORY_LOCK_KEY } from '../persistence/storage.js';
 import {
   digestLegacyRow,
   normalizeRow,
@@ -58,7 +58,7 @@ export type LegacyCutoverPlan = Readonly<{
   planHash: string;
 }>;
 
-function refused(code: CustodyCode): Result<never> {
+function refused(code: UsageErrorCode): Result<never> {
   return { kind: 'refused', code };
 }
 
@@ -411,7 +411,7 @@ export async function planLegacyCutover(
   tx: Transaction,
   verifyLegacyFact: VerifyLegacyFact,
 ): Promise<Result<LegacyCutoverPlan>> {
-  await acquireTransactionAdvisoryLock(tx, CUSTODY_ADVISORY_LOCK_KEY);
+  await acquireTransactionAdvisoryLock(tx, USAGE_ADVISORY_LOCK_KEY);
 
   const lane = await readLane(tx);
   if (lane.kind !== 'ok') {

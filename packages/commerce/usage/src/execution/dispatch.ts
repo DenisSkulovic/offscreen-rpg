@@ -42,7 +42,7 @@ import { ok, refused } from '../result.js';
 import type { ReserveHandle } from './attempts.js';
 import type {
   AdmissionEvidence,
-  CustodyCode,
+  UsageErrorCode,
   NativeAttemptBinding,
   ReservedAttempt,
   Result,
@@ -65,7 +65,7 @@ import {
   inferenceUsageAllocation,
 } from '../schema/allocations.js';
 import { inferenceAttempt, inferenceOperation } from '../schema/operations.js';
-import type { CustodyStore } from '../persistence/storage.js';
+import type { UsageStore } from '../persistence/storage.js';
 import type {
   DispatchPermit,
   DispatchReceipt,
@@ -695,7 +695,7 @@ async function authorizeDispatchLocked(
     envelope: envelopeResult.value,
   });
   if (livePlan.kind === 'denied') {
-    const code: CustodyCode =
+    const code: UsageErrorCode =
       livePlan.code === 'invalid-envelope'
         ? 'invalid-binding'
         : livePlan.code === 'budget-plan-limit'
@@ -877,7 +877,7 @@ async function authorizeDispatchLocked(
 }
 
 export function createDispatchPort(
-  store: CustodyStore,
+  store: UsageStore,
   permits: PermitsLifecycleBridge,
 ): DispatchPort {
   const { authority, runLocked } = store;

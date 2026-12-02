@@ -48,7 +48,7 @@ import {
   type DispatchReceipt,
   type PermitsLifecycleBridge,
 } from '../../../src/execution/permits.js';
-import type { CustodyStore } from '../../../src/persistence/storage.js';
+import type { UsageStore } from '../../../src/persistence/storage.js';
 import type { ReserveHandle } from '../../../src/execution/attempts.js';
 
 const DISPATCH_HASH = 'a'.repeat(64);
@@ -116,13 +116,13 @@ function baseDispatchReceipt(): DispatchReceipt {
 
 function fakeStore(
   runLocked: (
-    ...args: Parameters<CustodyStore['runLocked']>
-  ) => ReturnType<CustodyStore['runLocked']>,
+    ...args: Parameters<UsageStore['runLocked']>
+  ) => ReturnType<UsageStore['runLocked']>,
   authority: TrustedAuthority = { role: 'runtime' } as TrustedAuthority,
-): CustodyStore {
+): UsageStore {
   return Object.freeze({
     authority,
-    runLocked: runLocked as CustodyStore['runLocked'],
+    runLocked: runLocked as UsageStore['runLocked'],
   });
 }
 

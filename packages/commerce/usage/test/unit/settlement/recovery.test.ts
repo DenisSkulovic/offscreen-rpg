@@ -9,7 +9,7 @@ import type {
   TrustedAuthority,
 } from '../../../src/contracts.js';
 import { createRecoveryPort } from '../../../src/settlement/recovery.js';
-import { createUsageCustody } from '../../../src/index.js';
+import { createUsageService } from '../../../src/index.js';
 import { sha256CanonicalJson } from '../../../src/encoding.js';
 import {
   ACCOUNT_ID,
@@ -397,13 +397,13 @@ test('dispatched or uncertain attempt refuses release', async () => {
   assert.equal(uncertainStore.writes, uncertainWrites);
 });
 
-test('createUsageCustody exposes eight runtime methods and throws unless role is runtime', () => {
+test('createUsageService exposes eight runtime methods and throws unless role is runtime', () => {
   const database = { transaction: async () => ({}) } as never;
   assert.throws(
-    () => createUsageCustody(database, { ...trustedAuthority(), role: 'operator' }),
+    () => createUsageService(database, { ...trustedAuthority(), role: 'operator' }),
     /runtime factory requires runtime role/,
   );
-  const custody = createUsageCustody(database, trustedAuthority());
+  const custody = createUsageService(database, trustedAuthority());
   assert.deepEqual(Object.keys(custody).sort(), [...RUNTIME_METHODS].sort());
   assert.equal('reconcileClaimedAttempt' in custody, false);
   assert.equal('closeAbandonedOperation' in custody, false);

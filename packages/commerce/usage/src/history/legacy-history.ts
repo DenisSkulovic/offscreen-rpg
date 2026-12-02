@@ -9,7 +9,7 @@ import type {
   UsageClassificationV1,
 } from '@offscreen/usage/budgets';
 import { containsDispatch, periodAt } from '@offscreen/usage/budgets';
-import type { CustodyCode, Result } from '../contracts.js';
+import type { UsageErrorCode, Result } from '../contracts.js';
 import {
   EncodingError,
   parseCanonicalUnsignedDecimal,
@@ -43,7 +43,7 @@ export type LegacyProjectionInput = Readonly<{
   dbNowMs: number;
 }>;
 
-function refused(code: CustodyCode): Result<never> {
+function refused(code: UsageErrorCode): Result<never> {
   return { kind: 'refused', code };
 }
 

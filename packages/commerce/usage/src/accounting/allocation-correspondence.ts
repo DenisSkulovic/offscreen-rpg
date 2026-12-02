@@ -3,7 +3,7 @@ import type {
   UsageAllocationPlanV1,
   UsageMetricNameV1,
 } from '@offscreen/usage/budgets';
-import type { CustodyCode, Result } from '../contracts.js';
+import type { UsageErrorCode, Result } from '../contracts.js';
 import { parseCanonicalUnsignedDecimal } from '../encoding.js';
 
 export type CorrespondenceAllocationRow = Readonly<{
@@ -97,7 +97,7 @@ export function correspondenceOperationPending(
 }
 
 function refused(): Result<void> {
-  return { kind: 'refused', code: 'invalid-state' as CustodyCode };
+  return { kind: 'refused', code: 'invalid-state' as UsageErrorCode };
 }
 
 function matchesPlanEntry(

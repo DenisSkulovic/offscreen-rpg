@@ -260,7 +260,7 @@ export type TrustedAuthority = Readonly<{
   verifyLegacyFact: VerifyLegacyFact;
 }>;
 
-export const CUSTODY_CODES = [
+export const USAGE_ERROR_CODES = [
   'invalid-binding',
   'not-authorized',
   'mode-disabled',
@@ -281,12 +281,12 @@ export const CUSTODY_CODES = [
   'invalid-state',
 ] as const;
 
-export type CustodyCode = (typeof CUSTODY_CODES)[number];
+export type UsageErrorCode = (typeof USAGE_ERROR_CODES)[number];
 
 export type Result<T> =
   | Readonly<{ kind: 'ok'; value: T }>
-  | Readonly<{ kind: 'refused'; code: CustodyCode }>
-  | Readonly<{ kind: 'unknown'; code: CustodyCode }>;
+  | Readonly<{ kind: 'refused'; code: UsageErrorCode }>
+  | Readonly<{ kind: 'unknown'; code: UsageErrorCode }>;
 
 export type RuntimeLockedMethod =
   | 'openOperation'
