@@ -40,4 +40,4 @@ Cross-package `tools/verification` custody suites: **NOT RUN** (out of package s
 
 ## Publication
 
-Published SHA: _(filled after push)_
+Published SHA: `945016c1180d48bbe6c38b725abafa3e0f3448be` on `origin/main` (matches remote HEAD).
