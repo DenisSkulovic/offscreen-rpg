@@ -1080,16 +1080,13 @@ importers:
 
   packages/domain/story-interface:
     dependencies:
-      '@offscreen/game':
-        specifier: workspace:*
-        version: link:../game
       zod:
         specifier: 4.6.5
         version: 4.6.5
     devDependencies:
       '@offscreen/config':
         specifier: workspace:*
-        version: link:../config
+        version: link:../../foundation/config
       '@types/node':
         specifier: 22.20.3
         version: 22.20.3
