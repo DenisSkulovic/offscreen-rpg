@@ -155,7 +155,7 @@ async function sessions<T>(host: NativeMutationHost, run: (c: NativeSql) => Prom
   try { return await run(control); } finally { await control.close(); }
 }
 
-async function mutationRows(control: NativeSql): Promise<Readonly<Record<string, number>>> {
+export async function mutationRows(control: NativeSql): Promise<Readonly<Record<string, number>>> {
   const out: Record<string, number> = { ...(await countRows(control)) };
   for (const t of ['library_mutation', 'library_artifact_version', 'library_active_artifact', 'library_seal']) {
     out[t] = Number((await control.query(`SELECT count(*)::int AS n FROM ${t}`)).rows[0]?.n);
@@ -912,7 +912,7 @@ const sameIdentity = (a: Att | undefined, b: Att | undefined): boolean =>
 const withoutState = (a: Att | undefined): string => JSON.stringify(a === undefined ? null : { ...a, state: null });
 
 /** First worker of stopped/returned/cap: the real mutate to the confirmed permit; the holder state is READ afterwards. */
-async function firstHolder(id: string, host: NativeMutationHost, gate: MutationCustodyGate | undefined, mode: 'stopped' | 'returned'): Promise<MutationCheckpointDraft> {
+export async function firstHolder(id: string, host: NativeMutationHost, gate: MutationCustodyGate | undefined, mode: 'stopped' | 'returned'): Promise<MutationCheckpointDraft> {
   return sessions(host, async (control) => {
     const stage = await host.mutationSeed.seedMutationStage(id);
     const before = await originTotal(host);
@@ -937,7 +937,11 @@ async function firstHolder(id: string, host: NativeMutationHost, gate: MutationC
 }
 
 /** Exact recovery of the SQL-reconstructed key by a fresh executor; the original attempt history must survive. */
-function recoverSucceeds(id: string, prior: 'stopped' | 'returned') {
+export type RecoverFinishContext = Readonly<{
+  checkpoint: NativeCheckpoint; control: NativeSql; cap: MutationCapture; after: MutationCapture; code: string; originDelta: number; noTx: number;
+  rowsBefore: Readonly<Record<string, number>>; rowsAfter: Readonly<Record<string, number>>; observed: NativeObservations;
+}>;
+export function recoverSucceeds(id: string, prior: 'stopped' | 'returned', finish?: (x: RecoverFinishContext) => Promise<{ receipt: NativeMutationReceipt }>) {
   return (host: NativeMutationHost, checkpoint: NativeCheckpoint): Promise<MutationRecovery> => sessions(host, async (control) => {
     const cap = await verifyCheckpoint(control, id, checkpoint);
     const a0 = latest(cap);
@@ -967,7 +971,12 @@ function recoverSucceeds(id: string, prior: 'stopped' | 'returned') {
       newActiveVersions: stageDelta(dataBefore, dataAfter).newActiveVersions,
       originUnderTransaction: noTx(c),
     };
-    return { receipt: evaluateNativeMutationCase(caseDef(id), observed), ledger: { originDelta, permitDelta: Math.max(0, after.attempts.length - cap.attempts.length) } };
+    const ledger = { originDelta, permitDelta: Math.max(0, after.attempts.length - cap.attempts.length) };
+    if (finish !== undefined) {
+      const f = await finish({ checkpoint, control, cap, after, code, originDelta, noTx: noTx(c), rowsBefore, rowsAfter, observed });
+      return { receipt: f.receipt, ledger };
+    }
+    return { receipt: evaluateNativeMutationCase(caseDef(id), observed), ledger };
   });
 }
 const caseDef = (id: string): NativeMutationCaseDefinition => NATIVE_MUTATION_CASES.find((x) => x.id === id) as NativeMutationCaseDefinition;

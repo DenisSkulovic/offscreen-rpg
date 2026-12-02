@@ -96,3 +96,31 @@ describe('aggregate worst-shape obligation', () => {
     assert.equal(evaluateWorstShapeAggregate([{ ...four[0], status: 'HOLD' }, ...four.slice(1)]).status, 'HOLD');
   });
 });
+
+describe('1b mutation family (B): reuses mutation custody, capacity-specific judge', () => {
+  const cap = { invocationId: 'i1', stageId: 's1', requestDigest: REV, attemptCount: 1, attempts: [att(1, 'E1', 'issued')] };
+  const after = { ...cap, attemptCount: 2, status: 'applied', attempts: [att(1, 'E1', 'retired-unknown'), att(2, 'E2', 'verified')] };
+  const rows = { library_budget_charge: 3 };
+  const ctx = (over = {}) => ({
+    checkpoint: { originDelta: 0 }, control: { query: async (q) => ({ rows: [{ ac: 2, mx: 2 }] }) }, cap, after, code: 'no-refusal', originDelta: 1, noTx: 0,
+    rowsBefore: rows, rowsAfter: rows, observed: {}, ...over,
+  });
+  it('is registered as a stopped-holder mutation custody with ports', () => {
+    assert.equal(J.custodyKindOf('a6-worst-shape-mutation'), 'stopped-holder');
+    const ports = J.custodyPortsOf('a6-worst-shape-mutation');
+    assert.equal(typeof ports.first, 'function');
+    assert.equal(typeof ports.recover, 'function');
+  });
+  it('a refused recovery is not PASS (no observations => HOLD/FAIL)', async () => {
+    const { mutationWorstShapeReceipt } = await import('../test-dist/fixtures/native-capacity.js');
+    const r = await mutationWorstShapeReceipt(ctx({ code: 'not-eligible' }));
+    assert.notEqual(r.receipt.status, 'PASS');
+  });
+  it('first worker origin dispatched or extra charge is FAIL/HOLD, never PASS', async () => {
+    const { mutationWorstShapeReceipt } = await import('../test-dist/fixtures/native-capacity.js');
+    const r1 = await mutationWorstShapeReceipt(ctx({ checkpoint: { originDelta: 1 }, code: 'not-eligible' }));
+    assert.notEqual(r1.receipt.status, 'PASS');
+    const r2 = await mutationWorstShapeReceipt(ctx({ rowsAfter: { library_budget_charge: 4 }, code: 'not-eligible' }));
+    assert.notEqual(r2.receipt.status, 'PASS');
+  });
+});

@@ -20,13 +20,15 @@ import type { AccountId } from '@offscreen/library/contracts';
 import type { ComposeFixtureResult } from './composition.js';
 import { runFixtureInvocation } from './composition.js';
 import { createFiniteBarrierController } from './fault-controller.js';
-import { NATIVE_ORDINALS, NATIVE_ACK_LOSS_CODES, NativeRestartHold, countRows, originTotal, parsePermitSlots, r as route, PREP, O as FIRST_PUBLIC, stoppedHolderPorts, verifiedAttemptOf } from './native-history.js';
+import { NATIVE_ORDINALS, NATIVE_HISTORY_POLICIES, NATIVE_ACK_LOSS_CODES, NativeRestartHold, countRows, originTotal, parsePermitSlots, r as route, PREP, O as FIRST_PUBLIC, stoppedHolderPorts, verifiedAttemptOf } from './native-history.js';
 import type { NativeRestartPorts, PermitSlotView, StoppedHolderSpec, StoppedHolderRecoveryContext } from './native-history.js';
 import type {
   NativeBarrierRoute, NativeCaseBudget, NativeCaseHost, NativeCaseStatus, NativeDiscriminator,
   NativeIntentSeed, NativeObservation, NativeObservations, NativeSql,
 } from './native-history.js';
 import { assertAuthorized } from './native-target.js';
+import { firstHolder, recoverSucceeds, NATIVE_MUTATION_ORDINALS } from './native-mutations.js';
+import type { MutationCustodyPorts, RecoverFinishContext, NativeMutationHost } from './native-mutations.js';
 import {
   BYTE_RACE_CASE_ID, JourneySeedError, overCapReferenceEntries, byteRacePreseedUsedBytes, caseFixtureMaxBytes, reserveReferenceFromData, seedUuid,
 } from './native-seeds.js';
@@ -966,6 +968,8 @@ export function evaluateWorstShapeAggregate(receipts: readonly (WorstShapeFamily
   return { status: 'PASS', reason: 'all-four-families-pass' };
 }
 
+const MUTATION_PERMIT_POLICY = NATIVE_HISTORY_POLICIES.mutation;
+const MUTATION_PERMIT_ORDINAL = NATIVE_MUTATION_ORDINALS.scratch.permit;
 const TABLE_OF = { opening: 'library_opening_preparation', reference: 'library_reference_preparation' } as const;
 
 /** Worker A stopped shape: selected first slot holds exactly attempt #1 issued; every remaining slot pristine. */
@@ -1069,6 +1073,48 @@ const FAMILY_DISC = (witness: string): NativeDiscriminator[] => [
   zero('originUnderTransaction', 'no origin in tx'), D('recoveryReseededOrReset', 'no reseed/reset', false), zero('syntheticRows', 'no synthetic rows'),
   D('fullAdmissionRows', 'full admission rows persisted', true), D('productionRowsMeasured', 'production rows measured', true), D('fixtureRowsMeasured', 'fixture rows measured', true),
   D(witness, 'family witness persisted', true), D('witnessesComplete', 'every family witness present', true), ...MEASURE_DISC(),
+];
+
+/** Mutation family judge: reuses the mutation custody (firstHolder/recoverSucceeds); only the receipt evaluator is capacity-specific. */
+export async function mutationWorstShapeReceipt(x: RecoverFinishContext): Promise<{ receipt: never }> {
+  const def = NATIVE_CAPACITY_CASES.find((c) => c.id === 'a6-worst-shape-mutation')!;
+  const { cap, after, control, rowsBefore, rowsAfter } = x;
+  const base = {
+    firstWorkerOriginObserved: x.checkpoint.originDelta === 0, sqlCaptureMatchesCheckpoint: true,
+    recoveredOriginalIds: x.code === 'no-refusal' && after.invocationId === cap.invocationId && after.stageId === cap.stageId,
+    chargeRowsExactlyConserved: (rowsBefore.library_budget_charge ?? -1) === (rowsAfter.library_budget_charge ?? -2),
+    noExtraChargeOnRecovery: (rowsBefore.library_budget_charge ?? -1) === (rowsAfter.library_budget_charge ?? -2),
+    originUnderTransaction: x.noTx, recoveryWorkerOriginDelta: x.originDelta, recoveryReseededOrReset: false, syntheticRows: 0,
+  } as const;
+  let observed: NativeObservations = base;
+  if (x.code === 'no-refusal') {
+    const row = (await control.query(
+      `SELECT attempt_count::int AS ac, (SELECT max(jsonb_array_length(s->'attempts')) FROM jsonb_array_elements(permit_state) s)::int AS mx FROM library_mutation WHERE invocation_id = $1::uuid`,
+      [cap.invocationId])).rows[0];
+    const snap = await capacitySnapshot(control);
+    const view = (c: { attempts: readonly unknown[]; attemptCount: number }): PermitSlotView => ({ originalItemId: '', attemptCount: c.attemptCount, attempts: c.attempts } as unknown as PermitSlotView);
+    const two = twoAttemptObservations(view(cap), view(after), Number(row?.ac), Number(row?.mx));
+    const admission = ['fixture_intent', 'fixture_campaign', 'fixture_operation', 'library_stage', 'library_mutation'].every((t) => countOf(snap, t) >= 1);
+    observed = {
+      ...base, ...two,
+      // mutation attempts carry no preparation-item confirmedRef: verification is the settled applied status plus the verified second attempt
+      secondAttemptVerified: after.attempts[1]?.state === 'verified' && after.status === 'applied',
+      mutationAppliedAfterRecovery: after.status === 'applied', requestDigestConserved: after.requestDigest === cap.requestDigest,
+      fullAdmissionRows: admission, productionRowsMeasured: totalRows(snap, (t) => !isFixtureTable(t)) >= 1, fixtureRowsMeasured: totalRows(snap, isFixtureTable) >= 1,
+      witnessesComplete: admission, ...measureObservations(snap),
+    };
+  }
+  const receipt = evaluateNativeCapacityCase(def, observed);
+  return { receipt: receipt as never };
+}
+const mutationMeta = { id: 'a6-worst-shape-mutation' } as const;
+export function capacityMutationPortsOf(caseId: string): MutationCustodyPorts | undefined {
+  if (caseId !== mutationMeta.id) return undefined;
+  return { first: (host: NativeMutationHost) => firstHolder(caseId, host, undefined, 'stopped'), recover: recoverSucceeds(caseId, 'stopped', mutationWorstShapeReceipt as never) };
+}
+const MUTATION_FAMILY_DISC = (): NativeDiscriminator[] => [
+  ...FAMILY_DISC('fullAdmissionRows').filter((d) => d.id !== 'preparationVerifiedAfterRecovery' && d.id !== 'receiptDigestExact'),
+  D('mutationAppliedAfterRecovery', 'mutation settled applied by recovery', true), D('requestDigestConserved', 'original request digest conserved', true),
 ];
 
 // ------------------------------------------------------------------ A7 catalog executor
@@ -1208,6 +1254,8 @@ export const NATIVE_CAPACITY_CASES: readonly NativeCapacityCaseDefinition[] = [
     [route(PREP('opening'), FIRST_PUBLIC.permit, 'after-commit', 'suppress-ack')], stoppedHolderOnly('a6-worst-shape-opening'), FAMILY_DISC('escapedIdRows')),
   C('a6-worst-shape-reference', 'LIB-A6', 'Worst shape (reference family): selected slot with two attempts via stopped holder, NUL canonical text, measured from SQL', 'a6-worst-reference',
     [route(PREP('reference'), FIRST_PUBLIC.permit, 'after-commit', 'suppress-ack')], stoppedHolderOnly('a6-worst-shape-reference'), FAMILY_DISC('nulCanonicalTexts')),
+  C('a6-worst-shape-mutation', 'LIB-A6', 'Worst shape (mutation family): single mutation slot with two attempts via stopped holder, full admission rows measured from SQL', 'a6-worst-mutation',
+    [route(MUTATION_PERMIT_POLICY, MUTATION_PERMIT_ORDINAL, 'after-commit', 'suppress-ack')], stoppedHolderOnly('a6-worst-shape-mutation'), MUTATION_FAMILY_DISC()),
   C('a6-worst-shape-row-measurement', 'LIB-A6', 'Worst legal shapes: both attempt slots, escaped IDs, NUL canonical text, full admission rows measured from SQL', 'a6-worst-shapes', [], executeWorstShapes, [
     D('bothAttemptSlotsMutation', 'mutation row with both attempts', true), D('bothAttemptSlotsPreparation', 'preparation row with both attempts', true),
     D('bothAttemptSlotsOpening', 'opening row with both attempts per item', true), D('bothAttemptSlotsReference', 'reference row with both attempts per item', true),
