@@ -168,6 +168,7 @@ function fixture({ script, failFsync, failWrite, observeAfterEnd } = {}) {
       verifyImage: () => goodProof(),
       loadManifest: () => structuredClone(world().deployment),
       processDeps: { pidAlive: () => true, readStartTicks: () => '100' },
+      readD08Inventory: ordinaryD08Inventory(NS_UID),
       timeouts: { proofMs: 3000, settleMs: 50, killGraceMs: 50 },
       acquireLock: (o) => {
         const h = acquireSlotOperationLock(o);
@@ -889,3 +890,12 @@ test('API-E1-12 T03 record removed or corrupted before spawn or before final ide
     } finally { f.cleanup(); }
   }
 });
+
+/** Complete raw D08 inventory for an ordinary owner: namespace present, no D08 role objects. */
+function ordinaryD08Inventory(uid) {
+  return (owner) => ({
+    kind: 'present',
+    namespace: { kind: 'Namespace', metadata: { name: owner.namespace, uid, labels: { 'offscreen.dev/slot': owner.slotId } } },
+    items: [],
+  });
+}

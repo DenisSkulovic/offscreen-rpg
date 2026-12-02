@@ -265,6 +265,7 @@ function makeWorld({ replicas = 3 } = {}) {
       return s;
     },
     processDeps: { pidAlive: () => true, readStartTicks: () => '100' },
+    readD08Inventory: ordinaryD08Inventory(NS_UID),
     loadManifest: () => w.doc,
     verifyImage: () => structuredClone(binding()),
     spawn: w.spawn,
@@ -1177,3 +1178,12 @@ test('valid reply without close by the attempt deadline remains unknown; exact r
     assert.equal(w.types().filter((t) => t === 'intent').length, 1);
   });
 });
+
+/** Complete raw D08 inventory for an ordinary owner: namespace present, no D08 role objects. */
+function ordinaryD08Inventory(uid) {
+  return (owner) => ({
+    kind: 'present',
+    namespace: { kind: 'Namespace', metadata: { name: owner.namespace, uid, labels: { 'offscreen.dev/slot': owner.slotId } } },
+    items: [],
+  });
+}

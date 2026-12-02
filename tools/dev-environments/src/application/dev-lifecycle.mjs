@@ -47,6 +47,23 @@ import {
   writeEnvironmentSession,
 } from '../domain/dev-environment-session.mjs';
 import { writeDevSessionJsonAtomically } from '../domain/dev-session-json.mjs';
+import {
+  D08_LAUNCH_ENV,
+  d08HandoffPath,
+  readD08Handoff,
+  scrubD08Env,
+  validateD08SessionFixture,
+  writeD08Handoff,
+} from '../domain/d08-fixture.mjs';
+import {
+  classifyD08Inventory,
+  inspectD08Layout,
+  ensureD08DisabledZero,
+  observeD08NamespaceIdentity,
+  planOwnedDeploymentScale,
+  readD08Inventory,
+} from '../application/d08-zero-barrier.mjs';
+import { observeD08Ready } from '../application/d08-ready.mjs';
 import { reconcileOwnedDevSlot } from '../application/dev-slot-startup.mjs';
 import { createLiveAgentDeps } from '../application/dev-agent-startup.mjs';
 import { buildAgentParkInputs } from '../application/dev-agent-park.mjs';
@@ -387,13 +404,39 @@ export function rollbackFailedOwnedStartup(input) {
     resourceUids: input.owner.resourceUids ?? null,
   };
   const sessionRoot = environmentSessionRoot(input.registryRoot);
-  const environmentSession = readEnvironmentSession(
+  const sessionRead = readEnvironmentSessionState(
     sessionRoot,
     input.owner.slotId,
   );
+  if (sessionRead.state === 'unreadable' || sessionRead.state === 'corrupt') {
+    // Corrupt/unreadable is never absence: no signal, scale or write.
+    log(
+      `rollback-incomplete: ${input.reason}; session-${sessionRead.state}; ${JSON.stringify(ownedResources)}`,
+    );
+    return {
+      ok: false,
+      id: 'rollback-incomplete',
+      parked: false,
+      reason: `session-${sessionRead.state}`,
+      ownedResources,
+    };
+  }
+  const environmentSession =
+    sessionRead.state === 'present' ? sessionRead.session : null;
   const signal =
     input.signal ?? ((childPid, sig) => process.kill(childPid, sig));
   const workloadsTouched = input.workloadsTouched !== false;
+  // v2 only: one authoritative namespace identity for this whole attempt.
+  const identity =
+    input.v2 === true
+      ? makeD08NamespaceIdentity({
+          deps: input,
+          boundNamespaceUid: input.boundNamespaceUid ?? null,
+        })
+      : null;
+  const fencedScale = identity
+    ? makeD08FencedScale({ deps: input, owner: input.owner, identity })
+    : null;
   // The selected current durable record, never the stale session or a flag.
   const agentInputs = buildAgentParkInputs({
     registryRoot: input.registryRoot,
@@ -410,6 +453,30 @@ export function rollbackFailedOwnedStartup(input) {
   });
   const apiRecord = apiInputs.apiFoundationRecord;
   if (!environmentSession) {
+    if (input.v2 === true) {
+      // Positive absent session: read-only layout check before any signal or
+      // scale, even when no workload was touched.
+      const pre = makeD08ParkPreflight({
+        deps: input,
+        boundNamespaceUid: input.boundNamespaceUid ?? null,
+        identity,
+      })({
+        owner: input.owner,
+        session: null,
+      });
+      if (pre.ok !== true) {
+        log(
+          `rollback-incomplete: ${input.reason}; d08_preflight:${pre.reason}; ${JSON.stringify(ownedResources)}`,
+        );
+        return {
+          ok: false,
+          id: 'rollback-incomplete',
+          parked: false,
+          reason: `d08_preflight:${pre.reason}`,
+          ownedResources,
+        };
+      }
+    }
     try {
       for (const child of input.ephemeralChildren ?? []) {
         // v2: only a captured PID+ticks identity that is verified owned right
@@ -459,9 +526,17 @@ export function rollbackFailedOwnedStartup(input) {
           ownedResources,
         };
       }
+      if (identity) {
+        // No-session route has no park custody guard: fresh physical identity
+        // is verified here, immediately before the first affected mutation.
+        const physical = identity.check(input.owner);
+        if (!physical.ok) throw new Error(`custody_namespace:${physical.reason}`);
+      }
       const scaleAll = input.scaleRole
         ? SLOT_WORKLOADS.forEach((role) => input.scaleRole(namespace, role))
-        : scaleDevSlotWorkloads(namespace);
+        : fencedScale
+          ? SLOT_WORKLOADS.forEach((role) => fencedScale(namespace, role))
+          : scaleDevSlotWorkloads(namespace);
       void scaleAll;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -489,6 +564,36 @@ export function rollbackFailedOwnedStartup(input) {
         parked: false,
         ownedResources: { ...ownedResources, leftover },
       };
+    }
+    if (input.v2 === true) {
+      // S2 positive zero before any parked claim; same identity re-read.
+      const zero = makeD08ParkBarrier({
+        registryRoot: input.registryRoot,
+        slotLock: input.slotLock,
+        processDeps: {
+          pidAlive: input.pidAlive ?? pidAlive,
+          readStartTicks:
+            input.readStartTicks ?? ((pid) => readProcessStartTicks(pid)),
+        },
+        deps: input,
+        boundNamespaceUid: input.boundNamespaceUid ?? null,
+        identity,
+      })({ owner: input.owner, session: null });
+      if (
+        zero?.ok !== true ||
+        (zero.state !== 'disabled' && zero.state !== 'absent')
+      ) {
+        log(
+          `rollback-incomplete: ${input.reason}; d08_barrier:${zero?.reason ?? 'not-zero'}; ${JSON.stringify(ownedResources)}`,
+        );
+        return {
+          ok: false,
+          id: 'rollback-incomplete',
+          parked: false,
+          reason: `d08_barrier:${zero?.reason ?? 'not-zero'}`,
+          ownedResources,
+        };
+      }
     }
     if (apiRecord) {
       // Retained parked API first (then the Worker): same zero evidence, no write.
@@ -527,6 +632,7 @@ export function rollbackFailedOwnedStartup(input) {
       },
       scaleRole:
         input.scaleRole ??
+        fencedScale ??
         ((ns, role) => scaleDevSlotWorkloads(ns, spawnSync, [role])),
       readDesiredReplicas:
         input.readDesiredReplicas ?? ((ns) => readDevSlotDesiredReplicas(ns)),
@@ -534,6 +640,38 @@ export function rollbackFailedOwnedStartup(input) {
         input.portOccupied ?? ((ports) => observeOwnedLoopbackPortsSync(ports)),
       ...agentInputs,
       ...apiInputs,
+      slotLock: input.slotLock,
+      d08Preflight: makeD08ParkPreflight({
+        deps: input,
+        boundNamespaceUid: input.boundNamespaceUid ?? null,
+        identity,
+      }),
+      d08Custody: makeD08Custody({
+        registryRoot: input.registryRoot,
+        slotLock: input.slotLock,
+        processDeps: {
+          pidAlive: input.pidAlive ?? pidAlive,
+          readStartTicks:
+            input.readStartTicks ?? ((pid) => readProcessStartTicks(pid)),
+        },
+        identity,
+      }),
+      d08Barrier: makeD08ParkBarrier({
+        registryRoot: input.registryRoot,
+        slotLock: input.slotLock,
+        processDeps: {
+          pidAlive: input.pidAlive ?? pidAlive,
+          readStartTicks:
+            input.readStartTicks ?? ((pid) => readProcessStartTicks(pid)),
+        },
+        deps: input,
+        boundNamespaceUid: input.boundNamespaceUid ?? null,
+        identity,
+      }),
+      d08Cleanup: makeD08HandoffCleanup({
+        registryRoot: input.registryRoot,
+        deps: input,
+      }),
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -1263,8 +1401,13 @@ function runOwnedEnvironmentParkOperation(input, slotLockHandle = null) {
     environmentSession &&
     environmentSession.slotId === input.owner.slotId
   ) {
+    const parkOwner = { ...input.owner, worktreePath: input.worktree };
+    const identity = makeD08NamespaceIdentity({
+      deps,
+      boundNamespaceUid: input.boundNamespaceUid ?? null,
+    });
     const park = parkSelectedEnvironment({
-      owner: { ...input.owner, worktreePath: input.worktree },
+      owner: parkOwner,
       sessionRoot,
       session: environmentSession,
       signal: deps.signal,
@@ -1275,8 +1418,7 @@ function runOwnedEnvironmentParkOperation(input, slotLockHandle = null) {
       },
       scaleRole:
         deps.scaleRole ??
-        ((namespace, role) =>
-          scaleDevSlotWorkloads(namespace, spawnSync, [role])),
+        makeD08FencedScale({ deps, owner: parkOwner, identity }),
       readDesiredReplicas:
         deps.readDesiredReplicas ?? ((ns) => readDevSlotDesiredReplicas(ns)),
       // Production default: both owned loopback ports must be positively free.
@@ -1284,6 +1426,36 @@ function runOwnedEnvironmentParkOperation(input, slotLockHandle = null) {
         deps.portOccupied ?? ((ports) => observeOwnedLoopbackPortsSync(ports)),
       ...agentInputs,
       ...apiInputs,
+      slotLock,
+      d08Preflight: makeD08ParkPreflight({
+        deps,
+        boundNamespaceUid: input.boundNamespaceUid ?? null,
+        identity,
+      }),
+      d08Custody: makeD08Custody({
+        registryRoot: input.registryRoot,
+        slotLock,
+        processDeps: {
+          pidAlive: deps.pidAlive ?? pidAlive,
+          readStartTicks: readStart,
+        },
+        identity,
+      }),
+      d08Barrier: makeD08ParkBarrier({
+        registryRoot: input.registryRoot,
+        slotLock,
+        processDeps: {
+          pidAlive: deps.pidAlive ?? pidAlive,
+          readStartTicks: readStart,
+        },
+        deps,
+        boundNamespaceUid: input.boundNamespaceUid ?? null,
+        identity,
+      }),
+      d08Cleanup: makeD08HandoffCleanup({
+        registryRoot: input.registryRoot,
+        deps,
+      }),
     });
     const log = deps.log ?? ((line) => console.error(line));
     if (!park?.ok || park.released !== true) {
@@ -1346,6 +1518,11 @@ function runOwnedEnvironmentParkOperation(input, slotLockHandle = null) {
     apiPark: deps.apiPark,
     apiParkTimeoutMs: deps.apiParkTimeoutMs,
     portOccupied: deps.portOccupied,
+    boundNamespaceUid: input.boundNamespaceUid ?? null,
+    d08Run: deps.d08Run,
+    execKubectl: deps.execKubectl,
+    d08Clock: deps.d08Clock,
+    d08Wait: deps.d08Wait,
   });
 }
 
@@ -1354,7 +1531,20 @@ function runOwnedEnvironmentParkOperation(input, slotLockHandle = null) {
  * @param {{ launcherHoldsOperationLock?: boolean }} [options]
  */
 async function settleOwnedEnvironmentPark(input, options = {}) {
-  if (!input.workloadsTouched) {
+  // A written D08 attempt keeps custody even when workloads were never touched.
+  let d08Held = input.sessionRecord?.d08Fixture !== undefined;
+  if (!d08Held && input.deps?.owner && input.registryRoot) {
+    try {
+      d08Held =
+        readEnvironmentSession(
+          environmentSessionRoot(input.registryRoot),
+          input.owner.slotId,
+        )?.d08Fixture !== undefined;
+    } catch {
+      d08Held = true;
+    }
+  }
+  if (!input.workloadsTouched && !d08Held) {
     return { ok: true, id: 'startup-aborted', parked: false };
   }
   return ensureSerializedSlotOwnedCleanup(input.owner.slotId, async () => {
@@ -1460,12 +1650,17 @@ function buildPendingRecord({ base, kind, owner, worktree, startedAt }) {
 }
 
 /** Best effort: add the captured child identity to the same pending record. */
-function recordPendingChild(sessionRoot, pendingRecord, child) {
+function recordPendingChild(
+  sessionRoot,
+  pendingRecord,
+  child,
+  write = writeEnvironmentSessionVerified,
+) {
   const next = {
     ...pendingRecord,
     pendingSpawn: { ...pendingRecord.pendingSpawn, child },
   };
-  const written = writeEnvironmentSessionVerified(sessionRoot, next, {
+  const written = write(sessionRoot, next, {
     replacePendingAttemptId: pendingRecord.pendingSpawn.attemptId,
   });
   return written.ok ? next : pendingRecord;
@@ -1475,10 +1670,16 @@ function recordPendingChild(sessionRoot, pendingRecord, child) {
  * Remove only this attempt's pending fence: restore the base, or unlink the
  * exact absent-base stub. Returns false (pending retained) on any doubt.
  */
-function clearOwnPending(sessionRoot, slotId, attemptId, restore) {
+function clearOwnPending(
+  sessionRoot,
+  slotId,
+  attemptId,
+  restore,
+  write = writeEnvironmentSessionVerified,
+) {
   if (restore) {
     return (
-      writeEnvironmentSessionVerified(sessionRoot, restore, {
+      write(sessionRoot, restore, {
         replacePendingAttemptId: attemptId,
       }).ok === true
     );
@@ -1547,9 +1748,562 @@ async function createLiveApiHandoffDeps(agentDeps, { registryRoot, ownerRecord, 
   };
 }
 
+const D08_KUBE_BASE = ['--context', DEV_CLUSTER, '--request-timeout=5s'];
+
+/** spawnSync-shaped bounded runner for the D08 inventory/barrier adapters. */
+function d08Runner(deps, runKubectl) {
+  return (args, opts) =>
+    deps.d08Run
+      ? deps.d08Run(args, opts)
+      : deps.execKubectl
+        ? runKubectl(args, opts)
+        : spawnSync('kubectl', args, { encoding: 'utf8', ...(opts ?? {}) });
+}
+
+/** CAS JSON-patch adapter for the S2 barrier; every doubt is unknown. */
+function d08PatchAdapter(run) {
+  return (owner, { name, patch, timeoutMs }) => {
+    try {
+      const r = run(
+        [
+          ...D08_KUBE_BASE,
+          '-n',
+          owner.namespace,
+          'patch',
+          'deployment',
+          name,
+          '--type=json',
+          '-p',
+          JSON.stringify(patch),
+          '-o',
+          'json',
+        ],
+        { encoding: 'utf8', timeout: timeoutMs, timeoutMs, maxBuffer: 8 * 1024 * 1024 },
+      );
+      if (!r || r.error || r.signal || r.status !== 0 || typeof r.stdout !== 'string')
+        return { kind: 'unknown', reason: 'patch-failed' };
+      return { kind: 'patched', deployment: JSON.parse(r.stdout) };
+    } catch {
+      return { kind: 'unknown', reason: 'patch-fault' };
+    }
+  };
+}
+
+/**
+ * Selected-D08 admission (S4b): attached v2, no optional role selected or
+ * active, no pending, positively stopped exact processes. Static refusal id
+ * or null. No allocation or mutation.
+ */
+function d08AdmissionRefusal({ deps, ownerRecord, session, processDeps }) {
+  const sel = deps.d08FixtureSelection;
+  if (!deps.owner || !ownerRecord.worktreePath || sel.slotId !== ownerRecord.slotId)
+    return 'd08-fixture-scope';
+  if (
+    deps.agentWorkerSelection !== undefined ||
+    deps.apiFoundationSelection !== undefined
+  )
+    return 'd08-optional-role-selected';
+  // Retained optional records must be positively parked (S3a); never erased.
+  for (const record of [ownerRecord.agentWorker, ownerRecord.apiFoundation]) {
+    if (record !== undefined && record !== null && record.phase !== 'parked')
+      return 'd08-optional-role-active';
+  }
+  if (session?.agentWorker !== undefined || session?.apiFoundation !== undefined)
+    return 'd08-optional-role-active';
+  if (session === null || session === undefined) return null;
+  if (hasPendingSpawn(session)) return 'pending-spawn';
+  const observed = observeV2SessionOwnership({
+    owner: ownerRecord,
+    session,
+    processDeps,
+  });
+  if (observed.state !== 'parked' || observed.processesStopped !== true)
+    return `d08-not-stopped:${observed.reason}`;
+  try {
+    const held = validateD08SessionFixture(session, ownerRecord);
+    if (held && held.phase !== 'disabled') return 'd08-unresolved-fixture';
+  } catch {
+    return 'd08-session-corrupt';
+  }
+  return null;
+}
+
+/**
+ * Real S2 owner re-verification under the held slot lock. Returns exactly
+ * `true` only when the fresh attached v2 registry owner still matches the
+ * expected slot, checkout, ports, namespace UID and lease/process identity,
+ * and the session (when present) is neither conflicting nor unknown.
+ */
+export function d08OwnerObserver({
+  registryRoot,
+  slotLock,
+  ownerRecord,
+  session,
+  processDeps,
+}) {
+  return () => {
+    try {
+      if (slotLock?.isHeld?.() !== true || !registryRoot) return false;
+      if (typeof ownerRecord?.worktreePath !== 'string') return false;
+      const fresh = readExistingRegistryV2(registryRoot).environmentsById?.[
+        ownerRecord.slotId
+      ];
+      if (
+        !fresh ||
+        fresh.slotId !== ownerRecord.slotId ||
+        fresh.worktreePath !== ownerRecord.worktreePath ||
+        fresh.namespace !== ownerRecord.namespace ||
+        fresh.ports?.game !== ownerRecord.ports?.game ||
+        fresh.ports?.tilt !== ownerRecord.ports?.tilt
+      )
+        return false;
+      const uid = fresh.resourceUids?.namespace ?? null;
+      if ((ownerRecord.resourceUids?.namespace ?? null) !== uid) return false;
+      const same = (a, b) =>
+        JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+      if (
+        !same(fresh.lease, ownerRecord.lease) ||
+        !same(fresh.processIdentity, ownerRecord.processIdentity)
+      )
+        return false;
+      if (session) {
+        if (
+          session.slotId !== fresh.slotId ||
+          session.checkoutPath !== fresh.worktreePath ||
+          session.gamePort !== fresh.ports.game ||
+          session.tiltPort !== fresh.ports.tilt
+        )
+          return false;
+        const fx = session.d08Fixture;
+        if (fx && uid !== null && fx.namespaceUid !== uid) return false;
+        // Transitional ordinary launch flags (park-flags-inconsistent) are
+        // not a D08 ownership claim; every other conflict/unknown refuses.
+        const seen = observeV2SessionOwnership({
+          owner: fresh,
+          session,
+          processDeps,
+        });
+        if (
+          seen.state === 'unknown' ||
+          (seen.state === 'conflict' &&
+            (fx || seen.reason !== 'park-flags-inconsistent'))
+        )
+          return false;
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  };
+}
+
+/**
+ * Per-attempt authoritative namespace identity (D08-SA-H01). One instance is
+ * shared by the preflight, custody guard, fenced scale and barrier of a single
+ * park/rollback attempt under the held slot lock. The UID is the launch-bound
+ * value, valid fixture metadata, the registry UID, or the first positively
+ * observed owned namespace; once bound it is never replaced: any different
+ * physical UID, or a conflict between recorded sources, refuses.
+ *
+ * @param {{ boundNamespaceUid?: string | null, deps: any }} input
+ */
+function makeD08NamespaceIdentity({ deps, boundNamespaceUid = null }) {
+  let bound = boundNamespaceUid ?? null;
+  /** @param {...(string | null | undefined)} recorded */
+  const reconcileRecorded = (...recorded) => {
+    for (const uid of recorded) {
+      if (uid === null || uid === undefined) continue;
+      if (bound === null) bound = uid;
+      else if (bound !== uid) return false;
+    }
+    return true;
+  };
+  return {
+    get bound() {
+      return bound;
+    },
+    /** Bind (or confirm) a UID positively observed in an owned namespace. */
+    adopt(uid) {
+      if (typeof uid !== 'string') return false;
+      return reconcileRecorded(uid);
+    },
+    /** Recorded identity (fixture, registry) must agree with the bound one. */
+    recorded(...uids) {
+      return reconcileRecorded(...uids);
+    },
+    /**
+     * Fresh physical read of the owned namespace identity. Refuses unknown,
+     * absent-with-identity, foreign, deleting or replaced; binds on the first
+     * positive observation only when nothing is bound yet.
+     */
+    check(owner, fixtureUid = null) {
+      if (!reconcileRecorded(fixtureUid, owner?.resourceUids?.namespace ?? null))
+        return { ok: false, reason: 'namespace-uid-conflict' };
+      const run = d08Runner(deps, (args, opts) =>
+        spawnSync('kubectl', args, { encoding: 'utf8', ...(opts ?? {}) }),
+      );
+      const seen = observeD08NamespaceIdentity(owner, { run });
+      if (!seen.ok) return { ok: false, reason: seen.reason };
+      if (seen.state === 'absent')
+        return bound === null
+          ? { ok: true, state: 'absent' }
+          : { ok: false, reason: 'namespace-missing' };
+      if (bound !== null && seen.uid !== bound)
+        return { ok: false, reason: 'namespace-uid-changed' };
+      bound = seen.uid;
+      return { ok: true, state: 'present', uid: seen.uid };
+    },
+  };
+}
+
+/**
+ * Production v2 scale of one application role, fenced on actual physical
+ * identity: fresh inventory, bound namespace UID, exactly one owned Deployment,
+ * and a JSON patch whose `test` operations on the Deployment UID and
+ * resourceVersion make the server reject a replaced or changed object. A
+ * name-based unconditional scale is never issued. Throws on any doubt.
+ *
+ * @param {{ deps: any, owner: Record<string, any>, identity: ReturnType<typeof makeD08NamespaceIdentity> }} input
+ */
+function makeD08FencedScale({ deps, owner, identity }) {
+  return (namespace, role) => {
+    if (namespace !== owner.namespace || !SLOT_NAMESPACE.test(namespace))
+      throw new Error(`refusing to scale workloads in ${namespace}`);
+    const run = d08Runner(deps, (args, opts) =>
+      spawnSync('kubectl', args, { encoding: 'utf8', ...(opts ?? {}) }),
+    );
+    const inventory = readD08Inventory(owner, { run });
+    const first = planOwnedDeploymentScale(
+      owner,
+      inventory,
+      role,
+      identity.bound ?? owner.resourceUids?.namespace ?? null,
+    );
+    if (!first.ok) throw new Error(`scale-refused:${role}:${first.reason}`);
+    // Bind the first positively observed identity; a conflict refuses.
+    if (!identity.adopt(first.namespaceUid))
+      throw new Error(`scale-refused:${role}:namespace-uid-changed`);
+    // The namespace read inside the inventory precedes the Deployment list, so
+    // a replaced namespace could present fresh Deployments under a stale
+    // namespace UID. Require a fresh positive observation of the same bound
+    // UID after planning, before a no-op or any patch. No retry or adoption.
+    const physical = identity.check(owner);
+    if (
+      !physical.ok ||
+      physical.state !== 'present' ||
+      physical.uid !== identity.bound ||
+      physical.uid !== first.namespaceUid
+    )
+      throw new Error(
+        `scale-refused:${role}:${physical.ok ? 'namespace-not-confirmed' : physical.reason}`,
+      );
+    if (first.noop) return namespace;
+    const patched = d08PatchAdapter(run)(owner, {
+      name: first.name,
+      patch: first.patch,
+      timeoutMs: 5000,
+    });
+    if (patched.kind !== 'patched')
+      throw new Error(`scale-refused:${role}:${patched.reason}`);
+    const after = patched.deployment;
+    if (
+      after?.metadata?.uid !== first.uid ||
+      after?.spec?.replicas !== 0
+    )
+      throw new Error(`scale-refused:${role}:scale-not-confirmed`);
+    return namespace;
+  };
+}
+
+/**
+ * Private custody guard for `parkSelectedEnvironment` (exact-prior transition):
+ * fresh registry owner and captured session bytes must still describe the
+ * same owner. After the authorized reservation release only the immutable
+ * identity (slot, checkout, ports, namespace and UID) is compared and the
+ * lease must be gone.
+ */
+function makeD08Custody({ registryRoot, slotLock, processDeps, identity = null }) {
+  return ({ expectedPrior, expectedOwner, released }) => {
+    try {
+      if (!expectedOwner) return { ok: false, reason: 'custody_owner_missing' };
+      let prior = null;
+      if (expectedPrior?.state === 'present') {
+        try {
+          prior = JSON.parse(expectedPrior.rawText);
+        } catch {
+          return { ok: false, reason: 'custody_prior_corrupt' };
+        }
+      }
+      if (released) {
+        const fresh = readExistingRegistryV2(registryRoot).environmentsById?.[
+          expectedOwner.slotId
+        ];
+        const ok =
+          slotLock?.isHeld?.() === true &&
+          fresh &&
+          fresh.worktreePath === expectedOwner.worktreePath &&
+          fresh.namespace === expectedOwner.namespace &&
+          fresh.ports?.game === expectedOwner.ports?.game &&
+          fresh.ports?.tilt === expectedOwner.ports?.tilt &&
+          (fresh.resourceUids?.namespace ?? null) ===
+            (expectedOwner.resourceUids?.namespace ?? null) &&
+          !fresh.lease;
+        return ok ? { ok: true } : { ok: false, reason: 'custody_owner_changed' };
+      }
+      const ok = d08OwnerObserver({
+        registryRoot,
+        slotLock,
+        ownerRecord: expectedOwner,
+        // Mid-launch session flags are transitional; only a D08 record is
+        // additionally bound (namespace UID) by the owner observer.
+        session: prior?.d08Fixture ? prior : null,
+        processDeps,
+      })();
+      if (!ok) return { ok: false, reason: 'custody_owner_changed' };
+      // Fresh physical namespace identity before any affected effect or write.
+      if (identity) {
+        const physical = identity.check(
+          expectedOwner,
+          prior?.d08Fixture?.namespaceUid ?? null,
+        );
+        if (!physical.ok)
+          return { ok: false, reason: `custody_namespace:${physical.reason}` };
+      }
+      return { ok: true };
+    } catch {
+      return { ok: false, reason: 'custody_owner_changed' };
+    }
+  };
+}
+
+/** S2 barrier under the held slot lock; returns {ok,...} (proves zero/disabled or absent). */
+function d08Barrier({
+  deps,
+  ownerRecord,
+  run,
+  expected,
+  processDeps,
+  session,
+  registryRoot,
+  slotLock,
+}) {
+  const stopped = () => {
+    if (!session) return true;
+    // Fresh observation of each recorded exact identity (never a flag): only
+    // gone, absent or a reused PID proves the original writer stopped.
+    const stoppedState = (record) => {
+      const seen = observeProcessIncarnation(record, processDeps);
+      return (
+        seen.state === 'gone' ||
+        seen.state === 'absent' ||
+        seen.state === 'reused'
+      );
+    };
+    return (
+      stoppedState({
+        pid: session.pid,
+        processStartTicks: session.processStartTicks,
+      }) &&
+      stoppedState({
+        pid: session.forwardPid,
+        processStartTicks: session.forwardStartTicks,
+      })
+    );
+  };
+  return ensureD08DisabledZero({
+    owner: ownerRecord,
+    expected,
+    clock: deps.d08Clock ?? (() => performance.now()),
+    deadlineMs: (deps.d08Clock ?? (() => performance.now()))() + 60000,
+    observeWriterStopped: stopped,
+    observeOwner: d08OwnerObserver({
+      registryRoot,
+      slotLock,
+      ownerRecord,
+      session,
+      processDeps,
+    }),
+    read: (o, opts) =>
+      readD08Inventory(o, { run, timeoutMs: opts?.timeoutMs }),
+    patch: d08PatchAdapter(run),
+    wait: deps.d08Wait ?? ((ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)),
+  });
+}
+
+/**
+ * Shared synchronous park barrier (S4c) for all three park callers. Every
+ * doubt is a refusal. Ordinary v2 without D08 metadata proceeds only on a
+ * positive disabled/absent inventory (enabled without metadata: no mutation).
+ */
+function makeD08ParkBarrier({
+  registryRoot,
+  slotLock,
+  processDeps,
+  deps,
+  boundNamespaceUid: staticBound = null,
+  identity = null,
+}) {
+  return ({ owner, session }) => {
+    try {
+      const boundNamespaceUid = identity?.bound ?? staticBound;
+      const run = d08Runner(deps, (args, opts) =>
+        spawnSync('kubectl', args, { encoding: 'utf8', ...(opts ?? {}) }),
+      );
+      if (session && hasPendingSpawn(session))
+        return { ok: false, reason: 'pending-spawn' };
+      const held = session?.d08Fixture;
+      if (held) validateD08SessionFixture(session, owner);
+      if (!held) {
+        // Ordinary no-metadata park: real read-only layout first. Enabled,
+        // partial, foreign or unknown residue refuses with no mutation; only
+        // then the strict S2 zero barrier proves actual disabled/absent.
+        const lay = inspectD08Layout(
+          owner,
+          readD08Inventory(owner, { run }),
+          owner.resourceUids?.namespace ?? null,
+        );
+        if (!lay.ok) return { ok: false, reason: lay.reason };
+        if (lay.state !== 'disabled' && lay.state !== 'absent')
+          return { ok: false, reason: `d08-${lay.state}-without-metadata` };
+      }
+      return d08Barrier({
+        deps,
+        ownerRecord: owner,
+        run,
+        processDeps,
+        session,
+        expected:
+          held && held.phase !== 'disabled'
+            ? { namespaceUid: held.namespaceUid, roles: held.roles }
+            : boundNamespaceUid && !held
+              ? { namespaceUid: boundNamespaceUid, roles: {} }
+              : null,
+        registryRoot,
+        slotLock,
+      });
+    } catch {
+      return { ok: false, reason: 'd08-park-barrier-fault' };
+    }
+  };
+}
+
+/**
+ * Read-only layout preflight for `parkSelectedEnvironment`, before any signal
+ * or scale. Ordinary no-metadata: only absent/disabled. Held same-scope D08
+ * metadata: any positively classified layout bound to the recorded UID.
+ * Unknown, foreign or partial-without-metadata is a refusal.
+ */
+function makeD08ParkPreflight({
+  deps,
+  boundNamespaceUid: staticBound = null,
+  identity = null,
+}) {
+  return ({ owner, session }) => {
+    try {
+      const boundNamespaceUid = identity?.bound ?? staticBound;
+      const run = d08Runner(deps, (args, opts) =>
+        spawnSync('kubectl', args, { encoding: 'utf8', ...(opts ?? {}) }),
+      );
+      const held = session?.d08Fixture;
+      const lay = inspectD08Layout(
+        owner,
+        readD08Inventory(owner, { run }),
+        boundNamespaceUid ??
+          held?.namespaceUid ??
+          owner.resourceUids?.namespace ??
+          null,
+      );
+      if (!lay.ok) return { ok: false, reason: lay.reason };
+      if (held && boundNamespaceUid && held.namespaceUid !== boundNamespaceUid)
+        return { ok: false, reason: 'namespace-uid-changed' };
+      // First positive physical observation binds the attempt identity.
+      if (identity && lay.namespaceUid && !identity.adopt(lay.namespaceUid))
+        return { ok: false, reason: 'namespace-uid-changed' };
+      if (!held && lay.state !== 'absent' && lay.state !== 'disabled')
+        return { ok: false, reason: `${lay.state}-without-metadata` };
+      return { ok: true };
+    } catch {
+      return { ok: false, reason: 'preflight-fault' };
+    }
+  };
+}
+
+/** Remove the exact derived handoff after release and fresh disabled/absent inventory. */
+function makeD08HandoffCleanup({ registryRoot, deps }) {
+  return ({ owner, session }) => {
+    const fx = session?.d08Fixture;
+    if (!fx) return true;
+    try {
+      const run = d08Runner(deps, (args, opts) =>
+        spawnSync('kubectl', args, { encoding: 'utf8', ...(opts ?? {}) }),
+      );
+      const cls = classifyD08Inventory(owner, readD08Inventory(owner, { run }));
+      if (!cls.ok || (cls.state !== 'disabled' && cls.state !== 'absent'))
+        return false;
+      unlinkSync(
+        d08HandoffPath(environmentSessionRoot(registryRoot), owner.slotId, fx.launchId),
+      );
+      return true;
+    } catch {
+      // Inert orphan; never re-enable.
+      return false;
+    }
+  };
+}
+
+/** Park-incomplete D08 record for a settled pre-publication abort (S4c). */
+function d08ParkIncompleteRecord(pending, identity) {
+  const { pendingSpawn, ...rest } = pending;
+  return {
+    ...rest,
+    pid: identity?.pid ?? null,
+    processStartTicks: identity?.processStartTicks ?? null,
+    forwardPid: null,
+    forwardStartTicks: null,
+    startedAt: pendingSpawn.startedAt,
+    d08Fixture: { ...pending.d08Fixture, phase: 'park-incomplete' },
+    stopped: true,
+    processesStopped: true,
+    parked: false,
+    released: false,
+    parkIncomplete: true,
+  };
+}
+
 /** @param {RunDevTiltLaunchDeps} deps */
 async function runScopedDevTiltLaunch(deps) {
-  const writeVerified = deps.writeSessionVerified ?? writeEnvironmentSessionVerified;
+  const writeVerifiedRaw = deps.writeSessionVerified ?? writeEnvironmentSessionVerified;
+  // v2 exact-prior custody: every launch session write is a CAS against the
+  // bytes captured under the held slot lock, advanced only from the verified
+  // readback of this launch's own writes. v1 routes pass straight through.
+  /** @type {{ state: 'missing' } | { state: 'present', rawText: string } | null} */
+  let launchPrior = null;
+  const capturePrior = (sessionRootPath, slotId) => {
+    const read = readEnvironmentSessionState(sessionRootPath, slotId);
+    launchPrior =
+      read.state === 'present'
+        ? { state: 'present', rawText: read.rawText }
+        : read.state === 'missing'
+          ? { state: 'missing' }
+          : null;
+  };
+  const writeVerified = (root, record, opts = {}) => {
+    if (!deps.owner) return writeVerifiedRaw(root, record, opts);
+    const lock = slotOperationLock;
+    if (!lock || launchPrior === null)
+      return { ok: false, reason: 'launch-custody-unavailable' };
+    const result = writeVerifiedRaw(root, record, {
+      ...opts,
+      expectedPrior: launchPrior,
+      slotLock: lock,
+    }); 
+    if (result?.ok === true) capturePrior(root, String(record.slotId));
+    return result;
+  };
+  const persistRoleSession = (root, record) => {
+    const w = writeVerified(root, record);
+    if (!w.ok) throw new Error(w.reason ?? 'session-write-failed');
+  };
   const worktree = deps.worktree ?? REPO_ROOT;
   const registryRoot = deps.registryRoot ?? devWorktreeRegistryRoot();
   const allocate = deps.allocateDevWorktreeOwner ?? allocateDevWorktreeOwner;
@@ -1672,6 +2426,7 @@ async function runScopedDevTiltLaunch(deps) {
       });
       return;
     }
+    if (deps.owner) capturePrior(environmentSessionRoot(registryRoot), ownerRecord.slotId);
     if (deps.owner && hasPendingSpawn(session)) {
       // Fresh launcher: refuse before reconcile, spawn, signal or write.
       refuseAndExit(
@@ -1720,6 +2475,24 @@ async function runScopedDevTiltLaunch(deps) {
       return;
     }
 
+    const d08Selected = deps.d08FixtureSelection !== undefined;
+    const d08Run = d08Runner(deps, runKubectl);
+    if (d08Selected) {
+      const why = d08AdmissionRefusal({
+        deps,
+        ownerRecord,
+        session,
+        processDeps,
+      });
+      if (why) {
+        refuseAndExit(
+          [{ id: 'd08-fixture-admission', message: `Cannot launch D08 fixture: ${why}.` }],
+          exitFn,
+          { slotId: ownerRecord.slotId, phase: 'd08-admission' },
+        );
+        return;
+      }
+    }
     const gamePort = ownerRecord.ports.game;
     const tiltPort = ownerRecord.ports.tilt;
     let workloadsTouched = false;
@@ -1759,9 +2532,12 @@ async function runScopedDevTiltLaunch(deps) {
       ];
     };
 
+    // Launch-bound namespace UID (first observed under the held lock).
+    let boundNamespaceUid = null;
     const parkInput = (reason) => ({
       worktree,
       owner: ownerRecord,
+      boundNamespaceUid,
       registryRoot,
       reason,
       workloadsTouched,
@@ -1831,6 +2607,88 @@ async function runScopedDevTiltLaunch(deps) {
     deps.exposeLaunchCancellation?.(onSignal);
     installLaunchSignalHandlers();
 
+    // Ordinary v2 and selected D08: inspect actual inventory under the held
+    // lock; retained enabled fixture needs the barrier before any reconcile.
+    // Unknown is never absence. Ordinary path only reacts to D08 residue.
+    /** @type {{ namespaceUid: string | null, roles: Record<string, any> } | null} */
+    let d08Baseline = null;
+    // First observed namespace UID is bound under the held lock when no prior
+    // UID is recorded; every later read must equal it (replacement refuses).
+    boundNamespaceUid =
+      session?.d08Fixture?.namespaceUid ??
+      ownerRecord.resourceUids?.namespace ??
+      null;
+    if (deps.owner) {
+      const inv = readD08Inventory(ownerRecord, { run: d08Run });
+      const lay0 = inspectD08Layout(ownerRecord, inv, boundNamespaceUid);
+      if (lay0.ok && lay0.namespaceUid) boundNamespaceUid = lay0.namespaceUid;
+      const cls = lay0.ok
+        ? classifyD08Inventory(ownerRecord, inv)
+        : { ok: false, reason: lay0.reason };
+      // Only valid held same-scope metadata may authorize the disable patch.
+      const needsBarrier =
+        cls.ok && cls.state === 'enabled' && session?.d08Fixture !== undefined;
+      let fence = cls;
+      if (needsBarrier || (!cls.ok && session?.d08Fixture !== undefined)) {
+        const held = session?.d08Fixture;
+        fence = d08Barrier({
+          deps,
+          registryRoot,
+          slotLock: slotOperationLock,
+          ownerRecord,
+          run: d08Run,
+          processDeps,
+          session,
+          expected: held && held.roles && held.phase !== 'disabled'
+            ? { namespaceUid: held.namespaceUid, roles: held.roles }
+            : null,
+        });
+      }
+      const fenceOk =
+        fence.ok && (fence.state === 'disabled' || fence.state === 'absent');
+      if (!fenceOk) {
+        releaseSlotOperationLock();
+        removeLaunchSignalHandlers();
+        refuseAndExit(
+          [
+            {
+              id: 'd08-inventory-fence',
+              message: `Cannot launch: D08 inventory is not positively disabled (${fence.reason ?? fence.state}); no workload was changed beyond the disable barrier.`,
+            },
+          ],
+          exitFn,
+          { slotId: ownerRecord.slotId, phase: 'd08-inventory' },
+        );
+        return;
+      }
+      if (fence.state === 'disabled' && session?.d08Fixture !== undefined) {
+        // Persist verified disabled metadata before ordinary reconcile.
+        const disabled = {
+          ...session,
+          d08Fixture: {
+            ...session.d08Fixture,
+            phase: 'disabled',
+            roles: {
+              api: { ...fence.roles.api },
+              web: { ...fence.roles.web },
+            },
+          },
+        };
+        if (!writeVerified(environmentSessionRoot(registryRoot), disabled).ok) {
+          releaseSlotOperationLock();
+          removeLaunchSignalHandlers();
+          refuseAndExit(
+            [{ id: 'd08-disabled-not-persisted', message: 'Cannot launch: disabled D08 metadata was not persisted.' }],
+            exitFn,
+            { slotId: ownerRecord.slotId, phase: 'd08-inventory' },
+          );
+          return;
+        }
+        session = disabled;
+      }
+      if (d08Selected) d08Baseline = fence;
+    }
+
     reconcileInFlight = true;
     let slot;
     try {
@@ -1840,6 +2698,7 @@ async function runScopedDevTiltLaunch(deps) {
         registryRoot,
         owner: ownerRecord,
         launchAdmissionProved: true,
+        ...(d08Selected ? { d08ColdZero: true } : {}),
         ...(deps.agentWorkerSelection !== undefined ||
         ownerRecord.agentWorker !== undefined ||
         deps.apiFoundationSelection !== undefined ||
@@ -1932,6 +2791,37 @@ async function runScopedDevTiltLaunch(deps) {
       workloadsTouched = true;
     }
 
+    /** @type {{ namespaceUid: string, roles: Record<string, any> } | null} */
+    let d08Cold = null;
+    if (d08Selected) {
+      // Reobserve both roles present, disabled and zero; refuse missing or
+      // any residual before an enabled template can exist.
+      const inv2 = readD08Inventory(ownerRecord, { run: d08Run });
+      const lay2 = inspectD08Layout(ownerRecord, inv2, boundNamespaceUid);
+      const seen = lay2.ok
+        ? classifyD08Inventory(
+            ownerRecord,
+            inv2,
+            d08Baseline?.state === 'disabled'
+              ? { namespaceUid: d08Baseline.namespaceUid, roles: d08Baseline.roles }
+              : null,
+          )
+        : { ok: false, reason: lay2.reason };
+      if (
+        !seen.ok ||
+        seen.state !== 'disabled' ||
+        !seen.roles?.api ||
+        !seen.roles?.web
+      ) {
+        await settleLaunchCleanup(
+          `d08 cold roles not disabled zero (${seen.reason ?? seen.state})`,
+          1,
+        );
+        return;
+      }
+      d08Cold = { namespaceUid: seen.namespaceUid, roles: seen.roles };
+    }
+
     const fingerprint =
       deps.fingerprintDevImageContext ?? fingerprintDevImageContext;
     announceDevStartup('▶ ' + ownerRecord.slotId + ' / image fingerprint');
@@ -1964,7 +2854,7 @@ async function runScopedDevTiltLaunch(deps) {
       return;
     }
     const baseTiltEnv = {
-      ...process.env,
+      ...scrubD08Env(process.env),
       ...startupTimingChildEnv(),
       OFFSCREEN_DEV_SLOT: ownerRecord.slotId,
       OFFSCREEN_DEV_NAMESPACE: ownerRecord.namespace,
@@ -2044,7 +2934,7 @@ async function runScopedDevTiltLaunch(deps) {
         return;
       }
     }
-    const tiltEnv = buildApiTiltEnv(buildAgentTiltEnv(baseTiltEnv, agentHandoff), apiHandoff);
+    let tiltEnv = buildApiTiltEnv(buildAgentTiltEnv(baseTiltEnv, agentHandoff), apiHandoff);
     announceDevStartup('▶ ' + ownerRecord.slotId + ' / starting Tilt');
     const sessionRoot = environmentSessionRoot(registryRoot);
     const launchStartedAt = new Date().toISOString();
@@ -2056,16 +2946,64 @@ async function runScopedDevTiltLaunch(deps) {
     /** @type {Record<string, any> | null} */
     let pendingRecord = null;
     /** @type {Record<string, any> | null} */
+    let d08Handoff = null;
+    /** @type {Record<string, any> | null} */
+    let d08Meta = null;
+    /** @type {Record<string, any> | null} */
     let priorBase = null;
     if (deps.owner) {
       priorBase = readEnvironmentSession(sessionRoot, ownerRecord.slotId);
-      const intent = buildPendingRecord({
+      let intent = buildPendingRecord({
         base: priorBase,
         kind: 'tilt',
         owner: ownerRecord,
         worktree,
         startedAt: launchStartedAt,
       });
+      if (d08Selected) {
+        // launchId is the existing pending attempt; handoff is durable and
+        // read back before pending metadata, which is verified before spawn.
+        const launchId = intent.pendingSpawn.attemptId;
+        const sel = deps.d08FixtureSelection;
+        try {
+          const frozen = {
+            version: 1,
+            launchId,
+            slotId: ownerRecord.slotId,
+            namespace: ownerRecord.namespace,
+            namespaceUid: d08Cold.namespaceUid,
+            checkoutPath: worktree,
+            gamePort,
+            tiltPort,
+            alphaAccountId: sel.alphaAccountId,
+            betaAccountId: sel.betaAccountId,
+          };
+          const wrote = writeD08Handoff(sessionRoot, frozen);
+          d08Handoff = frozen;
+          intent = {
+            ...intent,
+            d08Fixture: {
+              version: 1,
+              launchId,
+              namespaceUid: d08Cold.namespaceUid,
+              handoffSha256: wrote.sha256,
+              phase: 'pending',
+              roles: {
+                api: { ...d08Cold.roles.api },
+                web: { ...d08Cold.roles.web },
+              },
+            },
+          };
+          validateD08SessionFixture(intent, ownerRecord);
+          readD08Handoff(sessionRoot, intent, ownerRecord, d08Cold.namespaceUid);
+        } catch {
+          console.error('D08 handoff not persisted; Tilt not spawned.');
+          await settleLaunchCleanup('d08 handoff not persisted', 1);
+          return;
+        }
+        d08Meta = intent.d08Fixture;
+        tiltEnv = { ...tiltEnv, [D08_LAUNCH_ENV]: launchId };
+      }
       const written = writeVerified(sessionRoot, intent);
       if (!written.ok) {
         console.error(`Tilt spawn intent not persisted: ${written.reason}`);
@@ -2110,7 +3048,7 @@ async function runScopedDevTiltLaunch(deps) {
         : null;
     capturedTiltIdentity = childIdentity;
     if (pendingRecord && childIdentity) {
-      pendingRecord = recordPendingChild(sessionRoot, pendingRecord, childIdentity);
+      pendingRecord = recordPendingChild(sessionRoot, pendingRecord, childIdentity, writeVerified);
     }
     /**
      * Pre-publication abort: settle exactly the spawned child, then remove
@@ -2149,12 +3087,19 @@ async function runScopedDevTiltLaunch(deps) {
       if (pendingRecord) {
         const attemptId = pendingRecord.pendingSpawn.attemptId;
         let restore = null;
-        if (priorBase) {
+        if (pendingRecord.d08Fixture) {
+          // D08 attempt: never restore an old clean base or unlink; settled
+          // child evidence yields a recoverable park-incomplete record.
+          restore = d08ParkIncompleteRecord(
+            pendingRecord,
+            spawnedPid ? childIdentity : null,
+          );
+        } else if (priorBase) {
           restore = workloadsTouched
             ? { ...priorBase, parked: false, released: false, parkIncomplete: true }
             : priorBase;
         }
-        if (!clearOwnPending(sessionRoot, ownerRecord.slotId, attemptId, restore)) {
+        if (!clearOwnPending(sessionRoot, ownerRecord.slotId, attemptId, restore, writeVerified)) {
           incomplete('pending-not-cleared');
           return;
         }
@@ -2199,6 +3144,8 @@ async function runScopedDevTiltLaunch(deps) {
       startedAt: launchStartedAt,
       ...(agentHandoff ? { agentWorker: agentHandoff.session } : {}),
       ...(apiHandoff ? { apiFoundation: apiHandoff.session } : {}),
+      // Pending evidence carried unchanged into the published record.
+      ...(d08Meta ? { d08Fixture: d08Meta } : {}),
     };
     if (deps.owner) {
       const published = {
@@ -2289,7 +3236,7 @@ async function runScopedDevTiltLaunch(deps) {
     const persistAgentSession = (next) => {
       if (deps.owner) {
         const candidate = { ...activeSessionRecord, agentWorker: next };
-        writeEnvironmentSession(environmentSessionRoot(registryRoot), candidate);
+        persistRoleSession(environmentSessionRoot(registryRoot), candidate);
         activeSessionRecord = candidate;
       } else {
         writeDevSession(worktree, { ...sessionRecord, agentWorker: next });
@@ -2308,7 +3255,7 @@ async function runScopedDevTiltLaunch(deps) {
             : null;
         if (!base) throw new Error('session-incarnation-changed');
         const candidate = { ...base, apiFoundation: next };
-        writeEnvironmentSession(sessionRoot, candidate);
+        persistRoleSession(sessionRoot, candidate);
         activeSessionRecord = candidate;
       } else {
         writeDevSession(worktree, { ...sessionRecord, apiFoundation: next });
@@ -2396,7 +3343,112 @@ async function runScopedDevTiltLaunch(deps) {
       });
       const agentStatus = readAgent ? await readAgent() : null;
       const apiStatus = readApi ? await readApi() : null;
-      if (assessment.ok && (!agentStatus || agentStatus.ok) && (!apiStatus || apiStatus.ready === true)) {
+      // Same-launch exact observation only after the existing six-role check.
+      let d08Status = null;
+      /** @type {Record<string, any> | null} */
+      let d08ObservedSession = null;
+      const d08Observe = (/** @type {Record<string, any>} */ sess) =>
+        (deps.observeD08Ready ?? observeD08Ready)({
+          owner: ownerRecord,
+          session: sess,
+          handoff: d08Handoff,
+          run: d08Run,
+          resolveImageIds:
+            deps.resolveDevImageConfigIds ?? resolveDevImageConfigIds,
+          observeProcess:
+            deps.d08ObserveProcess ??
+            ((s) =>
+              observeProcessIncarnation(
+                { pid: s.pid, processStartTicks: s.processStartTicks },
+                processDeps,
+              )),
+        });
+      if (d08Meta && assessment.ok) {
+        const read = readEnvironmentSessionState(sessionRoot, ownerRecord.slotId);
+        if (read.state === 'present' && !read.pending) d08ObservedSession = read.session;
+        d08Status =
+          read.state === 'present' && !read.pending && incarnationOf(read.session)
+            ? (deps.observeD08Ready ?? observeD08Ready)({
+                owner: ownerRecord,
+                session: read.session,
+                handoff: d08Handoff,
+                run: d08Run,
+                resolveImageIds:
+                  deps.resolveDevImageConfigIds ?? resolveDevImageConfigIds,
+                observeProcess:
+                  deps.d08ObserveProcess ??
+                  ((s) =>
+                    observeProcessIncarnation(
+                      { pid: s.pid, processStartTicks: s.processStartTicks },
+                      processDeps,
+                    )),
+              })
+            : { ok: false, reason: 'session-not-current' };
+      } else if (d08Meta) {
+        d08Status = { ok: false, reason: 'six-roles-not-ready' };
+      }
+      if (
+        assessment.ok &&
+        (!agentStatus || agentStatus.ok) &&
+        (!apiStatus || apiStatus.ready === true) &&
+        (!d08Status || d08Status.ok)
+      ) {
+        if (d08Status) {
+          // Baseline UIDs are immutable for this launch; persist active only
+          // through verified write of the same-launch record.
+          const read = readEnvironmentSessionState(sessionRoot, ownerRecord.slotId);
+          // Fresh exact reobservation immediately before the active write: the
+          // same session bytes, and the same serving graph (roles and Pods).
+          let reobserved = null;
+          if (
+            read.state === 'present' &&
+            !read.pending &&
+            d08ObservedSession !== null &&
+            JSON.stringify(read.session) === JSON.stringify(d08ObservedSession)
+          ) {
+            try {
+              reobserved = d08Observe(read.session);
+            } catch {
+              reobserved = null;
+            }
+          }
+          const stableGraph =
+            reobserved !== null &&
+            reobserved.ok === true &&
+            JSON.stringify([reobserved.roles, reobserved.pods ?? null]) ===
+              JSON.stringify([d08Status.roles, d08Status.pods ?? null]);
+          if (!stableGraph) {
+            startupFailure = 'd08 serving graph or session drifted before active write';
+            break;
+          }
+          const sameRoles =
+            d08Status.roles.api.uid === d08Meta.roles.api.uid &&
+            d08Status.roles.web.uid === d08Meta.roles.web.uid;
+          const activeRecord =
+            read.state === 'present' && !read.pending && incarnationOf(read.session)
+              ? {
+                  ...read.session,
+                  d08Fixture: {
+                    ...d08Meta,
+                    phase: 'active',
+                    roles: {
+                      api: { ...d08Status.roles.api },
+                      web: { ...d08Status.roles.web },
+                    },
+                  },
+                }
+              : null;
+          if (
+            !sameRoles ||
+            !activeRecord ||
+            !writeVerified(sessionRoot, activeRecord).ok
+          ) {
+            startupFailure = 'd08 active generation not persisted';
+            break;
+          }
+          activeSessionRecord = activeRecord;
+          sessionRecord.d08Fixture = activeRecord.d08Fixture;
+        }
         if (agentStatus) {
           // Persist the verified ACTIVE generation, then activate, under the held slot lock.
           const activated = completeAgentActivation({
@@ -2439,6 +3491,7 @@ async function runScopedDevTiltLaunch(deps) {
         ...assessment.refusals.map((refusal) => refusal.id),
         ...(agentStatus && !agentStatus.ok ? [`agent-worker:${agentStatus.state}`] : []),
         ...(apiStatus && apiStatus.ready !== true ? [`api-foundation:${apiStatus.runtime?.state ?? 'unknown'}`] : []),
+        ...(d08Status && !d08Status.ok ? [`d08:${d08Status.reason}`] : []),
       ];
       announceDevStartup('… ' + ownerRecord.slotId + ' / waiting: ' + waiting.join(', '));
       if (elapsed === startupWindowMs) {
@@ -2556,6 +3609,25 @@ async function runScopedDevTiltLaunch(deps) {
           return { state: 'refused', reason: read.state === 'present' ? 'pending-spawn' : `session-${read.state}` };
         }
         const base = read.session;
+        // Exact-prior chain for this transaction, under its own held lock.
+        let fwdPrior = { state: 'present', rawText: read.rawText };
+        const fwdWrite = (root, record, opts = {}) => {
+          if (!deps.owner) return writeVerifiedRaw(root, record, opts);
+          const r = writeVerifiedRaw(root, record, {
+            ...opts,
+            expectedPrior: fwdPrior,
+            slotLock: lock,
+          });
+          if (r?.ok === true) {
+            const back = readEnvironmentSessionState(root, String(record.slotId));
+            fwdPrior =
+              back.state === 'present'
+                ? { state: 'present', rawText: back.rawText }
+                : { state: 'missing' };
+            launchPrior = fwdPrior;
+          }
+          return r;
+        };
         if (
           !incarnationMatches(base) ||
           base.parked === true ||
@@ -2590,7 +3662,7 @@ async function runScopedDevTiltLaunch(deps) {
           startedAt: base.startedAt,
         });
         const attemptId = intent.pendingSpawn.attemptId;
-        if (!writeVerified(sessionRoot, intent).ok) {
+        if (!fwdWrite(sessionRoot, intent).ok) {
           return { state: 'refused', reason: 'intent-not-persisted' };
         }
         const forward = spawnForwardChild();
@@ -2608,7 +3680,7 @@ async function runScopedDevTiltLaunch(deps) {
           onExit: (cb) => (exited ? cb(exitCode) : waiters.push(cb)),
         };
         if (!wrapped.pid) {
-          return clearOwnPending(sessionRoot, ownerRecord.slotId, attemptId, base)
+          return clearOwnPending(sessionRoot, ownerRecord.slotId, attemptId, base, fwdWrite)
             ? { state: 'no-child' }
             : { state: 'refused', reason: 'rollback-incomplete' };
         }
@@ -2621,16 +3693,16 @@ async function runScopedDevTiltLaunch(deps) {
             signal: signalFn,
             processDeps,
             poll: ownedPoll,
-          }) && clearOwnPending(sessionRoot, ownerRecord.slotId, attemptId, base)
+          }) && clearOwnPending(sessionRoot, ownerRecord.slotId, attemptId, base, fwdWrite)
             ? { state: 'no-child' }
             : { state: 'refused', reason: 'rollback-incomplete' };
         if (!identity || exited) return settleAndRestore();
-        const withChild = recordPendingChild(sessionRoot, intent, identity);
+        const withChild = recordPendingChild(sessionRoot, intent, identity, fwdWrite);
         void withChild;
         const merged = { ...base, forwardPid: identity.pid, forwardStartTicks: identity.processStartTicks };
         let ok = false;
         try {
-          ok = writeVerified(sessionRoot, merged, { replacePendingAttemptId: attemptId }).ok === true;
+          ok = fwdWrite(sessionRoot, merged, { replacePendingAttemptId: attemptId }).ok === true;
         } catch {
           ok = false;
         }
@@ -2842,6 +3914,7 @@ export async function runDevEnvironmentStop(selection, deps = {}) {
                 reason: 'selection-scope-mismatch',
               };
             }
+            const identity = makeD08NamespaceIdentity({ deps });
             return parkSelectedEnvironment({
               ...buildAgentParkInputs({
                 registryRoot,
@@ -2866,14 +3939,39 @@ export async function runDevEnvironmentStop(selection, deps = {}) {
               },
               scaleRole:
                 deps.scaleRole ??
-                ((namespace, role) =>
-                  scaleDevSlotWorkloads(namespace, spawnSync, [role])),
+                makeD08FencedScale({ deps, owner: actual, identity }),
               readDesiredReplicas:
                 deps.readDesiredReplicas ??
                 ((namespace) => readDevSlotDesiredReplicas(namespace)),
               portOccupied:
                 deps.portOccupied ??
                 ((ports) => observeOwnedLoopbackPortsSync(ports)),
+              slotLock,
+              d08Preflight: makeD08ParkPreflight({ deps: deps, identity }),
+              d08Custody: makeD08Custody({
+                registryRoot,
+                slotLock,
+                processDeps: {
+                  pidAlive: deps.pidAlive ?? pidAlive,
+                  readStartTicks:
+                    deps.readStartTicks ??
+                    ((pid) => readProcessStartTicks(pid)),
+                },
+                identity,
+              }),
+              d08Barrier: makeD08ParkBarrier({
+                registryRoot,
+                slotLock,
+                processDeps: {
+                  pidAlive: deps.pidAlive ?? pidAlive,
+                  readStartTicks:
+                    deps.readStartTicks ??
+                    ((pid) => readProcessStartTicks(pid)),
+                },
+                deps,
+                identity,
+              }),
+              d08Cleanup: makeD08HandoffCleanup({ registryRoot, deps }),
             });
           },
         ),

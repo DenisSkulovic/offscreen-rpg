@@ -27,7 +27,7 @@ function owner(slot, checkout) {
       spare: 13300 + n,
     },
     processIdentity: null,
-    resourceUids: { namespace: `uid-${slot}`, database: `db-${slot}` },
+    resourceUids: { namespace: `0000000${n}-0000-4000-8000-000000000000`, database: `db-${slot}` },
     lease: null,
   };
 }
@@ -175,6 +175,19 @@ test('two environments keep separate sessions and starting B does not signal A',
     runStackPreflight: () => ({ ok: true, refusals: [] }),
     commandOnPath: () => true,
     probeLoopbackPortOccupied: async () => false,
+    d08Run: (args) => {
+      // Raw inventory: the recorded namespace exists and holds no D08 object.
+      const ns = args.includes('namespace') ? args[args.indexOf('namespace') + 1] : null;
+      if (ns === null) return { status: 0, stdout: JSON.stringify({ kind: 'List', items: [] }) };
+      const slot = ns.replace('offscreen-', '');
+      return {
+        status: 0,
+        stdout: JSON.stringify({
+          kind: 'Namespace',
+          metadata: { name: ns, uid: `0000000${Number(slot.slice(4))}-0000-4000-8000-000000000000`, labels: { 'offscreen.dev/slot': slot } },
+        }),
+      };
+    },
     fingerprintDevImageContext: () => ({ ok: true, fingerprint: 'test-fp' }),
     spawnFn: (_cmd, _args, options) => {
       capturedTiltEnv = { ...options?.env };

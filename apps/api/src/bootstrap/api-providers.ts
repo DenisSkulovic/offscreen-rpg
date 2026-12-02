@@ -61,8 +61,11 @@ import {
 import type { ApiOptionalExtension } from '../lab-host-contract.js';
 import type { InjectedStoriesApplication } from '../app.js';
 import { DATABASE } from '../database-token.js';
+import type { FixtureLane } from '../application/http/request-lane.js';
 
 export const CACHE_CLOSE = Symbol('CACHE_CLOSE');
+/** Enabled-only: awaits the actual D08 lane drain before the database closes. */
+export const D08_DRAIN = Symbol('D08_DRAIN');
 
 function adminEnvironmentForOrigin(origin: string): AdminEnvironment {
   try {
@@ -78,9 +81,35 @@ function adminEnvironmentForOrigin(origin: string): AdminEnvironment {
 
 @Injectable()
 export class DatabaseLifecycle {
-  constructor(@Inject(DATABASE) private readonly database: Database) {}
+  constructor(
+    @Inject(DATABASE) private readonly database: Database,
+    @Optional()
+    @Inject(D08_DRAIN)
+    private readonly d08Drain?: () => Promise<void>,
+  ) {}
   onApplicationShutdown() {
-    return this.database.close();
+    const drain = this.d08Drain;
+    if (drain === undefined) {
+      return this.database.close();
+    }
+    return this.closeAfterDrain(drain);
+  }
+
+  /** Same drain promise as the lane hook; a drain failure leaves the pool open. */
+  private async closeAfterDrain(drain: () => Promise<void>): Promise<void> {
+    await drain();
+    try {
+      writeRuntimeLog({
+        level: 'info',
+        event: 'api.d08.database_close_begin',
+        message: 'D08 fixture lane drained; closing the database.',
+        service: 'api',
+        correlation: { path: 'nest' },
+      });
+    } catch {
+      /* diagnostics must not block the actual close */
+    }
+    await this.database.close();
   }
 }
 
@@ -177,6 +206,7 @@ export type BuildApiProvidersInput = Readonly<{
   terminalPairingHmacSecret?: string | undefined;
   webOwnerHmacSecret?: string | undefined;
   webV1LocalFixedIdentity?: true | undefined;
+  d08Lane?: FixtureLane | undefined;
 }>;
 
 /** Named Nest providers for production API composition; values only, no service locator. */
@@ -211,6 +241,17 @@ export function buildApiProviders(input: BuildApiProvidersInput): Provider[] {
     CacheLifecycle,
     StoryUpdateHubLifecycle,
     { provide: DATABASE, useValue: database },
+    ...(input.d08Lane
+      ? (() => {
+          const lane = input.d08Lane;
+          return [
+            {
+              provide: D08_DRAIN,
+              useValue: (): Promise<void> => lane.drain(),
+            },
+          ];
+        })()
+      : []),
     {
       provide: CACHE_CLOSE,
       useValue: closeCache ?? (async () => {}),

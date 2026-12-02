@@ -156,26 +156,45 @@ function planApiPath(selection, record, agentPlan) {
     try {
       retained = validateApiFoundationRecord(record.apiFoundation);
     } catch {
-      return bad('api-foundation-record', 'retained api-foundation record is invalid');
+      return bad(
+        'api-foundation-record',
+        'retained api-foundation record is invalid',
+      );
     }
     if (record.agentWorker === undefined || record.agentWorker === null) {
-      return bad('api-foundation-record', 'retained api-foundation record has no agent-worker record');
+      return bad(
+        'api-foundation-record',
+        'retained api-foundation record has no agent-worker record',
+      );
     }
   }
   if (selection === undefined || selection === null) {
     if (!retained) return { mode: 'none' };
     if (typeof retained.deploymentUid !== 'string') {
-      return bad('api-foundation-custody', `retained api-foundation phase ${retained.phase} requires operator recovery`);
+      return bad(
+        'api-foundation-custody',
+        `retained api-foundation phase ${retained.phase} requires operator recovery`,
+      );
     }
     return { mode: 'default-retained', retained };
   }
-  if (Object.keys(selection).some((key) => key !== 'enabled' && key !== 'replicas')) {
-    return bad('api-foundation-selection', 'api-foundation selection accepts no UID or name');
+  if (
+    Object.keys(selection).some(
+      (key) => key !== 'enabled' && key !== 'replicas',
+    )
+  ) {
+    return bad(
+      'api-foundation-selection',
+      'api-foundation selection accepts no UID or name',
+    );
   }
   const plan = planApiFoundationSelection(selection);
   if (plan.mode !== 'select') return { mode: 'refused', refusal: plan.refusal };
   if (agentPlan.mode !== 'select' || agentPlan.selection?.replicas !== 1) {
-    return bad('api-foundation-worker', 'api-foundation requires the explicit agent-worker selection with one replica');
+    return bad(
+      'api-foundation-worker',
+      'api-foundation requires the explicit agent-worker selection with one replica',
+    );
   }
   return { mode: 'select', selection: plan.selection, retained };
 }
@@ -189,7 +208,8 @@ function apiRoleExact(obs, retained, record) {
   return (
     d?.metadata?.name === 'api-foundation' &&
     d.metadata.uid === retained.deploymentUid &&
-    (d.metadata.namespace === undefined || d.metadata.namespace === record.namespace) &&
+    (d.metadata.namespace === undefined ||
+      d.metadata.namespace === record.namespace) &&
     labels['offscreen.dev/slot'] === record.slotId &&
     labels['offscreen.dev/owner'] === 'offscreen-dev' &&
     d.spec?.replicas === 0 &&
@@ -246,24 +266,39 @@ export async function reconcileDevSlot(input, deps) {
   // selection and record leave the legacy path untouched.
   const agentPlan = planAgentPath(input.agentWorkerSelection, record);
   if (agentPlan.mode === 'refused') {
-    return stopped('agent-worker', `${agentPlan.refusal.id}: ${agentPlan.refusal.detail}`);
+    return stopped(
+      'agent-worker',
+      `${agentPlan.refusal.id}: ${agentPlan.refusal.detail}`,
+    );
   }
   if (agentPlan.mode !== 'none' && !deps.agentStartup) {
-    return stopped('agent-worker', 'agent-worker startup dependencies are unavailable');
+    return stopped(
+      'agent-worker',
+      'agent-worker startup dependencies are unavailable',
+    );
   }
 
   // Optional API path: validated, with retained/unowned inventory, before any
   // mutation. Absent selection and record leave the legacy path untouched.
   const apiPlan = planApiPath(input.apiFoundationSelection, record, agentPlan);
   if (apiPlan.mode === 'refused') {
-    return stopped('api-foundation', `${apiPlan.refusal.id}: ${apiPlan.refusal.detail}`);
+    return stopped(
+      'api-foundation',
+      `${apiPlan.refusal.id}: ${apiPlan.refusal.detail}`,
+    );
   }
   const apiDeps =
     apiPlan.mode !== 'none' && deps.agentStartup
       ? { ...deps.agentStartup, ...(deps.apiFoundationStartup ?? {}) }
       : null;
-  if (apiPlan.mode !== 'none' && (!apiDeps || typeof apiDeps.observeApiOptional !== 'function')) {
-    return stopped('api-foundation', 'api-foundation startup dependencies are unavailable');
+  if (
+    apiPlan.mode !== 'none' &&
+    (!apiDeps || typeof apiDeps.observeApiOptional !== 'function')
+  ) {
+    return stopped(
+      'api-foundation',
+      'api-foundation startup dependencies are unavailable',
+    );
   }
 
   const health = await deps.probeCluster();
@@ -372,9 +407,15 @@ export async function reconcileDevSlot(input, deps) {
 
   let projected;
   try {
+    // Preserve the optional-role UID capture; add the cold flag only when the
+    // caller explicitly selected the disabled D08 cold graph.
+    const projectOptions = {
+      ...(agentPlan.mode === 'select' ? { captureNamespaceUid: true } : {}),
+      ...(input.d08ColdZero === true ? { d08ColdZero: true } : {}),
+    };
     projected =
-      agentPlan.mode === 'select'
-        ? await deps.project(record, migration, { captureNamespaceUid: true })
+      Object.keys(projectOptions).length > 0
+        ? await deps.project(record, migration, projectOptions)
         : await deps.project(record, migration);
   } catch (error) {
     return stopped(
@@ -428,8 +469,10 @@ export async function reconcileDevSlot(input, deps) {
         ...(pair.reserved
           ? {
               pendingRoles: {
-                agentWorker: pair.reserved.agentWorker?.phase ?? 'prepare-pending',
-                apiFoundation: pair.reserved.apiFoundation?.phase ?? 'prepare-pending',
+                agentWorker:
+                  pair.reserved.agentWorker?.phase ?? 'prepare-pending',
+                apiFoundation:
+                  pair.reserved.apiFoundation?.phase ?? 'prepare-pending',
               },
             }
           : {}),
@@ -842,6 +885,44 @@ function workloadRefusal(id, detail) {
   return { ok: false, workloadsTouched: false, refusals: [{ id, detail }] };
 }
 
+const D08_COLD_ROLES = ['game-api', 'game-web'];
+const D08_COLD_ENV = [
+  'OFFSCREEN_D08_API_FIXTURE',
+  'OFFSCREEN_D08_WEB_FIXTURE',
+  'OFFSCREEN_D08_API_NAMESPACE',
+  'OFFSCREEN_D08_API_GAME_PORT',
+];
+
+/**
+ * Positive cold assertion: exactly one game-api and one game-web Deployment,
+ * both at zero replicas with no D08 env or launch annotation.
+ * @returns {object | null} a workload refusal, or null when the cold graph holds
+ */
+function assertD08ColdProjection(documents) {
+  const bad = () =>
+    workloadRefusal('d08-cold', 'D08 cold projection is not disabled zero');
+  for (const name of D08_COLD_ROLES) {
+    const roles = documents.filter(
+      (item) => item.kind === 'Deployment' && item.metadata?.name === name,
+    );
+    if (roles.length !== 1) return bad();
+    const [doc] = roles;
+    const containers = doc.spec?.template?.spec?.containers ?? [];
+    if (
+      doc.spec?.replicas !== 0 ||
+      doc.metadata?.annotations?.['offscreen.dev/d08-launch'] !== undefined ||
+      doc.spec?.template?.metadata?.annotations?.[
+        'offscreen.dev/d08-launch'
+      ] !== undefined ||
+      containers.some((c) =>
+        (c.env ?? []).some((e) => D08_COLD_ENV.includes(e?.name)),
+      )
+    )
+      return bad();
+  }
+  return null;
+}
+
 /**
  * @param {string} text
  */
@@ -886,6 +967,12 @@ export async function applyOwnedSlotWorkloads(projected, deps = {}) {
   }
 
   const documents = projected.documents ?? [];
+  if (projected.d08ColdZero === true) {
+    // Cold path: every projected D08 role is the disabled zero template before
+    // any bulk create; an enabled template can never reach the create list.
+    const coldRefusal = assertD08ColdProjection(documents);
+    if (coldRefusal) return coldRefusal;
+  }
   const namespaceDoc = documents.find((item) => item.kind === 'Namespace');
   if (namespaceDoc?.metadata?.name) {
     const observedNamespace = run(
@@ -990,13 +1077,17 @@ export async function applyOwnedSlotWorkloads(projected, deps = {}) {
   const deploymentsToCreate = pending.filter(
     (item) => item.kind === 'Deployment',
   );
-  if (deploymentsToCreate.some((item) => item.metadata?.name === 'agent-worker')) {
+  if (
+    deploymentsToCreate.some((item) => item.metadata?.name === 'agent-worker')
+  ) {
     return workloadRefusal(
       'agent-worker-bulk',
       'the optional agent-worker is never part of the bulk create',
     );
   }
-  if (deploymentsToCreate.some((item) => item.metadata?.name === 'api-foundation')) {
+  if (
+    deploymentsToCreate.some((item) => item.metadata?.name === 'api-foundation')
+  ) {
     return workloadRefusal(
       'api-foundation-bulk',
       'the optional api-foundation is never part of the bulk create',

@@ -520,9 +520,10 @@ export function projectDevSlot(options) {
   const username = decode(runBacking.data, 'username');
   if (username !== sql.runtimeRole) throw new Error('runtime secret username');
 
-  const graphOptions = options.objectStorage
-    ? { objectStorage: options.objectStorage }
-    : {};
+  const graphOptions = {
+    ...(options.objectStorage ? { objectStorage: options.objectStorage } : {}),
+    ...(options.d08ColdZero === true ? { d08ColdZero: true } : {}),
+  };
   const graph = renderDevSlotAppGraph(
     record.slotId,
     { schemaReady: true, ports: record.ports },
@@ -682,6 +683,8 @@ export function projectDevSlot(options) {
     appUid,
     images: graph.images,
     documents: graph.documents,
+    // Marks the cold projection for the pre-bulk-create assertion; omitted otherwise.
+    ...(options.d08ColdZero === true ? { d08ColdZero: true } : {}),
   };
   if (options.captureNamespaceUid === true) {
     // Optional-role path only: the owned namespace UID after projection.
@@ -690,7 +693,8 @@ export function projectDevSlot(options) {
       resource: 'namespace',
       name: record.namespace,
     });
-    const meta = observed.state === 'present' ? observed.object?.metadata : null;
+    const meta =
+      observed.state === 'present' ? observed.object?.metadata : null;
     if (
       typeof meta?.uid !== 'string' ||
       meta.labels?.['offscreen.dev/slot'] !== record.slotId
