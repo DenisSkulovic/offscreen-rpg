@@ -16,6 +16,7 @@ import {
   type DatabaseTelemetryHandle,
 } from '../src/telemetry/runtime';
 import type { DatabaseTelemetryEvent } from '../src/telemetry/types';
+import { resolveRegisteredOperationName } from '../src/telemetry/types';
 
 class FakeClock implements AdmissionClock {
   nowValue = 0;
@@ -223,6 +224,29 @@ test('saturation increments bounded acquire error counter', async () => {
   const gauges = telemetry.snapshot().gauges;
   assert.ok(gauges.admissionActive >= 0);
   assert.ok(gauges.admissionQueued >= 0);
+});
+
+test('resolveRegisteredOperationName preserves library policy labels', () => {
+  const libraryNames = [
+    'library.read',
+    'library.reference',
+    'library.opening',
+    'library.mutation',
+    'library.seal',
+    'library.prepare',
+    'library.custody',
+  ] as const;
+
+  for (const name of libraryNames) {
+    assert.equal(resolveRegisteredOperationName(name), name);
+  }
+
+  assert.equal(
+    resolveRegisteredOperationName(
+      'library.mutation/550e8400-e29b-41d4-a716-446655440000',
+    ),
+    'database.transaction',
+  );
 });
 
 test('managed transaction maps semantic policy name to database.transaction', async () => {

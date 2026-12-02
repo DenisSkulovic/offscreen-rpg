@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
@@ -13,6 +14,7 @@ import * as admin from '../src/registry/admin.js';
 import * as auth from '../src/registry/auth.js';
 import * as outbox from '../src/registry/outbox.js';
 import * as qa from '../src/registry/qa.js';
+import * as library from '../src/registry/library.js';
 import * as story from '../src/registry/story.js';
 import * as registry from '../src/registry/index.js';
 import {
@@ -21,6 +23,7 @@ import {
   userRelations as sourceUserRelations,
 } from '@offscreen/identity-persistence/auth';
 import { canonicalSnapshotDigest } from '../src/canonical-snapshot.js';
+import * as sourceLibrary from '@offscreen/library/persistence';
 
 const ORIGIN_SHA = '7033f654091a4fc66c7de6b0dce37e2b8fb504c1';
 
@@ -32,6 +35,57 @@ const AUTH_RELATION_EXPORTS = [
   'sessionRelations',
   'accountRelations',
 ] as const;
+
+const LIBRARY_TABLE_EXPORTS = [
+  'libraryScope',
+  'libraryCollection',
+  'libraryRoot',
+  'libraryMemberSlot',
+  'libraryMemberVersion',
+  'libraryRelease',
+  'libraryAttachmentSet',
+  'libraryAttachment',
+  'libraryAttachmentGrant',
+  'libraryStage',
+  'libraryMutation',
+  'libraryArtifactVersion',
+  'libraryActiveArtifact',
+  'librarySeal',
+  'libraryPreparation',
+  'libraryAdoption',
+  'libraryOpeningPreparation',
+  'libraryReferencePreparation',
+  'libraryFixtureBudget',
+  'libraryBudgetCharge',
+] as const;
+
+const LIBRARY_TERMINAL_TABLES = [
+  'public.library_active_artifact',
+  'public.library_adoption',
+  'public.library_artifact_version',
+  'public.library_attachment',
+  'public.library_attachment_grant',
+  'public.library_attachment_set',
+  'public.library_budget_charge',
+  'public.library_collection',
+  'public.library_fixture_budget',
+  'public.library_member_slot',
+  'public.library_member_version',
+  'public.library_mutation',
+  'public.library_opening_preparation',
+  'public.library_preparation',
+  'public.library_reference_preparation',
+  'public.library_release',
+  'public.library_root',
+  'public.library_scope',
+  'public.library_seal',
+  'public.library_stage',
+] as const;
+
+const MIGRATION_JOURNAL_DIGEST =
+  '1536c6553ade9e5d1748beb1bd55d9aab97a5ac54add81a517d2101e88aba99d';
+
+const MIGRATION_TERMINAL_TAG = '0026_library_revision_id_sha256';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 function loadBaseline(): Record<string, unknown> {
@@ -79,7 +133,7 @@ function assertRegistry(
   assert.deepEqual([...names].sort(), [...expectedNames].sort(), 'terminal/registry table inventory mismatch');
 }
 
-const partitions = [auth, story, admin, qa, outbox];
+const partitions = [auth, story, admin, qa, outbox, library];
 
 test('actual explicit registry and root exports match rolling terminal identity', () => {
   assertRegistry(partitions, registry, terminalNames());
@@ -92,8 +146,8 @@ test('duplicate, omitted, unexpected and shadowed table exports are refused', ()
   assert.equal(omitted, auth.user);
   const { user: omittedRoot, ...withoutRootUser } = registry;
   assert.equal(omittedRoot, auth.user);
-  assert.throws(() => assertRegistry([withoutUser, story, admin, qa, outbox], registry, expected), /root\/partition/);
-  assert.throws(() => assertRegistry([withoutUser, story, admin, qa, outbox], withoutRootUser, expected), /terminal\/registry/);
+  assert.throws(() => assertRegistry([withoutUser, story, admin, qa, outbox, library], registry, expected), /root\/partition/);
+  assert.throws(() => assertRegistry([withoutUser, story, admin, qa, outbox, library], withoutRootUser, expected), /terminal\/registry/);
   const extra = pgTable('dbf_guard_unexpected', { id: integer('id').primaryKey() });
   assert.throws(() => assertRegistry([...partitions, { extra }], { ...registry, extra }, expected), /terminal\/registry/);
   assert.throws(() => assertRegistry(partitions, { ...registry, user: extra }, expected), /root export object identity/);
@@ -103,6 +157,71 @@ test('frozen synthetic baseline digest matches origin capture', () => {
   const baseline = loadBaseline();
   assert.equal(canonicalSnapshotDigest(baseline), BASELINE_DIGEST);
   assert.equal(ORIGIN_SHA, '7033f654091a4fc66c7de6b0dce37e2b8fb504c1');
+});
+
+test('library table exports are identical to @offscreen/library/persistence', () => {
+  for (const name of LIBRARY_TABLE_EXPORTS) {
+    assert.equal(library[name], sourceLibrary[name], `${name} object identity mismatch`);
+  }
+});
+
+test('library path columns use text COLLATE "C"', () => {
+  const sqlType = (table: unknown, column: string) =>
+    getTableConfig(table as never).columns.find((c) => c.name === column)?.getSQLType();
+  assert.equal(sqlType(library.libraryMemberSlot, 'path'), 'text COLLATE "C"');
+  assert.equal(sqlType(library.libraryArtifactVersion, 'target_path'), 'text COLLATE "C"');
+  assert.equal(sqlType(library.libraryActiveArtifact, 'target_path'), 'text COLLATE "C"');
+});
+
+test('library registry partition exposes exactly the twenty D02 tables', () => {
+  const partitionTables = collectTables(library);
+  assert.equal(partitionTables.size, LIBRARY_TABLE_EXPORTS.length);
+  assert.deepEqual(
+    [...partitionTables.keys()].sort(),
+    [...LIBRARY_TABLE_EXPORTS].sort(),
+  );
+  const qualified = [...partitionTables.values()].map((table) => {
+    const cfg = getTableConfig(table);
+    return `${cfg.schema ?? 'public'}.${cfg.name}`;
+  });
+  assert.deepEqual([...qualified].sort(), [...LIBRARY_TERMINAL_TABLES].sort());
+});
+
+test('fixture authority tables are absent from registry and terminal snapshot', () => {
+  const terminal = terminalNames();
+  for (const qualified of terminal) {
+    assert.ok(
+      !/^public\.fixture_/.test(qualified),
+      `terminal snapshot must not contain fixture table ${qualified}`,
+    );
+  }
+  for (const partition of partitions) {
+    for (const table of collectTables(partition).values()) {
+      const cfg = getTableConfig(table);
+      assert.ok(
+        !cfg.name.startsWith('fixture_'),
+        `registry export must not reference fixture table ${cfg.name}`,
+      );
+    }
+  }
+  const rootTables = collectTables(registry);
+  for (const table of rootTables.values()) {
+    const cfg = getTableConfig(table);
+    assert.ok(
+      !cfg.name.startsWith('fixture_'),
+      `root registry must not reference fixture table ${cfg.name}`,
+    );
+  }
+});
+
+test('migration journal on this branch is unchanged', () => {
+  const journalPath = path.resolve('../../packages/db/migrations/meta/_journal.json');
+  const journalText = readFileSync(journalPath, 'utf8');
+  const digest = createHash('sha256').update(journalText).digest('hex');
+  assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
+  const journal = JSON.parse(journalText) as { entries: { tag: string }[] };
+  assert.equal(journal.entries.length, 27);
+  assert.equal(journal.entries.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 
 test('auth relation exports are identical to @offscreen/identity-persistence/auth', () => {

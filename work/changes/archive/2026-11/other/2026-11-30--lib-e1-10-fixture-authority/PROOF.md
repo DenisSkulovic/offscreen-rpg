@@ -1,0 +1,7 @@
+# LIB-E1-10 | assigned proof
+
+**PASS for the assigned offline compile and golden-vector gate.** Source `42c75a3597743f7ea9573fd44b0c14ee5e7429d5`. Commands: `pnpm exec turbo run build --filter=@offscreen/library... --force` exit 0; `pnpm --filter @offscreen/library run build:fixtures` exit 0; `assertFixtureGoldenVectors()` exit 0. T01 and T02 were compile gates. Native allocation races, two-session locks, caller rollback, and lost ACK remain NOT RUN and stay assigned to LIB-E1-12. Joint LIB-A1 and native LIB-A2–A8 remain NOT RUN. [Joint proof matrix](../../../../open/library-and-workbench/PROOF.md). [Task-specific exact checks](TASKS.md). No native or provider operation commissioned.
+
+Construction gate: bounded diff, actual predecessor source postconditions, assigned checks in TASKS, no production exposure. Source-only cards defer executable behavior to named downstream joint/native proof. Preserve exact SHA and actual evidence; any unexecuted native test remains NOT RUN. No mock/compile result substitutes for native SQL, storage, crash, revocation or rollback proof.
+
+Corrected assigned proof: exact task checks and source-only gates in TASKS, current shared [PROOF §§3.1–3.2](../../../../open/library-and-workbench/PROOF.md#31-independent-commitment-vectors) and [CONSTRUCTION](../../../../open/library-and-workbench/CONSTRUCTION.md). No independent corrective closure or executed test inferred.

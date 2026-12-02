@@ -176,6 +176,20 @@
       "when": 1794824800000,
       "tag": "0024_terminal_player_auth",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796058375748,
+      "tag": "0025_small_wolfpack",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796072667719,
+      "tag": "0026_library_revision_id_sha256",
+      "breakpoints": true
     }
   ]
 }
