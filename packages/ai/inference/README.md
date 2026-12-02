@@ -11,7 +11,7 @@
 | `src/index.ts` | Public package exports (routing, preflight, guarded plugin surface). |
 | `src/plugin.ts` | Temporal AiSdk plugin composition around the guarded provider. |
 | `src/operator-lookup.ts` | Stored-claim generation lookup adapter for operator recovery. |
-| `src/requests/` | Immutable E1 recipe registry, canonical JSON, and SDK wire projection (`canonical-json.ts`, `recipe-contract.ts`, `wire.ts`). |
+| `src/requests/` | E1 recipe registry and canonical JSON (`recipe-contract.ts`, `canonical-json.ts`); shared prompt/data helpers (`data.ts`); call-option and header validation (`options.ts`); prompt parsing and OpenRouter message assembly (`messages.ts`); wire types and `prepareWire` orchestration (`wire-types.ts`, `wire.ts`). |
 | `src/execution/` | Custody guard contract port and one-use guarded model/provider (`guard-contract.ts`, `guarded-model.ts`). |
 | `src/temporal/` | Activity context binding, time budgets and native skew checks (`activity-binding.ts`). |
 | `src/routing/` | Immutable E1 route descriptor, recipe envelopes, effective bounds, observation preflight. |
