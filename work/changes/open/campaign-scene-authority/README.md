@@ -25,7 +25,7 @@ All 20 Changes / 47 task cards are READY and explicitly commissioned as one boun
 | [D04-E1-15](../archive/2026-12/other/2026-12-01--d04-e1-15-closed-composition/CHANGE.md) **DONE, joined `567bcc7c7d4ad9efcce54d83033e8c2be698ba28`, archived** | Assemble component service and private test host | 08, 09, 10, 11, 12, 13, 14 | 2 | P01–P07 |
 | [D04-E1-16](../archive/2026-12/other/2026-12-01--d04-e1-16-native-harness/CHANGE.md) **DONE, joined `43f69217384e3cbe17fb674eb25725becc0d7bef`, archived** | Guarded PostgreSQL setup, populated upgrade and real query/IPC faults | 05, 15 | 3 | P02–P07 |
 | [D04-E1-17](../archive/2026-12/other/2026-12-01--d04-e1-17-offline-qualification/CHANGE.md) **DONE, joined `504703c0633e101c6002c8b47345cda327e5a4df`, archived** | Repeat compiled public proof; server/fixture vectors, complete graph and registry isolation | 05, 15 | 2 | P01/source P07 |
-| [D04-E1-18](2026-12-01--d04-e1-18-admission-proof/CHANGE.md) | Native populated upgrade/catalog, admission and contention scenarios | 16, 17 | 2 | P02/P03 |
+| [D04-E1-18](../archive/2026-12/other/2026-12-01--d04-e1-18-admission-proof/CHANGE.md) **DONE, joined `fce686950aed789129518eca9bbd3d372fe32c89`, archived** | Native populated upgrade/catalog, admission and contention scenarios | 16, 17 | 2 | P02/P03 |
 | [D04-E1-19](../archive/2026-12/other/2026-12-01--d04-e1-19-publication-proof/CHANGE.md) **DONE, joined `c4b7e3949c5f5fba6051d379e7345c59b0fa1435`, archived** | Native atomic publication, recovery preparation and history scenarios | 16, 17 | 2 | P04/P05 |
 | [D04-E1-20](2026-12-01--d04-e1-20-custody-proof/CHANGE.md) | Native dispatch, terminal, recovery preparation/consume custody scenarios | 16, 17 | 2 | P06/P07 |
 
