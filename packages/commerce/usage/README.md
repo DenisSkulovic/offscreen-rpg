@@ -1,6 +1,6 @@
 # Usage custody
 
-`@offscreen/usage-custody` is the Node-only commerce workspace that owns inference financial persistence: Drizzle schema for operations, attempts, allocations, generation claims and budget-scope authority rows; transactional admission, reservation, dispatch, settlement, recovery and operator scope publication; and the pure accounting algebra that maps envelope partitions and per-window scalar projections onto those rows.
+`@offscreen/usage` is the Node-only commerce workspace that owns inference financial persistence: Drizzle schema for operations, attempts, allocations, generation claims and budget-scope authority rows; transactional admission, reservation, dispatch, settlement, recovery and operator scope publication; and the pure accounting algebra that maps envelope partitions and per-window scalar projections onto those rows.
 
 Contract: [CONTRACT.md](CONTRACT.md). Allocation semantics live in [@offscreen/usage-policy](../usage-policy/CONTRACT.md); this package enforces atomic reserves, debits and physical records under PostgreSQL role isolation.
 
@@ -47,7 +47,7 @@ src/
 - `@offscreen/story-persistence` — storyteller funding/run/grant tables joined during mutations
 - `drizzle-orm`, `zod` (authority parsing only in selected paths)
 
-No Story Engine import; story-persistence does not depend on usage-custody.
+No Story Engine import; story-persistence does not depend on usage.
 
 ## Historical liability vs cutover planning
 
@@ -61,8 +61,8 @@ Both modules stay necessary after source retirement: runtime and projection path
 
 ## Qualification and tests
 
-Offline qualification: `pnpm --filter @offscreen/usage-custody test` (build, then compiled `'dist/test/unit/**/*.test.js'`).
+Offline qualification: `pnpm --filter @offscreen/usage test` (build, then compiled `'dist/test/unit/**/*.test.js'`).
 
-Cross-package integration (requires `@offscreen/inference` dist): `pnpm --filter @offscreen/usage-custody test:integration` → `dist/test/integration/*.test.js`.
+Cross-package integration (requires `@offscreen/inference` dist): `pnpm --filter @offscreen/usage test:integration` → `dist/test/integration/*.test.js`.
 
 `tools/verification` custody suites are **NOT RUN** by the package `test` script.

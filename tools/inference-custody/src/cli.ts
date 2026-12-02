@@ -9,7 +9,7 @@ import {
 import { dirname, isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { createUsageCustodyOperator } from '@offscreen/usage-custody';
+import { createUsageCustodyOperator } from '@offscreen/usage';
 import { z } from 'zod';
 
 import {

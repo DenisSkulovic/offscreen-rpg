@@ -562,9 +562,9 @@ importers:
       '@ai-sdk/provider':
         specifier: 4.0.39
         version: 4.0.39
-      '@offscreen/usage-custody':
+      '@offscreen/usage':
         specifier: workspace:*
-        version: link:../../commerce/usage-custody
+        version: link:../../commerce/usage
       '@temporalio/activity':
         specifier: 1.24.0
         version: 1.24.0
@@ -613,7 +613,7 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
-  packages/commerce/usage-custody:
+  packages/commerce/usage:
     dependencies:
       '@offscreen/db':
         specifier: workspace:*
@@ -1394,9 +1394,9 @@ importers:
       '@offscreen/story-persistence':
         specifier: workspace:*
         version: link:../../packages/domain/story-persistence
-      '@offscreen/usage-custody':
+      '@offscreen/usage':
         specifier: workspace:*
-        version: link:../../packages/commerce/usage-custody
+        version: link:../../packages/commerce/usage
       drizzle-orm:
         specifier: 0.45.2
         version: 0.45.2(@types/pg@8.23.1)(kysely@0.29.6)(pg@8.23.0)
@@ -1441,9 +1441,9 @@ importers:
       '@offscreen/inference':
         specifier: workspace:*
         version: link:../../packages/ai/inference
-      '@offscreen/usage-custody':
+      '@offscreen/usage':
         specifier: workspace:*
-        version: link:../../packages/commerce/usage-custody
+        version: link:../../packages/commerce/usage
       '@temporalio/client':
         specifier: 1.24.0
         version: 1.24.0
@@ -1500,9 +1500,9 @@ importers:
       '@offscreen/temporal-runtime':
         specifier: workspace:*
         version: link:../../packages/foundation/temporal-runtime
-      '@offscreen/usage-custody':
+      '@offscreen/usage':
         specifier: workspace:*
-        version: link:../../packages/commerce/usage-custody
+        version: link:../../packages/commerce/usage
       '@temporalio/client':
         specifier: 1.24.0
         version: 1.24.0

@@ -1,6 +1,6 @@
 # Usage policy
 
-Pure constraint and allocation semantics for inference metering. [Usage custody](../usage-custody/CONTRACT.md) owns transactional reserves, debits and physical persistence; this package calculates what limits apply and how independent budgets intersect—it never spends.
+Pure constraint and allocation semantics for inference metering. [Usage custody](../usage/CONTRACT.md) owns transactional reserves, debits and physical persistence; this package calculates what limits apply and how independent budgets intersect—it never spends.
 
 ## Source layout
 

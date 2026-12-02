@@ -5,7 +5,7 @@ import { createDatabase, type Database, type DatabaseConfig } from '@offscreen/d
 import type {
   ProtectedTargetIdentity,
   RouteAuthority,
-} from '@offscreen/usage-custody';
+} from '@offscreen/usage';
 import { z } from 'zod';
 
 const MAX_TARGET_BYTES = 16 * 1024;

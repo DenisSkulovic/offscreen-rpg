@@ -12,7 +12,7 @@
   "dependencies": {
     "@offscreen/db": "workspace:*",
     "@offscreen/inference": "workspace:*",
-    "@offscreen/usage-custody": "workspace:*",
+    "@offscreen/usage": "workspace:*",
     "@temporalio/client": "1.24.0",
     "zod": "4.6.7"
   },

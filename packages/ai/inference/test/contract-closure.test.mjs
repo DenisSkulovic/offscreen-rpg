@@ -12,10 +12,10 @@ import * as coreTyped from '../../agent-core/dist/missions/typed-contracts.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
-const custodyAuthority = require('../../../commerce/usage-custody/dist/src/authority/authority.js');
-const custodySchema = require('../../../commerce/usage-custody/dist/src/schema/index.js');
+const custodyAuthority = require('../../../commerce/usage/dist/src/authority/authority.js');
+const custodySchema = require('../../../commerce/usage/dist/src/schema/index.js');
 const custodyRequire = createRequire(
-  resolve(here, '../../../commerce/usage-custody/package.json'),
+  resolve(here, '../../../commerce/usage/package.json'),
 );
 const { getTableConfig } = custodyRequire('drizzle-orm/pg-core');
 
@@ -105,7 +105,7 @@ test('Workflow-side agent-core entry does not import the Node inference package'
     const text = readFileSync(file, 'utf8');
     assert.doesNotMatch(
       text,
-      /['"]@offscreen\/(inference|usage-custody)(\/[^'"]*)?['"]/,
+      /['"]@offscreen\/(inference|usage)(\/[^'"]*)?['"]/,
       `${file} must not import Node inference/custody packages`,
     );
     assert.doesNotMatch(text, /inference\/dist|packages\/ai\/inference/);

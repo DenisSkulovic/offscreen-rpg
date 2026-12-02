@@ -33,10 +33,10 @@ const executeMod = lazy(
   '../../../../../packages/foundation/db/dist/src/transaction/execute.js',
 );
 const legacyFacts = lazy(
-  '../../../../../packages/commerce/usage-custody/dist/src/history/legacy-facts.js',
+  '../../../../../packages/commerce/usage/dist/src/history/legacy-facts.js',
 );
 const legacyCutover = lazy(
-  '../../../../../packages/commerce/usage-custody/dist/src/history/legacy-cutover.js',
+  '../../../../../packages/commerce/usage/dist/src/history/legacy-cutover.js',
 );
 const dockerPlan = () =>
   import(new URL('../../../resources/postgres/docker-plan.mjs', import.meta.url).href);
@@ -913,10 +913,10 @@ export async function seedHistoricalFixture(q) {
 }
 
 // ---- SQL harness: real public custody factories over managed databases ----
-const usageCustodyAuthority = lazy('../../../../../packages/commerce/usage-custody/dist/src/authority/authority.js');
-const usageCustodyRuntime = lazy('../../../../../packages/commerce/usage-custody/dist/src/runtime-factory.js');
-const usageCustodyOperator = lazy('../../../../../packages/commerce/usage-custody/dist/src/operator.js');
-const usageCustodyEncoding = lazy('../../../../../packages/commerce/usage-custody/dist/src/encoding.js');
+const usageCustodyAuthority = lazy('../../../../../packages/commerce/usage/dist/src/authority/authority.js');
+const usageCustodyRuntime = lazy('../../../../../packages/commerce/usage/dist/src/runtime-factory.js');
+const usageCustodyOperator = lazy('../../../../../packages/commerce/usage/dist/src/operator.js');
+const usageCustodyEncoding = lazy('../../../../../packages/commerce/usage/dist/src/encoding.js');
 const sha = (s) => createHash('sha256').update(String(s)).digest('hex');
 const NS_ID = '11111111-2222-4333-8444-555555555555';
 const E1_ATTEMPT_ENVELOPE = Object.freeze({ requests: '1', input_tokens: '128000', generated_tokens: '1024', microusd: '19815', background_jobs: '0' });

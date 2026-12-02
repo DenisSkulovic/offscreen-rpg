@@ -4,4 +4,4 @@
 
 `@offscreen/inference` is selected for Node-only activation in this grouped leaf; no manifest/source yet. Owns guarded inference orchestration, internal route and provider adapter, immutable wire and normalized metering. Excludes agent iteration, commercial policy and ledger authority. `ai/model-routing` and `ai/ai-providers` stay placeholders until a real second route justifies a split.
 
-[Contract](CONTRACT.md) · [Platform integration and proof](../../../docs/technical/platform/inference.md) · [Usage custody](../../commerce/usage-custody/README.md). Core calls the native Workflow-safe model proxy, never imports this package. Worker composition supplies the Node adapter.
+[Contract](CONTRACT.md) · [Platform integration and proof](../../../docs/technical/platform/inference.md) · [Usage custody](../../commerce/usage/README.md). Core calls the native Workflow-safe model proxy, never imports this package. Worker composition supplies the Node adapter.

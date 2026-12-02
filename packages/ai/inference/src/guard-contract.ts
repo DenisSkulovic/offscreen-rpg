@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-import type { createUsageCustody } from '@offscreen/usage-custody';
+import type { createUsageCustody } from '@offscreen/usage';
 
 import { canonicalJson } from './canonical-json.js';
 import type { ProviderObservation } from './providers/openrouter/normalize.js';

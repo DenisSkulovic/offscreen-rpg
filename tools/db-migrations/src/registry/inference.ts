@@ -8,4 +8,4 @@ export {
   inferenceOperationWindow,
   inferenceUsageAllocation,
   inferenceGenerationClaim,
-} from '@offscreen/usage-custody/schema';
+} from '@offscreen/usage/schema';

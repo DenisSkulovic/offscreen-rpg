@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 // Cross-package proof intentionally runs only after both owners have been built.
-// @ts-expect-error resolved from packages/commerce/usage-custody/dist/test/integration after build
+// @ts-expect-error resolved from packages/commerce/usage/dist/test/integration after build
 import { createStoredClaimLookup } from '../../../../../ai/inference/dist/operator-lookup.js';
 import { createRecoveryPort, type ClaimedLookupRequest } from '../../src/settlement/recovery.js';
 import {

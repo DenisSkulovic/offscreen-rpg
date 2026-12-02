@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 // Cross-package proof loads the built inference normalizer from dist at runtime.
-// @ts-expect-error resolved from packages/commerce/usage-custody/dist/test/integration after build
+// @ts-expect-error resolved from packages/commerce/usage/dist/test/integration after build
 import { normalizeCompletion } from '../../../../../ai/inference/dist/providers/openrouter/normalize.js';
 import { createSettlementPort } from '../../src/settlement/settlement.js';
 import {
