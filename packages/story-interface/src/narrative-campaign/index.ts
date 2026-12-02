@@ -17,3 +17,30 @@ export type {
   SceneRef,
   UncertainReason,
 } from './receipts.js';
+export {
+  parseCandidate,
+  parseCollection,
+  parseCollectionCursor,
+  parseCurrent,
+  parseHistoricalScene,
+  parseHistory,
+  parseOffer,
+  parseScene,
+  parseSceneMeta,
+} from './scene.js';
+export type {
+  CampaignSummaryV1,
+  CandidateChoice,
+  CandidateV1,
+  ChoiceV1,
+  CollectionCursorV1,
+  CollectionItemV1,
+  CollectionV1,
+  CurrentV1,
+  HistoricalSceneV1,
+  HistoryV1,
+  OfferChoice,
+  OfferV1,
+  SceneMetaV1,
+  SceneV1,
+} from './scene.js';
