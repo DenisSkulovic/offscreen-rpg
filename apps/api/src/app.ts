@@ -22,7 +22,6 @@ import {
   createStoryUpdateHub,
   type StoryUpdateHub,
 } from './modules/stories/story-update-hub.js';
-import type { ReadCache } from '@offscreen/cache/read-cache';
 import type {
   CacheIncident,
   StorySnapshotCache,
@@ -78,7 +77,6 @@ export type CreateAppOptions = Readonly<{
   optionalExtension?: ApiOptionalExtension;
   storytellerExecution?: ExecutionPolicy;
   storytellerUsagePolicy?: EffectiveUsagePolicy | null;
-  readCache?: ReadCache;
   storySnapshotCache?: StorySnapshotCache;
   closeCache?: () => Promise<void>;
   onCacheIncident?: (incident: CacheIncident) => void;
@@ -234,7 +232,6 @@ export async function createApp(
         ? { documentStore: options.documentStore }
         : {}),
       ...(options.defaultRules ? { defaultRules: options.defaultRules } : {}),
-      ...(options.readCache ? { cache: options.readCache } : {}),
       ...(options.storySnapshotCache
         ? { storySnapshotCache: options.storySnapshotCache }
         : {}),

@@ -66,3 +66,19 @@ Prepare source-grounded current topology and preliminary full-tree inventory; id
 **Integrated on main** by direct commit under exclusive main write custody (same exception as package grouping). Parent at operation start: `2558c3e1f263f5dac6f5c5b20b216653cc14ad8c`. Moved `read-cache.ts` and its test into `packages/foundation/cache/src/`; removed `packages/foundation/cache-port/`; reconciled surviving manifests, lockfile importer entries, ESLint boundary, module-graph rules, production closure assertion, and active topology docs. Historical `work/` and archive Change citations to `@offscreen/cache-port` remain revision-bound evidence.
 
 **Unresolved by design:** same as package grouping; plus any demolished consumer (for example `packages/story-engine`) still named in stale lockfile importers until broader reconciliation.
+
+## Cache legacy JSON and read-cache port retirement (owner exception 2026-12-02, HOR-D02 housekeeping)
+
+**Objective:** keep `@offscreen/cache` as a foundation workspace; retire the obsolete legacy JSON `ReadCache` generation and `./read-cache` export; colocate `tiered-store` under `src/memory/`; reconcile active docs and harness import depth. Not caching architecture redesign.
+
+**Disposition (foundation survivors, scoped):**
+
+| Artifact | Disposition |
+| --- | --- |
+| `@offscreen/cache` typed architecture (`CacheStore`, core, codecs, redis, strategies, memory) | KEEP |
+| Legacy `ReadCache` / `legacy-read-cache.ts` / `./read-cache` export | RETIRED (2026-12-02) |
+| Prior `@offscreen/cache-port` absorption into `./read-cache` | SUPERSEDED — compatibility contract now retired with the JSON adapter |
+
+**Integrated on main** by direct commit under exclusive main write custody (same bounded owner exception as package grouping). Parent at operation start: `bd83bc6698d123ed27ab2c603e3f46970f7efb00`. Removed `read-cache.ts`, `read-cache.test.ts`, `legacy-read-cache.ts`; simplified `cache-adapter.ts` to `enabled` + `store` + `close()`; dropped optional `readCache` forwarding from `apps/api/src/app.ts`; moved `tiered-store.ts` to `src/memory/tiered-store.ts`; updated package README, `persistence-and-caching.md`, `topology.md`, distributed harness imports, and adapter tests. **Not run:** install, repo-wide build, live Redis/SQL qualification. API `storySnapshotCache` / broken story-engine composition remains deferred to API review.
+
+**Unresolved by design:** demolished story-engine consumers and stale lockfile importers; separately observed Redis lifecycle defects; API cache shutdown and story snapshot wiring.

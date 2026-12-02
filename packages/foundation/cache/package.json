@@ -27,10 +27,6 @@
     "./memory": {
       "types": "./dist/memory/index.d.ts",
       "default": "./dist/memory/index.js"
-    },
-    "./read-cache": {
-      "types": "./dist/read-cache.d.ts",
-      "default": "./dist/read-cache.js"
     }
   },
   "scripts": {

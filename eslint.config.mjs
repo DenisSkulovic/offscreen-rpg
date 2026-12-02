@@ -319,17 +319,6 @@ export default ts.config(
     },
   },
   {
-    files: ['packages/foundation/cache/src/read-cache.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: interfaceLeafBackendPatterns,
-        },
-      ],
-    },
-  },
-  {
     files: ['packages/lab-interface/src/**/*.ts'],
     rules: {
       'no-restricted-imports': [

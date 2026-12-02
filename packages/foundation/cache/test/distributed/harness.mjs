@@ -7,7 +7,7 @@ import { clearTimeout, setTimeout } from 'node:timers';
 import { URL, fileURLToPath } from 'node:url';
 import { makeCacheKey } from '@offscreen/cache/core';
 
-import { runBounded } from '../../../../tools/verification/resources/postgres/docker.mjs';
+import { runBounded } from '../../../../../tools/verification/resources/postgres/docker.mjs';
 import {
   CLEANUP_TIMEOUT_MS,
   pauseOwnedRedisClients as pauseOwnedRedisClientsResource,
@@ -16,8 +16,8 @@ import {
   sanitizeRedisResourcePublicFacts,
   stopStartOwnedRedisDockerContainer,
   waitForRedisPing,
-} from '../../../../tools/verification/resources/redis/docker.mjs';
-import { VERIFY_RUNTIME_USER } from '../../../../tools/verification/resources/redis/docker-plan.mjs';
+} from '../../../../../tools/verification/resources/redis/docker.mjs';
+import { VERIFY_RUNTIME_USER } from '../../../../../tools/verification/resources/redis/docker-plan.mjs';
 
 import { parseSyntheticValue } from './worker.mjs';
 

@@ -1,5 +1,3 @@
-import type { ReadCache } from './read-cache.js';
-
 import { createRedisStore } from './redis/redis-store.js';
 import type { CacheStore } from './core/cache-store.js';
 import { createDisabledStore } from './core/disabled-store.js';
@@ -12,7 +10,6 @@ import {
   createRedisStoreCommands,
   type CacheAdapterRedisCommands,
 } from './redis/adapter-commands.js';
-import { createLegacyCache, noopLegacyCache } from './legacy-read-cache.js';
 import {
   createRedisConnectionFromRedisEnv,
   type RedisClientFactory,
@@ -27,7 +24,6 @@ export type CacheAdapterIncident = Readonly<{
 }>;
 
 export type CacheAdapter = Readonly<{
-  cache: ReadCache;
   enabled: boolean;
   store: CacheStore;
   close(): Promise<void>;
@@ -62,7 +58,6 @@ function safeIncident(
 function buildDisabledCacheAdapter(): CacheAdapter {
   return {
     enabled: false,
-    cache: noopLegacyCache,
     store: createDisabledStore(),
     async close() {},
   };
@@ -87,7 +82,6 @@ export function buildCacheAdapterFromConnection(
     return buildDisabledCacheAdapter();
   }
 
-  const qualified = (key: string) => `${settings.keyPrefix}:${key}`;
   const store = createRedisStore({
     connection,
     clock: () => Date.now(),
@@ -97,9 +91,6 @@ export function buildCacheAdapterFromConnection(
 
   return {
     enabled: startupReady,
-    cache: startupReady
-      ? createLegacyCache(getCommands, qualified, settings.operationTimeoutMs)
-      : noopLegacyCache,
     store,
     async close() {
       try {

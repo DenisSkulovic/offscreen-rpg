@@ -167,7 +167,6 @@ test('unconfigured adapter stays disabled with bypassing store', async () => {
     assert.fail('incident must not fire'),
   );
   assert.equal(adapter.enabled, false);
-  assert.equal(await adapter.cache.get('k'), null);
   const lookup = await adapter.store.get('k');
   assert.deepEqual(lookup, { kind: 'bypass', reason: 'disabled' });
   await adapter.close();
@@ -200,15 +199,13 @@ test('throwing incident sink does not reject adapter operations', async () => {
   );
   assert.equal(adapter.enabled, false);
   await assert.doesNotReject(async () => {
-    assert.equal(await adapter.cache.get('miss'), null);
-    await adapter.cache.set('k', { a: 1 }, { ttlSeconds: 10, maxBytes: 1000 });
     const lookup = await adapter.store.get('k');
     assert.deepEqual(lookup, { kind: 'bypass', reason: 'unavailable' });
     await adapter.close();
   });
 });
 
-test('configured but not ready: startup disabled legacy noop, store bypasses', async () => {
+test('configured but not ready: startup disabled store bypasses', async () => {
   const harness = createHarnessFactory({
     shouldFailConnect: () => true,
   });
@@ -217,12 +214,6 @@ test('configured but not ready: startup disabled legacy noop, store bypasses', a
     getCommands: harness.getCommands,
   });
   assert.equal(adapter.enabled, false);
-  assert.equal(await adapter.cache.get('k'), null);
-  await adapter.cache.set(
-    'k',
-    { ok: true },
-    { ttlSeconds: 60, maxBytes: 4096 },
-  );
   assert.equal(harness.storage.size, 0);
   const lookup = await adapter.store.get('byte-key');
   assert.deepEqual(lookup, { kind: 'bypass', reason: 'unavailable' });
@@ -231,27 +222,28 @@ test('configured but not ready: startup disabled legacy noop, store bypasses', a
   await adapter.close();
 });
 
-test('ready adapter enables legacy JSON wire with qualified prefix keys', async () => {
+test('ready adapter store round-trips byte envelope entries', async () => {
   const harness = createHarnessFactory({});
   const adapter = await createCacheAdapter(configuredEnv, undefined, {
     clientFactory: harness.factory,
     getCommands: harness.getCommands,
   });
   assert.equal(adapter.enabled, true);
-  await adapter.cache.set(
-    'session',
-    { player: 'nerevar' },
-    {
-      ttlSeconds: 120,
-      maxBytes: 4096,
-    },
-  );
-  assert.equal(
-    harness.storage.get('offscreen:session'),
-    JSON.stringify({ player: 'nerevar' }),
-  );
-  const value = await adapter.cache.get('session');
-  assert.deepEqual(value, { player: 'nerevar' });
+  const nowMs = Date.now();
+  const entry: CacheEntry = {
+    bytes: new Uint8Array([4, 5, 6]),
+    observedAtMs: nowMs,
+    expiresAtMs: nowMs + 120_000,
+  };
+  const write = await adapter.store.set('session', entry);
+  assert.deepEqual(write, { kind: 'stored' });
+  const lookup = await adapter.store.get('session');
+  assert.equal(lookup.kind, 'hit');
+  if (lookup.kind === 'hit') {
+    assert.deepEqual(lookup.entry.bytes, entry.bytes);
+    assert.equal(lookup.entry.observedAtMs, entry.observedAtMs);
+    assert.equal(lookup.entry.expiresAtMs, entry.expiresAtMs);
+  }
   await adapter.close();
 });
 
