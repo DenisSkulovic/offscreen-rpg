@@ -6,11 +6,11 @@ import {
   resolveUsageAllocationPlan,
   type MetricVectorV1,
   type UsageBudgetRegistryV1,
-} from '../../src/allocation-plan.js';
+} from '../../src/budget/allocation-plan.js';
 import {
   type BudgetScopeSnapshotV1,
   type UsageClassificationV1,
-} from '../../src/budget-types.js';
+} from '../../src/budget/budget-types.js';
 import {
   type EffectiveUsagePolicy,
   type UsageLimits,

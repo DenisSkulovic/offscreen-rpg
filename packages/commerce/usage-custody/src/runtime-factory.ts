@@ -1,13 +1,13 @@
 import type { Database } from '@offscreen/db';
-import { createAdmissionPort } from './admission.js';
-import { createAttemptsPort } from './attempts.js';
+import { createAdmissionPort } from './execution/admission.js';
+import { createAttemptsPort } from './execution/attempts.js';
 import type { TrustedAuthority } from './contracts.js';
-import { freezeTrustedAuthority } from './authority.js';
-import { createDispatchPort } from './dispatch.js';
-import { createPermitsPort } from './permits.js';
-import { createRecoveryPort } from './recovery.js';
-import { createSettlementPort } from './settlement.js';
-import { createCustodyStore } from './storage.js';
+import { freezeTrustedAuthority } from './authority/authority.js';
+import { createDispatchPort } from './execution/dispatch.js';
+import { createPermitsPort } from './execution/permits.js';
+import { createRecoveryPort } from './settlement/recovery.js';
+import { createSettlementPort } from './settlement/settlement.js';
+import { createCustodyStore } from './persistence/storage.js';
 
 export function createUsageCustody(
   database: Pick<Database, 'transaction'>,

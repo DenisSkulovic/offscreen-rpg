@@ -12,7 +12,7 @@ import * as coreTyped from '../../agent-core/dist/missions/typed-contracts.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
-const custodyAuthority = require('../../../commerce/usage-custody/dist/src/authority.js');
+const custodyAuthority = require('../../../commerce/usage-custody/dist/src/authority/authority.js');
 const custodySchema = require('../../../commerce/usage-custody/dist/src/schema/index.js');
 const custodyRequire = createRequire(
   resolve(here, '../../../commerce/usage-custody/package.json'),

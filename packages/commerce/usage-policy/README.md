@@ -9,10 +9,11 @@ src/
   usage-policy.ts              Schemas for entitlement, restriction and effective policy
   usage-policy-resolution.ts   Entitlement intersection and effective-policy resolver
   dispatch-authority-policy.ts Storyteller dispatch registry and entitlement capture
-  budget-types.ts              Budget scope, selector, metric and snapshot V1 shapes
-  allocation-plan.ts           Independent budget matching, merging and canonical plan JSON
-  window-semantics.ts          Fixed and rolling window period math
   budget-policy.ts             Public barrel re-exporting budget allocation surface
+  budget/
+    budget-types.ts            Budget scope, selector, metric and snapshot V1 shapes
+    allocation-plan.ts         Independent budget matching, merging and canonical plan JSON
+    window-semantics.ts        Fixed and rolling window period math
 ```
 
 | Public export subpath | Module | Responsibility |
@@ -22,7 +23,7 @@ src/
 | `@offscreen/usage-policy/dispatch-authority-policy` | `dispatch-authority-policy.ts` | Dispatch route registry validation and storyteller authority capture |
 | `@offscreen/usage-policy/budget-policy` | `budget-policy.ts` | Budget types, allocation plan resolver, window helpers |
 
-Compiled emit paths remain `dist/src/<module>.js` for production code and `dist/test/unit/*.test.js` for offline tests.
+Compiled emit paths remain `dist/src/<module>.js` for the four public entrypoints and `dist/test/unit/*.test.js` for offline tests.
 
 ## Entitlement intersection
 

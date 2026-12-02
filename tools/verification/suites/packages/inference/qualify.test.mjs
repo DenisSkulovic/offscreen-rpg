@@ -32,9 +32,9 @@ const COMPILED = [
   ['managed-client.js', () => cjs('../../../../../packages/foundation/db/dist/src/connection/managed-client.js'), [['createManagedClientRuntime', 'function', 1]]],
   // real signature (options, policy, run, jitter?) -> length 4 (table lists the three required)
   ['execute.js', () => cjs('../../../../../packages/foundation/db/dist/src/transaction/execute.js'), [['executeManagedTransaction', 'function', 4]]],
-  ['legacy-cutover.js', () => cjs('../../../../../packages/commerce/usage-custody/dist/src/legacy-cutover.js'), [['createLegacyFactVerifier', 'function', 1], ['digestLegacyRow', 'function', 1], ['planLegacyCutover', 'function', 2]]],
+  ['legacy-cutover.js', () => cjs('../../../../../packages/commerce/usage-custody/dist/src/history/legacy-cutover.js'), [['createLegacyFactVerifier', 'function', 1], ['digestLegacyRow', 'function', 1], ['planLegacyCutover', 'function', 2]]],
   // real verifyIssuedGrantApproval takes ONE object {grant,binding,route,target,now?} (table shorthand lists its fields)
-  ['authority.js', () => cjs('../../../../../packages/commerce/usage-custody/dist/src/authority.js'), [['E1_SOURCE_DIGEST', 'string'], ['computeGrantApprovalHash', 'function', 1], ['verifyIssuedGrantApproval', 'function', 1]]],
+  ['authority.js', () => cjs('../../../../../packages/commerce/usage-custody/dist/src/authority/authority.js'), [['E1_SOURCE_DIGEST', 'string'], ['computeGrantApprovalHash', 'function', 1], ['verifyIssuedGrantApproval', 'function', 1]]],
   ['@offscreen/db', () => import('@offscreen/db'), [['createDatabase', 'function', 3], ['acquireTransactionAdvisoryLock', 'function', 2]]],
   ['@offscreen/db/migrate', () => import('@offscreen/db/migrate'), [['applyMigrations', 'function', 2]]],
   ['@offscreen/usage-custody', () => import('@offscreen/usage-custody'), [['createUsageCustody', 'function', 2], ['createUsageCustodyOperator', 'function', 3]]],
@@ -109,7 +109,7 @@ test('factory constructors are inert with throwing adapters', async () => {
   assert.throws(() => fixtureDb.composeSqlFixture({}), (e) => e.code === 'adapter-missing');
   await assert.rejects(() => composed.runCase('no-such-case'), (e) => e.code === 'unknown-case');
 
-  const legacy = cjs('../../../../../packages/commerce/usage-custody/dist/src/legacy-cutover.js');
+  const legacy = cjs('../../../../../packages/commerce/usage-custody/dist/src/history/legacy-cutover.js');
   const verifier = legacy.createLegacyFactVerifier([]);
   assert.ok(verifier !== undefined && verifier !== null);
 
@@ -1058,7 +1058,7 @@ test('harness: operation close is distinct from dispose; no duplicate close; the
 test('real-route authority: passes verifyTrustedRouteDigests, equals inferenceRouteHash, tamper fails', async () => {
   const route = await fixtureDb.buildE1RouteAuthority(Date.now());
   const { inferenceRoute, inferenceRouteHash } = await esm('../../../../../packages/ai/inference/dist/route.js');
-  const A = cjs('../../../../../packages/commerce/usage-custody/dist/src/authority.js');
+  const A = cjs('../../../../../packages/commerce/usage-custody/dist/src/authority/authority.js');
   assert.equal(route.routeHash, inferenceRouteHash);
   assert.equal(route.routeId, inferenceRoute.routeId);
   assert.equal(route.model, inferenceRoute.model);
@@ -1088,7 +1088,7 @@ test('normalized observation: real normalizer output unmodified; digest covers {
     assert.notEqual(full, sha256CanonicalJson(built), 'the old observation-only digest differs from the production formula');
     for (const k of Object.keys(parts)) { const { [k]: _omit, ...rest } = parts; assert.notEqual(full, sha256CanonicalJson({ observation: built, ...rest }), `digest depends on ${k}`); }
   }
-  const prod = readFileSync(here('../../../../../packages/commerce/usage-custody/dist/src/settlement.js'), 'utf8');
+  const prod = readFileSync(here('../../../../../packages/commerce/usage-custody/dist/src/settlement/settlement.js'), 'utf8');
   assert.match(prod, /\(0,\s*encoding_js_1\.sha256CanonicalJson\)\(\{\s*observation,\s*attemptId:\s*evidence\.attemptId,\s*wireHash:\s*evidence\.wireHash,\s*transport:\s*evidence\.transport,?\s*\}\)|sha256CanonicalJson\)?\(\{\s*observation,\s*attemptId:\s*evidence\.attemptId,\s*wireHash:\s*evidence\.wireHash,\s*transport:\s*evidence\.transport/);
   assert.match(srcText('./fixture-db.mjs'), /observationDigest: sha256CanonicalJson\(\{ observation: ob, attemptId: a\.attemptId, wireHash: a\.wire\.wireHash, transport: 'completion' \}\)/);
 });
@@ -1526,7 +1526,7 @@ test('T05 owned seed: real createFixtureDb freezes the witness for the exact own
   const ctx = await fixtureDb.createFixtureDb(ADM, b.deps);
   const verifier = fixtureDb.frozenLegacyVerifierFor(ctx.owned);
   const rows = T05.rowsOf(b.w);
-  const { digestLegacyRow } = cjs('../../../../../packages/commerce/usage-custody/dist/src/legacy-cutover.js');
+  const { digestLegacyRow } = cjs('../../../../../packages/commerce/usage-custody/dist/src/history/legacy-cutover.js');
   assert.equal(verifier({ legacyAttemptId: b.w.attemptId, originalRowDigest: digestLegacyRow(rows), row: rows }).kind, 'payable');
   const tampered = T05.rowsOf(b.w); tampered.attempt.promptTokens += 1;
   assert.equal(verifier({ legacyAttemptId: b.w.attemptId, originalRowDigest: digestLegacyRow(tampered), row: tampered }).kind, 'unproved', 'original row digest bound');
@@ -1554,7 +1554,7 @@ test('T05 harness hands the exact frozen verifier to authority after activation;
   const h = await fixtureDb.createSqlHarness({ fetchCounter: { post: async () => {}, count: () => 0 } })(live);
   const verifier = await h.authorityVerifier('runtime');
   const rows = T05.rowsOf(b.w);
-  const { digestLegacyRow } = cjs('../../../../../packages/commerce/usage-custody/dist/src/legacy-cutover.js');
+  const { digestLegacyRow } = cjs('../../../../../packages/commerce/usage-custody/dist/src/history/legacy-cutover.js');
   assert.equal(verifier({ legacyAttemptId: b.w.attemptId, originalRowDigest: digestLegacyRow(rows), row: rows }).kind, 'payable');
   // a stand-in context whose owned object was never admitted with a witness: unproved, and planLegacy refuses before any effect
   const bare = { ...live, owned: { ...ctx.owned } };

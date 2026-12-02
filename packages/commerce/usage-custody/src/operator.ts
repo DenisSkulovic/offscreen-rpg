@@ -13,22 +13,22 @@ import {
   resolveCurrentAuthority,
   type GrantBindingRecord,
   verifyIssuedGrantApproval,
-} from './authority.js';
+} from './authority/authority.js';
 import { inferenceGrantBinding } from './schema/authority.js';
 import { inferenceOperation } from './schema/operations.js';
 import {
   createRecoveryPort,
   type ClaimedLookupRequest,
-} from './recovery.js';
-import { createScopePublicationHistoryVerifier } from './history.js';
+} from './settlement/recovery.js';
+import { createScopePublicationHistoryVerifier } from './history/history.js';
 import {
   publishScopeSnapshot,
   type PublishScopeSnapshotReceipt,
   type PublishScopeSnapshotRequest,
-} from './scope-policies.js';
-import { readScopePointerVector } from './scope-pointers.js';
-import { createCustodyStore } from './storage.js';
-import type { FinishAttemptOutcome } from './settlement.js';
+} from './authority/scope-policies.js';
+import { readScopePointerVector } from './authority/scope-pointers.js';
+import { createCustodyStore } from './persistence/storage.js';
+import type { FinishAttemptOutcome } from './settlement/settlement.js';
 import { ok, refused } from './result.js';
 
 export type BindGrantRequest = Readonly<{

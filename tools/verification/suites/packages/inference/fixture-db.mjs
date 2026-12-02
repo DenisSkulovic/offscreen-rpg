@@ -33,7 +33,7 @@ const executeMod = lazy(
   '../../../../../packages/foundation/db/dist/src/transaction/execute.js',
 );
 const legacyCutover = lazy(
-  '../../../../../packages/commerce/usage-custody/dist/src/legacy-cutover.js',
+  '../../../../../packages/commerce/usage-custody/dist/src/history/legacy-cutover.js',
 );
 const dockerPlan = () =>
   import(new URL('../../../resources/postgres/docker-plan.mjs', import.meta.url).href);
@@ -910,7 +910,7 @@ export async function seedHistoricalFixture(q) {
 }
 
 // ---- SQL harness: real public custody factories over managed databases ----
-const usageCustodyAuthority = lazy('../../../../../packages/commerce/usage-custody/dist/src/authority.js');
+const usageCustodyAuthority = lazy('../../../../../packages/commerce/usage-custody/dist/src/authority/authority.js');
 const usageCustodyRuntime = lazy('../../../../../packages/commerce/usage-custody/dist/src/runtime-factory.js');
 const usageCustodyOperator = lazy('../../../../../packages/commerce/usage-custody/dist/src/operator.js');
 const usageCustodyEncoding = lazy('../../../../../packages/commerce/usage-custody/dist/src/encoding.js');
