@@ -664,7 +664,7 @@ test('N01 the 60 s budget is absolute: hung remote describes expire and no remot
   let runs = 0;
   f.deps.client.start = async () => ({
     kind: 'accepted',
-    runId: `5555555${(runs += 1) % 10}-5555-4555-8555-555555555555`,
+    runId: `5555${String((runs += 1)).padStart(4, '0')}-5555-4555-8555-555555555555`,
   });
   await f.c.startNormalGeneration();
   for (let i = 0; i < 15; i += 1) await f.c.startDirectTestRun(DIRECT);
@@ -1084,19 +1084,9 @@ test('runner: authorization gate, fixed suite table, no automatic native executi
 test('adapters: client adapter uses exact handles; lease adapter writes quiescent/unresolved in a temp dir', async () => {
   const calls = [];
   const client = {
-    workflow: {
-      start: async (type, o) => {
-        calls.push(['start', type, o.workflowId, o.args]);
-        return { firstExecutionRunId: RUN };
-      },
-      getHandle: (w, r, o) => ({
-        describe: async () => ({
-          workflowId: w,
-          runId: r,
-          type: 'T',
-          status: { name: 'TERMINATED' },
-        }),
-        fetchHistory: async () => ({
+    workflowService: {
+      getWorkflowExecutionHistory: async () => ({
+        history: {
           events: [
             {
               eventId: 1,
@@ -1117,6 +1107,20 @@ test('adapters: client adapter uses exact handles; lease adapter writes quiescen
               },
             },
           ],
+        },
+      }),
+    },
+    workflow: {
+      start: async (type, o) => {
+        calls.push(['start', type, o.workflowId, o.args]);
+        return { firstExecutionRunId: RUN };
+      },
+      getHandle: (w, r, o) => ({
+        describe: async () => ({
+          workflowId: w,
+          runId: r,
+          type: 'T',
+          status: { name: 'TERMINATED' },
         }),
         terminate: async (reason) =>
           calls.push(['terminate', w, r, o.followRuns, reason]),
@@ -1124,7 +1128,16 @@ test('adapters: client adapter uses exact handles; lease adapter writes quiescen
       }),
     },
   };
-  const a = createTemporalClientAdapter({ client });
+  const inventory = createInventory(fakeJournal());
+  const entry = inventory.recordIntent(
+    { type: 'T', workflowId: 'w', queue: 'q', kind: 'direct' },
+    { startBytes: Buffer.from('[1,2]') },
+  );
+  const a = createTemporalClientAdapter({
+    client,
+    namespace: 'nsn',
+    inventory,
+  });
   assert.deepEqual(
     await a.start({
       descriptor: { type: 'T', workflowId: 'w', queue: 'q' },
@@ -1132,6 +1145,7 @@ test('adapters: client adapter uses exact handles; lease adapter writes quiescen
     }),
     { kind: 'accepted', runId: RUN },
   );
+  inventory.settle(entry, 'accepted', RUN);
   assert.deepEqual(calls[0][3], [[1, 2]]);
   assert.deepEqual(await a.describe('w', RUN), {
     verified: true,

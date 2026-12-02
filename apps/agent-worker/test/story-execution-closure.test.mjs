@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import {
   SUITE_MODULES,
+  createInventory,
   createNativeCtxExtras,
   createTemporalClientAdapter,
   suiteModuleFor,
@@ -55,10 +56,19 @@ function fakeClient({ history = started(), runId = RUN, desc = {} } = {}) {
         calls.push(['ns', r.namespace]);
         return { namespaceInfo: { id: 'nsid' } };
       },
+      getWorkflowExecutionHistory: async (r) => {
+        calls.push([
+          'history',
+          r.execution.workflowId,
+          r.execution.runId,
+          r.maximumPageSize,
+        ]);
+        return { history };
+      },
     },
     workflow: {
       start: async () => ({ firstExecutionRunId: runId }),
-      getHandle: (w, r, o) => ({
+      getHandle: (w, r) => ({
         describe: async () => ({
           workflowId: w,
           runId: r,
@@ -66,17 +76,29 @@ function fakeClient({ history = started(), runId = RUN, desc = {} } = {}) {
           status: { name: 'COMPLETED' },
           ...desc,
         }),
-        fetchHistory: async () => {
-          calls.push(['history', w, r, o.followRuns]);
-          return history;
-        },
       }),
     },
   };
 }
-async function started_(client) {
-  const a = createTemporalClientAdapter({ client, namespace: 'ns1' });
-  await a.start({ descriptor: DESC, args: ARGS });
+const fakeJournal = () => {
+  let n = 0;
+  return { intent: () => (n += 1), outcome: () => {} };
+};
+/** Shared trusted inventory: the intent (with original bytes) is recorded BEFORE the adapter sends. */
+async function started_(client, { settle = true } = {}) {
+  const inventory = createInventory(fakeJournal());
+  const entry = inventory.recordIntent(
+    { ...DESC, kind: 'direct', namespaceId: 'nsid' },
+    { startBytes: RAW },
+  );
+  const a = createTemporalClientAdapter({
+    client,
+    namespace: 'ns1',
+    namespaceId: 'nsid',
+    inventory,
+  });
+  const r = await a.start({ descriptor: DESC, args: ARGS });
+  if (settle) inventory.settle(entry, 'accepted', r.runId);
   return a;
 }
 
@@ -90,7 +112,7 @@ test('adapter verifies Run against original intent (positive)', async () => {
   const h = await a.history(WF, RUN);
   assert.equal(h.first.eventId, 1);
   assert.equal(Buffer.compare(h.first.rawStartBytes, h.startBytes), 0);
-  assert.ok(c.calls.filter((x) => x[0] === 'history').every((x) => !x[3]));
+  assert.ok(c.calls.filter((x) => x[0] === 'history').every((x) => x[3] === 1)); // one bounded first-event read
 });
 
 test('adapter refuses wrong first event, wrong raw bytes, foreign Run', async () => {
@@ -144,11 +166,11 @@ test('ctx extras expose describeNamespace, history, repoRoot, sourceSha', async 
   );
 });
 
-test('history of a relay-started Run verifies against supplied original intent', async () => {
-  const a = createTemporalClientAdapter({ client: fakeClient() });
+test('history needs trusted inventory ownership; supplied evidence is compared, never minted', async () => {
+  const a = await started_(fakeClient());
   const supplied = { descriptor: DESC, startBytes: RAW };
   assert.equal((await a.history(WF, RUN, supplied)).first.eventId, 1);
-  await assert.rejects(a.history(WF, RUN)); // no intent, no supply: not owned
+  await assert.rejects(a.history('other', RUN, supplied)); // not in the inventory: supplied evidence mints nothing
   await assert.rejects(
     a.history(WF, RUN, { descriptor: DESC, startBytes: Buffer.from('[9]') }),
   );
@@ -157,6 +179,18 @@ test('history of a relay-started Run verifies against supplied original intent',
       descriptor: { ...DESC, workflowId: 'other' },
       startBytes: RAW,
     }),
+  );
+  // an adapter over an EMPTY inventory owns nothing even when the supplied evidence is exact
+  const empty = createTemporalClientAdapter({
+    client: fakeClient(),
+    namespace: 'ns1',
+    inventory: createInventory(fakeJournal()),
+  });
+  await assert.rejects(empty.history(WF, RUN, supplied), /not owned/);
+  assert.throws(
+    () =>
+      createTemporalClientAdapter({ client: fakeClient(), namespace: 'ns1' }),
+    /inventory/,
   );
 });
 
