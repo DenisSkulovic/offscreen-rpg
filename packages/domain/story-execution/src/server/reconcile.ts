@@ -313,7 +313,9 @@ export function createRecovery(deps: RecoveryDeps): Recovery {
     }
     if (verified.kind === 'published') return { kind: 'settled' };
     const reservationId = randomUUID() as LocalId;
-    const spacing = PUB_SPACING_MS[row.pubCount];
+    // Spacing is keyed by the count AFTER this reservation (1 -> 10 s, 2 -> 20 s, 3 -> none).
+    const count = row.pubCount + 1;
+    const spacing = PUB_SPACING_MS[count];
     const nextAt = spacing === undefined ? null : nowMs + spacing;
     const due = nextAt === null ? until : Math.min(nextAt, until);
     await casExecution(
@@ -321,7 +323,7 @@ export function createRecovery(deps: RecoveryDeps): Recovery {
       locked,
       { phase: row.phase as ExecutionPhase, isNotNull: ['pubUntil'] },
       {
-        pubCount: row.pubCount + 1,
+        pubCount: count,
         pubReservationId: reservationId,
         pubReservedAt: new Date(nowMs),
         pubNextAt: nextAt === null ? null : new Date(nextAt),

@@ -513,3 +513,13 @@ test('bound-zero keeps its sticky positive and candidate; only the reservation f
     ),
   );
 });
+
+test('reservePublication keys the spacing by the post-increment count (H05 off-by-one pin)', () => {
+  const src = read('packages/domain/story-execution/src/server/reconcile.ts');
+  assert.match(src, /const count = row\.pubCount \+ 1;/);
+  assert.match(src, /PUB_SPACING_MS\[count\]/);
+  assert.match(src, /pubCount: count,/);
+  assert.doesNotMatch(src, /PUB_SPACING_MS\[row\.pubCount\]/);
+  // Contract table: new count 1 -> +10 s, 2 -> +20 s, 3 -> none (persistence CHECK story_execution_pub_next).
+  assert.match(src, /1: 10_000,\s*2: 20_000,/);
+});
