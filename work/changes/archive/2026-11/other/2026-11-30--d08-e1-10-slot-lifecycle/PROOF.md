@@ -1,6 +1,6 @@
 # D08-E1-10 | assigned proof
 
-**State:** Source gate PASS 2026-12-01 at `c66f3136c`: `node --test tools/dev-environments/test/d08-lifecycle.test.mjs` 35/35 (injected seams); dev-tilt and dev-v2-cli-startup unchanged vs baseline (5 pre-existing failures). Cluster and native NOT RUN. Refined proof cases and ownership: [SLOT-CONSTRUCTION.md](../../../../open/authenticated-api-web-integration/SLOT-CONSTRUCTION.md). Source construction gate, focused test gate and later qualification distinct. From repo root: `node --test tools/dev-environments/test/d08-lifecycle.test.mjs`; 09 uses installed Helm through existing renderer test helper (no cluster).
+**State:** Source gate PASS 2026-12-01 at `c66f3136c`: `node --test tools/dev-environments/test/d08-lifecycle.test.mjs` 35/35 (injected seams); dev-tilt and dev-v2-cli-startup unchanged vs baseline (5 pre-existing failures). Cluster and native NOT RUN. Refined proof cases and ownership: [SLOT-CONSTRUCTION.md](../../../../../designs/archive/authenticated-api-web-integration/implementation-record/SLOT-CONSTRUCTION.md). Source construction gate, focused test gate and later qualification distinct. From repo root: `node --test tools/dev-environments/test/d08-lifecycle.test.mjs`; 09 uses installed Helm through existing renderer test helper (no cluster).
 
 | Task | Required discriminator |
 | --- | --- |

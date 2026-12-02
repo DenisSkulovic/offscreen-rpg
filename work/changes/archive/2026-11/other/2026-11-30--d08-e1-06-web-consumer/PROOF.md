@@ -1,6 +1,6 @@
 # D08-E1-06 | assigned proof
 
-**State:** Source gate PASS 2026-12-01 at `a118c60e9`: `pnpm --filter @offscreen/web exec vitest run` browser.test.ts, view.test.tsx and d08-reader.test.ts 36/36. next build, browser and native NOT RUN. Refined proof cases and ownership: [WEB-CONSTRUCTION.md](../../../../open/authenticated-api-web-integration/WEB-CONSTRUCTION.md). Source construction gate, focused test gate and later qualification distinct. From repo root: `pnpm --filter @offscreen/web exec vitest run src/features/developer-tools/d08-fixture/browser.test.ts src/features/developer-tools/d08-fixture/view.test.tsx src/server/d08-reader.test.ts`.
+**State:** Source gate PASS 2026-12-01 at `a118c60e9`: `pnpm --filter @offscreen/web exec vitest run` browser.test.ts, view.test.tsx and d08-reader.test.ts 36/36. next build, browser and native NOT RUN. Refined proof cases and ownership: [WEB-CONSTRUCTION.md](../../../../../designs/archive/authenticated-api-web-integration/implementation-record/WEB-CONSTRUCTION.md). Source construction gate, focused test gate and later qualification distinct. From repo root: `pnpm --filter @offscreen/web exec vitest run src/features/developer-tools/d08-fixture/browser.test.ts src/features/developer-tools/d08-fixture/view.test.tsx src/server/d08-reader.test.ts`.
 
 | Task | Required discriminator |
 | --- | --- |

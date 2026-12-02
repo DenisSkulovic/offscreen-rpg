@@ -10,7 +10,7 @@ Requires: verified Change predecessor postconditions and explicit commission.
 
 May write: tools/api-integration/scripts/d08-native-io.mjs; tools/api-integration/scripts/d08-native-io.test.mjs.
 
-Read: d08-native-owner.mjs::observeNativeScope, readCapacity, defaultOpenExec; dev-worktree-registry.mjs::liveDevRegistryRoot, acquireSlotOperationLock; dev-environment-session.mjs::readEnvironmentSessionState; dev-status.mjs::readinessFromRemoteObservation; [CORRECTIVE-CONSTRUCTION.md](../../../../open/authenticated-api-web-integration/CORRECTIVE-CONSTRUCTION.md) C6 (mapping before CLI) only.
+Read: d08-native-owner.mjs::observeNativeScope, readCapacity, defaultOpenExec; dev-worktree-registry.mjs::liveDevRegistryRoot, acquireSlotOperationLock; dev-environment-session.mjs::readEnvironmentSessionState; dev-status.mjs::readinessFromRemoteObservation; [CORRECTIVE-CONSTRUCTION.md](../../../../../designs/archive/authenticated-api-web-integration/implementation-record/CORRECTIVE-CONSTRUCTION.md) C6 (mapping before CLI) only.
 
 Algorithm: Implement private factory exact real mappings, SHA/checkout/build/digest, locks, actual registry/session/P2 scope, capacity and private receipt/selection adapters; test real functions with primitive injections, no native or build subprocess in unit test.
 
@@ -35,7 +35,7 @@ Requires: same Change T01 receipt.
 
 May write: tools/api-integration/scripts/d08-native-io.mjs; tools/api-integration/scripts/d08-native-io.test.mjs.
 
-Read: dev-tilt.mjs::direct invocation; dev-lifecycle.mjs::runDevTiltLaunch, runDevEnvironmentStop; d08-zero-barrier.mjs::inspectD08Layout, classifyD08Inventory; d08-native.mjs::withoutLock; [CORRECTIVE-CONSTRUCTION.md](../../../../open/authenticated-api-web-integration/CORRECTIVE-CONSTRUCTION.md) C6 (CLI/partial) only.
+Read: dev-tilt.mjs::direct invocation; dev-lifecycle.mjs::runDevTiltLaunch, runDevEnvironmentStop; d08-zero-barrier.mjs::inspectD08Layout, classifyD08Inventory; d08-native.mjs::withoutLock; [CORRECTIVE-CONSTRUCTION.md](../../../../../designs/archive/authenticated-api-web-integration/implementation-record/CORRECTIVE-CONSTRUCTION.md) C6 (CLI/partial) only.
 
 Algorithm: Implement actual fixed argv, asynchronous long-lived up readiness, finite stop, same owner/lock reentry, partial state watcher and exact launcher SIGTERM cancellation (not direct Pod operation). Actual adapter tests with low-level spawn/clock/inventory fakes.
 
@@ -60,7 +60,7 @@ Requires: same Change T02 receipt.
 
 May write: tools/api-integration/scripts/d08-native-io.mjs; tools/api-integration/scripts/d08-native-io.test.mjs.
 
-Read: d08-native-browser.mjs::WEB_ROUTES, classifyMe, proveHttpAndBrowser; d08-native-owner.mjs::execNativeFixture; d08-native.mjs::runNative fault callbacks; API-CONSTRUCTION.md A5 diagnostics; [CORRECTIVE-CONSTRUCTION.md](../../../../open/authenticated-api-web-integration/CORRECTIVE-CONSTRUCTION.md) C7 (faults and ordinary checks) only.
+Read: d08-native-browser.mjs::WEB_ROUTES, classifyMe, proveHttpAndBrowser; d08-native-owner.mjs::execNativeFixture; d08-native.mjs::runNative fault callbacks; API-CONSTRUCTION.md A5 diagnostics; [CORRECTIVE-CONSTRUCTION.md](../../../../../designs/archive/authenticated-api-web-integration/implementation-record/CORRECTIVE-CONSTRUCTION.md) C7 (faults and ordinary checks) only.
 
 Algorithm: Real loopback fetch/Chromium/fixed raw request contrasts, A2 tag from real me, actual blocked/busy/timeout/busy/terminate/release and shutdown drain/log/park sequence. Bounded original Pod log follower, actual borrower settlement, ordinary restart checks. Test callbacks with actual adapter logic and primitive fake observations only.
 
@@ -85,7 +85,7 @@ Requires: same Change T03 receipt.
 
 May write: tools/api-integration/scripts/d08-native.mjs; tools/api-integration/scripts/d08-native.test.mjs; tools/api-integration/scripts/d08-native-io.mjs; tools/api-integration/scripts/d08-native-io.test.mjs.
 
-Read: d08-native.mjs::main, runNative, isDirectInvocation; d08-native-io.mjs::createNativeIo; d08-native-owner.mjs::writeRunReceipt; tools/api-integration/package.json::test:d08-native; [CORRECTIVE-CONSTRUCTION.md](../../../../open/authenticated-api-web-integration/CORRECTIVE-CONSTRUCTION.md) C7 (composed closure) only.
+Read: d08-native.mjs::main, runNative, isDirectInvocation; d08-native-io.mjs::createNativeIo; d08-native-owner.mjs::writeRunReceipt; tools/api-integration/package.json::test:d08-native; [CORRECTIVE-CONSTRUCTION.md](../../../../../designs/archive/authenticated-api-web-integration/implementation-record/CORRECTIVE-CONSTRUCTION.md) C7 (composed closure) only.
 
 Algorithm: Wire default factory after private plan check, preserve import inertness. Reconcile CLI lock release/reacquire (partial watcher and shutdown included), actual closed HTTP request shape, phase/uncertainty/proofCodes, complete repeat read-only ABSENCE_VERIFIED, partial nonzero and no false full PASS. Test composed real factory with injected primitive inputs, actual graph and transport predicates; no native entry invocation.
 

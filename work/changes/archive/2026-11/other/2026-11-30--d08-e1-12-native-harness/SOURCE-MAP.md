@@ -1,6 +1,6 @@
 # D08-E1-12 | source and ownership map
 
-Original source map at `2fe07fa06fdfd49fb887622329429d2e6867107b`; corrective anchors inspected on main `008f39122f0be8e8f1452cb9727ab26e1698cfd6`. [Exact P2a–d](../../../../open/authenticated-api-web-integration/NATIVE-PLANNING.md). New scripts/TS helper are proposed. Existing exact source owners:
+Original source map at `2fe07fa06fdfd49fb887622329429d2e6867107b`; corrective anchors inspected on main `008f39122f0be8e8f1452cb9727ab26e1698cfd6`. [Exact P2a–d](../../../../../designs/archive/authenticated-api-web-integration/implementation-record/NATIVE-PLANNING.md). New scripts/TS helper are proposed. Existing exact source owners:
 
 | Path / symbol | Responsibility |
 | --- | --- |

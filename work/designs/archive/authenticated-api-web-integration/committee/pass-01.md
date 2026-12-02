@@ -10,10 +10,10 @@
 | Integration/design branch | `main` |
 | Frozen candidate | `9c39ebf31043a3167b98450eedaa52c60e055c49` |
 | Observed integration baseline | `82177263f3702a984392ae0ad5ffa8e7f063f849` |
-| Scope | `work/designs/open/authenticated-api-web-integration/`, selected E1, existing guarantees and affected seams |
+| Scope | `work/designs/archive/authenticated-api-web-integration/`, selected E1, existing guarantees and affected seams |
 | Role | Independent architecture reviewer, read-only, not author or owner |
 | Date | 2026-11-30, Europe/Vilnius |
-| Persistence destination | `work/designs/open/authenticated-api-web-integration/committee/pass-01.md` |
+| Persistence destination | `work/designs/archive/authenticated-api-web-integration/committee/pass-01.md` |
 
 Verified branch HEAD, exact candidate and ancestry through GitHub. Candidate is the first parent of the observed main merge; compare is 23 commits ahead, zero behind, reflecting joined Storyteller source and archive/related programme and seam updates. No D08 dossier or affected API/web/infra implementation changes in that comparison. Frozen dossier inspected at candidate; current rules and counterpart convergence inspected at observed integration baseline. This is a snapshot, not an assertion that main remained stationary throughout the review. Re-resolve at persistence and subsequent affected review; do not silently bind this receipt to a newer candidate.
 

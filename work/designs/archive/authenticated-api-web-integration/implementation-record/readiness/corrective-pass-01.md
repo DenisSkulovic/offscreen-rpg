@@ -52,7 +52,7 @@ Task cards examined
 
 Original High findings in scope
 
-The [persisted owner ratification](https://github.com/DenisSkulovic/offscreen-rpg/blob/5f1ff25656b9398c96553b8887841982989ea7ab/work/designs/open/authenticated-api-web-integration/OWNER-ACCEPTANCE.md?utm_source=chatgpt.com) confirms the architectural authority at `eaa59a7a5f9b4115a1289283255fab1fb45142a5`.
+The [persisted owner ratification](https://github.com/DenisSkulovic/offscreen-rpg/blob/5f1ff25656b9398c96553b8887841982989ea7ab/work/designs/archive/authenticated-api-web-integration/OWNER-ACCEPTANCE.md?utm_source=chatgpt.com) confirms the architectural authority at `eaa59a7a5f9b4115a1289283255fab1fb45142a5`.
 
 I accept that authority as settled. The original 12 implemented Changes and 37 archived task cards are not being reopened.
 

@@ -1,6 +1,6 @@
 # D08 E1 | owned-slot construction mapping
 
-Owner-ratified `eaa59a7a5f9b4115a1289283255fab1fb45142a5`, inspected `2fe07fa06fdfd49fb887622329429d2e6867107b`. [Canonical environment and exact recovery table](../../../../docs/technical/platform/developer-environments.md#d08-owned-application-fixture-launch) is normative; this document specifies the selected source interfaces, not an independent registry. No live execution. All new helpers are in `tools/dev-environments/src/` unless explicit. Existing DER owner lock, registry v2, pending attempt, exact PID+start ticks, lease, schema, resource and compile receipt authority remain. No default role, new Service, secret or port. Unknown is not absence. Keep ordinary profiles and optional Agent/API roles unchanged.
+Owner-ratified `eaa59a7a5f9b4115a1289283255fab1fb45142a5`, inspected `2fe07fa06fdfd49fb887622329429d2e6867107b`. [Canonical environment and exact recovery table](../../../../../docs/technical/platform/developer-environments.md#d08-owned-application-fixture-launch) is normative; this document specifies the selected source interfaces, not an independent registry. No live execution. All new helpers are in `tools/dev-environments/src/` unless explicit. Existing DER owner lock, registry v2, pending attempt, exact PID+start ticks, lease, schema, resource and compile receipt authority remain. No default role, new Service, secret or port. Unknown is not absence. Keep ordinary profiles and optional Agent/API roles unchanged.
 
 ## S1. CLI, selection and session codecs (07)
 

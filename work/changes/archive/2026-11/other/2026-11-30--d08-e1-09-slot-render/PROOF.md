@@ -1,6 +1,6 @@
 # D08-E1-09 | assigned proof
 
-**State:** Source gate PASS 2026-12-01 at `e9ad269b8`: `node --test infra/workloads/tests/d08-fixture.test.mjs tools/dev-environments/test/d08-render.test.mjs` 15/15. Slot, cluster and native NOT RUN. Refined proof cases and ownership: [SLOT-CONSTRUCTION.md](../../../../open/authenticated-api-web-integration/SLOT-CONSTRUCTION.md). Source construction gate, focused test gate and later qualification distinct. From repo root: `node --test infra/workloads/tests/d08-fixture.test.mjs tools/dev-environments/test/d08-render.test.mjs`; 09 uses installed Helm through existing renderer test helper (no cluster).
+**State:** Source gate PASS 2026-12-01 at `e9ad269b8`: `node --test infra/workloads/tests/d08-fixture.test.mjs tools/dev-environments/test/d08-render.test.mjs` 15/15. Slot, cluster and native NOT RUN. Refined proof cases and ownership: [SLOT-CONSTRUCTION.md](../../../../../designs/archive/authenticated-api-web-integration/implementation-record/SLOT-CONSTRUCTION.md). Source construction gate, focused test gate and later qualification distinct. From repo root: `node --test infra/workloads/tests/d08-fixture.test.mjs tools/dev-environments/test/d08-render.test.mjs`; 09 uses installed Helm through existing renderer test helper (no cluster).
 
 | Task | Required discriminator |
 | --- | --- |

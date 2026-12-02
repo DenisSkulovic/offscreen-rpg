@@ -1,6 +1,6 @@
 # D08 E1 | web construction ABI
 
-Owner-ratified `eaa59a7a5f9b4115a1289283255fab1fb45142a5`, inspected `2fe07fa06fdfd49fb887622329429d2e6867107b`. [Canonical client owner lifetime](../../../../docs/technical/client/state-and-server-boundary.md#d08-private-fixture-client), [HTTP](../../../../docs/technical/platform/http-api-and-client-contracts.md#authenticated-application-integration-e1-d08) and [deployment](../../../../docs/technical/platform/deployment-and-compatibility.md#d08-application-integration-profiles). No new identity/cache, proxy service, API wildcard or product navigation. Existing Next and browser transport semantics outside D08 unchanged. All proof NOT RUN.
+Owner-ratified `eaa59a7a5f9b4115a1289283255fab1fb45142a5`, inspected `2fe07fa06fdfd49fb887622329429d2e6867107b`. [Canonical client owner lifetime](../../../../../docs/technical/client/state-and-server-boundary.md#d08-private-fixture-client), [HTTP](../../../../../docs/technical/platform/http-api-and-client-contracts.md#authenticated-application-integration-e1-d08) and [deployment](../../../../../docs/technical/platform/deployment-and-compatibility.md#d08-application-integration-profiles). No new identity/cache, proxy service, API wildcard or product navigation. Existing Next and browser transport semantics outside D08 unchanged. All proof NOT RUN.
 
 ## W1. Selected profile and effective route (05 T01)
 

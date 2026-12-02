@@ -1,6 +1,6 @@
 # D08-E1-04 | assigned proof
 
-**State:** Source gate PASS 2026-12-01 at `d1294b595`: `pnpm --filter @offscreen/api build` exit 0 and `node --test apps/api/test/d08-composition.test.mjs` 14/14. Real signal path and native NOT RUN. Refined proof cases and ownership: [API-CONSTRUCTION.md](../../../../open/authenticated-api-web-integration/API-CONSTRUCTION.md). Source construction gate, focused test gate and later qualification distinct. From repo root: `pnpm --filter @offscreen/api build`; then `node --test apps/api/test/d08-composition.test.mjs`.
+**State:** Source gate PASS 2026-12-01 at `d1294b595`: `pnpm --filter @offscreen/api build` exit 0 and `node --test apps/api/test/d08-composition.test.mjs` 14/14. Real signal path and native NOT RUN. Refined proof cases and ownership: [API-CONSTRUCTION.md](../../../../../designs/archive/authenticated-api-web-integration/implementation-record/API-CONSTRUCTION.md). Source construction gate, focused test gate and later qualification distinct. From repo root: `pnpm --filter @offscreen/api build`; then `node --test apps/api/test/d08-composition.test.mjs`.
 
 | Task | Required discriminator |
 | --- | --- |

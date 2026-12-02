@@ -1,6 +1,6 @@
 # D08-E1-01 | assigned proof
 
-**State:** Source gate PASS 2026-12-01 at `8c1689991`: `pnpm --filter @offscreen/api build` exit 0 (after sibling dependency-package builds) and `node --test apps/api/test/d08-wire.test.mjs` 16/16. Native NOT RUN. Refined proof cases and ownership: [API-CONSTRUCTION.md](../../../../open/authenticated-api-web-integration/API-CONSTRUCTION.md). Source construction gate, focused test gate and later qualification distinct. From repo root: `pnpm --filter @offscreen/api build`; then `node --test apps/api/test/d08-wire.test.mjs`.
+**State:** Source gate PASS 2026-12-01 at `8c1689991`: `pnpm --filter @offscreen/api build` exit 0 (after sibling dependency-package builds) and `node --test apps/api/test/d08-wire.test.mjs` 16/16. Native NOT RUN. Refined proof cases and ownership: [API-CONSTRUCTION.md](../../../../../designs/archive/authenticated-api-web-integration/implementation-record/API-CONSTRUCTION.md). Source construction gate, focused test gate and later qualification distinct. From repo root: `pnpm --filter @offscreen/api build`; then `node --test apps/api/test/d08-wire.test.mjs`.
 
 | Task | Required discriminator |
 | --- | --- |

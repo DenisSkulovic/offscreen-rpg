@@ -1,6 +1,6 @@
 # D08 E1 | joint source and native qualification construction
 
-Planning baseline `2fe07fa06fdfd49fb887622329429d2e6867107b`. Owner-ratified architecture `eaa59a7a5f9b4115a1289283255fab1fb45142a5`. [Permanent proof programme](../../../../docs/technical/platform/verification-programmes.md#d08-authenticated-application-integration-e1). No compiled/native proof has run. The native runner is source construction, not permission to execute it. Existing private operator 0/26 and legacy Next C2 remain outstanding. No real OAuth or production certification.
+Planning baseline `2fe07fa06fdfd49fb887622329429d2e6867107b`. Owner-ratified architecture `eaa59a7a5f9b4115a1289283255fab1fb45142a5`. [Permanent proof programme](../../../../../docs/technical/platform/verification-programmes.md#d08-authenticated-application-integration-e1). No compiled/native proof has run. The native runner is source construction, not permission to execute it. Existing private operator 0/26 and legacy Next C2 remain outstanding. No real OAuth or production certification.
 
 ## P1. Joined offline source proof (11)
 

@@ -264,7 +264,7 @@ All unrelated historical deferred findings remain unchanged.
 | G6 Assigned proof           | PASS   |
 | G7 Cost and closure         | PASS   |
 
-The primary reviewed [corrective contract](https://github.com/DenisSkulovic/offscreen-rpg/blob/d28ddebe9abe8af477eeed6a3d60d3e43abd0363/work/changes/open/authenticated-api-web-integration/CORRECTIVE-CONSTRUCTION.md?utm_source=chatgpt.com), revised task cards, source maps and proof assignments provide sufficiently determined implementation routes.
+The primary reviewed [corrective contract](https://github.com/DenisSkulovic/offscreen-rpg/blob/d28ddebe9abe8af477eeed6a3d60d3e43abd0363/work/designs/archive/authenticated-api-web-integration/implementation-record/CORRECTIVE-CONSTRUCTION.md?utm_source=chatgpt.com), revised task cards, source maps and proof assignments provide sufficiently determined implementation routes.
 
 No further architectural or readiness committee is warranted on this candidate.
 

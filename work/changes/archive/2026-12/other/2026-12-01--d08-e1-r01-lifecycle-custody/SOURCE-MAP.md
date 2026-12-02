@@ -1,6 +1,6 @@
 # D08-E1-R01 | source and ownership map
 
-Verified source revision `1990a421c2070db107f3428483692e1a27386fed`. Scope: Restore mandatory owned lifecycle fences and real selected readiness. Actual remote target observed; local worktrees and installed/live behavior not inspected. No new schema or migration; no dependency addition. Source facts and exact corrections in [shared contract](../../../../open/authenticated-api-web-integration/CORRECTIVE-CONSTRUCTION.md) C1–C3.
+Verified source revision `1990a421c2070db107f3428483692e1a27386fed`. Scope: Restore mandatory owned lifecycle fences and real selected readiness. Actual remote target observed; local worktrees and installed/live behavior not inspected. No new schema or migration; no dependency addition. Source facts and exact corrections in [shared contract](../../../../../designs/archive/authenticated-api-web-integration/implementation-record/CORRECTIVE-CONSTRUCTION.md) C1–C3.
 
 | T-ID | Existing source and owner anchors | Assigned contract |
 | --- | --- | --- |
