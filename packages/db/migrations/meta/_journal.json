@@ -197,6 +197,13 @@
       "when": 1796072667720,
       "tag": "0027_inference_foundation_e1",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796077178767,
+      "tag": "0028_polite_eternity",
+      "breakpoints": true
     }
   ]
 }

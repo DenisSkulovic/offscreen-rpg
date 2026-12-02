@@ -14,6 +14,10 @@
     "./relay": {
       "types": "./dist/src/relay.d.ts",
       "default": "./dist/src/relay.js"
+    },
+    "./managed-relay": {
+      "types": "./dist/src/managed-relay.d.ts",
+      "default": "./dist/src/managed-relay.js"
     }
   },
   "scripts": {

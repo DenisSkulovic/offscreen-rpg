@@ -19,6 +19,7 @@
     "@offscreen/outbox": "workspace:*",
     "@offscreen/story-persistence": "workspace:*",
     "@offscreen/usage-custody": "workspace:*",
+    "@offscreen/story-execution": "workspace:*",
     "drizzle-orm": "0.45.2"
   },
   "devDependencies": {
