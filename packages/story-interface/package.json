@@ -42,6 +42,10 @@
     "./narrative-wire": {
       "types": "./dist/src/narrative-wire.d.ts",
       "default": "./dist/src/narrative-wire.js"
+    },
+    "./narrative-campaign": {
+      "types": "./dist/src/narrative-campaign/index.d.ts",
+      "default": "./dist/src/narrative-campaign/index.js"
     }
   },
   "scripts": {
