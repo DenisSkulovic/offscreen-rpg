@@ -1,5 +1,7 @@
 # WRK-02 | Integrate shared observability and native metrics
 
+**Proposed seam clarification (`c4d5951b`, 2026-12-03):** OBS/INFRA TLS agreement: native Core HTTPS trust via approved native roots or `SSL_CERT_FILE` and same approved endpoint, not Node CA env alone. Native `metrics.globalTags` shares approved resource values including process instance ID. Parked/disabled host has no exporter; actual installed artifact and pre-Collector metric TLS/identity proof before real Worker enrollment. Existing `/metrics` law unchanged pending owner; if TLS unsupported return to owner, no proxy/unsafe fallback/dual collection. See [OBS E1](../../../../designs/open/observability/E1-DRAFT.md). No status or commission change.
+
 **Status:** PLANNER-BLOCKED. No independent Ready verdict, selection, ratification or commission.  
 **Repository:** `DenisSkulovic/offscreen-rpg` · inspected remote `main` `3cd49f2709648de54cf5f08e2f424d910be7080b` · local dirty/worktree state unobserved.  
 **Proposed target:** `implementation/worker-pod` · **Change branch:** `change/wrk-02-observability` (create only under commission).  

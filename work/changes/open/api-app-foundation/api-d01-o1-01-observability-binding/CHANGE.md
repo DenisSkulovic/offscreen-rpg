@@ -1,5 +1,7 @@
 # API-D01-O1-01 | Bind shared observability to Nest host
 
+**Proposed seam clarification (`c4d5951b`, 2026-12-03):** OBS/INFRA TLS agreement: shared startup owns standard OTLP CA binding and native credentials; no API TLS adapter. Enable central sends only after approved lab trust, effective policy and TLS proof. Host-only construction unaffected. See [OBS E1](../../../../designs/open/observability/E1-DRAFT.md). No status or commission change.
+
 **Status: PROPOSED — pre-ratification planning record, NOT an implementation packet, Ready or commissioned.**  
 **Repository:** `DenisSkulovic/offscreen-rpg` · **Source evidence:** `ec72419fd9c71329ec94043064d39ad33447ece4` · **Proposed target:** `implementation/api-app-foundation` (not created).  
 **Authority:** [API-D01 candidate](../../../../designs/open/api-app-foundation/README.md), [group register](../README.md); final reconciliation, independent design defense and owner ratification pending.  
