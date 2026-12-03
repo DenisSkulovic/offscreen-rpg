@@ -5,4 +5,4 @@ export {
   adminAuditEvent,
   adminCase,
   adminCaseLink,
-} from '@offscreen/admin/persistence/schema';
+} from '../retired-schema/admin/schema.js';

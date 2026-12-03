@@ -22,16 +22,8 @@ Physical layout is `packages/<family>/<leaf>/` for every maintained workspace ma
 
 | Family | Workspace (`@offscreen/…`) | Path |
 | --- | --- | --- |
-| **domain** | admin | [domain/admin](domain/admin/) |
-| | admin-interface | [domain/admin-interface](domain/admin-interface/) |
-| | campaign-authority | [domain/campaign-authority](domain/campaign-authority/) |
-| | campaign-contracts | [domain/campaign-contracts](domain/campaign-contracts/) |
-| | content-packages | [domain/content-packages](domain/content-packages/) |
-| | library | [domain/library](domain/library/) |
-| | story-execution | [domain/story-execution](domain/story-execution/) |
-| | story-interface | [domain/story-interface](domain/story-interface/) |
+| **domain** | content-packages | [domain/content-packages](domain/content-packages/) |
 | | story-persistence | [domain/story-persistence](domain/story-persistence/) |
-| | storyteller | [domain/storyteller](domain/storyteller/) |
 | **ai** | agents | [ai/agents](ai/agents/) |
 | | models | [ai/models](ai/models/) |
 | **commerce** | usage | [commerce/usage](commerce/usage/) |

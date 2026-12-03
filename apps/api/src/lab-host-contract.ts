@@ -1,8 +1,7 @@
 import type { Provider, Type } from '@nestjs/common';
 import { IdentityService } from './modules/auth/identity.js';
-import { OPENINGS } from './modules/drafts/openings-controller.js';
 
-export { IdentityService, OPENINGS };
+export { IdentityService };
 
 /**
  * Production API extension point. Callers supply Nest controllers and
@@ -11,5 +10,4 @@ export { IdentityService, OPENINGS };
 export type ApiOptionalExtension = {
   controllers: Type<unknown>[];
   providers: Provider[];
-  fixtureSourceCanRespond?: (source: string) => boolean;
 };

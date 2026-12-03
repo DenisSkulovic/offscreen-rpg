@@ -1,11 +1,6 @@
 import { Inject, Injectable, Optional, type Provider } from '@nestjs/common';
 import type { Database } from '@offscreen/db';
 import {
-  apiRuntimeLogger,
-  classifyRuntimeError,
-} from '../runtime-logging.js';
-import type { Auth } from '../modules/auth/auth.js';
-import {
   AUTH,
   IdentityService,
   LEGACY_IDENTITY,
@@ -13,92 +8,21 @@ import {
   type IdentityResolver,
   type WebV1Authority,
 } from '../modules/auth/identity.js';
-import {
-  ADMIN_ACCESS,
-  ADMIN_AUDIT,
-  ADMIN_CASES,
-  ADMIN_DIAGNOSTICS,
-  ADMIN_ENVIRONMENT,
-  ADMIN_ORIGIN,
-  ADMIN_PLAYER_READS,
-  ADMIN_SESSIONS,
-  ADMIN_SITUATION,
-  ADMIN_USAGE,
-  AdminActorService,
-} from '../modules/admin/controller.js';
-import {
-  createAdminAccess,
-  createAdminAuditReads,
-  createAdminCaseStore,
-  createAdminDiagnosticsReads,
-  createAdminPlayerReads,
-  createAdminSituationReads,
-  createAdminSessions,
-  createAdminUsageReads,
-  type AdminEnvironment,
-} from '@offscreen/admin';
-import { createDrafts } from '@offscreen/story-engine/drafts';
-import { DRAFTS } from '../modules/drafts/controller.js';
-import { createScriptedOpenings } from '@offscreen/story-engine/generations';
-import { OPENINGS } from '../modules/drafts/openings-controller.js';
-import type { ExecutionPolicy } from '@offscreen/storyteller/tasks';
-import type { EffectiveUsagePolicy } from '@offscreen/entitlements/policy';
-import type { OpeningContentEntry } from '@offscreen/story-engine/storyteller/openings';
-import {
-  STORIES,
-  STORY_SEAM,
-  STORY_UPDATE_HUB,
-} from '../modules/stories/controller.js';
-import type { StorySeam } from '../modules/stories/game-authority-client.js';
-import { StoryPlayerIdentity } from '../modules/stories/story-player-identity.js';
-import type { StoryUpdateHub } from '../modules/stories/story-update-hub.js';
 import { TerminalAuthService } from '../modules/terminal-auth/service.js';
 import {
   TERMINAL_AUTH_ORIGIN,
   TERMINAL_PAIRING_HMAC_SECRET,
 } from '../modules/terminal-auth/tokens.js';
 import type { ApiOptionalExtension } from '../lab-host-contract.js';
-import type { InjectedStoriesApplication } from '../app.js';
 import { DATABASE } from '../database-token.js';
-import type { FixtureLane } from '../application/http/request-lane.js';
 
 export const CACHE_CLOSE = Symbol('CACHE_CLOSE');
-/** Enabled-only: awaits the actual D08 lane drain before the database closes. */
-export const D08_DRAIN = Symbol('D08_DRAIN');
-
-function adminEnvironmentForOrigin(origin: string): AdminEnvironment {
-  try {
-    const host = new URL(origin).hostname;
-    if (host === 'localhost' || host === '127.0.0.1' || host === '[::1]') {
-      return 'local';
-    }
-  } catch {
-    /* fall through */
-  }
-  return 'local';
-}
 
 @Injectable()
 export class DatabaseLifecycle {
-  constructor(
-    @Inject(DATABASE) private readonly database: Database,
-    @Optional()
-    @Inject(D08_DRAIN)
-    private readonly d08Drain?: () => Promise<void>,
-  ) {}
+  constructor(@Inject(DATABASE) private readonly database: Database) {}
   onApplicationShutdown() {
-    const drain = this.d08Drain;
-    if (drain === undefined) {
-      return this.database.close();
-    }
-    return this.closeAfterDrain(drain);
-  }
-
-  /** Same drain promise as the lane hook; a drain failure leaves the pool open. */
-  private async closeAfterDrain(drain: () => Promise<void>): Promise<void> {
-    await drain();
-    apiRuntimeLogger.emit('api.d08.database_close_begin', { path: 'nest' });
-    await this.database.close();
+    return this.database.close();
   }
 }
 
@@ -109,31 +33,6 @@ export class CacheLifecycle {
   ) {}
   onApplicationShutdown() {
     return this.closeCache();
-  }
-}
-
-@Injectable()
-export class StoryUpdateHubLifecycle {
-  constructor(
-    @Optional()
-    @Inject(STORY_UPDATE_HUB)
-    private readonly hub: StoryUpdateHub | null,
-  ) {}
-  /** Before HTTP disposal so SSE subscriptions end first. */
-  async beforeApplicationShutdown() {
-    if (!this.hub) {
-      return;
-    }
-    try {
-      await this.hub.close();
-    } catch (error) {
-      apiRuntimeLogger.emit('api.database.listener_cleanup_failed', {
-        errorKind: classifyRuntimeError(error),
-      });
-      if (!process.exitCode) {
-        process.exitCode = 1;
-      }
-    }
   }
 }
 
@@ -164,29 +63,20 @@ export function resolveWebV1Authority(
     }
     return Object.freeze({ signingSecret: secret, localFixedIdentity: true });
   }
-  // A custom identity without the explicit admitted mode cannot enter v1.
   if (input.identity) return undefined;
   return Object.freeze({ signingSecret: secret, localFixedIdentity: false });
 }
 
 export type BuildApiProvidersInput = Readonly<{
   database: Database;
-  auth: Auth;
+  auth: import('../modules/auth/auth.js').Auth;
   origin: string;
   identity?: IdentityResolver | undefined;
   optionalExtension?: ApiOptionalExtension | undefined;
-  storytellerExecution?: ExecutionPolicy | undefined;
-  storytellerUsagePolicy?: EffectiveUsagePolicy | null | undefined;
   closeCache?: (() => Promise<void>) | undefined;
-  openingContent?: readonly OpeningContentEntry[] | undefined;
-  scriptedOpeningFallback?: boolean | undefined;
-  storyUpdateHub: StoryUpdateHub | null;
-  stories: InjectedStoriesApplication;
-  storySeam: StorySeam;
   terminalPairingHmacSecret?: string | undefined;
   webOwnerHmacSecret?: string | undefined;
   webV1LocalFixedIdentity?: true | undefined;
-  d08Lane?: FixtureLane | undefined;
 }>;
 
 /** Named Nest providers for production API composition; values only, no service locator. */
@@ -197,14 +87,7 @@ export function buildApiProviders(input: BuildApiProvidersInput): Provider[] {
     origin,
     identity,
     optionalExtension,
-    storytellerExecution,
-    storytellerUsagePolicy,
     closeCache,
-    openingContent,
-    scriptedOpeningFallback,
-    storyUpdateHub,
-    stories,
-    storySeam,
     terminalPairingHmacSecret,
   } = input;
   const webV1Authority = resolveWebV1Authority(input);
@@ -215,83 +98,14 @@ export function buildApiProviders(input: BuildApiProvidersInput): Provider[] {
     ...(webV1Authority
       ? [{ provide: WEB_V1_AUTHORITY, useValue: webV1Authority }]
       : []),
-    StoryPlayerIdentity,
     DatabaseLifecycle,
     CacheLifecycle,
-    StoryUpdateHubLifecycle,
     { provide: DATABASE, useValue: database },
-    ...(input.d08Lane
-      ? (() => {
-          const lane = input.d08Lane;
-          return [
-            {
-              provide: D08_DRAIN,
-              useValue: (): Promise<void> => lane.drain(),
-            },
-          ];
-        })()
-      : []),
     {
       provide: CACHE_CLOSE,
       useValue: closeCache ?? (async () => {}),
     },
-    { provide: STORY_UPDATE_HUB, useValue: storyUpdateHub },
     { provide: AUTH, useValue: auth },
-    { provide: ADMIN_ORIGIN, useValue: origin },
-    {
-      provide: ADMIN_ENVIRONMENT,
-      useValue: adminEnvironmentForOrigin(origin),
-    },
-    {
-      provide: ADMIN_SESSIONS,
-      useValue: createAdminSessions(database),
-    },
-    {
-      provide: ADMIN_ACCESS,
-      useValue: createAdminAccess(database),
-    },
-    {
-      provide: ADMIN_PLAYER_READS,
-      useValue: createAdminPlayerReads(database),
-    },
-    {
-      provide: ADMIN_DIAGNOSTICS,
-      useValue: createAdminDiagnosticsReads(database),
-    },
-    {
-      provide: ADMIN_USAGE,
-      useValue: createAdminUsageReads(database),
-    },
-    {
-      provide: ADMIN_AUDIT,
-      useValue: createAdminAuditReads(database),
-    },
-    {
-      provide: ADMIN_CASES,
-      useValue: createAdminCaseStore(database),
-    },
-    {
-      provide: ADMIN_SITUATION,
-      useValue: createAdminSituationReads(database),
-    },
-    AdminActorService,
-    { provide: DRAFTS, useValue: createDrafts(database) },
-    {
-      provide: OPENINGS,
-      useValue: createScriptedOpenings(
-        database,
-        storytellerExecution,
-        storytellerUsagePolicy,
-        {
-          ...(openingContent ? { content: openingContent } : {}),
-          ...(scriptedOpeningFallback === undefined
-            ? {}
-            : { scriptedFallback: scriptedOpeningFallback }),
-        },
-      ),
-    },
-    { provide: STORIES, useValue: stories },
-    { provide: STORY_SEAM, useValue: storySeam },
     TerminalAuthService,
     {
       provide: TERMINAL_PAIRING_HMAC_SECRET,

@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { EventEmitter } from 'node:events';
 import { createApp } from '../dist/src/app.js';
-import { createStoryUpdateHub } from '../dist/src/modules/stories/story-update-hub.js';
 import { startApiWithCustody } from '../dist/src/bootstrap/startup-custody.js';
 
 function harness(overrides = {}) {
@@ -149,93 +147,3 @@ function untouched(name) {
     },
   );
 }
-
-test(
-  'createApp closes an injected hub once when its start throws and preserves the failure',
-  { timeout: 5000 },
-  async () => {
-    const primary = new Error('start failed');
-    let closes = 0;
-    const hub = {
-      start: () => Promise.reject(primary),
-      close: () => {
-        closes += 1;
-        return Promise.reject(new Error('close failed'));
-      },
-      subscribe() {},
-    };
-    await assert.rejects(
-      createApp(untouched('database'), untouched('auth'), 'http://localhost', {
-        storyUpdateHub: hub,
-      }),
-      (e) => e === primary,
-    );
-    assert.equal(closes, 1);
-  },
-);
-
-test(
-  'createApp with a sync-throwing hub start closes once and rethrows undefined exactly',
-  { timeout: 5000 },
-  async () => {
-    let closes = 0;
-    const hub = {
-      start: () => {
-        throw undefined;
-      },
-      close: async () => {
-        closes += 1;
-      },
-    };
-    await assert.rejects(
-      createApp(untouched('database'), untouched('auth'), 'http://localhost', {
-        storyUpdateHub: hub,
-      }),
-      (e) => e === undefined,
-    );
-    assert.equal(closes, 1);
-  },
-);
-
-test(
-  'createApp retains the acquisition error when the real hub close also rejects',
-  { timeout: 5000 },
-  async () => {
-    const primary = new Error('connect primary');
-    const secondary = new Error('end secondary');
-    let ended = 0;
-    const hub = createStoryUpdateHub(
-      {
-        connectionString: 'postgres://hub-test/offscreen',
-        max: 1,
-        connectionTimeoutMillis: 1000,
-        statement_timeout: 1000,
-        idle_in_transaction_session_timeout: 1000,
-        idleTimeoutMillis: 1000,
-      },
-      {
-        createClient: () => {
-          const emitter = new EventEmitter();
-          return {
-            connect: () => Promise.reject(primary),
-            query: async () => {},
-            on: (event, listener) => emitter.on(event, listener),
-            end: () => {
-              ended += 1;
-              return Promise.reject(secondary);
-            },
-          };
-        },
-      },
-    );
-    await assert.rejects(
-      createApp(untouched('database'), untouched('auth'), 'http://localhost', {
-        storyUpdateHub: hub,
-      }),
-      (e) => e === primary,
-    );
-    assert.equal(ended, 1);
-    await assert.rejects(hub.close(), (e) => e === secondary);
-    assert.equal(ended, 1);
-  },
-);

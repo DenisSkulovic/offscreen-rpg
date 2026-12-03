@@ -12,15 +12,11 @@
     "generate": "node scripts/check-history.mjs && drizzle-kit generate"
   },
   "dependencies": {
-    "@offscreen/admin": "workspace:*",
-    "@offscreen/campaign-authority": "workspace:*",
     "@offscreen/lab-support": "workspace:*",
     "@offscreen/identity-persistence": "workspace:*",
-    "@offscreen/library": "workspace:*",
     "@offscreen/outbox": "workspace:*",
     "@offscreen/story-persistence": "workspace:*",
     "@offscreen/usage": "workspace:*",
-    "@offscreen/story-execution": "workspace:*",
     "drizzle-orm": "0.45.2"
   },
   "devDependencies": {

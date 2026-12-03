@@ -15,9 +15,6 @@
   },
   "dependencies": {
     "@hookform/resolvers": "5.2.2",
-    "@offscreen/admin-interface": "workspace:*",
-    "@offscreen/lab-interface": "workspace:*",
-    "@offscreen/game": "workspace:*",
     "@offscreen/identity-interface": "workspace:*",
     "@tanstack/react-query": "5.107.1",
     "better-auth": "1.7.5",
@@ -26,9 +23,7 @@
     "react-dom": "19.3.0",
     "react-hook-form": "7.92.0",
     "server-only": "0.0.1",
-    "zod": "4.6.5",
-    "@offscreen/campaign-contracts": "workspace:*",
-    "@offscreen/story-interface": "workspace:*"
+    "zod": "4.6.5"
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",
