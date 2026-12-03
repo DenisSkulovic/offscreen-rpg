@@ -1,34 +1,34 @@
 # DB-D01 | Database foundation renewal
 
-**Standing:** Open E1 working draft, opened 2026-12-03. Not frozen, ratified, ready or commissioned. No source construction, deployment, database connection, reset or destructive operation authorized. Owner: repository owner; author/design-cycle responsibility: ChatGPT. [E1 draft](E1-DRAFT.md).
+**Standing:** Open E1 consolidated author candidate, 2026-12-03, reviewed `DenisSkulovic/offscreen-rpg` main `0aa41c7a7be6ceb97b8700987a62244f6e4593aa` (committee baseline `40dd4c6d49c17ef2221b31e429077a9dc23fca0f`; nine intervening documentation-only commits). Owner approved second committee's final targeted reconciliation directions. Native runtime architecture supported; this is not full dossier ratification, Ready, commission or live authority. No source construction, dependency install/patch, database connection, reset, deployment, provider operation or deletion authorized. Design-cycle owner: ChatGPT; ratification and operations: repository owner.
 
 ## Target
 
-A conventional PostgreSQL foundation for the post-demolition monorepo: node-postgres Pool, Drizzle ORM, Drizzle Kit, package-owned tables and SQL, one application migration history. Make the ordinary path small and recognizable. Preserve actual durability, concurrency, connection custody, security, migration integrity and honest uncertainty; do not preserve legacy abstractions merely because they exist or have tests.
+A conventional PostgreSQL foundation for the post-demolition monorepo: node-postgres Pool, Drizzle ORM and Kit, package-owned tables and SQL, one application migration history. Preserve actual durability, concurrency, connection custody, security, migration integrity and honest uncertainty; no managed framework or speculative adapters.
+
+- [E1-DRAFT](E1-DRAFT.md): canonical selected design, independently eligible native runtime architecture, exact correction boundary, retirement and migration dependencies, proof. Native pg/Drizzle remains unchanged from committee-supported direction.
+- [SDK-SEAMS](SDK-SEAMS.md): detailed installed fault evidence, stable-first narrow correction and proof; no patch installed.
+- [CONSUMERS](CONSUMERS.md): current declared graph and retirement boundaries, exact shared fixture/manifest writer assignments, protected state and local closure witness.
+- [DEPLOYMENT](DEPLOYMENT.md): reviewed history/public migrator, explicit stopped-slot `dev:migrate` with normal watch, repeatable release migration-before-Helm upgrade against the same DB, role/target and provisional capacity contract. Supersedes fresh-only install and iteration 08's immutable snapshot/session digest/API image schema gate. No automatic DDL or database rollback behind Helm.
 
 ## Boundaries
 
-- `packages/foundation/db`: connection configuration, pool and Drizzle handle, readiness query, close, narrowly justified transaction and migration safety only.
-- `tools/db-migrations`: explicit schema composition and standard generation/check workflow; no business schema ownership.
-- Capability packages own tables, queries, transaction invariants and idempotency. Apps own composition, intake and process lifetime. Temporal persistence remains separate.
-- Existing release migration Job, credentials and dev-slot custody are integration seams, not permission to change infrastructure or operate databases. Exceptional `tools/db-operations` tooling remains outside the initial redesign except for shared migration lock compatibility.
-- The [retired predecessor](../../archive/database-foundation/README.md) is historical input only. This is a new post-demolition design, not revival of its implementation or acceptance state.
-
-## Coordination
-
 | Counterpart | Boundary |
 | --- | --- |
-| [API-D01](../api-app-foundation/README.md) | One pool, ordinary DI, host intake and drain, bounded readiness |
-| [AUTHN-D01](../authn/README.md) | Native Drizzle handle, package-owned auth tables, SDK transaction option |
-| [OBS-D01](../observability/README.md) | No private DB telemetry subsystem; native safe signals only |
-| [WRK-D01](../worker-pod/README.md) / [TMP-D01](../temporal-runtime/README.md) | Role-specific pool only when required; native activity intake; separate Temporal persistence |
-| [WEB-D01](../web-app-foundation/README.md) | No database driver or direct SQL |
-| [USG-D01](../usage/README.md) | Explicit disposition of surviving financial transaction consumers and guarantees |
+| [API-D01](../api-app-foundation/README.md) | One native pool and ordinary DI, API intake/actual drain, bounded readiness |
+| [AUTHN-D01](../authn/README.md) | Native Drizzle handle with transaction:true, one schema owner, coherent A1 old identity retirement |
+| [OBS-D01](../observability/README.md) | Native safe signals, no private DB telemetry subsystem |
+| [WRK-D01](../worker-pod/README.md) / [TMP-D01](../temporal-runtime/README.md) | No Worker SQL until actual workload, retire entire unused Temporal runtime, separate platform persistence |
+| [DEV-D01](../development-environments/README.md) | Explicit owned-slot migrations, native watch/Live Update, no fixed digest or build gate |
+| [INFRA-D01](../application-deployment/README.md) | Separate migration Job then repeatable Helm release, role/Secret and image closure, capacity |
+| [WEB-D01](../web-app-foundation/README.md) | No DB driver or direct SQL |
+| [USG-D01](../usage/README.md), [MDL-D01](../models/README.md), [AGT-D01](../agents/README.md) | Retire obsolete paid/custody/combined-host paths while preserving real obligations, independent utilities/tests and future spend controls |
 
 ## Current milestone
 
-[E1](E1-DRAFT.md) iteration 07 is the compact selected architecture after the owner-approved committee correction: native pool/Drizzle, stable-first narrow SDK correction, retirement-first consumer closure and AuthN-only migrations. [SDK evidence](SDK-SEAMS.md) retains the installed fault receipt, [retirement closure](CONSUMERS.md) replaces the earlier Usage adapter proposal, and [deployment interface](DEPLOYMENT.md) preserves the DB/INFRA role/Job/capacity decisions. [DEV schema gate agreement](DEPLOYMENT.md#dev-slot-migration-input-and-schema-gate-iteration-08) (iteration 08) selects immutable applied inputs and same-artifact native schema checking; DEV implementation/proof remains pending. Next: joint USG/MDL and schema-owner acknowledgement, exact local tracked-reference witness, final AuthN schema and INFRA/TMP capacity convergence, independent final verdict and owner ratification. No source deletion, construction, dependency install/patch, database reset or live operation authorized.
+Selected architecture is small enough for independent native-runtime ratification after the committee's supported scope is confirmed. Revised migration/retirement contracts require targeted independent impact review; do not reopen the settled native design. Exact local tracked-reference closure and published TMP/AUTHN writer convergence; direct USG/MDL and affected schema-owner closure (AGT acknowledgement recorded by TMP, direct stubs remain), real paid/operator obligation disposition, final AUTHN schema comparison and aggregate INFRA/Temporal capacity evidence remain before affected construction/activation. Source-breaking native runtime join requires actual consumer closure; no compatibility framework. Separate explicit construction commission and native proof. No queue selection. Historical technical contracts remain in force until coordinated ratified promotion/retirement, not overwritten by this draft.
 
 ## Status log
 
-- 2026-12-03 — owner commissioned read-only database architecture review and authorized establishment of this open dossier. Source assessment at `9d0ef372dd8932da86b7cc40b14de5ba806c38b9`; handoff/catalog baseline `543fc28a2ed0599c750eda52542091166efdb583`. Comparison shows intervening counterpart/design changes, not database implementation changes. No tests or live operations run. Initial target remains a proposal.
+- 2026-12-03 — owner commissioned read-only database architecture review and authorized establishment of this open dossier. Source assessment at `9d0ef372dd8932da86b7cc40b14de5ba806c38b9`; handoff/catalog baseline `543fc28a2ed0599c750eda52542091166efdb583`. No tests or live operations run.
+- 2026-12-03 — second committee supported native runtime; owner selected final simplification directions. Consolidated at `0aa41c7a7be6ceb97b8700987a62244f6e4593aa` after refreshing published counterpart decisions. No new installed SDK/native/CI/Helm or provider proof; local checkout unobserved. Detailed historical SDK receipt retained.
