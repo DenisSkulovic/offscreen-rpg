@@ -2,7 +2,10 @@
 
 Done and Cancelled packets from December 2026. Hot queue: [work/changes/README.md](../../../../work/changes/README.md). Ledger: [2026-12](../../ledger/2026-12.md).
 
+- [WEB-D01-O1-OBSERVABILITY](web/2026-12-03--web-d01-o1-observability/CHANGE.md) — Done; Web `instrumentation.ts` starts the shared SDK (logs/process metrics, no traces, export off by default); build and standalone smoke PASS, Collector delivery NOT RUN.
 - [WEB-D01-H2-HOST-SHELL](web/2026-12-03--web-d01-h2-host-shell/CHANGE.md) — Done; Neutral host shell and native security headers; source and focused tests PASS, native HTTP header proof NOT RUN (H4).
+- [OBS-D01-ESM-HOOK-FIX](observability/2026-12-03--obs-d01-esm-hook-fix/CHANGE.md) — Done; startTelemetry registers the OpenTelemetry ESM import hook when enabled; regression test proves trace correlation under ESM.
+- [OBS-D01-PACKAGE](observability/2026-12-03--obs-d01-package/CHANGE.md) — Done; Shared @offscreen/observability package, export disabled; offline tests PASS, native Collector/consumer proof NOT RUN.
 - [WEB-D01-H1-CONFIG-ADMISSION](web/2026-12-03--web-d01-h1-config-admission/CHANGE.md) — Superseded, not implemented; Absorbed into A1; no transitional configuration relocation or shared route table.
 - [WEB-D01-H3E-EDGE-ADMISSION](web/2026-12-03--web-d01-h3e-edge-admission/CHANGE.md) — Superseded, not implemented; Cancelled; direct final A1 prefix cutover, INFRA owns release routing/install.
 - [WEB-D01-H3D-DEV-PROBES](web/2026-12-03--web-d01-h3d-dev-probes/CHANGE.md) — Superseded, not implemented; Transferred to DEV-D01 (dev-status/tools) and INFRA-D01 (Helm/probes). Web contract remains in E1 D4.

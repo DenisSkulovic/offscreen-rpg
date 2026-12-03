@@ -43,6 +43,7 @@ Physical layout is `packages/<family>/<leaf>/` for every maintained workspace ma
 | | document-versioning | [foundation/document-versioning](foundation/document-versioning/) |
 | | object-storage | [foundation/object-storage](foundation/object-storage/) |
 | | runtime-logging | [foundation/runtime-logging](foundation/runtime-logging/) |
+| | observability | [foundation/observability](foundation/observability/) |
 | | temporal-runtime | [foundation/temporal-runtime](foundation/temporal-runtime/) |
 
 **README-only candidates (no workspace manifest):** [commerce/pricing](commerce/pricing/README.md), [commerce/billing](commerce/billing/README.md). The four intended **commerce** owners are pricing, billing, entitlements, and usage (the last two are active workspaces in the inventory table). The **ai** family has two active workspaces only; see [ai/README.md](ai/README.md).
