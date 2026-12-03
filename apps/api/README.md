@@ -2,7 +2,7 @@
 
 NestJS HTTP host for the ordinary (legacy-root) API. It composes authentication, health probes, identity routes and optional lab extensions. Business rules live in domain packages and Story Engine operations; controllers map HTTP to those capabilities.
 
-This README describes **`src/main.ts` and its composition tree** — the supported production entry at `dist/src/main.js`. A separate **experimental** host lives under [`src/foundation/`](src/foundation/) (`dist/src/foundation/main.js`, private dev opt-in). That foundation host is not the target architecture for the ordinary API.
+This README describes **`src/main.ts` and its composition tree** — the supported production entry at `dist/src/main.js`.
 
 ## Layout
 
@@ -23,7 +23,6 @@ src/
     health.module.ts
     health.controller.ts  # GET /api/health/live and /api/health/ready
   modules/                # feature controllers (auth, terminal-auth, admin, …)
-  foundation/             # experimental alternate host (out of scope here)
 ```
 
 ## Startup flow

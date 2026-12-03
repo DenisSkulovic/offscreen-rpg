@@ -4,7 +4,6 @@ import {
   existsSync,
   mkdtempSync,
   mkdirSync,
-  readdirSync,
   readFileSync,
   writeFileSync,
 } from 'node:fs';
@@ -15,8 +14,6 @@ import { execPath } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import {
-  API_FOUNDATION_BUILD_TARGET,
-  API_FOUNDATION_ROLE_FILTER,
   AGENT_BUILD_TARGET,
   AGENT_ROLE_FILTER,
   fingerprintDevImageContext,
@@ -212,71 +209,17 @@ test('default union image path is unchanged: same filter, canonical ref and no t
   assert.equal(existsSync(slotLoader), true);
 });
 
-// ---- API foundation artifact route (same fake toolchain, fixed arity) ----
-function apiFingerprint() {
-  const result = fingerprintDevImageContext(repoRoot, {
-    roleFilter: API_FOUNDATION_ROLE_FILTER,
-    target: API_FOUNDATION_BUILD_TARGET,
-  });
-  assert.equal(result.ok, true, result.reason);
-  return result.fingerprint;
-}
-const installApi = (prefix, options = {}) =>
-  install(mkdtempSync(join(tmpdir(), prefix)), { ...options, marker: 'API_FOUNDATION_ROLE_FILTER' });
-const runApi = (setup, args = ['--api-foundation-artifact', 'dev-2']) => run(setup, args);
-
-test('api fingerprint differs from agent and union fingerprints', () => {
-  assert.notEqual(apiFingerprint(), agentFingerprint());
-  assert.notEqual(
-    apiFingerprint(),
-    fingerprintDevImageContext(repoRoot, { roleFilter: UNION_ROLE_FILTER }).fingerprint,
-  );
-});
-
-test('api cache hit builds nothing, tags nothing and invokes the fixed loader command once', () => {
-  const fp = apiFingerprint();
-  const setup = installApi('api-hit-', { existingLabel: fp });
-  const result = runApi(setup);
-  assert.equal(result.status, 0, result.stderr);
-  const events = log(setup);
-  assert.equal(events.some((e) => e.startsWith('docker build') || e.startsWith('docker tag')), false);
-  assert.deepEqual(events.filter((e) => e.startsWith('loader')), [
-    `loader api-foundation-artifact offscreen-dev-workspace:api-foundation-${fp} ${fp} ${DIGEST}`,
-  ]);
-  assert.equal(JSON.parse(result.stdout).ref, `offscreen-dev-workspace:api-foundation-${fp}`);
-});
-
-test('api cache miss builds api-foundation-runtime under a temp tag then publishes the canonical tag', () => {
-  const fp = apiFingerprint();
-  const setup = installApi('api-miss-');
-  const result = runApi(setup);
-  assert.equal(result.status, 0, result.stderr);
-  const events = log(setup);
-  const build = events.filter((e) => e.startsWith('docker build'));
-  assert.equal(build.length, 1);
-  assert.match(build[0], /--target api-foundation-runtime /);
-  assert.match(build[0], /--build-arg API_FOUNDATION_ROLE_FILTER=@offscreen\/api\.\.\./);
-  assert.match(build[0], new RegExp(`--label offscreen.fingerprint=${fp}`));
-  assert.match(build[0], /-t offscreen-dev-workspace:api-foundation-build-\d+-\d+ /);
-  const tags = events.filter((e) => e.startsWith('docker tag'));
-  assert.equal(tags.length, 1);
-  assert.match(tags[0], new RegExp(`offscreen-dev-workspace:api-foundation-${fp}$`));
-  assert.equal(events.filter((e) => e.startsWith('loader')).length, 1);
-  assert.equal(events.some((e) => /dev-2-(web|api|authority|worker)/.test(e)), false);
-});
-
-test('api conflicting label is never overwritten, built or distributed', () => {
-  const setup = installApi('api-foreign-', { existingLabel: 'e'.repeat(64) });
-  const result = runApi(setup);
+// ---- Retired API foundation artifact route ----
+test('--api-foundation-artifact refuses before any build or distribution side effects', () => {
+  const setup = install(mkdtempSync(join(tmpdir(), 'api-retired-')));
+  const result = run(setup, ['--api-foundation-artifact', 'dev-2']);
   assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /different fingerprint label/);
-  const events = log(setup);
-  assert.equal(events.some((e) => /^docker (build|tag|rmi)/.test(e)), false);
-  assert.equal(events.some((e) => e.startsWith('loader') || e.startsWith('kind')), false);
+  assert.match(result.stderr, /retired experimental API foundation host/);
+  assert.deepEqual(log(setup), []);
   assert.equal(result.stdout, '');
 });
 
-test('api route accepts only exact arity and runs nothing otherwise', () => {
+test('--api-foundation-artifact refuses for every arity without side effects', () => {
   for (const args of [
     ['--api-foundation-artifact'],
     ['--api-foundation-artifact', 'dev-0'],
@@ -284,17 +227,10 @@ test('api route accepts only exact arity and runs nothing otherwise', () => {
     ['--api-foundation-artifact', 'dev-2', 'extra'],
     ['--api-foundation-artifact', 'dev-2', 'offscreen-dev-workspace:api-foundation-x'],
   ]) {
-    const setup = installApi('api-args-');
-    const result = runApi(setup, args);
+    const setup = install(mkdtempSync(join(tmpdir(), 'api-args-')));
+    const result = run(setup, args);
     assert.notEqual(result.status, 0, args.join(' '));
+    assert.match(result.stderr, /retired experimental API foundation host/);
     assert.deepEqual(log(setup), [], args.join(' '));
   }
-});
-
-test('api route leaves agent and union locks untouched', () => {
-  const fp = apiFingerprint();
-  const setup = installApi('api-locks-', { existingLabel: fp });
-  assert.equal(runApi(setup).status, 0);
-  const locks = readdirSync(join(setup.root, 'offscreen-dev-image-locks')).sort();
-  assert.deepEqual(locks, ['.recompute.lock', `api-foundation-${fp}.lock`]);
 });

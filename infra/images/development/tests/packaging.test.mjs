@@ -46,7 +46,7 @@ test('agent stages are distinct targets and the default target stays the legacy 
     'utf8',
   );
   const stages = [...dockerfile.matchAll(/^FROM \S+ AS (\S+)/gm)].map((m) => m[1]);
-  assert.deepEqual(stages, ['base', 'installed', 'deps', 'agent-build', 'agent-runtime', 'api-foundation-build', 'api-foundation-runtime', 'runner']);
+  assert.deepEqual(stages, ['base', 'installed', 'deps', 'agent-build', 'agent-runtime', 'runner']);
   const section = (name) =>
     dockerfile.split(/^FROM /m).find((block) => block.includes(` AS ${name}\n`)) ?? '';
   const deps = section('deps');

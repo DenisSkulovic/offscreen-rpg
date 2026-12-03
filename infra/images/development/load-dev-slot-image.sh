@@ -7,7 +7,6 @@ test -f "$repo/package.json"
 
 tilt_ref_mode=false
 agent_mode=false
-api_foundation_mode=false
 slot=""
 role=""
 cluster="offscreen-dev"
@@ -62,17 +61,8 @@ elif [[ "${1:-}" == --agent-artifact ]]; then
   role="agent"
   cluster="offscreen-dev"
 elif [[ "${1:-}" == --api-foundation-artifact ]]; then
-  # Explicit internal dev-only mode for the optional API foundation artifact.
-  # Exact arity: --api-foundation-artifact dev-N. No other flag, ref, alias or
-  # cluster is accepted; the ref is derived from the full fingerprint.
-  api_foundation_mode=true
-  slot="${2:?slot with --api-foundation-artifact}"
-  if [[ $# -ne 2 || ! "$slot" =~ ^dev-[1-9][0-9]*$ ]]; then
-    echo "refusing api foundation artifact request ${*}" >&2
-    exit 1
-  fi
-  role="api-foundation"
-  cluster="offscreen-dev"
+  echo "refusing --api-foundation-artifact: retired experimental API foundation host (application source removed); use the ordinary dev workspace image" >&2
+  exit 1
 else
   slot="${1:?slot}"
   role="${2:?role}"
@@ -158,49 +148,6 @@ if [[ "$agent_mode" == true ]]; then
     exit 1
   fi
   if [[ -n "$agent_output" ]]; then printf '%s\n' "$agent_output"; fi
-  exit 0
-fi
-if [[ "$api_foundation_mode" == true ]]; then
-  # Full-fingerprint lock api-foundation-<fullhex>.lock (distinct from
-  # union-<16hex>.lock and the agent <fullhex>.lock), held through build, label
-  # check, publication and Kind distribution. No alias, no overwrite.
-  unset OFFSCREEN_IMAGE_FINGERPRINT OFFSCREEN_IMAGE_REF_FILE
-  mkdir -p "${TMPDIR:-/tmp}/offscreen-dev-image-locks"
-  api_fp_started="$(startup_timing_begin)"
-  exec 8>"${TMPDIR:-/tmp}/offscreen-dev-image-locks/.recompute.lock"
-  flock 8
-  api_fingerprint="$(computeApiFoundationImageFingerprint)"
-  flock -u 8
-  if [[ ! "$api_fingerprint" =~ ^[a-f0-9]{64}$ ]]; then
-    echo "refusing api foundation artifact: unproven fingerprint" >&2
-    exit 1
-  fi
-  startup_timing_end api-foundation-fingerprint images "" "$api_fp_started"
-  exec 9>"${TMPDIR:-/tmp}/offscreen-dev-image-locks/api-foundation-${api_fingerprint}.lock"
-  api_lock_started="$(startup_timing_begin)"
-  flock 9
-  startup_timing_end api-foundation-image-lock-wait images "" "$api_lock_started"
-  if [[ "$(computeApiFoundationImageFingerprint)" != "$api_fingerprint" ]]; then
-    echo "refusing api foundation artifact: recomputed context differs (retry)" >&2
-    exit 1
-  fi
-  ensureApiFoundationArtifact "$api_fingerprint"
-  # Distribution output is held until the source is proven unchanged.
-  # Fixed loader CLI (implemented by T03), exact arity 4:
-  #   node infra/images/distribution/kind-image-loader.mjs api-foundation-artifact <ref> <fullFingerprint> <dockerImageId>
-  api_status=0
-  api_dist_started="$(startup_timing_begin)"
-  api_output="$(node "$repo/infra/images/distribution/kind-image-loader.mjs" api-foundation-artifact "$DEV_API_FOUNDATION_REF" "$api_fingerprint" "$DEV_API_FOUNDATION_DIGEST")" || api_status=$?
-  if [[ "$api_status" != 0 ]]; then
-    if [[ -n "$api_output" ]]; then printf '%s\n' "$api_output"; fi
-    exit "$api_status"
-  fi
-  startup_timing_end api-foundation-artifact-distribution images "" "$api_dist_started"
-  if [[ "$(computeApiFoundationImageFingerprint)" != "$api_fingerprint" ]]; then
-    echo "refusing api foundation artifact: source changed during distribution (retry)" >&2
-    exit 1
-  fi
-  if [[ -n "$api_output" ]]; then printf '%s\n' "$api_output"; fi
   exit 0
 fi
 image_progress "checking fingerprint and waiting for image lock"
