@@ -1,5 +1,7 @@
 # INFRA-D01 | E1 Gateway and authentication routing
 
+> **Superseded architecture proposal.** [E1.md](E1.md) is the sole current INFRA selected design. The original text below is retained as revision-bound source, safety and investigation evidence, not a parallel specification or construction authority.
+
 **Standing:** Proposed refinement 03, 2026-12-03. Main inspected at `e1556bac662f46ae59dbfa108323c9c56eee4511`. [E1](E1-DRAFT.md), [release custody](RELEASE.md), [workloads](WORKLOADS.md). Source inspection and native documentation only. No installed version/Helm render, native HTTP, live inventory or deployment proof. Local dirty paths unobserved. This is the INFRA offer, not counterpart ratification or activation authority.
 
 ## 1. Decision: one destination selector, one operation authority

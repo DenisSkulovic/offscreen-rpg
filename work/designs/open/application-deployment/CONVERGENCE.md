@@ -1,5 +1,7 @@
 # INFRA-D01 | E1 convergence, caller disposition and author challenge
 
+> **Superseded architecture proposal.** [E1.md](E1.md) is the sole current INFRA selected design. The original text below is retained as revision-bound source, safety and investigation evidence, not a parallel specification or construction authority.
+
 **Standing:** Proposed integration refinement, reviewed `main` `c4d5951b43328044454ca81abc6a87474ff30f43` (DB-D01 consolidation). Author self-review only; **EVIDENCE-GATED**, not DEFENDED, not independent review, Ready, ratified or commissioned. No source construction, deployment, database reset, credential issuance or provider spend. Local dirty state unobserved. The selected E1 remains [E1-DRAFT](E1-DRAFT.md), with [RELEASE](RELEASE.md), [WORKLOADS](WORKLOADS.md), [GATEWAY](GATEWAY.md) and [COLLECTOR](COLLECTOR.md). This is a closure map, not another runtime subsystem. Its source observations and dispositions are bound to the reviewed revision; subsequent approved counterpart decisions supersede these proposals. Revalidate actual affected source and current governing contracts before construction, not before merely recording this historical assessment.
 
 ## 1. Owner-operated committed reference census

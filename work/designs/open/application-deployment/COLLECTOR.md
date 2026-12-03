@@ -1,5 +1,7 @@
 # INFRA-D01 | E1 application observability collection
 
+> **Superseded architecture proposal.** [E1.md](E1.md) is the sole current INFRA selected design. The original text below is retained as revision-bound source, safety and investigation evidence, not a parallel specification or construction authority.
+
 **Standing:** Proposed refinement 04, 2026-12-03. Reviewed `main` `cde94792fe230ef98a98a73919fa576a9990454a`. [E1](E1-DRAFT.md), [workloads](WORKLOADS.md), [OBS-D01](../observability/E1-DRAFT.md). Source and tagged upstream inspection, not installed render, network, TLS or delivery proof. No live operations, credential issuance, Helm upgrade, new workload or source construction authorized. Local dirty state unobserved.
 
 ## 1. Select the ordinary collection model

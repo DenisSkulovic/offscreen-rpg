@@ -1,5 +1,7 @@
 # INFRA-D01 | E1 draft: ordinary application deployment
 
+> **Superseded architecture proposal.** [E1.md](E1.md) is the sole current INFRA selected design. The original text below is retained as revision-bound source, safety and investigation evidence, not a parallel specification or construction authority.
+
 **Status:** initial proposal, not accepted architecture. Source inspection at main `9d0ef372dd8932da86b7cc40b14de5ba806c38b9`, refreshed against `543fc28a2ed0599c750eda52542091166efdb583`. The intervening commits change documentation only, including revised OBS and AuthN proposals. No tests, renders or live operations run for this review. A full tracked tree census was obtained; transitive executable reference closure and local dirty state are not established. The exact source observations are pinned, not claims about running resources.
 
 ## 1. Selected evolution proposed

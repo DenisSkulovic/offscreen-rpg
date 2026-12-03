@@ -1,5 +1,7 @@
 # INFRA-D01 | E1 workload chart and development binding
 
+> **Superseded architecture proposal.** [E1.md](E1.md) is the sole current INFRA selected design. The original text below is retained as revision-bound source, safety and investigation evidence, not a parallel specification or construction authority.
+
 **Standing:** Proposed refinement 02, 2026-12-03, inspected main `435454e6877f070415e82f48b0ac0cfa58b8c86a`. [E1](E1-DRAFT.md) and [release custody](RELEASE.md) remain the parent contract. Current WEB/API drafts have simplified their lifecycle and routing; this refinement supersedes the older API startup/propagation assumptions in E1. No source construction, runtime render or live operation performed. Existing local dirty paths and resources unobserved.
 
 ## 1. Selected chart shape
