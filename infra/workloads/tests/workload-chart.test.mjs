@@ -24,6 +24,8 @@ const RETIRED_RELEASE_WORKER_DEPLOYMENTS = new Set(['game-control', 'game-execut
 const RELEASE_EDGE_DEPLOYMENTS = ['game-web', 'game-api', 'game-authority'];
 const dev1Baseline = JSON.parse(readFileSync(join(fixtures, 'dev-1-baseline.json'), 'utf8'));
 const dev2Baseline = JSON.parse(readFileSync(join(fixtures, 'dev-2-baseline.json'), 'utf8'));
+const DEV_EDGE_ROLES = ['game-web', 'game-api', 'game-authority'];
+const HISTORICAL_SLOT_WORKER_ROLES = ['game-control', 'game-executor', 'game-relay'];
 
 function loadYamlHttpRoute() {
   const text = readFileSync(join(workloadsRoot, '../environments/release/game-edge-route.yaml'), 'utf8');
@@ -104,9 +106,13 @@ test('dev-1 and dev-2 graphs match baselines except selected deltas', () => {
     ['dev-2', dev2Baseline, 3200],
   ]) {
     const rendered = render('development', { section: 'all', ...deriveDevWorkloadBindings(slot, port) });
-    assert.equal(rendered.length, 10);
+    assert.equal(rendered.length, 7);
     const renderedByKey = indexDocuments(rendered.map(normalizeDevDocument));
-    for (const expected of baseline) {
+    const activeBaseline = baseline.filter(
+      (expected) =>
+        !(expected.kind === 'Deployment' && HISTORICAL_SLOT_WORKER_ROLES.includes(expected.metadata?.name)),
+    );
+    for (const expected of activeBaseline) {
       const key = `${expected.kind}/${expected.metadata.namespace}/${expected.metadata.name}`;
       assert.ok(renderedByKey.has(key), `${slot} missing ${key}`);
       assert.deepEqual(renderedByKey.get(key), normalizeDevDocument(expected), key);
@@ -256,9 +262,6 @@ test('negative: development refuses multi-replica global or per-role', () => {
   );
 });
 
-const DEV_EDGE_ROLES = ['game-web', 'game-api', 'game-authority'];
-const HISTORICAL_SLOT_WORKER_ROLES = ['game-control', 'game-executor', 'game-relay'];
-
 function deploymentContainer(doc) {
   assert.equal(doc.kind, 'Deployment');
   return doc.spec.template.spec.containers[0];
@@ -324,7 +327,7 @@ test('trimmed profiles: release edge roles and dev three-app roles unchanged', (
 
   const devApi = devAll.find((doc) => doc.kind === 'Deployment' && doc.metadata.name === 'game-api');
   assert.equal(deploymentContainer(devApi).image, 'offscreen-dev-workspace:dev-1-api');
-  assert.deepEqual(secretEnvNames(devApi), ['dev-1-app/better-auth-secret', 'dev-1-app/game-authority-service-token', 'dev-1-app/github-client-id', 'dev-1-app/github-client-secret', 'dev-1-run-auth/uri', 'dev-1-s3/access-key-id', 'dev-1-s3/secret-access-key']);
+  assert.deepEqual(secretEnvNames(devApi), ['dev-1-app/better-auth-secret', 'dev-1-app/github-client-id', 'dev-1-app/github-client-secret', 'dev-1-run-auth/uri']);
 });
 
 function deploymentEnv(doc) {
@@ -371,10 +374,15 @@ test('external objectStorage overlay renders https endpoint without access-key e
     credentials: { mode: 'default-chain' },
   });
   const rendered = render('development', { section: 'all', ...overlay });
+  const authority = rendered.find((doc) => doc.kind === 'Deployment' && doc.metadata.name === 'game-authority');
+  assert.equal(envLiteral(authority, 'OFFSCREEN_DOCUMENT_S3_ENDPOINT')?.value, 'https://s3.example.com');
+  assert.equal(envLiteral(authority, 'OFFSCREEN_DOCUMENT_S3_FORCE_PATH_STYLE')?.value, 'false');
   const api = rendered.find((doc) => doc.kind === 'Deployment' && doc.metadata.name === 'game-api');
-  assert.equal(envLiteral(api, 'OFFSCREEN_DOCUMENT_S3_ENDPOINT')?.value, 'https://s3.example.com');
-  assert.equal(envLiteral(api, 'OFFSCREEN_DOCUMENT_S3_FORCE_PATH_STYLE')?.value, 'false');
-  const names = deploymentEnv(api).map((item) => item.name);
+  const apiNames = deploymentEnv(api).map((item) => item.name);
+  assert.ok(!apiNames.some((name) => name.startsWith('OFFSCREEN_DOCUMENT_')));
+  assert.ok(!apiNames.includes('GAME_AUTHORITY_MODE'));
+  assert.ok(!apiNames.includes('GAME_AUTHORITY_ORIGIN'));
+  const names = deploymentEnv(authority).map((item) => item.name);
   assert.ok(!names.includes('OFFSCREEN_DOCUMENT_S3_ACCESS_KEY_ID'));
   assert.ok(!names.includes('OFFSCREEN_DOCUMENT_S3_SECRET_ACCESS_KEY'));
 });
@@ -505,10 +513,14 @@ test('web binding: dev-slot profile and derived slot namespace, no origin env', 
     assert.equal(probe.failureThreshold, 24);
     assert.equal(probe.periodSeconds, 5);
     assert.equal(probe.timeoutSeconds, 2);
-    // Other roles keep their TCP probes.
-    for (const d of docs.filter((x) => x.kind === 'Deployment' && ['game-api', 'game-authority'].includes(x.metadata.name))) {
-      assert.deepEqual(d.spec.template.spec.containers[0].readinessProbe.tcpSocket, { port: 'http' });
-    }
+    const api = docs.find((x) => x.kind === 'Deployment' && x.metadata.name === 'game-api');
+    assert.deepEqual(api.spec.template.spec.containers[0].readinessProbe.httpGet, {
+      path: '/api/health/ready',
+      port: 'http',
+    });
+    assert.equal(api.spec.template.spec.containers[0].readinessProbe.tcpSocket, undefined);
+    const authority = docs.find((x) => x.kind === 'Deployment' && x.metadata.name === 'game-authority');
+    assert.deepEqual(authority.spec.template.spec.containers[0].readinessProbe.tcpSocket, { port: 'http' });
   }
 });
 

@@ -756,25 +756,15 @@ spec:
   value: {{ printf "http://127.0.0.1:%v" .Values.bindings.gamePort | quote }}
 - name: BETTER_AUTH_COOKIE_PREFIX
   value: {{ .Values.bindings.cookiePrefix | quote }}
-- name: GAME_AUTHORITY_ORIGIN
-  value: {{ .Values.bindings.authorityOrigin | quote }}
-- name: GAME_AUTHORITY_MODE
-  value: {{ .Values.dev.authorityMode | quote }}
 - name: API_HOST
   value: "0.0.0.0"
 - name: API_PORT
   value: {{ .Values.catalog.httpPorts.api | quote }}
-{{- include "offscreen-app.env.s3" .Values.bindings.objectStorage | nindent 0 }}
 - name: DATABASE_URL
   valueFrom:
     secretKeyRef:
       name: {{ .Values.bindings.dbSecret }}
       key: uri
-- name: GAME_AUTHORITY_SERVICE_TOKEN
-  valueFrom:
-    secretKeyRef:
-      name: {{ .Values.bindings.appSecret }}
-      key: game-authority-service-token
 - name: BETTER_AUTH_SECRET
   valueFrom:
     secretKeyRef:
@@ -833,7 +823,8 @@ spec:
         env:
           {{- include "offscreen-app.dev.env.api" . | nindent 10 }}
         readinessProbe:
-          tcpSocket:
+          httpGet:
+            path: /api/health/ready
             port: http
           periodSeconds: {{ .Values.readiness.periodSeconds }}
           timeoutSeconds: {{ .Values.readiness.timeoutSeconds }}

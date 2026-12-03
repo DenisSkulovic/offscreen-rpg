@@ -250,23 +250,6 @@
                   "value": "2"
                 },
                 {
-                  "name": "GAME_AUTHORITY_MODE",
-                  "value": "distributed"
-                },
-                {
-                  "name": "GAME_AUTHORITY_ORIGIN",
-                  "value": "http://game-authority.offscreen-dev-2.svc.cluster.local:3002"
-                },
-                {
-                  "name": "GAME_AUTHORITY_SERVICE_TOKEN",
-                  "valueFrom": {
-                    "secretKeyRef": {
-                      "key": "game-authority-service-token",
-                      "name": "dev-2-app"
-                    }
-                  }
-                },
-                {
                   "name": "GITHUB_CLIENT_ID",
                   "valueFrom": {
                     "secretKeyRef": {
@@ -295,44 +278,6 @@
                 {
                   "name": "OFFSCREEN_DEV_WATCHED_COMPILATION",
                   "value": "1"
-                },
-                {
-                  "name": "OFFSCREEN_DOCUMENT_STORE",
-                  "value": "s3"
-                },
-                {
-                  "name": "OFFSCREEN_DOCUMENT_S3_BUCKET",
-                  "value": "offscreen-dev-2"
-                },
-                {
-                  "name": "OFFSCREEN_DOCUMENT_S3_REGION",
-                  "value": "us-east-1"
-                },
-                {
-                  "name": "OFFSCREEN_DOCUMENT_S3_ENDPOINT",
-                  "value": "http://object-store.offscreen-dev-objects.svc.cluster.local:8333"
-                },
-                {
-                  "name": "OFFSCREEN_DOCUMENT_S3_FORCE_PATH_STYLE",
-                  "value": "true"
-                },
-                {
-                  "name": "OFFSCREEN_DOCUMENT_S3_ACCESS_KEY_ID",
-                  "valueFrom": {
-                    "secretKeyRef": {
-                      "key": "access-key-id",
-                      "name": "dev-2-s3"
-                    }
-                  }
-                },
-                {
-                  "name": "OFFSCREEN_DOCUMENT_S3_SECRET_ACCESS_KEY",
-                  "valueFrom": {
-                    "secretKeyRef": {
-                      "key": "secret-access-key",
-                      "name": "dev-2-s3"
-                    }
-                  }
                 }
               ],
               "image": "offscreen-dev-workspace:dev-2-api",

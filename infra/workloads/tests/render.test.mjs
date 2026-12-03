@@ -495,7 +495,7 @@ test('renderWorkloadDocuments: optional agentWorker binding does not add a Deplo
   const { bindings } = deriveDevWorkloadBindings('dev-1', 3100);
   const plain = renderWorkloadDocuments({ profile: 'development', section: 'all', bindings });
   const withAgent = renderWorkloadDocuments({ profile: 'development', section: 'all', bindings: { ...bindings, agentWorker: AGENT_BINDING } });
-  assert.equal(plain.length, 10);
+  assert.equal(plain.length, 7);
   assert.deepEqual(withAgent, plain);
 });
 

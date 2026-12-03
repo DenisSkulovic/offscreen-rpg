@@ -39,28 +39,51 @@ test('dev-1 and dev-2 graphs stay in their own namespaces with distinct images',
   assert.equal(leftText.includes('game-relay'), false);
   assert.equal(leftText.includes('dev-1-mig-auth'), false);
   assert.match(leftText, /DB_POOL_MAX/);
-  for (const name of ['game-api', 'game-authority']) {
-    const deployment = left.documents.find((item) => item.kind === 'Deployment' && item.metadata.name === name);
+  {
+    const deployment = left.documents.find((item) => item.kind === 'Deployment' && item.metadata.name === 'game-api');
+    const env = deployment.spec.template.spec.containers[0].env;
+    const envNames = env.map((item) => item.name).sort();
+    assert.deepEqual(envNames, [
+      'API_HOST',
+      'API_PORT',
+      'APP_ORIGIN',
+      'BETTER_AUTH_COOKIE_PREFIX',
+      'BETTER_AUTH_SECRET',
+      'DATABASE_URL',
+      'DB_POOL_MAX',
+      'GITHUB_CLIENT_ID',
+      'GITHUB_CLIENT_SECRET',
+      'OFFSCREEN_DEV_RUNTIME_RECEIPT_DIR',
+      'OFFSCREEN_DEV_SLOT',
+      'OFFSCREEN_DEV_WATCHED_COMPILATION',
+    ]);
+    assert.equal(env.find((item) => item.name === 'APP_ORIGIN').value, 'http://127.0.0.1:3100');
+    assert.equal(env.find((item) => item.name === 'BETTER_AUTH_COOKIE_PREFIX').value, 'dev-1');
+    assert.deepEqual(
+      env.filter((item) => item.valueFrom?.secretKeyRef).map((item) => `${item.valueFrom.secretKeyRef.name}/${item.valueFrom.secretKeyRef.key}`).sort(),
+      ['dev-1-app/better-auth-secret', 'dev-1-app/github-client-id', 'dev-1-app/github-client-secret', 'dev-1-run-auth/uri'],
+    );
+    const host = env.find((item) => item.name === 'API_HOST');
+    assert.equal(host.value, '0.0.0.0');
+    const command = deployment.spec.template.spec.containers[0].command.join(' ');
+    assert.match(command, /compile-watch\.mjs api dist\/src\/main.js/);
+    const watched = env.find((item) => item.name === 'OFFSCREEN_DEV_WATCHED_COMPILATION');
+    assert.equal(watched.value, '1');
+    const probe = deployment.spec.template.spec.containers[0].readinessProbe;
+    assert.deepEqual(probe.httpGet, { path: '/api/health/ready', port: 'http' });
+    assert.equal(probe.tcpSocket, undefined);
+    assert.equal(JSON.stringify(deployment).includes('dev-1-s3'), false);
+  }
+  {
+    const deployment = left.documents.find((item) => item.kind === 'Deployment' && item.metadata.name === 'game-authority');
     const selected = deployment.spec.template.spec.containers[0].env.find((item) => item.name === 'OFFSCREEN_DOCUMENT_STORE');
     const bucket = deployment.spec.template.spec.containers[0].env.find((item) => item.name === 'OFFSCREEN_DOCUMENT_S3_BUCKET');
     const key = deployment.spec.template.spec.containers[0].env.find((item) => item.name === 'OFFSCREEN_DOCUMENT_S3_ACCESS_KEY_ID');
-    const mode = deployment.spec.template.spec.containers[0].env.find((item) => item.name === 'GAME_AUTHORITY_MODE');
     assert.equal(selected.value, 's3');
     assert.equal(bucket.value, 'offscreen-dev-1');
     assert.equal(key.valueFrom.secretKeyRef.name, 'dev-1-s3');
-    if (name === 'game-api') {
-      assert.equal(mode.value, 'distributed');
-      const host = deployment.spec.template.spec.containers[0].env.find((item) => item.name === 'API_HOST');
-      assert.equal(host.value, '0.0.0.0');
-      const command = deployment.spec.template.spec.containers[0].command.join(' ');
-      assert.match(command, /compile-watch\.mjs api dist\/src\/main.js/);
-      const watched = deployment.spec.template.spec.containers[0].env.find((item) => item.name === 'OFFSCREEN_DEV_WATCHED_COMPILATION');
-      assert.equal(watched.value, '1');
-    }
-    if (name === 'game-authority') {
-      const host = deployment.spec.template.spec.containers[0].env.find((item) => item.name === 'GAME_AUTHORITY_HOST');
-      assert.equal(host.value, '0.0.0.0');
-    }
+    const host = deployment.spec.template.spec.containers[0].env.find((item) => item.name === 'GAME_AUTHORITY_HOST');
+    assert.equal(host.value, '0.0.0.0');
   }
   const rightText = JSON.stringify(right.documents);
   assert.match(rightText, /offscreen-dev-2/);
