@@ -1,5 +1,7 @@
 # TMP-D01 / WRK-D01 | Reference implementations and simplicity checks
 
+**Historical input, superseded 2026-12-03:** use the revised [DESIGN](DESIGN.md) and [SDK lifecycle](SDK-LIFECYCLE.md) for all selected direction. The proposed Worker wrapper, `/worker` export, parked deployment and prior construction stages below are withdrawn; source references remain evidence only.
+
 **Standing:** Proposed engineering refinement, not construction commission or whole-design ratification. Owner direction 2026-12-03: both designs have one design lead; use established Node.js/Temporal patterns and dependencies, keep package/app code lean, and justify deviations from native facilities. Reviewed repository `main` at `7786cb584ed63de22eec99e1e5a55b59bb8e571a`. See [first Worker](../worker-pod/FIRST-WORKER.md) and [pinned lifecycle](SDK-LIFECYCLE.md). Examples are evidence, not copied specifications. No upstream or local runtime execution performed.
 
 ## Actual external source inspected
