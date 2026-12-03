@@ -1,0 +1,3 @@
+# Proof boundary
+
+The existing DB patch and current A1 pending closure are material inputs, not an invitation to discover architecture in a worker. Source-only static check cannot establish `pnpm` installation closure or actual Next artifact. Hold production API image layout until exact integrated manifests/lockfile, patch bytes and native packaging path are reviewed by planner (T02). Source construction may prepare the Dockerfiles and static checks after that gate; cold builds, container inspection, native process exit/SSR and actual image IDs under separate permission. No real provider requests, no schema mutation or cluster load. Legacy image/worker caller retirement needs coordinated R3 and preserved recovery access. No PASS claims for unrun native checks.
