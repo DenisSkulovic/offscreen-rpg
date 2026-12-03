@@ -1,6 +1,6 @@
 # WEB-D01 | Web app production foundation
 
-**Standing:** stub, opened 2026-12-03. Not ratified, ready or commissioned. No source change is authorized by this file.
+**Standing:** E1 candidate published, opened 2026-12-03. Not ratified, ready or commissioned. [Operational web host candidate](E1-DRAFT.md). No source change is authorized by this file.
 **App:** `apps/web` · **Entry:** main `a202807a1`.
 
 ## Target
@@ -22,6 +22,8 @@ Product pages, screens and feature components. Domain logic (belongs in packages
 1. Residual inventory of `apps/web` (keep / remove / move to a package). 2. Target skeleton layout. 3. Lifecycle and health contract. 4. Config/env schema. 5. Auth/session boundary vs the API. 6. Container + k8s contract. 7. Foundation proof (what must pass before any feature lands).
 
 ## Status log
+
+- 2026-12-03 — [E1 operational host candidate](E1-DRAFT.md) refined at `9b6cb2371`; [H1 focused proposal](../../../changes/open/web-d01-h1-config-admission/CHANGE.md) preserves the existing profile contract. No full E1 ratification, readiness, commission or live authorization.
 
 - 2026-12-03 — owner ratified the UI placement: screens and design system live in a new `web` package family (`@offscreen/design-system`, `@offscreen/<capability>-web`), separate from server packages, reaching the API over HTTP. Binding text: [architecture boundaries](../../../../.agents/rules/architecture-boundaries.md#the-web-family--browser-side-packages-owner-decision-2026-12-03). Remaining design item: residual inventory of `apps/web` and the first `authn-web` extraction.
 - 2026-12-03 — stub created. Next: inventory residuals in `apps/web` against the target, then draft the design.
