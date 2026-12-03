@@ -2,7 +2,7 @@
 
 **Standing:** owner-approved routing simplification conveyed by coordinator; revised E1 proposal, not blanket ratification, readiness or commission. Inspected main `3de72c87d5312699ae25bd9a6799cc6fd96bd8b0`. [Canonical E1](E1-DRAFT.md) and [construction register](../../../changes/open/web-app-foundation/README.md).
 
-Native Next.js host, one `/api/:path*` rewrite only during native `next dev` to fixed validated `API_INTERNAL_URL`, zero production-build rewrites; no local production proxy artifact, rewrite switch or compiled marker; ordinary native lifecycle and health, real sign-in/account mounts, one actual authn-web package. API owns operation admission. No Proxy/router or proprietary profile machinery in target. DEV-D01 owns dev-status/shared tools, INFRA-D01 owns Gateway/Helm/install. H1 absorbed, H3E cancelled, H3D transferred; H2/A1/H4/O1 remain. No construction until revised review and named commission.
+Native Next.js host, one `/api/:path*` rewrite only during native `next dev` to fixed validated `API_INTERNAL_URL`, zero production-build rewrites; no local production proxy artifact, rewrite switch or compiled marker; ordinary native lifecycle and health, real sign-in/account mounts, one actual authn-web package. API owns operation admission. No Proxy/router or proprietary profile machinery in target. DEV-D01 owns the Tiltfile and shared dev tools (`dev:status` is retired; Tilt UI is status), INFRA-D01 owns Gateway/Helm/install. H1 absorbed, H3E cancelled, H3D transferred; H2/A1/H4/O1 remain. No construction until revised review and named commission.
 
 ## Inputs and provenance
 
