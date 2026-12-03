@@ -6,6 +6,10 @@
 
 The owner prefers clean replacements of rejected core domain implementations over further mechanical rehabilitation. The three low-resolution responsibility visions are captured before separately scoped removal: [Library and Workbench](../../../designs/open/library-and-workbench/LOW-RESOLUTION-VISION.md), [Storyteller](STORYTELLER-VISION.md), and [Campaign](CAMPAIGN-VISION.md). Next map actual domain packages and supporting owners against these visions and propose the exact removal scope. These are working visions, not new technical ratifications or removal/construction commissions. Reconcile existing consumers, data, in-flight work and safety obligations before changing source; historical milestones below retain their original scope.
 
+## Package architecture checkpoint (2026-12-03)
+
+[Package architecture](PACKAGE-ARCHITECTURE.md) captures the proposed common internal vocabulary and public-entrypoint convention for all monorepo packages before domain demolition and reconstruction. Use feature-oriented modules, explicit package exports and optional technical folders for schemas, database ownership, workflows and activities. This is not a repository-wide refactor commission or formal policy supersession. Next reconcile the domain inventory against the three visions and this convention.
+
 ## Owner-directed sequence correction (2026-12-02)
 
 Before any readability source mutation, inventory the complete integrated codebase, prove and remove superseded POC code and compatibility paths, and reconcile surviving ownership. [HOR-D02 Legacy Source Retirement](../../../designs/open/legacy-source-retirement/README.md) is the next investigation. D01's style candidate and read-only pilot remain useful; publication was not ratification. D01 construction, formatting migration and Composer renewal are dependency-gated until D02 retirement acceptance on main. D02 inventory and planning may begin now; destructive source work requires separately accepted exact scope and commission after overlapping Designs converge. No assumption that source landing alone establishes cutover. The older roadmap rows below are subordinate to this explicit sequence.
