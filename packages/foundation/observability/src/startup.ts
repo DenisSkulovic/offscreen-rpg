@@ -71,7 +71,6 @@ export function startTelemetry(options: TelemetryOptions): Telemetry {
 
   // ESM imports of CommonJS packages (Pino) bypass `require` patching; the import hook makes
   // instrumentation effective for modules loaded after this point.
-  register('@opentelemetry/instrumentation/hook.mjs', import.meta.url);
   if (options.esmHook !== false)
     register('@opentelemetry/instrumentation/hook.mjs', import.meta.url);
 
