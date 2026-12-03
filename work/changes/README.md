@@ -6,6 +6,7 @@ Compact index after HOR-ROOT-01 (2026-12-03). Historical archive bodies were rem
 
 | Change | Role |
 | --- | --- |
+| [API-D01](open/api-app-foundation/README.md) | Proposed construction scope group; final design reconciliation and ratification pending |
 | [TMP-D01](open/temporal-runtime/README.md) | Proposed native Temporal runtime construction and retirement |
 | [WRK-D01](open/worker-pod/README.md) | Proposed general Worker construction and probe retirement |
 | [WEB-D01-H1](open/web-d01-h1-config-admission/CHANGE.md) | Proposed focused web config/admission cleanup |
