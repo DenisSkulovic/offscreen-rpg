@@ -1,8 +1,13 @@
-import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import {
+  Global,
+  Injectable,
+  Module,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 
 /**
- * Accounts for the two entry points that hold database and provider work: the Better Auth
- * handler mount and the session lookup in the guard. Client disconnect and response finish
+ * Accounts for the entry points that hold database and provider work: the Better Auth
+ * handler mount, the session lookup in the guard and the readiness probe. Client disconnect and response finish
  * do not prove that work ended, so shutdown waits for these promises before the database closes.
  * Deliberately not a framework: a set of pending promises and a closed flag.
  */
@@ -30,3 +35,8 @@ export class AuthOperations {
     await Promise.allSettled([...this.pending]);
   }
 }
+
+/** One instance for the auth mount, the session guard and the readiness probe. */
+@Global()
+@Module({ providers: [AuthOperations], exports: [AuthOperations] })
+export class AuthOperationsModule {}

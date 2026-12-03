@@ -112,6 +112,8 @@ test('once admission closes, new auth work is refused with 503 and nothing is st
   const me = await fetch(`${url}/api/me`);
   assert.equal(mount.status, 503);
   assert.equal(me.status, 503);
+  assert.equal((await fetch(`${url}/healthz/ready`)).status, 503);
+  assert.equal((await fetch(`${url}/healthz/live`)).status, 200);
   assert.ok(
     !events.includes('handler.start') && !events.includes('session.start'),
   );

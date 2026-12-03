@@ -1,7 +1,6 @@
 import { DynamicModule, Module } from '@nestjs/common';
 import type { Auth } from './auth.js';
 import { AUTH, IdentityService } from './identity.js';
-import { AuthOperations } from './auth-operations.js';
 import { AuthGuard } from './auth.guard.js';
 import { IdentityController } from './identity.controller.js';
 
@@ -16,12 +15,11 @@ export class AuthModule {
       module: AuthModule,
       controllers: [IdentityController],
       providers: [
-        AuthOperations,
         IdentityService,
         AuthGuard,
         { provide: AUTH, useValue: input.auth },
       ],
-      exports: [AuthOperations, IdentityService, AuthGuard],
+      exports: [IdentityService, AuthGuard],
     };
   }
 }

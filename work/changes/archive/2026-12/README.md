@@ -2,6 +2,7 @@
 
 Done and Cancelled packets from December 2026. Hot queue: [work/changes/README.md](../../../../work/changes/README.md). Ledger: [2026-12](../../ledger/2026-12.md).
 
+- [API-D01-R1-02-AUTH-SETTLEMENT](api/2026-12-03--api-d01-r1-02-auth-settlement/CHANGE.md) — Done; Admitted auth handler, session lookup and readiness probe settle before the database closes; NestLogger.error context validated; OBS package reconciled to its owner revision; offline PASS.
 - [API-D01-O1-01-OBSERVABILITY-BINDING](api/2026-12-03--api-d01-o1-01-observability-binding/CHANGE.md) — Done; API composes @offscreen/observability (startup, logger, pino-http completion record, Nest bridge); runtime-logging deleted; offline tests and process smoke PASS, Collector delivery NOT RUN.
 - [API-D01-R1-01-RUNTIME-HOST](api/2026-12-03--api-d01-r1-01-runtime-host/CHANGE.md) — Done; Native Nest host, Terminus probes at /healthz, Helmet; offline and process smoke PASS, DB/Helm/Tilt NOT RUN.
 - [OBS-D01-ESM-OPTION](observability/2026-12-03--obs-d01-esm-option/CHANGE.md) — Done; `startTelemetry` gains `esmHook?: boolean` (default true) for hosts such as Next standalone that cannot trace the hook package; offline PASS.
