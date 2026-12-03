@@ -1,0 +1,6 @@
+---
+description: Binding architecture laws for apps (web, api, worker) and package shape; apply when placing, adding or reviewing code
+globs: apps/**,packages/**
+alwaysApply: false
+---
+Canonical rule: `.agents/rules/architecture-boundaries.md`. Read it before placing code. Apps are thin conventional composition roots; all logic, tables, workflows, activities and screens live in `packages/` in the standard shape; the worker is a generic bounded host that never owns business work. No reinvented wheels, speculative abstraction, empty scaffolding or logic in apps.

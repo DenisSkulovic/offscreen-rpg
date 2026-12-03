@@ -2,6 +2,8 @@
 
 **Applies whenever executable code, public types, schemas, services, queries or tests are created or materially edited.** This is the canonical code-quality rule for planners, implementation coordinators and implementation workers. [AGENTS.md](../../AGENTS.md) is the short entry; [documentation](documentation.md), [work authority](work-authority.md) and [verification](verification.md) retain their respective product, permission and proof boundaries. A prettier diff, passing compiler, or green tests alone are **not** a readability or security review.
 
+**Where code may live, what apps may contain and how packages are shaped is owned by [architecture boundaries](architecture-boundaries.md); load it first.** This file covers how code is written once placement is lawful.
+
 > **Standard:** A competent teammate should be able to locate an operation, follow its state transitions, understand its invariants, find the failure/authorization path, and change it without reconstructing the model's private reasoning.
 
 ## Design and human readability

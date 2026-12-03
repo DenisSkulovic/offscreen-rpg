@@ -23,4 +23,5 @@ Product pages, screens and feature components. Domain logic (belongs in packages
 
 ## Status log
 
+- 2026-12-03 — owner ratified the UI placement: screens and design system live in a new `web` package family (`@offscreen/design-system`, `@offscreen/<capability>-web`), separate from server packages, reaching the API over HTTP. Binding text: [architecture boundaries](../../../../.agents/rules/architecture-boundaries.md#the-web-family--browser-side-packages-owner-decision-2026-12-03). Remaining design item: residual inventory of `apps/web` and the first `authn-web` extraction.
 - 2026-12-03 — stub created. Next: inventory residuals in `apps/web` against the target, then draft the design.

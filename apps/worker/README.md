@@ -2,6 +2,10 @@
 
 `apps/worker` is the Offscreen RPG **worker application**: a Node composition root and execution host for background workloads. One application in the repository can back multiple independently configured Kubernetes worker deployments later; role selection is explicit via environment configuration.
 
+## Boundary laws (binding)
+
+A generic, faceless, configurable worker pod. Kubernetes configuration selects the role, the work source(s) (Temporal, later RabbitMQ/Kafka or others, each hosted natively and never flattened into a fake common engine) and which injected logic runs. The worker knows **how to perform work well, not what the work is**: bounded intake (never an unbounded in-memory buffer, no OOM or drowning), native SDK concurrency limits, timeouts, cancellation, failure handling, ordered graceful drain, readiness and operational HTTP only. Workflows, activities and handlers are written in packages and **registered** by explicit composition here; this app never owns business logic, tables, provider calls or idempotency semantics. Refused: universal job/envelope abstractions, custom schedulers/autoscalers/retry engines, dynamic plugin loading, worker registries in PostgreSQL/Redis. Binding laws: [architecture boundaries](../../.agents/rules/architecture-boundaries.md).
+
 ## Current status
 
 The default role remains **inactive**: configuration validation, health HTTP, and graceful shutdown only. The **temporal-probe** role hosts one provider-free Temporal Worker on a dedicated task queue for foundation verification. No database, Redis, provider calls, or domain workloads run in either role. Importing application modules does not start a process or acquire resources.
@@ -157,13 +161,4 @@ Legacy release provisioning for `game-control`, `game-executor`, and `game-relay
 
 ### Development worker retirement (WORKER-07C2)
 
-Legacy development provisioning for `game-control`, `game-executor`, and `game-relay` is **removed** from Helm development renders, `development.yaml`, and active Tilt registration. Ordinary development rendering now emits **game-web**, **game-api**, and **game-authority** only (transitional three-app contract; not a complete runnable stack). Public **`pnpm dev` / `up` launch is temporarily refused** before allocation, tenant provisioning, image builds, or Kubernetes operations. **Reservation, attachment, status, stop, and historical recovery** still recognize the six workload identities for owned environments already on cluster. Explicit **`section: worker`** qualification is unchanged. No live resources were modified by this Change.
-
-## Known infrastructure mismatch (not fixed here)
-
-Until the development-environment renewal lands, the three remaining dev Deployments may still reference historical bootstrap paths that no longer exist in this application. Reconcile those separately; do not add compatibility shims in this application.
-
-| Area | Expected by infra | Actual application |
-| --- | --- | --- |
-| Development authority compile-watch | `dist/src/bootstrap/main.js` plus `tsconfig.dev.json` | `dist/main.js`; no `tsconfig.dev.json` |
-| Development dev-slot image `CMD` | `/app/apps/worker/dist/main.js` | Correct |
+Legacy development provisioning for `game-control`, `game-executor`, and `game-relay` is **removed** from Helm development renders, `development.yaml`, and active Tilt registration. Ordinary development rendering now emits **game-web**, **game-api**, and **game-worker** (two ClusterIP Services; no worker Service/Ingress). Development **game-worker** is a **temporal-probe** (`TEMPORAL_TASK_QUEUE=offscreen-worker-probe`) with credential-free env, HTTP health on port **3003**, and `compile-watch.mjs worker dist/main.js` under `/app/apps/worker`. Public **`pnpm dev` / `up` launch remains refused** before allocation, tenant provisioning, image builds, or Kubernetes operations. **Reservation, attachment, status, stop, and historical recovery** still recognize prior owned identities including **game-authority** and the retired worker Deployments. Explicit **`section: worker`** release qualification is unchanged. No live resources were modified by this Change.

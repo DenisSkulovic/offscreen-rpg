@@ -2,6 +2,10 @@
 
 Minimal Next.js application shell for Offscreen RPG.
 
+## Boundary laws (binding)
+
+A conventional Next.js App Router foundation, nothing more. It owns routes, layouts, rendering/caching policy, metadata, the access boundary (`proxy.ts`), root providers, the navigation shell, health endpoints and configuration. A page only **mounts** a screen; screens, feature state, hooks, forms and API clients live in workspace packages. Never here: business rules, SQL/Drizzle, provider or AI calls, billing logic, workflow code, a component library, a custom server, homemade auth/data-fetching/caching, or `lib/`/`utils/` dumping grounds. Binding laws: [architecture boundaries](../../.agents/rules/architecture-boundaries.md).
+
 ## Layout
 
 - `app/` — public and authenticated routes (App Router)

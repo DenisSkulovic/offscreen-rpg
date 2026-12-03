@@ -2,6 +2,10 @@
 
 NestJS HTTP host for authentication, identity and health probes. Business rules live in domain packages; this app maps HTTP to those capabilities.
 
+## Boundary laws (binding)
+
+A conventional NestJS foundation: `main.ts` bootstrap, `app.module.ts` composition root, validated config, health, HTTP cross-cutting (guards, filters, interceptors, pipes) and per-capability modules with controllers, DTOs and mappers. A controller reads **authorize → parse → delegate → map result**. Never here: domain services, repositories, tables or queries, workflows/activities, provider calls, billing/usage/entitlement logic, a second DI container, dynamic module discovery, or an API-local database pool. All logic lives in packages that a worker or CLI could reuse without importing this app. Binding laws: [architecture boundaries](../../.agents/rules/architecture-boundaries.md).
+
 ## Structure
 
 ```

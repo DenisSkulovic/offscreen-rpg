@@ -39,6 +39,7 @@ Permanent product and technical truth lives under [docs/product](../docs/product
 ## Conditional rules
 
 - [`git-commits`](rules/git-commits.md) — mandatory format and verifiable rationale/evidence for all new commits.
+- [`architecture-boundaries`](rules/architecture-boundaries.md) — **binding laws** for apps (web, api, worker) and the standard shape of packages; load before placing or adding any code.
 - [Work authority](rules/work-authority.md), [review policy](rules/review-policy.md), [Git lifecycle](rules/git-lifecycle.md), [documentation](rules/documentation.md), [domain design](rules/domain-design.md), [Storyteller](rules/storyteller.md), [verification](rules/verification.md), [spending](rules/spending.md).
 
 ## Skills

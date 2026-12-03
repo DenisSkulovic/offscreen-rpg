@@ -1,6 +1,6 @@
 # API-D01 | NestJS guidance carried over
 
-**Standing:** advisory input distilled from [what_does_nestjs_app_look_like_inside_1.md](../../../../docs/Denis_stuff_dont_delete/what_does_nestjs_app_look_like_inside_1.md), plus the API section of the Next.js note. Not ratified. Illustrative, not an audit of `apps/api`. Cross-cutting rules, lifecycle ownership, probes and sizing: [APP-AND-MONOREPO-GUIDANCE](../../../undertakings/open/human-ownership-renewal/APP-AND-MONOREPO-GUIDANCE.md). Parent: [README](README.md).
+**Binding laws now live in [architecture boundaries](../../../../.agents/rules/architecture-boundaries.md) (owner 2026-12-03); where this file differs, the rule wins. This dossier keeps rationale, sketches and references.** **Standing:** advisory input distilled from [what_does_nestjs_app_look_like_inside_1.md](../../../../docs/Denis_stuff_dont_delete/what_does_nestjs_app_look_like_inside_1.md), plus the API section of the Next.js note. Not ratified. Illustrative, not an audit of `apps/api`. Cross-cutting rules, lifecycle ownership, probes and sizing: [APP-AND-MONOREPO-GUIDANCE](../../../undertakings/open/human-ownership-renewal/APP-AND-MONOREPO-GUIDANCE.md). Parent: [README](README.md).
 
 ## What the API app is
 
