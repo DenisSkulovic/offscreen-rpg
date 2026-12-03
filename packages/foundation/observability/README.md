@@ -10,4 +10,4 @@ Log source privacy is a caller rule: static messages and small bounded primitive
 
 Transport is plaintext OTLP/gRPC on the trusted local lab network. Central collection is separately activated by infrastructure; this package does not require it.
 
-`@offscreen/runtime-logging` is retired after its last caller moves here.
+`@offscreen/runtime-logging` was retired when API moved here (API-D01 O1-01).
