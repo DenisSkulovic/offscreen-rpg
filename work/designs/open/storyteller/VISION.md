@@ -1,6 +1,6 @@
 # Storyteller | low-resolution replacement vision
 
-**Standing (2026-12-03):** Owner-agreed working direction for the domain reset, following the [Library and Workbench vision](LIBRARY-AND-WORKBENCH-VISION.md). This is a conceptual responsibility checkpoint, not a defended technical architecture, implementation commission, deletion authorization or supersession of existing contracts.
+**Standing (2026-12-03):** Owner-agreed working direction for the domain reset, following the [Library and Workbench vision](../library-and-workbench/VISION.md). This is a conceptual responsibility checkpoint, not a defended technical architecture, implementation commission, deletion authorization or supersession of existing contracts.
 
 ## Purpose
 
@@ -65,4 +65,4 @@ Next capture Campaign at the same resolution, then reconcile responsibilities, a
 
 - Product: [behavior and quality](../../../../docs/product/storyteller/behavior-and-quality.md), [memory and continuity](../../../../docs/product/storyteller/memory-and-continuity.md), [profiles and settings](../../../../docs/product/storyteller/profiles-and-settings.md), [shared concepts](../../../../docs/product/foundations/concepts.md).
 - Existing [AI family](../../../../packages/ai/README.md) and [Agents](../../../../packages/ai/agents/README.md) describe current ownership and bounded foundation standing; they are not proof of successor integration.
-- The [archived Storyteller Mission E1](../../../designs/archive/storyteller-mission/README.md) remains historical acceptance evidence for its exact scope. This checkpoint does not alter its standing or activate a new technical Design.
+- The [archived Storyteller Mission E1](../../archive/storyteller-mission/README.md) remains historical acceptance evidence for its exact scope. This checkpoint does not alter its standing or activate a new technical Design.

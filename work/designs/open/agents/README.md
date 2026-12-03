@@ -1,0 +1,30 @@
+# AGT-D01 | Agents renewal
+
+**Standing:** stub, opened 2026-12-03. Not ratified, ready or commissioned; no source, schema, migration or deletion is authorized. **Existing package:** `packages/ai/agents` (~29 TS/MJS files incl. tests; counted 2026-12-03). **Kind:** renewal. The current implementation is suspect generated code: extract the ideas and guarantees worth keeping, then redesign. Do not treat the current source or its CONTRACT as the default blueprint, and do not copy it forward by default.
+
+## Target
+
+A small generic agent-execution package: run an agent loop with tools and limits, durable under Temporal where needed. Domain-agnostic; Storyteller supplies definitions, tools and prompts.
+
+## Boundaries and known coupling
+
+Depends on `@offscreen/config` and `@offscreen/temporal-runtime`; consumed by Models (note: models also depends on agents, so check for a dependency cycle) and by [Storyteller](../storyteller/README.md). Informs the [worker](../worker-pod/README.md) activity model.
+
+## Method
+
+1. Read the actual source and tests; list the *ideas and guarantees* it tries to provide (keep / drop / unsure), with evidence.
+2. Check which of them are required by product or safety (financial, privacy, idempotency) versus accidental.
+3. Redesign small and readable (see [package architecture](../../../undertakings/open/human-ownership-renewal/PACKAGE-ARCHITECTURE.md)); decide the migration of consumers and data; then retire the old source in a separately authorized step.
+
+## Existing material (inputs, not blueprints)
+
+- [`packages/ai/agents/README.md`](../../../../packages/ai/agents/README.md), its `verification/` folder; [AI family](../../../../packages/ai/README.md).
+- Pre-demolition dossiers recoverable at `8e337b2eeac313f990cd15f4e53374b700c7523d` (historical input only).
+
+## To decide in this design
+
+1. Which ideas survive (loop, tool dispatch, limits, workflow-safety, Vercel AI SDK use). 2. Workflow-determinism boundary. 3. Package split vs Models. 4. Public surface. 5. Test strategy without provider calls.
+
+## Status log
+
+- 2026-12-03 — stub created.

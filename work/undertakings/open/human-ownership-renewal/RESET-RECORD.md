@@ -30,15 +30,15 @@
 
 | Vision | Active path |
 | --- | --- |
-| Library and Workbench | [LIBRARY-AND-WORKBENCH-VISION.md](LIBRARY-AND-WORKBENCH-VISION.md) |
-| Storyteller | [STORYTELLER-VISION.md](STORYTELLER-VISION.md) |
-| Campaign | [CAMPAIGN-VISION.md](CAMPAIGN-VISION.md) |
+| Library and Workbench | [LIBRARY-AND-WORKBENCH-VISION.md](../../../designs/open/library-and-workbench/VISION.md) |
+| Storyteller | [STORYTELLER-VISION.md](../../../designs/open/storyteller/VISION.md) |
+| Campaign | [CAMPAIGN-VISION.md](../../../designs/open/campaign/VISION.md) |
 | Package convention draft | [PACKAGE-ARCHITECTURE.md](PACKAGE-ARCHITECTURE.md) |
 
 ## Active work retained
 
 - [Human Ownership Renewal](UNDERTAKING.md) (five core documents + this record).
-- Designs: [HOR-D01 Human Readability Foundation](../../designs/open/human-readability-foundation/README.md), [HOR-D02 Legacy Source Retirement](../../designs/open/legacy-source-retirement/README.md).
+- Designs: HOR-D01 Human Readability Foundation (deleted; recover at `a202807a1:work/designs/open/…`), HOR-D02 Legacy Source Retirement (deleted; recover at `a202807a1:work/designs/open/…`).
 - Changes: [HOR-DOM-RESET-01](../../changes/open/hor-dom-reset-01-demolition/CHANGE.md) (concurrent domain source demolition; integration pending), [HOR-ROOT-01](../../changes/open/hor-root-01-demolition/CHANGE.md) (this packet).
 - Concurrent demolition branches exist for API and worker scope on separate worktrees; not modified by this packet.
 - Operational tasks under `work/tasks/open/` (resource profiles, Grafana review, local resource baseline) — infra obligations only.

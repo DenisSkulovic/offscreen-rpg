@@ -8,4 +8,4 @@
 
 **Not run:** install, build, typecheck, tests, any SQL/native proof. Expected CI failures are not a repair campaign.
 
-**Remaining:** see the obligations in [D02](../../../designs/open/legacy-source-retirement/README.md#demolition-checkpoint-integration-owner-exception-2026-12-02). Next owner decision: how HOR reorients from this baseline; nothing commissioned.
+**Remaining:** see the obligations in D02 (deleted; recover at `a202807a1:work/designs/open/…`). Next owner decision: how HOR reorients from this baseline; nothing commissioned.

@@ -1,6 +1,6 @@
 # Package architecture | shared structure convention
 
-**Standing (2026-12-03):** Owner-requested design capture for the domain reset and wider monorepo. Proposed engineering convention, not a formal policy promotion, source refactor, deletion or implementation commission. Applies across package families when adopted, not just domain packages. The [package map](../../../../packages/README.md) and [code craftsmanship](../../../../.agents/rules/code-quality.md) retain current authority. The three core visions remain [Library and Workbench](LIBRARY-AND-WORKBENCH-VISION.md), [Storyteller](STORYTELLER-VISION.md) and [Campaign](CAMPAIGN-VISION.md).
+**Standing (2026-12-03):** Owner-requested design capture for the domain reset and wider monorepo. Proposed engineering convention, not a formal policy promotion, source refactor, deletion or implementation commission. Applies across package families when adopted, not just domain packages. The [package map](../../../../packages/README.md) and [code craftsmanship](../../../../.agents/rules/code-quality.md) retain current authority. The three core visions remain [Library and Workbench](../../../designs/open/library-and-workbench/VISION.md), [Storyteller](../../../designs/open/storyteller/VISION.md) and [Campaign](../../../designs/open/campaign/VISION.md).
 
 ## Principle
 

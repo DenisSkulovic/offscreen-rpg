@@ -1,0 +1,24 @@
+# WEB-D01 | Web app production foundation
+
+**Standing:** stub, opened 2026-12-03. Not ratified, ready or commissioned. No source change is authorized by this file.
+**App:** `apps/web` · **Entry:** main `a202807a1`.
+
+## Target
+
+A production-grade Next.js server pod with no product pages. Pages and routes are content that arrives with features. Foundation covers: process start/stop and graceful shutdown, health/readiness, configuration and env validation, logging/observability, security headers and request admission, session/auth plumbing, build/container image, Kubernetes manifest contract, and test harness.
+
+## Out of scope
+
+Product pages, screens and feature components. Domain logic (belongs in packages). Final residual cleanup is *part* of this design: the current `app/(authenticated)/*`, `sign-in`, and `src/components/*` are suspected leftovers to classify keep/remove.
+
+## Inputs (raw, unratified — ChatGPT responses pasted by the owner)
+
+- [what_does_a_nextjs_app_look_inside_1.md](../../../../docs/Denis_stuff_dont_delete/what_does_a_nextjs_app_look_inside_1.md) — lean composition-root model, route vs screen, lifecycle, rules.
+
+## To decide in this design
+
+1. Residual inventory of `apps/web` (keep / remove / move to a package). 2. Target skeleton layout. 3. Lifecycle and health contract. 4. Config/env schema. 5. Auth/session boundary vs the API. 6. Container + k8s contract. 7. Foundation proof (what must pass before any feature lands).
+
+## Status log
+
+- 2026-12-03 — stub created. Next: inventory residuals in `apps/web` against the target, then draft the design.

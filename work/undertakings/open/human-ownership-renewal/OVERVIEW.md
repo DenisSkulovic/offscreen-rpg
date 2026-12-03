@@ -4,7 +4,7 @@
 
 ## Sequence correction (2026-12-02)
 
-The owner directed legacy retirement before any readability source mutation. [D02](../../../designs/open/legacy-source-retirement/README.md) now owns complete-tree inventory, evidence-based cutover and deletion. D01 remains a proposed standard; no construction or mass formatting until accepted retirement. Overall remains ~10% rounded (8% weighted), now with expanded scope and uncertainty ±20 points; weights 35% retirement, 20% formatting machinery, 15% migration, 30% semantic renewal; retirement 0%, tooling 40%, migration and semantic renewal 0%. No deletion proven. Historical pilot numbers below remain evidence only.
+The owner directed legacy retirement before any readability source mutation. D02 (deleted; recover at `a202807a1:work/designs/open/…`) now owns complete-tree inventory, evidence-based cutover and deletion. D01 remains a proposed standard; no construction or mass formatting until accepted retirement. Overall remains ~10% rounded (8% weighted), now with expanded scope and uncertainty ±20 points; weights 35% retirement, 20% formatting machinery, 15% migration, 30% semantic renewal; retirement 0%, tooling 40%, migration and semantic renewal 0%. No deletion proven. Historical pilot numbers below remain evidence only.
 
 ## Why
 
@@ -72,4 +72,4 @@ HOR-ROOT-01 retires obsolete `work/` archives, backlogs, `research/` and `eviden
 
 ## Source demolition checkpoint (2026-12-02)
 
-Bulk source experiment on main `52dce7eb53d3ca8c8d5a51ba8292fb83a53f1c94` — intentionally non-buildable; recovery tags `recovery/frozen-2026-12-02/*`. HOR-D02 not accepted; freeze stands. [Session](../../sessions/entries/2026-12-02/hor--demolition-checkpoint-integration--1357ccc4ca248e7789f9d1264675fdfa.md) · [D02](../../../designs/open/legacy-source-retirement/README.md#demolition-checkpoint-integration-owner-exception-2026-12-02).
+Bulk source experiment on main `52dce7eb53d3ca8c8d5a51ba8292fb83a53f1c94` — intentionally non-buildable; recovery tags `recovery/frozen-2026-12-02/*`. HOR-D02 not accepted; freeze stands. [Session](../../sessions/entries/2026-12-02/hor--demolition-checkpoint-integration--1357ccc4ca248e7789f9d1264675fdfa.md) · D02 (deleted; recover at `a202807a1:work/designs/open/…`).

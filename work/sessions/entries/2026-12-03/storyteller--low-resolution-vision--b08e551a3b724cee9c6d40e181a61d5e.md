@@ -1,6 +1,6 @@
 # Domain reset | Storyteller low-resolution vision
 
-**Agreed working direction:** The owner asked to capture the [Storyteller vision](../../../undertakings/open/human-ownership-renewal/STORYTELLER-VISION.md). It owns creative missions, context, agent configuration, tools, instructions and narrative proposals. Library owns knowledge and private editing; Agents and Models own generic execution; Commerce owns spending; Campaign owns game truth and admission. No forced multi-agent pipeline or duplicated runtime. Opening and continuation are recommended first; reports and memory maintenance are later capabilities.
+**Agreed working direction:** The owner asked to capture the [Storyteller vision](../../../designs/open/storyteller/VISION.md). It owns creative missions, context, agent configuration, tools, instructions and narrative proposals. Library owns knowledge and private editing; Agents and Models own generic execution; Commerce owns spending; Campaign owns game truth and admission. No forced multi-agent pipeline or duplicated runtime. Opening and continuation are recommended first; reports and memory maintenance are later capabilities.
 
 **Placement:** The prior Storyteller Mission E1 design is archived. Keep it intact and record this working successor vision in the existing Human Ownership Renewal undertaking. The [Library checkpoint](library--low-resolution-vision--bc2e0285df0149cd9f58496e62c7237e.md) remains the companion direction. No formal architecture ratification, source removal, construction or live operations follow from this capture.
 

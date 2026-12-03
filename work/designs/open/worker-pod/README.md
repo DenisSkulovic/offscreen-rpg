@@ -1,0 +1,26 @@
+# WRK-D01 | Generic worker pod
+
+**Standing:** stub, opened 2026-12-03. Not ratified, ready or commissioned. No source change is authorized by this file.
+**App:** `apps/worker` · **Entry:** main `a202807a1`.
+
+## Target
+
+A finished, faceless, production-grade worker pod — not a foundation. Kubernetes configuration alone selects its role, the work sources it listens to (Temporal / RabbitMQ / Kafka-class transports, each used natively rather than hidden behind a fake common engine), and which injected logic it activates. Covers: role/profile model, logic injection contract, per-transport adapters, concurrency/backpressure, rate limits, failure and recovery (crash-after-commit, idempotency), lifecycle and graceful drain, health, observability, scaling signals, image and k8s contract.
+
+## Out of scope
+
+Business logic and handlers (owned by domain packages, injected). A bespoke execution engine on top of the transports. Transport adapters beyond those the first design selects.
+
+## Inputs (raw, unratified — ChatGPT responses pasted by the owner)
+
+- [what_does_worker_app_look_like_inside_1.md](../../../../docs/Denis_stuff_dont_delete/what_does_worker_app_look_like_inside_1.md) — worker anatomy, roles, k8s control, lifecycle.
+- [what_does_worker_app_look_like_inside_2.md](../../../../docs/Denis_stuff_dont_delete/what_does_worker_app_look_like_inside_2.md) — configurable worker service, transport-extensible, logic injection, failure model, packages, roadmap (supersedes _1 where they differ, to be confirmed).
+- Existing source: `apps/worker` (config schema, lifecycle, diagnostics, health server, `temporal-probe` role) and its README.
+
+## To decide in this design
+
+1. What `apps/worker` already realizes vs the target. 2. Role/profile configuration schema. 3. Logic-injection contract. 4. Transport adapter boundaries. 5. Concurrency, rate-limit and scaling model. 6. Failure/recovery guarantees. 7. Lifecycle and health. 8. Packages needed and what we refuse to build. 9. Proof plan.
+
+## Status log
+
+- 2026-12-03 — stub created. Next: inventory residuals in `apps/worker` against the target, then draft the design.
