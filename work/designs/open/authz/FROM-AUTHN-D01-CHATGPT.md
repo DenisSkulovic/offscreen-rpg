@@ -1,0 +1,5 @@
+# AUTHZ-D01 | proposed identity seam from AUTHN-D01
+
+**Standing:** design offer, not counterpart ratification or construction commission. 2026-12-03. Baseline `9b6cb23716b5ed74459ee5fa469cdee5eb4362ea`. Owner: [AUTHN-D01 E1 draft](../authn/E1-DRAFT.md).
+
+Authn's initial verified actor is conceptually `AuthenticatedUser { userId: string }`, from Better Auth's stable local user ID only. No roles, grants, tenancy, scopes, plan tiers or fabricated system actor. Email and GitHub handle are not ownership identifiers. API guard establishes identity; AUTHZ/domain operations establish permission/ownership at the trusted operation boundary, including non-HTTP entrypoints. Temporal worker has no user OAuth secrets or session cookies; an admitted operation carries durable subject/provenance and domain-owned execution authority, not an assertion that the user is still logged in. Design service identity only when an actual service-auth use case exists. Exact public exports and dependency edges will be settled before implementation. Authn provides no permission decisions. No source requested here.

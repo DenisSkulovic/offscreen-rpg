@@ -1,6 +1,6 @@
 # AUTHN-D01 | Authentication
 
-**Standing:** stub, opened 2026-12-03. Not ratified, ready or commissioned; no source, schema, migration or deletion is authorized. **Package direction:** `packages/platform/authn` (new, from scratch; family `platform` per the [package map](../../../../packages/README.md), final placement to be decided here). To be designed later today or tomorrow.
+**Standing:** E1 working draft, opened 2026-12-03. Not frozen, ratified, ready or commissioned; no source, schema, migration or deletion is authorized. **Package direction:** `packages/platform/authn` (new, from scratch). Current proposal: [E1-DRAFT](E1-DRAFT.md). The draft supersedes the stub’s open-ended target only as a proposal, not an accepted contract.
 
 ## Target
 
@@ -26,3 +26,4 @@ Authn answers *who*; it grants nothing (that is authz). Owns no product concepts
 ## Status log
 
 - 2026-12-03 — stub created.
+- 2026-12-03 — [E1 working draft](E1-DRAFT.md) and proposed counterpart seams prepared; native SDK/security and integration decisions remain open.
