@@ -15,6 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkChangeBranch } from './change-branch-guard.mjs';
+import { validateCommitMessage } from './check-commit-message.mjs';
 import {
   assessArchival,
   assessJoin,
@@ -350,6 +351,10 @@ test('a dependent Change has to use the target that already contains its predece
       git(cwd, 'merge-base', '--is-ancestor', predecessorSha, joined.targetSha),
       '',
     );
+    // The join's merge commit must satisfy the repository's own commit-message policy.
+    const subject = git(cwd, 'log', '-1', '--format=%B', joined.targetSha);
+    assert.match(subject, /^Merge branch /);
+    assert.deepEqual(validateCommitMessage(subject), []);
     assert.equal(
       readFileSync(path.join(integration, 'pred.txt'), 'utf8'),
       'pred\n',

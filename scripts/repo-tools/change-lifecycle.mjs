@@ -409,7 +409,7 @@ function integrateUnlocked(options) {
           '--no-ff',
           '--no-edit',
           '-m',
-          `merge(${options.change ?? options.design}): integrate ${sourceBranch} into ${options.requestedTarget}`,
+          `Merge branch '${sourceBranch}' into ${options.requestedTarget}`,
           sourceBranch,
         ],
         options.integrationCwd,
