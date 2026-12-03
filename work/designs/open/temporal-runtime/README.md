@@ -8,7 +8,7 @@ A small, trustworthy integration with the official Temporal TypeScript SDK (`1.2
 
 ## Boundaries and known coupling
 
-- **Consumers (manifests):** `apps/worker`, `packages/ai/agents`. Depends on `@offscreen/config`; SDK packages `@temporalio/client`, `worker`, `activity`, `workflow`.
+- **Consumers (lockfile importers, reviewed `42c81e81`):** `apps/worker` (runtime), `packages/ai/agents` (dev/verification), `tools/verification` (native inference fixture). Foundation runtime dependencies are `@temporalio/client` and `@temporalio/worker` 1.24.0; config/activity/workflow are dev dependencies. The foundation also owns its plain qualification consumer.
 - Domain packages define workflows and activities; this package never owns business logic. The worker app registers them ([WRK-D01](../worker-pod/README.md)); Agents needs a workflow-safe boundary ([AGT-D01](../agents/README.md)).
 - Exact import split between client-only and worker-only code must stay (browser/API must not pull in the native worker).
 
@@ -16,7 +16,7 @@ A small, trustworthy integration with the official Temporal TypeScript SDK (`1.2
 
 1. Inventory what `host.ts` and `client.ts` do, line by line, against what the native SDK already provides (keep / simplify / remove, with evidence).
 2. Test the specific concerns in [GUIDANCE](GUIDANCE.md) against the code.
-3. Redesign small and readable; migrate the two consumers; retire old surface only in a separately authorized step.
+3. Redesign small and readable; migrate or explicitly retire all surviving consumers; retire old surface only in a separately authorized step.
 
 ## Existing material (inputs, not blueprints)
 
@@ -49,3 +49,7 @@ The proposed first evolution is now executable-looking TypeScript rather than an
 **Next decision:** accept or revise this bounded native-first design, not all of WRK-D01 or the entire retirement migration. The [proposed construction register](../../../changes/open/temporal-runtime/README.md) now records TMP-01 as a bounded additive E1, TMP-02 held on actual timed-out Client borrower/late-ack settlement, TMP-03 held on actual Agents plugin/consumer reconciliation, and TMP-04 gated on both migrated consumers and census. Installed SDK 1.24.0 and actual Node/TypeScript checks remain prerequisites. Keep legacy APIs until safe retirement. Owner will reconcile all designs before construction; no ratification, Ready status, construction or live permission inferred from this planning.
 
 2026-12-03 cross-design refinement: TMP-01 remains the existing plain native specimen; process signals, native Runtime.install, health and OBS belong in the app, not this package. WRK-03 removes the production probe even when no product role is available; accepted parked retirement plus actual executable census, not product activation, is sufficient for the Worker side of TMP-04. See [final Worker refinement](../worker-pod/FIRST-WORKER.md). No change to held qualification/plugin gates.
+
+**Final Temporal sanity pass (2026-12-03, reviewed `42c81e81ffd8fd16006e99a33cf6b0222403af8b`):** retain the exact plain Worker specimen and existing Client implementation. [Pinned client source](https://github.com/temporalio/sdk-typescript/blob/v1.24.0/packages/client/src/connection.ts#L430-L478), blob `eedd70a4994bfa8fceeb10504e406d0408de9edb`, already memoizes connectivity. `Connection.connect()` uses `lazy()` then awaits `ensureConnected()` and does not return the connection on rejection; our lazy owner retains that handle for disposal on failed acquisition, one Client result and exactly one close promise. This is ownership, not a second connection engine. Connect timeout does not bound later RPCs. Use native `Connection.withDeadline` / `withAbortSignal` when the affected harness contract warrants them; cancellation is not proof of server-side mutation outcome. Keep pure namespace assertion and tests, not automatic per-Worker network checks. No new borrower registry or API.
+
+The lockfile and `tools/verification/suites/packages/inference/native-cases.mjs:createNativeFixture` identify an additional surviving combined-host consumer with plugin-backed execution, exact owned runs, ordered disposal and SQL custody. [TMP-04](../../../changes/open/temporal-runtime/tmp-04-retire-host/CHANGE.md) explicitly gates retirement on its accepted migration or retirement by Models/verification. AGT plugin lockfile resolves SDK/plugin 1.24.0 but installed hook behavior remains unverified. Native OTLP and shared OBS initialization stay in WRK/OBS; future official v2 tracing only for actual safe registration. No new production code, policy or proof claim.

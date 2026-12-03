@@ -20,7 +20,7 @@ Source inspection is not execution proof. No SDK package was installed, compiled
 
 ## 2. First bounded evolution: plain native Worker
 
-Keep the one package and separate `/client`, `/worker` entrypoints. Retain the old root and `host.ts` until migration is complete. `client.ts` and its borrower-settlement contract remain unchanged. The production probe is the initial consumer; the two qualification consumers stay on the legacy API until their respective migrations. No new dependencies, no new process-level lifecycle, no real business workload.
+Keep the one package and separate `/client`, `/worker` entrypoints. Retain the old root and `host.ts` until migration is complete. `client.ts` and its borrower-settlement contract remain unchanged. The transitional probe is the first app consumer; WRK-03 removes it and qualifies the parked host with test-only fixtures. Plain, Agents and typed-inference qualification consumers stay on the legacy API until their mapped migrations or accepted retirement. No new dependencies, no new process-level lifecycle, no real business workload.
 
 Proposed first public signature (native SDK types imported from `@temporalio/worker`):
 
