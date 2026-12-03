@@ -4,7 +4,7 @@
 
 ## Domain reset checkpoint (2026-12-03)
 
-The owner prefers clean replacements of rejected core domain implementations over further mechanical rehabilitation. Capture low-resolution responsibilities before separately scoped removal: [Library and Workbench](../../../designs/open/library-and-workbench/LOW-RESOLUTION-VISION.md), [Storyteller](STORYTELLER-VISION.md), then Campaign. These are working visions, not new technical ratifications or removal/construction commissions. Reconcile existing consumers, data, in-flight work and safety obligations before changing source; historical milestones below retain their original scope.
+The owner prefers clean replacements of rejected core domain implementations over further mechanical rehabilitation. The three low-resolution responsibility visions are captured before separately scoped removal: [Library and Workbench](../../../designs/open/library-and-workbench/LOW-RESOLUTION-VISION.md), [Storyteller](STORYTELLER-VISION.md), and [Campaign](CAMPAIGN-VISION.md). Next map actual domain packages and supporting owners against these visions and propose the exact removal scope. These are working visions, not new technical ratifications or removal/construction commissions. Reconcile existing consumers, data, in-flight work and safety obligations before changing source; historical milestones below retain their original scope.
 
 ## Owner-directed sequence correction (2026-12-02)
 
