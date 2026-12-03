@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Clean build of the lab Storyteller worker image. Does not start a cluster or copy content/.
+# Clean build of the lab worker image. Does not start a cluster or copy content/.
 set -euo pipefail
 
 if [[ $# -ne 0 ]]; then

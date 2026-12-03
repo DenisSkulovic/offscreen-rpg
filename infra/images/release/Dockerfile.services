@@ -52,12 +52,13 @@ USER node
 EXPOSE 3002
 CMD ["node", "--import", "./release-process-env-shim.mjs", "apps/game-authority/dist/src/bootstrap/main.js"]
 
-# One image, three commands: control-main, executor-main, and relay main.js. Deployments override CMD.
+# One worker image; deployments select the execution role through configuration.
 FROM runtime-base AS worker
-# Temporal workers are not HTTP servers and must not receive a database URL.
-RUN test -f apps/worker/dist/src/bootstrap/control-main.js \
-  && test -f apps/worker/dist/src/bootstrap/executor-main.js \
-  && test -f apps/worker/dist/src/bootstrap/main.js \
+ENV WORKER_HEALTH_HOST=0.0.0.0
+ENV WORKER_HEALTH_PORT=3003
+RUN test -f apps/worker/dist/main.js \
+  && test -f apps/worker/dist/roles/temporal-probe/workflows.js \
   && test ! -e content
 USER node
-CMD ["node", "apps/worker/dist/src/bootstrap/control-main.js"]
+EXPOSE 3003
+CMD ["node", "apps/worker/dist/main.js"]

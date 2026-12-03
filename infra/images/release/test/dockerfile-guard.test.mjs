@@ -51,11 +51,18 @@ test('release service Dockerfile keeps API and authority runtime invariants', ()
 test('Dockerfile.services worker target pins toolchain args and has no database URL', () => {
   const text = readFileSync(join(appReleaseDir, 'Dockerfile.services'), 'utf8');
   const worker = text.slice(text.indexOf('FROM runtime-base AS worker'));
-  assert.match(worker, /control-main\.js/);
-  assert.match(worker, /executor-main\.js/);
+  assert.match(worker, /CMD \["node", "apps\/worker\/dist\/main\.js"\]/);
+  assert.match(worker, /test -f apps\/worker\/dist\/main\.js/);
+  assert.match(worker, /test -f apps\/worker\/dist\/roles\/temporal-probe\/workflows\.js/);
+  assert.match(worker, /ENV WORKER_HEALTH_HOST=0\.0\.0\.0/);
+  assert.match(worker, /ENV WORKER_HEALTH_PORT=3003/);
+  assert.match(worker, /EXPOSE 3003/);
+  assert.doesNotMatch(worker, /control-main\.js|executor-main\.js|bootstrap\/main\.js/);
+  assert.doesNotMatch(worker, /WORKER_ROLE=/);
   assert.doesNotMatch(worker, /\bCOPY\b[^\n]*\bcontent\//);
   assert.doesNotMatch(worker, /\bARG\b[^\n]*(SECRET|TOKEN|PASSWORD|KEY)/i);
   assert.doesNotMatch(worker, /DATABASE_URL|POSTGRES_URL|PGPASSWORD/);
+  assert.doesNotMatch(worker, /OPENAI|ANTHROPIC|API_KEY|PROVIDER/);
   assert.match(worker, /test ! -e content/);
   assert.match(worker, /USER node/);
 });

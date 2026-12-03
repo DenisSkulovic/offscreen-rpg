@@ -108,12 +108,15 @@ For `temporal-probe`, bootstrap starts the role after the health server listens,
 
 SIGINT/SIGTERM converge on one idempotent shutdown. Successful drain exits **0**; startup, cleanup, role failure, or deadline failure exits nonzero.
 
+## Release image
+
+The release worker target in `infra/images/release/Dockerfile.services` runs `CMD ["node", "apps/worker/dist/main.js"]` as user `node`, binds health on `0.0.0.0:3003`, and does not set `WORKER_ROLE`, so the process stays **inactive** until a deployment supplies configuration. Isolated verification built `offscreen-worker-verify:b85f9e5b5` (`sha256:5add23ee04c22fac0160418148ef9adae798140f5bf63d63976a614468db5df2`, 946MB): `GET /startup` 200, `GET /live` 200, `GET /ready` 503; SIGTERM exit 0 with draining/stopped diagnostics. That smoke does not prove active Temporal execution inside the image or Kubernetes behavior.
+
 ## Known infrastructure mismatch (not fixed here)
 
-Release and development deployment metadata still reference removed worker entrypoints and dev compilation files. Reconcile infrastructure separately; do not add compatibility shims in this application.
+Development workload profiles and Tilt still expect removed bootstrap entrypoints and a missing `tsconfig.dev.json`. Reconcile those separately; do not add compatibility shims in this application.
 
 | Area | Expected by infra | Actual application |
 | --- | --- | --- |
-| Release `Dockerfile.services` worker image | `apps/worker/dist/src/bootstrap/control-main.js`, `executor-main.js`, and `main.js` | `apps/worker/dist/main.js` only |
 | Development workload profiles / Tilt | `dist/src/bootstrap/*-main.js` plus `tsconfig.dev.json` | `dist/main.js`; no `tsconfig.dev.json` |
 | Development dev-slot image `CMD` | `/app/apps/worker/dist/main.js` | Correct |
