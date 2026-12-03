@@ -1,9 +1,0 @@
-# D04 E1 | owner construction commission and early portable proof
-
-Owner accepted independent readiness Pass 02 and explicitly commissioned all 20 Changes/47 tasks, including early portable P01 reassignment to 02, routine construction, dependency release, focused offline checks, commits, joins, normal pushes and safe Change retirement on `implementation/campaign-scene-authority`. Preserve all native, real integration, activation, spending and final main acceptance gates. No additional routine owner approvals.
-
-Reviewed candidate `32198c130ceb874a348c4a5b621ecd0b79eaf690`, actual inspected main `5627d7c4e0550c97c86ccd7cc71cd2e7162eccde`; intervening lifecycle-governance and unrelated DBF/D07 planning changes, no D04 packet drift. Target absent remotely; local worktrees unobserved. Independent verdict: READY 20/20, 4/4 High closed, EDGE-PKG READY, 0 Critical/High; ten unaffected dispositions preserved. Record M01 in permanent PHYSICAL and package README, no polish correction.
-
-Selected scheduling: 02.T01 adds command/receipt tests; 02.T02 adds scene and initial portable isolation tests, executes and receipts portable P01 at actual 02 join. 17.T01 builds remaining server/fixture tests; 17.T02 extends isolation and executes full P01/source P07. All task IDs, DAG, semantics, final tests and native gates preserved. D07 owner must reconcile its current 17-specific wording and authorize actual source availability on consumer target before dispatch; no incomplete D04 main merge. No tests/native/source implementation performed by planner.
-
-Next: publish this scoped planning/commission record on main, create isolated target from actual compatible published main, dispatch 01.T01; release 02 and 04 after verified 01 join. One batch parent, at most two eligible Change responsibilities, one bounded child per Change. Continue individual dependency releases; stop only affected material conflict/failed indispensable proof or authority.

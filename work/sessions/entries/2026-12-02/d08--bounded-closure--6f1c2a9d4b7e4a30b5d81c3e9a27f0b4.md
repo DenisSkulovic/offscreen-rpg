@@ -1,9 +1,0 @@
-# D08 E1 bounded source closure and integration into main
-
-**Owner direction / accepted:** 2026-12-02, accept D08 E1 at the bounded inactive source scope of `3786ec56b6f54bed48a22947154a4a9d0861aa51`; authorize integration to main subject to a focused merged-tree gate, lifecycle reconciliation and retirement of clean integrated worktrees. Native qualification, custody, authorization and activation gates stay at their permanent technical owners. No native execution, route activation or additional construction. [Exact acceptance](../../../designs/archive/authenticated-api-web-integration/ACCEPTANCE.md).
-
-**Engineering substance:** D08-SA-H01 (physical namespace and Deployment mutation custody before park/rollback effects) and its mixed-inventory residual are closed at offline source scope; the real Kubernetes enforcement of the atomic Deployment UID/resourceVersion preconditions remains a native obligation. The merge into main had one content conflict (`work/sessions/README.md`) resolved by keeping current main's index intact; D08 history lives in this immutable entry and the acceptance receipt, not in the stable date index.
-
-**Evidence:** merged-tree offline gate at merge `702bb1cc5273538419ffa7b16d08ef7a906231a9`: API 72/72, web typecheck PASS and 365 tests plus api-origin 9, api-integration build PASS and d08-native scripts 111/111, environments custody-fence 14 / lifecycle 52 / zero-barrier 107 / joint 11 / fixture 25 / render 10. Baseline failures (`dev-tilt` 5, `dev-environment-session` 1, `dev-slot-startup` 1, `dev-toy-breaker-campaign` 1) not re-run. No kubectl, cluster, database, browser campaign or provider call.
-
-**Next handoff:** native A2/C2/A4/A5 need separate exact authorization of an owned slot ([proof owner](../../../../docs/technical/platform/verification-programmes.md#d08-authenticated-application-integration-e1)); D07/M1 runtime proof remains mandatory. Do not infer activation, release or funded readiness.

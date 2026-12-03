@@ -1,9 +1,0 @@
-# Design-cycle momentum and low-attention supervision | 2026-12-02
-
-**Owner direction:** The existing development system works; tune it carefully rather than redesigning it. On study days the owner wants to set direction, ratify material deliverables, relay prompts and run necessary commands, without repeatedly steering routine work. Yesterday agents continued through phases with limited supervision, but the owner observed less value than with active steering. No quantitative throughput measurement was performed.
-
-**Agreed scope:** Add a compact active lifecycle ownership amendment in [planner continuous development flow](../../../../.agents/references/planner-investigation-standard.md#active-lifecycle-ownership) with an entry-point pointer in [AGENTS.md](../../../../AGENTS.md). Emphasize measurable next milestones, proactive continuation after returned receipts, complete executable handoffs, current-boundary verification relevance and reassessment of repeated corrections. Preserve existing severity, independent review, commission, live permissions, mandatory proof, integration and ratification boundaries. Do not create a new role hierarchy, process, tracking artifact or approval gate. Broader three-file and methodology changes are not selected.
-
-**Evidence and limits:** Inspected published main `32198c130ceb874a348c4a5b621ecd0b79eaf690` and applicable governance. Existing rules already require continuous batch completion, proportional verification and Medium/Low deferral. No runtime tests or measured acceleration; local dirty paths unobserved by ChatGPT. This entry records rationale, not additional permissions.
-
-**Next:** Observe the next few development days informally: whether unnecessary continuation requests, nonblocking corrections and owner steering decline while actual milestones and safety remain intact. Do not initiate another policy improvement campaign without concrete evidence of remaining friction.

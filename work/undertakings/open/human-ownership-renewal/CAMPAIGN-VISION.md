@@ -1,6 +1,6 @@
 # Campaign | low-resolution replacement vision
 
-**Standing (2026-12-03):** Owner-agreed working direction for the domain reset, alongside [Library and Workbench](../../../designs/open/library-and-workbench/LOW-RESOLUTION-VISION.md) and [Storyteller](STORYTELLER-VISION.md). This is a conceptual responsibility checkpoint, not a defended technical architecture, implementation commission, deletion authorization or supersession of existing contracts.
+**Standing (2026-12-03):** Owner-agreed working direction for the domain reset, alongside [Library and Workbench](LIBRARY-AND-WORKBENCH-VISION.md) and [Storyteller](STORYTELLER-VISION.md). This is a conceptual responsibility checkpoint, not a defended technical architecture, implementation commission, deletion authorization or supersession of existing contracts.
 
 ## Purpose
 

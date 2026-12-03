@@ -1,3 +1,0 @@
-# Current source map
-
-c9ad30652dbf43140bc1e8154a786adc8af073b8. T01 exact anchors in EXECUTION; adapter path src/adapters/dev-slot-migrate.mjs (not application). Existing tests cover argument shape, bounded readiness, fresh connection and artifact build args but not actual default wrapper. T02 parkSelectedEnvironment currently invokes signal directly without catch, before scale; existing tests cover ownership/reuse/escalation, not thrown signal explicit receipt. Existing image work from 4e01a43b/4e505aee (release provenance), 79b440ab/102ddc18/7322b6f1 (warm checks, shared export, alias batching) and kind-image-loader tests supersede original planner-blocked T02. No image redesign. No live SIGKILL or universal process descendant claim.
