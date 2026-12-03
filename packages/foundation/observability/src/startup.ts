@@ -1,3 +1,4 @@
+import { register } from 'node:module';
 import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-grpc';
 import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-grpc';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-grpc';
@@ -42,7 +43,7 @@ const METRIC_INTERVAL_MS = 15_000;
 
 /**
  * Starts the one OpenTelemetry Node SDK for this process. Call before the first
- * import of Pino or a framework. Disabled or endpoint-less configuration starts
+ * import of Pino or a framework (it registers the ESM import hook that instrumentation needs). Disabled or endpoint-less configuration starts
  * nothing; an enabled but invalid configuration throws without echoing values.
  * Backend outage loses telemetry and never affects the application.
  */
@@ -62,6 +63,10 @@ export function startTelemetry(options: TelemetryOptions): Telemetry {
   const ratio = options.sampleRatio ?? 0.1;
   if (!(ratio >= 0 && ratio <= 1))
     throw new Error('Telemetry sample ratio must be within 0..1.');
+
+  // ESM imports of CommonJS packages (Pino) bypass `require` patching; the import hook makes
+  // instrumentation effective for modules loaded after this point.
+  register('@opentelemetry/instrumentation/hook.mjs', import.meta.url);
 
   const url = endpoint.origin;
   const traces = options.traces === true;
