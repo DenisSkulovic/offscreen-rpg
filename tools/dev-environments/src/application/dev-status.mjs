@@ -827,11 +827,25 @@ export function collectSelectedSlotReadiness(input) {
   const resolveImageIds =
     input.resolveImageIds ??
     ((image) => resolveDevImageConfigIds(image, spawnFn));
-  const deploymentReadiness =
-    input.deploymentReadiness ??
-    (observeDeployments && input.namespace
-      ? collectOwnedWorkloadReadiness(input.namespace, spawnFn)
-      : Object.fromEntries(LAB_RESOURCES.map((name) => [name, true])));
+  let deploymentReadiness = input.deploymentReadiness;
+  if (deploymentReadiness === undefined) {
+    if (observeDeployments && input.namespace) {
+      try {
+        deploymentReadiness = collectOwnedWorkloadReadiness(
+          input.namespace,
+          spawnFn,
+        );
+      } catch {
+        deploymentReadiness = Object.fromEntries(
+          LAB_RESOURCES.map((name) => [name, false]),
+        );
+      }
+    } else {
+      deploymentReadiness = Object.fromEntries(
+        LAB_RESOURCES.map((name) => [name, true]),
+      );
+    }
+  }
 
   let roleObservations = input.roleObservations ?? null;
   if (useRemoteObservations && !roleObservations) {
@@ -1045,23 +1059,30 @@ export function printDevStatus(worktree, deps = {}) {
   const execKubectl =
     deps.execKubectl ??
     ((args) => spawnSync('kubectl', args, { encoding: 'utf8' }));
-  let everyRoleReady = true;
+  /** @type {ReturnType<typeof collectSelectedSlotReadiness> | null} */
+  let snapshot = null;
   if (session.namespace) {
-    const snapshot =
+    const observeDeployments =
+      deps.observeDeployments === true ||
+      (deps.observeDeployments !== false &&
+        useRemoteObservations &&
+        deps.roleObservations == null &&
+        deps.selectedSlotReadiness == null);
+    snapshot =
       deps.selectedSlotReadiness ??
       collectSelectedSlotReadiness({
         namespace: session.namespace,
         environmentId: session.slotId ?? null,
         roles,
         useRemoteObservations,
-        observeDeployments: deps.observeDeployments === true,
+        observeDeployments,
         cwd,
         receiptRoot: receiptRoot ?? devRuntimeReceiptRoot(cwd),
         diskIdentities,
         roleObservations: deps.roleObservations ?? null,
         webReadiness: deps.webReadiness,
         run: execKubectl,
-        spawnFn: deps.spawnFn,
+        spawnFn: deps.spawnFn ?? execKubectl,
         resolveImageIds: deps.resolveImageIds ?? resolveDevImageConfigIds,
         evaluateDevLoadedRuntimeReadiness: evaluate,
         assessWebDevServerReadiness: deps.assessWebDevServerReadiness,
@@ -1070,22 +1091,41 @@ export function printDevStatus(worktree, deps = {}) {
         apiFoundation: deps.apiFoundation,
       });
     log(formatDevFreshnessStatusLine('web', snapshot.webStatus));
-    if (!snapshot.webStatus.ready) everyRoleReady = false;
     for (const roleSpec of roles) {
-      const status = snapshot.roleStatuses[roleSpec.role];
-      log(formatDevFreshnessStatusLine(roleSpec.role, status));
-      if (!status.ready) everyRoleReady = false;
+      const workload = FRESHNESS_ROLE_WORKLOAD[roleSpec.role];
+      const deployReady =
+        workload === undefined
+          ? true
+          : snapshot.deploymentReadiness[workload] === true;
+      const comp = snapshot.roleStatuses[roleSpec.role];
+      const combinedReady =
+        workload === undefined
+          ? comp?.ready === true
+          : snapshot.readiness[workload] === true;
+      const reason =
+        !deployReady && comp?.ready !== true
+          ? (comp?.reason ?? 'deployment_not_ready')
+          : !deployReady
+            ? 'deployment_not_ready'
+            : (comp?.reason ?? 'unknown');
+      const line = formatDevFreshnessStatusLine(roleSpec.role, {
+        ready: combinedReady,
+        reason,
+        currentGeneration: comp?.currentGeneration ?? null,
+      });
+      log(line);
     }
     if (snapshot.agentWorker) {
       log(formatAgentWorkerStatusLine(snapshot.agentWorker));
-      if (!snapshot.agentWorker.ok) everyRoleReady = false;
     }
     if (snapshot.apiFoundation) {
       const a = snapshot.apiFoundation;
       log(formatApiFoundationStatusLine(a.runtime ? a : { ...a, reasons: a.reasons ?? [] }));
-      if (!a.ok) everyRoleReady = false;
     }
   }
 
-  return everyRoleReady ? 0 : 2;
+  if (snapshot !== null) {
+    return snapshot.runtimeReady === true ? 0 : 2;
+  }
+  return 2;
 }

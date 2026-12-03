@@ -60,6 +60,8 @@ import {
   classifyD08Inventory,
   inspectD08Layout,
   ensureD08DisabledZero,
+  ensureOrdinarySlotParkQuiescence,
+  ORDINARY_PARK_BARRIER_BUDGET_MS,
   observeD08NamespaceIdentity,
   planOwnedDeploymentScale,
   readD08Inventory,
@@ -734,91 +736,58 @@ export function rollbackFailedOwnedStartup(input) {
   return { ok: true, id: 'startup-parked', parked: true, ownedResources };
 }
 
+function readRoleDesiredReplicas(namespace, role, spawnFn) {
+  const result = spawnFn(
+    'kubectl',
+    [
+      '--context',
+      'kind-offscreen-dev',
+      '-n',
+      namespace,
+      'get',
+      'deploy',
+      role,
+      '--ignore-not-found',
+      '-o',
+      'jsonpath={.spec.replicas}',
+    ],
+    { encoding: 'utf8' },
+  );
+  if (result.status !== 0) {
+    throw new Error(
+      result.stderr || `replica read failed for ${namespace}/${role}`,
+    );
+  }
+  const text = String(result.stdout).trim();
+  if (text === '') return null;
+  const replicas = Number(text);
+  if (!Number.isSafeInteger(replicas) || replicas < 0) {
+    throw new Error(`replica read ambiguous for ${namespace}/${role}`);
+  }
+  return replicas;
+}
+
 export function readDevSlotDesiredReplicas(namespace, spawnFn = spawnSync) {
   if (!SLOT_NAMESPACE.test(namespace)) {
     throw new Error(`refusing to read workloads in ${namespace}`);
   }
   const desired = {};
   for (const role of SLOT_WORKLOADS) {
-    const result = spawnFn(
-      'kubectl',
-      [
-        '--context',
-        'kind-offscreen-dev',
-        '-n',
-        namespace,
-        'get',
-        'deploy',
-        role,
-        '--ignore-not-found',
-        '-o',
-        'jsonpath={.spec.replicas}',
-      ],
-      { encoding: 'utf8' },
-    );
-    if (result.status !== 0) {
-      throw new Error(
-        result.stderr || `replica read failed for ${namespace}/${role}`,
-      );
-    }
-    const text = String(result.stdout).trim();
-    if (text === '') continue;
-    const replicas = Number(text);
-    if (!Number.isFinite(replicas)) {
-      throw new Error(`replica read ambiguous for ${namespace}/${role}`);
-    }
-    desired[role] = replicas;
+    const replicas = readRoleDesiredReplicas(namespace, role, spawnFn);
+    if (replicas !== null) desired[role] = replicas;
   }
-  // Inventory of the optional role: reported only when the resource exists, so
-  // an unexpected seventh resource is visible and a missing known one is not.
-  const optional = spawnFn(
-    'kubectl',
-    [
-      '--context',
-      'kind-offscreen-dev',
-      '-n',
-      namespace,
-      'get',
-      'deploy',
-      'agent-worker',
-      '--ignore-not-found',
-      '-o',
-      'jsonpath={.spec.replicas}',
-    ],
-    { encoding: 'utf8' },
+  const agentReplicas = readRoleDesiredReplicas(
+    namespace,
+    'agent-worker',
+    spawnFn,
   );
-  if (optional.status !== 0) {
-    throw new Error(
-      optional.stderr || `replica read failed for ${namespace}/agent-worker`,
-    );
-  }
-  const optionalText = String(optional.stdout).trim();
-  if (optionalText !== '') desired['agent-worker'] = Number(optionalText);
-  // API foundation inventory: same rule; an unreadable or non-numeric value is
-  // unknown and never counts as zero (desiredLeftoverRoles).
-  const api = spawnFn(
-    'kubectl',
-    [
-      '--context',
-      'kind-offscreen-dev',
-      '-n',
-      namespace,
-      'get',
-      'deploy',
-      'api-foundation',
-      '--ignore-not-found',
-      '-o',
-      'jsonpath={.spec.replicas}',
-    ],
-    { encoding: 'utf8' },
+  if (agentReplicas !== null) desired['agent-worker'] = agentReplicas;
+  const apiReplicas = readRoleDesiredReplicas(
+    namespace,
+    'api-foundation',
+    spawnFn,
   );
-  if (api.status !== 0) {
-    throw new Error(
-      api.stderr || `replica read failed for ${namespace}/api-foundation`,
-    );
-  }
-  const apiText = String(api.stdout).trim();
-  if (apiText !== '') desired['api-foundation'] = Number(apiText);
+  if (apiReplicas !== null) desired['api-foundation'] = apiReplicas;
   return desired;
 }
 
@@ -2008,9 +1977,8 @@ function makeD08FencedScale({ deps, owner, identity }) {
       identity.bound ?? owner.resourceUids?.namespace ?? null,
     );
     if (!first.ok) throw new Error(`scale-refused:${role}:${first.reason}`);
-    if (first.absent === true) return namespace;
     // Bind the first positively observed identity; a conflict refuses.
-    if (!identity.adopt(first.namespaceUid))
+    if (first.namespaceUid !== null && !identity.adopt(first.namespaceUid))
       throw new Error(`scale-refused:${role}:namespace-uid-changed`);
     // The namespace read inside the inventory precedes the Deployment list, so
     // a replaced namespace could present fresh Deployments under a stale
@@ -2021,11 +1989,12 @@ function makeD08FencedScale({ deps, owner, identity }) {
       !physical.ok ||
       physical.state !== 'present' ||
       physical.uid !== identity.bound ||
-      physical.uid !== first.namespaceUid
+      (first.namespaceUid !== null && physical.uid !== first.namespaceUid)
     )
       throw new Error(
         `scale-refused:${role}:${physical.ok ? 'namespace-not-confirmed' : physical.reason}`,
       );
+    if (first.absent === true) return namespace;
     if (first.noop) return namespace;
     const patched = d08PatchAdapter(run)(owner, {
       name: first.name,
@@ -2183,17 +2152,74 @@ function makeD08ParkBarrier({
       const held = session?.d08Fixture;
       if (held) validateD08SessionFixture(session, owner);
       if (!held) {
-        // Ordinary no-metadata park: real read-only layout first. Enabled,
-        // partial, foreign or unknown residue refuses with no mutation; only
-        // then the strict S2 zero barrier proves actual disabled/absent.
+        // Ordinary no-metadata park: D08 residue must not be enabled; the full
+        // slot namespace must reach observed zero with no Pods before release.
+        const expectedUid =
+          identity?.bound ??
+          boundNamespaceUid ??
+          owner.resourceUids?.namespace ??
+          null;
         const lay = inspectD08Layout(
           owner,
           readD08Inventory(owner, { run }),
-          owner.resourceUids?.namespace ?? null,
+          expectedUid,
         );
         if (!lay.ok) return { ok: false, reason: lay.reason };
-        if (lay.state !== 'disabled' && lay.state !== 'absent')
+        if (
+          lay.state === 'enabled' ||
+          lay.state === 'selected' ||
+          lay.state === 'partial'
+        ) {
           return { ok: false, reason: `d08-${lay.state}-without-metadata` };
+        }
+        const stopped = () => {
+          if (!session) return true;
+          const stoppedState = (record) => {
+            const seen = observeProcessIncarnation(record, processDeps);
+            return (
+              seen.state === 'gone' ||
+              seen.state === 'absent' ||
+              seen.state === 'reused'
+            );
+          };
+          return (
+            stoppedState({
+              pid: session.pid,
+              processStartTicks: session.processStartTicks,
+            }) &&
+            stoppedState({
+              pid: session.forwardPid,
+              processStartTicks: session.forwardStartTicks,
+            })
+          );
+        };
+        return ensureOrdinarySlotParkQuiescence({
+          owner,
+          expectedNamespaceUid: expectedUid,
+          clock: deps.d08Clock ?? (() => performance.now()),
+          deadlineMs:
+            (deps.d08Clock ?? (() => performance.now()))() +
+            ORDINARY_PARK_BARRIER_BUDGET_MS,
+          observeWriterStopped: stopped,
+          observeOwner: d08OwnerObserver({
+            registryRoot,
+            slotLock,
+            ownerRecord: owner,
+            session,
+            processDeps,
+          }),
+          read: (o, opts) =>
+            readD08Inventory(o, { run, timeoutMs: opts?.timeoutMs }),
+          wait:
+            deps.d08Wait ??
+            ((ms) =>
+              Atomics.wait(
+                new Int32Array(new SharedArrayBuffer(4)),
+                0,
+                0,
+                ms,
+              )),
+        });
       }
       return d08Barrier({
         deps,

@@ -1501,3 +1501,287 @@ export function planOwnedDeploymentScale(
     return { ok: false, reason: 'scale-plan-fault' };
   }
 }
+
+/* ------------------------------------------------------------------------ *
+ * Ordinary three-app park quiescence (read-only S2 for the full slot).
+ * ------------------------------------------------------------------------ */
+
+export const ORDINARY_PARK_BARRIER_BUDGET_MS = 120_000;
+
+const ORDINARY_PARK_APPS = Object.freeze(
+  new Set([
+    ...ORDINARY_DEPLOYMENT_IDENTITIES,
+    'agent-worker',
+    'api-foundation',
+  ]),
+);
+const ORDINARY_PARK_DRAINING = Object.freeze(
+  new Set([
+    'generation-unobserved',
+    'role-generation-stale',
+    'role-observed-nonzero',
+    'replicaset-generation-stale',
+    'replicaset-observed-nonzero',
+    'replicaset-desired-nonzero',
+    'role-desired-nonzero',
+    'pod-residual',
+  ]),
+);
+
+/**
+ * Positive quiescence for an ordinary dev slot after scale-down: every present
+ * owned Deployment at observed zero and no Pods remain (including terminating).
+ *
+ * @param {Record<string, any>} owner `{slotId,namespace}`
+ * @param {Record<string, any>} inventory from readD08Inventory
+ * @param {string | null} [expectedNamespaceUid]
+ */
+export function classifyOrdinarySlotParkQuiescence(
+  owner,
+  inventory,
+  expectedNamespaceUid = null,
+) {
+  try {
+  return classifyOrdinarySlotPark(owner, inventory, expectedNamespaceUid);
+  } catch (error) {
+    if (error instanceof Refusal) return { ok: false, reason: error.reason };
+    return { ok: false, reason: 'ordinary-park-fault' };
+  }
+}
+
+/**
+ * @param {Record<string, any>} owner
+ * @param {Record<string, any>} inventory
+ * @param {string | null} expectedNamespaceUid
+ */
+function classifyOrdinarySlotPark(owner, inventory, expectedNamespaceUid) {
+  if (
+    !isObject(owner) ||
+    typeof owner.slotId !== 'string' ||
+    typeof owner.namespace !== 'string'
+  ) {
+    return refuse('owner-invalid');
+  }
+  const slotId = owner.slotId;
+  const namespace = owner.namespace;
+  if (expectedNamespaceUid !== null && !UUID.test(String(expectedNamespaceUid))) {
+    return refuse('expected-invalid');
+  }
+  if (!isObject(inventory)) return refuse('inventory-unknown');
+  if (inventory.kind === 'absent') {
+    if (expectedNamespaceUid !== null) return refuse('expected-namespace-missing');
+    return {
+      ok: true,
+      state: 'absent',
+      quiescent: true,
+      namespaceUid: null,
+    };
+  }
+  if (inventory.kind !== 'present') return refuse('inventory-unknown');
+  const ns = inventory.namespace;
+  if (
+    !isObject(ns) ||
+    !isObject(ns.metadata) ||
+    ns.metadata.name !== namespace ||
+    !UUID.test(String(ns.metadata.uid))
+  ) {
+    return refuse('namespace-invalid');
+  }
+  if (ns.metadata.deletionTimestamp !== undefined)
+    return refuse('namespace-deleting');
+  const nsLabels = ns.metadata.labels;
+  if (nsLabels !== undefined && !isObject(nsLabels))
+    return refuse('inventory-malformed');
+  if (nsLabels?.['offscreen.dev/slot'] !== undefined &&
+      nsLabels['offscreen.dev/slot'] !== slotId) {
+    return refuse('namespace-foreign');
+  }
+  const namespaceUid = /** @type {string} */ (ns.metadata.uid);
+  if (expectedNamespaceUid !== null && expectedNamespaceUid !== namespaceUid) {
+    return refuse('namespace-uid-drift');
+  }
+  if (!Array.isArray(inventory.items)) return refuse('inventory-incomplete');
+  const objs = inventory.items.map((raw) => {
+    const o = metaOf(raw, namespace);
+    if (!KINDS.has(o.kind)) refuse('inventory-unexpected-kind');
+    return o;
+  });
+  const ofKind = (/** @type {string} */ k) => objs.filter((o) => o.kind === k);
+  let anyOwnedDeployment = false;
+
+  for (const d of ofKind('Deployment')) {
+    const name = d.metadata.name;
+    const l = labelsOf(d);
+  const slotLabel = l['offscreen.dev/slot'];
+    if (slotLabel !== undefined && slotLabel !== slotId)
+      return refuse('role-foreign');
+    const ownerLabel = l['offscreen.dev/owner'];
+    if (ownerLabel !== undefined && ownerLabel !== 'offscreen-dev')
+      return refuse('role-foreign');
+    const isOwnedSlot =
+      slotLabel === slotId &&
+      ownerLabel === 'offscreen-dev' &&
+      l['offscreen.rpg/profile'] === 'dev-slot';
+    if (!isOwnedSlot) {
+      if (slotLabel === slotId || ownerLabel === 'offscreen-dev')
+        return refuse('role-foreign');
+      continue;
+    }
+    if (!ORDINARY_PARK_APPS.has(name)) return refuse('role-foreign');
+    anyOwnedDeployment = true;
+    if (d.metadata.deletionTimestamp !== undefined)
+      return refuse('role-deleting');
+    if (d.spec.replicas !== 0) return refuse('role-desired-nonzero');
+    if (isObject(d.status)) {
+      if (d.status.replicas !== undefined && d.status.replicas !== 0) {
+        return refuse('role-observed-nonzero');
+      }
+      zeroCounts(d.status, DEPLOYMENT_COUNTS, 'role-observed-nonzero');
+    }
+  }
+
+  for (const rs of ofKind('ReplicaSet')) {
+    const l = labelsOf(rs);
+    if (l['offscreen.dev/slot'] !== slotId) continue;
+    if (l['offscreen.dev/owner'] !== 'offscreen-dev') continue;
+    if (rs.spec?.replicas !== 0) return refuse('replicaset-desired-nonzero');
+    if (isObject(rs.status)) {
+      zeroCounts(rs.status, REPLICASET_COUNTS, 'replicaset-observed-nonzero');
+    }
+  }
+
+  if (ofKind('Pod').length > 0) return refuse('pod-residual');
+
+  for (const o of objs) {
+    if (o.kind === 'Deployment' || o.kind === 'ReplicaSet' || o.kind === 'Pod')
+      continue;
+    const l = labelsOf(o);
+    if (l['offscreen.dev/slot'] === slotId) {
+      if (o.kind === 'Service') {
+        const n = o.metadata.name;
+        if (
+          ![
+            'game-web',
+            'game-api',
+            ...ORDINARY_DEPLOYMENT_IDENTITIES,
+          ].includes(n) &&
+          n !== 'agent-worker' &&
+          n !== 'api-foundation'
+        ) {
+          return refuse('inventory-unexpected-kind');
+        }
+        continue;
+      }
+      if (hasD08Marker(o)) return refuse('reserved-marker-foreign');
+    }
+  }
+
+  return {
+    ok: true,
+    state: anyOwnedDeployment ? 'disabled' : 'absent',
+    quiescent: true,
+    namespaceUid,
+  };
+}
+
+/**
+ * Bounded read-only park barrier for ordinary (no D08 metadata) slots.
+ * @param {Record<string, any>} args
+ */
+export function ensureOrdinarySlotParkQuiescence(args) {
+  /** @param {string} reason */
+  const fail = (reason) => ({ ok: false, reason });
+  try {
+    const {
+      owner,
+      expectedNamespaceUid = null,
+      clock,
+      deadlineMs,
+      observeWriterStopped,
+      observeOwner,
+      read,
+      wait,
+    } = args ?? {};
+    if (
+      typeof clock !== 'function' ||
+      typeof read !== 'function' ||
+      typeof wait !== 'function' ||
+      typeof observeWriterStopped !== 'function' ||
+      typeof observeOwner !== 'function' ||
+      typeof deadlineMs !== 'number' ||
+      !Number.isFinite(deadlineMs)
+    ) {
+      return fail('barrier-input-invalid');
+    }
+    const start = clock();
+    if (typeof start !== 'number' || !Number.isFinite(start))
+      return fail('barrier-input-invalid');
+    const deadline = Math.min(deadlineMs, start + ORDINARY_PARK_BARRIER_BUDGET_MS);
+    const budget = () => {
+      const now = clock();
+      if (typeof now !== 'number' || !Number.isFinite(now))
+        return refuse('barrier-input-invalid');
+      const left = deadline - now;
+      if (!(left > 0)) return refuse('barrier-deadline');
+      return Math.min(CALL_TIMEOUT_MS, left);
+    };
+    const gate = () => {
+      if (observeWriterStopped() !== true) refuse('writer-not-stopped');
+      if (observeOwner() !== true) refuse('owner-unverified');
+    };
+    const observe = () => {
+      const inventory = read(owner, { timeoutMs: budget() });
+      if (!isObject(inventory) || inventory.kind === 'unknown') {
+        return refuse(inventory?.reason ?? 'inventory-unknown');
+      }
+      const c = classifyOrdinarySlotPark(
+        owner,
+        inventory,
+        expectedNamespaceUid,
+      );
+      if (!c.ok) return refuse(c.reason);
+      return { inventory, c };
+    };
+
+    for (;;) {
+      gate();
+      let observed;
+      try {
+        observed = observe();
+      } catch (error) {
+        if (
+          error instanceof Refusal &&
+          ORDINARY_PARK_DRAINING.has(error.reason)
+        ) {
+          try {
+            budget();
+          } catch (e) {
+            return fail(e instanceof Refusal ? e.reason : 'barrier-deadline');
+          }
+          wait(Math.min(POLL_MS, Math.max(1, deadline - clock())));
+          continue;
+        }
+        return fail(
+          error instanceof Refusal ? error.reason : 'barrier-fault',
+        );
+      }
+      if (observed.c.quiescent &&
+          (observed.c.state === 'disabled' || observed.c.state === 'absent')) {
+        gate();
+        return {
+          ok: true,
+          state: observed.c.state,
+          namespaceUid: observed.c.namespaceUid,
+        };
+      }
+      try {
+        budget();
+      } catch (e) {
+        return fail(e instanceof Refusal ? e.reason : 'barrier-deadline');
+      }
+      wait(Math.min(POLL_MS, Math.max(1, deadline - clock())));
+    }
+  } catch (error) {
+    return fail(error instanceof Refusal ? error.reason : 'barrier-fault');
+  }
+}

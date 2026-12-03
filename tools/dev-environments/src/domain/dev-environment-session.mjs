@@ -1266,7 +1266,7 @@ export function desiredLeftoverRoles(
 ) {
   const leftover = PARKED_APPLICATION_ROLES.filter(
     (role) =>
-      Object.hasOwn(desired ?? {}, role) && (desired?.[role] ?? 0) !== 0,
+      Object.hasOwn(desired ?? {}, role) && desired[role] !== 0,
   );
   const present = Object.hasOwn(desired ?? {}, OPTIONAL_AGENT_ROLE);
   if (!agentRecord) {

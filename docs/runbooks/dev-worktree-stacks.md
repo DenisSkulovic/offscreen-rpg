@@ -15,7 +15,7 @@
 | Need | Existing command | Safe interpretation |
 | --- | --- | --- |
 | Inspect selected checkout's environment | `pnpm dev:status` | Read-only; status is not proof of fresh loaded code without live verification |
-| Start full dev application | `pnpm dev` | Restored **three-app** path: **game-web**, **game-api**, and **game-worker** (two Services). **DEV-03 source acceptance:** focused offline dev-environments + `load-dev-slot-image` suites PASS; **live** `pnpm dev` on a host is the next gate. Admission still refuses ambiguous ownership, stale images, occupied ports, or retired experiment activation |
+| Start full dev application | `pnpm dev` | Restored **three-app** path: **game-web**, **game-api**, and **game-worker** (two Services). **DEV-04 (2026-12-03):** lifecycle safety fixes (unknown replica counts, ordinary park pod-zero barrier with 120s budget, `dev:status` bound to `runtimeReady` and Deployment observation) landed in source with focused regressions PASS; **live** acceptance on this host **NOT RUN** — `dev-4` reconcile stopped at SQL migration (`library_adoption` CHECK bind). Use `OFFSCREEN_DEV_OAUTH_FILE` when worktree `.env` lacks approved OAuth. Admission still refuses ambiguous ownership, stale images, occupied ports, or retired experiment activation |
 | Select another existing environment | `pnpm dev:status --instance dev-N` | v2 selector exists in inspected source; actual ID and ownership must be verified |
 | Allocate and start another full environment | `pnpm dev:new` | Still couples allocation and startup |
 | Reserve an idle identity | `pnpm dev:reserve` | Registry and loopback ports only. Prints `RESERVED / UNATTACHED / UNPROVISIONED`. No checkout, Pods, tenants, or listeners |
