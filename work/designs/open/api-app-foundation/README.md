@@ -11,6 +11,22 @@ E1 ends with one production-shaped, featureless API executable and a real dev/re
 
 **Out of scope:** game/domain implementation; redesign of identity schemas or migrations; deletion of existing account data; development of a shared Nest framework; new messaging/cache/Temporal integrations without real consumers; implementing billing, streaming, WebSockets, or generic rate limiting infrastructure speculatively. No placeholder modules, empty directories, or fake production feature routes. Test-only controllers may exercise real transport machinery.
 
+## 1a. Dependency ownership and consumer offers
+
+The API owns Nest/Express composition, HTTP policy and route integration, transport mapping and its process lifecycle. It imports reusable capabilities rather than implementing them. No dependency is activated merely because a future feature may need it.
+
+| Owner | API expects / owns locally | Activation |
+| --- | --- | --- |
+| `@offscreen/db` | Validated DB config, one instance, bounded connectivity check, close, package-owned managed operations; API binds DI and selects readiness/drain policy. | Existing; inspect exact lifecycle and budgets in runtime milestone. No raw SQL or pool in API. |
+| [AUTHN-D01](../authn/FROM-API-D01-CHATGPT.md) | Verified actor/session result and native auth protocol adapter; API mounts handler, guard and maps transport outcome. | Coordinated cutover/real feature only. |
+| [AUTHZ-D01](../authz/FROM-API-D01-CHATGPT.md) | Reusable default-deny mechanism and outcomes; API coarse admission only, resource operations enforce decisions. | Protected features only. |
+| [OBS-D01](../observability/FROM-API-D01-CHATGPT.md) | Common SDK setup, logs/metrics/traces, redaction, propagation, exporter custody and bounded shutdown; API attaches Nest integration and labels service/routes. | Existing safe logging transitional; full telemetry dependency-gated. |
+| [WEB-D01](../web-app-foundation/FROM-API-D01-CHATGPT.md) | Coordinated identity cutover and HTTP contracts, separate Next integration. | Cross-app coordination, not an import. |
+| [WRK-D01](../worker-pod/FROM-API-D01-CHATGPT.md) | Shared observability conventions, native separate lifecycle, future domain-owned admission. | Cross-app coordination, not an import. |
+| [CAM-D01](../campaign/FROM-API-D01-CHATGPT.md), [LIB-D01](../library-and-workbench/FROM-API-D01-CHATGPT.md) | Framework-free authorized operations, typed outcomes, shared browser-safe schemas. | First actual feature only. |
+
+No new API-specific logger/exporter/context framework, fake identity/permission provider or shared generic host engine. No AI, commerce, cache, object storage, Temporal or message transport dependency until a real API capability needs it. The DB owner already exists; no speculative new DB design or duplicate package. API-D01 may progress runtime, transport and health independently; it cannot claim full observability or authentication cutover before counterpart acceptance and integration proof. The linked `FROM-API-D01-CHATGPT.md` notes are proposed consumer inputs, not counterpart ratification. Receiving designers own internal design and record acceptance/modification/refusal.
+
 ## 2. Source disposition at baseline
 
 All paths below are under `apps/api` unless stated. Keep refers to responsibility, not unconditional byte preservation.
@@ -96,7 +112,7 @@ No empty `modules/auth`, `interceptors`, `guards`, `services`, `repositories`, `
 
 ### Observability and deployment
 
-- Reuse logging foundation where suitable, use native Nest logger integration and official OpenTelemetry Node instrumentation/SDK for traces/metrics if compatible; initialize before instrumented imports (ESM order matters), use standard OTLP exporter only when configured, bound batching and shutdown; no mandatory telemetry backend for local startup. Service name `game-api`/existing deployment identity and environment, low-cardinality route/status labels; HTTP counts/duration, DB readiness, process memory/event loop and shutdown outcome. No PII or secrets as metric labels. Determine actual collector/exporter and logging API before implementation; do not create an observability framework. No provider calls.
+- [OBS-D01](../observability/README.md) owns shared logging/metrics/tracing SDK setup, initialization order, propagation, redaction, exporter configuration and bounded shutdown. API supplies service identity, binds the Nest logger and HTTP instrumentation, and owns transport-level signals and lifecycle ordering. See [API expectations](../observability/FROM-API-D01-CHATGPT.md). Existing safe logging may remain transitional; do not implement a second SDK/bootstrap or enable application export until the shared owner and infrastructure admission are selected. Current base collector accepts synthetic signals, not general app enrollment. No provider calls.
 - Shared release Dockerfile already binds port 3001 and runs `node ... apps/api/dist/src/main.js` as non-root. Keep one production image/entrypoint, no source mounts or dev toolchain in release. Current release `_helpers.tpl` API readiness is TCP and injects `OFFSCREEN_DEFAULT_RULE_ROOT_HASH`, `GAME_AUTHORITY_*` and object-storage configuration; current dev API uses HTTP `/api/health/ready`. These are real mismatches with the new foundation and require infra-owner coordination. Check release env shim, migration Job and actual current profile render before editing. Do not rewrite common infrastructure or remove foreign resources as part of this design.
 - Both profiles: HTTP startup/liveness/readiness probes with explicit timeout, interval, threshold, graceful period and readiness semantics. Preserve dev/release namespace and ownership isolation. Start from existing API memory request 384Mi and release limit 1024Mi; measure actual RSS/heap and resource requests under the bounded qualification before reducing. Replica count 1 dev, demonstrate two release-shaped replicas with no shared process-local authority. DB aggregate pool budget must fit database capacity; no automatic HPA/KEDA or rate-limit store without measured need. No live operations until separately authorized.
 

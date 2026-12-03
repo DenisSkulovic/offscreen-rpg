@@ -1,0 +1,7 @@
+# API-D01 | Consumer seam expectations
+
+**Owner direction:** Apps should import reusable capabilities rather than each reinventing them. Record consumer expectations in other design folders in a separate author-identified Markdown file; create an observability design stub if no existing design owns it. Do not move poor implementation into new packages.
+
+**Proposed:** API-D01 owns Nest/HTTP integration; AuthN owns verified identity and credential mechanics, AuthZ access mechanisms, OBS-D01 common telemetry, DB existing pool/probe/transaction mechanisms, domain packages feature operations and schemas. Separate ChatGPT consumer notes in AuthN, AuthZ, OBS, Web, Worker, Campaign and Library; receiving designers resolve them. New OBS-D01 is a proposed design stub, no workspace activation. No speculative API dependencies on Temporal, AI, cache, storage or commerce. Preserve security guarantees and data on coordinated auth cutover.
+
+**Evidence:** inspected published main `c645866b12d8459ee14f837e81715f9e55903532`. Existing runtime-logging is Pino-backed, Worker has independent diagnostics, base Collector synthetic-only, ordinary logs not centrally harvested. API/web current auth coupling inspected earlier and still recorded in published API design. Runtime tests NOT RUN (documentation only); local dirty paths unobserved. Next: receiving designers reconcile notes; API advances independent runtime lifecycle without inventing shared telemetry or identity infrastructure.

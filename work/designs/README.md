@@ -15,6 +15,7 @@ Reset 2026-12-03: HOR-D01/D02 deleted (recover at `a202807a1dc6eaa26dbd7f33872da
 | [CAM-D01 Campaign](open/campaign/README.md) | `packages/domain/campaign` | Game state, decisions, admission and publication |
 | [AUTHN-D01 Authentication](open/authn/README.md) | `packages/platform/authn` | Verified actor identity, sessions, sign-in |
 | [AUTHZ-D01 Authorization](open/authz/README.md) | `packages/platform/authz` | Default-deny access decisions on the authenticated actor |
+| [OBS-D01 Application observability](open/observability/README.md) | Shared capability (placement TBD) | Common logs, metrics, traces and collection integration for apps |
 | [AGT-D01 Agents renewal](open/agents/README.md) | `packages/ai/agents` | Extract ideas, redesign generic agent execution |
 | [MDL-D01 Models renewal](open/models/README.md) | `packages/ai/models` | Extract ideas, redesign model calls and adapters |
 | [USG-D01 Usage renewal](open/usage/README.md) | `packages/commerce/usage` | Extract ideas, redesign provider-expense control |
