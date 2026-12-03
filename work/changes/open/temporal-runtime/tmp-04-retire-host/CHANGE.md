@@ -1,0 +1,14 @@
+# TMP-04 | Retire the restartable production host
+
+**Status:** PROPOSED. No independent Ready verdict, selection, ratification or commission.  
+**Repository:** `DenisSkulovic/offscreen-rpg` · inspected remote `main` `3cd49f2709648de54cf5f08e2f424d910be7080b` · local dirty/worktree state unobserved.  
+**Proposed target:** `implementation/temporal-runtime` · **Change branch:** `change/tmp-04-retire-host` (create only under commission).  
+**Batch:** [register](../README.md). Construction is conditional on reconciled owner acceptance and independent packet readiness. No live operations, deployments, paid provider calls, migrations, foreign resource mutation or changes to QUEUE. Use current branch guard and standard locked join/retirement. Claude Code Sonnet coordinator; bounded direct edits or one named implementer at a time; no speculative design or research delegation.
+
+## Goal and gates
+
+After WRK-03, TMP-02 and TMP-03 (or accepted AGT replacement) are integrated into main, remove obsolete host and redundant tests. No production Consumer of combined/restartable API may remain. This is not permission to drop safety tests or rewrite other owners. Complete local tracked census before independent readiness, then recheck on dispatch: `git grep -n -E 'openTemporalHost|openTemporalWorkerHost|TemporalWorkerHost|WorkerStatusSnapshot|openHostWithDependencies|openWorkerHostWithDependencies|@offscreen/temporal-runtime' -- apps packages infra tools scripts` (dist not authoritative). Distinguish history and test-only references from live imports. Stop for unmapped executable use; ChatGPT owns remapping.
+
+Exact proposed edit: remove `packages/foundation/temporal-runtime/src/host.ts`; replace two root exports in `src/index.ts` with explicit client-only reexports `createClientConnection`, `namespaceRefusal` and types `ClientConnectionOptions`, `ClientConnectionOwner`, `NamespaceRefusalCode`. Keep `/client`, `/worker`; do not export native Worker from root. Retire `test/unit/host.test.mjs` only after TMP-01 and migration tests cover before-I/O refusal, partial acquisition, safe shutdown, unexpected termination, conservative release and independent Client closure. Generation/idle-state tests intentionally retire because they were legacy API semantics. Reconcile package README and any exact mapped current source references with planner. No changes to namespace checks, activity/workflow business semantics or dependencies.
+
+Assigned eventual checks: package typecheck/test, client native integration only with separately authorized disposable fixture, affected app and Agents build/tests, shared runner offline tests, exact export/closure census and `git diff --check`. No invented whole-repo proof command. Design-level qualification belongs to owner/ChatGPT. Status proposed and dependency-gated; local census prerequisite before readiness, not a child's open-ended search assignment.
