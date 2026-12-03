@@ -25,4 +25,9 @@ One coherent application observability capability used by API, Web, Worker and r
 
 - [API-D01 expectations (ChatGPT)](FROM-API-D01-CHATGPT.md). Web and Worker owners should add their own consumer expectations, independently owned files; do not overwrite each other's notes.
 
+## Active designer proposal (2026-12-03)
+
+- [E1 shared application observability](E1-DRAFT.md): standard-first target, package/public surface, signal and collection decisions, proof and remaining gates. Proposed only.
+- [Worker input](FROM-WRK-D01-CHATGPT.md) supplements API input above. Counterpart replies: [API](../api-app-foundation/FROM-OBS-D01-CHATGPT.md), [Web](../web-app-foundation/FROM-OBS-D01-CHATGPT.md), [Worker](../worker-pod/FROM-OBS-D01-CHATGPT.md), [Temporal runtime](../temporal-runtime/FROM-OBS-D01-CHATGPT.md), [AuthN](../authn/FROM-OBS-D01-CHATGPT.md). These are independently owned proposed seam corrections; revalidate before affected construction.
+
 No new runtime workspace until a coherent design is accepted. Do not activate empty package scaffolding.
