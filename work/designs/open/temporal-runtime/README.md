@@ -32,3 +32,4 @@ A small, trustworthy integration with the official Temporal TypeScript SDK (`1.2
 
 - 2026-12-03 — stub created; review items taken from worker note 2 and checked against current `host.ts` (activity-only and worker-only hosting already fixed; generation machinery and namespace safeguard open).
 - 2026-12-03 — proposed [one-shot Worker ownership](DESIGN.md) after source/consumer review at `811a757af9a96dd31d7e787436a4ad3643c728b4`. Namespace helper confirmed; verification replacement retained via separate Client and fresh Worker. Pinned SDK and exhaustive census remain before construction.
+- 2026-12-03 — [pinned SDK lifecycle and first evolution](SDK-LIFECYCLE.md) resolves the plain native Worker proposal at `0eac6c0da3dae9d62785922c24ef07b1ca23bf28`; initial plugin exclusion, later Agents compatibility gate, exact installed-version check and retirement census remain. Proposed, not ratified or commissioned.

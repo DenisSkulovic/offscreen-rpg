@@ -1,0 +1,9 @@
+# TMP-D01 | Pinned Temporal SDK investigation
+
+**Owner direction:** Continue the published design in its dossier, then deliver guarded Python helpers for the owner's local application and publication. Prior candidate observed on remote `main` at `0eac6c0da3dae9d62785922c24ef07b1ca23bf28`.
+
+**Proposed (not ratified):** [Pinned SDK lifecycle and first evolution](../../../designs/open/temporal-runtime/SDK-LIFECYCLE.md). Exact Temporal SDK v1.24.0 source confirms native Worker state, one-run semantics, shutdown only from RUNNING, caller connection custody and no public disposal of a never-run Worker. Retain custody during late creation, run then immediately drain on abort, keep application unready, and acknowledge possible brief polling. Close only after actual successful native run settlement and STOPPED; preserve primary/cleanup errors and unsafe-custody behavior. Keep the current probe budgets. No new custom state machine, process signals or timers in foundation.
+
+**New migration gate:** SDK plugins can change options and wrap `run`. Initial one-shot plain Worker refuses nonempty plugins; legacy qualification route remains. The standalone Vercel AI integration pin 2.0.0 was not inspected at its exact installed revision; verify its native delegation and connection/routing preservation before Agents migration. Do not equate older SDK-tag contrib code with the actual installed plugin.
+
+**Evidence:** reviewed published dossier, current source anchors and exact SDK tag source; full repository tree path census returned 2,343 entries without truncation. Full executable-symbol census, local installed-version check, implementation and runtime tests NOT RUN. No source mutation, deployment or provider call authorized. Next: ratify the bounded plain-Worker evolution and construct TMP-01 packet; gate old export retirement on consumer census and harness migrations. WRK-D01 retains the larger worker-app target.
