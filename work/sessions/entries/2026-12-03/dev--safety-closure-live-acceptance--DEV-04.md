@@ -1,11 +1,13 @@
 # DEV-04 | Safety closure and live acceptance
 
-**Baseline inspected:** `582a3e5be0b87bb0ada113e5cbea12ef890d745e` (assignment cited `9bde074ec`; main advanced).
+**Baseline inspected:** `0eac6c0da3dae9d62785922c24ef07b1ca23bf28` (DB-RESET-01 on same tree).
 
-**Phase 1 — safety (PASS):** `desiredLeftoverRoles` treats explicit null/undefined/NaN as non-zero; `readDevSlotDesiredReplicas` validates nonnegative integers; ordinary park barrier (`classifyOrdinarySlotParkQuiescence` + `ensureOrdinarySlotParkQuiescence`, 120s) runs for no-D08-metadata parks and failed-start rollback; `makeD08FencedScale` confirms namespace UID before absent-Deployment noop; `printDevStatus` exits 0 only when `runtimeReady` and observes Deployments on `pullSlotReceipts`. Focused regressions in `dev-three-app-topology.test.mjs`; `dev-environment-session` (59), `d08-custody-fence`, topology batch PASS.
+**Phase 1 — safety (PASS):** unchanged from prior receipt; focused regressions remain source-PASS.
 
-**Phase 2–5 — live (NOT RUN / BLOCKED):** Reserved and attached `dev-4` (`offscreen-dev-4`, ports 13112–13115) on `/home/dskul/projects/offscreen-rpg`. Shared Kind `kind-offscreen-dev`, Postgres and Temporal healthy. `pnpm dev` with `OFFSCREEN_DEV_OAUTH_FILE=/home/dskul/.local/state/offscreen-rpg/dev-oauth.env` failed during SQL migration (`library_adoption` CHECK parameter bind). No running session; cold/warm timings, HTTP/Temporal/source-sync proofs not collected.
+**DB-RESET-01 (2026-12-03):** Demolished 30 historical SQL migrations and `tools/db-migrations/src/retired-schema/`; registry admits only Better Auth (`user`, `session`, `account`, `verification`, `rate_limit`). Fresh `0000_initial.sql` + journal/snapshot; `check:history`, `check:schema`, db-migrations tests 18/18 PASS; `@offscreen/db` unit 128/128 PASS. `dev_4` schema + drizzle ledger reset; tenant migration applied twice (noop); five auth tables + gate verified live.
 
-**Retained:** `dev-4` reservation attached unprovisioned; no tenant warm-up completed.
+**Phase 2–5 — live (PARTIAL):** `dev-4` (`offscreen-dev-4`, ports 13112–13115) on `/home/dskul/projects/offscreen-rpg`, `OFFSCREEN_DEV_OAUTH_FILE` set. `pnpm dev` passed reconcile through **migration** (prior `library_adoption` blocker cleared). **game-web** READY: `GET /healthz/ready` 200, `GET /sign-in` 200 (port-forward 13112). **game-api** READY: `GET /api/health/ready` 200 `{"status":"ok"}` (13113). **game-worker** BLOCKED: CrashLoopBackOff — startup probe `http://:3003/startup` connection refused; logs show compile-watch only (no HTTP listener). Temporal pong, source-sync edit proofs, park/restart timings **NOT RUN** (worker gate).
 
-**Next gate:** fix or pin migration for fresh dev-slot SQL before repeating live DEV-04.
+**Retained:** `pnpm dev` session running on host; worker failure is the active acceptance blocker.
+
+**Next gate:** restore dev-slot worker startup (probe/listen after compile-watch) before completing DEV-04 Temporal/source/park proofs.

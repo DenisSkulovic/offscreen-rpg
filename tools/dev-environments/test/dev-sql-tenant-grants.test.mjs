@@ -27,15 +27,15 @@ test('migration CREATE is granted before Drizzle and the gate follows verificati
       applied.push('migrate');
     },
     execSql: execSqlWithGatePrivileges(applied),
-    verify: () => ({ ok: true, appliedMigrations: 25 }),
+    verify: () => ({ ok: true, appliedMigrations: 1 }),
   });
   assert.equal(result.ok, true);
-  assert.equal(result.appliedMigrations, 25);
+  assert.equal(result.appliedMigrations, 1);
   const migrateAt = applied.indexOf('migrate');
   assert.ok(applied.slice(0, migrateAt).every((sql) => sql.includes('dev_1_mig') || sql.includes('PUBLIC')));
   assert.equal(applied.slice(0, migrateAt).some((sql) => sql.includes('dev_1_run')), false);
   assert.ok(applied.some((sql) => sql.includes('offscreen_dev_schema_gate')));
-  assert.ok(applied.some((sql) => /migrations\) VALUES \('dev-1', 25\)/.test(sql)));
+  assert.ok(applied.some((sql) => /migrations\) VALUES \('dev-1', 1\)/.test(sql)));
   assert.ok(
     applied.some((sql) =>
       sql.includes('REVOKE INSERT, UPDATE, DELETE ON public."offscreen_dev_schema_gate"'),
@@ -47,7 +47,7 @@ test('migration CREATE is granted before Drizzle and the gate follows verificati
     authorizeLive: 'dev-1-migration-live',
     applyMigrations() {},
     execSql: execSqlWithGatePrivileges([]),
-    verify: () => ({ ok: true, appliedMigrations: 25 }),
+    verify: () => ({ ok: true, appliedMigrations: 1 }),
   });
   assert.equal(again.ok, true);
 });
@@ -65,14 +65,14 @@ test('a failed verification does not mark the schema ready', async () => {
   assert.equal(result.ok, false);
   assert.equal(result.refusals[0].id, 'schema-not-verified');
   assert.equal(applied.some((sql) => sql.includes('offscreen_dev_schema_gate')), false);
-  assert.equal(assertDevRuntimeReady({ slotId: 'dev-1', currentUser: 'dev_1_run', gatePresent: true, schemaCreate: false, appliedMigrations: 24, expectedMigrations: 25 }).refusals[0].id, 'migrations-incomplete');
+  assert.equal(assertDevRuntimeReady({ slotId: 'dev-1', currentUser: 'dev_1_run', gatePresent: true, schemaCreate: false, appliedMigrations: 0, expectedMigrations: 1 }).refusals[0].id, 'migrations-incomplete');
 });
 
 test('runtime startup waits for a complete gate and rejects DDL-capable or foreign roles', () => {
-  assert.equal(assertDevRuntimeReady({ slotId: 'dev-1', currentUser: 'dev_1_run', gatePresent: false, schemaCreate: false, appliedMigrations: 25, expectedMigrations: 25 }).ok, false);
-  assert.equal(assertDevRuntimeReady({ slotId: 'dev-1', currentUser: 'dev_1_run', gatePresent: true, schemaCreate: true, appliedMigrations: 25, expectedMigrations: 25 }).refusals[0].id, 'runtime-can-create');
-  assert.equal(assertDevRuntimeReady({ slotId: 'dev-1', currentUser: 'dev_2_run', gatePresent: true, schemaCreate: false, appliedMigrations: 25, expectedMigrations: 25 }).refusals[0].id, 'runtime-role');
-  assert.equal(assertDevRuntimeReady({ slotId: 'dev-1', currentUser: 'dev_1_run', gatePresent: true, schemaCreate: false, appliedMigrations: 25, expectedMigrations: 25 }).ok, true);
+  assert.equal(assertDevRuntimeReady({ slotId: 'dev-1', currentUser: 'dev_1_run', gatePresent: false, schemaCreate: false, appliedMigrations: 1, expectedMigrations: 1 }).ok, false);
+  assert.equal(assertDevRuntimeReady({ slotId: 'dev-1', currentUser: 'dev_1_run', gatePresent: true, schemaCreate: true, appliedMigrations: 1, expectedMigrations: 1 }).refusals[0].id, 'runtime-can-create');
+  assert.equal(assertDevRuntimeReady({ slotId: 'dev-1', currentUser: 'dev_2_run', gatePresent: true, schemaCreate: false, appliedMigrations: 1, expectedMigrations: 1 }).refusals[0].id, 'runtime-role');
+  assert.equal(assertDevRuntimeReady({ slotId: 'dev-1', currentUser: 'dev_1_run', gatePresent: true, schemaCreate: false, appliedMigrations: 1, expectedMigrations: 1 }).ok, true);
 });
 
 test('superuser, runtime login, and missing authorization do not migrate', async () => {
@@ -92,11 +92,11 @@ test('an allocated slot migrates under its own migration role', async () => {
     authorizeLive: 'dev-1-migration-live',
     applyMigrations() { migrated += 1; },
     execSql: execSqlWithGatePrivileges([], 'dev_2_mig'),
-    verify: async () => ({ ok: true, appliedMigrations: 25 }),
+    verify: async () => ({ ok: true, appliedMigrations: 1 }),
   });
   assert.equal(result.ok, true);
   assert.equal(migrated, 1);
-  assert.equal(result.appliedMigrations, 25);
+  assert.equal(result.appliedMigrations, 1);
 });
 
 test('a non-dev-1 slot uses the dev-cluster migration authorization', async () => {
@@ -120,7 +120,7 @@ test('runtime gate read verification refuses a foreign runtime role', async () =
     authorizeLive: 'dev-1-migration-live',
     applyMigrations() {},
     execSql: execSqlWithGatePrivileges([]),
-    verify: async () => ({ ok: true, appliedMigrations: 25 }),
+    verify: async () => ({ ok: true, appliedMigrations: 1 }),
     verifyRuntimeGate: async () => ({ ok: true, currentUser: 'dev_2_run' }),
   });
   assert.equal(result.ok, false);

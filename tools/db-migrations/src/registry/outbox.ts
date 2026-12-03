@@ -1,1 +1,0 @@
-export { outbox } from '@offscreen/outbox/schema';

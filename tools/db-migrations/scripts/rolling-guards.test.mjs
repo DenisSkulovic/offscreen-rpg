@@ -18,13 +18,13 @@ const write = (file, value) => writeFileSync(file, JSON.stringify(value, null, 2
 for (const [label, change] of [
   ['missing terminal', (folder, terminal) => unlinkSync(terminal)],
   ['malformed terminal', (folder, terminal) => writeFileSync(terminal, '{')],
-  ['wrong terminal parent', (folder, terminal) => write(terminal, { ...read(terminal), prevId: '00000000-0000-0000-0000-000000000000' })],
-  ['duplicate snapshot ID', (folder, terminal) => write(terminal, { ...read(terminal), id: read(path.join(folder, 'meta/0000_snapshot.json')).id })],
+  ['wrong terminal parent', (folder, terminal) => write(terminal, { ...read(terminal), prevId: '11111111-1111-1111-1111-111111111111' })],
+  ['duplicate snapshot ID', (folder, terminal) => write(terminal, { ...read(terminal), id: '00000000-0000-0000-0000-000000000000' })],
   ['orphan snapshot', (folder, terminal) => write(path.join(folder, 'meta/999999_snapshot.json'), read(terminal))],
   ['orphan SQL', folder => writeFileSync(path.join(folder, '999999_guard_orphan.sql'), 'SELECT 1;')],
   ['invalid journal order', folder => {
     const file = path.join(folder, 'meta/_journal.json');
-    const journal = read(file); journal.entries.at(-1).idx = 0; write(file, journal);
+    const journal = read(file); journal.entries.at(-1).idx = 1; write(file, journal);
   }],
 ]) {
   test(`history guard refuses ${label}`, t => {

@@ -24,9 +24,7 @@ Authority: [Controlled database operations](../../docs/technical/platform/databa
 
 ## Recovery and ordinary schema changes
 
-The recovered `0024_snapshot.json` is the declaration-derived terminal checkpoint for the existing 25-migration history, not a new applied migration. The extraction fixture is immutable provenance; it is no longer the ongoing generator comparison authority. Generation does not require fabricated snapshots for the historical gaps. Preserve existing SQL, journal prefix and snapshot bytes, serialize migration writers and review the new SQL before applying it to an owned disposable database. A custom SQL schema change needs corresponding reviewed generator metadata before normal generation resumes.
-
-Pinned Drizzle Kit 0.31.10 emits the composite `storyteller_current_owner_grant_run_account_fk` before its referenced standalone unique index `storyteller_run_id_account` in a fresh full-schema migration. The native recovery specimen explicitly reordered that one statement, retaining the original generated SQL as evidence. Do not apply an unreviewed full-schema generation or assume generated SQL is automatically executable; the ordinary additive specimen passed without correction. This does not change deployed history or permit automatic database push.
+The active baseline is a single migration (`0000_initial.sql`) generated from the auth-only registry (`@offscreen/identity-persistence/auth`, five tables). Historical product schema SQL was removed in DB-RESET-01 (2026-12-03); do not replay or repair demolished migrations. The terminal snapshot and `test/fixtures/schema-baseline.json` digest track the live registry. Review generated SQL before applying to an owned disposable or dev-slot database. A custom SQL schema change needs corresponding reviewed generator metadata before normal generation resumes.
 
 ## Schema change PR template
 

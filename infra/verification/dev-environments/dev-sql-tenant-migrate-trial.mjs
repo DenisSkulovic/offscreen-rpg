@@ -133,7 +133,7 @@ try {
         const appliedMigrations = count.rows[0].count;
         return {
           ok:
-            appliedMigrations === 25 &&
+            appliedMigrations === 1 &&
             privileges.rows[0].runtime_create === false &&
             privileges.rows[0].account === true,
           appliedMigrations,
@@ -180,7 +180,7 @@ try {
     ddl.ok ||
     cross.ok ||
     other.ok ||
-    gate.rows?.[0]?.migrations !== 25
+    gate.rows?.[0]?.migrations !== 1
   )
     process.exitCode = 2;
 } finally {

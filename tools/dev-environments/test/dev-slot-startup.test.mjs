@@ -351,8 +351,8 @@ function deps(overrides = {}) {
       return {
         ok: true,
         slotId: record.slotId,
-        appliedMigrations: 25,
-        expectedMigrations: 25,
+        appliedMigrations: 1,
+        expectedMigrations: 1,
       };
     },
     ensureS3: async () => {

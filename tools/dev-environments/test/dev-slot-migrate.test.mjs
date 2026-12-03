@@ -60,7 +60,7 @@ function fakeForward() {
   };
 }
 
-function fakeModules({ expected = 26, ledgerRows, assertThrows = false } = {}) {
+function fakeModules({ expected = 1, ledgerRows, assertThrows = false } = {}) {
   const entries = Array.from({ length: expected }, (_, idx) => ({
     folderMillis: 1_000 + idx,
     hash: `${'a'.repeat(63)}${idx % 10}`,
@@ -320,7 +320,7 @@ test('port-forward child exit and cleanup are bounded', async () => {
   assert.equal(result.refusals[0].id, 'port-forward-exited');
 
   const forward = fakeForward();
-  const modules = fakeModules({ expected: 26 });
+  const modules = fakeModules({ expected: 1 });
   const ok = await migrateOwnedDevSlot(OWNER, '/tmp/worktree', {
     buildPackage: () => ({ ok: true, built: '/tmp/migrate.js' }),
     loadModules: async () => modules,
@@ -340,13 +340,13 @@ test('port-forward child exit and cleanup are bounded', async () => {
     skipRuntimeGateVerify: true,
   });
   assert.equal(ok.ok, true);
-  assert.equal(ok.expectedMigrations, 26);
-  assert.equal(ok.appliedMigrations, 26);
+  assert.equal(ok.expectedMigrations, 1);
+  assert.equal(ok.appliedMigrations, 1);
   assert.equal(closed.length, 1);
 });
 
 test('journal length and mismatched hash verification', async () => {
-  const modules = fakeModules({ expected: 26, assertThrows: true });
+  const modules = fakeModules({ expected: 1, assertThrows: true });
   const mismatch = await migrateOwnedDevSlot(OWNER, '/tmp/worktree', {
     buildPackage: () => ({ ok: true, built: '/tmp/migrate.js' }),
     loadModules: async () => modules,
@@ -358,13 +358,14 @@ test('journal length and mismatched hash verification', async () => {
     }),
     createPgClient: () => mockClientFactory(modules.ledgerRows),
     connectPg: async (Client) => new Client({}),
+    skipRuntimeGateVerify: true,
   });
   assert.equal(mismatch.ok, false);
   assert.equal(mismatch.refusals[0].id, 'schema-not-verified');
 
   const shortLedger = fakeModules({
-    expected: 26,
-    ledgerRows: [{ id: 1, hash: 'x', created_at: 1 }],
+    expected: 1,
+    ledgerRows: [],
   });
   const incomplete = await migrateOwnedDevSlot(OWNER, '/tmp/worktree', {
     buildPackage: () => ({ ok: true, built: '/tmp/migrate.js' }),
@@ -377,6 +378,7 @@ test('journal length and mismatched hash verification', async () => {
     }),
     createPgClient: () => mockClientFactory(shortLedger.ledgerRows),
     connectPg: async (Client) => new Client({}),
+    skipRuntimeGateVerify: true,
   });
   assert.equal(incomplete.ok, false);
   assert.equal(incomplete.refusals[0].id, 'schema-not-verified');

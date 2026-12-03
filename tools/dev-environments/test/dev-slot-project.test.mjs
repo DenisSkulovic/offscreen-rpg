@@ -243,7 +243,7 @@ test('projection refuses missing selected owner before cluster mutation', () => 
         worktree: '/tmp/wt',
         registryRoot: '/tmp/reg',
         oauth,
-        schemaProof: schemaProof('dev-2', 25),
+        schemaProof: schemaProof('dev-2', 1),
         deps: { kubectl, randomBytes: () => Buffer.alloc(24, 1) },
       }),
     /selected owner is missing/,
@@ -266,7 +266,7 @@ test('dev-2 projection uses allocator namespace and dev-2 secret names', () => {
   const result = projectDevSlot({
     record,
     oauth,
-    schemaProof: schemaProof('dev-2', 25),
+    schemaProof: schemaProof('dev-2', 1),
     deps: { kubectl, randomBytes: () => Buffer.alloc(24, 1) },
   });
   assert.equal(result.record.namespace, 'offscreen-dev-2');
@@ -314,7 +314,7 @@ test('projection report omits credential material', () => {
   const result = projectDevSlot({
     record,
     oauth,
-    schemaProof: schemaProof('dev-2', 25),
+    schemaProof: schemaProof('dev-2', 1),
     deps: { kubectl, randomBytes: () => Buffer.alloc(24, 1) },
   });
   assert.doesNotThrow(() => assertDevSlotProjectionRedacted(result));
@@ -382,8 +382,8 @@ test('bad schema proof refuses before secret or workload writes', () => {
       proof: {
         ok: true,
         slotId: 'dev-1',
-        appliedMigrations: 25,
-        expectedMigrations: 25,
+        appliedMigrations: 1,
+        expectedMigrations: 1,
       },
       message: /schema proof slot/,
     },
@@ -392,7 +392,7 @@ test('bad schema proof refuses before secret or workload writes', () => {
         ok: true,
         slotId: 'dev-2',
         appliedMigrations: 24,
-        expectedMigrations: 25,
+        expectedMigrations: 1,
       },
       message: /schema gate 24/,
     },
@@ -401,7 +401,7 @@ test('bad schema proof refuses before secret or workload writes', () => {
         ok: true,
         slotId: 'dev-2',
         appliedMigrations: '25',
-        expectedMigrations: 25,
+        expectedMigrations: 1,
       },
       message: /schema proof count/,
     },
@@ -423,7 +423,7 @@ test('bad schema proof refuses before secret or workload writes', () => {
     false,
   );
   assert.equal(
-    assertDevSchemaProjectionProof(record, schemaProof('dev-2', 25)),
+    assertDevSchemaProjectionProof(record, schemaProof('dev-2', 1)),
     undefined,
   );
 });
@@ -458,7 +458,7 @@ test('an existing app Secret labeled dev-1 is refused when projecting dev-2', ()
       projectDevSlot({
         record,
         oauth,
-        schemaProof: schemaProof('dev-2', 25),
+        schemaProof: schemaProof('dev-2', 1),
         deps: { kubectl, randomBytes: () => Buffer.alloc(24, 1) },
       }),
     /belongs to another slot/,
@@ -542,7 +542,7 @@ test('existing secrets with matching UIDs perform no secret writes during projec
   const result = projectDevSlot({
     record,
     oauth,
-    schemaProof: schemaProof('dev-2', 25),
+    schemaProof: schemaProof('dev-2', 1),
     deps: { kubectl, randomBytes: () => Buffer.alloc(24, 1) },
   });
   assert.equal(result.dbUid, 'kept-db');
@@ -577,7 +577,7 @@ test('drift on projected db uri refuses with field names only', () => {
       projectDevSlot({
         record,
         oauth,
-        schemaProof: schemaProof('dev-2', 25),
+        schemaProof: schemaProof('dev-2', 1),
         deps: { kubectl, randomBytes: () => Buffer.alloc(24, 1) },
       }),
     (error) =>
@@ -609,7 +609,7 @@ test('denied projected secret read refuses as unreadable', () => {
       projectDevSlot({
         record,
         oauth,
-        schemaProof: schemaProof('dev-2', 25),
+        schemaProof: schemaProof('dev-2', 1),
         deps: { kubectl, randomBytes: () => Buffer.alloc(24, 1) },
       }),
     /secret dev-2-run-auth unreadable/,
@@ -639,7 +639,7 @@ test('malformed projected secret response refuses as unreadable', () => {
       projectDevSlot({
         record,
         oauth,
-        schemaProof: schemaProof('dev-2', 25),
+        schemaProof: schemaProof('dev-2', 1),
         deps: { kubectl, randomBytes: () => Buffer.alloc(24, 1) },
       }),
     /secret dev-2-s3 unreadable/,
@@ -690,7 +690,7 @@ test('foreign namespace slot label refuses projection', () => {
       projectDevSlot({
         record,
         oauth,
-        schemaProof: schemaProof('dev-2', 25),
+        schemaProof: schemaProof('dev-2', 1),
         deps: { kubectl, randomBytes: () => Buffer.alloc(24, 1) },
       }),
     /namespace offscreen-dev-2 belongs to another slot/,
@@ -733,7 +733,7 @@ test('partial app secret key refuses with field name', () => {
       projectDevSlot({
         record,
         oauth,
-        schemaProof: schemaProof('dev-2', 25),
+        schemaProof: schemaProof('dev-2', 1),
         deps: { kubectl, randomBytes: () => Buffer.alloc(24, 1) },
       }),
     /secret field mismatch: game-authority-control-token/,
@@ -792,7 +792,7 @@ test('deterministic app comparison preserves tokens and auth hash', () => {
       projectDevSlot({
         record,
         oauth,
-        schemaProof: schemaProof('dev-2', 25),
+        schemaProof: schemaProof('dev-2', 1),
         deps: { kubectl, randomBytes: () => Buffer.alloc(24, 1) },
       }),
     /secret field mismatch: better-auth-secret/,
@@ -826,7 +826,7 @@ test('external objectStorage does not read the local Seaweed backing secret', ()
   const result = projectDevSlot({
     record,
     oauth,
-    schemaProof: schemaProof('dev-2', 25),
+    schemaProof: schemaProof('dev-2', 1),
     objectStorage: external,
     deps: {
       kubectl,
@@ -904,7 +904,7 @@ test('namespace UID is captured only on the explicit optional-role option', () =
         lease: null,
       },
       oauth,
-      schemaProof: schemaProof('dev-2', 25),
+      schemaProof: schemaProof('dev-2', 1),
       deps: { kubectl, readObject: wrapped, randomBytes: () => Buffer.alloc(24, 1) },
       ...options,
     });
