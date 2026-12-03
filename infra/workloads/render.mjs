@@ -27,6 +27,7 @@ const RELEASE_SECTIONS = new Set([
   'workers',
 ]);
 const ROLES = ['web', 'api', 'authority', 'control', 'executor', 'relay'];
+const RETIRED_RELEASE_WORKER_ROLES = new Set(['control', 'executor', 'relay']);
 const VALUES_ALLOWED_TOP_KEYS = new Set([
   'replicas',
   'replicasByRole',
@@ -278,6 +279,9 @@ export function validateValuesFileContents(values, profile) {
       if (!ROLES.includes(role)) {
         throw new Error(`invalid replicasByRole role: ${role}`);
       }
+      if (profile === 'release' && RETIRED_RELEASE_WORKER_ROLES.has(role)) {
+        throw new Error(`retired release worker role override: ${role}`);
+      }
       if (!Number.isInteger(count) || count < 1) {
         throw new Error('invalid replica count');
       }
@@ -309,6 +313,9 @@ function validateResourcesValues(resources, profile) {
   }
   for (const role of ROLES) {
     if (role in requests && requests[role] != null) {
+      if (profile === 'release' && RETIRED_RELEASE_WORKER_ROLES.has(role)) {
+        throw new Error(`retired release worker resource override: ${role}`);
+      }
       const block = requests[role];
       if (typeof block !== 'object' || Array.isArray(block) || block === null) {
         throw new Error(`invalid resources.requests.${role}`);
@@ -327,6 +334,9 @@ function validateResourcesValues(resources, profile) {
     }
     for (const role of ROLES) {
       if (role in limits && limits[role] != null) {
+        if (profile === 'release' && RETIRED_RELEASE_WORKER_ROLES.has(role)) {
+          throw new Error(`retired release worker resource override: ${role}`);
+        }
         const block = limits[role];
         if (
           typeof block !== 'object' ||

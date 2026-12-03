@@ -242,7 +242,7 @@ test('renderWorkloadDocuments does not invoke kubectl', () => {
 test('release values override: custom resources and replicas succeed', () => {
   const values = writeValuesFile(`replicasByRole:
   api: 2
-  executor: 3
+  authority: 2
 resources:
   requests:
     cpu: 100m
@@ -261,9 +261,8 @@ resources:
     const api = docs.find(
       (doc) => doc.kind === 'Deployment' && doc.metadata.name === 'game-api',
     );
-    const executor = docs.find(
-      (doc) =>
-        doc.kind === 'Deployment' && doc.metadata.name === 'game-executor',
+    const authority = docs.find(
+      (doc) => doc.kind === 'Deployment' && doc.metadata.name === 'game-authority',
     );
     assert.ok(api);
     assert.equal(api.spec.replicas, 2);
@@ -275,7 +274,45 @@ resources:
       api.spec.template.spec.containers[0].resources.requests.memory,
       '512Mi',
     );
-    assert.equal(executor?.spec.replicas, 3);
+    assert.equal(authority?.spec.replicas, 2);
+  } finally {
+    values.cleanup();
+  }
+});
+
+test('release values override: retired worker replica overrides refused', () => {
+  const values = writeValuesFile('replicasByRole:\n  executor: 3\n');
+  try {
+    assert.throws(
+      () =>
+        renderWorkloadDocuments({
+          profile: 'release',
+          section: 'all',
+          valuesPath: values.file,
+        }),
+      /retired release worker role override: executor/,
+    );
+  } finally {
+    values.cleanup();
+  }
+});
+
+test('release values override: retired worker resource overrides refused', () => {
+  const values = writeValuesFile(`resources:
+  requests:
+    control:
+      memory: 512Mi
+`);
+  try {
+    assert.throws(
+      () =>
+        renderWorkloadDocuments({
+          profile: 'release',
+          section: 'all',
+          valuesPath: values.file,
+        }),
+      /retired release worker resource override: control/,
+    );
   } finally {
     values.cleanup();
   }

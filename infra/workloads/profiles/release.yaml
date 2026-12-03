@@ -25,7 +25,7 @@ readiness:
 # Values override file may change only replicas/replicasByRole and:
 #   resources.requests.cpu (shared)
 #   resources.requests.<role>.memory and resources.limits.<role>.memory
-#   roles: web, api, authority, control, executor, relay
+#   roles: web, api, authority
 resources:
   requests:
     cpu: 50m
@@ -35,12 +35,6 @@ resources:
       memory: 384Mi
     authority:
       memory: 384Mi
-    control:
-      memory: 256Mi
-    executor:
-      memory: 256Mi
-    relay:
-      memory: 256Mi
   limits:
     web:
       memory: 768Mi
@@ -48,23 +42,6 @@ resources:
       memory: 1024Mi
     authority:
       memory: 1024Mi
-    control:
-      memory: 768Mi
-    executor:
-      memory: 768Mi
-    relay:
-      memory: 768Mi
-
-workerCommands:
-  control:
-    - node
-    - apps/worker/dist/src/bootstrap/control-main.js
-  executor:
-    - node
-    - apps/worker/dist/src/bootstrap/executor-main.js
-  relay:
-    - node
-    - apps/worker/dist/src/bootstrap/main.js
 
 release:
   webRunAsUser: 1001

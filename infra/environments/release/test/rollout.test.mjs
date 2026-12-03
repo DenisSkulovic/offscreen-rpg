@@ -226,12 +226,21 @@ const edgeDocs = renderWorkloadDocuments({ profile: 'release', section: 'edge' }
 const webDeployment = edgeDocs.find((doc) => doc.metadata?.name === 'game-web');
 const apiDeployment = edgeDocs.find((doc) => doc.metadata?.name === 'game-api');
 
-test('familyForWorkloadName maps the six app Deployments', () => {
+test('familyForWorkloadName maps edge and authority Deployments only', () => {
   assert.equal(familyForWorkloadName('game-web'), 'web');
   assert.equal(familyForWorkloadName('game-api'), 'api');
   assert.equal(familyForWorkloadName('game-authority'), 'game-authority');
-  assert.equal(familyForWorkloadName('game-control'), 'worker');
+  assert.equal(familyForWorkloadName('game-control'), null);
+  assert.equal(familyForWorkloadName('game-executor'), null);
+  assert.equal(familyForWorkloadName('game-relay'), null);
   assert.equal(familyForWorkloadName('foreign'), null);
+});
+
+test('parseReleaseImageSelection refuses legacy worker family', () => {
+  assert.throws(
+    () => parseReleaseImageSelection('worker'),
+    (error) => error.rolloutRefusal === true && /unknown release image family worker/.test(error.message),
+  );
 });
 
 test('web-only apply manifest omits game-api Deployment', () => {
@@ -250,23 +259,33 @@ test('web-only apply manifest omits game-api Deployment', () => {
   );
 });
 
-test('worker-only selection does not reference migration workloads', () => {
-  const workers = renderWorkloadDocuments({ profile: 'release', section: 'workers' });
+test('stale legacy worker Deployments are not prepared through release rollout', () => {
+  const staleWorkerDeployments = releaseBaselineFixtureDeployments();
   const manifests = buildFilteredApplyManifest({
     section: 'workers',
-    documents: workers,
-    selectedFamilies: parseReleaseImageSelection('worker'),
+    documents: staleWorkerDeployments,
+    selectedFamilies: parseReleaseImageSelection('web'),
     loaderReceipts: {
-      worker: JSON.parse(loaderReceipt('offscreen-lab-app-release-worker:turn02')),
+      web: JSON.parse(loaderReceipt('offscreen-lab-game-web:turn02')),
     },
     existingDeployments: {},
   });
-  assert.equal(manifests.some((doc) => doc.kind === 'Job'), false);
   assert.equal(
     manifests.filter((doc) => doc.kind === 'Deployment').length,
-    3,
+    0,
   );
+  assert.equal(manifests.some((doc) => doc.metadata?.name === 'game-control'), false);
 });
+
+function releaseBaselineFixtureDeployments() {
+  const fixturePath = fileURLToPath(
+    new URL('../../../workloads/tests/fixtures/release-baseline.json', import.meta.url),
+  );
+  const baseline = JSON.parse(readFileSync(fixturePath, 'utf8'));
+  return baseline.filter((doc) =>
+  ['game-control', 'game-executor', 'game-relay'].includes(doc.metadata?.name),
+  );
+}
 
 test('digest change annotates the selected Pod template and is included for apply', () => {
   const annotated = buildFilteredApplyManifest({

@@ -25,9 +25,7 @@
 {{- end -}}
 {{- end -}}
 {{- else -}}
-{{- include "offscreen-app.jsonFrom" (dict "name" "offscreen-app.doc.deployment.game-control.release" "ctx" $ctx) -}}
-{{- include "offscreen-app.jsonFrom" (dict "name" "offscreen-app.doc.deployment.game-executor.release" "ctx" $ctx) -}}
-{{- include "offscreen-app.jsonFrom" (dict "name" "offscreen-app.doc.deployment.game-relay.release" "ctx" $ctx) -}}
+{{- /* Release control/executor/relay worker Deployments retired (WORKER-07C1). */ -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}

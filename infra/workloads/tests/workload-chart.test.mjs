@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
@@ -19,6 +20,8 @@ const workloadsRoot = join(testsRoot, '..');
 const chartPath = join(workloadsRoot, 'chart');
 const fixtures = join(testsRoot, 'fixtures');
 const releaseBaseline = JSON.parse(readFileSync(join(fixtures, 'release-baseline.json'), 'utf8'));
+const RETIRED_RELEASE_WORKER_DEPLOYMENTS = new Set(['game-control', 'game-executor', 'game-relay']);
+const RELEASE_EDGE_DEPLOYMENTS = ['game-web', 'game-api', 'game-authority'];
 const dev1Baseline = JSON.parse(readFileSync(join(fixtures, 'dev-1-baseline.json'), 'utf8'));
 const dev2Baseline = JSON.parse(readFileSync(join(fixtures, 'dev-2-baseline.json'), 'utf8'));
 
@@ -62,13 +65,24 @@ test('helm lint: development profile with dev-1 bindings', () => {
 test('release all: structural equivalence to captured baseline (chart resources)', () => {
   const rendered = render('release', { section: 'all' });
   const renderedByKey = indexDocuments(rendered.map(normalizeReleaseDocument));
-  const baselineWorkload = releaseBaseline.filter((doc) => doc.kind !== 'HTTPRoute' && doc.kind !== 'Job');
+  const baselineWorkload = releaseBaseline.filter(
+    (doc) =>
+      doc.kind !== 'HTTPRoute' &&
+      doc.kind !== 'Job' &&
+      !(doc.kind === 'Deployment' && RETIRED_RELEASE_WORKER_DEPLOYMENTS.has(doc.metadata?.name)),
+  );
   for (const expected of baselineWorkload) {
     const key = `${expected.kind}/${expected.metadata.namespace}/${expected.metadata.name}`;
     assert.ok(renderedByKey.has(key), `missing ${key}`);
     assert.deepEqual(renderedByKey.get(key), normalizeReleaseDocument(expected));
   }
-  assert.equal(rendered.length, 12);
+  assert.equal(
+    rendered.some(
+      (doc) => doc.kind === 'Deployment' && RETIRED_RELEASE_WORKER_DEPLOYMENTS.has(doc.metadata?.name),
+    ),
+    false,
+  );
+  assert.equal(rendered.length, 9);
 });
 
 test('release migration job matches migrate.yaml baseline', () => {
@@ -154,20 +168,39 @@ test('negative: schema rejects invalid replicas', () => {
   assert.match(result.stderr, /replicas|minimum|schema/i);
 });
 
-test('replicasByRole: release executor 3 and api 2 change only those deployments', () => {
+test('replicasByRole: release refuses retired worker role overrides', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'offscreen-values-'));
+  const file = join(dir, 'values.yaml');
+  writeFileSync(file, 'replicasByRole:\n  executor: 3\n  api: 2\n');
+  try {
+    assert.throws(
+      () =>
+        renderWorkloadDocuments({
+          profile: 'release',
+          section: 'all',
+          valuesPath: file,
+        }),
+      /retired release worker role override: executor/,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('replicasByRole: release api 2 changes only game-api', () => {
   const rendered = render('release', {
     section: 'all',
-    replicasByRole: { executor: 3, api: 2 },
+    replicasByRole: { api: 2 },
   });
   const deployments = rendered.filter((doc) => doc.kind === 'Deployment');
   for (const doc of deployments) {
     const name = doc.metadata.name;
-    const expected = name === 'game-executor' ? 3 : name === 'game-api' ? 2 : 1;
+    const expected = name === 'game-api' ? 2 : 1;
     assert.equal(doc.spec.replicas, expected, name);
   }
 });
 
-test('experiments/release-replicas.yaml: api/authority 2, executor 3, other roles default 1', () => {
+test('experiments/release-replicas.yaml: api/authority 2, other edge roles default 1', () => {
   const examplePath = join(workloadsRoot, 'profiles/experiments/release-replicas.yaml');
   const docs = renderWorkloadDocuments({
     profile: 'release',
@@ -177,13 +210,10 @@ test('experiments/release-replicas.yaml: api/authority 2, executor 3, other role
   const expectedByDeployment = {
     'game-api': 2,
     'game-authority': 2,
-    'game-executor': 3,
     'game-web': 1,
-    'game-control': 1,
-    'game-relay': 1,
   };
   const deployments = docs.filter((doc) => doc.kind === 'Deployment');
-  assert.equal(deployments.length, 6);
+  assert.equal(deployments.length, 3);
   for (const doc of deployments) {
     const name = doc.metadata.name;
     assert.ok(name in expectedByDeployment, `unexpected deployment ${name}`);
@@ -241,10 +271,16 @@ function secretEnvNames(doc) {
     .sort();
 }
 
-test('trimmed profiles: six roles, migration, identities unchanged', () => {
+test('release workers section emits namespace only', () => {
+  const docs = render('release', { section: 'workers' });
+  assert.equal(docs.some((doc) => doc.kind === 'Deployment'), false);
+  assert.equal(docs.some((doc) => doc.kind === 'Namespace' && doc.metadata.name === 'lab-workers'), true);
+});
+
+test('trimmed profiles: release edge roles and dev six roles unchanged', () => {
   const releaseAll = render('release', { section: 'all' });
   const releaseDeployments = releaseAll.filter((doc) => doc.kind === 'Deployment');
-  assert.deepEqual(releaseDeployments.map((doc) => doc.metadata.name).sort(), [...SIX_ROLES].sort());
+  assert.deepEqual(releaseDeployments.map((doc) => doc.metadata.name).sort(), [...RELEASE_EDGE_DEPLOYMENTS].sort());
 
   const migrateOnly = render('release', { section: 'migration' });
   assert.equal(migrateOnly.length, 1);
@@ -253,7 +289,10 @@ test('trimmed profiles: six roles, migration, identities unchanged', () => {
   assert.equal(migrateOnly[0].metadata.namespace, 'lab-edge');
 
   const releaseNamespaces = new Set(
-    releaseAll.filter((doc) => doc.metadata?.namespace).map((doc) => doc.metadata.namespace),
+    releaseAll.flatMap((doc) => {
+      if (doc.kind === 'Namespace') return [doc.metadata.name];
+      return doc.metadata?.namespace ? [doc.metadata.namespace] : [];
+    }),
   );
   assert.deepEqual([...releaseNamespaces].sort(), ['lab-authority', 'lab-edge', 'lab-workers']);
 

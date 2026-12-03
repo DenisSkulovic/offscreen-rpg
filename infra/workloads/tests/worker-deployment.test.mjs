@@ -9,6 +9,7 @@ import { normalizeReleaseDocument } from './helpers/normalize.mjs';
 
 const testsRoot = dirname(fileURLToPath(import.meta.url));
 const releaseBaseline = JSON.parse(readFileSync(join(testsRoot, 'fixtures/release-baseline.json'), 'utf8'));
+const RETIRED_RELEASE_WORKER_DEPLOYMENTS = new Set(['game-control', 'game-executor', 'game-relay']);
 
 const WORKER_DEPLOYMENT = {
   namespace: 'lab-worker-probe',
@@ -179,12 +180,23 @@ test('development mode refuses transitional worker section', () => {
   );
 });
 
-test('ordinary release renders remain unchanged', () => {
+test('ordinary release renders remain unchanged except retired worker Deployments', () => {
   const docs = renderReleaseAll();
-  assert.equal(docs.length, 12);
+  assert.equal(docs.length, 9);
   assert.equal(JSON.stringify(docs).includes('game-worker'), false);
+  assert.equal(
+    docs.some(
+      (d) => d.kind === 'Deployment' && RETIRED_RELEASE_WORKER_DEPLOYMENTS.has(d.metadata?.name),
+    ),
+    false,
+  );
   const rendered = new Map(docs.map((d) => [`${d.kind}/${d.metadata.namespace}/${d.metadata.name}`, normalizeReleaseDocument(d)]));
-  for (const expected of releaseBaseline.filter((d) => d.kind !== 'HTTPRoute' && d.kind !== 'Job')) {
+  for (const expected of releaseBaseline.filter(
+    (d) =>
+      d.kind !== 'HTTPRoute' &&
+      d.kind !== 'Job' &&
+      !(d.kind === 'Deployment' && RETIRED_RELEASE_WORKER_DEPLOYMENTS.has(d.metadata?.name)),
+  )) {
     const key = `${expected.kind}/${expected.metadata.namespace}/${expected.metadata.name}`;
     assert.deepEqual(rendered.get(key), normalizeReleaseDocument(expected), key);
   }
@@ -193,4 +205,14 @@ test('ordinary release renders remain unchanged', () => {
 test('worker section emits no Service or Ingress', () => {
   const kinds = renderWorker().map((d) => d.kind);
   assert.deepEqual(kinds, ['Deployment']);
+});
+
+test('owned-app-resources downAllowlist retains retired worker Deployment identities', () => {
+  const allowlistPath = join(testsRoot, '../../environments/release/owned-app-resources.json');
+  const { downAllowlist } = JSON.parse(readFileSync(allowlistPath, 'utf8'));
+  const names = downAllowlist
+    .filter((entry) => entry.namespace === 'lab-workers' && entry.kind === 'Deployment')
+    .map((entry) => entry.name)
+    .sort();
+  assert.deepEqual(names, ['game-control', 'game-executor', 'game-relay']);
 });

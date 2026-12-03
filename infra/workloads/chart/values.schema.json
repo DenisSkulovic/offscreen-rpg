@@ -60,7 +60,6 @@
     "dev": { "type": "object" },
     "namespaces": { "type": "object" },
     "images": { "type": "object" },
-    "workerCommands": { "type": "object" },
     "release": { "type": "object" },
     "bindings": {
       "type": "object",
@@ -172,7 +171,7 @@
     {
       "if": { "properties": { "mode": { "const": "release" } }, "required": ["mode"] },
       "then": {
-        "required": ["namespaces", "images", "release", "workerCommands"],
+        "required": ["namespaces", "images", "release"],
         "properties": {
           "release": {
             "required": ["webApiNamespace"],

@@ -132,14 +132,28 @@ test('install.sh passes sha256 and context env, runs the CLI with exact argv, an
   assert.match(source, /cleanup_render_work\(\) \{\s+rm -rf "\$\{RENDER_WORK\}"\s+\}/);
 });
 
-test('install.sh no longer applies the edge family jointly with kubectl; other families keep their apply', () => {
+test('install.sh no longer applies the edge family jointly with kubectl; authority keeps apply', () => {
   const source = executable(installSource());
   const kubectlApplies = source.split('\n').filter((l) => /KUBECTL\[@\]\}"\s+apply|kubectl\s+(--context \S+\s+)?apply/.test(l));
-  assert.ok(kubectlApplies.length >= 2);
+  assert.ok(kubectlApplies.length >= 1);
   assert.ok(kubectlApplies.every((l) => !/edge\.apply\.yaml|EDGE_ROUTE_YAML/.test(l)), kubectlApplies.join('\n'));
   assert.ok(!/delete[^\n]*(game-web|game-api|edge)/.test(source));
   assert.match(source, /prepare_release_apply edge "\$\{RENDER_WORK\}\/edge\.yaml" "\$\{RENDER_WORK\}\/edge\.apply\.yaml"/);
   assert.match(source, /apply -f "\$\{RENDER_WORK\}\/authority\.apply\.yaml"/);
-  assert.match(source, /apply -f "\$\{RENDER_WORK\}\/workers\.apply\.yaml"/);
-  assert.ok(source.indexOf('workers.apply.yaml') < source.indexOf('run-prepared'));
+  assert.doesNotMatch(source, /workers\.apply\.yaml/);
+});
+
+test('install.sh refuses legacy worker and implicit full release install before observation', () => {
+  const source = installSource();
+  assert.match(source, /implicit full release install is unavailable until topology reconciliation/);
+  assert.match(source, /old release worker provisioning has been retired/);
+  const implicitRefusal = source.indexOf('implicit full release install');
+  const workerRefusal = source.indexOf('old release worker provisioning');
+  const edgeLock = source.indexOf('acquire_release_edge_lock');
+  const kubectl = source.indexOf('kubectl config get-contexts');
+  assert.ok(implicitRefusal > 0 && workerRefusal > 0);
+  assert.ok(implicitRefusal < edgeLock, 'implicit refusal must precede edge lock');
+  assert.ok(workerRefusal < edgeLock, 'worker refusal must precede edge lock');
+  assert.ok(implicitRefusal < kubectl, 'implicit refusal must precede cluster observation');
+  assert.ok(workerRefusal < kubectl, 'worker refusal must precede cluster observation');
 });

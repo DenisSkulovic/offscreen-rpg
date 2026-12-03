@@ -4,8 +4,9 @@
 
 set -euo pipefail
 
-# No arguments: clean install of every runtime image and rollout.
-# Warm install: OFFSCREEN_RELEASE_IMAGES=worker (comma-separated; web,api,game-authority,worker).
+# No arguments: implicit full install is refused until topology reconciliation (WORKER-07C1).
+# Warm install: OFFSCREEN_RELEASE_IMAGES=web,api (comma-separated; web,api,game-authority).
+# Legacy worker selection is refused before observation or mutation.
 if [[ $# -ne 0 ]]; then
   echo "install.sh takes no arguments. Set OFFSCREEN_RELEASE_IMAGES for a warm subset." >&2
   exit 2
@@ -28,9 +29,13 @@ KUBECTL=(kubectl --context "$CONTEXT_NAME")
 WEB_IMAGE="offscreen-lab-game-web:turn02"
 API_IMAGE="offscreen-lab-app-release-api:turn02"
 GA_IMAGE="offscreen-lab-app-release-ga:turn02"
-WORKER_IMAGE="offscreen-lab-app-release-worker:turn02"
 
-SELECTED="${OFFSCREEN_RELEASE_IMAGES:-web,api,game-authority,worker}"
+if [[ -z "${OFFSCREEN_RELEASE_IMAGES:-}" ]]; then
+  echo "Refusing install: implicit full release install is unavailable until topology reconciliation." >&2
+  exit 2
+fi
+
+SELECTED="${OFFSCREEN_RELEASE_IMAGES}"
 IFS=',' read -ra SELECTED_IMAGES <<<"$SELECTED"
 image_selected() {
   local name="$1"
@@ -51,6 +56,10 @@ for item in "${SELECTED_IMAGES[@]}"; do
       ;;
   esac
 done
+if image_selected worker; then
+  echo "Refusing install: old release worker provisioning has been retired." >&2
+  exit 2
+fi
 
 begin_release_install_operation() {
   if [[ "${OFFSCREEN_MONITOR_DISABLED:-}" == "1" ]]; then
@@ -130,7 +139,6 @@ require_local_image() {
 require_local_image web "$WEB_IMAGE"
 require_local_image api "$API_IMAGE"
 require_local_image game-authority "$GA_IMAGE"
-require_local_image worker "$WORKER_IMAGE"
 
 if ! "${KUBECTL[@]}" -n lab-edge get gateway lab-edge >/dev/null 2>&1; then
   echo "Refusing install: Gateway lab-edge is missing in lab-edge." >&2
@@ -200,9 +208,6 @@ render_release_section migration "${RENDER_WORK}/migration.yaml"
 if image_selected game-authority; then
   render_release_section authority "${RENDER_WORK}/authority.yaml"
 fi
-if image_selected worker; then
-  render_release_section workers "${RENDER_WORK}/workers.yaml"
-fi
 if image_selected web || image_selected api; then
   render_release_section edge "${RENDER_WORK}/edge.yaml"
 fi
@@ -242,7 +247,6 @@ fs.writeFileSync(process.argv[1], JSON.stringify(map));
 load_image_if_changed web "$WEB_IMAGE"
 load_image_if_changed api "$API_IMAGE"
 load_image_if_changed game-authority "$GA_IMAGE"
-load_image_if_changed worker "$WORKER_IMAGE"
 progress done images
 
 # Shared API compatibility fence (edge lock is held): a changed API beneath a serving release-edge web needs a
@@ -288,7 +292,7 @@ if ! node "${RELEASE_DIR}/content.mjs"; then
 fi
 
 progress start migration
-# Schema migrations travel with the API image. A worker-only or web-only warm install observes the Job only.
+# Schema migrations travel with the API image. A web-only warm install observes the Job only.
 if image_selected api; then
   echo "Reconciling migration Job from rendered manifests and waiting for completion…"
   export OFFSCREEN_MIGRATION_LOADER_RECEIPT="${API_LOADER_RECEIPT}"
@@ -296,7 +300,7 @@ if image_selected api; then
     echo "Refusing install: release migration reconciliation failed." >&2
     exit 1
   fi
-elif image_selected web || image_selected game-authority || image_selected worker; then
+elif image_selected web || image_selected game-authority; then
   echo "Observing existing migration Job without mutation…"
   if ! node "${RELEASE_DIR}/migration.mjs" "${RENDER_WORK}/migration.yaml"; then
     echo "Refusing install: existing migration Job is not successful." >&2
@@ -310,11 +314,6 @@ if image_selected game-authority; then
   echo "Applying authority overlay…"
   prepare_release_apply authority "${RENDER_WORK}/authority.yaml" "${RENDER_WORK}/authority.apply.yaml"
   "${KUBECTL[@]}" apply -f "${RENDER_WORK}/authority.apply.yaml"
-fi
-if image_selected worker; then
-  echo "Applying workers overlay…"
-  prepare_release_apply workers "${RENDER_WORK}/workers.yaml" "${RENDER_WORK}/workers.apply.yaml"
-  "${KUBECTL[@]}" apply -f "${RENDER_WORK}/workers.apply.yaml"
 fi
 if image_selected web || image_selected api; then
   echo "Applying edge overlay and HTTPRoute (route-first ordered transition)…"
@@ -345,7 +344,7 @@ progress done apply
 progress start rollout
 echo "Verifying selected release rollouts and running pod image identities…"
 export OFFSCREEN_RELEASE_LOADER_RECEIPTS_FILE="${LOADER_RECEIPTS_FILE}"
-if image_selected web || image_selected api || image_selected game-authority || image_selected worker; then
+if image_selected web || image_selected api || image_selected game-authority; then
   if ! node "${ROLLOUT_MJS}" verify; then
     echo "Refusing install: release rollout verification failed." >&2
     exit 1

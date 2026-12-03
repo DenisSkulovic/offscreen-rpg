@@ -3,4 +3,3 @@
 replicasByRole:
   api: 2
   authority: 2
-  executor: 3

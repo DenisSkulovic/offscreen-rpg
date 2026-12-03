@@ -135,7 +135,11 @@ Resources: requests `100m` CPU and `256Mi` memory; memory limit `768Mi` (provisi
 
 Security: non-root UID/GID **1000**, `seccompProfile: RuntimeDefault`, `allowPrivilegeEscalation: false`, drop all capabilities; no host network, host PID, privileged mode, volumes, or sidecars.
 
-There is **no** Service, Ingress, or credential objects for this transitional render. Legacy `game-control`, `game-executor`, and `game-relay` releases are unchanged until a later reconciliation Change. **Kubernetes native execution of this Deployment remains NOT RUN.**
+There is **no** Service, Ingress, or credential objects for this transitional render. **Kubernetes native execution of this Deployment remains NOT RUN.**
+
+### Release worker retirement (WORKER-07C1)
+
+Legacy release provisioning for `game-control`, `game-executor`, and `game-relay` is **removed** from Helm release renders, `install.sh`, and `rollout.mjs`. Ordinary implicit full release install and explicit `OFFSCREEN_RELEASE_IMAGES` worker selection **refuse** before cluster observation or mutation. Explicit **`section: worker`** qualification (canonical `game-worker` Deployment) remains available for bounded proof. Default release activation of a product worker is intentionally unavailable until a separate topology reconciliation Change. Development profiles and Tilt still emit the three legacy dev Deployments; that tooling is **not** retired here. Previously created cluster resources are **not** deleted by this Change; cleanup allowlists in `owned-app-resources.json` still recognize the old identities.
 
 ## Known infrastructure mismatch (not fixed here)
 

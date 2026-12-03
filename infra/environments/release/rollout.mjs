@@ -28,7 +28,6 @@ export const RELEASE_PINNED_IMAGES = Object.freeze({
   web: 'offscreen-lab-game-web:turn02',
   api: 'offscreen-lab-app-release-api:turn02',
   'game-authority': 'offscreen-lab-app-release-ga:turn02',
-  worker: 'offscreen-lab-app-release-worker:turn02',
 });
 
 /** @type {Readonly<Record<string, readonly string[]>>} */
@@ -36,10 +35,9 @@ export const FAMILY_DEPLOYMENTS = Object.freeze({
   web: ['game-web'],
   api: ['game-api'],
   'game-authority': ['game-authority'],
-  worker: ['game-control', 'game-executor', 'game-relay'],
 });
 
-const ALLOWED_SELECTION = new Set(['web', 'api', 'game-authority', 'worker']);
+const ALLOWED_SELECTION = new Set(['web', 'api', 'game-authority']);
 const ROLLOUT_WAIT_TIMEOUT_MS = 300_000;
 
 /**
@@ -739,12 +737,7 @@ export function verifySelectedReleaseRollouts(input) {
       );
     }
     const deploymentNames = FAMILY_DEPLOYMENTS[family] ?? [];
-    const namespace =
-      family === 'game-authority'
-        ? 'lab-authority'
-        : family === 'worker'
-          ? 'lab-workers'
-          : 'lab-edge';
+    const namespace = family === 'game-authority' ? 'lab-authority' : 'lab-edge';
     for (const deploymentName of deploymentNames) {
       progress('Waiting for ' + namespace + '/' + deploymentName);
       console.error('[rollout] Waiting for ' + namespace + '/' + deploymentName);
@@ -783,7 +776,7 @@ function main() {
       return;
     }
     const selected =
-      process.env.OFFSCREEN_RELEASE_IMAGES ?? 'web,api,game-authority,worker';
+      process.env.OFFSCREEN_RELEASE_IMAGES ?? 'web,api,game-authority';
     const loaderReceiptsJsonPath =
       process.env.OFFSCREEN_RELEASE_LOADER_RECEIPTS_FILE;
     if (!loaderReceiptsJsonPath) {
@@ -821,7 +814,7 @@ function main() {
 
   if (command === 'verify') {
     const selected =
-      process.env.OFFSCREEN_RELEASE_IMAGES ?? 'web,api,game-authority,worker';
+      process.env.OFFSCREEN_RELEASE_IMAGES ?? 'web,api,game-authority';
     const loaderReceiptsJsonPath =
       process.env.OFFSCREEN_RELEASE_LOADER_RECEIPTS_FILE;
     if (!loaderReceiptsJsonPath) {
