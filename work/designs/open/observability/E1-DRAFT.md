@@ -6,7 +6,7 @@
 
 ## Selected architecture
 
-One shared `packages/foundation/observability` / `@offscreen/observability`, native Pino and OTel, existing Collector/Loki/Tempo/Prometheus/Grafana. API, Web and real Worker are composition roots; operations own their signal meaning. One Node SDK per enabled process, no browser/Edge/workflow SDK, no shared process lifecycle, no event catalog, custom exporter, span reconstruction, instrument registry or generic telemetry wrapper. Delete `@offscreen/runtime-logging` after actual last-caller closure and safe replacement; legacy guarantees remain until accepted cutover. No Worker deployment until compiled real registration (`worker.enabled: false`), no production probe/parked role. Native fixtures are test-only.
+One shared `packages/foundation/observability` / `@offscreen/observability`, native Pino and OTel, existing Collector/Loki/Tempo/Prometheus/Grafana. API, Web and real Worker are composition roots; operations own their signal meaning. One Node SDK per enabled process, no browser/Edge/workflow SDK, no shared process lifecycle, no event catalog, custom exporter, span reconstruction, instrument registry or generic telemetry wrapper. Delete `@offscreen/runtime-logging` after actual last-caller closure and safe replacement; legacy guarantees remain until accepted cutover. No Worker deployment or enable switch until compiled real registration, no production probe/parked role. Native fixtures are test-only.
 
 ```text
 packages/foundation/observability/

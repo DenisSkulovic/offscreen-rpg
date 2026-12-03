@@ -16,7 +16,7 @@ A small conventional Nest/Express composition root: validated config, native mod
 | OBS-D01 | Shared Pino/OTel, safe export and shutdown; API binds one native LoggerService/pino-http |
 | WEB-D01 | Native Next forwarding in local/dev, release Web never proxies API, fixed internal SSR me |
 | INFRA-D01 | Gateway `/api` PathPrefix, chart/image/Service/probes, release and migration custody, collector admission |
-| DEV-D01 | Native tsc-watch dev entrypoint and Tilt Live Update, dependency build closure, truthful status, slot/start/stop and external pod bounds |
+| DEV-D01 | Native host tsc-watch, per-worktree Compose PostgreSQL, dependency build closure, truthful foreground process status and stop-before-DDL runbook |
 
 ## Source disposition and intended tree
 
@@ -61,7 +61,7 @@ Illustrative file ownership, not a file quota. H1-era request UUID middleware is
 
 Author reviewed remote `main` `40dd4c6d49c17ef2221b31e429077a9dc23fca0f`, matching the second independent committee baseline; owner conveyed the final adjudicated directions. This is a targeted author reconciliation, not a new formal committee verdict or ratification. Preserve the selected host, exact admission, actual auth-operation tracking, authoritative sign-out and direct probes. No additional generic admission infrastructure. RUNTIME and HTTP supersede earlier counterpart offers where inconsistent.
 
-- DEV selects in-container native TypeScript watch and Tilt Live Update. Reuse existing pinned tsc-watch/TypeScript; no API implementation of watcher, compiler supervisor, immutable migration-input snapshot/digest, image ARG/schema gate or startup migration. DEV/INFRA own actual process, dependency and image behavior. Source-only R1 remains independently eligible once its own legacy private compatibility and lifecycle/HTTP proof are ready; DEV and release integration are activation gates, not conceptual predecessors.
+- DEV selects native host TypeScript watch against an independent worktree Compose database; Kubernetes is separate deployment testing. Reuse existing pinned tsc-watch/TypeScript; no API implementation of watcher, compiler supervisor, immutable migration-input snapshot/digest, image ARG/schema gate or startup migration. DEV owns host process/dependency behavior; INFRA owns release images and Kubernetes behavior. Source-only R1 remains independently eligible once its own legacy private compatibility and lifecycle/HTTP proof are ready; DEV and release integration are activation gates, not conceptual predecessors.
 - AUTHN selected native toNodeHandler with one bounded parser, exact trusted Origin, minimal mount-local fixed authority and trusted socket IP; native unexpected-error option and safe host boundary. Defer better-call header patch absent reachable selected failure; provider timeout correction conditional on compatible upstream and same regression; DB transaction remedy mandatory if defect persists. Do not accept cookie-only logout, unbounded provider calls, raw errors or transaction:false. See HTTP for exact gates.
 - INFRA owns conventional repeatable Helm deployment against same owned DB (N then N+1), separate controlled migration Job, native rollout and focused smoke; no fresh-install-only lifecycle. No intermediate broad legacy wildcard exposure.
 - OBS selected bounded native stdout destination and standard private gRPC 4317; O1 binds existing owner contract, not another app logger/exporter. Actual privacy/trust and native termination proof remains held.

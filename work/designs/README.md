@@ -17,8 +17,8 @@ Reset 2026-12-03: HOR-D01/D02 deleted (recover at `a202807a1dc6eaa26dbd7f33872da
 | [AUTHN-D01 Authentication](open/authn/README.md) | `packages/platform/authn` | Verified actor identity, sessions, sign-in |
 | [AUTHZ-D01 Authorization](open/authz/README.md) | `packages/platform/authz` | Default-deny access decisions on the authenticated actor |
 | [OBS-D01 Application observability](open/observability/README.md) | Shared capability (placement TBD) | Common logs, metrics, traces and collection integration for apps |
-| [INFRA-D01 Application deployment foundation](open/application-deployment/README.md) | `infra/` and deployment tooling | Native Helm release (Web, API; Worker disabled), separate migration Job, repeatable N → N+1 on one owned database, standard OTLP collector |
-| [DEV-D01 Development environment renewal](open/development-environments/README.md) | `tools/dev-environments`, Tilt development integration | Two provisioned slots (stopped slots count), native `next dev` and `tsc-watch` with Tilt Live Update, explicit `dev:migrate` |
+| [INFRA-D01 Application deployment foundation](open/application-deployment/README.md) | `infra/` and deployment tooling | Dedicated on-demand Kind test cluster, plain native Helm Web/API chart, separate migration Job, repeatable N → N+1 on one owned test database; optional OTLP |
+| [DEV-D01 Development environment renewal](open/development-environments/README.md) | Compose, host framework development | Independent worktree PostgreSQL and retained Redis, native `next dev` and `tsc-watch`, explicit stopped-worktree `dev:migrate` |
 | [AGT-D01 Agents renewal](open/agents/README.md) | `packages/ai/agents` | Extract ideas, redesign generic agent execution |
 | [MDL-D01 Models renewal](open/models/README.md) | `packages/ai/models` | Extract ideas, redesign model calls and adapters |
 | [USG-D01 Usage renewal](open/usage/README.md) | `packages/commerce/usage` | Extract ideas, redesign provider-expense control |
