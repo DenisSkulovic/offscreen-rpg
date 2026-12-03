@@ -2,6 +2,10 @@
 
 **State:** Active, owner-directed planning (2026-12-02). **Entry:** main [`eb79e7a30439c932dbbffd7b1926fa7bbafab39f`](https://github.com/DenisSkulovic/offscreen-rpg/commit/eb79e7a30439c932dbbffd7b1926fa7bbafab39f). **Outcome target:** `main`; no Undertaking branch. **Supervisor:** repository owner; ChatGPT owns design/planning; owner-selected Cursor Composer executes bounded semantic renewal after formatting lands; authorized local custodian owns integration. [Human overview](OVERVIEW.md) · [D01](../../../designs/open/human-readability-foundation/README.md) · [global roadmap](../../../IMPLEMENTATION-ROADMAP.md).
 
+## Domain reset checkpoint (2026-12-03)
+
+The owner prefers clean replacements of rejected core domain implementations over further mechanical rehabilitation. Capture low-resolution responsibilities before separately scoped removal: [Library and Workbench](../../../designs/open/library-and-workbench/LOW-RESOLUTION-VISION.md), [Storyteller](STORYTELLER-VISION.md), then Campaign. These are working visions, not new technical ratifications or removal/construction commissions. Reconcile existing consumers, data, in-flight work and safety obligations before changing source; historical milestones below retain their original scope.
+
 ## Owner-directed sequence correction (2026-12-02)
 
 Before any readability source mutation, inventory the complete integrated codebase, prove and remove superseded POC code and compatibility paths, and reconcile surviving ownership. [HOR-D02 Legacy Source Retirement](../../../designs/open/legacy-source-retirement/README.md) is the next investigation. D01's style candidate and read-only pilot remain useful; publication was not ratification. D01 construction, formatting migration and Composer renewal are dependency-gated until D02 retirement acceptance on main. D02 inventory and planning may begin now; destructive source work requires separately accepted exact scope and commission after overlapping Designs converge. No assumption that source landing alone establishes cutover. The older roadmap rows below are subordinate to this explicit sequence.
