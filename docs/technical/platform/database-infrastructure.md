@@ -40,34 +40,21 @@ For incompatible schema evolution use expand, compatible rollout, bounded resuma
 
 ## Database runtime
 
-`createDatabase` exposes an unmanaged Drizzle `.db` client, bounded health check and idempotent close, plus managed `withClient` and `transaction` entrypoints. Raw `.db` calls bypass managed admission; Better Auth currently borrows that path. Do not describe those calls as bounded managed execution. Composition roots own pool lifetime and cleanup. No pool per request.
-
-Current config defaults in `packages/foundation/db/src/config.ts`:
+`createDatabase` returns the native Drizzle `.db` client over one lazy `pg` Pool, a bounded `checkConnection()` (`SELECT 1`, 1 s per-query timeout) and an idempotent `close()`. There is no managed queue, `withClient` or transaction wrapper. Composition roots own pool lifetime; the host stops intake and awaits admitted work before closing. No pool per request.
 
 | Setting | Default |
 | --- | --- |
 | `DB_POOL_MAX` | 5 |
-| `DB_CONNECT_TIMEOUT_MS` | 5000 ms |
+| `DB_CONNECT_TIMEOUT_MS` | 2000 ms |
 | `DB_STATEMENT_TIMEOUT_MS` | 10000 ms |
 | `DB_IDLE_TRANSACTION_TIMEOUT_MS` | 10000 ms |
-| `DB_MANAGED_QUEUE_MAX` | 20 |
-| `DB_MANAGED_ACQUIRE_TIMEOUT_MS` | 5000 ms |
 | Idle pool connection timeout | 30000 ms |
 
-These are per-pool configuration defaults, not safe production capacity estimates. Include all application pools, Temporal stores, independent SQL sessions, migrations/operators, reconnect and rollout overlap when admitting capacity. Never log DSNs or secret configuration values.
-
-Managed admission uses bounded FIFO, elapsed-time deadlines and actual resource ownership. Late acquisition after refusal returns the client without running SQL. Caller timeout is not physical cancellation. Keep permits until actual callback/SQL cleanup settles; never release an active transaction to the pool. Closing stops admission, rejects queued work and drains active cleanup before ending the pool. Do not report stuck cleanup as success. DB outage is a failure of authoritative access, not an excuse to substitute cached truth. Probe health without business data.
+These are per-pool defaults, not capacity estimates. Include all application pools, Temporal stores, independent SQL sessions, migrations, reconnect and rollout overlap when admitting capacity. Never log DSNs or secret configuration values.
 
 ## Transaction execution and errors
 
-Use `database.transaction` with a caller-owned short SQL-only callback and explicit policy. Source owners: `src/transaction/execute.ts`, `attempt.ts`, `errors.ts`, `policy.ts`, `validate-policy.ts` in the DB package. The callback receives the transaction handle on one checked-out connection. Isolation, read-only/read-write mode, transaction-local statement/lock/idle deadlines, and monotonic total elapsed budget belong to the managed policy. Keep transaction handles inside their callback; the type does not make an escaped handle runtime-revocable. Pass an existing transaction to nested work or explicitly design savepoints, never silently acquire another pool connection.
-
-- No network, provider, object-store, payment, email or Temporal effects inside a retriable SQL callback. Keep locks short. Preserve explicit domain lock ordering, including the financial lock and funding/run/attempt order in [Usage](../../../packages/commerce/usage/CONTRACT.md). Atomic outbox insertion uses the same transaction as the committed effect when applicable.
-- Default retry is none. Explicit `sql-only-conflicts` permits bounded retries (at most three total attempts) for SQLSTATE `40001` and `40P01` only after known rollback, within the original deadline. Preserve stable idempotency identity. Do not automatically retry constraint violations, lock timeout, cancellation, connection errors or application failures.
-- An elapsed JS deadline does not cancel underlying SQL. Do not commit after an expired pre-COMMIT budget. Await settlement and rollback; discard tainted clients on failed cleanup. If own COMMIT is acknowledged, report its actual success even if time has elapsed. If COMMIT outcome is unknown, discard the connection and reconcile durable identity; never replay it automatically. A pre-COMMIT failure categorized commit-unknown from elsewhere still requires rollback of the current attempt.
-- Preserve bounded SQLSTATE/cause classification and sanitized external errors. Do not log raw statements, parameters, DSNs or user data. Telemetry failure must not change the transaction result. Report bounded operation/workload labels, actual acquisition, saturation, transaction latency and uncertainty, not invented per-query coverage.
-
-Prefer explicit bounded queries and stable pagination with unique tie-breakers. Use actual plans and measurements for indexing and tuning. The generic package does not choose future domain consistency or authorization rules.
+Use the native `db.transaction` with a short SQL-only callback; the repository's pinned Drizzle patch makes cleanup and commit acknowledgement correct (see the DB package README). Never run network, provider, object-store, payment, email or Temporal effects inside the callback; keep locks short and rely on PostgreSQL isolation, constraints and row or advisory locks. There is no automatic retry: a caller that retries must do so for the complete operation after a confirmed `40001`/`40P01` abort with stable idempotency identity. Treat any failure after a successful callback as unknown outcome and reconcile by durable operation identity; never replay blindly.
 
 ## Local CNPG topology
 

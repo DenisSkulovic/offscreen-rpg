@@ -36,28 +36,16 @@ test('pool and timeout limits reject unbounded or malformed settings', () => {
   }
 });
 
-test('managed queue and acquire timeout defaults are applied from env', () => {
-  const config = readDatabaseConfig({
-    DATABASE_URL: 'postgres://localhost/db',
+test('native pool defaults: 5 connections, 2s connect, 10s statement and idle-in-transaction, 30s idle', () => {
+  const config = readDatabaseConfig({ DATABASE_URL: 'postgres://localhost/db' });
+  assert.deepEqual(config, {
+    connectionString: 'postgres://localhost/db',
+    max: 5,
+    connectionTimeoutMillis: 2000,
+    statement_timeout: 10000,
+    idle_in_transaction_session_timeout: 10000,
+    idleTimeoutMillis: 30000,
   });
-  assert.deepEqual(config.managed, {
-    queueLimit: 20,
-    acquireTimeoutMs: 5000,
-  });
-});
-
-test('managed queue and acquire timeout reject malformed values', () => {
-  const base = { DATABASE_URL: 'postgres://localhost/db' };
-  for (const value of ['0', '-1', '1001', '1.5', '', 'unbounded']) {
-    assert.throws(() =>
-      readDatabaseConfig({ ...base, DB_MANAGED_QUEUE_MAX: value }),
-    );
-  }
-  for (const value of ['0', '-1', '60001', '1.5', '', 'unbounded']) {
-    assert.throws(() =>
-      readDatabaseConfig({ ...base, DB_MANAGED_ACQUIRE_TIMEOUT_MS: value }),
-    );
-  }
 });
 
 test('readDatabaseConfig does not echo the connection string in validation errors', () => {
