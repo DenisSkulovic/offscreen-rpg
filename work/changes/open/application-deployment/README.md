@@ -1,13 +1,13 @@
 # INFRA-D01 | E1 construction register
 
-**Standing:** owner-ratified architecture, proposed construction batch; not independently Ready or commissioned. Reviewed main `697123bc8b929fc9b7caa0bf92a8cf38bc79ce44`; accepted `65840316`. [Canonical E1](../../../designs/open/application-deployment/E1.md) and [permanent contract](../../../../docs/technical/platform/deployment-and-compatibility.md). No live operations by this planning session. Target `implementation/application-deployment` after valid commission, from main containing this planning packet; exact joint R3 target still requires the existing application-batch custodian's acknowledgement. Dedicated Change branches; no incomplete source publication to main.
+**Standing:** owner-ratified architecture; bounded source readiness recorded in [impact rereview](INFRA-DEV-PACKET-READINESS-bca9daa57.md). No commission or live authority. Reviewed main `697123bc8b929fc9b7caa0bf92a8cf38bc79ce44`; accepted `65840316`. [Canonical E1](../../../designs/open/application-deployment/E1.md) and [permanent contract](../../../../docs/technical/platform/deployment-and-compatibility.md). No live operations by this planning session. Target `implementation/application-deployment` after valid commission, from main containing this planning packet; exact joint R3 target still requires the existing application-batch custodian's acknowledgement. Dedicated Change branches; no incomplete source publication to main.
 
 | Scope | Intended outcome | Release condition |
 | --- | --- | --- |
-| [INFRA-D01-01](infra-d01-01-test-platform/CHANGE.md) | Dedicated Kind, native CNPG, pinned Gateway source | Proposed; independent packet readiness and commission; source-only |
-| [INFRA-D01-02](infra-d01-02-native-chart/CHANGE.md) | Direct Web/API chart, separate native migration Job, native render checks | Proposed; chart/caller cutover source joins only on coordinated R3 candidate. A1 before any new prefix activation |
-| [INFRA-D01-03](infra-d01-03-native-images/CHANGE.md) | Two native immutable Docker artifacts | Proposed, dependency-gated on exact Web/API/AuthN/DB/OBS composition, patched frozen lock; no new image loading before commission |
-| [INFRA-D01-04](infra-d01-04-repeatable-deploy/CHANGE.md) | Native repeatable deploy runbook and scoped release smoke | Proposed; depends on 01–03 and real A1/DB migration correctness; native proof separate authority |
+| [INFRA-D01-01](infra-d01-01-test-platform/CHANGE.md) | Dedicated Kind, native CNPG, pinned Gateway source | READY for source-only construction after the reviewed fresh-target guard amendment is present and explicit commission/local custody verified |
+| [INFRA-D01-02](infra-d01-02-native-chart/CHANGE.md) | Direct Web/API chart, separate native migration Job, native render checks | READY (dependency-gated): verified A1/DB seams, DEV-01 CI and coordinated R3 join; A1 before new prefix activation |
+| [INFRA-D01-03](infra-d01-03-native-images/CHANGE.md) | Two native immutable Docker artifacts | PLANNER-BLOCKED H03/H04; exact aggregate Web/API/AuthN/DB/OBS composition and patched frozen lock also required; no dispatch |
+| [INFRA-D01-04](infra-d01-04-repeatable-deploy/CHANGE.md) | Native repeatable deploy runbook and scoped release smoke | READY (dependency-gated), source runbook only; 01–03, actual A1/DB and coherent R3 closure; native proof separate authority |
 
 ## Cross-design execution and urgent R3 join
 
