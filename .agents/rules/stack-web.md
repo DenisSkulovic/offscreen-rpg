@@ -1,0 +1,124 @@
+# Web stack conventions | Next.js, React, UI packages, styling, state, forms
+
+**Standing:** repository convention, 2026-12-03 ([conventions renewal](../../work/sessions/entries/2026-12-03/repo--engineering-conventions--6b0d3e2a9c4f4e1b8a7d5c3f2e1a9b04.md)). **Load when** writing, planning or reviewing `apps/web` or a `packages/web/*` package. Placement laws: [apps/web](architecture-boundaries.md#appsweb--a-conventional-nextjs-foundation) and [web family](architecture-boundaries.md#the-web-family--browser-side-packages-owner-decision-2026-12-03). Tiers **B/D/A**: [definitions](code-quality.md#convention-tiers). Selected design: [WEB-D01](../../work/designs/open/web-app-foundation/README.md) wins on its specific contracts. Deeper reasoning: [frontend state and async](../knowledge/frontend-state-and-async.md), [frontend-engineering](../skills/frontend-engineering/SKILL.md), [player-experience-design](../skills/player-experience-design/SKILL.md).
+
+Stack: Next.js 16 App Router (`proxy.ts`, formerly middleware), React 19, Zod 4, Vitest + Testing Library. Items marked **proposed** below are the recommended mainstream choice awaiting owner selection; until selected, do not install them without that decision.
+
+## Route files (`apps/web/app/`)
+
+- **(B)** Route files hold URL, params, rendering/caching policy, metadata, access and composition only ([law](architecture-boundaries.md#appsweb--a-conventional-nextjs-foundation)). Use Next's file conventions by name: `layout.tsx`, `page.tsx`, `loading.tsx`, `error.tsx`, `not-found.tsx`, `route.ts`, `(group)` folders for shared layouts, `_private` folders for colocated non-route files.
+- **(B)** Access is checked where data is read, not only in `proxy.ts`. Proxy checks are optimistic and cookie-only (no database or API calls); every page, Server Action and route handler that returns protected data re-checks the session ([Next auth guide](https://nextjs.org/docs/app/guides/authentication)).
+- **(D)** No second backend in Next: Web has no SQL (DB-D01). Server-side reads call the API over HTTP from `server-only` modules; Server Actions and route handlers are thin adapters (authorize, parse, call, return a minimal result).
+
+```tsx
+// app/(authenticated)/stories/[storyId]/page.tsx
+import { requireUser } from '@/src/server/session';
+import { StoryScreen } from '@offscreen/story-web';
+import { LibraryPicker } from '@offscreen/library-web';
+
+export default async function StoryPage({
+  params,
+}: {
+  params: Promise<{ storyId: string }>;
+}) {
+  await requireUser();
+  const { storyId } = await params;
+  return (
+    <StoryScreen
+      storyId={storyId}
+      aside={<LibraryPicker storyId={storyId} />}
+    />
+  );
+}
+```
+
+## Web package shape
+
+`web/*` packages are **just-in-time internal packages** (Turborepo): `exports` point at TypeScript source, Next compiles them, no build step (WEB-D01 selects this and lists them in `transpilePackages`).
+
+```text
+packages/web/story/                       # @offscreen/story-web
+  package.json                            # "exports": { ".": "./src/index.ts" }; react/next as peerDependencies
+  src/
+    index.ts                              # exports screens and the few reusable components
+    screens/story-screen.tsx              # what a page mounts
+    components/scene-view.tsx             # feature components, kebab-case files, PascalCase exports
+    components/choice-list.tsx
+    queries.ts                            # queryOptions factories and fetchers for this feature
+    use-submit-choice.ts                  # a mutation hook, when one exists
+  test/story-screen.test.tsx
+
+packages/web/design-system/               # @offscreen/design-system
+  src/
+    components/button.tsx                 # primitives (shadcn-generated source when selected)
+    components/dialog.tsx
+    lib/utils.ts                          # shadcn's cn() helper: framework vocabulary, nothing else goes here
+    styles/theme.css                      # tokens (@theme), imported by apps/web globals.css
+    index.ts
+```
+
+- **(D)** Folder names here are the React community's: `screens/`, `components/`, `hooks/` (when more than two), `queries.ts`. Start flat; add a folder when it holds several files.
+- **(B)** Browser-reachable modules never import server packages, `server-only` modules, `node:*` or secrets (lint-enforced in `apps/web`; extend the same restrictions to `packages/web/*` when the first one is created). Server-only modules start with `import 'server-only'`.
+- **(D)** Capability UI stays in its `-web` package; only things with no product meaning (button, dialog, field, toast, layout primitives, tokens) go to `design-system`. Promote a component to `design-system` when a second capability needs it _and_ it carries no product meaning.
+
+## Components
+
+- **(D)** Function components, named exports, `PascalCase` names, `kebab-case` files. Props are a `type <Name>Props`; destructure in the signature; accept `className` and `children` where composition makes sense; prefer composition (`children`, slots as props) over boolean-flag explosions.
+- **(D)** Server Components by default. `'use client'` only on the interactive leaf, and pass it only serializable, minimal props (IDs and display fields, never whole server records or secrets).
+- **(D)** Every component that shows remote data renders four explicit states: **loading** (skeleton or `loading.tsx`/Suspense), **error** (message + retry, `error.tsx` at route level), **empty** (what to do next), **populated**. No silent `null` for errors.
+- **(B) Accessibility:** semantic HTML first (`button` for actions, `a`/`Link` for navigation, `label` for every input, headings in order); interactive widgets follow the [WAI-ARIA APG](https://www.w3.org/WAI/ARIA/apg/) pattern, normally by using the design-system primitive rather than hand-rolling focus management; full keyboard operation; visible focus; async status announced (`role="status"`/`aria-live`, `role="alert"` for errors); text contrast WCAG AA; respect `prefers-reduced-motion`.
+- **(D)** Responsive by default: mobile-first layout, no fixed pixel widths for content, test at a narrow and a wide viewport.
+
+## Styling — proposed: Tailwind CSS v4 + shadcn/ui
+
+- **(proposed D)** **Tailwind CSS v4** with CSS-first configuration: tokens declared once with `@theme` in `design-system/src/styles/theme.css` (semantic names: `--color-surface`, `--color-text-muted`, `--color-accent`, `--radius-card`), imported by `apps/web/app/globals.css`. Components use semantic token utilities (`bg-surface text-muted`), not raw palette values.
+- **(proposed D)** **shadcn/ui** in monorepo mode generating source into `packages/web/design-system` (it is copied code we own, not a runtime dependency), on **one** primitive library: Base UI, shadcn's default for new projects since July 2026 (Radix remains supported; pick one, never both). Variants with `cva` and class merging with `cn()` as shadcn generates them.
+- **(B)** One styling system. No CSS-in-JS runtime, no second component library, no per-feature theme. Until the owner selects the above, keep the current plain global CSS and do not add a styling dependency.
+
+## State and data
+
+Choose by who owns the state (React: [choosing the state structure](https://react.dev/learn/choosing-the-state-structure)):
+
+| State                                                       | Owner (D)                                                                                                                                                              |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| UI-only (open, hover, draft input)                          | `useState`/`useReducer` in the lowest common component                                                                                                                 |
+| Navigable/shareable (filters, tab, page, selected item)     | the URL: `searchParams` in the page, `useSearchParams` + `router.replace` in clients                                                                                   |
+| Server data for first render                                | fetched in a Server Component (server-only API call), passed as props or prefetched into the query cache                                                               |
+| Server data that the client refetches, paginates or mutates | **proposed D: TanStack Query v5** (the root ESLint config already loads its plugin)                                                                                    |
+| Form state                                                  | native `<form action>` + `useActionState` for simple forms; React Hook Form + `zodResolver` (`@hookform/resolvers` ≥ 5.1 supports Zod 4) for complex client-side forms |
+| Cross-component client state that is neither of the above   | context in the feature; a store library only with a named reason                                                                                                       |
+
+- **(B)** Server data has one owner on the client: never copy query data into `useState`/context and edit the copy; derive from it.
+- **(B)** No `useEffect` for derived values, data fetching or event logic ([you might not need an effect](https://react.dev/learn/you-might-not-need-an-effect)); effects synchronize with external systems (subscriptions, DOM APIs) and clean up.
+- **(D, with TanStack Query)** One `queryOptions` factory per feature in `queries.ts`; keys go generic → specific: `['story', 'list', { cursor }]`, `['story', 'detail', storyId]`. Set a deliberate `staleTime` (defaults are 0 ms stale, 5 min gc, 3 retries, refetch on focus). Mutations invalidate or update the affected keys on success; optimistic updates only with rollback on error and settle-time invalidation. With SSR: a new `QueryClient` per request on the server, one per browser session, prefetch in the Server Component and pass `dehydrate(queryClient)` to `<HydrationBoundary>`.
+- **(B)** No universal client store, no custom data-fetching/caching layer, no API client generator framework; a feature's fetchers are plain `fetch` functions that parse responses with the shared Zod schemas from the server package's `./schemas` export.
+
+```ts
+// packages/web/story/src/queries.ts
+export const storyQueries = {
+  detail: (storyId: string) =>
+    queryOptions({
+      queryKey: ['story', 'detail', storyId],
+      queryFn: async ({ signal }) =>
+        storySchema.parse(await getJson(`/api/stories/${storyId}`, { signal })),
+      staleTime: 30_000,
+    }),
+};
+```
+
+## Testing
+
+- **(D)** Component and hook tests with Vitest + Testing Library, querying by role/label/text (`getByRole('button', { name: 'Continue' })`), interacting with `user-event`, mocking HTTP with MSW. No snapshot tests of large trees, no tests of internal state.
+- **(D)** Critical journeys (sign-in, create story, play a turn) get Playwright tests with user-facing locators and web-first assertions once a deployed-like stack exists.
+
+## Enforcement notes
+
+`eslint.config.mjs` applies React Hooks, Next (core-web-vitals) and TanStack Query rules to `apps/web/**` only; future `packages/web/*` need the same block. Its `no-unversioned-api` rule enforces a `/api/web/v1` browser prefix that no longer exists in `apps/api/src` while WEB-D01 forwards `/api/*`; treat that rule as stale (recorded for owner decision) rather than designing new paths around it.
+
+## Recognizable anti-patterns (review triggers)
+
+A page with `useEffect` + `fetch` + `useState` loading flags · a `'use client'` at the top of a layout or whole screen without need · copying a query result into context · a `Button` with eight boolean props · `div onClick` · a feature component in `design-system` · prop-drilling through more than ~3 levels where composition (`children`) would remove it · fetching in a client component what the server could pass down · hand-rolled modal focus traps · a "services/api" layer wrapping `fetch` for every endpoint with no added behavior.
+
+## References
+
+[Next.js project structure](https://nextjs.org/docs/app/getting-started/project-structure) · [Server and Client Components](https://nextjs.org/docs/app/getting-started/server-and-client-components) · [Data security](https://nextjs.org/docs/app/guides/data-security) · [proxy.ts](https://nextjs.org/docs/app/api-reference/file-conventions/proxy) · [Turborepo internal packages](https://turborepo.dev/docs/core-concepts/internal-packages) · [Tailwind theme variables](https://tailwindcss.com/docs/theme) · [shadcn/ui monorepo](https://ui.shadcn.com/docs/monorepo) · [shadcn Base UI default](https://ui.shadcn.com/docs/changelog/2026-07-base-ui-default) · [TanStack Query defaults](https://tanstack.com/query/latest/docs/framework/react/guides/important-defaults) · [queryOptions](https://tanstack.com/query/latest/docs/framework/react/guides/query-options) · [Advanced SSR](https://tanstack.com/query/latest/docs/framework/react/guides/advanced-ssr) · [useActionState](https://react.dev/reference/react/useActionState) · [WAI-ARIA APG](https://www.w3.org/WAI/ARIA/apg/) · [Testing Library priority](https://testing-library.com/docs/queries/about/#priority) · [Playwright best practices](https://playwright.dev/docs/best-practices).

@@ -14,7 +14,7 @@ Selected outcome, authority, baseline, exact permitted paths and anchors, decide
 ## Execution
 
 1. Verify assigned worktree/status, prerequisites and named source/contract. Preserve unrelated edits; material contradiction goes to planner.
-2. Implement smallest coherent delta under [code quality](../../rules/code-quality.md). Preserve trust, state, retry, finance and permissions. Local mechanical fixes permitted; no speculative wrappers, unrelated formatting or unapproved live/spend/destructive work.
+2. Implement smallest coherent delta under [code quality](../../rules/code-quality.md) and the stack file matching the code ([web](../../rules/stack-web.md), [data](../../rules/stack-data.md) or [server](../../rules/stack-server.md)). Preserve trust, state, retry, finance and permissions. Local mechanical fixes permitted; no speculative wrappers, unrelated formatting or unapproved live/spend/destructive work.
 3. Inspect the diff and run only the assigned checks. Use [verification](../../rules/verification.md) for the proof boundary and [frontend engineering](../frontend-engineering/SKILL.md) if triggered. Do not build, typecheck, lint or test beyond that assignment. Heavy acceptance is not a child task by default. No global build per save. Do not debug an intermediate failure the packet already expected.
 4. Report affected canonical claims; parent reconciles documentation and acceptance. No shared-checkout child staging/commit or Done claim.
 
