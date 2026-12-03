@@ -59,20 +59,9 @@ Existing transition safety may only be retired once all its active callers and r
 
 ## 4. Gateway and AuthN seam
 
-Final proposed browser exposure after coordinated A1 cutover:
+[GATEWAY.md](GATEWAY.md) owns the refined E1 routing proposal. Target fresh release uses final A1 only: four literal Exact paths to API (me, sign-in/social, callback/github, sign-out), root prefix to Web. Method/path operation admission remains authoritative at API, not duplicated in Gateway or Next. Direct release Web has zero rewrites and refuses `/api` paths; native local/dev rewrites use the same exact destinations. No browser API health, get-session, generic auth wildcard or invented v1. Temporary H3E private dev bridge only when needed, no separate legacy release generation. Preserve direct health, fixed upstream, native SDK protocol, independent credentials and private peer custody. No marker headers, competing route, foreign adoption or public exposure.
 
-| Method | Path | Backend |
-| --- | --- | --- |
-| GET | `/api/me` | API |
-| POST | `/api/auth/sign-in/social` | API |
-| GET | `/api/auth/callback/github` | API |
-| POST | `/api/auth/sign-out` | API |
-| Normal page/asset methods | `/` and Web paths | Web |
-| Any | Other `/api` paths, retired paths, API operational routes, Worker | No public API upstream; reject via appropriate native boundary |
-
-Local/dev use native Next rewrites and the minimum necessary refusal; release Next artifact has zero API rewrites. Direct Web must not accidentally expose a second API route. API remains authoritative for exact path/method, input and auth; Gateway is not authorization. Gateway API Exact and HTTP method matches are preferred, subject to actual pinned Traefik support (method match is extended). If method matching is unsupported, use exact paths with authoritative API method refusal and obtain counterpart agreement; no custom router. Prove real encoded/near-prefix, wrong method, unknown and retired path handling, including fallback Web and competing routes. Do not invent a public `/api/v1` until a feature exists. Retain the legacy auth bridge and public live/ready compatibility only while an actual consumer needs them; final API probes are direct-Service. Resolve WEB's compatibility offer vs API's direct-only proposal before route cutover. No public `get-session` or generic auth prefix after A1.
-
-Revised AUTHN at refreshed HEAD distinguishes private HTTP lab/dev peer attribution (validated socket peer; shared proxy bucket acceptable, ignore untrusted forwarded IP) from public HTTPS (proven trusted proxy chain and effective direct bypass protection). API overwrites/removes inbound `x-offscreen-client-ip`; no trust-all or guessed hop counts. Public activation held until actual peer custody, body/receive limits, provider settlement and aggregate API/DB admission are proven. Current Gateway is HTTP lab only; do not broaden exposure or add public TLS infrastructure by reflex.
+Traefik/Next may normalize raw targets before API. I12: exact route match is not proof of raw-wire rejection. GATEWAY proposes native canonicalization within the same fully admitted operation, strict literal direct API admission and rejection of ambiguous encoded delimiters, requiring counterpart agreement and explicit owner acceptance before any previous raw-alias guarantee is changed. Preserve existing guard until native proof. Actual pinned chart/SDK and raw HTTP witnesses outstanding. API's offer accepts path-only; AUTHN acknowledgement remains pending. No unsafe proxy trust, native sanitizer disablement or custom method/router framework. Public TLS/peer attribution, direct bypass protection and abuse proof separately held.
 
 ## 5. Manifest and lifecycle convergence
 
