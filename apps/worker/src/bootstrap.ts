@@ -1,5 +1,5 @@
 /**
- * Process lifecycle for the inactive worker scaffold. One generation:
+ * Process lifecycle for the worker application. One generation:
  * starting, serving, draining, stopped or failed. Single signal owner, single
  * idempotent shutdown owner. The caller (main) owns process exit and uses the
  * code returned by run().
@@ -8,6 +8,7 @@ import {
   DEFAULT_SHUTDOWN_TIMEOUT_MS,
   DEFAULT_STARTUP_TIMEOUT_MS,
   readWorkerConfig,
+  type TemporalProbeWorkerConfig,
   type WorkerConfig,
 } from './config/env.schema.js';
 import { classify, type Diagnostics } from './diagnostics.js';
@@ -19,10 +20,17 @@ export const SHUTDOWN_DEADLINE_MS = DEFAULT_SHUTDOWN_TIMEOUT_MS;
 export type BootstrapState = 'starting' | 'serving' | 'draining' | 'stopped' | 'failed';
 export type ShutdownSignal = 'SIGTERM' | 'SIGINT';
 
+export interface RunningRole {
+  readonly termination: Promise<void>;
+  isReady(): boolean;
+  close(): Promise<void>;
+}
+
 export interface BootstrapDeps {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly diagnostics: Diagnostics;
   createHealthServer: HealthServerFactory;
+  startRole: (config: TemporalProbeWorkerConfig, signal: AbortSignal) => Promise<RunningRole>;
   readonly signals: {
     on(signal: ShutdownSignal, listener: () => void): void;
     off(signal: ShutdownSignal, listener: () => void): void;
@@ -49,6 +57,8 @@ export function createWorkerBootstrap(deps: BootstrapDeps): WorkerBootstrap {
   let intent = false;
   let failure: string | undefined;
   let health: ReturnType<HealthServerFactory> | undefined;
+  let role: RunningRole | undefined;
+  let roleStartupAbort: AbortController | undefined;
   let shutdownPromise: Promise<void> | undefined;
   let startupSettled: Promise<void> = Promise.resolve();
   let startupTimer: unknown;
@@ -70,10 +80,21 @@ export function createWorkerBootstrap(deps: BootstrapDeps): WorkerBootstrap {
     resolveDone(code);
   };
 
+  const observeRoleTermination = (active: RunningRole): void => {
+    active.termination.then(
+      () => {
+        if (!intent) fail('role-terminated');
+      },
+      (reason: unknown) => {
+        fail(classify(reason, 'role-terminated'));
+      },
+    );
+  };
+
   const scaffoldReady = (): boolean => state === 'serving' && !intent;
   const probe: HealthProbe = {
     startup: scaffoldReady,
-    ready: () => false,
+    ready: () => scaffoldReady() && role !== undefined && role.isReady(),
     live: () => !finished,
   };
 
@@ -84,6 +105,7 @@ export function createWorkerBootstrap(deps: BootstrapDeps): WorkerBootstrap {
   function fail(code: string): void {
     failure ??= code;
     interruptStartup?.();
+    roleStartupAbort?.abort();
     beginShutdown();
   }
 
@@ -91,6 +113,7 @@ export function createWorkerBootstrap(deps: BootstrapDeps): WorkerBootstrap {
     if (shutdownPromise !== undefined) return;
     intent = true;
     interruptStartup?.();
+    roleStartupAbort?.abort();
     state = 'draining';
     diagnostics.emit('draining', { state, ...(failure === undefined ? {} : { code: failure }) });
     const shutdownBudgetMs = workerConfig?.shutdownTimeoutMs ?? SHUTDOWN_DEADLINE_MS;
@@ -106,17 +129,19 @@ export function createWorkerBootstrap(deps: BootstrapDeps): WorkerBootstrap {
   async function doShutdown(): Promise<void> {
     await Promise.resolve();
     await startupSettled;
-    const closing: Promise<unknown>[] = [];
-    if (health !== undefined) {
+    if (role !== undefined) {
       try {
-        closing.push(health.close());
+        await role.close();
       } catch (reason: unknown) {
         failure ??= classify(reason, 'cleanup-failed');
       }
     }
-    const outcomes = await Promise.allSettled(closing);
-    for (const outcome of outcomes) {
-      if (outcome.status === 'rejected') failure ??= classify(outcome.reason, 'cleanup-failed');
+    if (health !== undefined) {
+      try {
+        await health.close();
+      } catch (reason: unknown) {
+        failure ??= classify(reason, 'cleanup-failed');
+      }
     }
     if (finished) return;
     state = failure === undefined ? 'stopped' : 'failed';
@@ -143,6 +168,15 @@ export function createWorkerBootstrap(deps: BootstrapDeps): WorkerBootstrap {
     } finally {
       interruptStartup = undefined;
     }
+    if (intent) return;
+
+    if (config.role === 'temporal-probe') {
+      roleStartupAbort = new AbortController();
+      const acquired = await deps.startRole(config, roleStartupAbort.signal);
+      role = acquired;
+      observeRoleTermination(acquired);
+    }
+
     if (intent) return;
     state = 'serving';
     diagnostics.emit('initialized', { state });

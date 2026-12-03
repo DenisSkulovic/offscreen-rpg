@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { createWorkerBootstrap } from './bootstrap.js';
 import { createDiagnostics } from './diagnostics.js';
 import { createHealthServer } from './health/server.js';
+import { startTemporalProbeRole } from './roles/temporal-probe/index.js';
 
 export async function main(): Promise<number> {
   const diagnostics = createDiagnostics({ write: (line) => void process.stderr.write(line) });
@@ -11,6 +12,7 @@ export async function main(): Promise<number> {
     env: process.env,
     diagnostics,
     createHealthServer: (probe, host, port) => createHealthServer(probe, host, port),
+    startRole: (config, signal) => startTemporalProbeRole(config, signal),
     signals: {
       on: (signal, listener) => void process.on(signal, listener),
       off: (signal, listener) => void process.off(signal, listener),

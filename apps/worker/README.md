@@ -1,10 +1,12 @@
 # @offscreen/worker
 
-`apps/worker` is the Offscreen RPG **worker application**: a Node composition root and execution host for future background workloads. One application in the repository can back multiple independently configured Kubernetes worker deployments later; this package does not choose roles or workloads yet.
+`apps/worker` is the Offscreen RPG **worker application**: a Node composition root and execution host for background workloads. One application in the repository can back multiple independently configured Kubernetes worker deployments later; role selection is explicit via environment configuration.
 
 ## Current status
 
-The application is **inactive**. It validates process configuration, runs an internal health HTTP server, and handles graceful shutdown. No Temporal connection, queue polling, database, Redis, provider calls, or background task execution runs at startup. Importing application modules does not start a process or acquire resources.
+The default role remains **inactive**: configuration validation, health HTTP, and graceful shutdown only. The **temporal-probe** role hosts one provider-free Temporal Worker on a dedicated task queue for foundation verification. No database, Redis, provider calls, or domain workloads run in either role. Importing application modules does not start a process or acquire resources.
+
+Native Temporal execution against a live cluster is **NOT RUN** in this package; injected unit tests prove composition and lifecycle only.
 
 ## Build, start, and test
 
@@ -17,21 +19,49 @@ pnpm --filter @offscreen/worker start
 
 Build compiles TypeScript to `dist/`. The production executable is **`dist/main.js`** (`node dist/main.js`).
 
-## Configuration
+## Supported roles and configuration
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `WORKER_HEALTH_HOST` | `0.0.0.0` | Health server bind address |
 | `WORKER_HEALTH_PORT` | `3003` | Health server port (1–65535) |
-| `WORKER_ROLE` | `inactive` | Process role; only `inactive` is supported today |
+| `WORKER_ROLE` | `inactive` | `inactive` or `temporal-probe` |
 | `WORKER_STARTUP_TIMEOUT_MS` | `90000` | Startup deadline in ms (1000–600000) |
 | `WORKER_SHUTDOWN_TIMEOUT_MS` | `35000` | Shutdown deadline in ms (1000–600000) |
 
-`inactive` is the only supported role. The worker does not start Temporal, queues, or other transports until a future role adds that behavior.
+### `inactive`
+
+No background transport. Temporal-related environment variables are ignored and not required.
+
+### `temporal-probe`
+
+Requires explicit Temporal settings; there are no implicit endpoint, namespace, or task queue defaults.
+
+| Variable | Validation |
+| --- | --- |
+| `TEMPORAL_ADDRESS` | Nonempty trimmed string |
+| `TEMPORAL_NAMESPACE` | Nonempty trimmed string |
+| `TEMPORAL_TASK_QUEUE` | `offscreen-worker-probe` or that prefix plus `-` and an alphanumeric/hyphen suffix; maximum 100 characters |
 
 Timeout values must be decimal integer strings within the inclusive range. The app-level shutdown budget should fit inside Kubernetes `terminationGracePeriodSeconds`, leaving time for the process to exit after cleanup.
 
 Unrelated environment variables are ignored and do not block startup. Invalid configuration reports field names only; values are never echoed.
+
+## temporal-probe composition
+
+- `main.ts` wires `startTemporalProbeRole` explicitly (no role registry or dynamic imports).
+- The role calls `Runtime.install({ shutdownSignals: [] })` once when it starts, before the first native connection acquisition. **Application bootstrap remains the only process signal owner.**
+- Worker registration uses `openTemporalWorkerHost` from `@offscreen/temporal-runtime` with:
+  - `taskQueue`: validated `TEMPORAL_TASK_QUEUE`
+  - `workflowsPath`: compiled `workflows.js` beside the role module
+  - `activities`: `{ ping }` from `activities.ts`
+  - `maxConcurrentActivityTaskExecutions`: 4
+  - `maxConcurrentWorkflowTaskExecutions`: 4
+  - `shutdownGraceTime`: floor of half `WORKER_SHUTDOWN_TIMEOUT_MS`
+  - `shutdownForceTime`: floor of 80% of `WORKER_SHUTDOWN_TIMEOUT_MS`
+- Workflow `workerProbe` calls activity `ping` (returns `pong`) with `startToCloseTimeout` 5s, `scheduleToCloseTimeout` 15s, `maximumAttempts` 2.
+
+Structured JSON diagnostics on stderr are application-owned and sanitized. Temporal SDK logging is separate and not configured here.
 
 ## Health endpoints
 
@@ -39,22 +69,24 @@ Native Node `http` server on the configured host and port.
 
 | Route | Semantics |
 | --- | --- |
-| `GET /startup` | **200** after application bootstrap completes; **503** while starting |
-| `GET /live` | **200** while the process is serving and responsive; **503** when not |
-| `GET /ready` | Always **503** (no workloads configured) |
+| `GET /startup` | **200** after application and selected role initialization; **503** while starting |
+| `GET /live` | **200** while the process has not finished; **503** when not |
+| `GET /ready` | **503** for `inactive`; **200** only while serving, before shutdown intent, and when the native worker reports `RUNNING` for `temporal-probe` |
 | Other paths or methods | **404** |
+
+Readiness for `temporal-probe` means the native worker is locally running. It is not proof of continuous server connectivity or successful remote polling.
 
 Responses are empty with `Cache-Control: no-store`.
 
 ## Lifecycle
 
-`main.ts` is the executable entry. `bootstrap.ts` owns application-specific startup and shutdown: configuration validation, signal handling (`SIGINT` / `SIGTERM`), health server start/stop, and exit codes. Messaging SDKs and orchestrators own task polling, draining, and acknowledgements when workloads exist.
+`main.ts` is the executable entry. `bootstrap.ts` owns application-specific startup and shutdown: configuration validation, signal handling (`SIGINT` / `SIGTERM`), health server start/stop, role startup/cleanup, and exit codes.
 
-SIGINT/SIGTERM converge on one idempotent shutdown. Successful drain exits **0**; startup, cleanup, or deadline failure exits nonzero.
+For `temporal-probe`, bootstrap starts the role after the health server listens, observes role termination throughout operation, and closes the role before the health server on shutdown.
 
-## Workloads
+**Startup cancellation limitation:** if shutdown arrives while native `Worker.create` is already pending inside the Temporal host, the host may briefly enter polling when creation completes. Bootstrap still receives the role handle and can close it without entering serving state. Cancellation is not atomic across native Worker creation.
 
-No registered consumers, workflows, activities, or queues. Future composition under `roles/`, `consumers/`, or `temporal/` is intentionally absent until there is real work to host.
+SIGINT/SIGTERM converge on one idempotent shutdown. Successful drain exits **0**; startup, cleanup, role failure, or deadline failure exits nonzero.
 
 ## Known infrastructure mismatch (not fixed here)
 

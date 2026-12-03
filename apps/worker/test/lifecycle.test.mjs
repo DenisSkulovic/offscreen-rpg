@@ -11,7 +11,8 @@ function harness(overrides = {}) {
   const timers = [];
   const listeners = { SIGTERM: new Set(), SIGINT: new Set() };
   const probeRef = {};
-  const calls = { healthListen: 0, healthClose: 0, listenHosts: [], listenPorts: [] };
+  const calls = { healthListen: 0, healthClose: 0, roleClose: 0, startRole: 0, listenHosts: [], listenPorts: [] };
+  const roleCloseOrder = [];
   let releasePendingListen;
   const deps = {
     env: overrides.env ?? {},
@@ -32,9 +33,38 @@ function harness(overrides = {}) {
         },
         close: async () => {
           calls.healthClose += 1;
+          roleCloseOrder.push('health');
           if (overrides.close) return overrides.close();
         },
       };
+    },
+    startRole: async (config, signal) => {
+      calls.startRole += 1;
+      if (overrides.startRoleError) throw overrides.startRoleError;
+      if (overrides.pendingRoleStart) {
+        await new Promise((resolve, reject) => {
+          const onAbort = () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+          if (overrides.abortablePendingRoleStart !== false) {
+            if (signal.aborted) onAbort();
+            else signal.addEventListener('abort', onAbort, { once: true });
+          }
+          overrides._releaseRoleStart?.(() => {
+            signal.removeEventListener('abort', onAbort);
+            resolve();
+          });
+        });
+      }
+      return (
+        overrides.role ?? {
+          termination: new Promise(() => {}),
+          isReady: () => overrides.roleReady ?? false,
+          close: async () => {
+            calls.roleClose += 1;
+            roleCloseOrder.push('role');
+            if (overrides.roleClose) return overrides.roleClose();
+          },
+        }
+      );
     },
     signals: {
       on: (signal, fn) => listeners[signal].add(fn),
@@ -64,6 +94,7 @@ function harness(overrides = {}) {
     releasePendingListen: () => {
       if (releasePendingListen) releasePendingListen();
     },
+    roleCloseOrder,
   };
 }
 
@@ -73,6 +104,14 @@ async function serve(h) {
   await tick();
   return { exit };
 }
+
+test('inactive scaffold never calls startRole', async () => {
+  const h = harness();
+  const { exit } = await serve(h);
+  assert.equal(h.calls.startRole, 0);
+  h.signal('SIGTERM');
+  assert.equal(await exit, 0);
+});
 
 test('inactive scaffold serves health; ready stays false; SIGTERM drains and exits 0', async () => {
   const h = harness();
@@ -252,6 +291,101 @@ test('closing during pending server startup prevents a later listening socket', 
   } finally {
     await server.close();
   }
+});
+
+const PROBE_ENV = {
+  WORKER_ROLE: 'temporal-probe',
+  TEMPORAL_ADDRESS: '127.0.0.1:7233',
+  TEMPORAL_NAMESPACE: 'default',
+  TEMPORAL_TASK_QUEUE: 'offscreen-worker-probe',
+};
+
+test('temporal-probe invokes startRole once and reflects role readiness', async () => {
+  const h = harness({ env: PROBE_ENV, roleReady: true });
+  const { exit } = await serve(h);
+  assert.equal(h.calls.startRole, 1);
+  assert.equal(h.bootstrap.state(), 'serving');
+  assert.equal(h.probe().startup(), true);
+  assert.equal(h.probe().ready(), true);
+  h.signal('SIGTERM');
+  assert.equal(h.probe().ready(), false);
+  assert.equal(await exit, 0);
+  assert.equal(h.calls.roleClose, 1);
+  assert.deepEqual(h.roleCloseOrder, ['role', 'health']);
+});
+
+test('SIGTERM during pending role startup skips serving and still closes role', async () => {
+  let release;
+  const h = harness({
+    env: PROBE_ENV,
+    pendingRoleStart: true,
+    abortablePendingRoleStart: false,
+    _releaseRoleStart: (r) => {
+      release = r;
+    },
+  });
+  const exit = h.bootstrap.run();
+  await tick();
+  h.signal('SIGTERM');
+  release();
+  await tick();
+  assert.equal(h.events.some((e) => e.event === 'initialized'), false);
+  assert.equal(await exit, 0);
+  assert.equal(h.calls.roleClose, 1);
+});
+
+test('unexpected role termination fails nonzero', async () => {
+  let resolveTermination;
+  const h = harness({
+    env: PROBE_ENV,
+    role: {
+      termination: new Promise((resolve) => {
+        resolveTermination = resolve;
+      }),
+      isReady: () => true,
+      close: async () => {},
+    },
+  });
+  const { exit } = await serve(h);
+  resolveTermination();
+  await tick();
+  assert.equal(await exit, 1);
+  assert.equal(h.events.at(-1).code, 'role-terminated');
+});
+
+test('role cleanup failure still closes health and exits nonzero', async () => {
+  const h = harness({
+    env: PROBE_ENV,
+    roleClose: () => Promise.reject(new Error('role-close')),
+  });
+  const { exit } = await serve(h);
+  h.signal('SIGTERM');
+  assert.equal(await exit, 1);
+  assert.equal(h.calls.healthClose, 1);
+  assert.equal(h.events.at(-1).code, 'cleanup-failed');
+});
+
+test('stalled role startup hits startup deadline', async () => {
+  const h = harness({ env: PROBE_ENV, pendingRoleStart: true });
+  const exit = h.bootstrap.run();
+  await tick();
+  h.fire(STARTUP_DEADLINE_MS);
+  await tick();
+  assert.equal(await exit, 1);
+  assert.equal(h.events.at(-1).code, 'startup-deadline');
+});
+
+test('stalled role close hits shutdown deadline', async () => {
+  const h = harness({
+    env: PROBE_ENV,
+    roleClose: () => new Promise(() => {}),
+  });
+  const { exit } = await serve(h);
+  h.signal('SIGTERM');
+  await tick();
+  h.fire(SHUTDOWN_DEADLINE_MS);
+  assert.equal(await exit, 1);
+  assert.equal(h.events.at(-1).code, 'shutdown-deadline');
 });
 
 test('health routing is fixed; other paths and methods are 404', async () => {

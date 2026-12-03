@@ -127,6 +127,78 @@ test('empty health host is refused without echoing values', () => {
   }
 });
 
+test('temporal-probe requires all Temporal settings', () => {
+  try {
+    readWorkerConfig({ WORKER_ROLE: 'temporal-probe' });
+    assert.fail('expected refusal');
+  } catch (error) {
+    assert.ok(error instanceof Refusal);
+    assert.match(error.code, /^config-invalid/);
+  }
+  assert.throws(
+    () => readWorkerConfig({ WORKER_ROLE: 'temporal-probe', TEMPORAL_ADDRESS: 'a:1', TEMPORAL_NAMESPACE: 'ns' }),
+    Refusal,
+  );
+});
+
+test('temporal-probe accepts dedicated task queue variants', () => {
+  assert.equal(
+    readWorkerConfig({
+      WORKER_ROLE: 'temporal-probe',
+      TEMPORAL_ADDRESS: '127.0.0.1:7233',
+      TEMPORAL_NAMESPACE: 'default',
+      TEMPORAL_TASK_QUEUE: 'offscreen-worker-probe',
+    }).role,
+    'temporal-probe',
+  );
+  assert.equal(
+    readWorkerConfig({
+      WORKER_ROLE: 'temporal-probe',
+      TEMPORAL_ADDRESS: '127.0.0.1:7233',
+      TEMPORAL_NAMESPACE: 'default',
+      TEMPORAL_TASK_QUEUE: 'offscreen-worker-probe-lab',
+    }).temporalTaskQueue,
+    'offscreen-worker-probe-lab',
+  );
+});
+
+test('arbitrary task queues are refused without echoing values', () => {
+  for (const queue of ['other-queue', 'offscreen-worker', 'offscreen-worker-probe-', '', CANARY]) {
+    try {
+      readWorkerConfig({
+        WORKER_ROLE: 'temporal-probe',
+        TEMPORAL_ADDRESS: '127.0.0.1:7233',
+        TEMPORAL_NAMESPACE: 'default',
+        TEMPORAL_TASK_QUEUE: queue,
+        UNRELATED: CANARY,
+      });
+      assert.fail(`expected refusal for queue ${queue}`);
+    } catch (error) {
+      assert.ok(error instanceof Refusal);
+      assert.match(error.code, /^config-invalid/);
+      assert.ok(!error.message.includes(CANARY));
+    }
+  }
+});
+
+test('inactive role ignores Temporal settings', () => {
+  assert.deepEqual(
+    readWorkerConfig({
+      WORKER_ROLE: 'inactive',
+      TEMPORAL_ADDRESS: CANARY,
+      TEMPORAL_NAMESPACE: CANARY,
+      TEMPORAL_TASK_QUEUE: CANARY,
+    }),
+    {
+      healthHost: '0.0.0.0',
+      healthPort: 3003,
+      role: 'inactive',
+      startupTimeoutMs: 90_000,
+      shutdownTimeoutMs: 35_000,
+    },
+  );
+});
+
 test('diagnostics keep only allowlisted bounded fields; malicious canary never appears', () => {
   const lines = [];
   const diag = createDiagnostics({ write: (l) => lines.push(l), clock: () => 123456789012345678901n });
