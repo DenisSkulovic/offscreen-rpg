@@ -1,0 +1,7 @@
+# INFRA-D01 | focused deployment review and dossier establishment
+
+Date: 2026-12-03 (Europe/Vilnius). Scope: application deployment infrastructure after demolition. Owner requested a read-only review and then establishment of the open design folder. Reviewed source at `9d0ef372dd8932da86b7cc40b14de5ba806c38b9`; refreshed main `543fc28a2ed0599c750eda52542091166efdb583` includes two documentation-only commits, including revised OBS/AuthN proposals.
+
+Findings: release topology still assumes authority/content, transition engine and synthetic marker routes depend on retired capabilities, probes/shutdown and Worker role need convergence, Collector rejects ordinary application signals. Propose fresh-only owned deployment with native Kubernetes rollouts and conventional Helm manifests while retaining dev-slot, secret, migration, image, lock and foreign-resource safeguards. Worker stays parked pending real registration. Existing platform services preserved. Revised OBS proposes dedicated real-app OTLP lane and explicit worker metrics rule amendment, not yet accepted. Final edge contract and DB/Temporal/telemetry dependencies remain open.
+
+Dossier: [INFRA-D01](../../../designs/open/application-deployment/README.md) (initial proposal); catalog registration only. No queue selection, source construction, tests, native render, live operation or destructive action. Local dirty state and complete executable caller closure unobserved. Next: settle seams and complete focused census before self-defense, independent review and owner ratification.
