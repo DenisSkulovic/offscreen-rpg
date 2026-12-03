@@ -1,0 +1,130 @@
+{{- define "offscreen-app.validate.workerDeployment" -}}
+{{- $wd := . -}}
+{{- if not (kindIs "map" $wd) -}}{{- fail "workerDeployment must be an object" -}}{{- end -}}
+{{- range $k, $_ := $wd -}}
+{{- if not (has $k (list "namespace" "image" "role" "temporalAddress" "temporalNamespace" "temporalTaskQueue")) -}}
+{{- fail (printf "workerDeployment unknown field %s" $k) -}}{{- end -}}
+{{- end -}}
+{{- $ns := required "workerDeployment.namespace" $wd.namespace -}}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$" (toString $ns)) -}}
+{{- fail "workerDeployment.namespace is not a valid Kubernetes namespace name" -}}{{- end -}}
+{{- if has $ns (list "default" "kube-system" "kube-public" "kube-node-lease") -}}
+{{- fail "workerDeployment.namespace is reserved" -}}{{- end -}}
+{{- $image := required "workerDeployment.image" $wd.image -}}
+{{- if not (regexMatch "^.+$" (toString $image)) -}}{{- fail "workerDeployment.image is required" -}}{{- end -}}
+{{- $role := required "workerDeployment.role" $wd.role -}}
+{{- if ne (toString $role) "temporal-probe" -}}{{- fail "workerDeployment.role must be temporal-probe" -}}{{- end -}}
+{{- $addr := required "workerDeployment.temporalAddress" $wd.temporalAddress -}}
+{{- if not (regexMatch "^.+$" (toString $addr)) -}}{{- fail "workerDeployment.temporalAddress is required" -}}{{- end -}}
+{{- $tns := required "workerDeployment.temporalNamespace" $wd.temporalNamespace -}}
+{{- if not (regexMatch "^.+$" (toString $tns)) -}}{{- fail "workerDeployment.temporalNamespace is required" -}}{{- end -}}
+{{- if eq (toString $tns) "default" -}}{{- fail "workerDeployment.temporalNamespace must not be default" -}}{{- end -}}
+{{- $tq := required "workerDeployment.temporalTaskQueue" $wd.temporalTaskQueue -}}
+{{- if not (regexMatch "^offscreen-worker-probe$|^offscreen-worker-probe-[a-zA-Z0-9-]+$" (toString $tq)) -}}
+{{- fail "workerDeployment.temporalTaskQueue is invalid" -}}{{- end -}}
+{{- if gt (len (toString $tq)) 100 -}}{{- fail "workerDeployment.temporalTaskQueue exceeds maximum length" -}}{{- end -}}
+{{- end -}}
+
+{{- define "offscreen-app.doc.deployment.game-worker.release" -}}
+{{- $wd := .Values.workerDeployment -}}
+apiVersion: "apps/v1"
+kind: "Deployment"
+metadata:
+  name: "game-worker"
+  namespace: {{ $wd.namespace | quote }}
+  labels:
+    app: "game-worker"
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app: "game-worker"
+  template:
+    metadata:
+      labels:
+        app: "game-worker"
+    spec:
+      terminationGracePeriodSeconds: 45
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      restartPolicy: Always
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        -
+          name: "worker"
+          image: {{ $wd.image | quote }}
+          imagePullPolicy: Never
+          ports:
+            -
+              name: "health"
+              containerPort: 3003
+          env:
+            -
+              name: "WORKER_ROLE"
+              value: {{ $wd.role | quote }}
+            -
+              name: "WORKER_HEALTH_HOST"
+              value: "0.0.0.0"
+            -
+              name: "WORKER_HEALTH_PORT"
+              value: "3003"
+            -
+              name: "WORKER_STARTUP_TIMEOUT_MS"
+              value: "90000"
+            -
+              name: "WORKER_SHUTDOWN_TIMEOUT_MS"
+              value: "35000"
+            -
+              name: "TEMPORAL_ADDRESS"
+              value: {{ $wd.temporalAddress | quote }}
+            -
+              name: "TEMPORAL_NAMESPACE"
+              value: {{ $wd.temporalNamespace | quote }}
+            -
+              name: "TEMPORAL_TASK_QUEUE"
+              value: {{ $wd.temporalTaskQueue | quote }}
+          startupProbe:
+            httpGet:
+              path: "/startup"
+              port: "health"
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 24
+          readinessProbe:
+            httpGet:
+              path: "/ready"
+              port: "health"
+            periodSeconds: 2
+            timeoutSeconds: 1
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: "/live"
+              port: "health"
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              memory: "768Mi"
+{{- end -}}
+
+{{- include "offscreen-app.validate" . -}}
+{{- $section := default "all" .Values.section -}}
+{{- if and (eq $section "worker") (eq .Values.mode "release") -}}
+{{- include "offscreen-app.jsonFrom" (dict "name" "offscreen-app.doc.deployment.game-worker.release" "ctx" .) -}}
+{{- end -}}

@@ -112,6 +112,31 @@ SIGINT/SIGTERM converge on one idempotent shutdown. Successful drain exits **0**
 
 The release worker target in `infra/images/release/Dockerfile.services` runs `CMD ["node", "apps/worker/dist/main.js"]` as user `node`, binds health on `0.0.0.0:3003`, and does not set `WORKER_ROLE`, so the process stays **inactive** until a deployment supplies configuration. Isolated verification built `offscreen-worker-verify:b85f9e5b5` (`sha256:5add23ee04c22fac0160418148ef9adae798140f5bf63d63976a614468db5df2`, 946MB): `GET /startup` 200, `GET /live` 200, `GET /ready` 503; SIGTERM exit 0 with draining/stopped diagnostics. That smoke does not prove active Temporal execution inside the image or Kubernetes behavior.
 
+## Canonical Kubernetes Deployment (transitional)
+
+`infra/workloads/chart/templates/worker.yaml` defines the standalone **`game-worker`** Deployment for the current worker application. It renders only when the workload chart section is the singular **`worker`** (not legacy **`workers`**) and `mode` is **`release`**.
+
+Explicit overlay object **`workerDeployment`** (no profile defaults) supplies:
+
+- `namespace` — target namespace (reserved system namespaces rejected)
+- `image` — full worker image reference (`imagePullPolicy: Never`)
+- `role` — currently only `temporal-probe`
+- `temporalAddress`, `temporalNamespace`, `temporalTaskQueue` — Temporal client settings
+
+The container uses the image **`CMD`** (`node apps/worker/dist/main.js`) with no command override. Eight plain `value` environment variables set role, health bind (`0.0.0.0:3003`), startup/shutdown timeouts (`90000` / `35000` ms), and Temporal settings. No `envFrom`, secrets, database credentials, or provider configuration.
+
+| Probe | Path | Port | period | timeout | failureThreshold |
+| --- | --- | --- | --- | --- | --- |
+| startup | `/startup` | `health` (3003) | 5 | 2 | 24 |
+| readiness | `/ready` | `health` | 2 | 1 | 2 |
+| liveness | `/live` | `health` | 10 | 2 | 3 |
+
+Resources: requests `100m` CPU and `256Mi` memory; memory limit `768Mi` (provisional qualification sizing, no CPU limit). Pod `terminationGracePeriodSeconds` is **45**; `WORKER_SHUTDOWN_TIMEOUT_MS` is **35000**, leaving headroom inside the Kubernetes grace window. No preStop hook — the application owns SIGTERM handling.
+
+Security: non-root UID/GID **1000**, `seccompProfile: RuntimeDefault`, `allowPrivilegeEscalation: false`, drop all capabilities; no host network, host PID, privileged mode, volumes, or sidecars.
+
+There is **no** Service, Ingress, or credential objects for this transitional render. Legacy `game-control`, `game-executor`, and `game-relay` releases are unchanged until a later reconciliation Change. **Kubernetes native execution of this Deployment remains NOT RUN.**
+
 ## Known infrastructure mismatch (not fixed here)
 
 Development workload profiles and Tilt still expect removed bootstrap entrypoints and a missing `tsconfig.dev.json`. Reconcile those separately; do not add compatibility shims in this application.

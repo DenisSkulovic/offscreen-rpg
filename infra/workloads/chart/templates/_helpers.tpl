@@ -12,10 +12,10 @@
 {{- define "offscreen-app.validate" -}}
 {{- $mode := required "profile must set mode" .Values.mode -}}
 {{- $section := default "all" .Values.section -}}
-{{- $allowed := list "all" "deployments" "namespaces" "services" "migration" "edge" "authority" "workers" -}}
+{{- $allowed := list "all" "deployments" "namespaces" "services" "migration" "edge" "authority" "workers" "worker" -}}
 {{- if not (has $section $allowed) -}}{{- fail (printf "unsupported section %s" $section) -}}{{- end -}}
 {{- if eq $mode "development" -}}
-{{- if has $section (list "migration" "edge" "authority" "workers") -}}{{- fail "release section is not valid for development" -}}{{- end -}}
+{{- if has $section (list "migration" "edge" "authority" "workers" "worker") -}}{{- fail "release section is not valid for development" -}}{{- end -}}
 {{- $b := required "development bindings are required" .Values.bindings -}}
 {{- $slot := required "bindings.slotId" $b.slotId -}}
 {{- if not (regexMatch "^dev-[1-9][0-9]*$" $slot) -}}{{- fail "invalid slotId" -}}{{- end -}}
@@ -62,7 +62,16 @@
 {{- if .Values.bindings -}}
 {{- if gt (len .Values.bindings) 0 -}}{{- fail "release profile does not accept bindings" -}}{{- end -}}
 {{- end -}}
+{{- if eq $section "worker" -}}
+{{- $wd := required "workerDeployment is required when section is worker" .Values.workerDeployment -}}
+{{- include "offscreen-app.validate.workerDeployment" $wd -}}
+{{- else if hasKey .Values "workerDeployment" -}}
+{{- fail "workerDeployment is only valid when section is worker" -}}
+{{- end -}}
 {{- else -}}{{- fail "invalid mode" -}}{{- end -}}
+{{- if eq $mode "development" -}}
+{{- if hasKey .Values "workerDeployment" -}}{{- fail "workerDeployment is only valid when section is worker" -}}{{- end -}}
+{{- end -}}
 {{- end -}}
 
 {{- define "offscreen-app.env.s3" -}}

@@ -7,7 +7,33 @@
     "mode": { "type": "string", "enum": ["development", "release"] },
     "section": {
       "type": "string",
-      "enum": ["all", "deployments", "namespaces", "services", "migration", "edge", "authority", "workers"]
+      "enum": ["all", "deployments", "namespaces", "services", "migration", "edge", "authority", "workers", "worker"]
+    },
+    "workerDeployment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["namespace", "image", "role", "temporalAddress", "temporalNamespace", "temporalTaskQueue"],
+      "properties": {
+        "namespace": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$",
+          "not": { "enum": ["default", "kube-system", "kube-public", "kube-node-lease"] }
+        },
+        "image": { "type": "string", "minLength": 1 },
+        "role": { "type": "string", "enum": ["temporal-probe"] },
+        "temporalAddress": { "type": "string", "minLength": 1 },
+        "temporalNamespace": {
+          "type": "string",
+          "minLength": 1,
+          "not": { "const": "default" }
+        },
+        "temporalTaskQueue": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^offscreen-worker-probe$|^offscreen-worker-probe-[a-zA-Z0-9-]+$"
+        }
+      }
     },
     "catalog": { "type": "object" },
     "replicas": { "type": "integer", "minimum": 1 },
@@ -161,6 +187,17 @@
           "bindings": { "maxProperties": 0 }
         }
       }
+    },
+    {
+      "if": { "properties": { "section": { "const": "worker" } }, "required": ["section"] },
+      "then": {
+        "required": ["workerDeployment"],
+        "properties": { "mode": { "const": "release" } }
+      }
+    },
+    {
+      "if": { "properties": { "section": { "not": { "const": "worker" } } }, "required": ["section"] },
+      "then": { "properties": { "workerDeployment": false } }
     }
   ]
 }
