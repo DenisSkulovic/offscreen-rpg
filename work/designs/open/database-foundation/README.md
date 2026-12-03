@@ -27,7 +27,7 @@ A conventional PostgreSQL foundation for the post-demolition monorepo: node-post
 
 ## Current milestone
 
-[E1 candidate](E1-DRAFT.md) iteration 06 selects the DB/INFRA deployment seam: preserve equivalent AuthN baseline, explicit native migration CLI/300s Job, separate release roles and Secret custody, per-cluster aggregate connection budget with dev/rollout reservations, and safe refusal. [SDK evidence](SDK-SEAMS.md) and [consumer evidence](CONSUMERS.md) remain investigation inputs. Next: INFRA/TMP acknowledgement and remaining counterpart agreement, independent verdict bound to published candidate, then owner ratification. Actual native render/capacity/role/DDL and patched SDK evidence NOT RUN. No source construction, dependency patch, reset or live operation authorized.
+[E1](E1-DRAFT.md) iteration 07 is the compact selected architecture after the owner-approved committee correction: native pool/Drizzle, stable-first narrow SDK correction, retirement-first consumer closure and AuthN-only migrations. [SDK evidence](SDK-SEAMS.md) retains the installed fault receipt, [retirement closure](CONSUMERS.md) replaces the earlier Usage adapter proposal, and [deployment interface](DEPLOYMENT.md) preserves the DB/INFRA role/Job/capacity decisions. Next: joint USG/MDL and schema-owner acknowledgement, exact local tracked-reference witness, final AuthN schema and INFRA/TMP capacity convergence, independent final verdict and owner ratification. No source deletion, construction, dependency install/patch, database reset or live operation authorized.
 
 ## Status log
 
