@@ -25,6 +25,11 @@ export interface TelemetryOptions {
   readonly sampleRatio?: number | undefined;
   /** Deployment environment name, for example `development`. */
   readonly deployment?: string | undefined;
+  /**
+   * Register the ESM import hook so Pino loaded from ESM is instrumented (default true).
+   * A bundled host that does not log through Pino from ESM, such as Next standalone, passes false.
+   */
+  readonly esmHook?: boolean | undefined;
 }
 
 export interface Telemetry {
@@ -66,7 +71,8 @@ export function startTelemetry(options: TelemetryOptions): Telemetry {
 
   // ESM imports of CommonJS packages (Pino) bypass `require` patching; the import hook makes
   // instrumentation effective for modules loaded after this point.
-  register('@opentelemetry/instrumentation/hook.mjs', import.meta.url);
+  if (options.esmHook !== false)
+    register('@opentelemetry/instrumentation/hook.mjs', import.meta.url);
 
   const url = endpoint.origin;
   const traces = options.traces === true;
