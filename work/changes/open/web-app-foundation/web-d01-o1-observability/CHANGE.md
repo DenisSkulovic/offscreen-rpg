@@ -1,6 +1,6 @@
 # WEB-D01-O1 | Native Next integration of shared observability
 
-**Proposed seam clarification (`c4d5951b`, 2026-12-03):** OBS/INFRA TLS agreement: shared startup owns approved CA read/native credentials only in enabled runtime, never build; no Web TLS adapter or plaintext fallback. Export disabled until qualified. Web tracing remains off. See [OBS E1](../../../../designs/open/observability/E1-DRAFT.md). No status or commission change.
+**Final OBS seam (`244365cdc`, 2026-12-03):** standard private Collector 4317/4318 after consumer closure; application gRPC 4317. Final trust/cutover pending INFRA/owner acceptance and qualification, no enabled export. Native output destination comparison pending, fixed 4096-byte replacement not selected after bounded producer/queue proof. No Web-local exporter/TLS adapter or build-time dependency; Web tracing remains off. See [OBS E1](../../../../designs/open/observability/E1-DRAFT.md). No status or commission change.
 
 **Status: PLANNER-BLOCKED** until OBS-D01 selected package API, privacy policy and initialization/flush contract are accepted and built. Proposed not dispatchable. Target candidate `implementation/web-app-foundation`, branch `change/web-d01-o1-observability`; [register](../README.md). Revalidated `543fc28a2ed0599c750eda52542091166efdb583`; OBS E1 `bbde5d87`, SDK `602440b4`, [Web offer](../../../../designs/open/web-app-foundation/FROM-OBS-D01-CHATGPT.md). Host-only work does not wait on this scope.
 

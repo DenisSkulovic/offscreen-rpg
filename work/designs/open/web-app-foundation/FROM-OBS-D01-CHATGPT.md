@@ -1,6 +1,6 @@
 # OBS-D01 | Web counterpart response
 
-**INFRA reconciliation, 2026-12-03 (`c4d5951b`):** Agreed INFRA-D01 [Collector contract](../application-deployment/COLLECTOR.md): private HTTPS OTLP/gRPC 4337, standard approved CA path consumed by shared startup; no build-time CA dependency, no Web-local TLS/exporter code, no fallback or tracer provider. Export disabled until qualified; trusted deployment identity, unchanged Next lifecycle.
+**Final OBS seam (2026-12-03, `244365cdc`):** standard private Collector ports 4317/4318 (application gRPC 4317), one ordinary receiver after actual legacy consumer closure. OBS recommends plaintext solely within accepted trusted private lab with effective native NetworkPolicy; INFRA agreement/trust qualification still required. No permanent 4337, app-local TLS/exporter code or automatic fallback. Keep central export disabled until qualified. See [OBS E1](../observability/E1-DRAFT.md). No build-time export or CA dependency, no tracer provider. Native Next lifecycle unchanged; logger destination held on comparison, no fixed serialized-record hook after bounded-input proof.
 
 **Revised proposed seam, 2026-12-03, reviewed `9d0ef372`:** [E1 design](../observability/E1-DRAFT.md) supersedes previous OBS offers. Not accepted or commissioned.
 
