@@ -4,7 +4,7 @@
 
 | Scope | Intended outcome | Release condition |
 | --- | --- | --- |
-| [DEV-D01-01](dev-d01-01-compose-postgres/CHANGE.md) | Minimal isolated Compose PostgreSQL source and first-empty native roles/grants, new native config CI instead of obsolete Compose prohibition | READY for source-only construction; explicit commission and local custody required |
+| [DEV-D01-01](../../archive/2026-12/development-environments/2026-12-04--dev-d01-01-compose-postgres/CHANGE.md) | Minimal isolated Compose PostgreSQL source and first-empty native roles/grants, new native config CI instead of obsolete Compose prohibition | DONE (source only, 2026-12-04); native proof NOT RUN; join into the Design branch only |
 | [DEV-D01-02](dev-d01-02-host-development/CHANGE.md) | Checkout-derived setup/config, native host dev scripts, explicit `dev:migrate`, no startup DDL | READY (dependency-gated): DEV-01, exact DB CLI, WEB fixed loopback binding and API watcher contracts; root manifest single writer, atomic R3 activation |
 | [DEV-D01-03](dev-d01-03-legacy-cutover/CHANGE.md) | Atomic R3 active entrypoint retirement and safe recovery | PLANNER-BLOCKED on recorded shared target and recovery closure; not a dispatch packet; see [census map](../application-deployment/CALLER-DISPOSITION.md) |
 
