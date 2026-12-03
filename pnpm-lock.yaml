@@ -712,30 +712,12 @@ importers:
 
   tools/verification:
     dependencies:
-      '@offscreen/agents':
-        specifier: workspace:*
-        version: link:../../packages/ai/agents
       '@offscreen/cache':
         specifier: workspace:*
         version: link:../../packages/foundation/cache
       '@offscreen/db':
         specifier: workspace:*
         version: link:../../packages/foundation/db
-      '@offscreen/models':
-        specifier: workspace:*
-        version: link:../../packages/ai/models
-      '@offscreen/temporal-runtime':
-        specifier: workspace:*
-        version: link:../../packages/foundation/temporal-runtime
-      '@offscreen/usage':
-        specifier: workspace:*
-        version: link:../../packages/commerce/usage
-      '@temporalio/client':
-        specifier: 1.24.0
-        version: 1.24.0
-      '@temporalio/worker':
-        specifier: 1.24.0
-        version: 1.24.0(@swc/helpers@0.5.23)(esbuild@0.28.2)(postcss@8.5.23)(sharp@0.35.4(@types/node@22.20.3))
       drizzle-orm:
         specifier: 0.45.2
         version: 0.45.2(@types/pg@8.23.1)(kysely@0.29.6)(pg@8.23.0)
