@@ -1,0 +1,106 @@
+import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-grpc';
+import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-grpc';
+import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-grpc';
+import { PinoInstrumentation } from '@opentelemetry/instrumentation-pino';
+import { RuntimeNodeInstrumentation } from '@opentelemetry/instrumentation-runtime-node';
+import { resourceFromAttributes } from '@opentelemetry/resources';
+import { BatchLogRecordProcessor } from '@opentelemetry/sdk-logs';
+import { PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics';
+import { NodeSDK } from '@opentelemetry/sdk-node';
+import {
+  BatchSpanProcessor,
+  TraceIdRatioBasedSampler,
+} from '@opentelemetry/sdk-trace-base';
+
+export interface TelemetryOptions {
+  readonly serviceName: string;
+  /** OTLP/gRPC endpoint, for example `http://obs-collector:4317`. Absent means local logs only. */
+  readonly endpoint?: string | undefined;
+  /** Export is off unless explicitly `true`. */
+  readonly enabled?: boolean | undefined;
+  /** Explicit safe spans; Web keeps this `false`. */
+  readonly traces?: boolean | undefined;
+  /** Trace sample ratio in [0, 1]; default 0.1. */
+  readonly sampleRatio?: number | undefined;
+  /** Deployment environment name, for example `development`. */
+  readonly deployment?: string | undefined;
+}
+
+export interface Telemetry {
+  /** Idempotent: repeated calls return the same promise. */
+  shutdown(): Promise<void>;
+}
+
+const NOOP: Telemetry = { shutdown: () => Promise.resolve() };
+
+const BATCH = {
+  maxQueueSize: 512,
+  maxExportBatchSize: 128,
+  exportTimeoutMillis: 3000,
+} as const;
+const METRIC_INTERVAL_MS = 15_000;
+
+/**
+ * Starts the one OpenTelemetry Node SDK for this process. Call before the first
+ * import of Pino or a framework. Disabled or endpoint-less configuration starts
+ * nothing; an enabled but invalid configuration throws without echoing values.
+ * Backend outage loses telemetry and never affects the application.
+ */
+export function startTelemetry(options: TelemetryOptions): Telemetry {
+  if (options.enabled !== true) return NOOP;
+  if (!options.endpoint)
+    throw new Error('Telemetry is enabled without an endpoint.');
+  let endpoint: URL;
+  try {
+    endpoint = new URL(options.endpoint);
+  } catch {
+    throw new Error('Telemetry endpoint is not a valid URL.');
+  }
+  if (endpoint.protocol !== 'http:' && endpoint.protocol !== 'https:') {
+    throw new Error('Telemetry endpoint must be http or https.');
+  }
+  const ratio = options.sampleRatio ?? 0.1;
+  if (!(ratio >= 0 && ratio <= 1))
+    throw new Error('Telemetry sample ratio must be within 0..1.');
+
+  const url = endpoint.origin;
+  const traces = options.traces === true;
+  const sdk = new NodeSDK({
+    resource: resourceFromAttributes({
+      'service.name': options.serviceName,
+      ...(options.deployment
+        ? { 'deployment.environment.name': options.deployment }
+        : {}),
+    }),
+    logRecordProcessors: [
+      new BatchLogRecordProcessor({
+        exporter: new OTLPLogExporter({ url }),
+        ...BATCH,
+      }),
+    ],
+    metricReaders: [
+      new PeriodicExportingMetricReader({
+        exporter: new OTLPMetricExporter({ url }),
+        exportIntervalMillis: METRIC_INTERVAL_MS,
+        exportTimeoutMillis: BATCH.exportTimeoutMillis,
+      }),
+    ],
+    spanProcessors: traces
+      ? [new BatchSpanProcessor(new OTLPTraceExporter({ url }), BATCH)]
+      : [],
+    ...(traces ? { sampler: new TraceIdRatioBasedSampler(ratio) } : {}),
+    instrumentations: [
+      new PinoInstrumentation(),
+      new RuntimeNodeInstrumentation({ monitoringPrecision: 5000 }),
+    ],
+  });
+  sdk.start();
+
+  let stopped: Promise<void> | undefined;
+  return {
+    shutdown() {
+      stopped ??= sdk.shutdown().catch(() => undefined);
+      return stopped;
+    },
+  };
+}
