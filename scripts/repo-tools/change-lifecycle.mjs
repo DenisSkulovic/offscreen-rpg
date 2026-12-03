@@ -391,12 +391,14 @@ function integrateUnlocked(options) {
         options.integrationCwd,
       );
       if (staged) {
+        const squashSubject = `chore(${options.change}): squash ${sourceBranch} onto ${options.requestedTarget}`;
+        const squashBody = [
+          `Why: Recorded Change must land on ${options.requestedTarget} without leaving the join worktree dirty.`,
+          `Evidence: squash merge staged from ${sourceSha.slice(0, 12)}; indispensable gate ${options.indispensable ?? 'missing'}.`,
+          `Remaining: archive packet and retire the change worktree when applicable.`,
+        ].join('\n');
         git(
-          [
-            'commit',
-            '-m',
-            `integrate(${options.change}): squash ${sourceBranch} onto ${options.requestedTarget}`,
-          ],
+          ['commit', '-m', `${squashSubject}\n\n${squashBody}`],
           options.integrationCwd,
         );
       }
