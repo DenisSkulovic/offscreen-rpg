@@ -27,7 +27,7 @@ Historical [WORKER-06B](../../../sessions/entries/2026-12-03/worker--activity-re
 | Step | Goal |
 | --- | --- |
 | 1 | Review and simplify Temporal foundation ([TMP-D01 candidate](../temporal-runtime/DESIGN.md)). |
-| 2 | Finish explicit role composition and per-role native options. Preserve inactive/probe behavior until a real workload is selected; do not add an empty general role. |
+| 2 | Establish one real `general` composition with actual package registrations; remove production probe role and move test workloads outside production. See [first real Worker](FIRST-WORKER.md). Do not add an empty role or activate without a real workload. |
 | 3 | Resolve startup cancellation, ordered drain, deadlines and dependency custody, including known native create race. One process signal owner. |
 | 4 | Adopt existing structured logging and native SDK/runtime metrics/tracing; define bounded cardinality, health semantics and remote-dependency policy. Liveness does not depend on remote services. |
 | 5 | Reconcile health paths (`/startup`, `/live`, `/ready` today versus binding `*z` names), resource/replica config and Kubernetes deployment contract together. Preserve current dev/release permission and recovery identities; no automatic activation. |

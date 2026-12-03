@@ -29,3 +29,4 @@ Business logic and handlers (owned by domain packages, injected). A bespoke exec
 
 - 2026-12-03 — stub created. Next: inventory residuals in `apps/worker` against the target, then draft the design.
 - 2026-12-03 — [source review and proposed evolution](REVIEW.md) recorded. Native probe and existing recovery proof retained. Review the [TMP-D01 candidate](../temporal-runtime/DESIGN.md) first; app-specific decisions remain open.
+- 2026-12-03 — owner direction: no dummy production workload in the finished Worker. [First real Worker](FIRST-WORKER.md) refines the evolution; one real `general` composition, test-only recovery fixtures, explicit probe retirement. The actual initial package registrations and remaining app design are open.

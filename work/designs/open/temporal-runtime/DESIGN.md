@@ -82,7 +82,7 @@ Official SDK reference: https://typescript.temporal.io/api/namespaces/worker (na
 | Step | Affected owners | Preserve / establish |
 | --- | --- | --- |
 | TMP-01 | `src/worker.ts`, package exports, focused unit tests | Introduce one-shot API alongside legacy root; validate and compile with pinned SDK; negative lifecycle and option tests. |
-| TMP-02 | `apps/worker/src/roles/temporal-probe/index.ts`, focused role/lifecycle tests | Adopt one-shot handle, remove duplicated host acquisition cleanup, preserve role/queue/health behavior and signal/deadline contract. |
+| TMP-02 | Worker app composition and focused role/lifecycle tests | Adopt one-shot handle; coordinate probe retirement and test-only composition with [WRK-D01 first real Worker](../worker-pod/FIRST-WORKER.md). Preserve health, signal/deadline and recovery guarantees. Do not invest in a permanent production probe migration. |
 | TMP-03 | Temporal `verification/qualification.mjs`, Agents `verification/qualification.mjs`, affected fakes/tests | Each owns one independent Client, one active Worker handle; replacement closes old and creates fresh, same queue and exact Run ID. Preserve journal intent/result ordering, endpoint admission, plugin options and observation generation identity. No weaker proof. |
 | TMP-04 | Legacy `host.ts`, `index.ts`, exports, obsolete host tests, README | After exhaustive consumer census, remove legacy API and generation semantics; retain/migrate discriminating safety tests. No silent breaking exports before migration. |
 | TMP-05 | Existing verification commands and documentation | Provider-free focused tests and native recovery proof; reconcile public surfaces and residual gaps. Live shared resources only with separate permission. |
