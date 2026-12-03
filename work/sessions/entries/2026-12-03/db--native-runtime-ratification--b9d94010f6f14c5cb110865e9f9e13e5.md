@@ -1,0 +1,5 @@
+# DB-D01 | Native runtime ratification
+
+- 2026-12-03: owner replied “ok ratify” to the scoped native-runtime ratification briefing. Accepted only E1 §§1–2 at published main `575406d5595f944c624e60ee03d9c1f4ad83d86d`; independent pass 02 remains bound to `40dd4c6d49c17ef2221b31e429077a9dc23fca0f`. Two intervening commits from the reconciliation baseline were documentation only.
+- Promote bounded native runtime target and stable-first SDK correction policy into the technical owner; preserve current implementation and migration/retirement obligations until coherent cutover. No production source, dependency, DB, migration, provider or deployment operation authorized or performed.
+- Migration and retirement deltas still need targeted independent impact review; consumer/financial custody closure and construction commission remain separate. Native runtime proof NOT RUN. Local checkout unobserved. Next: scoped implementation planning after applicable closure, with no reopening of settled runtime architecture.
