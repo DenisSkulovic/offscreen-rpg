@@ -4,6 +4,7 @@ import type { Database } from '@offscreen/db';
 import type { Auth } from './modules/auth/auth.js';
 import { DATABASE, ON_SHUTDOWN } from './database-token.js';
 import { DatabaseLifecycle } from './bootstrap/database-lifecycle.js';
+import { AuthOperationsModule } from './modules/auth/auth-operations.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthModule } from './health/health.module.js';
 
@@ -20,6 +21,7 @@ export function buildAppModule(input: BuildAppModuleInput): DynamicModule {
   return {
     module: AppModule,
     imports: [
+      AuthOperationsModule,
       HealthModule.register(input.database),
       AuthModule.register({
         auth: input.auth,

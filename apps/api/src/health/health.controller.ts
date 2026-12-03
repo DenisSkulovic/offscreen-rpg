@@ -6,6 +6,7 @@ import {
 } from '@nestjs/terminus';
 import type { Database } from '@offscreen/db';
 import { DATABASE } from '../database-token.js';
+import { AuthOperations } from '../modules/auth/auth-operations.js';
 
 /** Container probes. Served outside the `/api` prefix and never reached through the Gateway. */
 @Controller('healthz')
@@ -14,6 +15,7 @@ export class HealthController {
     private readonly health: HealthCheckService,
     private readonly indicators: HealthIndicatorService,
     @Inject(DATABASE) private readonly database: Database,
+    private readonly operations: AuthOperations,
   ) {}
 
   /** Liveness never depends on a remote service. */
@@ -29,7 +31,8 @@ export class HealthController {
       async () => {
         const session = this.indicators.check('database');
         try {
-          await this.database.checkConnection();
+          // Tracked so shutdown never closes the database under a probe; refused once shutdown begins.
+          await this.operations.run(() => this.database.checkConnection());
           return session.up();
         } catch {
           return session.down();
