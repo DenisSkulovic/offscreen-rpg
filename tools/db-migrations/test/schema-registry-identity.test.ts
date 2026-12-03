@@ -26,7 +26,7 @@ import {
   userRelations as sourceUserRelations,
 } from '@offscreen/identity-persistence/auth';
 import { canonicalSnapshotDigest } from '../src/canonical-snapshot.js';
-import * as sourceLibrary from '@offscreen/library/persistence';
+import * as sourceLibrary from '../src/retired-schema/library/index.js';
 
 const ORIGIN_SHA = '7033f654091a4fc66c7de6b0dce37e2b8fb504c1';
 
@@ -162,7 +162,7 @@ test('frozen synthetic baseline digest matches origin capture', () => {
   assert.equal(ORIGIN_SHA, '7033f654091a4fc66c7de6b0dce37e2b8fb504c1');
 });
 
-test('library table exports are identical to @offscreen/library/persistence', () => {
+test('library table exports are identical to retired-schema library persistence', () => {
   for (const name of LIBRARY_TABLE_EXPORTS) {
     assert.equal(library[name], sourceLibrary[name], `${name} object identity mismatch`);
   }

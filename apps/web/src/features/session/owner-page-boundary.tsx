@@ -11,7 +11,6 @@ import {
 } from 'react';
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { createBrowserQueryClient } from '@/src/shared/api/query-client';
-import { clearStorySnapshotEpochs } from '@/src/shared/api/story-snapshot-write';
 import {
   OwnerFence,
   OwnerFenceContext,
@@ -89,7 +88,6 @@ export class OwnerCoordinator {
     this.fence.onRetire(() => {
       void this.queryClient.cancelQueries();
       this.queryClient.clear();
-      clearStorySnapshotEpochs(this.queryClient);
       releaseClientFence(this.queryClient);
     });
   }

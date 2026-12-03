@@ -2,14 +2,12 @@
 
 import type { ReactNode } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
-import { clearStorySnapshotEpochs } from '@/src/shared/api/story-snapshot-write';
 import { OwnerShell, type OwnerShellLogout } from './owner-page-boundary';
 
 const LOGOUT_CHANNEL = 'offscreen-auth';
 
 export function flushAuthenticatedQueryCachesLocally(queryClient: QueryClient) {
   queryClient.clear();
-  clearStorySnapshotEpochs(queryClient);
 }
 
 export function clearAuthenticatedQueryCaches(queryClient: QueryClient) {

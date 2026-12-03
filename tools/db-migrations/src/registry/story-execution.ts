@@ -1,1 +1,5 @@
-export { storyExecution, storyExecutionInvocation, storyExecutionDelivery } from '@offscreen/story-execution/persistence';
+export {
+  storyExecution,
+  storyExecutionInvocation,
+  storyExecutionDelivery,
+} from '../retired-schema/story-execution/index.js';

@@ -1,1 +1,5 @@
-export { narrativeOperation, narrativeCampaign, narrativeScene } from '@offscreen/campaign-authority/persistence';
+export {
+  narrativeOperation,
+  narrativeCampaign,
+  narrativeScene,
+} from '../retired-schema/campaign-authority/index.js';

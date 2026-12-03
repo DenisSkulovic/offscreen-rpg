@@ -1,2 +1,2 @@
-/** Vitest stub: real `server-only` throws outside the RSC graph. */
+/** Storybook/test stub for the `server-only` package. */
 export {};

@@ -19,4 +19,4 @@ export {
   libraryReferencePreparation,
   libraryFixtureBudget,
   libraryBudgetCharge,
-} from '@offscreen/library/persistence';
+} from '../retired-schema/library/index.js';
