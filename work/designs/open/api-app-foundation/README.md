@@ -1,7 +1,7 @@
 # API-D01 | API app production foundation
 
-**Standing:** E1 design candidate, proposed 2026-12-03. Not ratified, ready or commissioned. No source change, data deletion, live operation or dependency installation is authorized by this dossier.
-**App:** `apps/api` · **Initial entry:** main `a202807a1` · **Inspected baseline:** `811a757af9a96dd31d7e787436a4ad3643c728b4`.
+**Standing:** E1 consolidated design candidate, 2026-12-03. Author proposes freezing the R1 design for independent review, not ratified, Ready or commissioned. No source change, data deletion, live operation or dependency installation is authorized by this dossier.
+**App:** `apps/api` · **Initial entry:** main `a202807a1` · **Inspected baseline:** `811a757af9a96dd31d7e787436a4ad3643c728b4` (initial inventory); **Convergence baseline:** `e64a5ca88ce57ebeacf7e7443ba2d1562ca55abb`.
 
 ## 1. Owner intent and acceptance target
 
@@ -35,13 +35,13 @@ All paths below are under `apps/api` unless stated. Keep refers to responsibilit
 | --- | --- | --- |
 | `src/main.ts` | Rewrite small | One bootstrap invocation and sanitized fatal reporting, no mutable exported startup-stage state. |
 | `src/app.module.ts` | Rewrite | Explicit Nest composition and providers. Avoid an empty static module plus dynamic wrapper when native providers suffice. |
-| `src/app.ts` | Merge/delete or keep only a genuine testable factory | One place to construct and configure Nest. Delete empty `CreateAppOptions` and redundant error handling. No API public export for tests unless real consumer requires it. |
+| `src/app.ts` | Retain small factory | Real HTTP tests and integration callers use it. Remove empty options after caller census. Factory owns acquired Nest app on construction failure, never supplied DB. |
 | `src/bootstrap/bootstrap.ts` | Rewrite | Remove generic `StartApiOptions`, `startApi` callback framework and overlapping cleanup. Preserve cleanup guarantees with explicit resource ownership. |
-| `src/bootstrap/database-lifecycle.ts` | Retain responsibility, simplify | Database package owns pool internals. App owns binding and closes once after HTTP drain; do not make a new pool or lifecycle package. |
+| `src/bootstrap/database-lifecycle.ts` | Delete | Bootstrap exclusively owns external DB custody and closes after native HTTP closure. Remove hook and duplicate root DB provider; no new pool or lifecycle package. |
 | `src/database-token.ts` | Keep if needed | One ordinary DI token, no duplicate database registration. |
 | `src/bootstrap/configure-http.ts` | Rewrite | Conventional Express/Nest configuration; remove retired game/auth-specific ad hoc middleware only at coordinated cutover. Preserve body limit, no-store sensitive response policy, and origin protections for every surviving consumer. |
 | `src/config/env.schema.ts` | Rewrite | Zod remains the validation owner. Remove retired-document refusal after active manifest/shim/env census and cleanup, not before. |
-| `src/health/{health.module,health.controller}.ts` | Rewrite/retain small | Native Terminus integration if compatible; independent liveness, DB readiness, shutdown state. No duplicate pool. |
+| `src/health/{health.module,health.controller}.ts` | Rewrite small | Ordinary Nest controller and legitimate dynamic module binding; independent liveness/startup, bounded DB readiness, drain state. No Terminus dependency for one indicator, no duplicate pool. |
 | `src/runtime-logging.ts` | Rewrite | Keep structured logging/redaction behavior, not a large API event catalogue or unnecessary classifiers. Use the existing logging owner if suitable; compare with native Nest logger and maintained logging/OTel libraries before adding a replacement. |
 | `src/modules/auth/auth.ts`, `config.ts`, `identity.ts` | Retire from app | No blind move. AUTHN-D01 must independently decide library, storage, policy and resolver implementation. Extract only specific proven code by its own accepted plan. |
 | `src/modules/auth/auth.guard.ts`, `auth.module.ts` | Retire legacy coupling; reintroduce when real AuthN provider exists | Thin Nest guard and module are correct patterns. Do not invent fake principal/provider or retain a dead folder. |
@@ -62,86 +62,136 @@ All paths below are under `apps/api` unless stated. Keep refers to responsibilit
 apps/api/
   src/
     main.ts
-    app.module.ts
+    app.ts                         # real Nest factory, no external resource custody
+    app.module.ts                  # explicit module composition
     bootstrap/
-      bootstrap.ts
+      bootstrap.ts                 # single process/resource owner
       configure-http.ts
-      configure-swagger.ts
-    config/
-      env.schema.ts
-    health/
-      health.module.ts
-      health.controller.ts
+      configure-swagger.ts         # when HTTP milestone delivered
+    config/env.schema.ts
+    database-token.ts
+    health/{health.module,health.controller}.ts
     http/
-      filters/          # only a real exception filter
-      middleware/       # only real request context/security middleware
-      pipes/            # only real schema-validation integration
-    database-token.ts   # if required by native DI
-    # one real DB binding/lifecycle owner, exact file after implementation mapping
-    # one logging/telemetry initialization point
-  test/                # real unit/HTTP/process tests and test-only fixture controller
+      filters/http-exception.filter.ts
+      pipes/zod-validation.pipe.ts
+      middleware/                 # only actual HTTP binding/admission code
+    runtime-logging.ts            # transitional; OBS-D01 decides final binding
+  test/                           # real HTTP and subprocess proofs; fixture not production route
   package.json
   tsconfig.json
 ```
 
-No empty `modules/auth`, `interceptors`, `guards`, `services`, `repositories`, `entities`, `utils`, or other placeholder tree. Add each real capability module when it has a provider/controller. A request controller authorizes at the HTTP boundary, parses, delegates to a package, maps the result. Shared request/response schema belongs to the capability's browser-safe exports. Domain rules, SQL, transactions, business authorization and provider calls stay outside apps. `infra/images/release/Dockerfile.services` remains the image owner; no duplicate app Dockerfile or new CLI build stack for aesthetics.
+This is the host-only target, not a requirement to create every file at once. Transitional `modules/auth/` and its actual consumers remain until coordinated cutover; future AuthN module/controller/guard are thin Nest adapters to the package, not part of the generic host. Keep existing workspace scripts and TypeScript unless a concrete compatibility issue requires change. No empty modules, guards, interceptors, services, repositories, entities, utilities or speculative packages. Only add a file when a real responsibility needs it. No arbitrary LOC quota.
 
-## 4. Runtime and HTTP decisions proposed for E1
+## 4. Selected runtime and transport contracts
 
-**Runtime refinement:** [RUNTIME.md](RUNTIME.md) selects the concrete R1 design (composition, startup, health, signal ownership, shutdown, dev/release budgets and proof). Where its runtime decisions differ from the earlier proposals below, the refinement takes precedence. Not ratified or commissioned.
+The detailed [RUNTIME](RUNTIME.md) and [HTTP](HTTP.md) refinements are the selected author proposals for their respective boundaries. They replace earlier superseded options; do not revive the initial custody-transfer or Terminus proposal. This overview owns sequence and scope, and the deployment clarification below refines those documents. Binding repository laws and owner ratification still govern.
 
-### Runtime/configuration
+| Concern | Selected behavior |
+| --- | --- |
+| Startup | Zod + existing DB/auth readers, one bootstrap, explicit native Nest composition, one DB pool, no startup migration or successful DB connection prerequisite. No shared lifecycle framework. |
+| Custody | Bootstrap owns external DB/telemetry for entire lifetime. Native `app.close()` drains HTTP, then DB closes, then telemetry. Single process signal owner, absolute startup/shutdown watchdogs. No competing Nest signal registration. |
+| Health | Direct `/api/health/{startup,live,ready}` neutral routes; simple Nest controllers; startup and live local, ready bounded DB check plus admission state. During drain only operational paths allowed, no new work. No new common health package. |
+| HTTP | Native Express and Nest, Helmet, 64 KiB JSON (no compressed body), 16 KiB headers, initial receive timeouts 10s headers / 15s request, 5s keep-alive. Measure native timeout checking; receive deadline is not execution deadline. |
+| Validation/errors | Explicit Zod pipe uses owner schemas; one safe HTTP filter and native parser handling where necessary; status/code/message/requestId, no universal success envelope. Health/auth/edge protocol exceptions explicit. |
+| Security | Same-origin, no permissive credentialed CORS or trust-all proxies, no-store, server UUID; preserve active auth Origin/session/rate-limit contract. No generic rate limiter or auth bypass. |
+| Version/spec | Native URI `/api/v1` for future product routes; health and old identity remain neutral; OpenAPI artifact and opt-in local docs, no public production docs. No new public feature routes in foundation. |
+| Telemetry | Shared OBS-D01 capability and existing runtime-logging transition. App owns only native Nest/HTTP integration, no exporter/context/logger framework. |
 
-- Retain Nest + Express, TypeScript NodeNext and pnpm workspace. Use `NestFactory.create`, normal constructor DI, native lifecycle hooks and explicit imports. No dynamic module discovery. A native dynamic module or `useValue` binding is acceptable when needed to inject a real externally constructed resource; no second DI container.
-- Validate configuration before acquiring resources or binding a port. Use existing Zod and `@offscreen/db` config; do not read process env in controllers. Pod explicitly binds `0.0.0.0:3001`; keep existing loopback default for standalone local process. Secrets not logged, defaults explicit, invalid values cause nonzero exit. Runtime auth secrets are not required by the final featureless pod. Keep present env compatibility until the coordinated cutover; remove release env shim only if all actual consumers are reconciled in its owner scope.
-- Exactly one DB instance per API pod from `@offscreen/db`; no raw `pg` or Drizzle in the app after auth exit. No migrations at startup. Compose only the resources the foundation actually uses. Readiness is the DB dependency witness; the process may listen while DB is unavailable, remaining unready, and recover without a restart. Validate the DB configuration eagerly but do not require a successful connection to bind. Reconcile this explicitly with dev tooling and migration gating. Migrations remain independently owned.
-- Choose one custody model before coding: explicit bootstrap owns the DB acquisition until successful app construction; thereafter a single Nest shutdown binding owns it. On failure before handover close only acquired resources; on failure after handover close the app and its binding, not the database twice. If framework construction fails before returning an app, bootstrap must still release its acquired DB. Use plain try/finally or catch; preserve primary error and record secondary cleanup failure. Prove real failures, not just mocks. No generic resource registry or startup stage state machine.
+## 4a. Deployment and integration contract
 
-### Lifecycle/health
+### Deployment shape and resources
 
-- Keep `/api/health/live` and `/api/health/ready` as **version-neutral** paths to avoid gratuitous probe churn. Add `/api/health/startup` only if a distinct startup condition is needed; for E1 liveness after successful HTTP initialization is sufficient for the startup probe. Liveness does not query DB, DNS or other remote services. Readiness returns 503 during dependency failure or draining; 200 only when initialized, not draining and dependency probe succeeds. No secrets or raw driver messages in health payloads. Bound DB check below probe timeout using the existing DB owner; no unbounded health check fanout.
-- Prefer native Terminus if its compatible release supports the required custom DB indicator and shutdown behavior. Use `enableShutdownHooks()` once and framework hooks. SIGTERM: mark unready immediately; allow bounded endpoint propagation, stop accepting new requests/close listener, allow admitted requests to finish within budget, close DB and telemetry, exit. Readiness alone is not a drain. Confirm native Nest/Node disposal order and keep-alive handling before choosing the minimal extra code; prove connection reuse/new admission behavior. No shutdown coordinator package. Never pretend a forced timeout completed business work.
-- Proposed starting operational budget: 30s pod termination grace, 5s endpoint propagation, up to 20s drain/cleanup, 5s reserve. Measure and refine rather than claim this is a throughput result. HTTP body/header and DB-operation deadlines must fit the applicable phase; longer feature work belongs in separately designed async execution. An orderly completed shutdown exits 0; failed/expired cleanup is observable and does not claim successful drain.
+- Retain `infra/images/release/Dockerfile.services` API target, pinned Node/pnpm and pruned production workspace closure. Run compiled `apps/api/dist/src/main.js` as nonroot direct Node PID 1; dev uses current supervised compiler/runtime, not release server or another image builder. Do not copy source/toolchain into release. Explicit pod bind `0.0.0.0:3001`; keep local loopback default. API remains `game-api` Deployment and ClusterIP Service in its existing namespace/profile. No new sidecar or custom controller. Preserve existing nonroot, token/service-link restrictions and namespace/credential custody; verify rendered security and actual image. No new HPA or scaling subsystem. Do not expose a public NodePort or monitoring endpoint.
+- Keep dev single replica. Release default unchanged (one); prove two API replicas using existing role-specific override, not a new deployment mode. Retain requests 50m CPU / 384Mi memory, release limit 1024Mi, dev existing memory policy. Measure RSS/heap and cold start under chosen proof workload; not a capacity claim. DB default pool max 5 means 10 maximum configured API connections across two pods, excluding all other roles. Verify aggregate DB connection budget, per-slot pool override, and migration connections before replica proof. No app-local cross-replica authority.
+- Migration Job remains external. Existing release migration template uses API image plus `packages/foundation/db/dist/src/migrations/cli.js`, `DATABASE_URL` from DB Secret and command override; preserve the DB package in the actual image while this is an active consumer. No migrations in API startup. Historical migration failure blocks affected native setup, not a reason to bypass migration controls. DB reset/migration demolition belongs to its separate owner and authorization, never this dossier.
 
-### HTTP pipeline and security
+### Exact environment cleanup and entrypoint
 
-**HTTP refinement:** [HTTP.md](HTTP.md) specifies the concrete transport design, source ownership, ingress/security boundaries, validation/error model, versioning/OpenAPI and proof. It supersedes conflicting HTTP proposals below; not ratified or commissioned.
+Source `infra/images/release/release-process-env-shim.mjs` mutates `process.env` by deleting all keys outside its historical allowlist. It was added for old cache strict parsing, omits `NODE_ENV`, `API_STARTUP_TIMEOUT_MS`, `API_SHUTDOWN_TIMEOUT_MS`, managed DB options, cookie prefix and ordinary OTEL configuration. `Dockerfile.services` API target invokes it via `--import`; API no longer constructs cache, and current API, DB and auth Zod readers validate their own fields. Select removal of this preload **from the API CMD**, not extension of the allowlist. Before construction verify actual retained API transitive readers accept unrelated environment, including process runtime config, and run image regression with nondefault supported values. Keep other image consumers unchanged; delete the shim file only by its owner after a complete census. No wholesale deletion of process env in the replacement. OBS-D01 may later require its own native early SDK preload, not this shim.
 
-- Native Express adapter and Nest middleware/guards/interceptors/pipes/filters. Use normal parser with explicit 64 KiB JSON limit and finite header/request timeouts; no blanket raw-body capture. Future signature webhooks select raw body deliberately. Preserve supported auth raw-handler ordering until cutover. Reject malformed JSON, excess body (413), unsupported media types for body-requiring feature routes, and invalid input (400). Test header/body timeout behavior; choose concrete Node server values after checking actual gateway limits and installed Node/Nest API before commissioning.
-- Use maintained Helmet security headers, disable Express identification header; same-origin application by default, no permissive credentialed CORS. CORS is not CSRF protection. No trust-all forwarded headers: leave Express `trust proxy` false until actual ingress hops/overwrite/network reachability are verified and explicitly configured. AuthN successor owns browser credential/CSRF policy and sign-in rate limiting. No pretend authentication guard or fake identity. During transition preserve existing active security, including origin checks and session verification.
-- Request identity: generate a bounded server request ID or validated tracing correlation, return it in a response header. Never treat arbitrary caller-supplied identity as authority. Log method, route template where resolved, status, duration, request/trace ID, safe error kind; do not log URL query, tokens, cookies, body, raw DB errors or user identity by default. Early middleware/parser rejection and 404 must be observable, not just successful controller requests. Avoid redundant interceptor and middleware collecting the same request metrics.
-- Use one maintained Zod/Nest integration or a narrow native `PipeTransform` over a passed Zod schema. Capability schema is the single source, no duplicate `class-validator`/Zod DTO. Explicit validation at request-bound DTOs; test fixture exercises body, params and query. Fail safe rather than silently accepting unknown fields on mutation DTOs. Response schema/mapping belongs to the capability. No global fake pipe that claims to validate arbitrary unannotated data. No generic DTO framework.
-- One Nest exception filter where necessary. Proposed stable JSON error contract `{ statusCode, code, message, requestId }`; public 400/401/403/404/413/429/503 and generic 500 codes, safe fixed messages and optional sanitized field-level validation details only. Unknown errors are 500 with no stack or internal details. Preserve transport status and protocol headers; do not wrap successful responses in universal envelopes. Apply the same safe format to parser errors using actual middleware order and tests; do not assume Nest filters see every native error. Auth handler protocol remains library-owned during transition.
-- Native URI versioning: future product controllers `/api/v1/...`; explicit `VERSION_NEUTRAL` for operational health. No mass rename of transitional identity routes. Use `@nestjs/swagger`, generate documented routes after versioning, provide OpenAPI JSON artifact in build/test and local development docs opt-in; production Swagger UI and raw document endpoints disabled by default (not merely hidden from UI). Never expose auth secrets or operational credentials. Keep a single source of schema truth and verify generated spec matches the fixture and actual routing. Library version/peer compatibility and Zod-to-OpenAPI integration must be checked before dependency installation.
+In `_helpers.tpl` ordinary `offscreen-app.doc.deployment.game-api.release`, remove API-only `GAME_AUTHORITY_MODE`, `GAME_AUTHORITY_ORIGIN`, `GAME_AUTHORITY_SERVICE_TOKEN`, `offscreen-app.env.s3` inclusion and `OFFSCREEN_DEFAULT_RULE_ROOT_HASH`. They belong to removed capabilities; rule-root currently contradicts API's retired-env refusal. Remove obsolete refusal/test only after active API configuration producers are cleaned and checked. Keep `API_HOST`, `API_PORT`, `DATABASE_URL`, relevant package DB settings; add validated startup/shutdown defaults/settings selected in RUNTIME. Preserve `APP_ORIGIN`, Better Auth/GitHub credentials and dev slot cookie prefix until actual AUTHN/WEB cutover. Keep dev supervisor/slot/receipt env separate from app semantics. No broad `envFrom`, no new secrets in image/build args. Never print values. Migration and other roles retain their separately required env. `values.schema.json`, profiles, render fixtures, image guards and exact consumer tests must agree with the resulting contract; do not merely regenerate baselines to hide unrelated differences.
 
-### Observability and deployment
+### Probe and termination contract (R1)
 
-- [OBS-D01](../observability/README.md) owns shared logging/metrics/tracing SDK setup, initialization order, propagation, redaction, exporter configuration and bounded shutdown. API supplies service identity, binds the Nest logger and HTTP instrumentation, and owns transport-level signals and lifecycle ordering. See [API expectations](../observability/FROM-API-D01-CHATGPT.md). Existing safe logging may remain transitional; do not implement a second SDK/bootstrap or enable application export until the shared owner and infrastructure admission are selected. Current base collector accepts synthetic signals, not general app enrollment. No provider calls.
-- Shared release Dockerfile already binds port 3001 and runs `node ... apps/api/dist/src/main.js` as non-root. Keep one production image/entrypoint, no source mounts or dev toolchain in release. Current release `_helpers.tpl` API readiness is TCP and injects `OFFSCREEN_DEFAULT_RULE_ROOT_HASH`, `GAME_AUTHORITY_*` and object-storage configuration; current dev API uses HTTP `/api/health/ready`. These are real mismatches with the new foundation and require infra-owner coordination. Check release env shim, migration Job and actual current profile render before editing. Do not rewrite common infrastructure or remove foreign resources as part of this design.
-- Both profiles: HTTP startup/liveness/readiness probes with explicit timeout, interval, threshold, graceful period and readiness semantics. Preserve dev/release namespace and ownership isolation. Start from existing API memory request 384Mi and release limit 1024Mi; measure actual RSS/heap and resource requests under the bounded qualification before reducing. Replica count 1 dev, demonstrate two release-shaped replicas with no shared process-local authority. DB aggregate pool budget must fit database capacity; no automatic HPA/KEDA or rate-limit store without measured need. No live operations until separately authorized.
+| Setting | Development | Release |
+| --- | --- | --- |
+| Startup HTTP `/api/health/startup` | 5s interval / 2s timeout / 24 failures | Same |
+| Liveness HTTP `/api/health/live` | 10s / 2s / 3 failures | Same |
+| Readiness HTTP `/api/health/ready` | 10s / 6s / 1 failure | Same |
+| DB check budget | <= 5s | <= 5s |
+| App startup deadline | 30s | 30s |
+| App shutdown deadline | 25s | 25s |
+| Pod termination grace | 45s | 30s |
+| Dev supervisor child TERM / post-KILL wait | 30s / 5s | N/A |
+
+Success threshold 1. No preStop sleep; app owns <=5s propagation within the absolute 25s. Dev startup probe includes compilation delay; process startup timeout begins at process entry, not compiler start. Preserve other roles' probe values. Ordinary API release currently has TCP readiness; dev HTTP readiness timeout 2s is shorter than existing DB check's 5s. `compile-watch.mjs` currently gives API 10s TERM, worker 40s; select API-specific 30s plus 5s post-KILL, do not change compiler or worker policy. Demonstrate actual parent/child exit and reload. All time figures are proposed conservative starting budgets, subject to measured evidence, not proof of enforcement.
+
+### Routing and counterpart seam
+
+- Direct Service health is the authoritative probe. Current release `game-edge-route.yaml` exposes old game/marker routes and health; local Next rewrites and proxy admit `me`, `auth`, `health`. WEB-D01's [E1 draft](../web-app-foundation/E1-DRAFT.md) proposes the same transitional three families, keeps real sign-in and protected account bridge, refuses retired families. Agree with that transitional contract. Counterpart draft rechecked at `e64a5ca88ce57ebeacf7e7443ba2d1562ca55abb` (blob `3415f0090c697f68a277af40575cf8462d4d381c`): H1 refines Web configuration/admission, retaining the same transitional route families and auth compatibility. This is snapshot evidence, not a dependency lock on the evolving Web draft. Reconcile actual contracts again before coordinated construction or cutover. Do not remove active identity routes on API-only deployment or activate wildcard `/api` routing. WEB/infra owner coordinates obsolete edge marker/fixture retirement, verifies actual competing HTTPRoutes and direct release-Web refusal. Keep existing health forwarding only as transitional compatible surface; narrow/remove public health when counterpart explicitly agrees and internal probes remain reachable. No public Swagger; first real v1 feature activates precise routing with Web and Gateway. No hardcoded proxy hop count.
+- `infra/workloads/tests/api-foundation.test.mjs` is about obsolete separate synthetic `api-foundation` binding, **not** ordinary `game-api` health. It asserts a command to removed `dist/src/foundation/main.js`. Do not revive that process or use this test as proof of the new API. Infra/dev owner must classify and retire the obsolete binding and affected baselines under its scope; API proof uses actual ordinary game-api deployment. Shared worker/authority image and other roles' render fixtures remain outside API deletion authority. `pod-bind-smoke.test.mjs` also couples API to retired GA; split/retire its obsolete half under image/infra ownership, retain actual API sibling-network test and explicit closure proof. No unrelated live workload deletion.
+
+### Actual source and proof anchors for the infra owner
+
+| Owner scope | Anchors |
+| --- | --- |
+| Chart | `infra/workloads/chart/templates/_helpers.tpl` ordinary dev/release API definitions and dev API env; `values.schema.json`, `values.yaml`, `profiles/{development,release}.yaml`; `render.mjs`, `tests/{render,workload-chart,api-foundation,d08-fixture}.test.mjs` and exact fixture changes. |
+| Dev | `tools/dev-environments/runtime/compile-watch.mjs` (`resolveRuntimeChildStopTimeoutMs`, stop/reload paths), `test/dev-compile-watch.test.mjs`; actual status/admission and slot owner for readiness. |
+| Image | `infra/images/release/Dockerfile.services`, `release-process-env-shim.mjs`, `prepare-runtime-tree.sh`, `production-workspace-closure.mjs`, `test/{dockerfile-guard,image-closure,pod-bind-smoke}.test.mjs`; preserve migration CLI availability and unrelated targets. |
+| Gateway/Web | `infra/environments/release/game-edge-route.yaml`, `apps/web/{next.config.ts,proxy.ts}`, WEB-D01 E1 draft; no new route activation during R1. |
+| DB and telemetry | `@offscreen/db` config/probe/close already inspected in RUNTIME; OBS-D01 and actual collector admission, no new app exporter. |
 
 ## 5. Auth cutover and dependency boundary
 
-The new auth package is not a dumping ground. [AUTHN-D01](../authn/README.md) decides Better Auth reuse, session semantics, actor identity, storage/schema tooling and safe HTTP integration. [AUTHZ-D01](../authz/README.md) decides access policy, not this app. [WEB-D01](../web-app-foundation/README.md) coordinates the remaining browser sign-in/sign-out and server session consumer. API-D01 may build/test the runtime foundation while these are unresolved. Final removal must be an atomic compatible cutover or explicitly disabled private web/auth flows; never leave a private page accessible unauthenticated, broken credentials assumed valid, or legacy route alias that leaks access. Retire current `/api/me` and `/api/auth/*` only after all active consumers and deployment secret/env dependencies are mapped. No database/account data deletion or migration changes here. Future AuthN adapter uses Nest DI/guard, not domain logic in app. Test authenticated routing with real successor only when commissioned; E1 no-feature final target does not manufacture an actor implementation.
+The new auth package is not a dumping ground. [AUTHN-D01](../authn/README.md) decides library, session semantics, actor identity, storage/schema tooling and safe HTTP integration. [AUTHZ-D01](../authz/README.md) owns authorization. [WEB-D01 E1 draft](../web-app-foundation/E1-DRAFT.md) proposes actual sign-in/account compatibility rather than disabling login unilaterally. Keep the existing verified auth bridge during host renewal. No fake actor or public fallback to a private page. Remove old API implementation only after an accepted counterpart cutover or explicitly owner-authorized coordinated disabling. Prefer compatible real AUTHN package integration when available; the host-only foundation must be testable with just operational routes, while a separately commissioned AuthN integration may mount its real protocol/identity adapters. This distinction avoids making the generic API host own auth feature content or forcing a needless user-facing outage. Do not call the old bridge retired until it is actually removed. No data or schema deletion. No `/api/me` renaming while Web consumes it. Full E1 acceptance still requires no old app-owned auth implementation; host-only proof and combined auth qualification are different claims. Counterpart agreement/owner decision remains open.
 
-## 6. Evolution order and proof
+## 6. Evolution order: bounded implementation, not a giant batch
 
-| Stage | Bounded outcome | Discriminating evidence |
+| Milestone | Outcome | Gate |
 | --- | --- | --- |
-| A | Runtime: one composition, validated config, single DB custody, native lifecycle | Build/typecheck; invalid config no listen; startup construction/listen failure releases resources once; real child process signal and exit; no DB migration on startup. |
-| B | HTTP security and contract pipeline | Test-only Nest controller and real HTTP requests for valid/invalid DTO, oversized/malformed body, unknown route, sanitized 500, header policy, request ID, origin policy; no product routes introduced. |
-| C | Health and observability | Healthy DB gives readiness 200; DB loss readiness 503 while liveness 200; recovery without restart; trace/log correlation and redaction, telemetry backend absent/down not fatal. |
-| D | Versioning/OpenAPI | Fixture versioned route resolves only as specified, neutral health unchanged, spec matches routes/schema, release docs inaccessible. |
-| E | Coordinated auth/residual cutover | Active consumer census; explicit WEB/AUTHN agreement or safe disable; retired endpoints return 404, no auth SDK/schema generation/identity resolution in API app; no data deletion. Retain active auth negative proof until cutover. |
-| F | Dev/release deployment and qualification | Render actual Helm profiles; image build/start non-root; HTTP probes; SIGTERM in owned pod with in-flight controlled request; DB outage/recovery; two replicas; no secret leakage; measured resource envelope. |
+| R1 | Real runtime, native Nest composition, single DB custody, bounded startup/shutdown, three health endpoints, aligned ordinary dev/release deployment and supervisor, remove API-specific obsolete release env/shim. Active auth and existing contracts preserved. | Proposed first independent design review. No OBS/AUTHN redesign, no new libraries required for R1. Source construction and owned native proof separately commissioned. |
+| H1 | Native HTTP security, parsing, request ID, error/validation behavior, URI versioning and OpenAPI. Test-only routes. | Follow R1; verify installed library compatibility and native parser/exception/timeout behavior before readiness. Preserve old auth protocol. |
+| O1 | Shared observability integration in API, real logs/metrics/traces, redaction and bounded export. | OBS-D01 selected capability and collector enrollment, native evidence. No second telemetry owner. |
+| A1 | Retire old auth implementation and obsolete API dependencies/tests; host-only proof and accepted compatible identity integration or owner-authorized disabling. | AUTHN/WEB agreement, active consumer census, safe route/env cutover. AUTHZ first actual protected domain operation; no speculative implementation. |
+| E1 joint acceptance | Actual image/ordinary dev and release-shaped API, host-only operational route surface, dependency recovery, drain, two replicas, security/privacy and measured resource envelope. | All selected scoped proofs and counterparty obligations; no full game or scale certification. |
 
-Stages are engineering milestones, not a fixed number of Changes. A–D may proceed independently of authentication cutover when the existing live contract is preserved. E and F may be grouped with counterpart owners where needed. Source plan must map current consumers, exact package versions, lockfile, specific test runner and affected infra paths; no open-ended executor investigations. Use provider-free tests. `pnpm --filter @offscreen/api build`, `typecheck`, `test`, `pnpm repo:module-graph` and scoped Helm rendering are initial gates; exact native commands/fixtures, resource ownership, cleanup and evidence belong to commissioned Change/qualification. Runtime and native tests NOT RUN at design checkpoint.
+R1 is the smallest coherent improvement and should not wait for full E1. R1 source and infra work may be split into independently safe Changes with explicit integration dependency; no claim that source alone proves native behavior. Coordinate overlapping chart/image/dev work before dispatch. Do not create a new implementation branch, packet batch or activate dependencies from this unratified candidate. H1/O1/A1 are milestones, not precommissioned successors. No provider calls, live destructive testing or data deletion authorized.
 
-## 7. Freeze criteria and remaining material decisions
+### Proof boundary and actual commands
 
-Before construction packets are ready: verify current app/source drift; resolve native lifecycle order and timeout behavior (including pre-return construction failures); verify compatible versions for Terminus, Swagger, Zod integration, Helmet and telemetry; inspect DB probe/close and pool budget; map complete active auth imports, tool fixtures, Web and deployment config; obtain infra-owner alignment for probes and stale release env, including migration role. Design the first bounded runtime milestone without waiting for unrelated domain packages. Resolve actual shared seam before deleting it. No sweeping dependency replacements, database data deletion or implementation authority implied.
+Run focused existing scripts from the checkout at exact candidate revision (after authorized construction):
 
-Before E1 acceptance: all selected stages complete, no active old auth implementation in app, operational-only routes proven, no new auth bypass or tenant/data exposure, app closure limited to technical dependencies, positive and negative process/HTTP/native proofs tied to exact revision, known limits recorded. An independently reviewed design and owner ratification are required where material architecture changes apply; this candidate is not the independent defense.
+```bash
+pnpm --filter @offscreen/api... build
+pnpm --filter @offscreen/api typecheck
+pnpm --filter @offscreen/api test
+pnpm --filter @offscreen/api-integration build
+pnpm --filter @offscreen/api-integration typecheck
+pnpm --filter @offscreen/api-integration test:integration
+pnpm repo:module-graph
+node --test tools/dev-environments/test/dev-compile-watch.test.mjs
+pnpm workload:check
+node --test infra/images/release/test/dockerfile-guard.test.mjs
+```
+
+These are existing source/offline commands, not observed PASS. Scope `workload:check` results carefully: some existing tests target retired synthetic roles or captured baselines; classify actual inherited failures without weakening active guards. `tools/api-integration/test/bootstrap.test.ts` calls `createApp` with a caller-created DB, only `app.close()` in finally, and asserts exact old config shape. Update that caller to own `database.close()` once, including factory failure, and update expected validated config; map all other actual callers/exports before implementation. Auth tests remain active. Exact native fixture setup/cleanup, namespace ownership and commands are a later commissioned qualification, not permission to run Docker or Kubernetes now. `pod-bind-smoke.test.mjs` launches native Docker containers and is NOT an offline command.
+
+| Proof | Acceptance discriminator |
+| --- | --- |
+| Startup/config | Invalid config fails before resources/listener; no secret values; custom deadline and NODE_ENV survive release CMD; occupied port/construction fault closes acquired DB once, exits nonzero. No startup migration. |
+| Health | Actual listener live/startup 200 while PostgreSQL unavailable, ready 503 within DB deadline; recovery ready 200 same process. No readiness 200 after drain starts even from already-running probe. |
+| Signal and drain | Actual child process / keep-alive test: admitted request completes, new work incl raw auth refused 503, DB stays available until HTTP closed, repeated SIGTERM does not extend deadline or close twice; hung shutdown ends nonzero <= selected deadline plus measured scheduler tolerance. Dev supervisor allows normal exit before force-kill. |
+| HTTP H1 | Real test-only body/query/param route; parser 400/413/415, strict schema, no invocation after refusal, sanitized 500, native 404/version/health, ingress limits measured, auth regressions and docs off in release. |
+| Image/manifest | Render ordinary `game-api` for both profiles; exact probe settings, grace, role-specific environment, no retired API variables or old shim preload; nonroot and actual sibling request; no build secrets/source mounts. Verify migration CLI closure while current Job uses image. |
+| Native release-shaped proof | Two API pods share DB with allocated connection budget; independently ready, route via real Service, one drains without new admission, DB loss/recovery without restart storm; inspect restart counts and actual measured memory/CPU/latency. Do not manufacture outage on foreign/shared resources. |
+| Observability/auth | O1 actual approved collection path and safe correlation, outage not readiness dependency, no raw secret/payload or cardinality blowup. A1 retired implementation absent, coordinated private access remains verified or unavailable; preserve protocol safety. |
+
+## 7. Freeze recommendation and unresolved items
+
+**Author recommends R1 design freeze for independent review now**, rather than more broad design writing. It is not owner-ratified or construction-ready. The independent reviewer must examine RUNTIME + this consolidated deployment/sequence against exact source, including native Nest/Node shutdown and early-signal behavior, external caller resource ownership, auth preservation, probe budgets and real infra/dev-owner drift. Verify any material contradictions before acceptance. No formal independent defense performed in this conversation.
+
+Before R1 construction packets: inspect actual installed Nest/Node APIs and shutdown ordering, exact app-factory consumer census, actual chart/renderer and dev lifecycle integrations including competing concurrent edits, safe API-only shim removal and migration closure, exact proof fixture design. Resolve these as planner decisions; do not give paid executors open-ended investigation. R1 does not need Swagger, Helmet, Terminus or OBS dependency activation. H1 compatibility/actual parser/native limit verification, OBS-D01 collector admission and AUTHN/WEB cutover remain genuinely separate gates. Existing migration failures and retired infrastructure assumptions may prevent native qualification; record NOT RUN rather than claiming release readiness. No local dirty checkout visibility. No new source or runtime tests performed for design convergence.
 
 ## References and provenance
 
@@ -155,3 +205,5 @@ Before E1 acceptance: all selected stages complete, no active old auth implement
 - 2026-12-03 — owner directed clean reconstruction, deletion instead of blind relocation. E1 candidate drafted at inspected baseline; runtime-first design investigation next. Not ratified, no source changes or tests run.
 - 2026-12-03 — runtime design refinement at `7c187e132ac4c709a99e9bfee6f9848391c2c7b4`: explicit bootstrap custody, native Nest close, bounded readiness/drain, no shared lifecycle package, role-specific deployment coordination. R1 proposed, no source edits or runtime tests. See [RUNTIME](RUNTIME.md).
 - 2026-12-03 — HTTP transport refinement at `7a82601c97f3bc381980ddfc29fe5078456c08a5`: native request pipeline, bounded JSON, safe errors, schema ownership, proxy/route convergence and OpenAPI; proposed, no source edits or tests. See [HTTP](HTTP.md).
+
+- 2026-12-03 — consolidated author candidate at `e64a5ca88ce57ebeacf7e7443ba2d1562ca55abb`: RUNTIME and HTTP are detailed owners, obsolete contradictory parent proposals removed; ordinary API deployment/entrypoint, probes, migration and Web seams specified. R1 recommended for independent design review; no ratification, construction or native tests.
