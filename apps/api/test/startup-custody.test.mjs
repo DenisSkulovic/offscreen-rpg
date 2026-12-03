@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createApp } from '../dist/src/app.js';
-import { startApiWithCustody } from '../dist/src/bootstrap/startup-custody.js';
+import { startApi } from '../dist/src/bootstrap/bootstrap.js';
 
 function harness(overrides = {}) {
   const events = [];
@@ -12,19 +11,17 @@ function harness(overrides = {}) {
       return impl ? impl() : Promise.resolve();
     },
   });
-  const cache = mk('cache', overrides.cacheClose);
   const app = mk('app', overrides.appClose);
   const database = mk('database', overrides.dbClose);
   const options = {
     database,
-    createCache: async () => {
-      events.push('createCache');
-      if (overrides.createCache) return overrides.createCache(cache);
-      return cache;
+    checkConnection: async () => {
+      events.push('checkConnection');
+      if (overrides.checkConnection) return overrides.checkConnection();
     },
-    createApp: async (c, closeCache) => {
-      events.push('createApp');
-      if (overrides.createApp) return overrides.createApp(c, closeCache, app);
+    createApplication: async () => {
+      events.push('createApplication');
+      if (overrides.createApplication) return overrides.createApplication(app);
       return app;
     },
     listen: async () => {
@@ -36,79 +33,56 @@ function harness(overrides = {}) {
       if (overrides.sinkThrows) throw new Error('sink');
     },
   };
-  return { events, reports, options, app, cache };
+  return { events, reports, options, app };
 }
 
 test('success returns the exact app and closes nothing', async () => {
   const h = harness();
-  assert.equal(await startApiWithCustody(h.options), h.app);
-  assert.deepEqual(h.events, ['createCache', 'createApp', 'listen']);
-});
-
-test('cache creation rejection closes only the database', async () => {
-  const boom = new Error('cache');
-  const h = harness({ createCache: () => Promise.reject(boom) });
-  await assert.rejects(startApiWithCustody(h.options), (e) => e === boom);
-  assert.deepEqual(h.events, ['createCache', 'database.close']);
-});
-
-test('app construction rejection closes cache then database', async () => {
-  const boom = new Error('app');
-  const h = harness({ createApp: () => Promise.reject(boom) });
-  await assert.rejects(startApiWithCustody(h.options), (e) => e === boom);
+  assert.equal(await startApi(h.options), h.app);
   assert.deepEqual(h.events, [
-    'createCache',
-    'createApp',
-    'cache.close',
+    'checkConnection',
+    'createApplication',
+    'listen',
+  ]);
+});
+
+test('connection failure closes only the database', async () => {
+  const boom = new Error('connection');
+  const h = harness({
+    checkConnection: () => Promise.reject(boom),
+  });
+  await assert.rejects(startApi(h.options), (e) => e === boom);
+  assert.deepEqual(h.events, ['checkConnection', 'database.close']);
+});
+
+test('application construction failure closes only the database', async () => {
+  const boom = new Error('app');
+  const h = harness({
+    createApplication: () => Promise.reject(boom),
+  });
+  await assert.rejects(startApi(h.options), (e) => e === boom);
+  assert.deepEqual(h.events, [
+    'checkConnection',
+    'createApplication',
     'database.close',
   ]);
 });
 
-test('listen rejection closes app, cache, database in order', async () => {
+test('listen failure closes app then database', async () => {
   const boom = new Error('listen');
   const h = harness({ listen: () => Promise.reject(boom) });
-  await assert.rejects(startApiWithCustody(h.options), (e) => e === boom);
+  await assert.rejects(startApi(h.options), (e) => e === boom);
   assert.deepEqual(h.events, [
-    'createCache',
-    'createApp',
+    'checkConnection',
+    'createApplication',
     'listen',
     'app.close',
-    'cache.close',
-    'database.close',
-  ]);
-});
-
-test('app that invoked the shared cache close does not cause a second cache close', async () => {
-  const boom = new Error('listen');
-  let calls = 0;
-  const h = harness({
-    createApp: (_c, closeCache, app) => ({
-      close: async () => {
-        h.events.push('app.close');
-        await closeCache();
-      },
-    }),
-    listen: () => Promise.reject(boom),
-  });
-  const origClose = h.cache.close;
-  h.cache.close = () => {
-    calls += 1;
-    return origClose();
-  };
-  await assert.rejects(startApiWithCustody(h.options), (e) => e === boom);
-  assert.equal(calls, 1);
-  assert.deepEqual(h.events, [
-    'createCache',
-    'createApp',
-    'listen',
-    'app.close',
-    'cache.close',
     'database.close',
   ]);
 });
 
 for (const mode of ['reject', 'throw']) {
-  test(`app, cache and database close ${mode} with throwing sink: all attempted, original preserved`, async () => {
+  test(`app and database close ${mode} with throwing sink: all attempted, original preserved`, async () => {
     const fail = (tag) => () => {
       const err = new Error(tag);
       if (mode === 'throw') throw err;
@@ -117,33 +91,14 @@ for (const mode of ['reject', 'throw']) {
     const h = harness({
       listen: () => Promise.reject(undefined),
       appClose: fail('app'),
-      cacheClose: fail('cache'),
       dbClose: fail('db'),
       sinkThrows: true,
     });
-    await assert.rejects(
-      startApiWithCustody(h.options),
-      (e) => e === undefined,
-    );
-    assert.deepEqual(h.events.slice(3), [
-      'app.close',
-      'cache.close',
-      'database.close',
-    ]);
+    await assert.rejects(startApi(h.options), (e) => e === undefined);
+    assert.deepEqual(h.events.slice(3), ['app.close', 'database.close']);
     assert.deepEqual(
       h.reports.map((r) => r[0]),
-      ['app', 'cache', 'database'],
+      ['app', 'database'],
     );
   });
-}
-
-function untouched(name) {
-  return new Proxy(
-    {},
-    {
-      get() {
-        throw new Error(`${name} must not be touched`);
-      },
-    },
-  );
 }

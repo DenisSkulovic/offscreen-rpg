@@ -4,7 +4,8 @@ import type { Database } from '@offscreen/db';
 import type { Auth } from './modules/auth/auth.js';
 import type { IdentityResolver } from './modules/auth/identity.js';
 import type { ApiOptionalExtension } from './lab-host-contract.js';
-import { buildApiProviders } from './bootstrap/api-providers.js';
+import { DATABASE } from './database-token.js';
+import { DatabaseLifecycle } from './bootstrap/database-lifecycle.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthModule } from './health/health.module.js';
 
@@ -17,7 +18,6 @@ export type BuildAppModuleInput = Readonly<{
   origin: string;
   identity?: IdentityResolver;
   optionalExtension?: ApiOptionalExtension;
-  closeCache?: () => Promise<void>;
   webOwnerHmacSecret?: string;
   webV1LocalFixedIdentity?: true;
 }>;
@@ -36,6 +36,10 @@ export function buildAppModule(input: BuildAppModuleInput) {
       }),
     ],
     controllers: [...(input.optionalExtension?.controllers ?? [])],
-    providers: buildApiProviders(input),
+    providers: [
+      DatabaseLifecycle,
+      { provide: DATABASE, useValue: input.database },
+      ...(input.optionalExtension?.providers ?? []),
+    ],
   };
 }

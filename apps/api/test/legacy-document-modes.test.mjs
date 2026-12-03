@@ -1,29 +1,29 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { refuseLegacyDocumentModes } from '../dist/src/legacy-document-modes.js';
+import { readConfig } from '../dist/src/config/env.schema.js';
 
-test('refuseLegacyDocumentModes rejects configured legacy document store modes', () => {
+test('readConfig rejects configured legacy document modes', () => {
   assert.throws(
-    () => refuseLegacyDocumentModes({ OFFSCREEN_DOCUMENT_STORE: 's3' }),
-    /retired/,
+    () => readConfig({ OFFSCREEN_DOCUMENT_STORE: 's3' }),
+    /OFFSCREEN_DOCUMENT_STORE/,
   );
   assert.throws(
-    () => refuseLegacyDocumentModes({ OFFSCREEN_DOCUMENT_ROOT: '/tmp/docs' }),
-    /retired/,
+    () => readConfig({ OFFSCREEN_DOCUMENT_ROOT: '/tmp/docs' }),
+    /OFFSCREEN_DOCUMENT_ROOT/,
   );
   assert.throws(
     () =>
-      refuseLegacyDocumentModes({
+      readConfig({
         OFFSCREEN_DEFAULT_RULE_ROOT_HASH: 'a'.repeat(64),
       }),
-    /retired/,
+    /OFFSCREEN_DEFAULT_RULE_ROOT_HASH/,
   );
   assert.throws(
     () =>
-      refuseLegacyDocumentModes({
+      readConfig({
         OFFSCREEN_DEFAULT_RULE_SOURCE: 'content/rules/example',
       }),
-    /retired/,
+    /OFFSCREEN_DEFAULT_RULE_SOURCE/,
   );
-  assert.doesNotThrow(() => refuseLegacyDocumentModes({}));
+  assert.doesNotThrow(() => readConfig({}));
 });

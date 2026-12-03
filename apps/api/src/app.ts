@@ -14,7 +14,6 @@ import { configureHttp } from './bootstrap/configure-http.js';
 export type CreateAppOptions = Readonly<{
   identity?: IdentityResolver;
   optionalExtension?: ApiOptionalExtension;
-  closeCache?: () => Promise<void>;
   webOwnerHmacSecret?: string;
   webV1LocalFixedIdentity?: true;
 }>;
