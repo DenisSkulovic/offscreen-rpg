@@ -4,7 +4,7 @@
 
 | Active proposal | Coherent outcome | Gate / predecessor |
 | --- | --- | --- |
-| [R1-01](api-d01-r1-01-runtime-host/CHANGE.md) | Native Nest host including former H1 HTTP/validation/errors/version/OpenAPI | corrected design accepted, installed/caller evidence and actual auth settlement; DEV/INFRA probe cutover before deployment |
+| [R1-01](../../archive/2026-12/api/2026-12-03--api-d01-r1-01-runtime-host/CHANGE.md) | Native Nest host including former H1 HTTP/validation/errors/version/OpenAPI | corrected design accepted, installed/caller evidence and actual auth settlement; DEV/INFRA probe cutover before deployment |
 | [A1-01](api-d01-a1-01-authn-cutover/CHANGE.md) | Thin real AuthN integration and final route/probe exposure | R1, AUTHN/DB exact native package/transaction/transport/settlement/authority and Web/infra/dev joint contract |
 | [O1-01](api-d01-o1-01-observability-binding/CHANGE.md) | One shared OBS and native Nest logging binding | R1, OBS exact package/early native logging and lifecycle proof; INFRA shim removal before enabled export |
 

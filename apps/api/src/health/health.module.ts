@@ -1,4 +1,5 @@
 import { DynamicModule, Module } from '@nestjs/common';
+import { TerminusModule } from '@nestjs/terminus';
 import type { Database } from '@offscreen/db';
 import { DATABASE } from '../database-token.js';
 import { HealthController } from './health.controller.js';
@@ -8,6 +9,7 @@ export class HealthModule {
   static register(database: Database): DynamicModule {
     return {
       module: HealthModule,
+      imports: [TerminusModule],
       controllers: [HealthController],
       providers: [{ provide: DATABASE, useValue: database }],
     };
