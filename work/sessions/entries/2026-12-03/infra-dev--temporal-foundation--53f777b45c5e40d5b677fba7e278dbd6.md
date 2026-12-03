@@ -1,0 +1,5 @@
+# INFRA / DEV | Temporal retained as a selected foundation
+
+**Owner direction:** many product flows will need Temporal workflows and activities. Owner agreed to distinguish selected foundation technology from always-on infrastructure, with native activation tied to the first real workflow. Intended Storyteller and Agents durable execution remain supported. Redis selection unchanged.
+
+**Agreed scope:** preserve Temporal and native SDK use; retire obsolete runtime wrapper and bespoke orchestration, not the technology. Compose worktree service and native foreground Worker, upstream Helm deployment and real Worker in Kind, with isolated persistent histories, separate credentials and explicit capacity/retention. Actual capability owns workflow/activity correctness, idempotency and spend/recovery. No mandatory server for unrelated work; no speculative Worker, source construction, deployment, legacy deletion or provider operation. Reviewed published main `b88dda33c7239581bc0530007b4763a8d96578dc`; no native tests. INFRA/DEV ratification remains a separate explicit decision; first-workflow activation planning remains separately owned.
