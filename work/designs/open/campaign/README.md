@@ -16,6 +16,8 @@ Storyteller (proposes), Library/Workbench, Database/Documents/Storage, applicati
 - Package convention: [package architecture](../../../undertakings/open/human-ownership-renewal/PACKAGE-ARCHITECTURE.md). Reset context: [RESET-RECORD](../../../undertakings/open/human-ownership-renewal/RESET-RECORD.md).
 - Pre-demolition dossiers recoverable at `8e337b2eeac313f990cd15f4e53374b700c7523d` under `work/designs/open/` (historical input only).
 
+- Carried-over industry guidance: [GUIDANCE](GUIDANCE.md) (advisory, from the owner's ChatGPT notes); cross-cutting: [APP-AND-MONOREPO-GUIDANCE](../../../undertakings/open/human-ownership-renewal/APP-AND-MONOREPO-GUIDANCE.md).
+
 ## To decide in this design
 
 1. Entities and ownership. 2. Decision and admission protocol (idempotency, terminal rejection). 3. Publication atomicity and history reconstruction. 4. Disposition of existing domain packages. 5. First playable narrative-only slice. 6. What mechanics are deferred.

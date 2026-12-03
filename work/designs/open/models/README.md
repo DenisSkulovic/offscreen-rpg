@@ -21,6 +21,8 @@ Depends on `@offscreen/usage`, `@offscreen/agents` and `@offscreen/config`; cons
 - [`packages/ai/models/README.md`](../../../../packages/ai/models/README.md) and `CONTRACT.md` there.
 - Pre-demolition dossiers recoverable at `8e337b2eeac313f990cd15f4e53374b700c7523d` (historical input only).
 
+- Carried-over industry guidance: [GUIDANCE](GUIDANCE.md) (advisory, from the owner's ChatGPT notes); cross-cutting: [APP-AND-MONOREPO-GUIDANCE](../../../undertakings/open/human-ownership-renewal/APP-AND-MONOREPO-GUIDANCE.md).
+
 ## To decide in this design
 
 1. Surviving ideas (config, adapters, normalized usage, recovery). 2. Dependency direction against Agents and Usage (remove cycles). 3. Provider abstraction depth (use the AI SDK, build less). 4. Ambiguous provider-effect handling. 5. Public surface and fakes for tests.

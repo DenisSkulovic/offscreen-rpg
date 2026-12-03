@@ -1,0 +1,9 @@
+# USG-D01 | Guidance carried over from the app notes
+
+**Standing:** advisory input distilled from the four notes in [docs/Denis_stuff_dont_delete](../../../../docs/Denis_stuff_dont_delete/); not ratified. Full cross-cutting set: [APP-AND-MONOREPO-GUIDANCE](../../../undertakings/open/human-ownership-renewal/APP-AND-MONOREPO-GUIDANCE.md). Parent: [README](README.md).
+
+- **Spending control is business logic, not worker or transport logic.** In the notes' ownership table: provider requests per second belong to the provider integration; **customer spending limits belong to commerce/business logic**; cross-pod shared quotas need distributed enforcement only when needed. A universal worker resource manager cannot understand these constraints better than their owners. Scaling pods does not raise a provider's global rate limit.
+- **The crash-after-commit problem is exactly this package's core case.** The provider accepts a charge or inference, the worker crashes before ack/commit, the job retries. Kubernetes and the queue both behave correctly and money is still spent twice unless the operation is idempotent. Idempotency belongs to the operation owner: stable operation identities, careful transaction boundaries, provider idempotency keys where supported, and reconciliation of **ambiguous outcomes**. Temporal gives durable execution, not exactly-once external effects. "Paying for an AI inference twice" is named explicitly as a distinct consequence.
+- **Do not build** a common retry engine, generic acknowledgement protocol or `SettlementCoordinator` abstraction over transports; retry and delivery semantics stay transport-specific, business retry policy stays with the workload owner.
+- Postgres tables for durable state, idempotency and outbox/inbox are owned by the domain/platform package (here), not by the worker.
+- Payment operations and pricing calculations are named as belonging outside the API app (commerce packages).

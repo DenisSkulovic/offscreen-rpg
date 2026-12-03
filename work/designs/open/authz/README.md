@@ -18,6 +18,8 @@ Authz consumes the actor from [AUTHN-D01](../authn/README.md) and answers *may*.
 - Package convention: [package architecture](../../../undertakings/open/human-ownership-renewal/PACKAGE-ARCHITECTURE.md).
 - Pre-demolition dossiers recoverable at `8e337b2eeac313f990cd15f4e53374b700c7523d` (historical input only).
 
+- Carried-over industry guidance: [GUIDANCE](GUIDANCE.md) (advisory, from the owner's ChatGPT notes); cross-cutting: [APP-AND-MONOREPO-GUIDANCE](../../../undertakings/open/human-ownership-renewal/APP-AND-MONOREPO-GUIDANCE.md).
+
 ## To decide in this design
 
 1. Model: ownership checks vs roles vs policy engine (smallest that suffices). 2. Where decisions are enforced (API guards, worker, packages). 3. How domain packages declare permissions. 4. Tenant/ownership isolation guarantees. 5. Service-to-service and worker authority. 6. Audit and test strategy. 7. Boundary with commerce entitlements.

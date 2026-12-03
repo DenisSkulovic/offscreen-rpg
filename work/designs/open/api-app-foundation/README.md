@@ -15,6 +15,8 @@ Feature controllers and domain services (belong in domain packages). Residual cl
 
 - [what_does_nestjs_app_look_like_inside_1.md](../../../../docs/Denis_stuff_dont_delete/what_does_nestjs_app_look_like_inside_1.md) — API as entry point/transport/composition root, request path, lifecycle, sizing.
 
+- Carried-over industry guidance: [GUIDANCE](GUIDANCE.md) (advisory, from the owner's ChatGPT notes); cross-cutting: [APP-AND-MONOREPO-GUIDANCE](../../../undertakings/open/human-ownership-renewal/APP-AND-MONOREPO-GUIDANCE.md).
+
 ## To decide in this design
 
 1. Residual inventory of `apps/api` (keep / remove / move to a package). 2. Target skeleton layout. 3. Bootstrap and lifecycle contract. 4. Config/env schema. 5. Cross-cutting pipeline (auth, validation, errors). 6. Container + k8s contract. 7. Foundation proof.

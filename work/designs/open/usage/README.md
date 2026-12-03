@@ -21,6 +21,8 @@ Depends on `@offscreen/db`, `@offscreen/entitlements`, `@offscreen/config` and â
 - [`packages/commerce/usage/README.md`](../../../../packages/commerce/usage/README.md) and `CONTRACT.md`; [commerce family](../../../../packages/commerce/README.md). Suggested reviewers: transactional-correctness and security skills.
 - Pre-demolition dossiers recoverable at `8e337b2eeac313f990cd15f4e53374b700c7523d` (historical input only).
 
+- Carried-over industry guidance: [GUIDANCE](GUIDANCE.md) (advisory, from the owner's ChatGPT notes); cross-cutting: [APP-AND-MONOREPO-GUIDANCE](../../../undertakings/open/human-ownership-renewal/APP-AND-MONOREPO-GUIDANCE.md).
+
 ## To decide in this design
 
 1. Invariants to keep (no overspend, exactly-once settlement, recovery of ambiguous calls). 2. Data model and schema ownership. 3. Reserve/settle protocol. 4. Removing the domain coupling. 5. Surface for Models. 6. Proof plan; safety gates stay mandatory throughout.

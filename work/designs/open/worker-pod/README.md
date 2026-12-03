@@ -17,6 +17,8 @@ Business logic and handlers (owned by domain packages, injected). A bespoke exec
 - [what_does_worker_app_look_like_inside_2.md](../../../../docs/Denis_stuff_dont_delete/what_does_worker_app_look_like_inside_2.md) — configurable worker service, transport-extensible, logic injection, failure model, packages, roadmap (supersedes _1 where they differ, to be confirmed).
 - Existing source: `apps/worker` (config schema, lifecycle, diagnostics, health server, `temporal-probe` role) and its README.
 
+- Carried-over industry guidance: [GUIDANCE](GUIDANCE.md) (advisory, from the owner's ChatGPT notes); cross-cutting: [APP-AND-MONOREPO-GUIDANCE](../../../undertakings/open/human-ownership-renewal/APP-AND-MONOREPO-GUIDANCE.md).
+
 ## To decide in this design
 
 1. What `apps/worker` already realizes vs the target. 2. Role/profile configuration schema. 3. Logic-injection contract. 4. Transport adapter boundaries. 5. Concurrency, rate-limit and scaling model. 6. Failure/recovery guarantees. 7. Lifecycle and health. 8. Packages needed and what we refuse to build. 9. Proof plan.

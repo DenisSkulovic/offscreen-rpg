@@ -21,6 +21,8 @@ Depends on `@offscreen/config` and `@offscreen/temporal-runtime`; consumed by Mo
 - [`packages/ai/agents/README.md`](../../../../packages/ai/agents/README.md), its `verification/` folder; [AI family](../../../../packages/ai/README.md).
 - Pre-demolition dossiers recoverable at `8e337b2eeac313f990cd15f4e53374b700c7523d` (historical input only).
 
+- Carried-over industry guidance: [GUIDANCE](GUIDANCE.md) (advisory, from the owner's ChatGPT notes); cross-cutting: [APP-AND-MONOREPO-GUIDANCE](../../../undertakings/open/human-ownership-renewal/APP-AND-MONOREPO-GUIDANCE.md).
+
 ## To decide in this design
 
 1. Which ideas survive (loop, tool dispatch, limits, workflow-safety, Vercel AI SDK use). 2. Workflow-determinism boundary. 3. Package split vs Models. 4. Public surface. 5. Test strategy without provider calls.

@@ -15,6 +15,8 @@ Product pages, screens and feature components. Domain logic (belongs in packages
 
 - [what_does_a_nextjs_app_look_inside_1.md](../../../../docs/Denis_stuff_dont_delete/what_does_a_nextjs_app_look_inside_1.md) — lean composition-root model, route vs screen, lifecycle, rules.
 
+- Carried-over industry guidance: [GUIDANCE](GUIDANCE.md) (advisory, from the owner's ChatGPT notes); cross-cutting: [APP-AND-MONOREPO-GUIDANCE](../../../undertakings/open/human-ownership-renewal/APP-AND-MONOREPO-GUIDANCE.md).
+
 ## To decide in this design
 
 1. Residual inventory of `apps/web` (keep / remove / move to a package). 2. Target skeleton layout. 3. Lifecycle and health contract. 4. Config/env schema. 5. Auth/session boundary vs the API. 6. Container + k8s contract. 7. Foundation proof (what must pass before any feature lands).

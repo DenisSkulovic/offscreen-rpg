@@ -17,6 +17,8 @@ Authn answers *who*; it grants nothing (that is authz). Owns no product concepts
 - Package convention: [package architecture](../../../undertakings/open/human-ownership-renewal/PACKAGE-ARCHITECTURE.md).
 - Pre-demolition dossiers recoverable at `8e337b2eeac313f990cd15f4e53374b700c7523d` (historical input only).
 
+- Carried-over industry guidance: [GUIDANCE](GUIDANCE.md) (advisory, from the owner's ChatGPT notes); cross-cutting: [APP-AND-MONOREPO-GUIDANCE](../../../undertakings/open/human-ownership-renewal/APP-AND-MONOREPO-GUIDANCE.md).
+
 ## To decide in this design
 
 1. Library choice (keep Better Auth or not) and what is wrapped vs used directly. 2. Methods and providers in scope. 3. Session model and web/API split. 4. Actor identity shape handed downstream, including service/worker identities. 5. Data model and migration of existing identity tables. 6. Threat model, abuse limits, privacy. 7. Disposition of identity-interface and identity-persistence.
