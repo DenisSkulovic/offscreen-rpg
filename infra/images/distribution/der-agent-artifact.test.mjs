@@ -100,143 +100,19 @@ const binding = (over = {}) => ({
   ...over,
 });
 
-// ---- readAgentBundleEvidence ----
+// ---- readAgentBundleEvidence (synthetic experiment retired) ----
 
-test('evidence: label and ID inspected before and after, run by immutable ID with locked flags', () => {
+test('evidence and ensureAgentArtifact refuse after synthetic agent-worker retirement', () => {
   const { run, calls } = fake();
-  const out = readAgentBundleEvidence(evidenceArgs(run));
-  assert.deepEqual(out, {
-    bundleSha256: SHA,
-    bundleBytes: 1234,
-    pins: { ai: '7.0.183', zod: '4.6.7' },
-    pluginSnapshot: '1.2.3(peer@1)',
-  });
-  const kinds = calls.map((c) => (c.args[0] === 'run' ? 'run' : c.args[3]?.includes('fingerprint') ? 'label' : 'id'));
-  assert.deepEqual(kinds, ['label', 'id', 'run', 'label', 'id']);
-  const call = runCall(calls);
-  assert.deepEqual(call.args.slice(0, 11), [
-    'run', '--rm', '--pull', 'never', '--network', 'none', '--read-only',
-    '--entrypoint', 'node', TARGET, '--input-type=module',
-  ]);
-  assert.equal(call.args[11], '-e');
-  assert.ok(!call.args.includes(REF), 'mutable tag must not be run');
-  assert.ok(!call.args.some((a) => ['-v', '--volume', '--mount', '--env', '--env-file', '--privileged'].includes(a)));
-  assert.ok(!call.args.some((a) => /docker\.sock|OPENAI|ANTHROPIC/i.test(a)));
-  assert.equal(call.options.timeout, 60_000);
-  assert.ok(call.options.maxBuffer > 0);
-  const script = call.args[12];
-  assert.match(script, /\/app\/apps\/agent-worker\/dist\/build-bundle\.js/);
-  assert.match(script, /resolveComposition\(f\)/);
-  assert.match(script, /assertComposition/);
-  assert.match(script, /assertLockfileComposition\(r\('\/app\/pnpm-lock\.yaml'/);
-  assert.match(script, /buildReceipt/);
-  assert.match(script, /workloads\/storyteller\/workflow\.js/);
-  assert.doesNotMatch(script, /buildBundle|compileBundle/);
-});
-
-test('evidence: output is sanitized to four fields, no resolved paths', () => {
-  const out = readAgentBundleEvidence(evidenceArgs(fake().run));
-  assert.deepEqual(Object.keys(out).sort(), ['bundleBytes', 'bundleSha256', 'pins', 'pluginSnapshot']);
-  assert.ok(!JSON.stringify(out).includes('node_modules'));
-});
-
-test('evidence: malformed ref and digest refuse without any command', () => {
-  const { run, calls } = fake();
-  assert.throws(() => readAgentBundleEvidence({ ref: 'offscreen-dev-workspace:union-0123456789abcdef', expectedDigest: TARGET, run }), /not an exact agent ref/);
-  assert.throws(() => readAgentBundleEvidence({ ref: REF, expectedDigest: 'sha256:short', run }), /malformed expected digest/);
-  assert.throws(() => readAgentBundleEvidence({ ref: REF, run }), /malformed expected digest/);
+  assert.throws(
+    () => readAgentBundleEvidence(evidenceArgs(run)),
+    /synthetic agent artifact admission retired/,
+  );
+  assert.throws(
+    () => ensureAgentArtifact({ ref: REF, fingerprint: FP, expectedDigest: TARGET, run }),
+    /synthetic agent artifact admission retired/,
+  );
   assert.equal(calls.length, 0);
-});
-
-test('evidence: label or ID mismatch before the run refuses with no container', () => {
-  for (const [opts, pattern] of [
-    [{ label: 'b'.repeat(64) }, /label mismatch/],
-    [{ ids: [OTHER_TARGET] }, /expected digest does not match/],
-  ]) {
-    const { run, calls } = fake(opts);
-    assert.throws(() => readAgentBundleEvidence(evidenceArgs(run)), pattern);
-    assert.equal(runCall(calls), undefined);
-  }
-});
-
-test('evidence: mutable tag retargeted during the read refuses (post inspect)', () => {
-  const { run, calls } = fake({ ids: [TARGET, OTHER_TARGET] });
-  assert.throws(() => readAgentBundleEvidence(evidenceArgs(run)), /expected digest does not match/);
-  assert.ok(runCall(calls));
-});
-
-test('evidence: nonzero, timeout, signal, empty, malformed, truncated and oversize output refuse', () => {
-  const good = JSON.stringify(evidence());
-  const cases = [
-    [fail(), /unreadable/],
-    [{ status: null, stdout: '', stderr: '', signal: 'SIGTERM' }, /unreadable/],
-    [{ status: 0, stdout: good, stderr: '', signal: 'SIGKILL' }, /unreadable/],
-    [ok(''), /malformed/],
-    [ok('not json'), /malformed/],
-    [ok(good.slice(0, good.length - 10)), /malformed/],
-    [ok(' '.repeat(262_145) + good), /malformed/],
-    [ok('[]'), /malformed/],
-    [ok(JSON.stringify({ ...evidence(), extra: 1 })), /malformed/],
-  ];
-  for (const [runResult, pattern] of cases) {
-    assert.throws(() => readAgentBundleEvidence(evidenceArgs(fake({ runResult }).run)), pattern);
-  }
-});
-
-test('evidence: recomputed hash, bytes and every receipt field must match the stored receipt', () => {
-  const ok1 = readAgentBundleEvidence(evidenceArgs(fake().run));
-  assert.equal(ok1.bundleSha256, SHA);
-  const cases = {
-    'actual sha differs from stored': [(e) => { e.sha = '8'.repeat(64); }, /hash mismatch/],
-    'stored hash wrong': [(e) => { e.stored.bundleSha256 = '8'.repeat(64); }, /hash mismatch/],
-    'computed hash wrong': [(e) => { e.computed.bundleSha256 = '8'.repeat(64); }, /hash mismatch/],
-    'actual length differs': [(e) => { e.bytes = 99; }, /length mismatch/],
-    'stored length wrong': [(e) => { e.stored.bundleBytes = 99; }, /length mismatch/],
-    'non-integer length': [(e) => { e.bytes = 1.5; }, /length malformed/],
-    'malformed sha': [(e) => { e.sha = 'zz'; }, /hash malformed/],
-    'wrong path': [(e) => { e.stored.workflowsPath = 'other.js'; }, /fields mismatch/],
-    'computed wrong path': [(e) => { e.computed.workflowsPath = 'other.js'; e.stored.workflowsPath = 'other.js'; }, /malformed/],
-    'wrong format': [(e) => { e.stored.format = 2; }, /fields mismatch/],
-    'wrong pin': [(e) => { e.stored.pins.ai = '7.0.1'; }, /fields mismatch/],
-    'omitted pin': [(e) => { delete e.stored.pins.zod; }, /fields mismatch/],
-    'extra pin': [(e) => { e.stored.pins.extra = '1.0.0'; }, /fields mismatch/],
-    'wrong peer suffix': [(e) => { e.stored.pluginSnapshot = '1.2.3(peer@2)'; }, /fields mismatch/],
-    'wrong resolved root': [(e) => { e.stored.resolved.ai = 'elsewhere/ai'; }, /fields mismatch/],
-    'omitted resolved': [(e) => { delete e.stored.resolved.ai; }, /fields mismatch/],
-    'missing stored key': [(e) => { delete e.stored.resolved; }, /fields mismatch/],
-    'extra stored key': [(e) => { e.stored.extra = true; }, /fields mismatch/],
-    'missing computed key': [(e) => { delete e.computed.pluginSnapshot; }, /fields mismatch/],
-    'empty computed pins': [(e) => { e.computed.pins = {}; e.stored.pins = {}; }, /malformed/],
-    'non-string pin': [(e) => { e.computed.pins.ai = 7; e.stored.pins.ai = 7; }, /malformed/],
-  };
-  for (const [name, [mutate, pattern]] of Object.entries(cases)) {
-    const { run } = withEv(mutate);
-    assert.throws(() => readAgentBundleEvidence(evidenceArgs(run)), pattern, name);
-  }
-});
-
-test('evidence: pins that differ only in object key order still compare equal structurally', () => {
-  const ev = evidence();
-  ev.stored.pins = { zod: '4.6.7', ai: '7.0.183' };
-  assert.equal(readAgentBundleEvidence(evidenceArgs(fake({ ev }).run)).bundleSha256, SHA);
-});
-
-// ---- ensureAgentArtifact keeps the five-field binding ----
-
-test('ensureAgentArtifact returns the unchanged five-field binding using only bundleSha256', () => {
-  const { run, calls } = fake({ nodes: { [CP]: TARGET, [WK]: TARGET } });
-  const result = ensureAgentArtifact({ ref: REF, fingerprint: FP, expectedDigest: TARGET, run });
-  assert.deepEqual(Object.keys(result).sort(), ['bundleSha256', 'digest', 'fingerprint', 'nodes', 'ref']);
-  assert.equal(result.bundleSha256, SHA);
-  assert.equal(result.digest, TARGET);
-  assert.equal(calls.filter((c) => c.command === 'kind' && c.args[0] === 'load').length, 0);
-  assert.equal(runCall(calls).args[9], TARGET);
-});
-
-test('ensureAgentArtifact refuses evidence mismatch before any node access', () => {
-  const { run, calls } = withEv((e) => { e.stored.pins.ai = '7.0.1'; });
-  assert.throws(() => ensureAgentArtifact({ ref: REF, fingerprint: FP, expectedDigest: TARGET, run }), /fields mismatch/);
-  assert.equal(calls.filter((c) => c.command === 'kind').length, 0);
 });
 
 // ---- verifyAdmittedAgentImage ----

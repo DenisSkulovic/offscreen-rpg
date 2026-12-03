@@ -365,74 +365,33 @@ test('agent binding: default dev output is byte-identical with and without an ab
   }
 });
 
-test('agent binding: adds exactly one Deployment after the six, everything else equals the default', () => {
+test('agent binding: registry binding does not render a Deployment after HOR-WORKER-01 retirement', () => {
   const plain = render('development', { section: 'all', ...deriveDevWorkloadBindings('dev-1', 3100) });
   const withAgent = render('development', devWithAgent(AGENT));
-  assert.equal(withAgent.length, plain.length + 1);
-  assert.deepEqual(withAgent.slice(0, plain.length), plain);
-  const agent = withAgent.at(-1);
-  assert.equal(agent.kind, 'Deployment');
-  assert.equal(withAgent.filter((d) => d.kind === 'Service').length, 3);
-  assert.equal(withAgent.filter((d) => d.kind === 'Job').length, 0);
-  assert.deepEqual(withAgent.filter((d) => d.kind === 'Deployment').map((d) => d.metadata.name),
-    ['game-web', 'game-api', 'game-authority', 'game-control', 'game-executor', 'game-relay', 'agent-worker']);
-  assert.equal(agent.metadata.namespace, 'offscreen-dev-1');
-  const labels = { 'offscreen.dev/owner': 'offscreen-dev', 'offscreen.dev/slot': 'dev-1', 'offscreen.rpg/profile': 'dev-slot' };
-  assert.deepEqual(agent.metadata.labels, { app: 'agent-worker', ...labels });
-  assert.deepEqual(agent.spec.selector.matchLabels, { app: 'agent-worker', 'offscreen.dev/slot': 'dev-1' });
-  assert.deepEqual(agent.spec.template.metadata.labels, { app: 'agent-worker', ...labels });
-  assert.equal(agent.spec.replicas, 1);
-  assert.deepEqual(agent.spec.strategy, { type: 'Recreate' });
-  const pod = agent.spec.template.spec;
-  assert.equal(pod.terminationGracePeriodSeconds, 45);
-  assert.equal(pod.automountServiceAccountToken, false);
-  assert.equal(pod.enableServiceLinks, false);
-  assert.equal(pod.volumes, undefined);
-  assert.equal(pod.containers.length, 1);
-  const c = pod.containers[0];
-  assert.equal(c.image, AGENT.ref);
-  assert.equal(c.imagePullPolicy, 'Never');
-  assert.deepEqual(c.command, ['node', '/app/apps/agent-worker/dist/main.js']);
-  assert.equal(c.envFrom, undefined);
-  assert.equal(c.ports, undefined);
-  assert.equal(c.volumeMounts, undefined);
-  assert.deepEqual(c.env.map((e) => e.name), [
-    'OFFSCREEN_AGENT_PROFILE', 'OFFSCREEN_AGENT_NAMESPACE', 'OFFSCREEN_AGENT_NAMESPACE_ID', 'OFFSCREEN_AGENT_ADDRESS',
-    'OFFSCREEN_AGENT_QUEUE', 'OFFSCREEN_AGENT_POD_UID', 'OFFSCREEN_AGENT_POD_NAME', 'OFFSCREEN_AGENT_BUNDLE_SHA256',
-  ]);
-  const env = Object.fromEntries(c.env.map((e) => [e.name, e.value ?? e.valueFrom]));
-  assert.equal(env.OFFSCREEN_AGENT_PROFILE, 'synthetic-e1');
-  assert.equal(env.OFFSCREEN_AGENT_NAMESPACE, 'offscreen-dev-1');
-  assert.equal(env.OFFSCREEN_AGENT_NAMESPACE_ID, AGENT.namespaceId);
-  assert.equal(env.OFFSCREEN_AGENT_ADDRESS, 'temporal-frontend.offscreen-dev-temporal.svc.cluster.local:7233');
-  assert.equal(env.OFFSCREEN_AGENT_QUEUE, 'agent-worker-e1-v1');
-  assert.deepEqual(env.OFFSCREEN_AGENT_POD_UID, { fieldRef: { fieldPath: 'metadata.uid' } });
-  assert.deepEqual(env.OFFSCREEN_AGENT_POD_NAME, { fieldRef: { fieldPath: 'metadata.name' } });
-  assert.equal(env.OFFSCREEN_AGENT_BUNDLE_SHA256, AGENT.bundleSha256);
-  assert.equal(c.env.some((e) => e.valueFrom?.secretKeyRef), false);
-  assert.deepEqual(c.startupProbe, { httpGet: { path: '/startup', port: 3003 }, periodSeconds: 2, timeoutSeconds: 1, failureThreshold: 50 });
-  assert.deepEqual(c.readinessProbe, { httpGet: { path: '/ready', port: 3003 }, periodSeconds: 2, timeoutSeconds: 1, failureThreshold: 1 });
-  assert.deepEqual(c.livenessProbe, { httpGet: { path: '/live', port: 3003 }, periodSeconds: 10, timeoutSeconds: 1, failureThreshold: 3 });
-  assert.deepEqual(c.resources, { requests: { cpu: '100m', memory: '256Mi' }, limits: { cpu: '500m', memory: '512Mi' } });
-  const control = withAgent.find((d) => d.metadata.name === 'game-control').spec.template.spec;
-  assert.deepEqual(pod.securityContext, control.securityContext);
-  assert.deepEqual(c.securityContext, control.containers[0].securityContext);
+  assert.deepEqual(withAgent, plain);
+  assert.equal(withAgent.some((d) => d.metadata?.name === 'agent-worker'), false);
 });
 
-test('agent binding: replicas 0/2 and fallback memory profile render exactly', () => {
+test('agent binding: optional fields in registry do not change rendered chart output', () => {
   for (const replicas of [0, 2]) {
-    assert.equal(render('development', devWithAgent({ ...AGENT, replicas })).at(-1).spec.replicas, replicas);
+    assert.equal(
+      render('development', devWithAgent({ ...AGENT, replicas })).some((d) => d.metadata?.name === 'agent-worker'),
+      false,
+    );
   }
-  const fb = render('development', devWithAgent({ ...AGENT, memoryProfile: 'fallback' })).at(-1);
-  assert.deepEqual(fb.spec.template.spec.containers[0].resources, { requests: { cpu: '100m', memory: '384Mi' }, limits: { cpu: '500m', memory: '768Mi' } });
-  const dev2 = render('development', devWithAgent(AGENT, 'dev-2', 3200)).at(-1);
-  assert.equal(dev2.metadata.namespace, 'offscreen-dev-2');
-});
-
-test('agent binding: only all/deployments sections include it', () => {
-  assert.equal(render('development', devWithAgent(AGENT, 'dev-1', 3100, 'deployments')).at(-1).metadata.name, 'agent-worker');
-  for (const section of ['namespaces', 'services']) {
-    assert.equal(render('development', devWithAgent(AGENT, 'dev-1', 3100, section)).some((d) => d.metadata.name === 'agent-worker'), false);
+  assert.equal(
+    render('development', devWithAgent({ ...AGENT, memoryProfile: 'fallback' })).some((d) => d.metadata?.name === 'agent-worker'),
+    false,
+  );
+  assert.equal(
+    render('development', devWithAgent(AGENT, 'dev-2', 3200)).some((d) => d.metadata?.name === 'agent-worker'),
+    false,
+  );
+  for (const section of ['all', 'deployments', 'namespaces', 'services']) {
+    assert.equal(
+      render('development', devWithAgent(AGENT, 'dev-1', 3100, section)).some((d) => d.metadata?.name === 'agent-worker'),
+      false,
+    );
   }
 });
 

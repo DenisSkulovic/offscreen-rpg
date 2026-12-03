@@ -36,7 +36,7 @@ const FORBIDDEN_PACKAGES = [
   '@anthropic-ai',
 ];
 const FORBIDDEN_WORKSPACE = [
-  '/apps/agent-worker/',
+  '/apps/worker/',
   '/apps/web/',
   '/packages/platform/identity-persistence/',
 ];
@@ -114,7 +114,7 @@ test('classifier discriminates legacy root, forbidden packages and workspace app
   assert.equal(at('file:///x/node_modules/.pnpm/pg@8/node_modules/pg/lib/index.js').length, 1);
   assert.equal(at('file:///x/node_modules/@temporalio/worker/lib/index.js').length, 1);
   assert.equal(at('file:///x/node_modules/@aws-sdk/client-s3/dist/index.js').length, 1);
-  assert.equal(at('file:///x/apps/agent-worker/dist/main.js').length, 1);
+  assert.equal(at('file:///x/apps/worker/dist/main.js').length, 1);
   assert.equal(at('file:///x/node_modules/@temporalio/client/lib/index.js').length, 0);
 });
 

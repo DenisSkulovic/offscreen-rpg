@@ -12,7 +12,7 @@ import { join, relative, posix } from 'node:path';
 export const UNION_ROLE_FILTER =
   '@offscreen/web^... @offscreen/api^... @offscreen/game-authority^... @offscreen/worker^...';
 /** Distinct optional agent artifact (dev only). Not a slot alias role. */
-export const AGENT_ROLE_FILTER = '@offscreen/agent-worker...';
+export const AGENT_ROLE_FILTER = '@offscreen/worker...';
 export const AGENT_BUILD_TARGET = 'agent-runtime';
 /** Distinct optional API foundation artifact (dev only). Not a slot alias role. */
 export const API_FOUNDATION_ROLE_FILTER = '@offscreen/api...';

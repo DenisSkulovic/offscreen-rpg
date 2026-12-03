@@ -44,8 +44,9 @@ import {
 
 export const AGENT_EXEC_CONTEXT = 'kind-offscreen-dev';
 export const AGENT_EXEC_CONTAINER = 'agent-worker';
-export const NORMAL_CLIENT_PATH = '/app/apps/agent-worker/dist/client/main.js';
-export const PROOF_CLIENT_PATH = '/app/apps/agent-worker/dist/client/proof.js';
+/** Retired with the synthetic agent-worker experiment (HOR-WORKER-01). */
+export const NORMAL_CLIENT_PATH = null;
+export const PROOF_CLIENT_PATH = null;
 export const NORMAL_TIMEOUT_MS = 50_000;
 export const PROOF_TIMEOUT_MS = 90_000;
 export const SETTLE_MS = 10_000;
@@ -288,6 +289,12 @@ export const sameIdentity = (a, b) =>
 
 /** Fixed argv for kubectl. No TTY, no shell. */
 export function buildAgentExecArgs(identity, mode, clientArgs, historyOnly = null) {
+  if (NORMAL_CLIENT_PATH === null || PROOF_CLIENT_PATH === null) {
+    throw refusal(
+      'agent-worker-retired',
+      'the synthetic agent-worker client is retired; operator exec is unavailable',
+    );
+  }
   let command;
   if (mode === 'proof') {
     command = ['node', PROOF_CLIENT_PATH];

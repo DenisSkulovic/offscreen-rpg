@@ -1,9 +1,6 @@
-/** Executable entry. Owns Runtime installation, signals and the process exit. */
+/** Executable entry. Owns signals and the process exit. */
 import { realpathSync } from 'node:fs';
-import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { openTemporalHost } from '@offscreen/temporal-runtime';
-import { Runtime } from '@temporalio/worker';
 import { createDiagnostics } from './diagnostics.js';
 import { createDaemon } from './runtime/daemon.js';
 import { createHealthServer } from './runtime/health.js';
@@ -12,11 +9,7 @@ export async function main(): Promise<number> {
   const diagnostics = createDiagnostics({ write: (line) => void process.stderr.write(line) });
   const daemon = createDaemon({
     env: process.env,
-    distDir: path.dirname(fileURLToPath(import.meta.url)),
     diagnostics,
-    openHost: (options) => openTemporalHost(options),
-    // Single signal owner: the SDK installs no signal handlers of its own.
-    installRuntime: (logger) => void Runtime.install({ logger, shutdownSignals: [] }),
     createHealthServer: (probe) => createHealthServer(probe),
     signals: {
       on: (signal, listener) => void process.on(signal, listener),
