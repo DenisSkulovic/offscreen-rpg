@@ -1,15 +1,11 @@
-# WRK-D01 | Proposed general Worker construction
+# WRK-D01 | Proposed Worker retirement construction
 
-**Standing:** Owner-approved simplification direction, reviewed `3de72c87d5312699ae25bd9a6799cc6fd96bd8b0`, 2026-12-03. [Current native contract](../../../designs/open/worker-pod/FIRST-WORKER.md), [TMP register](../temporal-runtime/README.md), [OBS E1](../../../designs/open/observability/E1-DRAFT.md). Proposed construction, no independent readiness or commission.
+**Standing:** proposed, no independent readiness, commission or selection. Reviewed `main` `40dd4c6d49c17ef2221b31e429077a9dc23fca0f`, 2026-12-03. [Selected E1](../../../designs/open/worker-pod/FIRST-WORKER.md).
 
-| Change | Outcome | Prerequisite | State |
-| --- | --- | --- | --- |
-| [WRK-01](wrk-01-lifecycle-health/CHANGE.md) | Direct native lifecycle, health, test fixture relocation, retire production probe and fake roles | exact installed SDK and independent readiness; INFRA/DEV disabled render and build cutover before integration | Proposed, cross-owner integration held |
-| [WRK-02](wrk-02-observability/CHANGE.md) | Shared OBS startup/logger, native OTLP, no local catalog | WRK-01 and accepted exact OBS seam; selected stdout/source-bound proof and native trust qualification | Planner-blocked |
-| [WRK-03](wrk-03-real-composition/CHANGE.md) | Superseded, source/fixture work absorbed into WRK-01 | None; do not dispatch | Superseded |
+| Change | Outcome | State |
+| --- | --- | --- |
+| [WRK-01](wrk-01-lifecycle-health/CHANGE.md) | Retire inherited Worker machinery, retain minimal fail-closed skeleton and independent tiny native test; exact app/manifest closure | Proposed, not a dispatch packet; counterpart integration gated |
+| [WRK-02](wrk-02-observability/CHANGE.md) | Withdrawn; actual workload activation owns OBS | Superseded, do not dispatch |
+| [WRK-03](wrk-03-real-composition/CHANGE.md) | No first real workload selected | Superseded, do not dispatch |
 
-**Target:** `implementation/worker-pod`, from verified main holding reconciled accepted plans. WRK-01 then WRK-02 serial for shared source/tests. No TMP-01 dependency (superseded). No intermediate production probe migration. INFRA/DEV own disabled Worker manifest and dev expected workload set; INFRA also owns release Dockerfile artifact assertion. Coordinate actual predecessor integration and verify clean release build/no Worker render before WRK-01 joins main. Independent bounded host and native fixture acceptance may precede OBS. No source/live commission or queue change here.
-
-**Converged decisions:** direct native Temporal SDK, app-local linear async function, native Runtime SIGINT/SIGTERM enabled; small signal flag for pre-create refusal and readiness, no custom AbortController, callback abstractions, deadlines, lifecycle wrapper, host state machine or generic transport. Native HTTP exact probes, fixed 4/4 slots and 17.5/28s native grace/force, existing supervisor 40s+5s and dev/release grace 60/45s, startupProbe nominal 120s; no app timer. Shared OBS native OTLP only; conditional metrics law already published. Standard private OTLP/gRPC 4317 after actual consumer closure and accepted/proven trust; native logger destination/source-bound proof pending OBS comparison. No duplicate scrape or exporter; export disabled until qualification. See current contract for precise custody, safe log, TLS and proof.
-
-**Activation separate:** no production role today, not even `inactive` or empty `general`. Helm `worker.enabled: false` omits Worker Deployment; no zero-replica classification, no invented parked readiness. DEV ordinary required workload set is Web/API. Existing historical identity may remain recovery inventory only. Actual enablement requires real compiled package registrations/starter/route/credentials, workload safety and limits, late-create native polling disposition, authorized infrastructure and proof. No provider/live/cluster permission. TMP-04 consumes accepted actual WRK-01 legacy import removal (not product activation, not OBS). Owner/ChatGPT own focused native acceptance; paid agent implements bounded source checks only.
+Keep WRK-01 ID and legacy folder for continuity; do not dispatch the previous lifecycle/health tasks. Proposed target `implementation/worker-pod`, only after ratification/readiness/commission. WRK owns app/test closure; TMP owns package and actual consumer closure, INFRA shared image/chart/CI, DEV slot/Tilt/status. Coordinate compatible integration before deleting required app entrypoints/roles; TMP package deletion follows actual consumer removal. No OBS prerequisite, live proof or product activation. No QUEUE edit, no branch creation here. Historical proof is not new evidence. No independent chart or shared-tooling writes.

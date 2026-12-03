@@ -1,17 +1,22 @@
-# WRK-01 | Source map and proof
+# WRK-01 | Retirement source map (proposed)
 
-| Path / inspected blob | Anchor / role |
+Reviewed `40dd4c6d49c17ef2221b31e429077a9dc23fca0f`. Exact tracked tree and selected outcome in [FIRST-WORKER](../../../../designs/open/worker-pod/FIRST-WORKER.md). No dispatch authority.
+
+| Path within `apps/worker` | Disposition |
 | --- | --- |
-| `apps/worker/src/main.ts` (`e374d90a9123c84e865414882ac5ecf90a4e33cd`) | replace executable forwarding factory with fail-closed CLI until real compiled registration |
-| `apps/worker/src/bootstrap.ts` (`11a3399440dba2f8f7025084315c25da0534197f`) | replace createWorkerBootstrap and injected runtime with actual native sequence |
-| `apps/worker/src/config/env.schema.ts` (`855839c52d7075064832a2faa32ac6ca24e86d1c`) | replace fake role union and timeout envs with actual host input validation |
-| `apps/worker/src/health/server.ts` (`4c3b9d20cab03625e00af8f3c7783bcd1ab580d1`) | native health bind and close, exact `*z` routes; no delayed DNS/cancel factory |
-| `apps/worker/src/diagnostics.ts` (`60207e22737be2692e438361dadc8db34fffcdcb`) | remove local catalog/serializer; temporary fixed safe messages |
-| `apps/worker/src/roles/temporal-probe/{index,activities,workflows}.ts` | delete production role; activities blob `7a0753de52625708254fccb4c60b9325aa0dc668`, workflow `b55259a065f27ea96f8a5c8424ba0783ee58c2bc`, move actual workloads only to test fixtures |
-| `apps/worker/test/integration/native-process.test.mjs` (`ef82524f8be940055b7f7407fb512e3026eb5aab`) | WORKER_MAIN line16, spawn ~303, readiness ~134 and drain ~683; fixture entry, standard probe, real native history and exit proof |
-| `apps/worker/test/temporal-probe.test.mjs` (`d52b5c2aaeef9c16f8b98c2316de0ee6cc2f7c99`), `test/{config,lifecycle}.test.mjs` | retire custom host/factory assertions, keep actual admission/custody/failure/probe discriminators |
-| `apps/worker/package.json` (`54768daa60bbd913049d2fc112a3b3c6c44de6f5`), tsconfig | remove legacy host runtime dependency, keep native worker 1.24.0; dev-only fixture deps, src-only compile |
+| `src/main.ts` | Replace executable bootstrap composition with fixed refusal, exitCode 1 |
+| `src/bootstrap.ts` | Delete `createWorkerBootstrap`, injected dependencies, signal/timer/state/close machinery |
+| `src/config/env.schema.ts` | Delete `readWorkerConfig`, inactive/probe role/env admission and deadlines |
+| `src/diagnostics.ts` | Delete `createDiagnostics`, Refusal and local catalog |
+| `src/health/server.ts` | Delete `createHealthServer`, health routing and listener lifecycle |
+| `src/roles/temporal-probe/{index,activities,workflows}.ts` | Delete production probe, `startTemporalProbeRole`, host import, ping/hold workflows |
+| `test/{config,lifecycle,temporal-probe}.test.mjs` | Delete legacy config/factory/role tests |
+| `test/integration/{native-history-assertion.test,native-history-helpers,native-process.test}.mjs` | Delete historical suite, no full port; historical receipts remain |
+| `test/start.test.mjs` | New bounded actual CLI refusal test |
+| `test/integration/native-drain.test.mjs`, `test/fixtures/workflows.ts` | New small provider-free SDK execution/drain fixture with linked physical attempt proof |
+| `package.json`, `README.md` | Remove runtime deps/scripts for old suite, native SDK deps test-only, update active docs |
+| `tsconfig.json` | Unchanged src-only build |
 
-INFRA owns `infra/images/release/Dockerfile.services:59–64`, worker.yaml and `_helpers.tpl` worker definitions, render/schema/profiles and chart tests. DEV owns `dev-slot-app-graph.mjs:assertRenderedGraph`, `dev-slot-topology.mjs`, `dev-status.mjs` required workload/receipt paths and actual Tilt/supervisor callers. Do not edit them from this Change. Verify owner-compatible `worker.enabled:false` render omits Worker entirely, no desired-zero classifier, no old role env/health expectations or fixture artifact assertions before integration. Actual local tracked caller census on `temporal-probe|offscreen-worker-probe|workerHoldProbe|workerProbe|holdProbe|startTemporalProbeRole|WORKER_STARTUP_TIMEOUT_MS|WORKER_SHUTDOWN_TIMEOUT_MS|@offscreen/temporal-runtime` in affected app/build/render/test paths; distinguish history; external owner maps and corrects own sources. A genuine unmapped executable conflict returns to planner. No global replace.
+Shared lockfile normal pnpm regeneration only under owner custody. INFRA owns existing worker.yaml/`_helpers.tpl`/profiles, `Dockerfile.services` worker stage/probe assertion, image graph, release/CI/test closure; DEV owns `dev-slot-app-graph.mjs:assertRenderedGraph`, `dev-slot-topology.mjs:ACTIVE_SLOT_WORKLOADS`, `dev-status.mjs` freshness/readiness and corresponding tools. TMP owns old package/qualification and actual external consumers, not this app. Existing TMP census includes `infra/images/common/workspace-graph.test.mjs`, `infra/images/development/sync-plan.test.mjs`, Agents and inference verification and joint Temporal runner. They require owner disposition; no shared edits by WRK.
 
-Proof: `pnpm --filter @offscreen/worker typecheck`, `pnpm --filter @offscreen/worker build`, `pnpm --filter @offscreen/worker test`, `git diff --check`. Native `pnpm --filter @offscreen/worker test:native` only under authorized disposable fixture; includes original history and new actual native signal/acquisition witnesses as FIRST-WORKER §6. No production rollout or telemetry claim. Owner reviews actual clean release artifact/disabled render and native results; existing receipts not proof for this candidate.
+Before readiness, local revision-bound tracked-reference census for `temporal-probe|offscreen-worker-probe|workerHoldProbe|workerProbe|holdProbe|startTemporalProbeRole|WORKER_STARTUP_TIMEOUT_MS|WORKER_SHUTDOWN_TIMEOUT_MS|@offscreen/temporal-runtime|@offscreen/worker|game-worker|test:native` including scripts/manifests/CI/render/test discovery. Classify real executable, retained recovery identity, historical docs and unrelated symbols; no global replace. Offline: clean owned build, `pnpm --filter @offscreen/worker typecheck`, `build`, `test`, actual compiled/dependency closure, `git diff --check`; shared owners prove disabled render and no Worker image/build/ready role. Native `test:native` only under authorized disposable local fixture; no product/cluster/telemetry proof. Stop for unexpected real consumer or incompatible shared contract, do not silently delete or fake success. No checks run in design assignment.
