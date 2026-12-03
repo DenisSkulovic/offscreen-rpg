@@ -1,16 +1,16 @@
 /** Executable entry. Owns signals and the process exit. */
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { createWorkerBootstrap } from './bootstrap.js';
 import { createDiagnostics } from './diagnostics.js';
-import { createDaemon } from './runtime/daemon.js';
-import { createHealthServer } from './runtime/health.js';
+import { createHealthServer } from './health/server.js';
 
 export async function main(): Promise<number> {
   const diagnostics = createDiagnostics({ write: (line) => void process.stderr.write(line) });
-  const daemon = createDaemon({
+  const bootstrap = createWorkerBootstrap({
     env: process.env,
     diagnostics,
-    createHealthServer: (probe) => createHealthServer(probe),
+    createHealthServer: (probe, host, port) => createHealthServer(probe, host, port),
     signals: {
       on: (signal, listener) => void process.on(signal, listener),
       off: (signal, listener) => void process.off(signal, listener),
@@ -20,7 +20,7 @@ export async function main(): Promise<number> {
       clearTimeout: (handle) => clearTimeout(handle as NodeJS.Timeout),
     },
   });
-  return daemon.run();
+  return bootstrap.run();
 }
 
 const entry = process.argv[1];

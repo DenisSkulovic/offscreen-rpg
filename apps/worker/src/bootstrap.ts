@@ -1,20 +1,20 @@
 /**
- * Injectable process lifecycle for the inactive worker scaffold. One generation:
+ * Process lifecycle for the inactive worker scaffold. One generation:
  * starting, serving, draining, stopped or failed. Single signal owner, single
  * idempotent shutdown owner. The caller (main) owns process exit and uses the
  * code returned by run().
  */
-import { validateProcessEnv } from '../config.js';
-import { classify, type Diagnostics } from '../diagnostics.js';
-import type { HealthProbe, HealthServerFactory } from './health.js';
+import { readWorkerConfig } from './config/env.schema.js';
+import { classify, type Diagnostics } from './diagnostics.js';
+import type { HealthProbe, HealthServerFactory } from './health/server.js';
 
 export const STARTUP_DEADLINE_MS = 90_000;
 export const SHUTDOWN_DEADLINE_MS = 35_000;
 
-export type DaemonState = 'starting' | 'serving' | 'draining' | 'stopped' | 'failed';
+export type BootstrapState = 'starting' | 'serving' | 'draining' | 'stopped' | 'failed';
 export type ShutdownSignal = 'SIGTERM' | 'SIGINT';
 
-export interface DaemonDeps {
+export interface BootstrapDeps {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly diagnostics: Diagnostics;
   createHealthServer: HealthServerFactory;
@@ -28,18 +28,19 @@ export interface DaemonDeps {
   };
 }
 
-export interface Daemon {
+export interface WorkerBootstrap {
   /** Resolves with the process exit code; never rejects. */
   run(): Promise<number>;
-  state(): DaemonState;
+  state(): BootstrapState;
 }
 
 const SIGNALS: readonly ShutdownSignal[] = ['SIGTERM', 'SIGINT'];
+const STARTUP_CANCELLED = Symbol('startup-cancelled');
 
-export function createDaemon(deps: DaemonDeps): Daemon {
+export function createWorkerBootstrap(deps: BootstrapDeps): WorkerBootstrap {
   const { diagnostics, timers } = deps;
 
-  let state: DaemonState = 'starting';
+  let state: BootstrapState = 'starting';
   let intent = false;
   let failure: string | undefined;
   let health: ReturnType<HealthServerFactory> | undefined;
@@ -47,6 +48,7 @@ export function createDaemon(deps: DaemonDeps): Daemon {
   let startupSettled: Promise<void> = Promise.resolve();
   let startupTimer: unknown;
   let shutdownTimer: unknown;
+  let interruptStartup: (() => void) | undefined;
   let resolveDone!: (code: number) => void;
   let finished = false;
   const done = new Promise<number>((resolve) => {
@@ -72,12 +74,14 @@ export function createDaemon(deps: DaemonDeps): Daemon {
 
   function fail(code: string): void {
     failure ??= code;
+    interruptStartup?.();
     beginShutdown();
   }
 
   function beginShutdown(): void {
     if (shutdownPromise !== undefined) return;
     intent = true;
+    interruptStartup?.();
     state = 'draining';
     diagnostics.emit('draining', { state, ...(failure === undefined ? {} : { code: failure }) });
     shutdownTimer = timers.setTimeout(() => {
@@ -93,7 +97,13 @@ export function createDaemon(deps: DaemonDeps): Daemon {
     await Promise.resolve();
     await startupSettled;
     const closing: Promise<unknown>[] = [];
-    if (health !== undefined) closing.push(health.close());
+    if (health !== undefined) {
+      try {
+        closing.push(health.close());
+      } catch (reason: unknown) {
+        failure ??= classify(reason, 'cleanup-failed');
+      }
+    }
     const outcomes = await Promise.allSettled(closing);
     for (const outcome of outcomes) {
       if (outcome.status === 'rejected') failure ??= classify(outcome.reason, 'cleanup-failed');
@@ -111,10 +121,22 @@ export function createDaemon(deps: DaemonDeps): Daemon {
   }
 
   async function startup(): Promise<void> {
-    validateProcessEnv(deps.env);
+    const config = readWorkerConfig(deps.env);
     if (intent) return;
-    health = deps.createHealthServer(probe);
-    await health.listen();
+    health = deps.createHealthServer(probe, config.healthHost, config.healthPort);
+    try {
+      await Promise.race([
+        health.listen(),
+        new Promise<void>((_, reject) => {
+          interruptStartup = () => reject(STARTUP_CANCELLED);
+        }),
+      ]);
+    } catch (error) {
+      if (error === STARTUP_CANCELLED || intent) return;
+      throw error;
+    } finally {
+      interruptStartup = undefined;
+    }
     if (intent) return;
     state = 'serving';
     diagnostics.emit('initialized', { state });

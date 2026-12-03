@@ -1,9 +1,6 @@
 /** Local Pod-network health endpoints. Fixed empty 200/503 responses; no Service. */
 import { createServer, type Server } from 'node:http';
 
-export const HEALTH_PORT = 3003;
-export const HEALTH_HOST = '0.0.0.0';
-
 export interface HealthProbe {
   /** Inactive scaffold finished initializing. */
   startup(): boolean;
@@ -33,12 +30,12 @@ export interface HealthServer {
   close(): Promise<void>;
 }
 
-export type HealthServerFactory = (probe: HealthProbe) => HealthServer;
+export type HealthServerFactory = (probe: HealthProbe, host: string, port: number) => HealthServer;
 
 export function createHealthServer(
   probe: HealthProbe,
-  port: number = HEALTH_PORT,
-  host: string = HEALTH_HOST,
+  host: string,
+  port: number,
 ): HealthServer & { server: Server } {
   const server = createServer((request, response) => {
     let code = 503;

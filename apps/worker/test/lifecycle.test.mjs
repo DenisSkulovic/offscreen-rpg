@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { SHUTDOWN_DEADLINE_MS, STARTUP_DEADLINE_MS, createWorkerBootstrap } from '../dist/bootstrap.js';
 import { Refusal, createDiagnostics } from '../dist/diagnostics.js';
-import { SHUTDOWN_DEADLINE_MS, STARTUP_DEADLINE_MS, createDaemon } from '../dist/runtime/daemon.js';
-import { createHealthServer, healthCode } from '../dist/runtime/health.js';
+import { createHealthServer, healthCode } from '../dist/health/server.js';
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -11,16 +11,24 @@ function harness(overrides = {}) {
   const timers = [];
   const listeners = { SIGTERM: new Set(), SIGINT: new Set() };
   const probeRef = {};
-  const calls = { healthListen: 0, healthClose: 0 };
+  const calls = { healthListen: 0, healthClose: 0, listenHosts: [], listenPorts: [] };
+  let releasePendingListen;
   const deps = {
     env: overrides.env ?? {},
     diagnostics: createDiagnostics({ write: (line) => events.push(JSON.parse(line)) }),
-    createHealthServer: (probe) => {
+    createHealthServer: (probe, host, port) => {
       probeRef.probe = probe;
+      calls.listenHosts.push(host);
+      calls.listenPorts.push(port);
       return {
         listen: async () => {
           calls.healthListen += 1;
           if (overrides.listenError) throw overrides.listenError;
+          if (overrides.pendingListen) {
+            await new Promise((resolve) => {
+              releasePendingListen = resolve;
+            });
+          }
         },
         close: async () => {
           calls.healthClose += 1;
@@ -43,9 +51,9 @@ function harness(overrides = {}) {
       },
     },
   };
-  const daemon = createDaemon(deps);
+  const bootstrap = createWorkerBootstrap(deps);
   return {
-    daemon,
+    bootstrap,
     calls,
     events,
     listeners,
@@ -53,11 +61,14 @@ function harness(overrides = {}) {
     signal: (name) => [...listeners[name]].forEach((fn) => fn()),
     fire: (ms) => timers.filter((t) => t.ms === ms && !t.cleared).forEach((t) => t.fn()),
     timers,
+    releasePendingListen: () => {
+      if (releasePendingListen) releasePendingListen();
+    },
   };
 }
 
 async function serve(h) {
-  const exit = h.daemon.run();
+  const exit = h.bootstrap.run();
   await tick();
   await tick();
   return { exit };
@@ -66,8 +77,10 @@ async function serve(h) {
 test('inactive scaffold serves health; ready stays false; SIGTERM drains and exits 0', async () => {
   const h = harness();
   const { exit } = await serve(h);
-  assert.equal(h.daemon.state(), 'serving');
+  assert.equal(h.bootstrap.state(), 'serving');
   assert.equal(h.calls.healthListen, 1);
+  assert.deepEqual(h.calls.listenHosts, ['0.0.0.0']);
+  assert.deepEqual(h.calls.listenPorts, [3003]);
   assert.equal(h.probe().startup(), true);
   assert.equal(h.probe().ready(), false);
   assert.equal(h.probe().live(), true);
@@ -77,20 +90,41 @@ test('inactive scaffold serves health; ready stays false; SIGTERM drains and exi
   h.signal('SIGTERM');
   assert.equal(await exit, 0);
   assert.equal(h.calls.healthClose, 1);
-  assert.equal(h.daemon.state(), 'stopped');
+  assert.equal(h.bootstrap.state(), 'stopped');
   assert.equal(h.listeners.SIGTERM.size + h.listeners.SIGINT.size, 0);
   assert.deepEqual(h.events.map((e) => e.event), ['startup', 'initialized', 'draining', 'stopped']);
   assert.ok(h.timers.every((t) => t.cleared));
 });
 
-test('credential env refuses startup before health listen', async () => {
-  const h = harness({ env: { OPENAI_API_KEY: 'x' } });
-  assert.equal(await h.daemon.run(), 1);
-  assert.equal(h.calls.healthListen, 0);
-  assert.equal(h.events.at(-1).code, 'config-credential-refused');
+test('custom health configuration is passed to the health server', async () => {
+  const h = harness({ env: { WORKER_HEALTH_HOST: '127.0.0.1', WORKER_HEALTH_PORT: '4010' } });
+  await serve(h);
+  assert.deepEqual(h.calls.listenHosts, ['127.0.0.1']);
+  assert.deepEqual(h.calls.listenPorts, [4010]);
 });
 
-test('cleanup failure is sticky nonzero', async () => {
+test('invalid config refuses startup before health listen', async () => {
+  const h = harness({ env: { WORKER_HEALTH_PORT: 'not-a-port' } });
+  assert.equal(await h.bootstrap.run(), 1);
+  assert.equal(h.calls.healthListen, 0);
+  assert.ok(h.events.some((e) => e.code?.startsWith('config-invalid')));
+});
+
+test('synchronous cleanup failure is sticky nonzero', async () => {
+  const h = harness({
+    close: () => {
+      throw new Error('CANARY-sync');
+    },
+  });
+  const { exit } = await serve(h);
+  h.signal('SIGTERM');
+  assert.equal(await exit, 1);
+  assert.equal(h.events.at(-1).event, 'failed');
+  assert.equal(h.events.at(-1).code, 'cleanup-failed');
+  assert.ok(!JSON.stringify(h.events).includes('CANARY'));
+});
+
+test('asynchronous cleanup failure is sticky nonzero', async () => {
   const h = harness({ close: () => Promise.reject(new Error('CANARY-close')) });
   const { exit } = await serve(h);
   h.signal('SIGTERM');
@@ -110,14 +144,37 @@ test('shutdown deadline from first intent fails nonzero despite pending close', 
   assert.equal(h.events.at(-1).code, 'shutdown-deadline');
 });
 
-test('startup deadline fails nonzero', async () => {
+test('startup listen failure fails nonzero', async () => {
   const h = harness({ listenError: new Refusal('listen-failed') });
-  const exit = h.daemon.run();
+  const exit = h.bootstrap.run();
   await tick();
+  assert.equal(await exit, 1);
+  assert.equal(h.events.at(-1).code, 'listen-failed');
+});
+
+test('pending startup expires on startup deadline', async () => {
+  const h = harness({ pendingListen: true });
+  const exit = h.bootstrap.run();
+  await tick();
+  assert.equal(h.bootstrap.state(), 'starting');
+  assert.equal(h.events.filter((e) => e.event === 'initialized').length, 0);
   h.fire(STARTUP_DEADLINE_MS);
   await tick();
   assert.equal(await exit, 1);
-  assert.ok(h.events.some((e) => e.code === 'listen-failed' || e.code === 'startup-deadline'));
+  assert.equal(h.events.at(-1).code, 'startup-deadline');
+  assert.ok(h.timers.every((t) => t.cleared || t.ms === SHUTDOWN_DEADLINE_MS));
+});
+
+test('signal during pending startup skips initialized and still closes server', async () => {
+  const h = harness({ pendingListen: true });
+  const exit = h.bootstrap.run();
+  await tick();
+  h.signal('SIGTERM');
+  h.releasePendingListen();
+  await tick();
+  assert.equal(h.events.some((e) => e.event === 'initialized'), false);
+  assert.equal(await exit, 0);
+  assert.equal(h.calls.healthClose, 1);
 });
 
 test('health routing is fixed; other paths and methods are 404', async () => {
@@ -128,7 +185,7 @@ test('health routing is fixed; other paths and methods are 404', async () => {
   for (const [m, u] of [['GET', '/'], ['GET', '/ready?x=1'], ['POST', '/live'], ['GET', '/metrics'], [undefined, undefined]]) {
     assert.equal(healthCode(m, u, probe), 404);
   }
-  const server = createHealthServer(probe, 0, '127.0.0.1');
+  const server = createHealthServer(probe, '127.0.0.1', 0);
   await server.listen();
   try {
     const { port } = server.server.address();
