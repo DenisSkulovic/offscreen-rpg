@@ -1,6 +1,6 @@
 # TMP-D01 | Temporal runtime renewal
 
-**Standing:** stub, opened 2026-12-03. Not ratified, ready or commissioned; no source change is authorized. **Existing package:** `packages/foundation/temporal-runtime` (`@offscreen/temporal-runtime`; ~466 lines in `src/` — `client.ts` 100, `host.ts` 364 — plus unit and native integration tests and a `verification/` folder; counted 2026-12-03). **Kind:** review, then simplify or redesign only what the review justifies. The owner wants this package properly designed; it is the foundation the [worker](../worker-pod/README.md) and [agents](../agents/README.md) stand on. Not a demolish-by-default: the source notes say keep the legitimate connection-cleanup and namespace safeguards.
+**Standing:** proposed design candidate, opened 2026-12-03. See [DESIGN](DESIGN.md). Not ratified, Ready or commissioned; no source change is authorized. **Existing package:** `packages/foundation/temporal-runtime` (`@offscreen/temporal-runtime`; ~466 lines in `src/` — `client.ts` 100, `host.ts` 364 — plus unit and native integration tests and a `verification/` folder; counted 2026-12-03). **Kind:** review, then simplify or redesign only what the review justifies. The owner wants this package properly designed; it is the foundation the [worker](../worker-pod/README.md) and [agents](../agents/README.md) stand on. Not a demolish-by-default: the source notes say keep the legitimate connection-cleanup and namespace safeguards.
 
 ## Target
 
@@ -31,3 +31,4 @@ A small, trustworthy integration with the official Temporal TypeScript SDK (`1.2
 ## Status log
 
 - 2026-12-03 — stub created; review items taken from worker note 2 and checked against current `host.ts` (activity-only and worker-only hosting already fixed; generation machinery and namespace safeguard open).
+- 2026-12-03 — proposed [one-shot Worker ownership](DESIGN.md) after source/consumer review at `811a757af9a96dd31d7e787436a4ad3643c728b4`. Namespace helper confirmed; verification replacement retained via separate Client and fresh Worker. Pinned SDK and exhaustive census remain before construction.

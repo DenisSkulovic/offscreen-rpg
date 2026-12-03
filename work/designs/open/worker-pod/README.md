@@ -28,3 +28,4 @@ Business logic and handlers (owned by domain packages, injected). A bespoke exec
 ## Status log
 
 - 2026-12-03 — stub created. Next: inventory residuals in `apps/worker` against the target, then draft the design.
+- 2026-12-03 — [source review and proposed evolution](REVIEW.md) recorded. Native probe and existing recovery proof retained. Review the [TMP-D01 candidate](../temporal-runtime/DESIGN.md) first; app-specific decisions remain open.

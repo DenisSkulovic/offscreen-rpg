@@ -13,9 +13,9 @@
 | Always acquired both native and client connections | Questionable when only execution is needed | **Resolved:** `openTemporalWorkerHost` opens the native connection only; `openTemporalHost` still opens both |
 | Required exactly one workflow path or bundle | Too restrictive for activity-only workers | **Resolved:** admission now accepts `workflowsPath`, `workflowBundle` or at least one registered activity (path and bundle together still refused) |
 | Custom worker generation/state machinery | Review for unnecessary duplication of SDK behavior | **Still open:** generation, stop receipts, status snapshot and quiescence tracking remain in `host.ts` |
-| Namespace verification helper | Preserve legitimate environment-isolation safeguards | **No such helper found** in `src/`; decide whether the safeguard is wanted and where it lives |
+| Namespace verification helper | Preserve legitimate environment-isolation safeguards | **Correction (reviewed `811a757af9`):** `client.ts` exports `namespaceRefusal`, checking exact name, ID and REGISTERED state. Preserve it; verify actual admission usage separately. |
 
-Conclusion: the two restrictions that blocked the intended worker architecture are gone. What remains for the design is the generation/state machinery (does it earn its 364-line host?), the missing namespace safeguard, whether `openTemporalHost` should keep acquiring both connections, and shutdown-timing reconciliation. Do not discard meaningful connection-cleanup safeguards.
+Conclusion: the two restrictions that blocked the intended worker architecture are gone. What remains for the design is the generation/state machinery (does it earn its 364-line host?), the actual use of the existing namespace safeguard, whether `openTemporalHost` should keep acquiring both connections, and shutdown-timing reconciliation. Do not discard meaningful connection-cleanup safeguards.
 
 ## Temporal facts the design must respect
 
