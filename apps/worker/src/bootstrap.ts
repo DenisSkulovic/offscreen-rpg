@@ -58,6 +58,9 @@ export function createWorkerBootstrap(deps: BootstrapDeps): WorkerBootstrap {
   const finish = (code: number): void => {
     if (finished) return;
     finished = true;
+    timers.clearTimeout(shutdownTimer);
+    timers.clearTimeout(startupTimer);
+    for (const signal of SIGNALS) deps.signals.off(signal, onSignal);
     resolveDone(code);
   };
 
@@ -108,9 +111,6 @@ export function createWorkerBootstrap(deps: BootstrapDeps): WorkerBootstrap {
     for (const outcome of outcomes) {
       if (outcome.status === 'rejected') failure ??= classify(outcome.reason, 'cleanup-failed');
     }
-    timers.clearTimeout(shutdownTimer);
-    timers.clearTimeout(startupTimer);
-    for (const signal of SIGNALS) deps.signals.off(signal, onSignal);
     if (finished) return;
     state = failure === undefined ? 'stopped' : 'failed';
     diagnostics.emit(failure === undefined ? 'stopped' : 'failed', {

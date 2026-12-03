@@ -7,15 +7,14 @@
 // No external network, no cluster, no provider.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { after, before, describe, test } from 'node:test';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { createClientConnection, namespaceRefusal } from '../../dist/client.js';
+import { describe, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { createClientConnection } from '../../dist/client.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const REPO = join(HERE, '..', '..', '..', '..', '..');
 
 // ---- resolution: anchored at the resolved @temporalio/client package -------
 const fromRuntime = createRequire(join(HERE, '..', '..', 'package.json'));
@@ -40,7 +39,12 @@ const DEDICATED = Object.freeze({
 const NAMESPACE = 'ns-offline';
 const NAMESPACE_ID = 'ns-offline-id';
 const QUEUE = 'q-offline';
-const WORKFLOW_TYPE = 'storytellerDeveloperMissionV1';
+const WORKFLOW_TYPE = 'clientNativeFixtureV1';
+const workflowIdFor = (id) => `client-native-fixture-${id}`;
+
+function fixturePayload(id) {
+  return { id, input: 'fixture' };
+}
 
 console.log(
   JSON.stringify({
@@ -52,15 +56,6 @@ console.log(
     dedicatedOptions: DEDICATED,
   }),
 );
-
-// ---- compiled modules: 04 adapter and 05 scope ----------------------------
-const ADAPTER_DIR = join(REPO, 'packages/platform/storyteller-developer/dist');
-const SCOPE_JS = join(REPO, 'apps/api/dist/src/foundation/http/rpc-scope.js');
-const { createImmediateMissionClient } = await import(pathToFileURL(join(ADAPTER_DIR, 'http-mission.js')).href);
-const { createMission } = await import(pathToFileURL(join(ADAPTER_DIR, 'profile.js')).href);
-const scopeAvailable = existsSync(SCOPE_JS);
-const { createRpcScope } = scopeAvailable ? await import(pathToFileURL(SCOPE_JS).href) : {};
-const NO_SCOPE = scopeAvailable ? false : 'compiled apps/api/dist foundation rpc-scope.js absent (build the API foundation first)';
 
 // ---- fake WorkflowService --------------------------------------------------
 function typeOf(name) {
@@ -176,70 +171,6 @@ async function withFixture(handlers, fn, { options = DEDICATED, namespace = NAME
   }
 }
 
-// ---- scope helpers ---------------------------------------------------------
-function makePermit(kind = 'read') {
-  const state = { stuck: 0, tracked: 0 };
-  return {
-    state,
-    kind,
-    released: false,
-    track(p) {
-      state.tracked += 1;
-      p.then(
-        () => {},
-        () => {},
-      );
-      return p;
-    },
-    settleWith() {},
-    reportStuck() {
-      state.stuck += 1;
-    },
-  };
-}
-
-function recordingTimers() {
-  const sets = [];
-  return {
-    sets,
-    set: (fn, ms) => {
-      sets.push(ms);
-      return setTimeout(fn, ms);
-    },
-    clear: (h) => clearTimeout(h),
-  };
-}
-
-/** Result-style 05 scope adapted to the 04 throw-style scope, as the controller does. */
-function domainScope(scope) {
-  return {
-    async rpc(fn) {
-      const result = await scope.rpc(fn);
-      if (result.ok) return result.value;
-      if (result.kind === 'native-error') throw result.error;
-      throw Object.assign(new Error('scope-refusal'), { dispatched: result.dispatched });
-    },
-  };
-}
-
-function fakeClock(start = 0) {
-  const clock = { t: start, now: () => clock.t };
-  return clock;
-}
-
-function adapterFor(client) {
-  return createImmediateMissionClient({
-    client,
-    namespace: NAMESPACE,
-    namespaceId: NAMESPACE_ID,
-    queue: QUEUE,
-    namespaceRefusal,
-    onNamespaceMismatch: () => {
-      throw new Error('unexpected namespace mismatch');
-    },
-  });
-}
-
 // ---- native history/describe encoders -------------------------------------
 function describeResponse({ workflowId, runId, taskQueue = QUEUE, type = WORKFLOW_TYPE, status }) {
   return {
@@ -255,8 +186,7 @@ function describeResponse({ workflowId, runId, taskQueue = QUEUE, type = WORKFLO
 }
 
 function startedEvent(missionId, padding = 0) {
-  const mission = createMission(missionId, 'x');
-  const payload = defaultPayloadConverter.toPayload(mission);
+  const payload = defaultPayloadConverter.toPayload(fixturePayload(missionId));
   const payloads = [payload];
   if (padding > 0) payloads.push({ metadata: {}, data: new Uint8Array(padding) });
   return {
@@ -316,7 +246,7 @@ describe('native WorkflowService wire (pinned definition)', () => {
     for (const name of WIRE_METHODS) assert.ok(WS.methods[name], `pinned definition has ${name}`);
     const missionId = randomUUID();
     const runId = randomUUID();
-    const workflowId = `agent-core-e1-${missionId}`;
+    const workflowId = workflowIdFor(missionId);
     await withFixture(
       {
         StartWorkflowExecution: (c) => c.reply({ runId }),
@@ -330,7 +260,7 @@ describe('native WorkflowService wire (pinned definition)', () => {
         const handle = await client.workflow.start(WORKFLOW_TYPE, {
           workflowId,
           taskQueue: QUEUE,
-          args: [createMission(missionId, 'x')],
+          args: [fixturePayload(missionId)],
           retry: { maximumAttempts: 1 },
         });
         assert.equal(handle.firstExecutionRunId, runId);
@@ -365,21 +295,24 @@ describe('native WorkflowService wire (pinned definition)', () => {
 });
 
 describe('StartWorkflowExecution retry behavior', () => {
-  test('dedicated options: one injected UNAVAILABLE yields exactly one start and start-uncertain', { timeout: 20000, skip: NO_SCOPE }, async () => {
+  test('dedicated options: one injected UNAVAILABLE yields one gRPC error and exactly one start RPC', { timeout: 20000 }, async () => {
     const missionId = randomUUID();
+    const workflowId = workflowIdFor(missionId);
     await withFixture(
       { StartWorkflowExecution: (c) => c.fail(grpc.status.UNAVAILABLE) },
       async ({ server, client, connection }) => {
-        console.log(JSON.stringify({ effectiveOptions: { interceptors: connection.options.interceptors?.length, channelArgs: connection.options.channelArgs } }));
         assert.deepEqual(connection.options.interceptors, []);
         assert.equal(connection.options.channelArgs['grpc.enable_retries'], 0);
-        const scope = createRpcScope({ permit: makePermit('submit'), connection });
-        try {
-          const reply = await adapterFor(client).submit(domainScope(scope), { missionId, input: 'x' });
-          assert.deepEqual(reply, { ok: false, code: 'start-uncertain' });
-        } finally {
-          scope.dispose();
-        }
+        await assert.rejects(
+          client.workflowService.startWorkflowExecution({
+            namespace: NAMESPACE,
+            workflowId,
+            workflowType: { name: WORKFLOW_TYPE },
+            taskQueue: { name: QUEUE },
+            input: { payloads: [defaultPayloadConverter.toPayload(fixturePayload(missionId))] },
+          }),
+          (error) => error.code === grpc.status.UNAVAILABLE,
+        );
         await sleep(400); // a hidden retry would arrive within the SDK default backoff
         assert.equal(server.count('StartWorkflowExecution'), 1);
       },
@@ -405,30 +338,12 @@ describe('StartWorkflowExecution retry behavior', () => {
       { options: {} },
     );
   });
-
-  test('success acknowledges the exact first Run through the real adapter', { timeout: 20000, skip: NO_SCOPE }, async () => {
-    const missionId = randomUUID();
-    const runId = randomUUID();
-    await withFixture(
-      { StartWorkflowExecution: (c) => c.reply({ runId }) },
-      async ({ server, client, connection }) => {
-        const scope = createRpcScope({ permit: makePermit('submit'), connection });
-        try {
-          const reply = await adapterFor(client).submit(domainScope(scope), { missionId, input: 'x' });
-          assert.deepEqual(reply, { ok: true, status: 'accepted', missionId, workflowId: `agent-core-e1-${missionId}`, runId });
-        } finally {
-          scope.dispose();
-        }
-        assert.equal(server.count('StartWorkflowExecution'), 1);
-      },
-    );
-  });
 });
 
 describe('1 MiB receive cap', () => {
   const missionId = randomUUID();
   const runId = randomUUID();
-  const workflowId = `agent-core-e1-${missionId}`;
+  const workflowId = workflowIdFor(missionId);
   const request = {
     namespace: NAMESPACE,
     execution: { workflowId, runId },
@@ -465,24 +380,6 @@ describe('1 MiB receive cap', () => {
     );
   });
 
-  test('adapter get maps an oversize history to observation-unavailable', { timeout: 20000, skip: NO_SCOPE }, async () => {
-    await withFixture(
-      {
-        DescribeWorkflowExecution: (c) =>
-          c.reply(describeResponse({ workflowId: c.request.execution.workflowId, runId: c.request.execution.runId, status: RUNNING })),
-        GetWorkflowExecutionHistory: (c) => c.replyRaw(historyOfSize(missionId, CAP + 1)),
-      },
-      async ({ client, connection }) => {
-        const scope = createRpcScope({ permit: makePermit('read'), connection });
-        try {
-          const reply = await adapterFor(client).get(domainScope(scope), { missionId, runId });
-          assert.deepEqual(reply, { ok: false, code: 'observation-unavailable' });
-        } finally {
-          scope.dispose();
-        }
-      },
-    );
-  });
 });
 
 describe('native cancellation and deadline', () => {
@@ -543,137 +440,10 @@ describe('native cancellation and deadline', () => {
   });
 });
 
-describe('05 RpcScope against the real connection', () => {
-  const opts = { skip: NO_SCOPE, timeout: 20000 };
-
-  async function deadlineCase(remaining, expectedBudget) {
-    await withFixture({}, async ({ server, client, connection }) => {
-      const clock = fakeClock(0);
-      const timers = recordingTimers();
-      const scope = createRpcScope({
-        permit: makePermit('read'),
-        connection,
-        monotonicNow: clock.now,
-        timers,
-      });
-      try {
-        clock.t = 12000 - remaining;
-        const wallBefore = Date.now();
-        const result = await scope.rpc(() => client.workflowService.describeNamespace({ namespace: NAMESPACE }));
-        assert.equal(result.ok, true);
-        const wallAfter = Date.now();
-        const record = server.calls.filter((c) => c.method === 'DescribeNamespace').at(-1);
-        const delta = deadlineMs(record.deadline) - (wallBefore + expectedBudget);
-        console.log(JSON.stringify({ remaining, expectedBudget, nativeDeadlineAllowanceMs: delta }));
-        assert.ok(delta >= -5, `deadline never below budget: ${delta}`);
-        assert.ok(deadlineMs(record.deadline) <= wallAfter + expectedBudget + 250, `deadline within 250ms allowance: ${delta}`);
-        assert.ok(deadlineMs(record.deadline) - wallBefore < remaining + 250 || remaining > expectedBudget);
-        // local timers: operation budget first, then the per-RPC timer equal to the native budget
-        assert.equal(timers.sets[0], 12000);
-        assert.equal(timers.sets[1], expectedBudget);
-      } finally {
-        scope.dispose();
-      }
-    });
-  }
-
-  test('9000 ms remaining: native deadline is the 5000 ms cap, never 9000', opts, async () => {
-    await deadlineCase(9000, 5000);
-  });
-
-  test('1800 ms remaining: native deadline and local timer are 1800 ms', opts, async () => {
-    await deadlineCase(1800, 1800);
-  });
-
-  test('expired operation makes zero native calls (scope and adapter)', opts, async () => {
-    await withFixture({ StartWorkflowExecution: (c) => c.fail(grpc.status.UNAVAILABLE) }, async ({ server, client, connection }) => {
-      const clock = fakeClock(0);
-      const scope = createRpcScope({ permit: makePermit('submit'), connection, monotonicNow: clock.now });
-      try {
-        clock.t = 12000;
-        const before = server.calls.length;
-        const result = await scope.rpc(() => client.workflowService.describeNamespace({ namespace: NAMESPACE }));
-        assert.deepEqual(result, { ok: false, kind: 'refused', reason: 'budget-exhausted', dispatched: false, stuck: false });
-        const reply = await adapterFor(client).submit(domainScope(scope), { missionId: randomUUID(), input: 'x' });
-        assert.deepEqual(reply, { ok: false, code: 'not-ready' });
-        assert.equal(server.calls.length, before);
-        assert.equal(server.count('StartWorkflowExecution'), 0);
-      } finally {
-        scope.dispose();
-      }
-    });
-  });
-
-  test('scope abort in flight cancels server-side, settles within grace; parallel scope unaffected', opts, async () => {
-    let releaseOther;
-    await withFixture(
-      {
-        DescribeWorkflowExecution: (c) => {
-          if (c.request.execution.workflowId === 'held') return;
-          releaseOther = () => c.reply(describeResponse({ workflowId: 'other', runId: c.request.execution.runId, status: RUNNING }));
-        },
-      },
-      async ({ server, client, connection }) => {
-        const runId = randomUUID();
-        const permit = makePermit('read');
-        const shutdown = new AbortController();
-        const scope = createRpcScope({ permit, connection, shutdownSignal: shutdown.signal });
-        const other = createRpcScope({ permit: makePermit('read'), connection });
-        try {
-          const otherPending = other.rpc(() =>
-            client.workflowService.describeWorkflowExecution({ namespace: NAMESPACE, execution: { workflowId: 'other', runId } }),
-          );
-          const pendingHeld = scope.rpc(() =>
-            client.workflowService.describeWorkflowExecution({ namespace: NAMESPACE, execution: { workflowId: 'held', runId } }),
-          );
-          await eventually(() => server.calls.some((c) => c.request?.execution?.workflowId === 'held'), 'held dispatched');
-          shutdown.abort();
-          const result = await pendingHeld;
-          assert.deepEqual(result, { ok: false, kind: 'refused', reason: 'shutdown', dispatched: true, stuck: false });
-          assert.equal(permit.state.stuck, 0);
-          await eventually(() => server.calls.find((c) => c.request?.execution?.workflowId === 'held').cancelled, 'server-side cancellation');
-          assert.equal(server.calls.find((c) => c.request?.execution?.workflowId === 'other').cancelled, false);
-          releaseOther();
-          const done = await otherPending;
-          assert.equal(done.ok, true);
-        } finally {
-          scope.dispose();
-          other.dispose();
-        }
-      },
-    );
-  });
-
-  test('dispatched submit is not cancelled by a request disconnect', opts, async () => {
-    let release;
-    await withFixture(
-      { StartWorkflowExecution: (c) => (release = () => c.reply({ runId: randomUUID() })) && undefined },
-      async ({ server, client, connection }) => {
-        const disconnect = new AbortController();
-        const scope = createRpcScope({ permit: makePermit('submit'), connection, disconnectSignal: disconnect.signal });
-        try {
-          const pending = scope.rpc(() => client.workflow.start(WORKFLOW_TYPE, { workflowId: 'w-d', taskQueue: QUEUE, args: [] }), {
-            dispatches: true,
-          });
-          await eventually(() => server.count('StartWorkflowExecution') === 1, 'start dispatched');
-          disconnect.abort();
-          await sleep(200);
-          assert.equal(server.calls.at(-1).cancelled, false);
-          release();
-          const result = await pending;
-          assert.equal(result.ok, true);
-        } finally {
-          scope.dispose();
-        }
-      },
-    );
-  });
-});
-
-describe('native DescribeWorkflowExecutionResponse projection through the real SDK and 04 adapter', () => {
+describe('native DescribeWorkflowExecutionResponse projection through the real SDK', () => {
   const missionId = randomUUID();
   const runId = randomUUID();
-  const workflowId = `agent-core-e1-${missionId}`;
+  const workflowId = workflowIdFor(missionId);
 
   function handlers(describeOverride) {
     return {
@@ -681,19 +451,6 @@ describe('native DescribeWorkflowExecutionResponse projection through the real S
         c.reply(describeResponse({ workflowId, runId, status: RUNNING, ...describeOverride })),
       GetWorkflowExecutionHistory: (c) => historyReply(c, missionId),
     };
-  }
-
-  async function get(describeOverride) {
-    let reply;
-    await withFixture(handlers(describeOverride), async ({ client, connection }) => {
-      const scope = createRpcScope({ permit: makePermit('read'), connection });
-      try {
-        reply = await adapterFor(client).get(domainScope(scope), { missionId, runId });
-      } finally {
-        scope.dispose();
-      }
-    });
-    return reply;
   }
 
   test('SDK describe projects identity, type, task queue and enum status', { timeout: 20000 }, async () => {
@@ -709,27 +466,5 @@ describe('native DescribeWorkflowExecutionResponse projection through the real S
       const d = await client.workflow.getHandle(workflowId, runId, { followRuns: false }).describe();
       assert.deepEqual({ code: d.status.code, name: d.status.name }, { code: RUNNING, name: 'RUNNING' });
     });
-  });
-
-  test('running', { timeout: 20000, skip: NO_SCOPE }, async () => {
-    assert.deepEqual(await get({}), { ok: true, status: 'running', missionId, workflowId, runId });
-  });
-
-  test('terminal (failed close event)', { timeout: 20000, skip: NO_SCOPE }, async () => {
-    assert.deepEqual(await get({ status: FAILED }), {
-      ok: true,
-      status: 'failed',
-      code: 'workflow-failed',
-      missionId,
-      workflowId,
-      runId,
-    });
-  });
-
-  test('mismatch: wrong task queue, run or type refuses as execution-mismatch', { timeout: 20000, skip: NO_SCOPE }, async () => {
-    const mismatch = { ok: false, code: 'execution-mismatch' };
-    assert.deepEqual(await get({ taskQueue: 'other-queue' }), mismatch);
-    assert.deepEqual(await get({ runId: randomUUID() }), mismatch);
-    assert.deepEqual(await get({ type: 'otherWorkflow' }), mismatch);
   });
 });

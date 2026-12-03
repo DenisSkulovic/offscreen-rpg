@@ -98,9 +98,11 @@ test('inactive scaffold serves health; ready stays false; SIGTERM drains and exi
 
 test('custom health configuration is passed to the health server', async () => {
   const h = harness({ env: { WORKER_HEALTH_HOST: '127.0.0.1', WORKER_HEALTH_PORT: '4010' } });
-  await serve(h);
+  const { exit } = await serve(h);
   assert.deepEqual(h.calls.listenHosts, ['127.0.0.1']);
   assert.deepEqual(h.calls.listenPorts, [4010]);
+  h.signal('SIGTERM');
+  assert.equal(await exit, 0);
 });
 
 test('invalid config refuses startup before health listen', async () => {
@@ -138,10 +140,31 @@ test('shutdown deadline from first intent fails nonzero despite pending close', 
   const h = harness({ close: () => new Promise(() => {}) });
   const { exit } = await serve(h);
   h.signal('SIGTERM');
+  h.signal('SIGINT');
   await tick();
   h.fire(SHUTDOWN_DEADLINE_MS);
   assert.equal(await exit, 1);
   assert.equal(h.events.at(-1).code, 'shutdown-deadline');
+  assert.equal(h.listeners.SIGTERM.size + h.listeners.SIGINT.size, 0);
+  assert.ok(h.timers.every((t) => t.cleared));
+  assert.equal(h.events.filter((e) => e.event === 'failed').length, 1);
+});
+
+test('late cleanup completion does not change shutdown-deadline outcome', async () => {
+  const h = harness({
+    close: () => new Promise((resolve) => setTimeout(resolve, 50)),
+  });
+  const { exit } = await serve(h);
+  h.signal('SIGTERM');
+  await tick();
+  h.fire(SHUTDOWN_DEADLINE_MS);
+  assert.equal(await exit, 1);
+  assert.equal(h.bootstrap.state(), 'failed');
+  const failedBefore = h.events.filter((e) => e.event === 'failed').length;
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.equal(h.bootstrap.state(), 'failed');
+  assert.equal(h.events.filter((e) => e.event === 'failed').length, failedBefore);
+  assert.equal(h.events.filter((e) => e.event === 'stopped').length, 0);
 });
 
 test('startup listen failure fails nonzero', async () => {
@@ -175,6 +198,33 @@ test('signal during pending startup skips initialized and still closes server', 
   assert.equal(h.events.some((e) => e.event === 'initialized'), false);
   assert.equal(await exit, 0);
   assert.equal(h.calls.healthClose, 1);
+});
+
+test('closing during pending server startup prevents a later listening socket', async () => {
+  const probe = { startup: () => false, ready: () => false, live: () => true };
+  let releaseLookup;
+  const server = createHealthServer(probe, 'fixture-delayed.local', 0, {
+    lookup: (_hostname, _options, callback) => {
+      releaseLookup = () => callback(null, '127.0.0.1', 4);
+    },
+  });
+  const listenPending = server.listen();
+  await tick();
+  assert.equal(typeof releaseLookup, 'function');
+  assert.equal(server.server.listening, false);
+  await server.close();
+  await assert.rejects(listenPending, (error) => error.code === 'ERR_SERVER_NOT_RUNNING');
+  assert.equal(server.server.listening, false);
+  const listenAgain = server.listen();
+  await tick();
+  assert.equal(typeof releaseLookup, 'function');
+  releaseLookup();
+  await listenAgain;
+  try {
+    assert.equal(server.server.listening, true);
+  } finally {
+    await server.close();
+  }
 });
 
 test('health routing is fixed; other paths and methods are 404', async () => {
