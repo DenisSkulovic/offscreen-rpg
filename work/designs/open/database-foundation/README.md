@@ -27,7 +27,7 @@ A conventional PostgreSQL foundation for the post-demolition monorepo: node-post
 
 ## Current milestone
 
-[SDK seams and minimal runtime candidate](SDK-SEAMS.md) records iteration 02: native pg pool suffices; exact tagged Drizzle transaction failure paths require installed-artifact discrimination; public migrate plus small integrity wrapper is preferred. Run the linked offline transaction specimen and caller census, decide the smallest SDK remedy (if needed), reconcile credential separation and counterpart contracts, then defend E1. No construction or live database operations authorized. Independent review and owner ratification remain required.
+[SDK seams and minimal runtime candidate](SDK-SEAMS.md) records iteration 03: installed Drizzle 0.45.2 fault receipt confirms four defective failure paths; selected author candidate is a minimal native SDK correction via exact pnpm patch (not implemented). Native pool and public migrator direction retained. Next: complete affected-caller census, settle consumer disposition and API/AuthN/OBS and separate migration-role seams, then defend E1. No construction or live database operations authorized. Independent review and owner ratification remain required.
 
 ## Status log
 
