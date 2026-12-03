@@ -68,7 +68,7 @@ Deferred live transaction, migration recovery, and replicated-topology proof: **
 | --- | --- |
 | Identity / auth tables | `@offscreen/identity-persistence` |
 | Story Engine durable schema | `@offscreen/story-persistence` |
-| Admin / lab tables | `@offscreen/admin/persistence`, `@offscreen/lab-support/persistence` |
+| Admin / lab tables | `@offscreen/admin/persistence` |
 | Outbox delivery | `@offscreen/outbox` |
 | Schema registry / generation | `tools/db-migrations` |
 

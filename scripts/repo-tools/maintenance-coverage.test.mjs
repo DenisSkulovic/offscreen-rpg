@@ -124,10 +124,6 @@ test('classifies only the five bounded source boundaries', () => {
       'packages/domain/admin/src/persistence/schema.ts',
       'export const adminStaffPrincipal = pgTable("admin_staff_principal", {});\n',
     ],
-    [
-      'packages/platform/lab-support/src/persistence/schema.ts',
-      'export const labQaRun = pgTable("lab_qa_run", {});\n',
-    ],
     ['packages/platform/outbox/src/schema.ts', 'export const outbox = pgTable("outbox", {});\n'],
   ];
   for (const [rel, text] of persistedFixtures) {
