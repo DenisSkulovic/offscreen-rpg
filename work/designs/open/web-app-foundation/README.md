@@ -23,6 +23,8 @@ Product pages, screens and feature components. Domain logic (belongs in packages
 
 ## Status log
 
+- 2026-12-03 — [E1 construction register](../../../changes/open/web-app-foundation/README.md) prepared for owner cross-design reconciliation and subsequent independent review; H1 standalone; no commission.
+
 - 2026-12-03 — [E1 operational host candidate](E1-DRAFT.md) refined at `9b6cb2371`; [H1 focused proposal](../../../changes/open/web-d01-h1-config-admission/CHANGE.md) preserves the existing profile contract. No full E1 ratification, readiness, commission or live authorization.
 
 - 2026-12-03 — owner ratified the UI placement: screens and design system live in a new `web` package family (`@offscreen/design-system`, `@offscreen/<capability>-web`), separate from server packages, reaching the API over HTTP. Binding text: [architecture boundaries](../../../../.agents/rules/architecture-boundaries.md#the-web-family--browser-side-packages-owner-decision-2026-12-03). Remaining design item: residual inventory of `apps/web` and the first `authn-web` extraction.

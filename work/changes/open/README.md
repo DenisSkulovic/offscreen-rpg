@@ -4,6 +4,8 @@
 
 **WEB-D01-H1:** [proposed focused web configuration/admission cleanup](web-d01-h1-config-admission/CHANGE.md). Readiness and commission pending; no selection or live authorization.
 
+**WEB-D01 E1:** [construction register](web-app-foundation/README.md). Proposed/held Changes for cross-design reconciliation before independent review and commission.
+
 **D07/D09 playable campaign integration E1:** [register](playable-campaign-integration/README.md), compact framing 01 READY, fixed route grammar 02 PROPOSED; remaining source/physical gates held; no commission.
 
 **Durable Story Execution E1:** [construction batch](durable-story-execution/README.md), owner-ratified architecture `46ced04f1a68f4238a55e8223a0a68fdb48d0e38`. Pass 03: 16/16 READY (01/02 roots, 03–16 dependency-gated) at `410edccc8b91853f9cc0c6ca9bf1a350bc57abae`. No commission, queue change or live authorization; A1–A8 NOT RUN.
