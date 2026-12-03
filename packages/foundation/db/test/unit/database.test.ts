@@ -19,6 +19,9 @@ test('close is idempotent and returns the same promise', async () => {
 
 test('an unreachable database fails readiness without hanging or leaking the URL', async () => {
   const database = createDatabase({ ...config, connectionTimeoutMillis: 500 }, () => {});
-  await assert.rejects(database.checkConnection());
+  await assert.rejects(database.checkConnection(), (error: Error) => {
+    assert.doesNotMatch(error.message, /u:p@/);
+    return true;
+  });
   await database.close();
 });

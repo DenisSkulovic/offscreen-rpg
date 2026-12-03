@@ -19,9 +19,6 @@ The [DB-D01 dossier](../../../work/designs/open/database-foundation/E1-DRAFT.md)
 | --- | --- |
 | [Foundation DB](../../../packages/foundation/db/README.md) | Connection, pool, managed SQL execution, transaction errors, migration runner and historical deployment SQL |
 | [Identity persistence](../../../packages/platform/identity-persistence/) | Auth and retained terminal credential declarations |
-| [Story persistence](../../../packages/domain/story-persistence/) | Retained historical domain declarations, including financial dependencies; not a new game design |
-| [Usage](../../../packages/commerce/usage/CONTRACT.md) | Generic inference financial declarations and transactions |
-| [Outbox](../../../packages/platform/outbox/) | Generic outbox persistence and delivery |
 | [Migration tooling](../../../tools/db-migrations/README.md) | Explicit schema registry, generation, metadata and migration review |
 | [PostgreSQL infrastructure](../../../infra/platform/postgres/) | Local CloudNativePG installation, topology and database/role operations |
 | [Controlled operations](database-operations.md) | Exceptional reviewed data repair and transformation |

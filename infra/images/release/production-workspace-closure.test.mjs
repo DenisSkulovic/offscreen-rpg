@@ -40,7 +40,6 @@ test('Game Authority, Worker and Web closures keep their runtime workspace depen
 
   const worker = productionWorkspaceClosure(repoRoot, 'apps/worker');
   assert.ok(worker.includes('packages/workflows'));
-  assert.ok(worker.includes('packages/platform/outbox'));
   assert.ok(worker.includes('packages/platform/identity-persistence'));
   assert.equal(worker.includes('apps/game-authority'), false);
 

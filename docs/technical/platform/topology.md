@@ -208,8 +208,6 @@ packages/
   content-packages/    authored package import
   db/                  domain-neutral PostgreSQL infrastructure and historical migration assets
   identity-persistence/ server-only identity declarations
-  story-persistence/    Story Engine-owned server-only declarations
-  outbox/               durable delivery store and relay
   storyteller/         profiles, context, tasks, planning, providers and fixtures
   config/              validated environment and build configuration
 ```

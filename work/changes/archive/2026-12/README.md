@@ -2,6 +2,7 @@
 
 Done and Cancelled packets from December 2026. Hot queue: [work/changes/README.md](../../../../work/changes/README.md). Ledger: [2026-12](../../ledger/2026-12.md).
 
+- [DB-D01-CL-CLEANUP](db/2026-12-03--db-d01-cl-cleanup/CHANGE.md) — Done; Independent review (Medium findings) fixed: stale closure assertion, doc links to deleted packages, retirement banners, URL-leak assertion; no High/Critical found.
 - [DB-D01-RT-RUNTIME-CUTOVER](db/2026-12-03--db-d01-rt-runtime-cutover/CHANGE.md) — Done; createDatabase now returns only native db, checkConnection and close over one lazy pg Pool; managed admission, transaction framework and telemetry deleted; offline PASS, live PostgreSQL NOT RUN.
 - [DB-D01-R5-R7-RETIREMENT](db/2026-12-03--db-d01-r5-r7-retirement/CHANGE.md) — Done; After a read-only custody inspection found no live obligation, db-operations, usage, inference-custody, outbox, story-persistence and the Models guarded path are deleted; workspace build/typecheck green, SQL/native NOT RUN.
 - [DB-D01-SDK-TRANSACTION-PATCH](db/2026-12-03--db-d01-sdk-transaction-patch/CHANGE.md) — Done; Version-exact pnpm patch of drizzle-orm 0.45.2 (CJS+ESM) plus 18-case regression test; offline PASS (14 cases fail unpatched), real PostgreSQL NOT RUN.
