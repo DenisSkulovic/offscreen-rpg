@@ -11,6 +11,7 @@ A conventional Next.js App Router foundation, nothing more. It owns routes, layo
 - `app/` — public and authenticated routes (App Router)
 - `src/lib/auth-client.ts` — Better Auth browser client (`better-auth/react`)
 - `src/server/session.ts` — server-only session helper (`requireUser`)
+- `next.config.ts` — native `headers()` sets nosniff, referrer policy, frame denial and a minimal CSP on every non-`/api` path
 - `src/server/web-profile.ts` — deployment profile and API binding resolver
 - `proxy.ts` — local/dev `/api` admission before config rewrites
 - `app/healthz/` — liveness and readiness probes
