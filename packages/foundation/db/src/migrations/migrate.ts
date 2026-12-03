@@ -1,6 +1,5 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
-import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { Client } from 'pg';
 import {
   MigrationLockBusyError,
@@ -82,17 +81,36 @@ async function publicTables(client: Client): Promise<string[]> {
   return result.rows.map((row) => row.name);
 }
 
-/** Tables the reviewed history creates, read from the same SQL the native migrator runs. */
-function declaredTables(migrationsFolder: string): string[] {
-  const names = new Set<string>();
-  for (const entry of readMigrationFiles({ migrationsFolder })) {
-    for (const statement of entry.sql) {
-      for (const match of statement.matchAll(/CREATE TABLE\s+(?:public\.)?"?([A-Za-z0-9_]+)"?/g)) {
-        names.add(match[1]!);
-      }
-    }
-  }
-  return [...names].sort();
+/** The migrator must be an ordinary login role, directly or through inherited membership. */
+async function assertOrdinaryRole(client: Client): Promise<void> {
+  const result = await client.query(
+    `SELECT 1 FROM pg_roles r
+      WHERE pg_has_role(current_user, r.oid, 'USAGE')
+        AND (r.rolsuper OR r.rolcreaterole OR r.rolcreatedb OR r.rolreplication OR r.rolbypassrls)`,
+  );
+  if (result.rowCount !== 0) throw new MigrationTargetError('privileged-role');
+}
+
+/** Every relation in the application and ledger schemas belongs to the migrator and is usable. */
+async function assertOwnedSchema(client: Client): Promise<void> {
+  const foreign = await client.query(
+    `SELECT 1 FROM pg_class c
+       JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname IN ('public', 'drizzle') AND c.relkind IN ('r','p','v','m','S','f')
+        AND c.relowner <> (SELECT oid FROM pg_roles WHERE rolname = current_user)
+     UNION ALL
+     SELECT 1 FROM pg_namespace n
+      WHERE n.nspname IN ('public', 'drizzle')
+        AND n.nspowner <> (SELECT oid FROM pg_roles WHERE rolname = current_user)
+        AND NOT (n.nspowner = (SELECT oid FROM pg_roles WHERE rolname = 'pg_database_owner')
+                 AND (SELECT datdba FROM pg_database WHERE datname = current_database())
+                     = (SELECT oid FROM pg_roles WHERE rolname = current_user))
+     UNION ALL
+     SELECT 1 FROM pg_index i JOIN pg_class c ON c.oid = i.indrelid
+       JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname IN ('public', 'drizzle') AND NOT i.indisvalid`,
+  );
+  if (foreign.rowCount !== 0) throw new MigrationStateError('ownership');
 }
 
 function historyIdentity(migrationsFolder: string): string {
@@ -107,7 +125,6 @@ function historyIdentity(migrationsFolder: string): string {
 async function run(client: Client, target: MigrationTarget, folder: string) {
   const entries = validateMigrationJournal(folder);
   const before = historyIdentity(folder);
-  const tables = declaredTables(folder);
 
   const identity = await client.query<{
     session_user: string;
@@ -126,6 +143,7 @@ async function run(client: Client, target: MigrationTarget, folder: string) {
   ) {
     throw new MigrationTargetError('identity');
   }
+  await assertOrdinaryRole(client);
   await client.query("SELECT set_config('search_path', 'public', false)");
 
   const lock = await client.query<{ acquired: boolean }>(
@@ -139,11 +157,11 @@ async function run(client: Client, target: MigrationTarget, folder: string) {
 
   const applied = await readLedger(client);
   assertAppliedPrefix(entries, applied);
-  const existing = await publicTables(client);
-  if (applied.length === 0 && existing.length > 0) {
+  if (applied.length === 0 && (await publicTables(client)).length > 0) {
     // A missing ledger is not permission to adopt unrelated objects.
     throw new MigrationStateError('occupied-without-ledger');
   }
+  await assertOwnedSchema(client);
   await migrate(drizzle(client, { logger: false }), {
     migrationsFolder: folder,
     migrationsSchema: 'drizzle',
@@ -155,10 +173,7 @@ async function run(client: Client, target: MigrationTarget, folder: string) {
   if (after.length !== entries.length) {
     throw new MigrationStateError('ledger-length');
   }
-  const final = await publicTables(client);
-  if (tables.some((t) => !final.includes(t))) {
-    throw new MigrationStateError('schema');
-  }
+  await assertOwnedSchema(client);
   if (historyIdentity(folder) !== before) {
     throw new MigrationStateError('input-changed');
   }

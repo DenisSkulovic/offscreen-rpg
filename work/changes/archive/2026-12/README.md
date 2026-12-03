@@ -2,6 +2,7 @@
 
 Done and Cancelled packets from December 2026. Hot queue: [work/changes/README.md](../../../../work/changes/README.md). Ledger: [2026-12](../../ledger/2026-12.md).
 
+- [DB-D01-FC-FINAL](db/2026-12-03--db-d01-fc-final/CHANGE.md) — Done; SQL-text table parsing removed; runner enforces ordinary-role, ownership and index-validity via native catalog queries; AuthN baseline constraints, statement timeout, stalled-connection disposal and transactional failure proven on a fresh PostgreSQL 18; unknown-commit still NOT RUN.
 - [DB-D01-MG-RUNNER](db/2026-12-03--db-d01-mg-runner/CHANGE.md) — Done; Runner now uses the public native Drizzle migrator with exact target/role/lock/ledger/schema checks; managed-runtime DB verification suite retired; 8 real-PostgreSQL 18 integration cases PASS on an owned disposable container; live migration, release Job and D6 content NOT RUN.
 - [DB-D01-CL-CLEANUP](db/2026-12-03--db-d01-cl-cleanup/CHANGE.md) — Done; Independent review (Medium findings) fixed: stale closure assertion, doc links to deleted packages, retirement banners, URL-leak assertion; no High/Critical found.
 - [DB-D01-RT-RUNTIME-CUTOVER](db/2026-12-03--db-d01-rt-runtime-cutover/CHANGE.md) — Done; createDatabase now returns only native db, checkConnection and close over one lazy pg Pool; managed admission, transaction framework and telemetry deleted; offline PASS, live PostgreSQL NOT RUN.
