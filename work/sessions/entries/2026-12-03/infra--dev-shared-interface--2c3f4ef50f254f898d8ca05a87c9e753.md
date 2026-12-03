@@ -1,0 +1,5 @@
+# INFRA-D01 | DEV shared interface convergence
+
+- **Date / baseline:** 2026-12-03; read-only `main` `87edfc35b40a41b6ba6322a43ce317f91b63d8b9`; DEV selected execution published at `70f6301b863636bd1925ab99884124b162abc0d6`. Reviewed chart/profile, dev/release Docker/loader/guard, DEV inventory, SeaweedFS quiescence callers, DB/Temporal platform source and tagged upstream native mechanisms.
+- **Decision:** accept native two-target Docker/Tilt delivery, distinct image and orchestration ownership, guarded host migration and fixed schema-input gate, provisional 384Mi requests with 1536/1024Mi dev memory limits, preserve actual SeaweedFS/host-output custody. Native Temporal role/pool limits selected for qualification; current source lacks established aggregate limits. No duplicate dev lifecycle.
+- **Evidence / limits:** source and upstream review only, no native build/render/cluster/SQL/resource observations. Actual SQL capacity, native image delivery and safe reader/producer retirement remain activation gates. Updated canonical E1 only; no Change, commission, live operation or construction.
