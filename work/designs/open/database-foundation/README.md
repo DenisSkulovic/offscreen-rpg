@@ -27,7 +27,7 @@ A conventional PostgreSQL foundation for the post-demolition monorepo: node-post
 
 ## Current milestone
 
-Resolve native pg/Drizzle transaction failure behavior and migration integrity with exact pinned source, focused specimens and a complete affected-caller census. Converge API/AuthN/OBS contracts before affected freeze. Then defend the smallest sufficient E1 target, obtain independent review and owner ratification before planning construction. Runtime/native proof remains separately authorized.
+[SDK seams and minimal runtime candidate](SDK-SEAMS.md) records iteration 02: native pg pool suffices; exact tagged Drizzle transaction failure paths require installed-artifact discrimination; public migrate plus small integrity wrapper is preferred. Run the linked offline transaction specimen and caller census, decide the smallest SDK remedy (if needed), reconcile credential separation and counterpart contracts, then defend E1. No construction or live database operations authorized. Independent review and owner ratification remain required.
 
 ## Status log
 
