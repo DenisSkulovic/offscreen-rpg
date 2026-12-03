@@ -7,6 +7,7 @@ describe('public pages', () => {
   it('renders the homepage with sign-in link', () => {
     render(<HomePage />);
     expect(screen.getByRole('heading', { name: 'Offscreen RPG' })).toBeInTheDocument();
+    expect(screen.getByText('Interactive stories and role-playing adventures.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in');
   });
 
