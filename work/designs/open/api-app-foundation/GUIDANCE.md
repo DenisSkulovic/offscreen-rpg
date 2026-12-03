@@ -53,3 +53,11 @@ Minimum: `main.ts`, `app.module.ts`, `bootstrap/bootstrap.ts`, `config/env.schem
 ## Open for the design
 
 Keep or replace the existing Better Auth wiring and `modules/auth/*`; versioning and OpenAPI policy; error model; which of the above `http/` building blocks exist at foundation time.
+
+## Appendix: alternatives and sketches retained from the source
+
+- **Non-Nest lean shape (Next.js note §7), for contrast:** `src/{main.ts, app.ts, config/, bootstrap/dependencies.ts, routes/{library,campaigns,billing}.ts, middleware/{authentication,request-id,error-handler}.ts, health/}`; handler: `input = createDocumentSchema.parse(body); document = await library.createDocument({ actor: request.user, input }); respond 201`. "The application knows HTTP. The library domain knows documents." The domain operation owns business authorization, invariants, transaction boundaries and persistence and must not assume the route enforced everything.
+- **Routers may live in the domain's server-facing package** and simply be registered by the API app; another legitimate approach to keeping the app thin.
+- **Technical capabilities the API composes** (Nest note): authentication, AI/LLMs, commerce, database, cache, object storage, logging, telemetry, messaging. Business domains named: accounts, campaigns, library, storytelling, billing, inventory.
+- **Deployment fragment and Helm layout:** see cross-cutting appendix (replicas 3, `terminationGracePeriodSeconds: 30`, probes on `/health/live` and `/health/ready`).
+- **Source composition illustration (30–50 endpoints):** controllers/modules 30%, DTOs/mapping 35%, HTTP cross-cutting 20%, bootstrap/config 10%, health 5%; not measured statistics.

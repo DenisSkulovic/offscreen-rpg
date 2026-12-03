@@ -2,7 +2,7 @@
 
 **Standing (2026-12-03):** Advisory engineering know-how, distilled without loss of substance from four ChatGPT responses the owner preserved in [docs/Denis_stuff_dont_delete](../../../../docs/Denis_stuff_dont_delete/). Not a ratified decision, policy or restructuring commission. Each design dossier decides what it adopts. Companion to [PACKAGE-ARCHITECTURE](PACKAGE-ARCHITECTURE.md). App-specific guidance lives with the design that owns it: [web](../../../designs/open/web-app-foundation/GUIDANCE.md), [API](../../../designs/open/api-app-foundation/GUIDANCE.md), [worker](../../../designs/open/worker-pod/GUIDANCE.md).
 
-**Caveats carried from the source.** It was reference architecture, not an audit of this repository. Folder names, percentages and endpoint paths are illustrative. The notes inspected an older published `main` (`0d5fa1ea`); statements about the worker or `temporal-runtime` as they stood then are unverified today.
+**Caveats carried from the source.** It was reference architecture, not an audit of this repository. Folder names, percentages and endpoint paths are illustrative. Repository-specific remarks (worker, `temporal-runtime`) were checked against current source on 2026-12-03; findings are in the worker and Temporal designs.
 
 ## 1. Mental model
 
@@ -86,3 +86,28 @@ Handwritten implementation excluding tests: web ~15% app / 85% packages; API ~15
 ## 9. References named in the source
 
 Nx module-boundary and library guidance; Turborepo structuring guidance; Next.js local-package transpilation; NestJS modules, request lifecycle, lifecycle hooks, standalone applications, Terminus; Temporal task queues, worker tuning, TypeScript monorepo sample (`temporalio/samples-typescript`); Kubernetes pod lifecycle and probes; KEDA scalers; GitLab Sidekiq Helm chart (separate deployments per queue); Sentry self-hosted (same image, different process roles); Dub (Turborepo with a substantial Next.js app).
+
+## 10. Appendix: sketches and references retained from the source
+
+**Illustrative target tree (Next.js note §11, "not a ratified restructuring proposal"):** `apps/{web (Next.js composition), api (HTTP composition), agent-worker (Temporal composition)}`; `packages/{domain/{library,campaigns,storyteller}, features/{library,campaigns,player}, ui (design system), ai, commerce, platform (technical services), foundation (technical primitives)}`; `infra/`, `tools/`, `docs/`. NestJS note variant: `apps/{api,web,worker,admin}`; `packages/{domain/{accounts,campaigns,library,storytelling}, ai, commerce, platform, foundation}`; `infra/{helm,kubernetes}`; root `package.json`, `pnpm-workspace.yaml`, `turbo.json`. Worker note variant adds `platform/{process-runtime,observability,health}` and `foundation/{database,messaging,temporal,logging,object-storage}`. Note this repo currently names the app `apps/worker` and has no `features/` or `ui/` families.
+
+**Package grouping options (Next.js note §4).** A, by role: `packages/{domain/{library,campaigns}, features/{library,campaigns}, ui/design-system, platform/database}`. B, by domain: `packages/{library/{core,server,contracts,web}, campaigns/{core,server,web}, shared/ui}`. Four facets per capability: web feature (screens, editor, hooks; uses API client), public contracts (schemas, types), server implementation (use cases, persistence, transactions, authorization), domain core (entities, invariants, rules).
+
+**Possible shared platform packages once reuse is proven:** `packages/platform/runtime/{health,shutdown,index}` with tests; and `packages/platform/{runtime, observability, authentication, nest/{health,filters,interceptors}}`.
+
+**Infra layouts.** `infra/kubernetes/{web,api,agent-worker,shared}`, `infra/helm`, `infra/environments`, `infra/local`. Or `infra/helm/application/{Chart.yaml,values.yaml,templates/{deployment,service,ingress,hpa,serviceaccount}.yaml}`. Deployment fragment: `replicas: 3`, `terminationGracePeriodSeconds: 30`, container `api` on 3000, `livenessProbe` GET `/health/live`, `readinessProbe` GET `/health/ready`. Helm templates can be shared across apps while each app has its own values, resource limits, health checks and scaling policy.
+
+**Workload characteristics (worker note 1 §7; illustrative, not measured).**
+
+| | Story | AI inference | Notifications | Billing |
+| --- | --- | --- | --- | --- |
+| Duration | Variable | Seconds to minutes | Usually short | Usually short |
+| Bottleneck | Orchestration | Provider latency | Network I/O | Database / correctness |
+| Scaling signal | Task backlog | Backlog and quotas | Queue depth | Queue depth |
+| Concurrency | Moderate | Rate-limited | Potentially high | Carefully bounded |
+| Credentials | Story resources | AI provider | Email provider | Payment provider |
+| Failure isolation | Important | High | Moderate | High |
+
+**Architecture models comparison (worker note 1 §12):** Universal / Role-based / Separate apps. Initial simplicity High/High/Moderate; independent scaling Poor/Excellent/Excellent; runtime isolation Poor/Good/Good; build isolation None/Limited/Excellent; independent releases Poor/Possible/Natural; dependency isolation Poor/Limited/Excellent; operational overhead Low/Moderate/Higher.
+
+**Reference links named in the source (utm tracking removed):** GitLab Sidekiq Helm chart `https://docs.gitlab.com/charts/charts/gitlab/sidekiq/`; Sentry self-hosted compose `https://github.com/getsentry/self-hosted/blob/master/docker-compose.yml`; Temporal TypeScript samples `https://github.com/temporalio/samples-typescript`; NestJS standalone applications `https://docs.nestjs.com/standalone-applications`; Kubernetes pod lifecycle `https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/`; KEDA scalers `https://keda.sh/docs/latest/scalers`. Also cited without links: Nx (library/module-boundary guidance), Turborepo (structuring), Next.js (local package transpiling and graceful shutdown), NestJS docs (modules, request lifecycle, lifecycle hooks), Dub on GitHub.

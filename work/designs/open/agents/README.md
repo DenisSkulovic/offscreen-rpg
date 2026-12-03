@@ -23,6 +23,8 @@ Depends on `@offscreen/config` and `@offscreen/temporal-runtime`; consumed by Mo
 
 - Carried-over industry guidance: [GUIDANCE](GUIDANCE.md) (advisory, from the owner's ChatGPT notes); cross-cutting: [APP-AND-MONOREPO-GUIDANCE](../../../undertakings/open/human-ownership-renewal/APP-AND-MONOREPO-GUIDANCE.md).
 
+- Foundation under it: [TMP-D01 Temporal runtime renewal](../temporal-runtime/README.md).
+
 ## To decide in this design
 
 1. Which ideas survive (loop, tool dispatch, limits, workflow-safety, Vercel AI SDK use). 2. Workflow-determinism boundary. 3. Package split vs Models. 4. Public surface. 5. Test strategy without provider calls.

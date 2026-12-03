@@ -19,6 +19,8 @@ Business logic and handlers (owned by domain packages, injected). A bespoke exec
 
 - Carried-over industry guidance: [GUIDANCE](GUIDANCE.md) (advisory, from the owner's ChatGPT notes); cross-cutting: [APP-AND-MONOREPO-GUIDANCE](../../../undertakings/open/human-ownership-renewal/APP-AND-MONOREPO-GUIDANCE.md).
 
+- Foundation under it: [TMP-D01 Temporal runtime renewal](../temporal-runtime/README.md).
+
 ## To decide in this design
 
 1. What `apps/worker` already realizes vs the target. 2. Role/profile configuration schema. 3. Logic-injection contract. 4. Transport adapter boundaries. 5. Concurrency, rate-limit and scaling model. 6. Failure/recovery guarantees. 7. Lifecycle and health. 8. Packages needed and what we refuse to build. 9. Proof plan.

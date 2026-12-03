@@ -49,3 +49,10 @@ Next.js already implements server start and graceful termination; you generally 
 ## Decisions this guidance leaves to the design
 
 Whether the repo's current `app/` layout moves under `src/`; which feature packages exist at foundation time (none: routes and screens arrive with features); how the web app reaches the API (explicit contracts, see [API guidance](../api-app-foundation/GUIDANCE.md)); whether a shared runtime/health package is justified by actual duplication across three apps (not preemptively).
+
+## Appendix: further detail retained from the source
+
+- **Feature package layout (illustrative):** `packages/features/library/{src/{screens/{library,document,document-editor,document-history,document-create}-screen.tsx, components/{document-list,document-editor,version-history}/, hooks/, state/, api/, index.ts}, tests/, package.json, tsconfig.json}`; matching app routes `library/page.tsx`, `new/page.tsx`, `[documentId]/{page,edit/page,history/page}.tsx`.
+- **Reference points:** Nx recommends thin app shells (entry points, configuration, feature composition) with implementation in domain libraries; Turborepo recommends apps at the terminal ends of the dependency graph. Dub keeps substantial implementation inside its Next.js app, so there is no single enterprise standard.
+- **Web's role in the request flow:** the web app calls the API (explicit contracts); the API starts workflows; the web app owns no domain, AI orchestration or billing logic.
+- **Proposed code share:** ~15% app / 85% packages by handwritten code (judgment, not a rule). Many short route files are healthy; the app is small in responsibility, not file count.

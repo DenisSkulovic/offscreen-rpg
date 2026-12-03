@@ -9,6 +9,7 @@ Reset 2026-12-03: HOR-D01/D02 deleted (recover at `a202807a1dc6eaa26dbd7f33872da
 | [WEB-D01 Web app production foundation](open/web-app-foundation/README.md) | `apps/web` | Pageless production Next.js server pod; finish residual cleanup |
 | [API-D01 API app production foundation](open/api-app-foundation/README.md) | `apps/api` | Routeless production NestJS pod; finish residual cleanup |
 | [WRK-D01 Generic worker pod](open/worker-pod/README.md) | `apps/worker` | Complete faceless worker; role, sources and logic set by Kubernetes config |
+| [TMP-D01 Temporal runtime renewal](open/temporal-runtime/README.md) | `packages/foundation/temporal-runtime` | Review and properly design the Temporal SDK integration the worker and agents depend on |
 | [LIB-D01 Library and Workbench](open/library-and-workbench/README.md) | `packages/domain/library` | Versioned collections and private provisional workspace |
 | [STO-D01 Storyteller](open/storyteller/README.md) | `packages/domain/storyteller` | AI writer: missions, context, tools, proposals |
 | [CAM-D01 Campaign](open/campaign/README.md) | `packages/domain/campaign` | Game state, decisions, admission and publication |
