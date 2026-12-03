@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
+import { createServer, connect, type Server, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -18,6 +19,7 @@ import {
   type MigrationTarget,
 } from '../../src/migrations/migrate';
 import { AppliedMigrationPrefixError } from '../../src/migrations/journal';
+import { formatMigrationFailure } from '../../src/migrations/diagnostics';
 
 const ADMIN_URL = process.env.DB_TEST_ADMIN_URL;
 assert.ok(ADMIN_URL, 'DB_TEST_ADMIN_URL is required (disposable instance only)');
@@ -52,7 +54,6 @@ async function provision(): Promise<Fixture> {
   created.roles.push(migrator, runtime);
   const owner = new Client({ connectionString: urlFor('postgres', new URL(ADMIN_URL!).password, db) });
   await owner.connect();
-  await owner.query(`ALTER SCHEMA public OWNER TO ${migrator}`);
   await owner.query('REVOKE ALL ON SCHEMA public FROM PUBLIC');
   await owner.query(`GRANT USAGE ON SCHEMA public TO ${runtime}`);
   await owner.query(`ALTER DEFAULT PRIVILEGES FOR ROLE ${migrator} IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${runtime}`);
@@ -213,3 +214,130 @@ test('pool: readiness succeeds, times out when saturated, rejects after close an
   await dead.close();
 });
 
+
+test('migration refuses a privileged migrator role and foreign-owned relations', async () => {
+  const f = await provision();
+  await admin.query(`ALTER ROLE ${f.migrator} CREATEDB`);
+  await assert.rejects(applyMigrations(f.target, FIXTURE), MigrationTargetError);
+  await assert.rejects(() => ledgerCount(f.target.connectionString)); // refused before any DDL
+
+  const g = await provision();
+  await applyMigrations(g.target, FIXTURE);
+  const owner = new Client({ connectionString: urlFor('postgres', new URL(ADMIN_URL!).password, g.db) });
+  await owner.connect();
+  await owner.query('CREATE TABLE public.alien (id int)'); // owned by the superuser, not the migrator
+  await owner.end();
+  await assert.rejects(applyMigrations(g.target, FIXTURE), MigrationStateError);
+});
+
+test('AuthN baseline: material uniqueness, foreign keys, cascade and ownership are real', async () => {
+  const f = await provision();
+  await applyMigrations(f.target, REAL_HISTORY);
+  await withClient(f.target.connectionString, async (c) => {
+    const owners = await c.query(
+      `SELECT c.relname, r.rolname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+         JOIN pg_roles r ON r.oid = c.relowner WHERE n.nspname IN ('public','drizzle') AND c.relkind = 'r' ORDER BY 1`,
+    );
+    assert.deepEqual(owners.rows.map((r) => r.relname), ['__drizzle_migrations', 'account', 'rate_limit', 'session', 'user', 'verification']);
+    assert.ok(owners.rows.every((r) => r.rolname === f.migrator));
+    const fks = await c.query(
+      `SELECT conrelid::regclass::text AS t, confrelid::regclass::text AS r, confdeltype FROM pg_constraint WHERE contype = 'f' ORDER BY 1`,
+    );
+    assert.deepEqual(fks.rows, [
+      { t: 'account', r: '"user"', confdeltype: 'c' },
+      { t: 'session', r: '"user"', confdeltype: 'c' },
+    ]);
+    const unique = await c.query(
+      `SELECT indexrelid::regclass::text AS name FROM pg_index WHERE indisunique AND NOT indisprimary AND indrelid::regclass::text IN ('"user"','session','rate_limit','account') ORDER BY 1`,
+    );
+    assert.deepEqual(unique.rows.map((r) => r.name), ['account_provider_identity_unique', 'rate_limit_key_unique', 'session_token_unique', 'user_email_unique']);
+
+    await c.query(`INSERT INTO "user" (id, name, email) VALUES ('u1', 'A', 'a@example.test')`);
+    await assert.rejects(c.query(`INSERT INTO "user" (id, name, email) VALUES ('u2', 'B', 'a@example.test')`), { code: '23505' });
+    await c.query(`INSERT INTO account (id, account_id, provider_id, user_id, updated_at) VALUES ('a1', 'ext', 'github', 'u1', now())`);
+    await assert.rejects(c.query(`INSERT INTO account (id, account_id, provider_id, user_id, updated_at) VALUES ('a2', 'ext', 'github', 'u1', now())`), { code: '23505' });
+    await c.query(`INSERT INTO session (id, expires_at, token, updated_at, user_id) VALUES ('s1', now(), 't1', now(), 'u1')`);
+    await assert.rejects(c.query(`INSERT INTO session (id, expires_at, token, updated_at, user_id) VALUES ('s2', now(), 't1', now(), 'u1')`), { code: '23505' });
+    await assert.rejects(c.query(`INSERT INTO session (id, expires_at, token, updated_at, user_id) VALUES ('s3', now(), 't3', now(), 'nobody')`), { code: '23503' });
+    await c.query(`DELETE FROM "user" WHERE id = 'u1'`);
+    assert.equal((await c.query('SELECT (SELECT count(*) FROM session) + (SELECT count(*) FROM account) AS n')).rows[0].n, '0');
+  });
+  // The runtime role gets DML through default privileges and nothing else.
+  await withClient(f.runtimeUrl, async (c) => {
+    await c.query(`INSERT INTO "user" (id, name, email) VALUES ('u9', 'R', 'r@example.test')`);
+    await assert.rejects(c.query('TRUNCATE "user" CASCADE'), /permission denied/);
+    await assert.rejects(c.query('ALTER TABLE "user" ADD COLUMN x int'), /must be owner/);
+  });
+});
+
+test('transactional migration failure leaves no partial schema, releases the lock and recovers', async () => {
+  const f = await provision();
+  const dir = mkdtempSync(join(tmpdir(), 'mig-fail-'));
+  cpSync(FIXTURE, dir, { recursive: true });
+  // Two pending entries; the second fails after a statement that would otherwise succeed.
+  writeFileSync(join(dir, '0001_bad.sql'), 'CREATE TABLE half_done (id int);\n--> statement-breakpoint\nINSERT INTO db_component_fixture VALUES (1, -1);\n');
+  const journalPath = join(dir, 'meta/_journal.json');
+  const journal = JSON.parse(readFileSync(journalPath, 'utf8'));
+  journal.entries.push({ idx: 1, version: '7', when: 2, tag: '0001_bad', breakpoints: true });
+  writeFileSync(journalPath, JSON.stringify(journal));
+  const failure = await applyMigrations(f.target, dir).then(() => undefined, (e: unknown) => e);
+  assert.ok(failure);
+  assert.doesNotMatch(formatMigrationFailure(failure), /half_done|db_component_fixture|INSERT/);
+  await withClient(f.target.connectionString, async (c) => {
+    // Native migrator runs the pending entries in one transaction: neither entry survives.
+    assert.equal((await c.query('SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations')).rows[0].n, 0);
+    assert.equal((await c.query("SELECT to_regclass('public.db_component_fixture') AS t")).rows[0].t, null);
+    assert.equal((await c.query("SELECT to_regclass('public.half_done') AS t")).rows[0].t, null);
+    // The advisory lock was released with the client.
+    assert.equal((await c.query('SELECT pg_try_advisory_lock(683291351::bigint) AS ok')).rows[0].ok, true);
+  });
+  // Recovery is a new reviewed history run, never a replay of the failed one.
+  await applyMigrations(f.target, appendedHistory());
+  assert.equal(await ledgerCount(f.target.connectionString), 2);
+});
+
+test('execution timeout cancels the statement and the connection stays usable; a stalled connection is disposed and recovers', async () => {
+  const f = await provision();
+  await applyMigrations(f.target, FIXTURE);
+
+  const timed = createDatabase(readDatabaseConfig({ DATABASE_URL: f.target.connectionString, DB_STATEMENT_TIMEOUT_MS: '300', DB_POOL_MAX: '1' }), () => {});
+  const started = Date.now();
+  await assert.rejects(timed.db.execute(sql`SELECT pg_sleep(5)`), (e: { cause?: { code?: string } }) => e.cause?.code === '57014');
+  assert.ok(Date.now() - started < 3000);
+  assert.equal(Number((await timed.db.execute(sql`SELECT 1 AS n`)).rows[0]!.n), 1); // same pool, healthy
+  assert.equal(timed.db.$client.totalCount, 1);
+  await timed.close();
+
+  const upstream = new URL(f.target.connectionString);
+  let stalled = false;
+  const sockets = new Set<Socket>();
+  const proxy: Server = createServer((client) => {
+    const server = connect(Number(upstream.port), upstream.hostname);
+    sockets.add(client); sockets.add(server);
+    client.on('data', (d) => { if (!stalled) server.write(d); });
+    server.on('data', (d) => { if (!stalled) client.write(d); });
+    client.on('error', () => server.destroy()); server.on('error', () => client.destroy());
+    client.on('close', () => server.destroy()); server.on('close', () => client.destroy());
+  });
+  await new Promise<void>((r) => proxy.listen(0, '127.0.0.1', r));
+  const proxied = new URL(f.target.connectionString);
+  proxied.hostname = '127.0.0.1';
+  proxied.port = String((proxy.address() as { port: number }).port);
+  const database = createDatabase(readDatabaseConfig({ DATABASE_URL: proxied.toString(), DB_POOL_MAX: '1' }), () => {});
+  try {
+    await database.checkConnection();
+    assert.equal(database.db.$client.totalCount, 1);
+    stalled = true; // the established connection silently stops answering
+    const t0 = Date.now();
+    await assert.rejects(database.checkConnection());
+    assert.ok(Date.now() - t0 < 4000);
+    assert.equal(database.db.$client.totalCount, 0, 'the stalled connection was disposed, not returned to the pool');
+    stalled = false;
+    await database.checkConnection(); // recovers on a fresh connection
+    assert.equal(database.db.$client.totalCount, 1);
+  } finally {
+    await database.close();
+    for (const socket of sockets) socket.destroy();
+    await new Promise((r) => proxy.close(r));
+  }
+});
