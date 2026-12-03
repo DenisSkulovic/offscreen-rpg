@@ -50,7 +50,7 @@ test('agent stages are distinct targets and the default target stays the legacy 
   const section = (name) =>
     dockerfile.split(/^FROM /m).find((block) => block.includes(` AS ${name}\n`)) ?? '';
   const deps = section('deps');
-  for (const f of ['web', 'api', 'game-authority', 'worker']) {
+  for (const f of ['web', 'api', 'worker']) {
     assert.match(deps, new RegExp(`--filter=@offscreen/${f}\\^\\.\\.\\.`));
   }
   assert.doesNotMatch(deps, /agent-worker/);

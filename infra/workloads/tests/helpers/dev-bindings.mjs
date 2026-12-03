@@ -15,7 +15,6 @@ export function deriveDevWorkloadBindings(slotId, gamePort) {
   const s3 = deriveDevS3Tenant(slotId);
   const namespace = sql.appNamespace;
   const imageFor = (role) => `offscreen-dev-workspace:${sql.slotId}-${role}`;
-  const authority = `http://game-authority.${namespace}.svc.cluster.local:3002`;
   const api = `http://game-api.${namespace}.svc.cluster.local:3001`;
   const s3Endpoint = `http://object-store.${DEV_S3_NAMESPACE}.svc.cluster.local:8333`;
   const temporal = `temporal-frontend.offscreen-dev-temporal.svc.cluster.local:7233`;
@@ -39,11 +38,9 @@ export function deriveDevWorkloadBindings(slotId, gamePort) {
       images: {
         web: imageFor('web'),
         api: imageFor('api'),
-        authority: imageFor('authority'),
         worker: imageFor('worker'),
       },
       schemaReady: true,
-      authorityOrigin: authority,
       apiOrigin: api,
     },
   };

@@ -25,6 +25,30 @@
 {{- if gt (len (toString $tq)) 100 -}}{{- fail "workerDeployment.temporalTaskQueue exceeds maximum length" -}}{{- end -}}
 {{- end -}}
 
+{{- define "offscreen-app.worker.healthProbes" -}}
+startupProbe:
+  httpGet:
+    path: "/startup"
+    port: "health"
+  periodSeconds: 5
+  timeoutSeconds: 2
+  failureThreshold: 24
+readinessProbe:
+  httpGet:
+    path: "/ready"
+    port: "health"
+  periodSeconds: 2
+  timeoutSeconds: 1
+  failureThreshold: 2
+livenessProbe:
+  httpGet:
+    path: "/live"
+    port: "health"
+  periodSeconds: 10
+  timeoutSeconds: 2
+  failureThreshold: 3
+{{- end -}}
+
 {{- define "offscreen-app.doc.deployment.game-worker.release" -}}
 {{- $wd := .Values.workerDeployment -}}
 apiVersion: "apps/v1"
@@ -89,27 +113,7 @@ spec:
             -
               name: "TEMPORAL_TASK_QUEUE"
               value: {{ $wd.temporalTaskQueue | quote }}
-          startupProbe:
-            httpGet:
-              path: "/startup"
-              port: "health"
-            periodSeconds: 5
-            timeoutSeconds: 2
-            failureThreshold: 24
-          readinessProbe:
-            httpGet:
-              path: "/ready"
-              port: "health"
-            periodSeconds: 2
-            timeoutSeconds: 1
-            failureThreshold: 2
-          livenessProbe:
-            httpGet:
-              path: "/live"
-              port: "health"
-            periodSeconds: 10
-            timeoutSeconds: 2
-            failureThreshold: 3
+          {{- include "offscreen-app.worker.healthProbes" . | nindent 10 }}
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:

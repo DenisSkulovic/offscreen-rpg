@@ -24,7 +24,7 @@ const RETIRED_RELEASE_WORKER_DEPLOYMENTS = new Set(['game-control', 'game-execut
 const RELEASE_EDGE_DEPLOYMENTS = ['game-web', 'game-api', 'game-authority'];
 const dev1Baseline = JSON.parse(readFileSync(join(fixtures, 'dev-1-baseline.json'), 'utf8'));
 const dev2Baseline = JSON.parse(readFileSync(join(fixtures, 'dev-2-baseline.json'), 'utf8'));
-const DEV_EDGE_ROLES = ['game-web', 'game-api', 'game-authority'];
+const DEV_ACTIVE_ROLES = ['game-web', 'game-api', 'game-worker'];
 const HISTORICAL_SLOT_WORKER_ROLES = ['game-control', 'game-executor', 'game-relay'];
 
 function loadYamlHttpRoute() {
@@ -106,7 +106,7 @@ test('dev-1 and dev-2 graphs match baselines except selected deltas', () => {
     ['dev-2', dev2Baseline, 3200],
   ]) {
     const rendered = render('development', { section: 'all', ...deriveDevWorkloadBindings(slot, port) });
-    assert.equal(rendered.length, 7);
+    assert.equal(rendered.length, 6);
     const renderedByKey = indexDocuments(rendered.map(normalizeDevDocument));
     const activeBaseline = baseline.filter(
       (expected) =>
@@ -230,7 +230,7 @@ test('experiments/release-replicas.yaml: api/authority 2, other edge roles defau
 test('negative: replicasByRole rejects unknown role key', () => {
   const result = helmTemplate({
     profile: 'release',
-    overlay: { section: 'edge', replicasByRole: { worker: 2 } },
+    overlay: { section: 'edge', replicasByRole: { bogus: 2 } },
   });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /replicasByRole|additionalProperties|schema/i);
@@ -313,7 +313,7 @@ test('trimmed profiles: release edge roles and dev three-app roles unchanged', (
   const devOverlay = deriveDevWorkloadBindings('dev-1', 3100);
   const devAll = render('development', { section: 'all', ...devOverlay });
   const devDeployments = devAll.filter((doc) => doc.kind === 'Deployment');
-  assert.deepEqual(devDeployments.map((doc) => doc.metadata.name).sort(), [...DEV_EDGE_ROLES].sort());
+  assert.deepEqual(devDeployments.map((doc) => doc.metadata.name).sort(), [...DEV_ACTIVE_ROLES].sort());
   assert.equal(
     devDeployments.some((doc) => HISTORICAL_SLOT_WORKER_ROLES.includes(doc.metadata.name)),
     false,
@@ -374,17 +374,17 @@ test('external objectStorage overlay renders https endpoint without access-key e
     credentials: { mode: 'default-chain' },
   });
   const rendered = render('development', { section: 'all', ...overlay });
-  const authority = rendered.find((doc) => doc.kind === 'Deployment' && doc.metadata.name === 'game-authority');
-  assert.equal(envLiteral(authority, 'OFFSCREEN_DOCUMENT_S3_ENDPOINT')?.value, 'https://s3.example.com');
-  assert.equal(envLiteral(authority, 'OFFSCREEN_DOCUMENT_S3_FORCE_PATH_STYLE')?.value, 'false');
+  const worker = rendered.find(
+    (doc) => doc.kind === 'Deployment' && doc.metadata.name === 'game-worker',
+  );
+  const workerText = JSON.stringify(deploymentEnv(worker));
+  assert.doesNotMatch(workerText, /OFFSCREEN_DOCUMENT_S3_/);
+  assert.doesNotMatch(workerText, /secretKeyRef/);
   const api = rendered.find((doc) => doc.kind === 'Deployment' && doc.metadata.name === 'game-api');
   const apiNames = deploymentEnv(api).map((item) => item.name);
   assert.ok(!apiNames.some((name) => name.startsWith('OFFSCREEN_DOCUMENT_')));
   assert.ok(!apiNames.includes('GAME_AUTHORITY_MODE'));
   assert.ok(!apiNames.includes('GAME_AUTHORITY_ORIGIN'));
-  const names = deploymentEnv(authority).map((item) => item.name);
-  assert.ok(!names.includes('OFFSCREEN_DOCUMENT_S3_ACCESS_KEY_ID'));
-  assert.ok(!names.includes('OFFSCREEN_DOCUMENT_S3_SECRET_ACCESS_KEY'));
 });
 // ---- optional dev-only agent-worker binding (WR-E1-04 T03) ----
 const AGENT = {
@@ -408,7 +408,7 @@ test('agent binding: default dev output is byte-identical with and without an ab
     const plain = helmTemplate({ profile: 'development', overlay: { section: 'all', ...deriveDevWorkloadBindings(slot, port) } });
     assert.equal(plain.status, 0, plain.stderr);
     const docs = parseHelmJsonDocuments(plain.stdout);
-    assert.equal(docs.length, 7);
+    assert.equal(docs.length, 6);
     assert.equal(docs.some((d) => d.metadata.name === 'agent-worker'), false);
     const byKey = indexDocuments(docs.map(normalizeDevDocument));
     const activeBaseline = baseline.filter(
@@ -519,8 +519,12 @@ test('web binding: dev-slot profile and derived slot namespace, no origin env', 
       port: 'http',
     });
     assert.equal(api.spec.template.spec.containers[0].readinessProbe.tcpSocket, undefined);
-    const authority = docs.find((x) => x.kind === 'Deployment' && x.metadata.name === 'game-authority');
-    assert.deepEqual(authority.spec.template.spec.containers[0].readinessProbe.tcpSocket, { port: 'http' });
+    const worker = docs.find((x) => x.kind === 'Deployment' && x.metadata.name === 'game-worker');
+    assert.deepEqual(worker.spec.template.spec.containers[0].readinessProbe.httpGet, {
+      path: '/ready',
+      port: 'health',
+    });
+    assert.equal(JSON.stringify(worker).includes('secretKeyRef'), false);
   }
 });
 

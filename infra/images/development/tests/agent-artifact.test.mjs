@@ -146,7 +146,7 @@ test('cache miss builds target agent-runtime under a temp tag then publishes the
   assert.match(tags[0], new RegExp(`offscreen-dev-workspace:agent-${fp}$`));
   assert.equal(events.filter((e) => e.startsWith('loader')).length, 1);
   // no slot alias and no second tag
-  assert.equal(events.some((e) => /dev-2-(web|api|authority|worker)/.test(e)), false);
+  assert.equal(events.some((e) => /dev-2-(web|api|worker)/.test(e)), false);
   assert.equal(JSON.parse(result.stdout).fingerprint, fp);
 });
 
@@ -205,7 +205,7 @@ test('default union image path is unchanged: same filter, canonical ref and no t
   assert.match(union, /offscreen-dev-workspace:union-\$\{fingerprint:0:16\}/);
   assert.doesNotMatch(union, /--target|agent/);
   const loader = readFileSync(slotLoader, 'utf8');
-  assert.match(loader, /\^offscreen-dev-workspace:dev-\[1-9\]\[0-9\]\*-\(web\|api\|authority\|worker\)\$/);
+  assert.match(loader, /\^offscreen-dev-workspace:dev-\[1-9\]\[0-9\]\*-\(web\|api\|worker\)\$/);
   assert.equal(existsSync(slotLoader), true);
 });
 

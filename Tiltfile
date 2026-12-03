@@ -11,7 +11,8 @@ def assert_dev_slot_env():
 
 assert_dev_slot_env()
 fail(
-    'Development application startup is temporarily unavailable: the legacy six-workload topology has been retired. '
+    'Development application startup is temporarily unavailable: game-web, game-api, and game-worker are wired for development, '
+    + 'but public launch remains gated until lifecycle reconciliation. '
     + 'Reservation, attachment, status and stop remain available.',
 )
 allow_k8s_contexts('kind-offscreen-dev')
@@ -28,7 +29,6 @@ OFFSCREEN_DEV_GAME_PORT = os.getenv('OFFSCREEN_DEV_GAME_PORT', '3000')
 
 DEV_WORKSPACE_IMAGE = 'offscreen-dev-workspace:' + OFFSCREEN_DEV_SLOT + '-web'
 DEV_WORKSPACE_API_IMAGE = 'offscreen-dev-workspace:' + OFFSCREEN_DEV_SLOT + '-api'
-DEV_WORKSPACE_GA_IMAGE = 'offscreen-dev-workspace:' + OFFSCREEN_DEV_SLOT + '-authority'
 DEV_WORKSPACE_WORKER_IMAGE = 'offscreen-dev-workspace:' + OFFSCREEN_DEV_SLOT + '-worker'
 REPO_ROOT = config.main_dir
 
@@ -116,7 +116,6 @@ def dev_workspace_docker_build(image, image_key):
 dev_workspace_docker_build(DEV_WORKSPACE_IMAGE, 'web')
 if os.getenv('OFFSCREEN_DEV_TILT_ROLE', '') != 'web':
     dev_workspace_docker_build(DEV_WORKSPACE_API_IMAGE, 'api')
-    dev_workspace_docker_build(DEV_WORKSPACE_GA_IMAGE, 'game-authority')
     dev_workspace_docker_build(DEV_WORKSPACE_WORKER_IMAGE, 'worker')
 
 watch_file(REPO_ROOT + '/infra/workloads/render.mjs')
@@ -127,6 +126,7 @@ watch_file(REPO_ROOT + '/infra/workloads/chart/values.schema.json')
 watch_file(REPO_ROOT + '/infra/workloads/chart/templates/_helpers.tpl')
 watch_file(REPO_ROOT + '/infra/workloads/chart/templates/deployments.yaml')
 watch_file(REPO_ROOT + '/infra/workloads/chart/templates/services.yaml')
+watch_file(REPO_ROOT + '/infra/workloads/chart/templates/worker.yaml')
 watch_file(REPO_ROOT + '/infra/workloads/chart/templates/migration-job.yaml')
 watch_file(REPO_ROOT + '/tools/dev-environments/src/rendering/dev-slot-app-graph.mjs')
 watch_file(REPO_ROOT + '/infra/images/development/sync-plan.mjs')
@@ -138,5 +138,5 @@ rendered = local(
     quiet=True,
 )
 k8s_yaml(rendered)
-for name in ['game-web', 'game-api', 'game-authority']:
+for name in ['game-web', 'game-api', 'game-worker']:
     k8s_resource(name)

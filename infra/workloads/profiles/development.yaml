@@ -5,8 +5,6 @@ readiness:
     failureThreshold: 24
   api:
     failureThreshold: 24
-  authority:
-    failureThreshold: 24
   periodSeconds: 5
   timeoutSeconds: 2
 
@@ -20,13 +18,13 @@ resources:
       memory: 384Mi
     api:
       memory: 384Mi
-    authority:
-      memory: 384Mi
+    worker:
+      memory: 256Mi
 
 workingDirs:
   web: /app/apps/web
   api: /app/apps/api
-  authority: /app/apps/game-authority
+  worker: /app/apps/worker
 
 commands:
   web:
@@ -38,13 +36,11 @@ commands:
     - /app/tools/dev-environments/runtime/compile-watch.mjs
     - api
     - dist/src/main.js
-  authority:
+  worker:
     - node
     - /app/tools/dev-environments/runtime/compile-watch.mjs
-    - game-authority
-    - dist/src/bootstrap/main.js
-    - tsconfig.dev.json
+    - worker
+    - dist/main.js
 
 dev:
   documentStore: s3
-  authorityMode: distributed

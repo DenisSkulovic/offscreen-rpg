@@ -6,10 +6,12 @@ catalog:
     web: game-web
     api: game-api
     authority: game-authority
+    worker: game-worker
   containers:
     web: web
     api: api
     authority: authority
+    worker: worker
   httpPorts:
     web: 3000
     api: 3001

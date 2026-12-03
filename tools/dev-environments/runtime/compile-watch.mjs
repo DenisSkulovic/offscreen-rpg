@@ -31,7 +31,18 @@ const COMPILER_COMPLETE_RE = new RegExp(
     'Found (\\d+) errors?\\. Watching for file changes\\.',
 );
 
-const CHILD_STOP_TIMEOUT_MS = 10_000;
+export const CHILD_STOP_TIMEOUT_MS = 10_000;
+export const WORKER_RUNTIME_STOP_TIMEOUT_MS = 40_000;
+export const POST_SIGKILL_EXIT_TIMEOUT_MS = 5_000;
+
+/**
+ * @param {string | undefined} role
+ */
+export function resolveRuntimeChildStopTimeoutMs(role) {
+  return role === 'worker'
+    ? WORKER_RUNTIME_STOP_TIMEOUT_MS
+    : CHILD_STOP_TIMEOUT_MS;
+}
 
 const COMPILE_WATCH_MODULE_PATH = fileURLToPath(import.meta.url);
 const COMPILE_WATCH_INVOKED_AS_MAIN =
@@ -105,6 +116,8 @@ export async function stopChildBounded(child, options = {}) {
     return;
   }
   const timeoutMs = options.timeoutMs ?? CHILD_STOP_TIMEOUT_MS;
+  const forceExitTimeoutMs =
+    options.forceExitTimeoutMs ?? timeoutMs;
   const kill =
     options.kill ??
     ((signal) => {
@@ -115,7 +128,7 @@ export async function stopChildBounded(child, options = {}) {
     await waitForChildExit(child, timeoutMs);
   } catch {
     kill('SIGKILL');
-    await waitForChildExit(child, timeoutMs);
+    await waitForChildExit(child, forceExitTimeoutMs);
   }
 }
 
@@ -148,6 +161,15 @@ export function createCompileWatchSupervisor(options) {
   const launchLoadedPath = options.launchLoadedPath ?? LAUNCH_LOADED_PATH;
   const childStopTimeoutMs =
     options.childStopTimeoutMs ?? CHILD_STOP_TIMEOUT_MS;
+  const runtimeChildStopTimeoutMs =
+    options.runtimeChildStopTimeoutMs ??
+    options.childStopTimeoutMs ??
+    resolveRuntimeChildStopTimeoutMs(options.role);
+  const runtimeForceExitTimeoutMs =
+    options.runtimeForceExitTimeoutMs ??
+    (options.role === 'worker'
+      ? POST_SIGKILL_EXIT_TIMEOUT_MS
+      : runtimeChildStopTimeoutMs);
 
   const tscArgs = ['exec', 'tsc', '--pretty', 'false', '--noEmitOnError'];
   if (options.project) {
@@ -244,13 +266,20 @@ export function createCompileWatchSupervisor(options) {
         environmentId,
       });
     }
+    let runtimeStopFailed = false;
     await Promise.allSettled([
       stopChildBounded(compilerChild, { timeoutMs: childStopTimeoutMs }),
-      stopChildBounded(runtimeChild, { timeoutMs: childStopTimeoutMs }),
+      stopChildBounded(runtimeChild, {
+        timeoutMs: runtimeChildStopTimeoutMs,
+        forceExitTimeoutMs: runtimeForceExitTimeoutMs,
+      }).catch(() => {
+        runtimeStopFailed = true;
+      }),
     ]);
     compilerChild = null;
     runtimeChild = null;
-    const exitCode = code ?? supervisorExitCode;
+    const exitCode =
+      runtimeStopFailed ? 1 : code != null ? code : supervisorExitCode;
     if (options.onSupervisorExit) {
       options.onSupervisorExit(exitCode);
       return;
@@ -286,11 +315,25 @@ export function createCompileWatchSupervisor(options) {
         const stopping = runtimeChild;
         intentionalRuntimeStop = true;
         try {
-          await stopChildBounded(stopping, { timeoutMs: childStopTimeoutMs });
+          await stopChildBounded(stopping, {
+            timeoutMs: runtimeChildStopTimeoutMs,
+            forceExitTimeoutMs: runtimeForceExitTimeoutMs,
+          });
+        } catch {
+          await handleTransitionFailure();
+          return;
         } finally {
           intentionalRuntimeStop = false;
         }
         if (token !== compileToken || disposed) {
+          return;
+        }
+        if (
+          stopping &&
+          stopping.exitCode === null &&
+          stopping.signalCode === null
+        ) {
+          await handleTransitionFailure();
           return;
         }
         if (runtimeChild === stopping) {
@@ -411,7 +454,14 @@ if (COMPILE_WATCH_INVOKED_AS_MAIN) {
     );
     process.exit(1);
   }
-  const supervisor = createCompileWatchSupervisor({ role, entry, project });
+  const supervisor = createCompileWatchSupervisor({
+    role,
+    entry,
+    project,
+    runtimeChildStopTimeoutMs: resolveRuntimeChildStopTimeoutMs(role),
+    runtimeForceExitTimeoutMs:
+      role === 'worker' ? POST_SIGKILL_EXIT_TIMEOUT_MS : undefined,
+  });
   supervisor.registerSignalHandlers();
   supervisor.start();
 }

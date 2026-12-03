@@ -937,6 +937,7 @@ function parseClusterJson(text) {
 }
 
 const RETIRED_SLOT_DEPLOYMENTS = new Set([
+  'game-authority',
   'game-control',
   'game-executor',
   'game-relay',

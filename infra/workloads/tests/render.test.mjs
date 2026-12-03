@@ -58,13 +58,13 @@ test('renderWorkloadDocuments returns ordered dev-1 graph', () => {
     section: 'all',
     bindings,
   });
-  assert.equal(docs.length, 7);
+  assert.equal(docs.length, 6);
   assert.equal(docs[0].kind, 'Namespace');
   assert.deepEqual(
     docs
       .filter((doc) => doc.kind === 'Deployment')
       .map((doc) => doc.metadata.name),
-    ['game-web', 'game-api', 'game-authority'],
+    ['game-web', 'game-api', 'game-worker'],
   );
 });
 
@@ -495,7 +495,7 @@ test('renderWorkloadDocuments: optional agentWorker binding does not add a Deplo
   const { bindings } = deriveDevWorkloadBindings('dev-1', 3100);
   const plain = renderWorkloadDocuments({ profile: 'development', section: 'all', bindings });
   const withAgent = renderWorkloadDocuments({ profile: 'development', section: 'all', bindings: { ...bindings, agentWorker: AGENT_BINDING } });
-  assert.equal(plain.length, 7);
+  assert.equal(plain.length, 6);
   assert.deepEqual(withAgent, plain);
 });
 

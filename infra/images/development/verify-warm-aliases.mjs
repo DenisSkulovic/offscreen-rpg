@@ -5,9 +5,9 @@ import { fileURLToPath } from 'node:url';
 
 // The cold path uses the same strict target equality as the warm path.
 export function reconcileDevAliases({slot,role,canonical,digest,run=defaultRun}) {
-  if (!/^dev-[1-9][0-9]*$/.test(slot) || !['all','web','api','authority','worker'].includes(role) ||
+  if (!/^dev-[1-9][0-9]*$/.test(slot) || !['all','web','api','worker'].includes(role) ||
       !/^offscreen-dev-workspace:union-[a-f0-9]{16}$/.test(canonical) || !isValidSha256Digest(digest)) throw Error('invalid alias reconciliation input');
-  const aliases=(role==='all'?['web','api','authority','worker']:[role]).map(r=>'offscreen-dev-workspace:'+slot+'-'+r);
+  const aliases=(role==='all'?['web','api','worker']:[role]).map(r=>'offscreen-dev-workspace:'+slot+'-'+r);
   const checked=(command,args)=>{
     const result=run(command,args);
     if(result.status!==0) throw Error('alias reconciliation command failed: '+command+' '+args[0]);
@@ -46,9 +46,9 @@ export function reconcileDevAliases({slot,role,canonical,digest,run=defaultRun})
 }
 
 export function verifyWarmAliases({slot,role,canonical,digest,run=defaultRun}) {
-  if (!/^dev-[1-9][0-9]*$/.test(slot) || !['all','web','api','authority','worker'].includes(role) ||
+  if (!/^dev-[1-9][0-9]*$/.test(slot) || !['all','web','api','worker'].includes(role) ||
       !/^offscreen-dev-workspace:union-[a-f0-9]{16}$/.test(canonical) || !isValidSha256Digest(digest)) return false;
-  const roles=role==='all'?['web','api','authority','worker']:[role];
+  const roles=role==='all'?['web','api','worker']:[role];
   const refs=[canonical,...roles.map(r=>'offscreen-dev-workspace:'+slot+'-'+r)];
   try {
     const host=run('docker',['image','inspect','--format','{{.Id}}',...refs]);

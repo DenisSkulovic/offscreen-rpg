@@ -268,28 +268,6 @@ spec:
       targetPort: http
 {{- end -}}
 
-{{- define "offscreen-app.doc.service.game-authority.dev" -}}
-apiVersion: v1
-kind: Service
-metadata:
-  name: {{ .Values.catalog.deployments.authority | quote }}
-  namespace: {{ .Values.bindings.namespace }}
-  labels:
-    app: {{ .Values.catalog.deployments.authority | quote }}
-    offscreen.dev/slot: {{ .Values.bindings.slotId | quote }}
-    offscreen.dev/owner: offscreen-dev
-    offscreen.rpg/profile: dev-slot
-spec:
-  type: ClusterIP
-  selector:
-    app: {{ .Values.catalog.deployments.authority | quote }}
-    offscreen.dev/slot: {{ .Values.bindings.slotId | quote }}
-  ports:
-    - name: http
-      port: {{ .Values.catalog.httpPorts.authority }}
-      targetPort: http
-{{- end -}}
-
 {{- define "offscreen-app.doc.service.game-web.release" -}}
 apiVersion: "v1"
 kind: "Service"
@@ -837,94 +815,81 @@ spec:
             memory: {{ .Values.resources.requests.api.memory | quote }}
 {{- end -}}
 
-{{- define "offscreen-app.dev.env.authority" -}}
+{{- define "offscreen-app.dev.env.worker" -}}
+- name: WORKER_ROLE
+  value: "temporal-probe"
+- name: WORKER_HEALTH_HOST
+  value: "0.0.0.0"
+- name: WORKER_HEALTH_PORT
+  value: "3003"
+- name: WORKER_STARTUP_TIMEOUT_MS
+  value: "90000"
+- name: WORKER_SHUTDOWN_TIMEOUT_MS
+  value: "35000"
+- name: TEMPORAL_ADDRESS
+  value: {{ .Values.bindings.temporalAddress | quote }}
+- name: TEMPORAL_NAMESPACE
+  value: {{ .Values.bindings.temporalNamespace | quote }}
+- name: TEMPORAL_TASK_QUEUE
+  value: "offscreen-worker-probe"
 - name: OFFSCREEN_DEV_SLOT
   value: {{ .Values.bindings.slotId | quote }}
 - name: OFFSCREEN_DEV_WATCHED_COMPILATION
   value: "1"
 - name: OFFSCREEN_DEV_RUNTIME_RECEIPT_DIR
   value: {{ .Values.bindings.receiptDir | quote }}
-- name: DB_POOL_MAX
-  value: {{ .Values.bindings.dbPoolMax | quote }}
-{{- include "offscreen-app.env.s3" .Values.bindings.objectStorage | nindent 0 }}
-- name: GAME_AUTHORITY_HOST
-  value: "0.0.0.0"
-- name: GAME_AUTHORITY_PORT
-  value: {{ .Values.catalog.httpPorts.authority | quote }}
-- name: DATABASE_URL
-  valueFrom:
-    secretKeyRef:
-      name: {{ .Values.bindings.dbSecret }}
-      key: uri
-- name: GAME_AUTHORITY_SERVICE_TOKEN
-  valueFrom:
-    secretKeyRef:
-      name: {{ .Values.bindings.appSecret }}
-      key: game-authority-service-token
-- name: GAME_AUTHORITY_CONTROL_TOKEN
-  valueFrom:
-    secretKeyRef:
-      name: {{ .Values.bindings.appSecret }}
-      key: game-authority-control-token
-- name: GAME_AUTHORITY_EXECUTOR_TOKEN
-  valueFrom:
-    secretKeyRef:
-      name: {{ .Values.bindings.appSecret }}
-      key: game-authority-executor-token
 {{- end -}}
 
-{{- define "offscreen-app.doc.deployment.game-authority.dev" -}}
+{{- define "offscreen-app.doc.deployment.game-worker.dev" -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ .Values.catalog.deployments.authority }}
+  name: {{ .Values.catalog.deployments.worker }}
   namespace: {{ .Values.bindings.namespace }}
   labels:
-    app: {{ .Values.catalog.deployments.authority }}
+    app: {{ .Values.catalog.deployments.worker }}
     offscreen.dev/slot: {{ .Values.bindings.slotId | quote }}
     offscreen.dev/owner: offscreen-dev
     offscreen.rpg/profile: dev-slot
 spec:
-  replicas: {{ include "offscreen-app.roleReplicas" (dict "ctx" . "role" "authority") }}
+  replicas: {{ include "offscreen-app.roleReplicas" (dict "ctx" . "role" "worker") }}
   selector:
     matchLabels:
-      app: {{ .Values.catalog.deployments.authority }}
+      app: {{ .Values.catalog.deployments.worker }}
       offscreen.dev/slot: {{ .Values.bindings.slotId | quote }}
   template:
     metadata:
       labels:
-        app: {{ .Values.catalog.deployments.authority }}
+        app: {{ .Values.catalog.deployments.worker }}
         offscreen.dev/slot: {{ .Values.bindings.slotId | quote }}
         offscreen.dev/owner: offscreen-dev
         offscreen.rpg/profile: dev-slot
     spec:
+      terminationGracePeriodSeconds: 60
       {{- include "offscreen-app.podSpecFlags" . | nindent 6 }}
       securityContext:
         {{- include "offscreen-app.dev.security.pod" . | nindent 8 }}
       containers:
-      - name: {{ .Values.catalog.containers.authority }}
-        image: {{ .Values.bindings.images.authority | quote }}
+      - name: {{ .Values.catalog.containers.worker }}
+        image: {{ .Values.bindings.images.worker | quote }}
         imagePullPolicy: {{ .Values.imagePullPolicy }}
-        workingDir: {{ .Values.workingDirs.authority | quote }}
+        workingDir: {{ .Values.workingDirs.worker | quote }}
         command:
-{{- toYaml .Values.commands.authority | nindent 10 }}
+{{- toYaml .Values.commands.worker | nindent 10 }}
         ports:
-          - name: http
-            containerPort: {{ .Values.catalog.httpPorts.authority }}
+          - name: health
+            containerPort: 3003
         env:
-          {{- include "offscreen-app.dev.env.authority" . | nindent 10 }}
-        readinessProbe:
-          tcpSocket:
-            port: http
-          periodSeconds: {{ .Values.readiness.periodSeconds }}
-          timeoutSeconds: {{ .Values.readiness.timeoutSeconds }}
-          failureThreshold: {{ .Values.readiness.authority.failureThreshold }}
+          {{- include "offscreen-app.dev.env.worker" . | nindent 10 }}
+        {{- include "offscreen-app.worker.healthProbes" . | nindent 8 }}
         securityContext:
           {{- include "offscreen-app.dev.security.container" . | nindent 10 }}
         resources:
           requests:
-            cpu: {{ .Values.resources.requests.cpu | quote }}
-            memory: {{ .Values.resources.requests.authority.memory | quote }}
+            cpu: "100m"
+            memory: {{ .Values.resources.requests.worker.memory | quote }}
+          limits:
+            memory: "768Mi"
 {{- end -}}
 
 {{- define "offscreen-app.dev.env.agent-worker" -}}

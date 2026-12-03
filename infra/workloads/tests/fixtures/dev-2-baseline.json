@@ -69,34 +69,6 @@
     }
   },
   {
-    "apiVersion": "v1",
-    "kind": "Service",
-    "metadata": {
-      "labels": {
-        "app": "game-authority",
-        "offscreen.dev/owner": "offscreen-dev",
-        "offscreen.dev/slot": "dev-2",
-        "offscreen.rpg/profile": "dev-slot"
-      },
-      "name": "game-authority",
-      "namespace": "offscreen-dev-2"
-    },
-    "spec": {
-      "ports": [
-        {
-          "name": "http",
-          "port": 3002,
-          "targetPort": "http"
-        }
-      ],
-      "selector": {
-        "app": "game-authority",
-        "offscreen.dev/slot": "dev-2"
-      },
-      "type": "ClusterIP"
-    }
-  },
-  {
     "apiVersion": "apps/v1",
     "kind": "Deployment",
     "metadata": {
@@ -137,20 +109,20 @@
               ],
               "env": [
                 {
-                  "name": "OFFSCREEN_DEV_RUNTIME_RECEIPT_DIR",
-                  "value": "/tmp/offscreen-dev-runtime"
-                },
-                {
                   "name": "OFFSCREEN_DEV_SLOT",
                   "value": "dev-2"
                 },
                 {
-                  "name": "OFFSCREEN_WEB_API_NAMESPACE",
-                  "value": "offscreen-dev-2"
+                  "name": "OFFSCREEN_DEV_RUNTIME_RECEIPT_DIR",
+                  "value": "/tmp/offscreen-dev-runtime"
                 },
                 {
                   "name": "OFFSCREEN_WEB_PROFILE",
                   "value": "dev-slot"
+                },
+                {
+                  "name": "OFFSCREEN_WEB_API_NAMESPACE",
+                  "value": "offscreen-dev-2"
                 }
               ],
               "image": "offscreen-dev-workspace:dev-2-web",
@@ -162,10 +134,41 @@
                   "name": "http"
                 }
               ],
+              "readinessProbe": {
+                "failureThreshold": 24,
+                "httpGet": {
+                  "path": "/healthz/ready",
+                  "port": "http"
+                },
+                "periodSeconds": 5,
+                "timeoutSeconds": 2
+              },
+              "resources": {
+                "requests": {
+                  "cpu": "50m",
+                  "memory": "384Mi"
+                }
+              },
+              "securityContext": {
+                "allowPrivilegeEscalation": false,
+                "capabilities": {
+                  "drop": [
+                    "ALL"
+                  ]
+                }
+              },
               "workingDir": "/app/apps/web"
             }
           ],
-          "enableServiceLinks": false
+          "enableServiceLinks": false,
+          "securityContext": {
+            "runAsGroup": 1000,
+            "runAsNonRoot": true,
+            "runAsUser": 1000,
+            "seccompProfile": {
+              "type": "RuntimeDefault"
+            }
+          }
         }
       }
     }
@@ -212,12 +215,20 @@
               ],
               "env": [
                 {
-                  "name": "API_HOST",
-                  "value": "0.0.0.0"
+                  "name": "OFFSCREEN_DEV_SLOT",
+                  "value": "dev-2"
                 },
                 {
-                  "name": "API_PORT",
-                  "value": "3001"
+                  "name": "OFFSCREEN_DEV_WATCHED_COMPILATION",
+                  "value": "1"
+                },
+                {
+                  "name": "OFFSCREEN_DEV_RUNTIME_RECEIPT_DIR",
+                  "value": "/tmp/offscreen-dev-runtime"
+                },
+                {
+                  "name": "DB_POOL_MAX",
+                  "value": "2"
                 },
                 {
                   "name": "APP_ORIGIN",
@@ -228,13 +239,12 @@
                   "value": "dev-2"
                 },
                 {
-                  "name": "BETTER_AUTH_SECRET",
-                  "valueFrom": {
-                    "secretKeyRef": {
-                      "key": "better-auth-secret",
-                      "name": "dev-2-app"
-                    }
-                  }
+                  "name": "API_HOST",
+                  "value": "0.0.0.0"
+                },
+                {
+                  "name": "API_PORT",
+                  "value": "3001"
                 },
                 {
                   "name": "DATABASE_URL",
@@ -246,8 +256,13 @@
                   }
                 },
                 {
-                  "name": "DB_POOL_MAX",
-                  "value": "2"
+                  "name": "BETTER_AUTH_SECRET",
+                  "valueFrom": {
+                    "secretKeyRef": {
+                      "key": "better-auth-secret",
+                      "name": "dev-2-app"
+                    }
+                  }
                 },
                 {
                   "name": "GITHUB_CLIENT_ID",
@@ -266,18 +281,6 @@
                       "name": "dev-2-app"
                     }
                   }
-                },
-                {
-                  "name": "OFFSCREEN_DEV_RUNTIME_RECEIPT_DIR",
-                  "value": "/tmp/offscreen-dev-runtime"
-                },
-                {
-                  "name": "OFFSCREEN_DEV_SLOT",
-                  "value": "dev-2"
-                },
-                {
-                  "name": "OFFSCREEN_DEV_WATCHED_COMPILATION",
-                  "value": "1"
                 }
               ],
               "image": "offscreen-dev-workspace:dev-2-api",
@@ -289,10 +292,41 @@
                   "name": "http"
                 }
               ],
+              "readinessProbe": {
+                "failureThreshold": 24,
+                "httpGet": {
+                  "path": "/api/health/ready",
+                  "port": "http"
+                },
+                "periodSeconds": 5,
+                "timeoutSeconds": 2
+              },
+              "resources": {
+                "requests": {
+                  "cpu": "50m",
+                  "memory": "384Mi"
+                }
+              },
+              "securityContext": {
+                "allowPrivilegeEscalation": false,
+                "capabilities": {
+                  "drop": [
+                    "ALL"
+                  ]
+                }
+              },
               "workingDir": "/app/apps/api"
             }
           ],
-          "enableServiceLinks": false
+          "enableServiceLinks": false,
+          "securityContext": {
+            "runAsGroup": 1000,
+            "runAsNonRoot": true,
+            "runAsUser": 1000,
+            "seccompProfile": {
+              "type": "RuntimeDefault"
+            }
+          }
         }
       }
     }
@@ -302,26 +336,26 @@
     "kind": "Deployment",
     "metadata": {
       "labels": {
-        "app": "game-authority",
+        "app": "game-worker",
         "offscreen.dev/owner": "offscreen-dev",
         "offscreen.dev/slot": "dev-2",
         "offscreen.rpg/profile": "dev-slot"
       },
-      "name": "game-authority",
+      "name": "game-worker",
       "namespace": "offscreen-dev-2"
     },
     "spec": {
       "replicas": 1,
       "selector": {
         "matchLabels": {
-          "app": "game-authority",
+          "app": "game-worker",
           "offscreen.dev/slot": "dev-2"
         }
       },
       "template": {
         "metadata": {
           "labels": {
-            "app": "game-authority",
+            "app": "game-worker",
             "offscreen.dev/owner": "offscreen-dev",
             "offscreen.dev/slot": "dev-2",
             "offscreen.rpg/profile": "dev-slot"
@@ -334,62 +368,41 @@
               "command": [
                 "node",
                 "/app/tools/dev-environments/runtime/compile-watch.mjs",
-                "game-authority",
-                "dist/src/bootstrap/main.js",
-                "tsconfig.dev.json"
+                "worker",
+                "dist/main.js"
               ],
               "env": [
                 {
-                  "name": "DATABASE_URL",
-                  "valueFrom": {
-                    "secretKeyRef": {
-                      "key": "uri",
-                      "name": "dev-2-run-auth"
-                    }
-                  }
+                  "name": "WORKER_ROLE",
+                  "value": "temporal-probe"
                 },
                 {
-                  "name": "DB_POOL_MAX",
-                  "value": "2"
-                },
-                {
-                  "name": "GAME_AUTHORITY_CONTROL_TOKEN",
-                  "valueFrom": {
-                    "secretKeyRef": {
-                      "key": "game-authority-control-token",
-                      "name": "dev-2-app"
-                    }
-                  }
-                },
-                {
-                  "name": "GAME_AUTHORITY_EXECUTOR_TOKEN",
-                  "valueFrom": {
-                    "secretKeyRef": {
-                      "key": "game-authority-executor-token",
-                      "name": "dev-2-app"
-                    }
-                  }
-                },
-                {
-                  "name": "GAME_AUTHORITY_HOST",
+                  "name": "WORKER_HEALTH_HOST",
                   "value": "0.0.0.0"
                 },
                 {
-                  "name": "GAME_AUTHORITY_PORT",
-                  "value": "3002"
+                  "name": "WORKER_HEALTH_PORT",
+                  "value": "3003"
                 },
                 {
-                  "name": "GAME_AUTHORITY_SERVICE_TOKEN",
-                  "valueFrom": {
-                    "secretKeyRef": {
-                      "key": "game-authority-service-token",
-                      "name": "dev-2-app"
-                    }
-                  }
+                  "name": "WORKER_STARTUP_TIMEOUT_MS",
+                  "value": "90000"
                 },
                 {
-                  "name": "OFFSCREEN_DEV_RUNTIME_RECEIPT_DIR",
-                  "value": "/tmp/offscreen-dev-runtime"
+                  "name": "WORKER_SHUTDOWN_TIMEOUT_MS",
+                  "value": "35000"
+                },
+                {
+                  "name": "TEMPORAL_ADDRESS",
+                  "value": "temporal-frontend.offscreen-dev-temporal.svc.cluster.local:7233"
+                },
+                {
+                  "name": "TEMPORAL_NAMESPACE",
+                  "value": "offscreen-dev-2"
+                },
+                {
+                  "name": "TEMPORAL_TASK_QUEUE",
+                  "value": "offscreen-worker-probe"
                 },
                 {
                   "name": "OFFSCREEN_DEV_SLOT",
@@ -400,364 +413,76 @@
                   "value": "1"
                 },
                 {
-                  "name": "OFFSCREEN_DOCUMENT_STORE",
-                  "value": "s3"
-                },
-                {
-                  "name": "OFFSCREEN_DOCUMENT_S3_BUCKET",
-                  "value": "offscreen-dev-2"
-                },
-                {
-                  "name": "OFFSCREEN_DOCUMENT_S3_REGION",
-                  "value": "us-east-1"
-                },
-                {
-                  "name": "OFFSCREEN_DOCUMENT_S3_ENDPOINT",
-                  "value": "http://object-store.offscreen-dev-objects.svc.cluster.local:8333"
-                },
-                {
-                  "name": "OFFSCREEN_DOCUMENT_S3_FORCE_PATH_STYLE",
-                  "value": "true"
-                },
-                {
-                  "name": "OFFSCREEN_DOCUMENT_S3_ACCESS_KEY_ID",
-                  "valueFrom": {
-                    "secretKeyRef": {
-                      "key": "access-key-id",
-                      "name": "dev-2-s3"
-                    }
-                  }
-                },
-                {
-                  "name": "OFFSCREEN_DOCUMENT_S3_SECRET_ACCESS_KEY",
-                  "valueFrom": {
-                    "secretKeyRef": {
-                      "key": "secret-access-key",
-                      "name": "dev-2-s3"
-                    }
-                  }
+                  "name": "OFFSCREEN_DEV_RUNTIME_RECEIPT_DIR",
+                  "value": "/tmp/offscreen-dev-runtime"
                 }
               ],
-              "image": "offscreen-dev-workspace:dev-2-authority",
+              "image": "offscreen-dev-workspace:dev-2-worker",
               "imagePullPolicy": "Never",
-              "name": "authority",
+              "livenessProbe": {
+                "failureThreshold": 3,
+                "httpGet": {
+                  "path": "/live",
+                  "port": "health"
+                },
+                "periodSeconds": 10,
+                "timeoutSeconds": 2
+              },
+              "name": "worker",
               "ports": [
                 {
-                  "containerPort": 3002,
-                  "name": "http"
+                  "containerPort": 3003,
+                  "name": "health"
                 }
               ],
-              "workingDir": "/app/apps/game-authority"
-            }
-          ],
-          "enableServiceLinks": false
-        }
-      }
-    }
-  },
-  {
-    "apiVersion": "apps/v1",
-    "kind": "Deployment",
-    "metadata": {
-      "labels": {
-        "app": "game-control",
-        "offscreen.dev/owner": "offscreen-dev",
-        "offscreen.dev/slot": "dev-2",
-        "offscreen.rpg/profile": "dev-slot"
-      },
-      "name": "game-control",
-      "namespace": "offscreen-dev-2"
-    },
-    "spec": {
-      "replicas": 1,
-      "selector": {
-        "matchLabels": {
-          "app": "game-control",
-          "offscreen.dev/slot": "dev-2"
-        }
-      },
-      "template": {
-        "metadata": {
-          "labels": {
-            "app": "game-control",
-            "offscreen.dev/owner": "offscreen-dev",
-            "offscreen.dev/slot": "dev-2",
-            "offscreen.rpg/profile": "dev-slot"
-          }
-        },
-        "spec": {
-          "automountServiceAccountToken": false,
-          "containers": [
-            {
-              "command": [
-                "node",
-                "/app/tools/dev-environments/runtime/compile-watch.mjs",
-                "worker-control",
-                "dist/src/bootstrap/control-main.js",
-                "tsconfig.dev.json"
-              ],
-              "env": [
-                {
-                  "name": "GAME_AUTHORITY_CONTROL_TOKEN",
-                  "valueFrom": {
-                    "secretKeyRef": {
-                      "key": "game-authority-control-token",
-                      "name": "dev-2-app"
-                    }
-                  }
+              "readinessProbe": {
+                "failureThreshold": 2,
+                "httpGet": {
+                  "path": "/ready",
+                  "port": "health"
                 },
-                {
-                  "name": "GAME_AUTHORITY_ORIGIN",
-                  "value": "http://game-authority.offscreen-dev-2.svc.cluster.local:3002"
+                "periodSeconds": 2,
+                "timeoutSeconds": 1
+              },
+              "resources": {
+                "limits": {
+                  "memory": "768Mi"
                 },
-                {
-                  "name": "OFFSCREEN_DEV_RUNTIME_RECEIPT_DIR",
-                  "value": "/tmp/offscreen-dev-runtime"
-                },
-                {
-                  "name": "OFFSCREEN_DEV_SLOT",
-                  "value": "dev-2"
-                },
-                {
-                  "name": "OFFSCREEN_DEV_WATCHED_COMPILATION",
-                  "value": "1"
-                },
-                {
-                  "name": "TEMPORAL_ADDRESS",
-                  "value": "temporal-frontend.offscreen-dev-temporal.svc.cluster.local:7233"
-                },
-                {
-                  "name": "TEMPORAL_NAMESPACE",
-                  "value": "offscreen-dev-2"
-                },
-                {
-                  "name": "TEMPORAL_TASK_QUEUE",
-                  "value": "control"
+                "requests": {
+                  "cpu": "100m",
+                  "memory": "256Mi"
                 }
-              ],
-              "image": "offscreen-dev-workspace:dev-2-worker",
-              "imagePullPolicy": "Never",
-              "name": "control",
+              },
+              "securityContext": {
+                "allowPrivilegeEscalation": false,
+                "capabilities": {
+                  "drop": [
+                    "ALL"
+                  ]
+                }
+              },
+              "startupProbe": {
+                "failureThreshold": 24,
+                "httpGet": {
+                  "path": "/startup",
+                  "port": "health"
+                },
+                "periodSeconds": 5,
+                "timeoutSeconds": 2
+              },
               "workingDir": "/app/apps/worker"
             }
           ],
-          "enableServiceLinks": false
-        }
-      }
-    }
-  },
-  {
-    "apiVersion": "apps/v1",
-    "kind": "Deployment",
-    "metadata": {
-      "labels": {
-        "app": "game-executor",
-        "offscreen.dev/owner": "offscreen-dev",
-        "offscreen.dev/slot": "dev-2",
-        "offscreen.rpg/profile": "dev-slot"
-      },
-      "name": "game-executor",
-      "namespace": "offscreen-dev-2"
-    },
-    "spec": {
-      "replicas": 1,
-      "selector": {
-        "matchLabels": {
-          "app": "game-executor",
-          "offscreen.dev/slot": "dev-2"
-        }
-      },
-      "template": {
-        "metadata": {
-          "labels": {
-            "app": "game-executor",
-            "offscreen.dev/owner": "offscreen-dev",
-            "offscreen.dev/slot": "dev-2",
-            "offscreen.rpg/profile": "dev-slot"
-          }
-        },
-        "spec": {
-          "automountServiceAccountToken": false,
-          "containers": [
-            {
-              "command": [
-                "node",
-                "/app/tools/dev-environments/runtime/compile-watch.mjs",
-                "worker-executor",
-                "dist/src/bootstrap/executor-main.js",
-                "tsconfig.dev.json"
-              ],
-              "env": [
-                {
-                  "name": "GAME_AUTHORITY_EXECUTOR_TOKEN",
-                  "valueFrom": {
-                    "secretKeyRef": {
-                      "key": "game-authority-executor-token",
-                      "name": "dev-2-app"
-                    }
-                  }
-                },
-                {
-                  "name": "GAME_AUTHORITY_ORIGIN",
-                  "value": "http://game-authority.offscreen-dev-2.svc.cluster.local:3002"
-                },
-                {
-                  "name": "OFFSCREEN_DEV_RUNTIME_RECEIPT_DIR",
-                  "value": "/tmp/offscreen-dev-runtime"
-                },
-                {
-                  "name": "OFFSCREEN_DEV_SLOT",
-                  "value": "dev-2"
-                },
-                {
-                  "name": "OFFSCREEN_DEV_WATCHED_COMPILATION",
-                  "value": "1"
-                },
-                {
-                  "name": "TEMPORAL_ADDRESS",
-                  "value": "temporal-frontend.offscreen-dev-temporal.svc.cluster.local:7233"
-                },
-                {
-                  "name": "TEMPORAL_NAMESPACE",
-                  "value": "offscreen-dev-2"
-                },
-                {
-                  "name": "TEMPORAL_TASK_QUEUE",
-                  "value": "storyteller-execute-v1"
-                }
-              ],
-              "image": "offscreen-dev-workspace:dev-2-worker",
-              "imagePullPolicy": "Never",
-              "name": "executor",
-              "workingDir": "/app/apps/worker"
+          "enableServiceLinks": false,
+          "securityContext": {
+            "runAsGroup": 1000,
+            "runAsNonRoot": true,
+            "runAsUser": 1000,
+            "seccompProfile": {
+              "type": "RuntimeDefault"
             }
-          ],
-          "enableServiceLinks": false
-        }
-      }
-    }
-  },
-  {
-    "apiVersion": "apps/v1",
-    "kind": "Deployment",
-    "metadata": {
-      "labels": {
-        "app": "game-relay",
-        "offscreen.dev/owner": "offscreen-dev",
-        "offscreen.dev/slot": "dev-2",
-        "offscreen.rpg/profile": "dev-slot"
-      },
-      "name": "game-relay",
-      "namespace": "offscreen-dev-2"
-    },
-    "spec": {
-      "replicas": 1,
-      "selector": {
-        "matchLabels": {
-          "app": "game-relay",
-          "offscreen.dev/slot": "dev-2"
-        }
-      },
-      "template": {
-        "metadata": {
-          "labels": {
-            "app": "game-relay",
-            "offscreen.dev/owner": "offscreen-dev",
-            "offscreen.dev/slot": "dev-2",
-            "offscreen.rpg/profile": "dev-slot"
-          }
-        },
-        "spec": {
-          "automountServiceAccountToken": false,
-          "containers": [
-            {
-              "command": [
-                "node",
-                "/app/tools/dev-environments/runtime/compile-watch.mjs",
-                "worker-relay",
-                "dist/src/bootstrap/main.js",
-                "tsconfig.dev.json"
-              ],
-              "env": [
-                {
-                  "name": "DATABASE_URL",
-                  "valueFrom": {
-                    "secretKeyRef": {
-                      "key": "uri",
-                      "name": "dev-2-run-auth"
-                    }
-                  }
-                },
-                {
-                  "name": "DB_POOL_MAX",
-                  "value": "2"
-                },
-                {
-                  "name": "OFFSCREEN_DEV_RUNTIME_RECEIPT_DIR",
-                  "value": "/tmp/offscreen-dev-runtime"
-                },
-                {
-                  "name": "OFFSCREEN_DEV_SLOT",
-                  "value": "dev-2"
-                },
-                {
-                  "name": "OFFSCREEN_DEV_WATCHED_COMPILATION",
-                  "value": "1"
-                },
-                {
-                  "name": "TEMPORAL_ADDRESS",
-                  "value": "temporal-frontend.offscreen-dev-temporal.svc.cluster.local:7233"
-                },
-                {
-                  "name": "TEMPORAL_NAMESPACE",
-                  "value": "offscreen-dev-2"
-                },
-                {
-                  "name": "OFFSCREEN_DOCUMENT_STORE",
-                  "value": "s3"
-                },
-                {
-                  "name": "OFFSCREEN_DOCUMENT_S3_BUCKET",
-                  "value": "offscreen-dev-2"
-                },
-                {
-                  "name": "OFFSCREEN_DOCUMENT_S3_REGION",
-                  "value": "us-east-1"
-                },
-                {
-                  "name": "OFFSCREEN_DOCUMENT_S3_ENDPOINT",
-                  "value": "http://object-store.offscreen-dev-objects.svc.cluster.local:8333"
-                },
-                {
-                  "name": "OFFSCREEN_DOCUMENT_S3_FORCE_PATH_STYLE",
-                  "value": "true"
-                },
-                {
-                  "name": "OFFSCREEN_DOCUMENT_S3_ACCESS_KEY_ID",
-                  "valueFrom": {
-                    "secretKeyRef": {
-                      "key": "access-key-id",
-                      "name": "dev-2-s3"
-                    }
-                  }
-                },
-                {
-                  "name": "OFFSCREEN_DOCUMENT_S3_SECRET_ACCESS_KEY",
-                  "valueFrom": {
-                    "secretKeyRef": {
-                      "key": "secret-access-key",
-                      "name": "dev-2-s3"
-                    }
-                  }
-                }
-              ],
-              "image": "offscreen-dev-workspace:dev-2-worker",
-              "imagePullPolicy": "Never",
-              "name": "relay",
-              "workingDir": "/app/apps/worker"
-            }
-          ],
-          "enableServiceLinks": false
+          },
+          "terminationGracePeriodSeconds": 60
         }
       }
     }

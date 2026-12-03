@@ -17,7 +17,11 @@ test('dev-1 and dev-2 graphs stay in their own namespaces with distinct images',
   assert.equal(right.namespace, 'offscreen-dev-2');
   assert.equal(left.images.api, 'offscreen-dev-workspace:dev-1-api');
   assert.notEqual(left.images.api, right.images.api);
-  assert.match(JSON.stringify(left.documents), /access-key-id/);
+  const apiSecrets = JSON.stringify(
+    left.documents.find((item) => item.kind === 'Deployment' && item.metadata.name === 'game-api'),
+  );
+  assert.match(apiSecrets, /github-client-id/);
+  assert.equal(JSON.stringify(left.documents).includes('game-authority'), false);
   assert.equal(left.cookiePrefix, 'dev-1');
   assert.equal(deriveSlotCookiePrefix('dev-10'), 'dev-10');
   const leftText = JSON.stringify(left.documents);
@@ -75,15 +79,35 @@ test('dev-1 and dev-2 graphs stay in their own namespaces with distinct images',
     assert.equal(JSON.stringify(deployment).includes('dev-1-s3'), false);
   }
   {
-    const deployment = left.documents.find((item) => item.kind === 'Deployment' && item.metadata.name === 'game-authority');
-    const selected = deployment.spec.template.spec.containers[0].env.find((item) => item.name === 'OFFSCREEN_DOCUMENT_STORE');
-    const bucket = deployment.spec.template.spec.containers[0].env.find((item) => item.name === 'OFFSCREEN_DOCUMENT_S3_BUCKET');
-    const key = deployment.spec.template.spec.containers[0].env.find((item) => item.name === 'OFFSCREEN_DOCUMENT_S3_ACCESS_KEY_ID');
-    assert.equal(selected.value, 's3');
-    assert.equal(bucket.value, 'offscreen-dev-1');
-    assert.equal(key.valueFrom.secretKeyRef.name, 'dev-1-s3');
-    const host = deployment.spec.template.spec.containers[0].env.find((item) => item.name === 'GAME_AUTHORITY_HOST');
-    assert.equal(host.value, '0.0.0.0');
+    const deployment = left.documents.find((item) => item.kind === 'Deployment' && item.metadata.name === 'game-worker');
+    const env = deployment.spec.template.spec.containers[0].env;
+    const envNames = env.map((item) => item.name).sort();
+    assert.deepEqual(envNames, [
+      'OFFSCREEN_DEV_RUNTIME_RECEIPT_DIR',
+      'OFFSCREEN_DEV_SLOT',
+      'OFFSCREEN_DEV_WATCHED_COMPILATION',
+      'TEMPORAL_ADDRESS',
+      'TEMPORAL_NAMESPACE',
+      'TEMPORAL_TASK_QUEUE',
+      'WORKER_HEALTH_HOST',
+      'WORKER_HEALTH_PORT',
+      'WORKER_ROLE',
+      'WORKER_SHUTDOWN_TIMEOUT_MS',
+      'WORKER_STARTUP_TIMEOUT_MS',
+    ]);
+    assert.equal(env.find((item) => item.name === 'WORKER_ROLE').value, 'temporal-probe');
+    assert.equal(env.find((item) => item.name === 'TEMPORAL_NAMESPACE').value, 'offscreen-dev-1');
+    assert.equal(env.find((item) => item.name === 'TEMPORAL_TASK_QUEUE').value, 'offscreen-worker-probe');
+    assert.equal(JSON.stringify(deployment).includes('secretKeyRef'), false);
+    assert.equal(deployment.spec.template.spec.terminationGracePeriodSeconds, 60);
+    assert.deepEqual(deployment.spec.template.spec.containers[0].command, [
+      'node',
+      '/app/tools/dev-environments/runtime/compile-watch.mjs',
+      'worker',
+      'dist/main.js',
+    ]);
+    const probe = deployment.spec.template.spec.containers[0].startupProbe;
+    assert.deepEqual(probe.httpGet, { path: '/startup', port: 'health' });
   }
   const rightText = JSON.stringify(right.documents);
   assert.match(rightText, /offscreen-dev-2/);
@@ -617,10 +641,10 @@ test('API-E1-11 slot ownership: foreign API refused without a record; retained U
   assert.throws(() => assertSlotOwnership(withApiRec, { ...seen, workloads: ['game-web'] }), /missing/);
 });
 
-test('validateOwnedSlotInventory still accepts historical worker Deployment identities', () => {
+test('validateOwnedSlotInventory still accepts historical Deployment identities', () => {
   const slotId = 'dev-1';
   const inventory = {
-    items: ['game-control', 'game-executor', 'game-relay', 'game-web'].map((name) => ({
+    items: ['game-authority', 'game-control', 'game-executor', 'game-relay', 'game-web'].map((name) => ({
       kind: 'Deployment',
       metadata: {
         name,
@@ -629,6 +653,21 @@ test('validateOwnedSlotInventory still accepts historical worker Deployment iden
     })),
   };
   assert.equal(validateOwnedSlotInventory(inventory, slotId).ok, true);
+});
+
+test('selectColdStartDocuments refuses retired game-authority Deployment projection', () => {
+  const docs = graph('dev-1').documents;
+  const stale = structuredClone(docs);
+  stale.push({
+    apiVersion: 'apps/v1',
+    kind: 'Deployment',
+    metadata: { name: 'game-authority', namespace: 'offscreen-dev-1' },
+    spec: { replicas: 1 },
+  });
+  assert.throws(
+    () => selectColdStartDocuments(stale, []),
+    /obsolete worker Deployment refused: game-authority/,
+  );
 });
 
 test('selectColdStartDocuments refuses stale retired worker Deployment documents', () => {

@@ -18,7 +18,7 @@ if [[ "${1:-}" == --tilt-ref ]]; then
     echo "refusing legacy dev workspace ref ${expected_ref}" >&2
     exit 1
   fi
-  if [[ ! "${expected_ref}" =~ ^offscreen-dev-workspace:dev-[1-9][0-9]*-(web|api|authority|worker)$ ]]; then
+  if [[ ! "${expected_ref}" =~ ^offscreen-dev-workspace:dev-[1-9][0-9]*-(web|api|worker)$ ]]; then
     slot_env="${OFFSCREEN_DEV_SLOT:-}"
     if [[ ! "$slot_env" =~ ^dev-[1-9][0-9]*$ ]]; then
       echo "refusing ref ${expected_ref} without valid OFFSCREEN_DEV_SLOT" >&2
@@ -39,11 +39,7 @@ if [[ "${1:-}" == --tilt-ref ]]; then
     echo "refusing slot ref ${expected_ref} for OFFSCREEN_DEV_SLOT=${slot_env:-unset}" >&2
     exit 1
   fi
-  receipt_key="$ref_role"
-  if [[ "$ref_role" == authority ]]; then
-    receipt_key="game-authority"
-  fi
-  export OFFSCREEN_IMAGE_REF_FILE="$repo/.offscreen/tilt-image-refs/${ref_slot}/${receipt_key}.ref"
+  export OFFSCREEN_IMAGE_REF_FILE="$repo/.offscreen/tilt-image-refs/${ref_slot}/${ref_role}.ref"
   rm -f "$OFFSCREEN_IMAGE_REF_FILE"
   unset OFFSCREEN_IMAGE_FINGERPRINT
   slot="$ref_slot"
@@ -69,7 +65,7 @@ else
   cluster="${3:-offscreen-dev}"
   if [[ "$cluster" == @* ]]; then cluster="${4:-offscreen-dev}"; fi
   case "$role" in
-    all|web|api|authority|worker) ;;
+    all|web|api|worker) ;;
     *)
       echo "refusing role ${role}" >&2
       exit 1

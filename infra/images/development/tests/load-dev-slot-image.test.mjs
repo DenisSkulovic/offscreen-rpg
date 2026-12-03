@@ -138,7 +138,7 @@ if [[ "$1" == "rmi" ]]; then exit 0; fi
 if [[ "$1" == "exec" && "$*" == *"images ls"* ]]; then
   for r in \\
     offscreen-dev-workspace:union-same-fp-abcdefgh \\
-    offscreen-dev-workspace:dev-2-authority \\
+    offscreen-dev-workspace:dev-2-worker \\
     offscreen-dev-workspace:dev-3-api \\
     offscreen-dev-workspace:dev-4-web; do
     printf 'docker.io/library/%s application/vnd.oci.image.index.v1+json sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\n' "$r"
@@ -271,19 +271,19 @@ test('valid tilt-ref clears own receipt before work; failure leaves no success f
   assert.equal(existsSync(receipt), false);
 });
 
-test('authority tilt-ref targets game-authority receipt path', () => {
+test('worker tilt-ref targets worker receipt path', () => {
   const script = readFileSync(slotLoader, 'utf8');
-  assert.match(script, /game-authority/);
+  assert.doesNotMatch(script, /game-authority/);
   const receipt = join(
     repoRoot,
-    '.offscreen/tilt-image-refs/dev-2/game-authority.ref',
+    '.offscreen/tilt-image-refs/dev-2/worker.ref',
   );
   mkdirSync(dirname(receipt), { recursive: true });
   writeFileSync(receipt, 'stale-ref\n');
-  const root = mkdtempSync(join(tmpdir(), 'receipt-ga-'));
+  const root = mkdtempSync(join(tmpdir(), 'receipt-wk-'));
   const fingerprint = verifiedFingerprint();
   const { bin } = installFakes(root, { cachedFingerprint: fingerprint });
-  const result = runTiltRef('offscreen-dev-workspace:dev-2-authority', {
+  const result = runTiltRef('offscreen-dev-workspace:dev-2-worker', {
     OFFSCREEN_DEV_SLOT: 'dev-2',
     PATH: `${bin}:${process.env.PATH}`,
     OFFSCREEN_REAL_NODE: execPath,

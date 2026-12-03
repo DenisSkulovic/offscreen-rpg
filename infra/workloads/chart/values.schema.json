@@ -43,7 +43,8 @@
       "properties": {
         "web": { "type": "integer", "minimum": 1 },
         "api": { "type": "integer", "minimum": 1 },
-        "authority": { "type": "integer", "minimum": 1 }
+        "authority": { "type": "integer", "minimum": 1 },
+        "worker": { "type": "integer", "minimum": 1 }
       }
     },
     "imagePullPolicy": { "type": "string" },
@@ -101,11 +102,10 @@
         "images": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["web", "api", "authority", "worker"],
+          "required": ["web", "api", "worker"],
           "properties": {
             "web": { "type": "string" },
             "api": { "type": "string" },
-            "authority": { "type": "string" },
             "worker": { "type": "string" }
           }
         },
@@ -132,7 +132,6 @@
           }
         },
         "schemaReady": { "type": "boolean" },
-        "authorityOrigin": { "type": "string" },
         "apiOrigin": { "type": "string" }
       }
     }
@@ -158,7 +157,6 @@
               "receiptDir",
               "images",
               "schemaReady",
-              "authorityOrigin",
               "apiOrigin"
             ]
           }

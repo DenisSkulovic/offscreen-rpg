@@ -42,19 +42,21 @@ import {
 } from '../../../../infra/workloads/render.mjs';
 
 const COOKIE_PREFIX = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
-const RENDERED_WORKLOADS = ['game-web', 'game-api', 'game-authority'];
+const RENDERED_WORKLOADS = ['game-web', 'game-api', 'game-worker'];
 const HISTORICAL_SLOT_WORKLOADS = [
   ...RENDERED_WORKLOADS,
+  'game-authority',
   'game-control',
   'game-executor',
   'game-relay',
 ];
 const RETIRED_SLOT_DEPLOYMENTS = new Set([
+  'game-authority',
   'game-control',
   'game-executor',
   'game-relay',
 ]);
-const SERVICES = ['game-web', 'game-api', 'game-authority'];
+const SERVICES = ['game-web', 'game-api'];
 const LEGACY_NAMESPACES = ['lab-edge', 'lab-authority', 'lab-workers'];
 const FORBIDDEN_SECRET_NAMES = ['postgres-superuser', 'seaweed-admin'];
 /** Pod-local receipt root. /tmp is writable by the container user; /app is not. */
@@ -92,7 +94,6 @@ export function renderDevSlotAppGraph(slotId, input, options = {}) {
   const appSecret = `${sql.slotId}-app`;
   const dbSecret = sql.runtimeSecret;
   const origin = `http://${namespace}.svc.cluster.local`;
-  const authority = `http://game-authority.${namespace}.svc.cluster.local:3002`;
   const api = `http://game-api.${namespace}.svc.cluster.local:3001`;
   const s3Endpoint = `http://object-store.${DEV_S3_NAMESPACE}.svc.cluster.local:8333`;
   const temporal = `temporal-frontend.offscreen-dev-temporal.svc.cluster.local:7233`;
@@ -121,11 +122,9 @@ export function renderDevSlotAppGraph(slotId, input, options = {}) {
     images: {
       web: imageFor('web'),
       api: imageFor('api'),
-      authority: imageFor('authority'),
       worker: imageFor('worker'),
     },
     schemaReady: true,
-    authorityOrigin: authority,
     apiOrigin: api,
   };
   // Dormant optional agent Deployment: only an explicit validated option adds
@@ -244,6 +243,54 @@ export function assertRenderedGraph(documents, slotId, options = {}) {
         env.has('API_INTERNAL_ORIGIN')
       ) {
         throw refusal('web-binding', slotId);
+      }
+    }
+    if (item.kind === 'Deployment' && item.metadata.name === 'game-worker') {
+      const pod = item.spec.template.spec;
+      const container = pod.containers[0];
+      const podText = JSON.stringify(pod);
+      if (
+        container.name !== 'worker' ||
+        container.image !== `offscreen-dev-workspace:${slotId}-worker` ||
+        container.workingDir !== '/app/apps/worker' ||
+        pod.terminationGracePeriodSeconds !== 60 ||
+        podText.includes('secretKeyRef') ||
+        podText.includes('envFrom')
+      ) {
+        throw refusal('worker-binding', slotId);
+      }
+      const env = new Map(container.env.map((e) => [e.name, e.value]));
+      if (
+        env.get('WORKER_ROLE') !== 'temporal-probe' ||
+        env.get('TEMPORAL_TASK_QUEUE') !== 'offscreen-worker-probe' ||
+        env.get('TEMPORAL_NAMESPACE') !== namespace ||
+        env.get('OFFSCREEN_DEV_SLOT') !== slotId ||
+        env.get('OFFSCREEN_DEV_WATCHED_COMPILATION') !== '1' ||
+        env.get('OFFSCREEN_DEV_RUNTIME_RECEIPT_DIR') !== DEV_POD_RUNTIME_RECEIPT_DIR
+      ) {
+        throw refusal('worker-env', slotId);
+      }
+      const command = container.command ?? [];
+      if (
+        command[0] !== 'node' ||
+        command[1] !==
+          '/app/tools/dev-environments/runtime/compile-watch.mjs' ||
+        command[2] !== 'worker' ||
+        command[3] !== 'dist/main.js'
+      ) {
+        throw refusal('worker-command', slotId);
+      }
+      const healthPort = container.ports?.find((p) => p.name === 'health');
+      if (healthPort?.containerPort !== 3003) {
+        throw refusal('worker-port', slotId);
+      }
+      const resources = container.resources ?? {};
+      if (
+        resources.requests?.cpu !== '100m' ||
+        resources.requests?.memory !== '256Mi' ||
+        resources.limits?.memory !== '768Mi'
+      ) {
+        throw refusal('worker-resources', slotId);
       }
     }
     if (item.kind === 'Deployment' && item.metadata.name === 'api-foundation') {

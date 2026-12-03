@@ -586,19 +586,19 @@ test('reports omit credential material and local registry files stay untracked',
 test('image load failure names role, phase, node, exit and redacts secrets', () => {
   const secret = 'super-secret-value';
   const failure = describeImageLoadFailure(
-    { role: 'authority' },
+    { role: 'worker' },
     {
       status: 1,
       stderr: [
-        'phase=docker-build role=authority',
-        'phase=kind-load role=authority node=offscreen-dev-control-plane',
+        'phase=docker-build role=worker',
+        'phase=kind-load role=worker node=offscreen-dev-control-plane',
         `postgres://dev_3_run:${secret}@postgres/dev_3 password=${secret}`,
         'AKIAIOSFODNN7EXAMPLE',
         'accept4 failed 110',
       ].join('\n'),
     },
   );
-  assert.match(failure.detail, /role=authority/);
+  assert.match(failure.detail, /role=worker/);
   assert.match(failure.detail, /phase=kind-load/);
   assert.match(failure.detail, /node=offscreen-dev-control-plane/);
   assert.match(failure.detail, /exit=1/);
@@ -634,19 +634,19 @@ test('slot image script reports build, control-plane and worker failures', () =>
   const ok = run('ok');
   assert.equal(ok.status, 0, ok.stderr);
   const build = describeImageLoadFailure(
-    { role: 'authority' },
+    { role: 'worker' },
     run('build-fail'),
   );
   assert.match(build.detail, /phase=docker-build/);
   assert.match(build.detail, /exit=7/);
   assert.equal(build.detail.includes('hidden-secret'), false);
   const control = describeImageLoadFailure(
-    { role: 'authority' },
+    { role: 'worker' },
     run('control-fail'),
   );
   assert.match(control.detail, /exit=8/);
   const worker = describeImageLoadFailure(
-    { role: 'authority' },
+    { role: 'worker' },
     run('worker-fail'),
   );
   assert.match(worker.detail, /exit=9/);
@@ -763,7 +763,7 @@ async function waitFor(predicate, what) {
 }
 
 /** Makes canonical, aliases and both Kind nodes agree on one image Id. */
-function seedWarmArtifact(fakes, fingerprint, slot = 'dev-3', role = 'authority') {
+function seedWarmArtifact(fakes, fingerprint, slot = 'dev-3', role = 'worker') {
   const canonical = canonicalOf(fingerprint);
   const refs = [canonical, `offscreen-dev-workspace:${slot}-${role}`];
   fakes.seedImage(canonical, fingerprint);
@@ -781,21 +781,21 @@ function assertNoFactoryMutation(fakes) {
 
 test('factory: empty inventory builds once; unreadable inventory refuses without build', async () => {
   const empty = newFactoryFixture();
-  const built = await runFactory(empty, ['dev-3', 'authority'], noHintEnv(FP_A));
+  const built = await runFactory(empty, ['dev-3', 'worker'], noHintEnv(FP_A));
   assert.equal(built.status, 0, built.stderr);
   assert.match(built.stdout, /builds=1 kindLoads=2 /);
   assert.equal(empty.fakes.count('build.count'), 1);
   assert.equal(empty.fakes.imageLabel(canonicalOf(FP_A)), FP_A);
   assert.equal(empty.fakes.count('tag.log') > 0, true);
   assert.equal(
-    empty.fakes.hasImage('offscreen-dev-workspace:dev-3-authority'),
+    empty.fakes.hasImage('offscreen-dev-workspace:dev-3-worker'),
     true,
   );
 
   const unreadable = newFactoryFixture();
   const refused = await runFactory(
     unreadable,
-    ['dev-3', 'authority'],
+    ['dev-3', 'worker'],
     noHintEnv(FP_A, { LS_MODE: 'unreadable' }),
   );
   assert.equal(refused.status, 1);
@@ -813,7 +813,7 @@ test('factory: wrong or missing label and short-tag collision refuse without bui
     fixture.fakes.seedImage(canonicalOf(FP_A), label);
     const result = await runFactory(
       fixture,
-      ['dev-3', 'authority'],
+      ['dev-3', 'worker'],
       hintEnv(FP_A),
     );
     assert.equal(result.status, 1, name);
@@ -826,7 +826,7 @@ test('factory: wrong or missing label and short-tag collision refuse without bui
   collision.fakes.seedImage(canonicalOf(FP_A), FP_A_COLLIDING);
   const result = await runFactory(
     collision,
-    ['dev-3', 'authority'],
+    ['dev-3', 'worker'],
     noHintEnv(FP_A),
   );
   assert.equal(result.status, 1);
@@ -839,7 +839,7 @@ test('factory: unreadable label, ambiguous inventory and invalid digest refuse',
   label.fakes.seedImage(canonicalOf(FP_A), FP_A);
   const unreadable = await runFactory(
     label,
-    ['dev-3', 'authority'],
+    ['dev-3', 'worker'],
     hintEnv(FP_A, { INSPECT_MODE: 'label-unreadable' }),
   );
   assert.equal(unreadable.status, 1);
@@ -850,7 +850,7 @@ test('factory: unreadable label, ambiguous inventory and invalid digest refuse',
   ambiguous.fakes.seedImage(canonicalOf(FP_A), FP_A);
   const extra = await runFactory(
     ambiguous,
-    ['dev-3', 'authority'],
+    ['dev-3', 'worker'],
     hintEnv(FP_A, { LS_EXTRA: 'offscreen-dev-workspace:union-other' }),
   );
   assert.equal(extra.status, 1);
@@ -861,7 +861,7 @@ test('factory: unreadable label, ambiguous inventory and invalid digest refuse',
   digest.fakes.seedImage(canonicalOf(FP_A), FP_A);
   const invalid = await runFactory(
     digest,
-    ['dev-3', 'authority'],
+    ['dev-3', 'worker'],
     hintEnv(FP_A, { INSPECT_MODE: 'bad-id' }),
   );
   assert.equal(invalid.status, 1);
@@ -873,7 +873,7 @@ test('factory: canonical ref appearing during the build is never overwritten', a
   const fixture = newFactoryFixture();
   const result = await runFactory(
     fixture,
-    ['dev-3', 'authority'],
+    ['dev-3', 'worker'],
     hintEnv(FP_A, { BUILD_PUBLISH_CANONICAL: canonicalOf(FP_A) }),
   );
   assert.equal(result.status, 1);
@@ -887,7 +887,7 @@ test('factory: canonical ref appearing during the build is never overwritten', a
     assert.match(line, /^offscreen-dev-workspace:union-build-/);
   }
   assert.equal(
-    fixture.fakes.hasImage('offscreen-dev-workspace:dev-3-authority'),
+    fixture.fakes.hasImage('offscreen-dev-workspace:dev-3-worker'),
     false,
   );
 });
@@ -897,7 +897,7 @@ test('factory: unchanged artifact is a zero-build, zero-load hit with both-node 
   seedWarmArtifact(fixture.fakes, FP_A);
   const result = await runFactory(
     fixture,
-    ['dev-3', 'authority'],
+    ['dev-3', 'worker'],
     hintEnv(FP_A),
   );
   assert.equal(result.status, 0, result.stderr);
@@ -917,7 +917,7 @@ test('factory: unchanged artifact is a zero-build, zero-load hit with both-node 
   );
   const reconciled = await runFactory(
     partial,
-    ['dev-3', 'authority'],
+    ['dev-3', 'worker'],
     hintEnv(FP_A),
   );
   assert.equal(reconciled.status, 0, reconciled.stderr);
@@ -984,7 +984,7 @@ test('factory: a tilt receipt is written for an unchanged source', async () => {
 test('factory: invalid hint is rejected before any lock path is opened', async () => {
   for (const hint of ['abc', 'A'.repeat(64), `${'a'.repeat(63)}/`, '../x']) {
     const fixture = newFactoryFixture();
-    const result = await runFactory(fixture, ['dev-3', 'authority'], {
+    const result = await runFactory(fixture, ['dev-3', 'worker'], {
       OFFSCREEN_IMAGE_FINGERPRINT: hint,
       FAKE_UNION_FP: FP_A,
     });
@@ -1001,7 +1001,7 @@ test('factory H04: colliding 16-hex prefixes serialize on one union lock and onl
   mkdirSync(barrier);
   const first = startFactory(
     fixture,
-    ['dev-3', 'authority'],
+    ['dev-3', 'worker'],
     hintEnv(FP_A, { BUILD_BARRIER: barrier }),
   );
   await waitFor(
@@ -1055,7 +1055,7 @@ test('factory H04: hint and no-hint runs of one fingerprint build once on the sh
   mkdirSync(barrier);
   const first = startFactory(
     fixture,
-    ['dev-3', 'authority'],
+    ['dev-3', 'worker'],
     hintEnv(FP_A, { BUILD_BARRIER: barrier }),
   );
   await waitFor(
@@ -1079,7 +1079,7 @@ test('factory: different union prefixes and the agent key do not serialize', asy
   mkdirSync(barrier);
   const first = startFactory(
     fixture,
-    ['dev-3', 'authority'],
+    ['dev-3', 'worker'],
     hintEnv(FP_A, { BUILD_BARRIER: barrier }),
   );
   const second = startFactory(
@@ -1568,7 +1568,7 @@ test('existing active deployments are not overwritten on cold start', async () =
   const deployments = [
     'game-web',
     'game-api',
-    'game-authority',
+    'game-worker',
     'game-control',
     'game-executor',
     'game-relay',
@@ -2258,7 +2258,7 @@ function assertCleanRows(rows) {
 test('timing: ordinary cold build records docker miss, lock wait, distribution and alias rows', async () => {
   const fixture = newFactoryFixture();
   const file = timingEnv(fixture);
-  const result = await runFactory(fixture, ['dev-3', 'authority'], noHintEnv(FP_A, { OFFSCREEN_STARTUP_TIMING: file }));
+  const result = await runFactory(fixture, ['dev-3', 'worker'], noHintEnv(FP_A, { OFFSCREEN_STARTUP_TIMING: file }));
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout.trimEnd().split('\n').at(-1), /^builds=1 kindLoads=2 digest=sha256:[a-f0-9]{64} ref=offscreen-dev-workspace:union-a{16}$/);
   const rows = readTimingRows(file);
@@ -2274,7 +2274,7 @@ test('timing: ordinary warm hit records docker hit and warm alias hit without di
   const fixture = newFactoryFixture();
   seedWarmArtifact(fixture.fakes, FP_A);
   const file = timingEnv(fixture);
-  const result = await runFactory(fixture, ['dev-3', 'authority'], hintEnv(FP_A, { OFFSCREEN_STARTUP_TIMING: file }));
+  const result = await runFactory(fixture, ['dev-3', 'worker'], hintEnv(FP_A, { OFFSCREEN_STARTUP_TIMING: file }));
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout.trimEnd().split('\n').at(-1), `builds=0 kindLoads=0 digest=${FAKE_ID_A} ref=${canonicalOf(FP_A)} warmAliasProof=hit`);
   const rows = readTimingRows(file);
@@ -2290,7 +2290,7 @@ test('timing: image hit with stale node alias records warm alias miss then recon
   const fixture = newFactoryFixture();
   fixture.fakes.seedImage(canonicalOf(FP_A), FP_A);
   const file = timingEnv(fixture);
-  const result = await runFactory(fixture, ['dev-3', 'authority'], noHintEnv(FP_A, { OFFSCREEN_STARTUP_TIMING: file }));
+  const result = await runFactory(fixture, ['dev-3', 'worker'], noHintEnv(FP_A, { OFFSCREEN_STARTUP_TIMING: file }));
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout.trimEnd().split('\n').at(-1), /^builds=0 kindLoads=2 /);
   const rows = readTimingRows(file);
@@ -2308,7 +2308,7 @@ test('timing: lock wait is measured separately from fingerprint computation', as
   const holderClosed = new Promise((resolve) => holder.on('close', resolve));
   await new Promise((resolve) => holder.stdout.once('data', resolve));
   const file = timingEnv(fixture);
-  const result = await runFactory(fixture, ['dev-3', 'authority'], hintEnv(FP_A, { OFFSCREEN_STARTUP_TIMING: file }));
+  const result = await runFactory(fixture, ['dev-3', 'worker'], hintEnv(FP_A, { OFFSCREEN_STARTUP_TIMING: file }));
   assert.equal(result.status, 0, result.stderr);
   const rows = readTimingRows(file);
   const wait = rowOf(rows, 'image-lock-wait');

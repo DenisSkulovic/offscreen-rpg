@@ -84,7 +84,7 @@ test.skip('Tiltfile selects the agent only by owner binding, with no build, live
   assert.equal((rootTiltfile.match(/dev_workspace_docker_build\(DEV_/g) ?? []).length, 4);
   assert.equal((rootTiltfile.match(/custom_build\(/g) ?? []).length, 1);
   assert.doesNotMatch(rootTiltfile, /agent[^\n]*(custom_build|live_update|port_forwards)/i);
-  assert.match(rootTiltfile, /for name in \['game-web', 'game-api', 'game-authority'\]:/);
+  assert.match(rootTiltfile, /for name in \['game-web', 'game-api', 'game-worker'\]:/);
   assert.match(
     rootTiltfile,
     /legacy six-workload topology has been retired/,

@@ -15,8 +15,11 @@ import test from 'node:test';
 import {
   createCompileWatchSupervisor,
   createLineBuffer,
+  POST_SIGKILL_EXIT_TIMEOUT_MS,
+  resolveRuntimeChildStopTimeoutMs,
   stopChildBounded,
   waitForChildExit,
+  WORKER_RUNTIME_STOP_TIMEOUT_MS,
 } from '../runtime/compile-watch.mjs';
 import { runLaunchLoaded } from '../runtime/launch-loaded.mjs';
 import {
@@ -808,4 +811,111 @@ test('waitForChildExit resolves immediately for already-exited child', async () 
   child.exit(0);
   const code = await waitForChildExit(child.child, 10);
   assert.equal(code, 0);
+});
+
+test('worker role resolves the extended runtime graceful-stop budget', () => {
+  assert.equal(resolveRuntimeChildStopTimeoutMs('worker'), WORKER_RUNTIME_STOP_TIMEOUT_MS);
+  assert.equal(resolveRuntimeChildStopTimeoutMs('api'), 10_000);
+});
+
+test('worker runtime stop uses SIGTERM budget then bounded SIGKILL wait', async () => {
+  const stubborn = createStubbornRuntimeProcess();
+  const start = Date.now();
+  await assert.rejects(
+    () =>
+      stopChildBounded(stubborn.child, {
+        timeoutMs: 25,
+        forceExitTimeoutMs: 10,
+        kill: (signal) => stubborn.child.kill(signal),
+      }),
+    /child_stop_timeout/,
+  );
+  assert.equal(Date.now() - start < 200, true);
+  assert.deepEqual(stubborn.kills, ['SIGTERM', 'SIGKILL']);
+});
+
+test('worker recompilation waits for runtime exit before starting replacement', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dev-compile-worker-order-'));
+  const receiptRoot = join(root, 'receipts');
+  process.env.OFFSCREEN_DEV_RUNTIME_RECEIPT_DIR = receiptRoot;
+  const entryRel = 'dist/main.js';
+  seedWorkspace(root, entryRel);
+  const fake = createFakeCompilerProcess();
+  const runtimeStarts = [];
+  let exitAfterMs = 15;
+  const supervisor = createCompileWatchSupervisor({
+    role: 'worker',
+    entry: entryRel,
+    cwd: root,
+    environmentId: 'dev-11',
+    launchLoadedPath: LAUNCH_LOADED_PATH,
+    runtimeChildStopTimeoutMs: 80,
+    runtimeForceExitTimeoutMs: 20,
+    spawnCompiler: () => fake.child,
+    spawnRuntime: (argv) => {
+      runtimeStarts.push(argv);
+      const runtime = createFakeRuntimeProcess();
+      const originalKill = runtime.child.kill.bind(runtime.child);
+      runtime.child.kill = (signal) => {
+        if (signal === 'SIGTERM') {
+          setTimeout(() => originalKill('SIGTERM'), exitAfterMs);
+          return;
+        }
+        originalKill(signal);
+      };
+      return runtime.child;
+    },
+  });
+  supervisor.start();
+  fake.pushStdout('Starting compilation in watch mode...\n');
+  fake.pushStdout(compileSuccessLine());
+  await new Promise((resolvePromise) => setTimeout(resolvePromise, 40));
+  assert.equal(runtimeStarts.length, 1);
+  fake.pushStdout('File change detected. Starting incremental compilation.\n');
+  fake.pushStdout(compileSuccessLine());
+  await new Promise((resolvePromise) => setTimeout(resolvePromise, 5));
+  assert.equal(runtimeStarts.length, 1, 'replacement waits for prior runtime exit');
+  exitAfterMs = 0;
+  await new Promise((resolvePromise) => setTimeout(resolvePromise, 60));
+  assert.equal(runtimeStarts.length, 2);
+  await supervisor.dispose(0);
+  delete process.env.OFFSCREEN_DEV_RUNTIME_RECEIPT_DIR;
+});
+
+test('supervisor shutdown reports failure when worker runtime cleanup is forced', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dev-compile-worker-shutdown-'));
+  const receiptRoot = join(root, 'receipts');
+  process.env.OFFSCREEN_DEV_RUNTIME_RECEIPT_DIR = receiptRoot;
+  const entryRel = 'dist/main.js';
+  const { entryAbs } = seedWorkspace(root, entryRel);
+  writeFileSync(
+    entryAbs,
+    `import { pathToFileURL } from 'node:url';\nawait import(pathToFileURL(${JSON.stringify(ENTRY_FIXTURE)}).href);\n`,
+    'utf8',
+  );
+  const fake = createFakeCompilerProcess();
+  const stubborn = createStubbornRuntimeProcess();
+  let supervisorExitCode = 0;
+  const supervisor = createCompileWatchSupervisor({
+    role: 'worker',
+    entry: entryRel,
+    cwd: root,
+    environmentId: 'dev-12',
+    launchLoadedPath: LAUNCH_LOADED_PATH,
+    runtimeChildStopTimeoutMs: 15,
+    runtimeForceExitTimeoutMs: 10,
+    spawnCompiler: () => fake.child,
+    spawnRuntime: () => stubborn.child,
+    onSupervisorExit: (code) => {
+      supervisorExitCode = code;
+    },
+  });
+  supervisor.start();
+  fake.pushStdout('Starting compilation in watch mode...\n');
+  fake.pushStdout(compileSuccessLine());
+  await new Promise((resolvePromise) => setTimeout(resolvePromise, 200));
+  assert.ok(supervisor.runtimeChild);
+  await supervisor.dispose();
+  assert.equal(supervisorExitCode, 1);
+  delete process.env.OFFSCREEN_DEV_RUNTIME_RECEIPT_DIR;
 });

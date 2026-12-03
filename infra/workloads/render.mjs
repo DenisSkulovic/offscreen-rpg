@@ -26,7 +26,8 @@ const RELEASE_SECTIONS = new Set([
   'authority',
   'workers',
 ]);
-const ROLES = ['web', 'api', 'authority'];
+const RELEASE_ROLES = ['web', 'api', 'authority'];
+const DEVELOPMENT_ROLES = ['web', 'api', 'worker'];
 const RETIRED_WORKER_ROLES = new Set(['control', 'executor', 'relay']);
 const VALUES_ALLOWED_TOP_KEYS = new Set([
   'replicas',
@@ -256,6 +257,7 @@ export function validateValuesFileContents(values, profile) {
   if (!values || typeof values !== 'object' || Array.isArray(values)) {
     throw new Error('values file must be a YAML mapping');
   }
+  const roles = profile === 'development' ? DEVELOPMENT_ROLES : RELEASE_ROLES;
   for (const key of Object.keys(values)) {
     if (!VALUES_ALLOWED_TOP_KEYS.has(key)) {
       throw new Error(`values override not permitted: ${key}`);
@@ -279,7 +281,7 @@ export function validateValuesFileContents(values, profile) {
       if (RETIRED_WORKER_ROLES.has(role)) {
         throw new Error(`retired worker role override: ${role}`);
       }
-      if (!ROLES.includes(role)) {
+      if (!roles.includes(role)) {
         throw new Error(`invalid replicasByRole role: ${role}`);
       }
       if (!Number.isInteger(count) || count < 1) {
@@ -291,7 +293,7 @@ export function validateValuesFileContents(values, profile) {
     }
   }
   if ('resources' in values) {
-    validateResourcesValues(values.resources, profile);
+    validateResourcesValues(values.resources, profile, roles);
   }
 }
 
@@ -299,7 +301,7 @@ export function validateValuesFileContents(values, profile) {
  * @param {unknown} resources
  * @param {'development' | 'release'} profile
  */
-function validateResourcesValues(resources, profile) {
+function validateResourcesValues(resources, profile, roles) {
   if (!resources || typeof resources !== 'object' || Array.isArray(resources)) {
     throw new Error('invalid resources block');
   }
@@ -316,7 +318,7 @@ function validateResourcesValues(resources, profile) {
   if ('cpu' in requests) {
     validateKubernetesQuantity(String(requests.cpu), 'cpu');
   }
-  for (const role of ROLES) {
+  for (const role of roles) {
     if (role in requests && requests[role] != null) {
       const block = requests[role];
       if (typeof block !== 'object' || Array.isArray(block) || block === null) {
@@ -339,7 +341,7 @@ function validateResourcesValues(resources, profile) {
         throw new Error(`retired worker resource override: ${role}`);
       }
     }
-    for (const role of ROLES) {
+    for (const role of roles) {
       if (role in limits && limits[role] != null) {
         const block = limits[role];
         if (
@@ -358,7 +360,7 @@ function validateResourcesValues(resources, profile) {
       }
     }
   }
-  const rolesWithRequests = ROLES.filter((role) => requests[role]?.memory);
+  const rolesWithRequests = roles.filter((role) => requests[role]?.memory);
   for (const role of rolesWithRequests) {
     const reqMem = requests[role].memory;
     const limMem = limits?.[role]?.memory;

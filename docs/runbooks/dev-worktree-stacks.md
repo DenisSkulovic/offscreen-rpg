@@ -15,7 +15,7 @@
 | Need | Existing command | Safe interpretation |
 | --- | --- | --- |
 | Inspect selected checkout's environment | `pnpm dev:status` | Read-only; status is not proof of fresh loaded code without live verification |
-| Start full dev application | `pnpm dev` | **Temporarily refused (WORKER-07C2):** legacy six-workload startup is retired; CLI exits before Tilt or cluster mutation. Use reserve/attach/status/stop. Full-stack activation returns with the dev-environment renewal |
+| Start full dev application | `pnpm dev` | **Temporarily refused (DEV-02B):** rendered topology is **game-web**, **game-api**, and **game-worker** (two Services); Tilt and the root `Tiltfile` still fail closed before cluster mutation until the next lifecycle reconciliation removes the startup gate. Use reserve/attach/status/stop meanwhile |
 | Select another existing environment | `pnpm dev:status --instance dev-N` | v2 selector exists in inspected source; actual ID and ownership must be verified |
 | Allocate and start another full environment | `pnpm dev:new` | Still couples allocation and startup |
 | Reserve an idle identity | `pnpm dev:reserve` | Registry and loopback ports only. Prints `RESERVED / UNATTACHED / UNPROVISIONED`. No checkout, Pods, tenants, or listeners |
