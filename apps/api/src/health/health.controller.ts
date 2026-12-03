@@ -1,26 +1,40 @@
+import { Controller, Get, Inject } from '@nestjs/common';
 import {
-  Controller,
-  Get,
-  Inject,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+  HealthCheck,
+  HealthCheckService,
+  HealthIndicatorService,
+} from '@nestjs/terminus';
 import type { Database } from '@offscreen/db';
 import { DATABASE } from '../database-token.js';
 
-@Controller('health')
+/** Container probes. Served outside the `/api` prefix and never reached through the Gateway. */
+@Controller('healthz')
 export class HealthController {
-  constructor(@Inject(DATABASE) private readonly database: Database) {}
+  constructor(
+    private readonly health: HealthCheckService,
+    private readonly indicators: HealthIndicatorService,
+    @Inject(DATABASE) private readonly database: Database,
+  ) {}
+
+  /** Liveness never depends on a remote service. */
   @Get('live')
   live() {
     return { status: 'ok' };
   }
+
   @Get('ready')
-  async ready() {
-    try {
-      await this.database.checkConnection();
-    } catch {
-      throw new ServiceUnavailableException();
-    }
-    return { status: 'ok' };
+  @HealthCheck()
+  ready() {
+    return this.health.check([
+      async () => {
+        const session = this.indicators.check('database');
+        try {
+          await this.database.checkConnection();
+          return session.up();
+        } catch {
+          return session.down();
+        }
+      },
+    ]);
   }
 }

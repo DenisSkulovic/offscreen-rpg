@@ -1,5 +1,6 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Request, Response, NextFunction } from 'express';
+import helmet from 'helmet';
 import { toNodeHandler } from 'better-auth/node';
 import type { Auth } from '../modules/auth/auth.js';
 
@@ -13,6 +14,7 @@ export function configureHttp(
   input: ConfigureHttpInput,
 ): void {
   const express = app.getHttpAdapter().getInstance();
+  express.use(helmet());
   express.use(
     '/api',
     (request: Request, response: Response, next: NextFunction) => {
@@ -32,5 +34,5 @@ export function configureHttp(
   );
   express.all('/api/auth/{*path}', toNodeHandler(input.auth));
   app.useBodyParser('json', { limit: '64kb' });
-  app.setGlobalPrefix('api');
+  app.setGlobalPrefix('api', { exclude: ['healthz/live', 'healthz/ready'] });
 }
