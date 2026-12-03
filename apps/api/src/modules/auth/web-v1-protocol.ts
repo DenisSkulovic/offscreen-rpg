@@ -70,84 +70,11 @@ function route(
   });
 }
 
-const player = (method: Route['method'], template: string) =>
-  route(method, template, 'player', 'ordinary');
-const staff = (method: Route['method'], template: string) =>
-  route(method, template, 'staff', 'ordinary');
-
-/** Exact admitted rows of SOURCE-MAP "Exact proposed guarded alias map". */
+/** Guarded browser session aliases retained after product demolition. */
 const ROUTES: readonly Route[] = Object.freeze([
   route('GET', '/me', 'player', 'bootstrap'),
-  route('GET', '/admin/me', 'staff', 'bootstrap'),
   route('POST', '/session/refresh', 'player', 'refresh'),
   route('POST', '/session/sign-out', 'player', 'sign-out'),
-
-  player('GET', '/stories'),
-  player('GET', '/stories/:id'),
-  player('GET', '/stories/:id/settings'),
-  player('GET', '/stories/:id/history'),
-  player('GET', '/stories/:id/scenes/:sequence'),
-  player('GET', '/stories/:id/resolutions/:operationId/receipt'),
-  player('GET', '/stories/launch/:operationId'),
-  player('PUT', '/stories/launch/:operationId'),
-  player('GET', '/stories/presets/catalogue'),
-  player('GET', '/stories/presets'),
-  player('PUT', '/stories/presets/:presetId'),
-  player('PUT', '/stories/:id/start'),
-  player('PUT', '/stories/:id/forks/:forkId'),
-  player('PUT', '/stories/:id/resolutions/:operationId'),
-  player('PUT', '/stories/:id/controls/:operationId'),
-  player('PUT', '/stories/:id/retries/:retryId'),
-  player('PUT', '/stories/:id/settings/:operationId'),
-  player('PUT', '/stories/:id/actions/:operationId'),
-  player('PUT', '/stories/:id/activity-controls/:operationId'),
-  player('PUT', '/stories/:id/action-execution-controls/:operationId'),
-  player('PUT', '/stories/:id/accepted-plan-controls/:operationId'),
-  route('GET', '/stories/:id/updates', 'player', 'stream'),
-
-  player('GET', '/drafts'),
-  player('GET', '/drafts/:id'),
-  player('GET', '/drafts/:draftId/openings/latest'),
-  player('GET', '/drafts/:draftId/openings/catalogue'),
-  player('PUT', '/drafts/:id'),
-  player('PUT', '/drafts/:draftId/openings/:id'),
-
-  player('GET', '/storytellers'),
-
-  player('GET', '/terminal-auth/pairings/:id/consent'),
-  player('POST', '/terminal-auth/pairings/:id/approve'),
-
-  route('POST', '/admin/session/enter', 'player', 'staff-enter'),
-  route('POST', '/admin/session/exit', 'staff', 'staff-exit'),
-
-  staff('GET', '/admin/players'),
-  staff('GET', '/admin/players/:playerId'),
-  staff('GET', '/admin/players/:playerId/campaigns'),
-  staff('GET', '/admin/campaigns/:campaignId/operations'),
-  staff('GET', '/admin/operations/:operationId'),
-  staff('GET', '/admin/usage/status'),
-  staff('GET', '/admin/staff/:staffId/access'),
-  staff('GET', '/admin/audit'),
-  staff('GET', '/admin/cases'),
-  staff('GET', '/admin/cases/:caseId/campaigns/:campaignId/situation'),
-  staff('POST', '/admin/cases'),
-
-  player('PUT', '/stories/:id/chamber'),
-  player('PUT', '/stories/:id/responses/:operationId'),
-  player('GET', '/chamber-tools/stories/:id'),
-  player('GET', '/chamber-tools/qa/cases'),
-  player('GET', '/chamber-tools/qa/runs'),
-  player('GET', '/chamber-tools/qa/runs/:runId'),
-  player('GET', '/chamber-tools/qa/runs/:runId/evidence'),
-  player('PUT', '/chamber-tools/qa/runs/:runId'),
-  player('PUT', '/chamber-tools/qa/runs/:runId/stages/:stageId'),
-  player('PUT', '/chamber-tools/qa/runs/:runId/finalization'),
-  player('GET', '/chamber-tools/lab/commands'),
-  player('GET', '/chamber-tools/lab/scenarios'),
-  player('GET', '/chamber-tools/lab/runs/:runId'),
-  player('PUT', '/chamber-tools/lab/runs'),
-  player('PUT', '/chamber-tools/lab/runs/:runId/commands/:commandId'),
-  player('PUT', '/chamber-tools/lab/runs/:runId/replay/:operationId'),
 ]);
 
 const TAG_PATTERN = /^v1\.(player|staff)\.[0-9a-f]{64}$/;

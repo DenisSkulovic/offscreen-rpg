@@ -135,13 +135,13 @@ test('guarded refusals after the marker still carry it and never reach native wo
 test('missing/malformed owner, unknown method/path, unknown v1 never report guarded success', async () => {
   const ctx = await listening(await boot({ options: { webOwnerHmacSecret: SECRET } }));
   const cases = [
-    ['GET', '/api/web/v1/stories', { cookie: COOKIE }, 428, 'web_owner_required'],
-    ['GET', '/api/web/v1/stories', { cookie: COOKIE, 'x-offscreen-owner': 'not-a-tag' }, 400, 'web_malformed'],
+    ['GET', '/api/web/v1/stories', { cookie: COOKIE }, 404, 'web_not_found'],
+    ['GET', '/api/web/v1/stories', { cookie: COOKIE, 'x-offscreen-owner': 'not-a-tag' }, 404, 'web_not_found'],
     ['GET', '/api/web/v1/nope', { cookie: COOKIE }, 404, 'web_not_found'],
     ['DELETE', '/api/web/v1/stories', { cookie: COOKIE, 'x-offscreen-owner': tagFor() }, 404, 'web_not_found'],
     ['POST', '/api/web/v1/me', { cookie: COOKIE, origin: ORIGIN }, 404, 'web_not_found'],
     ['GET', '/api/web/v1', { cookie: COOKIE }, 404, 'web_not_found'],
-    ['GET', '/api/web/v1/stories/%2e%2e', { cookie: COOKIE }, 400, 'web_malformed'],
+    ['GET', '/api/web/v1/stories/%2e%2e', { cookie: COOKIE }, 404, 'web_not_found'],
     ['GET', '/api/web/v1/me', { cookie: COOKIE, authorization: 'Bearer x' }, 400, 'web_malformed'],
   ];
   for (const [method, path, headers, status, code] of cases) {
@@ -225,7 +225,7 @@ test('canonical alias and raw Origin/credentials preserved; originalUrl untouche
   const layer = express.router.stack.find((l) => String(l.handle).includes('web_unavailable'));
   assert.ok(layer, 'web v1 middleware layer located');
   const rawHeaders = ['Cookie', COOKIE, 'Origin', ORIGIN, 'X-Offscreen-Owner', tagFor()];
-  const run = (remoteAddress, url = '/api/web/v1/stories?limit=2&b=%20x') => {
+  const run = (remoteAddress, url = '/api/web/v1/me') => {
     const request = {
       method: 'GET',
       originalUrl: url,
@@ -245,8 +245,8 @@ test('canonical alias and raw Origin/credentials preserved; originalUrl untouche
   };
   const { request, out } = run('203.0.113.9');
   assert.equal(out.nexted, true);
-  assert.equal(request.url, '/api/stories?limit=2&b=%20x');
-  assert.equal(request.originalUrl, '/api/web/v1/stories?limit=2&b=%20x');
+  assert.equal(request.url, '/api/me');
+  assert.equal(request.originalUrl, '/api/web/v1/me');
   assert.equal(request.headers.origin, ORIGIN);
   assert.equal(request.headers.cookie, COOKIE);
   assert.deepEqual(request.rawHeaders, rawHeaders);
@@ -356,8 +356,8 @@ test('local-fixed mode: non-loopback socket refused 403 before any handler (inje
     const rawHeaders = ['Cookie', COOKIE, 'X-Offscreen-Owner', tagFor()];
     const request = {
       method: 'GET',
-      originalUrl: '/api/web/v1/stories',
-      url: '/api/web/v1/stories',
+      originalUrl: '/api/web/v1/me',
+      url: '/api/web/v1/me',
       rawHeaders,
       headers: { cookie: COOKIE, 'x-offscreen-owner': tagFor() },
       socket: { remoteAddress },
@@ -377,12 +377,12 @@ test('local-fixed mode: non-loopback socket refused 403 before any handler (inje
     assert.deepEqual(out.body, { code: 'web_forbidden' });
     assert.equal(out.headers[MARKER], '1');
     assert.equal(out.nexted, false);
-    assert.equal(request.url, '/api/web/v1/stories', 'no rewrite on refusal');
+    assert.equal(request.url, '/api/web/v1/me', 'no rewrite on refusal');
   }
   for (const addr of ['127.0.0.1', '::1', '::ffff:127.0.0.1']) {
     const { out, request } = attempt(addr);
     assert.equal(out.nexted, true, addr);
-    assert.equal(request.url, '/api/stories');
+    assert.equal(request.url, '/api/me');
   }
   assert.equal(ctx.calls.getSession.length, 0);
 });

@@ -9,10 +9,6 @@ import {
   type WebV1Authority,
 } from '../modules/auth/identity.js';
 import { TerminalAuthService } from '../modules/terminal-auth/service.js';
-import {
-  TERMINAL_AUTH_ORIGIN,
-  TERMINAL_PAIRING_HMAC_SECRET,
-} from '../modules/terminal-auth/tokens.js';
 import type { ApiOptionalExtension } from '../lab-host-contract.js';
 import { DATABASE } from '../database-token.js';
 
@@ -74,7 +70,6 @@ export type BuildApiProvidersInput = Readonly<{
   identity?: IdentityResolver | undefined;
   optionalExtension?: ApiOptionalExtension | undefined;
   closeCache?: (() => Promise<void>) | undefined;
-  terminalPairingHmacSecret?: string | undefined;
   webOwnerHmacSecret?: string | undefined;
   webV1LocalFixedIdentity?: true | undefined;
 }>;
@@ -88,7 +83,6 @@ export function buildApiProviders(input: BuildApiProvidersInput): Provider[] {
     identity,
     optionalExtension,
     closeCache,
-    terminalPairingHmacSecret,
   } = input;
   const webV1Authority = resolveWebV1Authority(input);
 
@@ -107,11 +101,6 @@ export function buildApiProviders(input: BuildApiProvidersInput): Provider[] {
     },
     { provide: AUTH, useValue: auth },
     TerminalAuthService,
-    {
-      provide: TERMINAL_PAIRING_HMAC_SECRET,
-      useValue: terminalPairingHmacSecret ?? null,
-    },
-    { provide: TERMINAL_AUTH_ORIGIN, useValue: origin },
     ...(optionalExtension?.providers ?? []),
   ];
 }

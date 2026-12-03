@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHash, createHmac, randomBytes, randomInt } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { betterAuth } from 'better-auth';
@@ -12,6 +12,7 @@ import {
 import { applyMigrations } from '@offscreen/db/migrate';
 import { createApp } from '@offscreen/api/app';
 import { authOptions } from '@offscreen/api/auth';
+import { createHash } from 'node:crypto';
 import { requireCookie } from './helpers/require.js';
 
 const databaseURL = process.env['DATABASE_TEST_URL'];
@@ -21,17 +22,8 @@ if (!databaseURL || new URL(databaseURL).pathname !== '/offscreen_auth_test') {
   );
 }
 
-const pairingSecret = 'integration-only-not-a-runtime-secret-1234';
 const origin = 'http://127.0.0.1:3198';
-const clientIp = `203.0.113.${randomInt(1, 250)}`;
-
-function sourceIpHash(ip: string): string {
-  return createHmac('sha256', pairingSecret).update(ip).digest('hex');
-}
-
-function sha256Hex(bytes: Buffer): string {
-  return createHash('sha256').update(bytes).digest('hex');
-}
+const fixtureSecret = 'integration-only-not-a-runtime-secret-1234';
 
 async function withTerminalAuthApp(
   run: (context: {
@@ -60,16 +52,13 @@ async function withTerminalAuthApp(
   const auth = betterAuth({
     ...authOptions(database, {
       origin,
-      secret: pairingSecret,
+      secret: fixtureSecret,
       githubClientId: 'test-client',
       githubClientSecret: 'test-secret',
     }),
     plugins: [strictUtilities],
   });
-  const app = await createApp(database, auth, origin, {
-    terminalPairingHmacSecret: pairingSecret,
-  });
-  // Better Auth testUtils typing is looser than the plugin registry at compile time.
+  const app = await createApp(database, auth, origin);
   const helpers = (await auth.$context).test as Awaited<
     ReturnType<typeof utilities.init>
   >['context']['test'];
@@ -86,266 +75,89 @@ async function withTerminalAuthApp(
       'DELETE FROM terminal_access_token WHERE user_id = $1',
       [user.id],
     );
-    await database.db.$client.query(
-      `DELETE FROM terminal_device_pairing WHERE owner_id = $1 OR source_ip_hash = $2`,
-      [user.id, sourceIpHash(clientIp)],
-    );
     await helpers.deleteUser(user.id);
     await app.close();
     await database.close();
   }
 }
 
-async function createApprovedPairing(
-  apiOrigin: string,
-  cookie: string,
-  verifier: Buffer,
-) {
-  const challengeSha256 = sha256Hex(verifier);
-  const create = await fetch(`${apiOrigin}/api/terminal-auth/pairings`, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      origin: apiOrigin,
-      'x-offscreen-client-ip': clientIp,
-    },
-    body: JSON.stringify({
-      challengeSha256,
-      label: 'integration-cli',
-    }),
-  });
-  assert.equal(create.status, 201);
-  const created = (await create.json()) as {
-    pairingId: string;
-    code: string;
-  };
-  const approve = await fetch(
-    `${apiOrigin}/api/terminal-auth/pairings/${created.pairingId}/approve`,
-    {
+function digestTerminalAccessToken(token: string): string {
+  return createHash('sha256').update(Buffer.from(token, 'utf8')).digest('hex');
+}
+
+async function seedAccessToken(
+  database: Database,
+  userId: string,
+): Promise<{ token: string; expiresAt: string }> {
+  const raw = randomBytes(32).toString('base64url');
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  await database.db.$client.query(
+    `INSERT INTO terminal_access_token (token_hash, user_id, scope, expires_at)
+     VALUES ($1, $2, 'player-story', $3)`,
+    [digestTerminalAccessToken(raw), userId, expiresAt.toISOString()],
+  );
+  return { token: raw, expiresAt: expiresAt.toISOString() };
+}
+
+test(
+  'terminal token introspection and revocation (issuance retired)',
+  { concurrency: false },
+  async () => {
+    await withTerminalAuthApp(async ({ database, user, apiOrigin }) => {
+      const { token, expiresAt } = await seedAccessToken(database, user.id);
+
+      const whoami = await fetch(
+        `${apiOrigin}/api/terminal-auth/tokens/current`,
+        { headers: { authorization: `Bearer ${token}` } },
+      );
+      assert.equal(whoami.status, 200);
+      assert.deepEqual(await whoami.json(), {
+        userId: user.id,
+        displayName: user.name,
+        scope: 'player-story',
+        expiresAt,
+      });
+
+      const ambiguous = await fetch(
+        `${apiOrigin}/api/terminal-auth/tokens/current`,
+        {
+          headers: {
+            authorization: `Bearer ${token}`,
+            cookie: 'better-auth.session_token=x',
+          },
+        },
+      );
+      assert.equal(ambiguous.status, 401);
+      assert.deepEqual(await ambiguous.json(), { code: 'ambiguous_credentials' });
+
+      const revoke = await fetch(
+        `${apiOrigin}/api/terminal-auth/tokens/current`,
+        {
+          method: 'DELETE',
+          headers: { authorization: `Bearer ${token}` },
+        },
+      );
+      assert.equal(revoke.status, 204);
+
+      const after = await fetch(
+        `${apiOrigin}/api/terminal-auth/tokens/current`,
+        { headers: { authorization: `Bearer ${token}` } },
+      );
+      assert.equal(after.status, 401);
+    });
+  },
+);
+
+test('retired pairing routes are not registered', async () => {
+  await withTerminalAuthApp(async ({ apiOrigin }) => {
+    const response = await fetch(`${apiOrigin}/api/terminal-auth/pairings`, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
         origin: apiOrigin,
-        cookie,
       },
-      body: JSON.stringify({ userCode: created.code }),
-    },
-  );
-  assert.equal(approve.status, 204);
-  return { ...created, verifierBase64url: verifier.toString('base64url') };
-}
-
-test(
-  'CL01 T01: terminal device pairing and token exchange',
-  { concurrency: false },
-  async (t) => {
-    await withTerminalAuthApp(async ({ database, cookie, user, apiOrigin }) => {
-      const verifier = randomBytes(32);
-
-      await t.test(
-        'pairing creation fails closed without HMAC secret',
-        async () => {
-          const bareDatabase = createDatabase(
-            readDatabaseConfig({ DATABASE_URL: databaseURL }),
-            () => {},
-          );
-          const utilities = testUtils();
-          const strictUtilities = {
-            ...utilities,
-            init(context: Parameters<typeof utilities.init>[0]) {
-              const result = utilities.init(context);
-              return { ...result, options: result.options ?? {} };
-            },
-          };
-          const auth = betterAuth({
-            ...authOptions(bareDatabase, {
-              origin: apiOrigin,
-              secret: pairingSecret,
-              githubClientId: 'test-client',
-              githubClientSecret: 'test-secret',
-            }),
-            plugins: [strictUtilities],
-          });
-          const noSecretOrigin = 'http://127.0.0.1:3197';
-          const app = await createApp(bareDatabase, auth, noSecretOrigin);
-          await app.listen(3197, '127.0.0.1');
-          try {
-            const response = await fetch(
-              `${noSecretOrigin}/api/terminal-auth/pairings`,
-              {
-                method: 'POST',
-                headers: {
-                  'content-type': 'application/json',
-                  origin: noSecretOrigin,
-                },
-                body: JSON.stringify({
-                  challengeSha256: sha256Hex(randomBytes(32)),
-                  label: 'denied',
-                }),
-              },
-            );
-            assert.equal(response.status, 503);
-          } finally {
-            await app.close();
-            await bareDatabase.close();
-          }
-        },
-      );
-
-      await t.test('owner approval and one-time exchange', async () => {
-        const pairing = await createApprovedPairing(
-          apiOrigin,
-          cookie,
-          verifier,
-        );
-        const exchange = await fetch(
-          `${apiOrigin}/api/terminal-auth/pairings/${pairing.pairingId}/exchange`,
-          {
-            method: 'POST',
-            headers: {
-              'content-type': 'application/json',
-              origin: apiOrigin,
-            },
-            body: JSON.stringify({ verifier: pairing.verifierBase64url }),
-          },
-        );
-        assert.equal(exchange.status, 201);
-        const body = (await exchange.json()) as {
-          token: string;
-          scope: string;
-          expiresAt: string;
-        };
-        assert.equal(body.scope, 'player-story');
-        const whoami = await fetch(
-          `${apiOrigin}/api/terminal-auth/tokens/current`,
-          {
-            headers: { authorization: `Bearer ${body.token}` },
-          },
-        );
-        assert.equal(whoami.status, 200);
-        assert.deepEqual(await whoami.json(), {
-          userId: user.id,
-          displayName: user.name,
-          scope: 'player-story',
-          expiresAt: body.expiresAt,
-        });
-      });
-
-      await t.test('wrong pairing code is refused uniformly', async () => {
-        const challengeSha256 = sha256Hex(randomBytes(32));
-        const create = await fetch(`${apiOrigin}/api/terminal-auth/pairings`, {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            origin: apiOrigin,
-            'x-offscreen-client-ip': clientIp,
-          },
-          body: JSON.stringify({ challengeSha256, label: 'wrong-code' }),
-        });
-        const created = (await create.json()) as { pairingId: string };
-        const approve = await fetch(
-          `${apiOrigin}/api/terminal-auth/pairings/${created.pairingId}/approve`,
-          {
-            method: 'POST',
-            headers: {
-              'content-type': 'application/json',
-              origin: apiOrigin,
-              cookie,
-            },
-            body: JSON.stringify({ userCode: '0000000000' }),
-          },
-        );
-        assert.equal(approve.status, 404);
-      });
-
-      await t.test(
-        'ten concurrent exchanges yield exactly one token',
-        async () => {
-          await database.db.$client.query(
-            'DELETE FROM terminal_access_token WHERE user_id = $1',
-            [user.id],
-          );
-          const localVerifier = randomBytes(32);
-          const pairing = await createApprovedPairing(
-            apiOrigin,
-            cookie,
-            localVerifier,
-          );
-          const attempts = await Promise.all(
-            Array.from({ length: 10 }, () =>
-              fetch(
-                `${apiOrigin}/api/terminal-auth/pairings/${pairing.pairingId}/exchange`,
-                {
-                  method: 'POST',
-                  headers: {
-                    'content-type': 'application/json',
-                    origin: apiOrigin,
-                  },
-                  body: JSON.stringify({
-                    verifier: pairing.verifierBase64url,
-                  }),
-                },
-              ),
-            ),
-          );
-          const successes = attempts.filter(
-            (response) => response.status === 201,
-          );
-          const conflicts = attempts.filter(
-            (response) => response.status === 409,
-          );
-          assert.equal(successes.length, 1);
-          assert.equal(conflicts.length, 9);
-          const tokenRows = await database.db.$client.query<{ count: string }>(
-            'SELECT count(*)::text AS count FROM terminal_access_token WHERE user_id = $1',
-            [user.id],
-          );
-          assert.equal(Number(tokenRows.rows[0]?.count ?? '0'), 1);
-        },
-      );
-
-      await t.test('expired pairing is refused', async () => {
-        const expiredVerifier = randomBytes(32);
-        const pairing = await createApprovedPairing(
-          apiOrigin,
-          cookie,
-          expiredVerifier,
-        );
-        await database.db.$client.query(
-          `UPDATE terminal_device_pairing SET expires_at = now() - interval '1 minute' WHERE id = $1`,
-          [pairing.pairingId],
-        );
-        const exchange = await fetch(
-          `${apiOrigin}/api/terminal-auth/pairings/${pairing.pairingId}/exchange`,
-          {
-            method: 'POST',
-            headers: {
-              'content-type': 'application/json',
-              origin: apiOrigin,
-            },
-            body: JSON.stringify({ verifier: pairing.verifierBase64url }),
-          },
-        );
-        assert.equal(exchange.status, 410);
-      });
-
-      await t.test('no raw token or pairing code is persisted', async () => {
-        const rows = await database.db.$client.query<{
-          code_hash: string;
-          challenge_sha256: string;
-          token_hash: string | null;
-        }>(
-          `SELECT p.code_hash, p.challenge_sha256, t.token_hash
-         FROM terminal_device_pairing p
-         LEFT JOIN terminal_access_token t ON t.user_id = p.owner_id`,
-        );
-        const hex = /^[0-9a-f]{64}$/;
-        for (const row of rows.rows) {
-          assert.match(row.code_hash, hex);
-          assert.match(row.challenge_sha256, hex);
-          if (row.token_hash) {assert.match(row.token_hash, hex);}
-        }
-      });
+      body: JSON.stringify({ challengeSha256: 'a'.repeat(64), label: 'x' }),
     });
-  },
-);
+    assert.equal(response.status, 404);
+  });
+});

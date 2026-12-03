@@ -31,7 +31,6 @@ export type CreateAppOptions = Readonly<{
   identity?: IdentityResolver;
   optionalExtension?: ApiOptionalExtension;
   closeCache?: () => Promise<void>;
-  terminalPairingHmacSecret?: string;
   webOwnerHmacSecret?: string;
   webV1LocalFixedIdentity?: true;
 }>;
@@ -78,7 +77,6 @@ export async function createApp(
         identity: options.identity,
         optionalExtension: options.optionalExtension,
         closeCache: options.closeCache,
-        terminalPairingHmacSecret: options.terminalPairingHmacSecret,
         webOwnerHmacSecret: options.webOwnerHmacSecret,
         webV1LocalFixedIdentity: options.webV1LocalFixedIdentity,
       }),

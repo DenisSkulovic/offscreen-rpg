@@ -16,8 +16,6 @@ const STARTUP_STAGES = [
 ] as const;
 const CLEANUP_RESOURCES = ['app', 'cache', 'database'] as const;
 const PROJECTIONS = ['story-snapshot', 'unknown'] as const;
-const D08_PATHS = ['fallback', 'nest'] as const;
-const OCCUPIED = ['yes', 'no'] as const;
 
 export const API_LOG_EVENTS = defineRuntimeEvents({
   'api.database.background_error': {
@@ -84,24 +82,6 @@ export const API_LOG_EVENTS = defineRuntimeEvents({
         values: RUNTIME_ERROR_KINDS,
         promote: 'errorKind',
       },
-    },
-  },
-  'api.d08.drain_started': {
-    level: 'info',
-    message: 'D08 fixture lane lifecycle.',
-    fields: {
-      occupied: { required: true, values: OCCUPIED },
-    },
-  },
-  'api.d08.drain_settled': {
-    level: 'info',
-    message: 'D08 fixture lane lifecycle.',
-  },
-  'api.d08.database_close_begin': {
-    level: 'info',
-    message: 'D08 fixture lane drained; closing the database.',
-    fields: {
-      path: { required: true, values: D08_PATHS },
     },
   },
 });
