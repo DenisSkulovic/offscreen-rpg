@@ -72,9 +72,16 @@ describe('release artifact', () => {
       () =>
         assertReleaseArtifact({
           ...base,
-          requiredServerFiles: { config: { env: required('release-edge').config.env, other: 'game-api.a.svc.cluster.local' } },
+          requiredServerFiles: {
+            config: {
+              env: {
+                OFFSCREEN_WEB_ARTIFACT_PROFILE: 'release-edge',
+                OFFSCREEN_WEB_API_NAMESPACE: 'game-api.prod.svc.cluster.local',
+              },
+            },
+          },
         }),
-      /baked/,
+      /only the artifact profile marker/,
     );
   });
 

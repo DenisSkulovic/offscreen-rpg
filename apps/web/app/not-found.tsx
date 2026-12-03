@@ -1,5 +1,12 @@
-import { RouteRecoveryPanel } from '@/src/features/recovery/route-recovery';
+import Link from 'next/link';
 
 export default function NotFound() {
-  return <RouteRecoveryPanel kind="not_found" resource="page" />;
+  return (
+    <main>
+      <h1>Page not found</h1>
+      <p>
+        <Link href="/">Return home</Link>
+      </p>
+    </main>
+  );
 }

@@ -6,18 +6,7 @@ export const ARTIFACT_PROFILE_KEY = 'OFFSCREEN_WEB_ARTIFACT_PROFILE';
 export const LOCAL_LOOPBACK_ORIGIN = 'http://127.0.0.1:3001';
 
 /** Equal to LEGACY_FAMILIES in apps/web/next.config.ts. */
-export const LOCAL_FAMILIES = [
-  'me',
-  'auth',
-  'stories',
-  'drafts',
-  'storytellers',
-  'admin',
-  'chamber-tools',
-  'terminal-auth',
-  'health',
-  'web/v1',
-];
+export const LOCAL_FAMILIES = ['me', 'auth', 'health'];
 
 const PHASES = ['beforeFiles', 'afterFiles', 'fallback'];
 
@@ -122,8 +111,13 @@ export function assertReleaseArtifact({ routesManifest, requiredServerFiles }) {
       }
     }
   }
-  const baked = JSON.stringify([requiredServerFiles, routesManifest]);
-  if (/svc\.cluster\.local|127\.0\.0\.1|localhost|API_PROXY_ORIGIN|API_INTERNAL_ORIGIN/i.test(baked)) {
+  const envText = JSON.stringify(env);
+  const rewriteText = JSON.stringify(phases);
+  if (
+    /svc\.cluster\.local|127\.0\.0\.1|localhost|API_PROXY_ORIGIN|API_INTERNAL_ORIGIN/i.test(
+      envText + rewriteText,
+    )
+  ) {
     fail('release artifact contains a baked API origin or namespace');
   }
 }

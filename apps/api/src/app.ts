@@ -2,8 +2,6 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Database } from '@offscreen/db';
 import type { Auth } from './modules/auth/auth.js';
-import type { IdentityResolver } from './modules/auth/identity.js';
-import type { ApiOptionalExtension } from './lab-host-contract.js';
 import {
   apiRuntimeLogger,
   classifyRuntimeError,
@@ -11,12 +9,7 @@ import {
 import { buildAppModule } from './app.module.js';
 import { configureHttp } from './bootstrap/configure-http.js';
 
-export type CreateAppOptions = Readonly<{
-  identity?: IdentityResolver;
-  optionalExtension?: ApiOptionalExtension;
-  webOwnerHmacSecret?: string;
-  webV1LocalFixedIdentity?: true;
-}>;
+export type CreateAppOptions = Readonly<Record<string, never>>;
 
 function reportCleanupFailure(event: 'api.runtime.cleanup_failed', error: unknown) {
   apiRuntimeLogger.emit(event, {
@@ -28,7 +21,7 @@ export async function createApp(
   database: Database,
   auth: Auth,
   origin: string,
-  options: CreateAppOptions = {},
+  _options: CreateAppOptions = {},
 ) {
   let app: NestExpressApplication | undefined;
   try {
@@ -41,15 +34,12 @@ export async function createApp(
       buildAppModule({
         database,
         auth,
-        origin,
-        ...options,
       }),
       nestOptions,
     );
     configureHttp(app, {
       origin,
       auth,
-      ...options,
     });
     return app;
   } catch (error) {

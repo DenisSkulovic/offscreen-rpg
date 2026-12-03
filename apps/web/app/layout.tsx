@@ -1,14 +1,13 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import './style.css';
+import './globals.css';
 
 export const metadata: Metadata = {
   title: 'Offscreen RPG',
-  description:
-    'A story that remembers what you chose. Try a free scripted preview, or start a persistent life that continues while you are away.',
+  description: 'Text-based adventures set in the world of Morrowind.',
 };
 
-export default function Layout({ children }: { children: ReactNode }) {
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <body>{children}</body>

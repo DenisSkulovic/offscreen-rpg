@@ -86,9 +86,7 @@ export async function bootstrap(): Promise<void> {
     },
     createApplication: async () => {
       startupStage = 'application-construction';
-      return createApp(database, createAuth(database, authConfig), authConfig.origin, {
-        webOwnerHmacSecret: authConfig.secret,
-      });
+      return createApp(database, createAuth(database, authConfig), authConfig.origin);
     },
     listen: async (app) => {
       app.enableShutdownHooks();

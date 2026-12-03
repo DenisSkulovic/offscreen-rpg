@@ -19,10 +19,6 @@
     "./config": {
       "types": "./dist/src/config/env.schema.d.ts",
       "default": "./dist/src/config/env.schema.js"
-    },
-    "./lab-host-contract": {
-      "types": "./dist/src/lab-host-contract.d.ts",
-      "default": "./dist/src/lab-host-contract.js"
     }
   },
   "scripts": {
