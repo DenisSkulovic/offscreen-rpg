@@ -1,5 +1,7 @@
 # Models and inference
 
+**Status (2026-12-03, DB-D01 R6):** the guarded paid path, OpenRouter transport, Temporal plugin, Usage package and inference-custody CLI were retired after a read-only custody inspection found no live obligation. Passages below describing them are the retired design and a requirement list for any future funded path, not current source.
+
 Source baseline: `07ff78b08d9a5d221d0484bbc8a9fa3451ac5aa0` (2026-12-03). The maintained Node-only workspace is [`@offscreen/models`](../../../packages/ai/models/README.md), formerly `@offscreen/inference`. The [package contract](../../../packages/ai/models/CONTRACT.md) retains the detailed Inference Foundation E1 protocol. Historical package names in evidence describe their original revision.
 
 ## Selected boundary

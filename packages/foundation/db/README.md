@@ -67,9 +67,7 @@ Deferred live transaction, migration recovery, and replicated-topology proof: **
 | Need | Owner |
 | --- | --- |
 | Identity / auth tables | `@offscreen/identity-persistence` |
-| Story Engine durable schema | `@offscreen/story-persistence` |
 | Admin / lab tables | `@offscreen/admin/persistence` |
-| Outbox delivery | `@offscreen/outbox` |
 | Schema registry / generation | `tools/db-migrations` |
 
 Table-to-module mapping: [Story Engine SQL ownership](../story-engine/SQL-OWNERSHIP.md). [Canonical files](../../docs/technical/storyteller/context-and-memory.md) describes a **future** file-ownership target; do not infer live migration state from it alone.
