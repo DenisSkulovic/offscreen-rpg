@@ -1,13 +1,22 @@
 # @offscreen/temporal-runtime
 
-Private Node-only foundation workspace at `packages/foundation/temporal-runtime`. It owns generic SDK **connection** and **Worker custody**: one native `Client`, at most one `Worker`, explicit address and namespace. Domain packages own business execution semantics; worker applications own registration and composition. Contract: [execution and delivery](../../../docs/technical/platform/execution-and-delivery.md#native-temporal-host-foundation-durable-execution-e1).
+Private Node-only foundation workspace at `packages/foundation/temporal-runtime`. It owns generic SDK **connection** and **Worker custody**: at most one `Worker`, explicit address and namespace. Domain packages own business execution semantics; worker applications own registration and composition. Contract: [execution and delivery](../../../docs/technical/platform/execution-and-delivery.md#native-temporal-host-foundation-durable-execution-e1).
 
 ## Public entrypoints
 
 | Export | Module | Owns |
 | --- | --- | --- |
-| `.` | `src/index.ts` → `host.ts` | `openTemporalHost`, `TemporalHost`, Worker lifecycle |
+| `.` | `src/index.ts` → `host.ts` | `openTemporalHost`, `openTemporalWorkerHost`, host types, Worker lifecycle |
 | `./client` | `src/client.ts` | `createClientConnection`, `namespaceRefusal` (no Worker import) |
+
+## Host acquisition
+
+| Entry | Connections | Use when |
+| --- | --- | --- |
+| `openTemporalWorkerHost({ address, namespace })` | One `NativeConnection` only | A process runs Workers and obtains Client access elsewhere (for example via `@offscreen/temporal-runtime/client` or an injected handle). |
+| `openTemporalHost({ address, namespace })` | Native plus client `Connection` and a borrowed native `Client` | The process must start Workers and use the same host’s read-only `Client` (qualification harnesses, combined daemon paths). |
+
+Both return the same Worker lifecycle (`startWorker`, `stopWorker`, `close`, `getWorkerStatus`). Neither starts a Worker until `startWorker` is called.
 
 ```text
 src/
@@ -18,7 +27,7 @@ src/
 
 ## Lifecycle (host)
 
-Acquisition order: native connection, client connection, then `Client`. At most one Worker generation; shared stop/close promise identity; `unsafe` retains the native connection when Worker quiescence is not established. `AggregateError` lists the primary failure first.
+Combined acquisition order: native connection, client connection, then `Client`. Worker-only acquisition opens the native connection only. At most one Worker generation; shared stop/close promise identity; `unsafe` retains the native connection when Worker quiescence is not established. `AggregateError` lists the primary failure first.
 
 `startWorker` admits native Worker options with `workflowsPath` alone, `workflowBundle` alone, either workflow source together with activity functions, or activity functions alone (no workflow source). Supplying both workflow sources is rejected, as is an options bag with no workflow source and no own-enumerable activity function entries.
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as root from '../../dist/index.js';
-import { openHostWithDependencies } from '../../dist/host.js';
+import { openHostWithDependencies, openWorkerHostWithDependencies } from '../../dist/host.js';
 
 const tick = () => new Promise((r) => setImmediate(r));
 
@@ -79,9 +79,11 @@ function setup(over = {}) {
 const OPEN = { address: ' host:7233 ', namespace: ' ns ' };
 const START = { taskQueue: ' q ', workflowsPath: '/w.js' };
 const open = (s) => openHostWithDependencies(OPEN, s.deps);
+const workerDeps = (s) => ({ connectNative: s.deps.connectNative, createWorker: s.deps.createWorker });
+const openWorker = (s) => openWorkerHostWithDependencies(OPEN, workerDeps(s));
 
-test('importing the package performs no I/O and exposes only openTemporalHost', () => {
-  assert.deepEqual(Object.keys(root), ['openTemporalHost']);
+test('importing the package performs no I/O and exposes host acquisition entrypoints', () => {
+  assert.deepEqual(Object.keys(root).sort(), ['openTemporalHost', 'openTemporalWorkerHost'].sort());
 });
 
 test('invalid open options refuse before acquisition', async () => {
@@ -533,6 +535,94 @@ test('Worker registration: both workflow sources refuse before Worker create', a
   await assert.rejects(host.startWorker({ taskQueue: 'q', workflowsPath: '/w.js', workflowBundle: {} }));
   assert.ok(!s.log.includes('create'));
   await host.close();
+});
+
+test('worker-only acquisition opens native without client connection or Client', async () => {
+  const s = setup();
+  const host = await openWorker(s);
+  assert.deepEqual(s.log, ['native:host:7233']);
+  assert.equal('client' in host, false);
+  await host.close();
+  assert.deepEqual(s.log.filter((l) => l.startsWith('close')), ['close:native']);
+});
+
+test('worker-only invalid open options refuse before acquisition', async () => {
+  for (const bad of [null, { address: ' ', namespace: 'n' }, { address: 'a', namespace: '' }, { address: 1, namespace: 'n' }]) {
+    const s = setup();
+    await assert.rejects(openWorkerHostWithDependencies(bad, workerDeps(s)));
+    assert.deepEqual(s.log, []);
+  }
+});
+
+test('worker-only acquisition does not create a Worker', async () => {
+  const s = setup();
+  const host = await openWorker(s);
+  assert.equal(s.workers.length, 0);
+  assert.ok(!s.log.includes('create'));
+  await host.close();
+});
+
+test('worker-only host supports activity-only and workflow registration', async () => {
+  const s = setup();
+  const host = await openWorker(s);
+  const { termination: t1 } = await host.startWorker({ taskQueue: 'q', activities: ACT });
+  await host.stopWorker();
+  await t1;
+  const { termination: t2 } = await host.startWorker(START);
+  assert.equal(s.workers[1].opts.workflowsPath, '/w.js');
+  await host.stopWorker();
+  await t2;
+  await host.close();
+  assert.equal(s.workers.length, 2);
+});
+
+test('worker-only normal stop and close release native exactly once', async () => {
+  const s = setup();
+  const host = await openWorker(s);
+  const { termination } = await host.startWorker(START);
+  await host.stopWorker();
+  await termination;
+  await host.close();
+  assert.deepEqual(s.log.filter((l) => l.startsWith('close')), ['close:native']);
+  assert.equal(s.log.filter((l) => l === 'close:native').length, 1);
+});
+
+test('worker-only repeated close shares result', async () => {
+  const s = setup();
+  const host = await openWorker(s);
+  const c = host.close();
+  assert.equal(host.close(), c);
+  await c;
+  assert.equal(host.close(), c);
+});
+
+test('worker-only Worker.create failure closes native only', async () => {
+  const boom = new Error('create');
+  const c1 = new Error('c1');
+  const s = setup({ createFail: boom, nativeCloseFail: c1 });
+  const host = await openWorker(s);
+  let err;
+  await host.startWorker(START).catch((e) => (err = e));
+  assert.ok(err instanceof AggregateError);
+  assert.deepEqual(err.errors, [boom, c1]);
+  assert.deepEqual(s.log.filter((l) => l.startsWith('close')), ['close:native']);
+  assert.ok(!s.log.includes('close:client'));
+});
+
+test('worker-only failed native acquisition propagates original error', async () => {
+  const boom = new Error('native');
+  const s = setup({ nativeFail: boom });
+  await assert.rejects(openWorker(s), (e) => e === boom);
+  assert.deepEqual(s.log, ['native:host:7233']);
+});
+
+test('worker-only unknown quiescence prevents unsafe native close', async () => {
+  const boom = new Error('runthrow');
+  const s = setup({ runThrow: boom });
+  const host = await openWorker(s);
+  await assert.rejects(host.startWorker(START), (e) => e === boom);
+  await assert.rejects(host.close(), (e) => e === boom);
+  assert.deepEqual(s.log.filter((l) => l.startsWith('close')), []);
 });
 
 test('Worker registration: activity-only participates in normal stop, termination and close', async () => {

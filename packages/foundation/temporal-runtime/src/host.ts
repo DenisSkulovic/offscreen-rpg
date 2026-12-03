@@ -5,13 +5,7 @@ import type { WorkerOptions, WorkerStatus } from '@temporalio/worker';
 /** Detached copy of the three observable Worker status fields. */
 export type WorkerStatusSnapshot = Readonly<Pick<WorkerStatus, 'runState' | 'workflowPollerState' | 'activityPollerState'>>;
 
-/**
- * Native Temporal host custody: one native connection, one client connection,
- * one Client and at most one Worker at a time. No timers, signals, retry,
- * registry or error logging. No import-time I/O.
- */
-export interface TemporalHost {
-  readonly client: Client;
+export interface TemporalWorkerHost {
   startWorker(
     options: Omit<WorkerOptions, 'connection' | 'namespace'>,
   ): Promise<{ readonly termination: Promise<void> }>;
@@ -24,6 +18,15 @@ export interface TemporalHost {
   getWorkerStatus(): WorkerStatusSnapshot | null;
 }
 
+/**
+ * Native Temporal host custody: one native connection, one client connection,
+ * one Client and at most one Worker at a time. No timers, signals, retry,
+ * registry or error logging. No import-time I/O.
+ */
+export interface TemporalHost extends TemporalWorkerHost {
+  readonly client: Client;
+}
+
 type HostState = 'idle' | 'starting' | 'running' | 'stopping' | 'closing' | 'closed' | 'failed';
 
 /** Private seam for injected acquisition; not exported from index.ts. */
@@ -33,6 +36,9 @@ export interface HostDependencies {
   createClient(connection: Connection, namespace: string): Client;
   createWorker(options: WorkerOptions): Promise<Pick<Worker, 'run' | 'shutdown' | 'getStatus'>>;
 }
+
+/** Injected native acquisition for worker-only host unit tests. */
+export type WorkerHostDependencies = Pick<HostDependencies, 'connectNative' | 'createWorker'>;
 
 const nativeDependencies: HostDependencies = {
   connectNative: (address) => NativeConnection.connect({ address }),
@@ -71,6 +77,17 @@ function requireText(value: unknown, name: string): string {
   return value.trim();
 }
 
+function parseHostOptions(options: unknown): { address: string; namespace: string } {
+  if (typeof options !== 'object' || options === null) {
+    throw new Error('temporal-runtime: options must be an object');
+  }
+  const bag = options as { address?: unknown; namespace?: unknown };
+  return {
+    address: requireText(bag.address, 'address'),
+    namespace: requireText(bag.namespace, 'namespace'),
+  };
+}
+
 function hasRegisteredActivityFunctions(activities: unknown): boolean {
   if (typeof activities !== 'object' || activities === null) return false;
   const bag = activities as Record<string, unknown>;
@@ -84,15 +101,27 @@ export function openTemporalHost(options: { address: string; namespace: string }
   return openHostWithDependencies(options, nativeDependencies);
 }
 
+export function openTemporalWorkerHost(options: { address: string; namespace: string }): Promise<TemporalWorkerHost> {
+  return openWorkerHostWithDependencies(options, {
+    connectNative: nativeDependencies.connectNative,
+    createWorker: nativeDependencies.createWorker,
+  });
+}
+
+export async function openWorkerHostWithDependencies(
+  options: { address: string; namespace: string },
+  deps: WorkerHostDependencies,
+): Promise<TemporalWorkerHost> {
+  const { address, namespace } = parseHostOptions(options);
+  const nativeConnection = await deps.connectNative(address);
+  return new Host(namespace, nativeConnection, deps, undefined);
+}
+
 export async function openHostWithDependencies(
   options: { address: string; namespace: string },
   deps: HostDependencies,
 ): Promise<TemporalHost> {
-  if (typeof options !== 'object' || options === null) {
-    throw new Error('temporal-runtime: options must be an object');
-  }
-  const address = requireText(options.address, 'address');
-  const namespace = requireText(options.namespace, 'namespace');
+  const { address, namespace } = parseHostOptions(options);
 
   // Phase: host acquisition — native connection first, then client connection and Client.
   const nativeConnection = await deps.connectNative(address);
@@ -113,10 +142,11 @@ export async function openHostWithDependencies(
     await attempt(() => nativeConnection.close(), cleanup);
     throw compose(err, cleanup);
   }
-  return new Host(client, namespace, nativeConnection, clientConnection, deps);
+  const host = new Host(namespace, nativeConnection, deps, clientConnection);
+  return Object.assign(host, { client }) as TemporalHost;
 }
 
-class Host implements TemporalHost {
+class Host implements TemporalWorkerHost {
   private state: HostState = 'idle';
   private generation: Generation | undefined;
   private stopReceipt: Promise<void> | undefined;
@@ -127,11 +157,10 @@ class Host implements TemporalHost {
   private released = false;
 
   constructor(
-    readonly client: Client,
     private readonly namespace: string,
     private readonly nativeConnection: NativeConnection,
-    private readonly clientConnection: Connection,
-    private readonly deps: HostDependencies,
+    private readonly deps: Pick<HostDependencies, 'createWorker'>,
+    private readonly clientConnection: Connection | undefined,
   ) {}
 
   startWorker(
@@ -294,14 +323,16 @@ class Host implements TemporalHost {
   }
 
   /**
-   * Phase: unsafe-custody cleanup — close client connection always; skip native close when Worker
+   * Phase: unsafe-custody cleanup — close client connection when acquired; skip native close when Worker
    * quiescence is unestablished (`unsafe`).
    */
   private async release(): Promise<unknown[]> {
     const errors: unknown[] = [];
     if (this.released) return errors;
     this.released = true;
-    await attempt(() => this.clientConnection.close(), errors);
+    if (this.clientConnection !== undefined) {
+      await attempt(() => this.clientConnection!.close(), errors);
+    }
     if (!this.unsafe) await attempt(() => this.nativeConnection.close(), errors);
     return errors;
   }
