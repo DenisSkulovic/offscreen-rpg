@@ -211,7 +211,6 @@ if (process.argv[1] && import.meta.filename === process.argv[1]) {
           'run',
           'build',
           '--filter=@offscreen/api',
-          '--filter=@offscreen/lab-support',
         ],
         { env },
       );

@@ -2,6 +2,7 @@
 
 Done and Cancelled packets from December 2026. Hot queue: [work/changes/README.md](../../../../work/changes/README.md). Ledger: [2026-12](../../ledger/2026-12.md).
 
+- [DB-D01-R5A-LAB-SUPPORT](db/2026-12-03--db-d01-r5a-lab-support/CHANGE.md) — Done; `packages/platform/lab-support` deleted with its tooling entries; workspace build 23/23 and baseline-equal repo-tool tests PASS, native/SQL NOT RUN.
 - [DB-D01-R2-AGENTS-HARNESS](db/2026-12-03--db-d01-r2-agents-harness/CHANGE.md) — Done; Agents native qualification harness and its Temporal devDependencies retired; unit tests PASS, native NOT RUN.
 - [DB-D01-R1-INFERENCE-RETIREMENT](db/2026-12-03--db-d01-r1-inference-retirement/CHANGE.md) — Done; Inference qualification suite and Temporal qualify runner retired; baseline-equal offline checks, native NOT RUN.
 - [WEB-D01-H1-CONFIG-ADMISSION](web/2026-12-03--web-d01-h1-config-admission/CHANGE.md) — Superseded, not implemented; Absorbed into A1; no transitional configuration relocation or shared route table.

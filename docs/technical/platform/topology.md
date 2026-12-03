@@ -202,7 +202,6 @@ packages/
   workflows/           deterministic Temporal workflows and message contracts
   story-engine/        story/campaign authority, durable generation and transactions
   admin/               staff authorization and operations
-  lab-support/         developer fixtures and evaluation implementation
   cache/               Redis adapter
   documents/           document schemas and canonical content
   object-storage/      byte transport

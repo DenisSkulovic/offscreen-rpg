@@ -34,7 +34,6 @@ Physical layout is `packages/<family>/<leaf>/` for every maintained workspace ma
 | | entitlements | [commerce/entitlements](commerce/entitlements/) |
 | **platform** | identity-interface | [platform/identity-interface](platform/identity-interface/) |
 | | identity-persistence | [platform/identity-persistence](platform/identity-persistence/) |
-| | lab-support | [platform/lab-support](platform/lab-support/) |
 | | outbox | [platform/outbox](platform/outbox/) |
 | | storyteller-developer | [platform/storyteller-developer](platform/storyteller-developer/) |
 | **foundation** | cache | [foundation/cache](foundation/cache/) |
