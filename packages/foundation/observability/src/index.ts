@@ -20,22 +20,35 @@ export interface LoggerOptions {
 export function createStdoutDestination(
   stream: NodeJS.WriteStream = process.stdout,
 ): DestinationStream {
-  let failed = false;
-  stream.once('error', () => {
-    failed = true;
-  });
+  const state = sinkState(stream);
   return {
     write(line: string): void {
-      if (failed || stream.writableNeedDrain) return;
+      if (state.failed || stream.writableNeedDrain) return;
       if (stream.writableLength + Buffer.byteLength(line) > MAX_PENDING_BYTES)
         return;
       try {
         stream.write(line);
       } catch {
-        failed = true;
+        state.failed = true;
       }
     },
   };
+}
+
+/** One failed flag and one permanent error listener per stream, however many loggers exist. */
+const sinkStates = new WeakMap<NodeJS.WriteStream, { failed: boolean }>();
+
+function sinkState(stream: NodeJS.WriteStream): { failed: boolean } {
+  let state = sinkStates.get(stream);
+  if (!state) {
+    const created = { failed: false };
+    stream.on('error', () => {
+      created.failed = true;
+    });
+    sinkStates.set(stream, created);
+    state = created;
+  }
+  return state;
 }
 
 /**

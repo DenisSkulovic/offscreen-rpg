@@ -69,3 +69,13 @@ test('destination stays failed after a stdout error and after a synchronous thro
   second.write('b\n');
   assert.equal(throwing.writes.length, 0);
 });
+
+test('many loggers share one error listener and a second error does not throw', () => {
+  const { stream, writes } = fakeStdout();
+  for (let i = 0; i < 20; i++) createStdoutDestination(stream);
+  assert.equal(stream.listenerCount('error'), 1);
+  stream.emit('error', new Error('EPIPE'));
+  assert.doesNotThrow(() => stream.emit('error', new Error('EPIPE')));
+  createStdoutDestination(stream).write('late\n');
+  assert.equal(writes.length, 0);
+});
