@@ -2,7 +2,7 @@
 
 **Standing:** repository convention, 2026-12-03 ([conventions renewal](../../work/sessions/entries/2026-12-03/repo--engineering-conventions--6b0d3e2a9c4f4e1b8a7d5c3f2e1a9b04.md)). **Load when** writing, planning or reviewing `apps/web` or a `packages/web/*` package. Placement laws: [apps/web](architecture-boundaries.md#appsweb--a-conventional-nextjs-foundation) and [web family](architecture-boundaries.md#the-web-family--browser-side-packages-owner-decision-2026-12-03). Tiers **B/D/A**: [definitions](code-quality.md#convention-tiers). Selected design: [WEB-D01](../../work/designs/open/web-app-foundation/README.md) wins on its specific contracts. Deeper reasoning: [frontend state and async](../knowledge/frontend-state-and-async.md), [frontend-engineering](../skills/frontend-engineering/SKILL.md), [player-experience-design](../skills/player-experience-design/SKILL.md).
 
-Stack: Next.js 16 App Router (`proxy.ts`, formerly middleware), React 19, Zod 4, Vitest + Testing Library. Items marked **proposed** below are the recommended mainstream choice awaiting owner selection; until selected, do not install them without that decision.
+Stack: Next.js 16 App Router (`proxy.ts`, formerly middleware), React 19, Zod 4, Vitest + Testing Library. Tailwind CSS v4, shadcn/ui (Base UI) and TanStack Query v5 are selected (owner decision 2026-12-03: adopt the mainstream choice); install each in the Change that builds the first screen needing it, not before.
 
 ## Route files (`apps/web/app/`)
 
@@ -69,11 +69,11 @@ packages/web/design-system/               # @offscreen/design-system
 - **(B) Accessibility:** semantic HTML first (`button` for actions, `a`/`Link` for navigation, `label` for every input, headings in order); interactive widgets follow the [WAI-ARIA APG](https://www.w3.org/WAI/ARIA/apg/) pattern, normally by using the design-system primitive rather than hand-rolling focus management; full keyboard operation; visible focus; async status announced (`role="status"`/`aria-live`, `role="alert"` for errors); text contrast WCAG AA; respect `prefers-reduced-motion`.
 - **(D)** Responsive by default: mobile-first layout, no fixed pixel widths for content, test at a narrow and a wide viewport.
 
-## Styling — proposed: Tailwind CSS v4 + shadcn/ui
+## Styling — Tailwind CSS v4 + shadcn/ui
 
-- **(proposed D)** **Tailwind CSS v4** with CSS-first configuration: tokens declared once with `@theme` in `design-system/src/styles/theme.css` (semantic names: `--color-surface`, `--color-text-muted`, `--color-accent`, `--radius-card`), imported by `apps/web/app/globals.css`. Components use semantic token utilities (`bg-surface text-muted`), not raw palette values.
-- **(proposed D)** **shadcn/ui** in monorepo mode generating source into `packages/web/design-system` (it is copied code we own, not a runtime dependency), on **one** primitive library: Base UI, shadcn's default for new projects since July 2026 (Radix remains supported; pick one, never both). Variants with `cva` and class merging with `cn()` as shadcn generates them.
-- **(B)** One styling system. No CSS-in-JS runtime, no second component library, no per-feature theme. Until the owner selects the above, keep the current plain global CSS and do not add a styling dependency.
+- **(D)** **Tailwind CSS v4** with CSS-first configuration: tokens declared once with `@theme` in `design-system/src/styles/theme.css` (semantic names: `--color-surface`, `--color-text-muted`, `--color-accent`, `--radius-card`), imported by `apps/web/app/globals.css`. Components use semantic token utilities (`bg-surface text-muted`), not raw palette values.
+- **(D)** **shadcn/ui** in monorepo mode generating source into `packages/web/design-system` (it is copied code we own, not a runtime dependency), on **one** primitive library: Base UI, shadcn's default for new projects since July 2026 (Radix remains supported; pick one, never both). Variants with `cva` and class merging with `cn()` as shadcn generates them.
+- **(B)** One styling system. No CSS-in-JS runtime, no second component library, no per-feature theme. The current plain global CSS is replaced when the design-system package is created.
 
 ## State and data
 
@@ -84,7 +84,7 @@ Choose by who owns the state (React: [choosing the state structure](https://reac
 | UI-only (open, hover, draft input)                          | `useState`/`useReducer` in the lowest common component                                                                                                                 |
 | Navigable/shareable (filters, tab, page, selected item)     | the URL: `searchParams` in the page, `useSearchParams` + `router.replace` in clients                                                                                   |
 | Server data for first render                                | fetched in a Server Component (server-only API call), passed as props or prefetched into the query cache                                                               |
-| Server data that the client refetches, paginates or mutates | **proposed D: TanStack Query v5** (the root ESLint config already loads its plugin)                                                                                    |
+| Server data that the client refetches, paginates or mutates | **D: TanStack Query v5** (the root ESLint config already loads its plugin)                                                                                             |
 | Form state                                                  | native `<form action>` + `useActionState` for simple forms; React Hook Form + `zodResolver` (`@hookform/resolvers` ≥ 5.1 supports Zod 4) for complex client-side forms |
 | Cross-component client state that is neither of the above   | context in the feature; a store library only with a named reason                                                                                                       |
 
