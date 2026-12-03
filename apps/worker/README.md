@@ -110,7 +110,7 @@ SIGINT/SIGTERM converge on one idempotent shutdown. Successful drain exits **0**
 
 ## Release image
 
-The release worker target in `infra/images/release/Dockerfile.services` runs `CMD ["node", "apps/worker/dist/main.js"]` as user `node`, binds health on `0.0.0.0:3003`, and does not set `WORKER_ROLE`, so the process stays **inactive** until a deployment supplies configuration. Isolated verification built `offscreen-worker-verify:b85f9e5b5` (`sha256:5add23ee04c22fac0160418148ef9adae798140f5bf63d63976a614468db5df2`, 946MB): `GET /startup` 200, `GET /live` 200, `GET /ready` 503; SIGTERM exit 0 with draining/stopped diagnostics. That smoke does not prove active Temporal execution inside the image or Kubernetes behavior.
+The release worker target in `infra/images/release/Dockerfile.services` runs `CMD ["node", "apps/worker/dist/main.js"]` as user `node`, binds health on `0.0.0.0:3003`, and does not set `WORKER_ROLE`, so the process stays **inactive** until a deployment supplies configuration. Isolated verification built `offscreen-worker-verify:b85f9e5b5` (`sha256:5add23ee04c22fac0160418148ef9adae798140f5bf63d63976a614468db5df2`, 946MB): `GET /startup` 200, `GET /live` 200, `GET /ready` 503; SIGTERM exit 0 with draining/stopped diagnostics in container smoke (WORKER-07A). Kubernetes native execution is proven separately below (WORKER-07D).
 
 ## Canonical Kubernetes Deployment (transitional)
 
@@ -135,7 +135,21 @@ Resources: requests `100m` CPU and `256Mi` memory; memory limit `768Mi` (provisi
 
 Security: non-root UID/GID **1000**, `seccompProfile: RuntimeDefault`, `allowPrivilegeEscalation: false`, drop all capabilities; no host network, host PID, privileged mode, volumes, or sidecars.
 
-There is **no** Service, Ingress, or credential objects for this transitional render. **Kubernetes native execution of this Deployment remains NOT RUN.**
+There is **no** Service, Ingress, or credential objects for this transitional render.
+
+### Native Kubernetes execution proof (WORKER-07D)
+
+**Scope:** `kind-offscreen-dev` / cluster `offscreen-dev`, Temporal frontend `temporal-frontend.offscreen-dev-temporal.svc.cluster.local:7233`, isolated qualification namespace and task queue only. No dev slots, release stack, or retired worker Deployments were touched.
+
+**Versions observed:** Kubernetes server `v1.37.0` (client `v1.37.2`); Temporal server `1.32.2` (admintools CLI `1.10.0`), cluster health `SERVING`.
+
+**Image:** Reused WORKER-07A artifact `offscreen-worker-verify:b85f9e5b5` at `sha256:5add23ee04c22fac0160418148ef9adae798140f5bf63d63976a614468db5df2`. Distributed into Kind with the dev profile loader as `offscreen-dev-workspace:dev-88-worker` (content-identical; not an agent-worker artifact tag).
+
+**K1:** One `game-worker` Pod Ready with `initialized` diagnostic; `workerProbe` → `pong` with `ActivityTaskCompleted` and `WorkflowExecutionCompleted` in history.
+
+**K2:** While `workerHoldProbe` attempt **1** was `PENDING_ACTIVITY_STATE_STARTED` with recorded heartbeat, the owned Deployment scaled to zero; Kubernetes emitted normal **Killing** and readiness **503** during termination; the original Run ID completed with result **1** and attempt-1 `holdProbe` completion in history after scale-up to a new Pod; replacement `workerProbe` → `pong`.
+
+**Outside this proof:** metrics-backed memory sampling (metrics-server absent), hard node failure, Temporal server failover, arbitrary business side-effect recovery, and production release activation.
 
 ### Release worker retirement (WORKER-07C1)
 
