@@ -2,6 +2,7 @@
 
 Done and Cancelled packets from December 2026. Hot queue: [work/changes/README.md](../../../../work/changes/README.md). Ledger: [2026-12](../../ledger/2026-12.md).
 
+- [DB-D01-MG-RUNNER](db/2026-12-03--db-d01-mg-runner/CHANGE.md) — Done; Runner now uses the public native Drizzle migrator with exact target/role/lock/ledger/schema checks; managed-runtime DB verification suite retired; 8 real-PostgreSQL 18 integration cases PASS on an owned disposable container; live migration, release Job and D6 content NOT RUN.
 - [DB-D01-CL-CLEANUP](db/2026-12-03--db-d01-cl-cleanup/CHANGE.md) — Done; Independent review (Medium findings) fixed: stale closure assertion, doc links to deleted packages, retirement banners, URL-leak assertion; no High/Critical found.
 - [DB-D01-RT-RUNTIME-CUTOVER](db/2026-12-03--db-d01-rt-runtime-cutover/CHANGE.md) — Done; createDatabase now returns only native db, checkConnection and close over one lazy pg Pool; managed admission, transaction framework and telemetry deleted; offline PASS, live PostgreSQL NOT RUN.
 - [DB-D01-R5-R7-RETIREMENT](db/2026-12-03--db-d01-r5-r7-retirement/CHANGE.md) — Done; After a read-only custody inspection found no live obligation, db-operations, usage, inference-custody, outbox, story-persistence and the Models guarded path are deleted; workspace build/typecheck green, SQL/native NOT RUN.

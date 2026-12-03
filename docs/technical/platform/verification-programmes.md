@@ -25,13 +25,13 @@ Verify the behavior that actually exists or is deliberately selected for adoptio
 
 ## Database and cache verification
 
-Separate database infrastructure from `@offscreen/db` runtime behavior. Installation, storage, failover and replication are infrastructure claims; transactions, admission, migration and error semantics are package claims. The database release-security gate remains in [database infrastructure](database-infrastructure.md). Cache tests use memory/Redis and only an explicitly selected origin, not default full application startup.
+Separate database infrastructure from `@offscreen/db` runtime behavior. The managed-runtime DB verification suite was retired (DB-D01, 2026-12-03); DB behavior is proved by ordinary package integration tests against one disposable PostgreSQL (`DB_TEST_ADMIN_URL`); historical receipts below remain evidence of the retired runtime. Installation, storage, failover and replication are infrastructure claims; transactions, admission, migration and error semantics are package claims. The database release-security gate remains in [database infrastructure](database-infrastructure.md). Cache tests use memory/Redis and only an explicitly selected origin, not default full application startup.
 
 Keep the residual predicates for retained foundations:
 
 | Area | Proof required before relying on behavior |
 | --- | --- |
-| Managed DB admission | Queue/connection bounds, late acquisition, timeout, drain and pool recovery; constrained and multiprocess cases do not prove global limits |
+| DB runtime | Native pool readiness timeout, idempotent disposal and unreachable-target refusal: ordinary package integration tests (`pnpm test:db`), not a verification-runner suite |
 | Transactions | Actual rollback, isolation, lock exclusion, deadlock/serialization retry only after confirmed rollback, read-only/lock-timeout, idempotency |
 | Unknown commit | Independently observed durable rows after actual wire-level lost COMMIT response; no blind callback retry |
 | Migration | Historical prefix/hash refusal, exact applied journal, lock exclusion, failed migration recovery, compatible rollout, backfill interruption/restart |

@@ -32,7 +32,7 @@ test('sanitizeChildScenarioResult strips secret sentinel from reason', () => {
       reason: SECRET_SENTINEL,
       detail: 'password=abc connection string postgres://u:p@host/db',
     },
-    { scenarioId: 'DB-S01', sectionId: 'source', tier: 'SOURCE' },
+    { scenarioId: 'CA-S01', sectionId: 'source', tier: 'SOURCE' },
   );
   assert.equal(row.status, 'FAIL');
   assert.ok(!String(row.reason ?? '').includes('SUPERSECRET'));
@@ -61,7 +61,7 @@ test('createVerificationReport persists atomically without secrets', () => {
   const repoRoot = mkdtempSync(join(tmpdir(), 'verify-report-'));
   const { report, path, persist } = createVerificationReport({
     repoRoot,
-    subject: { kind: 'package', manifestName: '@offscreen/db' },
+    subject: { kind: 'package', manifestName: '@offscreen/cache' },
     profile: 'source',
     live: false,
     selectedSections: ['source'],
@@ -70,7 +70,7 @@ test('createVerificationReport persists atomically without secrets', () => {
     report,
     sanitizeChildScenarioResult(
       { status: 'NOT-RUN', reason: 'scenario-not-implemented' },
-      { scenarioId: 'DB-S01', sectionId: 'source', tier: 'SOURCE' },
+      { scenarioId: 'CA-S01', sectionId: 'source', tier: 'SOURCE' },
     ),
     repoRoot,
   );

@@ -17,7 +17,7 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "test": "tsc && node --test dist/test/unit/*.test.js",
-    "test:integration": "node --test --test-concurrency=1 dist/test/integration/*.integration.js"
+    "test:integration": "tsc && node --test --test-concurrency=1 dist/test/integration/*.integration.js"
   },
   "dependencies": {
     "drizzle-orm": "0.45.2",

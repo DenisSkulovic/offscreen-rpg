@@ -1,4 +1,3 @@
-import { DB_SECTION_DEFINITIONS } from './catalog.mjs';
 import { INFRA_SECTION_BY_ID } from '../suites/infra/manifest.mjs';
 import { CACHE_SECTION_DEFINITIONS } from '../suites/packages/cache/manifest.mjs';
 
@@ -66,9 +65,7 @@ export function materializeExecutionPlan(catalogPlan) {
     return { ok: false, message: 'duplicate section IDs in plan' };
   }
 
-  const definitionById = new Map(
-    DB_SECTION_DEFINITIONS.map((row) => [row.id, row]),
-  );
+  const definitionById = new Map();
   for (const row of CACHE_SECTION_DEFINITIONS) {
     definitionById.set(row.id, row);
   }

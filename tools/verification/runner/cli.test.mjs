@@ -62,7 +62,7 @@ test('list and --plan perform no filesystem side effects', () => {
 
 test('invalid profile and missing suite exit codes', () => {
   const invalidProfile = captureRun(
-    ['package', '@offscreen/db', '--profile', 'bogus', '--plan'],
+    ['package', '@offscreen/cache', '--profile', 'bogus', '--plan'],
     { repoRoot: REPO_ROOT },
   );
   assert.equal(invalidProfile.exitCode, 2);
@@ -81,7 +81,7 @@ test('invalid profile and missing suite exit codes', () => {
 test('parseCliArgs rejects ambiguous duplicate --profile values', () => {
   const parsed = parseCliArgs([
     'package',
-    '@offscreen/db',
+    '@offscreen/cache',
     '--profile',
     'standard',
     '--profile',

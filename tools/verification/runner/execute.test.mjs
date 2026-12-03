@@ -9,7 +9,7 @@ import {
   resolveSubject,
   REPO_ROOT,
 } from './catalog.mjs';
-import { buildDbVerificationDeps } from '../suites/packages/db/adapter.mjs';
+import { buildCacheVerificationDeps } from '../suites/packages/cache/adapter.mjs';
 import {
   acquireLiveResource,
   runChildCommand,
@@ -18,8 +18,8 @@ import {
 import { materializeExecutionPlan } from './plan.mjs';
 import { reportContainsForbiddenSecrets, SECRET_SENTINEL } from './report.mjs';
 
-function dbPlan(profile, options = {}) {
-  const subject = resolveSubject('package', '@offscreen/db', REPO_ROOT);
+function cachePlan(profile, options = {}) {
+  const subject = resolveSubject('package', '@offscreen/cache', REPO_ROOT);
   assert.equal(subject.ok, true);
   const built = buildVerificationPlan({
     subject: subject.subject,
@@ -34,7 +34,7 @@ function dbPlan(profile, options = {}) {
 test('source-only path never calls live resource adapter', async () => {
   let acquireCalls = 0;
   const adapters = {
-    postgres: {
+    redis: {
       acquire: async () => {
         acquireCalls += 1;
         return {
@@ -46,7 +46,7 @@ test('source-only path never calls live resource adapter', async () => {
     },
   };
   const repoRoot = mkdtempSync(join(tmpdir(), 'verify-exec-'));
-  const result = await runVerification(dbPlan('standard'), {
+  const result = await runVerification(cachePlan('standard'), {
     repoRoot,
     adapters,
   });
@@ -62,7 +62,7 @@ test('source-only path never calls live resource adapter', async () => {
 test('injected adapter failure still releases and marks cleanup failure', async () => {
   let released = false;
   const adapters = {
-    postgres: {
+    redis: {
       acquire: async () => ({
         publicFacts: { profile: 'single' },
         privateHandle: {},
@@ -74,7 +74,7 @@ test('injected adapter failure still releases and marks cleanup failure', async 
     },
   };
   const repoRoot = mkdtempSync(join(tmpdir(), 'verify-exec-'));
-  const plan = dbPlan('standard', { live: true, section: 'admission' });
+  const plan = cachePlan('standard', { live: true, section: 'redis' });
   const result = await runVerification(plan, {
     repoRoot,
     adapters,
@@ -92,9 +92,9 @@ test('injected adapter failure still releases and marks cleanup failure', async 
 
 test('sibling sections continue after independent failure', async () => {
   const repoRoot = mkdtempSync(join(tmpdir(), 'verify-exec-'));
-  const plan = dbPlan('standard', { live: true });
+  const plan = cachePlan('standard', { live: true });
   const adapters = {
-    postgres: {
+    redis: {
       acquire: async () => ({
         publicFacts: { profile: 'single' },
         privateHandle: {},
@@ -109,18 +109,18 @@ test('sibling sections continue after independent failure', async () => {
       if (section.id === 'source') {
         return { status: 'PASS', durationMs: 1 };
       }
-      if (section.id === 'admission') {
-        return { status: 'FAIL', reason: 'admission busted', durationMs: 1 };
+      if (section.id === 'redis') {
+        return { status: 'FAIL', reason: 'redis busted', durationMs: 1 };
       }
       return { status: 'PASS', durationMs: 1 };
     },
   });
   const admission = result.report.scenarios.filter(
-    (row) => row.sectionId === 'admission',
+    (row) => row.sectionId === 'redis',
   );
   assert.ok(admission.every((row) => row.status === 'FAIL'));
   const transactions = result.report.scenarios.filter(
-    (row) => row.sectionId === 'transactions',
+    (row) => row.sectionId === 'memory',
   );
   assert.ok(transactions.length > 0);
   assert.ok(transactions.every((row) => row.status === 'PASS'));
@@ -129,13 +129,13 @@ test('sibling sections continue after independent failure', async () => {
 test('blocked dependencies after failed prerequisite', async () => {
   const repoRoot = mkdtempSync(join(tmpdir(), 'verify-exec-'));
   const materialized = materializeExecutionPlan({
-    subject: { kind: 'package', manifestName: '@offscreen/db' },
+    subject: { kind: 'package', manifestName: '@offscreen/cache' },
     profile: 'standard',
     live: false,
     mode: 'source',
     sections: [
       { id: 'source', tier: 'SOURCE', plannedStatus: 'PLANNED' },
-      { id: 'admission', tier: 'LIVE', plannedStatus: 'NOT-RUN' },
+      { id: 'redis', tier: 'LIVE', plannedStatus: 'NOT-RUN' },
     ],
   });
   assert.equal(materialized.ok, true);
@@ -149,7 +149,7 @@ test('blocked dependencies after failed prerequisite', async () => {
     },
   });
   const blocked = result.report.scenarios.filter(
-    (row) => row.sectionId === 'admission',
+    (row) => row.sectionId === 'redis',
   );
   assert.ok(blocked.every((row) => row.status === 'BLOCKED'));
 });
@@ -172,29 +172,29 @@ test('runChildCommand maps timeout to public TIMEOUT', async () => {
 
 test('all selected scenario ids are emitted', async () => {
   const repoRoot = mkdtempSync(join(tmpdir(), 'verify-exec-'));
-  const plan = dbPlan('source');
+  const plan = cachePlan('source');
   const fakeRun = async () => ({
     code: 0,
     stdout: '',
     stderr: '',
     reason: null,
   });
-  const deps = buildDbVerificationDeps(plan, {
+  const deps = buildCacheVerificationDeps(plan, {
     repoRoot: REPO_ROOT,
     run: fakeRun,
   });
   const result = await runVerification(plan, { ...deps, repoRoot });
   const ids = result.report.scenarios.map((row) => row.scenarioId).sort();
-  assert.deepEqual(ids, ['DB-S01', 'DB-S02']);
+  assert.deepEqual(ids, ['CA-S01', 'CA-S02']);
   assert.equal(
-    result.report.scenarios.find((row) => row.scenarioId === 'DB-S02')?.status,
+    result.report.scenarios.find((row) => row.scenarioId === 'CA-S02')?.status,
     'NOT-RUN',
   );
 });
 
 test('interrupted run yields incomplete report', async () => {
   const repoRoot = mkdtempSync(join(tmpdir(), 'verify-exec-'));
-  const plan = dbPlan('source');
+  const plan = cachePlan('source');
   const executed = await runVerification(plan, {
     repoRoot,
     runScenario: async ({ runContext }) => {
@@ -212,7 +212,7 @@ test('interrupted run yields incomplete report', async () => {
 
 test('malformed child results are sanitized and secrets excluded', async () => {
   const repoRoot = mkdtempSync(join(tmpdir(), 'verify-exec-'));
-  const plan = dbPlan('source');
+  const plan = cachePlan('source');
   const result = await runVerification(plan, {
     repoRoot,
     runScenario: async () => ({
@@ -232,7 +232,7 @@ test('acquireLiveResource refuses non-live context', async () => {
   await assert.rejects(
     async () =>
       acquireLiveResource(
-        { kind: 'postgres', profile: 'single' },
+        { kind: 'redis', profile: 'single' },
         { live: false },
         {},
       ),

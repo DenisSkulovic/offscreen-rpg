@@ -19,14 +19,14 @@ packages/foundation/db/
 | Export | Compiled path | Role |
 | --- | --- | --- |
 | `@offscreen/db` | `dist/src/index.js` | `createDatabase`, `readDatabaseConfig` and their types |
-| `@offscreen/db/migrate` | `dist/src/migrations/migrate.js` | `applyMigrations` — session advisory lock, journal validation, post-DDL ledger assert |
+| `@offscreen/db/migrate` | `dist/src/migrations/migrate.js` | `applyMigrations(target, folder)` — exact target/role check, advisory lock, journal and ledger validation, public native Drizzle migrator, post-run ledger/schema check |
 | `pnpm --filter @offscreen/db migrate` | `dist/src/migrations/cli.js` | Reads env config and applies `migrations/` assets |
 
 ## Runtime
 
 `createDatabase(config, onBackgroundError)` returns exactly `.db` (native Drizzle, logger off), `.checkConnection()` (`SELECT 1` with a 1 s per-query timeout) and an idempotent `.close()` (`pool.end()`). Transactions use the native `db.transaction`, corrected by the pinned Drizzle patch below; there is no wrapper, queue, retry framework or telemetry. The host stops its own intake and awaits admitted work before `close()`. Defaults: pool max 5, connect 2 s, statement 10 s, idle-in-transaction 10 s, idle 30 s (`DB_POOL_MAX`, `DB_CONNECT_TIMEOUT_MS`, `DB_STATEMENT_TIMEOUT_MS`, `DB_IDLE_TRANSACTION_TIMEOUT_MS`); initial values, not measured capacity.
 
-**Migration execution:** [src/migrations/cli.ts](src/migrations/cli.ts) or `applyMigrations` → [src/migrations/migrate.ts](src/migrations/migrate.ts) → [src/migrations/runner.ts](src/migrations/runner.ts) (lock, pre/post ledger validation, verified Drizzle migrate, cleanup). **Migration generation** (schema diff, snapshots, registry) lives in `tools/db-migrations` — not in this package.
+**Migration execution:** [src/migrations/cli.ts](src/migrations/cli.ts) or `applyMigrations` → [src/migrations/migrate.ts](src/migrations/migrate.ts): one dedicated `pg` Client (5 s connect, 60 s statement and idle-in-transaction, 2 s lock), URL allow-list, `session_user`/`current_user`/`current_database()`/not-in-recovery verified against the explicit expected role and database (`DB_MIGRATE_EXPECTED_ROLE`, `DB_MIGRATE_EXPECTED_DATABASE`, `DATABASE_URL` migrator credential), `pg_try_advisory_lock(683291351)` (busy is refusal), exact ledger prefix, refusal of an occupied database without a ledger, the public native `migrate()`, then ledger length, declared tables and input identity are re-verified before the client is closed. Any failure after DDL began is unconfirmed: inspect the durable ledger; never replay blindly. Proof: `pnpm test:db` against one disposable PostgreSQL (`DB_TEST_ADMIN_URL`).
 
 ## Migration artifacts
 

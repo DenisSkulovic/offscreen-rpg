@@ -8,7 +8,7 @@ import {
   formatMigrationFailure,
   GENERIC_MIGRATION_FAILURE_MESSAGE,
 } from '../../src/migrations/diagnostics';
-import { MigrationLockBusyError } from '../../src/migrations/runner';
+import { MigrationLockBusyError } from '../../src/migrations/errors';
 
 test('formatMigrationFailure maps known journal, applied, and lock errors', () => {
   assert.equal(
