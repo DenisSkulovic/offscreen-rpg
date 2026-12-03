@@ -1,21 +1,7 @@
-# API-D01-H1-01 | Conventional HTTP admission, validation and errors
+# API-D01-H1-01 | Consolidated into R1-01
 
-**Status: PROPOSED — pre-ratification planning record, NOT an implementation packet, Ready or commissioned.**  
-**Repository:** `DenisSkulovic/offscreen-rpg` · **Source evidence:** `ec72419fd9c71329ec94043064d39ad33447ece4` · **Proposed target:** `implementation/api-app-foundation` (not created).  
-**Authority:** [API-D01 candidate](../../../../designs/open/api-app-foundation/README.md), [group register](../README.md); final reconciliation, independent design defense and owner ratification pending.  
-**Prerequisites:** R1-01 source postcondition; H1 defended/ratified; exact installed native parser/limit and Helmet pin before packet readiness.
+**Status: SUPERSEDED / NON-EXECUTABLE.** Owner-approved coordinator correction direction, 2026-12-03; inspected `3de72c87d5312699ae25bd9a6799cc6fd96bd8b0`.
 
-The named scope below is for owner/committee reconciliation. File/symbol anchors are inspected evidence or explicitly proposed additions, not authorization to edit. After the design gate, finalize task cards, source map, proof fixtures and readiness for this precise scope; no implementation agent is assigned investigation or architecture choices.
+The HTTP source scope is now part of [R1-01 native host](../api-d01-r1-01-runtime-host/CHANGE.md). No separate construction stage, task dispatch, Ready or commission. Native proof retained by successor.
 
-## Intended delta
-
-Follow [HTTP §1–3, §5–6](../../../../designs/open/api-app-foundation/HTTP.md). Existing auth bridge remains private; no A1 route narrowing, versioning/Swagger or OBS SDK in this Change. Source anchors `app.ts` (`baedb668…` before R1), `bootstrap/configure-http.ts` (`faf9d026…`), API package.json (`7f86f8a6…`). Preserve R1 native return503OnClosing and actual auth-only gate, old origin refusal/identity statuses, not a second pre-route drain middleware.
-
-- Native ordinary Express instance + `new ExpressAdapter(instance)` before NestFactory.create: early compatible Helmet/no-store/security and one `src/http/request-context.middleware.ts` server UUID (no client ID authority), before native close middleware. No raw request logging or second logger; O1 replaces this UUID owner with native pino-http genReqId; no custom completion log. Trust proxy false, no broad CORS/HSTS on loopback; release TLS/peer policy elsewhere.
-- `bodyParser:false`; remove global ordinary JSON parser once exact body-bearing caller census confirms no real ordinary routes (current health/me GET and raw auth). Apply native route-scoped `express.json({limit:65536,strict:true,inflate:false})` only to actual test fixture now and real future body-bearing routes; explicit media/encoding policy. No parse of arbitrary 404 body, no new production body endpoint. Preserve old origin checks and raw legacy mount until A1, no claim of bounded legacy auth body.
-- Use native underlying HTTP Server public setters before listen: headers10s/request15s/keepalive5s, verify native16KiB header limit; default30s native connection check sweep, measure actual receive timing. No private fields, custom server or strict15s wall-clock claim. A1/infra may impose additional verified ingress bounds. No universal execution timeout/retry or global request cap.
-- Flat `src/http/http-exception.filter.ts`, `zod-validation.pipe.ts`: explicit native filter/pipe, owner Zod safeParse once, status/code/message/requestId, safe fixed messages and required native headers, no raw error or response after headers sent. Native parser path test first; one small safe mapping only if actual pre-route error bypasses Nest; native drain/plain SDK protocol exempt from app JSON. No nested abstraction dirs, universal success envelope or duplicate class-validator schema. Real fixture in test-only compilation, not production imports/image.
-
-## Proof and planner holds
-
-API build/typecheck/test, graph, scoped integration tests. Actual ephemeral HTTP fixture: JSON at/over64KiB incl chunked, malformed/compressed/wrong type/empty, strict schema + explicit coercion, no handler after refusal; unknown route does not parse body; safe 500 canary, safe status/headers/404, request UUID on early and late outcomes, native drain refusal, auth regressions, actual socket receive cadence. No production fixture. A1 separately qualifies raw auth body, actual operation capacity and ingress. Select exact compatible Helmet version/installed parser error routing and fixture build before final packets; no architecture/library choice delegated. Native/source tests NOT RUN.
+Historical proposal recoverable at `e72da803fa61e30a1a8e1beaa869e168fbaa9240`. Path retained solely to preserve references, not an open work item. See [current register](../README.md).
