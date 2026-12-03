@@ -9,7 +9,7 @@ import {
   WEB_V1_OWNER_HEADER,
   WEB_V1_PROTOCOL_HEADER,
 } from '../modules/auth/web-v1-protocol.js';
-import { resolveWebV1Authority } from './api-providers.js';
+import { resolveWebV1Authority } from '../modules/auth/auth.module.js';
 
 const LOOPBACK_ADDRESSES: ReadonlySet<string> = new Set([
   '127.0.0.1',

@@ -77,9 +77,6 @@ importers:
       '@offscreen/db':
         specifier: workspace:*
         version: link:../../packages/foundation/db
-      '@offscreen/identity-interface':
-        specifier: workspace:*
-        version: link:../../packages/platform/identity-interface
       '@offscreen/identity-persistence':
         specifier: workspace:*
         version: link:../../packages/platform/identity-persistence

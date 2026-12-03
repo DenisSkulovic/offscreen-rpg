@@ -115,7 +115,6 @@ export async function withApiOnlyAuth(
       app = await createApp(database, auth, origin, {
         databaseConfig: config,
         webOwnerHmacSecret: FIXTURE_SECRET,
-        terminalPairingHmacSecret: FIXTURE_SECRET,
         ...(mode === 'plain' ? {} : fixedIdentity),
         ...(mode === 'fixed-admitted'
           ? { webV1LocalFixedIdentity: true as const }

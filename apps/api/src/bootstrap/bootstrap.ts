@@ -51,7 +51,6 @@ export async function bootstrap(): Promise<void> {
         authConfig.origin,
         {
           closeCache,
-          terminalPairingHmacSecret: authConfig.secret,
           webOwnerHmacSecret: authConfig.secret,
         },
       );

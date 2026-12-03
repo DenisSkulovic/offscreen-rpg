@@ -6,7 +6,7 @@ import { createApp } from '../dist/src/app.js';
 import {
   resolveWebV1Authority,
   WEB_V1_LOCAL_FIXED_ORIGIN,
-} from '../dist/src/bootstrap/api-providers.js';
+} from '../dist/src/modules/auth/auth.module.js';
 import {
   IdentityService,
   LEGACY_IDENTITY,
@@ -180,6 +180,17 @@ test('unversioned canonical lifecycle is refused and carries no marker', async (
     assert.equal(res.json?.code, 'web_not_found', `${method} ${path}`);
     assert.equal(res.headers[MARKER], undefined, `${method} ${path}`);
   }
+  assert.equal(ctx.calls.getSession.length, 0);
+});
+
+test('terminal pairing API routes are not registered', async () => {
+  const ctx = await listening(await boot({ options: { webOwnerHmacSecret: SECRET } }));
+  const res = await send(ctx, 'POST', '/api/terminal-auth/pairings', {
+    headers: { origin: ORIGIN, 'content-type': 'application/json' },
+    body: '{}',
+  });
+  assert.equal(res.status, 404);
+  assert.equal(res.headers[MARKER], undefined);
   assert.equal(ctx.calls.getSession.length, 0);
 });
 

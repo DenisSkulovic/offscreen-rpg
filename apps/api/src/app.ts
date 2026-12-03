@@ -15,7 +15,6 @@ export type CreateAppOptions = Readonly<{
   identity?: IdentityResolver;
   optionalExtension?: ApiOptionalExtension;
   closeCache?: () => Promise<void>;
-  terminalPairingHmacSecret?: string;
   webOwnerHmacSecret?: string;
   webV1LocalFixedIdentity?: true;
 }>;

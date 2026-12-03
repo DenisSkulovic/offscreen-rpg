@@ -114,9 +114,6 @@ const ROUTES: readonly Route[] = Object.freeze([
 
   player('GET', '/storytellers'),
 
-  player('GET', '/terminal-auth/pairings/:id/consent'),
-  player('POST', '/terminal-auth/pairings/:id/approve'),
-
   route('POST', '/admin/session/enter', 'player', 'staff-enter'),
   route('POST', '/admin/session/exit', 'staff', 'staff-exit'),
 

@@ -1,10 +1,7 @@
 import {
-  Controller,
-  Get,
   Inject,
   Injectable,
   Optional,
-  Req,
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -130,17 +127,5 @@ export class IdentityService implements IdentityResolver {
     }
     admitOwner(context, proof.ownerTag);
     return proof.user;
-  }
-}
-
-@Controller('me')
-export class IdentityController {
-  constructor(
-    @Inject(IdentityService) private readonly identity: IdentityService,
-  ) {}
-
-  @Get()
-  async me(@Req() request: Request) {
-    return this.identity.requireUser(request.headers);
   }
 }

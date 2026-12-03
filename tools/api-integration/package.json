@@ -7,7 +7,7 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "test": "node --test dist/test/*.test.js",
-    "test:integration": "node --test dist/test/auth-options.test.js dist/test/auth-config.test.js dist/test/auth-email-disabled.test.js dist/test/bootstrap.test.js dist/test/terminal-auth-pairing.integration.js"
+    "test:integration": "node --test dist/test/auth-options.test.js dist/test/auth-config.test.js dist/test/auth-email-disabled.test.js dist/test/bootstrap.test.js"
   },
   "dependencies": {
     "@offscreen/api": "workspace:*",

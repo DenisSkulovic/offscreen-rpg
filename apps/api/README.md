@@ -15,14 +15,21 @@ src/
     bootstrap.ts          # env, DB, cache, custody, listen
     configure-http.ts     # Express middleware, Better Auth, web v1 protocol, prefix
     startup-custody.ts    # ordered acquire and failure cleanup
-    api-controllers.ts    # non-health controller registry
-    api-providers.ts      # Nest providers and lifecycle hooks
+    api-providers.ts      # database/cache lifecycle providers
   config/
     env.schema.ts         # readConfig() — API_HOST / API_PORT
   health/
     health.module.ts
     health.controller.ts  # GET /api/health/live and /api/health/ready
-  modules/                # feature controllers (auth, terminal-auth, admin, …)
+  modules/
+    auth/
+      auth.module.ts      # Better Auth instance, identity and web v1 session controllers
+      auth.ts             # Better Auth factory
+      config.ts           # readAuthConfig()
+      identity.ts         # IdentityService and session resolution
+      identity.controller.ts  # GET /api/me
+      web-v1-*.ts         # guarded web protocol v1 (alias map, context, lifecycle)
+    admin/                # staff HTTP surface (when mounted via lab extension)
 ```
 
 ## Startup flow
@@ -33,9 +40,9 @@ src/
 
 ## Request flow
 
-1. `createApp()` builds the dynamic root module (`buildAppModule`) with providers, feature controllers and `HealthModule`.
+1. `createApp()` builds the dynamic root module (`buildAppModule`) with `HealthModule`, `AuthModule`, lifecycle providers and optional lab controllers.
 2. `configureHttp()` registers middleware in a fixed order: web v1 protocol gate, `/api` origin and cache policy, Better Auth on `/api/auth/*`, JSON body limit, global prefix `api`.
-3. Nest routes handle the remainder (identity, session lifecycle, terminal auth, admin when mounted, health).
+3. Nest routes handle the remainder (identity, session lifecycle, admin when mounted, health).
 
 ## Health
 

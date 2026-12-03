@@ -4,8 +4,8 @@ import type { Database } from '@offscreen/db';
 import type { Auth } from './modules/auth/auth.js';
 import type { IdentityResolver } from './modules/auth/identity.js';
 import type { ApiOptionalExtension } from './lab-host-contract.js';
-import { buildApiControllers } from './bootstrap/api-controllers.js';
 import { buildApiProviders } from './bootstrap/api-providers.js';
+import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthModule } from './health/health.module.js';
 
 @Module({})
@@ -18,7 +18,6 @@ export type BuildAppModuleInput = Readonly<{
   identity?: IdentityResolver;
   optionalExtension?: ApiOptionalExtension;
   closeCache?: () => Promise<void>;
-  terminalPairingHmacSecret?: string;
   webOwnerHmacSecret?: string;
   webV1LocalFixedIdentity?: true;
 }>;
@@ -26,8 +25,17 @@ export type BuildAppModuleInput = Readonly<{
 export function buildAppModule(input: BuildAppModuleInput) {
   return {
     module: AppModule,
-    imports: [HealthModule.register(input.database)],
-    controllers: buildApiControllers(input.optionalExtension),
+    imports: [
+      HealthModule.register(input.database),
+      AuthModule.register({
+        auth: input.auth,
+        origin: input.origin,
+        identity: input.identity,
+        webOwnerHmacSecret: input.webOwnerHmacSecret,
+        webV1LocalFixedIdentity: input.webV1LocalFixedIdentity,
+      }),
+    ],
+    controllers: [...(input.optionalExtension?.controllers ?? [])],
     providers: buildApiProviders(input),
   };
 }
