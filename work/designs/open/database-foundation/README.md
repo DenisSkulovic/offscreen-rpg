@@ -27,7 +27,7 @@ A conventional PostgreSQL foundation for the post-demolition monorepo: node-post
 
 ## Current milestone
 
-[E1 candidate](E1-DRAFT.md) consolidates iteration 05 and author self-defense: native-only runtime, exact SDK correction proposal, small public migration wrapper, minimal offline guards, build/role boundary and explicit consumer dispositions. [SDK evidence](SDK-SEAMS.md) and [consumer evidence](CONSUMERS.md) remain investigation inputs. Next: obtain counterpart agreement on affected seams and independent verdict bound to published candidate, then owner ratification. No source construction, dependency patch, reset or live operation authorized.
+[E1 candidate](E1-DRAFT.md) iteration 06 selects the DB/INFRA deployment seam: preserve equivalent AuthN baseline, explicit native migration CLI/300s Job, separate release roles and Secret custody, per-cluster aggregate connection budget with dev/rollout reservations, and safe refusal. [SDK evidence](SDK-SEAMS.md) and [consumer evidence](CONSUMERS.md) remain investigation inputs. Next: INFRA/TMP acknowledgement and remaining counterpart agreement, independent verdict bound to published candidate, then owner ratification. Actual native render/capacity/role/DDL and patched SDK evidence NOT RUN. No source construction, dependency patch, reset or live operation authorized.
 
 ## Status log
 
