@@ -88,6 +88,8 @@ No empty `modules/auth`, `interceptors`, `guards`, `services`, `repositories`, `
 
 ## 4. Runtime and HTTP decisions proposed for E1
 
+**Runtime refinement:** [RUNTIME.md](RUNTIME.md) selects the concrete R1 design (composition, startup, health, signal ownership, shutdown, dev/release budgets and proof). Where its runtime decisions differ from the earlier proposals below, the refinement takes precedence. Not ratified or commissioned.
+
 ### Runtime/configuration
 
 - Retain Nest + Express, TypeScript NodeNext and pnpm workspace. Use `NestFactory.create`, normal constructor DI, native lifecycle hooks and explicit imports. No dynamic module discovery. A native dynamic module or `useValue` binding is acceptable when needed to inject a real externally constructed resource; no second DI container.
@@ -149,3 +151,4 @@ Before E1 acceptance: all selected stages complete, no active old auth implement
 
 - 2026-12-03 — stub created; inventory and design next.
 - 2026-12-03 — owner directed clean reconstruction, deletion instead of blind relocation. E1 candidate drafted at inspected baseline; runtime-first design investigation next. Not ratified, no source changes or tests run.
+- 2026-12-03 — runtime design refinement at `7c187e132ac4c709a99e9bfee6f9848391c2c7b4`: explicit bootstrap custody, native Nest close, bounded readiness/drain, no shared lifecycle package, role-specific deployment coordination. R1 proposed, no source edits or runtime tests. See [RUNTIME](RUNTIME.md).
