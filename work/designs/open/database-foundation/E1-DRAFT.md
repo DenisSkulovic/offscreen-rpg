@@ -43,11 +43,7 @@ flowchart LR
 
 ### Transaction safety author candidate
 
-**Iteration 03 refinement:** [SDK seams](SDK-SEAMS.md) records the installed-artifact fault receipt and selected author candidate: one native Drizzle transaction path, narrow exact-version SDK correction via pnpm patch if no compatible stable fix passes the gates. The earlier helper alternative below is not the selected path. Runtime readiness and public migration wrapper remain as refined in SDK-SEAMS. This is not ratification, patch construction or live proof.
-
-Prefer native `db.transaction` for ordinary operations. Retain at most one narrow explicit transaction helper if pinned SDK source/specimens demonstrate it is required to preserve authoritative commit outcomes and resource disposal. Candidate: checked-out pg client, public `drizzle(client)`, explicit begin/commit/rollback and phase-aware cleanup, no direct construction of SDK internals, no global retries. Do not freeze exact helper/type signature until verified. A known rollback differs from uncertain commit; an acknowledged COMMIT must not become timeout solely due to outward deadline. PostgreSQL may acknowledge `ROLLBACK` on attempted COMMIT of an aborted transaction; never report that as success. Discard clients on uncertain/broken transaction state or failed cleanup. On `40001`/`40P01`, only operation-owner bounded retry of the complete SQL-only decision after known abort; no blind replay on network failure, ambiguous commit or provider side effect.
-
-Current real consumers: `packages/commerce/usage/src/persistence/storage.ts` (`createUsageStore`, `policyForKind`, protected session validation, transaction advisory lock, explicit commit-unknown result); `packages/platform/outbox/src/{relay,managed-relay}.ts` (native and managed alternatives); `apps/api/src/bootstrap/database-lifecycle.ts`, API integration tests and current auth. Usage and outbox absent from current migration registry, but surviving source and financial invariants require explicit disposition, not a breaking edit or schema activation. Full import/caller census still open (GitHub code search returned no matches even for known symbols; tree/manifests and concrete paths were inspected).
+[SDK seams](SDK-SEAMS.md) records the observed installed-artifact fault receipt and selected author candidate: one native Drizzle transaction path, narrow exact-version SDK correction via pnpm patch if no compatible stable fix passes the gates. No proprietary transaction wrapper or retry policy. Keep native `Transaction` callback type alias only for existing consumers. Runtime readiness and public migration wrapper remain as refined in SDK-SEAMS. [Consumer disposition](CONSUMERS.md) records the owner path census, lockfile importer analysis, narrow Usage adapter and inactive Outbox/verification decisions, plus actual dev-slot/patch packaging dependencies. These are author proposals, not ratification, construction or native proof.
 
 ## 4. Provisional target: migrations
 
@@ -75,9 +71,9 @@ packages/foundation/db/
     index.ts
     config.ts
     database.ts
-    transaction.ts       # only if narrow helper is justified
     migrations/
-      migrate.ts
+      journal.ts          # native metadata/prefix validation, existing dev-slot import
+      migrate.ts          # native public migrator + same-session lock
       cli.ts
   migrations/            # native SQL and metadata
   test/                  # focused behavioral evidence
@@ -109,7 +105,7 @@ Delete/consolidate `connection/`, `transaction/`, `telemetry/` and excess `src/m
 | Migration | Empty DB init; existing prefix and altered checksum refusal; concurrent Job refusal under same-session lock; interrupted transactional migration, safe resume/reconciliation, restricted runtime role. |
 | Integration | Current source/manifest and active image closure; AuthN transaction option rollback and identity uniqueness, API mapping/drain and OBS source privacy; existing dev-slot/release authority. |
 
-No tests executed or native proof claimed. Upstream documentation consulted for design direction; pinned Drizzle source retrieval via attempted tag URL failed. Next: retrieve exact installed source, decide whether narrow helper is required, validate public migrator gaps and finish source census. Establish selected E1 candidate, actual positive/negative proof plan, self-defense, independent review and owner ratification before construction. Not ready. No new Change selected; `work/QUEUE.md` remains unchanged.
+Installed CJS fault specimen completed at `824b235bd75fe75e852a1ba95e78f468da56d7e1`; four adverse outcomes reproduced, see SDK-SEAMS. Owner candidate-path inventory and lockfile importer review completed at `2d50566bfac4913b08d77c08e56e8936beec1c7a`; exact disposition and outstanding semantic/closure checks in CONSUMERS. Native DB/patch proof NOT RUN. Next: reconcile USG/MDL and API/AuthN/OBS/infra counterpart seams, freeze smallest sufficient E1 candidate, self-defend, independently review and obtain owner ratification. No new Change selected; `work/QUEUE.md` remains unchanged.
 
 ## References
 

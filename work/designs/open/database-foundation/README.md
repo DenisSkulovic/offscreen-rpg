@@ -27,7 +27,7 @@ A conventional PostgreSQL foundation for the post-demolition monorepo: node-post
 
 ## Current milestone
 
-[SDK seams and minimal runtime candidate](SDK-SEAMS.md) records iteration 03: installed Drizzle 0.45.2 fault receipt confirms four defective failure paths; selected author candidate is a minimal native SDK correction via exact pnpm patch (not implemented). Native pool and public migrator direction retained. Next: complete affected-caller census, settle consumer disposition and API/AuthN/OBS and separate migration-role seams, then defend E1. No construction or live database operations authorized. Independent review and owner ratification remain required.
+[SDK seams and minimal runtime candidate](SDK-SEAMS.md) records installed Drizzle 0.45.2 faults and narrow SDK correction proposal. [Consumer disposition](CONSUMERS.md) records iteration 04: seven direct workspace importers, selected native-only runtime surface, narrow Usage adaptation or coordinated safe retirement, inactive Outbox/obsolete inference proof, dev-slot journal path and Docker patch closure. Next: counterpart convergence, exact migration CI/build closure, design defense, independent review and owner ratification. No dependency patch, source construction or live database operations authorized.
 
 ## Status log
 
