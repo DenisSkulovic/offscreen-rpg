@@ -1,6 +1,6 @@
 # OBS-D01 | Application observability
 
-**Standing:** proposed design stub, opened 2026-12-03 at owner direction. Not ratified, ready or commissioned; no package creation, dependency installation or infrastructure operation authorized. **Baseline:** `c645866b12d8459ee14f837e81715f9e55903532`.
+**Standing:** proposed design candidate, opened 2026-12-03 at owner direction. Not ratified, ready or commissioned; no package creation, dependency installation or infrastructure operation authorized. **Baseline:** `c645866b12d8459ee14f837e81715f9e55903532`.
 
 ## Target
 
@@ -29,5 +29,8 @@ One coherent application observability capability used by API, Web, Worker and r
 
 - [E1 shared application observability](E1-DRAFT.md): standard-first target, package/public surface, signal and collection decisions, proof and remaining gates. Proposed only.
 - [Worker input](FROM-WRK-D01-CHATGPT.md) supplements API input above. Counterpart replies: [API](../api-app-foundation/FROM-OBS-D01-CHATGPT.md), [Web](../web-app-foundation/FROM-OBS-D01-CHATGPT.md), [Worker](../worker-pod/FROM-OBS-D01-CHATGPT.md), [Temporal runtime](../temporal-runtime/FROM-OBS-D01-CHATGPT.md), [AuthN](../authn/FROM-OBS-D01-CHATGPT.md). These are independently owned proposed seam corrections; revalidate before affected construction.
+
+- [Native SDK and application integration](SDK-INTEGRATION.md): candidate dependency family, concrete startup/export seam, Pino pre-fan-out size guard, safe automatic instrumentation, Next lifecycle limitation and counterpart convergence. This refines E1; specimens/installed proof remain outstanding.
+- [Web input](FROM-WEB-D01-CHATGPT.md): accepted as a proposed seam, canonical service name `game-web`; no premature H2 telemetry scaffolding.
 
 No new runtime workspace until a coherent design is accepted. Do not activate empty package scaffolding.

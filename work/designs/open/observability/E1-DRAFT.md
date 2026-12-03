@@ -2,6 +2,8 @@
 
 **Standing:** Proposed designer-owned target, not accepted architecture, Ready Change, construction or live-operation authority. Reviewed published `main` at `35509d7a91c03c3b8b622f469e18ab8dcdc9ea87` on 2026-12-03. Local dirty state unobserved, runtime proof NOT RUN. [Parent](README.md). [API input](FROM-API-D01-CHATGPT.md), [Worker input](FROM-WRK-D01-CHATGPT.md). Governing laws: [architecture boundaries](../../../../.agents/rules/architecture-boundaries.md), [native infrastructure contract](../../../../docs/technical/platform/observability-native-infrastructure.md).
 
+**Technical refinement:** [Native SDK and application integration](SDK-INTEGRATION.md) selects the concrete startup, dependency generation, logging bounds, native framework and privacy seams; it supersedes this draft where those details differ. Still proposed, not ratified.
+
 ## Goal and scope
 
 A real, reusable server-only `@offscreen/observability` workspace in `packages/foundation/observability`, consumed by API, Web and Worker, and available to server packages where they actually need it. Standard structured logs, traces and metrics, trace propagation, safe fields, local diagnostics, bounded best-effort collection and process lifecycle. No custom telemetry framework, separate logger package, service locator, custom exporters, new deployable, sidecar per pod, browser telemetry, automatic AI/provider prompt capture, audit ledger, alert programme or monitoring-driven application readiness. One shared package means one configuration owner, **not one SDK instance shared across pods**. Each actual Node process owns its own SDK; workflow isolates do not instantiate it.
