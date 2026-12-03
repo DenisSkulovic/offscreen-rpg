@@ -624,21 +624,40 @@ test('selectColdStartDocuments refuses stale retired worker Deployment documents
 });
 
 test('applyOwnedSlotWorkloads refuses retired Deployments before helm, including skipRenderCheck', async () => {
-  const projected = workloadProjected('dev-4');
-  projected.documents.push({
-    apiVersion: 'apps/v1',
-    kind: 'Deployment',
-    metadata: { name: 'game-relay', namespace: projected.record.namespace },
-    spec: { replicas: 1 },
-  });
-  const refused = await applyOwnedSlotWorkloads(projected, {
-    skipRenderCheck: true,
-    helmRun: () => ({ status: 0, stdout: 'v3.14.0+gc7f48f0\n' }),
-    run: () => ({ status: 0, stdout: '', stderr: '' }),
-  });
-  assert.equal(refused.ok, false);
-  assert.equal(refused.id, 'retired-workload');
-  assert.match(refused.detail, /game-relay/);
+  const expectedRefusal = {
+    ok: false,
+    workloadsTouched: false,
+    refusals: [{
+      id: 'retired-workload',
+      detail: 'obsolete worker Deployment refused: game-relay',
+    }],
+  };
+
+  for (const skipRenderCheck of [true, false]) {
+    const projected = workloadProjected('dev-4');
+    projected.documents.push({
+      apiVersion: 'apps/v1',
+      kind: 'Deployment',
+      metadata: { name: 'game-relay', namespace: projected.record.namespace },
+      spec: { replicas: 1 },
+    });
+    let helmCalls = 0;
+    let runCalls = 0;
+    const refused = await applyOwnedSlotWorkloads(projected, {
+      skipRenderCheck,
+      helmRun: () => {
+        helmCalls += 1;
+        return { status: 0, stdout: 'v3.14.0+gc7f48f0\n' };
+      },
+      run: () => {
+        runCalls += 1;
+        return { status: 0, stdout: '', stderr: '' };
+      },
+    });
+    assert.deepEqual(refused, expectedRefusal);
+    assert.equal(helmCalls, 0);
+    assert.equal(runCalls, 0);
+  }
 });
 
 function workloadProjected(slotId = 'dev-4') {
