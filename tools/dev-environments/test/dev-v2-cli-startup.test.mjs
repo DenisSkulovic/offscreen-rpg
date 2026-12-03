@@ -26,7 +26,6 @@ import {
   formatDevOperatorSummaryLine,
   maybeAnnounce,
   resolveDevOperatorNextAction,
-  DEV_STARTUP_UNAVAILABLE_MESSAGE,
   runDevTiltLaunch,
   runScopedDevTiltLaunchForTests,
 } from '../src/application/dev-lifecycle.mjs';
@@ -424,13 +423,12 @@ test('ready announcement prints selected slot once before loopback urls', () => 
     {
       urls: {
         game: 'http://127.0.0.1:3000/',
-        control: 'http://127.0.0.1:3000/control',
         tilt: 'http://127.0.0.1:10350/',
       },
     },
     'dev-3',
   );
-  assert.equal(lines.length, 4);
+  assert.equal(lines.length, 3);
   assert.equal(lines[0], 'slot dev-3 phase=ready');
   assert.ok(lines.slice(1).every((line) => line.includes('127.0.0.1')));
 });
@@ -493,14 +491,17 @@ function refusalId(id) {
   return (error) => error.id === id;
 }
 
-test('CLI up refuses before registry selection', () => {
+test('CLI up routes through guarded launch instead of the retired global gate', () => {
   const cli = new URL('../src/cli/dev-tilt.mjs', import.meta.url);
   const result = spawnSync(process.execPath, [fileURLToPath(cli), 'up'], {
     encoding: 'utf8',
+    cwd: process.cwd(),
   });
   assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /legacy six-workload topology has been retired/);
-  assert.match(result.stderr, /Reservation, attachment, status and stop remain available/);
+  assert.doesNotMatch(
+    result.stderr,
+    /legacy six-workload topology has been retired/,
+  );
 });
 
 test('retired agent-worker and api-foundation flags refuse before selection', () => {

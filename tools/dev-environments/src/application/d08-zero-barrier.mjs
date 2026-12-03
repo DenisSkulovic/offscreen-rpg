@@ -17,6 +17,7 @@ import {
   D08_PORT_ENV,
   D08_WEB_ENV,
 } from '../domain/d08-fixture.mjs';
+import { ORDINARY_DEPLOYMENT_IDENTITIES } from '../domain/dev-slot-topology.mjs';
 
 const ROLES = Object.freeze({ api: 'game-api', web: 'game-web' });
 /** Canonical single regular container per Deployment (d08-fixture-render locate). */
@@ -1323,16 +1324,7 @@ export function ensureD08DisabledZero(args) {
  * ------------------------------------------------------------------------ */
 
 /** Application Deployments a park may scale (never the optional roles). */
-const SCALABLE_APPS = Object.freeze(
-  new Set([
-    'game-web',
-    'game-api',
-    'game-authority',
-    'game-control',
-    'game-executor',
-    'game-relay',
-  ]),
-);
+const SCALABLE_APPS = Object.freeze(new Set(ORDINARY_DEPLOYMENT_IDENTITIES));
 
 /**
  * Validates one observed Namespace object against the owner. Throws Refusal.
@@ -1459,7 +1451,18 @@ export function planOwnedDeploymentScale(
         isObject(o.metadata) &&
         o.metadata.name === role,
     );
-    if (named.length === 0) return refuse('deployment-missing');
+    if (named.length === 0) {
+      return {
+        ok: true,
+        namespaceUid,
+        name: role,
+        uid: null,
+        resourceVersion: null,
+        noop: true,
+        absent: true,
+        patch: [],
+      };
+    }
     if (named.length !== 1) return refuse('deployment-ambiguous');
     const dep = metaOf(named[0], owner.namespace);
     if (!ownedLabels(dep, role, owner.slotId)) return refuse('deployment-foreign');

@@ -10,11 +10,6 @@ def assert_dev_slot_env():
         )
 
 assert_dev_slot_env()
-fail(
-    'Development application startup is temporarily unavailable: game-web, game-api, and game-worker are wired for development, '
-    + 'but public launch remains gated until lifecycle reconciliation. '
-    + 'Reservation, attachment, status and stop remain available.',
-)
 allow_k8s_contexts('kind-offscreen-dev')
 
 # Dev image install plus first tsc-watch can exceed the 5 minute CI default.

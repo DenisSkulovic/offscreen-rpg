@@ -36,7 +36,6 @@ import {
   resolveDevEnvironmentSelection,
 } from '../domain/dev-environment-session.mjs';
 import {
-  DEV_STARTUP_UNAVAILABLE_MESSAGE,
   devWorktreeRegistryRoot,
   readDevSession,
   runDevEnvironmentStop,
@@ -370,9 +369,6 @@ if (invokedAsScript) {
     runDevReserveCli();
   } else if (parsed.command === 'attach') {
     runDevAttachCli(parsed.instance);
-  } else if (parsed.command === 'up') {
-    console.error(DEV_STARTUP_UNAVAILABLE_MESSAGE);
-    process.exit(1);
   } else {
     const registryRoot = devWorktreeRegistryRoot();
     const registry = readRegistryJson(registryRoot);

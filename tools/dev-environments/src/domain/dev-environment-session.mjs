@@ -24,6 +24,7 @@ import {
   validateApiFoundationWorkerBinding,
 } from './dev-api-foundation.mjs';
 import { validateD08SessionFixture } from './d08-fixture.mjs';
+import { PARKED_APPLICATION_ROLES } from './dev-slot-topology.mjs';
 import {
   allocateIndependentEnvironment,
   getDefaultEnvironment,
@@ -1231,14 +1232,7 @@ export function stopSelectedEnvironment(input) {
   };
 }
 
-export const PARKED_APPLICATION_ROLES = Object.freeze([
-  'game-web',
-  'game-api',
-  'game-authority',
-  'game-control',
-  'game-executor',
-  'game-relay',
-]);
+export { PARKED_APPLICATION_ROLES };
 
 function reservationMatchesSession(owner, session) {
   if (!owner.lease) return true;
@@ -1271,7 +1265,8 @@ export function desiredLeftoverRoles(
   apiRecord = undefined,
 ) {
   const leftover = PARKED_APPLICATION_ROLES.filter(
-    (role) => desired?.[role] !== 0,
+    (role) =>
+      Object.hasOwn(desired ?? {}, role) && (desired?.[role] ?? 0) !== 0,
   );
   const present = Object.hasOwn(desired ?? {}, OPTIONAL_AGENT_ROLE);
   if (!agentRecord) {

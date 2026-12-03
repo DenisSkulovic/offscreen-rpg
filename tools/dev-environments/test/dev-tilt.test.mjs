@@ -12,7 +12,6 @@ import {
   formatReadyLines,
   maybeAnnounce,
   readDevSession,
-  DEV_STARTUP_UNAVAILABLE_MESSAGE,
   runDevTiltLaunch,
   runScopedDevTiltLaunchForTests,
   superviseOwnedWebPortForward,
@@ -221,11 +220,10 @@ test('happy path returns the three loopback URLs', () => {
   assert.equal(result.ok, true);
   assert.deepEqual(result.urls, {
     game: 'http://127.0.0.1:3000/',
-    control: 'http://127.0.0.1:3000/control',
     tilt: 'http://127.0.0.1:10350/',
   });
   const announced = maybeAnnounce(result);
-  assert.equal(announced.length, 3);
+  assert.equal(announced.length, 2);
   assert.ok(announced.every((line) => line.includes('127.0.0.1')));
 });
 
@@ -263,18 +261,18 @@ test('foreign game port yields null urls', () => {
   assert.ok(result.refusals.some((r) => r.id === 'foreign-game-port'));
 });
 
-test('unready game-executor yields null urls', () => {
+test('unready game-worker yields null urls', () => {
   const result = assessDevLaunch({
     preflightOk: true,
     preflightRefusals: [],
     tiltOnPath: true,
     ports: { game: 'owned', tilt: 'owned' },
-    readiness: fullReadiness({ 'game-executor': false }),
+    readiness: fullReadiness({ 'game-worker': false }),
   });
   assert.equal(result.ok, false);
   assert.equal(result.urls, null);
   assert.ok(
-    result.refusals.some((r) => r.id === 'resource-not-ready-game-executor'),
+    result.refusals.some((r) => r.id === 'resource-not-ready-game-worker'),
   );
 });
 
@@ -363,27 +361,37 @@ test('scale refuses a namespace that is not a dev slot', () => {
   );
 });
 
-test('scale names only the six slot deployments', () => {
-  /** @type {string[] | undefined} */
-  let args;
-  scaleDevSlotWorkloads('offscreen-dev-8', (_command, commandArgs) => {
-    args = commandArgs;
-    return { status: 0, stderr: '' };
-  });
-  assert.ok(args);
-  assert.equal(args.includes('--namespace') || args.includes('-n'), true);
-  assert.equal(args.includes('offscreen-dev-8'), true);
-  assert.equal(args.includes('--replicas=0'), true);
-  for (const name of [
+test('scale touches only present ordinary deployments', () => {
+  const scaled = [];
+  const present = new Set([
     'game-web',
     'game-api',
+    'game-worker',
     'game-authority',
     'game-control',
     'game-executor',
     'game-relay',
-  ]) {
-    assert.equal(args.includes(name), true);
-  }
+  ]);
+  scaleDevSlotWorkloads('offscreen-dev-8', (_command, commandArgs) => {
+    const deployIdx = commandArgs.indexOf('deploy');
+    if (deployIdx >= 0 && commandArgs.includes('--replicas=0')) {
+      scaled.push(commandArgs[deployIdx + 1]);
+      return { status: 0, stderr: '' };
+    }
+    if (commandArgs.includes('--ignore-not-found')) {
+      const name = commandArgs[commandArgs.indexOf('deploy') + 1];
+      return {
+        status: 0,
+        stdout: present.has(name) ? name : '',
+        stderr: '',
+      };
+    }
+    return { status: 0, stderr: '' };
+  });
+  assert.deepEqual(
+    scaled.sort(),
+    [...present].sort(),
+  );
 });
 
 test('public runDevTiltLaunch refuses before resource acquisition', async () => {
@@ -793,7 +801,7 @@ test('fingerprint failure after reconcile parks the owned slot', async () => {
     exitAfterSession: true,
   });
   assert.equal(spawn.called(), false);
-  assert.equal(harness.scaled.length, 6);
+  assert.equal(harness.scaled.length, 7);
   assert.equal(
     harness.lines.some((line) => line.startsWith('startup-parked:')),
     true,
@@ -807,7 +815,6 @@ test('fingerprint failure after reconcile parks the owned slot', async () => {
 test('dynamic ready URLs follow injected allocator ports', () => {
   assert.deepEqual(buildReadyUrls(13_110, 13_111), {
     game: 'http://127.0.0.1:13110/',
-    control: 'http://127.0.0.1:13110/control',
     tilt: 'http://127.0.0.1:13111/',
   });
 });
@@ -815,7 +822,6 @@ test('dynamic ready URLs follow injected allocator ports', () => {
 test('formatReadyLines and assertions never use 0.0.0.0 as bind address', () => {
   const urls = {
     game: 'http://127.0.0.1:3000/',
-    control: 'http://127.0.0.1:3000/control',
     tilt: 'http://127.0.0.1:10350/',
   };
   const lines = formatReadyLines(urls);
@@ -1221,7 +1227,7 @@ test('injected tilt spawn failure parks without signalling foreign pids', async 
   });
   assert.equal(spawn.called(), true);
   assert.deepEqual(signals, []);
-  assert.equal(harness.scaled.length, 6);
+  assert.equal(harness.scaled.length, 7);
   assert.equal(
     harness.lines.some((line) => line.startsWith('startup-parked:')),
     true,
@@ -1241,7 +1247,7 @@ test('tilt child exit during startup poll parks the slot', async () => {
     },
     collectStartupReadiness: async () => fullReadiness({ 'game-web': false }),
   });
-  assert.equal(harness.scaled.length, 6);
+  assert.equal(harness.scaled.length, 7);
   assert.equal(
     harness.lines.some((line) => line.startsWith('startup-parked:')),
     true,
@@ -1287,7 +1293,7 @@ test('reconcile partial failure with workloadsTouched parks the slot', async () 
       workloadsTouched: true,
     }),
   });
-  assert.equal(harness.scaled.length, 6);
+  assert.equal(harness.scaled.length, 7);
   assert.equal(
     harness.lines.some((line) => line.startsWith('startup-parked:')),
     true,
@@ -1314,7 +1320,7 @@ test('launch cancellation handler parks once when workloads were touched', async
       return okLaunchFingerprint()();
     },
   });
-  assert.equal(harness.scaled.length, 6);
+  assert.equal(harness.scaled.length, 7);
   assert.equal(
     harness.lines.filter((line) => line.startsWith('startup-parked:')).length,
     1,
@@ -1364,7 +1370,7 @@ test('duplicate tilt exit callback does not double-scale during startup', async 
     },
     collectStartupReadiness: async () => fullReadiness({ 'game-web': false }),
   });
-  assert.equal(harness.scaled.length, 6);
+  assert.equal(harness.scaled.length, 7);
 });
 
 test('partial startup parks all six owned workloads and leaves the other environment', async () => {
@@ -1380,7 +1386,7 @@ test('partial startup parks all six owned workloads and leaves the other environ
         'game-relay': false,
       }),
   });
-  assert.equal(harness.scaled.length, 6);
+  assert.equal(harness.scaled.length, 7);
   assert.equal(
     harness.scaled.every((call) => call.namespace === 'offscreen-dev-2'),
     true,
@@ -1436,7 +1442,7 @@ test('readiness memory drop waits out tilt exit then parks six workloads', async
   });
   assert.equal(polls >= 3, true);
   assert.equal(alive, false);
-  assert.equal(harness.scaled.length, 6);
+  assert.equal(harness.scaled.length, 7);
   assert.deepEqual(
     harness.scaled.map((call) => call.role).sort(),
     [
@@ -1446,6 +1452,7 @@ test('readiness memory drop waits out tilt exit then parks six workloads', async
       'game-executor',
       'game-relay',
       'game-web',
+      'game-worker',
     ],
   );
   assert.equal(tenantMarks.includes('reservation-cleared'), false);
@@ -1482,7 +1489,7 @@ test('memory exhaustion after admission parks the attempted slot', async () => {
       );
     },
   });
-  assert.equal(harness.scaled.length, 6);
+  assert.equal(harness.scaled.length, 7);
   assert.match(
     harness.lines.find((line) => line.startsWith('startup-parked:')) ?? '',
     /4 GiB/,
@@ -2366,7 +2373,7 @@ test('T02 cancellation during reconcile cannot park/release before reconcile com
     },
   });
   assert.equal(scaledAtReconcileEnd, 0);
-  assert.equal(fx.harness.scaled.length, 6);
+  assert.equal(fx.harness.scaled.length, 7);
   assert.equal(fx.harness.lines.filter((l) => l.startsWith('startup-parked:')).length, 1);
 });
 

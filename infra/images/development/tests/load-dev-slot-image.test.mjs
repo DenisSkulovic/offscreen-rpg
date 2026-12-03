@@ -51,6 +51,7 @@ function installFakes(
   const mark = join(root, 'fingerprint.mark');
   const counter = join(root, 'build.count');
   const canonicalRef = join(root, 'canonical.ref');
+  const tempTags = join(root, 'temp.tags');
   const fpCounter = join(root, 'fingerprint.calls');
   if (cachedFingerprint) {
     writeFileSync(mark, cachedFingerprint);
@@ -60,6 +61,7 @@ function installFakes(
     );
   }
   writeFileSync(fpCounter, '0');
+  writeFileSync(tempTags, '');
   writeFileSync(
     join(bin, 'node'),
     `#!/bin/bash
@@ -95,13 +97,24 @@ if [[ "$1" == "image" && "$2" == "inspect" ]]; then
     if [[ "\$arg" == offscreen-dev-workspace:* ]]; then ref="\$arg"; fi
   done
   if [[ "$*" == *offscreen.fingerprint* ]]; then
-    if [[ -f "${mark}" && "\$ref" == offscreen-dev-workspace:union-* && "\$ref" != offscreen-dev-workspace:union-build-* ]]; then
-      cat "${mark}"
+    if [[ -f "${mark}" && "\$ref" == offscreen-dev-workspace:union-* ]]; then
+      if grep -Fxq "\$ref" "${tempTags}" 2>/dev/null; then
+        cat "${mark}"
+        exit 0
+      elif [[ "\$ref" != offscreen-dev-workspace:union-build-* && -f "${canonicalRef}" && "\$ref" == "\$(cat "${canonicalRef}")" ]]; then
+        cat "${mark}"
+        exit 0
+      fi
     fi
+    echo "refusing inspect: missing fingerprint for \$ref" >&2
+    exit 1
+  fi
+  if [[ -n "\$ref" ]] && (grep -Fxq "\$ref" "${tempTags}" 2>/dev/null || [[ -f "${canonicalRef}" && "\$ref" == "\$(cat "${canonicalRef}")" ]]); then
+    echo sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     exit 0
   fi
-  echo sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-  exit 0
+  echo "refusing inspect: missing tag \$ref" >&2
+  exit 1
 fi
 if [[ "$1" == "build" ]]; then
   echo 1 >> "${counter}"
@@ -126,15 +139,46 @@ if [[ "$1" == "build" ]]; then
     printf '%s' "\${label#offscreen.fingerprint=}" > "${mark}"
   fi
   if [[ "\$tag" == offscreen-dev-workspace:union-build-* ]]; then
-    printf '%s' "\$tag" > "${canonicalRef}"
+    printf '%s\n' "\$tag" >> "${tempTags}"
   fi
   exit 0
 fi
 if [[ "$1" == "tag" ]]; then
-  printf '%s' "$4" > "${canonicalRef}"
+  src="$2"
+  dst="$3"
+  if [[ "\$dst" == offscreen-dev-workspace:union-* && "\$dst" != offscreen-dev-workspace:union-build-* ]]; then
+    printf '%s' "\$dst" > "${canonicalRef}"
+  fi
+  if grep -Fxq "\$src" "${tempTags}" 2>/dev/null; then
+    grep -Fxv "\$src" "${tempTags}" > "${tempTags}.next" || true
+    mv "${tempTags}.next" "${tempTags}"
+  fi
   exit 0
 fi
-if [[ "$1" == "rmi" ]]; then exit 0; fi
+if [[ "$1" == "image" && "$2" == "ls" ]]; then
+  ref=""
+  for arg in "$@"; do
+    if [[ "\$arg" == reference=* ]]; then ref="\${arg#reference=}"; fi
+  done
+  if [[ -n "\$ref" && -f "${canonicalRef}" && "\$ref" == "\$(cat "${canonicalRef}")" ]]; then
+    printf '%s\n' "\$ref"
+  fi
+  exit 0
+fi
+if [[ "$1" == "rmi" ]]; then
+  ref=""
+  for arg in "$@"; do
+    if [[ "\$arg" == offscreen-dev-workspace:* ]]; then ref="\$arg"; fi
+  done
+  if [[ -n "\$ref" ]]; then
+    grep -Fxv "\$ref" "${tempTags}" > "${tempTags}.next" 2>/dev/null || true
+    mv "${tempTags}.next" "${tempTags}"
+    if [[ -f "${canonicalRef}" && "\$ref" == "\$(cat "${canonicalRef}")" ]]; then
+      rm -f "${canonicalRef}"
+    fi
+  fi
+  exit 0
+fi
 if [[ "$1" == "exec" && "$*" == *"images ls"* ]]; then
   for r in \\
     offscreen-dev-workspace:union-same-fp-abcdefgh \\

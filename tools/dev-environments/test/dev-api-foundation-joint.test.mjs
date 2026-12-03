@@ -266,7 +266,7 @@ function parkWires(w, a, o = {}) {
     return parkSelectedEnvironment({
       owner, session: a.session, sessionRoot: environmentSessionRoot(w.root), portOccupied: () => false,
       processDeps: { pidAlive: () => false, readStartTicks: () => null, sleep: () => {} },
-      scaleRole: (_n, role) => events.push(`scale:${role}`), readDesiredReplicas: () => Object.fromEntries(['game-web', 'game-api', 'game-authority', 'game-control', 'game-executor', 'game-relay', 'agent-worker', 'api-foundation'].map((r) => [r, 0])),
+      scaleRole: (_n, role) => events.push(`scale:${role}`), readDesiredReplicas: () => Object.fromEntries(['game-web', 'game-api', 'game-worker', 'game-authority', 'game-control', 'game-executor', 'game-relay', 'agent-worker', 'api-foundation'].map((r) => [r, 0])),
       observeOwnership: (i) => observeV2SessionOwnership(i),
       ...inputs,
     });

@@ -449,7 +449,7 @@ test('owned park scales six roles, clears the reservation, and repeats cleanly',
     },
   });
   assert.equal(first.released, true);
-  assert.equal(scaled.length, 6);
+  assert.equal(scaled.length, 7);
   assert.equal(lease, null);
   assert.equal(first.tenantIdentity.resourceUids.namespace, 'uid-dev-3');
   const second = parkSelectedEnvironment({ portOccupied: () => false,
@@ -617,7 +617,7 @@ test('park kills a tilt process that ignores SIGTERM and then scales six roles',
   assert.equal(result.ok, true);
   assert.equal(result.released, true);
   assert.deepEqual(signals, ['SIGTERM', 'SIGKILL']);
-  assert.equal(scaled.length, 6);
+  assert.equal(scaled.length, 7);
   rmSync(root, { recursive: true, force: true });
   rmSync(checkout, { recursive: true, force: true });
 });
@@ -659,7 +659,7 @@ test('park does not SIGKILL a reused PID after the polite wait', () => {
   });
   assert.equal(result.ok, true);
   assert.deepEqual(signals, ['SIGTERM']);
-  assert.equal(scaled.length, 6);
+  assert.equal(scaled.length, 7);
   rmSync(root, { recursive: true, force: true });
   rmSync(checkout, { recursive: true, force: true });
 });
@@ -702,7 +702,7 @@ test('park waits through a slow forwarder exit before scaling', () => {
   assert.equal(result.ok, true);
   assert.equal(result.released, true);
   assert.equal(alive.has(51), false);
-  assert.equal(scaled.length, 6);
+  assert.equal(scaled.length, 7);
   rmSync(root, { recursive: true, force: true });
   rmSync(checkout, { recursive: true, force: true });
 });
@@ -938,7 +938,7 @@ test('park does not signal a PID reused immediately before SIGTERM', () => {
   });
   assert.equal(result.ok, true);
   assert.deepEqual(signals, []);
-  assert.equal(scaled.length, 6);
+  assert.equal(scaled.length, 7);
   rmSync(root, { recursive: true, force: true });
   rmSync(checkout, { recursive: true, force: true });
 });

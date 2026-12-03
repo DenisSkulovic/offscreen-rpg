@@ -47,6 +47,7 @@ import {
   writeEnvironmentSession,
 } from '../domain/dev-environment-session.mjs';
 import { writeDevSessionJsonAtomically } from '../domain/dev-session-json.mjs';
+import { ORDINARY_DEPLOYMENT_IDENTITIES } from '../domain/dev-slot-topology.mjs';
 import {
   D08_LAUNCH_ENV,
   d08HandoffPath,
@@ -233,14 +234,7 @@ export function stopDevSession(worktree, deps = {}) {
 }
 
 const SLOT_NAMESPACE = /^offscreen-dev-[1-9][0-9]*$/;
-const SLOT_WORKLOADS = [
-  'game-web',
-  'game-api',
-  'game-authority',
-  'game-control',
-  'game-executor',
-  'game-relay',
-];
+const SLOT_WORKLOADS = ORDINARY_DEPLOYMENT_IDENTITIES;
 
 /**
  * Scale only this slot's application deployments to zero. Tenants stay.
@@ -260,22 +254,46 @@ export function scaleDevSlotWorkloads(
   if (selected.length !== roles.length) {
     throw new Error(`refusing to scale unknown workloads in ${namespace}`);
   }
-  const result = spawnFn(
-    'kubectl',
-    [
-      '--context',
-      'kind-offscreen-dev',
-      '-n',
-      namespace,
-      'scale',
-      'deploy',
-      ...selected,
-      '--replicas=0',
-    ],
-    { encoding: 'utf8' },
-  );
-  if (result.status !== 0) {
-    throw new Error(result.stderr || `scale failed for ${namespace}`);
+  for (const role of selected) {
+    const observed = spawnFn(
+      'kubectl',
+      [
+        '--context',
+        'kind-offscreen-dev',
+        '-n',
+        namespace,
+        'get',
+        'deploy',
+        role,
+        '--ignore-not-found',
+        '-o',
+        'jsonpath={.metadata.name}',
+      ],
+      { encoding: 'utf8' },
+    );
+    if (observed.status !== 0) {
+      throw new Error(
+        observed.stderr || `scale inventory failed for ${namespace}/${role}`,
+      );
+    }
+    if (String(observed.stdout).trim() === '') continue;
+    const result = spawnFn(
+      'kubectl',
+      [
+        '--context',
+        'kind-offscreen-dev',
+        '-n',
+        namespace,
+        'scale',
+        'deploy',
+        role,
+        '--replicas=0',
+      ],
+      { encoding: 'utf8' },
+    );
+    if (result.status !== 0) {
+      throw new Error(result.stderr || `scale failed for ${namespace}/${role}`);
+    }
   }
   return namespace;
 }
@@ -732,6 +750,7 @@ export function readDevSlotDesiredReplicas(namespace, spawnFn = spawnSync) {
         'get',
         'deploy',
         role,
+        '--ignore-not-found',
         '-o',
         'jsonpath={.spec.replicas}',
       ],
@@ -742,7 +761,13 @@ export function readDevSlotDesiredReplicas(namespace, spawnFn = spawnSync) {
         result.stderr || `replica read failed for ${namespace}/${role}`,
       );
     }
-    desired[role] = Number(String(result.stdout).trim());
+    const text = String(result.stdout).trim();
+    if (text === '') continue;
+    const replicas = Number(text);
+    if (!Number.isFinite(replicas)) {
+      throw new Error(`replica read ambiguous for ${namespace}/${role}`);
+    }
+    desired[role] = replicas;
   }
   // Inventory of the optional role: reported only when the resource exists, so
   // an unexpected seventh resource is visible and a missing known one is not.
@@ -1060,22 +1085,18 @@ export function assessDevLaunch(input) {
 }
 
 /**
- * @param {{ game: string, control: string, tilt: string }} urls
+ * @param {{ game: string, tilt: string }} urls
  * @returns {string[]}
  */
 export function formatReadyLines(urls) {
-  return [
-    `Game: ${urls.game}`,
-    `Control: ${urls.control}`,
-    `Tilt UI: ${urls.tilt}`,
-  ];
+  return [`Game: ${urls.game}`, `Tilt UI: ${urls.tilt}`];
 }
 
 /**
  * URL announcement waits on maybeAnnounce: the live CLI polls deployment readiness
  * and only prints lines when assessDevLaunch returns non-null urls.
  *
- * @param {{ urls?: { game: string, control: string, tilt: string } | null } | unknown} assessment
+ * @param {{ urls?: { game: string, tilt: string } | null } | unknown} assessment
  * @param {string | null} [slotId]
  * @returns {string[]}
  */
@@ -1601,23 +1622,12 @@ async function settleOwnedEnvironmentPark(input, options = {}) {
  *   exposeLaunchCancellation?: (handler: (signal: 'SIGINT' | 'SIGTERM') => void) => void,
  * }} RunDevTiltLaunchDeps */
 
-export const DEV_STARTUP_UNAVAILABLE_MESSAGE =
-  'Development application startup is temporarily unavailable: the legacy six-workload topology has been retired. Reservation, attachment, status and stop remain available.';
-
 /**
  * @param {RunDevTiltLaunchDeps} [deps]
  * @returns {Promise<void>}
  */
 export async function runDevTiltLaunch(deps = {}) {
-  const log = deps.log ?? ((line) => console.error(line));
-  log(DEV_STARTUP_UNAVAILABLE_MESSAGE);
-  if (typeof deps.exit === 'function') {
-    deps.exit(1);
-    return;
-  }
-  throw Object.assign(new Error(DEV_STARTUP_UNAVAILABLE_MESSAGE), {
-    code: 'startup-unavailable',
-  });
+  return withStartupTimingScope(() => runScopedDevTiltLaunch(deps));
 }
 
 /**
@@ -1998,6 +2008,7 @@ function makeD08FencedScale({ deps, owner, identity }) {
       identity.bound ?? owner.resourceUids?.namespace ?? null,
     );
     if (!first.ok) throw new Error(`scale-refused:${role}:${first.reason}`);
+    if (first.absent === true) return namespace;
     // Bind the first positively observed identity; a conflict refuses.
     if (!identity.adopt(first.namespaceUid))
       throw new Error(`scale-refused:${role}:namespace-uid-changed`);

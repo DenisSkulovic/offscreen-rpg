@@ -342,7 +342,7 @@ const names = (docs) => docs.map((d) => d.metadata.name).join();
 test('T04 renderer: default six; retired agent binding env refuses activation render', () => {
   const root = tmpRoot();
   const base = { OFFSCREEN_DEV_SLOT: SLOT, OFFSCREEN_DEV_NAMESPACE: NS, OFFSCREEN_DEV_GAME_PORT: '3100' };
-  assert.equal(renderTiltDeploymentDocuments(base).length, 6);
+  assert.equal(renderTiltDeploymentDocuments(base).length, 3);
   const env = tiltEnvFor(root, frozen());
   assert.throws(() => renderTiltDeploymentDocuments(env), (e) => e?.id === 'agent-worker-retired');
   assert.equal(statSync(env[AGENT_TILT_ENV.manifest]).mode & 0o777, 0o600);
@@ -577,7 +577,15 @@ function emptyNamespaceRun(args) {
   };
 }
 
-const SIX = ['game-web', 'game-api', 'game-authority', 'game-control', 'game-executor', 'game-relay'];
+const ORDINARY = [
+  'game-web',
+  'game-api',
+  'game-worker',
+  'game-authority',
+  'game-control',
+  'game-executor',
+  'game-relay',
+];
 
 function parkFixture({ phase = 'active', record, session = true, sessionExtra = {}, kube = {}, drainAfter = 2, patchStatus = 0, patchApplies = true } = {}) {
   const base = mkdtempSync(join(tmpdir(), 'offscreen-park-t05-'));
@@ -642,7 +650,7 @@ function parkFixture({ phase = 'active', record, session = true, sessionExtra = 
     processDeps: { pidAlive: (pid) => running.has(pid), readStartTicks: () => '100' },
     signal: (pid) => { log.push({ signal: pid }); running.delete(pid); },
     scaleRole: (_ns, role) => log.push({ scale: role }),
-    readDesiredReplicas: () => ({ ...Object.fromEntries(SIX.map((r) => [r, 0])), ...(k.exists ? { 'agent-worker': k.replicas } : {}) }),
+    readDesiredReplicas: () => ({ ...Object.fromEntries(ORDINARY.map((r) => [r, 0])), ...(k.exists ? { 'agent-worker': k.replicas } : {}) }),
     ...buildAgentParkInputs({ registryRoot: root, owner, slotLock: lock, deps: { agentPark } }),
     ...extra,
   });
@@ -686,7 +694,7 @@ test('T05 normal park: writers first, guarded UID/resourceVersion zero, quiescen
     // Default after park never activates: retained, zero, no manual scale route.
     const planned = planAgentPath(null, { agentWorker: f.readRec() });
     assert.equal(planned.mode, 'default-retained');
-    assert.deepEqual(desiredLeftoverRoles({ ...Object.fromEntries(SIX.map((x) => [x, 0])), 'agent-worker': 0 }, f.readRec()), []);
+    assert.deepEqual(desiredLeftoverRoles({ ...Object.fromEntries(ORDINARY.map((x) => [x, 0])), 'agent-worker': 0 }, f.readRec()), []);
     assert.throws(() => scaleDevSlotWorkloads('offscreen-dev-1', () => ({ status: 0 }), ['agent-worker']), /unknown workloads/);
   } finally { f.cleanup(); }
 });
@@ -762,7 +770,7 @@ test('T05 unknown create keeps the fence: no optional mutation, no release, reco
       assert.equal(r.reason, 'agent_worker_unconfirmed');
       assert.equal(patches(f).length, 0);
       assert.equal(JSON.stringify(f.readRec()), before);
-      assert.equal(f.log.filter((e) => e.scale).length, 6); // known legacy cleanup only
+      assert.equal(f.log.filter((e) => e.scale).length, 7); // known ordinary cleanup only
     } finally { f.cleanup(); }
   }
 });
@@ -794,11 +802,11 @@ test('T05 nonzero or live pod: bounded quiescence refuses, parked drift never re
 test('T05 legacy path refuses an unexpected optional resource and unreadable records', () => {
   const f = parkFixture({ record: null });
   try {
-    const r = f.park({ readDesiredReplicas: () => ({ ...Object.fromEntries(SIX.map((x) => [x, 0])), 'agent-worker': 0 }) });
+    const r = f.park({ readDesiredReplicas: () => ({ ...Object.fromEntries(ORDINARY.map((x) => [x, 0])), 'agent-worker': 0 }) });
     assert.equal(r.released, false);
     assert.equal(r.reason, 'unexpected_optional_resource');
     assert.equal(patches(f).length, 0);
-    assert.deepEqual(desiredLeftoverRoles(Object.fromEntries(SIX.map((x) => [x, 0])), rec('parked')), ['agent-worker']);
+    assert.deepEqual(desiredLeftoverRoles(Object.fromEntries(ORDINARY.map((x) => [x, 0])), rec('parked')), ['agent-worker']);
     const bad = f.park({ agentWorkerReadError: 'agent_worker_record_unreadable' });
     assert.equal(bad.reason, 'agent_worker_record_unreadable');
   } finally { f.cleanup(); }
@@ -809,7 +817,7 @@ test('T05 rollback uses the selected current record: missing session, parked ret
   const base = (f, extra = {}) => ({
     worktree: mkdtempSync(join(tmpdir(), 'offscreen-wt-')), owner: f.owner, registryRoot: f.root, reason: 'test',
     signal: () => {}, pidAlive: () => false, readStartTicks: () => '100', scaleRole: () => {}, ownedProcessPoll: () => {},
-    readDesiredReplicas: () => ({ ...Object.fromEntries(SIX.map((x) => [x, 0])), 'agent-worker': f.k.replicas }),
+    readDesiredReplicas: () => ({ ...Object.fromEntries(ORDINARY.map((x) => [x, 0])), 'agent-worker': f.k.replicas }),
     log: (l) => logs.push(l), slotLock: f.lock, agentPark: f.agentPark, portOccupied: () => false, d08Run: emptyNamespaceRun, ...extra,
   });
   const noSession = parkFixture({ session: false });
@@ -854,7 +862,7 @@ test('T05 stop path parks under the slot lock handle and refuses unconfirmed cus
       await runDevEnvironmentStop({ record: f.owner }, {
         registryRoot: f.root, signal: (pid) => { f.running.delete(pid); }, pidAlive: (pid) => f.running.has(pid), readStartTicks: () => '100',
         scaleRole: () => {}, ownedProcessPoll: () => {}, portOccupied: () => false, d08Run: emptyNamespaceRun,
-        readDesiredReplicas: () => ({ ...Object.fromEntries(SIX.map((x) => [x, 0])), 'agent-worker': f.k.replicas }),
+        readDesiredReplicas: () => ({ ...Object.fromEntries(ORDINARY.map((x) => [x, 0])), 'agent-worker': f.k.replicas }),
         agentPark: f.agentPark, logError: (m) => errors.push(m), exit: (c) => { exitCode ??= c; },
       });
       assert.equal(exitCode, code, errors.join('|'));

@@ -27,7 +27,15 @@ const NS = 'offscreen-dev-2';
 const NS_UID = '22222222-2222-4222-8222-222222222222';
 const NS_UID_B = '99999999-9999-4999-8999-999999999999';
 const LAUNCH = '11111111-1111-4111-8111-111111111111';
-const ROLES = ['game-web', 'game-api', 'game-authority', 'game-control', 'game-executor', 'game-relay'];
+const ROLES = [
+  'game-web',
+  'game-api',
+  'game-worker',
+  'game-authority',
+  'game-control',
+  'game-executor',
+  'game-relay',
+];
 const uidOf = (i) => `00000000-0000-4000-8000-0000000000${String(i).padStart(2, '0')}`;
 const NEW_DEP_UID = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 
@@ -89,6 +97,7 @@ function cluster({ nsUid = NS_UID, others = 1 } = {}) {
     items: [
       dep('game-api', 1, 0),
       dep('game-web', 2, 0),
+      dep('game-worker', 7, others),
       dep('game-authority', 3, others),
       dep('game-control', 4, others),
       dep('game-executor', 5, others),
@@ -215,8 +224,11 @@ function rollbackInput(e, c, extra = {}) {
     pidAlive: () => false,
     readStartTicks: () => null,
     readDesiredReplicas: () => {
-      const out = Object.fromEntries(LAB_RESOURCES.map((r) => [r, 0]));
-      for (const r of ROLES) out[r] = c.byName(r).spec.replicas;
+      const out = {};
+      for (const r of ROLES) {
+        const dep = c.byName(r);
+        if (dep) out[r] = dep.spec.replicas;
+      }
       return out;
     },
     portOccupied: () => false,
@@ -264,7 +276,10 @@ test('plan: missing, duplicate, foreign, deleting, unknown role and replaced nam
       planOwnedDeploymentScale(e.owner, inv, role, uid).reason;
     const missing = base();
     missing.items = missing.items.filter((o) => o.metadata.name !== 'game-relay');
-    assert.equal(reason(missing), 'deployment-missing');
+    const absent = planOwnedDeploymentScale(e.owner, missing, 'game-relay', NS_UID);
+    assert.equal(absent.ok, true);
+    assert.equal(absent.absent, true);
+    assert.equal(absent.noop, true);
     const dup = base();
     dup.items.push(structuredClone(dup.items.find((o) => o.metadata.name === 'game-relay')));
     assert.equal(reason(dup), 'deployment-ambiguous');
@@ -308,8 +323,8 @@ test('positive: same-owner session rollback parks through the fenced scale (prod
     const r = rollbackFailedOwnedStartup(rollbackInput(e, c));
     assert.equal(r.ok, true, JSON.stringify(r));
     assert.equal(r.parked, true);
-    assert.deepEqual(c.patches().sort(), ['patch:game-authority', 'patch:game-control', 'patch:game-executor', 'patch:game-relay']);
-    for (const n of ['game-authority', 'game-control', 'game-executor', 'game-relay']) assert.equal(c.byName(n).spec.replicas, 0);
+    assert.deepEqual(c.patches().sort(), ['patch:game-authority', 'patch:game-control', 'patch:game-executor', 'patch:game-relay', 'patch:game-worker']);
+    for (const n of ['game-authority', 'game-control', 'game-executor', 'game-relay', 'game-worker']) assert.equal(c.byName(n).spec.replicas, 0);
   } finally {
     e.cleanup();
   }
@@ -321,8 +336,8 @@ test('positive: no-session startup rollback scales only fenced and parks', () =>
     const c = cluster();
     const r = rollbackFailedOwnedStartup(rollbackInput(e, c));
     assert.equal(r.ok, true, JSON.stringify(r));
-    assert.equal(c.patches().length, 4);
-    for (const n of ['game-authority', 'game-control', 'game-executor', 'game-relay']) assert.equal(c.byName(n).spec.replicas, 0);
+    assert.equal(c.patches().length, 5);
+    for (const n of ['game-authority', 'game-control', 'game-executor', 'game-relay', 'game-worker']) assert.equal(c.byName(n).spec.replicas, 0);
   } finally {
     e.cleanup();
   }
@@ -455,18 +470,31 @@ test('no-session rollback: concurrent resourceVersion change fails the precondit
     assert.equal(r.ok, false);
     // The server was offered the fenced patch and rejected the precondition.
     assert.match(lines.join('|'), /scale-refused:game-authority:patch-failed/);
-    assert.deepEqual(c.patches(), ['patch:game-authority']);
+    assert.deepEqual(c.patches(), ['patch:game-worker', 'patch:game-authority']);
     assert.equal(c.byName('game-authority').spec.replicas, 1);
   } finally {
     e.cleanup();
   }
 });
 
-test('Deployment missing, duplicate or foreign refuses without any patch', () => {
+test('absent ordinary Deployment is a park noop; duplicate or foreign refuses without any patch', () => {
+  {
+    const e = env('dep-absent', { registryUid: NS_UID });
+    try {
+      const c = cluster();
+      c.items = c.items.filter((o) => o.metadata.name !== 'game-authority');
+      const r = rollbackFailedOwnedStartup(rollbackInput(e, c));
+      assert.equal(r.ok, true);
+      assert.equal(r.parked, true);
+      assert.ok(c.patches().includes('patch:game-worker'));
+      assert.ok(!c.patches().includes('patch:game-authority'));
+    } finally {
+      e.cleanup();
+    }
+  }
   for (const mutate of [
-    (c) => { c.items = c.items.filter((o) => o.metadata.name !== 'game-authority'); },
-    (c) => { c.items.push(structuredClone(c.byName('game-authority'))); },
-    (c) => { c.byName('game-authority').metadata.labels['offscreen.dev/owner'] = 'someone-else'; },
+    (c) => { c.items.push(structuredClone(c.byName('game-worker'))); },
+    (c) => { c.byName('game-worker').metadata.labels['offscreen.dev/owner'] = 'someone-else'; },
   ]) {
     const e = env('dep-bad', { registryUid: NS_UID });
     try {

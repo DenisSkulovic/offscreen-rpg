@@ -13,15 +13,9 @@ import {
   readLegacyDevSession,
 } from '../domain/dev-environment-session.mjs';
 import { readRegistryJson, refusal } from '../domain/dev-worktree-registry.mjs';
+import { ORDINARY_DEPLOYMENT_IDENTITIES } from '../domain/dev-slot-topology.mjs';
 
-const APPLICATION_ROLES = Object.freeze([
-  'game-web',
-  'game-api',
-  'game-authority',
-  'game-control',
-  'game-executor',
-  'game-relay',
-]);
+const APPLICATION_ROLES = ORDINARY_DEPLOYMENT_IDENTITIES;
 
 /**
  * @param {number | undefined} pid

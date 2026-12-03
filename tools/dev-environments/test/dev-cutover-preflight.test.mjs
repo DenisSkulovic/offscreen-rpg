@@ -6,7 +6,15 @@ import test from 'node:test';
 import { preflightLiveCutover } from '../src/application/dev-cutover-preflight.mjs';
 import { isAllocatorRefusal } from '../src/domain/dev-worktree-registry.mjs';
 
-const ROLES = ['game-web', 'game-api', 'game-authority', 'game-control', 'game-executor', 'game-relay'];
+const ROLES = [
+  'game-web',
+  'game-api',
+  'game-worker',
+  'game-authority',
+  'game-control',
+  'game-executor',
+  'game-relay',
+];
 
 function stat(pid, ticks) {
   return `${pid} (tilt) S 1 ${pid} ${pid} 0 -1 0 0 0 0 0 0 0 0 0 0 0 1 0 ${ticks} 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n`;

@@ -25,6 +25,7 @@ import { readSelectedApiFoundationRecord } from './dev-api-foundation-park.mjs';
 import { assertSessionApiFoundationMatchesRecord } from '../domain/dev-environment-session.mjs';
 import { acquireSlotOperationLock } from '../domain/dev-worktree-registry.mjs';
 import { DEV_POD_RUNTIME_RECEIPT_DIR } from '../rendering/dev-slot-app-graph.mjs';
+import { ACTIVE_SLOT_WORKLOADS } from '../domain/dev-slot-topology.mjs';
 
 /** @typedef {{
  *   pid: number | null,
@@ -45,16 +46,8 @@ import { DEV_POD_RUNTIME_RECEIPT_DIR } from '../rendering/dev-slot-app-graph.mjs
 const LOOPBACK = '127.0.0.1';
 
 const SLOT_NAMESPACE = /^offscreen-dev-[1-9][0-9]*$/;
-const SLOT_WORKLOADS = [
-  'game-web',
-  'game-api',
-  'game-authority',
-  'game-control',
-  'game-executor',
-  'game-relay',
-];
 
-export const LAB_RESOURCES = Object.freeze([...SLOT_WORKLOADS]);
+export const LAB_RESOURCES = Object.freeze([...ACTIVE_SLOT_WORKLOADS]);
 
 /** @typedef {{ role: string, receiptRole: string, compiledEntryPath: string }} DevRuntimeFreshnessRole */
 
@@ -66,42 +59,21 @@ export const DEV_RUNTIME_FRESHNESS_ROLES = Object.freeze(
       compiledEntryPath: 'apps/api/dist/src/main.js',
     },
     {
-      role: 'authority',
-      receiptRole: 'game-authority',
-      compiledEntryPath: 'apps/game-authority/dist/src/bootstrap/main.js',
-    },
-    {
-      role: 'control',
-      receiptRole: 'worker-control',
-      compiledEntryPath: 'apps/worker/dist/src/bootstrap/control-main.js',
-    },
-    {
-      role: 'executor',
-      receiptRole: 'worker-executor',
-      compiledEntryPath: 'apps/worker/dist/src/bootstrap/executor-main.js',
-    },
-    {
-      role: 'relay',
-      receiptRole: 'worker-relay',
-      compiledEntryPath: 'apps/worker/dist/src/bootstrap/main.js',
+      role: 'worker',
+      receiptRole: 'worker',
+      compiledEntryPath: 'apps/worker/dist/main.js',
     },
   ]),
 );
 
 const FRESHNESS_ROLE_WORKLOAD = Object.freeze({
   api: 'game-api',
-  authority: 'game-authority',
-  control: 'game-control',
-  executor: 'game-executor',
-  relay: 'game-relay',
+  worker: 'game-worker',
 });
 
 const POD_COMPILED_ENTRY = Object.freeze({
   api: '/app/apps/api/dist/src/main.js',
-  authority: '/app/apps/game-authority/dist/src/bootstrap/main.js',
-  control: '/app/apps/worker/dist/src/bootstrap/control-main.js',
-  executor: '/app/apps/worker/dist/src/bootstrap/executor-main.js',
-  relay: '/app/apps/worker/dist/src/bootstrap/main.js',
+  worker: '/app/apps/worker/dist/main.js',
 });
 
 export const DEV_POD_RUNTIME_STATUS_SCRIPT =
@@ -324,7 +296,8 @@ export function assessWebDevServerReadiness(input) {
 }
 
 /**
- * Deployment readyReplicas for the six slot workloads. Missing output is not ready.
+ * Deployment readyReplicas for the active three-app workloads. Missing or
+ * unready Deployment is not ready; absent historical Deployments are ignored.
  * @param {string} namespace
  * @param {typeof spawnSync} [spawnFn]
  */
@@ -334,7 +307,7 @@ export function collectOwnedWorkloadReadiness(namespace, spawnFn = spawnSync) {
   }
   /** @type {Record<string, boolean>} */
   const readiness = {};
-  for (const name of SLOT_WORKLOADS) {
+  for (const name of ACTIVE_SLOT_WORKLOADS) {
     const result = spawnFn(
       'kubectl',
       [
@@ -345,13 +318,19 @@ export function collectOwnedWorkloadReadiness(namespace, spawnFn = spawnSync) {
         'get',
         'deploy',
         name,
+        '--ignore-not-found',
         '-o',
         'jsonpath={.status.readyReplicas}',
       ],
       { encoding: 'utf8' },
     );
-    readiness[name] =
-      result.status === 0 && String(result.stdout).trim() === '1';
+    if (result.status !== 0) {
+      throw new Error(
+        result.stderr || `readiness read failed for ${namespace}/${name}`,
+      );
+    }
+    const text = String(result.stdout).trim();
+    readiness[name] = text === '1';
   }
   return readiness;
 }
@@ -375,7 +354,6 @@ export function formatDevFreshnessStatusLine(displayRole, status) {
 export function buildReadyUrls(gamePort, tiltPort) {
   return {
     game: `http://${LOOPBACK}:${gamePort}/`,
-    control: `http://${LOOPBACK}:${gamePort}/control`,
     tilt: `http://${LOOPBACK}:${tiltPort}/`,
   };
 }
