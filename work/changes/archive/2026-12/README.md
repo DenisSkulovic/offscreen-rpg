@@ -2,6 +2,7 @@
 
 Done and Cancelled packets from December 2026. Hot queue: [work/changes/README.md](../../../../work/changes/README.md). Ledger: [2026-12](../../ledger/2026-12.md).
 
+- [WEB-D01-O1-OBSERVABILITY](web/2026-12-03--web-d01-o1-observability/CHANGE.md) — Done; Web `instrumentation.ts` starts the shared SDK (logs/process metrics, no traces, export off by default); build and standalone smoke PASS, Collector delivery NOT RUN.
 - [WEB-D01-H2-HOST-SHELL](web/2026-12-03--web-d01-h2-host-shell/CHANGE.md) — Done; Neutral host shell and native security headers; source and focused tests PASS, native HTTP header proof NOT RUN (H4).
 - [OBS-D01-ESM-HOOK-FIX](observability/2026-12-03--obs-d01-esm-hook-fix/CHANGE.md) — Done; startTelemetry registers the OpenTelemetry ESM import hook when enabled; regression test proves trace correlation under ESM.
 - [OBS-D01-PACKAGE](observability/2026-12-03--obs-d01-package/CHANGE.md) — Done; Shared @offscreen/observability package, export disabled; offline tests PASS, native Collector/consumer proof NOT RUN.

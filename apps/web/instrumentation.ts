@@ -14,5 +14,7 @@ export async function register() {
     endpoint: config.endpoint,
     deployment: config.deployment,
     traces: false,
+    // Next standalone does not trace the hook package, and Web logs no Pino records yet.
+    esmHook: false,
   });
 }
