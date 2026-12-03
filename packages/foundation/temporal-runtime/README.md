@@ -20,6 +20,8 @@ src/
 
 Acquisition order: native connection, client connection, then `Client`. At most one Worker generation; shared stop/close promise identity; `unsafe` retains the native connection when Worker quiescence is not established. `AggregateError` lists the primary failure first.
 
+`startWorker` admits native Worker options with `workflowsPath` alone, `workflowBundle` alone, either workflow source together with activity functions, or activity functions alone (no workflow source). Supplying both workflow sources is rejected, as is an options bag with no workflow source and no own-enumerable activity function entries.
+
 ## Verification layout
 
 | Area | Path | Discovery |

@@ -71,6 +71,15 @@ function requireText(value: unknown, name: string): string {
   return value.trim();
 }
 
+function hasRegisteredActivityFunctions(activities: unknown): boolean {
+  if (typeof activities !== 'object' || activities === null) return false;
+  const bag = activities as Record<string, unknown>;
+  for (const key of Object.keys(bag)) {
+    if (typeof bag[key] === 'function') return true;
+  }
+  return false;
+}
+
 export function openTemporalHost(options: { address: string; namespace: string }): Promise<TemporalHost> {
   return openHostWithDependencies(options, nativeDependencies);
 }
@@ -137,7 +146,7 @@ class Host implements TemporalHost {
     } catch (err) {
       return Promise.reject(err);
     }
-    // Phase: Worker startup admission — only from idle; validates bundle vs path before native create.
+    // Phase: Worker startup admission — only from idle; validates workflow source vs activities before native create.
     this.state = 'starting';
     this.stopReceipt = undefined;
     return this.start(copied);
@@ -154,8 +163,13 @@ class Host implements TemporalHost {
     const taskQueue = requireText(bag.taskQueue, 'taskQueue');
     const hasPath = bag.workflowsPath !== undefined;
     const hasBundle = bag.workflowBundle !== undefined;
-    if (hasPath === hasBundle) {
-      throw new Error('temporal-runtime: exactly one of workflowsPath or workflowBundle is required');
+    if (hasPath && hasBundle) {
+      throw new Error('temporal-runtime: workflowsPath and workflowBundle cannot both be supplied');
+    }
+    if (!hasPath && !hasBundle && !hasRegisteredActivityFunctions(bag.activities)) {
+      throw new Error(
+        'temporal-runtime: Worker options require workflowsPath, workflowBundle, or at least one registered activity',
+      );
     }
     return { ...bag, taskQueue, connection: this.nativeConnection, namespace: this.namespace } as WorkerOptions;
   }

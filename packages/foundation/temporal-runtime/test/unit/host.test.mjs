@@ -459,3 +459,98 @@ test('a throwing native status read returns null without changing host state', a
   await termination;
   await host.close();
 });
+
+const ACT = {
+  doOne: async () => 'one',
+  doTwo: async () => 'two',
+};
+
+test('Worker registration: activity-only succeeds without workflow sources', async () => {
+  const s = setup();
+  const host = await open(s);
+  const opts = { taskQueue: ' q ', activities: ACT };
+  const { termination } = await host.startWorker(opts);
+  assert.equal(s.workers.length, 1);
+  assert.equal(s.workers[0].opts.workflowsPath, undefined);
+  assert.equal(s.workers[0].opts.workflowBundle, undefined);
+  await host.stopWorker();
+  await termination;
+  await host.close();
+});
+
+test('Worker registration: activities reach native Worker create unchanged', async () => {
+  const s = setup();
+  const host = await open(s);
+  const opts = { taskQueue: 'q', activities: ACT };
+  const { termination } = await host.startWorker(opts);
+  assert.equal(s.workers[0].opts.activities, ACT);
+  assert.equal(s.workers[0].opts.activities.doOne, ACT.doOne);
+  await host.stopWorker();
+  await termination;
+  await host.close();
+});
+
+test('Worker registration: workflow path, bundle and combined remain accepted', async () => {
+  const s = setup();
+  const host = await open(s);
+  const pathOnly = { taskQueue: 'q', workflowsPath: '/w.js' };
+  const { termination: t1 } = await host.startWorker(pathOnly);
+  await host.stopWorker();
+  await t1;
+
+  const bundleOnly = { taskQueue: 'q', workflowBundle: { codePath: '/bundle.js' } };
+  const { termination: t2 } = await host.startWorker(bundleOnly);
+  await host.stopWorker();
+  await t2;
+
+  const combined = { taskQueue: 'q', workflowsPath: '/w.js', activities: { act: async () => {} } };
+  const { termination: t3 } = await host.startWorker(combined);
+  assert.equal(s.workers[2].opts.activities.act, combined.activities.act);
+  await host.stopWorker();
+  await t3;
+  await host.close();
+  assert.equal(s.workers.length, 3);
+});
+
+test('Worker registration: empty activities without workflows refuse before Worker create', async () => {
+  const s = setup();
+  const host = await open(s);
+  for (const bad of [
+    { taskQueue: 'q' },
+    { taskQueue: 'q', activities: null },
+    { taskQueue: 'q', activities: {} },
+    { taskQueue: 'q', activities: { notFn: 1 } },
+  ]) {
+    await assert.rejects(host.startWorker(bad));
+  }
+  assert.ok(!s.log.includes('create'));
+  await host.close();
+});
+
+test('Worker registration: both workflow sources refuse before Worker create', async () => {
+  const s = setup();
+  const host = await open(s);
+  await assert.rejects(host.startWorker({ taskQueue: 'q', workflowsPath: '/w.js', workflowBundle: {} }));
+  assert.ok(!s.log.includes('create'));
+  await host.close();
+});
+
+test('Worker registration: activity-only participates in normal stop, termination and close', async () => {
+  const s = setup();
+  const host = await open(s);
+  const a = await host.startWorker({ taskQueue: 'q', activities: ACT });
+  await host.stopWorker();
+  await a.termination;
+  const stop1 = host.stopWorker();
+  assert.equal(host.stopWorker(), stop1, 'idle after stop returns the same receipt');
+  const b = await host.startWorker({ taskQueue: 'q', activities: ACT });
+  assert.equal(s.workers.length, 2);
+  assert.notEqual(a.termination, b.termination);
+  const fresh = host.stopWorker();
+  assert.notEqual(fresh, stop1);
+  await fresh;
+  await b.termination;
+  await host.close();
+  assert.equal(s.workers[0].shutdowns, 1);
+  assert.deepEqual(s.log.filter((l) => l.startsWith('close')), ['close:client', 'close:native']);
+});
