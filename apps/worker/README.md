@@ -6,7 +6,7 @@
 
 The default role remains **inactive**: configuration validation, health HTTP, and graceful shutdown only. The **temporal-probe** role hosts one provider-free Temporal Worker on a dedicated task queue for foundation verification. No database, Redis, provider calls, or domain workloads run in either role. Importing application modules does not start a process or acquire resources.
 
-Native Temporal execution against a live cluster is **NOT RUN** in this package; injected unit tests prove composition and lifecycle only.
+Injected unit tests prove composition and lifecycle without a Temporal server. **Native process verification** uses a separate command and a disposable local server from `@temporalio/testing` (not a shared cluster, Kubernetes deployment, or operator-supplied endpoint).
 
 ## Build, start, and test
 
@@ -14,8 +14,20 @@ Native Temporal execution against a live cluster is **NOT RUN** in this package;
 pnpm --filter @offscreen/worker typecheck
 pnpm --filter @offscreen/worker build
 pnpm --filter @offscreen/worker test
+pnpm --filter @offscreen/temporal-runtime build && pnpm --filter @offscreen/worker test:native
 pnpm --filter @offscreen/worker start
 ```
+
+`test` remains offline unit coverage (`test/*.test.mjs` only). `test:native` builds `dist/main.js`, starts `TestWorkflowEnvironment.createLocal()` on loopback with an auto-allocated server port and namespace owned by that environment, spawns `node dist/main.js` as `WORKER_ROLE=temporal-probe`, and asserts HTTP `/ready` on an independently allocated health port.
+
+### What `test:native` proves
+
+| Scenario | Proof |
+| --- | --- |
+| A — graceful shutdown | Compiled worker connects, `workerProbe` returns `pong`, workflow history contains activity and workflow completion events, `SIGTERM` exits 0 with draining/stopped diagnostics |
+| B — process replacement | `SIGKILL` leaves a started workflow queued; a replacement worker on the same task queue completes the **same Run ID** to `pong` |
+
+**Outside this proof:** interrupted in-flight activity recovery, worker saturation, Kubernetes deployment behavior, and Temporal server failover. Those require separate qualification.
 
 Build compiles TypeScript to `dist/`. The production executable is **`dist/main.js`** (`node dist/main.js`).
 

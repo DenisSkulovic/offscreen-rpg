@@ -128,27 +128,81 @@ test('startWorker failure closes host when safe', async () => {
 
 test('cancellation during host acquisition prevents startWorker', async () => {
   let started = 0;
+  let closed = 0;
   const ac = new AbortController();
   const hostDeferred = deferred();
+  const openHostInvoked = deferred();
   const host = {
     startWorker: async () => {
       started += 1;
       return { termination: new Promise(() => {}) };
     },
-    close: async () => {},
+    close: async () => {
+      closed += 1;
+    },
     getWorkerStatus: () => null,
   };
   const startPromise = startTemporalProbeRole(baseConfig, ac.signal, {
     installRuntime: () => {},
     openHost: async () => {
+      openHostInvoked.resolve();
       const h = await hostDeferred.promise;
       return h;
     },
   });
+  await openHostInvoked.promise;
   ac.abort();
   hostDeferred.resolve(host);
   await assert.rejects(startPromise, (err) => err.name === 'AbortError');
   assert.equal(started, 0);
+  assert.equal(closed, 1);
+});
+
+test('startWorker failure surfaces distinct startup and cleanup errors', async () => {
+  const startup = new Error('start-failed');
+  const cleanup = new Error('close-failed');
+  const host = {
+    startWorker: async () => {
+      throw startup;
+    },
+    close: async () => {
+      throw cleanup;
+    },
+    getWorkerStatus: () => null,
+  };
+  await assert.rejects(
+    startTemporalProbeRole(baseConfig, new AbortController().signal, {
+      installRuntime: () => {},
+      openHost: async () => host,
+    }),
+    (err) => {
+      assert.ok(err instanceof AggregateError);
+      assert.equal(err.errors.length, 2);
+      assert.equal(err.errors[0], startup);
+      assert.equal(err.errors[1], cleanup);
+      return true;
+    },
+  );
+});
+
+test('startWorker failure collapses identical startup and cleanup errors', async () => {
+  const shared = new Error('same-failure');
+  const host = {
+    startWorker: async () => {
+      throw shared;
+    },
+    close: async () => {
+      throw shared;
+    },
+    getWorkerStatus: () => null,
+  };
+  await assert.rejects(
+    startTemporalProbeRole(baseConfig, new AbortController().signal, {
+      installRuntime: () => {},
+      openHost: async () => host,
+    }),
+    (err) => err === shared,
+  );
 });
 
 test('cancellation during pending Worker startup still returns handle for bootstrap close', async () => {

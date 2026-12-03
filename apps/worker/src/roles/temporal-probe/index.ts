@@ -8,7 +8,7 @@
  */
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { openTemporalWorkerHost } from '@offscreen/temporal-runtime';
+import { openTemporalWorkerHost, type TemporalWorkerHost } from '@offscreen/temporal-runtime';
 import { Runtime } from '@temporalio/worker';
 import type { TemporalProbeWorkerConfig } from '../../config/env.schema.js';
 import type { RunningRole } from '../../bootstrap.js';
@@ -16,26 +16,16 @@ import { ping } from './activities.js';
 
 export { ping } from './activities.js';
 
-export interface TemporalWorkerHostLike {
-  startWorker(
-    options: Record<string, unknown>,
-  ): Promise<{ readonly termination: Promise<void> }>;
-  close(): Promise<void>;
-  getWorkerStatus(): { runState: string } | null;
-}
-
 export interface TemporalProbeDeps {
   readonly installRuntime?: () => void;
-  readonly openHost?: (options: { address: string; namespace: string }) => Promise<TemporalWorkerHostLike>;
+  readonly openHost?: (options: { address: string; namespace: string }) => Promise<TemporalWorkerHost>;
 }
 
 const defaultInstallRuntime = (): void => {
   Runtime.install({ shutdownSignals: [] });
 };
 
-const defaultOpenHost = openTemporalWorkerHost as (
-  options: { address: string; namespace: string },
-) => Promise<TemporalWorkerHostLike>;
+const defaultOpenHost = openTemporalWorkerHost;
 
 function abortError(): Error {
   const err = new Error('aborted');
@@ -43,13 +33,19 @@ function abortError(): Error {
   return err;
 }
 
-async function rejectIfAborted(signal: AbortSignal, host?: TemporalWorkerHostLike): Promise<void> {
+function throwIfAborted(signal: AbortSignal): void {
+  if (signal.aborted) {
+    throw abortError();
+  }
+}
+
+async function rejectIfAborted(signal: AbortSignal, host?: TemporalWorkerHost): Promise<void> {
   if (!signal.aborted) return;
   const cleanupErr = await safeCloseHost(host);
   throw composeFailure(abortError(), cleanupErr);
 }
 
-async function safeCloseHost(host: TemporalWorkerHostLike | undefined): Promise<unknown> {
+async function safeCloseHost(host: TemporalWorkerHost | undefined): Promise<unknown> {
   if (host === undefined) return undefined;
   try {
     await host.close();
@@ -62,6 +58,7 @@ async function safeCloseHost(host: TemporalWorkerHostLike | undefined): Promise<
 function composeFailure(primary: unknown, cleanup: unknown): unknown {
   if (cleanup === undefined) return primary;
   if (primary === undefined) return cleanup;
+  if (primary === cleanup) return primary;
   return new AggregateError([primary, cleanup], 'temporal-probe role failed with cleanup errors');
 }
 
@@ -74,10 +71,11 @@ export async function startTemporalProbeRole(
   const openHost = deps.openHost ?? defaultOpenHost;
 
   await rejectIfAborted(signal);
+  throwIfAborted(signal);
   installRuntime();
-  await rejectIfAborted(signal);
+  throwIfAborted(signal);
 
-  let host: TemporalWorkerHostLike | undefined;
+  let host: TemporalWorkerHost | undefined;
   host = await openHost({
     address: config.temporalAddress,
     namespace: config.temporalNamespace,
@@ -104,9 +102,10 @@ export async function startTemporalProbeRole(
     throw composeFailure(err, cleanupErr);
   }
 
+  const activeHost = host;
   return {
     termination,
-    isReady: () => host!.getWorkerStatus()?.runState === 'RUNNING',
-    close: () => host!.close(),
+    isReady: () => activeHost.getWorkerStatus()?.runState === 'RUNNING',
+    close: () => activeHost.close(),
   };
 }
