@@ -3,6 +3,10 @@
 **Standing:** stub, opened 2026-12-03. Not ratified, ready or commissioned. No source change is authorized by this file.
 **App:** `apps/worker` · **Entry:** main `a202807a1`.
 
+## Selected current evolution
+
+Owner-approved coordinator simplification: [native Worker / disabled deployment](FIRST-WORKER.md) is the current contract. Direct SDK in app, no new TMP Worker wrapper, no inactive/general/probe production role, no zero-replica parked Deployment. WRK-01 absorbs probe retirement; WRK-02 is shared OBS. Earlier status-log proposals remain history, not dispatch authority. Product activation deferred.
+
 ## Target
 
 A finished, faceless, production-grade worker pod — not a foundation. Kubernetes configuration alone selects its role, the work sources it listens to (Temporal / RabbitMQ / Kafka-class transports, each used natively rather than hidden behind a fake common engine), and which injected logic it activates. Covers: role/profile model, logic injection contract, per-transport adapters, concurrency/backpressure, rate limits, failure and recovery (crash-after-commit, idempotency), lifecycle and graceful drain, health, observability, scaling signals, image and k8s contract.
