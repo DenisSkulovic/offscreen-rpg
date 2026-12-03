@@ -8,4 +8,4 @@ Historical source/ownership evidence (retain links and original content): [initi
 
 Counterparts: [DEV-D01](../development-environments/README.md), [DB-D01](../database-foundation/README.md), [WEB-D01](../web-app-foundation/README.md), [API-D01](../api-app-foundation/README.md), [WRK-D01](../worker-pod/README.md), [TMP-D01](../temporal-runtime/README.md), [AUTHN-D01](../authn/README.md), [OBS-D01](../observability/README.md). [Architecture laws](../../../../.agents/rules/architecture-boundaries.md).
 
-**Next milestone:** settle the remaining material seams in E1, complete focused defense and independent review of the revised candidate, then informed ratification. No new Change or queue selection; no construction or live activation from this dossier.
+**Next milestone:** E1 selects mainstream native Helm custody and trusted-local-lab standard OTLP under owner-delegated engineering judgment; no ordinary owner choice remains. Close the focused evidence gates and independent delta review before informed ratification. No new Change or queue selection; no construction or live activation from this dossier.
