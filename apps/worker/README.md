@@ -22,12 +22,19 @@ pnpm --filter @offscreen/worker start
 
 ### What `test:native` proves
 
+`test:native` runs offline linked-history regression checks, then five disposable-server process scenarios against `dist/main.js`.
+
 | Scenario | Proof |
 | --- | --- |
 | A — graceful shutdown | Compiled worker connects, `workerProbe` returns `pong`, workflow history contains activity and workflow completion events, `SIGTERM` exits 0 with draining/stopped diagnostics |
 | B — process replacement | `SIGKILL` leaves a started workflow queued; a replacement worker on the same task queue completes the **same Run ID** to `pong` |
+| C — interrupted Activity | While `holdProbe` attempt 1 is **STARTED** with a recorded heartbeat, **SIGKILL** kills the worker; a replacement completes the **same Run ID** with result **2**; full history shows a linked `holdProbe` completion on **ActivityTaskStarted.attempt = 2** (native retry discriminator) |
+| D — sampled saturation | Six `workerHoldProbe` executions on one worker: a Describe sample observes **four** aggregate pending **STARTED** and **two** **SCHEDULED**, never more than four aggregate **STARTED** while work remains; all six complete with Activity attempt **1** |
+| E — graceful Activity drain | **SIGTERM** while attempt 1 is **STARTED** with heartbeat; `/ready` → **503**, exit **0**; **before** any replacement, full history proves attempt **1** `holdProbe` completion via linked schedule/start/complete events; workflow may need a replacement only for the remaining workflow task |
 
-**Outside this proof:** interrupted in-flight activity recovery, worker saturation, Kubernetes deployment behavior, and Temporal server failover. Those require separate qualification.
+**Verification-only workload `holdProbe`:** ~12s cancellation-aware wait with native heartbeats every 250ms; returns the physical **ActivityTaskStarted** attempt number. Workflow `workerHoldProbe` uses `heartbeatTimeout` 5s, `startToCloseTimeout` 25s, `scheduleToCloseTimeout` 70s, `maximumAttempts` 2. History proof uses **linked** `ActivityTaskScheduled` → `ActivityTaskStarted` → `ActivityTaskCompleted` events; the authoritative retry number is **`ActivityTaskStartedEventAttributes.attempt`**, not the scheduled-event attempt field (often unset).
+
+**Still outside this proof:** exactly-once external side effects, production throughput and sizing, Temporal server failover, Kubernetes deployment behavior, and side-effecting domain workload recovery. Scenario D reports **sampled** aggregate concurrency from sequential Describe polling, not a mathematically instantaneous global bound.
 
 Build compiles TypeScript to `dist/`. The production executable is **`dist/main.js`** (`node dist/main.js`).
 
@@ -66,12 +73,13 @@ Unrelated environment variables are ignored and do not block startup. Invalid co
 - Worker registration uses `openTemporalWorkerHost` from `@offscreen/temporal-runtime` with:
   - `taskQueue`: validated `TEMPORAL_TASK_QUEUE`
   - `workflowsPath`: compiled `workflows.js` beside the role module
-  - `activities`: `{ ping }` from `activities.ts`
+  - `activities`: `{ ping, holdProbe }` from `activities.ts` (`holdProbe` is verification-only)
   - `maxConcurrentActivityTaskExecutions`: 4
   - `maxConcurrentWorkflowTaskExecutions`: 4
   - `shutdownGraceTime`: floor of half `WORKER_SHUTDOWN_TIMEOUT_MS`
   - `shutdownForceTime`: floor of 80% of `WORKER_SHUTDOWN_TIMEOUT_MS`
 - Workflow `workerProbe` calls activity `ping` (returns `pong`) with `startToCloseTimeout` 5s, `scheduleToCloseTimeout` 15s, `maximumAttempts` 2.
+- Workflow `workerHoldProbe` calls `holdProbe` once for native recovery, saturation and drain proofs (not a product workload).
 
 Structured JSON diagnostics on stderr are application-owned and sanitized. Temporal SDK logging is separate and not configured here.
 

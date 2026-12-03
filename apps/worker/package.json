@@ -7,7 +7,7 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "test": "pnpm run build && node --test test/*.test.mjs",
-    "test:native": "pnpm run build && node --test test/integration/native-process.test.mjs",
+    "test:native": "pnpm run build && node --test test/integration/native-history-assertion.test.mjs test/integration/native-process.test.mjs",
     "start": "node dist/main.js"
   },
   "dependencies": {

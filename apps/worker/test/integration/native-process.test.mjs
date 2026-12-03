@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
+import { assertActivityCompletionAttempt } from './native-history-helpers.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WORKER_MAIN = join(HERE, '../../dist/main.js');
@@ -24,11 +25,14 @@ const WORKFLOW_DEADLINE_MS = 120_000;
 const EXIT_DEADLINE_MS = 45_000;
 const RPC_DEADLINE_MS = 15_000;
 const POLL_DEADLINE_MS = 60_000;
+const HISTORY_OBSERVE_MS = 20_000;
+const WORKFLOW_STATUS_COMPLETED = temporal.api.enums.v1.WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_COMPLETED;
+const WORKFLOW_STATUS_RUNNING = temporal.api.enums.v1.WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_RUNNING;
+const WORKFLOW_STATUS_FAILED = temporal.api.enums.v1.WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_FAILED;
+const WORKFLOW_STATUS_TERMINATED = temporal.api.enums.v1.WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_TERMINATED;
+const WORKFLOW_STATUS_TIMED_OUT = temporal.api.enums.v1.WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_TIMED_OUT;
 const STDERR_CAP = 256_000;
 const EVENT_ACTIVITY_COMPLETED = temporal.api.enums.v1.EventType.EVENT_TYPE_ACTIVITY_TASK_COMPLETED;
-const EVENT_ACTIVITY_STARTED = temporal.api.enums.v1.EventType.EVENT_TYPE_ACTIVITY_TASK_STARTED;
-const EVENT_ACTIVITY_SCHEDULED = temporal.api.enums.v1.EventType.EVENT_TYPE_ACTIVITY_TASK_SCHEDULED;
-const EVENT_ACTIVITY_FAILED = temporal.api.enums.v1.EventType.EVENT_TYPE_ACTIVITY_TASK_FAILED;
 const EVENT_WORKFLOW_COMPLETED = temporal.api.enums.v1.EventType.EVENT_TYPE_WORKFLOW_EXECUTION_COMPLETED;
 const ACTIVITY_STARTED = temporal.api.enums.v1.PendingActivityState.PENDING_ACTIVITY_STATE_STARTED;
 const ACTIVITY_SCHEDULED = temporal.api.enums.v1.PendingActivityState.PENDING_ACTIVITY_STATE_SCHEDULED;
@@ -162,33 +166,25 @@ async function describeExecution(env, workflowId, runId) {
 }
 
 async function fetchHistory(env, workflowId, runId) {
-  const resp = await env.connection.withDeadline(rpcDeadline(), () =>
-    env.client.workflowService.getWorkflowExecutionHistory({
-      namespace: env.namespace ?? 'default',
-      execution: { workflowId, runId },
-    }),
-  );
-  return [...(resp.history?.events ?? [])];
+  const handle = env.client.workflow.getHandle(workflowId, runId, { followRuns: false });
+  const history = await env.connection.withDeadline(rpcDeadline(), () => handle.fetchHistory());
+  return [...(history.events ?? [])];
 }
 
 function historyHas(events, eventType) {
   return events.some((event) => event.eventType === eventType);
 }
 
-function assertSingleAttemptActivityCompletion(events) {
-  assert.ok(historyHas(events, EVENT_ACTIVITY_COMPLETED), 'ActivityTaskCompleted missing');
-  assert.ok(!historyHas(events, EVENT_ACTIVITY_FAILED), 'unexpected ActivityTaskFailed');
-  const scheduledAttempts = events
-    .filter((event) => event.eventType === EVENT_ACTIVITY_SCHEDULED)
-    .map((event) => Number(event.activityTaskScheduledEventAttributes?.attempt ?? 0));
-  if (scheduledAttempts.length > 0) {
-    assert.equal(Math.max(...scheduledAttempts), 1);
-    assert.ok(!scheduledAttempts.includes(2), 'unexpected second Activity schedule attempt');
-  }
-  const startedCount = events.filter((event) => event.eventType === EVENT_ACTIVITY_STARTED).length;
-  if (startedCount > 0) {
-    assert.equal(startedCount, 1);
-  }
+async function awaitHistoryAttemptAssertion(env, workflowId, runId, expectedAttempt, deadlineMs) {
+  return pollUntil(deadlineMs, `history attempt ${expectedAttempt}`, async () => {
+    const events = await fetchHistory(env, workflowId, runId);
+    try {
+      assertActivityCompletionAttempt(events, expectedAttempt);
+      return events;
+    } catch {
+      return null;
+    }
+  });
 }
 
 function pendingActivities(desc) {
@@ -206,18 +202,9 @@ function hasRecordedHeartbeat(activity) {
   return false;
 }
 
-async function awaitWorkflowResult(client, workflowId, runId, deadlineMs) {
+async function awaitWorkflowResult(env, client, workflowId, runId, deadlineMs) {
   const handle = client.workflow.getHandle(workflowId, runId, { followRuns: false });
-  let timer;
-  try {
-    const resultPromise = handle.result();
-    const timeoutPromise = new Promise((_, reject) => {
-      timer = setTimeout(() => reject(new Error('workflow result deadline exceeded')), deadlineMs);
-    });
-    return await Promise.race([resultPromise, timeoutPromise]);
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
+  return env.connection.withDeadline(Date.now() + deadlineMs, () => handle.result());
 }
 
 async function pollUntil(deadlineMs, label, fn) {
@@ -250,10 +237,42 @@ function summarizePendingStates(desc) {
     else if (a.state === ACTIVITY_SCHEDULED) scheduled += 1;
   }
   const status = desc.workflowExecutionInfo?.status;
-  if (status === temporal.api.enums.v1.WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_COMPLETED) {
+  if (status === WORKFLOW_STATUS_COMPLETED) {
     completed = 1;
   }
   return { started, scheduled, completed, pendingCount: pending.length };
+}
+
+function rawExecutionStatus(desc) {
+  return desc.workflowExecutionInfo?.status;
+}
+
+function assertNonTerminalDescribe(desc, workflowId) {
+  const status = rawExecutionStatus(desc);
+  if (
+    status === WORKFLOW_STATUS_FAILED ||
+    status === WORKFLOW_STATUS_TERMINATED ||
+    status === WORKFLOW_STATUS_TIMED_OUT
+  ) {
+    assert.fail(`execution ${workflowId} reached terminal status ${status}`);
+  }
+}
+
+async function describeAllExecutions(env, executions) {
+  return Promise.all(executions.map((ex) => describeExecution(env, ex.workflowId, ex.runId)));
+}
+
+function aggregatePendingSample(descs) {
+  let totalStarted = 0;
+  let totalScheduled = 0;
+  let anyCompleted = false;
+  for (const desc of descs) {
+    const summary = summarizePendingStates(desc);
+    totalStarted += summary.started;
+    totalScheduled += summary.scheduled;
+    if (summary.completed) anyCompleted = true;
+  }
+  return { totalStarted, totalScheduled, anyCompleted };
 }
 
 function workerChildEnv(address, namespace, taskQueue, healthPort) {
@@ -441,7 +460,7 @@ describe('native worker process against Temporal testing server', { timeout: 900
         workers.push(replacementWorker);
         await waitForReady('127.0.0.1', healthPortB, replacementWorker, READY_DEADLINE_MS);
 
-        const result = await awaitWorkflowResult(env.client, workflowId, runId, WORKFLOW_DEADLINE_MS);
+        const result = await awaitWorkflowResult(env, env.client, workflowId, runId, WORKFLOW_DEADLINE_MS);
         assert.equal(result, 'pong');
 
         const completed = await env.client.workflow.getHandle(workflowId, runId, { followRuns: false }).describe();
@@ -504,7 +523,7 @@ describe('native worker process against Temporal testing server', { timeout: 900
         workers.push(replacementWorker);
         await waitForReady('127.0.0.1', healthPortB, replacementWorker, READY_DEADLINE_MS);
 
-        const result = await awaitWorkflowResult(env.client, workflowId, runId, WORKFLOW_DEADLINE_MS);
+        const result = await awaitWorkflowResult(env, env.client, workflowId, runId, WORKFLOW_DEADLINE_MS);
         assert.equal(result, 2);
 
         const completed = await env.client.workflow.getHandle(workflowId, runId, { followRuns: false }).describe();
@@ -512,7 +531,7 @@ describe('native worker process against Temporal testing server', { timeout: 900
         assert.equal(completed.runId, runId);
 
         const events = await fetchHistory(env, workflowId, runId);
-        assert.ok(historyHas(events, EVENT_ACTIVITY_COMPLETED));
+        assertActivityCompletionAttempt(events, 2);
         assert.ok(historyHas(events, EVENT_WORKFLOW_COMPLETED));
 
         console.log(
@@ -522,6 +541,7 @@ describe('native worker process against Temporal testing server', { timeout: 900
             sigkillSignal: killed.signal,
             runId,
             result,
+            holdProbeAttempt: 2,
           }),
         );
 
@@ -563,18 +583,12 @@ describe('native worker process against Temporal testing server', { timeout: 900
         }
 
         await pollUntil(POLL_DEADLINE_MS, 'saturation sample', async () => {
-          let totalStarted = 0;
-          let totalScheduled = 0;
-          let anyCompleted = false;
-          for (const ex of executions) {
-            const desc = await describeExecution(env, ex.workflowId, ex.runId);
-            const summary = summarizePendingStates(desc);
-            totalStarted += summary.started;
-            totalScheduled += summary.scheduled;
-            if (summary.completed) anyCompleted = true;
-            maxStarted = Math.max(maxStarted, summary.started, totalStarted);
-            assert.ok(summary.started <= 4, `more than four STARTED activities: ${summary.started}`);
+          const descs = await describeAllExecutions(env, executions);
+          for (let i = 0; i < descs.length; i += 1) {
+            assertNonTerminalDescribe(descs[i], executions[i].workflowId);
           }
+          const { totalStarted, totalScheduled, anyCompleted } = aggregatePendingSample(descs);
+          assert.ok(totalStarted <= 4, `aggregate STARTED exceeded four: ${totalStarted}`);
           maxStarted = Math.max(maxStarted, totalStarted);
           if (totalStarted === 4 && totalScheduled === 2 && !anyCompleted) {
             observedQueued = totalScheduled;
@@ -587,24 +601,27 @@ describe('native worker process against Temporal testing server', { timeout: 900
         assert.equal(saturationSample.totalStarted, 4);
         assert.equal(saturationSample.totalScheduled, 2);
 
-        while (true) {
-          let remaining = 0;
-          for (const ex of executions) {
-            const desc = await describeExecution(env, ex.workflowId, ex.runId);
-            const summary = summarizePendingStates(desc);
-            assert.ok(summary.started <= 4);
-            maxStarted = Math.max(maxStarted, summary.started);
-            const statusName = desc.workflowExecutionInfo?.status;
-            const completed =
-              statusName === temporal.api.enums.v1.WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_COMPLETED;
-            if (!completed) remaining += 1;
+        const monitorEnd = Date.now() + WORKFLOW_DEADLINE_MS;
+        let remaining = executions.length;
+        while (remaining > 0 && Date.now() < monitorEnd) {
+          const descs = await describeAllExecutions(env, executions);
+          let totalStarted = 0;
+          remaining = 0;
+          for (let i = 0; i < descs.length; i += 1) {
+            assertNonTerminalDescribe(descs[i], executions[i].workflowId);
+            const summary = summarizePendingStates(descs[i]);
+            totalStarted += summary.started;
+            if (rawExecutionStatus(descs[i]) !== WORKFLOW_STATUS_COMPLETED) remaining += 1;
           }
+          assert.ok(totalStarted <= 4, `aggregate STARTED exceeded four during drain: ${totalStarted}`);
+          maxStarted = Math.max(maxStarted, totalStarted);
           if (remaining === 0) break;
           await delay(500);
         }
+        assert.equal(remaining, 0, 'monitoring deadline exceeded before all executions completed');
 
         for (const ex of executions) {
-          const result = await awaitWorkflowResult(env.client, ex.workflowId, ex.runId, WORKFLOW_DEADLINE_MS);
+          const result = await awaitWorkflowResult(env, env.client, ex.workflowId, ex.runId, WORKFLOW_DEADLINE_MS);
           assert.equal(result, 1);
           const events = await fetchHistory(env, ex.workflowId, ex.runId);
           assert.ok(historyHas(events, EVENT_ACTIVITY_COMPLETED));
@@ -648,15 +665,14 @@ describe('native worker process against Temporal testing server', { timeout: 900
         workers.push(workerProc);
         await waitForReady('127.0.0.1', healthPortA, workerProc, READY_DEADLINE_MS);
 
-        await env.client.workflow.start('workerHoldProbe', {
+        const startHandle = await env.client.workflow.start('workerHoldProbe', {
           taskQueue,
           workflowId,
           workflowExecutionTimeout: '90s',
           args: [],
         });
-        const handle = env.client.workflow.getHandle(workflowId, undefined, { followRuns: false });
-        const initialDesc = await handle.describe();
-        const runId = initialDesc.runId;
+        const runId = startHandle.firstExecutionRunId;
+        assert.ok(runId);
 
         const pendingActivity = await awaitHoldProbeStartedWithHeartbeat(env, workflowId, runId);
         assert.ok(pendingActivity);
@@ -692,17 +708,20 @@ describe('native worker process against Temporal testing server', { timeout: 900
         assert.equal(exit.code, 0);
         assert.equal(exit.signal, null);
 
-        const events = await fetchHistory(env, workflowId, runId);
-        assertSingleAttemptActivityCompletion(events);
+        await awaitHistoryAttemptAssertion(env, workflowId, runId, 1, HISTORY_OBSERVE_MS);
 
+        const postDrainDesc = await describeExecution(env, workflowId, runId);
+        const postDrainStatus = rawExecutionStatus(postDrainDesc);
         let result;
-        try {
-          result = await awaitWorkflowResult(env.client, workflowId, runId, 5_000);
-        } catch {
+        if (postDrainStatus === WORKFLOW_STATUS_COMPLETED) {
+          result = await awaitWorkflowResult(env, env.client, workflowId, runId, WORKFLOW_DEADLINE_MS);
+        } else if (postDrainStatus === WORKFLOW_STATUS_RUNNING) {
           replacementWorker = createWorkerChild(env, { healthPort: healthPortB, taskQueue });
           workers.push(replacementWorker);
           await waitForReady('127.0.0.1', healthPortB, replacementWorker, READY_DEADLINE_MS);
-          result = await awaitWorkflowResult(env.client, workflowId, runId, WORKFLOW_DEADLINE_MS);
+          result = await awaitWorkflowResult(env, env.client, workflowId, runId, WORKFLOW_DEADLINE_MS);
+        } else {
+          assert.fail(`unexpected workflow status after drain: ${postDrainStatus}`);
         }
         assert.equal(result, 1);
 
@@ -710,12 +729,17 @@ describe('native worker process against Temporal testing server', { timeout: 900
         assert.equal(completed.status.name, 'COMPLETED');
         assert.equal(completed.runId, runId);
 
+        const finalEvents = await fetchHistory(env, workflowId, runId);
+        assertActivityCompletionAttempt(finalEvents, 1);
+
         console.log(
           JSON.stringify({
             scenario: 'E',
             saw503,
             exitCode: exit.code,
+            runId,
             result,
+            holdProbeAttempt: 1,
           }),
         );
 
