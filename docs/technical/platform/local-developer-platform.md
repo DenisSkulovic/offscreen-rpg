@@ -6,6 +6,8 @@ Owner direction 2026-11-24. Reviewed integration baseline `91bc2af40a94cdf9a95ee
 
 **Operator presentation and inspection:** [infrastructure operator experience](infrastructure-operator-experience.md) defines shared CLI output, progress, diagnostics and migration standards; implementation is incremental.
 
+**Owner-ratified successor target (2026-12-03):** [developer environments](developer-environments.md#ratified-dev-d01-development-target-2026-12-03) and [deployment](deployment-and-compatibility.md#ratified-infra-d01-deployment-target-2026-12-03), candidate `65840316a57b62be671e83af1ce99b8863bfae2c`, replace the former shared-slot/Kind/Tilt platform direction with native Compose + host development and independent on-demand Kind deployment testing. The material below describes historical/legacy mechanisms and is not the selected new platform contract. Retain recovery access and valid safety obligations until actual disposition; no implementation, operation or deletion permission follows.
+
 ## Goal and non-goals
 
 A developer with limited DevOps knowledge or a cheap coding agent can run a cluster, selected backing services, an application profile, or a realistic multi-replica release experiment using a few predictable commands. Standard Kind, Helm, Tilt and Kubernetes do the actual work. Reuse existing installers, chart, image factory, and slot manager. No second controller, scheduler, configuration language, daemon, Terraform, GitOps or enterprise hardening program. Optimize actual daily feedback time and reliable behavior.
