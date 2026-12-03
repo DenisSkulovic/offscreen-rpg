@@ -1,5 +1,7 @@
 # TMP-D01 | Retire obsolete Temporal runtime (E1)
 
+**Infrastructure delta (owner direction 2026-12-03):** [INFRA](../application-deployment/E1.md) and [DEV](../development-environments/README.md) defer active Temporal server provisioning; no shared slot namespace or permanent SQL budget in new normal environment. Retain recovery access and actual open executions, pending external effects/spend and persistence histories until explicitly discharged. Test-only SDK environments remain available when justified. No deletion, namespace mutation or provider operation authorized; source wrapper retirement remains separate.
+
 **Standing:** owner-approved direction after the second independent architecture committee, reviewed published `DenisSkulovic/offscreen-rpg` main `40dd4c6d49c17ef2221b31e429077a9dc23fca0f`, 2026-12-03. Author reconciliation candidate; not an independent verdict, Ready Change, construction commission or live permission. Local dirty/worktree state, actual deployed images, namespace histories and outstanding effects unobserved. [Parent](README.md) · [TMP-04](../../../changes/open/temporal-runtime/tmp-04-retire-host/CHANGE.md).
 
 ## 1. Target and reason
