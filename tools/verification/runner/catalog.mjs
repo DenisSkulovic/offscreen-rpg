@@ -17,142 +17,6 @@ export const REPO_ROOT = resolve(
 /** @typedef {'infra' | 'package' | 'app'} SubjectKind */
 /** @typedef {'registered' | 'placeholder' | 'not-implemented'} ImplementationStatus */
 
-/** Frozen DB catalogue from docs/technical/platform/verification-programmes.md */
-export const DB_PROFILE_SECTIONS = Object.freeze({
-  source: Object.freeze(['source']),
-  standard: Object.freeze([
-    'source',
-    'admission',
-    'transactions',
-    'migrations',
-    'telemetry',
-  ]),
-  stress: Object.freeze([
-    'source',
-    'admission-stress',
-    'multiprocess',
-    'constrained',
-  ]),
-  recovery: Object.freeze([
-    'source',
-    'shutdown',
-    'connection-recovery',
-    'transaction-fault',
-  ]),
-  topology: Object.freeze(['source', 'replicated', 'dual-replicated']),
-  full: Object.freeze([
-    'source',
-    'admission',
-    'transactions',
-    'migrations',
-    'admission-stress',
-    'multiprocess',
-    'constrained',
-    'shutdown',
-    'connection-recovery',
-    'transaction-fault',
-    'telemetry',
-    'replicated',
-    'dual-replicated',
-  ]),
-});
-
-export const DB_SECTION_DEFINITIONS = Object.freeze([
-  {
-    id: 'source',
-    tier: 'SOURCE',
-    resources: [],
-    scenarioIds: ['DB-S01', 'DB-S02'],
-    timeoutMs: 120_000,
-  },
-  {
-    id: 'admission',
-    tier: 'LIVE',
-    resources: ['postgres:single'],
-    scenarioIds: ['DB-A01', 'DB-A02', 'DB-A03', 'DB-A04'],
-    timeoutMs: 60_000,
-  },
-  {
-    id: 'transactions',
-    tier: 'LIVE',
-    resources: ['postgres:single'],
-    scenarioIds: ['DB-T01', 'DB-T02', 'DB-T03', 'DB-T04', 'DB-T05'],
-    timeoutMs: 90_000,
-  },
-  {
-    id: 'migrations',
-    tier: 'LIVE',
-    resources: ['postgres:single'],
-    scenarioIds: ['DB-M01', 'DB-M02'],
-    timeoutMs: 120_000,
-  },
-  {
-    id: 'admission-stress',
-    tier: 'LIVE',
-    resources: ['postgres:single'],
-    scenarioIds: ['DB-P01'],
-    timeoutMs: 120_000,
-  },
-  {
-    id: 'multiprocess',
-    tier: 'LIVE',
-    resources: ['postgres:single'],
-    scenarioIds: ['DB-P02'],
-    timeoutMs: 120_000,
-  },
-  {
-    id: 'constrained',
-    tier: 'LIVE',
-    resources: ['postgres:constrained'],
-    scenarioIds: ['DB-P03', 'DB-P04'],
-    timeoutMs: 120_000,
-  },
-  {
-    id: 'shutdown',
-    tier: 'LIVE',
-    resources: ['postgres:single'],
-    scenarioIds: ['DB-R01'],
-    timeoutMs: 60_000,
-  },
-  {
-    id: 'connection-recovery',
-    tier: 'LIVE',
-    resources: ['postgres:single'],
-    scenarioIds: ['DB-R02', 'DB-R03'],
-    timeoutMs: 90_000,
-  },
-  {
-    id: 'transaction-fault',
-    tier: 'LIVE',
-    resources: ['postgres:single'],
-    scenarioIds: ['DB-R04'],
-    timeoutMs: 90_000,
-  },
-  {
-    id: 'telemetry',
-    tier: 'LIVE',
-    resources: ['postgres:single'],
-    scenarioIds: ['DB-O01', 'DB-O02'],
-    timeoutMs: 90_000,
-  },
-  {
-    id: 'replicated',
-    tier: 'LIVE',
-    resources: ['postgres:replicated'],
-    scenarioIds: ['DB-H01'],
-    timeoutMs: 180_000,
-  },
-  {
-    id: 'dual-replicated',
-    tier: 'LIVE',
-    resources: ['postgres:dual-replicated'],
-    scenarioIds: ['DB-H02'],
-    timeoutMs: 240_000,
-  },
-]);
-
-const DB_MANIFEST_NAME = '@offscreen/db';
-
 export const INFRA_SUITE = Object.freeze({
   kind: 'infra',
   id: 'infra',
@@ -174,17 +38,6 @@ export const INFRA_SUITE = Object.freeze({
       ]),
     }),
   }),
-});
-
-const DB_SUITE = Object.freeze({
-  kind: 'package',
-  manifestName: DB_MANIFEST_NAME,
-  defaultProfile: 'standard',
-  implementationStatus: 'registered',
-  adapter: 'suites/packages/db',
-  manifestPath: 'suites/packages/db/manifest.mjs',
-  profiles: DB_PROFILE_SECTIONS,
-  sections: DB_SECTION_DEFINITIONS,
 });
 
 const CACHE_SUITE_REGISTERED = Object.freeze({
@@ -239,18 +92,6 @@ export function buildVerificationCatalog(repoRoot) {
 
   /** @type {Array<Record<string, unknown>>} */
   const packageEntries = packages.map((entry) => {
-    if (entry.manifestName === DB_MANIFEST_NAME) {
-      return {
-        kind: 'package',
-        dirName: entry.dirName,
-        manifestName: entry.manifestName,
-        defaultProfile: DB_SUITE.defaultProfile,
-        implementationStatus: DB_SUITE.implementationStatus,
-        adapter: DB_SUITE.adapter,
-        manifestPath: DB_SUITE.manifestPath,
-        profiles: Object.keys(DB_PROFILE_SECTIONS),
-      };
-    }
     if (entry.manifestName === CACHE_MANIFEST_NAME) {
       return {
         kind: 'package',
@@ -341,16 +182,6 @@ export function resolveSubject(kind, name, repoRoot) {
   const resolved = resolveWorkspaceName(discovered, name);
   if (!resolved.ok) {
     return resolved;
-  }
-
-  if (kind === 'package' && resolved.entry.manifestName === DB_MANIFEST_NAME) {
-    return {
-      ok: true,
-      subject: {
-        ...DB_SUITE,
-        dirName: resolved.entry.dirName,
-      },
-    };
   }
 
   if (

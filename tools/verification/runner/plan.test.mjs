@@ -9,13 +9,13 @@ import { materializeExecutionPlan, peakResourceBudget } from './plan.mjs';
 
 test('materializeExecutionPlan rejects duplicate and unknown section ids', () => {
   const duplicate = materializeExecutionPlan({
-    subject: { kind: 'package', manifestName: '@offscreen/db' },
+    subject: { kind: 'package', manifestName: '@offscreen/cache' },
     profile: 'standard',
     live: false,
     mode: 'source',
     sections: [
-      { id: 'source', tier: 'SOURCE', scenarioIds: ['DB-S01'] },
-      { id: 'source', tier: 'SOURCE', scenarioIds: ['DB-S01'] },
+      { id: 'source', tier: 'SOURCE', scenarioIds: ['CA-S01'] },
+      { id: 'source', tier: 'SOURCE', scenarioIds: ['CA-S01'] },
     ],
   });
   assert.equal(duplicate.ok, false);
@@ -23,7 +23,7 @@ test('materializeExecutionPlan rejects duplicate and unknown section ids', () =>
 });
 
 test('materializeExecutionPlan wires source prerequisite and resource validation', () => {
-  const subject = resolveSubject('package', '@offscreen/db', REPO_ROOT);
+  const subject = resolveSubject('package', '@offscreen/cache', REPO_ROOT);
   const planned = buildVerificationPlan({
     subject: subject.subject,
     profile: 'standard',
@@ -33,10 +33,10 @@ test('materializeExecutionPlan wires source prerequisite and resource validation
   const materialized = materializeExecutionPlan(planned.plan);
   assert.equal(materialized.ok, true);
   const admission = materialized.plan.sections.find(
-    (row) => row.id === 'admission',
+    (row) => row.id === 'redis',
   );
   assert.deepEqual(admission.requires, ['source']);
-  assert.ok(admission.scenarioIds.includes('DB-A01'));
+  assert.ok(admission.scenarioIds.includes('CA-R01'));
   assert.equal(peakResourceBudget(materialized.plan.sections), 1);
 });
 
