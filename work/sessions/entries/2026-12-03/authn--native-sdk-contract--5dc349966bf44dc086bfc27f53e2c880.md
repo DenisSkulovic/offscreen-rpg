@@ -1,0 +1,7 @@
+# AUTHN-D01 | native SDK contract and HTTP exposure
+
+2026-12-03. Owner confirmed first design publication and asked for iterative persisted design work. First draft published at `b0e6572ca5179a504f45bc2e9e883764151724d1` (verified GitHub main). No implementation ratification.
+
+Proposed: keep Better Auth, align stable 1.7.29 server/browser/adapter/CLI; current 1.7.5 affected by PostgreSQL limiter advisory. Tagged source establishes native fixed expiry and null/throw distinction. Restrict HTTP exposure to selected social sign-in, GitHub callback and sign-out; /api/me is the minimal identity projection; native get-session remains server-only. GitHub native default identity scopes; refuse caller scope/parameter expansion using native hook. No email-based authorization or linking. Native sign-out swallows deletion failure; proposed native revokeSession-before-signOut composition must be proven rather than assumed. Do not add a custom session store, auth framework or second pool. Decisions are proposed, not owner-ratified.
+
+[Current design](../../../designs/open/authn/E1-DRAFT.md), section 5a, and counterpart API/web offers carry the exact contract. Tagged source and advisories inspected; runtime/build/DB/browser NOT RUN. Next: verify SDK composition and actual proxy, IP, admission and migration seam; establish bounded freeze criteria and independent review. No source, secrets, live OAuth, migration or deployment authorized.
