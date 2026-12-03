@@ -1,92 +1,45 @@
-# Architecture atlas | see the game, the system and its failure boundaries
+# Architecture overview
 
-Three complementary views, not one diagram pretending everything is deployed. Start with the selected game, then the actual engineering foundations, then the work needed to make a continuing campaign playable.
+The December 2026 repository reset retired the previous application architecture and its detailed atlas. This page is an orientation to the surviving system, not a new domain design or a deployment claim.
 
-| View | Question | Route |
-| --- | --- | --- |
-| Selected logical system | Who may admit a choice, write a proposal and publish a scene? | [One turn](02-one-turn.md) · [Game Authority](../technical/engine/selected-architecture.md#ownership-lines) |
-| Actual foundation and legacy source | Which parts exist and what proof is recorded? | [Human tour](00-human-tour.md) · [system ownership](01-system-and-ownership.md) · [runtime](06-runtime-and-deployment.md) |
-| First Playable convergence | What must still come together to play a real continuing campaign? | [Programme overview](../../work/undertakings/open/first-playable-campaign/OVERVIEW.md) |
-
-Product and technical owners govern; [STATUS](../../STATUS.md) and [evidence](../../evidence/README.md) describe realization. Pictures explain rather than select contracts or authorize operations. The accepted game does not require a universal character sheet, a mechanical clock, preview/Start or a flat Library manifest.
-
-**Reading dates:** the renewed orientation is based on main `cde39d3cc087d7ebfa07c37c99386198a4b47d78` and recorded owner receipts; no new runtime proof. Legacy journeys 11–14 and the old source tour use `e2c0e751` (2026-11-23); chapters 01–10 retain dated `584b594` (2026-11-19) observations. Read their historical examples at those revisions, not as a current inventory. **Diagrams are intentionally labeled:**
-- **CURRENT SOURCE:** a path or constraint present in inspected code; not necessarily exercised end-to-end or deployed on Kubernetes.
-- **SELECTED TARGET:** an architectural behavior/design accepted as the direction, but not necessarily implemented.
-- **GAP / PROPOSED:** a known missing link or unresolved choice. No code or deployment is implied.
-- **PROOF:** a test or operational observation exists; distinguish unit/local integration from actual cross-Pod evidence.
-
-## New to the repository? Read this first
-
-**[Start Here: the human tour](00-human-tour.md)** explains the selected game and actual engineering layers. Then choose a *dated legacy* user journey if you want to follow concrete source rather than the selected successor:
-
-| Journey | What you will understand | Starting source |
-| --- | --- | --- |
-| [11. Visitor and session](11-visitor-and-session.md) | Anonymous landing, GitHub sign-in, session and private reads | `apps/web/app/page.tsx` |
-| [12. Creating a story](12-creating-a-story.md) | Direct prompt-first launch **versus** the draft/opening candidate path, Storyteller setup | `use-story-launch.ts`, `draft-editor.tsx` |
-| [13. Playing and forking](13-playing-and-forking.md) | HTTP 202 versus scene 2, outbox/Temporal/Worker, recovery and historical forks | `use-resolution-command.ts` |
-| [14. Admin tour](14-admin-tour.md) | Separate staff session, permissions, Player 360, support cases | `AdminActorService` |
-
-**Recommended learning order:** 00 → 01 → 02 → 06, then a specific ownership/failure question or a legacy source journey (11–14). The latter are descriptive dated source maps, not the First Playable implementation. Product and technical pages own accepted requirements; STATUS owns demonstrated standing.
-
-## The game in one picture
-
-**Selected logical target, not a deployed HTTP or Workflow sequence.**
+## What exists
 
 ```mermaid
 flowchart LR
-    Player[Player makes a decision] --> API[Authenticated command]
-    API --> Rules[Game Authority validates rules]
-    Rules --> Store[(Committed story state)]
-    Store --> Task[Frozen context for Storyteller]
-    Task --> DM[Storyteller proposes narration]
-    DM --> Gate[Authority checks stale state and constraints]
-    Gate -->|valid| Next[Scene and checkpoint committed]
-    Gate -->|stale or unsafe| Hold[Hold or reject, no scene]
-    Next --> Player
+    Browser --> Web[Next.js web]
+    Browser -->|API requests via configured edge| API[NestJS API]
+    Web -->|Server session lookup| API
+    API --> DB[(PostgreSQL)]
+    Worker[Node worker] -->|Explicit probe role only| Temporal
 ```
 
-The Storyteller is not the game database, dice roller or wallet. The **application** commits canonical consequences. A model can suggest wording and document changes; validated authority decides which effects become real. An accepted command is not a published scene. See [engine authority](../technical/engine/selected-architecture.md) and [Storyteller publication](../technical/storyteller/generation-and-publication.md).
+This is a logical source map. Browser routing depends on the selected web deployment profile. The worker's probe role is not connected to a player command. The ordinary development and release application topology remains under reconciliation; the diagram does not claim that all three apps are jointly deployed.
 
-## Three layers, different questions
+| Application | Current responsibility |
+| --- | --- |
+| [Web](../../apps/web/README.md) | Next.js shell, authentication UI, server-side session checks and placeholder product pages. |
+| [API](../../apps/api/README.md) | NestJS host, Better Auth, authenticated identity and health. |
+| [Worker](../../apps/worker/README.md) | Process lifecycle, health and explicit Temporal probe role. No product workload. |
 
-```mermaid
-flowchart TB
-    Product[Product: what should playing feel like?]
-    Contract[Technical contract: who may decide or write?]
-    Source[Current code and tests: what actually happens?]
-    Evidence[Runtime evidence: which failures did we observe?]
-    Product --> Contract
-    Contract --> Source
-    Source --> Evidence
-    Evidence -.->|gaps demand redesign| Contract
-```
+Reusable [packages](../../packages/README.md) supply foundations, agents, models, commerce and platform capabilities. They are not evidence of application adoption. The [infrastructure](../../infra/README.md) retains local Kubernetes and backing services; read the [developer environment contract](../technical/platform/developer-environments.md) and [deployment contract](../technical/platform/deployment-and-compatibility.md) before operating them.
 
-Do not infer CURRENT from a SELECTED design or PROOF from passing a fake fixture. This distinction is why some arrows on later diagrams are dashed or tagged target.
+## Where to go next
 
-**One decision shapes the whole atlas, and its two parts differ in kind.** [D-0001](../decisions/D-0001--modular-engine.md) holds a standing safety rule (no model-owned dice, clock, inventory or cross-actor authority) and a dated working choice (a modular monolith until a measured need justifies separate services). Chapters 1 and 6 draw the second as a historical selection with a revisit rule; they do not make it permanent law. The Kubernetes laboratory is an educational target under the [topology owner](../technical/platform/topology.md#distributed-learning-target), not the engine decision.
+- [Product](../product/README.md): intended experience and behavior, retained independently of the reset.
+- [Technical documentation](../technical/README.md): surviving engineering constraints and contracts. Some documents are still being reconciled.
+- [Decisions](../decisions/README.md): dated decisions and their current standing.
+- [Runbooks](../runbooks/README.md): operating procedures, subject to current source and explicit authorization.
+- [Open designs](../../work/designs/README.md): future architecture decisions, not automatically approved implementation.
 
-## Choose the question you want answered
+## Constraints that survive the reset
 
-| Human question | Illustrated chapter | Canonical owner |
-| --- | --- | --- |
-| What are all the services, and who owns decisions? | [1. System and ownership](01-system-and-ownership.md) | [Topology](../technical/platform/topology.md) |
-| What exactly happens between clicking and the next scene? | [2. One Storyteller turn](02-one-turn.md) | [Execution](../technical/platform/execution-and-delivery.md), [publication](../technical/storyteller/generation-and-publication.md) |
-| How do SQL, outbox, S3 and Temporal avoid half-written truth? | [3. Data and transaction boundaries](03-data-and-transactions.md) | [Persistence](../technical/platform/data-and-persistence.md) |
-| What happens when workers, DB, S3, broker or model fail? | [4. Failure and recovery](04-failure-and-recovery.md) | [Concurrency/recovery](../technical/engine/concurrency-and-recovery.md) |
-| How can scene 1 fork after scene 2 without future lore leaking? | [5. Checkpoints and forks](05-scenes-and-forks.md) | [Scene-rooted canon](../technical/storyteller/canonical-documents-and-packages.md) |
-| What actually runs in Kubernetes and what is still fake? | [6. Runtime and deployment](06-runtime-and-deployment.md) | [Topology](../technical/platform/topology.md), [runbooks](../runbooks/README.md) |
-| How can three Cursor agents work independently on one machine? | [10. Developer environments, illustrated](10-developer-environments.md) | [Developer environment contract](../technical/platform/developer-environments.md), [operating commands](../runbooks/dev-worktree-stacks.md) |
-| How do sessions, browser state and SSE preserve truth? | [7. Client and trust](07-client-and-trust.md) | [Client](../technical/client/state-and-server-boundary.md), [identity](../technical/platform/identities-and-access.md) |
-| Historical experiment: can a zero-provider scripted campaign survive faults? | [9. Proposed chaos experiment](09-chaos-and-zero-token-play.md) | [Deferred K8S10](../../work/changes/backlog/platform-operations/2026-11-19--k8s10-distributed-fault-and-load-harness/CHANGE.md), [lab protocol](../technical/lab/experiment-protocol.md) |
-| Historical investigation: what gaps did the original drawings expose? | [8. Dated gap ledger](08-gaps-and-decisions.md) | [Original POC audit](https://github.com/DenisSkulovic/offscreen-rpg/blob/76e28a45dbddbbc551c7a3efb35691e7ba23c379/work/designs/archive/distributed-turn-poc/POC-READINESS-AUDIT-2026-11-19.md); current gaps in [STATUS](../../STATUS.md) |
+- A model proposes content; it is not the sole authority for mechanical truth, authorization, money or durable effects. Do not silently relax the standing rule in [D-0001](../decisions/D-0001--modular-engine.md).
+- An accepted request is not a committed outcome. Durable publication must not expose half-written state. Exact immutable references must be verified before an authoritative pointer selects them.
+- A historical fork must not acquire later parent facts. When that product capability is designed, authorization, exact historical identity and branch isolation need their own proof.
+- A user session is not permission to access another user's data, staff powers or provider funds. Private caches and derived data never bypass resource authorization.
+- Retries and recovery must preserve durable identity, idempotency and known/unknown outcomes. A timeout does not establish that an external effect did not happen. Never blindly resend an uncertain paid request.
+- Source inspection, offline tests, native component proof and integrated product proof are different evidence levels. Healthy Pods alone do not prove a usable game.
 
-**Jump into the actual source:** [Web](../../apps/web/README.md), [API](../../apps/api/README.md), [Game Authority](../../apps/game-authority/README.md), [Worker](../../apps/worker/README.md), [Story Engine](../../packages/story-engine/README.md), [Storyteller](../../packages/domain/storyteller/README.md), [workflows](../../packages/workflows/README.md), [DB](../../packages/foundation/db/README.md). The source links explain who *currently* implements a concept; the diagrams use short actor names, not invented packages. There is no `packages/application` directory: any reference to it in an older chapter or evidence note is a historical path, so follow the [package map](../../packages/README.md) and the linked package READMEs for the current owner.
+## Historical atlas
 
-## Diagrams as maintained architecture
-
-The atlas contains Mermaid source right in Markdown. It is readable as text by a coding agent and renderable by GitHub. Prefer flowcharts for ownership/decisions, sequence for causality, state for legal transitions, ER for persistence, and timeline/decision charts only where the type genuinely clarifies something.
-
-For each diagram, preserve: **baseline/status label, a reader question, a link to its canonical owner, at least one meaningful failure or negative when applicable, and a correction when source changes**. These are conceptual views: no diagram should become a second, conflicting source of implementation requirements. A diagram-only edit may still require checking current code. Keep each drawing small enough to read on a phone; use multiple focused pictures rather than one planet-sized chart.
-
-This atlas is the visible start of diagram coverage, **not** a claim that every technical page already has a diagram or that Mermaid has been mechanically rendered by CI. [Diagram maintenance guidance](08-gaps-and-decisions.md#diagram-maintenance-and-proof) names the remaining checks.
+The former 15 illustrated chapters covered the retired game, prior deployment shape, historical forks, staff console and proposed chaos lab. They remain available at the [last pre-retirement revision](https://github.com/DenisSkulovic/offscreen-rpg/tree/43cc44b0643e629ea0c7960208b66249b8ea428d/docs/architecture), including their rationale, diagrams and original evidence links. They no longer govern current design or serve as implementation instructions. Their technical dependencies have themselves been retired or are being reconciled. Product intent is not deleted by this retirement.

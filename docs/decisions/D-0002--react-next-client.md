@@ -1,17 +1,14 @@
 # D-0002 | React, Next.js, TanStack Query
 
-**Date:** 2026-11-12 owner decision, recorded 2026-11-16.  
-**Acceptance:** accepted stack for the client engineering campaign.  
-**Norm:** [client architecture](../technical/client/architecture.md), [state boundary](../technical/client/state-and-server-boundary.md).
+**Original decision:** 2026-11-12, recorded 2026-11-16.
+**Current standing (2026-12-03):** historical client stack selection. React and Next.js survive in [the web application](../../apps/web/README.md). The detailed campaign client architecture has been retired; this record does not establish current adoption or renewed selection of the other libraries and transports.
 
-## Choice
+## Historical choice
 
-Next.js App Router with server-rendered private reads, TanStack Query as the only remote-data cache, React Hook Form and Zod for edits, and authenticated SSE as an invalidation hint plus HTTP GET for truth.
+Next.js App Router with server-rendered private reads, TanStack Query as the sole remote-data cache, React Hook Form and Zod for edits, and authenticated SSE as an invalidation hint with HTTP GET providing committed truth.
 
-## Rejected
+Rejected: duplicate client stores for the same story, persisted private query caches, WebSockets or Redis pub/sub as the player update bus, and optimistic committed game outcomes. Those technology choices require deliberate review when the client grows again. The underlying safety requirements remain: private data must be scoped and protected; browser state cannot confer permissions or turn a speculative outcome into committed truth.
 
-A second client store for the same story. Persisted private query caches. WebSockets or Redis pub/sub as the player update bus. Optimistic committed game outcomes.
+The old stack selection is not a commission to reinstall its libraries or build its transport before the actual product need. A new client design must justify any changes and preserve authentication, privacy and authoritative-state boundaries. See [current web source](../../apps/web/README.md) and [open designs](../../work/designs/README.md).
 
-## Revisit
-
-Library substitutions are not an open menu for implementation agents. A hosted Chamber for non-developers would be a separate authorization decision, not a reversal of this stack.
+[Original full ADR](https://github.com/DenisSkulovic/offscreen-rpg/blob/43cc44b0643e629ea0c7960208b66249b8ea428d/docs/decisions/D-0002--react-next-client.md).
