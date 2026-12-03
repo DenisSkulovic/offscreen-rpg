@@ -2,6 +2,7 @@
 
 Done and Cancelled packets from December 2026. Hot queue: [work/changes/README.md](../../../../work/changes/README.md). Ledger: [2026-12](../../ledger/2026-12.md).
 
+- [DEV-D01-01-COMPOSE-POSTGRES](development-environments/2026-12-04--dev-d01-01-compose-postgres/CHANGE.md) — Done; Source constructed (compose.yaml, init script, README, CI classifier and Compose source test; DXK06 scanner retired); offline checks PASS; no container, SQL, secret or daemon contact, native proof NOT RUN.
 - [WEB-D01-H1-CONFIG-ADMISSION](web/2026-12-03--web-d01-h1-config-admission/CHANGE.md) — Superseded, not implemented; Absorbed into A1; no transitional configuration relocation or shared route table.
 - [WEB-D01-H3E-EDGE-ADMISSION](web/2026-12-03--web-d01-h3e-edge-admission/CHANGE.md) — Superseded, not implemented; Cancelled; direct final A1 prefix cutover, INFRA owns release routing/install.
 - [WEB-D01-H3D-DEV-PROBES](web/2026-12-03--web-d01-h3d-dev-probes/CHANGE.md) — Superseded, not implemented; Transferred to DEV-D01 (dev-status/tools) and INFRA-D01 (Helm/probes). Web contract remains in E1 D4.
