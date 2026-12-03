@@ -6,14 +6,90 @@ import { Refusal, classify, createDiagnostics } from '../dist/diagnostics.js';
 const CANARY = 'CANARY-sk-live-7f3a "}{\n$(rm -rf /)';
 
 test('worker config defaults when unset', () => {
-  assert.deepEqual(readWorkerConfig({}), { healthHost: '0.0.0.0', healthPort: 3003 });
+  assert.deepEqual(readWorkerConfig({}), {
+    healthHost: '0.0.0.0',
+    healthPort: 3003,
+    role: 'inactive',
+    startupTimeoutMs: 90_000,
+    shutdownTimeoutMs: 35_000,
+  });
 });
 
 test('worker config accepts explicit valid health host and port', () => {
   assert.deepEqual(readWorkerConfig({ WORKER_HEALTH_HOST: '127.0.0.1', WORKER_HEALTH_PORT: '4001' }), {
     healthHost: '127.0.0.1',
     healthPort: 4001,
+    role: 'inactive',
+    startupTimeoutMs: 90_000,
+    shutdownTimeoutMs: 35_000,
   });
+});
+
+test('worker config accepts explicit valid role and lifecycle budgets', () => {
+  assert.deepEqual(
+    readWorkerConfig({
+      WORKER_ROLE: 'inactive',
+      WORKER_STARTUP_TIMEOUT_MS: '120000',
+      WORKER_SHUTDOWN_TIMEOUT_MS: '45000',
+    }),
+    {
+      healthHost: '0.0.0.0',
+      healthPort: 3003,
+      role: 'inactive',
+      startupTimeoutMs: 120_000,
+      shutdownTimeoutMs: 45_000,
+    },
+  );
+});
+
+test('lifecycle timeout boundaries are inclusive', () => {
+  assert.deepEqual(
+    readWorkerConfig({ WORKER_STARTUP_TIMEOUT_MS: '1000', WORKER_SHUTDOWN_TIMEOUT_MS: '1000' }).startupTimeoutMs,
+    1000,
+  );
+  assert.deepEqual(
+    readWorkerConfig({ WORKER_STARTUP_TIMEOUT_MS: '600000', WORKER_SHUTDOWN_TIMEOUT_MS: '600000' }).startupTimeoutMs,
+    600_000,
+  );
+});
+
+test('invalid role is refused without echoing values', () => {
+  for (const role of ['active', 'probe', '', 'inactive ', CANARY]) {
+    try {
+      readWorkerConfig({ WORKER_ROLE: role, UNRELATED: CANARY });
+      assert.fail(`expected refusal for role ${role}`);
+    } catch (error) {
+      assert.ok(error instanceof Refusal);
+      assert.match(error.code, /^config-invalid/);
+      assert.ok(!error.message.includes(CANARY));
+      assert.ok(!JSON.stringify(error).includes(CANARY));
+    }
+  }
+});
+
+test('invalid lifecycle timeouts are refused without echoing values', () => {
+  for (const value of ['0', '999', '600001', 'abc', '-1', '3.14', '', ' 5000']) {
+    try {
+      readWorkerConfig({ WORKER_STARTUP_TIMEOUT_MS: value, UNRELATED: CANARY });
+      assert.fail(`expected refusal for startup timeout ${value}`);
+    } catch (error) {
+      assert.ok(error instanceof Refusal);
+      assert.match(error.code, /^config-invalid/);
+      assert.ok(!error.message.includes(CANARY));
+      assert.ok(!JSON.stringify(error).includes(CANARY));
+    }
+  }
+  for (const value of ['0', '999', '600001', 'abc', '-1', '3.14', '', ' 5000']) {
+    try {
+      readWorkerConfig({ WORKER_SHUTDOWN_TIMEOUT_MS: value, UNRELATED: CANARY });
+      assert.fail(`expected refusal for shutdown timeout ${value}`);
+    } catch (error) {
+      assert.ok(error instanceof Refusal);
+      assert.match(error.code, /^config-invalid/);
+      assert.ok(!error.message.includes(CANARY));
+      assert.ok(!JSON.stringify(error).includes(CANARY));
+    }
+  }
 });
 
 test('unrelated environment variables do not cause failure', () => {

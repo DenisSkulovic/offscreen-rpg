@@ -23,6 +23,13 @@ Build compiles TypeScript to `dist/`. The production executable is **`dist/main.
 | --- | --- | --- |
 | `WORKER_HEALTH_HOST` | `0.0.0.0` | Health server bind address |
 | `WORKER_HEALTH_PORT` | `3003` | Health server port (1–65535) |
+| `WORKER_ROLE` | `inactive` | Process role; only `inactive` is supported today |
+| `WORKER_STARTUP_TIMEOUT_MS` | `90000` | Startup deadline in ms (1000–600000) |
+| `WORKER_SHUTDOWN_TIMEOUT_MS` | `35000` | Shutdown deadline in ms (1000–600000) |
+
+`inactive` is the only supported role. The worker does not start Temporal, queues, or other transports until a future role adds that behavior.
+
+Timeout values must be decimal integer strings within the inclusive range. The app-level shutdown budget should fit inside Kubernetes `terminationGracePeriodSeconds`, leaving time for the process to exit after cleanup.
 
 Unrelated environment variables are ignored and do not block startup. Invalid configuration reports field names only; values are never echoed.
 

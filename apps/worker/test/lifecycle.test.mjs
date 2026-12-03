@@ -188,6 +188,33 @@ test('pending startup expires on startup deadline', async () => {
   assert.ok(h.timers.every((t) => t.cleared || t.ms === SHUTDOWN_DEADLINE_MS));
 });
 
+test('configured startup budget reaches the startup timer', async () => {
+  const customStartupMs = 120_000;
+  const h = harness({ env: { WORKER_STARTUP_TIMEOUT_MS: String(customStartupMs) }, pendingListen: true });
+  const exit = h.bootstrap.run();
+  await tick();
+  assert.ok(h.timers.some((t) => t.ms === customStartupMs && !t.cleared));
+  h.fire(customStartupMs);
+  await tick();
+  assert.equal(await exit, 1);
+  assert.equal(h.events.at(-1).code, 'startup-deadline');
+});
+
+test('configured shutdown budget reaches the shutdown timer', async () => {
+  const customShutdownMs = 50_000;
+  const h = harness({
+    env: { WORKER_SHUTDOWN_TIMEOUT_MS: String(customShutdownMs) },
+    close: () => new Promise(() => {}),
+  });
+  const { exit } = await serve(h);
+  h.signal('SIGTERM');
+  await tick();
+  assert.ok(h.timers.some((t) => t.ms === customShutdownMs && !t.cleared));
+  h.fire(customShutdownMs);
+  assert.equal(await exit, 1);
+  assert.equal(h.events.at(-1).code, 'shutdown-deadline');
+});
+
 test('signal during pending startup skips initialized and still closes server', async () => {
   const h = harness({ pendingListen: true });
   const exit = h.bootstrap.run();

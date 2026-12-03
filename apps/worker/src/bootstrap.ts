@@ -4,12 +4,17 @@
  * idempotent shutdown owner. The caller (main) owns process exit and uses the
  * code returned by run().
  */
-import { readWorkerConfig } from './config/env.schema.js';
+import {
+  DEFAULT_SHUTDOWN_TIMEOUT_MS,
+  DEFAULT_STARTUP_TIMEOUT_MS,
+  readWorkerConfig,
+  type WorkerConfig,
+} from './config/env.schema.js';
 import { classify, type Diagnostics } from './diagnostics.js';
 import type { HealthProbe, HealthServerFactory } from './health/server.js';
 
-export const STARTUP_DEADLINE_MS = 90_000;
-export const SHUTDOWN_DEADLINE_MS = 35_000;
+export const STARTUP_DEADLINE_MS = DEFAULT_STARTUP_TIMEOUT_MS;
+export const SHUTDOWN_DEADLINE_MS = DEFAULT_SHUTDOWN_TIMEOUT_MS;
 
 export type BootstrapState = 'starting' | 'serving' | 'draining' | 'stopped' | 'failed';
 export type ShutdownSignal = 'SIGTERM' | 'SIGINT';
@@ -48,6 +53,7 @@ export function createWorkerBootstrap(deps: BootstrapDeps): WorkerBootstrap {
   let startupSettled: Promise<void> = Promise.resolve();
   let startupTimer: unknown;
   let shutdownTimer: unknown;
+  let workerConfig: WorkerConfig | undefined;
   let interruptStartup: (() => void) | undefined;
   let resolveDone!: (code: number) => void;
   let finished = false;
@@ -87,12 +93,13 @@ export function createWorkerBootstrap(deps: BootstrapDeps): WorkerBootstrap {
     interruptStartup?.();
     state = 'draining';
     diagnostics.emit('draining', { state, ...(failure === undefined ? {} : { code: failure }) });
+    const shutdownBudgetMs = workerConfig?.shutdownTimeoutMs ?? SHUTDOWN_DEADLINE_MS;
     shutdownTimer = timers.setTimeout(() => {
       failure ??= 'shutdown-deadline';
       state = 'failed';
       diagnostics.emit('failed', { state, code: failure });
       finish(1);
-    }, SHUTDOWN_DEADLINE_MS);
+    }, shutdownBudgetMs);
     shutdownPromise = doShutdown();
   }
 
@@ -120,8 +127,7 @@ export function createWorkerBootstrap(deps: BootstrapDeps): WorkerBootstrap {
     finish(failure === undefined ? 0 : 1);
   }
 
-  async function startup(): Promise<void> {
-    const config = readWorkerConfig(deps.env);
+  async function startup(config: WorkerConfig): Promise<void> {
     if (intent) return;
     health = deps.createHealthServer(probe, config.healthHost, config.healthPort);
     try {
@@ -147,8 +153,14 @@ export function createWorkerBootstrap(deps: BootstrapDeps): WorkerBootstrap {
     run(): Promise<number> {
       for (const signal of SIGNALS) deps.signals.on(signal, onSignal);
       diagnostics.emit('startup', { state });
-      startupTimer = timers.setTimeout(() => fail('startup-deadline'), STARTUP_DEADLINE_MS);
-      startupSettled = startup().then(
+      try {
+        workerConfig = readWorkerConfig(deps.env);
+      } catch (error: unknown) {
+        fail(classify(error, 'startup-failed'));
+        return done;
+      }
+      startupTimer = timers.setTimeout(() => fail('startup-deadline'), workerConfig.startupTimeoutMs);
+      startupSettled = startup(workerConfig).then(
         () => {
           timers.clearTimeout(startupTimer);
         },
