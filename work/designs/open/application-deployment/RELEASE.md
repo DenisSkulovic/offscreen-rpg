@@ -1,6 +1,6 @@
 # INFRA-D01 | E1 release installation and custody
 
-> **Superseded architecture proposal.** [E1.md](E1.md) is the sole current INFRA selected design. The original text below is retained as revision-bound source, safety and investigation evidence, not a parallel specification or construction authority.
+> **Superseded architecture proposal, except one section.** [E1.md](E1.md) is the sole current INFRA selected design; the section "Selected repeatable release contract" through "Shared ownership and proof gates" is its detailed release companion. Everything from "Decision: native creation, not upgrade" onward (fresh-only, create-only, uninstall-and-reinstall) is withdrawn history. The original text below is retained as revision-bound source, safety and investigation evidence, not a parallel specification or construction authority.
 
 ## Native Helm evidence for selected E1
 

@@ -1,6 +1,6 @@
 # AUTHN-D01 | Authentication
 
-**Standing:** E1 working draft, opened 2026-12-03. Not frozen, ratified, ready or commissioned; no source, schema, migration or deletion is authorized. **Package direction:** `packages/platform/authn` (new, from scratch). Current proposal: [E1-DRAFT](E1-DRAFT.md). The draft supersedes the stub’s open-ended target only as a proposal, not an accepted contract.
+**Standing:** E1 author candidate, converged 2026-12-03; independent committee pass 02 graded the core Ratify (Medium items recorded in its Section C), owner ratification of AuthN not yet recorded. Not frozen, ready or commissioned; no source, schema, migration or deletion is authorized. **Package direction:** `packages/platform/authn` (new, from scratch). Current proposal: [E1-DRAFT](E1-DRAFT.md). The draft supersedes the stub’s open-ended target only as a proposal, not an accepted contract.
 
 ## Target
 

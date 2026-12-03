@@ -6,10 +6,10 @@ Reset 2026-12-03: HOR-D01/D02 deleted (recover at `a202807a1dc6eaa26dbd7f33872da
 
 | Design | App | Intent |
 | --- | --- | --- |
-| [WEB-D01 Web app production foundation](open/web-app-foundation/README.md) | `apps/web` | Pageless production Next.js server pod; finish residual cleanup |
-| [API-D01 API app production foundation](open/api-app-foundation/README.md) | `apps/api` | Routeless production NestJS pod; finish residual cleanup |
-| [WRK-D01 Generic worker pod](open/worker-pod/README.md) | `apps/worker` | Complete faceless worker; role, sources and logic set by Kubernetes config |
-| [TMP-D01 Temporal runtime renewal](open/temporal-runtime/README.md) | `packages/foundation/temporal-runtime` | Review and properly design the Temporal SDK integration the worker and agents depend on |
+| [WEB-D01 Web app production foundation](open/web-app-foundation/README.md) | `apps/web` | Native Next.js host, development-phase rewrite only, real sign-in/account mounts; E1 proposed |
+| [API-D01 API app production foundation](open/api-app-foundation/README.md) | `apps/api` | Native NestJS host (R1/A1/O1 proposed); API owns the `dev` watch script |
+| [WRK-D01 Generic worker pod](open/worker-pod/README.md) | `apps/worker` | Retirement-first: remove probe and bootstrap, keep a fail-closed skeleton until a real workload |
+| [TMP-D01 Temporal runtime renewal](open/temporal-runtime/README.md) | `packages/foundation/temporal-runtime` | Retire the entire obsolete workspace; consumers use the native SDK directly |
 | [DB-D01 Database foundation renewal](open/database-foundation/README.md) | `packages/foundation/db`, `tools/db-migrations` | Conventional PostgreSQL/pg/Drizzle runtime, safe native migrations and coordinated foundation simplification |
 | [LIB-D01 Library and Workbench](open/library-and-workbench/README.md) | `packages/domain/library` | Versioned collections and private provisional workspace |
 | [STO-D01 Storyteller](open/storyteller/README.md) | `packages/domain/storyteller` | AI writer: missions, context, tools, proposals |
@@ -17,8 +17,8 @@ Reset 2026-12-03: HOR-D01/D02 deleted (recover at `a202807a1dc6eaa26dbd7f33872da
 | [AUTHN-D01 Authentication](open/authn/README.md) | `packages/platform/authn` | Verified actor identity, sessions, sign-in |
 | [AUTHZ-D01 Authorization](open/authz/README.md) | `packages/platform/authz` | Default-deny access decisions on the authenticated actor |
 | [OBS-D01 Application observability](open/observability/README.md) | Shared capability (placement TBD) | Common logs, metrics, traces and collection integration for apps |
-| [INFRA-D01 Application deployment foundation](open/application-deployment/README.md) | `infra/` and deployment tooling | Conventional three-app Kubernetes deployment, retained environment custody and real telemetry collection |
-| [DEV-D01 Development environment renewal](open/development-environments/README.md) | `tools/dev-environments`, Tilt development integration | Small native worktree-slot workflow, tenant isolation, safe lifecycle and render-derived readiness |
+| [INFRA-D01 Application deployment foundation](open/application-deployment/README.md) | `infra/` and deployment tooling | Native Helm release (Web, API; Worker disabled), separate migration Job, repeatable N → N+1 on one owned database, standard OTLP collector |
+| [DEV-D01 Development environment renewal](open/development-environments/README.md) | `tools/dev-environments`, Tilt development integration | Two provisioned slots (stopped slots count), native `next dev` and `tsc-watch` with Tilt Live Update, explicit `dev:migrate` |
 | [AGT-D01 Agents renewal](open/agents/README.md) | `packages/ai/agents` | Extract ideas, redesign generic agent execution |
 | [MDL-D01 Models renewal](open/models/README.md) | `packages/ai/models` | Extract ideas, redesign model calls and adapters |
 | [USG-D01 Usage renewal](open/usage/README.md) | `packages/commerce/usage` | Extract ideas, redesign provider-expense control |

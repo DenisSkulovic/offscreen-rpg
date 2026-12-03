@@ -2,6 +2,8 @@
 
 **Standing:** stub, opened 2026-12-03. Not ratified, ready or commissioned; no source, schema, migration or deletion is authorized. **Existing package:** `packages/ai/agents` (~29 TS/MJS files incl. tests; counted 2026-12-03). **Kind:** renewal. The current implementation is suspect generated code: extract the ideas and guarantees worth keeping, then redesign. Do not treat the current source or its CONTRACT as the default blueprint, and do not copy it forward by default.
 
+**Foundation retirement disposition (2026-12-03):** the combined-host qualification harness (`verification/qualification*.mjs`, its integration test, the `qualify` script and the `@offscreen/temporal-runtime` devDependency) is retired by TMP-04 under AGT authority, and `@offscreen/temporal-runtime` itself is deleted ([TMP-D01](../temporal-runtime/README.md), [join order](../database-foundation/CONSUMERS.md#3a-converged-retirement-join-order-2026-12-03-convergence-tracked-census-at-0bd05d4e3)). The package, `./workflow`, mission contracts and independent provider-free tests stay; the renewal below is otherwise unchanged and may use the native Temporal SDK directly. Old harness results are historical, not PASS.
+
 ## Target
 
 A small generic agent-execution package: run an agent loop with tools and limits, durable under Temporal where needed. Domain-agnostic; Storyteller supplies definitions, tools and prompts.

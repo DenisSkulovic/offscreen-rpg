@@ -2,6 +2,8 @@
 
 **Standing:** stub, opened 2026-12-03. Not ratified, ready or commissioned; no source, schema, migration or deletion is authorized. **Existing package:** `packages/commerce/usage` (~61 TS/MJS files incl. tests; counted 2026-12-03). **Kind:** renewal. The current implementation is suspect generated code: extract the ideas and guarantees worth keeping, then redesign. Do not treat the current source or its CONTRACT as the default blueprint, and do not copy it forward by default.
 
+**Foundation retirement disposition (2026-12-03):** `packages/commerce/usage` and its legacy contracts/tests are retired by the DB-led closure ([join order](../database-foundation/CONSUMERS.md#3a-converged-retirement-join-order-2026-12-03-convergence-tracked-census-at-0bd05d4e3)); its tables are not in the migration registry and that retirement drops or migrates no table. Existing durable records, unresolved effects and financial-recovery authority are preserved; source inspection does not show absence of live obligations, and a real obligation holds only the affected step. A future spend design (reserve before dispatch, single-use authorization, bounded budget, idempotent settlement, honest unknown recovery) must exist before any paid activity; the renewal below is otherwise unchanged.
+
 ## Target
 
 Provider-expense control: budgets, reserve-before-spend, dispatch, settlement and recovery, with transactional correctness and idempotency. Probably the largest and most safety-critical of the four; redesign so the money-safety invariants are few, explicit and tested.
