@@ -17,8 +17,8 @@
       "default": "./dist/src/modules/auth/config.js"
     },
     "./config": {
-      "types": "./dist/src/config.d.ts",
-      "default": "./dist/src/config.js"
+      "types": "./dist/src/config/env.schema.d.ts",
+      "default": "./dist/src/config/env.schema.js"
     },
     "./lab-host-contract": {
       "types": "./dist/src/lab-host-contract.d.ts",

@@ -1,58 +1,65 @@
-# API: authenticated HTTP composition
+# `@offscreen/api`
 
-`@offscreen/api` composes HTTP routes using NestJS, Better Auth and the domain packages' operations (Story Engine, drafts, identity, admin). It is part of the legacy exploratory application; the former monolithic Application package no longer exists, so a route description citing it is historical. This API has no Agent Core consumer: the selected [Agent Core](../../docs/technical/platform/agent-core.md) is a separate package contract, not an API behavior. Controllers handle request/identity/response mapping; they do **not** become another source of game rules, campaign scheduling or Storyteller admission. [Client/identity](../../docs/technical/platform/identities-and-access.md) and [story lifecycle](../../docs/technical/engine/lifecycle-and-compatibility.md) own the intended API behavior. Cross-route actor, operation-id, 202, GET, error, and projection rules live in [HTTP and client contracts](../../docs/technical/platform/http-api-and-client-contracts.md). Which actor may cross from this API into identity, admission, documents, the worker, or a provider is [Platform trust boundaries](../../docs/technical/platform/security-and-trust-boundaries.md). This file stays the route inventory.
+NestJS HTTP host for the ordinary (legacy-root) API. It composes authentication, health probes, identity routes and optional lab extensions. Business rules live in domain packages and Story Engine operations; controllers map HTTP to those capabilities.
 
-**Source-current route note (2026-11-23, `e2c0e751`):** HR01 split the former large Stories/Admin controllers into separate controllers under `src/modules/{stories,admin}/controllers/`. The files `controller.ts` are registries/re-exports, not the place to add 500 new lines. The distributed Story Seam now carries **launch, start, fork, snapshot read and resolution admission** to private Game Authority. Other story settings/history/documents/controls still use locally composed Story Engine operations in Nest. The [human source journey](../../docs/architecture/00-human-tour.md) shows the caller flow.
+This README describes **`src/main.ts` and its composition tree** — the supported production entry at `dist/src/main.js`. A separate **experimental** host lives under [`src/foundation/`](src/foundation/) (`dist/src/foundation/main.js`, private dev opt-in). That foundation host is not the target architecture for the ordinary API.
 
-**One-hop context:** [stories/controller and developer-mode map](src/modules/stories/README.md) for W04/W16/W19, [draft/openings map](src/modules/drafts/README.md) for W08/W09. These are **current source guides**, which locate code and are not proof that a route works; read only the owner relevant to the Change. The [frontend target](../../docs/technical/client/architecture.md) is future design, not installed API code.
+## Layout
 
-## Private Foundation E1 (source accepted; native not qualified)
+```
+src/
+  main.ts                 # process entry (calls bootstrap)
+  app.ts                  # createApp() for integration tests and lab factories
+  app.module.ts           # root Nest module and dynamic module assembly
+  bootstrap/
+    bootstrap.ts          # env, DB, cache, custody, listen
+    configure-http.ts     # Express middleware, Better Auth, web v1 protocol, prefix
+    startup-custody.ts    # ordered acquire and failure cleanup
+    api-controllers.ts    # non-health controller registry
+    api-providers.ts      # Nest providers and lifecycle hooks
+  config/
+    env.schema.ts         # readConfig() — API_HOST / API_PORT
+  health/
+    health.module.ts
+    health.controller.ts  # GET /api/health/live and /api/health/ready
+  modules/                # feature controllers (auth, terminal-auth, admin, …)
+  foundation/             # experimental alternate host (out of scope here)
+```
 
-Owner-ratified 2026-11-29 at `52fafa61558bc6b85077da0c174498f07ce59ace`; independent [DEFENDED pass 02](../../work/designs/archive/api-foundation/committee/pass-02.md). Existing legacy `src/main.ts`, exports and route inventory below remain source-current; guarded Next web protocol remains a separate legacy-host evolution. Selected new source under `src/foundation/`, compiled `dist/src/foundation/main.js`, only private `api-foundation` dev opt-in with admitted Worker, not browser/legacy root, no domain mutation or paid call. [Canonical HTTP](../../docs/technical/platform/http-api-and-client-contracts.md#private-developer-api-foundation-e1) owns exact wire and lifecycle; [environment custody](../../docs/technical/platform/developer-environments.md#api-foundation-e1-opt-in) owns image, operator and park; [Worker](../../docs/technical/platform/agent-worker.md#api-foundation-e1-shared-mission-compatibility) owns workload/compatibility. All 18 Changes / 56 tasks joined at `d49d87157f594c090bbe4dcb3e3e171d9f73295c`. The [offline gate](https://github.com/DenisSkulovic/offscreen-rpg/blob/d49d87157f594c090bbe4dcb3e3e171d9f73295c/work/changes/archive/2026-11/other/2026-11-29--api-e1-17-joint-offline-proof/PROOF.md) and [55/55 driver fixtures](https://github.com/DenisSkulovic/offscreen-rpg/blob/d49d87157f594c090bbe4dcb3e3e171d9f73295c/work/changes/archive/2026-11/other/2026-11-29--api-e1-18-native-qualification/PROOF.md) are retained at their exact source revisions. Native qualification remains NOT RUN; see the permanent [verification owner](../../docs/technical/platform/verification-programmes.md#api-foundation-e1-deferred-native-qualification).
+## Startup flow
 
-Durable limitations (committee M01–M03/L01–L02): installed legacy workspace closure remains broad despite isolated loaded runtime; measure actual imports and image/build costs, do not claim pruned artifact. Loopback exec probes/helpers add process and cgroup overhead; include in proof, no generic probe framework. Installed Nest 12.0.3/Express 5.2.1/body-parser 2.3.0/Temporal Client 1.24.0 local specimen and protobuf shape PASS on earlier reported dossier revisions; current dossier is corrected contract, not exact native evidence. [Self-defense](../../work/designs/archive/api-foundation/DEFENSE.md) retains provenance and limitations. Native RPC retry/cap/settlement, server exact history, active drain, resource and joint acceptance remain NOT RUN. DER 01–03 correctness precedes shared custody and Worker native campaign; 04 overlaps factory paths only, 05 excluded. Revisit packaging or ingress only after measured/selected need, not a new gate.
+1. `main.ts` invokes `bootstrap()` and records startup failures with stage and exit code 1.
+2. `bootstrap()` reads configuration, opens the database and cache under `startApiWithCustody`, verifies the database connection, builds the Nest app via `createApp()`, then listens on the configured host/port.
+3. On any startup failure, custody closes app, cache and database in order; cleanup errors are logged without masking the original error.
 
-### Known Foundation E1 driver gaps
+## Request flow
 
-Owner accepted bounded source on 2026-11-30 at `d49d87157f594c090bbe4dcb3e3e171d9f73295c`; these findings remain active engineering constraints even after work-packet retirement. They are deferred until native adoption, not assertions that they are fixed. No direct driver invocation or ordinary native API activation is commissioned here.
+1. `createApp()` builds the dynamic root module (`buildAppModule`) with providers, feature controllers and `HealthModule`.
+2. `configureHttp()` registers middleware in a fixed order: web v1 protocol gate, `/api` origin and cache policy, Better Auth on `/api/auth/*`, JSON body limit, global prefix `api`.
+3. Nest routes handle the remainder (identity, session lifecycle, terminal auth, admin when mounted, health).
 
-| Priority / affected source | Known limitation and reactivation condition |
+## Health
+
+| Route | Behavior |
 | --- | --- |
-| High, `test/foundation-qualification-native.mjs::authorizeProof`, `test/foundation-qualification.mjs::main` | Production CLI authorization always returns false; fake-injected authorization is not native permission. Before use, provide explicit owner authority bound to exact candidate SHA, owned slot, campaign UUID and allowed stage/capacity. Never replace with unconditional true or bypass the gate. |
-| High, `createNativeAdapters::{preflight,prepareArtifacts}` | Missing complete fresh-slot and pre-effect revalidation; see [environment activation gaps](../../docs/technical/platform/developer-environments.md#api-foundation-e1-integration-and-activation-gaps). Preparation is a real effect, not a read-only test. |
-| High, `readOriginalWorker` / `verifyOriginalWorker` | Actual reader verifies private files and Git SHA/clean state, not canonical repository identity or corrected predecessor provenance. Verify repository identity, exact corrected pre-extraction revision and immutable original accepted Worker artifact/17-case receipt/history; recheck every stage. No fabricated/mixed/fallback history. |
-| Before native use, `acquireLock` | Campaign and watcher currently use exclusive PID files, refuse stale locks and never reclaim automatically. Accepted contract is independent nonblocking kernel flocks held across stage/watch lifetime; existing `acquireSlotOperationLock` demonstrates inherited FD pattern. Keep no unsafe reclaim. `writeExclusivePrivate` currently performs a single write rather than a full-write loop; verify private durable receipt and marker semantics. |
-| Before native use, `inventoryExposure`, `tracker`, `podSpecReasons` | Missing/unavailable Tilt observation must be **NOT RUN**, halt; observed unexpected forwarding **FAIL**, halt. Current tracker maps all reasons to FAIL. Exact startup/readiness/liveness periods 2/2/10 s, timeout 2 s each, failure thresholds 10/1/3; compare actual Deployment, ReplicaSet and Pod against fixed accepted contract, not mutually drifting templates. |
-| Before native use, `socketInspect`, watcher and metrics/history adapters | Missing tcp6 table refuses; positive disabled-kernel observation is not implemented. Actual `/proc`, cgroups, watch continuity, CRI and Temporal histories have not been exercised. Fakes do not prove kernel/native behavior. Verify complete serving-incarnation streams and all resource/settlement/identity bounds. API p95/peak limits apply to API Pods; Worker keeps selected profile, capacity, cgroup, OOM/restart and original Worker proof. |
+| `GET /api/health/live` | Always `{ status: 'ok' }` when the process serves HTTP |
+| `GET /api/health/ready` | `{ status: 'ok' }` when the database connection check succeeds; HTTP 503 otherwise |
 
-Preserve original commission's proof-only changed-input/duplicate/withheld-response routes and durable journal; timeout is uncertainty, not successful admission. The 16 KiB aggregate response cap is redundant under at most two 4 KiB item caps; only per-item cap has a reachable discriminating proof in the current frame. Journal JSON-insignificant whitespace TODO remains accepted at source scope: strict parsed record shape and exact checkpoint-bound bytes are mandatory; no rebind/repair of a committed prefix. Preserve the existing M01–M03/L01–L02 limitations above and the [deferred native matrix](../../docs/technical/platform/verification-programmes.md#api-foundation-e1-deferred-native-qualification). No repair cycle is commissioned by this record.
+## Package scripts and exports
 
-## Find the request route
+| Script | Purpose |
+| --- | --- |
+| `build` | `tsc` → `dist/src/main.js` entry unchanged |
+| `typecheck` | `tsc --noEmit` |
+| `test` | build plus `node --test test/*.test.mjs` |
+| `start` | run compiled `dist/src/main.js` |
 
-| Concern | Actual entry | Responsible next layer |
-| --- | --- | --- |
-| Nest application wiring, optional developer routes | [src/app.ts](src/app.ts) `createApp` | [Story Engine guide](../../packages/story-engine/README.md) |
-| Config, DB/auth, process startup | [src/main.ts](src/main.ts), [src/config.ts](src/config.ts) | Database and runtime dependencies |
-| Sessions and owner identity | [auth.ts](src/modules/auth/auth.ts), [identity.ts](src/modules/auth/identity.ts) | `IdentityService` and Story Engine ownership guards |
-| Admin staff session (AD01) | [admin route map](src/modules/admin/README.md); [actor service](src/modules/admin/admin-actor-service.ts) `requireStaffActor` | `@offscreen/admin` + `admin_*` tables; player `/api/me` is never Admin authority |
-| Admin grant policy (AD02) | [actor service](src/modules/admin/admin-actor-service.ts) `requireCapability`; controller `access/check` | Closed package registry + complete-grant evaluator; customer denials are privacy 404 |
-| Admin player reads (AD03) | `GET /api/admin/players` + `GET /api/admin/players/:id` | Exact-ref finder + redacted `PlayerSummaryV1`; no email/tokens/passages |
-| Admin case-scoped Support Situation (OBS06) | `GET /api/admin/cases/:caseId/campaigns/:campaignId/situation` | Body-free `SupportSituationV1`; needs assigned case + exact campaign link + steward-issued `support-investigator` grant (`scope.campaignIds` + `provenance.authorizedCaseIds`, kind `steward-case-binding`); [evidence](../../evidence/runs/obs06-case-scoped-situation/obs06-case-scoped-situation-read-2026-11-15.md) |
-| Draft saving, opening requests and profile selection | [draft controller](src/modules/drafts/controller.ts), [opening controller](src/modules/drafts/openings-controller.ts), [profile controller](src/modules/drafts/storytellers-controller.ts) | `@offscreen/story-engine/drafts` and generation operations |
-| Story read, Start/fork, selected actions, controls | [stories route registry](src/modules/stories/controllers/registry.ts) and [story commands](src/modules/stories/controllers/story-commands.ts) | `@offscreen/story-engine/stories` and `StorySeam` (launch, start, fork, read and resolution go to [private Game Authority](../game-authority/README.md) in distributed mode; other routes use locally composed story operations) |
-| Committed-view SSE hints | `GET /api/stories/:id/updates` + [story-update-hub](src/modules/stories/story-update-hub.ts) | PostgreSQL LISTEN/NOTIFY after `advanceStoryView` / `incrementStoryViewVersion`; no narrative |
-| Chamber/QA inspection | [@offscreen/api-lab](../../tools/api-lab/src/create-lab-app.ts) | Outer Lab factory only; production `createApp` does not mount these routes |
+Public exports: `./app` (`createApp`), `./config` (`readConfig` from `config/env.schema.ts`), `./auth`, `./auth-config`, `./lab-host-contract`.
 
-## Debug without recreating policy
+Broader route inventories and historical design notes remain in Git history and linked work packets; they are not duplicated here.
 
-Trace **controller → Story Seam or owning Story Engine use case → transaction/retry path**. A valid DTO or successful HTTP route does not prove the caller owns the story or that a command settled. Application failures are mapped to HTTP responses; do not "fix" business state by adding a second controller-side transaction.
+## Related apps
 
-[Web](../web/README.md) renders; [worker](../worker/README.md) runs durable Activities. They share Story Engine and domain-package operations rather than importing each other's service logic. `createApp` is an explicitly composable entrypoint; [main.ts](src/main.ts) starts the process and dependencies.
-
-The manifest has `build`, `typecheck` and auth schema generation, **not** a package test command. HTTP/auth integration checks live in [tools/api-integration](../../tools/api-integration); those tests are routes to evidence and a listing here is not a pass. Auth schema generation or local server startup is not a harmless documentation check; inspect side effects first.
-
-## Renewed authenticated application E1 (D08, bounded inactive source)
-
-Owner-ratified architecture `eaa59a7a5f9b4115a1289283255fab1fb45142a5`; bounded inactive source accepted 2026-12-02 at `3786ec56b6f54bed48a22947154a4a9d0861aa51` ([acceptance](../../work/designs/archive/authenticated-api-web-integration/ACCEPTANCE.md)), native qualification and activation NOT RUN; [independent verdict](../../work/designs/archive/authenticated-api-web-integration/committee/pass-02.md). Add explicit `src/application/` module in existing host, separate from `src/foundation` and legacy domain composition. Source closure excludes Story Engine, S3, Temporal, Redis, worker and providers; whole executable still has legacy startup/failure coupling. No new pool/service/secret or generic dispatcher. Native identity proof, per-request permit and fixed writer follow [HTTP](../../docs/technical/platform/http-api-and-client-contracts.md#authenticated-application-integration-e1-d08) and [identity](../../docs/technical/platform/identities-and-access.md#d08-native-application-actor). Actual compiled tests must cover both positive accounts, reciprocal denial, malformed credential/body precedence, strict responses, complete message close versus premature disconnect, stale callbacks, real cleanup, startup fallback and DB close order. Model is not native proof. No whole-edge quota or full-host drain guarantee; measure legacy contention and actual upstream limits; static diagnostic only, never IDs/credentials. [Proof programme](../../docs/technical/platform/verification-programmes.md#d08-authenticated-application-integration-e1).
-
-Offline source standing: the five `apps/api/test/d08-*.test.mjs` suites passed 72/72 at integration. Pending native proof includes the client half-close contrast and the complete raw-HTTP matrix; there is no whole-edge quota or full-host drain guarantee, and the executable still shares legacy startup/failure coupling. No generalized dispatcher, operator route or activation.
+- [Web](../web/README.md) — browser client
+- [Worker](../worker/README.md) — background jobs
+- [API integration tests](../../tools/api-integration) — cross-package HTTP checks (not the package `test` script)
