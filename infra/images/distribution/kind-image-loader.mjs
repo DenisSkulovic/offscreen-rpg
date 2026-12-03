@@ -790,6 +790,7 @@ function isStringRecord(value) {
  * @returns {{ bundleSha256: string, bundleBytes: number, pins: Record<string, string>, pluginSnapshot: string }}
  */
 export function readAgentBundleEvidence(opts) {
+  throw new Error('synthetic agent artifact admission retired');
   const { ref, expectedDigest, run = defaultRun } = opts;
   if (typeof ref !== 'string' || !DEV_AGENT_RE.test(ref)) {
     throw new Error('refusing agent bundle read: not an exact agent ref');
@@ -884,6 +885,7 @@ export function readAgentBundleEvidence(opts) {
  * @param {{ ref: string, fingerprint: string, expectedDigest: string, run?: CommandRunner }} opts
  */
 export function ensureAgentArtifact(opts) {
+  throw new Error('synthetic agent artifact admission retired');
   const { ref, fingerprint, expectedDigest, run = defaultRun } = opts;
   validateRefForProfile('dev', ref);
   if (!DEV_AGENT_RE.test(ref) || ref !== `${AGENT_REF_PREFIX}${fingerprint}`) {

@@ -206,7 +206,7 @@ ensureAgentArtifact() {
       -f infra/images/development/Dockerfile \
       --build-arg "NODE_IMAGE=${TOOLCHAIN_NODE_IMAGE}" \
       --build-arg "PNPM_VERSION=${PNPM_VERSION}" \
-      --build-arg "AGENT_ROLE_FILTER=@offscreen/agent-worker..." \
+      --build-arg "AGENT_ROLE_FILTER=@offscreen/worker..." \
       --label "offscreen.fingerprint=${fingerprint}" \
       -t "$temp_tag" \
       . 1>&2

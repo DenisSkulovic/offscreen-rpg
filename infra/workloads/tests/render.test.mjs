@@ -438,15 +438,12 @@ const AGENT_BINDING = {
   memoryProfile: 'lean',
 };
 
-test('renderWorkloadDocuments: default dev render is unchanged and the optional binding adds one Deployment', () => {
+test('renderWorkloadDocuments: optional agentWorker binding does not add a Deployment after retirement', () => {
   const { bindings } = deriveDevWorkloadBindings('dev-1', 3100);
   const plain = renderWorkloadDocuments({ profile: 'development', section: 'all', bindings });
   const withAgent = renderWorkloadDocuments({ profile: 'development', section: 'all', bindings: { ...bindings, agentWorker: AGENT_BINDING } });
   assert.equal(plain.length, 10);
-  assert.deepEqual(withAgent.slice(0, 10), plain);
-  assert.equal(withAgent.length, 11);
-  assert.equal(withAgent[10].metadata.name, 'agent-worker');
-  assert.equal(withAgent[10].spec.replicas, 0);
+  assert.deepEqual(withAgent, plain);
 });
 
 test('renderWorkloadDocuments: malformed agent binding, release injection and public values injection refuse', () => {

@@ -56,6 +56,12 @@ export function planAgentPath(selection, owner) {
     }
     return { mode: 'default-retained', retained };
   }
+  if (sel.enabled === true) {
+    return bad(
+      'agent-worker-retired',
+      'the synthetic agent-worker experiment is retired; optional activation is unavailable until a new worker deployment contract is designed',
+    );
+  }
   if (
     sel.enabled !== true ||
     ![1, 2].includes(sel.replicas) ||

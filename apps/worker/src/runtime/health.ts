@@ -5,8 +5,9 @@ export const HEALTH_PORT = 3003;
 export const HEALTH_HOST = '0.0.0.0';
 
 export interface HealthProbe {
-  /** Serving intent, native RUNNING and both pollers POLLING. */
+  /** Inactive scaffold finished initializing. */
   startup(): boolean;
+  /** No workloads are configured. */
   ready(): boolean;
   /** Process responsiveness only. */
   live(): boolean;

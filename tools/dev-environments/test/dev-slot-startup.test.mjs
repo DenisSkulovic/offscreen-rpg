@@ -2136,7 +2136,10 @@ test('an invalid selected profile and the default retained path are unchanged', 
   assert.equal(planAgentPath({ enabled: true, replicas: 1, memoryProfile: 'huge' }, { agentWorker: parkedWith('lean') }).refusal.id, 'agent-worker-selection');
   assert.equal(planAgentPath(null, { agentWorker: parkedWith('fallback') }).mode, 'default-retained');
   assert.equal(planAgentPath(null, {}).mode, 'none');
-  assert.equal(planAgentPath(FALLBACK_SELECTION, { agentWorker: parkedWith('lean') }).mode, 'select');
+  assert.equal(planAgentPath(FALLBACK_SELECTION, { agentWorker: parkedWith('lean') }).mode, 'refused');
+  assert.equal(planAgentPath(FALLBACK_SELECTION, { agentWorker: parkedWith('lean') }).refusal.id, 'agent-worker-retired');
+  assert.equal(planAgentPath(SELECTION, {}).mode, 'refused');
+  assert.equal(planAgentPath(SELECTION, {}).refusal.id, 'agent-worker-retired');
 });
 
 test('retained non-parked custody refuses every start before mutation', async () => {

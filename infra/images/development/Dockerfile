@@ -39,7 +39,7 @@ RUN pnpm exec turbo run build \
 # Optional agent artifact (explicit target only; never built by the default target).
 # AGENT_ROLE_FILTER is part of the artifact fingerprint (image-plan.mjs AGENT_ROLE_FILTER).
 FROM installed AS agent-build
-ARG AGENT_ROLE_FILTER="@offscreen/agent-worker..."
+ARG AGENT_ROLE_FILTER="@offscreen/worker..."
 RUN pnpm exec turbo run build --filter="${AGENT_ROLE_FILTER}"
 
 FROM base AS agent-runtime
@@ -47,7 +47,7 @@ WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=agent-build --chown=node:node /app/ ./
 USER node
-CMD ["node", "/app/apps/agent-worker/dist/main.js"]
+CMD ["node", "/app/apps/worker/dist/main.js"]
 
 # Optional API foundation artifact (explicit target only; never built by the default target).
 # API_FOUNDATION_ROLE_FILTER is part of the artifact fingerprint (image-plan.mjs API_FOUNDATION_ROLE_FILTER).

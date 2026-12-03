@@ -57,10 +57,10 @@ test('agent stages are distinct targets and the default target stays the legacy 
   assert.doesNotMatch(section('runner'), /agent/);
   assert.match(section('runner'), /check-packaging\.mjs --check/);
   const build = section('agent-build');
-  assert.match(build, /AGENT_ROLE_FILTER="@offscreen\/agent-worker\.\.\."/);
+  assert.match(build, /AGENT_ROLE_FILTER="@offscreen\/worker\.\.\."/);
   assert.match(build, /turbo run build --filter="\$\{AGENT_ROLE_FILTER\}"/);
   const runtime = section('agent-runtime');
   assert.match(runtime, /USER node/);
-  assert.match(runtime, /CMD \["node", "\/app\/apps\/agent-worker\/dist\/main\.js"\]/);
+  assert.match(runtime, /CMD \["node", "\/app\/apps\/worker\/dist\/main\.js"\]/);
   assert.doesNotMatch(runtime, /check-packaging|watch|compile-watch/);
 });

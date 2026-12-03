@@ -141,7 +141,7 @@ test('cache miss builds target agent-runtime under a temp tag then publishes the
   const build = events.filter((e) => e.startsWith('docker build'));
   assert.equal(build.length, 1);
   assert.match(build[0], /--target agent-runtime /);
-  assert.match(build[0], /--build-arg AGENT_ROLE_FILTER=@offscreen\/agent-worker\.\.\./);
+  assert.match(build[0], /--build-arg AGENT_ROLE_FILTER=@offscreen\/worker\.\.\./);
   assert.match(build[0], new RegExp(`--label offscreen.fingerprint=${fp}`));
   assert.match(build[0], /-t offscreen-dev-workspace:agent-build-\d+-\d+ /);
   const tags = events.filter((e) => e.startsWith('docker tag'));
