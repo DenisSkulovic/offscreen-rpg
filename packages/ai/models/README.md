@@ -24,8 +24,7 @@
 | --- | --- | --- |
 | Unit | `test/unit/*.test.mjs` | `pnpm test` (after `tsc`) |
 | Integration | `test/integration/*.test.mjs` | `pnpm test` |
-| Native workflow fixture | `test/native/typed-inference.workflow.ts` | Bundled by `tools/verification/suites/packages/inference/native-cases.mjs`; not in `pnpm test` |
 
-`pnpm --filter @offscreen/models build` and `typecheck` compile `src`. `test` runs `node --test test/unit/*.test.mjs test/integration/*.test.mjs` against compiled `dist/` and sibling `packages/ai/agents/dist` where assigned; it does not invoke providers, SQL, or native Temporal. Private operator qualification is owned by `tools/verification/suites/packages/inference/qualify.mjs` (separate permission; not the package `test` script).
+`pnpm --filter @offscreen/models build` and `typecheck` compile `src`. `test` runs `node --test test/unit/*.test.mjs test/integration/*.test.mjs` against compiled `dist/` and sibling `packages/ai/agents/dist` where assigned; it does not invoke providers, SQL, or native Temporal. The native qualification suite was retired (DB-D01 R1); a future funded path is designed from scratch.
 
 [Contract](CONTRACT.md) · [Platform integration and proof](../../../docs/technical/platform/inference.md) · [Usage custody](../../commerce/usage/README.md). Core calls the native Workflow-safe model proxy, never imports this package. Worker composition supplies the Node adapter.
