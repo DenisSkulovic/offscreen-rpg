@@ -10,6 +10,10 @@ def assert_dev_slot_env():
         )
 
 assert_dev_slot_env()
+fail(
+    'Development application startup is temporarily unavailable: the legacy six-workload topology has been retired. '
+    + 'Reservation, attachment, status and stop remain available.',
+)
 allow_k8s_contexts('kind-offscreen-dev')
 
 # Dev image install plus first tsc-watch can exceed the 5 minute CI default.
@@ -134,5 +138,5 @@ rendered = local(
     quiet=True,
 )
 k8s_yaml(rendered)
-for name in ['game-web', 'game-api', 'game-authority', 'game-control', 'game-executor', 'game-relay']:
+for name in ['game-web', 'game-api', 'game-authority']:
     k8s_resource(name)

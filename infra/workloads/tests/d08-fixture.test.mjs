@@ -67,15 +67,11 @@ test('real Helm development graph is unchanged by cold-zero except API/web repli
     'game-web',
   ).spec.replicas;
   assert.deepEqual(reverted, before);
-  // Other roles preserved byte-for-byte.
-  for (const name of [
+  assert.deepEqual(
+    deployment(cold, 'game-authority'),
+    deployment(before, 'game-authority'),
     'game-authority',
-    'game-control',
-    'game-executor',
-    'game-relay',
-  ]) {
-    assert.deepEqual(deployment(cold, name), deployment(before, name), name);
-  }
+  );
   assert.equal(JSON.stringify(cold).includes(ALPHA), false);
   assert.equal(
     RESERVED.some((n) => JSON.stringify(cold).includes(n)),

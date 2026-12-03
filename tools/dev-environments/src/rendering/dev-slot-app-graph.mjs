@@ -42,14 +42,18 @@ import {
 } from '../../../../infra/workloads/render.mjs';
 
 const COOKIE_PREFIX = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
-const WORKLOADS = [
-  'game-web',
-  'game-api',
-  'game-authority',
+const RENDERED_WORKLOADS = ['game-web', 'game-api', 'game-authority'];
+const HISTORICAL_SLOT_WORKLOADS = [
+  ...RENDERED_WORKLOADS,
   'game-control',
   'game-executor',
   'game-relay',
 ];
+const RETIRED_SLOT_DEPLOYMENTS = new Set([
+  'game-control',
+  'game-executor',
+  'game-relay',
+]);
 const SERVICES = ['game-web', 'game-api', 'game-authority'];
 const LEGACY_NAMESPACES = ['lab-edge', 'lab-authority', 'lab-workers'];
 const FORBIDDEN_SECRET_NAMES = ['postgres-superuser', 'seaweed-admin'];
@@ -201,7 +205,7 @@ export function assertRenderedGraph(documents, slotId, options = {}) {
     .map((item) => item.metadata.name);
   const apiFoundation = options.apiFoundation;
   const expectedWorkloads = [
-    ...WORKLOADS,
+    ...RENDERED_WORKLOADS,
     ...(agentWorker ? ['agent-worker'] : []),
     ...(apiFoundation ? ['api-foundation'] : []),
   ];
@@ -1003,6 +1007,16 @@ export function selectColdStartDocuments(
   documents,
   existingDeploymentNames = [],
 ) {
+  for (const document of documents) {
+    if (document.kind !== 'Deployment') continue;
+    const name = document.metadata?.name ?? '';
+    if (RETIRED_SLOT_DEPLOYMENTS.has(name)) {
+      throw refusal(
+        'retired-workload',
+        `obsolete worker Deployment refused: ${name}`,
+      );
+    }
+  }
   const existing = new Set(existingDeploymentNames);
   return documents.filter((document) => {
     if (document.kind === 'Namespace') return false;
@@ -1110,7 +1124,7 @@ export function validateOwnedSlotInventory(inventory, slotId, options = {}) {
       continue;
     }
     if (kind === 'Deployment') {
-      if (!WORKLOADS.includes(name)) {
+      if (!HISTORICAL_SLOT_WORKLOADS.includes(name)) {
         return {
           ok: false,
           id: 'workload-inventory',
@@ -1226,7 +1240,8 @@ export function assertSlotOwnership(record, observed) {
         throw refusal('agent-worker-uid', 'agent-worker UID mismatch');
       continue;
     }
-    if (!WORKLOADS.includes(name)) throw refusal('unexpected-workload', name);
+    if (!HISTORICAL_SLOT_WORKLOADS.includes(name))
+      throw refusal('unexpected-workload', name);
   }
   if (
     retainedUid !== null &&

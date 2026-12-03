@@ -6,26 +6,19 @@ catalog:
     web: game-web
     api: game-api
     authority: game-authority
-    control: game-control
-    executor: game-executor
-    relay: game-relay
   containers:
     web: web
     api: api
     authority: authority
-    control: control
-    executor: executor
-    relay: relay
   httpPorts:
     web: 3000
     api: 3001
     authority: 3002
 
 replicas: 1
-# Optional per-role overrides (release); keys: web, api, authority, control, executor, relay
+# Optional per-role overrides (release); keys: web, api, authority
 # replicasByRole:
 #   api: 2
-#   executor: 3
 imagePullPolicy: Never
 automountServiceAccountToken: false
 enableServiceLinks: false

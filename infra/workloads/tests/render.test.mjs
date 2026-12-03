@@ -58,20 +58,13 @@ test('renderWorkloadDocuments returns ordered dev-1 graph', () => {
     section: 'all',
     bindings,
   });
-  assert.equal(docs.length, 10);
+  assert.equal(docs.length, 7);
   assert.equal(docs[0].kind, 'Namespace');
   assert.deepEqual(
     docs
       .filter((doc) => doc.kind === 'Deployment')
       .map((doc) => doc.metadata.name),
-    [
-      'game-web',
-      'game-api',
-      'game-authority',
-      'game-control',
-      'game-executor',
-      'game-relay',
-    ],
+    ['game-web', 'game-api', 'game-authority'],
   );
 });
 
@@ -290,7 +283,7 @@ test('release values override: retired worker replica overrides refused', () => 
           section: 'all',
           valuesPath: values.file,
         }),
-      /retired release worker role override: executor/,
+      /retired worker role override: executor/,
     );
   } finally {
     values.cleanup();
@@ -311,7 +304,30 @@ test('release values override: retired worker resource overrides refused', () =>
           section: 'all',
           valuesPath: values.file,
         }),
-      /retired release worker resource override: control/,
+      /retired worker resource override: control/,
+    );
+  } finally {
+    values.cleanup();
+  }
+});
+
+test('development values override: retired worker resource overrides refused', () => {
+  const values = writeValuesFile(`resources:
+  requests:
+    relay:
+      memory: 256Mi
+`);
+  const { bindings } = deriveDevWorkloadBindings('dev-1', 3100);
+  try {
+    assert.throws(
+      () =>
+        renderWorkloadDocuments({
+          profile: 'development',
+          section: 'all',
+          bindings,
+          valuesPath: values.file,
+        }),
+      /retired worker resource override: relay/,
     );
   } finally {
     values.cleanup();

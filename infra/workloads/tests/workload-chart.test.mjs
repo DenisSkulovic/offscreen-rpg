@@ -180,7 +180,7 @@ test('replicasByRole: release refuses retired worker role overrides', () => {
           section: 'all',
           valuesPath: file,
         }),
-      /retired release worker role override: executor/,
+      /retired worker role override: executor/,
     );
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -256,7 +256,8 @@ test('negative: development refuses multi-replica global or per-role', () => {
   );
 });
 
-const SIX_ROLES = ['game-web', 'game-api', 'game-authority', 'game-control', 'game-executor', 'game-relay'];
+const DEV_EDGE_ROLES = ['game-web', 'game-api', 'game-authority'];
+const HISTORICAL_SLOT_WORKER_ROLES = ['game-control', 'game-executor', 'game-relay'];
 
 function deploymentContainer(doc) {
   assert.equal(doc.kind, 'Deployment');
@@ -277,7 +278,7 @@ test('release workers section emits namespace only', () => {
   assert.equal(docs.some((doc) => doc.kind === 'Namespace' && doc.metadata.name === 'lab-workers'), true);
 });
 
-test('trimmed profiles: release edge roles and dev six roles unchanged', () => {
+test('trimmed profiles: release edge roles and dev three-app roles unchanged', () => {
   const releaseAll = render('release', { section: 'all' });
   const releaseDeployments = releaseAll.filter((doc) => doc.kind === 'Deployment');
   assert.deepEqual(releaseDeployments.map((doc) => doc.metadata.name).sort(), [...RELEASE_EDGE_DEPLOYMENTS].sort());
@@ -309,7 +310,11 @@ test('trimmed profiles: release edge roles and dev six roles unchanged', () => {
   const devOverlay = deriveDevWorkloadBindings('dev-1', 3100);
   const devAll = render('development', { section: 'all', ...devOverlay });
   const devDeployments = devAll.filter((doc) => doc.kind === 'Deployment');
-  assert.deepEqual(devDeployments.map((doc) => doc.metadata.name).sort(), [...SIX_ROLES].sort());
+  assert.deepEqual(devDeployments.map((doc) => doc.metadata.name).sort(), [...DEV_EDGE_ROLES].sort());
+  assert.equal(
+    devDeployments.some((doc) => HISTORICAL_SLOT_WORKER_ROLES.includes(doc.metadata.name)),
+    false,
+  );
   assert.ok(devAll.every((doc) => !doc.metadata?.namespace || doc.metadata.namespace === 'offscreen-dev-1'));
   assert.ok(
     devDeployments.every(
@@ -395,10 +400,14 @@ test('agent binding: default dev output is byte-identical with and without an ab
     const plain = helmTemplate({ profile: 'development', overlay: { section: 'all', ...deriveDevWorkloadBindings(slot, port) } });
     assert.equal(plain.status, 0, plain.stderr);
     const docs = parseHelmJsonDocuments(plain.stdout);
-    assert.equal(docs.length, 10);
+    assert.equal(docs.length, 7);
     assert.equal(docs.some((d) => d.metadata.name === 'agent-worker'), false);
     const byKey = indexDocuments(docs.map(normalizeDevDocument));
-    for (const expected of baseline) {
+    const activeBaseline = baseline.filter(
+      (expected) =>
+        !(expected.kind === 'Deployment' && HISTORICAL_SLOT_WORKER_ROLES.includes(expected.metadata?.name)),
+    );
+    for (const expected of activeBaseline) {
       assert.deepEqual(byKey.get(`${expected.kind}/${expected.metadata.namespace}/${expected.metadata.name}`), normalizeDevDocument(expected));
     }
   }

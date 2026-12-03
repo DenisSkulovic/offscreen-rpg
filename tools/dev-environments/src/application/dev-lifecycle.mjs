@@ -1601,11 +1601,29 @@ async function settleOwnedEnvironmentPark(input, options = {}) {
  *   exposeLaunchCancellation?: (handler: (signal: 'SIGINT' | 'SIGTERM') => void) => void,
  * }} RunDevTiltLaunchDeps */
 
+export const DEV_STARTUP_UNAVAILABLE_MESSAGE =
+  'Development application startup is temporarily unavailable: the legacy six-workload topology has been retired. Reservation, attachment, status and stop remain available.';
+
 /**
  * @param {RunDevTiltLaunchDeps} [deps]
  * @returns {Promise<void>}
  */
 export async function runDevTiltLaunch(deps = {}) {
+  const log = deps.log ?? ((line) => console.error(line));
+  log(DEV_STARTUP_UNAVAILABLE_MESSAGE);
+  if (typeof deps.exit === 'function') {
+    deps.exit(1);
+    return;
+  }
+  throw Object.assign(new Error(DEV_STARTUP_UNAVAILABLE_MESSAGE), {
+    code: 'startup-unavailable',
+  });
+}
+
+/**
+ * @internal Launch orchestration tests only; bypasses the public startup gate.
+ */
+export async function runScopedDevTiltLaunchForTests(deps = {}) {
   return withStartupTimingScope(() => runScopedDevTiltLaunch(deps));
 }
 

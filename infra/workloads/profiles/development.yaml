@@ -22,20 +22,11 @@ resources:
       memory: 384Mi
     authority:
       memory: 384Mi
-    control:
-      memory: 256Mi
-    executor:
-      memory: 256Mi
-    relay:
-      memory: 256Mi
 
 workingDirs:
   web: /app/apps/web
   api: /app/apps/api
   authority: /app/apps/game-authority
-  control: /app/apps/worker
-  executor: /app/apps/worker
-  relay: /app/apps/worker
 
 commands:
   web:
@@ -53,28 +44,7 @@ commands:
     - game-authority
     - dist/src/bootstrap/main.js
     - tsconfig.dev.json
-  control:
-    - node
-    - /app/tools/dev-environments/runtime/compile-watch.mjs
-    - worker-control
-    - dist/src/bootstrap/control-main.js
-    - tsconfig.dev.json
-  executor:
-    - node
-    - /app/tools/dev-environments/runtime/compile-watch.mjs
-    - worker-executor
-    - dist/src/bootstrap/executor-main.js
-    - tsconfig.dev.json
-  relay:
-    - node
-    - /app/tools/dev-environments/runtime/compile-watch.mjs
-    - worker-relay
-    - dist/src/bootstrap/main.js
-    - tsconfig.dev.json
 
 dev:
   documentStore: s3
   authorityMode: distributed
-  temporalTaskQueues:
-    control: control
-    executor: storyteller-execute-v1

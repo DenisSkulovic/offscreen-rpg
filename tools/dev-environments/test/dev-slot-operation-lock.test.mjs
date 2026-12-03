@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { runDevTiltLaunch } from '../src/application/dev-lifecycle.mjs';
+import { runScopedDevTiltLaunchForTests } from '../src/application/dev-lifecycle.mjs';
 import {
   acquireSlotOperationLock,
   isAllocatorRefusal,
@@ -135,7 +135,7 @@ test('launch failure releases the slot operation lock', async () => {
   const worktree = mkdtempSync(join(tmpdir(), 'offscreen-wt-lock-'));
   const registryRoot = join(mkdtempSync(join(tmpdir(), 'offscreen-reg-')), 'r');
   mkdirSync(registryRoot, { recursive: true });
-  await runDevTiltLaunch(
+  await runScopedDevTiltLaunchForTests(
     launchDeps(registryRoot, worktree, {
       reconcileDevSlot: async () => ({
         ok: false,
@@ -186,12 +186,12 @@ test('two launches on same slot: only one reconcile', async () => {
         ].map((role) => [role, { ok: true }]),
       ),
   });
-  const launchA = runDevTiltLaunch(deps);
+  const launchA = runScopedDevTiltLaunchForTests(deps);
   while (reconcileCount === 0) {
     await new Promise((resolve) => setImmediate(resolve));
   }
   let secondExit = 0;
-  await runDevTiltLaunch({
+  await runScopedDevTiltLaunchForTests({
     ...deps,
     exit: (code) => {
       secondExit = code;
@@ -235,7 +235,7 @@ test('parallel launches on different slots both reconcile', async () => {
       ].map((role) => [role, { ok: true }]),
     );
   await Promise.all([
-    runDevTiltLaunch(
+    runScopedDevTiltLaunchForTests(
       launchDeps(registryRoot, worktreeA, {
         owner: ownerA,
         exitAfterReady: true,
@@ -246,7 +246,7 @@ test('parallel launches on different slots both reconcile', async () => {
         },
       }),
     ),
-    runDevTiltLaunch(
+    runScopedDevTiltLaunchForTests(
       launchDeps(registryRoot, worktreeB, {
         owner: ownerB,
         exitAfterReady: true,

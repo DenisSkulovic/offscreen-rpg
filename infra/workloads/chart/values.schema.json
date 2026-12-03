@@ -43,10 +43,7 @@
       "properties": {
         "web": { "type": "integer", "minimum": 1 },
         "api": { "type": "integer", "minimum": 1 },
-        "authority": { "type": "integer", "minimum": 1 },
-        "control": { "type": "integer", "minimum": 1 },
-        "executor": { "type": "integer", "minimum": 1 },
-        "relay": { "type": "integer", "minimum": 1 }
+        "authority": { "type": "integer", "minimum": 1 }
       }
     },
     "imagePullPolicy": { "type": "string" },

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { spawnSync } from 'node:child_process';
 import { assertRenderedGraph, assertSlotOwnership, deriveSlotCookiePrefix, DEV_POD_RUNTIME_RECEIPT_DIR, renderDevSlotAppGraph, renderTiltDeploymentDocuments, renderTiltDeploymentYaml, selectColdStartDocuments, validateOwnedSlotInventory } from '../src/rendering/dev-slot-app-graph.mjs';
+import { applyOwnedSlotWorkloads } from '../src/application/dev-slot-startup.mjs';
 
 const ports = { game: 3100 };
 
@@ -32,11 +33,13 @@ test('dev-1 and dev-2 graphs stay in their own namespaces with distinct images',
   assert.equal(webEnv(left).OFFSCREEN_WEB_PROFILE, 'dev-slot');
   assert.equal(webEnv(left).OFFSCREEN_WEB_API_NAMESPACE, 'offscreen-dev-1');
   assert.equal(webEnv(right).OFFSCREEN_WEB_API_NAMESPACE, 'offscreen-dev-2');
-  assert.match(leftText, /TEMPORAL_NAMESPACE/);
   assert.equal(leftText.includes('"value":"default"'), false);
+  assert.equal(leftText.includes('game-control'), false);
+  assert.equal(leftText.includes('game-executor'), false);
+  assert.equal(leftText.includes('game-relay'), false);
   assert.equal(leftText.includes('dev-1-mig-auth'), false);
   assert.match(leftText, /DB_POOL_MAX/);
-  for (const name of ['game-api', 'game-authority', 'game-relay']) {
+  for (const name of ['game-api', 'game-authority']) {
     const deployment = left.documents.find((item) => item.kind === 'Deployment' && item.metadata.name === name);
     const selected = deployment.spec.template.spec.containers[0].env.find((item) => item.name === 'OFFSCREEN_DOCUMENT_STORE');
     const bucket = deployment.spec.template.spec.containers[0].env.find((item) => item.name === 'OFFSCREEN_DOCUMENT_S3_BUCKET');
@@ -115,7 +118,7 @@ test('tilt deployments are declarative and match startup before image substituti
   const startup = renderDevSlotAppGraph('dev-5', { schemaReady: true, ports: { game: 13116 } }).documents
     .filter((item) => item.kind === 'Deployment');
   assert.deepEqual(tilt, startup);
-  assert.equal(tilt.length, 6);
+  assert.equal(tilt.length, 3);
   const yaml = renderTiltDeploymentYaml(env);
   const parsedTilt = yaml
     .split('\n')
@@ -169,7 +172,7 @@ test('cold start leaves an existing Deployment for Tilt and still renders the ot
   assert.equal(second.some((item) => item.kind === 'Deployment'), false);
   assert.equal(second.some((item) => item.kind === 'Service'), true);
   const first = selectColdStartDocuments(owned, []);
-  assert.equal(first.filter((item) => item.kind === 'Deployment').length, 6);
+  assert.equal(first.filter((item) => item.kind === 'Deployment').length, 3);
   const foreign = graph('dev-2');
   assert.equal(foreign.namespace, 'offscreen-dev-2');
   assert.equal(foreign.documents.some((item) => item.metadata.namespace === 'offscreen-dev-1'), false);
@@ -177,7 +180,7 @@ test('cold start leaves an existing Deployment for Tilt and still renders the ot
 
 test('every workload writes receipts under the pod tmp root', () => {
   const documents = graph('dev-5').documents.filter((item) => item.kind === 'Deployment');
-  assert.equal(documents.length, 6);
+  assert.equal(documents.length, 3);
   for (const item of documents) {
     const selected = item.spec.template.spec.containers[0].env.find((entry) => entry.name === 'OFFSCREEN_DEV_RUNTIME_RECEIPT_DIR');
     assert.equal(selected.value, DEV_POD_RUNTIME_RECEIPT_DIR);
@@ -200,7 +203,7 @@ test.skip('optional agentWorker adds exactly one Deployment and leaves the defau
   assert.deepEqual(opted.documents.slice(0, plain.documents.length), plain.documents);
   assert.equal(opted.documents.length, plain.documents.length + 1);
   const names = opted.documents.filter((d) => d.kind === 'Deployment').map((d) => d.metadata.name);
-  assert.deepEqual(names, ['game-web', 'game-api', 'game-authority', 'game-control', 'game-executor', 'game-relay', 'agent-worker']);
+  assert.deepEqual(names, ['game-web', 'game-api', 'game-authority', 'agent-worker']);
   assert.equal(opted.documents.filter((d) => d.kind === 'Service').length, 3);
   assert.deepEqual(opted.images, plain.images);
   const agent = opted.documents.at(-1);
@@ -323,7 +326,7 @@ const apiDeployment = (g) => g.documents.find((d) => d.kind === 'Deployment' && 
 
 test.skip('API-E1-11 default graph keeps 6 Deployments and 3 Services; Worker-only graph is unchanged', () => {
   const plain = graph('dev-1');
-  assert.equal(plain.documents.filter((d) => d.kind === 'Deployment').length, 6);
+  assert.equal(plain.documents.filter((d) => d.kind === 'Deployment').length, 3);
   assert.equal(plain.documents.filter((d) => d.kind === 'Service').length, 3);
   assert.equal(JSON.stringify(plain.documents).includes('api-foundation'), false);
   const explicitUndefined = rendered({ agentWorker: undefined, apiFoundation: undefined });
@@ -471,7 +474,7 @@ function tiltEnv({ replicas = 1, agentReplicas = 1, mutateApiJson = (j) => j, ap
   };
 }
 
-test('API-E1-11 frozen env refuses optional role render; ordinary six unchanged', () => {
+test('API-E1-11 frozen env refuses optional role render; ordinary three-app roles unchanged', () => {
   for (const replicas of [0, 1, 3]) {
     const f = minimalTiltEnv({
       [API_FOUNDATION_TILT_ENV.binding]: JSON.stringify({ slotId: SLOT_ID, namespace: NS, replicas }),
@@ -479,7 +482,7 @@ test('API-E1-11 frozen env refuses optional role render; ordinary six unchanged'
     assert.throws(() => renderTiltDeploymentDocuments(f.env), /retired/);
   }
   const base = { OFFSCREEN_DEV_SLOT: SLOT_ID, OFFSCREEN_DEV_NAMESPACE: NS, OFFSCREEN_DEV_GAME_PORT: '3100' };
-  assert.equal(renderTiltDeploymentDocuments(base).length, 6);
+  assert.equal(renderTiltDeploymentDocuments(base).length, 3);
   assert.equal(readFrozenApiFoundationManifest(base, SLOT_ID, NS), null);
 });
 
@@ -558,7 +561,7 @@ test.skip('API-E1-11 cold start never bulk-creates the optional API Deployment',
   const selected = selectColdStartDocuments(docs, []);
   assert.equal(selected.some((d) => d.metadata?.name === 'api-foundation'), false);
   assert.equal(selected.filter((d) => d.kind === 'Deployment').length, 7);
-  assert.equal(selectColdStartDocuments(docs, ['game-web']).filter((d) => d.kind === 'Deployment').length, 6);
+  assert.equal(selectColdStartDocuments(docs, ['game-web']).filter((d) => d.kind === 'Deployment').length, 2);
 });
 
 const API_DEP_UID = API_UID;
@@ -590,3 +593,67 @@ test('API-E1-11 slot ownership: foreign API refused without a record; retained U
   assert.throws(() => assertSlotOwnership(withApiRec, { ...seen, workloads: ['api-foundation'], apiFoundationUid: 'x' }), /UID mismatch/);
   assert.throws(() => assertSlotOwnership(withApiRec, { ...seen, workloads: ['game-web'] }), /missing/);
 });
+
+test('validateOwnedSlotInventory still accepts historical worker Deployment identities', () => {
+  const slotId = 'dev-1';
+  const inventory = {
+    items: ['game-control', 'game-executor', 'game-relay', 'game-web'].map((name) => ({
+      kind: 'Deployment',
+      metadata: {
+        name,
+        labels: { 'offscreen.dev/slot': slotId, 'offscreen.dev/owner': 'offscreen-dev' },
+      },
+    })),
+  };
+  assert.equal(validateOwnedSlotInventory(inventory, slotId).ok, true);
+});
+
+test('selectColdStartDocuments refuses stale retired worker Deployment documents', () => {
+  const docs = graph('dev-1').documents;
+  const stale = structuredClone(docs);
+  stale.push({
+    apiVersion: 'apps/v1',
+    kind: 'Deployment',
+    metadata: { name: 'game-control', namespace: 'offscreen-dev-1' },
+    spec: { replicas: 1 },
+  });
+  assert.throws(
+    () => selectColdStartDocuments(stale, []),
+    /obsolete worker Deployment refused: game-control/,
+  );
+});
+
+test('applyOwnedSlotWorkloads refuses retired Deployments before helm, including skipRenderCheck', async () => {
+  const projected = workloadProjected('dev-4');
+  projected.documents.push({
+    apiVersion: 'apps/v1',
+    kind: 'Deployment',
+    metadata: { name: 'game-relay', namespace: projected.record.namespace },
+    spec: { replicas: 1 },
+  });
+  const refused = await applyOwnedSlotWorkloads(projected, {
+    skipRenderCheck: true,
+    helmRun: () => ({ status: 0, stdout: 'v3.14.0+gc7f48f0\n' }),
+    run: () => ({ status: 0, stdout: '', stderr: '' }),
+  });
+  assert.equal(refused.ok, false);
+  assert.equal(refused.id, 'retired-workload');
+  assert.match(refused.detail, /game-relay/);
+});
+
+function workloadProjected(slotId = 'dev-4') {
+  const gamePort = 13112;
+  const graphResult = renderDevSlotAppGraph(slotId, {
+    schemaReady: true,
+    ports: { game: gamePort },
+  });
+  return {
+    record: {
+      slotId,
+      namespace: graphResult.namespace,
+      ports: { game: gamePort },
+    },
+    documents: graphResult.documents,
+    graph: graphResult,
+  };
+}

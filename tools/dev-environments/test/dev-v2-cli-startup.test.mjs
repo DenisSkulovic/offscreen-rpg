@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import process from 'node:process';
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import {
   assertSessionAgentWorkerMatchesRecord,
@@ -23,7 +26,9 @@ import {
   formatDevOperatorSummaryLine,
   maybeAnnounce,
   resolveDevOperatorNextAction,
+  DEV_STARTUP_UNAVAILABLE_MESSAGE,
   runDevTiltLaunch,
+  runScopedDevTiltLaunchForTests,
 } from '../src/application/dev-lifecycle.mjs';
 import {
   attachUnattachedEnvironment,
@@ -365,7 +370,7 @@ test('injected launch refusal restores process signal listener counts', async ()
   const child = new EventEmitter();
   // @ts-expect-error test stub
   child.pid = 42_001;
-  await runDevTiltLaunch({
+  await runScopedDevTiltLaunchForTests({
     worktree,
     registryRoot,
     fingerprintDevImageContext: () => ({
@@ -487,6 +492,16 @@ function agentRecord(phase = 'active', overrides = {}) {
 function refusalId(id) {
   return (error) => error.id === id;
 }
+
+test('CLI up refuses before registry selection', () => {
+  const cli = new URL('../src/cli/dev-tilt.mjs', import.meta.url);
+  const result = spawnSync(process.execPath, [fileURLToPath(cli), 'up'], {
+    encoding: 'utf8',
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /legacy six-workload topology has been retired/);
+  assert.match(result.stderr, /Reservation, attachment, status and stop remain available/);
+});
 
 test('retired agent-worker and api-foundation flags refuse before selection', () => {
   assert.deepEqual(parseDevCliArgs([...A]), { command: 'up', instance: null });

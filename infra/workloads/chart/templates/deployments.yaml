@@ -15,9 +15,7 @@
 {{- end -}}
 {{- if or (eq $section "all") (eq $section "deployments") (eq $section "workers") -}}
 {{- if eq $mode "development" -}}
-{{- include "offscreen-app.jsonFrom" (dict "name" "offscreen-app.doc.deployment.game-control.dev" "ctx" $ctx) -}}
-{{- include "offscreen-app.jsonFrom" (dict "name" "offscreen-app.doc.deployment.game-executor.dev" "ctx" $ctx) -}}
-{{- include "offscreen-app.jsonFrom" (dict "name" "offscreen-app.doc.deployment.game-relay.dev" "ctx" $ctx) -}}
+{{- /* Development control/executor/relay worker Deployments retired (WORKER-07C2). */ -}}
 {{- /* Synthetic agent-worker deployment retired (HOR-WORKER-01). agentWorker bindings remain for registry recovery only. */ -}}
 {{- if hasKey .Values.bindings "apiFoundation" -}}
 {{- if or (eq $section "all") (eq $section "deployments") -}}

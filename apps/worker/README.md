@@ -139,13 +139,17 @@ There is **no** Service, Ingress, or credential objects for this transitional re
 
 ### Release worker retirement (WORKER-07C1)
 
-Legacy release provisioning for `game-control`, `game-executor`, and `game-relay` is **removed** from Helm release renders, `install.sh`, and `rollout.mjs`. Ordinary implicit full release install and explicit `OFFSCREEN_RELEASE_IMAGES` worker selection **refuse** before cluster observation or mutation. Explicit **`section: worker`** qualification (canonical `game-worker` Deployment) remains available for bounded proof. Default release activation of a product worker is intentionally unavailable until a separate topology reconciliation Change. Development profiles and Tilt still emit the three legacy dev Deployments; that tooling is **not** retired here. Previously created cluster resources are **not** deleted by this Change; cleanup allowlists in `owned-app-resources.json` still recognize the old identities.
+Legacy release provisioning for `game-control`, `game-executor`, and `game-relay` is **removed** from Helm release renders, `install.sh`, and `rollout.mjs`. Ordinary implicit full release install and explicit `OFFSCREEN_RELEASE_IMAGES` worker selection **refuse** before cluster observation or mutation. Explicit **`section: worker`** qualification (canonical `game-worker` Deployment) remains available for bounded proof. Default release activation of a product worker is intentionally unavailable until a separate topology reconciliation Change. Previously created cluster resources are **not** deleted by this Change; cleanup allowlists in `owned-app-resources.json` still recognize the old identities.
+
+### Development worker retirement (WORKER-07C2)
+
+Legacy development provisioning for `game-control`, `game-executor`, and `game-relay` is **removed** from Helm development renders, `development.yaml`, and active Tilt registration. Ordinary development rendering now emits **game-web**, **game-api**, and **game-authority** only (transitional three-app contract; not a complete runnable stack). Public **`pnpm dev` / `up` launch is temporarily refused** before allocation, tenant provisioning, image builds, or Kubernetes operations. **Reservation, attachment, status, stop, and historical recovery** still recognize the six workload identities for owned environments already on cluster. Explicit **`section: worker`** qualification is unchanged. No live resources were modified by this Change.
 
 ## Known infrastructure mismatch (not fixed here)
 
-Development workload profiles and Tilt still expect removed bootstrap entrypoints and a missing `tsconfig.dev.json`. Reconcile those separately; do not add compatibility shims in this application.
+Until the development-environment renewal lands, the three remaining dev Deployments may still reference historical bootstrap paths that no longer exist in this application. Reconcile those separately; do not add compatibility shims in this application.
 
 | Area | Expected by infra | Actual application |
 | --- | --- | --- |
-| Development workload profiles / Tilt | `dist/src/bootstrap/*-main.js` plus `tsconfig.dev.json` | `dist/main.js`; no `tsconfig.dev.json` |
+| Development authority compile-watch | `dist/src/bootstrap/main.js` plus `tsconfig.dev.json` | `dist/main.js`; no `tsconfig.dev.json` |
 | Development dev-slot image `CMD` | `/app/apps/worker/dist/main.js` | Correct |

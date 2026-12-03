@@ -937,12 +937,28 @@ function parseClusterJson(text) {
   }
 }
 
+const RETIRED_SLOT_DEPLOYMENTS = new Set([
+  'game-control',
+  'game-executor',
+  'game-relay',
+]);
+
 export async function applyOwnedSlotWorkloads(projected, deps = {}) {
   const { spawnSync } = await import('node:child_process');
   const run = deps.run ?? spawnSync;
   const context = 'kind-offscreen-dev';
   const namespace = projected.record.namespace;
   const slotId = projected.record.slotId;
+  for (const document of projected.documents ?? []) {
+    if (document.kind !== 'Deployment') continue;
+    const name = document.metadata?.name ?? '';
+    if (RETIRED_SLOT_DEPLOYMENTS.has(name)) {
+      return workloadRefusal(
+        'retired-workload',
+        `obsolete worker Deployment refused: ${name}`,
+      );
+    }
+  }
   const { assertHelmAvailable } =
     await import('../../../../infra/workloads/render.mjs');
   try {

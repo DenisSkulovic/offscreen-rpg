@@ -13,7 +13,10 @@ import {
   writeEnvironmentSession,
 } from '../src/domain/dev-environment-session.mjs';
 import { runDevSelectedStatusCli } from '../src/cli/dev-tilt.mjs';
-import { d08OwnerObserver, runDevTiltLaunch } from '../src/application/dev-lifecycle.mjs';
+import {
+  d08OwnerObserver,
+  runScopedDevTiltLaunchForTests,
+} from '../src/application/dev-lifecycle.mjs';
 import {
   D08_API_ENV,
   D08_LAUNCH_ANNOTATION,
@@ -252,7 +255,7 @@ const sixReady = () => Object.fromEntries(LAB_RESOURCES.map((r) => [r, true]));
 function launch(e, overrides = {}) {
   const lines = [];
   const state = { spawned: 0, reconciled: 0, reconcileArgs: null, kubectl: [] };
-  const p = runDevTiltLaunch({
+  const p = runScopedDevTiltLaunchForTests({
     worktree: e.worktree,
     registryRoot: e.registryRoot,
     owner: e.owner,

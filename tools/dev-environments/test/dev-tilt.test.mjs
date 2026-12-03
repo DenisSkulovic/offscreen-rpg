@@ -12,7 +12,9 @@ import {
   formatReadyLines,
   maybeAnnounce,
   readDevSession,
+  DEV_STARTUP_UNAVAILABLE_MESSAGE,
   runDevTiltLaunch,
+  runScopedDevTiltLaunchForTests,
   superviseOwnedWebPortForward,
   stopDevSession,
   scaleDevSlotWorkloads,
@@ -384,10 +386,24 @@ test('scale names only the six slot deployments', () => {
   }
 });
 
-test('launcher writes allocator game and tilt ports to the worktree session', async () => {
+test('public runDevTiltLaunch refuses before resource acquisition', async () => {
+  const worktree = mkdtempSync(join(tmpdir(), 'offscreen-wt-refuse-launch-'));
+  const spawn = fakeSpawn();
+  const exitCodes = [];
+  await runDevTiltLaunch({
+    worktree,
+    spawnFn: spawn,
+    exit: (code) => exitCodes.push(code),
+  });
+  assert.deepEqual(exitCodes, [1]);
+  assert.equal(spawn.called(), false);
+  assert.equal(readDevSession(worktree), null);
+});
+
+test('scoped launch writes allocator game and tilt ports to the worktree session', async () => {
   const worktree = mkdtempSync(join(tmpdir(), 'offscreen-wt-launch-'));
   const spawn = fakeSpawn();
-  await runDevTiltLaunch({
+  await runScopedDevTiltLaunchForTests({
     worktree,
     fingerprintDevImageContext: okLaunchFingerprint(),
     allocateDevWorktreeOwner: fakeAllocator,
@@ -424,7 +440,7 @@ test('occupied allocator game port refuses before tilt spawn', async () => {
     /** @type {number[]} */
     const exitCodes = [];
     let reconciled = false;
-    await runDevTiltLaunch({
+    await runScopedDevTiltLaunchForTests({
       worktree,
       fingerprintDevImageContext: okLaunchFingerprint(),
       allocateDevWorktreeOwner: fakeAllocator,
@@ -461,7 +477,7 @@ test('missing tilt refuses before reconciliation or spawn', async () => {
   let reconciled = false;
   /** @type {number[]} */
   const exitCodes = [];
-  await runDevTiltLaunch({
+  await runScopedDevTiltLaunchForTests({
     worktree,
     allocateDevWorktreeOwner: fakeAllocator,
     collectDefaultProbes: async () => ({}),
@@ -486,7 +502,7 @@ test('docker daemon refusal stays before reconciliation', async () => {
   let reconciled = false;
   /** @type {number[]} */
   const exitCodes = [];
-  await runDevTiltLaunch({
+  await runScopedDevTiltLaunchForTests({
     worktree,
     allocateDevWorktreeOwner: fakeAllocator,
     collectDefaultProbes: async () => ({}),
@@ -530,7 +546,7 @@ test('stale session pid treats an occupied port as foreign', async () => {
   let reconciled = false;
   /** @type {number[]} */
   const exitCodes = [];
-  await runDevTiltLaunch({
+  await runScopedDevTiltLaunchForTests({
     worktree,
     fingerprintDevImageContext: okLaunchFingerprint(),
     allocateDevWorktreeOwner: fakeAllocator,
@@ -570,7 +586,7 @@ test('verified active session refuses duplicate launch without signalling', asyn
   const exitCodes = [];
   /** @type {string[]} */
   const signals = [];
-  await runDevTiltLaunch({
+  await runScopedDevTiltLaunchForTests({
     worktree,
     fingerprintDevImageContext: okLaunchFingerprint(),
     allocateDevWorktreeOwner: fakeAllocator,
@@ -602,7 +618,7 @@ test('low memory refuses before reconciliation, Tilt replacement, or spawn', asy
   let reconciled = false;
   /** @type {string[]} */
   const signals = [];
-  await runDevTiltLaunch({
+  await runScopedDevTiltLaunchForTests({
     worktree,
     fingerprintDevImageContext: okLaunchFingerprint(),
     collectDefaultProbes: async () => ({ memAvailableKib: 1 }),
@@ -639,7 +655,7 @@ test('sufficient memory still reconciles and launches', async () => {
   const worktree = mkdtempSync(join(tmpdir(), 'offscreen-wt-mem-ok-'));
   const spawn = fakeSpawn();
   let reconciled = false;
-  await runDevTiltLaunch({
+  await runScopedDevTiltLaunchForTests({
     worktree,
     fingerprintDevImageContext: okLaunchFingerprint(),
     allocateDevWorktreeOwner: fakeAllocator,
@@ -665,7 +681,7 @@ test('missing memory reading fails closed before mutation', async () => {
   /** @type {number[]} */
   const exitCodes = [];
   let reconciled = false;
-  await runDevTiltLaunch({
+  await runScopedDevTiltLaunchForTests({
     worktree,
     fingerprintDevImageContext: okLaunchFingerprint(),
     collectDefaultProbes: async () => ({ memAvailableKib: null }),
@@ -695,7 +711,7 @@ test('missing helm refuses before reconciliation or spawn', async () => {
   /** @type {number[]} */
   const exitCodes = [];
   let reconciled = false;
-  await runDevTiltLaunch({
+  await runScopedDevTiltLaunchForTests({
     worktree,
     fingerprintDevImageContext: okLaunchFingerprint(),
     collectDefaultProbes: async () => ({ memAvailableKib: 9_000_000 }),
@@ -734,7 +750,7 @@ test('memory refusal does not terminate an owned running session', async () => {
   const signals = [];
   /** @type {number[]} */
   const exitCodes = [];
-  await runDevTiltLaunch({
+  await runScopedDevTiltLaunchForTests({
     worktree,
     fingerprintDevImageContext: okLaunchFingerprint(),
     collectDefaultProbes: async () => ({ memAvailableKib: 1 }),
@@ -1086,7 +1102,7 @@ test('repeated owned launches do not leak SIGINT or SIGTERM listeners', async ()
   const refuseWorktree = mkdtempSync(
     join(tmpdir(), 'offscreen-wt-listener-refuse-'),
   );
-  await runDevTiltLaunch({
+  await runScopedDevTiltLaunchForTests({
     worktree: refuseWorktree,
     fingerprintDevImageContext: okLaunchFingerprint(),
     allocateDevWorktreeOwner: fakeAllocator,
@@ -1137,7 +1153,7 @@ function ownedLaunch(worktree, extra) {
     lines,
     scaled,
     launch(overrides = {}) {
-      return runDevTiltLaunch({
+      return runScopedDevTiltLaunchForTests({
         worktree,
         fingerprintDevImageContext: okLaunchFingerprint(),
         registryRoot,

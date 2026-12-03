@@ -11,7 +11,7 @@ import {
   environmentSessionRoot,
 } from '../src/domain/dev-environment-session.mjs';
 import { writeRegistry } from '../src/domain/dev-worktree-registry.mjs';
-import { runDevTiltLaunch } from '../src/application/dev-lifecycle.mjs';
+import { runScopedDevTiltLaunchForTests } from '../src/application/dev-lifecycle.mjs';
 
 function owner(slot, checkout) {
   const n = Number(slot.slice(4));
@@ -163,7 +163,7 @@ test('two environments keep separate sessions and starting B does not signal A',
   const signalled = [];
   /** @type {Record<string, string | undefined>} */
   let capturedTiltEnv = {};
-  await runDevTiltLaunch({
+  await runScopedDevTiltLaunchForTests({
     owner: selected.record,
     worktree: checkout,
     registryRoot: root,
