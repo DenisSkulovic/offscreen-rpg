@@ -16,7 +16,7 @@ A small conventional Nest/Express composition root: validated config, native mod
 | OBS-D01 | Shared Pino/OTel, safe export and shutdown; API binds one native LoggerService/pino-http |
 | WEB-D01 | Native Next forwarding in local/dev, release Web never proxies API, fixed internal SSR me |
 | INFRA-D01 | Gateway `/api` PathPrefix, chart/image/Service/probes, release and migration custody, collector admission |
-| DEV-D01 | compile-watch, dev status, slot/start/stop tooling and hard supervisor bounds |
+| DEV-D01 | Native tsc-watch dev entrypoint and Tilt Live Update, dependency build closure, truthful status, slot/start/stop and external pod bounds |
 
 ## Source disposition and intended tree
 
@@ -57,8 +57,31 @@ Illustrative file ownership, not a file quota. H1-era request UUID middleware is
 - DB latest selected nominal 2s acquire + 1s read probe, supported bound <=5s, 6s kube readiness timeout. Native pool, no managed queue requirement or wrap of OAuth in a transaction. DB/AuthN native transaction defect remedy and real failure proof remain A1 holds.
 - OBS current native `pino-http` and explicit safe operation spans, runtime metrics, one shared startup and approved transport binding. No auto HTTP tracing, duplicate completion logger or RED metrics. Native logger registered before Nest closing middleware by supplying ordinary Express instance to standard ExpressAdapter. Actual privacy and early-refusal proof required.
 
+## Final committee reconciliation (2026-12-03)
+
+Author reviewed remote `main` `40dd4c6d49c17ef2221b31e429077a9dc23fca0f`, matching the second independent committee baseline; owner conveyed the final adjudicated directions. This is a targeted author reconciliation, not a new formal committee verdict or ratification. Preserve the selected host, exact admission, actual auth-operation tracking, authoritative sign-out and direct probes. No additional generic admission infrastructure. RUNTIME and HTTP supersede earlier counterpart offers where inconsistent.
+
+- DEV selects in-container native TypeScript watch and Tilt Live Update. Reuse existing pinned tsc-watch/TypeScript; no API implementation of watcher, compiler supervisor, immutable migration-input snapshot/digest, image ARG/schema gate or startup migration. DEV/INFRA own actual process, dependency and image behavior. Source-only R1 remains independently eligible once its own legacy private compatibility and lifecycle/HTTP proof are ready; DEV and release integration are activation gates, not conceptual predecessors.
+- AUTHN selected native toNodeHandler with one bounded parser, exact trusted Origin, minimal mount-local fixed authority and trusted socket IP; native unexpected-error option and safe host boundary. Defer better-call header patch absent reachable selected failure; provider timeout correction conditional on compatible upstream and same regression; DB transaction remedy mandatory if defect persists. Do not accept cookie-only logout, unbounded provider calls, raw errors or transaction:false. See HTTP for exact gates.
+- INFRA owns conventional repeatable Helm deployment against same owned DB (N then N+1), separate controlled migration Job, native rollout and focused smoke; no fresh-install-only lifecycle. No intermediate broad legacy wildcard exposure.
+- OBS selected bounded native stdout destination and standard private gRPC 4317; O1 binds existing owner contract, not another app logger/exporter. Actual privacy/trust and native termination proof remains held.
+
+### Deferred findings and durable custody
+
+Committee IDs/dispositions below are from the recovered coordinator summary, not a verbatim independent receipt. No new High inferred merely from Medium/Low preference. Necessary correctness/activation proof is independently gated as recorded in RUNTIME, HTTP and the proposed Changes.
+
+| Committee item | Disposition | Durable owner/destination (on construction/retirement) |
+| --- | --- | --- |
+| N-04 | Retain local actual-operation tracking and positive admission; keep minimal transport adaptation; revisit capacity with actual measured fanout | API `apps/api/README.md` and auth transport/operations tests; AUTHN package README for native semantics |
+| N-05 | Defer Better Call patch unless reachable fault; provider and transaction corrections independently evidence-gated; retire when compatible upstream passes | AUTHN and DB owning package READMEs and version-pinned regression; INFRA frozen patch/lock/image closure |
+| N-06 | Worker late-create/signal machinery outside API, retirement-first | WRK/TMP owning designs, surviving Worker README |
+| N-10 | No further docs/Change overslicing; keep R1/A1/O1 and inert historical records until normal retirement | API app README and construction register; no separate Change |
+| N-11 | Use native timing/health conventions, direct probes and actual measured stop/readiness; no additional watchdogs or timing framework | API app README, DEV/INFRA runbook and app manifest/probe proof, DB readiness evidence |
+
+No new source files, branches, installs, native proof or live operations in this documentation reconciliation. Local checkout/dirty state and actual installed distributions unobserved. Preserve these still-relevant limitations in the named durable destination before design retirement, not a new correction cycle. Full raw second-committee receipt not available in this read-only session; coordinator owns exact verdict/any unlisted findings. Do not fabricate a new independent result.
+
 ## Construction and authority
 
 Three active proposed source Changes: [R1-01 native host](../../../changes/open/api-app-foundation/api-d01-r1-01-runtime-host/CHANGE.md) absorbs H1-01/H1-02; [A1-01 auth binding](../../../changes/open/api-app-foundation/api-d01-a1-01-authn-cutover/CHANGE.md); [O1-01 OBS binding](../../../changes/open/api-app-foundation/api-d01-o1-01-observability-binding/CHANGE.md). DEV owns old R1-02 implementation; INFRA owns old R1-03 including API-only obsolete env shim retirement, no dual writer. Old four leaf paths are inert supersession/transfer records, not construction stages. No change to QUEUE or branches. [Precise DEV/INFRA offer](../application-deployment/FROM-API-D01-CHATGPT.md), [DB offer](../database-foundation/FROM-API-D01-CHATGPT.md), [AuthN](../authn/FROM-API-D01-HTTP-CHATGPT.md), [Web](../web-app-foundation/FROM-API-D01-HTTP-CHATGPT.md), [OBS](../observability/FROM-API-D01-CHATGPT.md).
 
-Host-only R1 may qualify privately using the current compatibility seam on its integration branch; not a new exposed legacy deployment. A1 final release requires actual accepted DB/AuthN/Web/INFRA and current caller/manifest/schema closure. O1 shared exports and actual loader/record proof; central export disabled until qualified. Fresh owned private release only, no occupied reset, live OAuth, provider spend or deployment authority. Owner approved correction directions as conveyed by coordinator, not this exact candidate's independent verdict, packet readiness or commission. Remaining evidence in each Change and SDK-EVIDENCE. No new architecture investigation or speculative feature.
+Host-only R1 may qualify privately using the current compatibility seam on its integration branch; not a new exposed legacy deployment. A1 final release requires actual accepted DB/AuthN/Web/INFRA and current caller/manifest/schema closure. O1 shared exports and actual loader/record proof; central export disabled until qualified. Owned private repeatable release only after final A1/counterpart qualification; no occupied reset, live OAuth, provider spend or deployment authority. Owner approved correction directions as conveyed by coordinator, not this exact candidate's independent verdict, packet readiness or commission. Remaining evidence in each Change and SDK-EVIDENCE. No new architecture investigation or speculative feature.
