@@ -1,3 +1,5 @@
+> **SUPERSEDED / historical only (2026-12-03).** Transferred to DEV-D01 (dev-status/tools) and INFRA-D01 (Helm/probes). Web contract remains in E1 D4. Never commissioned; no implementation or runtime proof. Original exact text: https://github.com/DenisSkulovic/offscreen-rpg/blob/3de72c87d5312699ae25bd9a6799cc6fd96bd8b0/work/changes/open/web-app-foundation/web-d01-h3d-dev-probes/CHANGE.md
+
 # WEB-D01-H3D | Web probe and developer smoke alignment
 
 **Status:** PROPOSED; pending host ratification, infra ownership reconciliation and independent readiness. Target `implementation/web-app-foundation`, branch `change/web-d01-h3d-dev-probes`; [register](../README.md). Baseline `3cd49f2709648de54cf5f08e2f424d910be7080b`. Coherent outcome: dev and release ordinary web Deployment health is role-local, and dev serving proof is auth-independent. [D4/D5](../../../../designs/open/web-app-foundation/E1-DRAFT.md). Two serial assignments ([TASKS](TASKS.md)), [source map](SOURCE-MAP.md), [proof](PROOF.md). No source permission until commission.

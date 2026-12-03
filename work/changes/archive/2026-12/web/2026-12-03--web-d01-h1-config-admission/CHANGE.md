@@ -1,3 +1,5 @@
+> **SUPERSEDED / historical only (2026-12-03).** Absorbed into A1; no transitional configuration relocation or shared route table. Never commissioned; no implementation or runtime proof. Original exact text: https://github.com/DenisSkulovic/offscreen-rpg/blob/3de72c87d5312699ae25bd9a6799cc6fd96bd8b0/work/changes/open/web-d01-h1-config-admission/CHANGE.md
+
 # WEB-D01-H1 | One web profile/configuration owner
 
 **Status:** PROPOSED, independent readiness and named commission pending. Repository `DenisSkulovic/offscreen-rpg`, standalone target `main`, branch `change/web-d01-h1-config-admission`. Inspected `9d0ef372dd8932da86b7cc40b14de5ba806c38b9`; original H1 source anchors unchanged. [Design](../../../designs/open/web-app-foundation/E1-DRAFT.md). Existing profile contracts only; no new architecture, live work or implicit successor commission.

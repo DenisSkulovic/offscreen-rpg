@@ -1,3 +1,5 @@
+> **SUPERSEDED / historical only (2026-12-03).** Historical companion, not dispatchable. Never commissioned; no implementation or runtime proof. Original exact text: https://github.com/DenisSkulovic/offscreen-rpg/blob/3de72c87d5312699ae25bd9a6799cc6fd96bd8b0/work/changes/open/web-app-foundation/web-d01-h3d-dev-probes/TASKS.md
+
 # H3D | Serial construction
 
 ## T01 | Decouple dev smoke from sign-in

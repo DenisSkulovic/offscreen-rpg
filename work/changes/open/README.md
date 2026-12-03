@@ -4,9 +4,7 @@
 
 **TMP-D01 / WRK-D01:** [Temporal runtime](temporal-runtime/README.md) and [Worker pod](worker-pod/README.md) proposed batch registers; owner cross-design reconciliation, independent readiness and commission pending. Held consumer/telemetry/registration scopes are not dispatchable. No queue or live permission change.
 
-**WEB-D01-H1:** [proposed focused web configuration/admission cleanup](web-d01-h1-config-admission/CHANGE.md). Readiness and commission pending; no selection or live authorization.
-
-**WEB-D01 E1:** [construction register](web-app-foundation/README.md). Proposed/held Changes for cross-design reconciliation before independent review and commission.
+**WEB-D01 E1:** [consolidated construction register](web-app-foundation/README.md). H2/A1/H4/O1 proposed or held; H1/H3D/H3E superseded. No commission, selection or live authorization.
 
 **D07/D09 playable campaign integration E1:** [register](playable-campaign-integration/README.md), compact framing 01 READY, fixed route grammar 02 PROPOSED; remaining source/physical gates held; no commission.
 
