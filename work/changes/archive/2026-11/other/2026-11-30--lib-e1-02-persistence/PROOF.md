@@ -1,7 +1,0 @@
-# LIB-E1-02 | assigned proof
-
-**PASS for the assigned offline gate.** Source `43253d7b6d81bef8e068f63f0bc52e36b1aeec54`. Commands from the Change worktree: `pnpm exec turbo run build --filter=@offscreen/db-migrations... --force` exit 0; `check:history` exit 0; `generate` exit 0; `check:schema` exit 0; package test 22/22 exit 0; `review:change -- --base cbc5267009970cfa339d4cecdb327387db47f1e0` exit 0 (journal 25 prior, 26 at head, one new migration `0025_small_wolfpack`). Path columns are `text COLLATE "C"` in SQL and snapshot. Native LIB-A7 catalog and LIB-E1-12 remain NOT RUN. [Joint proof matrix](../../../../open/library-and-workbench/PROOF.md). [Task-specific exact checks](TASKS.md). No native or provider operation commissioned.
-
-Construction gate: bounded diff, actual predecessor source postconditions, assigned checks in TASKS, no production exposure. Source-only cards defer executable behavior to named downstream joint/native proof. Preserve exact SHA and actual evidence; any unexecuted native test remains NOT RUN. No mock/compile result substitutes for native SQL, storage, crash, revocation or rollback proof.
-
-Corrected assigned proof: exact task checks and source-only gates in TASKS, current shared [PROOF §§3.1–3.2](../../../../open/library-and-workbench/PROOF.md#31-independent-commitment-vectors) and [CONSTRUCTION](../../../../open/library-and-workbench/CONSTRUCTION.md). No independent corrective closure or executed test inferred.

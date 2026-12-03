@@ -4,7 +4,7 @@
 **Kind:** experiment-run
 **Requested by:** repository owner, 2026-11-29; execution not selected.
 **Source SHA / fixture:** capture baseline `cd5935855a097721ed1410d1339bfd8141a0f846`; actual execution SHA, environment and exact bounded recipe to be frozen at selection. No fixture reserved.
-**Evidence destination:** `evidence/runs/<dated-run>/` (actual path on execution); [evidence rules](../../../../evidence/README.md).
+**Evidence destination:** future runs under `evidence/runs/` when restored, or owner-designated store; historical rules at `git show 8e337b2:evidence/README.md`.
 
 ## Outcome and boundary
 

@@ -1,5 +1,0 @@
-# CL01 | independent readiness and proof
-
-Source rechecked 22b46a828b56a8b3094bfab30162d5718c406e22: MA12 production API composition is landed; StoriesController still centralizes story identity through `requireUser`; global Origin guard remains; migration journal still ends at 0023; public Story contracts/Web recovery paths remain the correct CLI source. G0–G7 PASS. **Verdict: READY.** CL01 owns migration 0024 and its new-workspace lockfile update; no sibling in this wave may add a DB migration.
-
-Proof: user logs in via browser consent by manually typing the code (verification URL never embeds it), CLI can launch, list, resolve choice, recover receipt and fork same public story as Web; bearer never gives Admin, Drafts, QA or private Game Authority access; 10 concurrent pairing exchanges grant only one token; no raw secret stored/logged; revoke+expiry enforced and SSE reauth; 401/403/409 and Origin guard retained. CLI --json no raw private Writer/SQL. Test known-safe fake fixtures by default and disposable SQL specifically consented. Missing browser or test DB = NOT RUN, not PASS. No paid provider call.

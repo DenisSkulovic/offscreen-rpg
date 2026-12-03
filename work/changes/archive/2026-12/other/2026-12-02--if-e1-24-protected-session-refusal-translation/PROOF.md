@@ -1,9 +1,0 @@
-# IF-E1-24 | Proof
-
-**Discriminator (before the production edit):** the regression drives the actual `createCustodyStore`, the actual catalog transcript and the real compiled `packages/db/dist/src/transaction/errors.js::classifyDatabaseError` (test-only `nodeRequire`, no new export), passing the fake transaction's callback exception through the classifier exactly as `attempt.ts` does. With a planted `public.user.name` SELECT the unfixed source returned `refused/invalid-state` with zero business callbacks for both roles. 3 new tests failed; 141 existing passed.
-
-**After the fix:** usage-custody offline suite 338/338; `qualify.test.mjs` 170/170 (after rebuilding `db`, `usage-custody` and dependents; compiled `dist/src/storage.js` newer than source). New coverage: both roles positive baseline and planted refusal (classified once, application category, zero callbacks); exact mapping for direct and immediate-cause refusals, name/message lookalike, two-link depth, unrelated application failure, non-application category, unavailable and timeout, commit-unknown, real-classified connection failure.
-
-**Limits:** SQL semantics are NOT RUN in the transcript tests. Prettier flags both touched files on lines this change did not touch.
-
-**Independent focused source acceptance (fresh context, two-file delta only):** ACCEPT, 0 Critical / 0 High / 0 Medium / 2 Low. Confirmed from `attempt.ts`/`execute.ts`/`errors.ts` that the real path wraps the raw refusal exactly once (application category, immediate cause), including retry and rollback-failure paths; admission is by private class identity only. Low (recorded, not blocking): the new test re-classifies the captured raw error instead of inspecting the thrown wrapper; the test wrapper mimics `execute.ts` rather than running it (one-link depth rests on source reading plus the real classifier).

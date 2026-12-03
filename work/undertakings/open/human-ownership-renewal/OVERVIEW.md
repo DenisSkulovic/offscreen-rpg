@@ -66,6 +66,10 @@ The published repository already contains code-craft and scan-first narration ru
 
 Update both programme files after material milestones and reestimate effort using actual receipts; keep inventory coverage separate. [Technical scope](UNDERTAKING.md) · [status](../../../../STATUS.md) · [active work](../../../QUEUE.md).
 
-## Demolition checkpoint integrated (2026-12-02)
+## Corpus and domain reset (2026-12-03)
 
-By exceptional owner authority the bulk demolition experiment is on main as `52dce7eb53d3ca8c8d5a51ba8292fb83a53f1c94` (candidate `1b4857736fc65ab7484b994d130e02c55ec11baa`; 749 deletions, 5,905 to 5,156 tracked files, no migration/schema/infra/evidence removed). It is the new frozen development baseline and is **intentionally non-buildable**; recovery tags `recovery/frozen-2026-12-02/hor-d02-pre-demolition-main` and `...-demolition-candidate` preserve both ends. HOR-D02 is not Done or accepted; no development resumes; `Current work: none` stands. Percentages above are deliberately **not** re-estimated here: deleted source is not accepted retirement, and the remaining reconciliation (surviving references, buildable baseline, per-scope acceptance, reorientation of HOR) is unscoped. [Record](../../../designs/open/legacy-source-retirement/README.md#demolition-checkpoint-integration-owner-exception-2026-12-02).
+HOR-ROOT-01 retires obsolete `work/` archives, backlogs, `research/` and `evidence/` from the active tree. HOR-DOM-RESET-01 removes rejected domain source concurrently. The programme now prioritizes: demolish noise, keep foundations, recover a legible repository, then design domain packages responsibly. See [RESET-RECORD](RESET-RECORD.md). Progress percentages above are **not** updated for this pivot until the owner requests a fresh estimate.
+
+## Source demolition checkpoint (2026-12-02)
+
+Bulk source experiment on main `52dce7eb53d3ca8c8d5a51ba8292fb83a53f1c94` — intentionally non-buildable; recovery tags `recovery/frozen-2026-12-02/*`. HOR-D02 not accepted; freeze stands. [Session](../../sessions/entries/2026-12-02/hor--demolition-checkpoint-integration--1357ccc4ca248e7789f9d1264675fdfa.md) · [D02](../../../designs/open/legacy-source-retirement/README.md#demolition-checkpoint-integration-owner-exception-2026-12-02).
