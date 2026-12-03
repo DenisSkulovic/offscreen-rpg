@@ -16,7 +16,6 @@ import {
 import {
   buildTiltLaunchInput,
   formatAttachedEnvironmentLine,
-  runDevAgentCommandCli,
   runDevAttachCli,
   runDevReserveCli,
 } from '../src/cli/dev-tilt.mjs';
@@ -489,122 +488,77 @@ function refusalId(id) {
   return (error) => error.id === id;
 }
 
-test('agent-worker opt-in parses only for up/new with exact values', () => {
+test('retired agent-worker and api-foundation flags refuse before selection', () => {
   assert.deepEqual(parseDevCliArgs([...A]), { command: 'up', instance: null });
-  const lean = parseDevCliArgs([...A, '--agent-worker']);
-  assert.deepEqual(lean.agentWorker, {
-    enabled: true,
-    replicas: 1,
-    memoryProfile: 'lean',
-    replicasExplicit: false,
-    memoryExplicit: false,
-  });
-  const full = parseDevCliArgs([
-    ...A, 'new', '--agent-worker', '--agent-worker-replicas', '2', '--agent-worker-memory', 'fallback',
-  ]);
-  assert.equal(full.command, 'new');
-  assert.equal(full.agentWorker.replicas, 2);
-  assert.equal(full.agentWorker.memoryProfile, 'fallback');
-  assert.equal(
-    parseDevCliArgs([...A, '--instance', 'dev-1', '--agent-worker']).instance,
-    'dev-1',
-  );
-});
-
-test('agent-worker parser refuses wrong commands, options, duplicates', () => {
-  const bad = (argv, id = 'invalid-arguments') =>
-    assert.throws(() => parseDevCliArgs([...A, ...argv]), refusalId(id), argv.join(' '));
-  for (const command of ['status', 'stop', 'attach', 'reserve']) {
-    const extra = command === 'attach' ? ['--instance', 'dev-1'] : [];
-    bad([command, ...extra, '--agent-worker']);
-    bad([command, ...extra, '--agent-worker-replicas', '2']);
-    bad([command, ...extra, '--agent-worker-memory', 'fallback']);
+  const agentFlags = [
+    ['--agent-worker'],
+    ['--agent-worker-replicas', '2'],
+    ['--agent-worker-memory', 'fallback'],
+    ['new', '--agent-worker'],
+    ['--instance', 'dev-1', '--agent-worker'],
+  ];
+  for (const argv of agentFlags) {
+    assert.throws(() => parseDevCliArgs([...A, ...argv]), refusalId('agent-worker-retired'), argv.join(' '));
   }
-  bad(['--agent-worker-replicas', '2']);
-  bad(['--agent-worker-memory', 'fallback']);
-  bad(['--agent-worker', '--agent-worker-replicas', '3']);
-  bad(['--agent-worker', '--agent-worker-replicas', '1']);
-  bad(['--agent-worker', '--agent-worker-replicas']);
-  bad(['--agent-worker', '--agent-worker-memory', 'lean']);
-  bad(['--agent-worker', '--agent-worker-memory', 'huge']);
-  bad(['--agent-worker', '--agent-worker=1']);
-  bad(['--agent-worker', '--agent-worker'], 'conflicting-arguments');
-  bad(['--agent-worker', '--agent-worker-replicas', '2', '--agent-worker-replicas', '2'], 'conflicting-arguments');
-  bad(['--agent-worker', '--agent-worker-memory', 'fallback', '--agent-worker-memory', 'fallback'], 'conflicting-arguments');
-  bad(['new', '--instance', 'dev-1', '--agent-worker'], 'conflicting-arguments');
+  const apiFlags = [
+    ['--api-foundation'],
+    ['--api-foundation-replicas', '3'],
+  ];
+  for (const argv of apiFlags) {
+    assert.throws(() => parseDevCliArgs([...A, ...argv]), refusalId('api-foundation-retired'), argv.join(' '));
+  }
 });
 
-test('agent subcommands parse exact UUID args and require --instance', () => {
-  const ok = parseDevCliArgs([...A, 'agent-submit', '--instance', 'dev-1', U1, U2]);
-  assert.deepEqual(ok, {
-    command: 'agent-submit',
-    instance: 'dev-1',
-    agentArgs: { uuid: U1, runUuid: U2 },
-  });
-  assert.deepEqual(
-    parseDevCliArgs([...A, 'agent-get', U1, '--instance', 'dev-1']).agentArgs,
-    { uuid: U1, runUuid: null },
-  );
-  const bad = (argv) =>
-    assert.throws(() => parseDevCliArgs([...A, ...argv]), refusalId('invalid-arguments'), argv.join(' '));
-  bad(['agent-submit', U1]);
-  bad(['agent-reconcile', '--instance', 'dev-1']);
-  bad(['agent-get', '--instance', 'dev-1', 'not-a-uuid']);
-  bad(['agent-get', '--instance', 'dev-1', U1, 'free text']);
-  bad(['agent-get', '--instance', 'dev-1', U1, U2, U1]);
-  bad(['agent-get', '--instance', 'dev-1', U1, '--agent-worker']);
-  bad(['status', U1]);
-  assert.equal(typeof runDevAgentCommandCli, 'function');
+test('retired operator commands refuse before UUID parsing', () => {
+  for (const command of ['agent-submit', 'agent-reconcile', 'agent-get']) {
+    assert.throws(
+      () => parseDevCliArgs([...A, command, '--instance', 'dev-1', U1, U2]),
+      refusalId('agent-worker-retired'),
+      command,
+    );
+  }
+  for (const command of ['api-submit', 'api-reconcile', 'api-get']) {
+    assert.throws(
+      () => parseDevCliArgs([...A, command, '--instance', 'dev-1', U1]),
+      refusalId('api-foundation-retired'),
+      command,
+    );
+  }
 });
 
-test('selection refuses opt-in on v1, non-up commands and forwards inert value', () => {
+test('selection refuses programmatic agent/api activation objects', () => {
   const { root, registryRoot } = isolatedRegistryRoot('offscreen-agent-sel-');
   const checkout = join(root, 'checkout');
   mkdirSync(checkout);
-  const agentWorker = parseDevCliArgs([...A, '--agent-worker']).agentWorker;
-  writeRegistry(registryRoot, {
-    version: 1,
-    ownersByWorktree: {},
-  });
+  emptyV2(registryRoot);
+  const agentWorker = { enabled: true, replicas: 1, memoryProfile: 'lean' };
+  const apiFoundation = { enabled: true, replicas: 1 };
   assert.throws(
     () =>
       resolveDevEnvironmentSelection({
-        command: 'up', instance: null, agentWorker, worktree: checkout, registryRoot,
+        command: 'up', instance: 'dev-1', agentWorker, worktree: checkout, registryRoot,
       }),
-    refusalId('agent-worker-registry-version'),
+    refusalId('agent-worker-retired'),
   );
-  emptyV2(registryRoot);
-  for (const command of ['status', 'stop']) {
-    assert.throws(
-      () =>
-        resolveDevEnvironmentSelection({
-          command, instance: null, agentWorker, worktree: checkout, registryRoot,
-        }),
-      (e) => ['agent-worker-command', 'missing-default'].includes(e.id),
-    );
-  }
-  const record = owner('dev-1', checkout);
-  const allocate = () => {
-    const snapshot = readRegistryJson(registryRoot);
-    snapshot.environmentsById['dev-1'] = record;
-    snapshot.defaultEnvironmentByCheckout[checkout] = 'dev-1';
-    snapshot.nextSequence = 2;
-    writeRegistry(registryRoot, snapshot);
-    return record;
-  };
+  assert.throws(
+    () =>
+      resolveDevEnvironmentSelection({
+        command: 'up', instance: 'dev-1', apiFoundation, worktree: checkout, registryRoot,
+      }),
+    refusalId('api-foundation-retired'),
+  );
+  const record = { ...owner('dev-1', checkout), worktreePath: checkout };
+  const snapshot = readRegistryJson(registryRoot);
+  snapshot.environmentsById['dev-1'] = record;
+  snapshot.defaultEnvironmentByCheckout[checkout] = 'dev-1';
+  snapshot.nextSequence = 2;
+  writeRegistry(registryRoot, snapshot);
   const selection = resolveDevEnvironmentSelection({
-    command: 'up', instance: null, agentWorker, worktree: checkout, registryRoot, allocate,
+    command: 'up', instance: 'dev-1', worktree: checkout, registryRoot,
   });
-  assert.equal(selection.agentWorker, agentWorker);
-  const input = buildTiltLaunchInput(selection, { worktree: checkout, registryRoot });
-  assert.equal(input.agentWorkerSelection, agentWorker);
-  assert.equal(input.owner.slotId, 'dev-1');
-  const plain = resolveDevEnvironmentSelection({
-    command: 'up', instance: null, worktree: checkout, registryRoot, allocate,
-  });
-  assert.equal('agentWorker' in plain, false);
+  assert.equal('agentWorker' in selection, false);
   assert.deepEqual(
-    Object.keys(buildTiltLaunchInput(plain, { worktree: checkout, registryRoot })).sort(),
+    Object.keys(buildTiltLaunchInput(selection, { worktree: checkout, registryRoot })).sort(),
     ['owner', 'registryRoot', 'worktree'],
   );
   rmSync(root, { recursive: true, force: true });

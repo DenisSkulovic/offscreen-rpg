@@ -86,11 +86,27 @@ async function loadOwners(repoRoot) {
   const root = join(repoRoot, 'tools', 'dev-environments', 'src');
   const load = (rel) => import(pathToFileURL(join(root, rel)).href);
   const loader = await import(pathToFileURL(join(repoRoot, 'infra', 'images', 'distribution', 'kind-image-loader.mjs')).href);
-  const [registry, session, graph, client, lifecycle, obs] = await Promise.all([
+  const [registry, session, graph, lifecycle, obs] = await Promise.all([
     load('domain/dev-worktree-registry.mjs'), load('domain/dev-environment-session.mjs'), load('rendering/dev-slot-app-graph.mjs'),
-    load('application/dev-api-foundation-client.mjs'), load('application/dev-lifecycle.mjs'), load('application/dev-agent-observation.mjs'),
+    load('application/dev-lifecycle.mjs'), load('application/dev-agent-observation.mjs'),
   ]);
-  const proof = await load('application/dev-agent-proof-session.mjs');
+  const client = {
+    runApiOperatorCommand: async () => {
+      throw Object.assign(new Error('api-foundation-retired'), { id: 'api-foundation-retired' });
+    },
+  };
+  const proof = {
+    openRunJournal: async () => {
+      throw Object.assign(new Error('agent-worker-retired'), { id: 'agent-worker-retired' });
+    },
+    closeRunJournal: async () => {},
+    runHistorySession: async () => {
+      throw Object.assign(new Error('agent-worker-retired'), { id: 'agent-worker-retired' });
+    },
+    readRunJournal: async () => {
+      throw Object.assign(new Error('agent-worker-retired'), { id: 'agent-worker-retired' });
+    },
+  };
   const procs = await load('domain/dev-process-identity.mjs');
   return {
     acquireLock: registry.acquireSlotOperationLock, readRegistry: registry.readExistingRegistryV2,

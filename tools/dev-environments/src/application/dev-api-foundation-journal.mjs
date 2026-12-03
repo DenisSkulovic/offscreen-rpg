@@ -32,7 +32,7 @@ import {
   readApiFoundationRecord,
   refusal,
 } from '../domain/dev-worktree-registry.mjs';
-import { parseStrictJson } from './dev-agent-proof-session.mjs';
+import { parseStrictJson } from '../domain/dev-strict-json.mjs';
 
 export const API_JOURNAL_DIRNAME = 'api-foundation-receipts';
 export const API_JOURNAL_MAX_RECORD_BYTES = 65536;

@@ -908,8 +908,26 @@ export function renderTiltDeploymentDocuments(env = process.env, io = {}) {
           nsDoc?.metadata?.labels,
         );
   if (admission === null) assertNoRetainedD08(env, io, slotId);
-  const agent = readFrozenAgentManifest(env, slotId, namespace, io);
-  const api = readFrozenApiFoundationManifest(env, slotId, namespace, io);
+  const hasAgentEnv = Object.values(AGENT_TILT_ENV).some(
+    (key) => String(env[key] ?? '').trim() !== '',
+  );
+  const hasApiEnv = Object.values(API_FOUNDATION_TILT_ENV).some(
+    (key) => String(env[key] ?? '').trim() !== '',
+  );
+  if (hasAgentEnv) {
+    throw refusal(
+      'agent-worker-retired',
+      'the synthetic agent-worker experiment is retired; frozen manifest rendering is unavailable',
+    );
+  }
+  if (hasApiEnv) {
+    throw refusal(
+      'api-foundation-retired',
+      'the private API foundation experiment is retired; frozen manifest rendering is unavailable',
+    );
+  }
+  const agent = null;
+  const api = null;
   if (admission && (agent || api)) throw d08Refusal();
   if (api) {
     // The frozen role must be the exact chart render for this binding, never a

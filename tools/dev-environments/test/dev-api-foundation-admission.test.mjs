@@ -249,9 +249,9 @@ test('no bulk create: neither optional role is created by an unselected or refus
     assert.equal(r.ok, false);
     assert.equal(s.creates(), 0);
     assert.equal(planApiFoundationSelection(undefined).mode, 'none');
-    for (const bad of [{ enabled: true, replicas: 2 }, { enabled: false, replicas: 1 }, { enabled: true }]) {
-      assert.equal(planApiFoundationSelection(bad).mode, 'refused');
-    }
+    assert.equal(planApiFoundationSelection({ enabled: true, replicas: 2 }).refusal.id, 'api-foundation-retired');
+    assert.equal(planApiFoundationSelection({ enabled: true }).refusal.id, 'api-foundation-retired');
+    assert.equal(planApiFoundationSelection({ enabled: false, replicas: 1 }).refusal.id, 'api-foundation-selection');
   });
 });
 
@@ -900,7 +900,7 @@ test('reservation preconditions: selection, slot identity, lock and namespace id
     const before = env.bytes();
     const run = (plan, sel, ctx = s.ctx) => reserveOptionalRolePair(plan, sel, ctx, s.deps);
     assert.equal(ids(await run({ ...s.plan, mode: 'none' }, apiSel(1)))[0], 'agent-worker-selection');
-    assert.equal(ids(await run(s.plan, { enabled: true, replicas: 2 }))[0], 'api-foundation-selection');
+    assert.equal(ids(await run(s.plan, { enabled: true, replicas: 2 }))[0], 'api-foundation-retired');
     assert.equal(ids(await run(s.plan, apiSel(1), { ...s.ctx, record: { ...s.ctx.record, slotId: 'dev-2' } }))[0], 'api-slot');
     assert.equal(ids(await run(s.plan, apiSel(1), { ...s.ctx, projected: { namespaceUid: 'nope' } }))[0], 'agent-namespace-uid');
     assert.equal(ids(await run(s.plan, apiSel(1), { ...s.ctx, temporal: { id: 'nope', namespace: s.ns } }))[0], 'agent-namespace');

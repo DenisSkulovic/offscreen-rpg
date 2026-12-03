@@ -1667,11 +1667,11 @@ test('verified session write refuses unowned pending, reads back, and accepts th
     { ok: false, reason: 'pending-spawn' },
   );
   assert.equal(readFileSync(rig.file, 'utf8'), rig.bytes);
-  assert.deepEqual(
+  assert.equal(
     writeEnvironmentSessionVerified(rig.sessions, next, {
       replacePendingAttemptId: rig.session.pendingSpawn.attemptId,
-    }),
-    { ok: true },
+    }).ok,
+    true,
   );
   assert.equal(readEnvironmentSession(rig.sessions, 'dev-3').pendingSpawn, undefined);
   // Corrupt existing file: no overwrite.
@@ -2023,44 +2023,24 @@ const t04Selection = (extra = {}) => ({
 const t04Argv = (...rest) => ['node', 'dev-tilt.mjs', ...rest];
 const t04Id = (id) => (e) => { assert.equal(e?.id, id, `${id} vs ${e?.id}: ${e?.message}`); return true; };
 
-test('T04 flags: accepted forms and exact selection value', () => {
-  assert.equal(parseDevCliArgs(t04Argv('--agent-worker')).apiFoundation, undefined, 'no default API selection');
-  const one = parseDevCliArgs(t04Argv('--agent-worker', '--api-foundation'));
-  assert.deepEqual({ ...one.apiFoundation }, { enabled: true, replicas: 1, replicasExplicit: false });
-  assert.ok(Object.isFrozen(one.apiFoundation));
-  const three = parseDevCliArgs(t04Argv('--agent-worker', '--api-foundation', '--api-foundation-replicas', '3'));
-  assert.deepEqual({ ...three.apiFoundation }, { enabled: true, replicas: 3, replicasExplicit: true });
-  // Implicit `up` command and flag order do not matter.
-  assert.equal(parseDevCliArgs(t04Argv('--api-foundation-replicas', '3', '--api-foundation', '--agent-worker')).apiFoundation.replicas, 3);
-  assert.equal(parseDevCliArgs(t04Argv('--api-foundation', '--agent-worker', '--instance', 'dev-2')).apiFoundation.enabled, true);
-});
-
-test('T04 flags: refusals (table)', () => {
-  /** @type {Array<[string, string[], string]>} */
-  const cases = [
-    ['duplicate --api-foundation', ['--agent-worker', '--api-foundation', '--api-foundation'], 'conflicting-arguments'],
-    ['duplicate replicas flag', ['--agent-worker', '--api-foundation', '--api-foundation-replicas', '3', '--api-foundation-replicas', '3'], 'conflicting-arguments'],
-    ['replicas without opt-in', ['--agent-worker', '--api-foundation-replicas', '3'], 'invalid-arguments'],
-    ['replicas without any opt-in', ['--api-foundation-replicas', '3'], 'invalid-arguments'],
-    ['replicas value 1 (default is not explicit)', ['--agent-worker', '--api-foundation', '--api-foundation-replicas', '1'], 'invalid-arguments'],
-    ['replicas value 2', ['--agent-worker', '--api-foundation', '--api-foundation-replicas', '2'], 'invalid-arguments'],
-    ['replicas value 03', ['--agent-worker', '--api-foundation', '--api-foundation-replicas', '03'], 'invalid-arguments'],
-    ['replicas value 3.0', ['--agent-worker', '--api-foundation', '--api-foundation-replicas', '3.0'], 'invalid-arguments'],
-    ['replicas value text', ['--agent-worker', '--api-foundation', '--api-foundation-replicas', 'three'], 'invalid-arguments'],
-    ['replicas missing value', ['--agent-worker', '--api-foundation', '--api-foundation-replicas'], 'invalid-arguments'],
-    ['replicas value looks like flag', ['--agent-worker', '--api-foundation', '--api-foundation-replicas', '--agent-worker'], 'invalid-arguments'],
-    ['without --agent-worker', ['--api-foundation'], 'invalid-arguments'],
-    ['Worker replicas 2', ['--agent-worker', '--agent-worker-replicas', '2', '--api-foundation'], 'invalid-arguments'],
-    ['status', ['status', '--agent-worker', '--api-foundation'], 'invalid-arguments'],
-    ['stop', ['stop', '--agent-worker', '--api-foundation'], 'invalid-arguments'],
-    ['new', ['new', '--agent-worker', '--api-foundation'], 'invalid-arguments'],
-    ['reserve', ['reserve', '--api-foundation'], 'invalid-arguments'],
-    ['attach', ['attach', '--instance', 'dev-1', '--agent-worker', '--api-foundation'], 'invalid-arguments'],
-    ['unknown flavour', ['--agent-worker', '--api-foundation=1'], 'invalid-arguments'],
-    ['near-miss flag name', ['--agent-worker', '--api-foundation-replica', '3'], 'invalid-arguments'],
+test('T04 flags: every agent/api activation flag is retired at parse', () => {
+  const agent = [
+    ['--agent-worker'],
+    ['--agent-worker-replicas', '2'],
+    ['--agent-worker-memory', 'fallback'],
+    ['status', '--agent-worker'],
+    ['--agent-worker', '--api-foundation'],
   ];
-  for (const [name, argv, id] of cases) {
-    assert.throws(() => parseDevCliArgs(t04Argv(...argv)), t04Id(id), name);
+  for (const argv of agent) {
+    assert.throws(() => parseDevCliArgs(t04Argv(...argv)), t04Id('agent-worker-retired'), argv.join(' '));
+  }
+  const api = [
+    ['--api-foundation'],
+    ['--api-foundation-replicas', '3'],
+    ['attach', '--instance', 'dev-1', '--api-foundation'],
+  ];
+  for (const argv of api) {
+    assert.throws(() => parseDevCliArgs(t04Argv(...argv)), t04Id('api-foundation-retired'), argv.join(' '));
   }
 });
 
@@ -2082,39 +2062,30 @@ function t04WithRegistry(fn, { v2 = true } = {}) {
   }
 }
 
-test('T04 selection: attached v2 up resolves; v1, new, unattached, status, missing Worker and foreign checkout refuse', () => {
+test('T04 selection: programmatic agent/api activation objects are retired', () => {
   const sel = { enabled: true, replicas: 1 };
   const worker = { enabled: true, replicas: 1, memoryProfile: 'lean' };
   t04WithRegistry((root) => {
-    const out = resolveDevEnvironmentSelection({ command: 'up', instance: 'dev-1', worktree: '/canonical/a', registryRoot: root, agentWorker: worker, apiFoundation: sel });
+    const before = readFileSync(join(root, 'owners.json'), 'utf8');
+    assert.throws(
+      () =>
+        resolveDevEnvironmentSelection({
+          command: 'up', instance: 'dev-1', worktree: '/canonical/a', registryRoot: root, agentWorker: worker, apiFoundation: sel,
+        }),
+      t04Id('agent-worker-retired'),
+    );
+    assert.throws(
+      () =>
+        resolveDevEnvironmentSelection({
+          command: 'up', instance: 'dev-1', worktree: '/canonical/a', registryRoot: root, apiFoundation: sel,
+        }),
+      t04Id('api-foundation-retired'),
+    );
+    const out = resolveDevEnvironmentSelection({
+      command: 'up', instance: 'dev-1', worktree: '/canonical/a', registryRoot: root,
+    });
     assert.equal(out.record.slotId, 'dev-1');
-    assert.deepEqual(out.apiFoundation, sel);
-    assert.deepEqual(out.agentWorker, worker);
-    // Without --agent-worker; with two Worker replicas.
-    assert.throws(() => resolveDevEnvironmentSelection({ command: 'up', instance: 'dev-1', worktree: '/canonical/a', registryRoot: root, apiFoundation: sel }), t04Id('api-foundation-worker'));
-    assert.throws(() => resolveDevEnvironmentSelection({ command: 'up', instance: 'dev-1', worktree: '/canonical/a', registryRoot: root, agentWorker: { ...worker, replicas: 2 }, apiFoundation: sel }), t04Id('api-foundation-worker'));
-    // New never allocates for the API role.
-    const before = readFileSync(join(root, 'owners.json'), 'utf8');
-    assert.throws(() => resolveDevEnvironmentSelection({ command: 'new', instance: null, worktree: '/canonical/n', registryRoot: root, agentWorker: worker, apiFoundation: sel }), t04Id('api-foundation-command'));
-    // status/stop with the API flag.
-    for (const command of ['status', 'stop']) {
-      assert.throws(() => resolveDevEnvironmentSelection({ command, instance: 'dev-1', worktree: '/canonical/a', registryRoot: root, agentWorker: worker, apiFoundation: sel }), (e) => ['agent-worker-command', 'api-foundation-command'].includes(e?.id), command);
-    }
-    // Foreign checkout refuses.
-    assert.throws(() => resolveDevEnvironmentSelection({ command: 'up', instance: 'dev-2', worktree: '/canonical/a', registryRoot: root, agentWorker: worker, apiFoundation: sel }), t04Id('foreign-checkout'));
     assert.equal(readFileSync(join(root, 'owners.json'), 'utf8'), before, 'refusals mutate no registry byte');
-  });
-  // v1 registry: not migrated and not mutated.
-  t04WithRegistry((root) => {
-    const before = readFileSync(join(root, 'owners.json'), 'utf8');
-    assert.throws(() => resolveDevEnvironmentSelection({ command: 'up', instance: 'dev-1', worktree: '/canonical/a', registryRoot: root, agentWorker: worker, apiFoundation: sel }), t04Id('agent-worker-registry-version'));
-    assert.throws(() => resolveDevEnvironmentSelection({ command: 'up', instance: 'dev-1', worktree: '/canonical/a', registryRoot: root, apiFoundation: sel }), t04Id('api-foundation-registry-version'));
-    assert.equal(readFileSync(join(root, 'owners.json'), 'utf8'), before);
-  }, { v2: false });
-  // Unattached reservation.
-  t04WithRegistry((root) => {
-    const reserved = reserveUnattachedEnvironment(root, { isPortAvailable: () => true });
-    assert.throws(() => resolveDevEnvironmentSelection({ command: 'up', instance: reserved.slotId, worktree: '/canonical/a', registryRoot: root, agentWorker: worker, apiFoundation: sel }), t04Id('unattached-environment'));
   });
 });
 

@@ -2373,6 +2373,49 @@ async function runScopedDevTiltLaunch(deps) {
     }
   }
 
+  if (deps.agentWorkerSelection !== undefined) {
+    refuseAndExit(
+      [
+        {
+          id: 'agent-worker-retired',
+          message:
+            'the synthetic agent-worker experiment is retired; optional activation is unavailable until a new worker deployment contract is designed',
+        },
+      ],
+      exitFn,
+      { slotId: ownerRecord.slotId, phase: 'admission' },
+    );
+    return;
+  }
+  if (deps.apiFoundationSelection !== undefined) {
+    refuseAndExit(
+      [
+        {
+          id: 'api-foundation-retired',
+          message:
+            'the private API foundation experiment is retired; optional activation is unavailable until a new API role contract is designed',
+        },
+      ],
+      exitFn,
+      { slotId: ownerRecord.slotId, phase: 'admission' },
+    );
+    return;
+  }
+  if (deps.d08FixtureSelection !== undefined) {
+    refuseAndExit(
+      [
+        {
+          id: 'd08-fixture-retired',
+          message:
+            'the D08 qualification fixture activation route is retired; stored sessions and recovery metadata remain inspectable',
+        },
+      ],
+      exitFn,
+      { slotId: ownerRecord.slotId, phase: 'admission' },
+    );
+    return;
+  }
+
   if (admissionRefusals.length > 0) {
     refuseAndExit(admissionRefusals, exitFn, {
       slotId: ownerRecord.slotId,

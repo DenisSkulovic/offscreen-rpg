@@ -23,10 +23,7 @@ import {
   validateApiFoundationRecord,
   validateApiFoundationWorkerBinding,
 } from './dev-api-foundation.mjs';
-import {
-  readD08SelectionFile,
-  validateD08SessionFixture,
-} from './d08-fixture.mjs';
+import { validateD08SessionFixture } from './d08-fixture.mjs';
 import {
   allocateIndependentEnvironment,
   getDefaultEnvironment,
@@ -67,104 +64,23 @@ export const API_COMMANDS = Object.freeze([
 const isOperatorCommand = (value) =>
   AGENT_COMMANDS.includes(value) || API_COMMANDS.includes(value);
 
-/**
- * Parse the optional agent-worker selection flags into the inert selection
- * value T03-T06 consume:
- * `{ enabled: true, replicas: 1 | 2, memoryProfile: 'lean' | 'fallback',
- *    replicasExplicit: boolean, memoryExplicit: boolean }`.
- * Absent opt-in yields no selection; no elevated default exists.
- *
- * @param {{ optIn: boolean, replicas: string | null, memory: string | null }} flags
- * @param {string} command
- */
-function buildAgentWorkerSelection(flags, command) {
-  const { optIn, replicas, memory } = flags;
-  if (!optIn) {
-    if (replicas !== null || memory !== null) {
-      throw refusal(
-        'invalid-arguments',
-        '--agent-worker-replicas and --agent-worker-memory require --agent-worker.',
-      );
-    }
-    return null;
-  }
-  if (command !== 'up' && command !== 'new') {
-    throw refusal(
-      'invalid-arguments',
-      `--agent-worker options are accepted only for up or new, not ${command}.`,
-    );
-  }
-  if (replicas !== null && replicas !== '2') {
-    throw refusal(
-      'invalid-arguments',
-      '--agent-worker-replicas accepts only 2.',
-    );
-  }
-  if (memory !== null && memory !== 'fallback') {
-    throw refusal(
-      'invalid-arguments',
-      '--agent-worker-memory accepts only fallback.',
-    );
-  }
-  return Object.freeze({
-    enabled: true,
-    replicas: replicas === null ? 1 : 2,
-    memoryProfile: memory === null ? 'lean' : 'fallback',
-    replicasExplicit: replicas !== null,
-    memoryExplicit: memory !== null,
-  });
+const AGENT_RETIRED_DETAIL =
+  'the synthetic agent-worker experiment is retired; optional activation and operator commands are unavailable';
+const API_RETIRED_DETAIL =
+  'the private API foundation experiment is retired; optional activation and operator commands are unavailable';
+const D08_RETIRED_DETAIL =
+  'the D08 qualification fixture activation route is retired; stored sessions and recovery metadata remain inspectable';
+
+function refuseRetiredAgent(id = 'agent-worker-retired') {
+  throw refusal(id, AGENT_RETIRED_DETAIL);
 }
 
-/**
- * Parse the optional API-foundation selection (API-E1-10 T03). Inert value
- * `{ enabled: true, replicas: 1 | 3, replicasExplicit: boolean }`; absent
- * opt-in yields no selection and no default exists. Valid only for an
- * explicit `up` that also selects exactly one Worker replica.
- *
- * @param {{ optIn: boolean, replicas: string | null }} flags
- * @param {string} command
- * @param {ReturnType<typeof buildAgentWorkerSelection>} agentWorker
- */
-function buildApiFoundationSelection(flags, command, agentWorker) {
-  const { optIn, replicas } = flags;
-  if (!optIn) {
-    if (replicas !== null) {
-      throw refusal(
-        'invalid-arguments',
-        '--api-foundation-replicas requires --api-foundation.',
-      );
-    }
-    return null;
-  }
-  if (command !== 'up') {
-    throw refusal(
-      'invalid-arguments',
-      '--api-foundation is accepted only for up of an attached slot.',
-    );
-  }
-  if (!agentWorker) {
-    throw refusal(
-      'invalid-arguments',
-      '--api-foundation requires --agent-worker.',
-    );
-  }
-  if (agentWorker.replicas !== 1) {
-    throw refusal(
-      'invalid-arguments',
-      '--api-foundation requires exactly one Worker replica.',
-    );
-  }
-  if (replicas !== null && replicas !== '3') {
-    throw refusal(
-      'invalid-arguments',
-      '--api-foundation-replicas accepts only 3.',
-    );
-  }
-  return Object.freeze({
-    enabled: true,
-    replicas: replicas === null ? 1 : 3,
-    replicasExplicit: replicas !== null,
-  });
+function refuseRetiredApi(id = 'api-foundation-retired') {
+  throw refusal(id, API_RETIRED_DETAIL);
+}
+
+function refuseRetiredD08() {
+  throw refusal('d08-fixture-retired', D08_RETIRED_DETAIL);
 }
 
 /**
@@ -177,85 +93,23 @@ export function parseDevCliArgs(argv) {
   /** @type {string | null} */
   let instance = null;
   let sawCommand = false;
-  let optIn = false;
-  /** @type {string | null} */
-  let replicas = null;
-  /** @type {string | null} */
-  let memory = null;
-  let apiOptIn = false;
-  /** @type {string | null} */
-  let apiReplicas = null;
-  /** @type {string | null} */
-  let d08FixtureFile = null;
-  /** @type {string[]} */
-  const positionals = [];
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index];
     if (arg === '--') continue;
     if (arg === '--agent-worker') {
-      if (optIn)
-        throw refusal(
-          'conflicting-arguments',
-          '--agent-worker was provided more than once.',
-        );
-      optIn = true;
-      continue;
+      refuseRetiredAgent();
     }
     if (arg === '--d08-fixture-file') {
-      const value = args[index + 1];
-      if (!value || !isAbsolute(value)) {
-        throw refusal(
-          'invalid-arguments',
-          '--d08-fixture-file requires an absolute path.',
-        );
-      }
-      if (d08FixtureFile !== null)
-        throw refusal(
-          'conflicting-arguments',
-          '--d08-fixture-file was provided more than once.',
-        );
-      d08FixtureFile = value;
-      index += 1;
-      continue;
+      refuseRetiredD08();
     }
     if (arg === '--api-foundation') {
-      if (apiOptIn)
-        throw refusal(
-          'conflicting-arguments',
-          '--api-foundation was provided more than once.',
-        );
-      apiOptIn = true;
-      continue;
+      refuseRetiredApi();
     }
     if (arg === '--api-foundation-replicas') {
-      const value = args[index + 1];
-      if (!value || value.startsWith('-')) {
-        throw refusal('invalid-arguments', `${arg} requires a value.`);
-      }
-      if (apiReplicas !== null)
-        throw refusal(
-          'conflicting-arguments',
-          `${arg} was provided more than once.`,
-        );
-      apiReplicas = value;
-      index += 1;
-      continue;
+      refuseRetiredApi();
     }
     if (arg === '--agent-worker-replicas' || arg === '--agent-worker-memory') {
-      const value = args[index + 1];
-      if (!value || value.startsWith('-')) {
-        throw refusal('invalid-arguments', `${arg} requires a value.`);
-      }
-      const isReplicas = arg === '--agent-worker-replicas';
-      if ((isReplicas ? replicas : memory) !== null)
-        throw refusal(
-          'conflicting-arguments',
-          `${arg} was provided more than once.`,
-        );
-      if (isReplicas) replicas = value;
-      else memory = value;
-      index += 1;
-      continue;
+      refuseRetiredAgent();
     }
     if (arg === '--instance') {
       const value = args[index + 1];
@@ -277,18 +131,19 @@ export function parseDevCliArgs(argv) {
     if (arg.startsWith('-')) {
       throw refusal('invalid-arguments', `Unknown argument: ${arg}`);
     }
+    if (AGENT_COMMANDS.includes(arg)) {
+      refuseRetiredAgent();
+    }
+    if (API_COMMANDS.includes(arg)) {
+      refuseRetiredApi();
+    }
     if (
       arg !== 'status' &&
       arg !== 'stop' &&
       arg !== 'new' &&
       arg !== 'reserve' &&
-      arg !== 'attach' &&
-      !isOperatorCommand(arg)
+      arg !== 'attach'
     ) {
-      if (sawCommand && isOperatorCommand(command)) {
-        positionals.push(arg);
-        continue;
-      }
       throw refusal('invalid-arguments', `Unknown command: ${arg}`);
     }
     if (sawCommand)
@@ -314,97 +169,8 @@ export function parseDevCliArgs(argv) {
   if (command === 'attach' && !instance) {
     throw refusal('invalid-arguments', 'dev:attach requires --instance.');
   }
-  if (d08FixtureFile !== null) {
-    if (command !== 'up' || sawCommand) {
-      throw refusal(
-        'invalid-arguments',
-        '--d08-fixture-file is accepted only for up.',
-      );
-    }
-    if (!instance) {
-      throw refusal(
-        'invalid-arguments',
-        '--d08-fixture-file requires --instance.',
-      );
-    }
-    if (
-      optIn ||
-      apiOptIn ||
-      replicas !== null ||
-      memory !== null ||
-      apiReplicas !== null
-    ) {
-      throw refusal(
-        'conflicting-arguments',
-        '--d08-fixture-file does not accept optional Worker or API flags.',
-      );
-    }
-  }
-  const agentWorker = buildAgentWorkerSelection(
-    { optIn, replicas, memory },
-    command,
-  );
-  const apiFoundation = buildApiFoundationSelection(
-    { optIn: apiOptIn, replicas: apiReplicas },
-    command,
-    agentWorker,
-  );
   const parsed = /** @type {Record<string, unknown>} */ ({ command, instance });
-  if (agentWorker) parsed.agentWorker = agentWorker;
-  if (apiFoundation) parsed.apiFoundation = apiFoundation;
-  if (d08FixtureFile !== null) parsed.d08FixtureFile = d08FixtureFile;
-  if (AGENT_COMMANDS.includes(command)) {
-    if (!instance) {
-      throw refusal('invalid-arguments', `${command} requires --instance.`);
-    }
-    if (positionals.length < 1 || positionals.length > 2) {
-      throw refusal(
-        'invalid-arguments',
-        `${command} requires UUID and an optional RUN_UUID.`,
-      );
-    }
-    for (const value of positionals) {
-      if (!isCanonicalUuid(value)) {
-        throw refusal(
-          'invalid-arguments',
-          `${command} arguments must be canonical UUIDs.`,
-        );
-      }
-    }
-    parsed.agentArgs = Object.freeze({
-      uuid: positionals[0],
-      runUuid: positionals[1] ?? null,
-    });
-  }
-  if (API_COMMANDS.includes(command)) {
-    if (!instance) {
-      throw refusal('invalid-arguments', `${command} requires --instance.`);
-    }
-    const wantsRun = command === 'api-get';
-    if (positionals.length !== (wantsRun ? 2 : 1)) {
-      throw refusal(
-        'invalid-arguments',
-        wantsRun
-          ? `${command} requires exactly MISSION_UUID and RUN_UUID.`
-          : `${command} requires exactly MISSION_UUID.`,
-      );
-    }
-    for (const value of positionals) {
-      if (!isCanonicalUuid(value)) {
-        throw refusal(
-          'invalid-arguments',
-          `${command} arguments must be canonical UUIDs.`,
-        );
-      }
-    }
-    parsed.apiArgs = Object.freeze({
-      uuid: positionals[0],
-      runUuid: positionals[1] ?? null,
-    });
-  }
-  return /** @type {{ command: string, instance: string | null, agentWorker?: ReturnType<typeof buildAgentWorkerSelection>, apiFoundation?: ReturnType<typeof buildApiFoundationSelection>, d08FixtureFile?: string, agentArgs?: { uuid: string, runUuid: string | null }, apiArgs?: { uuid: string, runUuid: string | null } }} */ (
-    parsed
-  );
+  return /** @type {{ command: string, instance: string | null }} */ (parsed);
 }
 
 /**
@@ -454,115 +220,16 @@ function defaultFromEitherRegistry(registryRoot, checkout) {
  * }} input
  */
 export function resolveDevEnvironmentSelection(input) {
-  if (input.d08FixtureFile) return resolveD08Selection(input);
-  const selected = resolveBaseSelection(input);
-  const agentWorker = input.agentWorker ?? null;
-  const apiFoundation = input.apiFoundation ?? null;
-  if (apiFoundation && (!agentWorker || agentWorker.replicas !== 1)) {
-    throw refusal(
-      'api-foundation-worker',
-      '--api-foundation requires --agent-worker with exactly one replica.',
-    );
-  }
-  if (!agentWorker) return selected;
-  const raw = readRegistryJson(input.registryRoot);
-  if (raw?.version !== 2) {
-    throw refusal(
-      'agent-worker-registry-version',
-      '--agent-worker requires registry v2; v1 slots are not migrated.',
-    );
-  }
-  if (selected.action !== 'up' || !selected.record) {
-    throw refusal(
-      'agent-worker-command',
-      '--agent-worker is accepted only for up or new.',
-    );
-  }
-  if (apiFoundation) {
-    if (
-      input.command !== 'up' ||
-      selected.allocatedNew ||
-      !selected.record ||
-      selected.record.worktreePath === null ||
-      selected.record.worktreePath === undefined
-    ) {
-      throw refusal(
-        'api-foundation-command',
-        '--api-foundation is accepted only for up of an attached slot.',
-      );
-    }
-    return { ...selected, agentWorker, apiFoundation };
-  }
-  return { ...selected, agentWorker };
-}
-
-/**
- * Validates the D08 route before resolveBaseSelection (which can allocate);
- * no mutation here. Parked/process/lease proof remains lifecycle's.
- *
- * @param {Parameters<typeof resolveDevEnvironmentSelection>[0]} input
- */
-function resolveD08Selection(input) {
-  if (
-    input.command !== 'up' ||
-    !input.instance ||
-    input.agentWorker ||
-    input.apiFoundation
-  ) {
-    throw refusal(
-      'd08-fixture-command',
-      '--d08-fixture-file is accepted only for up of an explicit attached slot without optional roles.',
-    );
-  }
-  if (readRegistryJson(input.registryRoot)?.version !== 2) {
-    throw refusal(
-      'd08-fixture-registry-version',
-      '--d08-fixture-file requires registry v2.',
-    );
-  }
-  const selected = resolveBaseSelection({ ...input, d08FixtureFile: null });
-  if (
-    selected.action !== 'up' ||
-    selected.allocatedNew ||
-    selected.allocatedDefault ||
-    !selected.record ||
-    selected.record.worktreePath === null ||
-    selected.record.worktreePath === undefined
-  ) {
-    throw refusal(
-      'd08-fixture-command',
-      '--d08-fixture-file is accepted only for up of an explicit attached slot.',
-    );
-  }
-  const d08Fixture = readD08SelectionFile(
-    input.d08FixtureFile,
-    selected.record.slotId,
-  );
-  return { ...selected, d08Fixture };
+  if (input.d08FixtureFile) refuseRetiredD08();
+  if (input.agentWorker != null) refuseRetiredAgent();
+  if (input.apiFoundation != null) refuseRetiredApi();
+  return resolveBaseSelection(input);
 }
 
 /** @param {Parameters<typeof resolveDevEnvironmentSelection>[0]} input */
 function resolveBaseSelection(input) {
   const checkout = resolve(input.worktree);
   const raw = readRegistryJson(input.registryRoot);
-  if (input.agentWorker && raw?.version !== 2) {
-    throw refusal(
-      'agent-worker-registry-version',
-      '--agent-worker requires registry v2; v1 slots are not migrated.',
-    );
-  }
-  if (input.apiFoundation && raw?.version !== 2) {
-    throw refusal(
-      'api-foundation-registry-version',
-      '--api-foundation requires registry v2; v1 slots are not migrated.',
-    );
-  }
-  if (input.apiFoundation && input.command === 'new') {
-    throw refusal(
-      'api-foundation-command',
-      '--api-foundation is accepted only for up of an attached slot.',
-    );
-  }
   if (input.command === 'new') {
     if (!raw || raw.version !== 2) {
       throw refusal(

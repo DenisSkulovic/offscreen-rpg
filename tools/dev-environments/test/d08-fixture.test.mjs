@@ -308,17 +308,8 @@ test('scrubD08Env removes reserved names and leaves others; ambient never activa
 
 const argv = (...a) => ['node', 'dev-tilt.mjs', ...a];
 
-test('CLI: --d08-fixture-file parses only for up with --instance and an absolute path', () => {
+test('CLI: --d08-fixture-file is retired at parse', () => {
   const p = '/tmp/sel.json';
-  const out = parseDevCliArgs(
-    argv('--instance', 'dev-1', '--d08-fixture-file', p),
-  );
-  assert.equal(out.command, 'up');
-  assert.equal(out.instance, 'dev-1');
-  assert.equal(out.d08FixtureFile, p);
-  assert.equal('agentWorker' in out, false);
-  assert.equal('apiFoundation' in out, false);
-
   const refuse = {
     duplicate: argv(
       '--instance',
@@ -353,7 +344,7 @@ test('CLI: --d08-fixture-file parses only for up with --instance and an absolute
   for (const [name, a] of Object.entries(refuse)) {
     assert.throws(
       () => parseDevCliArgs(a),
-      (e) => e?.refusal === true,
+      (e) => e?.id === 'd08-fixture-retired',
       name,
     );
   }
@@ -390,7 +381,7 @@ function withRegistry(fn, { v2 = true } = {}) {
   return fn(root);
 }
 
-test('selection route: attached v2 up reads the file; wrong command, v1, slot, foreign, file refusals leave registry bytes unchanged', () => {
+test('selection route: d08 activation is retired; registry bytes unchanged on refusal', () => {
   const dir = tmp();
   const file = join(dir, 'sel.json');
   writeFileSync(file, sel(), { mode: 0o600 });
@@ -402,98 +393,15 @@ test('selection route: attached v2 up reads the file; wrong command, v1, slot, f
   };
   withRegistry((root) => {
     const before = readFileSync(join(root, 'owners.json'), 'utf8');
-    const out = resolveDevEnvironmentSelection({ ...base, registryRoot: root });
-    assert.equal(out.record.slotId, 'dev-1');
-    assert.equal(out.d08Fixture.betaAccountId, 'beta');
-
-    for (const command of ['status', 'stop', 'new', 'attach']) {
-      assert.throws(
-        () =>
-          resolveDevEnvironmentSelection({
-            ...base,
-            command,
-            registryRoot: root,
-          }),
-        (e) => e?.refusal === true,
-        command,
-      );
-    }
     assert.throws(
-      () =>
-        resolveDevEnvironmentSelection({
-          ...base,
-          instance: null,
-          registryRoot: root,
-        }),
-      idOf('d08-fixture-command'),
-    );
-    assert.throws(
-      () =>
-        resolveDevEnvironmentSelection({
-          ...base,
-          agentWorker: { enabled: true, replicas: 1, memoryProfile: 'lean' },
-          registryRoot: root,
-        }),
-      idOf('d08-fixture-command'),
-    );
-    assert.throws(
-      () =>
-        resolveDevEnvironmentSelection({
-          ...base,
-          apiFoundation: { enabled: true, replicas: 1 },
-          registryRoot: root,
-        }),
-      idOf('d08-fixture-command'),
-    );
-    // Selection names dev-1 but the explicit slot is a foreign checkout's.
-    assert.throws(
-      () =>
-        resolveDevEnvironmentSelection({
-          ...base,
-          instance: 'dev-2',
-          registryRoot: root,
-        }),
-      (e) => e?.refusal === true,
-    );
-    // Selection slot mismatch.
-    const other = join(dir, 'other.json');
-    writeFileSync(other, sel({ slotId: 'dev-2' }), { mode: 0o600 });
-    assert.throws(
-      () =>
-        resolveDevEnvironmentSelection({
-          ...base,
-          d08FixtureFile: other,
-          registryRoot: root,
-        }),
-      idOf('d08-fixture-selection'),
-    );
-    const linked = join(dir, 'linked.json');
-    symlinkSync(file, linked);
-    assert.throws(
-      () =>
-        resolveDevEnvironmentSelection({
-          ...base,
-          d08FixtureFile: linked,
-          registryRoot: root,
-        }),
-      idOf('d08-fixture-selection'),
+      () => resolveDevEnvironmentSelection({ ...base, registryRoot: root }),
+      idOf('d08-fixture-retired'),
     );
     assert.equal(readFileSync(join(root, 'owners.json'), 'utf8'), before);
   });
-  withRegistry(
-    (root) => {
-      const before = readFileSync(join(root, 'owners.json'), 'utf8');
-      assert.throws(
-        () => resolveDevEnvironmentSelection({ ...base, registryRoot: root }),
-        idOf('d08-fixture-registry-version'),
-      );
-      assert.equal(readFileSync(join(root, 'owners.json'), 'utf8'), before);
-    },
-    { v2: false },
-  );
 });
 
-test('ordinary resolve has no d08Fixture; buildTiltLaunchInput carries it only when selected', () => {
+test('ordinary resolve has no d08Fixture; buildTiltLaunchInput omits retired selections', () => {
   withRegistry((root) => {
     const out = resolveDevEnvironmentSelection({
       command: 'up',
@@ -504,18 +412,7 @@ test('ordinary resolve has no d08Fixture; buildTiltLaunchInput carries it only w
     assert.equal('d08Fixture' in out, false);
     const base = { worktree: '/canonical/a', registryRoot: root };
     const plain = buildTiltLaunchInput(out, base);
-    assert.equal('d08FixtureSelection' in plain, false);
-    const chosen = {
-      version: 1,
-      slotId: 'dev-1',
-      alphaAccountId: 'a',
-      betaAccountId: 'b',
-    };
-    assert.deepEqual(
-      buildTiltLaunchInput({ ...out, d08Fixture: chosen }, base)
-        .d08FixtureSelection,
-      chosen,
-    );
+    assert.deepEqual(Object.keys(plain).sort(), ['owner', 'registryRoot', 'worktree']);
   });
 });
 

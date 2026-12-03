@@ -47,6 +47,16 @@ const refuse = (id, detail, extra = {}) => ({ ok: false, refusals: [{ id, detail
 /** Validate the explicit API selection `{enabled:true, replicas:1|3}`. */
 export function planApiFoundationSelection(selection) {
   if (selection === undefined || selection === null) return { mode: 'none' };
+  if (selection.enabled === true) {
+    return {
+      mode: 'refused',
+      refusal: {
+        id: 'api-foundation-retired',
+        detail:
+          'the private API foundation experiment is retired; optional activation is unavailable until a new API role contract is designed',
+      },
+    };
+  }
   if (selection.enabled !== true || !API_REPLICAS.includes(selection.replicas)) {
     return { mode: 'refused', refusal: { id: 'api-foundation-selection', detail: 'api-foundation selection is not valid' } };
   }
