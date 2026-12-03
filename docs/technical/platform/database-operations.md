@@ -1,5 +1,7 @@
 # Controlled database operations | selected local-first contract
 
+> **Retired (2026-12-03, DB-D01 R5):** `@offscreen/db-operations` and the `db:ops` CLI were deleted after a read-only custody inspection found no enrolled target or obligation. This page is the retired design and a requirements list for any future operations tool.
+
 ## Purpose and scope
 One developer today, design suitable for a small team (~20). Ordinary app DML remains domain-owned; ordinary schema migrations remain @offscreen/db and tools/db-migrations, existing release Job unchanged. Exceptional data repairs, transformations and reconciliation use a reviewed operation catalog in tools/db-operations. No separate repo, no new application dependency, no arbitrary SQL shell, no forced use for every local diagnostic. Existing manual owner access remains available; agents do not gain live permission from this design. G1 realizes generator metadata recovery and rolling guards, integrated into main and owner-accepted at bounded scope on 2026-12-02; DBOPS01 retains mixed-version release/backfill integration, interruption and nontransactional DDL. DBOPS02 owns operational performance. Analytics pipelines and S3/Temporal cross-system operations are future scope.
 
