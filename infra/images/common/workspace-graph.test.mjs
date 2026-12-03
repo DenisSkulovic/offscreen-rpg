@@ -5,15 +5,19 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import {
+  RUNTIME_IMAGES,
   selectWorkspaceImages,
   workspaceClosure,
   workspaceDirectoryForPath,
   workspaceGraph,
 } from './workspace-graph.mjs';
+
+const repoRoot = path.resolve(import.meta.dirname, '../../..');
 
 test('runtime closure ignores devDependencies and build closure follows them', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'inf07-graph-'));
@@ -89,12 +93,32 @@ test('closure results are stably sorted', () => {
 });
 
 test('selectWorkspaceImages uses workspace prefixes only', () => {
-  const graph = workspaceGraph(path.resolve(import.meta.dirname, '../../..'), 'build');
+  const graph = workspaceGraph(repoRoot, 'build');
   assert.deepEqual(
-    selectWorkspaceImages(['packages/story-engine/src/index.ts'], graph),
-    ['api', 'game-authority', 'worker'],
+    selectWorkspaceImages(['packages/foundation/db/src/index.ts'], graph),
+    ['api'],
+  );
+  assert.deepEqual(
+    selectWorkspaceImages(['packages/foundation/temporal-runtime/src/host.ts'], graph),
+    ['worker'],
   );
   assert.deepEqual(selectWorkspaceImages(['docs/guide.md'], graph), []);
+});
+
+test('active runtime images are web, api and worker only', () => {
+  assert.deepEqual(RUNTIME_IMAGES, ['web', 'api', 'worker']);
+});
+
+test('select-affected-images refuses historical game-authority selection', () => {
+  const script = path.join(
+    repoRoot,
+    'infra/images/release/select-affected-images.mjs',
+  );
+  const result = spawnSync('node', [script, '--images', 'game-authority'], {
+    encoding: 'utf8',
+  });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /unknown image:\s*game-authority/);
 });
 
 test('grouped leaves join the same closure and placeholders do not', () => {
@@ -107,7 +131,6 @@ test('grouped leaves join the same closure and placeholders do not', () => {
     name: '@offscreen/web',
     devDependencies: { '@offscreen/grouped-build': 'workspace:*' },
   });
-  writeWorkspace(root, 'apps/game-authority', { name: '@offscreen/game-authority' });
   writeWorkspace(root, 'apps/worker', { name: '@offscreen/worker' });
   writeWorkspace(root, 'packages/ai/grouped-runtime', {
     name: '@offscreen/grouped-runtime',

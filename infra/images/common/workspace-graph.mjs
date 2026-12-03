@@ -5,14 +5,12 @@ import path from 'node:path';
 export const RUNTIME_IMAGES = Object.freeze([
   'web',
   'api',
-  'game-authority',
   'worker',
 ]);
 
 export const IMAGE_APP = Object.freeze({
   web: 'apps/web',
   api: 'apps/api',
-  'game-authority': 'apps/game-authority',
   worker: 'apps/worker',
 });
 

@@ -553,7 +553,7 @@ test('missing slot images are rebuilt and present images are skipped', () => {
   );
   assert.deepEqual(
     plan.missing.map((image) => image.role),
-    ['api', 'authority', 'worker'],
+    ['api', 'worker'],
   );
 });
 

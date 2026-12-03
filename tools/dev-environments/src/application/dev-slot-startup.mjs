@@ -96,7 +96,6 @@ export async function resolveOauthReadiness(worktree, env = process.env) {
 export const SLOT_IMAGE_ROLES = Object.freeze([
   ['web', '@offscreen/web^...'],
   ['api', '@offscreen/api^...'],
-  ['authority', '@offscreen/game-authority^...'],
   ['worker', '@offscreen/worker^...'],
 ]);
 

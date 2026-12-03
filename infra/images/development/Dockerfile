@@ -33,7 +33,6 @@ FROM installed AS deps
 RUN pnpm exec turbo run build \
   --filter=@offscreen/web^... \
   --filter=@offscreen/api^... \
-  --filter=@offscreen/game-authority^... \
   --filter=@offscreen/worker^...
 
 # Optional agent artifact (explicit target only; never built by the default target).

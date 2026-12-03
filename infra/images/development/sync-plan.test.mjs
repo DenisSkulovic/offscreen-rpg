@@ -27,12 +27,13 @@ const migrationSample = existsSync(
   ? 'packages/foundation/db/migrations/meta/_journal.json'
   : 'packages/foundation/db/migrations/0000_init.sql';
 
-test('packages/story-engine source triggers rebuild not live sync', () => {
-  const result = resolveDevSync('packages/story-engine/src/index.ts', repoRoot);
+test('temporal-runtime source triggers worker rebuild not live sync', () => {
+  const path = 'packages/foundation/temporal-runtime/src/host.ts';
+  const result = resolveDevSync(path, repoRoot);
   assert.equal(result.mode, 'rebuild');
-  assert.deepEqual(result.images, ['api', 'game-authority', 'worker']);
-  assert.equal(result.workloads.includes('game-web'), false);
-  assert.equal(isUnsafeDevSyncPath('packages/story-engine/src/index.ts'), true);
+  assert.deepEqual(result.images, ['worker']);
+  assert.deepEqual(result.workloads, ['game-worker']);
+  assert.equal(isUnsafeDevSyncPath(path), true);
 });
 
 test('apps/api source syncs api workload only', () => {
@@ -64,14 +65,16 @@ test('release-only path selects no workload rebuild', () => {
 test('pnpm-lock.yaml rebuilds all runtime images', () => {
   const result = resolveDevSync('pnpm-lock.yaml', repoRoot);
   assert.equal(result.mode, 'rebuild');
-  assert.deepEqual(result.images, ['web', 'api', 'game-authority', 'worker']);
+  assert.deepEqual(result.images, ['web', 'api', 'worker']);
   assert.equal(isUnsafeDevSyncPath('pnpm-lock.yaml'), true);
 });
 
 test('workspace package.json triggers rebuild for dependents', () => {
-  const result = resolveDevSync('packages/story-engine/package.json', repoRoot);
+  const manifest = 'packages/foundation/db/package.json';
+  const result = resolveDevSync(manifest, repoRoot);
   assert.equal(result.mode, 'rebuild');
-  assert.equal(isUnsafeDevSyncPath('packages/story-engine/package.json'), true);
+  assert.deepEqual(result.images, ['api']);
+  assert.equal(isUnsafeDevSyncPath(manifest), true);
 });
 
 test('db migration path is rebuild-only input not live sync', () => {
@@ -85,7 +88,7 @@ test('db-migrations generator config is rebuild-only', () => {
   assert.equal(resolveDevSync(generatorConfig, repoRoot).mode, 'rebuild');
 });
 
-const ALL_RUNTIME_IMAGES = ['web', 'api', 'game-authority', 'worker'];
+const ALL_RUNTIME_IMAGES = ['web', 'api', 'worker'];
 
 test('dev Dockerfile is build-critical rebuild', () => {
   assert.equal(
@@ -127,7 +130,7 @@ test('sync-plan does not import release image selector', () => {
 test('api image sync subpaths mount only the app directory', () => {
   const dirs = syncSubpathsForImage('api', repoRoot);
   assert.deepEqual(dirs, ['/apps/api']);
-  assert.equal(dirs.includes('/packages/story-engine'), false);
+  assert.equal(dirs.includes('/packages/foundation/db'), false);
 });
 
 test('tiltDevSyncConfig exposes sync and rebuild maps without warm release', () => {
@@ -139,7 +142,12 @@ test('tiltDevSyncConfig exposes sync and rebuild maps without warm release', () 
   assert.equal('unsafe_fall_back' in config, false);
   assert.deepEqual(config.sync_dirs_by_image.api, ['/apps/api']);
   assert.ok(
-    config.rebuild_paths_by_image.api.includes('packages/story-engine'),
+    config.rebuild_paths_by_image.api.includes('packages/foundation/db'),
+  );
+  assert.ok(
+    config.rebuild_paths_by_image.worker.includes(
+      'packages/foundation/temporal-runtime',
+    ),
   );
   assert.ok(config.rebuild_paths_by_image.api.includes('pnpm-lock.yaml'));
 });
@@ -159,7 +167,6 @@ test('grouped leaf source, manifest and tsconfig rebuild only dependents', () =>
     name: '@offscreen/web',
     devDependencies: { '@offscreen/grouped-build': 'workspace:*' },
   });
-  write('apps/game-authority', { name: '@offscreen/game-authority' });
   write('apps/worker', { name: '@offscreen/worker' });
   write('packages/ai/grouped-runtime', { name: '@offscreen/grouped-runtime' });
   write('packages/domain/grouped-build', { name: '@offscreen/grouped-build' });

@@ -203,16 +203,16 @@ test('a dirty untracked included file changes the fingerprint and ignored files 
 test('corrupt or conflicting artifact metadata fails closed', () => {
   const plan = planSlotImageArtifact({
     slotId: 'dev-3',
-    role: 'authority',
-    filter: '@offscreen/game-authority^...',
+    role: 'worker',
+    filter: '@offscreen/worker^...',
     fingerprint: 'abc',
     artifacts: [
       {
         digest: 'sha256:bad',
         fingerprint: 'recorded',
         declaredFingerprint: 'different',
-        role: 'authority',
-        filter: '@offscreen/game-authority^...',
+        role: 'worker',
+        filter: '@offscreen/worker^...',
       },
     ],
     nodes: { controlPlane: ['sha256:bad'], worker: ['sha256:bad'] },
@@ -222,21 +222,21 @@ test('corrupt or conflicting artifact metadata fails closed', () => {
   assert.equal(plan.build, true);
   const conflict = planSlotImageArtifact({
     slotId: 'dev-3',
-    role: 'authority',
-    filter: '@offscreen/game-authority^...',
+    role: 'worker',
+    filter: '@offscreen/worker^...',
     fingerprint: 'abc',
     artifacts: [
       {
         digest: 'sha256:one',
         fingerprint: 'abc',
-        role: 'authority',
-        filter: '@offscreen/game-authority^...',
+        role: 'worker',
+        filter: '@offscreen/worker^...',
       },
       {
         digest: 'sha256:two',
         fingerprint: 'abc',
-        role: 'authority',
-        filter: '@offscreen/game-authority^...',
+        role: 'worker',
+        filter: '@offscreen/worker^...',
       },
     ],
     nodes: { controlPlane: ['sha256:one'], worker: ['sha256:one'] },
@@ -257,6 +257,7 @@ test('corrupt or conflicting artifact metadata fails closed', () => {
 test('one union snapshot is reused by a second slot and a source change misses', () => {
   assert.match(UNION_ROLE_FILTER, /@offscreen\/web/);
   assert.match(UNION_ROLE_FILTER, /@offscreen\/worker/);
+  assert.doesNotMatch(UNION_ROLE_FILTER, /game-authority/);
   const first = planUnionImageUse({
     slotId: 'dev-3',
     fingerprint: 'fp-1',
@@ -264,7 +265,7 @@ test('one union snapshot is reused by a second slot and a source change misses',
     nodes: {},
   });
   assert.equal(first.build, true);
-  assert.equal(first.aliases.length, 4);
+  assert.equal(first.aliases.length, 3);
   const secondPlan = planUnionImageUse({
     slotId: 'dev-4',
     fingerprint: 'fp-1',

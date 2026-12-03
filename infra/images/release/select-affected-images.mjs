@@ -15,13 +15,9 @@ export { RUNTIME_IMAGES, isNonRuntimePath } from '../common/workspace-graph.mjs'
 
 const FILE_IMAGES = {
   'infra/images/release/Dockerfile.web': ['web'],
-  'infra/images/release/Dockerfile.services': [
-    'api',
-    'game-authority',
-    'worker',
-  ],
+  'infra/images/release/Dockerfile.services': ['api', 'worker'],
   'infra/images/release/build-web.sh': ['web'],
-  'infra/images/release/build.sh': ['api', 'game-authority'],
+  'infra/images/release/build.sh': ['api'],
   'infra/images/release/build-worker.sh': ['worker'],
   'infra/images/release/verify-production-rewrite.mjs': ['web'],
 };
@@ -131,7 +127,7 @@ function gitPaths(root, base) {
 
 function printUsage() {
   console.error(
-    'usage: select-affected-images.mjs --all | --images web,api,game-authority,worker | --base <git-ref>',
+    'usage: select-affected-images.mjs --all | --images web,api,worker | --base <git-ref>',
   );
 }
 

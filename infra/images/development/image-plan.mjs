@@ -10,7 +10,7 @@ import { readdirSync, readFileSync, lstatSync } from 'node:fs';
 import { join, relative, posix } from 'node:path';
 
 export const UNION_ROLE_FILTER =
-  '@offscreen/web^... @offscreen/api^... @offscreen/game-authority^... @offscreen/worker^...';
+  '@offscreen/web^... @offscreen/api^... @offscreen/worker^...';
 /** Distinct optional agent artifact (dev only). Not a slot alias role. */
 export const AGENT_ROLE_FILTER = '@offscreen/worker...';
 export const AGENT_BUILD_TARGET = 'agent-runtime';
@@ -63,7 +63,6 @@ export function parseApiFoundationArtifactRef(ref) {
 export const SLOT_ALIAS_ROLES = Object.freeze([
   'web',
   'api',
-  'authority',
   'worker',
 ]);
 export const DEV_DOCKERFILE = 'infra/images/development/Dockerfile';
