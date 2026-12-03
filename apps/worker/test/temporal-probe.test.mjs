@@ -74,6 +74,7 @@ test('worker options reach the host with expected paths and budgets', async () =
   assert.equal(captured.taskQueue, 'offscreen-worker-probe');
   assert.equal(captured.workflowsPath, workflowsPath);
   assert.equal(typeof captured.activities.ping, 'function');
+  assert.equal(typeof captured.activities.holdProbe, 'function');
   assert.equal(captured.maxConcurrentActivityTaskExecutions, 4);
   assert.equal(captured.maxConcurrentWorkflowTaskExecutions, 4);
   assert.equal(captured.shutdownGraceTime, 17_500);

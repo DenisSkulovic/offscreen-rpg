@@ -12,9 +12,9 @@ import { openTemporalWorkerHost, type TemporalWorkerHost } from '@offscreen/temp
 import { Runtime } from '@temporalio/worker';
 import type { TemporalProbeWorkerConfig } from '../../config/env.schema.js';
 import type { RunningRole } from '../../bootstrap.js';
-import { ping } from './activities.js';
+import { holdProbe, ping } from './activities.js';
 
-export { ping } from './activities.js';
+export { holdProbe, ping } from './activities.js';
 
 export interface TemporalProbeDeps {
   readonly installRuntime?: () => void;
@@ -87,7 +87,7 @@ export async function startTemporalProbeRole(
   const workerOptions = {
     taskQueue: config.temporalTaskQueue,
     workflowsPath,
-    activities: { ping },
+    activities: { ping, holdProbe },
     maxConcurrentActivityTaskExecutions: 4,
     maxConcurrentWorkflowTaskExecutions: 4,
     shutdownGraceTime: Math.floor(config.shutdownTimeoutMs / 2),
