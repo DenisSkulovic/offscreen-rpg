@@ -20,7 +20,7 @@ Document Versioning verifies exact immutable logical records, not just physical 
 
 ## Redis boundary
 
-**Owner decision 2026-12-03:** `@offscreen/cache` and the Redis platform are to be retired until a real feature needs caching; this section and the package API below describe the existing package until that retirement Change lands. Future caching follows [stack data conventions](../../../.agents/rules/stack-data.md#redis-and-caching).
+**Owner direction 2026-12-03:** Redis remains a selected foundation; the package and Redis infrastructure are to be **reworked**, not retired. This section describes the existing package until that rework lands; new caching follows [stack data conventions](../../../.agents/rules/stack-data.md#redis-and-caching).
 
 Redis is optional disposable acceleration. Loss, eviction, restart and failover cannot alter permissions, spending, command preconditions, committed state or durable execution. Never use the generic cache as a wallet, business lock, authoritative absence, write-behind store, or sole durable copy. Optional degraded Redis should not fail app readiness merely because acceleration is absent. Native installation and operator custody belong to [Redis infrastructure](redis-native-infrastructure.md), not the cache package. Do not flush shared Redis or touch foreign environments.
 

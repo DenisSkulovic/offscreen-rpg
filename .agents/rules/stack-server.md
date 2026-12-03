@@ -101,7 +101,7 @@ export class StoriesController {
 ## Infrastructure and delivery
 
 - **(D)** Native tooling first: official `Dockerfile` patterns (multi-stage, non-root, `turbo prune` for workspace closure), Helm for Kubernetes manifests, health probes that never depend on remote services for liveness, migrations as a separate release step. Selected and under-review designs (INFRA-D01, DEV-D01, [committee pass 04](../../work/designs/committee/foundation-renewal/pass-04.md)) own the actual platform; this file adds no platform requirement.
-- **(B)** Installed infrastructure needs a product consumer; a component is not kept "for later" ([prime laws 4–5](architecture-boundaries.md#the-prime-laws)).
+- **(D)** Each installed infrastructure component has a named owner and an intended consumer in the roadmap; a component with neither is a candidate for removal, decided by the owner, never by an agent.
 
 ## Recognizable anti-patterns (review triggers)
 
