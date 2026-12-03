@@ -76,14 +76,14 @@ Revised AUTHN at refreshed HEAD distinguishes private HTTP lab/dev peer attribut
 
 ## 5. Manifest and lifecycle convergence
 
-Retain existing chart and profile paths. Prefer direct `web-deployment.yaml`, `api-deployment.yaml`, `worker-deployment.yaml`, `services.yaml`, `migration-job.yaml` and one `httproute.yaml` (or existing route path, but only one owner). Small `_helpers.tpl` for genuinely shared labels/naming/security, schema for actual values. Avoid new generic chart framework. Preserve identities where compatible; no cosmetic namespace migration. Keep nonroot, no escalation, dropped capabilities, RuntimeDefault seccomp, disabled automatic service account tokens and least credentials. Preserve slot-specific namespace, SQL/S3/Temporal tenant, image aliases, cookie prefix and selected lease. Tilt owns dev activation; release installer owns release activation. No broad dev lifecycle redesign.
+See [WORKLOADS.md](WORKLOADS.md) for the refined chart, native rendering and explicit dev-slot/parked-Worker contract at `435454e6877f070415e82f48b0ac0cfa58b8c86a`. It adds High finding I11 (parked Worker/retired graph) and supersedes old probe and shutdown assumptions. Retain existing chart and profile paths. Prefer direct `web-deployment.yaml`, `api-deployment.yaml`, `worker-deployment.yaml`, `web-service.yaml`, `api-service.yaml`, `migration-job.yaml` and one `httproute.yaml` (or existing route path, but only one owner). Small `_helpers.tpl` for genuinely shared labels/naming/security, schema for actual values. Avoid new generic chart framework. Preserve identities where compatible; no cosmetic namespace migration. Keep nonroot, no escalation, dropped capabilities, RuntimeDefault seccomp, disabled automatic service account tokens and least credentials. Preserve slot-specific namespace, SQL/S3/Temporal tenant, image aliases, cookie prefix and selected lease. Tilt owns dev activation; release installer owns release activation. No broad dev lifecycle redesign.
 
 Initial values from current source and counterpart proposals (unmeasured):
 
 | Setting | Web | API | Worker |
 | --- | --- | --- | --- |
 | Port | 3000 | 3001 | 3003 internal |
-| Startup | `/healthz/live` | `/api/health/startup` | `/startupz` |
+| Startup | `/healthz/live` | `/api/health/live` | `/startupz` |
 | Liveness | `/healthz/live` | `/api/health/live` | `/livez` |
 | Readiness | `/healthz/ready` | `/api/health/ready` | `/readyz` |
 | Startup period/timeout/failures | 5s/2s/12 release, 24 dev | 5s/2s/24 | 5s/2s/24 candidate |
@@ -94,7 +94,7 @@ Initial values from current source and counterpart proposals (unmeasured):
 | Release memory request/limit | 256/768 MiB | 384/1024 MiB | 256/768 MiB |
 | Release CPU request | 50m | 50m | 100m |
 
-One of each active consumes 896 MiB requested and 2560 MiB memory limits excluding platform/overlap. E1 starts Web/API at one replica with Worker parked; test overlap/two replicas when authorized. Don't impose arbitrary CPU limits or dev compiler memory caps. Count replica overlap and other pools when sizing DB (API draft max 5 per pod, subject to DB renewal). Web native shutdown, no custom handler or default preStop delay. API proposed 25s absolute drain including 5s propagation, then 5s pod reserve; reconcile compile-watch API allowance 30s + 5s force exit within 45s pod grace. Worker provisional 35s app deadline inside 45s release grace; native SDK grace, cleanup and telemetry all fit inside it. Readiness alone never stops polling; app owns process drain, TMP owns native worker/connection lifetime. Liveness independent of remote dependencies. Dev HMR and child exit need native witnesses; no inferred timing guarantee. API readiness timeout follows current proposed DB check; revisit with DB owner. Binding Worker metrics law remains in force until explicit owner amendment.
+One of each active consumes 896 MiB requested and 2560 MiB memory limits excluding platform/overlap. E1 starts Web/API at one replica with Worker parked at zero in both profiles (release 640 MiB requested/1792 MiB limits, dev 768 MiB requested); test overlap/two replicas when authorized. Don't impose arbitrary CPU limits or dev compiler memory caps. Count replica overlap and other pools when sizing DB (API draft max 5 per pod, subject to DB renewal). Web native shutdown, no custom handler or default preStop delay. API revised fixed 30s process startup and 25s absolute drain without propagation sleep, then 5s pod reserve; reconcile compile-watch API allowance 30s + 5s force exit within 45s pod grace. Worker provisional 35s app deadline inside 45s release grace; native SDK grace, cleanup and telemetry all fit inside it. Readiness alone never stops polling; app owns process drain, TMP owns native worker/connection lifetime. Liveness independent of remote dependencies. Dev HMR and child exit need native witnesses; no inferred timing guarantee. API readiness timeout follows current proposed DB check; revisit with DB owner. Binding Worker metrics law remains in force until explicit owner amendment.
 
 ## 6. Application observability
 
