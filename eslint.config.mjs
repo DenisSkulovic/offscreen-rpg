@@ -1,3 +1,4 @@
+import { builtinModules } from 'node:module';
 import js from '@eslint/js';
 import ts from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
@@ -81,6 +82,61 @@ const webBackendPatterns = banGroups([
   message: 'Web may import only @offscreen/authn/schemas from AuthN, never its server or SQL entries.',
 });
 
+const SERVER_ONLY_SPECIFIERS = [
+  /^server-only$/,
+  /^@\/src\/server(\/|$)/,
+  /(^|\/)src\/server(\/|$)/,
+  /^(\.\.?\/)+(.*\/)?server(\/|$)/,
+  /^@offscreen\/(db|admin|application|storyteller|workflows|worker|game-authority-protocol|object-storage|story-engine|cache|text-versioning|models|agents)(\/|$)/,
+  /^@offscreen\/authn(\/db)?$/,
+  /^node:/,
+];
+
+/** Bare Node builtin specifiers (`fs`, `fs/promises`); `node:`-prefixed ones are covered by the regex above. */
+const bareBuiltins = new Set(
+  builtinModules.filter((name) => !name.startsWith('node:')),
+);
+
+const SERVER_ONLY_MESSAGE =
+  'Browser code must not import server-only, backend or Node modules.';
+
+/** Same direct-import deny set for the native rule and the app AST guard. */
+const serverOnlyPatterns = SERVER_ONLY_SPECIFIERS.map((re) => ({
+  regex: re.source,
+  caseSensitive: true,
+  message: SERVER_ONLY_MESSAGE,
+}));
+
+const browserOnlyPaths = [
+  {
+    name: 'server-only',
+    message: 'Do not import server-only into the browser graph.',
+  },
+  ...[...bareBuiltins].map((name) => ({
+    name,
+    message: SERVER_ONLY_MESSAGE,
+  })),
+];
+
+const storyInterfacePaths = [
+  {
+    name: '@offscreen/story-interface/campaign-holds',
+    message:
+      'Campaign holds are server-side vocabulary; not for browser production.',
+  },
+  {
+    name: '@offscreen/story-interface/scene-publication',
+    message:
+      'Scene publication helpers are server-side; not for browser production.',
+  },
+];
+
+const webProductionIgnores = [
+  '**/*.test.{ts,tsx}',
+  '**/*.stories.{ts,tsx}',
+  'apps/web/src/test/**',
+];
+
 const webClientServerPatterns = [
   ...webBackendPatterns,
   ...banGroups([
@@ -89,98 +145,12 @@ const webClientServerPatterns = [
       'Browser/feature code must not import server-only Nest readers or request cookie helpers. Use shared pure helpers or same-origin /api adapters.',
     ],
   ]),
+  ...serverOnlyPatterns,
 ];
 
-
-const V1_PREFIX = '/api/web/v1';
-const PUBLIC_API_PREFIXES = ['/api/auth'];
-
-function staticPrefix(node) {
-  if (!node) return null;
-  if (node.type === 'Literal' && typeof node.value === 'string') {
-    return node.value;
-  }
-  if (node.type === 'TemplateLiteral') return node.quasis[0].value.cooked ?? '';
-  if (node.type === 'BinaryExpression' && node.operator === '+') {
-    return staticPrefix(node.left);
-  }
-  return null;
-}
-
-function isAllowedApiPath(value) {
-  const at = (prefix) =>
-    value === prefix || /^[/?#]/.test(value.slice(prefix.length))
-      ? value.startsWith(prefix)
-      : false;
-  return at(V1_PREFIX) || PUBLIC_API_PREFIXES.some(at);
-}
-
-function isProtectedUnversioned(value) {
-  return (
-    value === '/api' || value.startsWith('/api/') || value.startsWith('/api?')
-  ) && !isAllowedApiPath(value);
-}
-
-const SERVER_ONLY_SPECIFIERS = [
-  /^server-only$/,
-  /^@\/src\/server(\/|$)/,
-  /(^|\/)src\/server(\/|$)/,
-  /^(\.\.?\/)+(.*\/)?server(\/|$)/,
-  /^@offscreen\/(db|admin|application|storyteller|workflows|worker|game-authority-protocol|object-storage|story-engine)(\/|$)/,
-  /^@offscreen\/authn(\/db)?$/,
-  /^node:/,
-];
-
-/** Local AST guards: protected unversioned browser transport and client reachability. */
+/** Local AST guard: client-directive reachability (direct static imports only). */
 export const offscreenWebPlugin = {
   rules: {
-    'no-unversioned-api': {
-      meta: {
-        type: 'problem',
-        schema: [],
-        messages: {
-          unversioned:
-            'Protected browser transport must use webFetch with a canonical /api/web/v1 suffix; "{{path}}" is an unversioned protected path (only /api/web/v1 and /api/auth are allowed).',
-        },
-      },
-      create(context) {
-        function check(node, arg) {
-          const value = staticPrefix(arg);
-          if (value !== null && isProtectedUnversioned(value)) {
-            context.report({
-              node,
-              messageId: 'unversioned',
-              data: { path: value },
-            });
-          }
-        }
-        return {
-          CallExpression(node) {
-            const callee = node.callee;
-            const name =
-              callee.type === 'Identifier'
-                ? callee.name
-                : callee.type === 'MemberExpression' &&
-                    callee.property.type === 'Identifier' &&
-                    ['globalThis', 'window', 'self'].includes(
-                      callee.object.name,
-                    )
-                  ? callee.property.name
-                  : null;
-            if (name === 'fetch') check(node, node.arguments[0]);
-          },
-          NewExpression(node) {
-            if (
-              node.callee.type === 'Identifier' &&
-              (node.callee.name === 'EventSource' ||
-                node.callee.name === 'Request')
-            ) {
-              check(node, node.arguments[0]);
-            }
-          },
-        };
-      },
-    },
     'no-client-server-reach': {
       meta: {
         type: 'problem',
@@ -203,7 +173,10 @@ export const offscreenWebPlugin = {
           ImportDeclaration(node) {
             if (!isClient) return;
             const source = String(node.source.value);
-            if (SERVER_ONLY_SPECIFIERS.some((re) => re.test(source))) {
+            if (
+              SERVER_ONLY_SPECIFIERS.some((re) => re.test(source)) ||
+              bareBuiltins.has(source)
+            ) {
               context.report({ node, messageId: 'server', data: { source } });
             }
           },
@@ -219,7 +192,6 @@ export default ts.config(
       '**/dist/**',
       '**/.next/**',
       '**/next-env.d.ts',
-      'apps/web/src/test/lint-fixtures/**',
     ],
   },
   js.configs.recommended,
@@ -312,38 +284,22 @@ export default ts.config(
     },
   },
   {
-    files: ['apps/web/src/**/*.{ts,tsx}'],
-    ignores: [
-      '**/*.test.{ts,tsx}',
-      '**/*.stories.{ts,tsx}',
-      'apps/web/src/test/**',
-    ],
+    files: ['apps/web/**/*.{ts,tsx}', 'packages/web/authn/**/*.{ts,tsx}'],
+    plugins: {
+      'react-hooks': reactHooks,
+      '@tanstack/query': queryPlugin,
+    },
     rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          paths: [
-            {
-              name: '@offscreen/story-interface/campaign-holds',
-              message:
-                'Campaign holds are server-side vocabulary; not for browser production.',
-            },
-            {
-              name: '@offscreen/story-interface/scene-publication',
-              message:
-                'Scene publication helpers are server-side; not for browser production.',
-            },
-          ],
-        },
-      ],
+      'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': 'error',
+      ...queryPlugin.configs['flat/recommended'][0].rules,
+      '@tanstack/query/no-rest-destructuring': 'error',
     },
   },
   {
     files: ['apps/web/**/*.{ts,tsx}'],
     plugins: {
-      'react-hooks': reactHooks,
       '@next/next': nextPlugin,
-      '@tanstack/query': queryPlugin,
     },
     settings: {
       next: {
@@ -351,17 +307,23 @@ export default ts.config(
       },
     },
     rules: {
-      'react-hooks/rules-of-hooks': 'error',
-      'react-hooks/exhaustive-deps': 'error',
       ...nextPlugin.configs.recommended.rules,
       ...nextPlugin.configs['core-web-vitals'].rules,
-      ...queryPlugin.configs['flat/recommended'][0].rules,
-      '@tanstack/query/no-rest-destructuring': 'error',
       'no-restricted-imports': [
         'error',
         {
           patterns: webBackendPatterns,
         },
+      ],
+    },
+  },
+  {
+    files: ['apps/web/src/**/*.{ts,tsx}'],
+    ignores: webProductionIgnores,
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: webBackendPatterns, paths: storyInterfacePaths },
       ],
     },
   },
@@ -372,19 +334,32 @@ export default ts.config(
       'apps/web/src/lib/**/*.{ts,tsx}',
       'apps/web/src/test/**/*.{ts,tsx}',
       'apps/web/src/stories/**/*.{ts,tsx}',
+      'packages/web/authn/src/**/*.{ts,tsx}',
     ],
-    ignores: ['apps/web/src/test/lint-fixtures/**'],
     rules: {
       'no-restricted-imports': [
         'error',
         {
           patterns: webClientServerPatterns,
-          paths: [
-            {
-              name: 'server-only',
-              message: 'Do not import server-only into the browser graph.',
-            },
-          ],
+          paths: browserOnlyPaths,
+        },
+      ],
+    },
+  },
+  {
+    files: [
+      'apps/web/src/features/**/*.{ts,tsx}',
+      'apps/web/src/shared/**/*.{ts,tsx}',
+      'apps/web/src/lib/**/*.{ts,tsx}',
+      'apps/web/src/stories/**/*.{ts,tsx}',
+    ],
+    ignores: webProductionIgnores,
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: webClientServerPatterns,
+          paths: [...browserOnlyPaths, ...storyInterfacePaths],
         },
       ],
     },
@@ -399,7 +374,6 @@ export default ts.config(
     ],
     plugins: { 'offscreen-web': offscreenWebPlugin },
     rules: {
-      'offscreen-web/no-unversioned-api': 'error',
       'offscreen-web/no-client-server-reach': 'error',
     },
   },

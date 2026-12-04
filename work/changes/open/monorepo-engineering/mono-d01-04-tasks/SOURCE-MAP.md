@@ -10,7 +10,7 @@ Planning base `main` `6bd3621a11feb8653702ed95ec1c311c22f27ff7` (source snapshot
 - `packages/domain/content-packages/package.json`: `pnpm run build && node --test test/*.test.mjs`
 - `packages/foundation/cache/package.json`: `tsc && rm -rf build/cache-tests && tsc -p tsconfig.test.json && node --test build/cache-tests/test/unit/**/*.test.js`
 - `packages/foundation/db/package.json`: `tsc && node --test dist/test/unit/*.test.js`
-- `packages/foundation/document-versioning/package.json`: `pnpm run build && node --test test/unit/*.test.mjs test/integration/*.test.mjs`
+- `packages/foundation/text-versioning/package.json`: `pnpm run build && node --test test/unit/*.test.mjs test/integration/*.test.mjs`
 - `packages/foundation/object-storage/package.json`: `pnpm run build && node --test test/unit/*.test.mjs`
 - `packages/foundation/observability/package.json`: `pnpm run build && node --test test/unit/*.test.mjs`
 - `packages/platform/authn/package.json`: `tsc && node --test dist/test/*.test.js`

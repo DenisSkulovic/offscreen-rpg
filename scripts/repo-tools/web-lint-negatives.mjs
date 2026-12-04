@@ -1,90 +1,140 @@
+// Production-rule proof for the direct Web import restrictions: every case is linted through the real
+// root eslint config via stdin and a synthetic filename, so no invalid source file exists on disk.
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '../..',
-);
-const fixtures = [
-  'apps/web/src/test/lint-fixtures/forbidden-server-import.ts',
-  'apps/web/src/test/lint-fixtures/unstable-query-key.tsx',
-  'apps/web/src/test/lint-fixtures/forbidden-unversioned-api.ts',
-];
-const positiveFixture = 'apps/web/src/test/lint-fixtures/allowed-public-api.ts';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
-const result = spawnSync(
-  process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm',
-  [
-    'exec',
-    'eslint',
-    '--config',
-    'eslint.web-negatives.config.mjs',
-    '--max-warnings',
-    '0',
-    ...fixtures,
-  ],
-  {
-    cwd: root,
-    encoding: 'utf8',
-    shell: process.platform === 'win32',
-  },
-);
+const NATIVE = 'no-restricted-imports';
+const GUARD = 'offscreen-web/no-client-server-reach';
 
-const output = `${result.stdout ?? ''}${result.stderr ?? ''}`;
-const expects = [
-  {
-    file: 'forbidden-server-import.ts',
-    needle: 'no-restricted-imports',
-  },
-  {
-    file: 'unstable-query-key.tsx',
-    needle: 'no-rest-destructuring',
-  },
-  {
-    file: 'forbidden-unversioned-api.ts',
-    needle: 'offscreen-web/no-unversioned-api',
-  },
-];
-
-let failed = false;
-if (result.status === 0) {
-  console.error('Expected lint fixtures to fail, but eslint exited 0.');
-  failed = true;
+/**
+ * Pure validation of one eslint JSON report. Returns a list of problems (empty when it matches).
+ * `expected` is the exact set of rule IDs; an empty set means a clean file.
+ */
+export function validateReport({ status, stdout, filename, expected }) {
+  const problems = [];
+  const wantStatus = expected.length === 0 ? 0 : 1;
+  if (status !== wantStatus) problems.push(`exit ${status}, expected ${wantStatus}`);
+  let report;
+  try {
+    report = JSON.parse(stdout);
+  } catch {
+    return [...problems, 'report is not JSON'];
+  }
+  if (!Array.isArray(report) || report.length !== 1) return [...problems, 'report must hold exactly one file'];
+  const [file] = report;
+  if (path.resolve(file.filePath) !== path.resolve(root, filename)) problems.push(`wrong file ${file.filePath}`);
+  const messages = file.messages ?? [];
+  if (messages.some((m) => m.fatal || m.ruleId === null)) problems.push('fatal, parser or config diagnostic');
+  if (messages.some((m) => m.severity !== 2)) problems.push('non-error severity');
+  const got = [...new Set(messages.map((m) => m.ruleId))].sort();
+  const want = [...expected].sort();
+  if (JSON.stringify(got) !== JSON.stringify(want)) problems.push(`rule IDs ${got.join(',') || 'none'}, expected ${want.join(',') || 'none'}`);
+  return problems;
 }
 
-for (const expect of expects) {
-  if (!output.includes(expect.file) || !output.includes(expect.needle)) {
-    console.error(
-      `Missing expected diagnostic for ${expect.file} (${expect.needle}).`,
-    );
-    failed = true;
+function selfCheck() {
+  const file = path.join(root, 'apps/web/src/features/x.ts');
+  const good = JSON.stringify([{ filePath: file, messages: [{ ruleId: NATIVE, severity: 2 }] }]);
+  const controls = [
+    ['wrong file', { status: 1, stdout: good.replace('features/x.ts', 'features/y.ts'), filename: 'apps/web/src/features/x.ts', expected: [NATIVE] }],
+    ['wrong rule', { status: 1, stdout: good, filename: 'apps/web/src/features/x.ts', expected: [GUARD] }],
+    ['exit 2', { status: 2, stdout: good, filename: 'apps/web/src/features/x.ts', expected: [NATIVE] }],
+    ['fatal parser', { status: 1, stdout: JSON.stringify([{ filePath: file, messages: [{ ruleId: null, fatal: true, severity: 2 }] }]), filename: 'apps/web/src/features/x.ts', expected: [NATIVE] }],
+    ['malformed JSON', { status: 1, stdout: 'not json', filename: 'apps/web/src/features/x.ts', expected: [NATIVE] }],
+    ['empty array', { status: 1, stdout: '[]', filename: 'apps/web/src/features/x.ts', expected: [NATIVE] }],
+  ];
+  for (const [name, input] of controls) {
+    if (validateReport(input).length === 0) throw new Error(`validator accepted: ${name}`);
+  }
+  if (validateReport({ status: 1, stdout: good, filename: 'apps/web/src/features/x.ts', expected: [NATIVE] }).length !== 0) {
+    throw new Error('validator rejected a matching report');
   }
 }
 
-const positive = spawnSync(
-  process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm',
-  [
-    'exec',
-    'eslint',
-    '--config',
-    'eslint.web-negatives.config.mjs',
-    '--max-warnings',
-    '0',
-    positiveFixture,
-  ],
-  { cwd: root, encoding: 'utf8', shell: process.platform === 'win32' },
-);
-if (positive.status !== 0) {
-  console.error('Expected allowed positive fixture to lint clean (exit 0).');
-  console.error(`${positive.stdout ?? ''}${positive.stderr ?? ''}`);
-  failed = true;
+const APP = 'apps/web/src/features/lint-fixture';
+const LIB = 'packages/web/authn/src/lint-fixture';
+const WRAPPER = 'apps/web/src/server/lint-fixture';
+const APP_PROD = 'apps/web/src/lint-fixture';
+const reexport = (s) => `export { x } from '${s}';\n`;
+const importOf = (s) => `import { x } from '${s}';\nexport const check = x;\n`;
+
+const cases = [];
+let n = 0;
+const add = (filename, source, expected) => cases.push({ filename, source, expected });
+const ext = (base) => `${base}-${(n += 1)}.ts`;
+
+// Direct deny set: every specifier, static reexport and import, app browser scope and grouped library.
+const denied = [
+  '@offscreen/object-storage', '@offscreen/object-storage/private', '@offscreen/story-engine', '@offscreen/story-engine/private',
+  '@offscreen/cache', '@offscreen/cache/internal', '@offscreen/text-versioning', '@offscreen/text-versioning/internal',
+  '@offscreen/models', '@offscreen/models/internal', '@offscreen/agents', '@offscreen/agents/internal',
+  '@offscreen/db', '@offscreen/admin', '@offscreen/application', '@offscreen/storyteller', '@offscreen/workflows', '@offscreen/worker', '@offscreen/game-authority-protocol',
+  '@offscreen/authn', '@offscreen/authn/db',
+  '@/src/server', '@/src/server/reader', '../src/server/reader', '../server/reader', './nested/server/reader',
+  'node:fs', 'fs', 'fs/promises',
+];
+for (const spec of denied) {
+  add(ext(LIB), reexport(spec), [NATIVE]);
+  add(ext(LIB), importOf(spec), [NATIVE]);
+  add(ext(APP), `'use client';\n${reexport(spec)}`, [NATIVE]);
+  add(ext(APP), `'use client';\n${importOf(spec)}`, [NATIVE, GUARD]);
+}
+add(ext(LIB), "import 'server-only';\nexport {};\n", [NATIVE]);
+add(ext(APP), "'use client';\nimport 'server-only';\nexport {};\n", [NATIVE, GUARD]);
+
+// Non-browser app production files keep the app-wide and story-interface restrictions.
+for (const spec of ['@offscreen/story-interface/campaign-holds', '@offscreen/story-interface/scene-publication', '@offscreen/db']) {
+  add(ext(APP_PROD), importOf(spec), [NATIVE]);
 }
 
-if (failed) {
-  console.error(output);
-  process.exit(1);
+// Positive controls.
+const schemaPositive = [
+  "export type { CurrentUser } from '@offscreen/authn/schemas';\n",
+  "export { currentUserSchema } from '@offscreen/authn/schemas';\n",
+];
+for (const src of schemaPositive) {
+  add(ext(LIB), src, []);
+  add(ext(APP), `'use client';\n${src}`, []);
+}
+add(ext(APP), "export const check = () => fetch('/api/me');\n", []);
+add(`${WRAPPER}-1.ts`, "import 'server-only';\nexport {};\n", []);
+add(`${WRAPPER}-2.ts`, "import { readFile } from 'node:fs';\nexport const check = readFile;\n", []);
+add(`${WRAPPER}-3.ts`, "import { readFile } from 'fs';\nexport const check = readFile;\n", []);
+add(`${APP}-pos.ts`, "import { useId } from 'react';\nexport const check = useId;\n", []);
+
+// Hooks and Query rules apply to the app and to the grouped library alike.
+const hooks = "import { useState } from 'react';\nexport function Widget({ show }: { show: boolean }) {\n  if (show) useState(0);\n  return null;\n}\n";
+const query = "import { useQuery } from '@tanstack/react-query';\nexport function Widget() {\n  const { data, ...rest } = useQuery({ queryKey: ['x'], queryFn: async () => 1 });\n  return <>{data}{String(rest.isPending)}</>;\n}\n";
+for (const base of [APP, LIB]) {
+  add(`${base}-hooks.tsx`, hooks, ['react-hooks/rules-of-hooks']);
+  add(`${base}-query.tsx`, query, ['@tanstack/query/no-rest-destructuring']);
 }
 
-console.log('Web lint negatives rejected as expected.');
-process.exit(0);
+function run({ filename, source, expected }) {
+  const result = spawnSync(
+    process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm',
+    ['exec', 'eslint', '--stdin', '--stdin-filename', filename, '--format', 'json', '--max-warnings', '0'],
+    { cwd: root, encoding: 'utf8', input: source, shell: process.platform === 'win32' },
+  );
+  return validateReport({ status: result.status, stdout: result.stdout ?? '', filename, expected });
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  selfCheck();
+  let failed = 0;
+  for (const c of cases) {
+    const problems = run(c);
+    if (problems.length > 0) {
+      failed += 1;
+      console.error(`FAIL ${c.filename}: ${problems.join('; ')}\n${c.source}`);
+    }
+  }
+  if (failed > 0) {
+    console.error(`${failed} of ${cases.length} web lint cases failed.`);
+    process.exit(1);
+  }
+  console.log(`Web lint production-rule cases passed (${cases.length}).`);
+}

@@ -113,7 +113,7 @@ export const storyQueries = {
 
 ## Enforcement notes
 
-`eslint.config.mjs` applies React Hooks, Next (core-web-vitals) and TanStack Query rules to `apps/web/**` only; future `packages/web/*` need the same block. Its `no-unversioned-api` rule enforces a `/api/web/v1` browser prefix that no longer exists in `apps/api/src` while WEB-D01 forwards `/api/*`; treat that rule as stale (recorded for owner decision) rather than designing new paths around it.
+`eslint.config.mjs` applies React Hooks and TanStack Query rules to `apps/web/**` and `packages/web/authn/**` (Next rules to `apps/web/**` only). Browser code (app feature/shared/lib and the grouped library) is denied direct static imports and reexports of server-only specifiers, including the CACHE, OBJ, DOC, Models and Agents packages; `pnpm lint:web:negatives` proves exact rule IDs through the production config. This is a direct-import rule only, not a transitive graph or bundle guarantee.
 
 ## Recognizable anti-patterns (review triggers)
 

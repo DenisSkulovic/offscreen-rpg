@@ -13,7 +13,7 @@ Rechecked `eslint.config.mjs` at `4eeb1451475b3e51b62583d065b59272866db76e` (blo
 /^@\/src\/server(\/|$)/
 /(^|\/)src\/server(\/|$)/
 /^(\.\.?\/)+(.*\/)?server(\/|$)/
-/^@offscreen\/(db|admin|application|storyteller|workflows|worker|game-authority-protocol|object-storage|story-engine)(\/|$)/
+/^@offscreen\/(db|admin|application|storyteller|workflows|worker|game-authority-protocol|object-storage|story-engine|cache|text-versioning|models|agents)(\/|$)/
 /^@offscreen\/authn(\/db)?$/
 /^node:/
 ```

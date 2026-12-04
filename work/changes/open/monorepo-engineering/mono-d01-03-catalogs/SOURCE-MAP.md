@@ -38,7 +38,7 @@ Manifest write matrix (baseline, exact):
 | `packages/domain/content-packages/package.json` | `devDependencies.@types/node`, `devDependencies.typescript` |
 | `packages/foundation/cache/package.json` | `dependencies.redis`, `devDependencies.@types/node`, `devDependencies.typescript` |
 | `packages/foundation/db/package.json` | `dependencies.drizzle-orm`, `devDependencies.@types/node`, `devDependencies.typescript` |
-| `packages/foundation/document-versioning/package.json` | `devDependencies.@types/node`, `devDependencies.typescript` |
+| `packages/foundation/text-versioning/package.json` | `devDependencies.@types/node`, `devDependencies.typescript` |
 | `packages/foundation/object-storage/package.json` | `devDependencies.@types/node`, `devDependencies.typescript` |
 | `packages/foundation/observability/package.json` | `devDependencies.@types/node`, `devDependencies.typescript` |
 | `packages/platform/authn/package.json` | `dependencies.better-auth`, `dependencies.drizzle-orm`, `devDependencies.@types/node`, `devDependencies.typescript` |

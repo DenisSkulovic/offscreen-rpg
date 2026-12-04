@@ -9,6 +9,8 @@ Use the existing synthetic filename routing; library fixtures have **no** `use c
 | Specifiers | App feature static reexport / library static reexport | App client import / library import |
 |---|---|---|
 | `@offscreen/object-storage`, `@offscreen/object-storage/private`, `@offscreen/story-engine`, `@offscreen/story-engine/private` | both exactly `no-restricted-imports` | root `@offscreen/object-storage` in both: app exactly `no-restricted-imports` + `offscreen-web/no-client-server-reach`; library exactly `no-restricted-imports` |
+| `@offscreen/cache`, `@offscreen/text-versioning`, `@offscreen/models`, `@offscreen/agents` (root and one subpath each) | library exactly `no-restricted-imports` | app exactly `no-restricted-imports` + `offscreen-web/no-client-server-reach` |
+| `@offscreen/story-interface/campaign-holds` and `@offscreen/db` in a non-browser app production file `apps/web/src/lint-fixture.ts` (last-matching block is the `apps/web/**` block) | exactly `no-restricted-imports` | (same file) |
 | `@/src/server`, `@/src/server/reader`, `../src/server/reader`, `../server/reader`, `./nested/server/reader` | both exactly `no-restricted-imports` | `../server/reader` in both: same two IDs for app and only native ID for library |
 | `@offscreen/db`, `@offscreen/admin`, `@offscreen/application`, `@offscreen/storyteller`, `@offscreen/workflows`, `@offscreen/worker`, `@offscreen/game-authority-protocol` | library exactly `no-restricted-imports`; app-wide existing coverage remains | no additional duplicate cases |
 | `server-only` | library exactly `no-restricted-imports` (use side-effect import) | app client exactly both IDs; library exactly native ID (same case as preceding column, run once) |
