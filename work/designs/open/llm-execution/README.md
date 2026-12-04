@@ -4,7 +4,7 @@
 
 ## Current investigation checkpoint
 
-[Proposed E1](E1-DRAFT.md) records the source-grounded native-first investigation, logical-attempt and failure policy, cumulative limits, worked examples and target source shape. Author proposal only: AI/Usage counterpart agreement and independent design review remain outstanding. No new runtime path, package, canonical promotion, implementation authorization or paid calls. C01/H01/H02 remain preserved.
+[Coordinator-aligned E1 candidate](E1-DRAFT.md) records bounded direct logical generation, stable task/logical/physical identities, one Usage task envelope, final dispatch authority, independent result/financial/publication outcomes, native specimens and offline acceptance. Converged Usage and published AUTHZ/ENT author proposals inspected; no peer ratification or integrated proof claimed. Author-defended proposal only: independent design review and owner ratification next. Funded and durable integration held (C01/H01/H02); no runtime export, canonical promotion, implementation commission or live operation.
 
 ## Wave III selection (2026-12-04)
 

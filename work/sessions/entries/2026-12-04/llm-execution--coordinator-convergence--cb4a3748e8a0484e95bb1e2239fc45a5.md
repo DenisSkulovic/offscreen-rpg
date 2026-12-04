@@ -1,0 +1,7 @@
+# LLM-D01 | Coordinator convergence
+
+Date: 2026-12-04 (Europe/Vilnius)
+
+- Refreshed published main `52aed2da2b6edd2dd4eb9e4de72838a23bb12fde`; original LLM draft was published in `159e1b83c52a7fb441328dc57bb2a482b1ef1696`, exact blob `904b4a5623e39074f497b800401cacc264858d1e`. Amend the existing dossier and checkpoint, preserve its original session entry. Earlier handoffs correctly refused stale path and conflicting addition; no application asserted here.
+- Reviewed converged Usage E1 blob `6e93688fc1b9f9f190dfa1b9165f5543fba33842`, AUTHZ E1 `a5d45eaf577aaaf20d7a96959ebd12b900a4720d`, ENT E1 `220001e73bc174880717ac1eb24f4f7311b96e53`, counterpart offer `cbacbc58742588927911788db792df4283eab876`. Align logical/physical key and UUID, one task envelope, same-transaction current authority, compatible settled/definitely-unsent outcomes, finance-first root locking and complete nonmoney restrictions. No material conflict for offline scope. Peer designs are unratified immutable revision evidence, not mutable handoff dependency paths; recheck current seams at independent review and actual C01 integration.
+- AI offline source landed `be0eaa01746c57a7bae7874b3e5e3e3e9074e578`; 15/15 isolated adapter tests reported, not rerun. Archived ratified decision identical blob; catalog effective pins unchanged. Existing material source/rules guarded. No source, canonical, provider, credentials, runtime or live operations. C01/H01/H02 retained. Next: independent review after exact publication, then owner ratification and planning.
