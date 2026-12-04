@@ -6,6 +6,7 @@ Reset 2026-12-03: HOR-D01/D02 deleted (recover at `a202807a1dc6eaa26dbd7f33872da
 
 | Design | App | Intent |
 | --- | --- | --- |
+| [CAP-D01 Agent composition and discovery](open/agent-capabilities/README.md) | Existing agent foundation (placement provisional) | Active investigation; E1 working draft, shared runtime/seam freeze pending; no construction |
 | [CTX-D01 Agent context, threads and memory](open/agent-context/README.md) | Existing AI Agents; shared placement proposed | Active E1 proposal: authorized native context, progressive disclosure and optional bounded history; central convergence pending |
 | [SKL-D01 Agent Skills](open/agent-skills/README.md) | `packages/ai/agents` (proposed) | Active E1 investigation; portable standard, progressive loading, immutable artifact custody; central freeze pending |
 | [TOOL-D01 Agent tool engineering](open/agent-tools/README.md) | AI / owning tool adapters; placement open | Active investigation; E1 proposed, not frozen or commissioned |
