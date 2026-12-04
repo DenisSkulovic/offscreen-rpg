@@ -2,6 +2,8 @@
 
 **Standing:** owner-selected Design investigation, 2026-12-04; not ratified, Ready or commissioned. **Existing workspace:** `packages/foundation/document-versioning` (`@offscreen/document-versioning`). **Kind:** renewal. Selection baseline `8925815edbfb8399cd13e1d502f4c35eee1d60d9`; re-read current main before design work.
 
+**Current proposed target:** [E1 draft](E1-DRAFT.md) (reviewed `main=f2cb74638afd9e74da67c32d34fd752f6d958a3c`; pending independent review, OBJ-D01 seam agreement and compatibility custody; not ratified).
+
 ## Owner intent
 
 A reusable mechanism that stores immutable, forkable revisions of text in object storage and reconstructs any exact revision as a complete text file. Markdown is a primary use case, not an intrinsic format restriction: investigate arbitrary UTF-8 text (Markdown, JSON, YAML, code and plain text). Preserve the Git-inspired idea, not a requirement to implement a Git server or the Git wire/storage format. Package name, API and physical representation are open design decisions.
