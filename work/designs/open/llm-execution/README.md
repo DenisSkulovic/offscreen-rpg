@@ -4,7 +4,7 @@
 
 ## Current investigation checkpoint
 
-[General-purpose E1 evolution](E1-DRAFT.md) expands the owner-requested offline scope before ratification: complete and streaming native generation, plain and structured outputs, native prompt/messages, one common bounded execution/ownership policy and provider-neutral native interface proof. [Pass 01](committee/pass-01.md) and [pass 02](committee/pass-02.md) preserve H01 closure for the prior narrower target; expanded mode/preview/retention contracts require impact-only independent review. LLM-IR-H02/C01 and all AI H01/H02 gates held; M01–M03 dispositions preserved. No production export, source construction, canonical promotion or live operation.
+[Focused H03 correction](E1-DRAFT.md) retains the general-purpose native complete/stream generation architecture; [pass 03](committee/pass-03.md) defends generic direction and complete generation, requests bounded streaming ownership correction. Selected one owned native projection, no auto-consuming final getters/onEnd, native final parser from observed step, pre-SDK bounds and aggregate R/W admission, positive cleanup or quarantine. [Pass 01](committee/pass-01.md) and [pass 02](committee/pass-02.md) preserved; H01 resolved, H03 focused independent re-defense pending; M01–M05/L01 dispositions preserved, LLM-IR-H02/C01 and all AI H01/H02 gates held. No construction, canonical promotion or live operation.
 
 ## Wave III selection (2026-12-04)
 
