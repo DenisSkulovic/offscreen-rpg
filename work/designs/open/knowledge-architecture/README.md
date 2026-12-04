@@ -4,6 +4,8 @@
 
 **Investigation candidate (not ratified):** [E1 draft](E1-DRAFT.md) · [Corpus inventory and evidence](INVENTORY.md) · [Pass 2 product coherence and recovery](SEMANTIC-REVIEW.md).
 
+**Independent review (not ratification):** [candidate-bound evolutionary verdict](INDEPENDENT-REVIEW.md) at `b0b547b88a04a86025d4d01b3f501b04d4a81f19`.
+
 ## Owner intent
 
 Make the repository a useful living, interlinked wiki for both humans and agents, with a coherent product vision rather than a mixture of accepted product ideas, raw concepts, retired implementation details and confident-sounding noise. Inventory what actually exists, distinguish the intellectual maturity and authority of individual claims, and identify concepts that need interpretation, reconciliation or further design. Preserve valuable ideas and their provenance; make it easy to discover the correct owner and related concepts. Do not invent product behavior by editorial cleanup.
