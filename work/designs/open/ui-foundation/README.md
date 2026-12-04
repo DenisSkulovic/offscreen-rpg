@@ -1,6 +1,6 @@
 # UI-D01 | Frontend engineering foundation
 
-**Standing:** owner-ratified E1, 2026-12-04, at `299c5d8e4a9f07a8b16514b6153794a524f3494f`; [independent pass 01](committee/pass-01.md) DEFENDED (0 Critical/High, M01–M03, L01). [Owner acceptance](OWNER-ACCEPTANCE.md) and [canonical Web conventions](../../../../.agents/rules/stack-web.md) own selected standing. [Frozen E1 target](E1-DRAFT.md) and [registry evidence](specimens/base-nova-receipt.json) retained unchanged. [Construction group](../../../changes/open/ui-foundation/README.md): UI-D01-01 PROPOSED, independent readiness and commission pending. G02–G05 not run, G06 held. Build on [archived WEB-D01](../../archive/web-app-foundation/README.md); no new Web host or gameplay redesign.
+**Standing:** owner-ratified E1, 2026-12-04, at `299c5d8e4a9f07a8b16514b6153794a524f3494f`; [independent pass 01](committee/pass-01.md) DEFENDED (0 Critical/High, M01–M03, L01). [Owner acceptance](OWNER-ACCEPTANCE.md) and [canonical Web conventions](../../../../.agents/rules/stack-web.md) own selected standing. [Frozen E1 target](E1-DRAFT.md) and [registry evidence](specimens/base-nova-receipt.json) retained unchanged. [Construction group](../../../changes/open/ui-foundation/README.md): UI-D01-01 READY ([independent packet review](../../../changes/open/ui-foundation/ui-d01-01-native-ui/READINESS-REVIEW.md)); owner commission pending. G02–G05 not run, G06 held. Build on [archived WEB-D01](../../archive/web-app-foundation/README.md); no new Web host or gameplay redesign.
 
 ## Owner intent
 
@@ -22,7 +22,7 @@ Establish a conventional, readable, reusable frontend engineering foundation bef
 
 ## Current milestone
 
-Architecture ratified; exact source construction plan prepared for independent packet readiness review. Frozen design and review are historical evidence; current canonical conventions and accepted findings control execution. No production source or UI mutation yet.
+Architecture ratified; exact source construction packet independently READY at the frozen candidate `b70580a7f243b616d19671fd2739e1129867934f`; owner commission pending. Frozen design and review are historical evidence; current canonical conventions and accepted findings control execution. No production source or UI mutation yet.
 
 ## Working method and authority
 
