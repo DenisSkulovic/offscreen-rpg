@@ -245,3 +245,136 @@ test('redis refuses a missing port; the base model stays PostgreSQL-only', () =>
   assert.deepEqual(Object.keys(base.services), ['postgres']);
   assert.deepEqual(Object.keys(base.networks), ['default']);
 });
+
+const TEMPORAL_IMAGE =
+  'temporalio/temporal:1.10.1@sha256:b228dadf9cdb6c7c02a1394b89dd76f827aac9760e458fce42f0899a10141225';
+
+function temporalFixture(name, ports) {
+  const target = join(dir, name);
+  mkdirSync(target, { recursive: true });
+  copyFileSync(
+    join(root, 'compose.temporal.yaml'),
+    join(target, 'compose.temporal.yaml'),
+  );
+  writeFileSync(
+    join(target, '.env.temporal.ports'),
+    ports
+      ? `TEMPORAL_PORT=${ports[0]}\nTEMPORAL_UI_PORT=${ports[1]}\n`
+      : '# no ports\n',
+  );
+  return target;
+}
+
+function composeTemporal(target, project, args) {
+  return spawnSync(
+    'docker',
+    [
+      'compose',
+      '--project-name',
+      project,
+      '--project-directory',
+      target,
+      '--env-file',
+      join(target, '.env.temporal.ports'),
+      '-f',
+      join(target, 'compose.temporal.yaml'),
+      ...args,
+    ],
+    { env: cleanEnv(), encoding: 'utf8' },
+  );
+}
+
+test('the temporal file alone renders only the pinned dev server with a named volume at the image home', () => {
+  const target = temporalFixture('t1', [57233, 58233]);
+  const result = composeTemporal(target, 'offscreen-fixture-t1', [
+    'config',
+    '--format',
+    'json',
+  ]);
+  assert.equal(
+    result.status,
+    0,
+    'compose config must succeed (Docker Compose is required)',
+  );
+  const config = JSON.parse(result.stdout);
+  assert.deepEqual(Object.keys(config.services), ['temporal']);
+  const service = config.services.temporal;
+  assert.equal(service.image, TEMPORAL_IMAGE);
+  assert.deepEqual(service.command, [
+    'server',
+    'start-dev',
+    '--ip',
+    '0.0.0.0',
+    '--port',
+    '7233',
+    '--ui-ip',
+    '0.0.0.0',
+    '--ui-port',
+    '8233',
+    '--db-filename',
+    '/home/temporal/temporal.db',
+    '--namespace',
+    'offscreen-fixture-t1',
+  ]);
+  assert.equal(service.container_name, undefined);
+  assert.equal(service.restart, undefined);
+  assert.equal(service.network_mode, undefined);
+  assert.equal(service.user, undefined);
+  assert.deepEqual(
+    service.ports.map((p) => [p.host_ip, p.published, p.target]),
+    [
+      ['127.0.0.1', '57233', 7233],
+      ['127.0.0.1', '58233', 8233],
+    ],
+  );
+  assert.equal(service.volumes.length, 1);
+  assert.equal(service.volumes[0].type, 'volume');
+  assert.equal(service.volumes[0].source, 'temporal-data');
+  assert.equal(service.volumes[0].target, '/home/temporal');
+  assert.deepEqual(Object.keys(config.volumes), ['temporal-data']);
+  assert.equal(config.volumes['temporal-data'].external, undefined);
+  assert.equal(
+    config.volumes['temporal-data'].name,
+    'offscreen-fixture-t1_temporal-data',
+  );
+  assert.deepEqual(Object.keys(service.networks), ['temporal']);
+  assert.deepEqual(Object.keys(config.networks), ['temporal']);
+  assert.equal(config.networks.temporal.name, 'offscreen-fixture-t1_temporal');
+  assert.equal(config.networks.temporal.external, undefined);
+  assert.equal(
+    service.deploy.resources.limits.memory,
+    String(768 * 1024 * 1024),
+  );
+  assert.equal(Number(service.deploy.resources.limits.cpus), 1);
+  assert.deepEqual(service.healthcheck.test, [
+    'CMD',
+    'temporal',
+    'operator',
+    'cluster',
+    'health',
+    '--address',
+    '127.0.0.1:7233',
+  ]);
+  assert.equal(service.environment, undefined);
+});
+
+test('temporal refuses a missing port; the base and redis models stay unchanged', () => {
+  const missing = composeTemporal(
+    temporalFixture('t0', undefined),
+    'offscreen-fixture-t0',
+    ['config', '--quiet'],
+  );
+  assert.notEqual(missing.status, 0);
+  const base = render(fixture('a3', 54324), 'offscreen-fixture-a3');
+  assert.deepEqual(Object.keys(base.services), ['postgres']);
+  assert.deepEqual(Object.keys(base.volumes), ['pgdata']);
+  const redis = JSON.parse(
+    composeRedis(redisFixture('r2', 56380), 'offscreen-fixture-r2', [
+      'config',
+      '--format',
+      'json',
+    ]).stdout,
+  );
+  assert.deepEqual(Object.keys(redis.services), ['redis']);
+  assert.equal(redis.volumes, undefined);
+});

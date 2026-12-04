@@ -18,6 +18,7 @@ load_role() {
   if [ "${#entries[@]}" -eq 0 ] || [ "${entries[${#entries[@]}-1]}" != OFFSCREEN_CONFIG_OK ]; then
     case "$1" in
       redis*) refuse "Redis configuration is invalid or inconsistent; see infra/development/README.md" ;;
+      temporal*) refuse "Temporal configuration is invalid or inconsistent; see infra/development/README.md" ;;
       *) refuse "configuration for '$1' is missing or invalid; run: pnpm dev:setup <docker-context> <web-port> <api-port> <postgres-port>" ;;
     esac
   fi
@@ -32,10 +33,13 @@ compose() {
     --project-directory "$ROOT" --env-file "$ROOT/.env.compose" -f "$ROOT/compose.yaml" "$@"
 }
 
-# Optional Redis: its own Compose file and ports metadata, one service, no passthrough arguments.
-compose_redis() {
+# Optional services (redis, temporal): each has its own Compose file and ports metadata, one service,
+# no passthrough arguments.
+compose_service() {
+  local service="$1"
+  shift
   docker --context "$DOCKER_CONTEXT" compose --project-name "$COMPOSE_PROJECT_NAME" \
-    --project-directory "$ROOT" --env-file "$ROOT/.env.redis.ports" -f "$ROOT/compose.redis.yaml" "$@" redis
+    --project-directory "$ROOT" --env-file "$ROOT/.env.$service.ports" -f "$ROOT/compose.$service.yaml" "$@" "$service"
 }
 
 # Zero or one container ID per line list; anything else is ambiguous.
@@ -53,18 +57,24 @@ VERIFY_JS='
 const [root, project, service, hostPort, containerJson, volumeJson, networkJson] = process.argv.slice(1);
 const SPECS = {
   postgres: {
-    what: "PostgreSQL", containerPort: "5432/tcp", volume: "pgdata", network: null,
+    what: "PostgreSQL", containerPorts: ["5432/tcp"], volume: "pgdata", network: null,
     mounts: [
       { Type: "volume", Name: project + "_pgdata", Destination: "/var/lib/postgresql" },
       { Type: "bind", Source: root + "/infra/development/postgres-init.sh", Destination: "/docker-entrypoint-initdb.d/10-offscreen-roles.sh", RW: false },
     ],
   },
   redis: {
-    what: "Redis", containerPort: "6379/tcp", volume: null, network: "cache",
+    what: "Redis", containerPorts: ["6379/tcp"], volume: null, network: "cache",
     mounts: [
       { Type: "bind", Source: root + "/infra/development/redis.conf", Destination: "/usr/local/etc/redis/redis.conf", RW: false },
       { Type: "bind", Source: root + "/.offscreen-dev-runtime/redis/users.acl", Destination: "/etc/offscreen/users.acl", RW: false },
       { Type: "tmpfs", Destination: "/data" },
+    ],
+  },
+  temporal: {
+    what: "Temporal", containerPorts: ["7233/tcp", "8233/tcp"], volume: "temporal-data", network: "temporal",
+    mounts: [
+      { Type: "volume", Name: project + "_temporal-data", Destination: "/home/temporal" },
     ],
   },
 };
@@ -92,15 +102,19 @@ const want = {
   "com.docker.compose.project": project,
   "com.docker.compose.service": service,
   "com.docker.compose.project.working_dir": root,
-  "com.docker.compose.project.config_files": root + (service === "redis" ? "/compose.redis.yaml" : "/compose.yaml"),
+  "com.docker.compose.project.config_files": root + (service === "postgres" ? "/compose.yaml" : "/compose." + service + ".yaml"),
   "com.docker.compose.container-number": "1",
   "com.docker.compose.oneoff": "False",
 };
 for (const [k, v] of Object.entries(want)) if (l[k] !== v) fail("label " + k);
 const ports = c.ports ?? {};
 const keys = Object.keys(ports);
-const b = ports[spec.containerPort];
-if (keys.length !== 1 || !Array.isArray(b) || b.length !== 1 || b[0].HostIp !== "127.0.0.1" || b[0].HostPort !== hostPort) fail("port mapping");
+const hostPorts = hostPort.split(",");
+if (keys.length !== spec.containerPorts.length || hostPorts.length !== keys.length) fail("port mapping");
+spec.containerPorts.forEach((containerPort, i) => {
+  const b = ports[containerPort];
+  if (!Array.isArray(b) || b.length !== 1 || b[0].HostIp !== "127.0.0.1" || b[0].HostPort !== hostPorts[i]) fail("port mapping");
+});
 const mounts = c.mounts ?? [];
 if (mounts.length !== spec.mounts.length) fail("mounts");
 for (const exp of spec.mounts) {
@@ -111,13 +125,14 @@ console.log(String(c.status) + " " + String(c.health?.Status ?? "none"));
 '
 
 # Prints "absent" or "present <status> <health>" for this checkout's owned service ("postgres" or
-# "redis"); refuses (never repairs, adopts or deletes) anything foreign, ambiguous or unreadable.
+# "redis" or "temporal"); refuses (never repairs, adopts or deletes) anything foreign, ambiguous or unreadable.
 # Needs DOCKER_CONTEXT and COMPOSE_PROJECT_NAME; metadata projections only.
 resource_state() {
   local service="$1" host_port="$2" what volume='' network=''
   case "$service" in
     postgres) what=PostgreSQL; volume=pgdata ;;
     redis) what=Redis; network=cache ;;
+    temporal) what=Temporal; volume=temporal-data; network=temporal ;;
     *) refuse "unknown service" ;;
   esac
   local host ids_label ids_name id listing volume_json='null' network_json='null' container_json='null' result
@@ -165,20 +180,29 @@ db_state() {
   )
 }
 
-# This checkout's Redis state; the optional configuration must already exist (setup is explicit).
-redis_state() {
+# This checkout's optional service state; the optional configuration must already exist (setup is explicit).
+service_state() {
   (
-    redis_roles "${1:-}"
-    resource_state redis "$REDIS_PORT"
+    service_roles "$1" "${2:-}"
+    case "$1" in
+      redis) resource_state redis "$REDIS_PORT" ;;
+      temporal) resource_state temporal "$TEMPORAL_PORT,$TEMPORAL_UI_PORT" ;;
+    esac
   )
 }
 
-# Base and Redis roles in the current shell; absent Redis metadata is a setup instruction, never auto-creation.
-redis_roles() {
+# Base and optional-service roles in the current shell; absent metadata is a setup instruction, never
+# auto-creation.
+service_roles() {
+  local service="$1" role setup_args
+  case "$service" in
+    redis) role=redisPorts; setup_args='<port>' ;;
+    temporal) role=temporalPorts; setup_args='<port> <ui-port>' ;;
+  esac
   load_role compose
-  [ -e "$ROOT/.env.redis.ports" ] || [ -L "$ROOT/.env.redis.ports" ] \
-    || refuse "Redis is not configured for this checkout; run: pnpm dev:service redis setup <port>"
-  load_role redisPorts "$1"
+  [ -e "$ROOT/.env.$service.ports" ] || [ -L "$ROOT/.env.$service.ports" ] \
+    || refuse "${service^} is not configured for this checkout; run: pnpm dev:service $service setup $setup_args"
+  load_role "$role" "${2:-}"
 }
 
 # This checkout's database must be the one healthy owned container, published on the configured port.
@@ -197,7 +221,7 @@ admit() { ( load_role "$1" ) || exit 1; }
 
 action="${1:-}"
 [ "$#" -gt 0 ] && shift
-arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | api | web | service redis <setup <port>|up|ps|logs|stop|restart>"; }
+arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | api | web | service <redis|temporal> <setup|up|ps|logs|stop|restart>"; }
 
 case "$action" in
   setup)
@@ -220,38 +244,45 @@ case "$action" in
     exec docker --context "$DOCKER_CONTEXT" compose --project-name "$COMPOSE_PROJECT_NAME" \
       --project-directory "$ROOT" --env-file "$ROOT/.env.compose" -f "$ROOT/compose.yaml" stop postgres ;;
   service)
-    [ "${1:-}" = redis ] || refuse "usage: dev.sh service redis <setup <port>|up|ps|logs|stop|restart>"
+    service="${1:-}"
+    case "$service" in
+      redis) setup_usage='setup <port>' ;;
+      temporal) setup_usage='setup <port> <ui-port>' ;;
+      *) refuse "usage: dev.sh service <redis|temporal> <setup|up|ps|logs|stop|restart>" ;;
+    esac
     shift
     action="${1:-}"
     [ "$#" -gt 0 ] && shift
     case "$action" in
       setup)
-        [ "$#" -eq 1 ] || refuse "usage: dev.sh service redis setup <port>"
-        exec node "$ROOT/infra/development/config.mjs" setup-service redis "$1" ;;
+        want=1
+        [ "$service" != temporal ] || want=2
+        [ "$#" -eq "$want" ] || refuse "usage: dev.sh service $service $setup_usage"
+        exec node "$ROOT/infra/development/config.mjs" setup-service "$service" "$@" ;;
       up|ps|logs|stop|restart)
-        [ "$#" -eq 0 ] || refuse "usage: dev.sh service redis $action"
+        [ "$#" -eq 0 ] || refuse "usage: dev.sh service $service $action"
         # Port-collision admission is a start-time check only.
         admit_arg=""
         [ "$action" != up ] || admit_arg=admit
-        state="$(redis_state "$admit_arg")"
-        redis_roles "$admit_arg"
+        state="$(service_state "$service" "$admit_arg")"
+        service_roles "$service" "$admit_arg"
         case "$action" in
-          up) compose_redis up -d --wait; exit 0 ;;
-          ps|logs) compose_redis "$action"; exit 0 ;;
+          up) compose_service "$service" up -d --wait; exit 0 ;;
+          ps|logs) compose_service "$service" "$action"; exit 0 ;;
           stop)
-            [ "$state" != absent ] || { echo "dev: no Redis container for this checkout"; exit 0; }
-            compose_redis stop; exit 0 ;;
+            [ "$state" != absent ] || { echo "dev: no $service container for this checkout"; exit 0; }
+            compose_service "$service" stop; exit 0 ;;
           restart)
-            [ "$state" != absent ] || refuse "no Redis container for this checkout; run: pnpm dev:service redis up"
-            compose_redis restart
+            [ "$state" != absent ] || refuse "no $service container for this checkout; run: pnpm dev:service $service up"
+            compose_service "$service" restart
             for _ in $(seq 1 30); do
-              state="$(redis_state)" || exit 1
+              state="$(service_state "$service")" || exit 1
               [ "$state" != "present running healthy" ] || exit 0
               sleep 1
             done
-            refuse "Redis did not become healthy after restart" ;;
+            refuse "$service did not become healthy after restart" ;;
         esac ;;
-      *) refuse "usage: dev.sh service redis <setup <port>|up|ps|logs|stop|restart>" ;;
+      *) refuse "usage: dev.sh service $service <$setup_usage|up|ps|logs|stop|restart>" ;;
     esac ;;
   migrate)
     arity 0 "$@"
