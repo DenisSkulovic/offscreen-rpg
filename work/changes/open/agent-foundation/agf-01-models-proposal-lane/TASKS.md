@@ -21,9 +21,9 @@ Each call:
 
 - checks the deadline, cancellation and remaining caps first;
 - allocates a new `logicalAttemptId` (never reused) and its physical ordinal through the existing disposition port;
-- makes one native invocation and classifies the result.
+- makes one call through the injected `invokeNative` port and classifies the result.
 
-Unit cases (fake model and clock):
+Unit cases (fake `invokeNative` and clock):
 
 - `tool-calls` with valid unique calls → `proposals`, carrying native `responseMessages`.
 - `stop` with no calls → `answer`.
@@ -33,6 +33,10 @@ Unit cases (fake model and clock):
 - Cancellation before the send makes no send. Cancellation during the send → `cancelled`, with the disposition from the port.
 - Unknown settlement → `unknown`, which is sticky. The next call refuses without a send.
 - Owner close runs once. A second close is refused.
+- **`stepOperation`:**
+  - the bound executor → proceeds;
+  - a different Run of the same Workflow ID, a different Workflow, or an absent field → refused with zero `invokeNative` calls;
+  - caps are shared with the lexical entry, and a closed operation refuses.
 - The existing direct-entry unit tests stay green and unchanged.
 
 ## T02: native harness

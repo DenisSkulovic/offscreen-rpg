@@ -1,6 +1,6 @@
 # AGF-05 | Joint E1-A in-process proof
 
-**State:** PROPOSED. Source-dependent on AGF-01, AGF-03 and AGF-04. Not Ready or commissioned. Group: [agent-foundation](../README.md).
+**State:** PROPOSED. Source-dependent on AGF-01, AGF-03 and AGF-04. The `generateStep` adapter is re-pinned at AGF-01's EG-1 refresh. Not Ready or commissioned. Group: [agent-foundation](../README.md).
 
 **Authority:**
 

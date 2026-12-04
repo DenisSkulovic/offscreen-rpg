@@ -17,7 +17,7 @@ Around it:
 
 - A separate thin directory source (`source.ts`) reads only explicitly passed trusted fixture roots.
 - Runtime resolution goes by `SkillRef {name, digest}` through an injected artifact source.
-- `load_skill` and `read_skill_resource` are fixed trusted system tools built with `bindLocalTool`. They count against the shared attempts, and activation is reserved as pending and committed only at CTX commit.
+- `load_skill_v1` and `read_skill_resource_v1` are fixed trusted system tools built with `bindLocalTool`. They count against the shared attempts, and activation is reserved as pending and committed only at CTX commit.
 - All of this is exported only through `./composition`, never through `./turn`.
 
 **Fixtures.** The SKL specimens `evidence-review` and `scoped-revision` are copied byte-for-byte from `work/designs/open/agent-skills/specimens/skills/`.

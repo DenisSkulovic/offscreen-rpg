@@ -1,12 +1,17 @@
 # AGF-06 | E1-B provider-free durable specimen
 
-**State: HELD.** Nothing here may be marked Ready or dispatched until all of the following hold:
+**State:** PROPOSED, dependency-gated. These gates hold:
 
-1. the focused independent re-defense ([refocus 01](../../../../designs/committee/foundation-wave-iv/refocus-01.md)) is DEFENDED WITH CONDITIONS; its conditions C1/C2 and findings N1–N3 are recorded in record §5 and this packet;
-2. the owner accepts the corrected E1-B clauses;
-3. EG-2: the host Temporal CLI 1.10.1 is installed by checksum (**holds**, see the group README);
-4. EG-3: the Temporal dev dependencies are locked (**holds** at `a9805fd50`);
-5. AGF-05 is joined.
+- refocus 01 is DEFENDED WITH CONDITIONS and its conditions are recorded;
+- the owner's final E1-B acceptance;
+- EG-2 (binary);
+- EG-3 (`a9805fd50`).
+
+**Remaining before Ready and dispatch:**
+
+1. AGF-05 joined, and AGF-01's `stepOperation` landed (readiness F02).
+2. A focused readiness re-check of the F02 wiring.
+3. A commission that also authorizes native execution of the `existing-path` ephemeral server on loopback inside the namespace, after the environment verification in PROOF A6-G00.
 
 Group: [agent-foundation](../README.md).
 
@@ -17,7 +22,7 @@ Group: [agent-foundation](../README.md).
 | Activity | Calls | Retry and cancellation |
 | --- | --- | --- |
 | `openAgentTask` | Usage fixture | `maximumAttempts: 1` |
-| `generateAgentStep` | AGF-01 lane | `maximumAttempts: 1`, heartbeat, `WAIT_CANCELLATION_COMPLETED` |
+| `generateAgentStep` | AGF-01 `stepOperation(operationId, executorFromActivityInfo(info), request)` | `maximumAttempts: 1`, heartbeat, `WAIT_CANCELLATION_COMPLETED` |
 | `invokeAgentTool` | `./composition` invoke | `maximumAttempts: 1`, heartbeat |
 | `readbackAgentTool` | — | Non-cancellable |
 | `observeGeneration` | — | Non-cancellable |

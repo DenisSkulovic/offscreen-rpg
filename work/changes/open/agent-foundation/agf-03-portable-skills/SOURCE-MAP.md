@@ -11,6 +11,6 @@ Observed at `main` `083c20c13`. Rows marked *(AGF-02)* are that Change's planned
 | new `src/skills/parse.ts` | — | Frontmatter boundary, fatal UTF-8 and the `yaml` AST profile (SKL §4) |
 | new `src/skills/bundle.ts` | — | `prepareSkillBundle`, resource profile, ceilings, digest (SKL §5) |
 | new `src/skills/source.ts` | — | Directory adapter: bounded enumeration; refuses symlinks, special files and hard-link aliases; path in, `{path, bytes}[]` out |
-| new `src/skills/activation.ts` | — | `load_skill` and `read_skill_resource` trusted bindings (SKL §6). Pending/active reservation. Already loaded = known successful no-op. Unknown ref or unavailable digest = `recoverable` `not-available`. |
+| new `src/skills/activation.ts` (a reconciled addition to the record §3.3 shape, readiness F15) | — | `load_skill_v1` and `read_skill_resource_v1` trusted bindings (SKL §6). Pending/active reservation. Already loaded = known successful no-op. Unknown ref or unavailable digest = `recoverable` `not-available`. |
 | new `test/fixtures/skills/{evidence-review,scoped-revision}/**` | Specimens exist under `work/designs/open/agent-skills/specimens/skills/` | Byte copies |
 | new `test/unit/skills.test.mjs` | — | See TASKS |

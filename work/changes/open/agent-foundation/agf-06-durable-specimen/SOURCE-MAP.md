@@ -13,7 +13,7 @@ Observed at `main` `083c20c13`, with installed declarations read-only.
 | `infra/host/windows-wsl/README.md` | Pinned host CLI route (v1.10.1, archive digest `4c1500e2…20b1`) | Consumed |
 | `pnpm-lock.yaml` | All five `@temporalio/*@1.24.0` locked as Models dev dependencies at `a9805fd50` | None |
 | `packages/ai/models/package.json` *(AGF-05)* | Has the Agents and Temporal dev dependencies (`a9805fd50`) | Add the scripts `typecheck:agent-durable` and `test:agent-durable` (below) |
-| new `tsconfig.agent-durable-test.json` | — | `noEmit`, includes the durable files |
+| new `tsconfig.agent-durable-test.json` | — | `noEmit`, `rootDir: "."`, `allowImportingTsExtensions: true`, `erasableSyntaxOnly: true`. Includes `test/integration/agent-turn-durable.test.ts` and `test/integration/durable/**/*.ts`. Relative `.ts` specifiers (F06). Workflow files are bundled by `bundleWorkflowCode`, not by tsc. |
 | new `test/integration/durable/fixture-server.ts` | — | `node:http` on `127.0.0.1`. Holds Usage (exact-Run bindings), the OpenRouter-compatible scripted model, the tool store and commit log, counters, and barriers B1/B2. |
 | new `test/integration/durable/worker.ts` | — | Child entry. Reads its identity from argv and the fixture/server addresses from IPC. Has no fixture state. Sets `shutdownGraceTime` longer than any barrier hold (refocus C1). On `shutdown` it begins graceful shutdown and reports `draining` over IPC (C2). It is otherwise SIGKILL-able. |
 | new `test/integration/durable/activities.ts` | — | The six Activities and `executorFromActivityInfo` |

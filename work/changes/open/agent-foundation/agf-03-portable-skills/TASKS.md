@@ -11,6 +11,9 @@
 
 ## T01: parser and digest
 
+The lone-surrogate check uses `/\p{Cs}/u` rather than `String.prototype.isWellFormed`, which the base `lib ES2023` does not type (readiness F07). The tsconfig is unchanged.
+
+
 Profile acceptance and every refusal listed in SKL §4:
 
 - BOM, NUL, bare CR, a directive or anchor, a merge key, a duplicate key, an unknown field, a non-string metadata value, `__proto__`;
@@ -25,7 +28,7 @@ The digest of the in-memory file set equals the digest of the directory source f
 
 ## T03: skill tools
 
-- A singleton load is required: `load_skill` plus a dependent read in the same batch is refused at preflight. AGT enforces this; T03 provides the predicate.
+- A singleton load is required: `load_skill_v1` plus a dependent read in the same batch is refused at preflight. AGT enforces this structurally with `SKILL_CONTROL_TOOLS` from AGF-02's `src/turn/control-tools.ts`. T03 names its bindings from the same constant, so there is one definition.
 - A read of a non-active ref or a path outside the bundle → `not-available`.
 - A repeated load → no-op acknowledgement with no second body.
 - More than 2 active refs → refused.

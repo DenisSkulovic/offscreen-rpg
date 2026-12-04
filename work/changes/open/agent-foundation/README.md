@@ -6,36 +6,37 @@
 - E1-B and the durable owner clause were owner-accepted on 2026-12-04 after [refocus 01](../../../designs/committee/foundation-wave-iv/refocus-01.md) ([final acceptance](../../../designs/committee/foundation-wave-iv/OWNER-ACCEPTANCE.md#final-acceptance-of-e1-b-owner-2026-12-04); [record §12](../../../designs/committee/foundation-wave-iv/portfolio-convergence.md#12-owner-ratification-and-centralized-correction-2026-12-04)).
 - Canonical owner: [Agents](../../../../docs/technical/platform/agent-core.md#wave-iv-e1-selected-agent-foundation-owner-ratified-2026-12-04).
 
-Planned at `main` `083c20c13` by Claude Code as central planner. **All Changes are PROPOSED.** None is Ready or commissioned. Independent packet-readiness review and an explicit owner commission per Change are still required.
+Planned at `main` `083c20c13` by Claude Code as central planner. After [readiness review 01](READINESS-01.md) and its corrections, AGF-02 is READY and AGF-03 to AGF-05 are READY behind dependency gates. **No Change is commissioned.** Each needs an explicit owner commission.
 
 ## Register
 
 | Change | Outcome | Status / gate |
 | --- | --- | --- |
-| [AGF-01](agf-01-models-proposal-lane/CHANGE.md) | Private Models proposal lane and structured terminal step, native no-egress proof | PROPOSED, dependency-gated on **EG-1** (LLM-D01-01 accepted and joined) |
-| [AGF-02](agf-02-tool-context-composition/CHANGE.md) | TOOL, CTX and CAP functions; `./turn` and `./composition` exports | PROPOSED, no predecessor |
-| [AGF-03](agf-03-portable-skills/CHANGE.md) | Bytes-based Agent Skills, digest identity, skill tools; `yaml@2.9.1` | PROPOSED, after AGF-02 |
-| [AGF-04](agf-04-turn-core/CHANGE.md) | Host-neutral turn core with scripted-port unit proof | PROPOSED, after AGF-02 (AGF-03 for skill cases) |
+| [AGF-01](agf-01-models-proposal-lane/CHANGE.md) | Private Models proposal lane and structured terminal step, native no-egress proof | PROPOSED, dependency-gated on **EG-1**; F01/F02 re-check at refresh |
+| [AGF-02](agf-02-tool-context-composition/CHANGE.md) | TOOL, CTX and CAP functions; `./turn` and `./composition` exports | **READY** ([readiness 01](READINESS-01.md)); commission pending |
+| [AGF-03](agf-03-portable-skills/CHANGE.md) | Bytes-based Agent Skills, digest identity, skill tools; `yaml@2.9.1` | **READY**, dependency-gated on AGF-02 |
+| [AGF-04](agf-04-turn-core/CHANGE.md) | Host-neutral turn core with scripted-port unit proof | **READY**, dependency-gated on AGF-02 |
 | [AGF-05](agf-05-joint-in-process-proof/CHANGE.md) | Joint E1-A: two synthetic agents through the actual Models lane, in-process | PROPOSED, after AGF-01, AGF-03 and AGF-04 |
-| [AGF-06](agf-06-durable-specimen/CHANGE.md) | E1-B provider-free durable specimen, gates D1–D8 | **HELD:** re-defense done ([refocus 01](../../../designs/committee/foundation-wave-iv/refocus-01.md), DEFENDED WITH CONDITIONS, recorded); owner acceptance of the corrected clauses, EG-2, EG-3; after AGF-05 |
+| [AGF-06](agf-06-durable-specimen/CHANGE.md) | E1-B provider-free durable specimen, gates D1–D8 | PROPOSED, dependency-gated: AGF-05 joined and AGF-01 `stepOperation`; execution commission (design gates, EG-2 and EG-3 hold) |
 
 ## Dependencies and collisions
 
 ```text
-EG-1 ──> AGF-01 ──────────────┐
-AGF-02 ──> AGF-03 ──┐         ├──> AGF-05 ──> AGF-06 (held)
-      └──> AGF-04 ──┴─────────┘
+EG-1 ──> AGF-01 ─────────┐
+AGF-02 ──> AGF-03 ───────┼──> AGF-05 ──> AGF-06
+      └──> AGF-04 ───────┘
 ```
 
 - **Source dependencies.**
   - AGF-03 extends AGF-02's `./composition` barrel and uses its `bindLocalTool`.
-  - AGF-04 consumes AGF-02's `ports.ts` and CTX/CAP functions, and AGF-03's skill tools for its skill cases.
+  - AGF-04 consumes AGF-02's `ports.ts` and CTX/CAP functions. AGF-03 and AGF-04 both consume AGF-02's `SKILL_CONTROL_TOOLS` and are independent of each other. They conflict only on barrels and the package README, so they are serialized at join, not at build.
   - AGF-05 composes AGF-01's lane with AGF-02–04.
   - AGF-06 reuses AGF-05's composition and fixtures.
 - **Parallel.** AGF-01 is independent of AGF-02/03/04 (different package, no shared files) and can run in parallel once EG-1 holds.
 - **Ownership collisions** (serialized, not directional):
   - `packages/ai/agents/package.json`: AGF-02 adds the exports only.
   - `src/turn/index.ts` and `src/composition/index.ts` barrels: AGF-02, AGF-03, AGF-04.
+  - `packages/ai/agents/README.md`: AGF-02, AGF-03, AGF-04. `packages/ai/models/{README,CONTRACT}.md`: AGF-01, AGF-05, AGF-06.
   - `packages/ai/models/package.json` (scripts only) and its test tsconfig files: AGF-01, AGF-05, AGF-06.
   - `pnpm-lock.yaml`: no Change edits it.
 - **Single manifest and lockfile custodian.** The group coordinator alone edits dependency sections and `pnpm-lock.yaml`.

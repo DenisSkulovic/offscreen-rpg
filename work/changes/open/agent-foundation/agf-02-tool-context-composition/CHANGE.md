@@ -20,7 +20,7 @@
 
 **Scale:**
 
-- 5 tasks, 2 waves: T01, then T02/T03/T04 in parallel, then T05.
+- 5 tasks: T01; then T02 and T03 in parallel; T04 after T02; T05 last.
 - About 16 paths under `packages/ai/agents/`.
 - No new dependency. Zod and `ai` are already runtime dependencies here, but `./turn` imports `ai` **types only** and no Zod.
 

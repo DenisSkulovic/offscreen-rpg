@@ -9,6 +9,6 @@ Observed at `main` `083c20c13`. Rows marked *(AGF-0N)* are planned postcondition
 | `src/execution/execute-generation.ts` *(AGF-01)* | Owner-bound step function | Imported from `../../dist/execution/execute-generation.js` (same package) |
 | `@offscreen/agents/turn`, `/composition` *(AGF-02–04)* | Public subpaths | Only these cross-package imports. No `src`/`dist` deep imports. |
 | `test/integration/openrouter-adapter.test.ts` | Isolation guard pattern | Copied, not imported |
-| new `tsconfig.agent-turn-test.json` | — | `noEmit`, includes the one file |
-| new `test/integration/agent-turn.test.ts`, `test/integration/agent-turn/fixtures.ts` | — | Synthetic records store, scripted model frames, counters |
+| new `tsconfig.agent-turn-test.json` | — | `noEmit`, `rootDir: "."`, `allowImportingTsExtensions: true`, `erasableSyntaxOnly: true`. Includes `test/integration/agent-turn.test.ts` and `test/integration/agent-turn/**/*.ts` (F04). Relative imports between the new `.ts` files use `.ts` specifiers (F06). |
+| new `test/integration/agent-turn.test.ts`, `test/integration/agent-turn/fixtures.ts` | — | Synthetic records store, scripted model frames, counters, and the `invokeNative` composition (`generateText`, `isStepCount(1)`, `maxRetries: 0`). **Fixture sourcing (F12):** the two skill specimens are read at runtime as bytes from `packages/ai/agents/test/fixtures/skills/` by a fixed repository-relative path. That is a read-only `fs` read, not an import, so there is one copy and no drift. The research and editing operations are re-declared from the TOOL dossier specimens; the AGF-04 scenario is not reused here. |
 | `README.md`, `CONTRACT.md` | — | Joint proof realization row |

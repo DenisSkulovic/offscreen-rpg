@@ -1,6 +1,6 @@
 # AGF-04 | Serial tasks (PROPOSED)
 
-**Dispatch prerequisites:** AGF-02 joined (AGF-03 for the T02 skill cases), readiness review and a commission. Writes only under `packages/ai/agents/`. Read [SOURCE-MAP](SOURCE-MAP.md), AGT §6/§6a/§7, the amendment, and record §2.4 (cancellation) and §3.2.
+**Dispatch prerequisites:** AGF-02 joined, readiness review and a commission. Writes only under `packages/ai/agents/`. Read [SOURCE-MAP](SOURCE-MAP.md), AGT §6/§6a/§7, the amendment, and record §2.4 (cancellation) and §3.2.
 
 | Task | Writes only | Proof |
 | --- | --- | --- |
@@ -28,6 +28,7 @@ All cases use scripted ports and assert exact port-call counts.
 **Batch and attempt rules:**
 
 - Three proposals per step (fixture maximum 2) → whole batch refused, zero `invokeTool` calls.
+- `load_skill_v1` plus a dependent `read_skill_resource_v1` in the same batch → zero calls (F10).
 - Duplicate or unknown or hidden name, or a same-batch selector plus a hidden call → zero calls.
 - Attempts reserved for the whole batch are not refunded after a `denied` sibling.
 

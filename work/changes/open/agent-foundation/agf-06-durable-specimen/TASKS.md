@@ -1,11 +1,11 @@
-# AGF-06 | Serial tasks (HELD)
+# AGF-06 | Serial tasks (PROPOSED, dependency-gated)
 
 **Do not dispatch** until every gate in [CHANGE](CHANGE.md) holds and a commission exists. Writes only under `packages/ai/models/`. Read [SOURCE-MAP](SOURCE-MAP.md) and record §2.4, §5 E1-B and §12.1. No download, no server other than the `existing-path` ephemeral server, no provider call.
 
 | Task | Writes only | Proof |
 | --- | --- | --- |
-| T01 fixture server and worker entry | `test/integration/durable/{fixture-server,worker}.ts`, `tsconfig.agent-durable-test.json`, `package.json` (script) | `pnpm --filter @offscreen/models typecheck:agent-durable` (added with the script) |
-| T02 Workflow host and Activities | `test/integration/durable/{agent-turn,reordered,node-import}.workflow.ts`, `activities.ts` | Same typecheck, plus a D1 bundle smoke inside T03 |
+| T01 fixture server | `test/integration/durable/fixture-server.ts`, `tsconfig.agent-durable-test.json`, `package.json` (scripts) | `pnpm --filter @offscreen/models typecheck:agent-durable` (added with the script) |
+| T02 Workflow host, Activities and Worker entry | `test/integration/durable/{agent-turn,reordered,node-import}.workflow.ts`, `activities.ts`, `worker.ts` (moved from T01 because it imports `activities.ts`, readiness F14) | Same typecheck, plus a D1 bundle smoke inside T03 |
 | T03 parent and D1–D8 | `test/integration/agent-turn-durable.test.ts` | `TEMPORAL_CLI=<path> pnpm --filter @offscreen/models test:agent-durable` |
 | T04 docs and gate | `README.md`, `CONTRACT.md` | Parent: all Models and Agents suites, module graph, scope diff, history artifacts summarized (not committed raw) |
 
@@ -14,7 +14,7 @@
 Each gate is asserted exactly as record §5 specifies.
 
 - **D1 bundle.** `bundleWorkflowCode` succeeds for `agent-turn.workflow.ts` without any plugin. It fails for `node-import.workflow.ts`.
-- **D2 equivalence.** The AGF-04 fixed scripted scenario yields an identical outcome object and message group in-process and as a Workflow.
+- **D2 equivalence.** The AGF-04 fixed scripted scenario, re-declared in Models fixtures from the AGF-04 test text (F12; the skill bytes are read by path as in AGF-05), yields an identical outcome object and message group in-process and as a Workflow.
 - **D3 recovery.**
   - Sequence: B1 holds the tool reply → the parent observes the step-1 commit → A is told to shut down → A reports `draining` → B1 is released → the tool Activity completes on A (grace time covers it) → A exits → B is forked.
   - Counters: step-1 generation 1, tool commit 1.

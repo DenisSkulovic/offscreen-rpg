@@ -11,6 +11,7 @@ Observed at `main` `083c20c13`.
 | `src/tools/{dispatch,registry,typed-read}.ts` | Legacy static mission tools | **Unchanged.** The new file `src/tools/local-tool.ts` sits beside them. |
 | `test/unit/*.test.mjs` | Import compiled `../../dist/...` | New tests follow the same convention |
 | new `src/turn/ports.ts` | — | Record §3.2 types verbatim (with the M08 additions). Types only, from `ai`. |
+| new `src/turn/control-tools.ts` | — | `SKILL_CONTROL_TOOLS`, the SKL versioned control-tool names shared by AGF-03 and AGF-04 |
 | new `src/turn/index.ts` | — | `./turn` barrel: ports, CTX, manifest, discovery. Never imports `composition/{assemble,bindings,index}`, `tools/` or `skills/`. |
 | new `src/context/assemble-model-context.ts`, `message-window.ts` | — | CTX §4. Pure, with no Node, I/O, `ai` runtime or Zod imports. Byte bounds via `TextEncoder`, which the Temporal sandbox provides. Refuse rather than truncate. Admits `error-json`/`error-text` outputs only for `recoverable`. |
 | new `src/composition/manifest.ts`, `discovery.ts` | — | Serializable `AgentManifest`, structural validation and exposure-selection staging (CAP §3–4). Workflow-safe. |
