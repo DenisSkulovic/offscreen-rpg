@@ -8,13 +8,13 @@
 | T02 storyteller-developer and docs | Delete `packages/platform/storyteller-developer/`; `docs/technical/platform/{agent-core,agent-worker}.md`; `packages/README.md`; `packages/ai/README.md`. Custodian: `pnpm-lock.yaml`. | Same install; root `pnpm build` and `pnpm typecheck`; `python3 scripts/check_docs.py` |
 | T03 Models | The Models rows in SOURCE-MAP. Custodian: Models `package.json` export map and the Zod move. | `pnpm --filter @offscreen/models` `build`, `typecheck`, `test`, `test:openrouter` and `test:generation` |
 
-Run T01 first; T02 and T03 may follow in either order. Each task deletes its package's `dist/` before rebuilding. Each task is a deletion plus a documentation rewrite with no new logic. Stop if any deleted symbol is still referenced.
+Run T01 first; T02 may follow (its frozen install runs after T01's lockfile re-resolution; **the lockfile is edited only by the custodian, serialized**). **T03 runs only after AGF-01 joins** (shared Models `package.json`, `README.md`, `CONTRACT.md`). Each task's proof is `rm -rf dist`, then `build`, then `test` (the unit tests import `dist`). AGF-03 and AGF-04 do not edit the Agents `package.json`; they do edit its README and barrels, resolved by an ordinary merge at join. Each task deletes its package's `dist/` before rebuilding. Each task is a deletion plus a documentation rewrite with no new logic. Stop if any deleted symbol is still referenced.
 
 ## Join gate (parent)
 
 - `git grep -n -E "missionWorkflowId|executeMission|executeTypedMission|MissionV1|AgentDefinitionV1|storyteller-developer|storytellerDeveloper|vercel-ai-sdk|agent-core-(typed-)?e1-" -- ':!work/**'` returns only `tools/dev-environments` (owner-recorded residue) and pinned historical links.
-- `git grep -n -E "inferenceRoute|checkEffectiveBounds|validateRouteObservation|providers/openrouter" -- packages` returns nothing.
-- Export boundary, probed with `node --input-type=module -e` from `packages/ai/models` (package self-reference, plus its dev edge to Agents):
+- `git grep -n -E "inferenceRoute|checkEffectiveBounds|validateRouteObservation|providers/openrouter" -- packages docs '*.md'` returns nothing except pinned historical links (the C01 section links at `411babf41`).
+- Export boundary (build the Agents `dist` first; wrap each probe in `try { await import(...) } catch (e) { console.log(e.code) }`), probed with `node --input-type=module -e` from `packages/ai/models` (package self-reference, plus its dev edge to Agents):
   - `import('@offscreen/models')`, `import('@offscreen/models/dist/execution/execute-generation.js')`, `import('@offscreen/agents')` and `import('@offscreen/agents/workflow')` each fail with `ERR_PACKAGE_PATH_NOT_EXPORTED`;
   - `import('@offscreen/agents/turn')` resolves.
 - Clean output: after `rm -rf dist` and the build, `find packages/ai/{agents,models}/dist -name '*.js'` lists only surviving modules.

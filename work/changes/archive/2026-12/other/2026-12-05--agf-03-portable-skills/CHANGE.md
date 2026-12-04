@@ -1,11 +1,11 @@
 # AGF-03 | Portable bytes-based Agent Skills
 
-**State:** READY, dependency-gated ([readiness 01](../READINESS-01.md)). Source-dependent on AGF-02, which supplies the `./composition` barrel and `bindLocalTool`. Not commissioned. Group: [agent-foundation](../README.md).
+**State:** DONE at source scope 2026-12-05 (Wave IV commission). Source on `change/agf-03-portable-skills`; agents tests 78/78, typecheck, turn-closure PASS; native and Workflow bundle NOT RUN; independent source acceptance rides the E1-A joint review.
 
 **Authority:**
 
-- [SKL E1](../../../../designs/open/agent-skills/E1-DRAFT.md) §§4–8 and its amendment.
-- [Ratified record](../../../../designs/committee/foundation-wave-iv/portfolio-convergence.md) §1 (SKL row) and §3.3.
+- [SKL E1](../../../../../designs/open/agent-skills/E1-DRAFT.md) §§4–8 and its amendment.
+- [Ratified record](../../../../../designs/committee/foundation-wave-iv/portfolio-convergence.md) §1 (SKL row) and §3.3.
 
 **One outcome.** A single parser entrypoint `prepareSkillBundle(directoryName, files: readonly {path, bytes}[])`:
 
