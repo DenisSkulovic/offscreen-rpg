@@ -9,7 +9,7 @@ Node-only workspaces for commercial boundaries around inference: what may run, w
 | [`pricing`](pricing/) | README-only candidate | Product catalogue, versioned plans/offers, tariffs, Stripe Price binding |
 | [`billing`](billing/) | README-only candidate | Stripe customer mapping, Checkout/Portal, invoices, webhooks, purchase outcomes |
 | [`@offscreen/entitlements`](entitlements/) | Active workspace | Capability permissions, restrictions, and future account grants (no spending) |
-| [Usage E1](../../work/designs/open/usage/README.md) | Ratified design; source absent at planning baseline | Provider expense, monetary caps, task envelopes, physical dispatch, settlement/recovery; no customer credits or funded activation |
+| [`@offscreen/usage`](usage/) | Private source-only workspace; root exports `inspectOperation` and types, `./db` exports the seven tables; G03/G04 NOT RUN | Provider expense, monetary caps, task envelopes, physical dispatch, settlement/recovery; no customer credits or funded activation |
 
 **Service credits**, **subscriptions**, and **payments** are **not implemented** in the active workspaces. Customer **payment** (money via Stripe), **service credits** (metered product allowance), and **provider expense** (upstream inference cost) remain independent quantities; no single ledger may conflate them.
 
@@ -23,10 +23,12 @@ Node-only workspaces for commercial boundaries around inference: what may run, w
 
 ## Active workspace scripts
 
+`@offscreen/usage` uses `build`, `typecheck`, `test` (offline unit) and a separate native `test:integration` that is not part of any routine run.
+
 | Script | `@offscreen/entitlements` |
 | --- | --- |
 | `build` | `tsc` |
 | `typecheck` | `tsc --noEmit` |
 | `test` | `build` + `dist/test/unit/*.test.js` |
 
-Existing public export paths: `@offscreen/entitlements/{policy,resolution,dispatch-authority}`. Usage source is absent; the ratified successor packet owns its proposed export shape. Legacy Usage root/schema/budgets exports are retired, not current entrypoints.
+Existing public export paths: `@offscreen/entitlements/{policy,resolution,dispatch-authority}`. Usage exports are listed in its [README](usage/README.md). Legacy Usage root/schema/budgets exports are retired, not current entrypoints.
