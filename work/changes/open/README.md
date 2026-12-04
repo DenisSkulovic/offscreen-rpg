@@ -2,7 +2,7 @@
 
 **MONO-D01:** [A/B construction group](monorepo-engineering/README.md), ratified A1/A2/B1/B2; proposed packets, independent readiness and commission pending. C/D held. Normal Design branch policy; serialized shared manifest and lock custody.
 
-**OBJ-D01 (2026-12-04):** [OBJ-D01-01 native storage](obj-d01-01-native-storage/CHANGE.md) is proposed after ratification and source caller census. Narrow G01 confirmation and independent readiness pending; not commissioned. DOC fixture source predecessor; G02–G04 and DOC-H02 held. No global selection change.
+**OBJ-D01 (2026-12-04):** [OBJ-D01-01 native storage](obj-d01-01-native-storage/CHANGE.md) is independently READY after ratification and source caller census. Narrow G01 precommission confirmation and owner commission pending. DOC fixture source predecessor; G02–G04 and DOC-H02 held. No global selection change.
 
 **CACHE-D01 (2026-12-04):** [CACHE-D01-01 native cache cutover](cache-d01-01-native-cache/CHANGE.md) is READY for source construction after [focused impact pass 02](cache-d01-01-native-cache/READINESS-REVIEW-PASS-02.md); H01 resolved, isolated dependency receipt PASS (owner-reported). Exact dispatch source/reference checks and shared custody remain mandatory before commission. DEV/INFRA and native activation remain held. Not commissioned; no global selection change.
 
