@@ -1,6 +1,12 @@
 # AGT-D01 | Agent turn execution and orchestration
 
-**Standing:** owner-requested backlog preparation, 2026-12-04; unselected, unlaunched, unratified and uncommissioned. Preparation baseline `DenisSkulovic/offscreen-rpg`, `main` `e2c486663b9851994646084d1a98e1754b3747f6`. No designer is assigned. Follow the [Wave IV launch condition](../README.md#wave-iv-agent-engineering-foundation). Do not begin investigation merely because this file exists.
+**Standing:** owner explicitly launched and assigned AGT-D01 design investigation 2026-12-04, superseding the earlier launch hold. Repository `DenisSkulovic/offscreen-rpg`, integration `main`, inspected baseline `817b2a93bd3874fa14cd1d7d193ce39a49be027e`. Prepared backlog provenance `e2c486663b9851994646084d1a98e1754b3747f6`. Wave III completion, review, planning and construction are centrally handled by Claude Code; use the existing target contracts as assumed settling predecessors, not as claims of implemented or qualified behavior. This is a provisional active Design, not frozen, independently defended, ratified, Ready or commissioned. No source construction, provider calls, credentials, production binding, financial authorization, deployment, actual mutation or durable workload activation. C01/H01/H02 remain held. No QUEUE change.
+
+## Early shared runtime recommendation (proposed)
+
+[Current E1 investigation](E1-DRAFT.md) recommends **native Vercel AI SDK `ai@7.0.183`, explicit single-step logical generation through LLM-D01, native schema-only tool proposals, trusted TOOL execution and ordinary TypeScript composition**. No new framework dependency or package selected. Mastra is the strongest full TypeScript framework alternative; OpenAI Agents SDK and Deep Agents provide useful delegation/context patterns but introduce alternate run/message/tool or storage owners. `@ai-sdk/harness` is also real at the pinned AI SDK tag, but experimental and centered on sandboxed harness adapters; consider its relevant capabilities separately rather than adopt it for E1. Native Temporal only for actual justified durable workloads. TOOL, CTX, SKL and CAP should use this provisional common reference; no unilateral framework selection, bilateral approval storm or production integration.
+
+**Important seam:** LLM-D01's inspected expanded E1 explicitly excludes tool proposals/execution. A narrow, native single-step proposal extension through that same logical policy is indispensable for AGT E1. Coordinate this once centrally; do not reopen unrelated Wave III decisions or bypass Models/LLM with a credentialed SDK call. AGT's provisional candidate records exact evidence and a minimal offer. Refresh actual counterpart source/interfaces at freeze/readiness.
 
 ## Owner intent and investigation scope
 

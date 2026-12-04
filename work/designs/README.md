@@ -18,6 +18,7 @@ Reset 2026-12-03: HOR-D01/D02 deleted (recover at `a202807a1dc6eaa26dbd7f33872da
 | [UI-D01 Frontend engineering foundation](open/ui-foundation/README.md) | `apps/web`, `packages/web/*` | E1 owner-ratified, DEFENDED; [UI-D01-01 READY and commissioned](../changes/open/ui-foundation/README.md), G02 dispatch pending, G06 held |
 | [USG-D01 Usage renewal](open/usage/README.md) | `packages/commerce/usage` | E1 owner-ratified and independently DEFENDED; [USG-D01-01 proposed](../changes/open/usage/README.md), native/funded proof held |
 | [ENT-D01 Entitlements renewal](open/entitlements/README.md) | `packages/commerce/entitlements` | Corrected E1 owner-ratified; [ENT-D01-01 proposed](../changes/open/ent-d01-01-pure-eligibility/CHANGE.md); readiness/commission pending, funded integration held |
+| [AGT-D01 Agent turn execution and orchestration](open/agent-execution/README.md) | Existing AI / Agents and Models; placement provisional | Owner-launched design, native baseline proposed; E1 draft, no construction |
 
 Raw inputs: [docs/Denis_stuff_dont_delete](../../docs/Denis_stuff_dont_delete/).
 
