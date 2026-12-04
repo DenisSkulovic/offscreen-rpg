@@ -1,14 +1,13 @@
 # Open Changes | current sprint / execution horizon
 
-**MONO-D01:** [A/B construction group](monorepo-engineering/README.md), ratified A1/A2/B1/B2; proposed packets, independent readiness and commission pending. C/D held. Normal Design branch policy; serialized shared manifest and lock custody.
+**MONO-D01:** [A/B construction group](monorepo-engineering/README.md). A1 (MONO-D01-01) and A2 (MONO-D01-02) constructed on `main` 2026-12-04 (see group); B1 held on catalog resolution drift; B2 planner-held; C/D held. Independent acceptance and isolated-DB CI proof pending.
 
-**OBJ-D01 (2026-12-04):** [OBJ-D01-01 native storage](obj-d01-01-native-storage/CHANGE.md) is independently READY after ratification and source caller census. Narrow G01 precommission confirmation and owner commission pending. DOC fixture source predecessor; G02–G04 and DOC-H02 held. No global selection change.
 
-**CACHE-D01 (2026-12-04):** [CACHE-D01-01 native cache cutover](cache-d01-01-native-cache/CHANGE.md) is READY for source construction after [focused impact pass 02](cache-d01-01-native-cache/READINESS-REVIEW-PASS-02.md); H01 resolved, isolated dependency receipt PASS (owner-reported). Exact dispatch source/reference checks and shared custody remain mandatory before commission. DEV/INFRA and native activation remain held. Not commissioned; no global selection change.
 
-**WIKI-D01 (2026-12-04):** [bounded editorial group](knowledge-architecture/README.md); owner-ratified direction, canonical promotion and two independently reviewed documentation Changes. See group for current readiness and commission. No global selection change.
+**WIKI-D01 (2026-12-04):** [bounded editorial group](knowledge-architecture/README.md); WIKI-D01-01 and -02 constructed on `main` (`96e640d36`); independent semantic acceptance pending. No global selection change.
 
-**DOC-D01 (2026-12-04):** [DOC-D01-01 exact text renewal](doc-d01-01-exact-text/CHANGE.md) has ratified architecture, H01 active source cutover resolved, packet review pending, OBJ fixture source dependency and H02 native qualification hold; not Ready or commissioned. No global selection change.
+
+**Foundation Wave II direct-main exception (owner commission 2026-12-04):** OBJ-D01-01, CACHE-D01-01, AI-D01-01, DOC-D01-01, WIKI-D01-01/-02 and MONO-D01-01/-02 were constructed by serialized coherent commits pushed directly to `main`, superseding branch-per-Change and Design-branch integration for these scopes only; no branches or worktrees were created. OBJ, CACHE, AI and DOC are archived ([catalog](../README.md)); native, funded, activation and production qualification remain NOT RUN. The exception does not extend to other work.
 
 **Foundation batch status (2026-12-04, main):** source-complete: DB-D01, OBS-D01, API-D01, WEB-D01 (H4 minimal fixture; legacy `web-e1-artifact-*` retirement deferred), AUTHN-D01 (Better Auth 1.7.5; 1.7.29 upgrade, provider-deadline fix and `onAPIError.throw` deferred), WRK-D01, TMP-D01, DEV-D01 (host dev; legacy Tilt/stack refused, recovery commands kept), INFRA-D01 (native chart, two Dockerfiles, deploy runbook). All native proof (Docker, Helm install, kind/CNPG, migration, OAuth, DB-backed tests, revocation/transaction proof) is NOT RUN. Known failing offline tests, baseline-equal: ~90 stale `tools/dev-environments` tests, 2 INF-MOVE-MAP atlas tests, one object-storage case in `check-lab-manifests`. Open: owner decision on legacy clusters/images/data, then delete `tools/dev-environments`, `infra/images/{development,distribution}`; reconcile `local-development.md`; dev API port fixed at 3001.
 

@@ -8,12 +8,12 @@ Compact index after HOR-ROOT-01 (2026-12-03). Historical archive bodies were rem
 
 | Change | Role |
 | --- | --- |
-| [OBJ-D01-01](open/obj-d01-01-native-storage/CHANGE.md) | Ratified native byte-storage package cutover; READY subject to G01 precommission confirmation, not commissioned |
-| [AI-D01-01](open/ai-d01-01-openrouter-offline/CHANGE.md) | Ratified OpenRouter-first offline adapter contract; proposed, readiness pending, not commissioned |
-| [CACHE-D01-01](open/cache-d01-01-native-cache/CHANGE.md) | Ratified native Redis renewal; package cutover READY, H01 resolved; not commissioned |
+| [OBJ-D01-01](archive/2026-12/other/2026-12-04--obj-d01-01-native-storage/CHANGE.md) | Done 2026-12-04 at integrated source scope (`d76d423cc`); native S3 NOT RUN |
+| [AI-D01-01](archive/2026-12/other/2026-12-04--ai-d01-01-openrouter-offline/CHANGE.md) | Done 2026-12-04 at offline component scope (`be0eaa017`); not a production AI runtime |
+| [CACHE-D01-01](archive/2026-12/other/2026-12-04--cache-d01-01-native-cache/CHANGE.md) | Done 2026-12-04 at integrated source scope (`ce7650b27`); real Redis NOT RUN |
 | [WIKI-D01-01](open/knowledge-architecture/wiki-d01-01-trust-orientation/CHANGE.md) | Trust orientation; readiness and commission in [WIKI-D01 group](open/knowledge-architecture/README.md) |
 | [WIKI-D01-02](open/knowledge-architecture/wiki-d01-02-semantic-pilot/CHANGE.md) | Semantic pilot; readiness and commission in [WIKI-D01 group](open/knowledge-architecture/README.md) |
-| [DOC-D01-01](open/doc-d01-01-exact-text/CHANGE.md) | Ratified exact UTF-8 renewal; H01 source scope resolved, readiness pending, not commissioned |
+| [DOC-D01-01](archive/2026-12/other/2026-12-04--doc-d01-01-exact-text/CHANGE.md) | Done 2026-12-04 at integrated offline source scope (`173ea8cc1`); DOC-H02 native NOT RUN |
 | [HOR-ROOT-01](open/hor-root-01-demolition/CHANGE.md) | Historical `work/`, `research/`, `evidence/` corpus demolition |
 | [HOR-DOM-RESET-01](open/hor-dom-reset-01-demolition/CHANGE.md) | Rejected gameplay domain source removal (concurrent) |
 
