@@ -55,7 +55,7 @@ function suiteKeyFromFiles(files) {
   }
   if (sample.includes('tools/dev-environments/test')) return 'dev-environments';
   if (sample.includes('infra/workloads/tests')) return 'workloads';
-  if (sample.includes('infra/environments/release/test')) return 'release';
+  if (sample.includes('infra/environments/release/')) return 'release';
   if (
     sample.includes('infra/verification/dev-environments/lifecycle-programme')
   ) {

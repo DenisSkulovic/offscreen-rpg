@@ -16,11 +16,7 @@ import {
   lintPlatformChart,
   renderPlatformDocuments,
 } from '../../infra/platform/common/render.mjs';
-import { deriveDevWorkloadBindings } from '../../infra/workloads/tests/helpers/dev-bindings.mjs';
-import {
-  assertHelmAvailable,
-  renderWorkloadDocuments,
-} from '../../infra/workloads/render.mjs';
+import { parseAllDocuments } from 'yaml';
 import { loadArtifacts } from '../../infra/platform/observability/artifacts.mjs';
 
 const REPO_ROOT = path.join(
@@ -31,24 +27,45 @@ const WORKLOADS_ROOT = path.join(REPO_ROOT, 'infra/workloads');
 const PLATFORM_ROOT = path.join(REPO_ROOT, 'infra/platform');
 const CHART_PATH = path.join(WORKLOADS_ROOT, 'chart');
 const RELEASE_PROFILE = path.join(WORKLOADS_ROOT, 'profiles/release.yaml');
-const DEV_PROFILE = path.join(WORKLOADS_ROOT, 'profiles/development.yaml');
+/** Fixture-only values; the chart refuses to render without explicit images and origin. */
+const FIXTURE_VALUES = [
+  '--set-string',
+  'images.web=offscreen-web:fixture',
+  '--set-string',
+  'images.api=offscreen-api:fixture',
+  '--set-string',
+  'appOrigin=http://127.0.0.1:3000',
+];
 
 const DEFAULT_ROOTS = [
   path.join(REPO_ROOT, 'infra/platform'),
   path.join(REPO_ROOT, 'infra/verification'),
   path.join(REPO_ROOT, 'infra/clusters/kind'),
   path.join(REPO_ROOT, 'infra/workloads'),
-  path.join(REPO_ROOT, 'infra/environments/release'),
+  path.join(REPO_ROOT, 'infra/clusters/kind.yaml'),
 ];
 
-const RELEASE_DEPLOYMENT_NAMES = [
-  'game-web',
-  'game-api',
-  'game-authority',
-  'game-control',
-  'game-executor',
-  'game-relay',
-];
+const RELEASE_DEPLOYMENT_NAMES = ['game-web', 'game-api'];
+const RELEASE_DOCUMENT_COUNT = 5;
+
+/**
+ * @param {{ run?: typeof spawnSync }} [options]
+ */
+export function assertHelmAvailable({ run = spawnSync } = {}) {
+  const result = run('helm', ['version', '--short'], {
+    encoding: 'utf8',
+    timeout: 5000,
+    maxBuffer: 64 * 1024,
+  });
+  if (result.error || result.status !== 0 || result.signal) {
+    throw new Error('helm is not available');
+  }
+  const short = (result.stdout ?? '').trim().split(/\r?\n/)[0] ?? '';
+  if (!/^v[34]\./.test(short)) {
+    throw new Error(`unsupported helm version: ${short || 'unknown'}`);
+  }
+  return short;
+}
 
 /** @type {Record<string, string[]>} */
 const PLATFORM_SECTIONS_BY_SERVICE = {
@@ -243,6 +260,9 @@ export function collectLabYamlFiles(root) {
   }
 
   const stat = statSync(resolved);
+  if (stat.isFile() && isYamlFile(resolved)) {
+    return [resolved];
+  }
   if (!stat.isDirectory()) {
     throw new Error(`Lab manifest root is not a directory: ${resolved}`);
   }
@@ -262,7 +282,7 @@ export function parseLabYamlFile(filePath) {
 }
 
 /**
- * @param {ReturnType<typeof renderWorkloadDocuments>} documents
+ * @param {Array<{ kind?: string, metadata?: { name?: string } }>} documents
  * @param {number} expectedCount
  * @param {string[]} deploymentNames
  */
@@ -301,41 +321,40 @@ function helmLint(argv, options = {}) {
 }
 
 /**
- * @returns {Omit<ReturnType<typeof validateHelmManifests>, 'helmVersion' | 'platform'>}
+ * @returns {{ releaseDocumentCount: number }}
  */
 export function validateWorkloadHelmManifests() {
-  helmLint(['lint', CHART_PATH, '-f', RELEASE_PROFILE]);
+  helmLint(['lint', CHART_PATH, '-f', RELEASE_PROFILE, ...FIXTURE_VALUES]);
 
-  const devSlots = [
-    ['dev-1', 3100],
-    ['dev-2', 3200],
-  ];
-  /** @type {Record<string, number>} */
-  const devSlotCounts = {};
-  for (const [slotId, gamePort] of devSlots) {
-    const overlay = deriveDevWorkloadBindings(slotId, gamePort);
-    helmLint(['lint', CHART_PATH, '-f', DEV_PROFILE, '-f', '-'], {
-      input: `${JSON.stringify(overlay)}\n`,
-    });
-    const docs = renderWorkloadDocuments({
-      profile: 'development',
-      section: 'all',
-      bindings: overlay.bindings,
-    });
-    assertRenderedDeployments(docs, 10, RELEASE_DEPLOYMENT_NAMES);
-    devSlotCounts[slotId] = docs.length;
+  const rendered = spawnSync(
+    'helm',
+    [
+      'template',
+      'offscreen-app',
+      CHART_PATH,
+      '--namespace',
+      'lab-edge',
+      '-f',
+      RELEASE_PROFILE,
+      ...FIXTURE_VALUES,
+    ],
+    { encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 },
+  );
+  if (rendered.error || rendered.status !== 0) {
+    throw new Error(
+      `helm template failed: ${(rendered.stderr ?? '').trim().slice(0, 800)}`,
+    );
   }
+  const releaseDocs = parseAllDocuments(rendered.stdout)
+    .map((document) => document.toJS())
+    .filter(Boolean);
+  assertRenderedDeployments(
+    releaseDocs,
+    RELEASE_DOCUMENT_COUNT,
+    RELEASE_DEPLOYMENT_NAMES,
+  );
 
-  const releaseDocs = renderWorkloadDocuments({
-    profile: 'release',
-    section: 'all',
-  });
-  assertRenderedDeployments(releaseDocs, 12, RELEASE_DEPLOYMENT_NAMES);
-
-  return {
-    releaseDocumentCount: releaseDocs.length,
-    devSlotCounts,
-  };
+  return { releaseDocumentCount: releaseDocs.length };
 }
 
 /**
@@ -419,7 +438,7 @@ export function validateNativeObservabilityManifests() {
 }
 
 /**
- * @returns {{ helmVersion: string, releaseDocumentCount: number, devSlotCounts: Record<string, number>, platform: ReturnType<typeof validatePlatformHelmManifests>, nativeObservability: ReturnType<typeof validateNativeObservabilityManifests> }}
+ * @returns {{ helmVersion: string, releaseDocumentCount: number, platform: ReturnType<typeof validatePlatformHelmManifests>, nativeObservability: ReturnType<typeof validateNativeObservabilityManifests> }}
  */
 export function validateHelmManifests() {
   const helmVersion = assertHelmAvailable();
@@ -483,7 +502,7 @@ function main(argv = process.argv.slice(2)) {
     ? '; native observability dev+release (five archives each)'
     : '';
   const helmSuffix = result.helm
-    ? `; helm ${result.helm.helmVersion} lint/template release + dev-1/dev-2 (${result.helm.releaseDocumentCount} release docs)${platformSuffix}${nativeObservabilitySuffix}`
+    ? `; helm ${result.helm.helmVersion} lint/template application chart (${result.helm.releaseDocumentCount} release docs)${platformSuffix}${nativeObservabilitySuffix}`
     : '';
   console.log(
     `Parsed ${result.fileCount} lab Kubernetes manifest file(s) under ${result.roots.join(', ')}${helmSuffix}`,

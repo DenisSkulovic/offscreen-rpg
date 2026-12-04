@@ -5,7 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import process from 'node:process';
 import { runDiagnostic } from './diagnostic.mjs';
-import { assertHelmAvailable as defaultAssertHelmAvailable } from '../workloads/render.mjs';
+import { assertHelmAvailable as defaultAssertHelmAvailable } from '../../scripts/repo-tools/check-lab-manifests.mjs';
 import { runTrackedEntrypoint } from '../monitoring/operation-entrypoint.mjs';
 
 export const REPO_ROOT = resolve(
@@ -94,7 +94,10 @@ export const SOURCE_SUITE_DEFINITIONS = Object.freeze([
   {
     id: 'release',
     requiresHelm: false,
-    globDir: 'infra/environments/release/test',
+    files: Object.freeze([
+      'infra/environments/release/web-artifact-fixture.test.mjs',
+      'infra/environments/release/web-e1-artifact-qualification.test.mjs',
+    ]),
   },
   {
     id: 'infra-dev-lifecycle',

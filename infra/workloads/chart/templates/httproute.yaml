@@ -1,0 +1,21 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: game-edge
+  labels:
+    {{- include "offscreen-app.labels" (dict "name" "game-edge" "root" .) | nindent 4 }}
+spec:
+  parentRefs:
+    - name: lab-edge
+      sectionName: web
+  rules:
+    - matches:
+        - path: {type: PathPrefix, value: /api}
+      backendRefs:
+        - name: game-api
+          port: 3001
+    - matches:
+        - path: {type: PathPrefix, value: /}
+      backendRefs:
+        - name: game-web
+          port: 3000

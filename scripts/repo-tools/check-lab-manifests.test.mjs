@@ -17,15 +17,15 @@ import {
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = join(fileURLToPath(new URL('.', import.meta.url)), '../..');
-const releaseEnvRoot = join(repoRoot, 'infra/environments/release');
+const workloadsRoot = join(repoRoot, 'infra/workloads');
 const probeFixturesRoot = join(repoRoot, 'infra/verification/fixtures/probes');
 
 test('infra tree contains Kubernetes YAML manifests', () => {
-  const files = collectLabYamlFiles(releaseEnvRoot);
-  assert.ok(files.length > 0, 'expected release environment yaml files');
+  const files = collectLabYamlFiles(workloadsRoot);
+  assert.ok(files.length > 0, 'expected workload yaml files');
   assert.ok(
     !files.some((file) => file.endsWith('namespaces.yaml')),
-    'release environment must not bootstrap verification probe namespaces',
+    'workloads must not bootstrap verification probe namespaces',
   );
   const probeNamespaces = join(probeFixturesRoot, 'namespaces.yaml');
   const probeFiles = collectLabYamlFiles(probeFixturesRoot);
@@ -40,21 +40,20 @@ test('all lab Kubernetes YAML parses', () => {
   const result = checkLabManifests(undefined, { helm: true });
   assert.ok(result.fileCount > 0);
   assert.ok(result.helm);
-  assert.equal(result.helm.releaseDocumentCount, 12);
+  assert.equal(result.helm.releaseDocumentCount, 5);
   assert.ok(result.helm.nativeObservability);
   assert.equal(result.helm.nativeObservability.profiles.dev.releases, 5);
   assert.equal(result.helm.nativeObservability.profiles.release.releases, 5);
 });
 
 test('raw yaml scan skips helm chart templates only', () => {
-  const workloadsRoot = join(repoRoot, 'infra/workloads');
   const files = collectLabYamlFiles(workloadsRoot);
   assert.ok(files.some((file) => file.endsWith('chart/Chart.yaml')));
   assert.ok(files.some((file) => file.endsWith('profiles/release.yaml')));
   assert.ok(!files.some((file) => file.includes('chart/templates/')));
   assert.equal(
     isExcludedFromRawYamlScan(
-      join(workloadsRoot, 'chart/templates/deployments.yaml'),
+      join(workloadsRoot, 'chart/templates/web-deployment.yaml'),
     ),
     true,
   );
@@ -122,7 +121,7 @@ test('native observability five-archive manifests validate both profiles', () =>
 });
 
 test('explicit --root scan skips helm validation', () => {
-  const result = checkLabManifests(releaseEnvRoot, { helm: false });
+  const result = checkLabManifests(workloadsRoot, { helm: false });
   assert.ok(result.fileCount > 0);
   assert.equal(result.helm, null);
 });
