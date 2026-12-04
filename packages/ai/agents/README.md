@@ -2,6 +2,17 @@
 
 `@offscreen/agents` is the retained E1 grouped workspace for legacy generic mission contracts and Workflow-safe execution. [AI-D01](../../../docs/technical/platform/agent-core.md#selected-boundary) selects native SDK composition in new domain consumers rather than a replacement universal agent engine. All existing contracts, histories and source stay until H01 custody closure; no new production start, Workflow/Worker activation or retirement is selected. Selected meaning stays in the [Agent Core technical contract](../../../docs/technical/platform/agent-core.md#concrete-mission-contract) and the [package map](../../README.md). This package does not own story fiction, storage adapters, billing, or provider wire protocols.
 
+## Wave IV E1 foundation subpaths (AGF-02)
+
+Two new curated subpaths sit beside the legacy root and `./workflow` exports, which AGF-00 deletes. No dependency changed.
+
+| Subpath | Safe in | Contents |
+| --- | --- | --- |
+| `./turn` | Temporal Workflow and Node | Seam types `StepRequest`, `StepObservation`, `ToolOutcome`, `TurnPorts`; `SKILL_CONTROL_TOOLS`; CTX `assembleModelContext`, `buildToolResultMessage`, `CONTEXT_CAPS`; CAP `validateManifest`, `AgentManifest` types, `planExposure`, `stageSelection`, `SELECT_TOOL_GROUP`. Imports `ai` as types only and never Zod, Node built-ins, `yaml` or `@temporalio/*`. `test/unit/turn-closure.test.mjs` walks the compiled closure and enforces this. |
+| `./composition` | Node only | `assembleAgent`, `resolveBindings(manifest, trustedInput)`, `bindLocalTool`, `createLocalToolInvoker`, `LocalToolRefusal`. |
+
+Refusals are returned values, not thrown: context and manifest functions return `{ok:false, code}`; a refused model context is never truncated. `resolveBindings` rebuilds bindings only when the carried manifest is identical to the trusted assembly, otherwise `manifest-mismatch`. A local tool is a schema-only native `tool()` with no `execute`; its trusted invoke path classifies outcomes into `ok`, `recoverable`, `denied`, `failed`, `cancelled` and `unknown`, and never classifies an unknown error as a known no-effect. Offline only: the Workflow bundle and native Temporal behavior are NOT RUN here (AGF-06 D1).
+
 ## Current source
 
 The public root export is serializable `AgentDefinitionV1`, `MissionV1`, and `MissionOutcomeV1` plus `missionWorkflowId`, which returns `agent-core-e1-${missionId}`. There is no Worker, client, or model import in that closure. `src/workflow.ts` exports `executeMission` and the trusted binding types. It runs one `generateText` call through `TemporalLanguageModel` (`maximumAttempts: 1`, 10s start-to-close, 2s heartbeat, wait-for-cancellation). Sticky denial, tool failure, and unfinished calls stop further generation. Cancellation is rethrown. The Workflow log records the workflow id and terminal counts only. The former `verification/qualification.mjs` harness is historical and was retired; retained test fixtures remain under `test/fixtures/`. Its bounded native dev result is recorded below under Limits still in force; this is not a production mission consumer.
