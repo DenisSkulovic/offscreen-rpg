@@ -24,7 +24,7 @@ Make the selected foundation services available through a normal economical per-
 
 ## First milestone
 
-[E2 source-level independent review candidate](E2-DRAFT.md), registry receipt incorporated; no ratification, construction or native operation authority.
+[E2 focused re-defense candidate](E2-DRAFT.md), correcting H01–H03 from [independent pass 01](committee/pass-01.md); no ratification, construction or native operation authority.
 
 A revision-bound native-first proposal with a real current/target file and service map, commands and configuration examples (no secrets), independent service startup and two-checkout behavior, cost/resource estimates, exact security/custody and qualification boundaries, and ordered construction scopes. Preserve E1 proof standing; distinguish source, disposable native verification and activation.
 
