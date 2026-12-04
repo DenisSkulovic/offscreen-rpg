@@ -267,7 +267,7 @@ importers:
         version: 4.0.39
       '@temporalio/vercel-ai-sdk':
         specifier: 2.0.0
-        version: 2.0.0(@ai-sdk/mcp@2.0.66(zod@4.6.7))(@ai-sdk/provider@4.0.39)(@swc/helpers@0.5.23)(ai@7.0.183(zod@4.6.7))(esbuild@0.28.2)(long@5.3.2)(postcss@8.5.23)(protobufjs@8.7.1)(sharp@0.35.4(@types/node@22.20.3))(zod@4.6.7)
+        version: 2.0.0(@ai-sdk/mcp@2.0.66(zod@4.6.7))(@ai-sdk/provider@4.0.39)(ai@7.0.183(zod@4.6.7))(long@5.3.2)(protobufjs@8.7.1)(zod@4.6.7)
       '@temporalio/workflow':
         specifier: 1.24.0
         version: 1.24.0
@@ -280,6 +280,9 @@ importers:
       protobufjs:
         specifier: 8.7.1
         version: 8.7.1
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -303,12 +306,30 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@offscreen/agents':
+        specifier: workspace:*
+        version: link:../agents
       '@offscreen/config':
         specifier: workspace:*
         version: link:../../foundation/config
       '@openrouter/ai-sdk-provider':
         specifier: 3.1.0
         version: 3.1.0(ai@7.0.183(zod@4.6.7))(zod@4.6.7)
+      '@temporalio/activity':
+        specifier: 1.24.0
+        version: 1.24.0
+      '@temporalio/client':
+        specifier: 1.24.0
+        version: 1.24.0
+      '@temporalio/testing':
+        specifier: 1.24.0
+        version: 1.24.0(@swc/helpers@0.5.23)(esbuild@0.28.2)(postcss@8.5.23)(sharp@0.35.4(@types/node@22.20.3))
+      '@temporalio/worker':
+        specifier: 1.24.0
+        version: 1.24.0(@swc/helpers@0.5.23)(esbuild@0.28.2)(postcss@8.5.23)(sharp@0.35.4(@types/node@22.20.3))
+      '@temporalio/workflow':
+        specifier: 1.24.0
+        version: 1.24.0
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.3
@@ -2944,6 +2965,10 @@ packages:
     resolution: {integrity: sha512-vhlhB9GpoyJx+78r3lDahHywpdri6LKx7kt7djLIw6XzHyb8FQTIi4lX8DSJBqKp3+HVfL1CLwiqO26KFRzg/g==}
     engines: {node: '>= 20.3.0'}
 
+  '@temporalio/testing@1.24.0':
+    resolution: {integrity: sha512-XKCuvgb7smKR3oXy5nDgwYSFX/hmg9zTJ2rZQQsVwJzFkga1TbnWDiuT5YMU0INKjoLhnM6c5YA/uLKlp8sdfg==}
+    engines: {node: '>= 20.3.0'}
+
   '@temporalio/vercel-ai-sdk@2.0.0':
     resolution: {integrity: sha512-Ug7ypylsBUTAEJmF4PZbnnwYKnxI9wt5iwibSFK4qPLdhmJEzAVV0calJkZp2HTUdhrzQHc7fBSkXEYXrfUuqQ==}
     engines: {node: '>=22.12.0'}
@@ -3070,9 +3095,6 @@ packages:
 
   '@types/estree@1.0.10':
     resolution: {integrity: sha512-lTyOMnOcmRBzdCv6/4zUZCrEhV0xrqQiUZBZtVcbmLHBXKLnN8q89v/wKRF/Q0HbwVsqbIG3o5HDoFl9sduM+g==}
-
-  '@types/estree@1.0.9':
-    resolution: {integrity: sha512-GhdPgy1el4/ImP05X05Uw4cw2/M93BCUmnEvWZNStlCzEKME4Fkk+YpoA5OiHNQmoS7Cafb8Xa3Pya8m1Qrzeg==}
 
   '@types/express-serve-static-core@5.1.3':
     resolution: {integrity: sha512-dPfW8NFiOF4wOHc7+N/QSxlY9cfSsenewGbAz8C8U/MULPd/YZ27LvJUIlzaXie7e6Ove9YunJGgC9tbHD2cKw==}
@@ -7965,7 +7987,35 @@ snapshots:
       long: 5.3.2
       protobufjs: 8.8.0
 
-  '@temporalio/vercel-ai-sdk@2.0.0(@ai-sdk/mcp@2.0.66(zod@4.6.7))(@ai-sdk/provider@4.0.39)(@swc/helpers@0.5.23)(ai@7.0.183(zod@4.6.7))(esbuild@0.28.2)(long@5.3.2)(postcss@8.5.23)(protobufjs@8.7.1)(sharp@0.35.4(@types/node@22.20.3))(zod@4.6.7)':
+  '@temporalio/testing@1.24.0(@swc/helpers@0.5.23)(esbuild@0.28.2)(postcss@8.5.23)(sharp@0.35.4(@types/node@22.20.3))':
+    dependencies:
+      '@temporalio/activity': 1.24.0
+      '@temporalio/client': 1.24.0
+      '@temporalio/common': 1.24.0
+      '@temporalio/core-bridge': 1.24.0
+      '@temporalio/proto': 1.24.0
+      '@temporalio/worker': 1.24.0(@swc/helpers@0.5.23)(esbuild@0.28.2)(postcss@8.5.23)(sharp@0.35.4(@types/node@22.20.3))
+      '@temporalio/workflow': 1.24.0
+    transitivePeerDependencies:
+      - '@minify-html/node'
+      - '@napi-rs/image'
+      - '@swc/css'
+      - '@swc/helpers'
+      - '@swc/html'
+      - clean-css
+      - cssnano
+      - csso
+      - esbuild
+      - html-minifier-terser
+      - imagemin
+      - lightningcss
+      - postcss
+      - sharp
+      - svgo
+      - uglify-js
+      - webpack-cli
+
+  '@temporalio/vercel-ai-sdk@2.0.0(@ai-sdk/mcp@2.0.66(zod@4.6.7))(@ai-sdk/provider@4.0.39)(ai@7.0.183(zod@4.6.7))(long@5.3.2)(protobufjs@8.7.1)(zod@4.6.7)':
     dependencies:
       '@ai-sdk/mcp': 2.0.66(zod@4.6.7)
       '@ai-sdk/provider': 4.0.39
@@ -7974,7 +8024,7 @@ snapshots:
       '@temporalio/client': 1.24.0
       '@temporalio/common': 1.24.0
       '@temporalio/plugin': 1.24.0
-      '@temporalio/worker': 1.24.0(@swc/helpers@0.5.23)(esbuild@0.28.2)(postcss@8.5.23)(sharp@0.35.4(@types/node@22.20.3))
+      '@temporalio/worker': 1.24.0
       '@temporalio/workflow': 1.24.0
       '@temporalio/workflow-streams': 1.24.0
       '@ungap/structured-clone': 1.4.0
@@ -8004,6 +8054,47 @@ snapshots:
       - webpack-cli
       - zod
 
+  '@temporalio/worker@1.24.0':
+    dependencies:
+      '@grpc/grpc-js': 1.14.4
+      '@swc/core': 1.16.2(@swc/helpers@0.5.23)
+      '@temporalio/activity': 1.24.0
+      '@temporalio/client': 1.24.0
+      '@temporalio/common': 1.24.0
+      '@temporalio/core-bridge': 1.24.0
+      '@temporalio/nexus': 1.24.0
+      '@temporalio/proto': 1.24.0
+      '@temporalio/workflow': 1.24.0
+      heap-js: 2.7.1
+      memfs: 4.78.0
+      nexus-rpc: 0.0.3
+      protobufjs: 8.7.1
+      rxjs: 7.8.2
+      source-map: 0.7.6
+      source-map-loader: 5.0.0(webpack@5.111.0(@swc/core@1.16.2))
+      supports-color: 8.1.1
+      swc-loader: 0.2.7(@swc/core@1.16.2)(webpack@5.111.0(@swc/core@1.16.2))
+      unionfs: 4.6.0
+      webpack: 5.111.0(@swc/core@1.16.2)
+    transitivePeerDependencies:
+      - '@minify-html/node'
+      - '@napi-rs/image'
+      - '@swc/css'
+      - '@swc/helpers'
+      - '@swc/html'
+      - clean-css
+      - cssnano
+      - csso
+      - esbuild
+      - html-minifier-terser
+      - imagemin
+      - lightningcss
+      - postcss
+      - sharp
+      - svgo
+      - uglify-js
+      - webpack-cli
+
   '@temporalio/worker@1.24.0(@swc/helpers@0.5.23)(esbuild@0.28.2)(postcss@8.5.23)(sharp@0.35.4(@types/node@22.20.3))':
     dependencies:
       '@grpc/grpc-js': 1.14.4
@@ -8018,7 +8109,7 @@ snapshots:
       heap-js: 2.7.1
       memfs: 4.78.0
       nexus-rpc: 0.0.3
-      protobufjs: 8.8.0
+      protobufjs: 8.7.1
       rxjs: 7.8.2
       source-map: 0.7.6
       source-map-loader: 5.0.0(webpack@5.111.0(@swc/core@1.16.2(@swc/helpers@0.5.23))(esbuild@0.28.2)(postcss@8.5.23)(sharp@0.35.4(@types/node@22.20.3)))
@@ -8169,8 +8260,6 @@ snapshots:
   '@types/esrecurse@4.3.1': {}
 
   '@types/estree@1.0.10': {}
-
-  '@types/estree@1.0.9': {}
 
   '@types/express-serve-static-core@5.1.3':
     dependencies:
@@ -9880,6 +9969,16 @@ snapshots:
       postcss: 8.5.23
       sharp: 0.35.4(@types/node@22.20.3)
 
+  minimizer-webpack-plugin@5.10.1(@swc/core@1.16.2)(webpack@5.111.0(@swc/core@1.16.2)):
+    dependencies:
+      '@jridgewell/trace-mapping': 0.3.31
+      jest-worker: 27.5.1
+      schema-utils: 4.5.0
+      terser: 5.51.2
+      webpack: 5.111.0(@swc/core@1.16.2)
+    optionalDependencies:
+      '@swc/core': 1.16.2(@swc/helpers@0.5.23)
+
   module-details-from-path@1.0.4: {}
 
   ms@2.1.3: {}
@@ -10479,6 +10578,12 @@ snapshots:
       source-map-js: 1.2.1
       webpack: 5.111.0(@swc/core@1.16.2(@swc/helpers@0.5.23))(esbuild@0.28.2)(postcss@8.5.23)(sharp@0.35.4(@types/node@22.20.3))
 
+  source-map-loader@5.0.0(webpack@5.111.0(@swc/core@1.16.2)):
+    dependencies:
+      iconv-lite: 0.6.3
+      source-map-js: 1.2.1
+      webpack: 5.111.0(@swc/core@1.16.2)
+
   source-map-support@0.5.21:
     dependencies:
       buffer-from: 1.1.2
@@ -10553,6 +10658,12 @@ snapshots:
       '@swc/core': 1.16.2(@swc/helpers@0.5.23)
       '@swc/counter': 0.1.3
       webpack: 5.111.0(@swc/core@1.16.2(@swc/helpers@0.5.23))(esbuild@0.28.2)(postcss@8.5.23)(sharp@0.35.4(@types/node@22.20.3))
+
+  swc-loader@0.2.7(@swc/core@1.16.2)(webpack@5.111.0(@swc/core@1.16.2)):
+    dependencies:
+      '@swc/core': 1.16.2(@swc/helpers@0.5.23)
+      '@swc/counter': 0.1.3
+      webpack: 5.111.0(@swc/core@1.16.2)
 
   symbol-tree@3.2.4:
     optional: true
@@ -10871,7 +10982,7 @@ snapshots:
 
   webpack@5.111.0(@swc/core@1.16.2(@swc/helpers@0.5.23))(esbuild@0.28.2)(postcss@8.5.23)(sharp@0.35.4(@types/node@22.20.3)):
     dependencies:
-      '@types/estree': 1.0.9
+      '@types/estree': 1.0.10
       '@types/json-schema': 7.0.15
       '@webassemblyjs/ast': 1.14.1
       '@webassemblyjs/wasm-edit': 1.14.1
@@ -10884,6 +10995,43 @@ snapshots:
       graceful-fs: 4.2.11
       mime-db: 1.54.0
       minimizer-webpack-plugin: 5.10.1(@swc/core@1.16.2(@swc/helpers@0.5.23))(esbuild@0.28.2)(postcss@8.5.23)(sharp@0.35.4(@types/node@22.20.3))(webpack@5.111.0(@swc/core@1.16.2(@swc/helpers@0.5.23))(esbuild@0.28.2)(postcss@8.5.23)(sharp@0.35.4(@types/node@22.20.3)))
+      schema-utils: 4.5.0
+      tapable: 2.3.3
+      watchpack: 2.5.2
+      webpack-sources: 3.5.1
+    transitivePeerDependencies:
+      - '@minify-html/node'
+      - '@napi-rs/image'
+      - '@swc/core'
+      - '@swc/css'
+      - '@swc/html'
+      - clean-css
+      - cssnano
+      - csso
+      - esbuild
+      - html-minifier-terser
+      - imagemin
+      - lightningcss
+      - postcss
+      - sharp
+      - svgo
+      - uglify-js
+
+  webpack@5.111.0(@swc/core@1.16.2):
+    dependencies:
+      '@types/estree': 1.0.10
+      '@types/json-schema': 7.0.15
+      '@webassemblyjs/ast': 1.14.1
+      '@webassemblyjs/wasm-edit': 1.14.1
+      '@webassemblyjs/wasm-parser': 1.14.1
+      browserslist: 4.29.0
+      chrome-trace-event: 1.0.4
+      enhanced-resolve: 5.25.1
+      es-module-lexer: 2.3.2
+      events: 3.3.0
+      graceful-fs: 4.2.11
+      mime-db: 1.54.0
+      minimizer-webpack-plugin: 5.10.1(@swc/core@1.16.2)(webpack@5.111.0(@swc/core@1.16.2))
       schema-utils: 4.5.0
       tapable: 2.3.3
       watchpack: 2.5.2
