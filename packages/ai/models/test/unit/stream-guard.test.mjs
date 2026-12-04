@@ -9,9 +9,11 @@ import {
 const CAPS = {
   events: 8192,
   textUnits: 16384,
-  metadataBytes: 65536,
-  rawBytes: 262144,
+  metadataBytes: 512 * 1024,
+  rawBytes: 2 * 1024 * 1024,
 };
+// The original restrictive M/B: still valid caps (the real-adapter refusals under it are an integration witness).
+const RESTRICTIVE = { ...CAPS, metadataBytes: 64 * 1024, rawBytes: 256 * 1024 };
 const small = (over = {}) => ({
   events: 10,
   textUnits: 5,
@@ -335,6 +337,7 @@ test('invalid or unsafe caps are refused with zero SDK calls', () => {
     );
   }
   assert.doesNotThrow(() => createStreamGuard(CAPS));
+  assert.doesNotThrow(() => createStreamGuard(RESTRICTIVE));
 });
 
 test('selected profile: 8k code units in token-sized events fit within the caps', async () => {
