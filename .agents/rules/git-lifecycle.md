@@ -8,6 +8,8 @@
 
 A Design commission authorizes creating the recorded implementation target from verified main with accepted design and packets. Record target, base revision, scope and dependency schedule in the existing design implementation plan or catalog; do not request another confirmation solely for branch creation. Preserve existing explicitly authorized grandfathered refs; do not rename/recreate them. No Undertaking is required. Constituent Changes join only the recorded Design branch.
 
+> **Temporary exception (owner decision 2026-12-04):** the nine-Design foundation batch is constructed directly on `main`, sequentially, without Design/Change branches or linked worktrees; see [open Changes](../../work/changes/open/README.md). Applies to that batch only.
+
 ## Mandatory Change branch policy
 
 1. Identify the repository, the recorded integration target and HEAD, and inspect `git worktree list --porcelain`. Main is the trunk. A commissioned Design uses `implementation/<design-slug>`, created from the verified main revision that contains the accepted design, unless an existing authorized branch is grandfathered. Record that choice in the design-group README. A design implementation plan may keep historical mapping; it is not a second execution schedule. Creating the recorded branch is part of the Design commission. A standalone Change uses main or its explicitly recorded target. No new joins to the former Storyteller Workshop branch. Preserve in-flight work.
