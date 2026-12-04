@@ -2,6 +2,8 @@
 
 **Standing:** owner-selected Design investigation, 2026-12-04. **Kind:** renewal. Selection baseline `f2cb74638afd9e74da67c32d34fd752f6d958a3c`; refresh main before work. Dedicated designer to be assigned by owner.
 
+**Investigation candidate (not ratified):** [E1 draft](E1-DRAFT.md) · [Corpus inventory and evidence](INVENTORY.md).
+
 ## Owner intent
 
 Make the repository a useful living, interlinked wiki for both humans and agents, with a coherent product vision rather than a mixture of accepted product ideas, raw concepts, retired implementation details and confident-sounding noise. Inventory what actually exists, distinguish the intellectual maturity and authority of individual claims, and identify concepts that need interpretation, reconciliation or further design. Preserve valuable ideas and their provenance; make it easy to discover the correct owner and related concepts. Do not invent product behavior by editorial cleanup.
