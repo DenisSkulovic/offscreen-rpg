@@ -1,6 +1,6 @@
 # CACHE-D01 | Redis and caching renewal
 
-**Current author proposal:** [E1 native Redis target](E1-DRAFT.md). Investigation only; unresolved lifecycle and integration evidence gates are recorded there.
+**Current author proposal:** [E1 native Redis target](E1-DRAFT.md). Native 6.4.0 transport decision supported by owner-run 4/4 probes; independent defense, ratification and remaining integration qualification are separate.
 
 **Standing:** owner-selected Design investigation, 2026-12-04; not ratified, Ready or commissioned. **Existing workspace:** `packages/foundation/cache` (`@offscreen/cache`). **Kind:** renewal. Selection baseline `8925815edbfb8399cd13e1d502f4c35eee1d60d9`; re-read current main before design work.
 
