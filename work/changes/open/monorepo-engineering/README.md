@@ -1,6 +1,6 @@
 # MONO-D01 | A/B construction register
 
-**Independent [readiness pass 01](READINESS-REVIEW.md): -01/-02 PLANNER-BLOCKED; -03 READY (dependency-gated); -04 planner-held. No Change commissioned.** Ratified `d8adcf42123276027dcb9caea51a6c7044465af8`; [owner acceptance](../../../designs/open/monorepo-engineering/OWNER-ACCEPTANCE.md), [review](../../../designs/open/monorepo-engineering/AB-REVIEW.md). Planning main `6bd3621a11feb8653702ed95ec1c311c22f27ff7`. Target `implementation/monorepo-engineering` (create only after commission from current main containing reviewed packets); use linked `change/<id>-<slug>` per Change, normal branch guard/join lock/archive/retire. No foundation-batch direct-main exception.
+**Independent [readiness pass 01](READINESS-REVIEW.md): -01/-02 PLANNER-BLOCKED (localized H01/H02 corrections prepared; focused rereview pending); -03 READY (dependency-gated); -04 planner-held. No Change commissioned.** Ratified `d8adcf42123276027dcb9caea51a6c7044465af8`; [owner acceptance](../../../designs/open/monorepo-engineering/OWNER-ACCEPTANCE.md), [review](../../../designs/open/monorepo-engineering/AB-REVIEW.md). Planning main `6bd3621a11feb8653702ed95ec1c311c22f27ff7`. Target `implementation/monorepo-engineering` (create only after commission from current main containing reviewed packets); use linked `change/<id>-<slug>` per Change, normal branch guard/join lock/archive/retire. No foundation-batch direct-main exception.
 
 | Change | Outcome | Predecessor / custody | Standing |
 |---|---|---|---|
