@@ -129,7 +129,7 @@ export interface PermitVault {
     permit: unknown,
     binding: unknown,
     signal: AbortSignal,
-    wire?: Uint8Array,
+    wire: Uint8Array,
   ): ConsumeResult;
 }
 
@@ -192,7 +192,7 @@ export function createPermitVault(
       if (canonicalDigest(parsed.data) !== record.bindingDigest) {
         return { status: 'denied', reason: 'binding_mismatch' };
       }
-      if (wire !== undefined && !wireMatches(wire, record.bytesDigest)) {
+      if (!wireMatches(wire, record.bytesDigest)) {
         return { status: 'denied', reason: 'wire_mismatch' };
       }
       return {
@@ -223,7 +223,7 @@ export function consumePermit(
   permit: DispatchPermit,
   exactBinding: AttemptBinding,
   signal: AbortSignal,
-  wire?: Uint8Array,
+  wire: Uint8Array,
 ): ConsumeResult {
   return productionVault.consume(permit, exactBinding, signal, wire);
 }
