@@ -284,7 +284,11 @@ export default ts.config(
     },
   },
   {
-    files: ['apps/web/**/*.{ts,tsx}', 'packages/web/authn/**/*.{ts,tsx}'],
+    files: [
+      'apps/web/**/*.{ts,tsx}',
+      'packages/web/authn/**/*.{ts,tsx}',
+      'packages/web/design-system/**/*.{ts,tsx}',
+    ],
     plugins: {
       'react-hooks': reactHooks,
       '@tanstack/query': queryPlugin,
@@ -341,6 +345,27 @@ export default ts.config(
         'error',
         {
           patterns: webClientServerPatterns,
+          paths: browserOnlyPaths,
+        },
+      ],
+    },
+  },
+  {
+    // Neutral leaf: no capability schema, Next, auth or app imports (direct static imports only).
+    files: ['packages/web/design-system/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...webClientServerPatterns,
+            {
+              regex: '^(?:@offscreen/|@/|next(?:/|$)|better-auth(?:/|$))',
+              caseSensitive: true,
+              message:
+                'The design system is a neutral leaf: no workspace, app, Next or auth imports.',
+            },
+          ],
           paths: browserOnlyPaths,
         },
       ],

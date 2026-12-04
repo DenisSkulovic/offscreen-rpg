@@ -47,3 +47,4 @@ Done and Cancelled packets from December 2026. Hot queue: [work/changes/README.m
 - [IF-E1-22](other/2026-12-01--if-e1-22-qualification-deadline-correction/CHANGE.md) — qualification deadline correction; source Done, live SQL/native NOT RUN.
 - [IF-E1-23](other/2026-12-02--if-e1-23-residual-qualification-correction/CHANGE.md) — residual frozen-port and native cleanup correction; source Done, live SQL/native NOT RUN.
 - [IF-E1-24](other/2026-12-02--if-e1-24-protected-session-refusal-translation/CHANGE.md) — protected-session refusal translation; source Done, live SQL/native see qualification receipt.
+- [UI-D01-01](other/2026-12-04--ui-d01-01-native-ui/CHANGE.md) — Done at source scope; design-system package, Tailwind host CSS, AuthN screens, lint boundary; offline/build/prune/invalidation PASS; HMR/browser NOT RUN.
