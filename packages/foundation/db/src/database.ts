@@ -1,107 +1,45 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { Pool, type PoolClient } from 'pg';
+import { Pool, type QueryConfig } from 'pg';
 import type { DatabaseConfig } from './config';
-import {
-  createManagedClientRuntime,
-  safeBackgroundErrorSink,
-} from './connection/managed-client';
-import { checkDatabaseConnection } from './connection/probe';
-import { executeManagedTransaction } from './transaction/execute';
-import type { TransactionPolicy } from './transaction/policy';
-import type { Transaction } from './transaction/types';
-import { createDatabaseTelemetry } from './telemetry/runtime';
-import type { DatabaseTelemetry } from './telemetry/types';
-const DEFAULT_MANAGED = {
-  queueLimit: 20,
-  acquireTimeoutMs: 5000,
-} as const;
 
+/** The read-only readiness probe must answer within this time or the connection is discarded. */
+const PROBE_TIMEOUT_MS = 1000;
+
+/**
+ * One lazy native pg Pool and the native Drizzle client over it. Transactions are the
+ * native `db.transaction` (corrected by the repository's pinned Drizzle patch); there is
+ * no wrapper, queue, retry or telemetry here. `onBackgroundError` receives errors from
+ * idle pooled connections and must not log raw error text or connection strings.
+ */
 export function createDatabase(
   config: DatabaseConfig,
   onBackgroundError: (error: Error) => void,
-  observer?: DatabaseTelemetry,
 ) {
-  const managedConfig = config.managed ?? DEFAULT_MANAGED;
-  const { managed, ...pgConfig } = config;
-  void managed;
-  const pool = new Pool(pgConfig);
-  const telemetry = createDatabaseTelemetry(observer);
-  telemetry.setPoolGauges(() => ({
-    idle: pool.idleCount,
-    waiting: pool.waitingCount,
-  }));
-
-  pool.on(
-    'error',
-    safeBackgroundErrorSink((error: Error) => {
-      telemetry.emit({
-        operation: 'connection',
-        outcome: 'error',
-        workload: 'interactive',
-        category: 'unavailable',
-      });
+  const pool = new Pool(config);
+  // Required: an unhandled 'error' on an idle client would crash the process.
+  pool.on('error', (error) => {
+    try {
       onBackgroundError(error);
-    }),
-  );
-
-  const runtime = createManagedClientRuntime<PoolClient>({
-    maxActive: config.max,
-    maxQueued: managedConfig.queueLimit,
-    acquireTimeoutMs: managedConfig.acquireTimeoutMs,
-    connect: () => pool.connect(),
-    end: () => pool.end(),
-    instrumentation: {
-      emit: (event) => telemetry.emit(event),
-      registerAdmissionGauges: (reader) =>
-        telemetry.registerAdmissionGauges(reader),
-    },
+    } catch {
+      // The sink must never throw into the pool.
+    }
   });
 
-  const probeTimeoutMs = Math.min(
-    config.connectionTimeoutMillis,
-    managedConfig.acquireTimeoutMs,
-  );
-
-  const managedWithClient = runtime.withClient.bind(runtime);
-  const withClient: typeof managedWithClient = (options, run) =>
-    managedWithClient(
-      {
-        ...options,
-        workload: options.workload ?? 'interactive',
-        operationName: options.operationName ?? 'database.managed',
-      },
-      run,
-    );
-
+  let closing: Promise<void> | undefined;
   return {
-    db: drizzle(pool),
-    withClient,
-    transaction<T>(
-      policy: TransactionPolicy,
-      run: (tx: Transaction) => Promise<T>,
-    ): Promise<T> {
-      return executeManagedTransaction(
-        {
-          withTransactionClient: runtime.withTransactionClient,
-          onBackgroundError,
-          telemetry,
-        },
-        policy,
-        run,
-      );
+    db: drizzle(pool, { logger: false }),
+    async checkConnection(): Promise<void> {
+      // node-postgres supports a per-query `query_timeout`; its typings omit it.
+      const probe: QueryConfig & { query_timeout: number } = {
+        text: 'SELECT 1',
+        query_timeout: PROBE_TIMEOUT_MS,
+      };
+      await pool.query(probe);
     },
-    checkConnection(): Promise<void> {
-      return checkDatabaseConnection({
-        withClient,
-        probeTimeoutMs,
-        telemetry,
-      });
-    },
-    telemetrySnapshot() {
-      return telemetry.snapshot();
-    },
+    /** Idempotent; the host stops its own intake and awaits admitted work first. */
     close(): Promise<void> {
-      return runtime.close();
+      closing ??= pool.end();
+      return closing;
     },
   };
 }

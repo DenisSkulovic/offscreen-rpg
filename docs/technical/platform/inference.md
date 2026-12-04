@@ -1,5 +1,7 @@
 # Models and inference
 
+**Status (2026-12-03, DB-D01 R6):** the guarded paid path, OpenRouter transport, Temporal plugin, Usage package and inference-custody CLI were retired after a read-only custody inspection found no live obligation. Passages below describing them are the retired design and a requirement list for any future funded path, not current source.
+
 Source baseline: `07ff78b08d9a5d221d0484bbc8a9fa3451ac5aa0` (2026-12-03). The maintained Node-only workspace is [`@offscreen/models`](../../../packages/ai/models/README.md), formerly `@offscreen/inference`. The [package contract](../../../packages/ai/models/CONTRACT.md) retains the detailed Inference Foundation E1 protocol. Historical package names in evidence describe their original revision.
 
 ## Selected boundary
@@ -24,7 +26,7 @@ Dry-run, packet inspection, hold and observation are distinct from paid dispatch
 
 ## Realization and qualification
 
-Source exists for the guard, static recipes, OpenRouter adapter, metering and custody integration. Use the package README for offline tests and `tools/verification/suites/packages/inference/qualify.mjs` for separately authorized qualification. Ordinary package tests must not use a provider or shared infrastructure. No current-HEAD runtime or funded qualification is asserted here. Preserve the earlier IF-SA-P02-M01 limitation: native qualification callbacks rely on attached current phase/cleanup control; reassess originating-phase binding before introducing detached callbacks or overlapping phases.
+Source exists for the guard, static recipes, OpenRouter adapter, metering and custody integration. Use the package README for offline tests; the former native qualification suite was retired (DB-D01 R1). Ordinary package tests must not use a provider or shared infrastructure. No current-HEAD runtime or funded qualification is asserted here. Preserve the earlier IF-SA-P02-M01 limitation: native qualification callbacks rely on attached current phase/cleanup control; reassess originating-phase binding before introducing detached callbacks or overlapping phases.
 
 Before funded execution, prove the actual source and protected SQL role/lock boundaries, atomic complete-budget admission, exact grants and Run/Activity binding, one-send behavior through failure and cancellation, settlement before delivery, and conservative unknown-result reconciliation. Require provider-free native evidence with physical transport counts and replay/recovery, current positive route/provider/account/privacy/egress and credential checks, exclusive paid-lane cutover, explicit bounded grant and owner authorization. An offline SDK fixture, source acceptance or disabled legacy smoke preset is not funded permission. Start with synthetic nonprivate input. No exact upstream endpoint, provider invoice hard cap, data residency or cache hit is guaranteed by this design alone.
 

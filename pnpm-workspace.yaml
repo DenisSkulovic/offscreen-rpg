@@ -23,3 +23,5 @@ allowBuilds:
   '@swc/core': true
   protobufjs: true
   msw: true
+patchedDependencies:
+  drizzle-orm@0.45.2: patches/drizzle-orm@0.45.2.patch

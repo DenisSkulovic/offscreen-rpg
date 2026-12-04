@@ -22,7 +22,7 @@ The database, Temporal history, immutable object bytes and provider receipt reco
 
 ## Where recovery belongs
 
-- [Usage contract](../../packages/commerce/usage/CONTRACT.md): financial admission, exclusive claims, uncertainty and operator reconciliation. Runtime and operator authority remain distinct. Recovery reads/lookup require exact claimed identity and current trusted evidence; no blanket grant or free-text manual charge/refund.
+- Usage and the guarded paid path were retired (DB-D01 R6, 2026-12-03) after a read-only custody inspection found no live obligation; no funded path is reachable. A future funded path must restore financial admission, exclusive claims and operator reconciliation before any provider call.
 - [Models contract](../../packages/ai/models/CONTRACT.md): provider observation and bounded transport; no blind network retry.
 - [Database infrastructure](../technical/platform/database-infrastructure.md): known rollback versus unknown commit and transaction cleanup.
 - [Temporal infrastructure](../technical/platform/temporal-infrastructure.md) and [Worker](../../apps/worker/README.md): exact execution identity and bounded lifecycle. Graceful probe replacement is not external-effect exactly-once proof.

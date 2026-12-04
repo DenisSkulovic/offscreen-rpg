@@ -1,5 +1,9 @@
 import { AppliedMigrationPrefixError, MigrationJournalError } from './journal';
-import { MigrationLockBusyError } from './runner';
+import {
+  MigrationLockBusyError,
+  MigrationStateError,
+  MigrationTargetError,
+} from './errors';
 
 export const GENERIC_MIGRATION_FAILURE_MESSAGE =
   'Migration failed. Check database connectivity, schema and migration lock.';
@@ -46,6 +50,10 @@ function safeNonnegativeIndex(value: number | null): number | null | undefined {
 export function formatMigrationFailure(error: unknown): string {
   if (error instanceof MigrationLockBusyError) {
     return LOCK_BUSY_MESSAGE;
+  }
+
+  if (error instanceof MigrationTargetError || error instanceof MigrationStateError) {
+    return error.message;
   }
 
   if (error instanceof MigrationJournalError) {

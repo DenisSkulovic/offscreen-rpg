@@ -202,15 +202,12 @@ packages/
   workflows/           deterministic Temporal workflows and message contracts
   story-engine/        story/campaign authority, durable generation and transactions
   admin/               staff authorization and operations
-  lab-support/         developer fixtures and evaluation implementation
   cache/               Redis adapter
   documents/           document schemas and canonical content
   object-storage/      byte transport
   content-packages/    authored package import
   db/                  domain-neutral PostgreSQL infrastructure and historical migration assets
   identity-persistence/ server-only identity declarations
-  story-persistence/    Story Engine-owned server-only declarations
-  outbox/               durable delivery store and relay
   storyteller/         profiles, context, tasks, planning, providers and fixtures
   config/              validated environment and build configuration
 ```

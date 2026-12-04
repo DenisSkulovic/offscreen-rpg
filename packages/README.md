@@ -27,15 +27,12 @@ Physical layout is `packages/<family>/<leaf>/` for every maintained workspace ma
 | Family | Workspace (`@offscreen/…`) | Path |
 | --- | --- | --- |
 | **domain** | content-packages | [domain/content-packages](domain/content-packages/) |
-| | story-persistence | [domain/story-persistence](domain/story-persistence/) |
 | **ai** | agents | [ai/agents](ai/agents/) |
 | | models | [ai/models](ai/models/) |
 | **commerce** | usage | [commerce/usage](commerce/usage/) |
 | | entitlements | [commerce/entitlements](commerce/entitlements/) |
 | **platform** | identity-interface | [platform/identity-interface](platform/identity-interface/) |
 | | identity-persistence | [platform/identity-persistence](platform/identity-persistence/) |
-| | lab-support | [platform/lab-support](platform/lab-support/) |
-| | outbox | [platform/outbox](platform/outbox/) |
 | | storyteller-developer | [platform/storyteller-developer](platform/storyteller-developer/) |
 | **foundation** | cache | [foundation/cache](foundation/cache/) |
 | | config | [foundation/config](foundation/config/) |
@@ -66,8 +63,6 @@ Selected workspace activations are described above; other candidate names and sp
 | commerce | pricing | README-only (HOR 2026-12-02) | Product catalogue, versioned plans/offers, tariffs, Stripe Price ID binding | Payment execution, entitlements, usage custody |
 | commerce | billing | README-only (HOR 2026-12-02) | Stripe customer mapping, Checkout/Portal, subscription/invoice lifecycle, idempotent webhooks, verified purchase outcomes for entitlements/usage | Catalogue/tariffs, direct usage balance mutation, provider dispatch |
 | commerce | entitlements | Active (`@offscreen/entitlements`) | Pure eligibility, restriction intersection and storyteller dispatch registry | SQL mutation, provider transport, payment processing, creative settings |
-| commerce | usage budgets | `@offscreen/usage/budgets` export | Metric definitions, scope budget rules and allocation plans | — |
-| commerce | usage | Active (`@offscreen/usage`) | Atomic reservation/dispatch/settlement, effect and supplier receipt identity, recovery, independent budget revision authority | Provider protocol, creative behavior, commercial checkout, Stripe |
 | platform | identity/access | Candidate family | Principals, tenancy, membership, access policies | Creative profile or provider selection |
 | platform | notifications | Discovery candidate | User-facing event delivery and preferences | Agent authority |
 | platform | observability | Candidate | Shared tracing/metrics/log conventions, correlation and redaction | Authoritative execution or financial ledger |

@@ -1,5 +1,7 @@
 # Guarded inference | selected E1 contract
 
+> **Retired (2026-12-03, DB-D01 R6):** the guarded provider, Temporal plugin, transport, operator lookup and `@offscreen/usage` described below are deleted; the text is the retired design and a requirement list for any future funded path, not current source.
+
 **Selected contract:** owner-ratified 2026-11-30, exact candidate `54718c9bf7fd12dec1b4ce768d927915d4f03d19`; [independent DEFENDED pass 02](https://github.com/DenisSkulovic/offscreen-rpg/blob/0c11d82004f1a59d70ec698c934e86c49513ebda/work/designs/open/inference-foundation/committee/pass-02.md). Source construction and native/funded qualification NOT RUN. Not a grant, deployment, implementation commission or proof of implementation.
 
 Owns the Node-side model boundary, wire, route, normalization and guard. [Platform inference](../../../docs/technical/platform/inference.md) routes consumers and remaining proof. The independent budget rules and the single financial authority are owned by `@offscreen/usage/budgets` and `@offscreen/usage`. Existing synthetic Workflow history stays unchanged.

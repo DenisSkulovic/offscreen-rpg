@@ -9,7 +9,6 @@ Node-only workspaces for commercial boundaries around inference: what may run, w
 | [`pricing`](pricing/) | README-only candidate | Product catalogue, versioned plans/offers, tariffs, Stripe Price binding |
 | [`billing`](billing/) | README-only candidate | Stripe customer mapping, Checkout/Portal, invoices, webhooks, purchase outcomes |
 | [`@offscreen/entitlements`](entitlements/) | Active workspace | Capability permissions, restrictions, and future account grants (no spending) |
-| [`@offscreen/usage`](usage/) | Active workspace | Provider expense, budget allocation (`./budgets`), transactional reserves, dispatch, settlement, recovery and schema |
 
 **Service credits**, **subscriptions**, and **payments** are **not implemented** in the active workspaces. Customer **payment** (money via Stripe), **service credits** (metered product allowance), and **provider expense** (upstream inference cost) remain independent quantities; no single ledger may conflate them.
 
