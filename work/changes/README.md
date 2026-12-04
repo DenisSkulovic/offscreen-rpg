@@ -6,6 +6,7 @@ Compact index after HOR-ROOT-01 (2026-12-03). Historical archive bodies were rem
 
 | Change | Role |
 | --- | --- |
+| [DOC-D01-01](open/doc-d01-01-exact-text/CHANGE.md) | Ratified exact UTF-8 renewal; H01 held, not commissioned |
 | [HOR-ROOT-01](open/hor-root-01-demolition/CHANGE.md) | Historical `work/`, `research/`, `evidence/` corpus demolition |
 | [HOR-DOM-RESET-01](open/hor-dom-reset-01-demolition/CHANGE.md) | Rejected gameplay domain source removal (concurrent) |
 
