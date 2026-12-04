@@ -8,19 +8,15 @@
 
 | Concern | Test entry | Coverage type |
 | --- | --- | --- |
-| Authentication and HTTP session behavior | [auth.integration.ts](test/auth.integration.ts) | Cookie/owner and API composition |
-| Story lifecycle and HTTP operations | [stories.integration.ts](test/stories.integration.ts), [stories-http.integration.ts](test/stories-http.integration.ts) | Composed flow, not a substitute for the product spec |
-| Story creation, admitted resolution and browser | [story-start.integration.ts](test/story-start.integration.ts), [story-resolution.integration.ts](test/story-resolution.integration.ts), [stories-browser.integration.ts](test/stories-browser.integration.ts) | Selected concerns, actual runtime boundaries |
-| Private SSR / Router back / redacted metrics (W14) | [private-route-evidence.integration.ts](test/private-route-evidence.integration.ts) | `next start` HTML + Playwright; no paid provider |
-| Admin `/control` SSR privacy (AD04) | [admin-control-ssr.integration.ts](test/admin-control-ssr.integration.ts) | `next start` + Nest staff/player/anonymous HTML + Playwright; no paid provider |
-| Committed-view SSE hints | [story-updates.integration.ts](test/story-updates.integration.ts) | Owner hint after NOTIFY; anonymous/other-owner denied |
-| Storyteller accounting/holds/recovery | `test:storyteller` (twelve `storyteller-*.integration.ts` families) | Isolated MANUAL/WORKER sessions; no real provider. Legacy shared session is `test:storyteller:profiled` |
-| Reusable world/start-package import | [start-package.integration.ts](test/start-package.integration.ts) | Canonical source and Start behavior |
-| Shared test server/DB/worker setup | [helpers/app-integration.ts](test/helpers/app-integration.ts) | Requires `DATABASE_TEST_URL` naming the **disposable `offscreen_auth_test`** DB |
-| Isolated concern registration | [helpers/story-suite.ts](test/helpers/story-suite.ts) | Per-test boundary/entry behavior |
+| Provider/cookie configuration | `auth-options` | Auth options composition |
+| Validation and redaction | `auth-config` | Config validation, secret redaction |
+| Disabled email routes | `auth-email-disabled` | Ephemeral listener and admission |
+| API startup | `bootstrap` | Ephemeral HTTP, health, removed routes, error redaction |
+
+Run from the repository root with `pnpm test:auth`. No live OAuth, SQL/reset or Storyteller execution. Only when necessary, run standalone `pnpm exec turbo run build --filter=@offscreen/api-integration` and then the package `test:integration` script. Keep narrow local Vitest guidance: for a pure React component use web-local Vitest.
+
+The removed connected suite routes (stories, browser, SSE, Storyteller, private-route, shared DB helpers and focused runner) are **historical, not current proof**. The old maps are retained at [previous README](https://github.com/DenisSkulovic/offscreen-rpg/blob/3f3b228d05951c823bab6bc1f717b13518e069b3/tools/api-integration/README.md) and [previous test map](https://github.com/DenisSkulovic/offscreen-rpg/blob/3f3b228d05951c823bab6bc1f717b13518e069b3/tools/api-integration/test/README.md).
 
 ## Verification is not automatically harmless
 
-The root [focused integration runner](../../scripts/repo-tools/focused-integration.mjs) is the preferred route when warranted: `pnpm test:focus -- <suite> [test-name-pattern]`. **It rebuilds the integration workspace and destroys/recreates only the designated disposable test database.** Inspect the script and confirm the target before running. It may also launch local web, API and worker processes; that is not a trivial compile check.
-
-The package manifest exposes `test:auth`, `test:stories:core`, `test:stories:browser`, `test:storyteller` and other select suites. Their presence does not authorize DB resets or live provider calls. Follow the [verification rule](../../.agents/rules/verification.md) and record the exact test executed and its result rather than saying "integration passed" generically.
+Presence of a script does not authorize a DB reset, a live provider call or a launch of local processes. Database integration is separate: `pnpm test:db` only with an explicitly assigned isolated disposable PostgreSQL instance and separate authorization; see [local integration tests](../../docs/runbooks/local-integration-tests.md). Follow the [verification rule](../../.agents/rules/verification.md) and record the exact test executed and its result rather than saying "integration passed" generically.

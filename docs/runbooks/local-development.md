@@ -15,7 +15,7 @@
 | Safe initial boot | Host processes and the local kind lab cluster. No model credentials | [Requirements and startup](#requirements-and-startup) |
 | Frontend only | Next or Vitest on the host. Docker is not required | [Fast frontend workflow](#fast-frontend-workflow) |
 | Ordinary no-spend checks | Format, lint, typecheck, `pnpm test`, and build. Live inference stays disabled | [Checks and boundaries](#checks-and-boundaries) |
-| Provider-free integration | Recreates only `offscreen_db_test` or `offscreen_auth_test` | [Local integration tests](local-integration-tests.md) |
+| Provider-free integration | Identity: offline/ephemeral HTTP; DB: explicitly assigned isolated disposable PostgreSQL instance; fixture-owned random databases and roles | [Local integration tests](local-integration-tests.md) |
 | Provider-free Chamber demo | Local `offscreen_chamber` only. Does not read `.env.openrouter` | [Provider-free Chamber](local-storyteller-rehearsal.md#provider-free-chamber) |
 | Explicitly authorized paid rehearsal | OpenRouter credentials and `offscreen_story_local` | [Paid rehearsal](local-storyteller-rehearsal.md#explicitly-authorized-paid-rehearsal) |
 | Live model, remote database, or a reset of `offscreen` | No command on this page grants that | Stop. Startup is not that permission |
@@ -49,7 +49,7 @@ pnpm dev:status        # owned dev environment, read-only
 pnpm stack:status      # separate release/shared-stack status
 ```
 
-`pnpm db:baseline`, `pnpm db:reset:test`, and `pnpm test:focus` are not startup. They are [disposable database checks](local-integration-tests.md#disposable-database-checks). `pnpm db:baseline` rewrites migration files; it does not reset PostgreSQL.
+The old baseline, test-database reset and focused integration commands are retired; do not execute them and do not use them as startup or frontend verification. See [disposable database checks](local-integration-tests.md#disposable-database-checks).
 
 API, worker and migration commands read the root `.env`; existing process variables take precedence. The API validates database and auth configuration and checks PostgreSQL before listening. `APP_ORIGIN` must be an exact HTTPS origin or HTTP localhost origin. `API_HOST` and `API_PORT` default to `127.0.0.1` and `3001`. Keep these defaults locally; the web proxy targets that address. `API_INTERNAL_ORIGIN` is an optional server-only Next setting for authenticated page reads and must point to a trusted API. `API_PROXY_ORIGIN` is the optional Node-only Nest origin for Next's same-origin `/api` rewrite (defaults to the same loopback address); do not expose either via `NEXT_PUBLIC_*`. `OFFSCREEN_DOCUMENT_ROOT` enables the local immutable campaign-document store and should identify the same ignored private `data/` directory for every API instance that can serve a campaign. When enabled, `OFFSCREEN_DEFAULT_RULE_SOURCE` selects the checked-in/default rule-package source directory; startup validates and seeds its immutable objects before accepting stories. Without document storage, document operations return unavailable while existing SQL-owned stories continue to work. Deployment ingress/proxy configuration remains separate work.
 
@@ -69,7 +69,7 @@ pnpm exec eslint apps/web/src/features/play/view.tsx  # A single touched file
 
 `pnpm --filter @offscreen/web test:watch`, `pnpm --filter @offscreen/web test:fast`, and root `pnpm test:fast` are present in package.json. `test:fast` runs the web Vitest suite through Turbo and does not build Next first. A script name is not a fresh test pass; this runbook does not record one. Do not treat those commands as still planned.
 
-Keep pnpm's store and warm `.turbo`, `.next/dev`, `dist` and TypeScript incremental output. Use host-side Next/Node; Docker is required only for the actual PostgreSQL/Temporal integration step. Do not run `pnpm install` absent a changed lockfile/new checkout, or restart a successful dev/test watcher after each edit. Check one normal/negative behavior when its code boundary is complete, then batch expensive checks at architecture integration milestones. `pnpm test:focus` destroys/recreates only disposable `offscreen_auth_test`; it is never the quick React test. Its procedure is [Disposable database checks](local-integration-tests.md#disposable-database-checks).
+Keep pnpm's store and warm `.turbo`, `.next/dev`, `dist` and TypeScript incremental output. Use host-side Next/Node; Docker is required only for the actual PostgreSQL/Temporal integration step. Do not run `pnpm install` absent a changed lockfile/new checkout, or restart a successful dev/test watcher after each edit. Check one normal/negative behavior when its code boundary is complete, then batch expensive checks at architecture integration milestones. The retired focused integration route performs no SQL reset as frontend verification; see [Disposable database checks](local-integration-tests.md#disposable-database-checks).
 
 ## Local dependencies
 
@@ -103,7 +103,7 @@ Neither a lab boot with `pnpm stack:up` nor an independently owned development s
 
 Repository launchers also resolve Docker Desktop's standard Windows CLI path directly when their inherited process PATH is stale. CLI discovery uses `docker --version` and does not contact the daemon; a stopped backend, inaccessible named pipe or Docker configuration permission error is therefore reported as that actual runtime failure rather than “Docker CLI was not found.”
 
-Focused integration reset connects to the loopback PostgreSQL service directly through the database package's installed driver. It does not require Docker CLI or named-pipe access once `pnpm stack:up` has published the database port. Infrastructure lifecycle commands are `pnpm stack:preflight`, `pnpm stack:up`, `pnpm stack:status`, `pnpm stack:down`, and `pnpm stack:reset`.
+The old focused integration reset route is retired; do not invoke its executable or use a published development/release database port for disposable tests. See [Disposable database checks](local-integration-tests.md#disposable-database-checks). Historical infrastructure lifecycle commands were `pnpm stack:preflight`, `pnpm stack:up`, `pnpm stack:status`, `pnpm stack:down`, and `pnpm stack:reset`.
 
 ## Game Authority seam
 
@@ -132,11 +132,11 @@ Disposable database suites are [Local integration tests](local-integration-tests
 
 ## PostgreSQL component
 
-`checkConnection()` performs a real query; it does not check schema compatibility. Run migrations as a separate deployment operation, never implicitly on API startup. Database tests run only against a dedicated disposable database named **offscreen_db_test**, separate from `offscreen`. Those tests create and remove fixture tables, so that database must be disposable and runs must not share it concurrently. Do not reset a non-disposable database. The suite procedure, pool limits, and migration runner are [PostgreSQL component](local-integration-tests.md#postgresql-component).
+`checkConnection()` performs a real query; it does not check schema compatibility. Run migrations as a separate deployment operation, never implicitly on API startup. Run `pnpm test:db` only with separate authorization for an explicitly assigned isolated disposable PostgreSQL instance and its `postgres` superuser connection in `DB_TEST_ADMIN_URL`. Verify endpoint, administrative identity, instance custody and absence of another suite before connecting; a database name or loopback address alone does not establish custody. The fixture creates randomized databases and roles and drops only its recorded names. Never point it at development, release, shared, customer or production resources; no retry after unknown commit. See [PostgreSQL component](local-integration-tests.md#postgresql-component).
 
 ## Identity checks
 
-Identity and story integration tests make no paid calls. They use disposable `offscreen_auth_test` and do not complete a real GitHub token exchange. The procedure is [Identity checks](local-integration-tests.md#identity-checks). Do not point `DATABASE_TEST_URL` at `offscreen`, `offscreen_story_local`, `offscreen_chamber`, or a remote database.
+Current identity tests (`pnpm test:auth`) are provider-free and exercise configuration, disabled email routes and ephemeral loopback API startup; they do not require a fixed auth test database or complete a real GitHub token exchange. See [Identity checks](local-integration-tests.md#identity-checks). Do not use shared, development, release, customer or production databases for integration tests. The removed connected story suite remains historical.
 
 ## Local live Story mode without OAuth
 

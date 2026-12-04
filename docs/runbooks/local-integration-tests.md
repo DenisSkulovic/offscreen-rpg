@@ -4,11 +4,11 @@ Provider-free verification. Choose an exact package, test source and resource ow
 
 ## Disposable database checks
 
-Only an explicitly assigned disposable database is eligible for destructive integration checks. Verify endpoint, database, role, ownership and absence of another running suite before connecting. A test database name alone is not ownership. Never use a shared tenant, release data, remote customer database or a peer's test resource. Do not print connection strings or credentials.
+Only an explicitly assigned isolated disposable PostgreSQL instance with separately authorized administrative access is eligible for the database component integration suite. Verify endpoint, postgres administrative role, instance custody and absence of another running suite before connecting. A test database name or loopback address alone is not ownership. Never use development, release, shared, remote customer, production or a peer's test resources. Do not print connection strings or credentials. Do not retry an unknown commit.
 
 ## PostgreSQL component
 
-`pnpm --filter @offscreen/db test` builds and runs offline unit tests. `pnpm test:db` builds the DB package and invokes its integration script, which uses the disposable `offscreen_db_test` database via `DATABASE_TEST_URL`. It creates/drops fixture objects and runs with concurrency 1. Read the exact fixture and [DB package README](../../packages/foundation/db/README.md) before execution. No automatic reset of a non-disposable target, no retries after unknown commit.
+`pnpm --filter @offscreen/db test` builds and runs offline unit tests. Root `pnpm test:db` builds the DB package and invokes its integration script against an isolated instance given by `DB_TEST_ADMIN_URL` (superuser `postgres`). The fixture creates and drops randomized databases and roles it recorded itself, and runs serially (concurrency 1). Read the exact fixture and [DB package README](../../packages/foundation/db/README.md) before execution. No non-disposable target, no replay after unknown commit.
 
 The [verification runner](../technical/platform/verification-programmes.md) has separately authorized owned resource programmes. Do not point them at an existing tenant or infer native PASS from unit tests.
 
@@ -20,7 +20,7 @@ The API package has its own focused HTTP/auth and startup tests. The Web package
 
 ## Retired integration entrypoints
 
-The old story, longform and focused integration commands may still appear in root scripts or tooling but no longer establish a current game test lane. The integration package has no `test:stories` script. Do not execute legacy reset, seed, provider-grant or live rehearsal commands to make these paths work. A new connected campaign/browser proof needs a selected implementation and exact owned fixtures.
+Six root aliases (story, longform, staff bootstrap, focus, baseline and test-database reset) and three obsolete executables (focused integration, baseline, reset) are withdrawn. The integration package has no `test:stories` script. No live retry, seed, provider-grant, rehearsal or legacy activation. A new connected campaign/browser proof needs a selected implementation and exact owned fixtures.
 
 Record HEAD, exact command, scope, result and cleanup. No test here authorizes provider calls or protected mutation.
 

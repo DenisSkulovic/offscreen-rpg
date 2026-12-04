@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
@@ -53,6 +53,12 @@ const FORBIDDEN_ROOT_KEYS = [
   'stack:reset',
   'story:play',
   'story:inspect',
+  'test:stories',
+  'test:longform',
+  'admin:bootstrap-staff',
+  'test:focus',
+  'db:baseline',
+  'db:reset:test',
 ];
 
 test('root package.json exposes the supported public command surface', () => {
@@ -81,5 +87,20 @@ test('root package.json exposes the supported public command surface', () => {
 
   for (const key of FORBIDDEN_ROOT_KEYS) {
     assert.ok(!(key in rootPkg.scripts), `forbidden root script ${key}`);
+  }
+});
+
+test('retired executable entrypoints stay absent', () => {
+  for (const file of [
+    'focused-integration.mjs',
+    'baseline.mjs',
+    'reset-test-db.mjs',
+    'longform-acceptance.mjs',
+    'admin-bootstrap-staff.mjs',
+  ]) {
+    assert.ok(
+      !existsSync(join(repoRoot, 'scripts', 'repo-tools', file)),
+      `retired script ${file} must not exist`,
+    );
   }
 });

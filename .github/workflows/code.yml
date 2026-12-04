@@ -80,9 +80,6 @@ jobs:
       - name: Build
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: pnpm build
-      - name: Storybook static build (provider-free)
-        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
-        run: pnpm --filter @offscreen/web storybook:build
       - name: Validate lab Kubernetes manifests
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: |
@@ -127,13 +124,13 @@ jobs:
       postgres:
         image: postgres:17.11-bookworm
         env:
-          POSTGRES_USER: offscreen
+          POSTGRES_USER: postgres
           POSTGRES_PASSWORD: local-test-only
-          POSTGRES_DB: offscreen_db_test
+          POSTGRES_DB: postgres
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U offscreen -d offscreen_db_test"
+          --health-cmd "pg_isready -U postgres -d postgres"
           --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
       - uses: actions/checkout@v4
@@ -147,24 +144,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:db
         env:
-          DATABASE_TEST_URL: postgresql://offscreen:local-test-only@127.0.0.1:5432/offscreen_db_test
+          DB_TEST_ADMIN_URL: postgresql://postgres:local-test-only@127.0.0.1:5432/postgres
   identity:
     needs: scope
     if: needs.scope.outputs.run_integration == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    services:
-      postgres:
-        image: postgres:17.11-bookworm
-        env:
-          POSTGRES_USER: offscreen
-          POSTGRES_PASSWORD: local-test-only
-          POSTGRES_DB: offscreen_auth_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U offscreen -d offscreen_auth_test"
-          --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -175,12 +160,8 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Auth config unit checks (provider-free)
-        run: |
-          pnpm --filter @offscreen/api-integration build
-          pnpm --filter @offscreen/api-integration exec node --test dist/test/auth-config.test.js
-        env:
-          DATABASE_TEST_URL: postgresql://offscreen:local-test-only@127.0.0.1:5432/offscreen_auth_test
+      - name: Identity checks (provider-free)
+        run: pnpm test:auth
       - if: failure()
         run: echo "Identity lane failed; see step log above."
   # Always reports so a future required check is not left Pending when heavy jobs skip.
