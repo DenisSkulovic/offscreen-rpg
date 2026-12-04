@@ -40,6 +40,6 @@ Only populated directories exist in a given package; omit empty buckets.
 | `@offscreen/cache` | `test/unit/`, `test/distributed/` | Production tests compile to `build/cache-tests/` |
 | `@offscreen/db` | `test/unit/`, `test/integration/`, `test/typecheck/` | Fixture migrations under `test/fixtures/` |
 | `@offscreen/document-versioning` | `test/unit/`, `test/integration/`, `test/fixtures/` | Legacy verification under `verification/` |
-| `@offscreen/object-storage` | `test/unit/`, `test/fixtures/` | `.mjs` against `dist/` |
+| `@offscreen/object-storage` | `test/unit/` | `.mjs` against `dist/` |
 | `@offscreen/observability` | `test/unit/` | `.mjs` against `dist/` |
 | `@offscreen/config` | — | Shared TS configs only |

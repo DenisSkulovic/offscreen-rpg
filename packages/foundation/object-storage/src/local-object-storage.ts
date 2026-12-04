@@ -13,7 +13,6 @@ import { randomUUID } from 'node:crypto';
 import {
   assertByteCeiling,
   assertObjectKey,
-  assembleByteChunks,
   maximumObjectBytes,
   ObjectStorageError,
   type ObjectStorage,
@@ -21,8 +20,10 @@ import {
 } from './object-storage.js';
 
 /**
- * Immutable bytes under a trusted local root directory.
- * `putIfAbsent` never intentionally replaces an existing final object.
+ * Testing fixture: immutable bytes under a trusted temporary root directory. Not a production store.
+ * `putIfAbsent` never intentionally replaces an existing final object. A signal is checked before
+ * dispatch and between awaited reads; it does not interrupt a filesystem operation already in progress.
+ * `exists` is fixture-only and not part of the {@link ObjectStorage} port.
  */
 export class LocalObjectStorage implements ObjectStorage {
   readonly root: string;
@@ -36,12 +37,14 @@ export class LocalObjectStorage implements ObjectStorage {
     key: string,
     bytes: Uint8Array,
     contentType: string,
+    signal?: AbortSignal,
   ): Promise<PutIfAbsentResult> {
     requireContentType(contentType);
     if (bytes.byteLength > maximumObjectBytes) {
       throw new ObjectStorageError('too-large');
     }
     const path = this.resolveKey(key);
+    throwIfAborted(signal);
     try {
       const created = await durableExclusiveWrite(path, bytes);
       return created ? 'written' : 'already-exists';
@@ -51,9 +54,14 @@ export class LocalObjectStorage implements ObjectStorage {
     }
   }
 
-  async get(key: string, maxBytes: number): Promise<Uint8Array> {
+  async get(
+    key: string,
+    maxBytes: number,
+    signal?: AbortSignal,
+  ): Promise<Uint8Array> {
     assertByteCeiling(maxBytes);
     const path = this.resolveKey(key);
+    throwIfAborted(signal);
 
     // 1. Resolve key and validate caller ceiling (above).
     // 2. Open final path with symlink restrictions on the final component.
@@ -65,7 +73,7 @@ export class LocalObjectStorage implements ObjectStorage {
       handle = await openLocalObject(path);
       const info = await handle.stat();
       if (!info.isFile()) throw new ObjectStorageError('unavailable');
-      return await readBoundedFile(handle, maxBytes);
+      return await readBoundedFile(handle, maxBytes, signal);
     } catch (error) {
       if (error instanceof ObjectStorageError) throw error;
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
@@ -119,28 +127,34 @@ async function openLocalObject(path: string): Promise<FileHandle> {
 }
 
 /**
- * Read until EOF or caller ceiling. Each iteration reads at most 64 KiB and at most
- * `(remaining budget + 1)` bytes so an oversize object is detected before returning success.
+ * Read directly into one cap-sized zeroed destination in chunks of at most 64 KiB. When the
+ * destination is full, one extra byte is read into scratch space so an oversize object is
+ * refused rather than truncated. A short object returns an exact-size copy.
  */
 async function readBoundedFile(
   handle: FileHandle,
   maxBytes: number,
+  signal: AbortSignal | undefined,
 ): Promise<Uint8Array> {
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  while (true) {
-    const room = maxBytes + 1 - total;
-    const toRead = Math.min(readChunkBytes, room);
-    const buffer = Buffer.allocUnsafe(toRead);
-    const { bytesRead } = await handle.read(buffer, 0, toRead, null);
-    if (bytesRead === 0) break;
-    total += bytesRead;
-    if (total > maxBytes) throw new ObjectStorageError('too-large');
-    chunks.push(
-      bytesRead === buffer.byteLength ? buffer : buffer.subarray(0, bytesRead),
-    );
+  const destination = new Uint8Array(maxBytes);
+  let offset = 0;
+  while (offset < maxBytes) {
+    throwIfAborted(signal);
+    const length = Math.min(readChunkBytes, maxBytes - offset);
+    const { bytesRead } = await handle.read(destination, offset, length, null);
+    if (bytesRead === 0) return destination.slice(0, offset);
+    offset += bytesRead;
   }
-  return assembleByteChunks(chunks, total);
+  throwIfAborted(signal);
+  const { bytesRead } = await handle.read(Buffer.alloc(1), 0, 1, null);
+  if (bytesRead > 0) throw new ObjectStorageError('too-large');
+  return destination;
+}
+
+function throwIfAborted(signal: AbortSignal | undefined) {
+  if (signal?.aborted) {
+    throw new ObjectStorageError('unavailable', { cause: signal.reason });
+  }
 }
 
 /**

@@ -1,10 +1,10 @@
 # @offscreen/object-storage
 
-Foundation workspace for **physical byte transport** only: opaque relative object keys, bounded reads, and write-once puts against either a trusted local directory or a private S3-compatible bucket.
+Foundation workspace for **physical byte transport** only: opaque relative object keys, bounded reads, and write-once puts against a private S3-compatible bucket through a caller-owned AWS SDK client. A trusted-directory filesystem adapter exists for tests only.
 
 ## Accepted renewal target
 
-Owner ratified OBJ-D01 on 2026-12-04 at [the exact defended E1](https://github.com/DenisSkulovic/offscreen-rpg/blob/0f989a3ab5a5e861e7b9f643cb0cc8028d6a0bfc/work/designs/open/object-storage/E1.md) after [independent pass 02](../../../work/designs/open/object-storage/committee/pass-02.md). The target below is **not yet implemented or qualified**; the subsequent existing API/layout sections describe current source until construction reconciles them.
+Owner ratified OBJ-D01 on 2026-12-04 at [the exact defended E1](https://github.com/DenisSkulovic/offscreen-rpg/blob/0f989a3ab5a5e861e7b9f643cb0cc8028d6a0bfc/work/designs/open/object-storage/E1.md) after [independent pass 02](../../../work/designs/open/object-storage/committee/pass-02.md). **Source status:** the target below is implemented as source by OBJ-D01-01 and proven with provider-free unit tests; native S3 qualification, infrastructure (G02), actual provider proof (G03, DOC-H02) and legacy retirement (G04) are **not run**. Source acceptance does not certify native activation.
 
 - Keep `@aws-sdk/client-s3@3.922.0`, the existing package and private S3-compatible provider direction. The runtime port is `putIfAbsent(key, bytes, contentType, signal?)` and `get(key, maxBytes, signal?)`, with `ObjectStorageError`, result type and hard 32 MiB ceiling. Curate the runtime export; `LocalObjectStorage` lives only at `./testing` after coordinated caller cutover. No new runtime dependency.
 - Require a caller-owned `S3Client`, bucket and optional fixed prefix. Composition selects standard retry mode, maxAttempts 3, explicit isolated local credentials or native hosted workload identity, and drains before destroying its client. Adapter never creates buckets or destroys a borrowed client. Preserve historical effective prefix (trim and trailing slash handling) and validate complete stored key <=1024 UTF-8 bytes. No implicit fallback, user-selected endpoint, or namespace rewrite.
@@ -16,9 +16,8 @@ Owner ratified OBJ-D01 on 2026-12-04 at [the exact defended E1](https://github.c
 ## Ownership and non-responsibilities
 
 - Owns storing and retrieving raw bytes under caller-chosen keys.
-- Does **not** parse documents, assign content hashes, compare canonical equality, enforce tenancy IAM, or publish domain stories.
-- `putIfAbsent` never intentionally replaces an existing final object; `already-exists` is not proof of byte equality.
-- `exists` is presence only, not proof of read authorization or successful bounded read.
+- Does **not** parse documents, assign content hashes, compare canonical equality, enforce tenancy IAM, create buckets, or publish domain stories.
+- `putIfAbsent` never intentionally replaces an existing final object; `already-exists` is not proof of byte equality or writer attribution.
 - Lexical key validation rejects traversal and obvious bad paths; it does **not** establish confinement against parent-directory symlink races on local disk.
 
 Hard ceiling: **32 MiB** per put and per maximum `get` budget. Callers choose a smaller read ceiling on each `get`.
@@ -27,61 +26,58 @@ Infrastructure binding, native qualification, and deployment are owned separatel
 
 ## Public surface
 
+Root export `"."` (`dist/index.js`) is exactly:
+
 | Symbol | Role |
 | --- | --- |
-| `ObjectStorage` | Port: `putIfAbsent`, `get`, `exists` |
-| `LocalObjectStorage` | Local root adapter |
-| `S3ObjectStorage` | S3-compatible adapter (`requireBucket`, `ensureBucket` helpers) |
-| `ObjectStorageError` / `ObjectStorageErrorCode` | Typed failures |
+| `ObjectStorage` (type) | Port: `putIfAbsent(key, bytes, contentType, signal?)`, `get(key, maxBytes, signal?)` |
+| `S3ObjectStorage` / `S3ObjectStorageConfig` | S3-compatible adapter; config is `{ client: S3Client, bucket, prefix? }` |
+| `ObjectStorageError` / `ObjectStorageErrorCode` | Typed failures: `missing`, `unavailable`, `too-large`, `invalid-key` |
 | `PutIfAbsentResult` | `'written' \| 'already-exists'` |
 | `maximumObjectBytes` | 32 MiB constant |
-| `assertObjectKey` | Shared key validation |
-| `readBoundedBody` | Bounded consumption for SDK/stream bodies |
 
-Package export: `"."` → `dist/index.js` (single entry).
+Subpath `"./testing"` (`dist/testing.js`) exports `LocalObjectStorage` only: a trusted temporary-root fixture for tests. It keeps its own `exists` helper, which is not part of the port. It does not model S3 metadata, IAM, crash durability or cancellation of an already-dispatched filesystem operation. No helper functions or SDK aliases are exported.
+
+## Composition
+
+The caller builds the `S3Client` (credentials, endpoint, TLS, region) and owns its lifetime; the adapter never creates, configures or destroys it and reads no ambient environment. Recommended composition is the SDK standard retry mode with `maxAttempts` 3; this is the composer's setting, not forced on a borrowed client. Native handler timeouts and settlement are qualified in G03. The optional `prefix` is trimmed and stripped of trailing slashes once; the complete stored key must be at most 1024 UTF-8 bytes.
 
 ## Source layout
 
 ```
 src/
   index.ts                 Public re-exports
-  object-storage.ts        Port, errors, key validation, bounded body helpers
-  local-object-storage.ts  Exclusive staged write + bounded file read
+  object-storage.ts        Port, errors, key and ceiling validation
   s3-object-storage.ts     Conditional PutObject, bounded GetObject
-test/
-  unit/
-    local-object-storage.test.mjs
-    bounded-body.test.mjs
-    s3-object-storage.test.mjs
-    proof-matrix.test.mjs
-  fixtures/
-    proof-matrix.mjs           Injected scoped-access proof (verification only)
+  local-object-storage.ts  Testing fixture: exclusive staged write + bounded file read
+  testing.ts               ./testing entry
+test/unit/
+  bounded-body.test.mjs        Bounded GET assembly and cancellation
+  s3-object-storage.test.mjs   Dispatch, keys, outcomes
+  proof-matrix.test.mjs        Offline scoped access and concurrent create
+  local-object-storage.test.mjs
 ```
 
-## Write-once semantics
+## Write-once and read semantics
 
-| Backend | Mechanism |
+| Operation | Mechanism and outcome |
 | --- | --- |
-| Local | `O_EXCL` staged file → fsync staged contents → hard link to final name → unlink stage; `EEXIST` → `already-exists` |
-| S3 | `PutObject` with `IfNoneMatch: '*'`; HTTP **412** → `already-exists`; HTTP **409** → `unavailable` (not silent overwrite) |
+| S3 put | Only `PutObject` with `IfNoneMatch: '*'`. Success is `written`; HTTP 412 is `already-exists`; 409, denial, abort, timeout or any other failure is `unavailable`. A lost acknowledgement is not proof the object was not committed: the caller reads the stable key to reconcile. |
+| S3 get | Only `GetObject`. An explicit `NoSuchKey` with HTTP 404 is `missing`; a missing bucket, generic 404, denial, body failure or anything ambiguous is `unavailable`. |
+| Local put | `O_EXCL` staged file, fsync, hard link to the final name, unlink the stage; `EEXIST` is `already-exists`. |
 
-`ensureBucket` may create a missing bucket (bootstrap). `requireBucket` is HeadBucket-only at runtime.
+Reads allocate one zero-initialized destination (the declared `ContentLength`, or the caller cap when absent), copy each chunk of a native Node `Readable` immediately, and return exact-size bytes. No chunk list is retained and the SDK whole-body helpers are not used. A valid length above the cap fails before the body is read; overflow, short bodies, invalid lengths and body errors fail with the body destroyed and settled. Each call has a 30 second abort deadline combined with the caller signal; it is an abort, not a wall-clock completion promise.
 
-## Bounded reads
-
-`readBoundedBody` supports in-memory bytes/strings, Web `ReadableStream`, and async iterables (typical SDK streaming). It avoids `transformToString` / `transformToByteArray` so the whole object is not materialized before the ceiling is checked. Cancellation/`return` runs in `finally` when stopping early; provider-side buffering may still occur.
-
-Local `get` reads in up to 64 KiB chunks with a `(maxBytes + 1)` per-iteration budget so oversize objects fail before returning success.
-
-## Error codes (selected)
+## Error codes
 
 | Code | Typical meaning |
 | --- | --- |
-| `missing` | No object at key |
+| `missing` | Object confirmed absent |
 | `invalid-key` | Rejected before I/O |
 | `too-large` | Put or read exceeds ceiling |
-| `already-exists` | Put result only (via return value, not thrown) |
-| `unavailable` | I/O, permission, empty body, conflicts, or provider errors |
+| `unavailable` | I/O, permission, abort, ambiguous or provider errors |
+
+Malformed programmer input (non-byte body, empty content type, invalid constructor arguments) throws `TypeError`.
 
 ## Consumers (surviving)
 
@@ -89,17 +85,15 @@ Local `get` reads in up to 64 KiB chunks with a `(maxBytes + 1)` per-iteration b
 
 ## Tests
 
-Ten scenarios across four `test/unit/*.test.mjs` files; proof helper under `test/fixtures/`. Tests import compiled production exports from `dist/`.
+Provider-free `test/unit/*.test.mjs` files against compiled `dist/` with actual SDK command objects, an injected `send`, native Node `Readable` bodies and disposable `mkdtemp` directories.
 
 ```bash
 pnpm --filter @offscreen/object-storage typecheck
 pnpm --filter @offscreen/object-storage test
 ```
 
-(`test` script runs `tsc` then `node --test test/unit/*.test.mjs`.)
+(`test` runs `tsc` then `node --test test/unit/*.test.mjs`.) Native S3, IAM, retry/backoff settlement and DOC-H02 proof are **NOT RUN**. Historical archive paths under `packages/object-storage/` are revision-bound evidence, not current navigation.
 
-Injected SDK clients and disposable `mkdtemp` directories only — **not** live S3, IAM qualification, or native platform install proof. Historical archive paths under `packages/object-storage/` are revision-bound evidence, not current navigation.
-
-## Trust boundary (local)
+## Trust boundary (testing fixture)
 
 The configured `root` directory is trusted: operators must not point production roots at attacker-writable trees. Parent-directory symlinks are outside lexical key validation scope.

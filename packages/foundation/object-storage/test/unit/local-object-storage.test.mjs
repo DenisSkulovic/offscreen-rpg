@@ -11,7 +11,8 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { LocalObjectStorage, ObjectStorageError } from '../../dist/index.js';
+import { ObjectStorageError } from '@offscreen/object-storage';
+import { LocalObjectStorage } from '@offscreen/object-storage/testing';
 
 test('local put is exclusive and rejects traversal before disk access', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'offscreen-object-'));
@@ -36,7 +37,8 @@ test('local put is exclusive and rejects traversal before disk access', async (t
   ]);
   assert.deepEqual([a, b].sort(), ['already-exists', 'written']);
 
-  const writtenPayload = a === 'written' ? first : b === 'written' ? second : null;
+  const writtenPayload =
+    a === 'written' ? first : b === 'written' ? second : null;
   assert.ok(writtenPayload, 'expected exactly one written result');
   const stored = await storage.get('objects/sha256/aa/one.bin', 16);
   assert.deepEqual(Buffer.from(stored), writtenPayload);
@@ -150,6 +152,45 @@ test('local get returns exact bounds and refuses symlink, directory, and unread 
     source.indexOf('async exists('),
   );
   assert.equal(getSource.includes('readFile'), false);
-  assert.match(source, /maxBytes \+ 1 - total/);
+  const readSource = source.slice(
+    source.indexOf('async function readBoundedFile'),
+    source.indexOf('function throwIfAborted'),
+  );
+  assert.match(readSource, /new Uint8Array\(maxBytes\)/);
+  assert.match(
+    readSource,
+    /Buffer\.alloc\(1\)/,
+    'one extra byte read detects oversize',
+  );
+  assert.equal(readSource.includes('allocUnsafe'), false);
   assert.match(source, /readChunkBytes = 64 \* 1024/);
+});
+
+test('local get returns an exact-size copy and honours pre-aborted and between-read signals', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'offscreen-object-signal-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const storage = new LocalObjectStorage(root);
+  const bytes = Buffer.alloc(200 * 1024, 5);
+  await storage.putIfAbsent('o/big.bin', bytes, 'application/octet-stream');
+  const exact = await storage.get('o/big.bin', 1024 * 1024);
+  assert.equal(exact.byteLength, bytes.length);
+  assert.equal(exact.buffer.byteLength, bytes.length);
+  assert.deepEqual(Buffer.from(exact), bytes);
+  await assert.rejects(
+    () => storage.get('o/big.bin', 1024, AbortSignal.abort()),
+    (error) =>
+      error instanceof ObjectStorageError && error.code === 'unavailable',
+  );
+  await assert.rejects(
+    () =>
+      storage.putIfAbsent(
+        'o/never.bin',
+        bytes,
+        'application/octet-stream',
+        AbortSignal.abort(),
+      ),
+    (error) =>
+      error instanceof ObjectStorageError && error.code === 'unavailable',
+  );
+  assert.equal(await storage.exists('o/never.bin'), false);
 });

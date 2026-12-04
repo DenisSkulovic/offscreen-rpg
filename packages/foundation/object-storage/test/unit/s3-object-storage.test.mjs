@@ -1,345 +1,295 @@
 import assert from 'node:assert/strict';
+import { Readable } from 'node:stream';
 import test from 'node:test';
-import { S3ObjectStorage, ObjectStorageError } from '../../dist/index.js';
+import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+import * as root from '../../dist/index.js';
 
-test('S3 adapter keeps conditional put, tenant prefix, and bounded get', async () => {
+const { S3ObjectStorage, ObjectStorageError } = root;
+const code = (c) => (e) => e instanceof ObjectStorageError && e.code === c;
+const failure = (name, status) =>
+  Object.assign(new Error(name), {
+    name,
+    $metadata: { httpStatusCode: status },
+  });
+
+/** In-memory conditional-create store behind the SDK `send` boundary. */
+function memory() {
   const objects = new Map();
   const commands = [];
-  const client = {
-    async send(command) {
-      commands.push(command);
-      const name = command.constructor.name;
-      const key = command.input.Key;
-      if (name === 'PutObjectCommand') {
-        assert.equal(command.input.IfNoneMatch, '*');
-        assert.equal(command.input.ContentType, 'application/octet-stream');
-        if (objects.has(key)) {
-          const error = new Error('PreconditionFailed');
-          error.name = 'PreconditionFailed';
-          error.$metadata = { httpStatusCode: 412 };
-          throw error;
+  return {
+    objects,
+    commands,
+    client: {
+      async send(command) {
+        commands.push(command);
+        const { Key: key } = command.input;
+        if (command instanceof PutObjectCommand) {
+          if (command.input.IfNoneMatch !== '*')
+            throw new Error('unconditional put');
+          if (objects.has(key)) throw failure('PreconditionFailed', 412);
+          objects.set(key, Buffer.from(command.input.Body));
+          return {};
         }
-        objects.set(key, Buffer.from(command.input.Body));
-        return {};
-      }
-      if (name === 'GetObjectCommand') {
-        if (!objects.has(key)) {
-          const error = new Error('NoSuchKey');
-          error.name = 'NoSuchKey';
-          error.$metadata = { httpStatusCode: 404 };
-          throw error;
+        if (command instanceof GetObjectCommand) {
+          if (!objects.has(key)) throw failure('NoSuchKey', 404);
+          const bytes = objects.get(key);
+          return {
+            Body: Readable.from([bytes.subarray(0, 2), bytes.subarray(2)]),
+            ContentLength: bytes.length,
+          };
         }
-        const bytes = objects.get(key);
-        return {
-          Body: (async function* () {
-            yield bytes.subarray(0, 2);
-            yield bytes.subarray(2);
-          })(),
-        };
-      }
-      if (name === 'HeadObjectCommand') {
-        if (!objects.has(key)) {
-          const error = new Error('NoSuchKey');
-          error.name = 'NoSuchKey';
-          error.$metadata = { httpStatusCode: 404 };
-          throw error;
-        }
-        return {};
-      }
-      if (name === 'HeadBucketCommand') {
-        const error = new Error('NoSuchBucket');
-        error.name = 'NoSuchBucket';
-        error.$metadata = { httpStatusCode: 404 };
-        throw error;
-      }
-      if (name === 'CreateBucketCommand') return {};
-      throw new Error(`unexpected ${name}`);
+        throw new Error(`unexpected ${command.constructor.name}`);
+      },
     },
   };
-  const storage = new S3ObjectStorage({
-    bucket: 'lab',
-    region: 'us-east-1',
-    endpoint: 'http://127.0.0.1:9090',
-    forcePathStyle: true,
+}
+
+test('root exports exactly the curated public surface', () => {
+  assert.deepEqual(Object.keys(root).sort(), [
+    'ObjectStorageError',
+    'S3ObjectStorage',
+    'maximumObjectBytes',
+  ]);
+  assert.equal(root.maximumObjectBytes, 32 * 1024 * 1024);
+});
+
+test('constructor requires a caller client and valid bucket and prefix, and never uses ambient config', () => {
+  const client = { send: async () => ({}) };
+  for (const config of [
+    undefined,
+    {},
+    { bucket: 'b' },
+    { client: {}, bucket: 'b' },
+    { client, bucket: ' ' },
+    { client },
+    { client, bucket: 'b', prefix: '///' },
+    { client, bucket: 'b', prefix: 'a//b' },
+    { client, bucket: 'b', prefix: 3 },
+  ]) {
+    assert.throws(() => new S3ObjectStorage(config), TypeError);
+  }
+  new S3ObjectStorage({ client, bucket: ' b ', prefix: '  ' });
+});
+
+test('conditional put: stable composed key, exact command, duplicate is already-exists, bytes never overwritten', async () => {
+  const m = memory();
+  const s = new S3ObjectStorage({
+    client: m.client,
+    bucket: ' lab ',
     prefix: 'tenant/',
-    client,
   });
+  const bytes = Buffer.from('wxyz');
   assert.equal(
-    await storage.putIfAbsent(
-      'objects/sha256/ab/hash.bin',
-      Buffer.from('wxyz'),
-      'application/octet-stream',
-    ),
+    await s.putIfAbsent('objects/a.bin', bytes, 'application/octet-stream'),
     'written',
   );
   assert.equal(
-    await storage.putIfAbsent(
-      'objects/sha256/ab/hash.bin',
-      Buffer.from('nope'),
-      'application/octet-stream',
-    ),
+    await s.putIfAbsent('objects/a.bin', Buffer.from('nope'), 'text/plain'),
     'already-exists',
   );
-  assert.equal(
-    objects.get('tenant/objects/sha256/ab/hash.bin').toString('utf8'),
-    'wxyz',
-  );
-  assert.equal(
-    Buffer.from(await storage.get('objects/sha256/ab/hash.bin', 4)).toString(
-      'utf8',
-    ),
-    'wxyz',
-  );
-  await assert.rejects(
-    () => storage.get('objects/sha256/ab/hash.bin', 3),
-    (error) =>
-      error instanceof ObjectStorageError && error.code === 'too-large',
-  );
-  assert.equal(await storage.exists('objects/sha256/ab/hash.bin'), true);
-  assert.equal(await storage.exists('objects/sha256/ab/missing.bin'), false);
-  await assert.rejects(
-    () => storage.get('objects/sha256/ab/missing.bin', 8),
-    (error) => error instanceof ObjectStorageError && error.code === 'missing',
-  );
-  await storage.ensureBucket();
-  assert.ok(
-    commands.some(
-      (command) => command.constructor.name === 'HeadBucketCommand',
-    ),
-  );
-  assert.ok(
-    commands.some((command) => command.constructor.name === 'PutObjectCommand'),
-  );
-  assert.ok(
-    commands.some(
-      (command) => command.constructor.name === 'HeadObjectCommand',
-    ),
-  );
-  const down = new S3ObjectStorage({
-    bucket: 'lab',
-    region: 'us-east-1',
-    client: {
-      async send() {
-        const error = new Error('offline');
-        error.$metadata = { httpStatusCode: 500 };
-        throw error;
-      },
+  assert.equal(m.objects.get('tenant/objects/a.bin').toString(), 'wxyz');
+  const put = m.commands[0];
+  assert.ok(put instanceof PutObjectCommand);
+  assert.deepEqual(
+    { ...put.input },
+    {
+      Bucket: 'lab',
+      Key: 'tenant/objects/a.bin',
+      Body: bytes,
+      ContentType: 'application/octet-stream',
+      IfNoneMatch: '*',
     },
-  });
-  await assert.rejects(
-    () => down.get('objects/a.bin', 8),
-    (error) =>
-      error instanceof ObjectStorageError && error.code === 'unavailable',
+  );
+  assert.equal(Buffer.from(await s.get('objects/a.bin', 4)).toString(), 'wxyz');
+  assert.ok(
+    m.commands.every(
+      (c) => c instanceof PutObjectCommand || c instanceof GetObjectCommand,
+    ),
+    'only Get and Put are ever sent',
   );
 });
 
-test('requireBucket uses HeadBucket only and maps denial to unavailable', async () => {
-  const commands = [];
-  const client = {
-    async send(command) {
-      commands.push(command);
-      const name = command.constructor.name;
-      if (name === 'HeadBucketCommand') {
-        const error = new Error('NoSuchBucket');
-        error.name = 'NoSuchBucket';
-        error.$metadata = { httpStatusCode: 404 };
-        throw error;
-      }
-      throw new Error(`unexpected ${name}`);
-    },
-  };
-  const storage = new S3ObjectStorage({
-    bucket: 'lab',
-    region: 'us-east-1',
-    client,
+test('unprefixed keys are used as given and the full stored key is capped at 1024 bytes', async () => {
+  const m = memory();
+  const plain = new S3ObjectStorage({ client: m.client, bucket: 'b' });
+  await plain.putIfAbsent('k/1', new Uint8Array(1), 'text/plain');
+  assert.ok(m.objects.has('k/1'));
+  const prefixed = new S3ObjectStorage({
+    client: m.client,
+    bucket: 'b',
+    prefix: 'p',
   });
+  const sent = m.commands.length;
+  const fits = 'a'.repeat(1024 - 2);
+  assert.equal(
+    await prefixed.putIfAbsent(fits, new Uint8Array(1), 'text/plain'),
+    'written',
+  );
   await assert.rejects(
-    () => storage.requireBucket(),
-    (error) =>
-      error instanceof ObjectStorageError && error.code === 'unavailable',
+    () => prefixed.putIfAbsent(fits + 'a', new Uint8Array(1), 'text/plain'),
+    code('invalid-key'),
   );
-  assert.equal(
-    commands.filter((c) => c.constructor.name === 'HeadBucketCommand').length,
-    1,
-  );
-  assert.equal(
-    commands.filter((c) => c.constructor.name === 'CreateBucketCommand').length,
-    0,
-  );
-
-  const denied = [];
-  const deniedClient = {
-    async send(command) {
-      denied.push(command);
-      const error = new Error('Forbidden');
-      error.name = 'Forbidden';
-      error.$metadata = { httpStatusCode: 403 };
-      throw error;
-    },
-  };
-  const deniedStorage = new S3ObjectStorage({
-    bucket: 'lab',
-    region: 'us-east-1',
-    client: deniedClient,
-  });
-  await assert.rejects(
-    () => deniedStorage.requireBucket(),
-    (error) =>
-      error instanceof ObjectStorageError && error.code === 'unavailable',
-  );
-  assert.equal(
-    denied.filter((c) => c.constructor.name === 'CreateBucketCommand').length,
-    0,
-  );
-
-  const okCommands = [];
-  const okClient = {
-    async send(command) {
-      okCommands.push(command);
-      if (command.constructor.name !== 'HeadBucketCommand') {
-        throw new Error(`unexpected ${command.constructor.name}`);
-      }
-      return {};
-    },
-  };
-  await new S3ObjectStorage({
-    bucket: 'lab',
-    region: 'us-east-1',
-    client: okClient,
-  }).requireBucket();
-  assert.equal(
-    okCommands.filter((c) => c.constructor.name === 'CreateBucketCommand')
-      .length,
-    0,
-  );
+  await assert.rejects(() => prefixed.get(fits + 'a', 8), code('invalid-key'));
+  assert.equal(m.commands.length, sent + 1);
 });
 
-test('ensureBucket rejects BucketAlreadyExists and get maps 403 to unavailable', async () => {
-  const createCommands = [];
-  const createClient = {
-    async send(command) {
-      createCommands.push(command);
-      const name = command.constructor.name;
-      if (name === 'HeadBucketCommand') {
-        const error = new Error('NoSuchBucket');
-        error.name = 'NoSuchBucket';
-        error.$metadata = { httpStatusCode: 404 };
-        throw error;
-      }
-      if (name === 'CreateBucketCommand') {
-        const error = new Error('Bucket already exists');
-        error.name = 'BucketAlreadyExists';
-        throw error;
-      }
-      throw new Error(`unexpected ${name}`);
-    },
-  };
+test('invalid keys, oversize bytes and malformed inputs are refused before any send', async () => {
+  let sent = 0;
+  const s = new S3ObjectStorage({
+    client: { send: async () => void (sent += 1) },
+    bucket: 'b',
+  });
+  for (const key of [
+    '',
+    '/a',
+    'a//b',
+    'a/./b',
+    'a/../b',
+    'a\\b',
+    'é',
+    'a'.repeat(1025),
+  ]) {
+    await assert.rejects(() => s.get(key, 8), code('invalid-key'), key);
+    await assert.rejects(
+      () => s.putIfAbsent(key, new Uint8Array(1), 'text/plain'),
+      code('invalid-key'),
+      key,
+    );
+  }
   await assert.rejects(
     () =>
-      new S3ObjectStorage({
-        bucket: 'lab',
-        region: 'us-east-1',
-        client: createClient,
-      }).ensureBucket(),
-    (error) =>
-      error instanceof ObjectStorageError && error.code === 'unavailable',
+      s.putIfAbsent(
+        'a',
+        new Uint8Array(root.maximumObjectBytes + 1),
+        'text/plain',
+      ),
+    code('too-large'),
   );
+  await assert.rejects(
+    () => s.putIfAbsent('a', 'text', 'text/plain'),
+    TypeError,
+  );
+  await assert.rejects(
+    () => s.putIfAbsent('a', new Uint8Array(1), ' '),
+    TypeError,
+  );
+  assert.equal(sent, 0);
+});
 
-  const forbiddenClient = {
-    async send(command) {
-      if (command.constructor.name === 'GetObjectCommand') {
-        const error = new Error('Forbidden');
-        error.name = 'Forbidden';
-        error.$metadata = { httpStatusCode: 403 };
-        throw error;
-      }
-      throw new Error(`unexpected ${command.constructor.name}`);
+test('put outcomes: 409, 403, 5xx and thrown primitives are unavailable; a lost acknowledgement is not proof of non-commit', async () => {
+  for (const thrown of [
+    failure('Conflict', 409),
+    failure('Forbidden', 403),
+    failure('InternalError', 500),
+    'boom',
+    null,
+  ]) {
+    const s = new S3ObjectStorage({
+      client: {
+        send: async () => {
+          throw thrown;
+        },
+      },
+      bucket: 'b',
+    });
+    await assert.rejects(
+      () => s.putIfAbsent('a', new Uint8Array(1), 'text/plain'),
+      code('unavailable'),
+    );
+  }
+  // Commit happens, acknowledgement is lost: unavailable now, the stable key then reports already-exists with the real bytes.
+  const m = memory();
+  let lose = true;
+  const s = new S3ObjectStorage({
+    bucket: 'b',
+    client: {
+      send: async (c, o) => {
+        const r = await m.client.send(c, o);
+        if (lose && c instanceof PutObjectCommand) {
+          lose = false;
+          throw new Error('connection reset');
+        }
+        return r;
+      },
     },
+  });
+  await assert.rejects(
+    () => s.putIfAbsent('a', Buffer.from('v'), 'text/plain'),
+    code('unavailable'),
+  );
+  assert.equal(
+    await s.putIfAbsent('a', Buffer.from('v'), 'text/plain'),
+    'already-exists',
+  );
+  assert.equal(Buffer.from(await s.get('a', 4)).toString(), 'v');
+});
+
+test('get outcomes: only explicit NoSuchKey with 404 is missing', async () => {
+  const outcome = async (thrown) => {
+    const s = new S3ObjectStorage({
+      client: {
+        send: async () => {
+          throw thrown;
+        },
+      },
+      bucket: 'b',
+    });
+    return s.get('a', 8).then(
+      () => 'ok',
+      (e) => e.code,
+    );
   };
+  assert.equal(await outcome(failure('NoSuchKey', 404)), 'missing');
+  for (const thrown of [
+    failure('NoSuchBucket', 404),
+    failure('NotFound', 404),
+    failure('NoSuchKey', 403),
+    failure('Forbidden', 403),
+    failure('InternalError', 500),
+    failure('NoSuchKey', undefined),
+    'NoSuchKey',
+    null,
+    undefined,
+    {
+      name: 'NoSuchKey',
+      get $metadata() {
+        throw new Error('hostile');
+      },
+    },
+  ]) {
+    assert.equal(await outcome(thrown), 'unavailable');
+  }
+  assert.equal(
+    await new S3ObjectStorage({
+      client: { send: async () => ({ Body: undefined }) },
+      bucket: 'b',
+    })
+      .get('a', 8)
+      .then(
+        () => 'ok',
+        (e) => e.code,
+      ),
+    'unavailable',
+  );
+});
+
+test('put aborted before dispatch or while pending is unavailable and honours the combined signal', async () => {
+  const controller = new AbortController();
+  let seen;
+  const s = new S3ObjectStorage({
+    client: {
+      send: async (_c, o) => {
+        seen = o.abortSignal;
+        controller.abort();
+        return {};
+      },
+    },
+    bucket: 'b',
+  });
   await assert.rejects(
     () =>
-      new S3ObjectStorage({
-        bucket: 'lab',
-        region: 'us-east-1',
-        client: forbiddenClient,
-      }).get('objects/a.bin', 8),
-    (error) =>
-      error instanceof ObjectStorageError && error.code === 'unavailable',
+      s.putIfAbsent('a', new Uint8Array(1), 'text/plain', controller.signal),
+    code('unavailable'),
   );
-});
-
-test('putIfAbsent maps HTTP 409 to unavailable without overwrite', async () => {
-  const objects = new Map([['held.bin', Buffer.from('prior')]]);
-  const putCommands = [];
-  const client = {
-    async send(command) {
-      const name = command.constructor.name;
-      if (name === 'PutObjectCommand') {
-        putCommands.push(command);
-        assert.equal(command.input.IfNoneMatch, '*');
-        const error = new Error('Conflict');
-        error.name = 'Conflict';
-        error.$metadata = { httpStatusCode: 409 };
-        throw error;
-      }
-      throw new Error(`unexpected ${name}`);
-    },
-  };
-  const storage = new S3ObjectStorage({
-    bucket: 'lab',
-    region: 'us-east-1',
-    client,
-  });
-  await assert.rejects(
-    () => storage.putIfAbsent('held.bin', Buffer.from('new'), 'text/plain'),
-    (error) =>
-      error instanceof ObjectStorageError && error.code === 'unavailable',
-  );
-  assert.equal(putCommands.length, 1);
-  assert.deepEqual(objects.get('held.bin'), Buffer.from('prior'));
-});
-
-test('invalid keys and missing response body never dispatch the client', async () => {
-  let sent = false;
-  const storage = new S3ObjectStorage({
-    bucket: 'lab',
-    region: 'us-east-1',
-    client: {
-      async send() {
-        sent = true;
-        return { Body: null };
-      },
-    },
-  });
-  await assert.rejects(
-    () => storage.get('..\\secret', 8),
-    (error) =>
-      error instanceof ObjectStorageError && error.code === 'invalid-key',
-  );
-  await assert.rejects(
-    () => storage.putIfAbsent('a/./b', Buffer.from('x'), 'text/plain'),
-    (error) =>
-      error instanceof ObjectStorageError && error.code === 'invalid-key',
-  );
-  assert.equal(sent, false);
-  const nullBody = new S3ObjectStorage({
-    bucket: 'lab',
-    region: 'us-east-1',
-    client: {
-      async send() {
-        return { Body: null };
-      },
-    },
-  });
-  await assert.rejects(
-    () => nullBody.get('a.bin', 8),
-    (error) => {
-      return (
-        error instanceof ObjectStorageError &&
-        error.code === 'unavailable' &&
-        error.cause instanceof Error &&
-        error.cause.message === 'empty-object-body'
-      );
-    },
-  );
+  assert.equal(seen.aborted, true);
 });

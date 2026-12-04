@@ -1,103 +1,69 @@
 import {
-  CreateBucketCommand,
   GetObjectCommand,
-  HeadBucketCommand,
-  HeadObjectCommand,
   PutObjectCommand,
-  S3Client,
-  S3ServiceException,
+  type S3Client,
 } from '@aws-sdk/client-s3';
+import { Readable } from 'node:stream';
+import { finished } from 'node:stream/promises';
 import {
   assertByteCeiling,
   assertObjectKey,
   maximumObjectBytes,
   ObjectStorageError,
-  readBoundedBody,
   type ObjectStorage,
   type PutIfAbsentResult,
 } from './object-storage.js';
 
-export type { S3Client };
-
+/** The caller owns the SDK client: credentials, endpoint, TLS, retry policy and lifecycle. */
 export type S3ObjectStorageConfig = Readonly<{
+  client: S3Client;
   bucket: string;
-  region: string;
-  endpoint?: string;
-  forcePathStyle?: boolean;
   prefix?: string;
-  credentials?: Readonly<{ accessKeyId: string; secretAccessKey: string }>;
-  /** Injected client: caller owns lifecycle, credentials, and retry policy. */
-  client?: S3Client;
 }>;
 
+const requestDeadlineMs = 30_000;
+const maximumStoredKeyBytes = 1024;
+
+/**
+ * Immutable bytes in one S3-compatible bucket. Two operations only: conditional create and bounded read.
+ * A successful conditional PUT is the only claim made about the remote object; a lost or aborted
+ * response is `unavailable`, never proof of non-commit. Callers reconcile by reading the stable key.
+ */
 export class S3ObjectStorage implements ObjectStorage {
   private readonly client: S3Client;
   private readonly bucket: string;
   private readonly prefix: string;
 
   constructor(config: S3ObjectStorageConfig) {
-    if (!config.bucket.trim())
-      throw new Error('S3 object storage bucket is required');
+    if (typeof config?.client?.send !== 'function') {
+      throw new TypeError('S3 object storage requires an SDK client');
+    }
+    if (typeof config.bucket !== 'string' || !config.bucket.trim()) {
+      throw new TypeError('S3 object storage bucket is required');
+    }
+    this.client = config.client;
     this.bucket = config.bucket.trim();
-    this.prefix = config.prefix?.trim() ?? '';
-    this.client =
-      config.client ??
-      new S3Client({
-        region: config.region,
-        ...(config.endpoint ? { endpoint: config.endpoint } : {}),
-        forcePathStyle: config.forcePathStyle ?? Boolean(config.endpoint),
-        ...(config.credentials
-          ? {
-              credentials: {
-                accessKeyId: config.credentials.accessKeyId,
-                secretAccessKey: config.credentials.secretAccessKey,
-              },
-            }
-          : {}),
-      });
-  }
-
-  /**
-   * Runtime access check: HeadBucket only; does not create a missing bucket.
-   */
-  async requireBucket() {
-    try {
-      await this.client.send(new HeadBucketCommand({ Bucket: this.bucket }));
-    } catch (error) {
-      throw new ObjectStorageError('unavailable', { cause: error });
-    }
-  }
-
-  /**
-   * Bootstrap helper: HeadBucket, then CreateBucket when missing.
-   * Not part of the {@link ObjectStorage} port; Documents may still call this for lab setup.
-   */
-  async ensureBucket() {
-    try {
-      await this.client.send(new HeadBucketCommand({ Bucket: this.bucket }));
-      return;
-    } catch (error) {
-      if (!isNotFound(error)) {
-        throw new ObjectStorageError('unavailable', { cause: error });
-      }
-    }
-    try {
-      await this.client.send(new CreateBucketCommand({ Bucket: this.bucket }));
-    } catch (error) {
-      throw new ObjectStorageError('unavailable', { cause: error });
-    }
+    this.prefix = normalizePrefix(config.prefix);
   }
 
   async putIfAbsent(
     key: string,
     bytes: Uint8Array,
     contentType: string,
+    signal?: AbortSignal,
   ): Promise<PutIfAbsentResult> {
-    if (!contentType.trim()) throw new Error('Object content type is required');
+    if (!(bytes instanceof Uint8Array)) {
+      throw new TypeError('Object bytes must be a Uint8Array');
+    }
+    if (typeof contentType !== 'string' || !contentType.trim()) {
+      throw new TypeError('Object content type is required');
+    }
     if (bytes.byteLength > maximumObjectBytes) {
       throw new ObjectStorageError('too-large');
     }
     const storedKey = this.storageKey(key);
+    assertNotAborted(signal);
+    const deadline = startDeadline(signal);
     try {
       await this.client.send(
         new PutObjectCommand({
@@ -107,114 +73,193 @@ export class S3ObjectStorage implements ObjectStorage {
           ContentType: contentType,
           IfNoneMatch: '*',
         }),
+        { abortSignal: deadline.signal },
       );
+      assertNotAborted(deadline.signal);
       return 'written';
     } catch (error) {
-      // 412 PreconditionFailed: object already present — not an overwrite.
-      if (isPreconditionFailed(error)) return 'already-exists';
-      // 409 Conflict: provider refused conditional create — must not become silent success or unconditional put.
-      if (isConflict(error)) {
-        throw new ObjectStorageError('unavailable', { cause: error });
-      }
       if (error instanceof ObjectStorageError) throw error;
+      if (!deadline.signal.aborted && httpStatus(error) === 412) {
+        return 'already-exists';
+      }
       throw new ObjectStorageError('unavailable', { cause: error });
+    } finally {
+      deadline.clear();
     }
   }
 
-  async get(key: string, maxBytes: number): Promise<Uint8Array> {
+  async get(
+    key: string,
+    maxBytes: number,
+    signal?: AbortSignal,
+  ): Promise<Uint8Array> {
     assertByteCeiling(maxBytes);
     const storedKey = this.storageKey(key);
+    assertNotAborted(signal);
+    const deadline = startDeadline(signal);
     try {
-      const response = await this.client.send(
-        new GetObjectCommand({ Bucket: this.bucket, Key: storedKey }),
-      );
-      return await readBoundedBody(response.Body, maxBytes);
+      let response;
+      try {
+        response = await this.client.send(
+          new GetObjectCommand({ Bucket: this.bucket, Key: storedKey }),
+          { abortSignal: deadline.signal },
+        );
+      } catch (error) {
+        if (!deadline.signal.aborted && isNoSuchKey(error)) {
+          throw new ObjectStorageError('missing', { cause: error });
+        }
+        throw new ObjectStorageError('unavailable', { cause: error });
+      }
+      return await readBody(response, maxBytes, deadline.signal);
     } catch (error) {
       if (error instanceof ObjectStorageError) throw error;
-      if (isNotFound(error))
-        throw new ObjectStorageError('missing', { cause: error });
       throw new ObjectStorageError('unavailable', { cause: error });
-    }
-  }
-
-  async exists(key: string): Promise<boolean> {
-    const storedKey = this.storageKey(key);
-    try {
-      await this.client.send(
-        new HeadObjectCommand({ Bucket: this.bucket, Key: storedKey }),
-      );
-      return true;
-    } catch (error) {
-      if (isNotFound(error)) return false;
-      throw new ObjectStorageError('unavailable', { cause: error });
+    } finally {
+      deadline.clear();
     }
   }
 
   private storageKey(key: string) {
     assertObjectKey(key);
-    if (!this.prefix) return key;
-    const normalized = this.prefix.replace(/\/+$/, '');
+    const stored = this.prefix ? `${this.prefix}/${key}` : key;
+    if (Buffer.byteLength(stored, 'utf8') > maximumStoredKeyBytes) {
+      throw new ObjectStorageError('invalid-key');
+    }
+    return stored;
+  }
+}
+
+function normalizePrefix(prefix: string | undefined) {
+  if (prefix === undefined) return '';
+  if (typeof prefix !== 'string') {
+    throw new TypeError('S3 object storage prefix must be a string');
+  }
+  const trimmed = prefix.trim();
+  if (!trimmed) return '';
+  const normalized = trimmed.replace(/\/+$/, '');
+  try {
     assertObjectKey(normalized);
-    return `${normalized}/${key}`;
+  } catch {
+    throw new TypeError('S3 object storage prefix is invalid');
+  }
+  return normalized;
+}
+
+function assertNotAborted(signal: AbortSignal | undefined) {
+  if (signal?.aborted) {
+    throw new ObjectStorageError('unavailable', { cause: signal.reason });
   }
 }
 
-function isS3Exception(error: unknown): error is S3ServiceException {
-  return error instanceof S3ServiceException;
-}
-
-function isNotFound(error: unknown) {
-  if (!isS3Exception(error)) {
-    const name = (error as { name?: string }).name;
-    const code =
-      (error as { Code?: string; code?: string }).Code ??
-      (error as { code?: string }).code;
-    return (
-      name === 'NotFound' ||
-      name === 'NoSuchKey' ||
-      name === 'NoSuchBucket' ||
-      code === 'NotFound' ||
-      code === 'NoSuchKey' ||
-      code === 'NoSuchBucket' ||
-      (error as { $metadata?: { httpStatusCode?: number } }).$metadata
-        ?.httpStatusCode === 404
-    );
-  }
-  return (
-    error.name === 'NotFound' ||
-    error.name === 'NoSuchKey' ||
-    error.name === 'NoSuchBucket' ||
-    error.$metadata.httpStatusCode === 404
+/** Per-call 30 s deadline combined with the caller's signal. The timer is always cleared. */
+function startDeadline(caller: AbortSignal | undefined) {
+  const controller = new AbortController();
+  const timer = setTimeout(
+    () => controller.abort(new Error('object-storage-deadline')),
+    requestDeadlineMs,
   );
+  return {
+    signal: caller
+      ? AbortSignal.any([caller, controller.signal])
+      : controller.signal,
+    clear: () => clearTimeout(timer),
+  };
 }
 
-function isPreconditionFailed(error: unknown) {
-  if (isS3Exception(error)) {
-    return (
-      error.name === 'PreconditionFailed' ||
-      error.$metadata.httpStatusCode === 412
-    );
+/**
+ * Read a native Node body into one zero-initialized destination. Chunks are copied immediately;
+ * no fragment list is retained. The stream is always destroyed and settled before this returns or throws.
+ */
+async function readBody(
+  response: { Body?: unknown; ContentLength?: unknown },
+  maxBytes: number,
+  signal: AbortSignal,
+): Promise<Uint8Array> {
+  const body = response.Body;
+  if (!(body instanceof Readable)) {
+    throw new ObjectStorageError('unavailable', {
+      cause: new Error('unsupported-object-body'),
+    });
   }
-  const name = (error as { name?: string }).name;
-  const code = (error as { Code?: string }).Code;
-  return (
-    name === 'PreconditionFailed' ||
-    code === 'PreconditionFailed' ||
-    (error as { $metadata?: { httpStatusCode?: number } }).$metadata
-      ?.httpStatusCode === 412
+  const settlement = finished(body, { cleanup: true }).then(
+    () => ({ ok: true as const }),
+    (error: unknown) => ({ ok: false as const, error }),
   );
+  const onAbort = () => body.destroy();
+  signal.addEventListener('abort', onAbort, { once: true });
+  if (signal.aborted) onAbort();
+  try {
+    const declared = response.ContentLength;
+    if (
+      declared !== undefined &&
+      !(Number.isSafeInteger(declared) && (declared as number) >= 0)
+    ) {
+      throw new ObjectStorageError('unavailable', {
+        cause: new Error('invalid-content-length'),
+      });
+    }
+    if (declared !== undefined && (declared as number) > maxBytes) {
+      throw new ObjectStorageError('too-large');
+    }
+    const known = declared as number | undefined;
+    const destination = new Uint8Array(known ?? maxBytes);
+    let offset = 0;
+    for await (const chunk of body as AsyncIterable<unknown>) {
+      if (!(chunk instanceof Uint8Array)) {
+        throw new ObjectStorageError('unavailable', {
+          cause: new Error('invalid-body-chunk'),
+        });
+      }
+      if (offset + chunk.byteLength > maxBytes) {
+        throw new ObjectStorageError('too-large');
+      }
+      if (known !== undefined && offset + chunk.byteLength > known) {
+        throw new ObjectStorageError('unavailable', {
+          cause: new Error('body-exceeds-content-length'),
+        });
+      }
+      destination.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    assertNotAborted(signal);
+    const outcome = await settlement;
+    if (!outcome.ok) {
+      throw new ObjectStorageError('unavailable', { cause: outcome.error });
+    }
+    if (known !== undefined && offset !== known) {
+      throw new ObjectStorageError('unavailable', {
+        cause: new Error('body-shorter-than-content-length'),
+      });
+    }
+    return offset === destination.byteLength
+      ? destination
+      : destination.slice(0, offset);
+  } catch (error) {
+    body.destroy();
+    await settlement;
+    if (error instanceof ObjectStorageError) throw error;
+    throw new ObjectStorageError('unavailable', { cause: error });
+  } finally {
+    signal.removeEventListener('abort', onAbort);
+  }
 }
 
-function isConflict(error: unknown) {
-  if (isS3Exception(error)) {
-    return error.name === 'Conflict' || error.$metadata.httpStatusCode === 409;
+function readField(value: unknown, name: string): unknown {
+  try {
+    return typeof value === 'object' && value !== null
+      ? (value as Record<string, unknown>)[name]
+      : undefined;
+  } catch {
+    return undefined;
   }
-  const name = (error as { name?: string }).name;
-  const code = (error as { Code?: string }).Code;
-  return (
-    name === 'Conflict' ||
-    code === 'Conflict' ||
-    (error as { $metadata?: { httpStatusCode?: number } }).$metadata
-      ?.httpStatusCode === 409
-  );
+}
+
+function httpStatus(error: unknown): number | undefined {
+  const status = readField(readField(error, '$metadata'), 'httpStatusCode');
+  return typeof status === 'number' ? status : undefined;
+}
+
+/** Only an explicit NoSuchKey answered with HTTP 404 is absence; everything else is unavailable. */
+function isNoSuchKey(error: unknown) {
+  return readField(error, 'name') === 'NoSuchKey' && httpStatus(error) === 404;
 }

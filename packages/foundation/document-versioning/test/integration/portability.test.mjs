@@ -9,13 +9,13 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { LocalObjectStorage } from '@offscreen/object-storage';
+import { LocalObjectStorage } from '@offscreen/object-storage/testing';
 import { DocumentVersioning } from '../../dist/index.js';
 import { DOC, createMemoryOrigin, keyOf, largeBody, mdRecord } from '../fixtures/memory-origin.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const builtRoot = pathToFileURL(resolve(here, '../../dist/index.js')).href;
-const builtStorage = pathToFileURL(resolve(here, '../../../object-storage/dist/index.js')).href;
+const builtStorage = import.meta.resolve('@offscreen/object-storage/testing');
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 
 const owned = [];
