@@ -4,6 +4,8 @@ Compact index after HOR-ROOT-01 (2026-12-03). Historical archive bodies were rem
 
 ## Open
 
+[MONO-D01 A/B construction group](open/monorepo-engineering/README.md): ratified target, four proposed Changes; independent readiness and commission pending.
+
 | Change | Role |
 | --- | --- |
 | [OBJ-D01-01](open/obj-d01-01-native-storage/CHANGE.md) | Ratified native byte-storage package cutover; proposed, readiness and commission pending |

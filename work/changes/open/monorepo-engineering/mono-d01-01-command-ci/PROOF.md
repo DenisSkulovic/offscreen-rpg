@@ -1,0 +1,7 @@
+# MONO-D01-01 | Assigned proof
+
+All checks NOT RUN at planning. Commands run from assigned linked worktree root on pinned Node 24.19.0 / pnpm 11.19.0.
+
+Construction: `node --test scripts/repo-tools/root-command-surface.test.mjs scripts/repo-tools/ci-change-scope.test.mjs` expected all pass; parse changed workflow with existing root YAML dependency (`pnpm exec node --input-type=module -e 'import fs from "node:fs";import YAML from "yaml";YAML.parse(fs.readFileSync(".github/workflows/code.yml","utf8"))'`). Parent inspect removed commands/files with Git diff and `git grep -n -E 'focused-integration\.mjs|reset-test-db\.mjs|repo-tools/baseline\.mjs|test:stories|test:longform|admin:bootstrap-staff|test:focus|db:baseline|db:reset:test' -- . ':!work'` (historical/negative prose permitted, no active route). Do not execute old scripts even as negatives. Confirm required jobs and gate intact; no broad suites by child.
+
+Owner/acceptance lead before main acceptance: actual provider-free CI code and integration lanes on authorized CI/job-local disposable PostgreSQL only. `pnpm test:db` in CI with exact job-local admin URL; all 12 named integration tests executed/pass, no skipped/zero, roles/rollback/lock/refusal preserved, fixtures clean up only own random names. `pnpm test:auth` four file set including real ephemeral loopback API listener; no external OAuth/DB. Stop on any wrong-target, failed required gate or missing tests; no manual local database substitute. Existing unrelated baseline failures truthfully reported; do not suppress a required gate.

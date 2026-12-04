@@ -1,6 +1,6 @@
 # MONO-D01 | Monorepo engineering and developer tooling
 
-**Standing:** owner-selected Design investigation, 2026-12-04. **Kind:** renewal. Selection baseline `f2cb74638afd9e74da67c32d34fd752f6d958a3c`; refresh main before work. Dedicated designer to be assigned by owner.
+**Standing:** A1/A2/B1/B2 owner-ratified, 2026-12-04; C/D held. **Kind:** renewal. Selection baseline `f2cb74638afd9e74da67c32d34fd752f6d958a3c`; refresh main before work. Dedicated designer to be assigned by owner.
 
 ## Owner intent
 
@@ -31,10 +31,14 @@ A revision-bound script and tooling disposition inventory, actual workspace/depe
 - [E1 draft](E1-DRAFT.md): revised native-first direction and independent scope gates.
 - [Frozen source census](SOURCE-CENSUS.md): measured imports, lockfile, caller anchors, defects and actual offline results.
 
-Source census is bound to `3f3b228d05951c823bab6bc1f717b13518e069b3`; neither proposed evolution nor any implementation is ratified or commissioned.
+Source census is bound to `3f3b228d05951c823bab6bc1f717b13518e069b3`; at that checkpoint neither proposed evolution nor any implementation was ratified or commissioned.
 
 - [Pinned native task and lint specimen](NATIVE-PROOF.md): owner-operated Node 24/pnpm/Turbo/ESLint evidence, original fixture and receipt, corrected hash interpretation and reduced native task proposal. A/B review next; C/D remain gated.
 
+## Ratified A/B evolution (2026-12-04)
+
+[Owner acceptance](OWNER-ACCEPTANCE.md) at `d8adcf42123276027dcb9caea51a6c7044465af8`; [independent A/B verdict](AB-REVIEW.md) persisted at `6bd3621a11feb8653702ed95ec1c311c22f27ff7`. [Construction group](../../../changes/open/monorepo-engineering/README.md) is proposed, not Ready or commissioned. C/D remain held. Prior investigation text is provenance, not current dispatch authority.
+
 ## Working method and authority
 
-Owner-selected design investigation only, not ratified, Ready or commissioned. Start from the latest published main; read AGENTS.md, CHATGPT.md, applicable architecture, design, review and placement rules. Report exact inspected revision, coverage, inaccessible evidence and concurrent changes. Prefer established professional tools and native conventions over custom machinery; establish the ordinary baseline using current upstream evidence. Present the smallest coherent target, actual before/after paths, alternatives, material decisions, and proportionate acceptance evidence. Drive the design through owner ratification and implementation planning via the guarded Python handoff route. Keep findings and proposed work in this dossier until accepted; do not silently promote proposed meaning or create a second work selector. Do not modify shared runtime code, manifests, CI, lockfiles, active counterpart dossiers, or operational resources during investigation. Coordinate later implementation with the current main custodian and other Design owners. No destructive cleanup, paid provider calls, deployments or implementation commission follows from selection.
+A1/A2/B1/B2 owner-ratified at the exact reviewed candidate; implementation planning authorized, no Ready or commissioned Change. C/D remain investigation-only. Start from the latest published main; read AGENTS.md, CHATGPT.md, applicable architecture, design, review and placement rules. Report exact inspected revision, coverage, inaccessible evidence and concurrent changes. Prefer established professional tools and native conventions over custom machinery; establish the ordinary baseline using current upstream evidence. Present the smallest coherent target, actual before/after paths, alternatives, material decisions, and proportionate acceptance evidence. Drive the design through owner ratification and implementation planning via the guarded Python handoff route. Keep findings and proposed work in this dossier until accepted; do not silently promote proposed meaning or create a second work selector. Do not modify shared runtime code, manifests, CI, lockfiles, active counterpart dossiers, or operational resources during investigation. Coordinate later implementation with the current main custodian and other Design owners. No destructive cleanup, paid provider calls, deployments or implementation commission follows from selection.

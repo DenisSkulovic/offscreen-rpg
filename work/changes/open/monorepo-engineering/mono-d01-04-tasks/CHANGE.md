@@ -1,0 +1,9 @@
+# MONO-D01-04 | Normalize native tasks without stale or skipped tests
+
+Planning base `main` `6bd3621a11feb8653702ed95ec1c311c22f27ff7` (source snapshot `3f3b228d05951c823bab6bc1f717b13518e069b3`; executable paths unchanged through planning base by GitHub compare). [accepted target](../../../../designs/open/monorepo-engineering/OWNER-ACCEPTANCE.md) · [review](../../../../designs/open/monorepo-engineering/AB-REVIEW.md). [Group](../README.md). Local dirty paths unobserved. No source authorization yet.
+
+**State: PROPOSED — independent readiness and owner commission pending.** Proposed target `implementation/monorepo-engineering`, branch `change/mono-d01-04-tasks`. One outcome: B2 native task dependencies, eliminate verified redundant main compile and duplicate fast aliases, keep full fallback. **PLANNER-HELD** before final task dispatch because actual generated-output ownership/cache/concurrency and current direct caller migration have not been qualified; synthetic graph was larger than selected graph. A1/B1 joins required, with refresh after active package cutovers; A2 required for joint acceptance. The planner owns unresolved production proof and exact final caller edits, not implementation workers. Below are fixed parts and a precise owner-operated decision/proof gate. No production qualification claimed.
+
+Execution: one coordinator, serial tasks, no child swarm. [TASKS](TASKS.md) · [SOURCE-MAP](SOURCE-MAP.md) · [PROOF](PROOF.md). Existing branch guard, join lock, archive and clean worktree retirement apply. No paid calls, live services, production install, destructive operations or unrelated edits. Heavy acceptance stays with owner/acceptance lead.
+
+Packet measurement before this note: four current documents, 10401 bytes total, largest 4002 bytes, 3 serial tasks. Parent reads CHANGE/TASKS; worker reads selected card and named anchors only. Heavy proof owned by acceptance lead/owner.

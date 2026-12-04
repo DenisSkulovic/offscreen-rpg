@@ -1,0 +1,9 @@
+# MONO-D01-01 | Withdraw obsolete executable commands and repair CI
+
+Planning base `main` `6bd3621a11feb8653702ed95ec1c311c22f27ff7` (source snapshot `3f3b228d05951c823bab6bc1f717b13518e069b3`; executable paths unchanged through planning base by GitHub compare). [accepted target](../../../../designs/open/monorepo-engineering/OWNER-ACCEPTANCE.md) · [review](../../../../designs/open/monorepo-engineering/AB-REVIEW.md). [Group](../README.md). Local dirty paths unobserved. No source authorization yet.
+
+**State: PROPOSED — independent readiness and owner commission pending.** Proposed target `implementation/monorepo-engineering`, branch `change/mono-d01-01-command-ci`. One outcome: H01/H02 source repair. Root six aliases + three obsolete files + exact live guidance withdrawal; CI Storybook removal, job-local DB identity and pure identity closure. M01 `pg` adapter is excluded unless independently selected by DB owner. Preserve aggregate/classifier, all real tests and recovery. No database or migration source changes. Precommission: owner confirms executable retirement (not legacy resources), refresh exact caller paths listed in SOURCE-MAP; if additional executable caller found, planner resolves. A1 independent of A2; shared root/CI custody required. Three tasks, estimated 10–15 min source editing, unmeasured; heavy CI qualification separate.
+
+Execution: one coordinator, serial tasks, no child swarm. [TASKS](TASKS.md) · [SOURCE-MAP](SOURCE-MAP.md) · [PROOF](PROOF.md). Existing branch guard, join lock, archive and clean worktree retirement apply. No paid calls, live services, production install, destructive operations or unrelated edits. Heavy acceptance stays with owner/acceptance lead.
+
+Packet measurement before this note: four current documents, 11424 bytes total, largest 4343 bytes, 3 serial tasks. Parent reads CHANGE/TASKS; worker reads selected card and named anchors only. Heavy proof owned by acceptance lead/owner.

@@ -36,7 +36,7 @@ Unmarked guidance is advisory. A ratified Design's specific contract wins over a
 ## Dependencies
 
 - **(D)** Prefer the platform (Node, Web APIs, framework), then one established, maintained, typed library per job, then a small local function. Check maintenance, license, security record, bundle/runtime cost and whether it is already in the lockfile before adding. One library per job across the repository (Zod for validation, Pino for logging, Drizzle for SQL, `redis` for Redis); a second one for the same job needs a stated reason.
-- **(D)** Dependencies are declared in the package that imports them, pinned to exact versions as the repository does today; shared versions stay aligned across workspaces. Do not add a dependency to replace a few readable lines.
+- **(D)** Dependencies are declared in the package that imports them and pinned to exact versions; shared identical pins may use native pnpm `catalog:` references to exact versions in `pnpm-workspace.yaml`. Preserve distinct intentional pins and peer contracts. Catalog migration requires full and pruned frozen-install equivalence; literal pins remain valid if that proof is unavailable. Do not add a dependency to replace a few readable lines.
 - **(B)** No vendor `dist` patching unless the standard-first procedure's exception path is followed ([law step 4](architecture-boundaries.md#standard-first-procedure-before-writing-any-new-structure)).
 
 ## Design and human readability

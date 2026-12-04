@@ -1,0 +1,5 @@
+# MONO-D01-02 | Source map
+
+Planning base `main` `6bd3621a11feb8653702ed95ec1c311c22f27ff7` (source snapshot `3f3b228d05951c823bab6bc1f717b13518e069b3`; executable paths unchanged through planning base by GitHub compare). [accepted target](../../../../designs/open/monorepo-engineering/OWNER-ACCEPTANCE.md) · [review](../../../../designs/open/monorepo-engineering/AB-REVIEW.md). [Group](../README.md). Local dirty paths unobserved. No source authorization yet.
+
+Actual paths: `eslint.config.mjs:42–93` web backend/client patterns; `:95–190` obsolete prefix and existing AST client guard; `:218–225` ignores; `:315–405` overwritten flat-config blocks; `eslint.web-negatives.config.mjs` replaces restrictions; runner `fixtures`, `expects` currently matches substrings across files and points to absent fixtures. `packages/web/authn/src/account-screen.tsx` type imports CurrentUser; app server wrappers use `server-only` and pure schema. `apps/web/next.config.ts` single `/api/:path*` rewrite; no route edits. `stack-web.md:116` labels obsolete rule. `lint:web` already includes grouped packages, actual ESLint plugin scope does not. No dependency or analyzer changes.
