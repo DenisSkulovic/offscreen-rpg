@@ -4,8 +4,8 @@ Observed at `main` `083c20c13`. Rows marked *(AGF-02)* are that Change's planned
 
 | Anchor | Verified fact | Planned delta |
 | --- | --- | --- |
-| `packages/ai/agents/package.json` | No `yaml` dependency | Add `"yaml": "2.9.1"` to `dependencies` (custodian, with lockfile) |
-| `pnpm-lock.yaml` | `yaml@2.9.1` resolved (package entry at line 5557, snapshot at line 10973) and `yaml@2.8.2` elsewhere; no Agents importer for `yaml` | Importer entry only |
+| `packages/ai/agents/package.json` | `"yaml": "2.9.1"` in `dependencies` at integration `a9805fd50` | None |
+| `pnpm-lock.yaml` | Agents importer `yaml: 2.9.1` at `a9805fd50` | None |
 | `src/composition/index.ts` *(AGF-02)* | `./composition` barrel | Add named exports `prepareSkillBundle`, `createDirectorySkillSource`, `skillTools` |
 | `src/tools/local-tool.ts` *(AGF-02)* | `bindLocalTool` | Consumed, not edited |
 | new `src/skills/parse.ts` | — | Frontmatter boundary, fatal UTF-8 and the `yaml` AST profile (SKL §4) |

@@ -1,6 +1,6 @@
 # AGF-03 | Serial tasks (PROPOSED)
 
-**Dispatch prerequisites:** AGF-02 joined, the lockfile delta applied by the custodian, readiness review and a commission. Writes only under `packages/ai/agents/`. Read [SOURCE-MAP](SOURCE-MAP.md) and SKL §§4–8.
+**Dispatch prerequisites:** AGF-02 joined, readiness review and a commission. Writes only under `packages/ai/agents/`. Read [SOURCE-MAP](SOURCE-MAP.md) and SKL §§4–8.
 
 | Task | Writes only | Proof |
 | --- | --- | --- |

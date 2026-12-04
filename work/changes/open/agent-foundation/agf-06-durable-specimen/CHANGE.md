@@ -4,8 +4,8 @@
 
 1. the focused independent re-defense ([refocus 01](../../../../designs/committee/foundation-wave-iv/refocus-01.md)) is DEFENDED WITH CONDITIONS; its conditions C1/C2 and findings N1–N3 are recorded in record §5 and this packet;
 2. the owner accepts the corrected E1-B clauses;
-3. EG-2: the host Temporal CLI 1.10.1 is installed by checksum;
-4. EG-3: the Temporal dev importer is applied with installation permission;
+3. EG-2: the host Temporal CLI 1.10.1 is installed by checksum (**holds**, see the group README);
+4. EG-3: the Temporal dev dependencies are locked (**holds** at `a9805fd50`);
 5. AGF-05 is joined.
 
 Group: [agent-foundation](../README.md).
@@ -38,7 +38,7 @@ Group: [agent-foundation](../README.md).
 
 **Scale:**
 
-- 4 serial tasks and about 11 paths under `packages/ai/models/`, plus a lockfile importer delta.
-- Dev dependencies added: `@temporalio/{worker,testing,workflow,activity,client}` `1.24.0`. `worker` is already resolved transitively, and `testing` must be newly locked.
+- 4 serial tasks and about 11 paths under `packages/ai/models/`. No dependency or lockfile edit.
+- Uses the Temporal 1.24.0 dev dependencies applied at `a9805fd50`.
 
 [Source map](SOURCE-MAP.md), [tasks](TASKS.md), [proof](PROOF.md).

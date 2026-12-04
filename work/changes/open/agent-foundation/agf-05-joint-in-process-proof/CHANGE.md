@@ -26,7 +26,7 @@ Fixture Usage is the contract-faithful modeled disposition port. It is **not** m
 
 **Scale:**
 
-- 3 serial tasks and about 6 paths under `packages/ai/models/`, plus a lockfile importer delta.
+- 3 serial tasks and about 6 paths under `packages/ai/models/`. No manifest dependency or lockfile edit.
 - Dev-only `@offscreen/agents: workspace:*` in Models `devDependencies`. Agents gains no edge to Models.
 
 [Source map](SOURCE-MAP.md), [tasks](TASKS.md), [proof](PROOF.md).

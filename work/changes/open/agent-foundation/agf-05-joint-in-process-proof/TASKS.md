@@ -1,6 +1,6 @@
 # AGF-05 | Serial tasks (PROPOSED)
 
-**Dispatch prerequisites:** AGF-01, AGF-03 and AGF-04 joined; the custodian has applied the Models dev importer with installation permission; readiness review and a commission. Writes only under `packages/ai/models/`. Read [SOURCE-MAP](SOURCE-MAP.md), AGT §9b "Joint execution cases" and record §5 E1-A.
+**Dispatch prerequisites:** AGF-01, AGF-03 and AGF-04 joined; readiness review and a commission. Writes only under `packages/ai/models/`. Read [SOURCE-MAP](SOURCE-MAP.md), AGT §9b "Joint execution cases" and record §5 E1-A.
 
 | Task | Writes only | Proof |
 | --- | --- | --- |

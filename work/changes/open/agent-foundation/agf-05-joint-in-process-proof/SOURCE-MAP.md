@@ -4,7 +4,7 @@ Observed at `main` `083c20c13`. Rows marked *(AGF-0N)* are planned postcondition
 
 | Anchor | Fact | Planned delta |
 | --- | --- | --- |
-| `packages/ai/models/package.json` | No workspace devDependencies besides `@offscreen/config` | `devDependencies` add `"@offscreen/agents": "workspace:*"` (custodian, with lockfile). Scripts add `typecheck:agent-turn` (`tsc -p tsconfig.agent-turn-test.json`) and `test:agent-turn` (`timeout --kill-after=5s 180s unshare --user --map-root-user --net -- env -i "$(command -v node)" --test test/integration/agent-turn.test.ts`). |
+| `packages/ai/models/package.json` | `@offscreen/agents: workspace:*` dev edge present at `a9805fd50` | Scripts add `typecheck:agent-turn` (`tsc -p tsconfig.agent-turn-test.json`) and `test:agent-turn` (`timeout --kill-after=5s 180s unshare --user --map-root-user --net -- env -i "$(command -v node)" --test test/integration/agent-turn.test.ts`). |
 | `scripts/repo-tools/module-graph.mjs` | Distinguishes runtime and dev edges and rejects unexported subpaths (AGT §9b evidence) | Check only. The `ai` → `ai` family dev edge must pass. |
 | `src/execution/execute-generation.ts` *(AGF-01)* | Owner-bound step function | Imported from `../../dist/execution/execute-generation.js` (same package) |
 | `@offscreen/agents/turn`, `/composition` *(AGF-02–04)* | Public subpaths | Only these cross-package imports. No `src`/`dist` deep imports. |

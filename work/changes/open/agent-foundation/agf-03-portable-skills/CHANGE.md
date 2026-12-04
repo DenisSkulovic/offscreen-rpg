@@ -24,7 +24,7 @@ Around it:
 
 **Scale:**
 
-- 4 serial tasks, about 10 paths under `packages/ai/agents/`, plus a lockfile importer delta.
-- One dependency added: `yaml@2.9.1` as an Agents runtime dependency. It is already resolved in `pnpm-lock.yaml` transitively, so no new package is fetched. The group custodian applies the delta under installation permission.
+- 4 serial tasks, about 10 paths under `packages/ai/agents/`. No manifest or lockfile edit.
+- Uses `yaml@2.9.1`, already applied by the custodian at `a9805fd50`.
 
 [Source map](SOURCE-MAP.md), [tasks](TASKS.md), [proof](PROOF.md).
