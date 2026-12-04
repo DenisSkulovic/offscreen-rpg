@@ -1,0 +1,760 @@
+{
+  "specimen": "MONO-D01 native task and direct-import proof v1",
+  "design_base": "fc4c013ab2b8d8c11ea7bca22aef848a68912ba3",
+  "results": [
+    {
+      "name": "Pinned toolchain",
+      "status": "PASS",
+      "versions": {
+        "node": "v24.19.0",
+        "pnpm": "11.19.0",
+        "turbo": "2.10.13",
+        "eslint": "v10.10.0"
+      }
+    },
+    {
+      "name": "Candidate hashes: packages/authn-web/index.mjs",
+      "status": "FAIL",
+      "changed": {
+        "@mono/web#build": true,
+        "@mono/web#test": true,
+        "@mono/web#transit": true,
+        "@mono/web#typecheck": true
+      }
+    },
+    {
+      "name": "Candidate hashes: packages/config/settings.mjs",
+      "status": "FAIL",
+      "changed": {
+        "@mono/web#build": true,
+        "@mono/web#test": true,
+        "@mono/web#transit": true,
+        "@mono/web#typecheck": true
+      }
+    },
+    {
+      "name": "Candidate hashes: .node-version",
+      "status": "FAIL",
+      "changed": {
+        "@mono/web#build": true,
+        "@mono/web#test": true,
+        "@mono/web#transit": true,
+        "@mono/web#typecheck": true
+      }
+    },
+    {
+      "name": "Web test schedules compiled prerequisite, not its own build",
+      "status": "PASS",
+      "tasks": [
+        "@mono/authn#build",
+        "@mono/web#test"
+      ]
+    },
+    {
+      "name": "Cold source-consumed web test",
+      "status": "PASS",
+      "scope": "synthetic JS import, not Next/TypeScript"
+    },
+    {
+      "name": "Cold build output",
+      "status": "PASS",
+      "actual": "schema-v1:ui-v1:config-v1"
+    },
+    {
+      "name": "Warm build restores cached output",
+      "status": "PASS",
+      "web_cache_hit": true,
+      "restored": true
+    },
+    {
+      "name": "JIT source edit invalidates cached Web output",
+      "status": "PASS",
+      "actual": "schema-v1:ui-v2:config-v1"
+    },
+    {
+      "name": "Shared config edit invalidates cached Web output",
+      "status": "PASS",
+      "actual": "schema-v1:ui-v1:config-v2"
+    },
+    {
+      "name": "Affected clean",
+      "status": "OBSERVED",
+      "tasks": [],
+      "web_selected": false
+    },
+    {
+      "name": "Affected unstaged JIT edit",
+      "status": "OBSERVED",
+      "tasks": [
+        "@mono/authn#build",
+        "@mono/authn-web#test",
+        "@mono/web#test"
+      ],
+      "web_selected": true
+    },
+    {
+      "name": "Affected staged JIT edit",
+      "status": "OBSERVED",
+      "tasks": [
+        "@mono/authn#build",
+        "@mono/authn-web#test",
+        "@mono/web#test"
+      ],
+      "web_selected": true
+    },
+    {
+      "name": "Affected committed JIT edit",
+      "status": "OBSERVED",
+      "tasks": [
+        "@mono/authn#build",
+        "@mono/authn-web#test",
+        "@mono/web#test"
+      ],
+      "web_selected": true
+    },
+    {
+      "name": "Affected untracked JIT file",
+      "status": "OBSERVED",
+      "tasks": [
+        "@mono/authn#build",
+        "@mono/authn-web#test",
+        "@mono/web#test"
+      ],
+      "web_selected": true
+    },
+    {
+      "name": "Affected deleted tracked JIT file",
+      "status": "OBSERVED",
+      "tasks": [
+        "@mono/authn#build",
+        "@mono/authn-web#test",
+        "@mono/web#test"
+      ],
+      "web_selected": true
+    },
+    {
+      "name": "Affected missing base ref",
+      "status": "BLOCKED",
+      "reason": "affected: missing base ref returned 1: or: fatal: ambiguous argument 'refs/heads/mono-intentionally-missing': unknown\n  | revision or path not in the working tree.\n  | Use '--' to separate paths from revisions, like this:\n  | 'git <command> [<revision>...] -- [<file>...]'\n  | \n  `-> Git error: fatal: ambiguous argument 'refs/heads/mono-intentionally-missing': unknown revision or path not in\n      the working tree.\n      Use '--' to separate paths from revisions, like this:\n      'git <command> [<revision>...] -- [<file>...]'\n      \n\n"
+    },
+    {
+      "name": "ESLint allowed-schema",
+      "status": "PASS",
+      "denied": false,
+      "rules": [],
+      "expected_denial": false
+    },
+    {
+      "name": "ESLint forbidden-root",
+      "status": "PASS",
+      "denied": true,
+      "rules": [
+        "no-restricted-imports"
+      ],
+      "expected_denial": true
+    },
+    {
+      "name": "ESLint forbidden-db",
+      "status": "PASS",
+      "denied": true,
+      "rules": [
+        "no-restricted-imports"
+      ],
+      "expected_denial": true
+    },
+    {
+      "name": "ESLint forbidden-node",
+      "status": "PASS",
+      "denied": true,
+      "rules": [
+        "no-restricted-imports"
+      ],
+      "expected_denial": true
+    },
+    {
+      "name": "ESLint forbidden-bare-node",
+      "status": "PASS",
+      "denied": true,
+      "rules": [
+        "no-restricted-imports"
+      ],
+      "expected_denial": true
+    },
+    {
+      "name": "ESLint dynamic-import",
+      "status": "OBSERVED",
+      "denied": false,
+      "rules": [],
+      "expected_denial": null
+    },
+    {
+      "name": "ESLint require",
+      "status": "OBSERVED",
+      "denied": false,
+      "rules": [],
+      "expected_denial": null
+    },
+    {
+      "name": "ESLint transitive-barrel",
+      "status": "OBSERVED",
+      "denied": false,
+      "rules": [],
+      "expected_denial": null
+    }
+  ],
+  "commands": [
+    {
+      "label": "node version",
+      "exit": 0,
+      "stdout_tail": "v24.19.0\n",
+      "stderr_tail": ""
+    },
+    {
+      "label": "pnpm version",
+      "exit": 0,
+      "stdout_tail": "11.19.0\n",
+      "stderr_tail": ""
+    },
+    {
+      "label": "turbo version",
+      "exit": 0,
+      "stdout_tail": "2.10.13\n",
+      "stderr_tail": ""
+    },
+    {
+      "label": "eslint version",
+      "exit": 0,
+      "stdout_tail": "v10.10.0\n",
+      "stderr_tail": ""
+    },
+    {
+      "label": "git -c core.hooksPath=/dev/null -c commit.gpgsign=false init -q",
+      "exit": 0,
+      "stdout_tail": "",
+      "stderr_tail": ""
+    },
+    {
+      "label": "git -c core.hooksPath=/dev/null -c commit.gpgsign=false config user.name MONO disposable specimen",
+      "exit": 0,
+      "stdout_tail": "",
+      "stderr_tail": ""
+    },
+    {
+      "label": "git -c core.hooksPath=/dev/null -c commit.gpgsign=false config user.email mono-specimen@example.invalid",
+      "exit": 0,
+      "stdout_tail": "",
+      "stderr_tail": ""
+    },
+    {
+      "label": "isolated local workspace linking",
+      "exit": 0,
+      "stdout_tail": "Scope: all 6 workspace projects\nAlready up to date\n\nDone in 116ms using pnpm v11.19.0\n",
+      "stderr_tail": ""
+    },
+    {
+      "label": "git -c core.hooksPath=/dev/null -c commit.gpgsign=false add .",
+      "exit": 0,
+      "stdout_tail": "",
+      "stderr_tail": ""
+    },
+    {
+      "label": "git -c core.hooksPath=/dev/null -c commit.gpgsign=false commit -qm synthetic baseline",
+      "exit": 0,
+      "stdout_tail": "",
+      "stderr_tail": ""
+    },
+    {
+      "label": "baseline: baseline plan",
+      "exit": 0,
+      "stdout_tail": "\",\n        \"@mono/web#typecheck\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [\n          \"dist/**\"\n        ],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/config#build\",\n      \"task\": \"build\",\n      \"package\": \"@mono/config\",\n      \"hash\": \"aed41e519654ce1d\",\n      \"inputs\": {\n        \"package.json\": \"b0da47a875dd8fa043ffd6a5c1eb047ddd528c3f\",\n        \"settings.mjs\": \"da66baa76d9aaad7ed98815cb6fc05d513c73bf3\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"<NONEXISTENT>\",\n      \"cliArguments\": [],\n      \"outputs\": [\n        \"dist/**\"\n      ],\n      \"excludedOutputs\": null,\n      \"logFile\": \"packages/config/.turbo/turbo-build.log\",\n      \"directory\": \"packages/config\",\n      \"dependencies\": [],\n      \"dependents\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/web#build\",\n        \"@mono/web#typecheck\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [\n          \"dist/**\"\n        ],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#build\",\n      \"task\": \"build\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"a0c8b2500c02d48a\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"node build.mjs\",\n      \"cliArguments\": [],\n      \"outputs\": [\n        \"dist/**\"\n      ],\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-build.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/config#build\"\n      ],\n      \"dependents\": [\n        \"@mono/web#test\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [\n          \"dist/**\"\n        ],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#test\",\n      \"task\": \"test\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"d0564682e81a8a76\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"node test.mjs\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-test.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/web#build\"\n      ],\n      \"dependents\": [],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"build\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#typecheck\",\n      \"task\": \"typecheck\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"d93c7251705ed2c1\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"node test.mjs\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-typecheck.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/config#build\"\n      ],\n      \"dependents\": [],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    }\n  ],\n  \"user\": \"\",\n  \"scm\": {\n    \"type\": \"git\",\n    \"sha\": \"f87ea6e85e902c51a94bb68c6ff8b94d70e42455\",\n    \"branch\": \"master\"\n  }\n}\n\n",
+      "stderr_tail": " WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n"
+    },
+    {
+      "label": "baseline: hash after packages/authn-web/index.mjs",
+      "exit": 0,
+      "stdout_tail": "\",\n        \"@mono/web#typecheck\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [\n          \"dist/**\"\n        ],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/config#build\",\n      \"task\": \"build\",\n      \"package\": \"@mono/config\",\n      \"hash\": \"aed41e519654ce1d\",\n      \"inputs\": {\n        \"package.json\": \"b0da47a875dd8fa043ffd6a5c1eb047ddd528c3f\",\n        \"settings.mjs\": \"da66baa76d9aaad7ed98815cb6fc05d513c73bf3\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"<NONEXISTENT>\",\n      \"cliArguments\": [],\n      \"outputs\": [\n        \"dist/**\"\n      ],\n      \"excludedOutputs\": null,\n      \"logFile\": \"packages/config/.turbo/turbo-build.log\",\n      \"directory\": \"packages/config\",\n      \"dependencies\": [],\n      \"dependents\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/web#build\",\n        \"@mono/web#typecheck\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [\n          \"dist/**\"\n        ],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#build\",\n      \"task\": \"build\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"3f32e681080c31c2\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"node build.mjs\",\n      \"cliArguments\": [],\n      \"outputs\": [\n        \"dist/**\"\n      ],\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-build.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/config#build\"\n      ],\n      \"dependents\": [\n        \"@mono/web#test\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [\n          \"dist/**\"\n        ],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#test\",\n      \"task\": \"test\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"5a5c3cc0a443509a\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"node test.mjs\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-test.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/web#build\"\n      ],\n      \"dependents\": [],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"build\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#typecheck\",\n      \"task\": \"typecheck\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"4c26cced25cae9ad\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"node test.mjs\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-typecheck.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/config#build\"\n      ],\n      \"dependents\": [],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    }\n  ],\n  \"user\": \"\",\n  \"scm\": {\n    \"type\": \"git\",\n    \"sha\": \"f87ea6e85e902c51a94bb68c6ff8b94d70e42455\",\n    \"branch\": \"master\"\n  }\n}\n\n",
+      "stderr_tail": " WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n"
+    },
+    {
+      "label": "baseline: hash after packages/config/settings.mjs",
+      "exit": 0,
+      "stdout_tail": "\",\n        \"@mono/web#typecheck\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [\n          \"dist/**\"\n        ],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/config#build\",\n      \"task\": \"build\",\n      \"package\": \"@mono/config\",\n      \"hash\": \"7f2fbbaa86795bc3\",\n      \"inputs\": {\n        \"package.json\": \"b0da47a875dd8fa043ffd6a5c1eb047ddd528c3f\",\n        \"settings.mjs\": \"1e2e234b93cbb89c8970f05507dbbd1372c03f42\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"<NONEXISTENT>\",\n      \"cliArguments\": [],\n      \"outputs\": [\n        \"dist/**\"\n      ],\n      \"excludedOutputs\": null,\n      \"logFile\": \"packages/config/.turbo/turbo-build.log\",\n      \"directory\": \"packages/config\",\n      \"dependencies\": [],\n      \"dependents\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/web#build\",\n        \"@mono/web#typecheck\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [\n          \"dist/**\"\n        ],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#build\",\n      \"task\": \"build\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"4f487b38ca1db3ee\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"node build.mjs\",\n      \"cliArguments\": [],\n      \"outputs\": [\n        \"dist/**\"\n      ],\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-build.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/config#build\"\n      ],\n      \"dependents\": [\n        \"@mono/web#test\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [\n          \"dist/**\"\n        ],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#test\",\n      \"task\": \"test\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"93fb293afa1cedb8\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"node test.mjs\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-test.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/web#build\"\n      ],\n      \"dependents\": [],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"build\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#typecheck\",\n      \"task\": \"typecheck\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"de6552a615e612ea\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"node test.mjs\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-typecheck.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/config#build\"\n      ],\n      \"dependents\": [],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    }\n  ],\n  \"user\": \"\",\n  \"scm\": {\n    \"type\": \"git\",\n    \"sha\": \"f87ea6e85e902c51a94bb68c6ff8b94d70e42455\",\n    \"branch\": \"master\"\n  }\n}\n\n",
+      "stderr_tail": " WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n"
+    },
+    {
+      "label": "baseline: hash after .node-version",
+      "exit": 0,
+      "stdout_tail": "\",\n        \"@mono/web#typecheck\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [\n          \"dist/**\"\n        ],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/config#build\",\n      \"task\": \"build\",\n      \"package\": \"@mono/config\",\n      \"hash\": \"aed41e519654ce1d\",\n      \"inputs\": {\n        \"package.json\": \"b0da47a875dd8fa043ffd6a5c1eb047ddd528c3f\",\n        \"settings.mjs\": \"da66baa76d9aaad7ed98815cb6fc05d513c73bf3\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"<NONEXISTENT>\",\n      \"cliArguments\": [],\n      \"outputs\": [\n        \"dist/**\"\n      ],\n      \"excludedOutputs\": null,\n      \"logFile\": \"packages/config/.turbo/turbo-build.log\",\n      \"directory\": \"packages/config\",\n      \"dependencies\": [],\n      \"dependents\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/web#build\",\n        \"@mono/web#typecheck\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [\n          \"dist/**\"\n        ],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#build\",\n      \"task\": \"build\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"a0c8b2500c02d48a\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"node build.mjs\",\n      \"cliArguments\": [],\n      \"outputs\": [\n        \"dist/**\"\n      ],\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-build.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/config#build\"\n      ],\n      \"dependents\": [\n        \"@mono/web#test\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [\n          \"dist/**\"\n        ],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#test\",\n      \"task\": \"test\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"d0564682e81a8a76\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"node test.mjs\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-test.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/web#build\"\n      ],\n      \"dependents\": [],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"build\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#typecheck\",\n      \"task\": \"typecheck\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"d93c7251705ed2c1\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"node test.mjs\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-typecheck.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/config#build\"\n      ],\n      \"dependents\": [],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    }\n  ],\n  \"user\": \"\",\n  \"scm\": {\n    \"type\": \"git\",\n    \"sha\": \"f87ea6e85e902c51a94bb68c6ff8b94d70e42455\",\n    \"branch\": \"master\"\n  }\n}\n\n",
+      "stderr_tail": " WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n"
+    },
+    {
+      "label": "git -c core.hooksPath=/dev/null -c commit.gpgsign=false add turbo.json",
+      "exit": 0,
+      "stdout_tail": "",
+      "stderr_tail": ""
+    },
+    {
+      "label": "git -c core.hooksPath=/dev/null -c commit.gpgsign=false commit -qm native transit candidate",
+      "exit": 0,
+      "stdout_tail": "",
+      "stderr_tail": ""
+    },
+    {
+      "label": "candidate: baseline plan",
+      "exit": 0,
+      "stdout_tail": "   \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#build\",\n      \"task\": \"build\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"af59a90965aef7b9\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"node build.mjs\",\n      \"cliArguments\": [],\n      \"outputs\": [\n        \"dist/**\"\n      ],\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-build.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/config#build\",\n        \"@mono/web#transit\"\n      ],\n      \"dependents\": [],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [\n          \"dist/**\"\n        ],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\",\n          \"transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#test\",\n      \"task\": \"test\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"8591ac0f47ef18e4\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"node test.mjs\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-test.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/config#build\",\n        \"@mono/web#transit\"\n      ],\n      \"dependents\": [],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\",\n          \"transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#transit\",\n      \"task\": \"transit\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"6b88d44baecf5f5d\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"<NONEXISTENT>\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-transit.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#transit\",\n        \"@mono/authn-web#transit\",\n        \"@mono/config#transit\"\n      ],\n      \"dependents\": [\n        \"@mono/web#build\",\n        \"@mono/web#test\",\n        \"@mono/web#typecheck\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#typecheck\",\n      \"task\": \"typecheck\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"cec674e7e33369b4\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"node test.mjs\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-typecheck.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/config#build\",\n        \"@mono/web#transit\"\n      ],\n      \"dependents\": [],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\",\n          \"transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    }\n  ],\n  \"user\": \"\",\n  \"scm\": {\n    \"type\": \"git\",\n    \"sha\": \"28536d70ce5a76515bf052bc2a99502fe93fb334\",\n    \"branch\": \"master\"\n  }\n}\n\n",
+      "stderr_tail": " WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n"
+    },
+    {
+      "label": "candidate: hash after packages/authn-web/index.mjs",
+      "exit": 0,
+      "stdout_tail": "   \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#build\",\n      \"task\": \"build\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"50926c825477d4ba\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"node build.mjs\",\n      \"cliArguments\": [],\n      \"outputs\": [\n        \"dist/**\"\n      ],\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-build.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/config#build\",\n        \"@mono/web#transit\"\n      ],\n      \"dependents\": [],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [\n          \"dist/**\"\n        ],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\",\n          \"transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#test\",\n      \"task\": \"test\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"323f1457e7edf7a0\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"node test.mjs\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-test.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/config#build\",\n        \"@mono/web#transit\"\n      ],\n      \"dependents\": [],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\",\n          \"transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#transit\",\n      \"task\": \"transit\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"15b7f60f6d079339\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"<NONEXISTENT>\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-transit.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#transit\",\n        \"@mono/authn-web#transit\",\n        \"@mono/config#transit\"\n      ],\n      \"dependents\": [\n        \"@mono/web#build\",\n        \"@mono/web#test\",\n        \"@mono/web#typecheck\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#typecheck\",\n      \"task\": \"typecheck\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"ec0138c52a9060c3\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"node test.mjs\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-typecheck.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/config#build\",\n        \"@mono/web#transit\"\n      ],\n      \"dependents\": [],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\",\n          \"transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    }\n  ],\n  \"user\": \"\",\n  \"scm\": {\n    \"type\": \"git\",\n    \"sha\": \"28536d70ce5a76515bf052bc2a99502fe93fb334\",\n    \"branch\": \"master\"\n  }\n}\n\n",
+      "stderr_tail": " WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n"
+    },
+    {
+      "label": "candidate: hash after packages/config/settings.mjs",
+      "exit": 0,
+      "stdout_tail": "   \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#build\",\n      \"task\": \"build\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"1ee9040b0b999375\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"node build.mjs\",\n      \"cliArguments\": [],\n      \"outputs\": [\n        \"dist/**\"\n      ],\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-build.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/config#build\",\n        \"@mono/web#transit\"\n      ],\n      \"dependents\": [],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [\n          \"dist/**\"\n        ],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\",\n          \"transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#test\",\n      \"task\": \"test\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"4d28cb5199ca34e4\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"node test.mjs\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-test.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/config#build\",\n        \"@mono/web#transit\"\n      ],\n      \"dependents\": [],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\",\n          \"transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#transit\",\n      \"task\": \"transit\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"8043f330e8054904\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"<NONEXISTENT>\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-transit.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#transit\",\n        \"@mono/authn-web#transit\",\n        \"@mono/config#transit\"\n      ],\n      \"dependents\": [\n        \"@mono/web#build\",\n        \"@mono/web#test\",\n        \"@mono/web#typecheck\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#typecheck\",\n      \"task\": \"typecheck\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"dd5527a9e795bb1a\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"node test.mjs\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-typecheck.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/config#build\",\n        \"@mono/web#transit\"\n      ],\n      \"dependents\": [],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\",\n          \"transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    }\n  ],\n  \"user\": \"\",\n  \"scm\": {\n    \"type\": \"git\",\n    \"sha\": \"28536d70ce5a76515bf052bc2a99502fe93fb334\",\n    \"branch\": \"master\"\n  }\n}\n\n",
+      "stderr_tail": " WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n"
+    },
+    {
+      "label": "candidate: hash after .node-version",
+      "exit": 0,
+      "stdout_tail": "   \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#build\",\n      \"task\": \"build\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"60d21a6892605864\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"node build.mjs\",\n      \"cliArguments\": [],\n      \"outputs\": [\n        \"dist/**\"\n      ],\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-build.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/config#build\",\n        \"@mono/web#transit\"\n      ],\n      \"dependents\": [],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [\n          \"dist/**\"\n        ],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\",\n          \"transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#test\",\n      \"task\": \"test\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"59a1e01b7150e6a5\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"node test.mjs\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-test.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/config#build\",\n        \"@mono/web#transit\"\n      ],\n      \"dependents\": [],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\",\n          \"transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#transit\",\n      \"task\": \"transit\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"d2dc7444cb400d01\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"<NONEXISTENT>\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-transit.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#transit\",\n        \"@mono/authn-web#transit\",\n        \"@mono/config#transit\"\n      ],\n      \"dependents\": [\n        \"@mono/web#build\",\n        \"@mono/web#test\",\n        \"@mono/web#typecheck\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#typecheck\",\n      \"task\": \"typecheck\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"be12fb9fd024e9c1\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"node test.mjs\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-typecheck.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/config#build\",\n        \"@mono/web#transit\"\n      ],\n      \"dependents\": [],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\",\n          \"transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    }\n  ],\n  \"user\": \"\",\n  \"scm\": {\n    \"type\": \"git\",\n    \"sha\": \"28536d70ce5a76515bf052bc2a99502fe93fb334\",\n    \"branch\": \"master\"\n  }\n}\n\n",
+      "stderr_tail": " WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n"
+    },
+    {
+      "label": "candidate cold web test graph",
+      "exit": 0,
+      "stdout_tail": " \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/config#build\",\n      \"task\": \"build\",\n      \"package\": \"@mono/config\",\n      \"hash\": \"8c32548943c34cbe\",\n      \"inputs\": {\n        \"package.json\": \"b0da47a875dd8fa043ffd6a5c1eb047ddd528c3f\",\n        \"settings.mjs\": \"da66baa76d9aaad7ed98815cb6fc05d513c73bf3\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"<NONEXISTENT>\",\n      \"cliArguments\": [],\n      \"outputs\": [\n        \"dist/**\"\n      ],\n      \"excludedOutputs\": null,\n      \"logFile\": \"packages/config/.turbo/turbo-build.log\",\n      \"directory\": \"packages/config\",\n      \"dependencies\": [\n        \"@mono/config#transit\"\n      ],\n      \"dependents\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/web#test\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [\n          \"dist/**\"\n        ],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\",\n          \"transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/config#transit\",\n      \"task\": \"transit\",\n      \"package\": \"@mono/config\",\n      \"hash\": \"d3c2c658af0f9950\",\n      \"inputs\": {\n        \"package.json\": \"b0da47a875dd8fa043ffd6a5c1eb047ddd528c3f\",\n        \"settings.mjs\": \"da66baa76d9aaad7ed98815cb6fc05d513c73bf3\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"<NONEXISTENT>\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"packages/config/.turbo/turbo-transit.log\",\n      \"directory\": \"packages/config\",\n      \"dependencies\": [],\n      \"dependents\": [\n        \"@mono/authn#transit\",\n        \"@mono/authn-web#transit\",\n        \"@mono/config#build\",\n        \"@mono/web#transit\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#test\",\n      \"task\": \"test\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"8591ac0f47ef18e4\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"node test.mjs\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-test.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/config#build\",\n        \"@mono/web#transit\"\n      ],\n      \"dependents\": [],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\",\n          \"transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#transit\",\n      \"task\": \"transit\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"6b88d44baecf5f5d\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"<NONEXISTENT>\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-transit.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#transit\",\n        \"@mono/authn-web#transit\",\n        \"@mono/config#transit\"\n      ],\n      \"dependents\": [\n        \"@mono/web#test\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    }\n  ],\n  \"user\": \"\",\n  \"scm\": {\n    \"type\": \"git\",\n    \"sha\": \"28536d70ce5a76515bf052bc2a99502fe93fb334\",\n    \"branch\": \"master\"\n  }\n}\n\n",
+      "stderr_tail": " WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n"
+    },
+    {
+      "label": "cold web test",
+      "exit": 0,
+      "stdout_tail": "\n   \u2022 Packages in scope: @mono/web\n   \u2022 Running test in 1 package\n   \u2022 Remote caching disabled\n\n@mono/authn:build: cache miss, executing 3a69e0329a8fc13c\n@mono/authn:build: $ node build.mjs\n@mono/authn:build: EXECUTED compiled build\n@mono/web:test: cache miss, executing 8591ac0f47ef18e4\n@mono/web:test: $ node test.mjs\n@mono/web:test: EXECUTED web test\n\n Tasks:    2 successful, 2 total\nCached:    0 cached, 2 total\n  Time:    734ms \n\n",
+      "stderr_tail": " WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n"
+    },
+    {
+      "label": "cold web build",
+      "exit": 0,
+      "stdout_tail": "\n   \u2022 Packages in scope: @mono/web\n   \u2022 Running build in 1 package\n   \u2022 Remote caching disabled\n\n@mono/authn:build: cache hit, replaying logs 3a69e0329a8fc13c\n@mono/authn:build: $ node build.mjs\n@mono/authn:build: EXECUTED compiled build\n@mono/web:build: cache miss, executing af59a90965aef7b9\n@mono/web:build: $ node build.mjs\n@mono/web:build: EXECUTED web build\n\n Tasks:    2 successful, 2 total\nCached:    1 cached, 2 total\n  Time:    360ms \n\n",
+      "stderr_tail": " WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n"
+    },
+    {
+      "label": "warm build, output removed",
+      "exit": 0,
+      "stdout_tail": "\n   \u2022 Packages in scope: @mono/web\n   \u2022 Running build in 1 package\n   \u2022 Remote caching disabled\n\n@mono/authn:build: cache hit, replaying logs 3a69e0329a8fc13c\n@mono/authn:build: $ node build.mjs\n@mono/authn:build: EXECUTED compiled build\n@mono/web:build: cache hit, replaying logs af59a90965aef7b9\n@mono/web:build: $ node build.mjs\n@mono/web:build: EXECUTED web build\n\n Tasks:    2 successful, 2 total\nCached:    2 cached, 2 total\n  Time:    7ms >>> FULL TURBO\n\n",
+      "stderr_tail": " WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n"
+    },
+    {
+      "label": "rebuild after JIT input changes",
+      "exit": 0,
+      "stdout_tail": "\n   \u2022 Packages in scope: @mono/web\n   \u2022 Running build in 1 package\n   \u2022 Remote caching disabled\n\n@mono/authn:build: cache hit, replaying logs 3a69e0329a8fc13c\n@mono/authn:build: $ node build.mjs\n@mono/authn:build: EXECUTED compiled build\n@mono/web:build: cache miss, executing 51ed9b50c41a9461\n@mono/web:build: $ node build.mjs\n@mono/web:build: EXECUTED web build\n\n Tasks:    2 successful, 2 total\nCached:    1 cached, 2 total\n  Time:    357ms \n\n",
+      "stderr_tail": " WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n"
+    },
+    {
+      "label": "rebuild after shared config changes",
+      "exit": 0,
+      "stdout_tail": "\n   \u2022 Packages in scope: @mono/web\n   \u2022 Running build in 1 package\n   \u2022 Remote caching disabled\n\n@mono/authn:build: cache miss, executing ec03bd338cec29e3\n@mono/authn:build: $ node build.mjs\n@mono/authn:build: EXECUTED compiled build\n@mono/web:build: cache miss, executing dc287e9f05365ad9\n@mono/web:build: $ node build.mjs\n@mono/web:build: EXECUTED web build\n\n Tasks:    2 successful, 2 total\nCached:    0 cached, 2 total\n  Time:    728ms \n\n",
+      "stderr_tail": " WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n"
+    },
+    {
+      "label": "git -c core.hooksPath=/dev/null -c commit.gpgsign=false rev-parse HEAD",
+      "exit": 0,
+      "stdout_tail": "28536d70ce5a76515bf052bc2a99502fe93fb334\n",
+      "stderr_tail": ""
+    },
+    {
+      "label": "affected: clean",
+      "exit": 0,
+      "stdout_tail": "{\n  \"id\": \"3N0u9uNDNk5MllykX2KcpB9hF6r\",\n  \"version\": \"1\",\n  \"turboVersion\": \"2.10.13\",\n  \"monorepo\": true,\n  \"globalCacheInputs\": {\n    \"rootKey\": \"I can\u2019t see ya, but I know you\u2019re here\",\n    \"files\": {\n      \".node-version\": \"60ade1ae01e833a5c291c47883bf26fb031f7727\"\n    },\n    \"hashOfExternalDependencies\": \"459c029558afe716\",\n    \"hashOfInternalDependencies\": \"\",\n    \"environmentVariables\": {\n      \"specified\": {\n        \"env\": [],\n        \"passThroughEnv\": null\n      },\n      \"configured\": [],\n      \"inferred\": [],\n      \"passthrough\": null\n    },\n    \"engines\": null\n  },\n  \"packages\": [],\n  \"envMode\": \"strict\",\n  \"frameworkInference\": true,\n  \"tasks\": [],\n  \"user\": \"\",\n  \"scm\": {\n    \"type\": \"git\",\n    \"sha\": \"28536d70ce5a76515bf052bc2a99502fe93fb334\",\n    \"branch\": \"master\"\n  }\n}\n\n",
+      "stderr_tail": " WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n"
+    },
+    {
+      "label": "affected: unstaged JIT edit",
+      "exit": 0,
+      "stdout_tail": "     \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/config#build\",\n      \"task\": \"build\",\n      \"package\": \"@mono/config\",\n      \"hash\": \"8c32548943c34cbe\",\n      \"inputs\": {\n        \"package.json\": \"b0da47a875dd8fa043ffd6a5c1eb047ddd528c3f\",\n        \"settings.mjs\": \"da66baa76d9aaad7ed98815cb6fc05d513c73bf3\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"<NONEXISTENT>\",\n      \"cliArguments\": [],\n      \"outputs\": [\n        \"dist/**\"\n      ],\n      \"excludedOutputs\": null,\n      \"logFile\": \"packages/config/.turbo/turbo-build.log\",\n      \"directory\": \"packages/config\",\n      \"dependencies\": [\n        \"@mono/config#transit\"\n      ],\n      \"dependents\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/authn-web#test\",\n        \"@mono/web#test\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [\n          \"dist/**\"\n        ],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\",\n          \"transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/config#transit\",\n      \"task\": \"transit\",\n      \"package\": \"@mono/config\",\n      \"hash\": \"d3c2c658af0f9950\",\n      \"inputs\": {\n        \"package.json\": \"b0da47a875dd8fa043ffd6a5c1eb047ddd528c3f\",\n        \"settings.mjs\": \"da66baa76d9aaad7ed98815cb6fc05d513c73bf3\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"<NONEXISTENT>\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"packages/config/.turbo/turbo-transit.log\",\n      \"directory\": \"packages/config\",\n      \"dependencies\": [],\n      \"dependents\": [\n        \"@mono/authn#transit\",\n        \"@mono/authn-web#transit\",\n        \"@mono/config#build\",\n        \"@mono/web#transit\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#test\",\n      \"task\": \"test\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"c6d2aea178f72f8c\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"node test.mjs\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-test.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/config#build\",\n        \"@mono/web#transit\"\n      ],\n      \"dependents\": [],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\",\n          \"transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#transit\",\n      \"task\": \"transit\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"c10b7d3ce730015e\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"<NONEXISTENT>\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-transit.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#transit\",\n        \"@mono/authn-web#transit\",\n        \"@mono/config#transit\"\n      ],\n      \"dependents\": [\n        \"@mono/web#test\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    }\n  ],\n  \"user\": \"\",\n  \"scm\": {\n    \"type\": \"git\",\n    \"sha\": \"28536d70ce5a76515bf052bc2a99502fe93fb334\",\n    \"branch\": \"master\"\n  }\n}\n\n",
+      "stderr_tail": " WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n"
+    },
+    {
+      "label": "git -c core.hooksPath=/dev/null -c commit.gpgsign=false add packages/authn-web/index.mjs",
+      "exit": 0,
+      "stdout_tail": "",
+      "stderr_tail": ""
+    },
+    {
+      "label": "affected: staged JIT edit",
+      "exit": 0,
+      "stdout_tail": "     \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/config#build\",\n      \"task\": \"build\",\n      \"package\": \"@mono/config\",\n      \"hash\": \"8c32548943c34cbe\",\n      \"inputs\": {\n        \"package.json\": \"b0da47a875dd8fa043ffd6a5c1eb047ddd528c3f\",\n        \"settings.mjs\": \"da66baa76d9aaad7ed98815cb6fc05d513c73bf3\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"<NONEXISTENT>\",\n      \"cliArguments\": [],\n      \"outputs\": [\n        \"dist/**\"\n      ],\n      \"excludedOutputs\": null,\n      \"logFile\": \"packages/config/.turbo/turbo-build.log\",\n      \"directory\": \"packages/config\",\n      \"dependencies\": [\n        \"@mono/config#transit\"\n      ],\n      \"dependents\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/authn-web#test\",\n        \"@mono/web#test\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [\n          \"dist/**\"\n        ],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\",\n          \"transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/config#transit\",\n      \"task\": \"transit\",\n      \"package\": \"@mono/config\",\n      \"hash\": \"d3c2c658af0f9950\",\n      \"inputs\": {\n        \"package.json\": \"b0da47a875dd8fa043ffd6a5c1eb047ddd528c3f\",\n        \"settings.mjs\": \"da66baa76d9aaad7ed98815cb6fc05d513c73bf3\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"<NONEXISTENT>\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"packages/config/.turbo/turbo-transit.log\",\n      \"directory\": \"packages/config\",\n      \"dependencies\": [],\n      \"dependents\": [\n        \"@mono/authn#transit\",\n        \"@mono/authn-web#transit\",\n        \"@mono/config#build\",\n        \"@mono/web#transit\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#test\",\n      \"task\": \"test\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"c6d2aea178f72f8c\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"node test.mjs\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-test.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/config#build\",\n        \"@mono/web#transit\"\n      ],\n      \"dependents\": [],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\",\n          \"transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#transit\",\n      \"task\": \"transit\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"c10b7d3ce730015e\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"<NONEXISTENT>\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-transit.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#transit\",\n        \"@mono/authn-web#transit\",\n        \"@mono/config#transit\"\n      ],\n      \"dependents\": [\n        \"@mono/web#test\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    }\n  ],\n  \"user\": \"\",\n  \"scm\": {\n    \"type\": \"git\",\n    \"sha\": \"28536d70ce5a76515bf052bc2a99502fe93fb334\",\n    \"branch\": \"master\"\n  }\n}\n\n",
+      "stderr_tail": " WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n"
+    },
+    {
+      "label": "git -c core.hooksPath=/dev/null -c commit.gpgsign=false commit -m synthetic JIT edit",
+      "exit": 0,
+      "stdout_tail": "[master 45f7c0c] synthetic JIT edit\n 1 file changed, 1 insertion(+)\n",
+      "stderr_tail": ""
+    },
+    {
+      "label": "affected: committed JIT edit",
+      "exit": 0,
+      "stdout_tail": "     \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/config#build\",\n      \"task\": \"build\",\n      \"package\": \"@mono/config\",\n      \"hash\": \"8c32548943c34cbe\",\n      \"inputs\": {\n        \"package.json\": \"b0da47a875dd8fa043ffd6a5c1eb047ddd528c3f\",\n        \"settings.mjs\": \"da66baa76d9aaad7ed98815cb6fc05d513c73bf3\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"<NONEXISTENT>\",\n      \"cliArguments\": [],\n      \"outputs\": [\n        \"dist/**\"\n      ],\n      \"excludedOutputs\": null,\n      \"logFile\": \"packages/config/.turbo/turbo-build.log\",\n      \"directory\": \"packages/config\",\n      \"dependencies\": [\n        \"@mono/config#transit\"\n      ],\n      \"dependents\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/authn-web#test\",\n        \"@mono/web#test\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [\n          \"dist/**\"\n        ],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\",\n          \"transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/config#transit\",\n      \"task\": \"transit\",\n      \"package\": \"@mono/config\",\n      \"hash\": \"d3c2c658af0f9950\",\n      \"inputs\": {\n        \"package.json\": \"b0da47a875dd8fa043ffd6a5c1eb047ddd528c3f\",\n        \"settings.mjs\": \"da66baa76d9aaad7ed98815cb6fc05d513c73bf3\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"<NONEXISTENT>\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"packages/config/.turbo/turbo-transit.log\",\n      \"directory\": \"packages/config\",\n      \"dependencies\": [],\n      \"dependents\": [\n        \"@mono/authn#transit\",\n        \"@mono/authn-web#transit\",\n        \"@mono/config#build\",\n        \"@mono/web#transit\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#test\",\n      \"task\": \"test\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"c6d2aea178f72f8c\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"node test.mjs\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-test.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/config#build\",\n        \"@mono/web#transit\"\n      ],\n      \"dependents\": [],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\",\n          \"transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#transit\",\n      \"task\": \"transit\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"c10b7d3ce730015e\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"<NONEXISTENT>\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-transit.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#transit\",\n        \"@mono/authn-web#transit\",\n        \"@mono/config#transit\"\n      ],\n      \"dependents\": [\n        \"@mono/web#test\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    }\n  ],\n  \"user\": \"\",\n  \"scm\": {\n    \"type\": \"git\",\n    \"sha\": \"45f7c0c4443cf860e5c2b381708cc063f54a907d\",\n    \"branch\": \"master\"\n  }\n}\n\n",
+      "stderr_tail": " WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n"
+    },
+    {
+      "label": "git -c core.hooksPath=/dev/null -c commit.gpgsign=false rev-parse HEAD",
+      "exit": 0,
+      "stdout_tail": "45f7c0c4443cf860e5c2b381708cc063f54a907d\n",
+      "stderr_tail": ""
+    },
+    {
+      "label": "affected: untracked JIT file",
+      "exit": 0,
+      "stdout_tail": "     \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/config#build\",\n      \"task\": \"build\",\n      \"package\": \"@mono/config\",\n      \"hash\": \"8c32548943c34cbe\",\n      \"inputs\": {\n        \"package.json\": \"b0da47a875dd8fa043ffd6a5c1eb047ddd528c3f\",\n        \"settings.mjs\": \"da66baa76d9aaad7ed98815cb6fc05d513c73bf3\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"<NONEXISTENT>\",\n      \"cliArguments\": [],\n      \"outputs\": [\n        \"dist/**\"\n      ],\n      \"excludedOutputs\": null,\n      \"logFile\": \"packages/config/.turbo/turbo-build.log\",\n      \"directory\": \"packages/config\",\n      \"dependencies\": [\n        \"@mono/config#transit\"\n      ],\n      \"dependents\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/authn-web#test\",\n        \"@mono/web#test\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [\n          \"dist/**\"\n        ],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\",\n          \"transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/config#transit\",\n      \"task\": \"transit\",\n      \"package\": \"@mono/config\",\n      \"hash\": \"d3c2c658af0f9950\",\n      \"inputs\": {\n        \"package.json\": \"b0da47a875dd8fa043ffd6a5c1eb047ddd528c3f\",\n        \"settings.mjs\": \"da66baa76d9aaad7ed98815cb6fc05d513c73bf3\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"<NONEXISTENT>\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"packages/config/.turbo/turbo-transit.log\",\n      \"directory\": \"packages/config\",\n      \"dependencies\": [],\n      \"dependents\": [\n        \"@mono/authn#transit\",\n        \"@mono/authn-web#transit\",\n        \"@mono/config#build\",\n        \"@mono/web#transit\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#test\",\n      \"task\": \"test\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"46021f865cbe4ce5\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"node test.mjs\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-test.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/config#build\",\n        \"@mono/web#transit\"\n      ],\n      \"dependents\": [],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\",\n          \"transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#transit\",\n      \"task\": \"transit\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"06ca1dbe1018223e\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"<NONEXISTENT>\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-transit.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#transit\",\n        \"@mono/authn-web#transit\",\n        \"@mono/config#transit\"\n      ],\n      \"dependents\": [\n        \"@mono/web#test\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    }\n  ],\n  \"user\": \"\",\n  \"scm\": {\n    \"type\": \"git\",\n    \"sha\": \"45f7c0c4443cf860e5c2b381708cc063f54a907d\",\n    \"branch\": \"master\"\n  }\n}\n\n",
+      "stderr_tail": " WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n"
+    },
+    {
+      "label": "affected: deleted tracked JIT file",
+      "exit": 0,
+      "stdout_tail": "     \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/config#build\",\n      \"task\": \"build\",\n      \"package\": \"@mono/config\",\n      \"hash\": \"8c32548943c34cbe\",\n      \"inputs\": {\n        \"package.json\": \"b0da47a875dd8fa043ffd6a5c1eb047ddd528c3f\",\n        \"settings.mjs\": \"da66baa76d9aaad7ed98815cb6fc05d513c73bf3\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"<NONEXISTENT>\",\n      \"cliArguments\": [],\n      \"outputs\": [\n        \"dist/**\"\n      ],\n      \"excludedOutputs\": null,\n      \"logFile\": \"packages/config/.turbo/turbo-build.log\",\n      \"directory\": \"packages/config\",\n      \"dependencies\": [\n        \"@mono/config#transit\"\n      ],\n      \"dependents\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/authn-web#test\",\n        \"@mono/web#test\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [\n          \"dist/**\"\n        ],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\",\n          \"transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/config#transit\",\n      \"task\": \"transit\",\n      \"package\": \"@mono/config\",\n      \"hash\": \"d3c2c658af0f9950\",\n      \"inputs\": {\n        \"package.json\": \"b0da47a875dd8fa043ffd6a5c1eb047ddd528c3f\",\n        \"settings.mjs\": \"da66baa76d9aaad7ed98815cb6fc05d513c73bf3\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"<NONEXISTENT>\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"packages/config/.turbo/turbo-transit.log\",\n      \"directory\": \"packages/config\",\n      \"dependencies\": [],\n      \"dependents\": [\n        \"@mono/authn#transit\",\n        \"@mono/authn-web#transit\",\n        \"@mono/config#build\",\n        \"@mono/web#transit\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#test\",\n      \"task\": \"test\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"b22a6fdfc7d37617\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"node test.mjs\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-test.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#build\",\n        \"@mono/authn-web#build\",\n        \"@mono/config#build\",\n        \"@mono/web#transit\"\n      ],\n      \"dependents\": [],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^build\",\n          \"transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    },\n    {\n      \"taskId\": \"@mono/web#transit\",\n      \"task\": \"transit\",\n      \"package\": \"@mono/web\",\n      \"hash\": \"2eb4e3bdda35f736\",\n      \"inputs\": {\n        \"build.mjs\": \"35833230309dc289fddfb56b2bcb294aa8149ce1\",\n        \"package.json\": \"ca9d8235cf6062207f7374aa381f66ab4bf4ae18\",\n        \"test.mjs\": \"43c1678ddf96ca3cdee98bb3764a4a2e4cc2c909\"\n      },\n      \"hashOfExternalDependencies\": \"459c029558afe716\",\n      \"cache\": {\n        \"local\": false,\n        \"remote\": false,\n        \"status\": \"MISS\",\n        \"timeSaved\": 0\n      },\n      \"command\": \"<NONEXISTENT>\",\n      \"cliArguments\": [],\n      \"outputs\": null,\n      \"excludedOutputs\": null,\n      \"logFile\": \"apps/web/.turbo/turbo-transit.log\",\n      \"directory\": \"apps/web\",\n      \"dependencies\": [\n        \"@mono/authn#transit\",\n        \"@mono/authn-web#transit\",\n        \"@mono/config#transit\"\n      ],\n      \"dependents\": [\n        \"@mono/web#test\"\n      ],\n      \"with\": [],\n      \"resolvedTaskDefinition\": {\n        \"outputs\": [],\n        \"cache\": true,\n        \"dependsOn\": [\n          \"^transit\"\n        ],\n        \"inputs\": [],\n        \"outputLogs\": \"full\",\n        \"persistent\": false,\n        \"interruptible\": false,\n        \"env\": [],\n        \"passThroughEnv\": null,\n        \"interactive\": false\n      },\n      \"expandedOutputs\": [],\n      \"framework\": \"\",\n      \"envMode\": \"strict\",\n      \"environmentVariables\": {\n        \"specified\": {\n          \"env\": [],\n          \"passThroughEnv\": null\n        },\n        \"configured\": [],\n        \"inferred\": [],\n        \"passthrough\": null\n      }\n    }\n  ],\n  \"user\": \"\",\n  \"scm\": {\n    \"type\": \"git\",\n    \"sha\": \"45f7c0c4443cf860e5c2b381708cc063f54a907d\",\n    \"branch\": \"master\"\n  }\n}\n\n",
+      "stderr_tail": " WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n"
+    },
+    {
+      "label": "affected: missing base ref",
+      "exit": 1,
+      "stdout_tail": "",
+      "stderr_tail": " WARNING  No locally installed `turbo` found in your repository. Using globally installed version (2.10.13). Using a specified version in your repository will result in more predictable behavior.\n  x Unable to query SCM: Git error: fatal: ambiguous argument 'refs/heads/mono-intentionally-missing': unknown\n  | revision or path not in the working tree.\n  | Use '--' to separate paths from revisions, like this:\n  | 'git <command> [<revision>...] -- [<file>...]'\n  | \n  `-> Git error: fatal: ambiguous argument 'refs/heads/mono-intentionally-missing': unknown revision or path not in\n      the working tree.\n      Use '--' to separate paths from revisions, like this:\n      'git <command> [<revision>...] -- [<file>...]'\n      \n\n"
+    },
+    {
+      "label": "ESLint allowed-schema",
+      "exit": 0,
+      "stdout_tail": "[{\"filePath\":\"/tmp/mono-d01-native-lmbn8d_a/workspace/lint-specimen/allowed-schema.mjs\",\"messages\":[],\"suppressedMessages\":[],\"errorCount\":0,\"fatalErrorCount\":0,\"warningCount\":0,\"fixableErrorCount\":0,\"fixableWarningCount\":0,\"usedDeprecatedRules\":[]}]\n",
+      "stderr_tail": ""
+    },
+    {
+      "label": "ESLint forbidden-root",
+      "exit": 1,
+      "stdout_tail": "[{\"filePath\":\"/tmp/mono-d01-native-lmbn8d_a/workspace/lint-specimen/forbidden-root.mjs\",\"messages\":[{\"ruleId\":\"no-restricted-imports\",\"severity\":2,\"message\":\"'@mono/authn' import is restricted from being used. server only\",\"line\":1,\"column\":1,\"messageId\":\"pathWithCustomMessage\",\"endLine\":1,\"endColumn\":36}],\"suppressedMessages\":[],\"errorCount\":1,\"fatalErrorCount\":0,\"warningCount\":0,\"fixableErrorCount\":0,\"fixableWarningCount\":0,\"source\":\"import {secret} from '@mono/authn';\\n\",\"usedDeprecatedRules\":[]}]\n",
+      "stderr_tail": ""
+    },
+    {
+      "label": "ESLint forbidden-db",
+      "exit": 1,
+      "stdout_tail": "[{\"filePath\":\"/tmp/mono-d01-native-lmbn8d_a/workspace/lint-specimen/forbidden-db.mjs\",\"messages\":[{\"ruleId\":\"no-restricted-imports\",\"severity\":2,\"message\":\"'@mono/authn/db' import is restricted from being used. server only\",\"line\":1,\"column\":1,\"messageId\":\"pathWithCustomMessage\",\"endLine\":1,\"endColumn\":32}],\"suppressedMessages\":[],\"errorCount\":1,\"fatalErrorCount\":0,\"warningCount\":0,\"fixableErrorCount\":0,\"fixableWarningCount\":0,\"source\":\"export * from '@mono/authn/db';\\n\",\"usedDeprecatedRules\":[]}]\n",
+      "stderr_tail": ""
+    },
+    {
+      "label": "ESLint forbidden-node",
+      "exit": 1,
+      "stdout_tail": "[{\"filePath\":\"/tmp/mono-d01-native-lmbn8d_a/workspace/lint-specimen/forbidden-node.mjs\",\"messages\":[{\"ruleId\":\"no-restricted-imports\",\"severity\":2,\"message\":\"'node:fs' import is restricted from being used. Node only\",\"line\":1,\"column\":1,\"messageId\":\"pathWithCustomMessage\",\"endLine\":1,\"endColumn\":26}],\"suppressedMessages\":[],\"errorCount\":1,\"fatalErrorCount\":0,\"warningCount\":0,\"fixableErrorCount\":0,\"fixableWarningCount\":0,\"source\":\"import fs from 'node:fs';\\n\",\"usedDeprecatedRules\":[]}]\n",
+      "stderr_tail": ""
+    },
+    {
+      "label": "ESLint forbidden-bare-node",
+      "exit": 1,
+      "stdout_tail": "[{\"filePath\":\"/tmp/mono-d01-native-lmbn8d_a/workspace/lint-specimen/forbidden-bare-node.mjs\",\"messages\":[{\"ruleId\":\"no-restricted-imports\",\"severity\":2,\"message\":\"'fs' import is restricted from being used. Node only\",\"line\":1,\"column\":1,\"messageId\":\"pathWithCustomMessage\",\"endLine\":1,\"endColumn\":21}],\"suppressedMessages\":[],\"errorCount\":1,\"fatalErrorCount\":0,\"warningCount\":0,\"fixableErrorCount\":0,\"fixableWarningCount\":0,\"source\":\"import fs from 'fs';\\n\",\"usedDeprecatedRules\":[]}]\n",
+      "stderr_tail": ""
+    },
+    {
+      "label": "ESLint dynamic-import",
+      "exit": 0,
+      "stdout_tail": "[{\"filePath\":\"/tmp/mono-d01-native-lmbn8d_a/workspace/lint-specimen/dynamic-import.mjs\",\"messages\":[],\"suppressedMessages\":[],\"errorCount\":0,\"fatalErrorCount\":0,\"warningCount\":0,\"fixableErrorCount\":0,\"fixableWarningCount\":0,\"usedDeprecatedRules\":[]}]\n",
+      "stderr_tail": ""
+    },
+    {
+      "label": "ESLint require",
+      "exit": 0,
+      "stdout_tail": "[{\"filePath\":\"/tmp/mono-d01-native-lmbn8d_a/workspace/lint-specimen/require.mjs\",\"messages\":[],\"suppressedMessages\":[],\"errorCount\":0,\"fatalErrorCount\":0,\"warningCount\":0,\"fixableErrorCount\":0,\"fixableWarningCount\":0,\"usedDeprecatedRules\":[]}]\n",
+      "stderr_tail": ""
+    },
+    {
+      "label": "ESLint transitive-barrel",
+      "exit": 0,
+      "stdout_tail": "[{\"filePath\":\"/tmp/mono-d01-native-lmbn8d_a/workspace/lint-specimen/transitive-barrel.mjs\",\"messages\":[],\"suppressedMessages\":[],\"errorCount\":0,\"fatalErrorCount\":0,\"warningCount\":0,\"fixableErrorCount\":0,\"fixableWarningCount\":0,\"usedDeprecatedRules\":[]}]\n",
+      "stderr_tail": ""
+    }
+  ],
+  "head": "c56e31fb2a3b72f6126f264feda0e0eaa473f3d9",
+  "verified_source_paths": [
+    "package.json",
+    "pnpm-workspace.yaml",
+    "turbo.json",
+    "pnpm-lock.yaml",
+    ".node-version",
+    "apps/web/package.json",
+    "packages/web/authn/package.json",
+    "packages/platform/authn/package.json",
+    "packages/foundation/config/package.json"
+  ],
+  "baseline_plan": {
+    "@mono/authn#build": {
+      "hash": "2256de7e36ba4f8a",
+      "dependencies": [
+        "@mono/config#build"
+      ],
+      "command": "node build.mjs",
+      "cache": {
+        "local": false,
+        "remote": false,
+        "status": "MISS",
+        "timeSaved": 0
+      }
+    },
+    "@mono/authn-web#build": {
+      "hash": "adaba4f56886e1ea",
+      "dependencies": [
+        "@mono/authn#build",
+        "@mono/config#build"
+      ],
+      "command": "<NONEXISTENT>",
+      "cache": {
+        "local": false,
+        "remote": false,
+        "status": "MISS",
+        "timeSaved": 0
+      }
+    },
+    "@mono/config#build": {
+      "hash": "aed41e519654ce1d",
+      "dependencies": [],
+      "command": "<NONEXISTENT>",
+      "cache": {
+        "local": false,
+        "remote": false,
+        "status": "MISS",
+        "timeSaved": 0
+      }
+    },
+    "@mono/web#build": {
+      "hash": "a0c8b2500c02d48a",
+      "dependencies": [
+        "@mono/authn#build",
+        "@mono/authn-web#build",
+        "@mono/config#build"
+      ],
+      "command": "node build.mjs",
+      "cache": {
+        "local": false,
+        "remote": false,
+        "status": "MISS",
+        "timeSaved": 0
+      }
+    },
+    "@mono/web#test": {
+      "hash": "d0564682e81a8a76",
+      "dependencies": [
+        "@mono/web#build"
+      ],
+      "command": "node test.mjs",
+      "cache": {
+        "local": false,
+        "remote": false,
+        "status": "MISS",
+        "timeSaved": 0
+      }
+    },
+    "@mono/web#typecheck": {
+      "hash": "d93c7251705ed2c1",
+      "dependencies": [
+        "@mono/authn#build",
+        "@mono/authn-web#build",
+        "@mono/config#build"
+      ],
+      "command": "node test.mjs",
+      "cache": {
+        "local": false,
+        "remote": false,
+        "status": "MISS",
+        "timeSaved": 0
+      }
+    }
+  },
+  "baseline_hash_changes": {
+    "packages/authn-web/index.mjs": {
+      "@mono/web#build": true,
+      "@mono/web#test": true,
+      "@mono/web#typecheck": true
+    },
+    "packages/config/settings.mjs": {
+      "@mono/web#build": true,
+      "@mono/web#test": true,
+      "@mono/web#typecheck": true
+    },
+    ".node-version": {
+      "@mono/web#build": false,
+      "@mono/web#test": false,
+      "@mono/web#typecheck": false
+    }
+  },
+  "candidate_plan": {
+    "@mono/authn#build": {
+      "hash": "3a69e0329a8fc13c",
+      "dependencies": [
+        "@mono/authn#transit",
+        "@mono/config#build"
+      ],
+      "command": "node build.mjs",
+      "cache": {
+        "local": false,
+        "remote": false,
+        "status": "MISS",
+        "timeSaved": 0
+      }
+    },
+    "@mono/authn#transit": {
+      "hash": "e6f54ac17bc71e5f",
+      "dependencies": [
+        "@mono/config#transit"
+      ],
+      "command": "<NONEXISTENT>",
+      "cache": {
+        "local": false,
+        "remote": false,
+        "status": "MISS",
+        "timeSaved": 0
+      }
+    },
+    "@mono/authn-web#build": {
+      "hash": "d952887f1b14609a",
+      "dependencies": [
+        "@mono/authn#build",
+        "@mono/authn-web#transit",
+        "@mono/config#build"
+      ],
+      "command": "<NONEXISTENT>",
+      "cache": {
+        "local": false,
+        "remote": false,
+        "status": "MISS",
+        "timeSaved": 0
+      }
+    },
+    "@mono/authn-web#transit": {
+      "hash": "1f7b1a68228e009d",
+      "dependencies": [
+        "@mono/authn#transit",
+        "@mono/config#transit"
+      ],
+      "command": "<NONEXISTENT>",
+      "cache": {
+        "local": false,
+        "remote": false,
+        "status": "MISS",
+        "timeSaved": 0
+      }
+    },
+    "@mono/config#build": {
+      "hash": "8c32548943c34cbe",
+      "dependencies": [
+        "@mono/config#transit"
+      ],
+      "command": "<NONEXISTENT>",
+      "cache": {
+        "local": false,
+        "remote": false,
+        "status": "MISS",
+        "timeSaved": 0
+      }
+    },
+    "@mono/config#transit": {
+      "hash": "d3c2c658af0f9950",
+      "dependencies": [],
+      "command": "<NONEXISTENT>",
+      "cache": {
+        "local": false,
+        "remote": false,
+        "status": "MISS",
+        "timeSaved": 0
+      }
+    },
+    "@mono/web#build": {
+      "hash": "af59a90965aef7b9",
+      "dependencies": [
+        "@mono/authn#build",
+        "@mono/authn-web#build",
+        "@mono/config#build",
+        "@mono/web#transit"
+      ],
+      "command": "node build.mjs",
+      "cache": {
+        "local": false,
+        "remote": false,
+        "status": "MISS",
+        "timeSaved": 0
+      }
+    },
+    "@mono/web#test": {
+      "hash": "8591ac0f47ef18e4",
+      "dependencies": [
+        "@mono/authn#build",
+        "@mono/authn-web#build",
+        "@mono/config#build",
+        "@mono/web#transit"
+      ],
+      "command": "node test.mjs",
+      "cache": {
+        "local": false,
+        "remote": false,
+        "status": "MISS",
+        "timeSaved": 0
+      }
+    },
+    "@mono/web#transit": {
+      "hash": "6b88d44baecf5f5d",
+      "dependencies": [
+        "@mono/authn#transit",
+        "@mono/authn-web#transit",
+        "@mono/config#transit"
+      ],
+      "command": "<NONEXISTENT>",
+      "cache": {
+        "local": false,
+        "remote": false,
+        "status": "MISS",
+        "timeSaved": 0
+      }
+    },
+    "@mono/web#typecheck": {
+      "hash": "cec674e7e33369b4",
+      "dependencies": [
+        "@mono/authn#build",
+        "@mono/authn-web#build",
+        "@mono/config#build",
+        "@mono/web#transit"
+      ],
+      "command": "node test.mjs",
+      "cache": {
+        "local": false,
+        "remote": false,
+        "status": "MISS",
+        "timeSaved": 0
+      }
+    }
+  },
+  "candidate_hash_changes": {
+    "packages/authn-web/index.mjs": {
+      "@mono/web#build": true,
+      "@mono/web#test": true,
+      "@mono/web#transit": true,
+      "@mono/web#typecheck": true
+    },
+    "packages/config/settings.mjs": {
+      "@mono/web#build": true,
+      "@mono/web#test": true,
+      "@mono/web#transit": true,
+      "@mono/web#typecheck": true
+    },
+    ".node-version": {
+      "@mono/web#build": true,
+      "@mono/web#test": true,
+      "@mono/web#transit": true,
+      "@mono/web#typecheck": true
+    }
+  },
+  "limitations": [
+    "Synthetic native graph; not repository build or CI execution.",
+    "No catalog migration, dependency-cruiser, Next production bundle, Temporal workflow/replay, or real database test performed.",
+    "Affected observations do not authorize retiring existing fallback.",
+    "No repository files or dependencies changed."
+  ]
+}

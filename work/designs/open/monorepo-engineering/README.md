@@ -33,6 +33,8 @@ A revision-bound script and tooling disposition inventory, actual workspace/depe
 
 Source census is bound to `3f3b228d05951c823bab6bc1f717b13518e069b3`; neither proposed evolution nor any implementation is ratified or commissioned.
 
+- [Pinned native task and lint specimen](NATIVE-PROOF.md): owner-operated Node 24/pnpm/Turbo/ESLint evidence, original fixture and receipt, corrected hash interpretation and reduced native task proposal. A/B review next; C/D remain gated.
+
 ## Working method and authority
 
 Owner-selected design investigation only, not ratified, Ready or commissioned. Start from the latest published main; read AGENTS.md, CHATGPT.md, applicable architecture, design, review and placement rules. Report exact inspected revision, coverage, inaccessible evidence and concurrent changes. Prefer established professional tools and native conventions over custom machinery; establish the ordinary baseline using current upstream evidence. Present the smallest coherent target, actual before/after paths, alternatives, material decisions, and proportionate acceptance evidence. Drive the design through owner ratification and implementation planning via the guarded Python handoff route. Keep findings and proposed work in this dossier until accepted; do not silently promote proposed meaning or create a second work selector. Do not modify shared runtime code, manifests, CI, lockfiles, active counterpart dossiers, or operational resources during investigation. Coordinate later implementation with the current main custodian and other Design owners. No destructive cleanup, paid provider calls, deployments or implementation commission follows from selection.
