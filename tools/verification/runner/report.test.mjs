@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import {
+  appendCleanupEntry,
   appendScenarioRow,
   createVerificationReport,
   finalizeReport,
@@ -80,4 +81,43 @@ test('createVerificationReport persists atomically without secrets', () => {
   assert.equal(onDisk.complete, true);
   assert.equal(reportContainsForbiddenSecrets(onDisk), false);
   assert.ok(path.includes('.offscreen/verification/run-'));
+});
+
+test('cleanup failure and BLOCKED scenarios both force exit code 1', () => {
+  const repoRoot = mkdtempSync(join(tmpdir(), 'verify-report-exit-'));
+  const make = () =>
+    createVerificationReport({
+      repoRoot,
+      subject: { kind: 'infra', id: 'infra' },
+      profile: 'source',
+      live: true,
+      revision: null,
+      dirty: null,
+      selectedSections: ['s'],
+    }).report;
+  const row = (status) =>
+    sanitizeChildScenarioResult(
+      { status },
+      { scenarioId: 'X-01', sectionId: 's', tier: 'SOURCE' },
+    );
+
+  const clean = make();
+  appendScenarioRow(clean, row('PASS'), repoRoot);
+  finalizeReport(clean, { interrupted: false });
+  assert.equal(clean.exitCode, 0);
+
+  const cleanupFail = make();
+  appendScenarioRow(cleanupFail, row('PASS'), repoRoot);
+  appendCleanupEntry(cleanupFail, {
+    resource: 'redis:single',
+    status: 'FAIL',
+    reason: 'x',
+  });
+  finalizeReport(cleanupFail, { interrupted: false });
+  assert.equal(cleanupFail.exitCode, 1);
+
+  const blocked = make();
+  appendScenarioRow(blocked, row('BLOCKED'), repoRoot);
+  finalizeReport(blocked, { interrupted: false });
+  assert.equal(blocked.exitCode, 1);
 });

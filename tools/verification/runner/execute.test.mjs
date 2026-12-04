@@ -5,216 +5,220 @@ import { join } from 'node:path';
 import process from 'node:process';
 import test from 'node:test';
 import {
+  executeChecks,
+  runCommand,
+} from '../../../infra/verification/diagnostic-engine.mjs';
+import {
+  buildVerificationCatalog,
   buildVerificationPlan,
-  resolveSubject,
   REPO_ROOT,
 } from './catalog.mjs';
-import { buildCacheVerificationDeps } from '../suites/packages/cache/adapter.mjs';
 import {
   acquireLiveResource,
+  executeSectionWithCleanup,
   runChildCommand,
   runVerification,
 } from './execute.mjs';
-import { materializeExecutionPlan } from './plan.mjs';
-import { reportContainsForbiddenSecrets, SECRET_SENTINEL } from './report.mjs';
+import {
+  appendCleanupEntry,
+  appendScenarioRow,
+  createVerificationReport,
+  finalizeReport,
+  reportContainsForbiddenSecrets,
+  SECRET_SENTINEL,
+} from './report.mjs';
 
-function cachePlan(profile, options = {}) {
-  const subject = resolveSubject('package', '@offscreen/cache', REPO_ROOT);
-  assert.equal(subject.ok, true);
+const tempRoot = () => mkdtempSync(join(tmpdir(), 'verify-exec-'));
+
+/** The one active generic subject: infra source profile with injected scenario execution. */
+function infraSourcePlan() {
   const built = buildVerificationPlan({
-    subject: subject.subject,
-    profile,
-    live: options.live ?? false,
-    section: options.section,
+    subject: buildVerificationCatalog(REPO_ROOT).infra,
+    profile: 'source',
+    live: false,
   });
   assert.equal(built.ok, true);
   return built.plan;
 }
 
-test('source-only path never calls live resource adapter', async () => {
-  let acquireCalls = 0;
-  const adapters = {
-    redis: {
-      acquire: async () => {
-        acquireCalls += 1;
-        return {
-          publicFacts: {},
-          privateHandle: {},
-          release: async () => {},
-        };
+const section = {
+  id: 'fixture-live',
+  tier: 'LIVE',
+  resources: ['redis:single'],
+  scenarioIds: ['FIXTURE-01'],
+};
+
+test('without --live a resource section never acquires and reports NOT-RUN', async () => {
+  let acquires = 0;
+  const result = await executeSectionWithCleanup(section, {
+    live: false,
+    adapters: {
+      redis: {
+        acquire: async () => {
+          acquires += 1;
+          return {
+            publicFacts: {},
+            privateHandle: {},
+            release: async () => {},
+          };
+        },
       },
     },
-  };
-  const repoRoot = mkdtempSync(join(tmpdir(), 'verify-exec-'));
-  const result = await runVerification(cachePlan('standard'), {
-    repoRoot,
-    adapters,
   });
-  assert.equal(result.ok, true);
-  assert.equal(acquireCalls, 0);
-  assert.ok(
-    result.report.scenarios.every((row) =>
-      ['NOT-RUN', 'BLOCKED'].includes(row.status),
-    ),
-  );
+  assert.equal(acquires, 0);
+  assert.equal(result.engine.status, 'NOT-RUN');
+  assert.deepEqual(result.cleanup, []);
+  assert.ok(result.scenarios.every((row) => row.status === 'NOT-RUN'));
 });
 
-test('injected adapter failure still releases and marks cleanup failure', async () => {
-  let released = false;
+test('with an injected handle the resource is released even when the scenario fails', async () => {
+  let released = 0;
   const adapters = {
     redis: {
       acquire: async () => ({
         publicFacts: { profile: 'single' },
         privateHandle: {},
         release: async () => {
-          released = true;
+          released += 1;
+        },
+      }),
+    },
+  };
+  const result = await executeSectionWithCleanup(section, {
+    live: true,
+    adapters,
+    runScenario: async () => ({
+      status: 'FAIL',
+      reason: 'busted',
+      durationMs: 1,
+    }),
+  });
+  assert.equal(released, 1);
+  assert.equal(result.engine.status, 'FAIL');
+  assert.deepEqual(result.cleanup, [
+    { resource: 'redis:single', status: 'PASS', reason: null },
+  ]);
+});
+
+test('a throwing release is a cleanup FAIL and drives report exit code 1', async () => {
+  const adapters = {
+    redis: {
+      acquire: async () => ({
+        publicFacts: {},
+        privateHandle: {},
+        release: async () => {
           throw new Error('cleanup exploded');
         },
       }),
     },
   };
-  const repoRoot = mkdtempSync(join(tmpdir(), 'verify-exec-'));
-  const plan = cachePlan('standard', { live: true, section: 'redis' });
-  const result = await runVerification(plan, {
-    repoRoot,
+  const result = await executeSectionWithCleanup(section, {
+    live: true,
     adapters,
-    runScenario: async () => ({
-      status: 'PASS',
-      reason: null,
-      durationMs: 1,
-    }),
+    runScenario: async () => ({ status: 'PASS', durationMs: 1 }),
   });
-  assert.equal(result.ok, true);
-  assert.equal(released, true);
-  assert.ok(result.report.cleanup.some((row) => row.status === 'FAIL'));
-  assert.equal(result.exitCode, 1);
+  assert.equal(result.cleanup[0].status, 'FAIL');
+
+  const repoRoot = tempRoot();
+  const { report } = createVerificationReport({
+    repoRoot,
+    subject: { kind: 'infra', id: 'infra' },
+    profile: 'source',
+    live: true,
+    revision: null,
+    dirty: null,
+    selectedSections: [section.id],
+  });
+  for (const scenario of result.scenarios)
+    appendScenarioRow(report, scenario, repoRoot);
+  for (const entry of result.cleanup) appendCleanupEntry(report, entry);
+  finalizeReport(report, { interrupted: false });
+  assert.ok(report.scenarios.every((row) => row.status === 'PASS'));
+  assert.equal(report.exitCode, 1);
 });
 
-test('sibling sections continue after independent failure', async () => {
-  const repoRoot = mkdtempSync(join(tmpdir(), 'verify-exec-'));
-  const plan = cachePlan('standard', { live: true });
-  const adapters = {
-    redis: {
-      acquire: async () => ({
-        publicFacts: { profile: 'single' },
-        privateHandle: {},
-        release: async () => {},
-      }),
-    },
-  };
-  const result = await runVerification(plan, {
-    repoRoot,
-    adapters,
-    runScenario: async ({ section }) => {
-      if (section.id === 'source') {
-        return { status: 'PASS', durationMs: 1 };
-      }
-      if (section.id === 'redis') {
-        return { status: 'FAIL', reason: 'redis busted', durationMs: 1 };
-      }
-      return { status: 'PASS', durationMs: 1 };
-    },
+test('a missing adapter is NOT-RUN rather than success', async () => {
+  const result = await executeSectionWithCleanup(section, {
+    live: true,
+    adapters: {},
   });
-  const admission = result.report.scenarios.filter(
-    (row) => row.sectionId === 'redis',
-  );
-  assert.ok(admission.every((row) => row.status === 'FAIL'));
-  const transactions = result.report.scenarios.filter(
-    (row) => row.sectionId === 'memory',
-  );
-  assert.ok(transactions.length > 0);
-  assert.ok(transactions.every((row) => row.status === 'PASS'));
+  assert.equal(result.engine.status, 'NOT-RUN');
+  assert.ok(result.scenarios.every((row) => row.status === 'NOT-RUN'));
 });
 
-test('blocked dependencies after failed prerequisite', async () => {
-  const repoRoot = mkdtempSync(join(tmpdir(), 'verify-exec-'));
-  const materialized = materializeExecutionPlan({
-    subject: { kind: 'package', manifestName: '@offscreen/cache' },
-    profile: 'standard',
-    live: false,
-    mode: 'source',
-    sections: [
-      { id: 'source', tier: 'SOURCE', plannedStatus: 'PLANNED' },
-      { id: 'redis', tier: 'LIVE', plannedStatus: 'NOT-RUN' },
+test('a failed predecessor blocks its dependent and an independent sibling still runs', async () => {
+  const ran = [];
+  const check = (id, requires, status) => ({
+    id,
+    tier: 'SOURCE',
+    requires,
+    async run() {
+      ran.push(id);
+      return { status };
+    },
+  });
+  const rows = await executeChecks([
+    check('source', [], 'FAIL'),
+    check('dependent', ['source'], 'PASS'),
+    check('sibling', [], 'PASS'),
+  ]);
+  assert.deepEqual(ran, ['source', 'sibling']);
+  assert.deepEqual(
+    rows.map((row) => [row.id, row.status]),
+    [
+      ['source', 'FAIL'],
+      ['dependent', 'BLOCKED'],
+      ['sibling', 'PASS'],
     ],
-  });
-  assert.equal(materialized.ok, true);
-  const result = await runVerification(materialized.plan, {
-    repoRoot,
-    runScenario: async ({ section }) => {
-      if (section.id === 'source') {
-        return { status: 'FAIL', reason: 'build failed', durationMs: 1 };
-      }
-      return { status: 'PASS', durationMs: 1 };
-    },
-  });
-  const blocked = result.report.scenarios.filter(
-    (row) => row.sectionId === 'redis',
   );
-  assert.ok(blocked.every((row) => row.status === 'BLOCKED'));
 });
 
 test('runChildCommand maps timeout to public TIMEOUT', async () => {
-  const repoRoot = mkdtempSync(join(tmpdir(), 'verify-exec-'));
   const outcome = await runChildCommand(
     process.execPath,
     ['-e', 'setTimeout(() => {}, 5000)'],
-    {
-      cwd: repoRoot,
-      timeoutMs: 50,
-      run: (await import('../../../infra/verification/diagnostic-engine.mjs'))
-        .runCommand,
-    },
+    { cwd: tempRoot(), timeoutMs: 50, run: runCommand },
   );
   assert.equal(outcome.status, 'TIMEOUT');
   assert.equal(outcome.reasonCode, 'timeout');
 });
 
-test('all selected scenario ids are emitted', async () => {
-  const repoRoot = mkdtempSync(join(tmpdir(), 'verify-exec-'));
-  const plan = cachePlan('source');
-  const fakeRun = async () => ({
-    code: 0,
-    stdout: '',
-    stderr: '',
-    reason: null,
+test('every manifest scenario id of the infra source section is emitted', async () => {
+  const plan = infraSourcePlan();
+  const expected = [...plan.sections.flatMap((row) => row.scenarioIds)].sort();
+  assert.ok(expected.length > 0);
+  const result = await runVerification(plan, {
+    repoRoot: tempRoot(),
+    progress: () => {},
+    runScenario: async () => ({ status: 'PASS', durationMs: 1 }),
   });
-  const deps = buildCacheVerificationDeps(plan, {
-    repoRoot: REPO_ROOT,
-    run: fakeRun,
-  });
-  const result = await runVerification(plan, { ...deps, repoRoot });
-  const ids = result.report.scenarios.map((row) => row.scenarioId).sort();
-  assert.deepEqual(ids, ['CA-S01', 'CA-S02']);
-  assert.equal(
-    result.report.scenarios.find((row) => row.scenarioId === 'CA-S02')?.status,
-    'NOT-RUN',
+  assert.deepEqual(
+    result.report.scenarios.map((row) => row.scenarioId).sort(),
+    expected,
   );
 });
 
-test('interrupted run yields incomplete report', async () => {
-  const repoRoot = mkdtempSync(join(tmpdir(), 'verify-exec-'));
-  const plan = cachePlan('source');
-  const executed = await runVerification(plan, {
-    repoRoot,
+test('an interrupted run leaves later scenarios NOT-RUN and the report incomplete', async () => {
+  const result = await runVerification(infraSourcePlan(), {
+    repoRoot: tempRoot(),
+    progress: () => {},
     runScenario: async ({ runContext }) => {
       runContext.interrupted = true;
-      return {
-        status: 'NOT-RUN',
-        reason: 'interrupted',
-        reasonCode: 'interrupted',
-      };
+      return { status: 'PASS', durationMs: 1 };
     },
   });
-  assert.equal(executed.report.complete, false);
-  assert.equal(executed.report.scenarios[1]?.status, 'NOT-RUN');
+  assert.equal(result.report.complete, false);
+  assert.equal(result.report.scenarios[0].status, 'PASS');
+  assert.ok(
+    result.report.scenarios.slice(1).every((row) => row.status === 'NOT-RUN'),
+  );
+  assert.notEqual(result.exitCode, 0);
 });
 
 test('malformed child results are sanitized and secrets excluded', async () => {
-  const repoRoot = mkdtempSync(join(tmpdir(), 'verify-exec-'));
-  const plan = cachePlan('source');
-  const result = await runVerification(plan, {
-    repoRoot,
+  const result = await runVerification(infraSourcePlan(), {
+    repoRoot: tempRoot(),
+    progress: () => {},
     runScenario: async () => ({
       status: 'WEIRD',
       reason: SECRET_SENTINEL,

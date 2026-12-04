@@ -37,7 +37,7 @@ Only populated directories exist in a given package; omit empty buckets.
 
 | Package | Offline tests | Notes |
 | --- | --- | --- |
-| `@offscreen/cache` | `test/unit/`, `test/distributed/` | Production tests compile to `build/cache-tests/` |
+| `@offscreen/cache` | `test/unit/`, `test/integration/`, `test/public/` | Unit and integration tests compile to `build/cache-tests/`; public checks run after build |
 | `@offscreen/db` | `test/unit/`, `test/integration/`, `test/typecheck/` | Fixture migrations under `test/fixtures/` |
 | `@offscreen/document-versioning` | `test/unit/`, `test/integration/`, `test/fixtures/` | Legacy verification under `verification/` |
 | `@offscreen/object-storage` | `test/unit/` | `.mjs` against `dist/` |

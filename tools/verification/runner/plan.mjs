@@ -1,5 +1,4 @@
 import { INFRA_SECTION_BY_ID } from '../suites/infra/manifest.mjs';
-import { CACHE_SECTION_DEFINITIONS } from '../suites/packages/cache/manifest.mjs';
 
 const ALLOWED_TIERS = new Set([
   'SOURCE',
@@ -22,7 +21,7 @@ const ALLOWED_TIERS = new Set([
 /**
  * @param {string} resource
  */
-function parseResourceSpec(resource) {
+export function parseResourceSpec(resource) {
   const [kind, profile] = resource.split(':');
   if (!kind || !profile) {
     return { ok: false, message: `invalid resource spec: ${resource}` };
@@ -66,9 +65,6 @@ export function materializeExecutionPlan(catalogPlan) {
   }
 
   const definitionById = new Map();
-  for (const row of CACHE_SECTION_DEFINITIONS) {
-    definitionById.set(row.id, row);
-  }
   if (catalogPlan.subject?.kind === 'infra') {
     for (const row of INFRA_SECTION_BY_ID.values()) {
       definitionById.set(row.id, row);

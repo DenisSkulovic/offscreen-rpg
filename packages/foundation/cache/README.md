@@ -1,105 +1,59 @@
-# `@offscreen/cache` — foundation read-cache
+# `@offscreen/cache` — native Redis integration
 
-Optional read acceleration for deployable apps. This package does **not** own authoritative game or SQL state, invalidation policy, or domain schemas. It provides typed storage, codecs, resilience helpers, and an optional Redis adapter. [Persistence and caching](../../../docs/technical/platform/persistence-and-caching.md#redis-boundary) owns product behavior.
+Optional read acceleration for deployable apps. The package is a small, conventional layer over the official `redis` SDK (6.4.0): validated configuration, a safely configured client and a per-command caller deadline. It owns no cache policy: the consuming capability writes its own cache-aside inline. [Persistence and caching](../../../docs/technical/platform/persistence-and-caching.md#redis-boundary) owns the product boundary and [stack data conventions](../../../.agents/rules/stack-data.md#redis-and-caching) own the rules. **No application consumes this package yet and nothing is activated.**
 
-## Public entry points (six)
+## Public surface
 
-| Export | Import | Role |
-| --- | --- | --- |
-| `.` | `@offscreen/cache` | `createCacheAdapter`, `buildCacheAdapterFromConnection`, adapter types |
-| `./core` | `@offscreen/cache/core` | `CacheStore`, keys, policy, telemetry, `createDisabledStore`, `createFakeStore` |
-| `./codecs` | `@offscreen/cache/codecs` | JSON and bytes codecs |
-| `./memory` | `@offscreen/cache/memory` | In-process store, weighted LRU, `createTieredStore` |
-| `./redis` | `@offscreen/cache/redis` | `createRedisStore` and Redis transport helpers |
-| `./strategies` | `@offscreen/cache/strategies` | `bindCache`, `createSingleFlight`, origin bulkhead |
+One root export, `@offscreen/cache`; there are no subpaths.
+
+| Export | Role |
+| --- | --- |
+| `readRedisConfig(env)` | Parse `REDIS_URL` once in the host. `undefined` input disables the cache; any other value must be a valid `redis:` or `rediss:` URL with a named non-`default` user, a password, an explicit port and database 0 (no query or fragment). Invalid input throws `Invalid REDIS_URL configuration` with no cause and no value. |
+| `createRedisClient(url, report)` | Disconnected SDK client with fixed settings: no offline queue, 256-command queue, RESP2, 100 ms command timeout, 10 s heartbeat, 500 ms connect timeout, 30 s socket timeout and capped, jittered reconnect backoff. `report` is a synchronous, argument-less callback run on SDK error events; it cannot receive a raw message, and anything it throws is swallowed. |
+| `withRedisDeadline(client, command)` | Give one optional, nonblocking command a 100 ms caller deadline using an `AbortSignal`. Rejects with `RedisDeadlineError`; native errors and dispatch throws propagate. No retry. |
+| `RedisDeadlineError`, `RedisClient` | Error class and the SDK client type. |
+
+The host calls `connect()` once with a rejection handler, checks `isReady` dynamically, and calls `destroy()` after draining. There is no connection manager.
 
 ## Source layout
 
 ```
 src/
-  core/          Contract, keys, policy, telemetry, disabled/fake stores
-  codecs/        JSON and bytes codecs
-  memory/        Weighted LRU ([lru-cache](https://www.npmjs.com/package/lru-cache) eviction), memory store, tiered composition
-  resilience/    Single-flight coalescing, origin bulkhead
-  strategies/    Cache-aside bindCache
-  redis/         Adapter composition, connection, store, envelope, executor
-  index.ts       Reexports root adapter from redis/cache-adapter.ts
+  config.ts    readRedisConfig
+  client.ts    createRedisClient, RedisClient
+  deadline.ts  withRedisDeadline, RedisDeadlineError
+  index.ts     root re-exports
+test/
+  unit/         config, client, deadline (source-relative imports)
+  integration/  redis.test.ts against an owner-provided disposable loopback Redis
+  public/       post-build export-map and declaration checks
 ```
 
-Production TypeScript compiles to `dist/` (`rootDir: src`). **No tests live under `src/`.**
+## Using it: inline cache-aside
 
-## Core concepts
-
-- **`CacheStore`** — byte-oriented get/set with hit, miss, and bypass outcomes. Bypass means “could not answer,” not “data absent at origin.”
-- **Cache-aside** — `bindCache` reads the store, loads from origin on miss, and optionally populates after a successful load. Population rules depend on consistency mode (expiring skips writes today).
-- **Implementations** — disabled (always bypass), in-memory LRU (byte-weighted eviction via pinned `lru-cache`), tiered L1+L2, Redis envelope store. Redis is optional; misses and bypasses must not change authority elsewhere.
-
-## Walkthrough: `getOrLoad`
-
-```mermaid
-sequenceDiagram
-  participant Caller
-  participant bindCache
-  participant SingleFlight
-  participant Store
-  participant Origin
-
-  Caller->>bindCache: getOrLoad(identity, load)
-  bindCache->>bindCache: makeCacheKey(identity)
-  bindCache->>SingleFlight: run(key, work)
-  SingleFlight->>Store: get(key)
-  alt hit
-    Store-->>SingleFlight: hit + bytes
-    SingleFlight-->>Caller: decoded value
-  else miss/bypass
-    SingleFlight->>Origin: bulkhead.run(load)
-    Origin-->>SingleFlight: value + observed identity
-    SingleFlight->>Store: set under observed identity (if allowed)
-    SingleFlight-->>Caller: authoritative value
-  end
+```ts
+const key = `library:document:v1:${tenantId}:${documentId}:${revisionId}:${variant}`; // <= 256 bytes
+await authorize(actor, documentId); // before any lookup
+const hit = await withRedisDeadline(client, (r) => r.get(key)).catch(() => null);
+const cached = hit === null ? undefined : schema.safeParse(JSON.parse(hit)); // 64 KiB bound before parse
+if (cached?.success) return cached.data;
+const fresh = await loadFromPostgres(documentId, revisionId); // origin failure propagates
+await withRedisDeadline(client, (r) =>
+  r.set(key, JSON.stringify(fresh), { expiration: { type: 'EX', value: 300 } }),
+).catch(() => undefined); // a failed SET never masks a valid origin result
+return fresh;
 ```
 
-## Walkthrough: Redis command execution
+- Keys carry the complete tenant, document, revision and variant identity; values are bounded (256-byte keys, 64 KiB values) before they are parsed or written. Every `SET` expires. No negative caching and no stale-on-error. A miss, an unavailable Redis or an invalid value falls through to the origin.
+- Mutable data commits to SQL first and then issues an advisory `DEL`. That does not fence a delayed old reader, so freshness comes from an observation-anchored absolute TTL with downward-only jitter. Exact reads resolve the authoritative revision or bypass the cache.
+- Timeouts are per command: a miss followed by a `SET` can add about 200 ms, plus origin and serialization time. A command already sent may still run after its caller timed out, and the queue limit counts commands, not bytes. Prolonged saturation bypasses the cache. Diagnostics use static outcome names, never keys or values.
 
-```mermaid
-sequenceDiagram
-  participant Store as redis-store
-  participant Exec as command-executor
-  participant Conn as redis-connection
-  participant SDK as Redis SDK
+## Tests
 
-  Store->>Exec: execute(dispatch)
-  Exec->>Conn: admitsTraffic?
-  Exec->>Exec: breaker.admit, capacity check
-  Exec->>SDK: dispatch(signal)
-  Note over Exec,SDK: Slot held until SDK settles,<br/>not when caller timeout fires
-  SDK-->>Exec: result
-  Exec-->>Store: ok or bypass
+```bash
+pnpm --filter @offscreen/cache typecheck   # cold source typecheck; leaves no dist
+pnpm --filter @offscreen/cache test        # build, unit tests, real root export map, public declaration check
+pnpm --filter @offscreen/cache test:integration   # explicit, owner-authorized disposable loopback Redis only
 ```
 
-## Recommended reading order
-
-1. `core/cache-store.ts`, `core/cache-key.ts`, `core/cache-policy.ts`
-2. `codecs/*`
-3. `memory/weighted-lru.ts`, `memory/memory-store.ts`, `memory/tiered-store.ts`
-4. `resilience/single-flight.ts`, `resilience/bulkhead.ts`
-5. `strategies/bind-cache.ts`
-6. `redis/cache-adapter.ts`, `redis/redis-connection.ts`, `redis/command-executor.ts`, `redis/redis-store.ts`, `redis/envelope.ts`
-
-## Invariants (correctness and protection)
-
-- Cache is acceleration only; origin/SQL remains authoritative.
-- Absolute `expiresAtMs` is preserved on copy and tier promotion (no implicit TTL extension).
-- Single-flight: aborting one waiter does not cancel the shared loader; invalidation drops the key mapping but retains generation capacity until settlement.
-- Redis: outstanding-command slots release on SDK settlement; racing caller timeout must not release early.
-- Telemetry and incident callbacks must not throw into cache control flow.
-
-## Tests and verification limits
-
-| Layer | Location | Scope |
-| --- | --- | --- |
-| Unit | `test/unit/**` | 17 TypeScript files, **110** scenarios (fakes/injected clients) |
-| Build | `pnpm --filter @offscreen/cache test` | `tsc` prod + `build/cache-tests/` + `node --test` |
-| Distributed | `test/distributed/harness.mjs` | Historical harness; live Redis proof owned by verification tooling |
-
-Package tests do **not** prove live Redis, SQL-origin story snapshots, or cross-replica single-flight. Do not infer production PASS from unit tests alone.
+`test` runs no Redis server. `test:integration` needs `CACHE_TEST_REDIS_URL`, supplied privately for a freshly created loopback instance with generated ACL credentials; it refuses to run otherwise and never reads `REDIS_URL`. Real Redis, ACL/TLS, outage and drain behavior, infrastructure and consumer proof are **NOT RUN**. A future host owns admission control, connection startup and drain.

@@ -1,59 +1,83 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  buildVerificationCatalog,
   buildVerificationPlan,
-  resolveSubject,
   REPO_ROOT,
 } from './catalog.mjs';
-import { materializeExecutionPlan, peakResourceBudget } from './plan.mjs';
+import {
+  materializeExecutionPlan,
+  parseResourceSpec,
+  peakResourceBudget,
+} from './plan.mjs';
 
 test('materializeExecutionPlan rejects duplicate and unknown section ids', () => {
   const duplicate = materializeExecutionPlan({
-    subject: { kind: 'package', manifestName: '@offscreen/cache' },
-    profile: 'standard',
+    subject: { kind: 'infra', id: 'infra' },
+    profile: 'source',
     live: false,
     mode: 'source',
     sections: [
-      { id: 'source', tier: 'SOURCE', scenarioIds: ['CA-S01'] },
-      { id: 'source', tier: 'SOURCE', scenarioIds: ['CA-S01'] },
+      { id: 'source-suite', tier: 'SOURCE' },
+      { id: 'source-suite', tier: 'SOURCE' },
     ],
   });
   assert.equal(duplicate.ok, false);
   assert.match(duplicate.message, /duplicate section IDs/);
+
+  const unknownInfra = materializeExecutionPlan({
+    subject: { kind: 'infra', id: 'infra' },
+    profile: 'source',
+    live: false,
+    mode: 'source',
+    sections: [{ id: 'nope', tier: 'SOURCE', scenarioIds: ['X'] }],
+  });
+  assert.equal(unknownInfra.ok, false);
+  assert.match(unknownInfra.message, /unknown section id/);
+
+  const unknownPackage = materializeExecutionPlan({
+    subject: { kind: 'package', manifestName: '@offscreen/cache' },
+    profile: 'standard',
+    live: false,
+    mode: 'source',
+    sections: [{ id: 'redis', tier: 'LIVE', scenarioIds: ['X'] }],
+  });
+  assert.equal(unknownPackage.ok, false);
+  assert.match(unknownPackage.message, /unknown section id/);
 });
 
-test('materializeExecutionPlan wires source prerequisite and resource validation', () => {
-  const subject = resolveSubject('package', '@offscreen/cache', REPO_ROOT);
+test('materializeExecutionPlan materializes the active infra source section with its scenarios', () => {
   const planned = buildVerificationPlan({
-    subject: subject.subject,
-    profile: 'standard',
+    subject: buildVerificationCatalog(REPO_ROOT).infra,
+    profile: 'source',
     live: false,
   });
   assert.equal(planned.ok, true);
   const materialized = materializeExecutionPlan(planned.plan);
   assert.equal(materialized.ok, true);
-  const admission = materialized.plan.sections.find(
-    (row) => row.id === 'redis',
+  const [section] = materialized.plan.sections;
+  assert.equal(section.id, 'source-suite');
+  assert.ok(section.scenarioIds.length > 0);
+  assert.equal(peakResourceBudget(materialized.plan.sections), 0);
+});
+
+test('resource specs are validated generically', () => {
+  assert.equal(parseResourceSpec('redis:single').ok, true);
+  assert.equal(parseResourceSpec('postgres:single').ok, true);
+  assert.equal(parseResourceSpec('redis:bogus').ok, false);
+  assert.equal(parseResourceSpec('postgres:bogus').ok, false);
+  assert.equal(parseResourceSpec('mongo:single').ok, false);
+  assert.equal(parseResourceSpec('redis').ok, false);
+});
+
+test('peakResourceBudget counts the largest section resource list', () => {
+  assert.equal(
+    peakResourceBudget([
+      { id: 'a', resources: ['redis:single', 'postgres:single'] },
+      { id: 'b', resources: ['redis:single'] },
+    ]),
+    2,
   );
-  assert.deepEqual(admission.requires, ['source']);
-  assert.ok(admission.scenarioIds.includes('CA-R01'));
-  assert.equal(peakResourceBudget(materialized.plan.sections), 1);
-});
-
-test('materializeExecutionPlan accepts cache redis resource specs', () => {
-  const subject = resolveSubject('package', '@offscreen/cache', REPO_ROOT);
-  const planned = buildVerificationPlan({
-    subject: subject.subject,
-    profile: 'standard',
-    live: false,
-    section: 'redis',
-  });
-  assert.equal(planned.ok, true);
-  const materialized = materializeExecutionPlan(planned.plan);
-  assert.equal(materialized.ok, true);
-  const redis = materialized.plan.sections.find((row) => row.id === 'redis');
-  assert.deepEqual(redis.resources, ['redis:single']);
-  assert.equal(peakResourceBudget(materialized.plan.sections), 1);
 });
 
 test('materializeExecutionPlan rejects sections without scenario ids', () => {

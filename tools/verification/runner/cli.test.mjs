@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { REPO_ROOT, buildVerificationCatalog } from './catalog.mjs';
+import { REPO_ROOT } from './catalog.mjs';
 import { parseCliArgs, runVerifyCli } from './cli.mjs';
 
 const CLI_PATH = join(dirname(fileURLToPath(import.meta.url)), 'cli.mjs');
@@ -60,22 +60,37 @@ test('list and --plan perform no filesystem side effects', () => {
   assert.equal(spawned.status, 0);
 });
 
-test('invalid profile and missing suite exit codes', () => {
-  const invalidProfile = captureRun(
-    ['package', '@offscreen/cache', '--profile', 'bogus', '--plan'],
-    { repoRoot: REPO_ROOT },
-  );
+test('invalid infra profile and missing package suite exit codes', () => {
+  const invalidProfile = captureRun(['infra', '--profile', 'bogus', '--plan'], {
+    repoRoot: REPO_ROOT,
+  });
   assert.equal(invalidProfile.exitCode, 2);
   assert.match(invalidProfile.stderr, /unknown profile/);
 
-  const catalog = buildVerificationCatalog(REPO_ROOT);
-  const unimplementedName = catalog.unimplemented.packages[0];
-  assert.ok(unimplementedName);
-  const missingSuite = captureRun(['package', unimplementedName], {
-    repoRoot: REPO_ROOT,
+  const repoRoot = mkdtempSync(join(tmpdir(), 'verify-cli-package-'));
+  mkdirSync(join(repoRoot, 'packages', 'cache'), { recursive: true });
+  mkdirSync(join(repoRoot, 'apps'), { recursive: true });
+  writeFileSync(
+    join(repoRoot, 'packages', 'cache', 'package.json'),
+    JSON.stringify({ name: '@offscreen/cache' }),
+  );
+  const missingSuite = captureRun(['package', '@offscreen/cache'], {
+    repoRoot,
   });
   assert.equal(missingSuite.exitCode, 1);
   assert.match(missingSuite.stderr, /suite not implemented/);
+  const planned = captureRun(['package', '@offscreen/cache', '--plan'], {
+    repoRoot,
+  });
+  assert.notEqual(
+    planned.exitCode,
+    0,
+    'a retired cache suite never reports success',
+  );
+  const live = captureRun(['package', '@offscreen/cache', '--live'], {
+    repoRoot,
+  });
+  assert.notEqual(live.exitCode, 0);
 });
 
 test('parseCliArgs rejects ambiguous duplicate --profile values', () => {

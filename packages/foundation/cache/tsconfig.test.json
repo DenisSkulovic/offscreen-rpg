@@ -3,11 +3,7 @@
   "compilerOptions": {
     "rootDir": ".",
     "outDir": "build/cache-tests",
-    "declaration": false,
-    "baseUrl": ".",
-    "paths": {
-      "@offscreen/cache/strategies": ["./src/strategies/index.ts"]
-    }
+    "declaration": false
   },
-  "include": ["src/**/*.ts", "test/unit/**/*.ts"]
+  "include": ["src/**/*.ts", "test/unit/**/*.ts", "test/integration/**/*.ts"]
 }

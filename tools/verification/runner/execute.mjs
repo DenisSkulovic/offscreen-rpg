@@ -48,7 +48,7 @@ export function resourceRequirementFromSpec(resource) {
   return { kind, profile, access: 'owned' };
 }
 
-async function executeSectionWithCleanup(section, runContext) {
+export async function executeSectionWithCleanup(section, runContext) {
   const handles = [];
   const scenarioRows = [];
   /** @type {Array<{ resource: string, status: string, reason: string | null }>} */

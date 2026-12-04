@@ -2,9 +2,5 @@
   "name": "@offscreen/verification",
   "version": "0.0.0",
   "private": true,
-  "type": "module",
-  "dependencies": {
-    "@offscreen/cache": "workspace:*",
-    "redis": "5.8.2"
-  }
+  "type": "module"
 }

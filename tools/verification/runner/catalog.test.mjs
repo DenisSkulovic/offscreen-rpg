@@ -3,7 +3,6 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { CACHE_PROFILE_SECTIONS } from '../suites/packages/cache/manifest.mjs';
 import {
   REPO_ROOT,
   buildVerificationCatalog,
@@ -33,18 +32,36 @@ test('discoverWorkspacePackages reads direct child manifest names', () => {
   );
 });
 
-test('buildVerificationCatalog registers infra adapter and cache suite', () => {
+test('buildVerificationCatalog registers infra only; discovered packages are not-implemented', () => {
   const catalog = buildVerificationCatalog(REPO_ROOT);
   assert.equal(catalog.infra.implementationStatus, 'registered');
   assert.equal(catalog.infra.adapter, 'suites/infra');
-
-  const cacheRow = catalog.packages.find(
-    (row) => row.manifestName === '@offscreen/cache',
+  assert.ok(
+    catalog.packages.every(
+      (row) => row.implementationStatus === 'not-implemented',
+    ),
   );
-  assert.ok(cacheRow);
-  assert.equal(cacheRow.implementationStatus, 'registered');
-  assert.ok(!catalog.unimplemented.packages.includes('@offscreen/cache'));
   assert.ok(catalog.unimplemented.apps.length > 0);
+});
+
+test('a direct-child cache manifest resolves as not-implemented with no profile or adapter', () => {
+  const repoRoot = mkdtempSync(join(tmpdir(), 'verify-catalog-cache-'));
+  mkdirSync(join(repoRoot, 'packages', 'cache'), { recursive: true });
+  writeFileSync(
+    join(repoRoot, 'packages', 'cache', 'package.json'),
+    JSON.stringify({ name: '@offscreen/cache' }),
+  );
+  const resolved = resolveSubject('package', '@offscreen/cache', repoRoot);
+  assert.equal(resolved.ok, true);
+  assert.equal(resolved.subject.implementationStatus, 'not-implemented');
+  assert.equal('defaultProfile' in resolved.subject, false);
+  assert.equal('adapter' in resolved.subject, false);
+  const plan = buildVerificationPlan({
+    subject: resolved.subject,
+    profile: 'standard',
+  });
+  assert.equal(plan.ok, false);
+  assert.match(plan.message, /suite not implemented|missing profile/);
 });
 
 test('resolveWorkspaceName rejects ambiguity when two manifests collide', () => {
@@ -57,84 +74,26 @@ test('resolveWorkspaceName rejects ambiguity when two manifests collide', () => 
   assert.match(resolved.message, /ambiguous/);
 });
 
-test('buildVerificationPlan rejects invalid cache profile', () => {
-  const subject = resolveSubject('package', '@offscreen/cache', REPO_ROOT);
-  assert.equal(subject.ok, true);
+test('buildVerificationPlan rejects an unknown infra profile', () => {
   const plan = buildVerificationPlan({
-    subject: subject.subject,
-    profile: 'not-a-profile',
+    subject: buildVerificationCatalog(REPO_ROOT).infra,
+    profile: 'bogus',
   });
   assert.equal(plan.ok, false);
   assert.match(plan.message, /unknown profile/);
 });
 
-test('buildVerificationPlan marks live cache sections NOT-RUN without --live', () => {
-  const subject = resolveSubject('package', '@offscreen/cache', REPO_ROOT);
-  assert.equal(subject.ok, true);
+test('infra lifecycle profile keeps section order and marks live sections NOT-RUN without --live', () => {
   const plan = buildVerificationPlan({
-    subject: subject.subject,
-    profile: 'standard',
-    live: false,
-  });
-  assert.equal(plan.ok, true);
-  const admission = plan.plan.sections.find((row) => row.id === 'redis');
-  assert.equal(admission.plannedStatus, 'NOT-RUN');
-  assert.equal(plan.plan.incomplete, true);
-});
-
-test('buildVerificationPlan honors frozen profile section order', () => {
-  const subject = resolveSubject('package', '@offscreen/cache', REPO_ROOT);
-  assert.equal(subject.ok, true);
-  const plan = buildVerificationPlan({
-    subject: subject.subject,
-    profile: 'stress',
+    subject: buildVerificationCatalog(REPO_ROOT).infra,
+    profile: 'lifecycle',
     live: false,
   });
   assert.equal(plan.ok, true);
   assert.deepEqual(
     plan.plan.sections.map((row) => row.id),
-    ['source', 'memory', 'pressure'],
+    ['dev-lifecycle', 'dev-recovery', 'dev-selective-profiles'],
   );
-});
-
-test('buildVerificationPlan marks live cache sections NOT-RUN without --live', () => {
-  const subject = resolveSubject('package', '@offscreen/cache', REPO_ROOT);
-  assert.equal(subject.ok, true);
-  const plan = buildVerificationPlan({
-    subject: subject.subject,
-    profile: 'standard',
-    live: false,
-  });
-  assert.equal(plan.ok, true);
-  const redis = plan.plan.sections.find((row) => row.id === 'redis');
-  assert.equal(redis.plannedStatus, 'NOT-RUN');
-  const memory = plan.plan.sections.find((row) => row.id === 'memory');
-  assert.equal(memory.plannedStatus, 'PLANNED');
+  assert.ok(plan.plan.sections.every((row) => row.plannedStatus === 'NOT-RUN'));
   assert.equal(plan.plan.incomplete, true);
-});
-
-test('buildVerificationPlan rejects invalid cache profile', () => {
-  const subject = resolveSubject('package', '@offscreen/cache', REPO_ROOT);
-  assert.equal(subject.ok, true);
-  const plan = buildVerificationPlan({
-    subject: subject.subject,
-    profile: 'not-a-profile',
-  });
-  assert.equal(plan.ok, false);
-  assert.match(plan.message, /unknown profile/);
-});
-
-test('buildVerificationPlan honors cache profile section order', () => {
-  const subject = resolveSubject('package', '@offscreen/cache', REPO_ROOT);
-  assert.equal(subject.ok, true);
-  const plan = buildVerificationPlan({
-    subject: subject.subject,
-    profile: 'full',
-    live: false,
-  });
-  assert.equal(plan.ok, true);
-  assert.deepEqual(
-    plan.plan.sections.map((row) => row.id),
-    [...CACHE_PROFILE_SECTIONS.full],
-  );
 });

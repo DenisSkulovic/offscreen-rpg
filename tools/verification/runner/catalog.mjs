@@ -2,12 +2,6 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { INFRA_SECTION_BY_ID } from '../suites/infra/manifest.mjs';
-import {
-  CACHE_MANIFEST,
-  CACHE_MANIFEST_NAME,
-  CACHE_PROFILE_SECTIONS,
-  CACHE_SECTION_DEFINITIONS,
-} from '../suites/packages/cache/manifest.mjs';
 
 export const REPO_ROOT = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -38,17 +32,6 @@ export const INFRA_SUITE = Object.freeze({
       ]),
     }),
   }),
-});
-
-const CACHE_SUITE_REGISTERED = Object.freeze({
-  kind: 'package',
-  manifestName: CACHE_MANIFEST_NAME,
-  defaultProfile: CACHE_MANIFEST.defaultProfile,
-  implementationStatus: 'registered',
-  manifestPath: CACHE_MANIFEST.manifestPath,
-  adapter: CACHE_MANIFEST.adapter,
-  profiles: CACHE_PROFILE_SECTIONS,
-  sections: CACHE_SECTION_DEFINITIONS,
 });
 
 /**
@@ -91,26 +74,12 @@ export function buildVerificationCatalog(repoRoot) {
   const apps = discoverWorkspacePackages(repoRoot, 'apps');
 
   /** @type {Array<Record<string, unknown>>} */
-  const packageEntries = packages.map((entry) => {
-    if (entry.manifestName === CACHE_MANIFEST_NAME) {
-      return {
-        kind: 'package',
-        dirName: entry.dirName,
-        manifestName: entry.manifestName,
-        defaultProfile: CACHE_SUITE_REGISTERED.defaultProfile,
-        implementationStatus: 'registered',
-        manifestPath: CACHE_SUITE_REGISTERED.manifestPath,
-        adapter: CACHE_SUITE_REGISTERED.adapter,
-        profiles: Object.keys(CACHE_PROFILE_SECTIONS),
-      };
-    }
-    return {
-      kind: 'package',
-      dirName: entry.dirName,
-      manifestName: entry.manifestName,
-      implementationStatus: 'not-implemented',
-    };
-  });
+  const packageEntries = packages.map((entry) => ({
+    kind: 'package',
+    dirName: entry.dirName,
+    manifestName: entry.manifestName,
+    implementationStatus: 'not-implemented',
+  }));
 
   /** @type {Array<Record<string, unknown>>} */
   const appEntries = apps.map((entry) => ({
@@ -182,19 +151,6 @@ export function resolveSubject(kind, name, repoRoot) {
   const resolved = resolveWorkspaceName(discovered, name);
   if (!resolved.ok) {
     return resolved;
-  }
-
-  if (
-    kind === 'package' &&
-    resolved.entry.manifestName === CACHE_MANIFEST_NAME
-  ) {
-    return {
-      ok: true,
-      subject: {
-        ...CACHE_SUITE_REGISTERED,
-        dirName: resolved.entry.dirName,
-      },
-    };
   }
 
   return {

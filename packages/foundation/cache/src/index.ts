@@ -1,11 +1,3 @@
-export {
-  buildCacheAdapterFromConnection,
-  createCacheAdapter,
-} from './redis/cache-adapter.js';
-export type {
-  BuildCacheAdapterFromConnectionOptions,
-  CacheAdapter,
-  CacheAdapterIncident,
-  CacheAdapterRedisCommands,
-  CreateCacheAdapterTestOptions,
-} from './redis/cache-adapter.js';
+export { readRedisConfig } from './config.js';
+export { createRedisClient, type RedisClient } from './client.js';
+export { RedisDeadlineError, withRedisDeadline } from './deadline.js';
