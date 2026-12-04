@@ -1,15 +1,10 @@
 import type { NextConfig } from 'next';
+import { PHASE_DEVELOPMENT_SERVER } from 'next/constants';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
-  parseBuildProfile,
-  resolveRuntimeBinding,
-} from './src/server/web-profile';
+import { DEV_API_ORIGIN } from './src/config/api-internal-url';
 
 const repoRoot = join(fileURLToPath(new URL('.', import.meta.url)), '../..');
-
-/** Segment-bounded API families; exact root plus slash descendants. Keep equal to proxy.ts. */
-const LOCAL_API_FAMILIES = ['me', 'auth', 'health'] as const;
 
 /** Everything except the API prefix (segment-bounded: `/api` and `/api/...`, not `/apiary`). */
 const NON_API_PATHS = '/((?!api(?:/|$)).*)';
@@ -25,35 +20,27 @@ const SECURITY_HEADERS = [
 ];
 
 export default function nextConfig(phase: string): NextConfig {
-  const built = parseBuildProfile(phase, process.env);
-  if (!built.ok) throw new Error(`Invalid web profile: ${built.code}`);
-  const profile = built.profile;
-
   const config: NextConfig = {
     agentRules: false,
     allowedDevOrigins: ['127.0.0.1'],
-    env: { OFFSCREEN_WEB_ARTIFACT_PROFILE: profile },
     output: 'standalone',
     outputFileTracingRoot: repoRoot,
     poweredByHeader: false,
+    transpilePackages: ['@offscreen/authn-web'],
     headers: async () => [{ source: NON_API_PATHS, headers: SECURITY_HEADERS }],
   };
 
-  if (profile === 'release-edge') return config;
-
-  config.rewrites = async () => {
-    const binding = resolveRuntimeBinding(profile, process.env);
-    if (!binding.ok) throw new Error(`Invalid web profile: ${binding.code}`);
-    return LOCAL_API_FAMILIES.flatMap((family) => [
-      {
-        source: `/api/${family}`,
-        destination: `${binding.origin}/api/${family}`,
-      },
-      {
-        source: `/api/${family}/:path*`,
-        destination: `${binding.origin}/api/${family}/:path*`,
-      },
-    ]);
-  };
+  // Host development forwards the single /api prefix to the API. Every other phase
+  // (build, standalone server) has no rewrites; the gateway owns /api in deployments.
+  if (phase === PHASE_DEVELOPMENT_SERVER) {
+    if (process.env.API_INTERNAL_URL !== DEV_API_ORIGIN) {
+      throw new Error(`API_INTERNAL_URL must be ${DEV_API_ORIGIN} for next dev`);
+    }
+    config.rewrites = async () => ({
+      afterFiles: [
+        { source: '/api/:path*', destination: `${DEV_API_ORIGIN}/api/:path*` },
+      ],
+    });
+  }
   return config;
 }

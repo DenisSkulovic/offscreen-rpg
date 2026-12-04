@@ -1,30 +1,31 @@
 'use client';
 
-import { useState } from 'react';
-import { authClient } from '@/src/lib/auth-client';
+import { useRef, useState } from 'react';
+import { authClient } from '../auth-client';
 
 export function SignInButton() {
+  const inFlight = useRef(false);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
 
   async function signIn() {
-    if (pending) return;
+    if (inFlight.current) return;
+    inFlight.current = true;
     setPending(true);
     setFailed(false);
     try {
       const result = await authClient.signIn.social({
         provider: 'github',
-        callbackURL: '/stories',
+        callbackURL: '/account',
         errorCallbackURL: '/sign-in?error=signin',
       });
-      if (result.error) {
-        setFailed(true);
-        setPending(false);
-      }
+      if (!result.error) return; // the browser is navigating to GitHub
     } catch {
-      setFailed(true);
-      setPending(false);
+      // fall through to the retryable message
     }
+    setFailed(true);
+    setPending(false);
+    inFlight.current = false;
   }
 
   return (

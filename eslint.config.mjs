@@ -44,8 +44,6 @@ const webBackendPatterns = banGroups([
     [
       '@offscreen/db',
       '@offscreen/db/*',
-      '@offscreen/authn',
-      '@offscreen/authn/db',
       '@offscreen/admin',
       '@offscreen/admin/*',
     ],
@@ -78,7 +76,10 @@ const webBackendPatterns = banGroups([
     ['**/apps/**', '**/packages/**'],
     'Use package names, not deep relative monorepo paths.',
   ],
-]);
+]).concat({
+  regex: '^@offscreen/authn(/db)?$',
+  message: 'Web may import only @offscreen/authn/schemas from AuthN, never its server or SQL entries.',
+});
 
 const webClientServerPatterns = [
   ...webBackendPatterns,

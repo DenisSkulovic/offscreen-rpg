@@ -91,13 +91,13 @@ test('Dockerfile.web is a portable release-edge artifact with no baked API targe
   // Direct Next build under the release-edge profile, never the cached turbo task.
   assert.match(
     text,
-    /^RUN OFFSCREEN_WEB_PROFILE=release-edge pnpm --filter @offscreen\/web exec next build$/m,
+    /^RUN pnpm --filter @offscreen\/web exec next build$/m,
   );
   assert.doesNotMatch(text, /turbo run build[^\n]*@offscreen\/web(?!\^)/);
   // Artifact verifier runs after the build and names the release-edge profile.
   const build = text.indexOf('exec next build');
   const verify = text.indexOf(
-    'node infra/images/release/verify-production-rewrite.mjs apps/web/.next release-edge',
+    'node infra/images/release/verify-production-rewrite.mjs apps/web/.next',
   );
   assert.ok(build > 0 && verify > build, 'verifier step follows next build');
   assert.match(text, /COPY infra\/images\/release\/verify-production-rewrite\.mjs/);
@@ -131,30 +131,22 @@ test('Dockerfile.web is a portable release-edge artifact with no baked API targe
     'utf8',
   );
   assert.match(webPkg, /"dev":\s*"[^"]*127\.0\.0\.1/);
-  assert.match(webPkg, /"start":\s*"[^"]*127\.0\.0\.1/);
+  assert.doesNotMatch(webPkg, /"start":/);
 });
-test('release artifact is rejected by the local profile and local output is never promoted', async () => {
-  const { assertLocalCompatArtifact, assertReleaseArtifact } = await import(
-    '../verify-production-rewrite.mjs'
+test('the release artifact guard accepts only a rewrite-free routes manifest', async () => {
+  const { assertReleaseArtifact } = await import('../verify-production-rewrite.mjs');
+  assert.doesNotThrow(() =>
+    assertReleaseArtifact({ rewrites: { beforeFiles: [], afterFiles: [], fallback: [] } }),
   );
-  const marker = (profile) => ({
-    config: { env: { OFFSCREEN_WEB_ARTIFACT_PROFILE: profile } },
-  });
-  const release = {
-    routesManifest: { rewrites: { beforeFiles: [], afterFiles: [], fallback: [] } },
-    requiredServerFiles: marker('release-edge'),
-  };
-  assert.doesNotThrow(() => assertReleaseArtifact(release));
-  assert.throws(() => assertLocalCompatArtifact(release), /local-compat/);
-  const local = {
-    routesManifest: {
-      rewrites: {
-        beforeFiles: [],
-        afterFiles: [{ source: '/api/health', destination: 'http://127.0.0.1:3001/api/health' }],
-        fallback: [],
-      },
-    },
-    requiredServerFiles: marker('local-compat'),
-  };
-  assert.throws(() => assertReleaseArtifact(local), /release-edge/);
+  assert.throws(
+    () =>
+      assertReleaseArtifact({
+        rewrites: {
+          beforeFiles: [],
+          afterFiles: [{ source: '/api/:path*', destination: 'http://127.0.0.1:3001/api/:path*' }],
+          fallback: [],
+        },
+      }),
+    /rewrites/,
+  );
 });

@@ -5,7 +5,7 @@
 | Change | Outcome | Release condition |
 | --- | --- | --- |
 | [H2](../../archive/2026-12/web/2026-12-03--web-d01-h2-host-shell/CHANGE.md) | Neutral host shell and native page headers | **Done** on `implementation/web-app-foundation` (commissioned 2026-12-03); native HTTP header proof NOT RUN |
-| [A1](web-d01-a1-authn-web/CHANGE.md) | Real UI, fixed internal binding, single native prefix rewrite, retire legacy routing | PLANNER-BLOCKED on compatible AuthN/API/DEV/INFRA cutover, health isolation and exact source proof mapping |
+| [A1](../../archive/2026-12/web/2026-12-04--web-d01-a1-authn-web/CHANGE.md) | **Done source** on main (2026-12-04): `@offscreen/authn-web`, session read, fixed binding, dev-only `/api` rewrite, legacy routing retired, release verifier zero-rewrite | Native browser/OAuth/Gateway proof NOT RUN; DEV/INFRA must still supply `API_INTERNAL_URL` and drop retired `OFFSCREEN_WEB_*` (chart, Tilt, dev-environments, edge-transition callers) |
 | [H4](web-d01-h4-artifact-proof/CHANGE.md) | Small provider-free artifact fixture and focused component proof | PLANNER-BLOCKED on exact legacy runner retirement/caller map; final artifact witness after A1 |
 | [O1](web-d01-o1-observability/CHANGE.md) | Native shared OBS adapter | PLANNER-BLOCKED on accepted package, TLS/runtime/privacy and best-effort termination contract |
 

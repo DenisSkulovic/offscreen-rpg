@@ -237,7 +237,7 @@ function barrelExportNames(text) {
 }
 
 const PACKAGE_LEAF =
-  'packages/(?:[^/]+|(?:domain|ai|commerce|platform|foundation)/[^/]+)';
+  'packages/(?:[^/]+|(?:domain|ai|commerce|platform|foundation|web)/[^/]+)';
 
 function classifyPackageExport(name, text) {
   if (new RegExp(`^${PACKAGE_LEAF}/package\\.json$`).test(name)) {

@@ -3,17 +3,17 @@
   "private": true,
   "version": "0.0.0",
   "scripts": {
-    "dev": "OFFSCREEN_WEB_PROFILE=local-compat next dev --hostname 127.0.0.1",
-    "build": "OFFSCREEN_WEB_PROFILE=local-compat next build",
-    "start": "OFFSCREEN_WEB_PROFILE=local-compat next start --hostname 127.0.0.1",
-    "typecheck": "OFFSCREEN_WEB_PROFILE=local-compat next typegen && tsc --noEmit",
+    "dev": "API_INTERNAL_URL=http://127.0.0.1:3001 next dev --hostname 127.0.0.1",
+    "build": "next build",
+    "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:fast": "vitest run"
   },
   "dependencies": {
+    "@offscreen/authn": "workspace:*",
+    "@offscreen/authn-web": "workspace:*",
     "@offscreen/observability": "workspace:*",
-    "better-auth": "1.7.5",
     "next": "16.3.5",
     "react": "19.3.0",
     "react-dom": "19.3.0",

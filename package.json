@@ -50,7 +50,7 @@
     "wiki:find": "node scripts/repo-tools/wiki-find.mjs",
     "wiki:read": "node scripts/repo-tools/wiki-read.mjs",
     "lint": "eslint . --max-warnings 0",
-    "lint:web": "eslint \"apps/web/**/*.{ts,tsx}\" --max-warnings 0",
+    "lint:web": "eslint \"apps/web/**/*.{ts,tsx}\" \"packages/web/**/*.{ts,tsx}\" --max-warnings 0",
     "lint:web:negatives": "node scripts/repo-tools/web-lint-negatives.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

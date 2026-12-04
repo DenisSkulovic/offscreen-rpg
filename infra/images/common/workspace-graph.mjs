@@ -21,6 +21,7 @@ const PACKAGE_FAMILIES = [
   'commerce',
   'platform',
   'foundation',
+  'web',
 ];
 const SCAN_PARENTS = [
   ...WORKSPACE_ROOTS,

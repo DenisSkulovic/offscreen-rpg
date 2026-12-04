@@ -1,32 +1,31 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { authClient } from '@/src/lib/auth-client';
+import { authClient } from '../auth-client';
 
+/** Signs out only after the server has revoked the session, then leaves the page. */
 export function SignOutButton() {
   const inFlight = useRef(false);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
 
   async function signOut() {
-    if (inFlight.current || pending) return;
+    if (inFlight.current) return;
     inFlight.current = true;
     setPending(true);
     setFailed(false);
     try {
       const result = await authClient.signOut();
-      if (result.error) {
-        setFailed(true);
-        inFlight.current = false;
-        setPending(false);
+      if (!result.error) {
+        window.location.assign('/sign-in');
         return;
       }
-      window.location.assign('/sign-in');
     } catch {
-      setFailed(true);
-      inFlight.current = false;
-      setPending(false);
+      // fall through to the retryable message
     }
+    setFailed(true);
+    setPending(false);
+    inFlight.current = false;
   }
 
   return (

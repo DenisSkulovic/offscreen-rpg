@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Build context: `turbo prune @offscreen/web --docker` directory (json/ + full/), not the repository root.
 # (see build-web.sh). Portable release-edge artifact: no API origin or namespace is baked.
-# The deployment supplies OFFSCREEN_WEB_PROFILE=release-edge and OFFSCREEN_WEB_API_NAMESPACE at runtime.
+# The deployment supplies API_INTERNAL_URL (the in-network API service origin) at runtime.
 
 ARG NODE_IMAGE
 ARG PNPM_VERSION
@@ -30,11 +30,11 @@ COPY infra/images/release/verify-production-rewrite.mjs \
   ./infra/images/release/
 
 # Workspace deps first (web itself excluded); then Next directly, never through the cached turbo task.
-# The release-edge profile applies to this direct build only; no API origin or namespace at build.
+# No API origin at build: the production build has no rewrites.
 RUN pnpm turbo run build --filter=@offscreen/web^...
-RUN OFFSCREEN_WEB_PROFILE=release-edge pnpm --filter @offscreen/web exec next build
-# Artifact guard: release-edge marker, zero external rewrites, no baked origin or namespace.
-RUN node infra/images/release/verify-production-rewrite.mjs apps/web/.next release-edge
+RUN pnpm --filter @offscreen/web exec next build
+# Artifact guard: the routes manifest carries zero rewrites.
+RUN node infra/images/release/verify-production-rewrite.mjs apps/web/.next
 
 FROM base AS runner
 ARG PNPM_VERSION

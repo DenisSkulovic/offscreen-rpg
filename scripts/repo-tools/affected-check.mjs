@@ -35,7 +35,7 @@ export function isRootGlobalInput(filePath) {
   return false;
 }
 
-const GROUPED_PACKAGE_FAMILIES = 'domain|ai|commerce|platform|foundation';
+const GROUPED_PACKAGE_FAMILIES = 'domain|ai|commerce|platform|foundation|web';
 
 export function isWorkspacePackageManifest(filePath) {
   const p = normalize(filePath);
