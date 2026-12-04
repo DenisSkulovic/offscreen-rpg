@@ -658,7 +658,7 @@ export async function reconcileOwnedDevSlot(input) {
   };
   if (input.launchAdmissionProved !== true) {
     const { assertHelmAvailable } =
-      await import('../../../../infra/workloads/render.mjs');
+      await import('../../legacy/workloads/render.mjs');
     try {
       assertHelmAvailable({ run: spawnSync });
     } catch (error) {
@@ -960,7 +960,7 @@ export async function applyOwnedSlotWorkloads(projected, deps = {}) {
     }
   }
   const { assertHelmAvailable } =
-    await import('../../../../infra/workloads/render.mjs');
+    await import('../../legacy/workloads/render.mjs');
   try {
     assertHelmAvailable({ run: deps.helmRun ?? run });
   } catch (error) {

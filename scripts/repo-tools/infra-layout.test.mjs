@@ -47,22 +47,14 @@ export const FORBIDDEN_DESTINATION_ROOTS = [
   'infra/lab/',
 ];
 
-const DEV_ENTRY_SCRIPTS = [
-  'dev',
-  'dev:new',
-  'dev:reserve',
-  'dev:attach',
-  'dev:status',
-  'dev:stop',
-];
+// Host development (DEV-D01-02) and the explicit recovery surface of the retired Tilt slots.
+const DEV_ENTRY_SCRIPTS = ['dev', 'dev:setup', 'dev:db', 'dev:migrate', 'dev:stop'];
+const LEGACY_DEV_RECOVERY_SCRIPTS = ['dev:legacy:status', 'dev:legacy:stop'];
+const RETIRED_DEV_SCRIPTS = ['dev:new', 'dev:reserve', 'dev:attach', 'dev:status'];
 
-const STACK_ENTRY_SCRIPTS = [
-  'stack:up',
-  'stack:status',
-  'stack:down',
-  'stack:reset',
-  'stack:acceptance',
-];
+// The legacy release stack keeps read-only status and the owned `down` only; up/reset are refused.
+const STACK_ENTRY_SCRIPTS = ['stack:status', 'stack:down', 'stack:acceptance'];
+const RETIRED_STACK_SCRIPTS = ['stack:up', 'stack:reset'];
 
 /** INF06 successor relocations: INF01–05 mapped destination → current home. */
 export const INF06_SUCCESSOR_RELOCATIONS = [
@@ -857,40 +849,48 @@ test('infra ownership atlas links resolve from repository root', () => {
   assert.match(atlas, /INF-MOVE-MAP\.json/);
 });
 
-test('root dev, stack and context entry points exist as named by the atlas', () => {
+test('root dev, stack and context entry points match the native flow and the recovery surface', () => {
   const pkg = readJson('package.json');
   for (const key of DEV_ENTRY_SCRIPTS) {
     assert.ok(key in pkg.scripts, `missing ${key}`);
-    assert.match(pkg.scripts[key], /dev-tilt\.mjs/);
+    assert.match(pkg.scripts[key], /^bash scripts\/dev\.sh /);
+  }
+  for (const key of LEGACY_DEV_RECOVERY_SCRIPTS) {
+    assert.match(pkg.scripts[key], /dev-tilt\.mjs (status|stop)$/);
   }
   for (const key of STACK_ENTRY_SCRIPTS) {
     assert.ok(key in pkg.scripts, `missing ${key}`);
     assert.match(pkg.scripts[key], /stack/);
   }
+  for (const key of [...RETIRED_DEV_SCRIPTS, ...RETIRED_STACK_SCRIPTS]) {
+    assert.ok(!(key in pkg.scripts), `${key} must stay retired`);
+  }
 
   for (const relativePath of [
+    'scripts/dev.sh',
+    'infra/development/config.mjs',
     'tools/dev-environments/src/cli/dev-tilt.mjs',
     'scripts/repo-tools/stack.mjs',
     'scripts/repo-tools/stack-lifecycle.mjs',
     'scripts/repo-tools/stack-preflight.mjs',
-    'Tiltfile',
   ]) {
     assert.ok(existsSync(join(repoRoot, relativePath)), relativePath);
   }
 
+  // A direct `tilt up` must fail before starting anything.
   const tiltfile = readFileSync(join(repoRoot, 'Tiltfile'), 'utf8');
+  assert.match(tiltfile, /^fail\('The Tilt development environment is retired/m);
+  assert.doesNotMatch(tiltfile, /allow_k8s_contexts|docker_build|k8s_yaml/);
   assert.equal(
     existsSync(join(repoRoot, INF16_RETIRED_RELEASE_TILT_PATH)),
     false,
   );
-  assert.match(tiltfile, /allow_k8s_contexts\('kind-offscreen-dev'\)/);
-  assert.doesNotMatch(
-    tiltfile,
-    /allow_k8s_contexts\('kind-offscreen-release'\)/,
-  );
-  assert.doesNotMatch(tiltfile, /infra\/dev\/Tiltfile/);
-  assert.match(tiltfile, /sync-plan\.mjs --tilt/);
-  assertInf16ReleaseTiltRetirement(repoRoot);
+  for (const retired of [
+    'infra/environments/release/install.sh',
+    'infra/images/release/build-release-images.sh',
+  ]) {
+    assert.equal(existsSync(join(repoRoot, retired)), false, retired);
+  }
 
   const libSh = readFileSync(
     join(repoRoot, 'infra/clusters/kind/release/lib.sh'),

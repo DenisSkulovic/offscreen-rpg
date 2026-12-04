@@ -1,0 +1,37 @@
+# Defaults are not runnable without an explicit profile (-f profiles/*.yaml).
+section: all
+
+catalog:
+  deployments:
+    web: game-web
+    api: game-api
+    authority: game-authority
+    worker: game-worker
+  containers:
+    web: web
+    api: api
+    authority: authority
+    worker: worker
+  httpPorts:
+    web: 3000
+    api: 3001
+    authority: 3002
+
+replicas: 1
+# Optional per-role overrides (release); keys: web, api, authority
+# replicasByRole:
+#   api: 2
+imagePullPolicy: Never
+automountServiceAccountToken: false
+enableServiceLinks: false
+
+podSecurity:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL

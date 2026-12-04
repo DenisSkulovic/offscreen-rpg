@@ -365,7 +365,17 @@ if (invokedAsScript) {
     }
     throw error;
   }
-  if (parsed.command === 'reserve') {
+  if (['up', 'new', 'reserve', 'attach'].includes(parsed.command)) {
+    // The Tilt/kind development slots are retired (DEV-D01-03). Starting, reserving and
+    // attaching refuse before any registry, Docker, SQL or kubectl contact; only the explicit
+    // recovery commands (status, stop) of an existing legacy slot remain.
+    console.error(
+      'dev-tilt: the legacy Tilt development environment is retired. Use `pnpm dev:setup`, `pnpm dev:db`, ' +
+        '`pnpm dev:migrate` and `pnpm dev` (docs/runbooks/development.md). ' +
+        'Recovery of an existing legacy slot: `pnpm dev:legacy:status` / `pnpm dev:legacy:stop`.',
+    );
+    process.exit(2);
+  } else if (parsed.command === 'reserve') {
     runDevReserveCli();
   } else if (parsed.command === 'attach') {
     runDevAttachCli(parsed.instance);

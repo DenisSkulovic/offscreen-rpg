@@ -218,17 +218,10 @@ exec "\${OFFSCREEN_REAL_NODE}" "$@"`,
   return base;
 }
 
-test('dev Tiltfile uses worktree-scoped receipt paths and shared rebuild inputs', () => {
-  assert.match(
-    tiltfile,
-    /\.offscreen\/tilt-image-refs\/' \+ OFFSCREEN_DEV_SLOT \+ '\//,
-  );
+test('the retired Tiltfile cannot start a slot; the loader keeps its worktree-scoped --tilt-ref receipts', () => {
+  assert.match(tiltfile, /^fail\('The Tilt development environment is retired/m);
+  assert.doesNotMatch(tiltfile, /docker_build|custom_build|k8s_yaml|allow_k8s_contexts/);
   assert.match(readFileSync(slotLoader, 'utf8'), /--tilt-ref/);
-  assert.doesNotMatch(tiltfile, /TURBO_FILTER_BY_IMAGE/);
-  assert.match(tiltfile, /rebuild_paths_by_image/);
-  assert.match(tiltfile, /--tilt-ref /);
-  assert.match(tiltfile, /deps=rebuild_deps/);
-  assert.doesNotMatch(tiltfile, /\/tmp\/offscreen-tilt-image-ref-/);
 });
 
 test('tilt-ref refuses slot ref that does not match OFFSCREEN_DEV_SLOT', () => {
@@ -340,10 +333,6 @@ test('worker tilt-ref targets worker receipt path', () => {
 });
 
 test('two slots write separate receipt paths', () => {
-  assert.notEqual(
-    tiltfile.includes("OFFSCREEN_DEV_SLOT + '/' + image_key"),
-    false,
-  );
   const left = join(repoRoot, '.offscreen/tilt-image-refs/dev-2/web.ref');
   const right = join(repoRoot, '.offscreen/tilt-image-refs/dev-3/web.ref');
   assert.notEqual(left, right);

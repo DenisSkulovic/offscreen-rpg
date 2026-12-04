@@ -31,13 +31,13 @@ function probesOk() {
   };
 }
 
-test('stack up success records operation end', () => {
+test('stack down success records operation end', () => {
   const stateRoot = tempStateRoot();
   runTrackedEntrypoint(
-    'stack.up',
+    'stack.down',
     () => {
       const planned = runPlannedCommand(
-        'up',
+        'down',
         {
           probes: probesOk(),
           observation: { clusterPresent: false, migration: 'absent', importRoots: null },

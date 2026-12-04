@@ -61,87 +61,30 @@ function healthyObservation(overrides = {}) {
   };
 }
 
-test('warm migration unreadable observation refuses before any install', () => {
-  let calls = 0;
-  const result = runPlannedCommand(
-    'up',
-    {
-      probes: healthyProbes(),
-      observation: {
-        clusterPresent: true,
-        migration: 'unreadable',
-        importRoots: null,
+test('up and reset of the retired legacy stack never reach the runner', () => {
+  for (const [command, probes] of [
+    ['up', healthyProbes()],
+    ['up', healthyProbes({ currentContext: 'minikube' })],
+    ['reset', healthyProbes()],
+  ]) {
+    let calls = 0;
+    const result = runPlannedCommand(
+      command,
+      {
+        probes,
+        observation: { clusterPresent: true, migration: 'unreadable', importRoots: null },
+        confirmation: 'kind-offscreen-release',
       },
-    },
-    () => {
-      calls += 1;
-      return { status: 0 };
-    },
-  );
-  assert.equal(calls, 0);
-  assert.deepEqual(result.commands, []);
-  assert.ok(result.messages.some((m) => /unreadable/i.test(m)));
-});
-
-test('foreign context does not call the runner', () => {
-  let calls = 0;
-  const result = runPlannedCommand(
-    'up',
-    {
-      probes: healthyProbes({ currentContext: 'minikube' }),
-      observation: { clusterPresent: false, migration: 'absent', importRoots: null },
-    },
-    () => {
-      calls += 1;
-      return { status: 0 };
-    },
-  );
-  assert.equal(calls, 0);
-  assert.equal(result.ran.length, 0);
-  assert.equal(result.exitCode, 1);
-});
-
-test('warm up runs platform ensure then install.sh and stops when install fails', () => {
-  /** @type {string[][]} */
-  const ran = [];
-  const result = runPlannedCommand(
-    'up',
-    {
-      probes: healthyProbes(),
-      observation: { clusterPresent: true, migration: 'complete', importRoots: { ...EXPECTED_IMPORT_ROOTS } },
-    },
-    (argv) => {
-      ran.push(argv);
-      if (argv[argv.length - 1]?.endsWith('install.sh')) {
-        return { status: 1, stderr: 'install failed' };
-      }
-      return { status: 0 };
-    },
-  );
-  assert.deepEqual(ran, [
-    [execPath, RELEASE_PLATFORM_ENSURE, 'ensure', 'kind-offscreen-release'],
-    ['bash', 'infra/environments/release/install.sh'],
-  ]);
-  assert.equal(result.ok, false);
-  assert.equal(result.messages[0], 'install failed');
-  assert.equal(result.ran.some((argv) => argv.join(' ').includes('volume')), false);
-});
-
-test('reset without confirmation does not call down.sh', () => {
-  let calls = 0;
-  const result = runPlannedCommand(
-    'reset',
-    {
-      probes: healthyProbes(),
-      observation: { clusterPresent: true, migration: 'complete', importRoots: null },
-    },
-    () => {
-      calls += 1;
-      return { status: 0 };
-    },
-  );
-  assert.equal(calls, 0);
-  assert.match(result.messages[0], /kind-offscreen-release/);
+      () => {
+        calls += 1;
+        return { status: 0 };
+      },
+    );
+    assert.equal(calls, 0);
+    assert.equal(result.ran.length, 0);
+    assert.equal(result.ok, false);
+    assert.match(result.messages[0], /retired/);
+  }
 });
 
 test('unchecked fixture does not claim the pinned object is missing', () => {

@@ -84,76 +84,25 @@ test('foreign context probes refuse up/down/reset with empty commands', () => {
   }
 });
 
-test('up cold path: cluster absent => up.sh, platform ensure, install.sh', () => {
-  const plan = buildStackPlan({
-    command: 'up',
-    probes: healthyProbes({ currentContext: null }),
-    observation: defaultObservation({ clusterPresent: false }),
-  });
-  assert.equal(plan.ok, true);
-  assert.deepEqual(plan.commands, [
-    ['bash', 'infra/clusters/kind/release/up.sh'],
-    [execPath, RELEASE_PLATFORM_ENSURE, 'ensure', 'kind-offscreen-release'],
-    ['bash', 'infra/environments/release/install.sh'],
-  ]);
-  assert.deepEqual(plan.urls, []);
-});
-
-test('up warm path: cluster present => platform ensure then install.sh', () => {
-  const plan = buildStackPlan({
-    command: 'up',
-    probes: healthyProbes({ ownedClusterExists: true }),
-    observation: defaultObservation({ clusterPresent: true }),
-  });
-  assert.equal(plan.ok, true);
-  assert.deepEqual(plan.commands, [
-    [execPath, RELEASE_PLATFORM_ENSURE, 'ensure', 'kind-offscreen-release'],
-    ['bash', 'infra/environments/release/install.sh'],
-  ]);
-  const flat = plan.commands.flat().join(' ');
-  assert.ok(!flat.includes('down.sh'), 'warm up must not include down.sh');
-  assert.ok(!/docker\s+volume/i.test(flat), 'warm up must not touch volumes');
-});
-
-test('up warm migration unreadable => empty commands', () => {
-  const plan = buildStackPlan({
-    command: 'up',
-    probes: healthyProbes({ ownedClusterExists: true }),
-    observation: defaultObservation({
-      clusterPresent: true,
-      migration: 'unreadable',
-    }),
-  });
-  assert.equal(plan.ok, false);
-  assert.deepEqual(plan.commands, []);
-  assert.ok(plan.messages.some((m) => /unreadable/i.test(m)));
-});
-
-test('up migration failed => exitCode 1 and empty commands', () => {
-  const plan = buildStackPlan({
-    command: 'up',
-    probes: healthyProbes({ currentContext: null }),
-    observation: defaultObservation({ migration: 'failed' }),
-  });
-  assert.equal(plan.ok, false);
-  assert.equal(plan.exitCode, 1);
-  assert.deepEqual(plan.commands, []);
-  assert.ok(plan.messages.some((m) => /migration/i.test(m)));
-});
-
-test('up wrong import world hash => exitCode 1 and empty commands', () => {
-  const plan = buildStackPlan({
-    command: 'up',
-    probes: healthyProbes({ ownedClusterExists: true }),
-    observation: defaultObservation({
-      clusterPresent: true,
-      importRoots: { ...EXPECTED_IMPORT_ROOTS, world: '0'.repeat(64) },
-    }),
-  });
-  assert.equal(plan.ok, false);
-  assert.equal(plan.exitCode, 1);
-  assert.deepEqual(plan.commands, []);
-  assert.ok(plan.messages.some((m) => m.includes('wrong-root-world')));
+test('up and reset of the retired legacy release stack are refused with no command, whatever the cluster state', () => {
+  for (const command of /** @type {const} */ (['up', 'reset'])) {
+    for (const observation of [
+      defaultObservation(),
+      defaultObservation({ clusterPresent: true, migration: 'failed' }),
+      defaultObservation({ clusterPresent: true }),
+    ]) {
+      const plan = buildStackPlan({
+        command,
+        probes: healthyProbes({ ownedClusterExists: observation.clusterPresent }),
+        observation,
+        confirmation: 'kind-offscreen-release',
+      });
+      assert.equal(plan.ok, false, command);
+      assert.equal(plan.exitCode, 2);
+      assert.deepEqual(plan.commands, []);
+      assert.ok(plan.messages.some((m) => /retired/.test(m) && m.includes('deployment-testing.md')));
+    }
+  }
 });
 
 test('down deletes allowlist only; preserves cluster data namespaces', () => {
@@ -167,32 +116,6 @@ test('down deletes allowlist only; preserves cluster data namespaces', () => {
   assert.ok(plan.commands.length > 0);
   assert.ok(plan.commands.every((c) => c[0] === 'kubectl' && c.includes('delete')));
   assertNoForbiddenDownPattern(plan.commands);
-});
-
-test('reset without confirmation => empty commands and refusal', () => {
-  const plan = buildStackPlan({
-    command: 'reset',
-    probes: healthyProbes({ currentContext: null }),
-    observation: defaultObservation(),
-  });
-  assert.equal(plan.ok, false);
-  assert.equal(plan.exitCode, 1);
-  assert.deepEqual(plan.commands, []);
-  assert.ok(plan.messages.some((m) => /confirmation/i.test(m) && m.includes('kind-offscreen-release')));
-});
-
-test('reset with exact confirmation => destroy.sh with confirmation arg', () => {
-  const plan = buildStackPlan({
-    command: 'reset',
-    probes: healthyProbes({ currentContext: null }),
-    confirmation: 'kind-offscreen-release',
-    observation: defaultObservation(),
-  });
-  assert.equal(plan.ok, true);
-  assert.deepEqual(plan.commands, [
-    ['bash', 'infra/clusters/kind/release/destroy.sh', 'kind-offscreen-release'],
-  ]);
-  assert.deepEqual(plan.urls, []);
 });
 
 test('down and reset plans do not mutate cluster or platform backing', () => {
@@ -331,14 +254,7 @@ test('injected-runner down skips the wrapper; plan commands stay the unchanged a
   assert.ok(ran.every((c) => c[0] === 'kubectl' && c.includes('delete')) || ran.length === 0);
 });
 
-test('reset reaches destroy.sh, which takes the shared lock before the first cluster read', () => {
-  const plan = buildStackPlan({
-    command: 'reset',
-    probes: healthyProbes({ currentContext: null }),
-    confirmation: 'kind-offscreen-release',
-    observation: defaultObservation(),
-  });
-  assert.deepEqual(plan.commands, [['bash', 'infra/clusters/kind/release/destroy.sh', 'kind-offscreen-release']]);
+test('destroy.sh still takes the shared lock before the first cluster read (manual recovery only)', () => {
   const text = readFileSync(join(REPO_ROOT, 'infra/clusters/kind/release/destroy.sh'), 'utf8');
   const lock = text.indexOf('acquire_release_edge_lock || exit 1');
   assert.ok(lock > 0);

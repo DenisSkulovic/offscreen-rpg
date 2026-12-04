@@ -12,10 +12,13 @@ function readJson(relativePath) {
 }
 
 const rootPkg = readJson('package.json');
-const chamberPkg = readJson('tools/chamber/package.json');
 
 const REQUIRED_ROOT_KEYS = [
   'dev',
+  'dev:setup',
+  'dev:db',
+  'dev:migrate',
+  'dev:stop',
   'build',
   'typecheck',
   'lint',
@@ -25,15 +28,12 @@ const REQUIRED_ROOT_KEYS = [
   'wiki:read',
   'wiki:health',
   'stack:preflight',
-  'stack:up',
   'stack:status',
   'stack:down',
-  'stack:reset',
   'infra:plan',
   'infra:up',
   'infra:status',
   'infra:repair',
-  'fixture:import',
   'repo:commit:check',
 ];
 
@@ -46,6 +46,11 @@ const FORBIDDEN_ROOT_KEYS = [
   'chamber',
   'chamber:packet',
   'chamber:scenario',
+  'dev:new',
+  'dev:reserve',
+  'dev:attach',
+  'stack:up',
+  'stack:reset',
   'story:play',
   'story:inspect',
 ];
@@ -55,10 +60,9 @@ test('root package.json exposes the supported public command surface', () => {
     assert.ok(key in rootPkg.scripts, `missing root script ${key}`);
   }
 
-  assert.equal(
-    rootPkg.scripts.dev,
-    'node tools/dev-environments/src/cli/dev-tilt.mjs',
-  );
+  assert.equal(rootPkg.scripts.dev, 'bash scripts/dev.sh dev');
+  assert.equal(rootPkg.scripts['dev:migrate'], 'bash scripts/dev.sh migrate');
+  assert.equal(rootPkg.scripts['dev:setup'], 'bash scripts/dev.sh setup');
 
   for (const [key, value] of Object.entries(rootPkg.scripts)) {
     assert.equal(typeof value, 'string', `root script ${key} must be a string`);
@@ -78,25 +82,4 @@ test('root package.json exposes the supported public command surface', () => {
   for (const key of FORBIDDEN_ROOT_KEYS) {
     assert.ok(!(key in rootPkg.scripts), `forbidden root script ${key}`);
   }
-});
-
-test('chamber package.json keeps container entry and moved story routes', () => {
-  const { scripts } = chamberPkg;
-
-  assert.ok(scripts.start?.startsWith('node dist/src/main.js'));
-  assert.doesNotMatch(scripts.start ?? '', /turbo/);
-
-  for (const key of [
-    'packet',
-    'story-inspect',
-    'storyteller-packet-audit',
-    'scenario',
-  ]) {
-    assert.ok(key in scripts, `missing chamber script ${key}`);
-    assert.equal(typeof scripts[key], 'string');
-    assert.ok(scripts[key].length > 0);
-  }
-
-  assert.match(scripts['story-inspect'], /story-session-report\.mjs/);
-  assert.doesNotMatch(scripts['story-inspect'], /docker/i);
 });

@@ -106,6 +106,20 @@ function mismatchedImportRoots(observed, expected) {
  */
 export function buildStackPlan(input) {
   const urls = /** @type {[]} */ ([]);
+  // The old release installer and its six-role chart are retired (INFRA-D01-02/04): creating or
+  // resetting the legacy estate is refused before any observation or mutation. Read-only status
+  // and the owned-resource `down` allowlist remain for recovery of an existing legacy cluster.
+  if (input.command === 'up' || input.command === 'reset') {
+    return {
+      ok: false,
+      exitCode: 2,
+      commands: [],
+      messages: [
+        `Refusing stack ${input.command}: the legacy release stack is retired; use docs/runbooks/deployment-testing.md.`,
+      ],
+      urls,
+    };
+  }
   const owned = loadOwnedResources();
   const preflight = runStackPreflight(input.probes, {
     requireHelm: input.command === 'up',

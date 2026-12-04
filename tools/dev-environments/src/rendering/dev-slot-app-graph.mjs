@@ -39,7 +39,7 @@ import {
   renderWorkloadDocuments,
   validateAgentWorkerBinding,
   renderWorkloadYaml,
-} from '../../../../infra/workloads/render.mjs';
+} from '../../legacy/workloads/render.mjs';
 
 const COOKIE_PREFIX = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const RENDERED_WORKLOADS = ['game-web', 'game-api', 'game-worker'];

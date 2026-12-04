@@ -1,0 +1,31 @@
+{{- include "offscreen-app.validate" . -}}
+{{- $section := default "all" .Values.section -}}
+{{- $mode := .Values.mode -}}
+{{- $ctx := . -}}
+
+{{- if or (eq $section "all") (eq $section "deployments") (eq $section "edge") (eq $section "authority") (eq $section "workers") -}}
+{{- if or (eq $section "all") (eq $section "deployments") (eq $section "edge") -}}
+{{- $suffix := ternary "dev" "release" (eq $mode "development") -}}
+{{- include "offscreen-app.jsonFrom" (dict "name" (printf "offscreen-app.doc.deployment.game-web.%s" $suffix) "ctx" $ctx) -}}
+{{- include "offscreen-app.jsonFrom" (dict "name" (printf "offscreen-app.doc.deployment.game-api.%s" $suffix) "ctx" $ctx) -}}
+{{- end -}}
+{{- if and (or (eq $section "all") (eq $section "deployments") (eq $section "authority")) (eq $mode "release") -}}
+{{- include "offscreen-app.jsonFrom" (dict "name" "offscreen-app.doc.deployment.game-authority.release" "ctx" $ctx) -}}
+{{- end -}}
+{{- if or (eq $section "all") (eq $section "deployments") (eq $section "workers") -}}
+{{- if eq $mode "development" -}}
+{{- if or (eq $section "all") (eq $section "deployments") (eq $section "workers") -}}
+{{- include "offscreen-app.jsonFrom" (dict "name" "offscreen-app.doc.deployment.game-worker.dev" "ctx" $ctx) -}}
+{{- end -}}
+{{- /* Development control/executor/relay worker Deployments retired (WORKER-07C2). */ -}}
+{{- /* Synthetic agent-worker deployment retired (HOR-WORKER-01). agentWorker bindings remain for registry recovery only. */ -}}
+{{- if hasKey .Values.bindings "apiFoundation" -}}
+{{- if or (eq $section "all") (eq $section "deployments") -}}
+{{- include "offscreen-app.jsonFrom" (dict "name" "offscreen-app.doc.deployment.api-foundation.dev" "ctx" $ctx) -}}
+{{- end -}}
+{{- end -}}
+{{- else -}}
+{{- /* Release control/executor/relay worker Deployments retired (WORKER-07C1). */ -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}

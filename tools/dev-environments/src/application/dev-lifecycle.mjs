@@ -2394,7 +2394,7 @@ async function runScopedDevTiltLaunch(deps) {
     (async () => {
       const { spawnSync } = await import('node:child_process');
       const { assertHelmAvailable } =
-        await import('../../../../infra/workloads/render.mjs');
+        await import('../../legacy/workloads/render.mjs');
       const run = deps.helmRun ?? deps.runCommand ?? spawnSync;
       return assertHelmAvailable({ run });
     });
