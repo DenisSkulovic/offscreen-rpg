@@ -84,7 +84,10 @@ describe('next config rewrites', () => {
   it('keeps the transpile and standalone settings', () => {
     vi.stubEnv('API_INTERNAL_URL', DEV);
     const config = nextConfig('phase-development-server');
-    expect(config.transpilePackages).toEqual(['@offscreen/authn-web']);
+    expect(config.transpilePackages).toEqual([
+      '@offscreen/authn-web',
+      '@offscreen/design-system',
+    ]);
     expect(config.output).toBe('standalone');
   });
 });

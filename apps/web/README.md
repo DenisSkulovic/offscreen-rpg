@@ -10,6 +10,7 @@ A conventional Next.js App Router foundation, nothing more. It owns routes, layo
 
 - `app/` — `/` (neutral), `/sign-in` and `/account` (screens from `@offscreen/authn-web`), health probes under `app/healthz/`
 - `src/server/session.ts` — server-only session read: `GET {API_INTERNAL_URL}/api/me` with the cookie only, no cache, no redirects, 10 s deadline; 401 redirects to `/sign-in`, every other failure is an unavailable error, never a logout
+- `app/globals.css`, `postcss.config.mjs` — the single Tailwind entry: imports `@offscreen/design-system/theme.css` and declares explicit `@source` paths (app, authn-web and design-system sources); `next.config.ts` transpiles `@offscreen/design-system` (JIT workspace source, no build step)
 - `src/config/api-internal-url.ts` — the API origin: `https://127.0.0.1:<port>` (explicit port 1024..65535) for `next dev`, `http://game-api:3001` in a deployment
 - `next.config.ts` — security headers on every non-`/api` path; in `next dev` only, one native `/api/:path*` rewrite to the validated loopback HTTPS API (verified against the checkout's own certificate); no rewrites in any other phase (the Gateway owns `/api` in a deployment)
 
