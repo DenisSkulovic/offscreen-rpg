@@ -51,15 +51,15 @@ packages/web/story/                       # @offscreen/story-web
 packages/web/design-system/               # @offscreen/design-system
   src/
     components/button.tsx                 # primitives (shadcn-generated source when selected)
-    components/dialog.tsx
-    lib/utils.ts                          # shadcn's cn() helper: framework vocabulary, nothing else goes here
+    # Additional primitives only when a real consumer needs them.
+    components/card.tsx                   # source-owned Base Nova Card; direct cn import
     styles/theme.css                      # tokens (@theme), imported by apps/web globals.css
     index.ts
 ```
 
 - **(D)** Folder names here are the React community's: `screens/`, `components/`, `hooks/` (when more than two), `queries.ts`. Start flat; add a folder when it holds several files.
 - **(B)** Browser-reachable modules never import server packages, `server-only` modules, `node:*` or secrets (lint-enforced in `apps/web`; extend the same restrictions to `packages/web/*` when the first one is created). Server-only modules start with `import 'server-only'`.
-- **(D)** Capability UI stays in its `-web` package; only things with no product meaning (button, dialog, field, toast, layout primitives, tokens) go to `design-system`. Promote a component to `design-system` when a second capability needs it _and_ it carries no product meaning.
+- **(D)** Capability UI stays in its `-web` package; only product-neutral primitives and tokens go to `design-system`. Reuse across real capability/host consumers justifies E1 Button/Card; admit later primitives only on real reuse or a necessary native interaction. The design system has no Next, capability/domain/identity schema, API, authorization, store or server dependency; apply its own stricter direct-import lint rule rather than inheriting capability schema allowances (UI-D01-R01-M02).
 
 ## Components
 
@@ -71,8 +71,8 @@ packages/web/design-system/               # @offscreen/design-system
 
 ## Styling — Tailwind CSS v4 + shadcn/ui
 
-- **(D)** **Tailwind CSS v4** with CSS-first configuration: tokens declared once with `@theme` in `design-system/src/styles/theme.css` (semantic names: `--color-surface`, `--color-text-muted`, `--color-accent`, `--radius-card`), imported by `apps/web/app/globals.css`. Components use semantic token utilities (`bg-surface text-muted`), not raw palette values.
-- **(D)** **shadcn/ui** in monorepo mode generating source into `packages/web/design-system` (it is copied code we own, not a runtime dependency), on **one** primitive library: Base UI, shadcn's default for new projects since July 2026 (Radix remains supported; pick one, never both). Variants with `cva` and class merging with `cn()` as shadcn generates them.
+- **(D)** **Tailwind CSS v4** with CSS-first configuration: host `apps/web/postcss.config.mjs` uses native `@tailwindcss/postcss`; `app/globals.css` imports Tailwind with `source(none)`, the explicit `@offscreen/design-system/theme.css` export, and registers actual app and workspace source directories with `@source`. Semantic values live once in `design-system/src/styles/theme.css` (`:root` + `@theme inline`; shadcn vocabulary `background`, `foreground`, `card`, `muted-foreground`, `primary`, `input`, `ring`, `link`, `destructive`, radius). Use `bg-background`, `text-muted-foreground`, etc., not raw palettes. E1 is light-only, system fonts, native visible offset focus, forced-color and reduced-motion support. No second compiler or runtime theme manager. This is the ratified target, not a claim that source/build/browser proof has landed.
+- **(D)** **shadcn/ui** source-owned components in `packages/web/design-system`, on **one** primitive library: Base UI. UI-D01 E1 manually copies the frozen expanded Base Nova Button/Card (preserve upstream MIT notice); no full starter, CLI or generator configuration until a real scoped authoring need. Use `class-variance-authority` and direct `cn` import, preserving native Base UI state-dependent className, ref and event semantics. Explicit named root exports Button, Card, CardHeader, CardContent and `./theme.css`; no wildcard or callable client helper across RSC. Keep Card and feature screens server-compatible; Button is a client leaf. Native links for navigation. E1 dependency pins, adaptations and proof: [ratified UI-D01](../../work/designs/open/ui-foundation/README.md).
 - **(B)** One styling system. No CSS-in-JS runtime, no second component library, no per-feature theme. The current plain global CSS is replaced when the design-system package is created.
 
 ## State and data
@@ -90,7 +90,7 @@ Choose by who owns the state (React: [choosing the state structure](https://reac
 
 - **(B)** Server data has one owner on the client: never copy query data into `useState`/context and edit the copy; derive from it.
 - **(B)** No `useEffect` for derived values, data fetching or event logic ([you might not need an effect](https://react.dev/learn/you-might-not-need-an-effect)); effects synchronize with external systems (subscriptions, DOM APIs) and clean up.
-- **(D, with TanStack Query)** One `queryOptions` factory per feature in `queries.ts`; keys go generic → specific: `['story', 'list', { cursor }]`, `['story', 'detail', storyId]`. Set a deliberate `staleTime` (defaults are 0 ms stale, 5 min gc, 3 retries, refetch on focus). Mutations invalidate or update the affected keys on success; optimistic updates only with rollback on error and settle-time invalidation. With SSR: a new `QueryClient` per request on the server, one per browser session, prefetch in the Server Component and pass `dehydrate(queryClient)` to `<HydrationBoundary>`.
+- **(D, with TanStack Query)** One `queryOptions` factory per feature in `queries.ts`; keys go generic → specific: `['story', 'list', { cursor }]`, `['story', 'detail', storyId]`. Set a deliberate `staleTime` (defaults are 0 ms stale, 5 min gc, 3 retries, refetch on focus). Mutations invalidate or update the affected keys on success; optimistic updates only with rollback on error and settle-time invalidation. With SSR: a new `QueryClient` per request on the server and a stable client per server-confirmed authenticated scope, including the canonical opaque session-incarnation tag (not just user ID; never raw credentials). Optional successful prefetch via `dehydrate(queryClient)` and `<HydrationBoundary>`. Cancel/clear old private cache and drafts on scope departure, fence delayed results, no cross-scope placeholder, and guard commands with the canonical incarnation admission before effect; distinguish 401, 403 and transient errors. Ordinary private reads start at 30 s staleTime, consume cancellation with a bounded lifetime, and retry at most one explicitly transient safe GET (never 4xx or malformed responses). Mutation retry defaults false; optimistic updates only for explicitly reversible actions, never permission, money, paid generation or irreversible document commits. Unknown completion is not failure or permission to replay. UI-D01 G06 remains HELD: no Query provider/runtime, guarded commands or new endpoints in E1. Same-user re-login, old tabs, reversed responses, scope transitions and stale-command rejection must be proved before future activation (M01; [identity contract](../../docs/technical/platform/identities-and-access.md)).
 - **(B)** No universal client store, no custom data-fetching/caching layer, no API client generator framework; a feature's fetchers are plain `fetch` functions that parse responses with the shared Zod schemas from the server package's `./schemas` export.
 
 ```ts
