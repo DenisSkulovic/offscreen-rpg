@@ -294,7 +294,7 @@ One lockfile and manifest custodian.
 | --- | --- | --- |
 | LLM-D01 owner ratification and LLM-D01-01 landing (proposal lane builds on it) | Wave III pipeline | Pending; dependency-gated, not planner-blocking |
 | Compile-level confirmation that `ai` type-only imports keep `./turn` Workflow-bundle-safe | AGT (construction probe) | NOT RUN; historically supported by legacy bundle at `7da9ad3de` |
-| EG-1 LLM-D01-01 accepted and landed (`execute-generation.ts` absent at `083c20c13`) | Wave III pipeline | Source landed at `7a4b04b0b`; independent acceptance pending in Wave III (2026-12-05); gates AGF-01 |
+| EG-1 LLM-D01-01 accepted and landed (`execute-generation.ts` absent at `083c20c13`) | Wave III pipeline | **Holds** 2026-12-05: complete generation ACCEPT WITH CONDITIONS at `68235c758`; conditions owned by AGF-01 |
 | EG-2 pinned host Temporal CLI binary | Wave IV group custodian; host-tool table | **Route selected** (§3.1: v1.10.1 linux amd64 archive digest `sha256:4c1500e2…20b1`, manual checksum-verified install outside tests, `existing-path` only). Install and the extracted-binary digest record NOT RUN (needs installation permission). |
 | EG-3 Models dev importer `@offscreen/agents` + `@temporalio/{worker,testing,workflow,activity,client}@1.24.0`, lockfile, module-graph check | Wave IV group lockfile custodian | NOT RUN (needs dependency-installation permission) |
 | Usage executor-binding fence for Activities (real, not fixture) | USG successor, C01/H02 | Deferred to `durable-agent-execution`; specimen models it |

@@ -1,6 +1,6 @@
 # AGF-01 | Source map (refreshed at EG-1)
 
-Refreshed 2026-12-05 against the landed LLM-D01-01 at `main` `411babf41` (merged at `7a4b04b0b`; [archived packet](../../../archive/2026-12/other/2026-12-04--llm-d01-01-native-generation-policy/SOURCE-MAP.md)). This replaces the pre-EG-1 planned rows.
+Refreshed 2026-12-05 against the landed LLM-D01-01 at `main` `411babf41`, rechecked at final Wave III `main` `68235c758` (`execute-generation.ts` unchanged between them) (merged at `7a4b04b0b`; [archived packet](../../../archive/2026-12/other/2026-12-04--llm-d01-01-native-generation-policy/SOURCE-MAP.md)). This replaces the pre-EG-1 planned rows.
 
 ## Landed facts
 

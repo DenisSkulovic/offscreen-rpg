@@ -31,3 +31,12 @@
 - F01/F02 re-check.
 - AGF-00 readiness check at the AGF-02 boundary.
 - The coordinated commission.
+
+## Addendum: Wave III final (same day)
+
+- The Wave III coordinator reports Wave III final on `main` `68235c758`.
+  - LLM-D01-01 complete generation is ACCEPT WITH CONDITIONS, with no High findings. EG-1 holds; AGF-01 owns the five conditions, now written into its CHANGE, TASKS and re-check brief.
+  - Streaming is not accepted.
+- Rehearsed merging `68235c758` into `implementation/agent-foundation`, with offline native lock regeneration, in a disposable worktree that was then removed.
+  - The delta matches the reviewed `a9805fd50` set, plus one in-range dedupe (`nanoid@3.3.19` → already-locked `3.3.20`).
+  - The integration branch was not modified: the custodian merge waits for the commission.
