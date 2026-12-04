@@ -4,15 +4,18 @@ Compact index after HOR-ROOT-01 (2026-12-03). Historical archive bodies were rem
 
 ## Open
 
-[MONO-D01 A/B construction group](open/monorepo-engineering/README.md): ratified target, four proposed Changes; independent readiness and commission pending.
+[MONO-D01 group](open/monorepo-engineering/README.md): A1/A2/B1 Done and archived below; B2 ([MONO-D01-04](open/monorepo-engineering/mono-d01-04-tasks/CHANGE.md)) deferred, C/D held.
 
 | Change | Role |
 | --- | --- |
 | [OBJ-D01-01](archive/2026-12/other/2026-12-04--obj-d01-01-native-storage/CHANGE.md) | Done 2026-12-04 at integrated source scope (`d76d423cc`); native S3 NOT RUN |
 | [AI-D01-01](archive/2026-12/other/2026-12-04--ai-d01-01-openrouter-offline/CHANGE.md) | Done 2026-12-04 at offline component scope (`be0eaa017`); not a production AI runtime |
 | [CACHE-D01-01](archive/2026-12/other/2026-12-04--cache-d01-01-native-cache/CHANGE.md) | Done 2026-12-04 at integrated source scope (`ce7650b27`); real Redis NOT RUN |
-| [WIKI-D01-01](open/knowledge-architecture/wiki-d01-01-trust-orientation/CHANGE.md) | Trust orientation; readiness and commission in [WIKI-D01 group](open/knowledge-architecture/README.md) |
-| [WIKI-D01-02](open/knowledge-architecture/wiki-d01-02-semantic-pilot/CHANGE.md) | Semantic pilot; readiness and commission in [WIKI-D01 group](open/knowledge-architecture/README.md) |
+| [WIKI-D01-01](archive/2026-12/other/knowledge-architecture/wiki-d01-01-trust-orientation/CHANGE.md) | Done 2026-12-04 at source scope (`96e640d36`); independently source-accepted |
+| [MONO-D01-01](archive/2026-12/other/2026-12-04--mono-d01-01-command-ci/CHANGE.md) | Done 2026-12-04 at source scope (`907db26d5`); isolated-DB CI NOT RUN |
+| [MONO-D01-02](archive/2026-12/other/2026-12-04--mono-d01-02-web-lint/CHANGE.md) | Done 2026-12-04 at source scope (`d3f0ef84a`); lint and 134 negatives PASS |
+| [MONO-D01-03](archive/2026-12/other/2026-12-04--mono-d01-03-catalogs/CHANGE.md) | Done 2026-12-04 at source scope (`483393ba0`); no resolution drift |
+| [WIKI-D01-02](archive/2026-12/other/knowledge-architecture/wiki-d01-02-semantic-pilot/CHANGE.md) | Done 2026-12-04 at source scope (`96e640d36`); independently source-accepted |
 | [DOC-D01-01](archive/2026-12/other/2026-12-04--doc-d01-01-exact-text/CHANGE.md) | Done 2026-12-04 at integrated offline source scope (`173ea8cc1`); DOC-H02 native NOT RUN |
 | [HOR-ROOT-01](open/hor-root-01-demolition/CHANGE.md) | Historical `work/`, `research/`, `evidence/` corpus demolition |
 | [HOR-DOM-RESET-01](open/hor-dom-reset-01-demolition/CHANGE.md) | Rejected gameplay domain source removal (concurrent) |

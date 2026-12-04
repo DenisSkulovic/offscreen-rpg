@@ -1,0 +1,9 @@
+# MONO-D01-02 | Restore production-rule Web lint fixtures
+
+Planning base `main` `6bd3621a11feb8653702ed95ec1c311c22f27ff7` (source snapshot `3f3b228d05951c823bab6bc1f717b13518e069b3`; executable paths unchanged through planning base by GitHub compare). [accepted target](../../../../designs/open/monorepo-engineering/OWNER-ACCEPTANCE.md) · [review](../../../../designs/open/monorepo-engineering/AB-REVIEW.md). [Group](../README.md). Local dirty paths unobserved. No source authorization yet.
+
+**State: Done at source scope (direct-main exception, `d3f0ef84a`); lint:web and 134 negative cases PASS; independent source acceptance 2026-12-04.** [Readiness pass 01](../READINESS-REVIEW.md). Proposed target `implementation/monorepo-engineering`, branch `change/mono-d01-02-web-lint`. One outcome: H03 direct Web lint gate works on actual rules for app and grouped Web library, with truthful diagnostics. Use native ESLint stdin filename routing; no physical deliberately invalid TypeScript files in Next/tsc/Vitest inputs and no alternative fixture rules. This is a planner-selected concrete realization of the reviewed same-production-rules requirement. Remove only obsolete prefix rule/config, preserve existing client/backend restrictions. Two serial tasks, estimated 5–10 min, no runtime routing or package contract changes. C remains held.
+
+Execution: one coordinator, serial tasks, no child swarm. [TASKS](TASKS.md) · [SOURCE-MAP](SOURCE-MAP.md) · [PROOF](PROOF.md). Existing branch guard, join lock, archive and clean worktree retirement apply. No paid calls, live services, production install, destructive operations or unrelated edits. Heavy acceptance stays with owner/acceptance lead.
+
+Packet measurement before this note: four current documents, 8167 bytes total, largest 3163 bytes, 2 serial tasks. Parent reads CHANGE/TASKS; worker reads selected card and named anchors only. Heavy proof owned by acceptance lead/owner.

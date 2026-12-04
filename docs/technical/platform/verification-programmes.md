@@ -74,6 +74,18 @@ The nine-Design foundation batch (DB, OBS, AUTHN, API, WEB, DEV, INFRA, WRK, TMP
 - **Development limit:** the dev API port is fixed at 3001 by WEB A1, so two checkouts cannot run their APIs concurrently.
 - **Documentation (coordinate with WIKI-D01):** `local-development.md` and Temporal/worker pages that still describe retired machinery need reconciliation.
 
+## Foundation Wave II closure obligations (2026-12-04)
+
+OBJ-D01, CACHE-D01, AI-D01 (offline E1), DOC-D01 and WIKI-D01 are constructed on `main`; MONO A1/A2/B1 are constructed. Source and offline results are not native, funded or deployed proof. Outstanding, owned here:
+
+- **Native object storage (OBJ G02–G04, DOC-H02):** real S3-compatible conditional-write race, missing-vs-unavailable, bounded-body settlement, persistence and recovery proof for `@offscreen/object-storage` and `@offscreen/text-versioning` is NOT RUN. Optional Compose/Kind realization and legacy retirement remain held. The offline `LocalObjectStorage` fixture is testing-only.
+- **Native Redis (CACHE):** real Redis, ACL/TLS, outage and reconnect behavior of `@offscreen/cache` is NOT RUN (`test/integration/redis.test.ts` needs `CACHE_TEST_REDIS_URL`). No consumer is activated; old cache semantics were removed with the package.
+- **AI/LLM (AI-D01):** the offline OpenRouter adapter suite is the predecessor of later AI/LLM work, not a production runtime. C01 (funded dispatch guards, reserve/settlement, ZDR policy), H01 (retained Models/Agents/developer source, financial recovery) and H02 (Temporal plugin/Worker rollout) stay with the AI, Usage, Entitlements and Worker owners; no provider call was made.
+- **Library/content adoption (DOC):** legacy v5-shaped SHA-256 IDs stay opaque; BOM-preserving or labeled-normalized ingress; anchor reachability for retention/erasure/restore; no GC.
+- **CI (MONO-D01-01):** the isolated PostgreSQL `database` and `identity` jobs are NOT RUN until separately authorized; the service port is a host publication on a job-local runner, not proof of loopback-only binding.
+- **MONO B2 (deferred):** native task normalization needs an owner decision on compiled-test output cleanup (stale `dist/test` after test deletion or rename) and Web generated-type ordering; see [MONO-D01-04](../../../work/changes/open/monorepo-engineering/mono-d01-04-tasks/CHANGE.md). C/D stay outside.
+- **Inherited issues (owners):** `pnpm audit` totals (9 critical, 18 high) and the module-graph `@offscreen/web → @offscreen/authn → drizzle-orm` failure with about 87 unresolved-relative warnings (MONO); `.mjs` test lint `no-undef` errors (MONO lint cleanup); broken wiki links and dead-end pages (WIKI).
+
 ## Historical detail
 
 The [pre-rewrite verification document](https://github.com/DenisSkulovic/offscreen-rpg/blob/c22c0f4140955ed575e6301829c4ddd285e29def/docs/technical/platform/verification-programmes.md) retains the full earlier matrices, exact historical scenario labels, platform receipts and deferred proof details. Preserve applicable existing predicates and evidence; only the obsolete application architecture loses current authority. No new runtime qualification has been run for this documentation change.

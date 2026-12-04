@@ -1,10 +1,10 @@
 # Open Changes | current sprint / execution horizon
 
-**MONO-D01:** [A/B construction group](monorepo-engineering/README.md). A1 (MONO-D01-01) and A2 (MONO-D01-02) constructed on `main` 2026-12-04 (see group); B1 held on catalog resolution drift; B2 planner-held; C/D held. Independent acceptance and isolated-DB CI proof pending.
+**MONO-D01:** [open group](monorepo-engineering/README.md) retains only MONO-D01-04 (B2, deferred: stale compiled-test output and Web generated-type ordering need an owner decision) and held C/D. A1/A2/B1 are Done and archived (`907db26d5`, `d3f0ef84a`, `483393ba0`).
 
 
 
-**WIKI-D01 (2026-12-04):** [bounded editorial group](knowledge-architecture/README.md); WIKI-D01-01 and -02 constructed on `main` (`96e640d36`); independent semantic acceptance pending. No global selection change.
+**WIKI-D01 (2026-12-04):** archived; [group](../archive/2026-12/other/knowledge-architecture/README.md), both Changes Done at source scope.
 
 
 **Foundation Wave II direct-main exception (owner commission 2026-12-04):** OBJ-D01-01, CACHE-D01-01, AI-D01-01, DOC-D01-01, WIKI-D01-01/-02 and MONO-D01-01/-02 were constructed by serialized coherent commits pushed directly to `main`, superseding branch-per-Change and Design-branch integration for these scopes only; no branches or worktrees were created. OBJ, CACHE, AI and DOC are archived ([catalog](../README.md)); native, funded, activation and production qualification remain NOT RUN. The exception does not extend to other work.
