@@ -1,20 +1,21 @@
 # Acceptance scenarios | product playthrough benchmarks
 
-**Owns:** the near-term product playthrough, from arrival through return. Authored scenario traces live in [research/authored-scenarios](../../../research/authored-scenarios/README.md). They are examples, not technical law and not recorded live sessions. The accumulated-life atlas is [Long-life benchmark playthroughs](long-life-benchmark-playthroughs.md).
+**Owns:** the near-term product playthrough, from arrival through return. Authored scenario traces live in [historical authored scenarios](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/research/authored-scenarios/README.md). They are examples, not technical law and not recorded live sessions. The accumulated-life atlas is [Long-life benchmark playthroughs](long-life-benchmark-playthroughs.md).
 
-**How to read this page.** Four layers sit here; do not collapse them:
+**How to read this page.** The immediate selected milestone and the subsequent timed benchmark have different scope; do not collapse them:
 
 | Layer | Headings | Solo first-playable? | Evidence status |
 | --- | --- | --- | --- |
-| **Selected solo oracle** | [Harbor and return](#first-solo-acceptance-walkthrough--harbor-and-return) | Yes — the concrete first tested solo milestone | Authored target; no logged run on this page |
-| **Refoundation specimens** | [Storyteller refoundation acceptance narratives](#storyteller-refoundation-acceptance-narratives) (prepared play, one-word world, observer, callback, fork) | Complements the harbor fixture; not a second solo gate | Authored targets, not passed tests |
+| **Selected immediate milestone** | [Narrative-only solo target](../foundations/vision.md#first-playable-target) | Yes — exact offered choice, durable publication/history and recovery | Selected target; integrated acceptance not demonstrated |
+| **Selected subsequent timed/mechanical oracle** | [Harbor and return](#first-solo-acceptance-walkthrough--harbor-and-return) | No — subsequent solo evolution | Authored target; no logged run on this page |
+| **Refoundation specimens** | [Storyteller refoundation acceptance narratives](#storyteller-refoundation-acceptance-narratives) (prepared play, one-word world, observer, callback, fork) | Specimens; only applicable supported narrative behaviors are immediate; fork/callback breadth is not an extra first gate | Authored targets, not passed tests |
 | **Illustrative stress vignette** | Sections [1](#1-arrive-and-create)–[6](#6-return-and-conclude) (wizard, conditional shared party, goblin, apple) | **No** — kept for changed body, shared conditionals, missed windows | Conditional shared rows are **illustrative / Proposed·Blocked**, not required solo behavior |
-| **Obligation index** | [What the first playable build should demonstrate](#what-the-first-playable-build-should-demonstrate); pointer to [long-life benchmarks](#long-life-benchmark-playthroughs) | Harbor numbers only for the solo proof | Illustrative benchmarks are not universal mechanics |
+| **Obligation index** | [What the first playable build should demonstrate](#what-the-first-playable-build-should-demonstrate); pointer to [long-life benchmarks](#long-life-benchmark-playthroughs) | Harbor numbers only for the subsequent timed solo proof | Illustrative benchmarks are not universal mechanics |
 
-**Route.** In order of authority for the first playable milestone:
+**Route.** [The selected milestone sequence](../foundations/vision.md#first-playable-target) governs; the following examples retain their original scope:
 
 1. [Storyteller refoundation acceptance narratives](#storyteller-refoundation-acceptance-narratives): five target narratives (Prepared Play, `BAH`, conscious galaxy, two-hundred-scene callback, fork at scene 137).
-2. The first solo acceptance oracle, [Harbor and return](#first-solo-acceptance-walkthrough--harbor-and-return).
+2. The subsequent timed/mechanical solo acceptance oracle, [Harbor and return](#first-solo-acceptance-walkthrough--harbor-and-return).
 3. The later wizard, companion and goblin stress vignette, sections [1](#1-arrive-and-create)–[6](#6-return-and-conclude), kept for shared decisions, a changed body and a missed window — **illustrative only** for anything that requires a co-present player, a companion’s autonomous choice, or a selected delegated fallback.
 4. The [short obligation list](#what-the-first-playable-build-should-demonstrate) and a pointer to the [long-life benchmark playthroughs](#long-life-benchmark-playthroughs).
 
@@ -69,7 +70,7 @@ A system that can show old prose but cannot faithfully resume the admitted activ
 
 ## First solo acceptance walkthrough | harbor and return
 
-**Stage:** authored solo V0 target. **Missing:** a logged run of this story, a provider-connected quality judgment, and a proved restart through the published snapshot. **Failure:** reading the harbor prose as acceptance, or treating a synthetic receipt as a human play. The page calls no provider. The arithmetic lives in [the harbor session](../../../research/authored-scenarios/harbor-session.md).
+**Stage:** historical first solo oracle, retained as the selected subsequent timed/mechanical target. **Missing:** a logged run of this story, a provider-connected quality judgment, and a proved restart through the published snapshot. **Failure:** reading the harbor prose as acceptance, or treating a synthetic receipt as a human play. The page calls no provider. The arithmetic lives in [the historical harbor session](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/research/authored-scenarios/harbor-session.md).
 
 One player tends a dark harbor beacon. The opening offers three quiet opportunities: repair the light (A), secure the tools (B), and wait (W). An apple may already be among the character's things. Its presence does not create an "eat the apple" choice. Authoritative holdings—not descriptive flavor—are owned by [Possessions and exchanges](possessions-and-exchanges.md). The numbers below are this fixture's authored target. They are not a universal timing rule or a universal reward; clock participation for admitted work is [Time and autonomy](time-and-autonomy.md), not a second policy copied from this table.
 
@@ -150,13 +151,13 @@ An eventual conclusion could be escaping the goblin and reaching the house, aban
 
 ## What the first playable build should demonstrate
 
-The concrete solo story is [Harbor and return](#first-solo-acceptance-walkthrough--harbor-and-return); this heading is the short obligation list. The first tested playability milestone is solo: creation, one scene, a quiet interval the player already accepted, an immediate consequence, and a return after absence. The harbor numbers are that story's authored target, not a second policy.
+The immediate solo narrative-only obligations are owned by [First playable target](../foundations/vision.md#first-playable-target) and [Narrative-only campaign E1](../experience/play-and-decisions.md#narrative-only-campaign-e1): opening, exact offered intention, durable coherent publication and history, reload/resume, authorized knowledge, and separately selected player recovery before integrated acceptance. The remaining timed-work obligations in this section belong to the subsequent [Harbor and return](#first-solo-acceptance-walkthrough--harbor-and-return) oracle: creation, one scene, a quiet interval the player already accepted, an immediate consequence, and a return after absence. The harbor numbers are that story's authored target, not a second policy.
 
 Live small-group play stays Proposed/Blocked in [First playable target](../foundations/vision.md#first-playable-target), neither cancelled nor implemented, and shared decisions stay [proposed](../../../work/designs/backlog/shared-play/README.md). A general delegated choice stays proposed in [First playable scope](time-and-autonomy.md#first-playable-scope); the archived [GM07](../../../work/changes/archive/2026-11/experience/2026-11-13--gm-delegated-decision/CHANGE.md) packet is not a selected rule, and a scripted shared scene does not authorize a response-window policy. Closing the browser authorizes no new choice ([Commands, recovery and what the player sees](../../technical/engine/authority-and-transitions.md#commands-recovery-and-what-the-player-sees)).
 
 Verify that a change of intention invalidates an incompatible prepared development ([From intention to continuation](actions-and-commitments.md#from-intention-to-continuation)), that a notification opens the current story ([After absence](../experience/return-and-journal.md#after-absence)), and that progression survives pause and restart ([Pause and resume](time-and-autonomy.md#pause-and-resume)).
 
-Measure inference during both waiting and active exchanges. Show that a remembered fact changes a later outcome. This makes orchestration, persistence and efficient AI visible through an engaging experience rather than requiring a large simulated world.
+For the subsequent timed/mechanical oracle, measure inference during both waiting and active exchanges. Show that a remembered fact changes a later outcome. This makes orchestration, persistence and efficient AI visible through an engaging experience rather than requiring a large simulated world.
 
 ## Long-life benchmark playthroughs
 

@@ -1,5 +1,7 @@
 # Open Changes | current sprint / execution horizon
 
+**WIKI-D01 (2026-12-04):** [proposed bounded editorial group](knowledge-architecture/README.md); owner-ratified direction, canonical promotion and planning only. Two proposed docs Changes; independent readiness and commission pending. No global selection change.
+
 **DOC-D01 (2026-12-04):** [DOC-D01-01 exact text renewal](doc-d01-01-exact-text/CHANGE.md) has ratified architecture, held planning (H01 v1 custody and caller map), H02 native OBJ dependency; not Ready or commissioned. No global selection change.
 
 **Foundation batch status (2026-12-04, main):** source-complete: DB-D01, OBS-D01, API-D01, WEB-D01 (H4 minimal fixture; legacy `web-e1-artifact-*` retirement deferred), AUTHN-D01 (Better Auth 1.7.5; 1.7.29 upgrade, provider-deadline fix and `onAPIError.throw` deferred), WRK-D01, TMP-D01, DEV-D01 (host dev; legacy Tilt/stack refused, recovery commands kept), INFRA-D01 (native chart, two Dockerfiles, deploy runbook). All native proof (Docker, Helm install, kind/CNPG, migration, OAuth, DB-backed tests, revocation/transaction proof) is NOT RUN. Known failing offline tests, baseline-equal: ~90 stale `tools/dev-environments` tests, 2 INF-MOVE-MAP atlas tests, one object-storage case in `check-lab-manifests`. Open: owner decision on legacy clusters/images/data, then delete `tools/dev-environments`, `infra/images/{development,distribution}`; reconcile `local-development.md`; dev API port fixed at 3001.

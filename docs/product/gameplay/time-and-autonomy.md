@@ -129,13 +129,13 @@ Scheduling must survive service restarts. Multiple devices, duplicate deliveries
 
 ## First playable scope
 
-The first tested milestone is the solo [first playable target](../foundations/vision.md#first-playable-target). For timing it must support real wait, immediate continuation, manual pause and resume, and continuation of already accepted work without an open browser. An unanswered decision stays open until the player returns; waiting out a window does not add fictional time. An admitted two-day journey at 1:1 pace completes once when uninterrupted—it demonstrates exact clock settlement, not standing consent for open-ended autonomous life.
+The immediate solo [first playable target](../foundations/vision.md#first-playable-target) is narrative-only; a precise clock and timed activities are not required. The subsequent selected timed/mechanical solo oracle, [Harbor and return](acceptance-scenarios.md#first-solo-acceptance-walkthrough--harbor-and-return), must support real wait, immediate continuation, manual pause and resume, and continuation of already accepted work without an open browser. An unanswered decision stays open until the player returns; waiting out a window does not add fictional time. An admitted two-day journey at 1:1 pace completes once when uninterrupted—it demonstrates exact clock settlement, not standing consent for open-ended autonomous life.
 
 **Timed fallback.** A general timed fallback remains proposed or blocked. One narrower case is fixture-tested: if the owner enabled `decline-harmless-invitation.v1` before a two-action invitation was published, and twenty real minutes pass with no player choice, the server may admit that preapproved withdrawal and settle only that action’s own duration. Any other unanswered decision stays open. Evidence limits and worker paths are recorded in [Decisions with deadlines](../../technical/engine/chronology-and-activities.md#decisions-with-deadlines); that section describes observed implementation, not certification of every deployment.
 
 **Legacy narrative-only rehearsal** uses an isolated wall-clock adapter, not the mechanical campaign clock. Its constants, injection points, and the rule that committed-time features must **never stack a second timer** on the mechanical clock are owned by [Existing narrative rehearsal adapter (legacy narrative-only path)](../../technical/engine/ticks-and-tags.md#existing-narrative-rehearsal-adapter-legacy-narrative-only-path). Twenty seconds of wall wait in that path is not a universal game tick.
 
-**Not required before the solo proof:** shared decision deadlines and group pause permissions, elaborate per-player calendars, catch-up modes, and broad compatibility or reconfiguration programs. The small party remains a later aspiration, not a cancelled design and not an implemented one.
+**Not required even for the subsequent timed solo proof:** shared decision deadlines and group pause permissions, elaborate per-player calendars, catch-up modes, and broad compatibility or reconfiguration programs. The small party remains a later aspiration, not a cancelled design and not an implemented one.
 
 ## Mechanical activities
 

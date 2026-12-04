@@ -1,10 +1,10 @@
 # WIKI-D01 | Documentation and knowledge architecture
 
-**Standing:** owner-selected Design investigation, 2026-12-04. **Kind:** renewal. Selection baseline `f2cb74638afd9e74da67c32d34fd752f6d958a3c`; refresh main before work. Dedicated designer to be assigned by owner.
+**Standing:** owner-ratified bounded editorial evolution, 2026-12-04. **Kind:** renewal. [Owner decision](OWNER-ACCEPTANCE.md) · [Proposed construction group](../../../changes/open/knowledge-architecture/README.md). Planning only; no Ready or construction commission.
 
-**Investigation candidate (not ratified):** [E1 draft](E1-DRAFT.md) · [Corpus inventory and evidence](INVENTORY.md) · [Pass 2 product coherence and recovery](SEMANTIC-REVIEW.md).
+**Reviewed historical candidate (ratification bounded by owner decision):** [E1 draft](E1-DRAFT.md) · [Corpus inventory and evidence](INVENTORY.md) · [Pass 2 product coherence and recovery](SEMANTIC-REVIEW.md).
 
-**Independent review (not ratification):** [candidate-bound evolutionary verdict](INDEPENDENT-REVIEW.md) at `b0b547b88a04a86025d4d01b3f501b04d4a81f19`.
+**Independent review (candidate-bound):** [candidate-bound evolutionary verdict](INDEPENDENT-REVIEW.md) at `b0b547b88a04a86025d4d01b3f501b04d4a81f19`.
 
 ## Owner intent
 
@@ -32,4 +32,4 @@ A revision-bound corpus inventory and prioritized semantic findings, a compact p
 
 ## Working method and authority
 
-Owner-selected design investigation only, not ratified, Ready or commissioned. Start from the latest published main; read AGENTS.md, CHATGPT.md, applicable architecture, design, review and placement rules. Report exact inspected revision, coverage, inaccessible evidence and concurrent changes. Prefer established professional tools and native conventions over custom machinery; establish the ordinary baseline using current upstream evidence. Present the smallest coherent target, actual before/after paths, alternatives, material decisions, and proportionate acceptance evidence. Drive the design through owner ratification and implementation planning via the guarded Python handoff route. Keep findings and proposed work in this dossier until accepted; do not silently promote proposed meaning or create a second work selector. Do not modify shared runtime code, manifests, CI, lockfiles, active counterpart dossiers, or operational resources during investigation. Coordinate later implementation with the current main custodian and other Design owners. No destructive cleanup, paid provider calls, deployments or implementation commission follows from selection.
+Original investigation was owner-selected only; the bounded editorial evolution is now ratified as recorded above. The construction group remains Proposed, not Ready or commissioned. Start from the latest published main; read AGENTS.md, CHATGPT.md, applicable architecture, design, review and placement rules. Report exact inspected revision, coverage, inaccessible evidence and concurrent changes. Prefer established professional tools and native conventions over custom machinery; establish the ordinary baseline using current upstream evidence. Present the smallest coherent target, actual before/after paths, alternatives, material decisions, and proportionate acceptance evidence. Drive the design through owner ratification and implementation planning via the guarded Python handoff route. Keep findings and proposed work in this dossier until accepted; do not silently promote proposed meaning or create a second work selector. Do not modify shared runtime code, manifests, CI, lockfiles, active counterpart dossiers, or operational resources during investigation. Coordinate later implementation with the current main custodian and other Design owners. No destructive cleanup, paid provider calls, deployments or implementation commission follows from selection.

@@ -91,11 +91,11 @@ Again, the index routes; it does not define movement formulas, map schemas, or f
 
 ## Scenarios and current evidence
 
-Near-term **selected** acceptance texture is authored, not logged. [Acceptance scenarios](acceptance-scenarios.md) owns the first solo harbor oracle, prepared-play narratives, callback and fork specimens, and later stress vignettes; shared-party rows there stay **illustrative** outside solo scope unless an owner promotes them. [Long-life benchmark playthroughs](long-life-benchmark-playthroughs.md) owns comparative atlases (work, travel, accumulation, risk): **authored examples**, not mandatory universal mechanics.
+Near-term **selected** acceptance texture is authored, not logged. [First playable target](../foundations/vision.md#first-playable-target) selects narrative-only solo play first. [Acceptance scenarios](acceptance-scenarios.md) owns the subsequent timed/mechanical solo harbor oracle, prepared-play narratives, callback and fork specimens, and later stress vignettes; shared-party rows there stay **illustrative** outside solo scope unless an owner promotes them. [Long-life benchmark playthroughs](long-life-benchmark-playthroughs.md) owns comparative atlases (work, travel, accumulation, risk): **authored examples**, not mandatory universal mechanics.
 
 | Kind | Where | How to read it |
 | --- | --- | --- |
-| Solo acceptance oracle | [Harbor and return](acceptance-scenarios.md#first-solo-acceptance-walkthrough--harbor-and-return) | Selected target; confirm runs in [STATUS](../../../STATUS.md) |
+| Subsequent timed/mechanical solo oracle | [Harbor and return](acceptance-scenarios.md#first-solo-acceptance-walkthrough--harbor-and-return) | Selected target; confirm runs in [STATUS](../../../STATUS.md) |
 | Refoundation narratives | [Storyteller refoundation acceptance narratives](acceptance-scenarios.md#storyteller-refoundation-acceptance-narratives) | Product intent; not passed tests |
 | Unfinished-journey fork | [Fork during an unfinished journey](acceptance-scenarios.md#fork-during-an-unfinished-journey) | Inherits admitted facts at the fork point; links [Continuity](continuity.md) |
 | Accumulated life | [Long-life benchmark playthroughs](long-life-benchmark-playthroughs.md) | Fictional cadence and conditional risk; not runtime certification |

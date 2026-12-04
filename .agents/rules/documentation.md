@@ -10,6 +10,16 @@ Product docs own intended behavior, rights and acceptance. Technical docs transl
 
 Promote owner-accepted meaning into its canonical heading, even before code exists; distinguish selected future from implemented/proven. Unratified ideas stay in Design. Path placement alone grants no authority. For a settled defect, cite the accepted contract, repair code, reconcile actual realization and affected maps/STATUS/evidence. Do not rewrite unchanged product intent just to announce a passing test. If implementation contradicts authority, return exact file/symbol, conflict and negative case to owner/planner.
 
+### Local maintenance annotations
+
+Keep ordinary Markdown and one owner per claim. Explicitly distinguish accepted/selected intent from proposed/candidate meaning; illustrative examples, historical decisions and observed realization are separate evidence standing, not automatic authority. A historical decision may still constrain a successor; a historical PASS does not certify current source. Mixed-standing pages name the governing scope before the affected claim, including when a section is read alone. Search/ranking results are advisory, not ratification.
+
+Use a short searchable blockquote only when a real problem warrants it, at page, section or paragraph scope, with a precise reason and link to the actual owning heading or Design. For example:
+
+> **Wiki: Needs tracing.** The previous implementation is retired; verify its exact historical guarantee before changing the selected target. See [documentation navigation](../references/documentation-navigation-standard.md).
+
+Useful labels are Needs clarification, Needs tracing, Needs design, Needs rework, Potential contradiction and Outdated. Combine only where helpful; do not mandate frontmatter, inline IDs, a registry, a new parser, universal banners or a new work selector. A note cannot revoke a selected guarantee or authorize a proposed feature. Resolve the note through the owning decision or scoped editorial Change; preserve provenance and known contract dependencies. Use immutable full-SHA historical links after verifying the referenced content and fragment. Current authority uses live relative links. See [navigation standard](../references/documentation-navigation-standard.md#contract-dependencies) and [maintenance](../references/documentation-navigation-standard.md#maintenance-without-documentation-theater).
+
 ### Hard failure modes (including editorial Changes)
 
 Reject stale or contradictory permanent authority, silent policy changes to match code, lost unique constraints during restructuring, and Done without required impact reconciliation. A documentation-only Change must preserve intended meaning or explicitly ratify changed meaning; link checks alone cannot establish correctness. Required proof that is NOT RUN cannot be called PASS or Done; any extended-assurance deferral follows [acceptance policy](../../WORKFLOW.md#9-verification-review-and-the-next-loop).
