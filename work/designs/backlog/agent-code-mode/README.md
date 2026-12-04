@@ -1,0 +1,29 @@
+# Agent code mode | Wave IV deferred design
+
+**State:** recorded 2026-12-04 by the [Wave IV central convergence](../../committee/foundation-wave-iv/portfolio-convergence.md). **Unlaunched backlog candidate: not selected, designed, ready or commissioned.** No queue change, owner decision or successor Change exists. Reactivation requires an explicit owner launch through [work authority](../../../../.agents/rules/work-authority.md) and the [design method](../../../../.agents/rules/target-driven-renewal.md).
+
+**Original Design and provenance:** [CAP-D01 E1](../../open/agent-capabilities/E1-DRAFT.md) §5 Code Mode investigation (blob `4ecfe2c45b338507aba395b004b1722e14e6b928` at `cc7200fd7`); [TOOL-D01 E1](../../open/agent-tools/E1-DRAFT.md) §1 exclusions (blob `37d0a836c3e6086a49ee471bf56fdb62515bc451` at `cc7200fd7`); convergence record at the commit that publishes it.
+
+## Intended capability
+
+Programmatic tool composition: model-generated programs calling typed allowlisted tool RPCs in an isolated executor (Dynamic Workers, OS-isolated process/container, or vetted WASM) with hard CPU/memory/time/output bounds and per-call TOOL admission and effect accounting.
+
+## E1 boundary
+
+Deferred entirely.
+
+## Reason for deferral
+
+Executors inspected lack proven hard limits in our runtime; new operational estate; benefits unmeasured for our workloads.
+
+## Inherited constraints
+
+Never run generated code in the API/Worker process; every underlying call individually admitted with stable effect identity; no ambient network, filesystem, env or credentials. Inherits unchanged: C01, H01, H02 ([inference](../../../../docs/technical/platform/inference.md)), LLM-IR-H01/H02/H03, USG monetary custody and recovery, AUTHZ G-AUTHZ-01–04, ENT gates, [agent-core](../../../../docs/technical/platform/agent-core.md) future gates. Activation and qualification gates stay in those canonical owners; this record does not restate or relax them.
+
+## Dependencies
+
+`advanced-tool-execution`, security review, executor selection.
+
+## Reactivation trigger
+
+Measured token/step cost from data-dependent loops over many admitted calls that parallel calls or domain batch operations cannot address.
