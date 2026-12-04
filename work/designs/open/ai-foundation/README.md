@@ -27,4 +27,6 @@ Dedicated ChatGPT design owner, to be assigned by the repository owner. Start fr
 
 This assignment is investigation and dossier authoring only. No runtime edits, implementation commission, live resource operation, migration, deletion, paid provider call or production exposure. Do not edit the previous batch's active source or shared implementation files. Preserve actual existing obligations and distinguish design selection from construction and qualification. The next milestone is a compact target proposal, ownership/source map, justified choices and proportionate acceptance boundary for owner ratification.
 
-[First target proposal (unratified)](E1-DRAFT.md): native model boundary, native consumer agent composition, legacy closure, direct/streaming/durable execution and financial activation gates.
+[Current scope amendment (unratified)](OPENROUTER-E1.md): OpenRouter selected first; real maintained SDK integration with fake HTTP only, no funded path. Focused impact review required.
+
+[Original target and native SDK evidence](E1-DRAFT.md): reviewed at b289dd5c by [committee pass 01](committee/pass-01.md). Retained architecture and evidence; provider-free-only scope selection superseded by the amendment above.
