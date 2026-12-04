@@ -1,6 +1,6 @@
 # AGF-03 | Portable bytes-based Agent Skills
 
-**State:** PROPOSED. Source-dependent on AGF-02, which supplies the `./composition` barrel and `bindLocalTool`. Not Ready or commissioned. Group: [agent-foundation](../README.md).
+**State:** READY, dependency-gated ([readiness 01](../READINESS-01.md)). Source-dependent on AGF-02, which supplies the `./composition` barrel and `bindLocalTool`. Not commissioned. Group: [agent-foundation](../README.md).
 
 **Authority:**
 

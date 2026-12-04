@@ -1,6 +1,6 @@
 # AGF-02 | Tool binding, context assembly and agent composition
 
-**State:** PROPOSED, with no predecessor. Not Ready or commissioned. Group: [agent-foundation](../README.md).
+**State:** READY ([readiness 01](../READINESS-01.md)), with no predecessor. Not commissioned. Group: [agent-foundation](../README.md).
 
 **Authority:**
 

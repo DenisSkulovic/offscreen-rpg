@@ -1,6 +1,6 @@
 # AGF-04 | Host-neutral turn core
 
-**State:** PROPOSED. Source-dependent on AGF-02 (ports, CTX, CAP) only. Its tests use scripted ports and need no AGF-03 runtime (readiness F09). Not Ready or commissioned. Group: [agent-foundation](../README.md).
+**State:** READY, dependency-gated ([readiness 01](../READINESS-01.md)). Source-dependent on AGF-02 (ports, CTX, CAP) only. Its tests use scripted ports and need no AGF-03 runtime (readiness F09). Not commissioned. Group: [agent-foundation](../README.md).
 
 **Authority:**
 

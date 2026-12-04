@@ -16,7 +16,7 @@ Planned at `main` `083c20c13` by Claude Code as central planner. After [readines
 | [AGF-02](agf-02-tool-context-composition/CHANGE.md) | TOOL, CTX and CAP functions; `./turn` and `./composition` exports | **READY** ([readiness 01](READINESS-01.md)); commission pending |
 | [AGF-03](agf-03-portable-skills/CHANGE.md) | Bytes-based Agent Skills, digest identity, skill tools; `yaml@2.9.1` | **READY**, dependency-gated on AGF-02 |
 | [AGF-04](agf-04-turn-core/CHANGE.md) | Host-neutral turn core with scripted-port unit proof | **READY**, dependency-gated on AGF-02 |
-| [AGF-05](agf-05-joint-in-process-proof/CHANGE.md) | Joint E1-A: two synthetic agents through the actual Models lane, in-process | PROPOSED, after AGF-01, AGF-03 and AGF-04 |
+| [AGF-05](agf-05-joint-in-process-proof/CHANGE.md) | Joint E1-A: two synthetic agents through the actual Models lane, in-process | **READY**, dependency-gated on AGF-01, AGF-03 and AGF-04 (adapter re-pin at the AGF-01 refresh) |
 | [AGF-06](agf-06-durable-specimen/CHANGE.md) | E1-B provider-free durable specimen, gates D1–D8 | PROPOSED, dependency-gated: AGF-05 joined and AGF-01 `stepOperation`; execution commission (design gates, EG-2 and EG-3 hold) |
 
 ## Dependencies and collisions
