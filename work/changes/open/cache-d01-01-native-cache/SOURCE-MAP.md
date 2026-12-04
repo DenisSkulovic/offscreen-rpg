@@ -9,7 +9,7 @@ All paths relative to repository root. Counts are planned based on inspected tra
 | Owner | Files and intended action |
 | --- | --- |
 | T01 | `packages/foundation/cache/package.json`, `src/index.ts` modify; `src/{config,client,deadline}.ts` add; retire exactly 27 source files listed below. Keep `tsconfig.json`. |
-| T02 | `packages/foundation/cache/tsconfig.test.json` modify; retire exactly 20 test files below; add `test/unit/{config,client,deadline}.test.ts`, `test/integration/redis.test.ts`; T01 manifest scripts already frozen. |
+| T02 | `packages/foundation/cache/tsconfig.test.json` modify; retire exactly 20 test files below; add `test/unit/{config,client,deadline}.test.ts`, `test/integration/redis.test.ts`, `test/public/exports.test.mjs`, `test/public/declarations.ts`; latter two excluded from ordinary TS test compilation and used only after build. T01 owns the exact manifest script. |
 | T03 | `tools/verification/package.json`, `tools/verification/runner/{catalog,cli,plan,execute}.mjs` modify; retire `tools/verification/suites/packages/cache/{adapter.mjs,adapter.test.mjs,manifest.mjs}` only. |
 | T04 | `tools/verification/runner/{catalog,cli,plan,execute,report}.test.mjs` modify; preserve other suites, resources and engine. |
 | T05 / parent | `packages/foundation/cache/README.md`, `packages/foundation/README.md`, `.agents/rules/stack-data.md` Redis section, `docs/technical/platform/{persistence-and-caching,verification-programmes}.md` relevant cache sections; `pnpm-lock.yaml` exclusively regenerated at final join; no other manifest churn. |
