@@ -16,7 +16,7 @@
 
 ## T00: predecessor correction (serial, first)
 
-Implement the two corrections decided in [CHANGE](CHANGE.md#llm-d01-01-acceptance-conditions-owned-here-2026-12-05): module-private `observedQuantity`, and no resend after an authorized attempt. New unit cases: `NaN`, `Infinity`, negative, fractional, unsafe and absent quantity each stop with `unresolved` and never disable `quantityCeiling`; `transient` after `authorized` with `not-sent` → one send, terminal `authorization-unreleased`, no second reserve; `transient` with `settled-compatible` keeps bounded backoff. Report every changed existing assertion by name. Do not touch the exported types or any other branch. T01 follows on top and reuses `observedQuantity`.
+Implement the two corrections decided in [CHANGE](CHANGE.md): module-private `observedQuantity`, and no resend after an authorized attempt. New unit cases: `NaN`, `Infinity`, negative, fractional, unsafe and absent quantity each stop with `unresolved` and never disable `quantityCeiling`; `transient` after `authorized` with `not-sent` → one send, terminal `authorization-unreleased`, no second reserve; `transient` with `settled-compatible` keeps bounded backoff. Report every changed existing assertion by name. Do not touch the exported types or any other branch. T01 follows on top and reuses `observedQuantity`.
 
 ## T01: the lane
 
