@@ -13,7 +13,6 @@
     }
   },
   "scripts": {
-    "migrate": "node --env-file-if-exists=../../.env dist/src/migrations/cli.js",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "test": "tsc && node --test dist/test/unit/*.test.js",

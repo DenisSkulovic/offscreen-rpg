@@ -1,5 +1,7 @@
 # Local development | choose the right test tier
 
+> **Current development flow:** [host development](development.md) (`pnpm dev:setup`, `dev:db`, `dev:migrate`, `dev`). The Tilt/kind slot, `stack:up` and `db:migrate` instructions below are historical until this page is reconciled.
+
 **Start with the smallest valid test.** A component/unit test does not need Docker, a Kind cluster or an allocated dev environment. For an isolated implementation Change that needs actual game services, use the [worktree dev-environment runbook](dev-worktree-stacks.md), not historical release-lab startup commands. A two-minute [illustrated explanation](../architecture/10-developer-environments.md) shows how environments relate.
 
 **Ordinary development route (origin: 2026-11-23 correction):** root `pnpm dev` now routes through `tools/dev-environments/src/cli/dev-tilt.mjs` toward `kind-offscreen-dev` and an owned `dev-N` environment. It **does not mean 'start Tilt against the release lab'**. The command exists on the integration branch but its **unattended current-image acceptance is not complete**; see the runbook's [current commands](dev-worktree-stacks.md#what-works-on-the-integrated-branch). The existing `kind-offscreen-release`/release procedures elsewhere on this page are retained for their historically distinct purpose, not as a worktree-development fallback.

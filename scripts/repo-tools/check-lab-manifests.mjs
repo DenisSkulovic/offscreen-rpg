@@ -16,7 +16,6 @@ import {
   lintPlatformChart,
   renderPlatformDocuments,
 } from '../../infra/platform/common/render.mjs';
-import { parseAllDocuments } from 'yaml';
 import { loadArtifacts } from '../../infra/platform/observability/artifacts.mjs';
 
 const REPO_ROOT = path.join(
@@ -345,9 +344,14 @@ export function validateWorkloadHelmManifests() {
       `helm template failed: ${(rendered.stderr ?? '').trim().slice(0, 800)}`,
     );
   }
-  const releaseDocs = parseAllDocuments(rendered.stdout)
-    .map((document) => document.toJS())
-    .filter(Boolean);
+  // Plain-text scan keeps this guard free of installed dependencies (CI runs it without pnpm install).
+  const releaseDocs = rendered.stdout
+    .split(/^---$/m)
+    .map((text) => ({
+      kind: /^kind: (\S+)$/m.exec(text)?.[1],
+      metadata: { name: /^metadata:\n {2}name: (\S+)$/m.exec(text)?.[1] },
+    }))
+    .filter((doc) => doc.kind);
   assertRenderedDeployments(
     releaseDocs,
     RELEASE_DOCUMENT_COUNT,

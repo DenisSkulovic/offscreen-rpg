@@ -99,9 +99,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
       - name: Parse lab Kubernetes manifests
         run: |
           python3 -m pip install --disable-pip-version-check pyyaml
@@ -110,8 +114,8 @@ jobs:
           node scripts/repo-tools/check-lab-manifests.mjs
       - name: DXK05 static lab/CI guards
         run: node scripts/repo-tools/check-dxk05-ci-guards.mjs
-      - name: Development Compose source contract
-        run: node --test infra/development/compose.test.mjs
+      - name: Development Compose, host launcher, native chart and image source contracts
+        run: node --test infra/development/*.test.mjs infra/workloads/tests/native-chart.test.mjs infra/images/tests/native-artifacts.test.mjs
       - if: failure()
         run: echo "Lab Kubernetes manifest parse, DXK05 static guard or development Compose source contract failed; see step log above."
   database:

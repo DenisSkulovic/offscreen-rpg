@@ -1,6 +1,6 @@
 # Development PostgreSQL (Compose source)
 
-One isolated PostgreSQL 18.7 per checkout, defined by [`compose.yaml`](../../compose.yaml) and first-empty role setup in [`postgres-init.sh`](postgres-init.sh). **This is source only.** The existing development commands stay on the legacy path until the DEV cutover; nothing here is authorized to run yet, and the application never receives the bootstrap credential.
+One isolated PostgreSQL 18.7 per checkout, defined by [`compose.yaml`](../../compose.yaml) and first-empty role setup in [`postgres-init.sh`](postgres-init.sh). This is the database half of host development ([runbook](../../docs/runbooks/development.md)): `pnpm dev:setup` generates the local files, `pnpm dev:db` starts it, `scripts/dev.sh` is the only launcher and `config.mjs` the only reader of those files. The application never receives the bootstrap credential. Native container behavior is NOT RUN until a separate qualification.
 
 ## Local files (both ignored by Git, never committed)
 
