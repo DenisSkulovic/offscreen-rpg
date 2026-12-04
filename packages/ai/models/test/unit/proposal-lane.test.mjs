@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { getEventListeners } from 'node:events';
 import test from 'node:test';
 
 import {
@@ -876,4 +877,75 @@ test('bindStep unknown or malformed gives unknown with zero sends', async () => 
     assert.deepEqual(out, { kind: 'unknown', code: 'bind-unknown' });
     assert.equal(ports.invocations.length, 0);
   }
+});
+
+// ---------------------------------------------------------------- post-send hardening
+
+const throwingToolCalls = () => {
+  const r = text('x');
+  Object.defineProperty(r, 'toolCalls', {
+    get() {
+      throw new Error('getter');
+    },
+  });
+  return r;
+};
+
+for (const [name, bad] of [
+  ['null', () => null],
+  ['a throwing toolCalls getter', throwingToolCalls],
+  ['a non-array content', () => ({ ...text('x'), content: 'nope' })],
+]) {
+  test(`a malformed native result (${name}) settles once as unknown native-malformed and is sticky`, async () => {
+    const s = setup({ native: [bad] });
+    assert.deepEqual(await s.step(), { kind: 'unknown', code: 'native-malformed' });
+    assert.equal(s.ports.settlements.length, 1);
+    const o = s.ports.settlements[0].observation;
+    assert.equal(o.sent, true);
+    assert.equal(o.result, 'interrupted');
+    assert.equal(o.code, 'native-malformed');
+    assert.equal(o.quantity.state, 'unresolved');
+    assert.equal(o.cost.state, 'unresolved');
+    assert.ok(s.record.sticky !== undefined);
+    assert.deepEqual(await s.step(), { kind: 'refused', code: 'bind-sticky-stop' });
+    assert.equal(s.ports.invocations.length, 1);
+  });
+}
+
+test('close() waits for an in-flight step to settle before closeTask, and later steps are refused', async () => {
+  const gate = {};
+  const open = new Promise((r) => (gate.release = r));
+  const clock = makeClock();
+  const policy = policyFor(clock);
+  const record = makeRecord(clock, policy);
+  const ports = makePorts(clock, record, { native: [async () => (await open, text('a'))] });
+  const lane = await openProposalLane('t', policy, ports, EXEC, new AbortController().signal);
+  const stepP = lane.step(req(clock));
+  await tick();
+  assert.ok(ports.events.includes('native:1'));
+  const closeP = lane.close();
+  await tick();
+  assert.equal(ports.events.some((e) => e.startsWith('close:')), false);
+  assert.deepEqual(await lane.step(req(clock)), { kind: 'refused', code: 'owner-closed' });
+  gate.release();
+  assert.equal((await stepP).kind, 'answer');
+  assert.equal(await closeP, 'closed');
+  assert.ok(ports.events.indexOf('settle:1') < ports.events.indexOf('close:closed'));
+  assert.equal(await lane.close(), 'refused');
+  assert.equal(ports.events.filter((e) => e.startsWith('close:')).length, 1);
+});
+
+test('sequential steps do not accumulate abort listeners on a shared signal', async () => {
+  const clock = makeClock();
+  const policy = policyFor(clock, { maxLogicalAttempts: 5, maxPhysicalOrdinals: 5, quantityCeiling: 1000 });
+  const record = makeRecord(clock, policy);
+  const ports = makePorts(clock, record);
+  const ctl = new AbortController();
+  const baseline = getEventListeners(ctl.signal, 'abort').length;
+  for (let i = 0; i < 4; i += 1)
+    assert.equal(
+      (await stepOperation('op-1', EXEC, req(clock), policy, ports, ctl.signal)).kind,
+      'answer',
+    );
+  assert.equal(getEventListeners(ctl.signal, 'abort').length, baseline);
 });

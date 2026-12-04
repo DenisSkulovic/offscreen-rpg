@@ -1318,11 +1318,18 @@ export async function stepOperation<Msg, Tools, Spec, Obj>(
     (native): Sent => ({ threw: false, native }),
     (): Sent => ({ threw: true }),
   );
+  let onCallerAbort: (() => void) | undefined;
   const callerAbort = new Promise<'abort'>((resolve) => {
     if (signal.aborted) resolve('abort');
-    else signal.addEventListener('abort', () => resolve('abort'), { once: true });
+    else {
+      onCallerAbort = () => resolve('abort');
+      signal.addEventListener('abort', onCallerAbort, { once: true });
+    }
   });
   const timer = new AbortController();
+  let cause: 'caller-abort' | 'attempt-timeout' | 'deadline-exhausted' | undefined;
+  let sent: Sent | 'hung';
+  try {
   const first = await Promise.race([
     call,
     callerAbort,
@@ -1331,8 +1338,6 @@ export async function stepOperation<Msg, Tools, Spec, Obj>(
       .then((fired) => (fired ? ('timeout' as const) : NEVER)),
   ]);
   timer.abort();
-  let cause: 'caller-abort' | 'attempt-timeout' | 'deadline-exhausted' | undefined;
-  let sent: Sent | 'hung';
   if (first === 'abort' || first === 'timeout') {
     cause =
       first === 'abort'
@@ -1353,6 +1358,9 @@ export async function stepOperation<Msg, Tools, Spec, Obj>(
   } else {
     sent = first;
   }
+  } finally {
+    if (onCallerAbort !== undefined) signal.removeEventListener('abort', onCallerAbort);
+  }
 
   // Observed state. A throw or a hung call is an unresolved exposure, never zero.
   let quantity: LaneQuantity = { state: 'unresolved' };
@@ -1364,13 +1372,27 @@ export async function stepOperation<Msg, Tools, Spec, Obj>(
   } else if (sent.threw) {
     verdict = { kind: 'unknown', code: 'native-threw' };
   } else {
-    const native = sent.native;
-    quantity = sanitizeQuantity(native.quantity);
-    cost = sanitizeCost(native.cost);
-    cleanup = native.cleanup === 'confirmed' ? 'confirmed' : 'unconfirmed';
-    if (native.kind === 'error')
-      verdict = { kind: 'error', code: native.transient ? 'transient' : 'native-error' };
-    else verdict = classifyNative(request, native);
+    try {
+      const native = sent.native;
+      quantity = sanitizeQuantity(native.quantity);
+      cost = sanitizeCost(native.cost);
+      cleanup = native.cleanup === 'confirmed' ? 'confirmed' : 'unconfirmed';
+      if (native.kind === 'error')
+        verdict = { kind: 'error', code: native.transient ? 'transient' : 'native-error' };
+      else if (
+        !Array.isArray(native.toolCalls) ||
+        !Array.isArray(native.content) ||
+        !Array.isArray(native.responseMessages)
+      )
+        throw new TypeError('malformed native result');
+      else verdict = classifyNative(request, native);
+    } catch {
+      // A malformed result after a send is an unresolved exposure, never a rejected step.
+      quantity = { state: 'unresolved' };
+      cost = { state: 'unresolved' };
+      cleanup = 'unconfirmed';
+      verdict = { kind: 'unknown', code: 'native-malformed' };
+    }
   }
   const quantityValid = quantity.state === 'known';
   const total = quantity.state === 'known' ? bound.quantity + quantity.value : bound.quantity;
@@ -1511,6 +1533,7 @@ export async function openProposalLane<Msg, Tools, Spec, Obj>(
   }
   let closing = false;
   let counter = 0;
+  const inFlight = new Set<Promise<unknown>>();
   return {
     kind: 'owner',
     operationId,
@@ -1518,7 +1541,7 @@ export async function openProposalLane<Msg, Tools, Spec, Obj>(
       if (closing)
         return { kind: 'refused', code: 'owner-closed' };
       counter += 1;
-      return stepOperation(
+      const running = stepOperation(
         operationId,
         executor,
         {
@@ -1529,10 +1552,16 @@ export async function openProposalLane<Msg, Tools, Spec, Obj>(
         ports,
         signal,
       );
+      inFlight.add(running);
+      const forget = () => void inFlight.delete(running);
+      running.then(forget, forget);
+      return running;
     },
     close: async () => {
       if (closing) return 'refused';
       closing = true;
+      // Never close the task while an authorized send is still unsettled in this process.
+      await Promise.allSettled([...inFlight]);
       let closed = await settled(() => ports.closeTask('closed'), 'unknown' as const);
       if (closed === 'unknown')
         closed = await settled(() => ports.closeTask('closed'), 'unknown' as const);
