@@ -41,11 +41,13 @@ const ROLE_FILES = {
   redisPorts: '.env.redis.ports',
   redisProbe: '.env.redis.probe',
   redisRuntime: '.env.redis.runtime',
+  temporalPorts: '.env.temporal.ports',
 };
-/** Optional services admitted by `setupService`; only redis exists in this Change. */
-const SERVICES = ['redis'];
-/** Other optional port metadata that a new optional port must not collide with (read-only here). */
+/** Optional services admitted by `setupService`. */
+const SERVICES = ['redis', 'temporal'];
+/** Optional port metadata that a new optional port must not collide with (read-only; a service skips its own file). */
 const OPTIONAL_PORT_FILES = {
+  '.env.redis.ports': ['COMPOSE_PROJECT_NAME', 'REDIS_PORT'],
   '.env.objects.ports': ['COMPOSE_PROJECT_NAME', 'OBJECT_STORAGE_PORT'],
   '.env.temporal.ports': [
     'COMPOSE_PROJECT_NAME',
@@ -92,6 +94,7 @@ const FILE_KEYS = {
   redisPorts: ['COMPOSE_PROJECT_NAME', 'REDIS_PORT'],
   redisProbe: ['REDISCLI_AUTH'],
   redisRuntime: ['CACHE_REDIS_URL'],
+  temporalPorts: ['COMPOSE_PROJECT_NAME', 'TEMPORAL_PORT', 'TEMPORAL_UI_PORT'],
 };
 const EMPTY_ALLOWED = new Set(['GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET']);
 const SECRET = /^[A-Za-z0-9_-]{43}$/;
@@ -237,10 +240,10 @@ function redisAcl(runtimePassword, probePassword) {
 }
 
 /** Ports of other optional services already configured; any unreadable or malformed one refuses. */
-function otherOptionalPorts(root, project) {
+function otherOptionalPorts(root, project, own) {
   const ports = [];
   for (const [name, keys] of Object.entries(OPTIONAL_PORT_FILES)) {
-    if (!exists(join(root, name))) continue;
+    if (name === own || !exists(join(root, name))) continue;
     const values = readPrivateNamed(root, name, [keys]);
     if (values.COMPOSE_PROJECT_NAME !== project)
       throw new Error(`${name} belongs to another checkout`);
@@ -252,19 +255,24 @@ function otherOptionalPorts(root, project) {
 
 /**
  * Explicit setup of one optional service: absent destinations only, private role files, no Docker.
- * Passwords are generated here and written only to 0600 role files; the ACL holds hashes only.
+ * Redis passwords are generated here and written only to 0600 role files; the ACL holds hashes only.
+ * Temporal dev has no credentials: only its project-bound ports file is written.
  */
-export function setupService(root, service, { port: requested } = {}) {
+export function setupService(root, service, { port: requested, uiPort } = {}) {
   if (!SERVICES.includes(service))
     throw new Error(`unknown optional service ${service}`);
   const compose = readCompose(root);
+  if (service === 'temporal')
+    return setupTemporal(root, compose, requested, uiPort);
   const redisPort = port(requested, 'redis port');
   if ([compose.web, compose.api, compose.pg].includes(redisPort))
     throw new Error('redis port must differ from the base ports');
   if (
-    otherOptionalPorts(root, compose.values.COMPOSE_PROJECT_NAME).includes(
-      redisPort,
-    )
+    otherOptionalPorts(
+      root,
+      compose.values.COMPOSE_PROJECT_NAME,
+      ROLE_FILES.redisPorts,
+    ).includes(redisPort)
   )
     throw new Error('redis port must differ from other optional ports');
   const roles = ['redisPorts', 'redisProbe', 'redisRuntime'];
@@ -303,6 +311,40 @@ export function setupService(root, service, { port: requested } = {}) {
     serialize({
       COMPOSE_PROJECT_NAME: compose.values.COMPOSE_PROJECT_NAME,
       REDIS_PORT: redisPort,
+    }),
+    0o600,
+  );
+  return compose.values.COMPOSE_PROJECT_NAME;
+}
+
+/** Temporal dev server metadata: two distinct ports, no secret material, exclusive create. */
+function setupTemporal(root, compose, requested, requestedUi) {
+  const temporalPort = port(requested, 'temporal port');
+  const uiPort = port(requestedUi, 'temporal ui port');
+  if (temporalPort === uiPort)
+    throw new Error('temporal port and ui port must differ');
+  for (const candidate of [temporalPort, uiPort]) {
+    if ([compose.web, compose.api, compose.pg].includes(candidate))
+      throw new Error('temporal ports must differ from the base ports');
+  }
+  const taken = otherOptionalPorts(
+    root,
+    compose.values.COMPOSE_PROJECT_NAME,
+    ROLE_FILES.temporalPorts,
+  );
+  if (taken.includes(temporalPort) || taken.includes(uiPort))
+    throw new Error('temporal ports must differ from other optional ports');
+  const target = join(root, ROLE_FILES.temporalPorts);
+  if (exists(target))
+    throw new Error(
+      `${target} already exists; setup never overwrites or adopts temporal state`,
+    );
+  writeExclusive(
+    target,
+    serialize({
+      COMPOSE_PROJECT_NAME: compose.values.COMPOSE_PROJECT_NAME,
+      TEMPORAL_PORT: temporalPort,
+      TEMPORAL_UI_PORT: uiPort,
     }),
     0o600,
   );
@@ -490,6 +532,23 @@ function validateRedisRole(root, role, values, compose) {
     throw new Error(`${name}: credentials must be independent`);
 }
 
+/** Temporal ports role shape; no credentials exist for the dev server. */
+function validateTemporalRole(values, compose) {
+  const name = ROLE_FILES.temporalPorts;
+  if (values.COMPOSE_PROJECT_NAME !== compose.values.COMPOSE_PROJECT_NAME)
+    throw new Error(
+      `${name}: COMPOSE_PROJECT_NAME does not match this checkout`,
+    );
+  const ports = [
+    port(values.TEMPORAL_PORT, 'TEMPORAL_PORT'),
+    port(values.TEMPORAL_UI_PORT, 'TEMPORAL_UI_PORT'),
+  ];
+  if (ports[0] === ports[1])
+    throw new Error(`${name}: TEMPORAL_PORT and TEMPORAL_UI_PORT must differ`);
+  if (ports.some((p) => [compose.web, compose.api, compose.pg].includes(p)))
+    throw new Error(`${name}: a Temporal port collides with a base port`);
+}
+
 /** Read and validate one role file. Error messages carry no values. */
 export function readRole(root, role) {
   if (!(role in ROLE_FILES)) throw new Error(`unknown role ${role}`);
@@ -545,6 +604,7 @@ export function readRole(root, role) {
       throw new Error(`${name}: credential does not match .env.postgres`);
   }
   if (role.startsWith('redis')) validateRedisRole(root, role, values, compose);
+  if (role === 'temporalPorts') validateTemporalRole(values, compose);
   if (role === 'postgres') {
     if (
       new Set(Object.values(values)).size !== 3 ||
@@ -575,12 +635,26 @@ export function emit(root, role, { admit = false } = {}) {
     if (admit && role === 'redisPorts') {
       const compose = readCompose(root);
       if (
-        otherOptionalPorts(root, compose.values.COMPOSE_PROJECT_NAME).includes(
-          Number(values.REDIS_PORT),
-        )
+        otherOptionalPorts(
+          root,
+          compose.values.COMPOSE_PROJECT_NAME,
+          ROLE_FILES.redisPorts,
+        ).includes(Number(values.REDIS_PORT))
       )
         throw new Error('redis port collides with another optional port');
     }
+  }
+  if (admit && role === 'temporalPorts') {
+    const taken = otherOptionalPorts(
+      root,
+      readCompose(root).values.COMPOSE_PROJECT_NAME,
+      ROLE_FILES.temporalPorts,
+    );
+    if (
+      taken.includes(Number(values.TEMPORAL_PORT)) ||
+      taken.includes(Number(values.TEMPORAL_UI_PORT))
+    )
+      throw new Error('temporal port collides with another optional port');
   }
   let entries = Object.entries(values);
   if (role === 'api' || role === 'web') {
@@ -634,6 +708,16 @@ if (invoked) {
     ) {
       const project = setupService(root, 'redis', { port: args[1] });
       console.log(`Created redis configuration for project ${project}.`);
+    } else if (
+      command === 'setup-service' &&
+      args.length === 3 &&
+      args[0] === 'temporal'
+    ) {
+      const project = setupService(root, 'temporal', {
+        port: args[1],
+        uiPort: args[2],
+      });
+      console.log(`Created temporal configuration for project ${project}.`);
     } else if (command === 'host-identity' && args.length === 0) {
       const project = initializeHostIdentity(root);
       console.log(`Initialized host identity for project ${project}.`);
@@ -647,7 +731,7 @@ if (invoked) {
       process.stdout.write(emit(root, args[0], { admit: args.length === 2 }));
     } else {
       throw new Error(
-        'usage: config.mjs setup <docker-context> <web-port> <api-port> <postgres-port> | setup-service redis <port> | host-identity | ready | emit <compose|postgres|api|migrate|web|redisPorts|redisProbe|redisRuntime> [admit]',
+        'usage: config.mjs setup <docker-context> <web-port> <api-port> <postgres-port> | setup-service redis <port> | setup-service temporal <port> <ui-port> | host-identity | ready | emit <compose|postgres|api|migrate|web|redisPorts|redisProbe|redisRuntime|temporalPorts> [admit]',
       );
     }
   } catch (error) {
