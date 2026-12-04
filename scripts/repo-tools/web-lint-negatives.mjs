@@ -56,6 +56,7 @@ function selfCheck() {
 
 const APP = 'apps/web/src/features/lint-fixture';
 const LIB = 'packages/web/authn/src/lint-fixture';
+const DS = 'packages/web/design-system/src/lint-fixture';
 const WRAPPER = 'apps/web/src/server/lint-fixture';
 const APP_PROD = 'apps/web/src/lint-fixture';
 const reexport = (s) => `export { x } from '${s}';\n`;
@@ -105,10 +106,37 @@ add(`${WRAPPER}-2.ts`, "import { readFile } from 'node:fs';\nexport const check 
 add(`${WRAPPER}-3.ts`, "import { readFile } from 'fs';\nexport const check = readFile;\n", []);
 add(`${APP}-pos.ts`, "import { useId } from 'react';\nexport const check = useId;\n", []);
 
+// Design-system neutral leaf: every capability, Next, auth, app and server specifier is denied.
+const dsDenied = [
+  '@offscreen/authn/schemas', '@offscreen/authn-web', '@offscreen/db', '@offscreen/models', '@offscreen/cache',
+  '@offscreen/object-storage/private', '@offscreen/text-versioning', 'next/link', 'better-auth/react',
+  'node:fs', 'fs/promises', '@/src/server/reader',
+];
+for (const spec of dsDenied) {
+  add(ext(DS), reexport(spec), [NATIVE]);
+  add(ext(DS), importOf(spec), [NATIVE]);
+}
+add(ext(DS), "import 'server-only';\nexport {};\n", [NATIVE]);
+for (const src of [
+  "export { cn } from 'cn';\n",
+  "import { Button as Base } from '@base-ui/react/button';\nexport const check = Base;\n",
+  "export { Button } from '@base-ui/react/button';\n",
+  "import { useId } from 'react';\nexport const check = useId;\n",
+  "import type { ReactNode } from 'react';\nexport type Child = ReactNode;\n",
+  "import { Button } from './components/button';\nexport const check = Button;\n",
+  "export { Button } from './components/button';\n",
+]) {
+  add(ext(DS), src, []);
+}
+// Public design-system root stays importable from the app and from AuthN web.
+for (const base of [APP, LIB]) {
+  add(ext(base), "import { Button } from '@offscreen/design-system';\nexport const check = Button;\n", []);
+}
+
 // Hooks and Query rules apply to the app and to the grouped library alike.
 const hooks = "import { useState } from 'react';\nexport function Widget({ show }: { show: boolean }) {\n  if (show) useState(0);\n  return null;\n}\n";
 const query = "import { useQuery } from '@tanstack/react-query';\nexport function Widget() {\n  const { data, ...rest } = useQuery({ queryKey: ['x'], queryFn: async () => 1 });\n  return <>{data}{String(rest.isPending)}</>;\n}\n";
-for (const base of [APP, LIB]) {
+for (const base of [APP, LIB, DS]) {
   add(`${base}-hooks.tsx`, hooks, ['react-hooks/rules-of-hooks']);
   add(`${base}-query.tsx`, query, ['@tanstack/query/no-rest-destructuring']);
 }

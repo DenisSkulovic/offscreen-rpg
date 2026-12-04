@@ -29,6 +29,7 @@ Physical layout is `packages/<family>/<leaf>/` for every maintained workspace ma
 | | entitlements | [commerce/entitlements](commerce/entitlements/) |
 | **platform** | authn | [platform/authn](platform/authn/) |
 | **web** | authn-web | [web/authn](web/authn/) |
+| | design-system | [web/design-system](web/design-system/) |
 | | storyteller-developer | [platform/storyteller-developer](platform/storyteller-developer/) |
 | **foundation** | cache | [foundation/cache](foundation/cache/) |
 | | config | [foundation/config](foundation/config/) |

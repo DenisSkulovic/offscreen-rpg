@@ -11,3 +11,7 @@ Source-owned UI primitives for the web host: Base UI `Button` and a `Card`, styl
 pnpm --filter @offscreen/design-system typecheck
 pnpm --filter @offscreen/design-system test
 ```
+
+## Import boundary enforcement
+
+`pnpm lint:web` applies a strict `no-restricted-imports` block to `src/**`: no `@offscreen/*`, `@/`, `next`, `better-auth`, server-only or Node built-in specifiers. Known limitation (UI-D01-01 M04): a direct relative import that escapes the package, such as `../../authn/src/sign-in-screen`, is not matched by that block, and static lint does not cover dynamic or transitive imports. Explicit package dependencies and public exports remain the boundary; a focused relative-import negative is deferred to the next selected lint change.
