@@ -30,6 +30,10 @@ The Better Auth instance, config and session resolution live in [`@offscreen/aut
 
 Missing session → HTTP 401. Known storage failure → sanitized HTTP 503. Unexpected failure → sanitized 500.
 
+## Host development
+
+`pnpm --filter @offscreen/api dev` runs through the checkout launcher (`scripts/dev.sh api`, watcher restarts via `api-start`). Both admit the checkout database and role first, then start the API over native HTTPS on `127.0.0.1:<API_PORT>` with the certificate and key paths the launcher derives from `.offscreen-dev-runtime/host-tls/` (`DEV_API_TLS_CERT_FILE`, `DEV_API_TLS_KEY_FILE`; both or neither, never in production). With neither set, the API serves plain HTTP exactly as in a deployment. See the [development runbook](../../docs/runbooks/development.md).
+
 ## Commands
 
 ```bash

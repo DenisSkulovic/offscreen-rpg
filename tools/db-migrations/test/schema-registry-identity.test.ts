@@ -11,6 +11,8 @@ import {
   userRelations as registryUserRelations,
 } from '../src/registry/auth.js';
 import * as auth from '../src/registry/auth.js';
+import * as usage from '../src/registry/usage.js';
+import * as usageSource from '@offscreen/usage/db';
 import * as registry from '../src/registry/index.js';
 import {
   accountRelations as sourceAccountRelations,
@@ -35,16 +37,36 @@ const AUTH_TERMINAL_TABLES = [
   'public.verification',
 ] as const;
 
+const USAGE_TABLE_EXPORTS = [
+  'usageLane',
+  'usageAccount',
+  'usagePolicyRevision',
+  'usageOperation',
+  'usageAttempt',
+  'usageObservation',
+  'usageAdminAction',
+] as const;
+
+const USAGE_TERMINAL_TABLES = [
+  'public.usage_account',
+  'public.usage_admin_action',
+  'public.usage_attempt',
+  'public.usage_lane',
+  'public.usage_observation',
+  'public.usage_operation',
+  'public.usage_policy_revision',
+] as const;
+
 const AUTH_RELATION_EXPORTS = [
   'userRelations',
   'sessionRelations',
   'accountRelations',
 ] as const;
 
-const MIGRATION_TERMINAL_TAG = '0000_initial';
+const MIGRATION_TERMINAL_TAG = '0001_provider_expense_custody';
 
 const MIGRATION_JOURNAL_DIGEST =
-  '006a4a4e9bc9eb42e3096a445d5aa58dda0796814ae4186c7913bfeb43f49b6f';
+  'dab6e67a5357f4aff2ae2dab54f23aedc7df1cf9163fc1e9d76f6cf7979627ab';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 
@@ -110,7 +132,7 @@ function assertRegistry(
   );
 }
 
-const partitions = [auth];
+const partitions = [auth, usage];
 
 test('actual explicit registry and root exports match rolling terminal identity', () => {
   assertRegistry(partitions, registry, terminalNames());
@@ -127,11 +149,11 @@ test('duplicate, omitted, unexpected and shadowed table exports are refused', ()
   const { user: omittedRoot, ...withoutRootUser } = registry;
   assert.equal(omittedRoot, auth.user);
   assert.throws(
-    () => assertRegistry([withoutUser], registry, expected),
+    () => assertRegistry([withoutUser, usage], registry, expected),
     /root\/partition/,
   );
   assert.throws(
-    () => assertRegistry([withoutUser], withoutRootUser, expected),
+    () => assertRegistry([withoutUser, usage], withoutRootUser, expected),
     /terminal\/registry/,
   );
   const extra = pgTable('dbf_guard_unexpected', { id: integer('id').primaryKey() });
@@ -159,13 +181,30 @@ test('auth registry partition exposes exactly the five Better Auth tables', () =
   assert.deepEqual([...qualified].sort(), [...AUTH_TERMINAL_TABLES].sort());
 });
 
+test('usage registry partition exposes exactly the seven finance tables by object identity', () => {
+  const partitionTables = collectTables(usage);
+  assert.deepEqual(
+    [...partitionTables.keys()].sort(),
+    [...USAGE_TABLE_EXPORTS].sort(),
+  );
+  for (const name of USAGE_TABLE_EXPORTS) {
+    assert.equal(usage[name], usageSource[name], `${name} is not the @offscreen/usage/db object`);
+    assert.equal(registry[name], usageSource[name], `root ${name} is not the @offscreen/usage/db object`);
+  }
+  const qualified = [...partitionTables.values()].map((table) => {
+    const cfg = getTableConfig(table);
+    return `${cfg.schema ?? 'public'}.${cfg.name}`;
+  });
+  assert.deepEqual([...qualified].sort(), [...USAGE_TERMINAL_TABLES].sort());
+});
+
 test('migration journal on this branch is unchanged', () => {
   const journalPath = path.resolve('../../packages/foundation/db/migrations/meta/_journal.json');
   const journalText = readFileSync(journalPath, 'utf8');
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
   const journal = JSON.parse(journalText) as { entries: { tag: string }[] };
-  assert.equal(journal.entries.length, 1);
+  assert.equal(journal.entries.length, 2);
   assert.equal(journal.entries.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 

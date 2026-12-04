@@ -1,6 +1,6 @@
 # AGF-03 | Portable bytes-based Agent Skills
 
-**State:** PROPOSED. Source-dependent on AGF-02, which supplies the `./composition` barrel and `bindLocalTool`. Not Ready or commissioned. Group: [agent-foundation](../README.md).
+**State:** READY, dependency-gated ([readiness 01](../READINESS-01.md)). Source-dependent on AGF-02, which supplies the `./composition` barrel and `bindLocalTool`. Not commissioned. Group: [agent-foundation](../README.md).
 
 **Authority:**
 
@@ -17,14 +17,14 @@ Around it:
 
 - A separate thin directory source (`source.ts`) reads only explicitly passed trusted fixture roots.
 - Runtime resolution goes by `SkillRef {name, digest}` through an injected artifact source.
-- `load_skill` and `read_skill_resource` are fixed trusted system tools built with `bindLocalTool`. They count against the shared attempts, and activation is reserved as pending and committed only at CTX commit.
+- `load_skill_v1` and `read_skill_resource_v1` are fixed trusted system tools built with `bindLocalTool`. They count against the shared attempts, and activation is reserved as pending and committed only at CTX commit.
 - All of this is exported only through `./composition`, never through `./turn`.
 
 **Fixtures.** The SKL specimens `evidence-review` and `scoped-revision` are copied byte-for-byte from `work/designs/open/agent-skills/specimens/skills/`.
 
 **Scale:**
 
-- 4 serial tasks, about 10 paths under `packages/ai/agents/`, plus a lockfile importer delta.
-- One dependency added: `yaml@2.9.1` as an Agents runtime dependency. It is already resolved in `pnpm-lock.yaml` transitively, so no new package is fetched. The group custodian applies the delta under installation permission.
+- 4 serial tasks, about 10 paths under `packages/ai/agents/`. No manifest or lockfile edit.
+- Uses `yaml@2.9.1`, already applied by the custodian at `a9805fd50`.
 
 [Source map](SOURCE-MAP.md), [tasks](TASKS.md), [proof](PROOF.md).

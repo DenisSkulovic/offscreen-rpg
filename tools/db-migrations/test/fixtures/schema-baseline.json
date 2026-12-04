@@ -1,6 +1,6 @@
 {
-  "id": "26336a78-8c68-4c6e-a074-da123e2706d0",
-  "prevId": "00000000-0000-0000-0000-000000000000",
+  "id": "2e9702bd-dd52-4a79-b4b9-9c63c78056dd",
+  "prevId": "26336a78-8c68-4c6e-a074-da123e2706d0",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -423,6 +423,1307 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.usage_account": {
+      "name": "usage_account",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "account_key": {
+          "name": "account_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "owner_user_id": {
+          "name": "owner_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "revision": {
+          "name": "revision",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "usage_account_account_key_unique": {
+          "name": "usage_account_account_key_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "account_key"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "usage_account_key_check": {
+          "name": "usage_account_key_check",
+          "value": "octet_length(account_key) between 1 and 256"
+        },
+        "usage_account_owner_check": {
+          "name": "usage_account_owner_check",
+          "value": "octet_length(owner_user_id) between 1 and 256"
+        },
+        "usage_account_revision_check": {
+          "name": "usage_account_revision_check",
+          "value": "\"usage_account\".\"revision\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.usage_admin_action": {
+      "name": "usage_admin_action",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "operator_id": {
+          "name": "operator_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lane_id": {
+          "name": "lane_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "attempt_id": {
+          "name": "attempt_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "incident_id": {
+          "name": "incident_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "scope_kind": {
+          "name": "scope_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "scope_key": {
+          "name": "scope_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expected_revision": {
+          "name": "expected_revision",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "result_revision": {
+          "name": "result_revision",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "command_digest": {
+          "name": "command_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "evidence_digest": {
+          "name": "evidence_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "resolution_evidence": {
+          "name": "resolution_evidence",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "usage_admin_action_incident_ack_unique": {
+          "name": "usage_admin_action_incident_ack_unique",
+          "columns": [
+            {
+              "expression": "incident_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"usage_admin_action\".\"kind\" = 'acknowledge_incident'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "usage_admin_action_lane_fk": {
+          "name": "usage_admin_action_lane_fk",
+          "tableFrom": "usage_admin_action",
+          "tableTo": "usage_lane",
+          "columnsFrom": [
+            "lane_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "usage_admin_action_account_fk": {
+          "name": "usage_admin_action_account_fk",
+          "tableFrom": "usage_admin_action",
+          "tableTo": "usage_account",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "usage_admin_action_attempt_fk": {
+          "name": "usage_admin_action_attempt_fk",
+          "tableFrom": "usage_admin_action",
+          "tableTo": "usage_attempt",
+          "columnsFrom": [
+            "attempt_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "usage_admin_action_incident_fk": {
+          "name": "usage_admin_action_incident_fk",
+          "tableFrom": "usage_admin_action",
+          "tableTo": "usage_observation",
+          "columnsFrom": [
+            "attempt_id",
+            "incident_id"
+          ],
+          "columnsTo": [
+            "attempt_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "usage_admin_action_policy_fk": {
+          "name": "usage_admin_action_policy_fk",
+          "tableFrom": "usage_admin_action",
+          "tableTo": "usage_policy_revision",
+          "columnsFrom": [
+            "scope_kind",
+            "scope_key",
+            "result_revision"
+          ],
+          "columnsTo": [
+            "scope_kind",
+            "scope_key",
+            "revision"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "usage_admin_action_kind_check": {
+          "name": "usage_admin_action_kind_check",
+          "value": "kind in ('create_lane', 'configure_lane', 'create_account', 'control_account', 'publish_policy', 'reconcile_attempt', 'acknowledge_incident', 'resume_lane')"
+        },
+        "usage_admin_action_operator_check": {
+          "name": "usage_admin_action_operator_check",
+          "value": "octet_length(operator_id) between 1 and 256"
+        },
+        "usage_admin_action_command_digest_check": {
+          "name": "usage_admin_action_command_digest_check",
+          "value": "command_digest ~ '^[0-9a-f]{64}$'"
+        },
+        "usage_admin_action_evidence_digest_check": {
+          "name": "usage_admin_action_evidence_digest_check",
+          "value": "evidence_digest ~ '^[0-9a-f]{64}$'"
+        },
+        "usage_admin_action_reason_check": {
+          "name": "usage_admin_action_reason_check",
+          "value": "octet_length(\"usage_admin_action\".\"reason\") between 1 and 1024"
+        },
+        "usage_admin_action_revision_check": {
+          "name": "usage_admin_action_revision_check",
+          "value": "(\"usage_admin_action\".\"expected_revision\" is null or \"usage_admin_action\".\"expected_revision\" >= 0)\n        and (\"usage_admin_action\".\"result_revision\" is null or \"usage_admin_action\".\"result_revision\" > 0)"
+        },
+        "usage_admin_action_scope_check": {
+          "name": "usage_admin_action_scope_check",
+          "value": "(\"usage_admin_action\".\"scope_kind\" is null) = (\"usage_admin_action\".\"scope_key\" is null)\n        and (\"usage_admin_action\".\"scope_kind\" is null or \"usage_admin_action\".\"scope_kind\" in ('platform', 'account', 'story'))\n        and (\"usage_admin_action\".\"kind\" = 'publish_policy') = (\"usage_admin_action\".\"scope_kind\" is not null)"
+        },
+        "usage_admin_action_target_check": {
+          "name": "usage_admin_action_target_check",
+          "value": "case \"usage_admin_action\".\"kind\"\n        when 'create_lane' then \"usage_admin_action\".\"account_id\" is null and \"usage_admin_action\".\"attempt_id\" is null and \"usage_admin_action\".\"incident_id\" is null\n          and \"usage_admin_action\".\"result_revision\" is not null\n        when 'configure_lane' then \"usage_admin_action\".\"account_id\" is null and \"usage_admin_action\".\"attempt_id\" is null and \"usage_admin_action\".\"incident_id\" is null\n          and \"usage_admin_action\".\"expected_revision\" is not null and \"usage_admin_action\".\"result_revision\" is not null\n        when 'create_account' then \"usage_admin_action\".\"account_id\" is not null and \"usage_admin_action\".\"attempt_id\" is null and \"usage_admin_action\".\"incident_id\" is null\n          and \"usage_admin_action\".\"result_revision\" is not null\n        when 'control_account' then \"usage_admin_action\".\"account_id\" is not null and \"usage_admin_action\".\"attempt_id\" is null and \"usage_admin_action\".\"incident_id\" is null\n          and \"usage_admin_action\".\"expected_revision\" is not null and \"usage_admin_action\".\"result_revision\" is not null\n        when 'publish_policy' then \"usage_admin_action\".\"attempt_id\" is null and \"usage_admin_action\".\"incident_id\" is null\n          and \"usage_admin_action\".\"expected_revision\" is not null and \"usage_admin_action\".\"result_revision\" is not null\n        when 'reconcile_attempt' then \"usage_admin_action\".\"account_id\" is null and \"usage_admin_action\".\"attempt_id\" is not null and \"usage_admin_action\".\"incident_id\" is null\n        when 'acknowledge_incident' then \"usage_admin_action\".\"account_id\" is null and \"usage_admin_action\".\"attempt_id\" is not null and \"usage_admin_action\".\"incident_id\" is not null\n        when 'resume_lane' then \"usage_admin_action\".\"account_id\" is null and \"usage_admin_action\".\"attempt_id\" is null and \"usage_admin_action\".\"incident_id\" is null\n          and \"usage_admin_action\".\"expected_revision\" is not null and \"usage_admin_action\".\"result_revision\" is not null\n        else false end"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.usage_attempt": {
+      "name": "usage_attempt",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "operation_id": {
+          "name": "operation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lane_id": {
+          "name": "lane_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "logical_attempt_id": {
+          "name": "logical_attempt_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "physical_dispatch_key": {
+          "name": "physical_dispatch_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "execution_binding": {
+          "name": "execution_binding",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "wire_digest": {
+          "name": "wire_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "quote_digest": {
+          "name": "quote_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "quote_evidence": {
+          "name": "quote_evidence",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reserved_microusd": {
+          "name": "reserved_microusd",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ordinal": {
+          "name": "ordinal",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "quote_expires_at": {
+          "name": "quote_expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "permit_expires_at": {
+          "name": "permit_expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "dispatch_committed_at": {
+          "name": "dispatch_committed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "effect_issuer": {
+          "name": "effect_issuer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "billing_namespace": {
+          "name": "billing_namespace",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "provider_effect_id": {
+          "name": "provider_effect_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actual_usd": {
+          "name": "actual_usd",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "final_observation_id": {
+          "name": "final_observation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "release_observation_id": {
+          "name": "release_observation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "finalized_at": {
+          "name": "finalized_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "usage_attempt_effect_unique": {
+          "name": "usage_attempt_effect_unique",
+          "columns": [
+            {
+              "expression": "effect_issuer",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "billing_namespace",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "provider_effect_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"usage_attempt\".\"provider_effect_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "usage_attempt_lane_possibly_sent_unique": {
+          "name": "usage_attempt_lane_possibly_sent_unique",
+          "columns": [
+            {
+              "expression": "lane_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"usage_attempt\".\"state\" in ('dispatch_committed', 'uncertain')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "usage_attempt_operation_idx": {
+          "name": "usage_attempt_operation_idx",
+          "columns": [
+            {
+              "expression": "operation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "usage_attempt_settled_idx": {
+          "name": "usage_attempt_settled_idx",
+          "columns": [
+            {
+              "expression": "dispatch_committed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "operation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"usage_attempt\".\"state\" = 'settled'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "usage_attempt_unresolved_idx": {
+          "name": "usage_attempt_unresolved_idx",
+          "columns": [
+            {
+              "expression": "state",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "dispatch_committed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"usage_attempt\".\"state\" in ('dispatch_committed', 'uncertain')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "usage_attempt_operation_lane_fk": {
+          "name": "usage_attempt_operation_lane_fk",
+          "tableFrom": "usage_attempt",
+          "tableTo": "usage_operation",
+          "columnsFrom": [
+            "operation_id",
+            "lane_id"
+          ],
+          "columnsTo": [
+            "id",
+            "lane_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "usage_attempt_final_observation_fk": {
+          "name": "usage_attempt_final_observation_fk",
+          "tableFrom": "usage_attempt",
+          "tableTo": "usage_observation",
+          "columnsFrom": [
+            "id",
+            "final_observation_id"
+          ],
+          "columnsTo": [
+            "attempt_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "usage_attempt_release_observation_fk": {
+          "name": "usage_attempt_release_observation_fk",
+          "tableFrom": "usage_attempt",
+          "tableTo": "usage_observation",
+          "columnsFrom": [
+            "id",
+            "release_observation_id"
+          ],
+          "columnsTo": [
+            "attempt_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "usage_attempt_operation_ordinal_unique": {
+          "name": "usage_attempt_operation_ordinal_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "operation_id",
+            "ordinal"
+          ]
+        },
+        "usage_attempt_operation_physical_key_unique": {
+          "name": "usage_attempt_operation_physical_key_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "operation_id",
+            "physical_dispatch_key"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "usage_attempt_logical_id_check": {
+          "name": "usage_attempt_logical_id_check",
+          "value": "octet_length(logical_attempt_id) between 1 and 256"
+        },
+        "usage_attempt_physical_key_check": {
+          "name": "usage_attempt_physical_key_check",
+          "value": "octet_length(physical_dispatch_key) between 1 and 256"
+        },
+        "usage_attempt_wire_digest_check": {
+          "name": "usage_attempt_wire_digest_check",
+          "value": "wire_digest ~ '^[0-9a-f]{64}$'"
+        },
+        "usage_attempt_quote_digest_check": {
+          "name": "usage_attempt_quote_digest_check",
+          "value": "quote_digest ~ '^[0-9a-f]{64}$'"
+        },
+        "usage_attempt_reserved_check": {
+          "name": "usage_attempt_reserved_check",
+          "value": "\"usage_attempt\".\"reserved_microusd\" > 0"
+        },
+        "usage_attempt_ordinal_check": {
+          "name": "usage_attempt_ordinal_check",
+          "value": "\"usage_attempt\".\"ordinal\" > 0"
+        },
+        "usage_attempt_state_check": {
+          "name": "usage_attempt_state_check",
+          "value": "state in ('reserved', 'dispatch_committed', 'uncertain', 'settled', 'released')"
+        },
+        "usage_attempt_effect_shape_check": {
+          "name": "usage_attempt_effect_shape_check",
+          "value": "(\"usage_attempt\".\"effect_issuer\" is null and \"usage_attempt\".\"billing_namespace\" is null and \"usage_attempt\".\"provider_effect_id\" is null)\n        or (\"usage_attempt\".\"effect_issuer\" is not null and \"usage_attempt\".\"billing_namespace\" is not null and \"usage_attempt\".\"provider_effect_id\" is not null)"
+        },
+        "usage_attempt_effect_text_check": {
+          "name": "usage_attempt_effect_text_check",
+          "value": "\"usage_attempt\".\"effect_issuer\" is null\n        or (octet_length(\"usage_attempt\".\"effect_issuer\") between 1 and 256\n          and octet_length(\"usage_attempt\".\"billing_namespace\") between 1 and 256\n          and octet_length(\"usage_attempt\".\"provider_effect_id\") between 1 and 256)"
+        },
+        "usage_attempt_actual_usd_check": {
+          "name": "usage_attempt_actual_usd_check",
+          "value": "\"usage_attempt\".\"actual_usd\" is null\n        or (\"usage_attempt\".\"actual_usd\" >= 0 and \"usage_attempt\".\"actual_usd\" < 1e50::numeric and scale(\"usage_attempt\".\"actual_usd\") <= 50)"
+        },
+        "usage_attempt_state_shape_check": {
+          "name": "usage_attempt_state_shape_check",
+          "value": "(\n        \"usage_attempt\".\"state\" = 'reserved'\n        and \"usage_attempt\".\"dispatch_committed_at\" is null and \"usage_attempt\".\"permit_expires_at\" is null\n        and \"usage_attempt\".\"finalized_at\" is null and \"usage_attempt\".\"actual_usd\" is null\n        and \"usage_attempt\".\"final_observation_id\" is null and \"usage_attempt\".\"release_observation_id\" is null\n        and \"usage_attempt\".\"provider_effect_id\" is null\n      ) or (\n        \"usage_attempt\".\"state\" in ('dispatch_committed', 'uncertain')\n        and \"usage_attempt\".\"dispatch_committed_at\" is not null and \"usage_attempt\".\"permit_expires_at\" is not null\n        and \"usage_attempt\".\"finalized_at\" is null and \"usage_attempt\".\"actual_usd\" is null\n        and \"usage_attempt\".\"final_observation_id\" is null and \"usage_attempt\".\"release_observation_id\" is null\n      ) or (\n        \"usage_attempt\".\"state\" = 'settled'\n        and \"usage_attempt\".\"dispatch_committed_at\" is not null and \"usage_attempt\".\"permit_expires_at\" is not null\n        and \"usage_attempt\".\"finalized_at\" is not null and \"usage_attempt\".\"actual_usd\" is not null\n        and \"usage_attempt\".\"final_observation_id\" is not null and \"usage_attempt\".\"release_observation_id\" is null\n      ) or (\n        \"usage_attempt\".\"state\" = 'released'\n        and \"usage_attempt\".\"dispatch_committed_at\" is null and \"usage_attempt\".\"permit_expires_at\" is null\n        and \"usage_attempt\".\"actual_usd\" is null and \"usage_attempt\".\"final_observation_id\" is null\n        and \"usage_attempt\".\"release_observation_id\" is not null and \"usage_attempt\".\"finalized_at\" is not null\n        and \"usage_attempt\".\"provider_effect_id\" is null\n      )"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.usage_lane": {
+      "name": "usage_lane",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "issuer": {
+          "name": "issuer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "billing_namespace": {
+          "name": "billing_namespace",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mode": {
+          "name": "mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "revision": {
+          "name": "revision",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_resume_revision": {
+          "name": "last_resume_revision",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "route_approvals": {
+          "name": "route_approvals",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "changed_at": {
+          "name": "changed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "usage_lane_issuer_namespace_unique": {
+          "name": "usage_lane_issuer_namespace_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "issuer",
+            "billing_namespace"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "usage_lane_issuer_check": {
+          "name": "usage_lane_issuer_check",
+          "value": "octet_length(issuer) between 1 and 256"
+        },
+        "usage_lane_namespace_check": {
+          "name": "usage_lane_namespace_check",
+          "value": "octet_length(billing_namespace) between 1 and 256"
+        },
+        "usage_lane_mode_check": {
+          "name": "usage_lane_mode_check",
+          "value": "mode in ('disabled', 'synthetic_only')"
+        },
+        "usage_lane_revision_check": {
+          "name": "usage_lane_revision_check",
+          "value": "\"usage_lane\".\"revision\" > 0"
+        },
+        "usage_lane_resume_revision_check": {
+          "name": "usage_lane_resume_revision_check",
+          "value": "\"usage_lane\".\"last_resume_revision\" >= 0 and \"usage_lane\".\"last_resume_revision\" <= \"usage_lane\".\"revision\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.usage_observation": {
+      "name": "usage_observation",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "attempt_id": {
+          "name": "attempt_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "evidence": {
+          "name": "evidence",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "digest": {
+          "name": "digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_id": {
+          "name": "actor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "observed_at": {
+          "name": "observed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "requires_hold": {
+          "name": "requires_hold",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hold_lane_revision": {
+          "name": "hold_lane_revision",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "usage_observation_attempt_fk": {
+          "name": "usage_observation_attempt_fk",
+          "tableFrom": "usage_observation",
+          "tableTo": "usage_attempt",
+          "columnsFrom": [
+            "attempt_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "usage_observation_attempt_digest_unique": {
+          "name": "usage_observation_attempt_digest_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "attempt_id",
+            "digest"
+          ]
+        },
+        "usage_observation_attempt_id_unique": {
+          "name": "usage_observation_attempt_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "attempt_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "usage_observation_kind_check": {
+          "name": "usage_observation_kind_check",
+          "value": "kind in ('partial', 'final_charge', 'uncertain', 'conflict', 'known_noncharge', 'verified_pre_send_abort', 'release_reserved')"
+        },
+        "usage_observation_source_check": {
+          "name": "usage_observation_source_check",
+          "value": "source in ('guard', 'operator', 'runtime')"
+        },
+        "usage_observation_digest_check": {
+          "name": "usage_observation_digest_check",
+          "value": "digest ~ '^[0-9a-f]{64}$'"
+        },
+        "usage_observation_actor_check": {
+          "name": "usage_observation_actor_check",
+          "value": "octet_length(actor_id) between 1 and 256"
+        },
+        "usage_observation_hold_check": {
+          "name": "usage_observation_hold_check",
+          "value": "(\"usage_observation\".\"requires_hold\" and \"usage_observation\".\"hold_lane_revision\" is not null and \"usage_observation\".\"hold_lane_revision\" > 0)\n        or (not \"usage_observation\".\"requires_hold\" and \"usage_observation\".\"hold_lane_revision\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.usage_operation": {
+      "name": "usage_operation",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "task_namespace": {
+          "name": "task_namespace",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "task_id": {
+          "name": "task_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lane_id": {
+          "name": "lane_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_id": {
+          "name": "actor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "beneficiary_user_id": {
+          "name": "beneficiary_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "purpose": {
+          "name": "purpose",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "story_id": {
+          "name": "story_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "capability": {
+          "name": "capability",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "route_id": {
+          "name": "route_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "route_version": {
+          "name": "route_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider_id": {
+          "name": "provider_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "model_id": {
+          "name": "model_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "price_digest": {
+          "name": "price_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "admission_digest": {
+          "name": "admission_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scope_revisions": {
+          "name": "scope_revisions",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "execution_binding": {
+          "name": "execution_binding",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cap_microusd": {
+          "name": "cap_microusd",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "max_physical_dispatches": {
+          "name": "max_physical_dispatches",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "closed_to_new_at": {
+          "name": "closed_to_new_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "close_reason": {
+          "name": "close_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "close_digest": {
+          "name": "close_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "usage_operation_open_scope_idx": {
+          "name": "usage_operation_open_scope_idx",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "story_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lane_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "closed_to_new_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "usage_operation_account_fk": {
+          "name": "usage_operation_account_fk",
+          "tableFrom": "usage_operation",
+          "tableTo": "usage_account",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "usage_operation_lane_fk": {
+          "name": "usage_operation_lane_fk",
+          "tableFrom": "usage_operation",
+          "tableTo": "usage_lane",
+          "columnsFrom": [
+            "lane_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "usage_operation_task_unique": {
+          "name": "usage_operation_task_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "task_namespace",
+            "task_id"
+          ]
+        },
+        "usage_operation_id_lane_unique": {
+          "name": "usage_operation_id_lane_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "lane_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "usage_operation_task_namespace_check": {
+          "name": "usage_operation_task_namespace_check",
+          "value": "octet_length(task_namespace) between 1 and 128"
+        },
+        "usage_operation_task_id_check": {
+          "name": "usage_operation_task_id_check",
+          "value": "octet_length(task_id) between 1 and 256"
+        },
+        "usage_operation_actor_check": {
+          "name": "usage_operation_actor_check",
+          "value": "octet_length(actor_id) between 1 and 256"
+        },
+        "usage_operation_beneficiary_check": {
+          "name": "usage_operation_beneficiary_check",
+          "value": "octet_length(beneficiary_user_id) between 1 and 256"
+        },
+        "usage_operation_purpose_check": {
+          "name": "usage_operation_purpose_check",
+          "value": "octet_length(purpose) between 1 and 128"
+        },
+        "usage_operation_story_check": {
+          "name": "usage_operation_story_check",
+          "value": "\"usage_operation\".\"story_id\" is null or octet_length(\"usage_operation\".\"story_id\") between 1 and 256"
+        },
+        "usage_operation_capability_check": {
+          "name": "usage_operation_capability_check",
+          "value": "octet_length(capability) between 1 and 128"
+        },
+        "usage_operation_route_id_check": {
+          "name": "usage_operation_route_id_check",
+          "value": "octet_length(route_id) between 1 and 256"
+        },
+        "usage_operation_route_version_check": {
+          "name": "usage_operation_route_version_check",
+          "value": "octet_length(route_version) between 1 and 256"
+        },
+        "usage_operation_provider_check": {
+          "name": "usage_operation_provider_check",
+          "value": "octet_length(provider_id) between 1 and 256"
+        },
+        "usage_operation_model_check": {
+          "name": "usage_operation_model_check",
+          "value": "octet_length(model_id) between 1 and 256"
+        },
+        "usage_operation_price_digest_check": {
+          "name": "usage_operation_price_digest_check",
+          "value": "price_digest ~ '^[0-9a-f]{64}$'"
+        },
+        "usage_operation_admission_digest_check": {
+          "name": "usage_operation_admission_digest_check",
+          "value": "admission_digest ~ '^[0-9a-f]{64}$'"
+        },
+        "usage_operation_cap_check": {
+          "name": "usage_operation_cap_check",
+          "value": "\"usage_operation\".\"cap_microusd\" > 0"
+        },
+        "usage_operation_max_dispatches_check": {
+          "name": "usage_operation_max_dispatches_check",
+          "value": "\"usage_operation\".\"max_physical_dispatches\" between 1 and 1000"
+        },
+        "usage_operation_expiry_check": {
+          "name": "usage_operation_expiry_check",
+          "value": "\"usage_operation\".\"expires_at\" > \"usage_operation\".\"created_at\""
+        },
+        "usage_operation_close_shape_check": {
+          "name": "usage_operation_close_shape_check",
+          "value": "(\"usage_operation\".\"closed_to_new_at\" is null and \"usage_operation\".\"close_reason\" is null and \"usage_operation\".\"close_digest\" is null)\n        or (\"usage_operation\".\"closed_to_new_at\" is not null and \"usage_operation\".\"close_reason\" is not null and \"usage_operation\".\"close_digest\" is not null)"
+        },
+        "usage_operation_close_reason_check": {
+          "name": "usage_operation_close_reason_check",
+          "value": "\"usage_operation\".\"close_reason\" is null or octet_length(\"usage_operation\".\"close_reason\") between 1 and 1024"
+        },
+        "usage_operation_close_digest_check": {
+          "name": "usage_operation_close_digest_check",
+          "value": "\"usage_operation\".\"close_digest\" is null or \"usage_operation\".\"close_digest\" ~ '^[0-9a-f]{64}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.usage_policy_revision": {
+      "name": "usage_policy_revision",
+      "schema": "",
+      "columns": {
+        "scope_kind": {
+          "name": "scope_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scope_key": {
+          "name": "scope_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "revision": {
+          "name": "revision",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rules": {
+          "name": "rules",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "digest": {
+          "name": "digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_id": {
+          "name": "actor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "evidence_digest": {
+          "name": "evidence_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "usage_policy_revision_pk": {
+          "name": "usage_policy_revision_pk",
+          "columns": [
+            "scope_kind",
+            "scope_key",
+            "revision"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "usage_policy_revision_scope_kind_check": {
+          "name": "usage_policy_revision_scope_kind_check",
+          "value": "scope_kind in ('platform', 'account', 'story')"
+        },
+        "usage_policy_revision_scope_key_check": {
+          "name": "usage_policy_revision_scope_key_check",
+          "value": "octet_length(scope_key) between 1 and 256"
+        },
+        "usage_policy_revision_platform_key_check": {
+          "name": "usage_policy_revision_platform_key_check",
+          "value": "\"usage_policy_revision\".\"scope_kind\" <> 'platform' or \"usage_policy_revision\".\"scope_key\" = 'platform'"
+        },
+        "usage_policy_revision_account_key_check": {
+          "name": "usage_policy_revision_account_key_check",
+          "value": "\"usage_policy_revision\".\"scope_kind\" <> 'account' or \"usage_policy_revision\".\"scope_key\" ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'"
+        },
+        "usage_policy_revision_revision_check": {
+          "name": "usage_policy_revision_revision_check",
+          "value": "\"usage_policy_revision\".\"revision\" > 0"
+        },
+        "usage_policy_revision_digest_check": {
+          "name": "usage_policy_revision_digest_check",
+          "value": "digest ~ '^[0-9a-f]{64}$'"
+        },
+        "usage_policy_revision_actor_check": {
+          "name": "usage_policy_revision_actor_check",
+          "value": "octet_length(actor_id) between 1 and 256"
+        },
+        "usage_policy_revision_evidence_digest_check": {
+          "name": "usage_policy_revision_evidence_digest_check",
+          "value": "evidence_digest ~ '^[0-9a-f]{64}$'"
+        }
+      },
       "isRLSEnabled": false
     }
   },

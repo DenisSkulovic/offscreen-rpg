@@ -4,5 +4,8 @@
     "rootDir": ".",
     "noEmit": true
   },
-  "include": ["test/integration/openrouter-adapter.test.ts"]
+  "include": [
+    "test/integration/openrouter-adapter.test.ts",
+    "test/integration/generation-policy.test.ts"
+  ]
 }

@@ -12,6 +12,7 @@
 - **§4 source contract (amended):** `assemble-model-context.ts` and `message-window.ts` are pure and Workflow-safe (no Node, I/O or `ai` runtime imports) because they run inside the durable Workflow host as well as in-process; I/O-backed projections and reauthorization stay in owner Activities/functions.
 - **§6 lifecycle (confirmed and made durable-compatible):** completed turns stay plain JSON-serializable native messages so a later store needs no format change; Workflow history holds only the bounded active turn (≤ ~170 KiB per E1 turn, [record §2.4](../../committee/foundation-wave-iv/portfolio-convergence.md#24-exact-implications)) and is never a conversation store. Durable threads and compaction move to [agent-conversations](../../backlog/agent-conversations/README.md) and [agent-memory-and-compaction](../../backlog/agent-memory-and-compaction/README.md).
 - **Caps (reclassified):** all §6 byte/turn caps are fixture limits.
+- **Owner reconciliation (2026-12-05), [record §13.2](../../committee/foundation-wave-iv/portfolio-convergence.md#132-context-engineering-and-product-clarifications):** fresh, disposable per-task working context (`[]` history) is the default; caller-owned continuity stays optional and is never a prerequisite. Context capacity is a ceiling, not a utilization target. Repeated exhaustion signals inadequate decomposition, retrieval or budgeting, not a compaction trigger.
 
 ## 1. Proposed bounded evolution
 

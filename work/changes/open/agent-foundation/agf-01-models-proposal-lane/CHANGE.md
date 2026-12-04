@@ -1,6 +1,6 @@
 # AGF-01 | Models proposal lane and structured terminal step
 
-**State:** PROPOSED. Dependency-gated on **EG-1**: LLM-D01-01 must be accepted and joined, and `execute-generation.ts` must exist. Not Ready or commissioned. Group: [agent-foundation](../README.md).
+**State:** PROPOSED. **EG-1** source half holds (LLM-D01-01 on `main` at `7a4b04b0b`). The source map was **refreshed 2026-12-05**, and the lane is resolved as a sibling entry over the landed port contract ([SOURCE-MAP](SOURCE-MAP.md#planner-resolution-2026-12-05)). **EG-1 holds:** complete generation was independently accepted with conditions, with no High findings, at `main` `68235c758` ([LLM-D01 README](../../../../designs/open/llm-execution/README.md), 2026-12-05). Remaining: the focused F01/F02 re-check. Not Ready or commissioned. Group: [agent-foundation](../README.md).
 
 **Authority:**
 
@@ -22,6 +22,20 @@ Each step returns exactly one `StepObservation`:
 
 **Structured terminal step.** `finalOnly: true` passes no tools. With `terminal: 'object'`, it uses LLM-D01's existing structured mode (`Output.object`, native parser, invalid output = failure). Any proposal in a final-only step is refused.
 
+**Native call injection (readiness F01).** `execute-generation.ts` stays free of runtime `ai` imports, as in the frozen predecessor. The lane receives an injected structural `invokeNative` port:
+
+- input `{instructions, messages, tools, toolChoice, output?, abortSignal}`;
+- output `{finishReason, toolCalls, content, responseMessages, object?}`.
+
+Classification and validation stay in the lane. The `generateText({…, stopWhen: isStepCount(1), maxRetries: 0})` composition lives only in callers: the T02 harness, AGF-05 `fixtures.ts` and AGF-06 `activities.ts`.
+
+**Two entries over one owner policy (readiness F02, record §2.3 and the §2.4 owner row).** As refreshed, both entries share one step path. Caps, ordinals, deadline and sticky stops are held in the port record (`bindStep`), never in memory, because the landed `executeGeneration` keeps call-local counters and cannot be reused across steps.
+
+1. **In-process.** The lexical owner-bound step function, obtainable only from the fresh-open branch (AGF-05).
+2. **Durable.** `stepOperation(operationId, executor, request)`. Each call is authorized by the disposition port against the exact-Run executor binding recorded at open: an absent, mismatched or other-Run executor is refused before any send. It reuses the same caps, ordinals, deadline and sticky stops as the lexical entry. A fresh open never needs repeating, and an `existing` open still returns observation only.
+
+   `executor` is the value the caller derived from its own trusted runtime metadata. The lane never reads it from request data.
+
 **Preserved.** The existing direct E1 entry and all of its outcomes, tests and stream guard are byte-for-byte behaviorally unchanged.
 
 **Scale and limits.**
@@ -30,8 +44,26 @@ Each step returns exactly one `StepObservation`:
 - No dependency or lockfile change: `ai` and OpenRouter stay dev-only, and `src/index.ts` is unchanged (no public export).
 - No Agents import. The lane's step request and observation types are structural and match record §3.2. Models does not import `@offscreen/agents`.
 
+**LLM-D01-01 acceptance conditions owned here** (2026-12-05). Each is met in this lane, not by editing the predecessor:
+
+1. **One attempt.** The landed loop can retry a `transient` attempt on `not-sent` after `authorizeDispatch` returned `authorized` (`execute-generation.ts:581-590,647-669`). The lane makes exactly one send per logical step and never resends.
+2. **Finite quantities.** `Math.max(0, NaN)` can disable the quantity cap (`:558`). The lane accepts only a finite, nonnegative, safe-integer `quantity`. Anything else, including absent, classifies as `unknown` and is sticky; it is never counted as zero.
+3. **No inferred zero.** `invokeNative` owns and proves the mapping of terminal validation, usage, cost and errors. Missing usage or an error yields an absent quantity, never 0.
+4. **Evidence gaps closed here:** complete-mode native `messages`/`instructions`, the `unknown` and `error` finishes, and abort and deadline over the real adapter (T02). Readback after a lost settlement ACK and usage/cost custody remain C01, held.
+5. **Low, accepted as landed:** an abort before open returns `observation-only`. The lane maps it the same way.
+
 [Source map](SOURCE-MAP.md), [tasks](TASKS.md), [proof](PROOF.md).
 
 **Preserved holds:** LLM-IR-H01/H02/H03, AI C01/H01/H02, AI M01–M07/L01. Usage stays the modeled, fixture-supplied disposition port of LLM-D01-01, never a permit.
 
-**Downstream.** AGF-05 composes this lane as the `generateStep` port. AGF-06 wraps it in `generateAgentStep`.
+**Downstream.** AGF-05 composes the lexical entry as the `generateStep` port. AGF-06's `generateAgentStep` calls `stepOperation` with `executorFromActivityInfo(info)`.
+
+**At EG-1 (readiness F03), refresh:**
+
+- landed symbols, the owner/observer union and the disposition-port type;
+- the predecessor's native-call injection, which this lane reuses where one exists;
+- the script and tsconfig names;
+- the streaming outcome: the revised profile M 512 KiB / B 2 MiB is ratified; native L-G01 qualification is NOT RUN and streaming is not accepted. This lane uses complete generation only, so neither gates it;
+- pins.
+
+Then a focused readiness re-check confirms F01/F02 against the landed source.

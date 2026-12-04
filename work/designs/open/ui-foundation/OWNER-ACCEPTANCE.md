@@ -13,4 +13,4 @@ Promotion: [stack-web](../../../../.agents/rules/stack-web.md) owns the source-o
 | UI-D01-R01-M03 | UI planner/browser owner: unrelated callback error negative, long name/email reflow, pending/retry keyboard and non-stealing focus, G03/G05. |
 | UI-D01-R01-L01 | Keep bounded registry source parity; no extra public exports or cleanup Change. |
 
-[UI-D01-01](../../../changes/open/ui-foundation/ui-d01-01-native-ui/CHANGE.md) proposed. No commission or readiness verdict. G02–G05 and existing WEB/AuthN/DEV/MONO proof preserved; B2 planner-held and not redesigned here. No dependency install, code test, build or native proof run in ratification. Ordinary branch policy applies; no new direct-main exception.
+[UI-D01-01](../../../changes/archive/2026-12/other/2026-12-04--ui-d01-01-native-ui/CHANGE.md) proposed. No commission or readiness verdict. G02–G05 and existing WEB/AuthN/DEV/MONO proof preserved; B2 planner-held and not redesigned here. No dependency install, code test, build or native proof run in ratification. Ordinary branch policy applies; no new direct-main exception.

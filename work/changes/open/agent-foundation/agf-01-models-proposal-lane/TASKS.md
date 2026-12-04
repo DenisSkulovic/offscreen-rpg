@@ -1,6 +1,6 @@
 # AGF-01 | Serial tasks (PROPOSED)
 
-**Dispatch prerequisites:** EG-1, a source-map refresh, independent readiness review and a commission.
+**Dispatch prerequisites:** the `main` merge (`68235c758`) into the integration branch, the focused F01/F02 re-check and a commission. EG-1 holds (2026-12-05). The source map was refreshed on 2026-12-05.
 
 - One executor works in a linked worktree on `change/agf-01-models-proposal-lane` and writes only under `packages/ai/models/`.
 - Read only: [SOURCE-MAP](SOURCE-MAP.md), record §3.2, AGT §5/§5a, LLM E1 §4.
@@ -15,15 +15,16 @@
 
 ## T01: the lane
 
-The owner-bound step function exists only inside the fresh-open branch. Observers, duplicates and ambiguous opens never obtain it.
+Implement `openProposalLane` and `stepOperation` as in [SOURCE-MAP](SOURCE-MAP.md#planner-resolution-2026-12-05). The owner-bound `step` exists only on the `opened` result. Observers, duplicates and ambiguous opens never obtain it.
 
 Each call:
 
 - checks the deadline, cancellation and remaining caps first;
-- allocates a new `logicalAttemptId` (never reused) and its physical ordinal through the existing disposition port;
-- makes one native invocation and classifies the result.
+- calls `bindStep(operationId, executor)`, refusing on `denied` or `unknown` with zero sends;
+- allocates a new `logicalAttemptId` (never reused) and its ordinals from the port record, then runs `reserveAttempt → authorizeDispatch`;
+- makes one call through the injected `invokeNative` port, settles it through `settleAttempt` and classifies the result. There is no transient resend in E1.
 
-Unit cases (fake model and clock):
+Unit cases (fake `invokeNative` and clock):
 
 - `tool-calls` with valid unique calls → `proposals`, carrying native `responseMessages`.
 - `stop` with no calls → `answer`.
@@ -33,7 +34,15 @@ Unit cases (fake model and clock):
 - Cancellation before the send makes no send. Cancellation during the send → `cancelled`, with the disposition from the port.
 - Unknown settlement → `unknown`, which is sticky. The next call refuses without a send.
 - Owner close runs once. A second close is refused.
-- The existing direct-entry unit tests stay green and unchanged.
+- **LLM acceptance conditions (CHANGE):**
+  - (1) `transient` after `authorized`, with `not-sent` → one send only, `failed`, and no second `invokeNative`;
+  - (2) `quantity` of `NaN`, `Infinity`, negative, fractional or absent → `unknown`, sticky, with the cap not disabled and the next step refusing without a send;
+  - (5) abort before open → `observation-only`.
+- **`stepOperation`:**
+  - the bound executor → proceeds;
+  - a different Run of the same Workflow ID, a different Workflow, or an absent field → refused with zero `invokeNative` calls;
+  - caps are shared with the lexical entry, and a closed operation refuses.
+- The existing `execute-generation.test.mjs`, `test:generation` and `test:openrouter` stay green and unchanged.
 
 ## T02: native harness
 
@@ -45,6 +54,11 @@ Native loopback OpenRouter fixture and the typed V4 model.
 - Local POST count = 1 per logical step.
 - No SDK retry, repair or download.
 - The fetch sentinel stays untouched.
+- **LLM acceptance conditions (3) and (4):**
+  - `invokeNative` maps usage only from present, finite SDK usage; missing usage and thrown errors yield an absent quantity, asserted end to end;
+  - native `messages` plus `instructions` wire in complete mode;
+  - `unknown` and `error` finish reasons;
+  - abort mid-request and deadline expiry over the real adapter, each with one POST and a classified outcome.
 
 ## T03: docs
 

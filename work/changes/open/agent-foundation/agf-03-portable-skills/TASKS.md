@@ -1,6 +1,6 @@
 # AGF-03 | Serial tasks (PROPOSED)
 
-**Dispatch prerequisites:** AGF-02 joined, the lockfile delta applied by the custodian, readiness review and a commission. Writes only under `packages/ai/agents/`. Read [SOURCE-MAP](SOURCE-MAP.md) and SKL §§4–8.
+**Dispatch prerequisites:** AGF-02 joined, readiness review and a commission. Writes only under `packages/ai/agents/`. Read [SOURCE-MAP](SOURCE-MAP.md) and SKL §§4–8.
 
 | Task | Writes only | Proof |
 | --- | --- | --- |
@@ -10,6 +10,9 @@
 | T04 barrel, docs and gate | `src/composition/index.ts`, `README.md` | Parent: `build`, `typecheck`, `test`, `turn-closure`, `pnpm repo:module-graph`, scope diff |
 
 ## T01: parser and digest
+
+The lone-surrogate check uses `/\p{Cs}/u` rather than `String.prototype.isWellFormed`, which the base `lib ES2023` does not type (readiness F07). The tsconfig is unchanged.
+
 
 Profile acceptance and every refusal listed in SKL §4:
 
@@ -25,7 +28,7 @@ The digest of the in-memory file set equals the digest of the directory source f
 
 ## T03: skill tools
 
-- A singleton load is required: `load_skill` plus a dependent read in the same batch is refused at preflight. AGT enforces this; T03 provides the predicate.
+- A singleton load is required: `load_skill_v1` plus a dependent read in the same batch is refused at preflight. AGT enforces this structurally with `SKILL_CONTROL_TOOLS` from AGF-02's `src/turn/control-tools.ts`. T03 names its bindings from the same constant, so there is one definition.
 - A read of a non-active ref or a path outside the bundle → `not-available`.
 - A repeated load → no-op acknowledgement with no second body.
 - More than 2 active refs → refused.

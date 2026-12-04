@@ -1,6 +1,6 @@
 # AGF-02 | Tool binding, context assembly and agent composition
 
-**State:** PROPOSED, with no predecessor. Not Ready or commissioned. Group: [agent-foundation](../README.md).
+**State:** READY ([readiness 01](../READINESS-01.md)), with no predecessor. Not commissioned. Group: [agent-foundation](../README.md).
 
 **Authority:**
 
@@ -16,11 +16,11 @@
 
 **Synthetic fixtures.** The research and editing tool fixtures are `read_record_v1`, `search_records_v1`, `read_editable_v1` and `replace_label_v1`, plus CAP's 100-tool stress catalog.
 
-**Preserved and unchanged.** Legacy exports `.` and `./workflow`, and all files listed under "held" in the group README.
+**Not edited here.** Legacy exports `.` and `./workflow` and the legacy files. AGF-00 deletes them after this Change joins (record §13.4).
 
 **Scale:**
 
-- 5 tasks, 2 waves: T01, then T02/T03/T04 in parallel, then T05.
+- 5 tasks: T01; then T02 and T03 in parallel; T04 after T02; T05 last.
 - About 16 paths under `packages/ai/agents/`.
 - No new dependency. Zod and `ai` are already runtime dependencies here, but `./turn` imports `ai` **types only** and no Zod.
 

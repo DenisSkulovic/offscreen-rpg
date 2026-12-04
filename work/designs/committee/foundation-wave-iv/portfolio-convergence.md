@@ -4,6 +4,8 @@
 
 **Ratified and centrally corrected (2026-12-04):** the owner selected option A of [portfolio review 01](portfolio-review-01.md) (`083c20c13`). E1 is ratified as converged at frozen candidate `94dd32a2a883dfda0a91f658d1cda76fb66f47c6` (byte-preserved in Git), **excluding the E1-B durable specimen and the durable owner clause** pending focused re-defense of WIV-H01/H02. The clauses changed after that candidate are §2.2 option 3, §2.3, §2.4 (owner, restart, history rows), §3.1, §3.3, §3.5, §4, §5 E1-B and §6. [§12](#12-owner-ratification-and-centralized-correction-2026-12-04) records every correction and finding disposition. [Acceptance record](OWNER-ACCEPTANCE.md).
 
+**Owner-directed reconciliation (2026-12-05):** [§13](#13-owner-directed-reconciliation-before-construction-2026-12-05) records the confirmed harness direction, the context and headless-result clarifications, and the replacement postcondition with the H01 census. It supersedes the legacy-preservation lines of §3.1 and §3.3. The construction decision is pending.
+
 Inputs, exact blobs at `cc7200fd7`: [TOOL](../../open/agent-tools/E1-DRAFT.md) `37d0a836c3e6086a49ee471bf56fdb62515bc451`, [CTX](../../open/agent-context/E1-DRAFT.md) `d79a10d5b1f6dd3f8c3979e533065e7efb12c44a`, [SKL](../../open/agent-skills/E1-DRAFT.md) `49bdffe261ad218c4a86f185c4c2e6660e6ed015`, [CAP](../../open/agent-capabilities/E1-DRAFT.md) `4ecfe2c45b338507aba395b004b1722e14e6b928`, [AGT](../../open/agent-execution/E1-DRAFT.md) `21cdcaab27aa6f96cc14363bc84e701076ed77e5`; Wave III predecessors [LLM-D01](../../open/llm-execution/E1-DRAFT.md) `97e34323ac6681d0e24c089afea36ae68ee51c69` (complete generation owner-ratified at `e2c486663` per pass 05; streaming correction awaiting focused review; WIV-L01), USG/AUTHZ/ENT ratified targets as cited by the five dossiers; canonical [Agents](../../../../docs/technical/platform/agent-core.md) `b3dc3c1c49ee921852832cd4b91a02856fe4d368` and [inference C01/H01/H02](../../../../docs/technical/platform/inference.md). The five investigations are reused; none was restarted.
 
 ## 0. Decision summary (owner TLDR)
@@ -86,7 +88,7 @@ sequenceDiagram
 | Concern | In-process host (option 1) | Durable host (option 4) |
 | --- | --- | --- |
 | **Original task admission** | Trusted domain composition admits task (actor/resource/purpose/revision, absolute `deadlineAt`, Usage open). Unchanged from LLM-IR-H01. | Domain admits before start; Workflow ID is a deterministic function of the domain task ID; start uses `WorkflowIdReusePolicy.REJECT_DUPLICATE` and conflict policy `FAIL` (duplicate start = observation). History retention bounds Workflow-ID dedupe, so permanent dedupe stays Usage's `(taskNamespace, taskId, admissionDigest)` operation identity. |
-| **Owner lifetime** | Lexical fresh-open owner context, as LLM-IR-H01. | *(Corrected for WIV-H01; held from ratification until focused re-defense.)*<br><br>**Owner = the exact Run `(workflowNamespace, workflowId, runId)`.** Each Activity reads these values from its own server-attested `Context.current().info` (`workflowNamespace`, `workflowExecution.workflowId`, `workflowExecution.runId`). The open Activity's values are recorded by Usage as the *executor identity*: the "namespace/Workflow/Run" binding anticipated by the [LLM E1](../../open/llm-execution/E1-DRAFT.md) identity table and USG E1.<br><br>Every later Activity presents its own values, and Usage fences reserve/authorize/close against the recorded binding. **Refuse** when any field is absent or the tuple differs. Never accept executor identity from Activity input, Workflow arguments or any other caller-supplied value.<br><br>`firstExecutionRunId` and `originalExecutionRunId` are not used: they are invisible to Activities, and Temporal carries them into reset and continue-as-new runs.<br><br>Ownership is verified per Activity, never reconstructed from a token. No permit or owner context enters history.<br><br>**No authority passes to another Run in E1-B:** continue-as-new, reset and terminate-and-restart Runs fail the fence and can only observe or hold. An explicit Usage-owned executor transfer is deferred to [durable-agent-execution](../../backlog/durable-agent-execution/README.md). |
+| **Owner lifetime** | Lexical fresh-open owner context, as LLM-IR-H01. | *(Corrected for WIV-H01; re-defended in refocus 01 and owner-accepted 2026-12-04.)*<br><br>**Owner = the exact Run `(workflowNamespace, workflowId, runId)`.** Each Activity reads these values from its own server-attested `Context.current().info` (`namespace`, `workflowExecution.workflowId`, `workflowExecution.runId`; the deprecated `workflowNamespace` is not read, refocus N2). The open Activity's values are recorded by Usage as the *executor identity*: the "namespace/Workflow/Run" binding anticipated by the [LLM E1](../../open/llm-execution/E1-DRAFT.md) identity table and USG E1.<br><br>Every later Activity presents its own values, and Usage fences reserve/authorize/close against the recorded binding. **Refuse** when any field is absent or the tuple differs. Never accept executor identity from Activity input, Workflow arguments or any other caller-supplied value.<br><br>`firstExecutionRunId` and `originalExecutionRunId` are not used: they are invisible to Activities, and Temporal carries them into reset and continue-as-new runs.<br><br>Ownership is verified per Activity, never reconstructed from a token. No permit or owner context enters history.<br><br>**No authority passes to another Run in E1-B:** continue-as-new, reset and terminate-and-restart Runs fail the fence and can only observe or hold. An explicit Usage-owned executor transfer is deferred to [durable-agent-execution](../../backlog/durable-agent-execution/README.md). |
 | **Logical vs physical attempts** | LLM policy counts logical attempts; Usage counts physical ordinals. | Step ordinal and `logicalAttemptId` are deterministic Workflow values passed as Activity input. An Activity attempt is **not** a logical attempt: `generateAgentStep` uses `maximumAttempts: 1`. Physical ordinals are allocated inside the Activity by Usage under key `(operationId, logicalAttemptId, physicalOrdinal)`, so an accidental re-execution resolves to the same reservation, never new authority. Timeout/Worker loss → `observeGeneration` Activity (Usage readback) → positively unsent may permit a new logical attempt only where the LLM policy allows (E1 proposal lane: no) → otherwise `generation-unresolved` hold. |
 | **Financial custody** | Usage sole money authority; one envelope; T0/T1/T2 fences. | Unchanged. History holds only `operationId`, admission digest and dispositions. One-use dispatch permits are minted and consumed inside one Activity execution. Replay or a Worker change never resets counters, deadline or envelope, because counters are Workflow state. E1-B never continues-as-new (see the owner lifetime row). A future transfer must carry counters through the explicit Usage-owned executor transfer. |
 | **Stable effect identity** | Domain business-intent ID independent of call ID and step. | Same ID, passed as `effectKey` Activity input; Activity attempt/Run IDs are additional fences, never the key. Mutating tool Activities default to `maximumAttempts: 1`; an owner may declare idempotent-with-readback to allow bounded retry. |
@@ -166,6 +168,8 @@ export interface TurnPorts {
 - In the E1 editing fixture, a stale-revision refusal at `r1` followed by a re-read and an edit at `r2` therefore commits once, under the same stable business-intent ID, with a distinct call and attempt identity. An `unknown` write keeps the slot held: a later different-facts proposal is a conflict, never a second write.
 
 ### 3.3 Source shape (before → proposed; nothing created by this record)
+
+*Legacy lines superseded by [§13.4](#134-construction-programme-amendment) (2026-12-05): the legacy files are deleted by AGF-00, not protected.*
 
 ```text
 packages/ai/agents/                       (existing workspace; legacy root "." and "./workflow" exports unchanged)
@@ -290,7 +294,7 @@ One lockfile and manifest custodian.
 | --- | --- | --- |
 | LLM-D01 owner ratification and LLM-D01-01 landing (proposal lane builds on it) | Wave III pipeline | Pending; dependency-gated, not planner-blocking |
 | Compile-level confirmation that `ai` type-only imports keep `./turn` Workflow-bundle-safe | AGT (construction probe) | NOT RUN; historically supported by legacy bundle at `7da9ad3de` |
-| EG-1 LLM-D01-01 accepted and landed (`execute-generation.ts` absent at `083c20c13`) | Wave III pipeline | Pending; gates construction step 1 |
+| EG-1 LLM-D01-01 accepted and landed (`execute-generation.ts` absent at `083c20c13`) | Wave III pipeline | **Holds** 2026-12-05: complete generation ACCEPT WITH CONDITIONS at `68235c758`; conditions owned by AGF-01 |
 | EG-2 pinned host Temporal CLI binary | Wave IV group custodian; host-tool table | **Route selected** (§3.1: v1.10.1 linux amd64 archive digest `sha256:4c1500e2…20b1`, manual checksum-verified install outside tests, `existing-path` only). Install and the extracted-binary digest record NOT RUN (needs installation permission). |
 | EG-3 Models dev importer `@offscreen/agents` + `@temporalio/{worker,testing,workflow,activity,client}@1.24.0`, lockfile, module-graph check | Wave IV group lockfile custodian | NOT RUN (needs dependency-installation permission) |
 | Usage executor-binding fence for Activities (real, not fixture) | USG successor, C01/H02 | Deferred to `durable-agent-execution`; specimen models it |
@@ -379,3 +383,79 @@ None of the Medium or Low corrections alters independently defended architecture
 ### 12.3 Standing after correction
 
 E1-A and the portfolio architecture are ratified and promoted to [Agents](../../../../docs/technical/platform/agent-core.md#wave-iv-e1-selected-agent-foundation-owner-ratified-2026-12-04). The focused independent re-defense ([refocus 01](refocus-01.md), candidate `91571df22`) is DEFENDED WITH CONDITIONS: H01 defended; H02 defended once C1 (`shutdownGraceTime`) and C2 (drain acknowledgment before B1) are recorded. Both conditions and the new findings N1 (heartbeat declaration), N2 (`Info.namespace`) and N3 (D7(c) input) are now recorded in §5 and the AGF-06 packet. E1-B and the durable owner clause are owner-accepted (2026-12-04, [acceptance](OWNER-ACCEPTANCE.md#final-acceptance-of-e1-b-owner-2026-12-04)). E1-A planning is not blocked by E1-B.
+
+## 13. Owner-directed reconciliation before construction (2026-12-05)
+
+**Standing:** central custodian record by Claude Code, under the owner's "Final owner-directed design reconciliation before construction" assignment. Inspected `main` `2cc2f9c46b1001ae1e9b37ba41ee831a66da9c11` and `implementation/agent-foundation` `a9805fd50`. Design and construction-plan corrections only. **No construction is commissioned by this section.** Sections 0–12, the frozen candidates `94dd32a2a` and `91571df22`, [review 01](portfolio-review-01.md), [refocus 01](refocus-01.md), [readiness 01](../../../changes/open/agent-foundation/READINESS-01.md) and the [acceptance record](OWNER-ACCEPTANCE.md) are preserved as written. Where they conflict with this section, this section governs.
+
+### 13.1 What stands and what changed
+
+| Category | Content |
+| --- | --- |
+| Previously recorded decisions (preserved) | E1 ratification at `94dd32a2a`; E1-B and exact-Run owner acceptance; refocus 01 conditions C1/C2/N1–N3; readiness 01 findings F01–F15 and dispositions; EG-2 and EG-3; all C01/H02, LLM-IR and AI M/L holds. |
+| Current selected direction (owner, confirmed) | An application-owned, lightweight generic harness: native AI SDK, ordinary TypeScript composition, native Temporal Workflow/Activity integration, native messages and tool schemas, Zod, open Agent Skills, and the existing independent authorization, eligibility and financial authority. No comprehensive agent framework (Mastra, LangGraph, Deep Agents or similar) is the central runtime. Individual maintained components may be adopted later for a demonstrated problem without competing ownership. Framework selection is not reopened without material contradictory evidence. |
+| Newly required | **Replacement, not accumulation** (§13.3) and the **context and product clarifications** (§13.2). |
+| Construction decision | The owner clarified that the informed final construction decision is still pending this pass. The corrected construction scope (§13.4) awaits that decision. Nothing is commissioned. |
+
+**Five-design verdicts.** No mechanism is reopened, and no material contradiction or substantive defect was found.
+
+| Design | Verdict | Change made here |
+| --- | --- | --- |
+| TOOL | Retained | None to mechanisms. The author-era "legacy modules untouched" constraints are superseded by §13.3. |
+| CTX | Retained | Clarification §13.2: fresh disposable context is the default; continuity stays optional and caller-owned; capacity is a ceiling. |
+| SKL | Retained | None to mechanisms. The "unchanged legacy root/Workflow entry" lines in its source sketch are superseded by §13.3. |
+| CAP | Retained | None. |
+| AGT | Retained | Clarification §13.2 (headless terminal results; exhaustion as a decomposition signal). The "legacy `./workflow` and plugin unchanged until H01" clause is superseded by §13.3. |
+
+### 13.2 Context engineering and product clarifications
+
+**Persistent knowledge; disposable working context.** The default execution model is a fresh, bounded working context per independently admitted task. The agent investigates authoritative resources through tools, completes the task, and its transient context ends with it. This is already how E1 works: CTX's caller passes `[]` history for disposable tasks (CTX §6 "Disposable native messages: selected for one-off tasks"), refuses rather than truncates, pages owner reads, and bounds every tool result; AGT derives the remaining allowance before each step and reserves the final step from the same admitted allowance. The amendment only makes the default explicit:
+
+- Optional caller-owned continuity (CTX's bounded completed-turn suffix) stays available for other future agents. It is never a prerequisite for ordinary execution.
+- Persistent history, compaction, summarization, semantic memory and provider-managed conversations are not prerequisites and stay deferred.
+- Priorities are concise initial instructions and an environment overview, selective retrieval, bounded tool outputs and resource paging, appropriate task decomposition, cumulative token and spending control, and enough capacity to conclude the admitted task.
+- Model context capacity is a ceiling, not a utilization target. No mandatory utilization percentage or token threshold is introduced.
+- Repeated context exhaustion in normal work is evidence of inadequate decomposition, retrieval policy or execution budgeting. It is not, by itself, a trigger for automatic compaction. The [agent-memory-and-compaction](../../backlog/agent-memory-and-compaction/README.md) trigger now says so.
+
+**Headless results.** A completed task need not produce a conversational answer for a human. The `text | object` terminal modes are results for the consumer to validate and publish. A Storyteller-like consumer (investigate, read references, prepare and edit working documents through its own tools, request authoritative mechanical operations, return a result for validation and publication) is expressible with E1's tools plus a `text` or `object` terminal. No Storyteller-specific abstraction enters the generic foundation. Campaign truth, resource permissions, financial authority, deterministic mechanics (dice, inventory, time) and publication transactions remain with their domain owners. This authorizes no Storyteller, Library, Workbench, Campaign or rules work.
+
+### 13.3 Replacement postcondition and AI-D01 H01
+
+**Postcondition.** By the agent-foundation integration and acceptance boundary, the superseded agent implementation is removed: no legacy mission engine, exports, obsolete tests, fixtures, dependencies, overrides or configuration remain beside the replacement. Temporary coexistence is allowed only on isolated construction branches. Historical knowledge stays in Git and in the canonical contract's history links.
+
+**Census (read-only, 2026-12-05).**
+
+| Area | Finding | Evidence |
+| --- | --- | --- |
+| Legacy Agents source | All 15 `src` files (1,768 lines): mission contracts/admission, `executeMission`/`executeTypedMission`, plugin-based generation loops, static tool registry/dispatch/typed read, limits, legacy `assembleContext`, telemetry. Superseded by the E1 turn core, TOOL, CTX and CAP. Nothing in it is independently useful once those land. | `packages/ai/agents/src/**` |
+| Tests and fixtures | 5 unit tests and 5 fixtures (1,117 lines), `tsconfig.test.json`. They test only legacy code. | `test/unit/*`, `test/fixtures/*` |
+| Exports and consumers | Root `.` and `./workflow`. Sole importer: `@offscreen/storyteller-developer` (types and `missionWorkflowId`). That package has **no consumer**: its hosts, `apps/agent-worker` and the API mission route, were demolished (HOR-WORKER-01 `8e337b2ee`, HOR-TOOLS-01 `d329d6e57`). | `git grep` over apps, packages, tools, scripts, manifests |
+| Workflow identities | `agent-core-e1-<uuid>`, `agent-core-typed-e1-<uuid>`, type `storytellerDeveloperMissionV1`. No Worker registers them. A string-only validator for the first prefix survives in `tools/dev-environments` API-foundation journal code (no package import). | `typed-contracts.ts:192`, `client-primitives.ts:20`, `dev-api-foundation-journal.mjs:796` |
+| Retained Workflow histories | Dev and release-lab Temporal: **0 executions in any status** in all 15 namespaces (14 dev, 1 lab); retention 24 h. Read-only visibility count through admintools. | `temporal workflow count`, 2026-12-05 |
+| Local operator records | 32 legacy missions (2026-11-30): every intent has a result (34 completed, 2 duplicate, 2 mismatch); none unsettled. Synthetic model only. | `~/.local/state/offscreen-rpg/dev-environment-sessions/agent-worker-receipts/dev-3.jsonl` |
+| Financial and recovery obligations | None. The legacy missions never used a provider. The historical paid path was retired after a custody inspection found no live obligation. | `1eb931bad` |
+| Dependencies | Used only by legacy: `@temporalio/vercel-ai-sdk@2.0.0` and its seven `pnpm-workspace.yaml` overrides, `@temporalio/workflow`, `@ai-sdk/mcp` (never imported), `long`, `protobufjs` pins and `@ai-sdk/provider` (Agents). Storyteller-developer's `@temporalio/{client,common,proto}` importer entries go with it. | manifests, imports |
+| Active branches | No branch other than `implementation/agent-foundation` has unmerged changes under Agents, Models or storyteller-developer. | `git log origin/main..<ref>` over all refs |
+| Documentation | `agent-core.md` legacy sections, `agent-worker.md` storyteller-developer contract, `packages/README.md`, `packages/ai/README.md`, Agents README. | — |
+| Models pre-SDK utilities | `src/{routing,requests,providers/openrouter}/**` and `execution/model-result.ts` (about 3,460 lines, 5 unit tests, 1,523 lines): the hand-rolled OpenRouter wire, route/reservation for the legacy `direct`/`read` recipes, normalization, metering, decimal and generation lookup. **No consumer** (root export used only by its own test); superseded by native SDK generation (LLM-D01-01) and a future from-scratch funded path (C01). AI-D01 pass 02 asked to preserve normalize/metering/decimal/generation-lookup "until H01/C01 release". | `src/index.ts`, AI-D01 pass 02 |
+
+**H01 finding.** No outstanding obligation requires retaining the legacy Agents source, its Workflow identities or the storyteller-developer client. H01 can be closed for that scope by owner decision. The only judgment left is the Models pre-SDK utilities: the evidence shows no consumer or obligation, but their retention was tied to C01, so releasing them is an explicit owner decision (§13.5 D2). C01 itself stays held: it gates any funded construction, not the deletion of unused parsers. Closing H01 erases no evidence: Git keeps the source and receipts, and the guarantees (lossless decimals, missing usage is not zero, unknown is not failure) already live in [inference](../../../../docs/technical/platform/inference.md) and [spending](../../../../docs/technical/platform/spending-and-entitlements.md).
+
+**Residual outside scope.** The `tools/dev-environments` API-foundation journal still validates the retired `agent-core-e1-` prefix. It is dev-tooling residue of HOR-TOOLS-01 and imports no agent package. It is recorded for the dev-environments owner (Low), not retired by Wave IV.
+
+### 13.4 Construction programme amendment
+
+- **New AGF-00 legacy retirement** ([packet](../../../changes/open/agent-foundation/agf-00-legacy-retirement/CHANGE.md)). A separate Change is justified: it deletes a second workspace, removes dependencies and overrides through the lockfile custodian, edits platform and package-map documentation, and depends on an owner H01 closure that AGF-02 does not need. Folding it into AGF-02 would widen a READY Change beyond `packages/ai/agents/` and tie it to a new owner gate.
+- **Order.** AGF-00 is cut after AGF-02 is joined (without AGF-02's source the Agents build and test globs would be empty). It may then run beside AGF-03/04, with joins serialized on the Agents manifest and README. It must be joined before E1-A acceptance.
+- **§3.3 shape (superseded lines).** `packages/ai/agents` ends with exactly two exports, `./turn` and `./composition`; no root export; dependencies `ai`, `zod` and `yaml` only. `src/{index,workflow}.ts`, `src/{loop,missions,runtime,policy,telemetry}/`, `src/tools/{dispatch,registry,typed-read}.ts` and `src/context/assemble.ts` are deleted, not protected. The §3.1 row "Retained, not used by new work" for `@temporalio/vercel-ai-sdk` and `@ai-sdk/mcp` becomes "removed"; MCP returns only through its backlog dossier.
+- AGF-01 to AGF-06: no change to mechanisms. Their "legacy byte-equal" assertions become "no edits to legacy paths", which holds before and after AGF-00.
+- All twelve deferred capabilities remain recorded, unlaunched, with unchanged owners and triggers. They are options driven by real consumers, not a prerequisite sequence.
+
+### 13.5 Owner decisions this section prepares
+
+*Decided 2026-12-05: D1–D4 approved, D3 with corrections ([acceptance](OWNER-ACCEPTANCE.md#owner-decisions-d1d4-2026-12-05)). Construction remains held until Wave III closes.*
+
+- **D1.** Close AI-D01 H01 for the legacy Agents source, Workflow identities and storyteller-developer, on the census above.
+- **D2.** Include the Models pre-SDK utilities in AGF-00 (recommended), releasing the AI-D01 pass-02 preservation clause for them; or leave them to a later LLM/C01 decision.
+- **D3.** Approve AGF-00's dependency removals (a lockfile change).
+- **D4.** Accept the corrected construction scope and decide commissions.

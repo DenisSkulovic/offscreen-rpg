@@ -23,6 +23,6 @@ Install missing tools using their official instructions; retain compatible exist
 3. Install the `temporal` binary outside the repository.
 4. Pass its absolute path as `TEMPORAL_CLI` to the specimen script.
 
-The test never downloads a server. It refuses a missing binary, or one whose `temporal --version` is not 1.10.1.
+Reference extracted-binary digest: `sha256:960afddde142595ea4bf6c74f0213b4634a4ef2ef8778c2e930af2cce30d7c8a`, recorded at the first install, 2026-12-04. The test never downloads a server. It refuses a missing binary, or one whose `temporal --version` is not 1.10.1.
 
 Choose Linux amd64 binaries inside WSL, verify upstream checksums where available, install in a directory on PATH. Do not blindly replace existing version managers or pipe downloaded code into a shell. Repeat setup and resolve reported failures before proceeding. Node and pnpm pins are checked exactly; other tool versions are reported, not fully certified by the host check.

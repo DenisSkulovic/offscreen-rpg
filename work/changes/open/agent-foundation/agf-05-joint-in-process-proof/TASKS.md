@@ -1,10 +1,10 @@
 # AGF-05 | Serial tasks (PROPOSED)
 
-**Dispatch prerequisites:** AGF-01, AGF-03 and AGF-04 joined; the custodian has applied the Models dev importer with installation permission; readiness review and a commission. Writes only under `packages/ai/models/`. Read [SOURCE-MAP](SOURCE-MAP.md), AGT §9b "Joint execution cases" and record §5 E1-A.
+**Dispatch prerequisites:** AGF-01, AGF-03 and AGF-04 joined; readiness review and a commission. Writes only under `packages/ai/models/`. Read [SOURCE-MAP](SOURCE-MAP.md), AGT §9b "Joint execution cases" and record §5 E1-A.
 
 | Task | Writes only | Proof |
 | --- | --- | --- |
-| T01 composition and fixtures | `test/integration/agent-turn/fixtures.ts`, `tsconfig.agent-turn-test.json`, `package.json` (scripts) | `pnpm --filter @offscreen/agents build && pnpm --filter @offscreen/models build && pnpm --filter @offscreen/models typecheck:agent-turn` |
+| T01 composition and fixtures | `test/integration/agent-turn/fixtures.ts`, `tsconfig.agent-turn-test.json` (both globs; an absent `agent-turn.test.ts` is tolerated because the directory glob still matches), `package.json` (scripts) | `pnpm --filter @offscreen/agents build && pnpm --filter @offscreen/models build && pnpm --filter @offscreen/models typecheck:agent-turn` |
 | T02 joint cases | `test/integration/agent-turn.test.ts` | `pnpm --filter @offscreen/models test:agent-turn` |
 | T03 docs and gate | `README.md`, `CONTRACT.md` | Parent: all Models and Agents suites, `pnpm repo:module-graph`, scope diff |
 

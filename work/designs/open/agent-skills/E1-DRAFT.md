@@ -12,6 +12,7 @@
 - **Durable compatibility:** parser, digest and sources are Node-side only and never enter the Workflow-safe `./turn` closure. A durable Workflow carries only `SkillRef`; activation runs in a tool Activity that resolves by digest and holds if the exact digest is unavailable after a deploy.
 - **Deferred successor:** stored/admin/user bundles and scripts in [agent-skill-management](../../backlog/agent-skill-management/README.md). Repository-only sources and size ceilings are fixture limits; digest identity and activation-is-not-permission are permanent.
 - **Exports (WIV-M02, 2026-12-04):** `prepareSkillBundle` and the directory source are exported only through Node-side `@offscreen/agents/composition`, never through `./turn`.
+- **Owner reconciliation (2026-12-05), [record §13](../../committee/foundation-wave-iv/portfolio-convergence.md#13-owner-directed-reconciliation-before-construction-2026-12-05):** retained without mechanism change. The "unchanged legacy" lines of the source sketch are superseded: AGF-00 deletes `src/index.ts` and `src/workflow.ts`.
 
 ## 1. Decision and stopping criterion
 

@@ -1,6 +1,7 @@
 import { createLogger } from '@offscreen/observability';
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
 import { createApp } from './app.js';
+import { readHostTlsOptions } from './config/host-tls.js';
 import { readConfig } from './config/env.schema.js';
 import { createAuth, readAuthConfig } from '@offscreen/authn';
 
@@ -13,6 +14,7 @@ export async function run(
   let database: ReturnType<typeof createDatabase> | undefined;
   try {
     const config = readConfig(process.env);
+    const httpsOptions = readHostTlsOptions(process.env);
     const authConfig = readAuthConfig(process.env);
     database = createDatabase(readDatabaseConfig(process.env), () =>
       logger.error('database connection error outside a request'),
@@ -21,7 +23,7 @@ export async function run(
       database,
       createAuth(database.db, authConfig),
       authConfig.origin,
-      { logger, onShutdown: shutdownTelemetry },
+      { logger, onShutdown: shutdownTelemetry, httpsOptions },
     );
     app.enableShutdownHooks();
     await app.listen(config.port, config.host);
