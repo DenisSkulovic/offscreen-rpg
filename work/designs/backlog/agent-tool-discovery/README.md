@@ -1,0 +1,29 @@
+# Agent tool discovery | Wave IV deferred design
+
+**State:** recorded 2026-12-04 by the [Wave IV central convergence](../../committee/foundation-wave-iv/portfolio-convergence.md). **Unlaunched backlog candidate: not selected, designed, ready or commissioned.** No queue change, owner decision or successor Change exists. Reactivation requires an explicit owner launch through [work authority](../../../../.agents/rules/work-authority.md) and the [design method](../../../../.agents/rules/target-driven-renewal.md).
+
+**Original Design and provenance:** [CAP-D01 E1](../../open/agent-capabilities/E1-DRAFT.md) §4 discovery and size economics (blob `4ecfe2c45b338507aba395b004b1722e14e6b928` at `cc7200fd7`); [AGT-D01 E1](../../open/agent-execution/E1-DRAFT.md) §9b CAP discovery (blob `21cdcaab27aa6f96cc14363bc84e701076ed77e5` at `cc7200fd7`); convergence record at the commit that publishes it.
+
+## Intended capability
+
+Discovery beyond the E1 closed-enum group selector: metadata or lexical search over admitted descriptors, maintained search processors, provider-native tool search where qualified, quality benchmarks on overlapping verbs.
+
+## E1 boundary
+
+Advanced into E1: `select_tool_group` as one implementation of a generic exposure-selection control operation with next-step staging. Deferred: other selection implementations.
+
+## Reason for deferral
+
+Scripted fixtures cannot measure semantic selection quality; no real large catalog exists.
+
+## Inherited constraints
+
+Exposure ⊆ admission ⊆ authority; never expose all on failure; same-step use of newly exposed tools rejected; discovery consumes shared attempts. Inherits unchanged: C01, H01, H02 ([inference](../../../../docs/technical/platform/inference.md)), LLM-IR-H01/H02/H03, USG monetary custody and recovery, AUTHZ G-AUTHZ-01–04, ENT gates, [agent-core](../../../../docs/technical/platform/agent-core.md) future gates. Activation and qualification gates stay in those canonical owners; this record does not restate or relax them.
+
+## Dependencies
+
+A real catalog; CAP manifest.
+
+## Reactivation trigger
+
+A consumer exceeds the visible-descriptor budget or shows wrong-tool selection that group preselection cannot fix.

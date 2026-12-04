@@ -2,7 +2,7 @@
 
 **Standing:** owner-ratified ENT-D01 corrected E1 (2026-12-04) at `26e18f5764376b597cae81880ed93b6fa8cc02ed`, [pass-02 DEFENDED](committee/pass-02.md), ENT-H01 resolved. Additive provider-free pure account eligibility in existing workspace; existing three exports and tests retained. Canonical promotion and packet planning authorized, implementation NOT commissioned. No task-bound grant, source retirement, real grants, schema, provider or funded integration.
 
-**Accepted scope and construction:** [canonical contract](../../../../packages/commerce/entitlements/CONTRACT.md#selected-pure-account-eligibility-ent-d01-e1), [ENT-D01-01](../../../changes/archive/2026-12/other/2026-12-04--ent-d01-01-pure-eligibility/CHANGE.md) PROPOSED, independent readiness and commission pending. One Change, three serial tasks, target `implementation/entitlements`, branch `change/ent-d01-01-pure-eligibility`; no branch creation before commission. [Pass 01](committee/pass-01.md) and [pass 02](committee/pass-02.md) preserved; [AUTHZ](../authz/README.md) independently ratified. ENT-M01/M02, G-ENT-01/02, G-AUTHZ-01–04 and native/funded C01/H01/H02 remain assigned. Exact operation-bound grants held. No additional negotiation.
+**Accepted scope and construction:** [canonical contract](../../../../packages/commerce/entitlements/CONTRACT.md#selected-pure-account-eligibility-ent-d01-e1), [ENT-D01-01](../../../changes/archive/2026-12/other/2026-12-04--ent-d01-01-pure-eligibility/CHANGE.md) Done at source scope (`implementation/entitlements`), no native proof assigned. One Change, three serial tasks, target `implementation/entitlements`, branch `change/ent-d01-01-pure-eligibility`; no branch creation before commission. [Pass 01](committee/pass-01.md) and [pass 02](committee/pass-02.md) preserved; [AUTHZ](../../archive/authz/README.md) independently ratified. ENT-M01/M02, G-ENT-01/02, G-AUTHZ-01–04 and native/funded C01/H01/H02 remain assigned. Exact operation-bound grants held. No additional negotiation.
 
 ## Wave III assignment
 
@@ -14,7 +14,7 @@ A small package answering which capabilities an account's plan or grant permits,
 
 ## Boundaries and known coupling
 
-Current package has Zod runtime and config/toolchain development dependencies; no declared production ENT consumer observed in inspected manifests. Pure E1 does not wire any runtime consumer. [AUTHZ-D01](../authz/README.md), Usage and ENT have distinct ownership. Pricing/billing and actual persistence remain out of scope.
+Current package has Zod runtime and config/toolchain development dependencies; no declared production ENT consumer observed in inspected manifests. Pure E1 does not wire any runtime consumer. [AUTHZ-D01](../../archive/authz/README.md), Usage and ENT have distinct ownership. Pricing/billing and actual persistence remain out of scope.
 
 ## Method
 

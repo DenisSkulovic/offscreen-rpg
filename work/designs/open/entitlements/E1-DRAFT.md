@@ -1,6 +1,6 @@
 # ENT-D01 | E1 working design: capability eligibility, not expense custody
 
-**Standing:** coordinator-converged E1 author candidate with focused ENT-H01 correction proposed for independent re-defense; pass-01 REVISE AND RE-DEFEND remains in force until focused review; not owner-ratified; no implementation, migration, grants or calls authorized. Repository `DenisSkulovic/offscreen-rpg`, `main` observed `ce7650b27cbaaa959678e13d92ee92c36936f716`. See [combined AUTHZ responsibility, enforcement and proof model](../authz/E1-DRAFT.md) and [converged counterpart contract](../authz/COUNTERPART-SEAMS.md).
+**Standing:** coordinator-converged E1 author candidate with focused ENT-H01 correction proposed for independent re-defense; pass-01 REVISE AND RE-DEFEND remains in force until focused review; not owner-ratified; no implementation, migration, grants or calls authorized. Repository `DenisSkulovic/offscreen-rpg`, `main` observed `ce7650b27cbaaa959678e13d92ee92c36936f716`. See [combined AUTHZ responsibility, enforcement and proof model](../../archive/authz/E1-DRAFT.md) and [converged counterpart contract](../../archive/authz/COUNTERPART-SEAMS.md).
 
 
 
