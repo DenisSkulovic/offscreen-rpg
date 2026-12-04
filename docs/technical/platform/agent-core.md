@@ -8,7 +8,11 @@ Source baseline: `07ff78b08d9a5d221d0484bbc8a9fa3451ac5aa0` (2026-12-03). The ma
 
 ### Wave IV E1 selected agent foundation (owner-ratified 2026-12-04)
 
-**Selected, not yet constructed or qualified.** The owner ratified the [Wave IV convergence record](../../../work/designs/committee/foundation-wave-iv/portfolio-convergence.md) at `94dd32a2a883dfda0a91f658d1cda76fb66f47c6`, after independent [portfolio review 01](../../../work/designs/committee/foundation-wave-iv/portfolio-review-01.md) and per the [acceptance record](../../../work/designs/committee/foundation-wave-iv/OWNER-ACCEPTANCE.md). The E1-B durable specimen and exact-Run owner clause, first excluded, were accepted the same day after [refocus 01](../../../work/designs/committee/foundation-wave-iv/refocus-01.md). The whole E1 Design is accepted. This governs **new** agent work. The legacy mission boundary below stays unchanged until H01. Construction is planned in [agent-foundation](../../../work/changes/open/agent-foundation/README.md) and is not commissioned.
+**Selected, not yet constructed or qualified.** The owner ratified the [Wave IV convergence record](../../../work/designs/committee/foundation-wave-iv/portfolio-convergence.md) at `94dd32a2a883dfda0a91f658d1cda76fb66f47c6`, after independent [portfolio review 01](../../../work/designs/committee/foundation-wave-iv/portfolio-review-01.md) and per the [acceptance record](../../../work/designs/committee/foundation-wave-iv/OWNER-ACCEPTANCE.md). The E1-B durable specimen and exact-Run owner clause, first excluded, were accepted the same day after [refocus 01](../../../work/designs/committee/foundation-wave-iv/refocus-01.md). The whole E1 Design is accepted. This governs **new** agent work. Construction is planned in [agent-foundation](../../../work/changes/open/agent-foundation/README.md) and is not commissioned; the owner's construction decision is pending the [2026-12-05 reconciliation](../../../work/designs/committee/foundation-wave-iv/portfolio-convergence.md#13-owner-directed-reconciliation-before-construction-2026-12-05).
+
+**Replacement, not coexistence (owner, 2026-12-05).** The harness is application-owned and lightweight: native AI SDK, ordinary TypeScript, native Temporal, Zod and open Agent Skills, with authorization, eligibility and money owned elsewhere. No comprehensive agent framework is the central runtime. The accepted replacement leaves no superseded engine beside it: AGF-00 deletes the legacy mission boundary below, its storyteller-developer consumer and their dependencies before E1 acceptance, subject to owner closure of AI-D01 H01. Until then the legacy sections below describe the source as it still exists.
+
+**Persistent knowledge; disposable working context.** The default is a fresh, bounded context per admitted task: the agent reads authoritative resources through tools, completes the task, and its working context ends. Caller-owned continuity is optional, never a prerequisite. Capacity is a ceiling, not a utilization target. Repeated exhaustion means the task, retrieval or budget needs fixing before compaction is considered. Terminal `text | object` results are for the consumer to validate and publish; they need not be conversational.
 
 **Turn.** One deterministic, host-neutral turn function (`@offscreen/agents/turn`, Workflow-safe, importing only `ai` types) runs over injected ports `generateStep`, `invokeTool`, `now` and `isCancelled`.
 
@@ -46,15 +50,15 @@ Tool calls carry three identities: a semantic tool version, the untrusted call I
 
 **Durable architecture (option 4).** The same turn core runs as a Temporal Workflow. Generation, tool, readback, open, observe and close are ordinary Activities that call the same owner functions, with `maximumAttempts: 1` for paid and mutating Activities.
 
-- `@temporalio/vercel-ai-sdk` is not used for new agent work. Its model Activity carries no task, attempt or Usage custody.
-- *Owner-accepted 2026-12-04* after [refocus 01](../../../work/designs/committee/foundation-wave-iv/refocus-01.md) (E1-B test specimen only; production durable execution stays in `durable-agent-execution`): the durable executor is the exact Run `(workflowNamespace, workflowId, runId)` read from each Activity's own `Info`. There is no continue-as-new, reset or replacement-Run inheritance without a future explicit Usage-owned transfer.
+- `@temporalio/vercel-ai-sdk` is not used for new agent work, and AGF-00 removes it. Its model Activity carries no task, attempt or Usage custody.
+- *Owner-accepted 2026-12-04* after [refocus 01](../../../work/designs/committee/foundation-wave-iv/refocus-01.md) (E1-B test specimen only; production durable execution stays in `durable-agent-execution`): the durable executor is the exact Run (`Info.namespace`, `workflowExecution.workflowId`, `workflowExecution.runId`) read from each Activity's own `Info`. There is no continue-as-new, reset or replacement-Run inheritance without a future explicit Usage-owned transfer.
 - No production Workflow, Worker role or namespace is selected.
 
 **Limits.** The 4-step, 2-calls-per-step, 4-attempts, serial-effect and 1/4/8 KiB bounds are E1 fixture limits, not architecture.
 
 **Gates.** C01, H01, H02, LLM-IR-H01/H02/H03, Usage, AUTHZ and ENT gates are unchanged. Deferred capabilities each have an owner and trigger in the [Wave IV backlog](../../../work/designs/backlog/README.md#wave-iv-deferred-agent-capabilities): streaming, parallel/async tools, conversations, compaction, stored skills, delegation, approval, discovery, MCP, code mode, configuration and production durability.
 
-### Retained legacy mission boundary
+### Retained legacy mission boundary (scheduled for retirement by AGF-00)
 
 Agents owns Workflow-safe mission admission, context assembly, bounded SDK generation, static tool selection and terminal outcome interpretation. Temporal owns Workflow history; [models](inference.md) owns Node-side provider execution; [usage](spending-and-entitlements.md) owns financial authority. The [Worker application](agent-worker.md) owns process composition. It currently has no product agent role.
 

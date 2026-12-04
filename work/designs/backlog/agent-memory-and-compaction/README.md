@@ -26,4 +26,4 @@ Summaries never become trusted authority; reauthorize source material; no fresh 
 
 ## Reactivation trigger
 
-Measured history overflow or recall failure in a real consumer that bounded history plus owner search cannot fix.
+Measured history overflow or recall failure in a real consumer that bounded history plus owner search cannot fix. Before reactivating, first consider simpler remedies: task decomposition, selective retrieval and fresh-context execution. Repeated exhaustion in ordinary work is evidence about those, not an automatic case for compaction ([record §13.2](../../committee/foundation-wave-iv/portfolio-convergence.md#132-context-engineering-and-product-clarifications), 2026-12-05).

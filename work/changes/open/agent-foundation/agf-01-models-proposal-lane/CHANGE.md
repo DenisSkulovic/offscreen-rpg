@@ -1,6 +1,6 @@
 # AGF-01 | Models proposal lane and structured terminal step
 
-**State:** PROPOSED. Dependency-gated on **EG-1**: LLM-D01-01 must be accepted and joined, and `execute-generation.ts` must exist. Not Ready or commissioned. Group: [agent-foundation](../README.md).
+**State:** PROPOSED. **EG-1** source half holds: LLM-D01-01 merged to `main` at `7a4b04b0b` and `execute-generation.ts` exists. Remaining: the refresh below (now unblocked), the focused F01/F02 re-check and LLM-D01-01 acceptance. Not Ready or commissioned. Group: [agent-foundation](../README.md).
 
 **Authority:**
 
@@ -55,7 +55,7 @@ Classification and validation stay in the lane. The `generateText({…, stopWhen
 - landed symbols, the owner/observer union and the disposition-port type;
 - the predecessor's native-call injection, which this lane reuses where one exists;
 - the script and tsconfig names;
-- the streaming ratification outcome;
+- the streaming outcome: L-G01 is open on `main`, and this lane uses complete generation only;
 - pins.
 
 Then a focused readiness re-check confirms F01/F02 against the landed source.

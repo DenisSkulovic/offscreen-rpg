@@ -8,7 +8,7 @@
 | T02 TOOL | 2 | `src/tools/local-tool.ts`, `test/fixtures/local-tools/{research,editing}.mjs`, `test/unit/local-tool.test.mjs` | same |
 | T03 CTX | 2 | `src/context/{assemble-model-context,message-window}.ts`, `test/unit/model-context.test.mjs` | same |
 | T04 CAP | 3 (after T02) | `src/composition/{manifest,discovery,assemble,bindings}.ts`, `test/fixtures/local-tools/catalog.mjs`, `test/unit/composition.test.mjs` | same |
-| T05 barrels, docs and gate | 4 | `src/turn/index.ts` (add CTX, manifest, discovery), new `src/composition/index.ts`, `README.md` | Parent: `build`, `typecheck`, `test`, `pnpm repo:module-graph` (no new violation), `git diff --check`, scope diff (legacy files byte-equal) |
+| T05 barrels, docs and gate | 4 | `src/turn/index.ts` (add CTX, manifest, discovery), new `src/composition/index.ts`, `README.md` | Parent: `build`, `typecheck`, `test`, `pnpm repo:module-graph` (no new violation), `git diff --check`, scope diff (no edits to legacy paths) |
 
 **Parallel eligibility (readiness F05).** T02 and T03 have disjoint write sets and import only T01's `ports.ts`, so they may run in parallel, each building in its own worktree copy (a shared `dist/` would race). T04 imports T02's `bindLocalTool` and binding types, so it runs after T02 (it may overlap T03). No task edits a barrel before T05. Otherwise dispatch serially.
 

@@ -16,7 +16,7 @@
 
 **Synthetic fixtures.** The research and editing tool fixtures are `read_record_v1`, `search_records_v1`, `read_editable_v1` and `replace_label_v1`, plus CAP's 100-tool stress catalog.
 
-**Preserved and unchanged.** Legacy exports `.` and `./workflow`, and all files listed under "held" in the group README.
+**Not edited here.** Legacy exports `.` and `./workflow` and the legacy files. AGF-00 deletes them after this Change joins (record §13.4).
 
 **Scale:**
 
