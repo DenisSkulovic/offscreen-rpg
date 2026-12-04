@@ -4,7 +4,7 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: 'Offscreen RPG',
-  description: 'Text-based adventures set in the world of Morrowind.',
+  description: 'Interactive stories and role-playing adventures.',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
