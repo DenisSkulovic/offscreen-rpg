@@ -1,8 +1,8 @@
 # SKL-D01 | Agent Skills
 
-**Standing:** owner-released active investigation, 2026-12-04; SKL-D01 designer assigned. Proposed E1, unreviewed, unratified and uncommissioned. Source observation `DenisSkulovic/offscreen-rpg`, `main` `817b2a93bd3874fa14cd1d7d193ce39a49be027e`. The owner explicitly superseded the previous Wave IV launch hold for this assignment; Wave III is being completed centrally by Claude Code. Treat predecessor target shapes as settling assumptions, not implemented or qualified facts. Preserve all authority and proof gates.
+**Standing:** owner-released investigation complete at author checkpoint, 2026-12-04; recommended for shared Wave IV freeze, not frozen, independently defended, ratified, Ready or commissioned. Source observation `DenisSkulovic/offscreen-rpg`, `main` `817b2a93bd3874fa14cd1d7d193ce39a49be027e`. The owner explicitly superseded the previous Wave IV launch hold for this assignment; Wave III is being completed centrally by Claude Code. Treat predecessor target shapes as settling assumptions, not implemented or qualified facts. Preserve all authority and proof gates.
 
-[Current E1 draft](E1-DRAFT.md) | [Two portable skill specimens](specimens/skills/). Central AGT-led framework comparison and shared seam freeze pending; no independent review cycle launched here. No source construction, installation, provider calls, script execution or live operations authorized.
+[Current E1 draft](E1-DRAFT.md) | [Two portable skill specimens](specimens/skills/). All five candidate dossiers inspected at `016a980c185f7a84a62367b5c7f1b77e99a86844`; proposed common native SDK, shared four-step/four-attempt fixture, exact artifact loading and authority separation. Central freeze/independent portfolio defense pending; no individual SKL review cycle. LLM/Models additive tool-proposal policy and exact shared fixture/source proof remain the joint dependency; see E1 draft §9. No source construction, installation, provider calls, script execution or live operations authorized.
 
 ## Owner intent and investigation scope
 
