@@ -1,0 +1,11 @@
+# WIKI-D01 | Product coherence and historical recovery
+
+**Standing:** Proposed / designer investigation, 2026-12-04. Owner confirmed previous investigation published and requested continuation. No ratification, construction or canonical mutation implied.
+
+Source `main` `401769bf71762bb4b2f15bf09c29372d4db32c2a` verified; 12 descendant commits since prior inventory, 36 Product article blobs unchanged. Complete tree/path scan: 657 current Markdown files, 104 distinct missing per-article relative path references across 33/36 Product articles; 101 exact old paths exist in pre-demolition tree `8e337b2eeac313f990cd15f4e53374b700c7523d`. Three paths need alternate trace; no complete fragment or external link validation. Recovered actual historical FPC-D02, FPC-D04 and D07/D09 decisions, and selected proof receipts. Prior component ratification is not a replacement milestone or current source acceptance.
+
+New findings: Admin proposal/accepted hub standing mismatch (no permission exposure observed); closed-browser travel example contradicts accepted bounded activity semantics; Workbench wording refined to ambiguity, not selected player editor. Recommend narrative-only immediate milestone, Harbor retained as later integrated oracle, without ratifying this ordering. Preserve optional mechanics, exact history, no new consent from absence, permission and provider/spend limits. No new wiki framework; Markdown localized notes and explicit standing, no new authority model. MONO owns shared tooling/CI; agreement remains pending.
+
+[Semantic review](../../../designs/open/knowledge-architecture/SEMANTIC-REVIEW.md) supplements [E1 draft](../../../designs/open/knowledge-architecture/E1-DRAFT.md). Designer skeptical check only; independent evolutionary review pending exact published candidate. Wiki/behavioral/runtime checks NOT RUN (remote read-only), local checkout unobserved. Next: persist and freeze the candidate, independent review, then informed owner decisions and bounded editorial planning. No deletions, live operations, paid calls or implementation commission.
+
+Handoff impact refresh at `8f78fedfed9652483ba5daca6bdf9cce6d36a2f6`: STATUS gained an unrelated foundation source-baseline row; all 36 product blobs and remaining guarded dependencies unchanged. Keep historical evidence SHA-bound; no live STATUS write or current-maturity inference.

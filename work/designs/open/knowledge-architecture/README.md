@@ -2,7 +2,7 @@
 
 **Standing:** owner-selected Design investigation, 2026-12-04. **Kind:** renewal. Selection baseline `f2cb74638afd9e74da67c32d34fd752f6d958a3c`; refresh main before work. Dedicated designer to be assigned by owner.
 
-**Investigation candidate (not ratified):** [E1 draft](E1-DRAFT.md) · [Corpus inventory and evidence](INVENTORY.md).
+**Investigation candidate (not ratified):** [E1 draft](E1-DRAFT.md) · [Corpus inventory and evidence](INVENTORY.md) · [Pass 2 product coherence and recovery](SEMANTIC-REVIEW.md).
 
 ## Owner intent
 
