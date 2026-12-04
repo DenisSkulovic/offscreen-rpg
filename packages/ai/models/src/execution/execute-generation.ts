@@ -195,6 +195,13 @@ const NOT_SENT: FinancialDisposition = Object.freeze({
   kind: 'not-sent',
   acknowledged: true,
 });
+/** Counted only when finite, nonnegative and a safe integer; anything else is unresolved, never zero. */
+function observedQuantity(q: unknown): q is number {
+  return typeof q === 'number' && Number.isSafeInteger(q) && q >= 0;
+}
+/** Marks a result whose quantity was never observed (thrown or cleanup-timeout); fails observedQuantity. */
+const UNOBSERVED_QUANTITY = Number.NaN;
+
 const NEVER: Promise<never> = new Promise<never>(() => undefined);
 
 function assertPolicy(policy: GenerationPolicy): void {
@@ -444,7 +451,7 @@ export async function executeGeneration<T, P>(
       kind: 'interrupted',
       code: 'threw',
       cleanup: 'unconfirmed',
-      quantity: 0,
+      quantity: UNOBSERVED_QUANTITY,
     }));
     const timer = new AbortController();
     const first = await Promise.race([
@@ -475,7 +482,7 @@ export async function executeGeneration<T, P>(
               kind: 'interrupted',
               code: 'cleanup-timeout',
               cleanup: 'unconfirmed',
-              quantity: 0,
+              quantity: UNOBSERVED_QUANTITY,
             }
           : raced;
     }
@@ -555,9 +562,16 @@ export async function executeGeneration<T, P>(
 
       const result = await runAttempt(attempt, correction);
       correction = undefined;
-      counters.quantity += Math.max(0, result.quantity);
-      if (counters.quantity > policy.quantityCeiling)
-        setStop('limit', 'quantity-overrun');
+      const quantityValid = observedQuantity(result.quantity);
+      const priorStop = stop;
+      if (quantityValid) {
+        counters.quantity += result.quantity;
+        if (counters.quantity > policy.quantityCeiling)
+          setStop('limit', 'quantity-overrun');
+      } else {
+        // Never counted as zero; the attempt still settles first, then the run stops unresolved.
+        setStop('failed', 'quantity-invalid');
+      }
 
       const settlement = await settled<SettlementResult>(
         () => ports.settleAttempt(attempt, result),
@@ -582,6 +596,18 @@ export async function executeGeneration<T, P>(
         return terminal('unresolved-effect', financial.reason, financial);
       if (financial.kind === 'settled-held')
         return terminal('settled-held', financial.reason, financial);
+      if (!quantityValid) {
+        const unresolved: FinancialDisposition = {
+          kind: 'unresolved',
+          reason: 'possibly-dispatched',
+        };
+        // An earlier stop or unconfirmed cleanup keeps its reason; the exposure is still unresolved.
+        if (priorStop !== undefined)
+          return terminal(priorStop.reason, priorStop.code, unresolved);
+        if (cleanupUnconfirmed)
+          return terminal('cleanup-unconfirmed', 'cleanup-unconfirmed', unresolved);
+        return terminal('unresolved-effect', 'quantity-invalid', unresolved);
+      }
       if (financial.kind === 'not-sent' && observedTerminal) {
         return terminal('unresolved-effect', 'contradictory-evidence', {
           kind: 'unresolved',
@@ -644,7 +670,13 @@ export async function executeGeneration<T, P>(
           financial,
         );
 
-      // transient: positive no-send or settled-compatible, no preview, bounded abortable backoff.
+      // After authorization a not-sent transient is an unreleased exposure; never resend.
+      if (financial.kind === 'not-sent')
+        return terminal('unresolved-effect', 'authorization-unreleased', {
+          kind: 'unresolved',
+          reason: 'possibly-dispatched',
+        });
+      // transient: settled-compatible, no preview, bounded abortable backoff.
       if (previewAttempted)
         return terminal('failed', 'transient-after-preview', financial);
       counters.transients += 1;
