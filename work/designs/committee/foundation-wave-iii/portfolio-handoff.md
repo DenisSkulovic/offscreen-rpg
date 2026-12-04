@@ -6,7 +6,7 @@
 
 | Design / Change | Exact authority | Standing after this pass | Committee asked to |
 | --- | --- | --- | --- |
-| LLM-D01 E1 | Candidate `e2c486663b9851994646084d1a98e1754b3747f6`, [pass 04](../../open/llm-execution/committee/pass-04.md) DEFENDED | **Owner ratification pending.** [LLM-D01-01](../../../changes/open/llm-execution/llm-d01-01-native-generation-policy/CHANGE.md) PROPOSED-DRAFT, ratification-gated | Packet readiness conditional on ratification; no design re-litigation |
+| LLM-D01 E1 | Candidate `e2c486663b9851994646084d1a98e1754b3747f6`, [pass 04](../../open/llm-execution/committee/pass-04.md) DEFENDED | **Owner ratification pending.** [LLM-D01-01](../../../changes/archive/2026-12/other/2026-12-04--llm-d01-01-native-generation-policy/CHANGE.md) PROPOSED-DRAFT, ratification-gated | Packet readiness conditional on ratification; no design re-litigation |
 | USG-D01 E1 | Ratified `1b552d7950c25b420925881272526d07ab4543c6` | [USG-D01-01](../../../changes/open/usage/usg-d01-01-provider-expense-custody/CHANGE.md) PROPOSED, local-source readiness corrections recorded | Packet readiness |
 | AUTHZ-D01 E1 | Ratified/promoted `d20fd36e0352692ede07593d44452aa7c4908ff6` | Source-free; no Change. No shared-contract contradiction found (§3) | Confirm no contradiction |
 | ENT-D01 E1 | Ratified `26e18f5764376b597cae81880ed93b6fa8cc02ed` | [ENT-D01-01](../../../changes/archive/2026-12/other/2026-12-04--ent-d01-01-pure-eligibility/CHANGE.md) PROPOSED; ENT-R01-H01 corrected at `4bf1afd2d`, planner probe added | Focused H01 readiness + packet readiness |
