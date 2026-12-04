@@ -55,7 +55,33 @@ describe('fetchSessionUser', () => {
     await expect(fetchSessionUser('session=1')).rejects.toBeInstanceOf(SessionBackendError);
   });
 
-  it.each([undefined, '', 'http://example.com:3001', 'http://127.0.0.1:3001'])(
+  it('uses the explicit development HTTPS origin, cookie only, with no fallback', async () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('API_INTERNAL_URL', 'https://127.0.0.1:3101');
+    const fetchMock = vi.fn(async () => json(user));
+    vi.stubGlobal('fetch', fetchMock);
+    expect(await fetchSessionUser('session=1')).toEqual(user);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://127.0.0.1:3101/api/me');
+    expect(init.headers).toEqual({ cookie: 'session=1' });
+  });
+
+  it('treats a development API transport failure as backend error, not logout, without retry', async () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('API_INTERNAL_URL', 'https://127.0.0.1:3101');
+    const fetchMock = vi.fn(async () => Promise.reject(new TypeError('fetch failed')));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(fetchSessionUser('session=1')).rejects.toBeInstanceOf(SessionBackendError);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    undefined,
+    '',
+    'http://example.com:3001',
+    'http://127.0.0.1:3001',
+    'https://127.0.0.1:3101',
+  ])(
     'does not fetch with an invalid binding (%s)',
     async (binding) => {
       if (binding === undefined) vi.stubEnv('API_INTERNAL_URL', undefined as unknown as string);

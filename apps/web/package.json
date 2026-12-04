@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "scripts": {
-    "dev": "API_INTERNAL_URL=http://127.0.0.1:3001 next dev --hostname 127.0.0.1",
+    "dev": "bash ../../scripts/dev.sh web",
     "dev:host": "bash ../../scripts/dev.sh web",
     "build": "next build",
     "typecheck": "next typegen && tsc --noEmit",
@@ -14,6 +14,7 @@
   "dependencies": {
     "@offscreen/authn": "workspace:*",
     "@offscreen/authn-web": "workspace:*",
+    "@offscreen/design-system": "workspace:*",
     "@offscreen/observability": "workspace:*",
     "next": "catalog:",
     "react": "catalog:",
@@ -23,6 +24,7 @@
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",
+    "@tailwindcss/postcss": "4.3.5",
     "@testing-library/dom": "catalog:",
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/react": "catalog:",
@@ -32,6 +34,8 @@
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "happy-dom": "catalog:",
+    "postcss": "8.5.34",
+    "tailwindcss": "4.3.5",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

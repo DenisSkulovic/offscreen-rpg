@@ -1,4 +1,9 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { request } from 'node:https';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { mock, test } from 'node:test';
 import { createApp } from '@offscreen/api/app';
 import { readConfig } from '@offscreen/api/config';
@@ -66,6 +71,77 @@ test('API binds a real HTTP listener and closes cleanly', async () => {
     }
   } finally {
     await app.close();
+  }
+});
+
+test('API binds a native HTTPS listener with a synthetic pair', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bootstrap-tls-'));
+  const database = createDatabase(
+    readDatabaseConfig({
+      DATABASE_URL: 'postgresql://localhost/bootstrap_unused',
+    }),
+    () => {},
+  );
+  const auth = createAuth(database.db, {
+    origin: 'http://localhost:3000',
+    secret: 'bootstrap-only-placeholder-secret-1234',
+    githubClientId: 'test',
+    githubClientSecret: 'test',
+  });
+  try {
+    execFileSync(
+      'openssl',
+      [
+        'req',
+        '-x509',
+        '-newkey',
+        'ec',
+        '-pkeyopt',
+        'ec_paramgen_curve:prime256v1',
+        '-nodes',
+        '-days',
+        '1',
+        '-subj',
+        '/CN=synthetic',
+        '-addext',
+        'subjectAltName=IP:127.0.0.1',
+        '-keyout',
+        join(dir, 'key.pem'),
+        '-out',
+        join(dir, 'cert.pem'),
+      ],
+      { stdio: 'ignore' },
+    );
+    const cert = readFileSync(join(dir, 'cert.pem'));
+    const app = await createApp(database, auth, 'http://localhost:3000', {
+      httpsOptions: { cert, key: readFileSync(join(dir, 'key.pem')) },
+    });
+    try {
+      await app.listen(0, '127.0.0.1');
+      const url = new URL(await app.getUrl());
+      assert.equal(url.protocol, 'https:');
+      const status = await new Promise((resolve, reject) => {
+        const req = request(
+          {
+            host: '127.0.0.1',
+            port: url.port,
+            path: '/healthz/live',
+            ca: cert,
+          },
+          (res) => {
+            res.resume();
+            resolve(res.statusCode);
+          },
+        );
+        req.on('error', reject);
+        req.end();
+      });
+      assert.equal(status, 200);
+    } finally {
+      await app.close();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 

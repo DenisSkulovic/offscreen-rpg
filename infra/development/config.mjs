@@ -1,24 +1,36 @@
 // Checkout-local development configuration. Pure functions plus a tiny CLI; no Docker,
-// no network, no port selection. `setup` writes the ignored `.env.*` files once, `emit`
-// prints one validated role's variables for scripts/dev.sh (never to a terminal).
+// no network, no port selection. `setup` writes the ignored `.env.*` files once (and the native host
+// identity), `emit` prints one validated role's variables for scripts/dev.sh (never to a terminal).
 import { createHash, randomBytes } from 'node:crypto';
 import {
+  chmodSync,
   closeSync,
   constants,
+  fchmodSync,
+  fstatSync,
   lstatSync,
+  mkdirSync,
   openSync,
-  readFileSync,
+  readSync,
   realpathSync,
   writeSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseEnv } from 'node:util';
+import {
+  RUNTIME_DIR,
+  derivedEnv,
+  identityAbsent,
+  readPrivateFile,
+  setupIdentity,
+  validateIdentity,
+  waitForApi,
+} from './host-identity.mjs';
 
-/** The API binding is fixed: Web's dev rewrite only accepts this origin (apps/web/src/config/api-internal-url.ts). */
-export const API_PORT = 3001;
 export const DATABASE = 'game';
 export const SENTINEL = 'OFFSCREEN_CONFIG_OK';
+/** Reserved API port of the DB-only E1 compose shape that has no API_PORT key. */
+export const LEGACY_API_PORT = 3001;
 
 const ROLE_FILES = {
   compose: '.env.compose',
@@ -26,14 +38,37 @@ const ROLE_FILES = {
   api: '.env.api',
   migrate: '.env.migrate',
   web: '.env.web',
+  redisPorts: '.env.redis.ports',
+  redisProbe: '.env.redis.probe',
+  redisRuntime: '.env.redis.runtime',
+  temporalPorts: '.env.temporal.ports',
 };
-const FILE_KEYS = {
-  compose: [
+/** Optional services admitted by `setupService`. */
+const SERVICES = ['redis', 'temporal'];
+/** Optional port metadata that a new optional port must not collide with (read-only; a service skips its own file). */
+const OPTIONAL_PORT_FILES = {
+  '.env.redis.ports': ['COMPOSE_PROJECT_NAME', 'REDIS_PORT'],
+  '.env.objects.ports': ['COMPOSE_PROJECT_NAME', 'OBJECT_STORAGE_PORT'],
+  '.env.temporal.ports': [
     'COMPOSE_PROJECT_NAME',
-    'DOCKER_CONTEXT',
-    'WEB_PORT',
-    'POSTGRES_PORT',
+    'TEMPORAL_PORT',
+    'TEMPORAL_UI_PORT',
   ],
+};
+const REDIS_DIR = 'redis';
+const REDIS_ACL = 'users.acl';
+const REDIS_CACHE_GRANTS = '~* -@all +get +set +del +ping +client|setinfo';
+const REDIS_PROBE_GRANTS = '-@all +ping';
+const BASE_ROLES = ['compose', 'postgres', 'api', 'migrate', 'web'];
+const COMPOSE_KEYS = [
+  'COMPOSE_PROJECT_NAME',
+  'DOCKER_CONTEXT',
+  'WEB_PORT',
+  'API_PORT',
+  'POSTGRES_PORT',
+];
+const FILE_KEYS = {
+  compose: COMPOSE_KEYS,
   postgres: [
     'POSTGRES_PASSWORD',
     'GAME_MIGRATE_PASSWORD',
@@ -56,14 +91,21 @@ const FILE_KEYS = {
     'DB_MIGRATE_EXPECTED_ROLE',
   ],
   web: ['PORT', 'API_INTERNAL_URL'],
+  redisPorts: ['COMPOSE_PROJECT_NAME', 'REDIS_PORT'],
+  redisProbe: ['REDISCLI_AUTH'],
+  redisRuntime: ['CACHE_REDIS_URL'],
+  temporalPorts: ['COMPOSE_PROJECT_NAME', 'TEMPORAL_PORT', 'TEMPORAL_UI_PORT'],
 };
+const EMPTY_ALLOWED = new Set(['GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET']);
+const SECRET = /^[A-Za-z0-9_-]{43}$/;
 
 /** Project name derived from the canonical checkout path, never from a branch or supplied name. */
 export function projectName(root) {
   return `offscreen-${createHash('sha256').update(realpathSync(root)).digest('hex').slice(0, 16)}`;
 }
 
-function port(value, label) {
+/** Legacy E1 bound: decimal 1..65535 (DB-only compatibility). */
+function legacyPort(value, label) {
   if (
     !/^[0-9]{1,5}$/.test(value) ||
     Number(value) < 1 ||
@@ -74,15 +116,27 @@ function port(value, label) {
   return Number(value);
 }
 
+/** New ports: exact decimal 1024..65535 with no leading zero. */
+function port(value, label) {
+  if (
+    typeof value !== 'string' ||
+    !/^[1-9][0-9]{3,4}$/.test(value) ||
+    Number(value) < 1024 ||
+    Number(value) > 65535
+  ) {
+    throw new Error(
+      `${label} must be an exact decimal port from 1024 to 65535`,
+    );
+  }
+  return Number(value);
+}
+
 function secret() {
   return randomBytes(32).toString('base64url');
 }
 
 function uri(role, password, postgresPort) {
-  const url = new URL(`postgresql://127.0.0.1:${postgresPort}/${DATABASE}`);
-  url.username = role;
-  url.password = password;
-  return url.href;
+  return `postgresql://${role}:${password}@127.0.0.1:${postgresPort}/${DATABASE}`;
 }
 
 function serialize(values) {
@@ -91,16 +145,15 @@ function serialize(values) {
     .join('\n')}\n`;
 }
 
-/** Create every file exclusively (mode 0600); refuses to touch anything that already exists. */
-export function setup(root, { context, webPort, postgresPort }) {
+/** Create every role file exclusively (mode 0600); refuses to touch anything that already exists. */
+export function setup(root, { context, webPort, apiPort, postgresPort }) {
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(context ?? ''))
     throw new Error('docker context must be one ordinary name');
   const web = port(webPort, 'web port');
+  const api = port(apiPort, 'api port');
   const pg = port(postgresPort, 'postgres port');
-  if (new Set([web, pg, API_PORT]).size !== 3)
-    throw new Error(
-      `web, postgres and the fixed API port ${API_PORT} must differ`,
-    );
+  if (new Set([web, api, pg]).size !== 3)
+    throw new Error('web, api and postgres ports must all differ');
   const project = projectName(root);
   const passwords = {
     postgres: secret(),
@@ -112,6 +165,7 @@ export function setup(root, { context, webPort, postgresPort }) {
       COMPOSE_PROJECT_NAME: project,
       DOCKER_CONTEXT: context,
       WEB_PORT: web,
+      API_PORT: api,
       POSTGRES_PORT: pg,
     },
     postgres: {
@@ -121,7 +175,7 @@ export function setup(root, { context, webPort, postgresPort }) {
     },
     api: {
       API_HOST: '127.0.0.1',
-      API_PORT,
+      API_PORT: api,
       DATABASE_URL: uri('game_runtime', passwords.runtime, pg),
       DB_POOL_MAX: 2,
       APP_ORIGIN: `http://127.0.0.1:${web}`,
@@ -136,7 +190,7 @@ export function setup(root, { context, webPort, postgresPort }) {
       DB_MIGRATE_EXPECTED_DATABASE: DATABASE,
       DB_MIGRATE_EXPECTED_ROLE: 'game_migrate',
     },
-    web: { PORT: web, API_INTERNAL_URL: `http://127.0.0.1:${API_PORT}` },
+    web: { PORT: web, API_INTERNAL_URL: `https://127.0.0.1:${api}` },
   };
   const targets = Object.keys(files).map((name) =>
     join(root, ROLE_FILES[name]),
@@ -148,17 +202,217 @@ export function setup(root, { context, webPort, postgresPort }) {
       );
   }
   for (const [name, values] of Object.entries(files)) {
-    const fd = openSync(
-      join(root, ROLE_FILES[name]),
-      constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL,
-      0o600,
-    );
-    try {
-      writeSync(fd, serialize(values));
-    } finally {
-      closeSync(fd);
-    }
+    writeExclusive(join(root, ROLE_FILES[name]), serialize(values), 0o600);
   }
+  return project;
+}
+
+/** Exclusive no-follow create with an exact final mode (independent of umask). */
+function writeExclusive(path, text, mode) {
+  const fd = openSync(
+    path,
+    constants.O_WRONLY |
+      constants.O_CREAT |
+      constants.O_EXCL |
+      constants.O_NOFOLLOW,
+    mode,
+  );
+  try {
+    fchmodSync(fd, mode);
+    writeSync(fd, text);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+function sha256(value) {
+  return createHash('sha256').update(value).digest('hex');
+}
+
+/** The generated hashes-only ACL; the only place the allowlist is spelled out. */
+function redisAcl(runtimePassword, probePassword) {
+  return [
+    'user default off',
+    `user cache on #${sha256(runtimePassword)} ${REDIS_CACHE_GRANTS}`,
+    `user probe on #${sha256(probePassword)} ${REDIS_PROBE_GRANTS}`,
+    '',
+  ].join('\n');
+}
+
+/** Ports of other optional services already configured; any unreadable or malformed one refuses. */
+function otherOptionalPorts(root, project, own) {
+  const ports = [];
+  for (const [name, keys] of Object.entries(OPTIONAL_PORT_FILES)) {
+    if (name === own || !exists(join(root, name))) continue;
+    const values = readPrivateNamed(root, name, [keys]);
+    if (values.COMPOSE_PROJECT_NAME !== project)
+      throw new Error(`${name} belongs to another checkout`);
+    for (const key of keys.slice(1))
+      ports.push(port(values[key], `${name} ${key}`));
+  }
+  return ports;
+}
+
+/**
+ * Explicit setup of one optional service: absent destinations only, private role files, no Docker.
+ * Redis passwords are generated here and written only to 0600 role files; the ACL holds hashes only.
+ * Temporal dev has no credentials: only its project-bound ports file is written.
+ */
+export function setupService(root, service, { port: requested, uiPort } = {}) {
+  if (!SERVICES.includes(service))
+    throw new Error(`unknown optional service ${service}`);
+  const compose = readCompose(root);
+  if (service === 'temporal')
+    return setupTemporal(root, compose, requested, uiPort);
+  const redisPort = port(requested, 'redis port');
+  if ([compose.web, compose.api, compose.pg].includes(redisPort))
+    throw new Error('redis port must differ from the base ports');
+  if (
+    otherOptionalPorts(
+      root,
+      compose.values.COMPOSE_PROJECT_NAME,
+      ROLE_FILES.redisPorts,
+    ).includes(redisPort)
+  )
+    throw new Error('redis port must differ from other optional ports');
+  const roles = ['redisPorts', 'redisProbe', 'redisRuntime'];
+  const runtimeDir = join(root, RUNTIME_DIR);
+  const redisDir = join(runtimeDir, REDIS_DIR);
+  for (const target of [
+    ...roles.map((role) => join(root, ROLE_FILES[role])),
+    redisDir,
+  ]) {
+    if (exists(target))
+      throw new Error(
+        `${target} already exists; setup never overwrites or adopts redis state`,
+      );
+  }
+  if (!exists(runtimeDir)) mkdirSync(runtimeDir, { mode: 0o700 });
+  privateDir(runtimeDir, RUNTIME_DIR);
+  const probe = secret();
+  const runtime = secret();
+  mkdirSync(redisDir, { mode: 0o700 });
+  chmodSync(redisDir, 0o700);
+  writeExclusive(join(redisDir, REDIS_ACL), redisAcl(runtime, probe), 0o444);
+  writeExclusive(
+    join(root, ROLE_FILES.redisProbe),
+    serialize({ REDISCLI_AUTH: probe }),
+    0o600,
+  );
+  writeExclusive(
+    join(root, ROLE_FILES.redisRuntime),
+    serialize({
+      CACHE_REDIS_URL: `redis://cache:${runtime}@127.0.0.1:${redisPort}`,
+    }),
+    0o600,
+  );
+  writeExclusive(
+    join(root, ROLE_FILES.redisPorts),
+    serialize({
+      COMPOSE_PROJECT_NAME: compose.values.COMPOSE_PROJECT_NAME,
+      REDIS_PORT: redisPort,
+    }),
+    0o600,
+  );
+  return compose.values.COMPOSE_PROJECT_NAME;
+}
+
+/** Temporal dev server metadata: two distinct ports, no secret material, exclusive create. */
+function setupTemporal(root, compose, requested, requestedUi) {
+  const temporalPort = port(requested, 'temporal port');
+  const uiPort = port(requestedUi, 'temporal ui port');
+  if (temporalPort === uiPort)
+    throw new Error('temporal port and ui port must differ');
+  for (const candidate of [temporalPort, uiPort]) {
+    if ([compose.web, compose.api, compose.pg].includes(candidate))
+      throw new Error('temporal ports must differ from the base ports');
+  }
+  const taken = otherOptionalPorts(
+    root,
+    compose.values.COMPOSE_PROJECT_NAME,
+    ROLE_FILES.temporalPorts,
+  );
+  if (taken.includes(temporalPort) || taken.includes(uiPort))
+    throw new Error('temporal ports must differ from other optional ports');
+  const target = join(root, ROLE_FILES.temporalPorts);
+  if (exists(target))
+    throw new Error(
+      `${target} already exists; setup never overwrites or adopts temporal state`,
+    );
+  writeExclusive(
+    target,
+    serialize({
+      COMPOSE_PROJECT_NAME: compose.values.COMPOSE_PROJECT_NAME,
+      TEMPORAL_PORT: temporalPort,
+      TEMPORAL_UI_PORT: uiPort,
+    }),
+    0o600,
+  );
+  return compose.values.COMPOSE_PROJECT_NAME;
+}
+
+function privateDir(path, label) {
+  let stat;
+  try {
+    stat = lstatSync(path);
+  } catch {
+    throw new Error(`${label} is missing or unreadable`);
+  }
+  if (!stat.isDirectory() || stat.isSymbolicLink())
+    throw new Error(`${label} must be a real directory`);
+  if (typeof process.getuid === 'function' && stat.uid !== process.getuid())
+    throw new Error(`${label} must be owned by this user`);
+  return stat;
+}
+
+/** Validate the private redis directory and ACL file against the two role passwords; no values in errors. */
+function validateRedisAcl(root, runtimePassword, probePassword) {
+  const dir = join(root, RUNTIME_DIR, REDIS_DIR);
+  privateDir(join(root, RUNTIME_DIR), RUNTIME_DIR);
+  if ((privateDir(dir, 'redis runtime directory').mode & 0o777) !== 0o700)
+    throw new Error('redis runtime directory must have mode 0700');
+  let fd;
+  try {
+    fd = openSync(
+      join(dir, REDIS_ACL),
+      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+    );
+  } catch {
+    throw new Error('redis users.acl must be a readable regular file');
+  }
+  try {
+    const stat = fstatSync(fd);
+    if (!stat.isFile())
+      throw new Error('redis users.acl must be a regular file');
+    if (typeof process.getuid === 'function' && stat.uid !== process.getuid())
+      throw new Error('redis users.acl must be owned by this user');
+    if ((stat.mode & 0o777) !== 0o444)
+      throw new Error('redis users.acl must have mode 0444');
+    const expected = redisAcl(runtimePassword, probePassword);
+    if (stat.size !== Buffer.byteLength(expected))
+      throw new Error('redis users.acl does not match the role files');
+    const buffer = Buffer.alloc(stat.size);
+    let offset = 0;
+    while (offset < buffer.length) {
+      const count = readSync(fd, buffer, offset, buffer.length - offset, null);
+      if (count === 0) break;
+      offset += count;
+    }
+    if (buffer.toString('utf8') !== expected)
+      throw new Error('redis users.acl does not match the role files');
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/** Full explicit setup: all destinations absent first, then role files, then the native host identity. */
+export function setupHost(root, options, identityOptions) {
+  if (!identityAbsent(root))
+    throw new Error(
+      'host identity already exists; setup never adopts, rotates or overwrites it',
+    );
+  const project = setup(root, options);
+  setupIdentity(root, project, identityOptions);
   return project;
 }
 
@@ -172,42 +426,150 @@ function exists(path) {
   }
 }
 
-/** Read and validate one role file. Error messages carry no values. */
-export function readRole(root, role) {
-  if (!(role in ROLE_FILES)) throw new Error(`unknown role ${role}`);
-  const path = join(root, ROLE_FILES[role]);
-  const stat = lstatSync(path);
-  if (!stat.isFile() || stat.isSymbolicLink())
-    throw new Error(`${ROLE_FILES[role]} must be a regular file`);
-  if ((stat.mode & 0o077) !== 0)
-    throw new Error(
-      `${ROLE_FILES[role]} must not be readable by group or others`,
-    );
-  const values = parseEnv(readFileSync(path, 'utf8'));
-  const keys = Object.keys(values).sort();
-  if (JSON.stringify(keys) !== JSON.stringify([...FILE_KEYS[role]].sort())) {
-    throw new Error(
-      `${ROLE_FILES[role]} must contain exactly the expected keys`,
-    );
+/** Literal `KEY=value` lines only; no duplicates, quotes, interpolation, comments, escapes or whitespace. */
+function parseLiteral(text, label) {
+  if (text.includes('\0') || text.includes('\r'))
+    throw new Error(`${label} contains forbidden characters`);
+  if (!text.endsWith('\n') || text.endsWith('\n\n'))
+    throw new Error(`${label} must be literal KEY=value lines`);
+  const values = {};
+  for (const line of text.slice(0, -1).split('\n')) {
+    const match = /^([A-Z][A-Z0-9_]*)=([^\s"'`$#\\]*)$/.exec(line);
+    if (!match) throw new Error(`${label} must be literal KEY=value lines`);
+    if (Object.hasOwn(values, match[1]))
+      throw new Error(`${label} must not repeat a key`);
+    values[match[1]] = match[2];
   }
-  const compose =
-    role === 'compose'
-      ? values
-      : parseEnv(readFileSync(join(root, ROLE_FILES.compose), 'utf8'));
-  if (compose.COMPOSE_PROJECT_NAME !== projectName(root)) {
+  return values;
+}
+
+/** Descriptor-safe read of one role file from the canonical root, grammar and key set checked. */
+function readPrivateRole(root, role, keys) {
+  return readPrivateNamed(root, ROLE_FILES[role], keys);
+}
+
+function readPrivateNamed(root, name, keys) {
+  let rootStat;
+  try {
+    rootStat = lstatSync(root);
+  } catch {
+    throw new Error('checkout root is unreadable');
+  }
+  if (!rootStat.isDirectory() || rootStat.isSymbolicLink())
+    throw new Error('checkout root must be a real directory');
+  if (typeof process.getuid === 'function' && rootStat.uid !== process.getuid())
+    throw new Error('checkout root must be owned by this user');
+  const values = parseLiteral(readPrivateFile(join(root, name), name), name);
+  const actual = Object.keys(values).sort();
+  if (
+    !keys.some(
+      (set) => JSON.stringify(actual) === JSON.stringify([...set].sort()),
+    )
+  )
+    throw new Error(`${name} must contain exactly the expected keys`);
+  for (const [key, value] of Object.entries(values)) {
+    if (value === '' && !EMPTY_ALLOWED.has(key))
+      throw new Error(`${name}: ${key} must not be empty`);
+  }
+  return values;
+}
+
+/** Validate compose; the legacy DB-only shape (no API_PORT) is reported with `legacy: true`. */
+function readCompose(root) {
+  const legacyKeys = COMPOSE_KEYS.filter((key) => key !== 'API_PORT');
+  const values = readPrivateRole(root, 'compose', [COMPOSE_KEYS, legacyKeys]);
+  const legacy = !('API_PORT' in values);
+  if (values.COMPOSE_PROJECT_NAME !== projectName(root))
     throw new Error(
       'configuration belongs to another checkout; run setup in this one',
     );
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(values.DOCKER_CONTEXT))
+    throw new Error('.env.compose: DOCKER_CONTEXT is not an ordinary name');
+  let web;
+  let api;
+  let pg;
+  if (legacy) {
+    web = legacyPort(values.WEB_PORT, 'WEB_PORT');
+    pg = legacyPort(values.POSTGRES_PORT, 'POSTGRES_PORT');
+    api = LEGACY_API_PORT;
+  } else {
+    web = port(values.WEB_PORT, 'WEB_PORT');
+    api = port(values.API_PORT, 'API_PORT');
+    pg = port(values.POSTGRES_PORT, 'POSTGRES_PORT');
   }
-  const web = port(compose.WEB_PORT ?? '', 'WEB_PORT');
-  const pg = port(compose.POSTGRES_PORT ?? '', 'POSTGRES_PORT');
+  if (new Set([web, api, pg]).size !== 3)
+    throw new Error('.env.compose: web, api and postgres ports must differ');
+  return { values, legacy, web, api, pg };
+}
+
+/** Redis role shape; cross-role password checks use only the sibling role files. */
+function validateRedisRole(root, role, values, compose) {
+  const name = ROLE_FILES[role];
+  if (role === 'redisPorts') {
+    if (values.COMPOSE_PROJECT_NAME !== compose.values.COMPOSE_PROJECT_NAME)
+      throw new Error(
+        `${name}: COMPOSE_PROJECT_NAME does not match this checkout`,
+      );
+    const redisPort = port(values.REDIS_PORT, 'REDIS_PORT');
+    if ([compose.web, compose.api, compose.pg].includes(redisPort))
+      throw new Error(`${name}: REDIS_PORT collides with a base port`);
+    return;
+  }
+  if (role === 'redisProbe') {
+    if (!SECRET.test(values.REDISCLI_AUTH))
+      throw new Error(`${name}: REDISCLI_AUTH is malformed`);
+    return;
+  }
+  const match =
+    /^redis:\/\/cache:([A-Za-z0-9_-]{43})@127\.0\.0\.1:([0-9]+)$/.exec(
+      values.CACHE_REDIS_URL,
+    );
+  const ports = readPrivateRole(root, 'redisPorts', [FILE_KEYS.redisPorts]);
+  if (!match || match[2] !== ports.REDIS_PORT)
+    throw new Error(`${name}: CACHE_REDIS_URL does not match this checkout`);
+  const probe = readPrivateRole(root, 'redisProbe', [FILE_KEYS.redisProbe]);
+  if (match[1] === probe.REDISCLI_AUTH)
+    throw new Error(`${name}: credentials must be independent`);
+}
+
+/** Temporal ports role shape; no credentials exist for the dev server. */
+function validateTemporalRole(values, compose) {
+  const name = ROLE_FILES.temporalPorts;
+  if (values.COMPOSE_PROJECT_NAME !== compose.values.COMPOSE_PROJECT_NAME)
+    throw new Error(
+      `${name}: COMPOSE_PROJECT_NAME does not match this checkout`,
+    );
+  const ports = [
+    port(values.TEMPORAL_PORT, 'TEMPORAL_PORT'),
+    port(values.TEMPORAL_UI_PORT, 'TEMPORAL_UI_PORT'),
+  ];
+  if (ports[0] === ports[1])
+    throw new Error(`${name}: TEMPORAL_PORT and TEMPORAL_UI_PORT must differ`);
+  if (ports.some((p) => [compose.web, compose.api, compose.pg].includes(p)))
+    throw new Error(`${name}: a Temporal port collides with a base port`);
+}
+
+/** Read and validate one role file. Error messages carry no values. */
+export function readRole(root, role) {
+  if (!(role in ROLE_FILES)) throw new Error(`unknown role ${role}`);
+  const name = ROLE_FILES[role];
+  const compose = readCompose(root);
+  if (compose.legacy && (role === 'api' || role === 'web'))
+    throw new Error(
+      `${name}: the DB-only configuration has no API port; upgrade it manually, then run host-identity`,
+    );
+  const values =
+    role === 'compose'
+      ? compose.values
+      : readPrivateRole(root, role, [FILE_KEYS[role]]);
+  const { web, api, pg } = compose;
   const expect =
     {
       api: {
         API_HOST: '127.0.0.1',
-        API_PORT: String(API_PORT),
+        API_PORT: String(api),
         APP_ORIGIN: `http://127.0.0.1:${web}`,
-        BETTER_AUTH_COOKIE_PREFIX: compose.COMPOSE_PROJECT_NAME,
+        BETTER_AUTH_COOKIE_PREFIX: compose.values.COMPOSE_PROJECT_NAME,
         DB_POOL_MAX: '2',
       },
       migrate: {
@@ -216,60 +578,111 @@ export function readRole(root, role) {
       },
       web: {
         PORT: String(web),
-        API_INTERNAL_URL: `http://127.0.0.1:${API_PORT}`,
+        API_INTERNAL_URL: `https://127.0.0.1:${api}`,
       },
     }[role] ?? {};
   for (const [key, value] of Object.entries(expect)) {
     if (values[key] !== value)
-      throw new Error(
-        `${ROLE_FILES[role]}: ${key} does not match this checkout`,
-      );
+      throw new Error(`${name}: ${key} does not match this checkout`);
   }
+  if (role === 'api' && !SECRET.test(values.BETTER_AUTH_SECRET))
+    throw new Error(`${name}: BETTER_AUTH_SECRET is malformed`);
   if (role === 'api' || role === 'migrate') {
-    const url = new URL(values.DATABASE_URL);
     const user = role === 'api' ? 'game_runtime' : 'game_migrate';
-    if (
-      url.protocol !== 'postgresql:' ||
-      url.hostname !== '127.0.0.1' ||
-      url.port !== String(pg) ||
-      url.pathname !== `/${DATABASE}` ||
-      url.username !== user ||
-      url.search ||
-      !url.password
-    ) {
-      throw new Error(
-        `${ROLE_FILES[role]}: DATABASE_URL does not match this checkout`,
+    const match =
+      /^postgresql:\/\/(game_runtime|game_migrate):([A-Za-z0-9_-]+)@127\.0\.0\.1:([0-9]+)\/game$/.exec(
+        values.DATABASE_URL,
       );
-    }
-    const bootstrap = parseEnv(
-      readFileSync(join(root, ROLE_FILES.postgres), 'utf8'),
-    );
+    if (!match || match[1] !== user || match[3] !== String(pg))
+      throw new Error(`${name}: DATABASE_URL does not match this checkout`);
+    const bootstrap = readPrivateRole(root, 'postgres', [FILE_KEYS.postgres]);
     const expected =
       role === 'api'
         ? bootstrap.GAME_RUNTIME_PASSWORD
         : bootstrap.GAME_MIGRATE_PASSWORD;
-    if (decodeURIComponent(url.password) !== expected)
-      throw new Error(
-        `${ROLE_FILES[role]}: credential does not match .env.postgres`,
-      );
+    if (match[2] !== expected)
+      throw new Error(`${name}: credential does not match .env.postgres`);
   }
+  if (role.startsWith('redis')) validateRedisRole(root, role, values, compose);
+  if (role === 'temporalPorts') validateTemporalRole(values, compose);
   if (role === 'postgres') {
     if (
       new Set(Object.values(values)).size !== 3 ||
-      Object.values(values).some((value) => !value)
+      !Object.values(values).every((value) => SECRET.test(value))
     ) {
-      throw new Error('.env.postgres needs three distinct nonempty passwords');
+      throw new Error(
+        '.env.postgres needs three distinct generated base64url passwords',
+      );
     }
   }
   return values;
 }
 
-/** NUL-delimited KEY=value entries followed by the success sentinel. */
-export function emit(root, role) {
+/**
+ * NUL-delimited KEY=value entries followed by the success sentinel. API and Web additionally receive
+ * their derived host-identity entries (paths only, never contents) after the identity validates.
+ */
+export function emit(root, role, { admit = false } = {}) {
   const values = readRole(root, role);
-  return `${Object.entries(values)
-    .map(([key, value]) => `${key}=${value}\0`)
-    .join('')}${SENTINEL}\0`;
+  if (role.startsWith('redis')) {
+    const probe = readPrivateRole(root, 'redisProbe', [FILE_KEYS.redisProbe]);
+    const url = readPrivateRole(root, 'redisRuntime', [FILE_KEYS.redisRuntime]);
+    validateRedisAcl(
+      root,
+      /^redis:\/\/cache:([^@]*)@/.exec(url.CACHE_REDIS_URL)?.[1] ?? '',
+      probe.REDISCLI_AUTH,
+    );
+    if (admit && role === 'redisPorts') {
+      const compose = readCompose(root);
+      if (
+        otherOptionalPorts(
+          root,
+          compose.values.COMPOSE_PROJECT_NAME,
+          ROLE_FILES.redisPorts,
+        ).includes(Number(values.REDIS_PORT))
+      )
+        throw new Error('redis port collides with another optional port');
+    }
+  }
+  if (admit && role === 'temporalPorts') {
+    const taken = otherOptionalPorts(
+      root,
+      readCompose(root).values.COMPOSE_PROJECT_NAME,
+      ROLE_FILES.temporalPorts,
+    );
+    if (
+      taken.includes(Number(values.TEMPORAL_PORT)) ||
+      taken.includes(Number(values.TEMPORAL_UI_PORT))
+    )
+      throw new Error('temporal port collides with another optional port');
+  }
+  let entries = Object.entries(values);
+  if (role === 'api' || role === 'web') {
+    validateIdentity(root, projectName(root), {
+      key: role === 'api',
+    });
+    entries = [...entries, ...Object.entries(derivedEnv(root, role))];
+  }
+  return `${entries.map(([key, value]) => `${key}=${value}\0`).join('')}${SENTINEL}\0`;
+}
+
+/** Explicit upgrade action: all five roles must already agree on the new shape; nothing is rewritten. */
+export function initializeHostIdentity(root, identityOptions) {
+  for (const role of BASE_ROLES) readRole(root, role);
+  const project = projectName(root);
+  setupIdentity(root, project, identityOptions);
+  return project;
+}
+
+/** Bounded authenticated readiness of the API using only the validated Web role and the leaf. */
+export async function ready(root, options = {}) {
+  const web = readRole(root, 'web');
+  const identity = validateIdentity(root, projectName(root));
+  await waitForApi({
+    ...options,
+    certPem: identity.certPem,
+    port: Number(new URL(web.API_INTERNAL_URL).port),
+  });
 }
 
 const invoked =
@@ -278,20 +691,47 @@ if (invoked) {
   const root = process.cwd();
   const [command, ...args] = process.argv.slice(2);
   try {
-    if (command === 'setup' && args.length === 3) {
-      const project = setup(root, {
+    if (command === 'setup' && args.length === 4) {
+      const project = setupHost(root, {
         context: args[0],
         webPort: args[1],
-        postgresPort: args[2],
+        apiPort: args[2],
+        postgresPort: args[3],
       });
       console.log(
-        `Created checkout configuration for project ${project}. Fill GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET in .env.api.`,
+        `Created checkout configuration and host identity for project ${project}. Fill GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET in .env.api.`,
       );
-    } else if (command === 'emit' && args.length === 1) {
-      process.stdout.write(emit(root, args[0]));
+    } else if (
+      command === 'setup-service' &&
+      args.length === 2 &&
+      args[0] === 'redis'
+    ) {
+      const project = setupService(root, 'redis', { port: args[1] });
+      console.log(`Created redis configuration for project ${project}.`);
+    } else if (
+      command === 'setup-service' &&
+      args.length === 3 &&
+      args[0] === 'temporal'
+    ) {
+      const project = setupService(root, 'temporal', {
+        port: args[1],
+        uiPort: args[2],
+      });
+      console.log(`Created temporal configuration for project ${project}.`);
+    } else if (command === 'host-identity' && args.length === 0) {
+      const project = initializeHostIdentity(root);
+      console.log(`Initialized host identity for project ${project}.`);
+    } else if (command === 'ready' && args.length === 0) {
+      await ready(root);
+      console.log('Host API is ready.');
+    } else if (
+      command === 'emit' &&
+      (args.length === 1 || (args.length === 2 && args[1] === 'admit'))
+    ) {
+      process.stdout.write(emit(root, args[0], { admit: args.length === 2 }));
     } else {
       throw new Error(
-        'usage: config.mjs setup <docker-context> <web-port> <postgres-port> | emit <compose|api|migrate|web>',
+        'usage: config.mjs setup <docker-context> <web-port> <api-port> <postgres-port> | setup-service redis <port> | setup-service temporal <port> <ui-port> | host-identity | ready | emit <compose|postgres|api|migrate|web|redisPorts|redisProbe|redisRuntime|temporalPorts> [admit]',
       );
     }
   } catch (error) {

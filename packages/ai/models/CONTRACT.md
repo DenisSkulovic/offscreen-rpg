@@ -39,13 +39,21 @@ Internal result shape (semantic specimen; exact TypeScript ABI is implementation
 
 ```ts
 type InferenceReceipt = {
-  operationId: string; attemptId: string; wireSha256: string;
-  routeRevision: string; priceVersion: string;
+  operationId: string;
+  attemptId: string;
+  wireSha256: string;
+  routeRevision: string;
+  priceVersion: string;
   providerGenerationId: string | null;
   outcome: 'delivered' | 'refused-unsent' | 'failed-known-usage' | 'uncertain';
-  usage: { input: number; output: number; reasoning: number | null;
-    cachedRead: number | null; cachedWrite: number | null;
-    chargedMicrousd: string } | null;
+  usage: {
+    input: number;
+    output: number;
+    reasoning: number | null;
+    cachedRead: number | null;
+    cachedWrite: number | null;
+    chargedMicrousd: string;
+  } | null;
   resultRef: string | null; // immutable private result; not a public capability
 };
 ```
@@ -65,7 +73,41 @@ Immutable route revision contains gateway origin/model, base provider slug, obse
 Wire examples (fixture, not approved request):
 
 ```json
-{"model":"openai/gpt-4o-mini","messages":[{"role":"system","content":"fixed recipe"},{"role":"user","content":"bounded question"}],"tools":[{"type":"function","function":{"name":"read_source","description":"Read pinned source","parameters":{"type":"object","properties":{"id":{"type":"string"}},"required":["id"],"additionalProperties":false},"strict":true}}],"tool_choice":{"type":"function","function":{"name":"read_source"}},"max_tokens":1024,"stream":false,"provider":{"only":["openai"],"order":["openai"],"allow_fallbacks":false,"require_parameters":true,"data_collection":"deny","zdr":true,"max_price":{"prompt":0.15,"completion":0.6,"request":0}}}
+{
+  "model": "openai/gpt-4o-mini",
+  "messages": [
+    { "role": "system", "content": "fixed recipe" },
+    { "role": "user", "content": "bounded question" }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "read_source",
+        "description": "Read pinned source",
+        "parameters": {
+          "type": "object",
+          "properties": { "id": { "type": "string" } },
+          "required": ["id"],
+          "additionalProperties": false
+        },
+        "strict": true
+      }
+    }
+  ],
+  "tool_choice": { "type": "function", "function": { "name": "read_source" } },
+  "max_tokens": 1024,
+  "stream": false,
+  "provider": {
+    "only": ["openai"],
+    "order": ["openai"],
+    "allow_fallbacks": false,
+    "require_parameters": true,
+    "data_collection": "deny",
+    "zdr": true,
+    "max_price": { "prompt": 0.15, "completion": 0.6, "request": 0 }
+  }
+}
 ```
 
 Terminal substitutes `response_format: {type:'json_schema',json_schema:{name:'result_v1',strict:true,schema:{type:'object',properties:{answer:{type:'string'}},required:['answer'],additionalProperties:false}}}` for tools/tool_choice, includes previous assistant tool call and matching tool result for tool recipe. Hash exact final UTF-8 bytes once; send those bytes unchanged. Check raw body length before parse (64 KiB decompressed cap, reject overflow); no response-body logging. Correlate top-level `id` (generation ID) under the exclusive durable claim in [usage custody](../../commerce/usage/CONTRACT.md); capture allowlisted `X-Generation-Id` if present, but do not depend on a Chat Completions header being present or equate generic request ID to generation ID. Header/body disagreement holds. Complete authenticated response must provide one generation identity, model/provider, native `usage.prompt_tokens`, `completion_tokens`, `total_tokens` (sum), and `usage.cost` (USD credits) with safe nonnegative counts/decimal. Parse cost as exact decimal lexeme using bounded JSON decimal preservation, not binary float multiplication; persist original decimal and round upward once to integer microusd. Cache counts (`prompt_tokens_details.cached_tokens`, `cache_write_tokens`) nullable if unavailable; reasoning subset of completion (nonreasoning route, nonzero reasoning unexpected and stops). Check subsets and total; missing required fields, uncorrelated/truncated reply or impossible accounting means unknown, not a fabricated charge. Known valid metering with invalid content/route still settles actual charge and stops as appropriate. Known route mismatch must never expose result as success. Record actual authoritative gateway charge and optional independently derived price estimate/difference; never use estimate as charge or imply invoice reconciliation. GET generation by exact stored, exclusively owned generation ID can support separately authorized reconciliation: require matching ID/model/provider and native token/cost fields `native_tokens_prompt`, `native_tokens_completion`, `native_tokens_reasoning`, `native_tokens_cached`, `total_cost`; distinguish standardized token fields and absent details. No automatic repeat POST, no refund on 404 or missing ID. No full provider billing service in E1. Account funding credit purchase fees are outside per-call spend; no purchases authorized.
@@ -79,3 +121,9 @@ OpenRouter documents automatic OpenAI prefix caching on eligible prompts from 10
 Select one or two model rounds, zero or one static read tool, no repair, one in-flight paid operation. Separate local 32 KiB exact serialized wire cap (smaller effective cap always wins) from conservative input reservation. Use full 128,000 advertised native single-request context bound plus separate 1,024 generated ceiling, not chars/4, bytes-as-guaranteed-tokens, or clamp to lower policy. This deliberately over-reserves for a narrow E1 fixture; it assumes one native text completion under the documented context limit and no extra processing features. Unexpected provider overrun is fully settled/held, not clipped. Cold prompt price 150,000 and completion 600,000 microusd/M; public cache write has no surcharge for this family, verify absence of unexpected per-request/other fees in preflight and enforce `max_price.request:0`. Per-round reserve ceil((128000×150000 + 1024×600000)/1000000) = 19,815 microusd. Direct envelope 128,000 input/1,024 generated/1 round/19,815 microusd; tool recipe 256,000 input/2,048 generated/2 rounds/39,630 microusd; zero reasoning, one bounded read (max 8 KiB result) in tool recipe. Require explicit separate new owner grant, platform policy, account/run and windows at least covering the envelope; do not raise any lower current limit or reuse the old disabled 8k/$0.01 smoke preset. Full-context reservation is not a recommendation to send 128k tokens. This qualification strategy is too pessimistic for ordinary per-turn economics; later tighter verified tokenizer/framing bounds can improve it without changing custody. If provider capacity/prices/fee or privacy contract no longer satisfies selected route, deny rather than estimate smaller. No implied permission to reserve or spend these amounts.
 
 Select `TemporalLanguageModel` Activity options scheduleToCloseTimeout 50s, startToCloseTimeout 40s, heartbeatTimeout 2s, cancellationType WAIT_CANCELLATION_COMPLETED, retry.maximumAttempts 1; SDK maxRetries 0. Mission absolute deadline <=150s, tool timeout <=10s. Conservative Activity deadline = min(scheduledTimestampMs+scheduleToCloseTimeoutMs, currentAttemptScheduledTimestampMs+startToCloseTimeoutMs, operation deadline); the second timestamp is schedule time, deliberately earlier than actual start. Use checked wall time + monotonic remaining time, DB UTC for durable checks; invalid timestamps, unexpected timeout or clock difference >1s from authoritative DB time refuse. Admission/dispatch each <=3s, transport <=20s including body, at least 10s reserved for settlement, 2s skew/overhead margin before grant of send permit; refuse if remaining budget insufficient, recompute after confirmed commit before POST. Post-commit expiry/cancellation is conservative unknown even if no POST occurred. Cancel transport promptly on native signal, use independent bounded settlement budget without propagating the canceled signal to SQL, do not extend dispatch deadlines. No provider HTTP under SQL locks. Durable dispatched blocks future sends even if forced shutdown interrupts settlement; current synthetic shutdown settings unchanged, new funded profile's graceful drain/force policy must preserve settlement custody and be qualified by D06. One dedicated managed pool in paid Worker, see [usage custody](../../commerce/usage/CONTRACT.md). Telemetry: exact bounded private Workflow/Run/Activity and operation/attempt correlation; static metric labels route/profile/state/reason, usage/cost/cache and latency; no raw prompt/result/headers/credentials, no high-cardinality IDs as labels. SDK telemetry off. Result/history remains private and bounded; no real domain payload until D06 authorization, retention, encryption and evidence checks.
+
+## Realized generation policy (LLM-D01-01, source scope)
+
+Realized and provider-free tested, **not exported and not wired to any consumer**: `src/execution/execute-generation.ts` is the private owner loop (deadline, independent attempt/regeneration caps, retry hint handling, owner cancellation, no regeneration after a preview handoff attempt or an uncertain financial effect, cleanup-unconfirmed refusal of the next attempt) over injected ports; `src/execution/stream-guard.ts` is a linear `wrapStream` middleware that allows one `doStream`, counts events, text code units and metadata bytes, refuses unsupported part types, and sets a sticky stop that cancels the single source once. Raw-body bytes are reported by the transport through `recordRawBytes`; the guard cannot see them itself. Streaming uses the SDK `experimental_streamTextLowMemory` (single reader, no tee) in the test harness `test/integration/generation-policy.test.ts` (`pnpm --filter @offscreen/models test:generation`, network-isolated).
+
+**Selected offline qualification profile (L-G01, owner decision; limits not widened further).** N 8,192 events, T 16,384 UTF-16 code units, M 512 KiB metadata, B 2 MiB raw body; preview-count and preview-byte caps and the 10 s total, 5 s first-chunk, 1 s chunk/sink-stall and 2 s cleanup deadlines are unchanged. The original M 64 KiB / B 256 KiB were too small for production-shaped chunking: the pinned OpenRouter adapter emits about three SDK events per upstream chunk and SSE framing adds raw overhead. Over the real pinned adapter and the isolated synthetic transport, 8,192 code units succeed with exact output and native terminal validation in 4-, 16- and 64-unit events. Measured (events / metadata B / raw B): 4-unit 6,154 / 308,095 / 420,494 (headroom events 2,038, metadata 216,193 B, raw 1,676,658 B); 16-unit 1,546 / 77,695 / 111,758 (headroom 6,646, 446,593 B, 1,985,394 B); 64-unit 394 / 20,095 / 34,574 (headroom 7,798, 504,193 B, 2,062,578 B). The original restrictive profile is kept as a named negative regression witness: under it the 4- and 16-unit cases stop at the metadata cap (about 65.6 KB after 1,311 events) with one source cancel, no second `doStream` and no regeneration. Those refusals are intentional cap-refusal witnesses, not realistic-stream success. Each selected cap is also shown accepted at the limit and refused one over (events, text, metadata, raw body). Numbers are for this synthetic fixture shape, not live-provider chunking. NOT RUN: any live or paid provider stream, production-shaped provider chunk sizes, C01, financial, Usage or consumer behaviour, and process-memory bounds (RSS sampling is informational only).

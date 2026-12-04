@@ -2,7 +2,7 @@ import type { NextConfig } from 'next';
 import { PHASE_DEVELOPMENT_SERVER } from 'next/constants';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEV_API_ORIGIN } from './src/config/api-internal-url';
+import { resolveDevApiOrigin } from './src/config/api-internal-url';
 
 const repoRoot = join(fileURLToPath(new URL('.', import.meta.url)), '../..');
 
@@ -26,19 +26,20 @@ export default function nextConfig(phase: string): NextConfig {
     output: 'standalone',
     outputFileTracingRoot: repoRoot,
     poweredByHeader: false,
-    transpilePackages: ['@offscreen/authn-web'],
+    transpilePackages: ['@offscreen/authn-web', '@offscreen/design-system'],
     headers: async () => [{ source: NON_API_PATHS, headers: SECURITY_HEADERS }],
   };
 
   // Host development forwards the single /api prefix to the API. Every other phase
   // (build, standalone server) has no rewrites; the gateway owns /api in deployments.
   if (phase === PHASE_DEVELOPMENT_SERVER) {
-    if (process.env.API_INTERNAL_URL !== DEV_API_ORIGIN) {
-      throw new Error(`API_INTERNAL_URL must be ${DEV_API_ORIGIN} for next dev`);
+    const apiOrigin = resolveDevApiOrigin(process.env.API_INTERNAL_URL);
+    if (!apiOrigin) {
+      throw new Error('API_INTERNAL_URL must be https://127.0.0.1:<port> for next dev');
     }
     config.rewrites = async () => ({
       afterFiles: [
-        { source: '/api/:path*', destination: `${DEV_API_ORIGIN}/api/:path*` },
+        { source: '/api/:path*', destination: `${apiOrigin}/api/:path*` },
       ],
     });
   }

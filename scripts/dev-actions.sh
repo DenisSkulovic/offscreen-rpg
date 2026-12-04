@@ -1,0 +1,325 @@
+#!/usr/bin/env bash
+# Internal actions for scripts/dev.sh (not a public entry point; always started through it with a
+# scrubbed environment). Role credentials come only from `node infra/development/config.mjs emit <role>`
+# and are exported inside the one child that needs them; nothing is sourced, eval'd or placed in argv.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+cd "$ROOT"
+
+refuse() { echo "dev: $*" >&2; exit 1; }
+
+# Export one validated role (requires the success sentinel from the config module). An optional second
+# argument "admit" asks the module for its start-time collision checks.
+load_role() {
+  local entries=() entry emit_args=("$1")
+  [ "${2:-}" != admit ] || emit_args+=(admit)
+  mapfile -d '' -t entries < <(node "$ROOT/infra/development/config.mjs" emit "${emit_args[@]}" 2>/dev/null || true)
+  if [ "${#entries[@]}" -eq 0 ] || [ "${entries[${#entries[@]}-1]}" != OFFSCREEN_CONFIG_OK ]; then
+    case "$1" in
+      redis*) refuse "Redis configuration is invalid or inconsistent; see infra/development/README.md" ;;
+      temporal*) refuse "Temporal configuration is invalid or inconsistent; see infra/development/README.md" ;;
+      *) refuse "configuration for '$1' is missing or invalid; run: pnpm dev:setup <docker-context> <web-port> <api-port> <postgres-port>" ;;
+    esac
+  fi
+  unset "entries[${#entries[@]}-1]"
+  for entry in "${entries[@]}"; do export "${entry%%=*}=${entry#*=}"; done
+}
+
+dk() { docker --context "$DOCKER_CONTEXT" "$@"; }
+
+compose() {
+  docker --context "$DOCKER_CONTEXT" compose --project-name "$COMPOSE_PROJECT_NAME" \
+    --project-directory "$ROOT" --env-file "$ROOT/.env.compose" -f "$ROOT/compose.yaml" "$@"
+}
+
+# Optional services (redis, temporal): each has its own Compose file and ports metadata, one service,
+# no passthrough arguments.
+compose_service() {
+  local service="$1"
+  shift
+  docker --context "$DOCKER_CONTEXT" compose --project-name "$COMPOSE_PROJECT_NAME" \
+    --project-directory "$ROOT" --env-file "$ROOT/.env.$service.ports" -f "$ROOT/compose.$service.yaml" "$@" "$service"
+}
+
+# Zero or one container ID per line list; anything else is ambiguous.
+single_id() {
+  local lines
+  lines="$(printf '%s\n' "$1" | sed '/^$/d')"
+  [ "$(printf '%s' "$lines" | grep -c '')" -le 1 ] || refuse "ambiguous $2 containers for this checkout"
+  [ -z "$lines" ] || printf '%s' "$lines" | grep -Eq '^[0-9a-f]{12,64}$' || refuse "unexpected container identifier"
+  printf '%s' "$lines"
+}
+
+# Compares one container's (and its volume's or network's) metadata projection with the expected owned
+# resource of one service. Receives JSON only through argv; prints "<status> <health>" on success.
+VERIFY_JS='
+const [root, project, service, hostPort, containerJson, volumeJson, networkJson] = process.argv.slice(1);
+const SPECS = {
+  postgres: {
+    what: "PostgreSQL", containerPorts: ["5432/tcp"], volume: "pgdata", network: null,
+    mounts: [
+      { Type: "volume", Name: project + "_pgdata", Destination: "/var/lib/postgresql" },
+      { Type: "bind", Source: root + "/infra/development/postgres-init.sh", Destination: "/docker-entrypoint-initdb.d/10-offscreen-roles.sh", RW: false },
+    ],
+  },
+  redis: {
+    what: "Redis", containerPorts: ["6379/tcp"], volume: null, network: "cache",
+    mounts: [
+      { Type: "bind", Source: root + "/infra/development/redis.conf", Destination: "/usr/local/etc/redis/redis.conf", RW: false },
+      { Type: "bind", Source: root + "/.offscreen-dev-runtime/redis/users.acl", Destination: "/etc/offscreen/users.acl", RW: false },
+      { Type: "tmpfs", Destination: "/data" },
+    ],
+  },
+  temporal: {
+    what: "Temporal", containerPorts: ["7233/tcp", "8233/tcp"], volume: "temporal-data", network: "temporal",
+    mounts: [
+      { Type: "volume", Name: project + "_temporal-data", Destination: "/home/temporal" },
+    ],
+  },
+};
+const spec = SPECS[service];
+const fail = (why) => { console.error("dev: " + spec.what + " resource is not owned by this checkout (" + why + ")"); process.exit(1); };
+const sub = (kind, short, json) => {
+  const r = JSON.parse(json);
+  if (r === null) return null;
+  const l = r.labels ?? {};
+  if (r.name !== project + "_" + short || l["com.docker.compose.project"] !== project || l["com.docker.compose." + kind] !== short) fail(kind + " labels");
+  return r;
+};
+const volume = spec.volume ? sub("volume", spec.volume, volumeJson) : null;
+const network = spec.network ? sub("network", spec.network, networkJson) : null;
+const c = JSON.parse(containerJson);
+if (c === null) process.exit(0);
+if (spec.volume && volume === null) fail("volume missing");
+if (spec.network) {
+  if (network === null) fail("network missing");
+  const names = Object.keys(c.networks ?? {});
+  if (names.length !== 1 || names[0] !== project + "_" + spec.network) fail("networks");
+}
+const l = c.labels ?? {};
+const want = {
+  "com.docker.compose.project": project,
+  "com.docker.compose.service": service,
+  "com.docker.compose.project.working_dir": root,
+  "com.docker.compose.project.config_files": root + (service === "postgres" ? "/compose.yaml" : "/compose." + service + ".yaml"),
+  "com.docker.compose.container-number": "1",
+  "com.docker.compose.oneoff": "False",
+};
+for (const [k, v] of Object.entries(want)) if (l[k] !== v) fail("label " + k);
+const ports = c.ports ?? {};
+const keys = Object.keys(ports);
+const hostPorts = hostPort.split(",");
+if (keys.length !== spec.containerPorts.length || hostPorts.length !== keys.length) fail("port mapping");
+spec.containerPorts.forEach((containerPort, i) => {
+  const b = ports[containerPort];
+  if (!Array.isArray(b) || b.length !== 1 || b[0].HostIp !== "127.0.0.1" || b[0].HostPort !== hostPorts[i]) fail("port mapping");
+});
+const mounts = c.mounts ?? [];
+if (mounts.length !== spec.mounts.length) fail("mounts");
+for (const exp of spec.mounts) {
+  const found = mounts.filter((m) => m.Destination === exp.Destination);
+  if (found.length !== 1 || Object.entries(exp).some(([k, v]) => found[0][k] !== v)) fail("mount " + exp.Destination);
+}
+console.log(String(c.status) + " " + String(c.health?.Status ?? "none"));
+'
+
+# Prints "absent" or "present <status> <health>" for this checkout's owned service ("postgres" or
+# "redis" or "temporal"); refuses (never repairs, adopts or deletes) anything foreign, ambiguous or unreadable.
+# Needs DOCKER_CONTEXT and COMPOSE_PROJECT_NAME; metadata projections only.
+resource_state() {
+  local service="$1" host_port="$2" what volume='' network=''
+  case "$service" in
+    postgres) what=PostgreSQL; volume=pgdata ;;
+    redis) what=Redis; network=cache ;;
+    temporal) what=Temporal; volume=temporal-data; network=temporal ;;
+    *) refuse "unknown service" ;;
+  esac
+  local host ids_label ids_name id listing volume_json='null' network_json='null' container_json='null' result
+  host="$(docker context inspect "$DOCKER_CONTEXT" --format '{{.Endpoints.docker.Host}}' 2>/dev/null)" \
+    || refuse "Docker context '$DOCKER_CONTEXT' is unreadable"
+  [[ "$host" =~ ^unix:///[^[:space:]]+$ ]] || refuse "Docker context must use a local unix socket"
+  ids_label="$(dk ps -a --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" \
+    --filter "label=com.docker.compose.service=$service" --format '{{.ID}}' 2>/dev/null)" \
+    || refuse "Docker is not reachable through the selected context"
+  ids_name="$(dk container ls -a --filter "name=^/${COMPOSE_PROJECT_NAME}-${service}-1\$" --format '{{.ID}}' 2>/dev/null)" \
+    || refuse "Docker is not reachable through the selected context"
+  ids_label="$(single_id "$ids_label" "$what")"
+  ids_name="$(single_id "$ids_name" "$what")"
+  [ "$ids_label" = "$ids_name" ] || refuse "conflicting $what containers for this checkout"
+  id="$ids_label"
+  if [ -n "$volume" ]; then
+    listing="$(dk volume ls --format '{{.Name}}' 2>/dev/null)" || refuse "Docker volumes are unreadable"
+    if printf '%s\n' "$listing" | grep -Fxq "${COMPOSE_PROJECT_NAME}_${volume}"; then
+      volume_json="$(dk volume inspect --format '{"name":{{json .Name}},"labels":{{json .Labels}}}' \
+        "${COMPOSE_PROJECT_NAME}_${volume}" 2>/dev/null)" || refuse "$what volume is unreadable"
+    fi
+  fi
+  if [ -n "$network" ]; then
+    listing="$(dk network ls --format '{{.Name}}' 2>/dev/null)" || refuse "Docker networks are unreadable"
+    if printf '%s\n' "$listing" | grep -Fxq "${COMPOSE_PROJECT_NAME}_${network}"; then
+      network_json="$(dk network inspect --format '{"name":{{json .Name}},"labels":{{json .Labels}}}' \
+        "${COMPOSE_PROJECT_NAME}_${network}" 2>/dev/null)" || refuse "$what network is unreadable"
+    fi
+  fi
+  if [ -n "$id" ]; then
+    container_json="$(dk container inspect --format \
+      '{"labels":{{json .Config.Labels}},"ports":{{json .HostConfig.PortBindings}},"mounts":{{json .Mounts}},"networks":{{json .NetworkSettings.Networks}},"status":{{json .State.Status}},"health":{{json .State.Health}}}' \
+      "$id" 2>/dev/null)" || refuse "$what container is unreadable"
+  fi
+  result="$(node -e "$VERIFY_JS" "$ROOT" "$COMPOSE_PROJECT_NAME" "$service" "$host_port" "$container_json" "$volume_json" "$network_json")" \
+    || exit 1
+  if [ -z "$id" ]; then echo absent; else echo "present $result"; fi
+}
+
+# This checkout's PostgreSQL state (see resource_state).
+db_state() {
+  (
+    load_role compose
+    resource_state postgres "$POSTGRES_PORT"
+  )
+}
+
+# This checkout's optional service state; the optional configuration must already exist (setup is explicit).
+service_state() {
+  (
+    service_roles "$1" "${2:-}"
+    case "$1" in
+      redis) resource_state redis "$REDIS_PORT" ;;
+      temporal) resource_state temporal "$TEMPORAL_PORT,$TEMPORAL_UI_PORT" ;;
+    esac
+  )
+}
+
+# Base and optional-service roles in the current shell; absent metadata is a setup instruction, never
+# auto-creation.
+service_roles() {
+  local service="$1" role setup_args
+  case "$service" in
+    redis) role=redisPorts; setup_args='<port>' ;;
+    temporal) role=temporalPorts; setup_args='<port> <ui-port>' ;;
+  esac
+  load_role compose
+  [ -e "$ROOT/.env.$service.ports" ] || [ -L "$ROOT/.env.$service.ports" ] \
+    || refuse "${service^} is not configured for this checkout; run: pnpm dev:service $service setup $setup_args"
+  load_role "$role" "${2:-}"
+}
+
+# This checkout's database must be the one healthy owned container, published on the configured port.
+check_db() {
+  local state
+  state="$(db_state)"
+  [ "$state" = "present running healthy" ] || refuse "PostgreSQL is not this checkout's running healthy container; run: pnpm dev:db"
+  (
+    load_role compose
+    [ "$(compose port postgres 5432)" = "127.0.0.1:$POSTGRES_PORT" ] || refuse "PostgreSQL is published on a different port"
+  )
+}
+
+# Validate one role (and its identity) in a subshell so nothing is exported into the caller.
+admit() { ( load_role "$1" ) || exit 1; }
+
+action="${1:-}"
+[ "$#" -gt 0 ] && shift
+arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | api | web | service <redis|temporal> <setup|up|ps|logs|stop|restart>"; }
+
+case "$action" in
+  setup)
+    arity 4 "$@"
+    exec node "$ROOT/infra/development/config.mjs" setup "$@" ;;
+  host-identity)
+    arity 0 "$@"
+    exec node "$ROOT/infra/development/config.mjs" host-identity ;;
+  db)
+    arity 0 "$@"
+    db_state >/dev/null
+    load_role compose
+    exec docker --context "$DOCKER_CONTEXT" compose --project-name "$COMPOSE_PROJECT_NAME" \
+      --project-directory "$ROOT" --env-file "$ROOT/.env.compose" -f "$ROOT/compose.yaml" up -d --wait postgres ;;
+  stop)
+    arity 0 "$@"
+    state="$(db_state)"
+    [ "$state" != absent ] || { echo "dev: no PostgreSQL container for this checkout"; exit 0; }
+    load_role compose
+    exec docker --context "$DOCKER_CONTEXT" compose --project-name "$COMPOSE_PROJECT_NAME" \
+      --project-directory "$ROOT" --env-file "$ROOT/.env.compose" -f "$ROOT/compose.yaml" stop postgres ;;
+  service)
+    service="${1:-}"
+    case "$service" in
+      redis) setup_usage='setup <port>' ;;
+      temporal) setup_usage='setup <port> <ui-port>' ;;
+      *) refuse "usage: dev.sh service <redis|temporal> <setup|up|ps|logs|stop|restart>" ;;
+    esac
+    shift
+    action="${1:-}"
+    [ "$#" -gt 0 ] && shift
+    case "$action" in
+      setup)
+        want=1
+        [ "$service" != temporal ] || want=2
+        [ "$#" -eq "$want" ] || refuse "usage: dev.sh service $service $setup_usage"
+        exec node "$ROOT/infra/development/config.mjs" setup-service "$service" "$@" ;;
+      up|ps|logs|stop|restart)
+        [ "$#" -eq 0 ] || refuse "usage: dev.sh service $service $action"
+        # Port-collision admission is a start-time check only.
+        admit_arg=""
+        [ "$action" != up ] || admit_arg=admit
+        state="$(service_state "$service" "$admit_arg")"
+        service_roles "$service" "$admit_arg"
+        case "$action" in
+          up) compose_service "$service" up -d --wait; exit 0 ;;
+          ps|logs) compose_service "$service" "$action"; exit 0 ;;
+          stop)
+            [ "$state" != absent ] || { echo "dev: no $service container for this checkout"; exit 0; }
+            compose_service "$service" stop; exit 0 ;;
+          restart)
+            [ "$state" != absent ] || refuse "no $service container for this checkout; run: pnpm dev:service $service up"
+            compose_service "$service" restart
+            for _ in $(seq 1 30); do
+              state="$(service_state "$service")" || exit 1
+              [ "$state" != "present running healthy" ] || exit 0
+              sleep 1
+            done
+            refuse "$service did not become healthy after restart" ;;
+        esac ;;
+      *) refuse "usage: dev.sh service $service <$setup_usage|up|ps|logs|stop|restart>" ;;
+    esac ;;
+  migrate)
+    arity 0 "$@"
+    check_db
+    admit migrate
+    pnpm --filter @offscreen/db build
+    load_role migrate
+    exec node "$ROOT/packages/foundation/db/dist/src/migrations/cli.js" ;;
+  dev)
+    arity 0 "$@"
+    check_db
+    pnpm exec turbo run build --filter='@offscreen/api^...' --filter='@offscreen/web^...'
+    exec pnpm --parallel --filter @offscreen/api --filter @offscreen/web run dev:host ;;
+  api)
+    arity 0 "$@"
+    check_db
+    admit api
+    cd "$ROOT/apps/api"
+    exec pnpm exec tsc-watch -p tsconfig.json --noClear --noEmitOnError --onSuccess 'bash ../../scripts/dev.sh api-start' ;;
+  api-start)
+    arity 0 "$@"
+    check_db
+    load_role api
+    cd "$ROOT/apps/api"
+    exec node dist/src/main.js ;;
+  web)
+    arity 0 "$@"
+    for name in .env .env.local .env.development .env.development.local; do
+      if [ -e "$ROOT/apps/web/$name" ] || [ -L "$ROOT/apps/web/$name" ]; then
+        refuse "apps/web/$name would be loaded by Next; remove it (checkout configuration is .env.web)"
+      fi
+    done
+    admit web
+    node "$ROOT/infra/development/config.mjs" ready >/dev/null || refuse "the host API is not ready; start it first: pnpm --filter @offscreen/api dev"
+    load_role web
+    cd "$ROOT/apps/web"
+    exec pnpm exec next dev --hostname 127.0.0.1 --port "$PORT" ;;
+  *)
+    refuse "usage: dev.sh setup|host-identity|db|stop|migrate|dev|api|web|service" ;;
+esac
