@@ -3,16 +3,22 @@
 // identity), `emit` prints one validated role's variables for scripts/dev.sh (never to a terminal).
 import { createHash, randomBytes } from 'node:crypto';
 import {
+  chmodSync,
   closeSync,
   constants,
+  fchmodSync,
+  fstatSync,
   lstatSync,
+  mkdirSync,
   openSync,
+  readSync,
   realpathSync,
   writeSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  RUNTIME_DIR,
   derivedEnv,
   identityAbsent,
   readPrivateFile,
@@ -32,7 +38,26 @@ const ROLE_FILES = {
   api: '.env.api',
   migrate: '.env.migrate',
   web: '.env.web',
+  redisPorts: '.env.redis.ports',
+  redisProbe: '.env.redis.probe',
+  redisRuntime: '.env.redis.runtime',
 };
+/** Optional services admitted by `setupService`; only redis exists in this Change. */
+const SERVICES = ['redis'];
+/** Other optional port metadata that a new optional port must not collide with (read-only here). */
+const OPTIONAL_PORT_FILES = {
+  '.env.objects.ports': ['COMPOSE_PROJECT_NAME', 'OBJECT_STORAGE_PORT'],
+  '.env.temporal.ports': [
+    'COMPOSE_PROJECT_NAME',
+    'TEMPORAL_PORT',
+    'TEMPORAL_UI_PORT',
+  ],
+};
+const REDIS_DIR = 'redis';
+const REDIS_ACL = 'users.acl';
+const REDIS_CACHE_GRANTS = '~* -@all +get +set +del +ping +client|setinfo';
+const REDIS_PROBE_GRANTS = '-@all +ping';
+const BASE_ROLES = ['compose', 'postgres', 'api', 'migrate', 'web'];
 const COMPOSE_KEYS = [
   'COMPOSE_PROJECT_NAME',
   'DOCKER_CONTEXT',
@@ -64,6 +89,9 @@ const FILE_KEYS = {
     'DB_MIGRATE_EXPECTED_ROLE',
   ],
   web: ['PORT', 'API_INTERNAL_URL'],
+  redisPorts: ['COMPOSE_PROJECT_NAME', 'REDIS_PORT'],
+  redisProbe: ['REDISCLI_AUTH'],
+  redisRuntime: ['CACHE_REDIS_URL'],
 };
 const EMPTY_ALLOWED = new Set(['GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET']);
 const SECRET = /^[A-Za-z0-9_-]{43}$/;
@@ -171,18 +199,168 @@ export function setup(root, { context, webPort, apiPort, postgresPort }) {
       );
   }
   for (const [name, values] of Object.entries(files)) {
-    const fd = openSync(
-      join(root, ROLE_FILES[name]),
-      constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL,
-      0o600,
-    );
-    try {
-      writeSync(fd, serialize(values));
-    } finally {
-      closeSync(fd);
-    }
+    writeExclusive(join(root, ROLE_FILES[name]), serialize(values), 0o600);
   }
   return project;
+}
+
+/** Exclusive no-follow create with an exact final mode (independent of umask). */
+function writeExclusive(path, text, mode) {
+  const fd = openSync(
+    path,
+    constants.O_WRONLY |
+      constants.O_CREAT |
+      constants.O_EXCL |
+      constants.O_NOFOLLOW,
+    mode,
+  );
+  try {
+    fchmodSync(fd, mode);
+    writeSync(fd, text);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+function sha256(value) {
+  return createHash('sha256').update(value).digest('hex');
+}
+
+/** The generated hashes-only ACL; the only place the allowlist is spelled out. */
+function redisAcl(runtimePassword, probePassword) {
+  return [
+    'user default off',
+    `user cache on #${sha256(runtimePassword)} ${REDIS_CACHE_GRANTS}`,
+    `user probe on #${sha256(probePassword)} ${REDIS_PROBE_GRANTS}`,
+    '',
+  ].join('\n');
+}
+
+/** Ports of other optional services already configured; any unreadable or malformed one refuses. */
+function otherOptionalPorts(root, project) {
+  const ports = [];
+  for (const [name, keys] of Object.entries(OPTIONAL_PORT_FILES)) {
+    if (!exists(join(root, name))) continue;
+    const values = readPrivateNamed(root, name, [keys]);
+    if (values.COMPOSE_PROJECT_NAME !== project)
+      throw new Error(`${name} belongs to another checkout`);
+    for (const key of keys.slice(1))
+      ports.push(port(values[key], `${name} ${key}`));
+  }
+  return ports;
+}
+
+/**
+ * Explicit setup of one optional service: absent destinations only, private role files, no Docker.
+ * Passwords are generated here and written only to 0600 role files; the ACL holds hashes only.
+ */
+export function setupService(root, service, { port: requested } = {}) {
+  if (!SERVICES.includes(service))
+    throw new Error(`unknown optional service ${service}`);
+  const compose = readCompose(root);
+  const redisPort = port(requested, 'redis port');
+  if ([compose.web, compose.api, compose.pg].includes(redisPort))
+    throw new Error('redis port must differ from the base ports');
+  if (
+    otherOptionalPorts(root, compose.values.COMPOSE_PROJECT_NAME).includes(
+      redisPort,
+    )
+  )
+    throw new Error('redis port must differ from other optional ports');
+  const roles = ['redisPorts', 'redisProbe', 'redisRuntime'];
+  const runtimeDir = join(root, RUNTIME_DIR);
+  const redisDir = join(runtimeDir, REDIS_DIR);
+  for (const target of [
+    ...roles.map((role) => join(root, ROLE_FILES[role])),
+    redisDir,
+  ]) {
+    if (exists(target))
+      throw new Error(
+        `${target} already exists; setup never overwrites or adopts redis state`,
+      );
+  }
+  if (!exists(runtimeDir)) mkdirSync(runtimeDir, { mode: 0o700 });
+  privateDir(runtimeDir, RUNTIME_DIR);
+  const probe = secret();
+  const runtime = secret();
+  mkdirSync(redisDir, { mode: 0o700 });
+  chmodSync(redisDir, 0o700);
+  writeExclusive(join(redisDir, REDIS_ACL), redisAcl(runtime, probe), 0o444);
+  writeExclusive(
+    join(root, ROLE_FILES.redisProbe),
+    serialize({ REDISCLI_AUTH: probe }),
+    0o600,
+  );
+  writeExclusive(
+    join(root, ROLE_FILES.redisRuntime),
+    serialize({
+      CACHE_REDIS_URL: `redis://cache:${runtime}@127.0.0.1:${redisPort}`,
+    }),
+    0o600,
+  );
+  writeExclusive(
+    join(root, ROLE_FILES.redisPorts),
+    serialize({
+      COMPOSE_PROJECT_NAME: compose.values.COMPOSE_PROJECT_NAME,
+      REDIS_PORT: redisPort,
+    }),
+    0o600,
+  );
+  return compose.values.COMPOSE_PROJECT_NAME;
+}
+
+function privateDir(path, label) {
+  let stat;
+  try {
+    stat = lstatSync(path);
+  } catch {
+    throw new Error(`${label} is missing or unreadable`);
+  }
+  if (!stat.isDirectory() || stat.isSymbolicLink())
+    throw new Error(`${label} must be a real directory`);
+  if (typeof process.getuid === 'function' && stat.uid !== process.getuid())
+    throw new Error(`${label} must be owned by this user`);
+  return stat;
+}
+
+/** Validate the private redis directory and ACL file against the two role passwords; no values in errors. */
+function validateRedisAcl(root, runtimePassword, probePassword) {
+  const dir = join(root, RUNTIME_DIR, REDIS_DIR);
+  privateDir(join(root, RUNTIME_DIR), RUNTIME_DIR);
+  if ((privateDir(dir, 'redis runtime directory').mode & 0o777) !== 0o700)
+    throw new Error('redis runtime directory must have mode 0700');
+  let fd;
+  try {
+    fd = openSync(
+      join(dir, REDIS_ACL),
+      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+    );
+  } catch {
+    throw new Error('redis users.acl must be a readable regular file');
+  }
+  try {
+    const stat = fstatSync(fd);
+    if (!stat.isFile())
+      throw new Error('redis users.acl must be a regular file');
+    if (typeof process.getuid === 'function' && stat.uid !== process.getuid())
+      throw new Error('redis users.acl must be owned by this user');
+    if ((stat.mode & 0o777) !== 0o444)
+      throw new Error('redis users.acl must have mode 0444');
+    const expected = redisAcl(runtimePassword, probePassword);
+    if (stat.size !== Buffer.byteLength(expected))
+      throw new Error('redis users.acl does not match the role files');
+    const buffer = Buffer.alloc(stat.size);
+    let offset = 0;
+    while (offset < buffer.length) {
+      const count = readSync(fd, buffer, offset, buffer.length - offset, null);
+      if (count === 0) break;
+      offset += count;
+    }
+    if (buffer.toString('utf8') !== expected)
+      throw new Error('redis users.acl does not match the role files');
+  } finally {
+    closeSync(fd);
+  }
 }
 
 /** Full explicit setup: all destinations absent first, then role files, then the native host identity. */
@@ -225,7 +403,10 @@ function parseLiteral(text, label) {
 
 /** Descriptor-safe read of one role file from the canonical root, grammar and key set checked. */
 function readPrivateRole(root, role, keys) {
-  const name = ROLE_FILES[role];
+  return readPrivateNamed(root, ROLE_FILES[role], keys);
+}
+
+function readPrivateNamed(root, name, keys) {
   let rootStat;
   try {
     rootStat = lstatSync(root);
@@ -277,6 +458,36 @@ function readCompose(root) {
   if (new Set([web, api, pg]).size !== 3)
     throw new Error('.env.compose: web, api and postgres ports must differ');
   return { values, legacy, web, api, pg };
+}
+
+/** Redis role shape; cross-role password checks use only the sibling role files. */
+function validateRedisRole(root, role, values, compose) {
+  const name = ROLE_FILES[role];
+  if (role === 'redisPorts') {
+    if (values.COMPOSE_PROJECT_NAME !== compose.values.COMPOSE_PROJECT_NAME)
+      throw new Error(
+        `${name}: COMPOSE_PROJECT_NAME does not match this checkout`,
+      );
+    const redisPort = port(values.REDIS_PORT, 'REDIS_PORT');
+    if ([compose.web, compose.api, compose.pg].includes(redisPort))
+      throw new Error(`${name}: REDIS_PORT collides with a base port`);
+    return;
+  }
+  if (role === 'redisProbe') {
+    if (!SECRET.test(values.REDISCLI_AUTH))
+      throw new Error(`${name}: REDISCLI_AUTH is malformed`);
+    return;
+  }
+  const match =
+    /^redis:\/\/cache:([A-Za-z0-9_-]{43})@127\.0\.0\.1:([0-9]+)$/.exec(
+      values.CACHE_REDIS_URL,
+    );
+  const ports = readPrivateRole(root, 'redisPorts', [FILE_KEYS.redisPorts]);
+  if (!match || match[2] !== ports.REDIS_PORT)
+    throw new Error(`${name}: CACHE_REDIS_URL does not match this checkout`);
+  const probe = readPrivateRole(root, 'redisProbe', [FILE_KEYS.redisProbe]);
+  if (match[1] === probe.REDISCLI_AUTH)
+    throw new Error(`${name}: credentials must be independent`);
 }
 
 /** Read and validate one role file. Error messages carry no values. */
@@ -333,6 +544,7 @@ export function readRole(root, role) {
     if (match[2] !== expected)
       throw new Error(`${name}: credential does not match .env.postgres`);
   }
+  if (role.startsWith('redis')) validateRedisRole(root, role, values, compose);
   if (role === 'postgres') {
     if (
       new Set(Object.values(values)).size !== 3 ||
@@ -350,8 +562,26 @@ export function readRole(root, role) {
  * NUL-delimited KEY=value entries followed by the success sentinel. API and Web additionally receive
  * their derived host-identity entries (paths only, never contents) after the identity validates.
  */
-export function emit(root, role) {
+export function emit(root, role, { admit = false } = {}) {
   const values = readRole(root, role);
+  if (role.startsWith('redis')) {
+    const probe = readPrivateRole(root, 'redisProbe', [FILE_KEYS.redisProbe]);
+    const url = readPrivateRole(root, 'redisRuntime', [FILE_KEYS.redisRuntime]);
+    validateRedisAcl(
+      root,
+      /^redis:\/\/cache:([^@]*)@/.exec(url.CACHE_REDIS_URL)?.[1] ?? '',
+      probe.REDISCLI_AUTH,
+    );
+    if (admit && role === 'redisPorts') {
+      const compose = readCompose(root);
+      if (
+        otherOptionalPorts(root, compose.values.COMPOSE_PROJECT_NAME).includes(
+          Number(values.REDIS_PORT),
+        )
+      )
+        throw new Error('redis port collides with another optional port');
+    }
+  }
   let entries = Object.entries(values);
   if (role === 'api' || role === 'web') {
     validateIdentity(root, projectName(root), {
@@ -364,7 +594,7 @@ export function emit(root, role) {
 
 /** Explicit upgrade action: all five roles must already agree on the new shape; nothing is rewritten. */
 export function initializeHostIdentity(root, identityOptions) {
-  for (const role of Object.keys(ROLE_FILES)) readRole(root, role);
+  for (const role of BASE_ROLES) readRole(root, role);
   const project = projectName(root);
   setupIdentity(root, project, identityOptions);
   return project;
@@ -397,17 +627,27 @@ if (invoked) {
       console.log(
         `Created checkout configuration and host identity for project ${project}. Fill GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET in .env.api.`,
       );
+    } else if (
+      command === 'setup-service' &&
+      args.length === 2 &&
+      args[0] === 'redis'
+    ) {
+      const project = setupService(root, 'redis', { port: args[1] });
+      console.log(`Created redis configuration for project ${project}.`);
     } else if (command === 'host-identity' && args.length === 0) {
       const project = initializeHostIdentity(root);
       console.log(`Initialized host identity for project ${project}.`);
     } else if (command === 'ready' && args.length === 0) {
       await ready(root);
       console.log('Host API is ready.');
-    } else if (command === 'emit' && args.length === 1) {
-      process.stdout.write(emit(root, args[0]));
+    } else if (
+      command === 'emit' &&
+      (args.length === 1 || (args.length === 2 && args[1] === 'admit'))
+    ) {
+      process.stdout.write(emit(root, args[0], { admit: args.length === 2 }));
     } else {
       throw new Error(
-        'usage: config.mjs setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | ready | emit <compose|postgres|api|migrate|web>',
+        'usage: config.mjs setup <docker-context> <web-port> <api-port> <postgres-port> | setup-service redis <port> | host-identity | ready | emit <compose|postgres|api|migrate|web|redisPorts|redisProbe|redisRuntime> [admit]',
       );
     }
   } catch (error) {

@@ -47,6 +47,13 @@ Before funded execution, prove the actual source and protected SQL role/lock bou
 
 ## Deferred evolution
 
+**Agent proposal lane (Wave IV, ratified 2026-12-04; not constructed).** The owner-ratified [Agents foundation](agent-core.md#wave-iv-e1-selected-agent-foundation-owner-ratified-2026-12-04) selects one additive, private Models/LLM lane.
+
+- **Shape.** One logical complete step with a schema-only `ToolSet` that returns either a terminal answer or validated native tool proposals. Proposals are never executed.
+- **Policy.** The lane is reused for every step of one admitted task owner. It does not reopen the financial operation and does not add a second retry engine.
+- **Structured terminal.** It also offers a tool-free structured terminal step.
+- **Dependency.** It builds on LLM-D01-01. Construction is in [agent-foundation](../../../work/changes/open/agent-foundation/README.md). All C01/H01/H02 holds apply.
+
 Streaming, general routing, additional modalities, production sizing and direct consumers need separately designed boundaries and proof. Asynchronous media needs separate submission, polling, result and artifact identities. Preserve actual metering units, versioned projections, one-expense conservation and safe recovery. No speculative package split or paid activation is commissioned.
 
 Original [contract at the pre-reset revision](https://github.com/DenisSkulovic/offscreen-rpg/blob/0be3a9fa17433dbe4de911ecfe58acd551a69e19/docs/technical/platform/inference.md) preserves historical selection and proof rationale.

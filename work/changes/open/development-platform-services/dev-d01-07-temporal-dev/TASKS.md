@@ -1,6 +1,6 @@
 # DEV-D01-07 | Serial tasks (PROPOSED, no dispatch)
 
-Same executor rules as [DEV-D01-05 TASKS](../dev-d01-05-redis-cache/TASKS.md): one executor, commissioned linked worktree, named anchors only, no daemon/image pull/real role files/dependency change, stop on interface contradiction.
+Same executor rules as [DEV-D01-05 TASKS](../../../archive/2026-12/other/2026-12-04--dev-d01-05-redis-cache/TASKS.md): one executor, commissioned linked worktree, named anchors only, no daemon/image pull/real role files/dependency change, stop on interface contradiction.
 
 | Task | Writes only | Proof |
 | --- | --- | --- |

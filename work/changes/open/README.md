@@ -8,7 +8,7 @@
 
 **DEV-D01 E2:** [construction group](development-platform-services/README.md), accepted architecture; DEV-D01-04 Done at source scope on `implementation/development-platform-services` (native two-checkout proof NOT RUN); DEV-D01-05 Redis and -07 Temporal proposed, -06 object store proposed and evidence-gated (C-G01); all at portfolio committee. No direct-main exception, commission, consumer binding, live or deployment activation.
 
-**ENT-D01:** [ENT-D01-01](ent-d01-01-pure-eligibility/CHANGE.md), PROPOSED; corrected E1 owner-ratified, one serial Change on normal Design/Change branches after commission. AUTHZ source-free; operation-grants and funded integration held.
+**ENT-D01:** [ENT-D01-01](../archive/2026-12/other/2026-12-04--ent-d01-01-pure-eligibility/CHANGE.md), Done at source scope (`implementation/entitlements`); no native/consumer proof assigned. AUTHZ source-free; operation-grants and funded integration held.
 
 **UI-D01:** [construction group](ui-foundation/README.md), UI-D01-01 READY and owner-commissioned for ratified E1 ([independent packet review](ui-foundation/ui-d01-01-native-ui/READINESS-REVIEW.md)); G02 dispatch pending. No new direct-main exception. G06 held.
 

@@ -2,6 +2,14 @@
 
 **Standing:** owner-launched 2026-12-04, active design investigation; CAP design owner assigned. The explicit owner launch supersedes the earlier [Wave IV hold](../../backlog/README.md#wave-iv-agent-engineering-foundation) for this assignment. Prepared at `e2c486663b9851994646084d1a98e1754b3747f6`; inspected source `817b2a93bd3874fa14cd1d7d193ce39a49be027e`; refreshed published main `b0b8c098713125778bc1779a51ef9df433914aed`. Wave III target shapes are assumed to settle through the centralized pipeline, not claimed constructed or qualified. No freeze, independent defense, ratification, readiness, implementation or runtime activation. All authority, spending, historical custody and native proof holds preserved.
 
+**Central convergence (2026-12-04):** [Wave IV convergence record](../../committee/foundation-wave-iv/portfolio-convergence.md) amends the [E1 candidate](E1-DRAFT.md#central-convergence-amendment-2026-12-04): host-neutral Workflow-safe turn core, option-4 durable architecture with a provider-free durable specimen, five-class tool outcomes, structured terminal output, CAP manifest/bindings split and bytes-based skill parsing. Deferred scope recorded in the [backlog](../../backlog/README.md#wave-iv-deferred-agent-capabilities). Next: one independent portfolio review, then consolidated owner acceptance; no individual review cycle, construction or launch.
+
+**Owner ratification (2026-12-04):** E1 is ratified as converged at `94dd32a2a883dfda0a91f658d1cda76fb66f47c6` (option A of [portfolio review 01](../../committee/foundation-wave-iv/portfolio-review-01.md); [acceptance](../../committee/foundation-wave-iv/OWNER-ACCEPTANCE.md)), excluding the E1-B durable specimen and the durable owner clause pending focused re-defense of WIV-H01/H02.
+
+- Accepted scope is promoted to [Agents](../../../../docs/technical/platform/agent-core.md#wave-iv-e1-selected-agent-foundation-owner-ratified-2026-12-04).
+- Construction is planned in the [agent-foundation Change group](../../../changes/open/agent-foundation/README.md). It is not commissioned.
+
+
 **Working candidate:** [E1-DRAFT.md](E1-DRAFT.md). Ordinary typed assembly, native tool visibility, scoped group discovery and two provider-free synthetic environments; Code Mode investigated but not selected for construction. Exact common framework and peer seams to converge centrally before freeze. No queue/other designer mutation or separate workspace decision.
 
 ## Owner intent and investigation scope

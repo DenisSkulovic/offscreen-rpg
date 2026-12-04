@@ -12,6 +12,7 @@
     "dev": "bash scripts/dev.sh dev",
     "dev:setup": "bash scripts/dev.sh setup",
     "dev:db": "bash scripts/dev.sh db",
+    "dev:service": "bash scripts/dev.sh service",
     "dev:migrate": "bash scripts/dev.sh migrate",
     "dev:stop": "bash scripts/dev.sh stop",
     "dev:legacy:status": "node tools/dev-environments/src/cli/dev-tilt.mjs status",

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import {
   chmodSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -20,6 +22,7 @@ import {
   SENTINEL,
   setup,
   setupHost,
+  setupService,
 } from './config.mjs';
 import { identityPaths } from './host-identity.mjs';
 
@@ -426,4 +429,270 @@ test('host-identity refuses disagreeing roles without creating an identity', () 
     /API_INTERNAL_URL does not match/,
   );
   assert.ok(!existsSync(identityPaths(dir).dir));
+});
+
+const REDIS_FILES = [
+  '.env.redis.ports',
+  '.env.redis.probe',
+  '.env.redis.runtime',
+];
+const sha = (text) => createHash('sha256').update(text).digest('hex');
+const aclPath = (dir) =>
+  join(dir, '.offscreen-dev-runtime', 'redis', 'users.acl');
+function dbOnly(web = '3100', api = '3101', pg = '15432') {
+  const dir = checkout();
+  setup(dir, options(web, api, pg));
+  return dir;
+}
+function lines(dir, role) {
+  const parts = emit(dir, role).split('\0');
+  parts.pop();
+  assert.equal(parts.pop(), SENTINEL);
+  return parts;
+}
+
+test('setupService creates three private role files and a hashes-only ACL with the exact grants', () => {
+  const dir = dbOnly();
+  const project = setupService(dir, 'redis', { port: '16379' });
+  assert.equal(project, projectName(dir));
+  for (const name of REDIS_FILES)
+    assert.equal(statSync(join(dir, name)).mode & 0o777, 0o600, name);
+  assert.equal(
+    statSync(join(dir, '.offscreen-dev-runtime', 'redis')).mode & 0o777,
+    0o700,
+  );
+  assert.equal(statSync(aclPath(dir)).mode & 0o777, 0o444);
+  const probe = readRole(dir, 'redisProbe').REDISCLI_AUTH;
+  const runtimeUrl = readRole(dir, 'redisRuntime').CACHE_REDIS_URL;
+  const runtime = new URL(runtimeUrl);
+  assert.equal(runtime.username, 'cache');
+  assert.equal(runtime.hostname, '127.0.0.1');
+  assert.equal(runtime.port, '16379');
+  assert.notEqual(runtime.password, probe);
+  const acl = readFileSync(aclPath(dir), 'utf8');
+  assert.equal(
+    acl,
+    [
+      'user default off',
+      `user cache on #${sha(runtime.password)} ~* -@all +get +set +del +ping +client|setinfo`,
+      `user probe on #${sha(probe)} -@all +ping`,
+      '',
+    ].join('\n'),
+  );
+  assert.ok(!acl.includes(probe) && !acl.includes(runtime.password));
+  assert.ok(!acl.includes('~cache:'));
+});
+
+test('redis role emissions carry only their own keys and the runtime role is never in API or Web', () => {
+  const dir = checkout();
+  setupHost(dir, options());
+  setupService(dir, 'redis', { port: '16379' });
+  const keys = (role) => lines(dir, role).map((entry) => entry.split('=')[0]);
+  assert.deepEqual(keys('redisPorts'), ['COMPOSE_PROJECT_NAME', 'REDIS_PORT']);
+  assert.deepEqual(keys('redisProbe'), ['REDISCLI_AUTH']);
+  assert.deepEqual(keys('redisRuntime'), ['CACHE_REDIS_URL']);
+  for (const role of ['api', 'web', 'compose', 'postgres', 'migrate']) {
+    for (const entry of lines(dir, role))
+      assert.ok(!/REDIS|CACHE_REDIS/.test(entry), `${role} ${entry}`);
+  }
+  assert.ok(
+    readFileSync(join(dir, '.env.redis.ports'), 'utf8').endsWith('=16379\n'),
+  );
+});
+
+test('redis setup is exclusive and any partial state refuses without writing', () => {
+  const dir = dbOnly();
+  setupService(dir, 'redis', { port: '16379' });
+  const before = REDIS_FILES.map((name) =>
+    readFileSync(join(dir, name), 'utf8'),
+  );
+  const acl = readFileSync(aclPath(dir), 'utf8');
+  assert.throws(
+    () => setupService(dir, 'redis', { port: '16380' }),
+    /already exists/,
+  );
+  assert.deepEqual(
+    REDIS_FILES.map((name) => readFileSync(join(dir, name), 'utf8')),
+    before,
+  );
+  assert.equal(readFileSync(aclPath(dir), 'utf8'), acl);
+  for (const name of REDIS_FILES) {
+    const partial = dbOnly();
+    write(partial, name, 'X=1\n');
+    assert.throws(
+      () => setupService(partial, 'redis', { port: '16379' }),
+      /already exists/,
+      name,
+    );
+    assert.deepEqual(
+      REDIS_FILES.filter((file) => existsSync(join(partial, file))),
+      [name],
+    );
+    assert.ok(!existsSync(join(partial, '.offscreen-dev-runtime', 'redis')));
+  }
+  const dirOnly = dbOnly();
+  mkdirSync(join(dirOnly, '.offscreen-dev-runtime', 'redis'), {
+    recursive: true,
+  });
+  assert.throws(
+    () => setupService(dirOnly, 'redis', { port: '16379' }),
+    /already exists/,
+  );
+  for (const name of REDIS_FILES) assert.ok(!existsSync(join(dirOnly, name)));
+  assert.throws(
+    () => setupService(dbOnly(), 'object-store', { port: '16379' }),
+    /unknown optional service/,
+  );
+});
+
+test('redis port grammar and collisions with base and other optional metadata refuse before writing', () => {
+  const dir = dbOnly();
+  for (const bad of [
+    '1023',
+    '65536',
+    '016379',
+    ' 16379',
+    '16379x',
+    '',
+    undefined,
+    '3100',
+    '3101',
+    '15432',
+  ]) {
+    assert.throws(
+      () => setupService(dir, 'redis', { port: bad }),
+      undefined,
+      String(bad),
+    );
+  }
+  const project = projectName(dir);
+  write(
+    dir,
+    '.env.objects.ports',
+    `COMPOSE_PROJECT_NAME=${project}\nOBJECT_STORAGE_PORT=18333\n`,
+  );
+  write(
+    dir,
+    '.env.temporal.ports',
+    `COMPOSE_PROJECT_NAME=${project}\nTEMPORAL_PORT=17233\nTEMPORAL_UI_PORT=18233\n`,
+  );
+  for (const taken of ['18333', '17233', '18233'])
+    assert.throws(
+      () => setupService(dir, 'redis', { port: taken }),
+      /other optional/,
+      taken,
+    );
+  for (const name of REDIS_FILES) assert.ok(!existsSync(join(dir, name)));
+  assert.ok(!existsSync(join(dir, '.offscreen-dev-runtime', 'redis')));
+  setupService(dir, 'redis', { port: '16379' });
+});
+
+test('malformed unrelated optional metadata blocks only redis setup, never DB-only reads or an existing redis role', () => {
+  const dir = dbOnly();
+  write(dir, '.env.objects.ports', 'garbage\n');
+  write(dir, '.env.temporal.ports', 'TEMPORAL_PORT=1\n');
+  for (const role of ['compose', 'postgres', 'migrate'])
+    assert.ok(emit(dir, role).endsWith(`${SENTINEL} `), role);
+  assert.throws(() => setupService(dir, 'redis', { port: '16379' }));
+  for (const name of REDIS_FILES) assert.ok(!existsSync(join(dir, name)));
+  rmSync(join(dir, '.env.objects.ports'));
+  rmSync(join(dir, '.env.temporal.ports'));
+  setupService(dir, 'redis', { port: '16379' });
+  write(dir, '.env.objects.ports', 'garbage\n');
+  assert.ok(emit(dir, 'redisPorts').endsWith(`${SENTINEL}\0`));
+  assert.ok(emit(dir, 'redisProbe').endsWith(`${SENTINEL}\0`));
+  assert.throws(() => emit(dir, 'redisPorts', { admit: true }));
+});
+
+test('setupService needs a valid base configuration, and redis files do not disturb base roles', () => {
+  const empty = checkout();
+  assert.throws(() => setupService(empty, 'redis', { port: '16379' }));
+  assert.ok(!existsSync(join(empty, '.offscreen-dev-runtime')));
+  const dir = checkout();
+  setupHost(dir, options());
+  setupService(dir, 'redis', { port: '16379' });
+  assert.equal(initializeHostIdentity.length >= 1, true);
+  assert.equal(readRole(dir, 'compose').POSTGRES_PORT, '15432');
+});
+
+test('tampered or unsafe redis ACL, loose redis role mode and mismatched credentials are refused without echoing values', () => {
+  const make = () => {
+    const dir = dbOnly();
+    setupService(dir, 'redis', { port: '16379' });
+    return dir;
+  };
+  const secretsOf = (dir) =>
+    ['.env.redis.probe', '.env.redis.runtime'].map(
+      (name) =>
+        /([A-Za-z0-9_-]{43})/.exec(readFileSync(join(dir, name), 'utf8'))[1],
+    );
+  const refuse = (dir, role, pattern) => {
+    try {
+      emit(dir, role);
+      assert.fail('expected refusal');
+    } catch (error) {
+      assert.match(error.message, pattern);
+      for (const value of secretsOf(dir))
+        assert.ok(!error.message.includes(value));
+    }
+  };
+  let dir = make();
+  chmodSync(aclPath(dir), 0o644);
+  refuse(dir, 'redisProbe', /mode 0444/);
+  dir = make();
+  chmodSync(aclPath(dir), 0o600);
+  refuse(dir, 'redisPorts', /mode 0444/);
+  dir = make();
+  chmodSync(aclPath(dir), 0o644);
+  writeFileSync(
+    aclPath(dir),
+    readFileSync(aclPath(dir), 'utf8').replace('~*', '~cache:*'),
+  );
+  chmodSync(aclPath(dir), 0o444);
+  refuse(dir, 'redisRuntime', /does not match/);
+  dir = make();
+  chmodSync(join(dir, '.offscreen-dev-runtime', 'redis'), 0o755);
+  refuse(dir, 'redisProbe', /mode 0700/);
+  dir = make();
+  chmodSync(join(dir, '.env.redis.probe'), 0o644);
+  assert.throws(() => emit(dir, 'redisProbe'), /0600|group or others/);
+  dir = make();
+  const [probe] = secretsOf(dir);
+  const url = readRole(dir, 'redisRuntime').CACHE_REDIS_URL;
+  rmSync(join(dir, '.env.redis.runtime'));
+  write(
+    dir,
+    '.env.redis.runtime',
+    `CACHE_REDIS_URL=${url.replace(/:[^:@]+@/, `:${probe}@`)}\n`,
+  );
+  refuse(dir, 'redisRuntime', /independent/);
+  dir = make();
+  rmSync(aclPath(dir));
+  symlinkSync(join(dir, '.env.redis.ports'), aclPath(dir));
+  refuse(dir, 'redisProbe', /regular file/);
+  dir = make();
+  const other = checkout();
+  write(
+    other,
+    '.env.redis.ports',
+    readFileSync(join(dir, '.env.redis.ports'), 'utf8'),
+  );
+  assert.throws(() => readRole(other, 'redisPorts'));
+});
+
+test('redis.conf holds exactly the tracked static settings and no credential', () => {
+  assert.equal(
+    readFileSync(new URL('./redis.conf', import.meta.url), 'utf8'),
+    [
+      'bind 0.0.0.0',
+      'protected-mode yes',
+      'port 6379',
+      'maxmemory 32mb',
+      'maxmemory-policy allkeys-lru',
+      'save ""',
+      'appendonly no',
+      'aclfile /etc/offscreen/users.acl',
+      '',
+    ].join('\n'),
+  );
 });

@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | LLM-D01 | [LLM execution](../../../designs/open/llm-execution/README.md) | Dependable result policy above native AI integration |
 | USG-D01 | [Usage](../../../designs/open/usage/README.md) | Modality-neutral provider expense custody |
-| AUTHZ-D01 + ENT-D01 | [Authorization](../../../designs/open/authz/README.md), [Entitlements](../../../designs/open/entitlements/README.md) | One coordinated designer; distinct authority questions |
+| AUTHZ-D01 + ENT-D01 | [Authorization](../../../designs/archive/authz/README.md), [Entitlements](../../../designs/open/entitlements/README.md) | One coordinated designer; distinct authority questions |
 | DEV-D01 E2 | [Optional local platform services](../../../designs/open/development-platform-services/README.md) | Native optional Redis/S3/Temporal, checkout isolation, credential boundaries |
 | UI-D01 | [Frontend foundation](../../../designs/open/ui-foundation/README.md) | Existing mainstream Web stack, real initial consumer, reusable UI/state conventions |
 

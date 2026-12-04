@@ -6,6 +6,54 @@ Source baseline: `07ff78b08d9a5d221d0484bbc8a9fa3451ac5aa0` (2026-12-03). The ma
 
 **AI-D01, owner-ratified 2026-12-04:** new domain agent work composes native AI SDK tools, messages, schema output and loops; actual durable workloads use native Temporal Workflow/Activity integration. Domain owns its instructions, schemas, effect authority and terminal policy. No new generic mission/registry/agent engine, universal execution DTO or production workload is selected. The [OpenRouter-first E1](inference.md#ai-d01-openrouter-first-e1) is offline adapter proof only, not a released runtime agent. Existing Agents/Storyteller developer contracts and workflow identities remain unchanged until H01 custody closure; H02 holds all new durable consumer/Worker activation. Apply retained strict-loop and streaming proof obligations in that contract before the first actual consumer. No paid path or new start is authorized here.
 
+### Wave IV E1 selected agent foundation (owner-ratified 2026-12-04)
+
+**Selected, not yet constructed or qualified.** The owner ratified the [Wave IV convergence record](../../../work/designs/committee/foundation-wave-iv/portfolio-convergence.md) at `94dd32a2a883dfda0a91f658d1cda76fb66f47c6`, after independent [portfolio review 01](../../../work/designs/committee/foundation-wave-iv/portfolio-review-01.md) and per the [acceptance record](../../../work/designs/committee/foundation-wave-iv/OWNER-ACCEPTANCE.md). The E1-B durable specimen and exact-Run owner clause, first excluded, were accepted the same day after [refocus 01](../../../work/designs/committee/foundation-wave-iv/refocus-01.md). The whole E1 Design is accepted. This governs **new** agent work. The legacy mission boundary below stays unchanged until H01. Construction is planned in [agent-foundation](../../../work/changes/open/agent-foundation/README.md) and is not commissioned.
+
+**Turn.** One deterministic, host-neutral turn function (`@offscreen/agents/turn`, Workflow-safe, importing only `ai` types) runs over injected ports `generateStep`, `invokeTool`, `now` and `isCancelled`.
+
+- **Steps.** Each step is one logical generation through the Models/LLM proposal lane (native `generateText`, `isStepCount(1)`, `maxRetries: 0`, a schema-only `ToolSet`, no SDK tool execution). It returns a terminal answer, accepted proposals, or a refused/failed/unknown/cancelled observation.
+- **Batch admission.** The core preflights the whole proposal batch structurally and reserves its attempts before any effect.
+- **Tool execution.** TOOL validates, authorizes per effect and invokes the trusted binding.
+- **Context.** CTX assembles native `instructions` plus `ModelMessage[]` purely and commits only complete call/result groups.
+
+The SDK-owned loop (`ToolLoopAgent`/multi-step `generateText`) is not used for these turns. It would execute tools before batch admission and call the model outside the LLM/Usage policy.
+
+**Tool outcomes.** Five classes:
+
+| Outcome | When | Turn effect |
+| --- | --- | --- |
+| `ok` | Known success | Continues |
+| `recoverable` | Owner-proven no effect: validation, `not-available` (covering both absent and undisclosable objects), stale revision, failed precondition | Returned to the model as a native `error-json` tool result. Consumes its attempt; never retried by the runtime |
+| `denied` | Authority refused | Sticky stop |
+| `failed` | Failure, with `effect: 'none' \| 'applied'` | Sticky stop |
+| `unknown` | Effect possibly applied | Hold with a recovery reference |
+
+Tool calls carry three identities: a semantic tool version, the untrusted call ID, and the domain business-intent ID. A no-effect refusal never binds a committed-write slot.
+
+**Cancellation.**
+
+- Nothing new starts after cancellation is observed.
+- In-flight operations resolve to `cancelled` (with a known effect) or `unknown`.
+- The public outcome is `cancelled` when cancellation came first. Known and unresolved effects are always retained.
+
+**Terminal output.** A definition selects `text` or `object`. Object answers come from a reserved, tool-free, final structured step in LLM-D01's structured mode.
+
+**Composition and skills.**
+
+- `assembleAgent()` returns a serializable `AgentManifest` (refs, versions, digests, limits) plus process-local bindings. `resolveBindings` rebuilds the bindings in any process from code-owned contributions; it narrows and never widens. Node-side composition, tools and skills are exported only through `@offscreen/agents/composition`.
+- Skills use the open Agent Skills format with a strict profile. They are parsed only from `{path, bytes}` sets, identified by a SHA-256 digest and resolved by `SkillRef {name, digest}` through an injected source. Activation never grants authority, and no scripts run.
+
+**Durable architecture (option 4).** The same turn core runs as a Temporal Workflow. Generation, tool, readback, open, observe and close are ordinary Activities that call the same owner functions, with `maximumAttempts: 1` for paid and mutating Activities.
+
+- `@temporalio/vercel-ai-sdk` is not used for new agent work. Its model Activity carries no task, attempt or Usage custody.
+- *Owner-accepted 2026-12-04* after [refocus 01](../../../work/designs/committee/foundation-wave-iv/refocus-01.md) (E1-B test specimen only; production durable execution stays in `durable-agent-execution`): the durable executor is the exact Run `(workflowNamespace, workflowId, runId)` read from each Activity's own `Info`. There is no continue-as-new, reset or replacement-Run inheritance without a future explicit Usage-owned transfer.
+- No production Workflow, Worker role or namespace is selected.
+
+**Limits.** The 4-step, 2-calls-per-step, 4-attempts, serial-effect and 1/4/8 KiB bounds are E1 fixture limits, not architecture.
+
+**Gates.** C01, H01, H02, LLM-IR-H01/H02/H03, Usage, AUTHZ and ENT gates are unchanged. Deferred capabilities each have an owner and trigger in the [Wave IV backlog](../../../work/designs/backlog/README.md#wave-iv-deferred-agent-capabilities): streaming, parallel/async tools, conversations, compaction, stored skills, delegation, approval, discovery, MCP, code mode, configuration and production durability.
+
 ### Retained legacy mission boundary
 
 Agents owns Workflow-safe mission admission, context assembly, bounded SDK generation, static tool selection and terminal outcome interpretation. Temporal owns Workflow history; [models](inference.md) owns Node-side provider execution; [usage](spending-and-entitlements.md) owns financial authority. The [Worker application](agent-worker.md) owns process composition. It currently has no product agent role.

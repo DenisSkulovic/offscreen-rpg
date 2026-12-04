@@ -1,0 +1,75 @@
+# Wave IV agent foundation | E1 construction group
+
+**Design standing:**
+
+- Wave IV E1 was owner-ratified on 2026-12-04 at `94dd32a2a883dfda0a91f658d1cda76fb66f47c6` ([acceptance](../../../designs/committee/foundation-wave-iv/OWNER-ACCEPTANCE.md), [review 01](../../../designs/committee/foundation-wave-iv/portfolio-review-01.md)).
+- E1-B and the durable owner clause were owner-accepted on 2026-12-04 after [refocus 01](../../../designs/committee/foundation-wave-iv/refocus-01.md) ([final acceptance](../../../designs/committee/foundation-wave-iv/OWNER-ACCEPTANCE.md#final-acceptance-of-e1-b-owner-2026-12-04); [record §12](../../../designs/committee/foundation-wave-iv/portfolio-convergence.md#12-owner-ratification-and-centralized-correction-2026-12-04)).
+- Canonical owner: [Agents](../../../../docs/technical/platform/agent-core.md#wave-iv-e1-selected-agent-foundation-owner-ratified-2026-12-04).
+
+Planned at `main` `083c20c13` by Claude Code as central planner. After [readiness review 01](READINESS-01.md) and its corrections, AGF-02 is READY and AGF-03 to AGF-05 are READY behind dependency gates. **No Change is commissioned.** Each needs an explicit owner commission.
+
+## Register
+
+| Change | Outcome | Status / gate |
+| --- | --- | --- |
+| [AGF-01](agf-01-models-proposal-lane/CHANGE.md) | Private Models proposal lane and structured terminal step, native no-egress proof | PROPOSED, dependency-gated on **EG-1**; F01/F02 re-check at refresh |
+| [AGF-02](agf-02-tool-context-composition/CHANGE.md) | TOOL, CTX and CAP functions; `./turn` and `./composition` exports | **READY** ([readiness 01](READINESS-01.md)); commission pending |
+| [AGF-03](agf-03-portable-skills/CHANGE.md) | Bytes-based Agent Skills, digest identity, skill tools; `yaml@2.9.1` | **READY**, dependency-gated on AGF-02 |
+| [AGF-04](agf-04-turn-core/CHANGE.md) | Host-neutral turn core with scripted-port unit proof | **READY**, dependency-gated on AGF-02 |
+| [AGF-05](agf-05-joint-in-process-proof/CHANGE.md) | Joint E1-A: two synthetic agents through the actual Models lane, in-process | **READY**, dependency-gated on AGF-01, AGF-03 and AGF-04 (adapter re-pin at the AGF-01 refresh) |
+| [AGF-06](agf-06-durable-specimen/CHANGE.md) | E1-B provider-free durable specimen, gates D1–D8 | PROPOSED, dependency-gated: AGF-05 joined and AGF-01 `stepOperation`; execution commission (design gates, EG-2 and EG-3 hold) |
+
+## Dependencies and collisions
+
+```text
+EG-1 ──> AGF-01 ─────────┐
+AGF-02 ──> AGF-03 ───────┼──> AGF-05 ──> AGF-06
+      └──> AGF-04 ───────┘
+```
+
+- **Source dependencies.**
+  - AGF-03 extends AGF-02's `./composition` barrel and uses its `bindLocalTool`.
+  - AGF-04 consumes AGF-02's `ports.ts` and CTX/CAP functions. AGF-03 and AGF-04 both consume AGF-02's `SKILL_CONTROL_TOOLS` and are independent of each other. They conflict only on barrels and the package README, so they are serialized at join, not at build.
+  - AGF-05 composes AGF-01's lane with AGF-02–04.
+  - AGF-06 reuses AGF-05's composition and fixtures.
+- **Parallel.** AGF-01 is independent of AGF-02/03/04 (different package, no shared files) and can run in parallel once EG-1 holds.
+- **Ownership collisions** (serialized, not directional):
+  - `packages/ai/agents/package.json`: AGF-02 adds the exports only.
+  - `src/turn/index.ts` and `src/composition/index.ts` barrels: AGF-02, AGF-03, AGF-04.
+  - `packages/ai/agents/README.md`: AGF-02, AGF-03, AGF-04. `packages/ai/models/{README,CONTRACT}.md`: AGF-01, AGF-05, AGF-06.
+  - `packages/ai/models/package.json` (scripts only) and its test tsconfig files: AGF-01, AGF-05, AGF-06.
+  - `pnpm-lock.yaml`: no Change edits it.
+- **Single manifest and lockfile custodian.** The group coordinator alone edits dependency sections and `pnpm-lock.yaml`.
+  - All owner-reviewed dependencies were applied once, before any dispatch, at `implementation/agent-foundation` `a9805fd50`: `yaml@2.9.1` (Agents), the Models→Agents dev edge, and `@temporalio/{worker,testing,workflow,activity,client}@1.24.0` (Models dev).
+  - Resolution delta: the only new locked version is `@temporalio/testing@1.24.0`. Two dedupes go to already-locked versions: Worker `protobufjs` 8.8.0→8.7.1 (declared `^8.7.1`; equals the Agents pin) and webpack `@types/estree` 1.0.9→1.0.10. The rest are peer-context snapshots of unchanged versions.
+  - Frozen install, existing suites and typecheck pass. The module graph adds only the reviewed edge; `main` already fails module-graph on unrelated script imports.
+  - Any further dependency change returns to the owner.
+
+## Branches and joins
+
+- Target: `implementation/agent-foundation`, created from `main` `e4157ef74` (which carries the accepted Design) and pushed. The integration checkout is `/home/dskul/projects/offscreen-rpg-agent-foundation`. Head `a9805fd50` carries the dependency commit.
+- Per Change: `change/agf-0N-<slug>`, in its own linked sibling worktree cut from the integration head, guarded by `change-branch-guard.mjs --change AGF-0N --target implementation/agent-foundation --design agent-foundation`.
+- **How LLM-D01-01 reaches the integration branch (ordinary merge):**
+  1. LLM-D01-01 is ratified (streaming), commissioned, constructed and joined to `implementation/llm-execution`.
+  2. That Design is owner-accepted and merged to `main` by its ordinary integration.
+  3. The coordinator merges `main` into `implementation/agent-foundation` with an ordinary `git merge` under the join lock. Conflicts are limited to `packages/ai/models/{package.json,README.md,CONTRACT.md}`, where scripts and rows are additive.
+  4. AGF-01's Change branch is cut after that merge.
+
+  No cherry-pick, rebase of published history, or direct merge of `implementation/llm-execution` into this branch.
+- No Change joins `main`. Design-level acceptance (E1-A joint proof, then E1-B) and main integration are separate owner gates.
+
+## Held and excluded scopes
+
+- Production Workflows, Worker roles, namespaces, funded bindings and providers: C01/H01/H02 held.
+- Plugin use for new work.
+- Any backlog capability.
+- Legacy `src/index.ts`, `src/workflow.ts`, `src/{loop,missions,runtime,policy,telemetry}/`, `src/tools/{dispatch,registry,typed-read}.ts` and `src/context/assemble.ts` stay byte-unchanged.
+- No `apps/*`, `packages/domain/*` or `packages/commerce/*` edits.
+
+## Evidence gates
+
+| Gate | Meaning | Owner | State |
+| --- | --- | --- | --- |
+| **EG-1** | LLM-D01-01 accepted and joined. `packages/ai/models/src/execution/execute-generation.ts` is absent at `e4157ef74`. LLM-D01-01 is PROPOSED-DRAFT: streaming ratification and commission are pending. | Wave III pipeline | Pending |
+| **EG-2** | Host Temporal CLI 1.10.1 binary installed by checksum, per the [route](../../../../infra/host/windows-wsl/README.md) | Group custodian | **Holds.** Installed 2026-12-04 at `~/.local/opt/temporal-cli-1.10.1/temporal`. Archive `sha256:4c1500e2…20b1` and release `checksums.txt` verified before extraction. Extracted binary `sha256:960afddde142595ea4bf6c74f0213b4634a4ef2ef8778c2e930af2cce30d7c8a`, `temporal version 1.10.1 (Server 1.32.2, UI 2.56.4)`, also under `unshare --net` with `env -i`. No server started. |
+| **EG-3** | Owner-reviewed dependencies locked and installed | Group custodian | **Holds** at `a9805fd50` (see above) |
