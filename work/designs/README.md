@@ -14,7 +14,6 @@ Reset 2026-12-03: HOR-D01/D02 deleted (recover at `a202807a1dc6eaa26dbd7f33872da
 | [LIB-D01 Library and Workbench](open/library-and-workbench/README.md) | `packages/domain/library` | Versioned collections and private provisional workspace |
 | [STO-D01 Storyteller](open/storyteller/README.md) | `packages/domain/storyteller` | AI writer: missions, context, tools, proposals |
 | [CAM-D01 Campaign](open/campaign/README.md) | `packages/domain/campaign` | Game state, decisions, admission and publication |
-| [AUTHZ-D01 Authorization](open/authz/README.md) | Owning domain operations; no new workspace | E1 owner-ratified, source-free canonical resource authority; actual consumer integration held |
 | [MONO-D01 Monorepo engineering](open/monorepo-engineering/README.md) | Root/workspace tooling and architecture enforcement | A1/A2/B1 Done and archived; B2 deferred; [open group](../changes/open/monorepo-engineering/README.md); C/D held |
 | [DEV-D01 E2 Optional local platform services](open/development-platform-services/README.md) | Native Compose, host development | Owner-ratified, DEFENDED; [construction group](../changes/open/development-platform-services/README.md), G01 pinned mechanism PASS, independent readiness pending; E1 remains archived |
 | [UI-D01 Frontend engineering foundation](open/ui-foundation/README.md) | `apps/web`, `packages/web/*` | E1 owner-ratified, DEFENDED; [UI-D01-01 READY and commissioned](../changes/open/ui-foundation/README.md), G02 dispatch pending, G06 held |
