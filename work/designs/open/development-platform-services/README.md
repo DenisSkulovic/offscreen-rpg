@@ -24,7 +24,7 @@ Make the selected foundation services available through a normal economical per-
 
 ## Current milestone
 
-[Defended E2](E2-DRAFT.md) is frozen at the accepted revision; its submission text is preserved as provenance. [Pass 01](committee/pass-01.md) and [pass 02](committee/pass-02.md) remain bound to their exact candidates. Canonical promotion and bounded planning accepted. First host Change DEV-D01-04 is proposed, with pre-readiness pinned-runtime mechanism and caller-census gates held. See the [operational construction group](../../../changes/open/development-platform-services/README.md) for source predecessors, shared-file serialization and downstream proof. Do not reopen E1 or infer native qualification from design defense.
+[Defended E2](E2-DRAFT.md) is frozen at the accepted revision; its submission text is preserved as provenance. [Pass 01](committee/pass-01.md) and [pass 02](committee/pass-02.md) remain bound to their exact candidates. Canonical promotion and bounded planning accepted. First host Change DEV-D01-04 is proposed for independent readiness: [G01 pinned mechanism PASS and caller disposition](specimens/G01-HOST-RECEIPT.md); application/native proof and commission remain held. See the [operational construction group](../../../changes/open/development-platform-services/README.md) for source predecessors, shared-file serialization and downstream proof. Do not reopen E1 or infer native qualification from design defense.
 
 ## Working method and authority
 
