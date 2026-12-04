@@ -618,7 +618,11 @@ test('custody component: least privilege, arithmetic, races, ambiguous commit, r
     host: admin.host === 'localhost' ? '127.0.0.1' : admin.host,
     port: Number(admin.port),
   };
-  const faults = await CommitFaultProxy.start(upstream);
+  const faults = await CommitFaultProxy.start(upstream).catch(async (e) => {
+    await p.cleanup();
+    throw e;
+  });
+  const proxyPools: Array<{ close(): Promise<void> }> = [];
   const env: Env = {
     p,
     rtA: undefined as unknown as D,
@@ -646,6 +650,7 @@ test('custody component: least privilege, arithmetic, races, ambiguous commit, r
         readDatabaseConfig({ DATABASE_URL: u.toString(), DB_POOL_MAX: '1' }),
         () => {},
       );
+      proxyPools.push(database);
       return database;
     };
     const proxyRt = proxied(FX_RUNTIME, 'fx-proxy-rt');
@@ -2511,10 +2516,10 @@ test('custody component: least privilege, arithmetic, races, ambiguous commit, r
         'authority fixture is not in the application schema',
       );
     });
-    await proxyRt.close();
-    await proxyOp.close();
   } finally {
-    await faults.close();
+    // Failure paths close every owned pool, the proxy and its sockets, then the fixture.
+    for (const pool of proxyPools) await pool.close().catch(() => undefined);
+    await faults.close().catch(() => undefined);
     await p.cleanup();
   }
 });
