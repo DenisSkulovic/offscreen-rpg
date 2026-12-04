@@ -1,0 +1,64 @@
+# Wave IV | Owner acceptance
+
+**Decision (owner, 2026-12-04):** option A of [portfolio review 01](portfolio-review-01.md), published at `083c20c138b8e15bf921274a92eb45c13937ca8c`. This record was written by Claude Code acting as central custodian.
+
+## Ratified
+
+Wave IV E1 as converged at frozen candidate `94dd32a2a883dfda0a91f658d1cda76fb66f47c6` ([record](portfolio-convergence.md) and the five amended dossiers [TOOL](../../open/agent-tools/E1-DRAFT.md), [CTX](../../open/agent-context/E1-DRAFT.md), [SKL](../../open/agent-skills/E1-DRAFT.md), [CAP](../../open/agent-capabilities/E1-DRAFT.md), [AGT](../../open/agent-execution/E1-DRAFT.md)):
+
+- native AI SDK explicit single-step loop through the Models proposal lane;
+- host-neutral Workflow-safe turn core;
+- option-4 durable architecture using ordinary Temporal Activities;
+- five-class tool outcomes;
+- structured terminal output;
+- serializable manifest and trusted bindings;
+- portable bytes-based Agent Skills.
+
+## Excluded (superseded by the final acceptance below)
+
+The E1-B durable specimen and the durable owner clause are excluded pending one focused independent re-defense of WIV-H01/H02. The central corrections are in [record §12](portfolio-convergence.md#12-owner-ratification-and-centralized-correction-2026-12-04).
+
+E1-B construction additionally needs owner acceptance of the corrected clauses and evidence gates EG-2 and EG-3.
+
+## Authorized
+
+- Design correction.
+- Canonical promotion of the accepted scope ([Agents](../../../../docs/technical/platform/agent-core.md#wave-iv-e1-selected-agent-foundation-owner-ratified-2026-12-04)).
+- Bounded implementation planning (E1-A, and E1-B as held packets).
+- Normal publication of owned documentation.
+
+## Not authorized
+
+Implementation, dependency installation, provider calls, credentials, Temporal startup, production Worker activation, financial authority, protected mutation, C01/H01/H02 release, any backlog launch.
+
+## Finding dispositions
+
+The owner accepted review 01's severities and owner assignments:
+
+- **Corrected during promotion and planning:** M01–M04, M07, M08 and L01–L04 ([record §12.2](portfolio-convergence.md#122-medium-and-low-dispositions)).
+- **Production durable obligations, not E1:** M05 and M06.
+- **Fenced readback requirement:** L05 preserved.
+
+## Final acceptance of E1-B (owner, 2026-12-04)
+
+The owner accepts the corrected E1-B durable specimen and exact-Run ownership clauses, as corrected at `91571df22a99c718ad0eacb8b8f589dadf85b47c` and amended at `69587857c0aa41275df85138868f734c5517540b`. This covers [record](portfolio-convergence.md) §2.3, §2.4, §5 D1–D8, §12.1 and §12.3, including every condition and finding of [refocus 01](refocus-01.md):
+
+- Ownership is the exact trusted Activity `Info.namespace`, `workflowExecution.workflowId` and `workflowExecution.runId`.
+- There is no automatic authority transfer to another Run, and no continue-as-new in E1-B.
+- Fixture state is retained independently of the distinct Worker processes.
+- C1/C2: explicit `shutdownGraceTime` and confirmed draining before barrier release.
+- N1–N3: heartbeat timeout, the current namespace field, and a discriminating replacement-Run test.
+
+Every D1–D8 proof requirement is preserved. The Wave IV E1 Design is now accepted in full; the five Designs are not reopened. The original frozen candidates `94dd32a2a` and `91571df22`, [review 01](portfolio-review-01.md) and [refocus 01](refocus-01.md) are preserved.
+
+**Also authorized:**
+
+- Installing the host Temporal CLI 1.10.1 by the checksum-verified route.
+- Native pnpm updates for exactly `yaml@2.9.1` (Agents), the Models→Agents development-only workspace edge, and `@temporalio/{worker,testing,workflow,activity,client}@1.24.0` (Models, development-only), through the single custodian.
+- One combined independent packet-readiness review of AGF-01 to AGF-06.
+
+**Not authorized:**
+
+- Dispatch of an uncommissioned Change.
+- Temporal server execution, which needs the consolidated AGF-06 execution request.
+- A permanent Temporal service, production Workflows or Workers, provider calls, credentials, protected mutation, and release of C01/H01/H02.

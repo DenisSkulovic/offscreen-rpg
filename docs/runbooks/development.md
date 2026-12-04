@@ -7,33 +7,78 @@ Requirements: Node 24.19.0, pnpm 11.19.0 (`pnpm install --frozen-lockfile`), Doc
 ## First time in a checkout
 
 ```sh
-pnpm dev:setup <docker-context> <web-port> <postgres-port>   # e.g. desktop-linux 3000 15432
-$EDITOR .env.api                                              # GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET
-pnpm dev:db                                                   # start this checkout's PostgreSQL
-pnpm dev:migrate                                              # apply migrations (explicit, never automatic)
-pnpm dev                                                      # build workspace dependencies, run API + Web
+pnpm dev:setup <docker-context> <web-port> <api-port> <postgres-port>   # e.g. desktop-linux 3000 3001 15432
+$EDITOR .env.api                                                         # GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET
+pnpm dev:db                                                              # start this checkout's PostgreSQL
+pnpm dev:migrate                                                         # apply migrations (explicit, never automatic)
+pnpm dev                                                                 # build workspace dependencies, run API + Web
 ```
 
-`dev:setup` writes five ignored files in the checkout root, each readable only by you and holding only what one role needs: `.env.compose` (project name, context, ports), `.env.postgres` (the three database passwords, used only by the container), `.env.api` (runtime database URL, auth settings), `.env.migrate` (migrator URL), `.env.web` (port and API address). It never overwrites an existing file; to start over, delete the files and the Compose volume yourself. The Compose project name is derived from the canonical checkout path, so two checkouts never share a database. The files are not sourced into your shell and are not shared between roles.
+All three ports are explicit, distinct and in 1024..65535 without leading zeros; two checkouts on one host simply choose different ports. `dev:setup` writes five ignored files in the checkout root, each readable only by you and holding only what one role needs: `.env.compose` (project name, context, ports), `.env.postgres` (the three database passwords, used only by the container), `.env.api` (API port, runtime database URL, auth settings), `.env.migrate` (migrator URL), `.env.web` (port and API address). It also creates this checkout's host TLS identity (below). It never overwrites or adopts an existing file; if any destination already exists it refuses before writing anything, and an interrupted setup leaves a state that ordinary launch refuses. The Compose project name is derived from the canonical checkout path, so two checkouts never share a database. The files are not sourced into your shell and are not shared between roles.
 
-The API listens on `127.0.0.1:3001` (fixed: the Web dev server forwards `/api` to exactly that origin). Open `http://127.0.0.1:<web-port>`. GitHub sign-in is the only login; create a GitHub OAuth app for local use with the callback shown in `.env.example`. Two checkouts therefore cannot run their API at the same time on one host.
+Open `http://127.0.0.1:<web-port>` in the browser (plain HTTP). The API listens on `https://127.0.0.1:<api-port>` and only the Web dev server calls it: it forwards `/api` there and verifies the API with this checkout's own certificate. GitHub sign-in is the only login; create a GitHub OAuth app for local use with the callback shown in `.env.example`.
+
+## Host identity
+
+Setup generates a self-signed certificate and key for `127.0.0.1` in `.offscreen-dev-runtime/host-tls/` (ignored by Git, owner-only). The API reads the pair; the Web dev server trusts only that one certificate and nothing from the system or the environment. Nothing is installed into any system or browser trust store and no certificate is shared between checkouts.
+
+* The certificate is valid for 365 days. Nothing rotates it automatically. When it expires, stop the hosts, move the old `host-tls` directory to a private ignored location of your choice, then run `bash scripts/dev.sh host-identity` once to create a new identity. The command refuses if the directory still exists; it never replaces, repairs or deletes anything.
+* Never copy the key out of the directory or between checkouts. Do not `rm -rf` the directory to retry a failed generation; inspect it, preserve it and recover deliberately.
+* The browser never talks to the API directly, so it does not need to trust this certificate. If you ever open the API address in a browser, use a separate browser profile for development so no exception or credential mixes with your normal profile, and do not add the certificate to a shared trust store.
+* The API trusts the local same-user boundary only: any process running as you can read the files.
+
+## Upgrading a checkout configured for the earlier DB-only shape
+
+A checkout set up before the API port became explicit keeps working for `pnpm dev:db`, `pnpm dev:migrate` and `pnpm dev:stop` (its API port is the old fixed `3001`). `pnpm dev` and the API and Web hosts refuse it. To upgrade, stop the hosts and edit three non-secret values by hand, keeping them consistent and different from the Web and PostgreSQL ports: add `API_PORT=<api-port>` to `.env.compose`, set `API_PORT=<api-port>` in `.env.api`, and set `API_INTERNAL_URL=https://127.0.0.1:<api-port>` in `.env.web`. Do not touch any secret or the database URLs. Then run `bash scripts/dev.sh host-identity` to create the host identity; it validates the files, never rewrites them and does not touch the database.
 
 ## Daily use
 
 | Command | What it does |
 | --- | --- |
-| `pnpm dev:db` | Start this checkout's PostgreSQL and wait until healthy. |
+| `pnpm dev:db` | Start this checkout's PostgreSQL and wait until healthy. Refuses a foreign or mismatching container or volume rather than adopting it. |
 | `pnpm dev:migrate` | Rebuild the database package, then run its compiled migration CLI as the migrator role. Run it after pulling migrations. Refuses if this checkout's database is not the single healthy container on the configured port. |
-| `pnpm dev` | Same health check, builds workspace dependencies once, then runs the API (`tsc-watch`) and Web (`next dev`) together. Ctrl-C stops both. Does no DDL. |
-| `pnpm dev:stop` | Stop PostgreSQL (the volume and data are kept). Never uses `down -v`. |
+| `pnpm dev` | Same health check, builds workspace dependencies once, then runs the API (`tsc-watch`, restarting after each successful build) and Web (`next dev`) together. The Web server starts only after the API answers over verified TLS (bounded wait, no port hopping). Ctrl-C stops both. Does no DDL. |
+| `pnpm dev:stop` | Stop this checkout's PostgreSQL (the volume and data are kept). Never uses `down -v`. |
 
-After editing a workspace package that the apps consume, rerun `pnpm dev` (dependencies are rebuilt on start). Runs of `pnpm test` and friends do not use this stack.
+`pnpm --filter @offscreen/api dev` and `pnpm --filter @offscreen/web dev` run one application each through the same launcher with the same checks; start the API first. The Web server also refuses to start when `apps/web` contains `.env`, `.env.local`, `.env.development` or `.env.development.local`: checkout configuration lives only in the root `.env.web`. The launcher runs with a minimal clean environment, so ambient `DATABASE_URL`, provider, Docker or TLS variables never reach the applications.
+
+After editing a workspace package that the apps consume, rerun `pnpm dev` (dependencies are rebuilt on start). Runs of `pnpm test` and friends do not use this stack. A deployment is unchanged: the production API still starts over plain HTTP from its image and the Gateway owns `/api`; only host development uses the loopback TLS.
+
+## Optional disposable Redis (source only; native proof NOT RUN)
+
+A checkout may run its own cache-only Redis, separate from PostgreSQL:
+
+```bash
+pnpm dev:service redis setup <port>   # once; generates private role files, never prints passwords
+pnpm dev:service redis up             # also: ps, logs, stop, restart
+```
+
+- Setup refuses to overwrite existing role files and picks a loopback port that collides with no other port of this checkout.
+- Credentials live in `.env.redis.*` (0600) and `.offscreen-dev-runtime/redis/users.acl` (hashes only); all are ignored by Git.
+- The `cache` user may use only `GET`, `SET`, `DEL`, `PING` and `CLIENT SETINFO`, on any key (`~*`). The `probe` user may only `PING`. There is no persistence: data is empty after `restart`, and the memory cap is 32 MB with LRU eviction.
+- Before every action the launcher verifies the container, labels, port mapping and network belong to this checkout and refuses otherwise. It never runs `down`, removes volumes or prunes.
+- Nothing binds the API or Web to this Redis yet; no consumer reads `CACHE_REDIS_URL`.
+- Not yet proven natively: image start, ACL behaviour against the real server, restart semantics. See `infra/development/README.md`.
+
+## Optional disposable Temporal dev server (source only; native proof NOT RUN)
+
+```bash
+pnpm dev:service temporal setup <port> <ui-port>   # once; two distinct loopback ports, no credentials
+pnpm dev:service temporal up                       # also: ps, logs, stop, restart
+```
+
+- The dev server (`temporalio/temporal`, digest-pinned) is unauthenticated and loopback-only, namespace equals the Compose project, and its SQLite file lives on a named volume mounted at `/home/temporal`.
+- `stop` keeps the volume; the launcher never runs `down`, removes volumes or prunes, and refuses any container, volume or network that is not this checkout's.
+- Ports must not collide with the base or other optional services. No Worker or workload is started by this command.
+- Not yet proven natively: image start, volume write access for the image user, the health check, restart persistence. See `infra/development/README.md`.
 
 ## Failure rules
 
-* A failed first database initialization can leave a partial volume. Do not retry in place: remove this checkout's Compose project and volume deliberately, then run `pnpm dev:db` again.
+* Nothing retries, resets or deletes on your behalf: a failed first database initialization, a partial setup or host identity, a foreign container or volume, or an occupied port stops with a message. Inspect, preserve what is there and decide deliberately; a failed first initialization can leave a partial volume, so do not rerun `pnpm dev:db` blindly.
+* If the API is down, the Web dev server shows the unavailable error (never a logout); start the API again and reload. A different certificate on the API port is refused by the Web server.
 * A migration that reports an unknown outcome is never replayed automatically; inspect the `drizzle` ledger first.
-* The migrator and runtime credentials are different roles; the Web process never receives a database or auth secret.
+* The migrator and runtime credentials are different roles; the Web process never receives a database, auth or TLS key secret.
+* This workflow is source-checked only; native Docker, browser and two-checkout behavior is not yet accepted (NOT RUN).
 
 ## Legacy Tilt slots
 

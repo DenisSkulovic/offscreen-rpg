@@ -28,7 +28,7 @@ apps/api/
 
 A controller translates an authenticated HTTP request into a domain operation and the result back into HTTP. It does **not** open transactions, evaluate eligibility, generate scenes, calculate costs or call an LLM. Example shape: `@Controller('campaigns') @UseGuards(AuthenticationGuard)`, inject the domain `CampaignService`, take `@CurrentUser()` and a validated DTO, call the domain with `userId` plus input, map the result with a response mapper. The service itself comes from the domain package (`packages/domain/campaigns`), not the API. Illustrative resource shape: `/v1/campaigns`, `/v1/campaigns/:id`, `/v1/campaigns/:id/scenes`, `/scenes/current`, `/scenes/:sceneId/choices`; not final contracts.
 
-**Authorization split:** the API establishes *who* is calling; the business operation enforces *whether* that identity may do it. Otherwise a worker or other transport calling the same operation could bypass the rule. See [AUTHN-D01](../authn/README.md) and [AUTHZ-D01](../../open/authz/README.md).
+**Authorization split:** the API establishes *who* is calling; the business operation enforces *whether* that identity may do it. Otherwise a worker or other transport calling the same operation could bypass the rule. See [AUTHN-D01](../authn/README.md) and [AUTHZ-D01](../authz/README.md).
 
 ## Request path (use the built-in lifecycle; do not write a request engine)
 

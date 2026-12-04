@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "scripts": {
-    "dev": "API_INTERNAL_URL=http://127.0.0.1:3001 next dev --hostname 127.0.0.1",
+    "dev": "bash ../../scripts/dev.sh web",
     "dev:host": "bash ../../scripts/dev.sh web",
     "build": "next build",
     "typecheck": "next typegen && tsc --noEmit",

@@ -10,17 +10,17 @@ A conventional Next.js App Router foundation, nothing more. It owns routes, layo
 
 - `app/` — `/` (neutral), `/sign-in` and `/account` (screens from `@offscreen/authn-web`), health probes under `app/healthz/`
 - `src/server/session.ts` — server-only session read: `GET {API_INTERNAL_URL}/api/me` with the cookie only, no cache, no redirects, 10 s deadline; 401 redirects to `/sign-in`, every other failure is an unavailable error, never a logout
-- `src/config/api-internal-url.ts` — the two literal API origins (`http://127.0.0.1:3001` for `next dev`, `http://game-api:3001` in a deployment)
 - `app/globals.css`, `postcss.config.mjs` — the single Tailwind entry: imports `@offscreen/design-system/theme.css` and declares explicit `@source` paths (app, authn-web and design-system sources); `next.config.ts` transpiles `@offscreen/design-system` (JIT workspace source, no build step)
-- `next.config.ts` — security headers on every non-`/api` path; in `next dev` only, one native `/api/:path*` rewrite to the fixed loopback API; no rewrites in any other phase (the Gateway owns `/api` in a deployment)
+- `src/config/api-internal-url.ts` — the API origin: `https://127.0.0.1:<port>` (explicit port 1024..65535) for `next dev`, `http://game-api:3001` in a deployment
+- `next.config.ts` — security headers on every non-`/api` path; in `next dev` only, one native `/api/:path*` rewrite to the validated loopback HTTPS API (verified against the checkout's own certificate); no rewrites in any other phase (the Gateway owns `/api` in a deployment)
 
 ## Commands
 
 ```bash
-pnpm --filter @offscreen/web dev        # sets API_INTERNAL_URL=http://127.0.0.1:3001
+pnpm --filter @offscreen/web dev        # via scripts/dev.sh web: role from .env.web, waits for the API over TLS
 pnpm --filter @offscreen/web build
 pnpm --filter @offscreen/web typecheck
 pnpm --filter @offscreen/web test
 ```
 
-A deployment supplies `API_INTERNAL_URL=http://game-api:3001`; with no valid binding `/healthz/ready` is 503 and private pages show the unavailable error. Private pages call `requireUser()` themselves; there is no layout- or proxy-level gate.
+Host development refuses app-local `.env*` files in `apps/web`; configuration is the root `.env.web`. A deployment supplies `API_INTERNAL_URL=http://game-api:3001`; with no valid binding `/healthz/ready` is 503 and private pages show the unavailable error. Private pages call `requireUser()` themselves; there is no layout- or proxy-level gate.

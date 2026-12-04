@@ -11,7 +11,25 @@ Cleared 2026-12-03 (HOR-ROOT-01). Recover prior entries at SHA `8e337b2eeac313f9
 
 | Candidate | State |
 | --- | --- |
-| [TOOL-D01 - Agent tool engineering](../open/agent-tools/README.md) | Launched by explicit owner direction; active dossier |
-| [CAP-D01 - Agent composition, capability bundles and discovery](agent-capabilities/README.md) | Prepared, not selected or launched |
+| [TOOL-D01](../open/agent-tools/README.md), [CTX-D01](../open/agent-context/README.md), [SKL-D01](../open/agent-skills/README.md), [CAP-D01](../open/agent-capabilities/README.md), [AGT-D01](../open/agent-execution/README.md) | Launched by explicit owner direction 2026-12-04; active open dossiers; [central convergence](../committee/foundation-wave-iv/portfolio-convergence.md); [portfolio review 01](../committee/foundation-wave-iv/portfolio-review-01.md); **E1 owner-ratified 2026-12-04 at `94dd32a2a` excluding E1-B** ([acceptance](../committee/foundation-wave-iv/OWNER-ACCEPTANCE.md)); construction planned in [agent-foundation](../../changes/open/agent-foundation/README.md) |
 
 **Shared intent:** a conventional generic agent harness above Wave III's reliable generation and independent permission/spend boundaries. Evaluate maintained frameworks and open standards before bespoke mechanisms; five Designs do not imply five packages. Future domain capabilities contribute their own authorized tools, procedures and context, not a second business runtime. CAP coordinates assembly/discovery and Code Mode investigation; TOOL effect execution, CTX model-visible messages, SKL portable procedures and AGT turn lifecycle have distinct ownership. Use current canonical [Agents](../../../docs/technical/platform/agent-core.md), [Models/inference](../../../docs/technical/platform/inference.md) and [commerce](../../../docs/technical/platform/spending-and-entitlements.md) contracts and refresh predecessor seams on launch. Evolve the previously selected native SDK architecture only by explicit evidence and acceptance, not by silent override. The common proposed stopping criterion is two materially different synthetic agents (read-only research and scoped editing) assembled from the same mechanisms, with bounded, authorized provider-free execution. Then use real product requirements to drive further evolution. Library, Workbench, Campaign and Storyteller product design remains later; no launch or construction now.
+
+## Wave IV deferred agent capabilities
+
+Recorded 2026-12-04 by the [Wave IV central convergence](../committee/foundation-wave-iv/portfolio-convergence.md#7-recorded-backlog-inventory). Each is an **unlaunched** candidate with its originating Design, provenance, inherited constraints, dependencies and reactivation trigger. Not a work selector: no queue change, launch, commission or owner decision. Where part of a capability was advanced into the selected E1, the dossier keeps only the genuinely deferred successor scope. Activation and qualification gates (C01/H01/H02 and predecessors) stay in their canonical owners.
+
+| Candidate | Originating Design | Deferred successor scope |
+| --- | --- | --- |
+| [Durable agent execution](durable-agent-execution/README.md) | AGT, CTX | Production Workflow host, Worker role, namespace, codec, versioning, real Usage executor fence, triggers |
+| [Agent streaming](agent-streaming/README.md) | AGT, CTX (LLM owns single-step streaming) | Agent-level progressive delivery and turn events |
+| [Advanced tool execution](advanced-tool-execution/README.md) | TOOL, AGT | Parallel calls, async/long-running tools, preliminary results, remote effects |
+| [Agent conversations](agent-conversations/README.md) | CTX | Durable thread store and concurrency |
+| [Agent memory and compaction](agent-memory-and-compaction/README.md) | CTX | Summaries, provider compaction, recall |
+| [Agent skill management](agent-skill-management/README.md) | SKL | Stored, admin and user bundles; scripts |
+| [Agent delegation](agent-delegation/README.md) | AGT | Agents as tools, handoffs, child allocation |
+| [Agent approval and continuation](agent-approval-continuation/README.md) | AGT, TOOL | Human approval and durable waits |
+| [Agent tool discovery](agent-tool-discovery/README.md) | CAP | Search and semantic discovery |
+| [Agent MCP integration](agent-mcp-integration/README.md) | TOOL, CAP | Remote MCP transport adapters |
+| [Agent code mode](agent-code-mode/README.md) | CAP | Isolated programmatic tool composition |
+| [Agent configuration](agent-configuration/README.md) | CAP | Stored data-only definitions, model policy choice |
