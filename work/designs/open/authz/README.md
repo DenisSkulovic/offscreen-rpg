@@ -1,8 +1,8 @@
 # AUTHZ-D01 | Authorization
 
-**Standing:** owner-selected Wave III Design investigation, 2026-12-04; not ratified, Ready or commissioned. Selection baseline `2745d9dae236a157532f35a4cf4ad45aa0c0c0ce`. One coordinated designer owns AUTHZ-D01 and [ENT-D01](../entitlements/README.md) investigation; keep their dossiers distinct and determine final package/interface boundaries from evidence. `packages/platform/authz` is a candidate, not an existing workspace (manifest absent at selection). No source, schema, migration or permission grant authorized.
+**Standing:** owner-ratified AUTHZ-D01 E1 (2026-12-04) at `d20fd36e0352692ede07593d44452aa7c4908ff6`, [pass-01 DEFENDED](committee/pass-01.md), zero Critical/High. Source-free selected architecture; canonical promotion authorized. No AUTHZ workspace, schema, source construction, grant or funded integration selected. First real consumer obligations remain held. Selection baseline `2745d9dae236a157532f35a4cf4ad45aa0c0c0ce`.
 
-**Coordinator-converged E1 author candidate (2026-12-04):** [E1-DRAFT](E1-DRAFT.md) and [converged counterpart contract](COUNTERPART-SEAMS.md), coordinated with [ENT-D01](../entitlements/E1-DRAFT.md). Independent review and owner ratification remain; actual account, current authority/lock/nonmoney proof and legacy source census are integration/retirement gates. No additional negotiation. No AUTHZ workspace activation selected.
+**Accepted scope:** [immutable reviewed E1](https://github.com/DenisSkulovic/offscreen-rpg/blob/d20fd36e0352692ede07593d44452aa7c4908ff6/work/designs/open/authz/E1-DRAFT.md), [shared seam](COUNTERPART-SEAMS.md), [corrected ENT](../entitlements/README.md). Canonical owners: [resource authorization](../../../../docs/technical/platform/security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1), [dispatch boundary](../../../../docs/technical/platform/spending-and-entitlements.md#selected-authority-and-dispatch-boundary), [held proof](../../../../docs/technical/platform/verification-programmes.md#authorization-and-eligibility-integration-obligations). AUTHZ-M01/M02/L01 and G-AUTHZ-01–04 preserved; no runtime Change to construct. Native AuthN/C01/H01/H02 and funded integration held. Draft and committee bytes remain historical evidence. No reciprocal negotiation.
 
 ## Wave III assignment
 
@@ -16,7 +16,7 @@ What an authenticated actor may do: a small, explicit model for ownership and ac
 
 ## Boundaries
 
-Authz consumes the actor from [AUTHN-D01](../../archive/authn/README.md) and answers *may*. Domain rules about what a resource means stay in the domain packages ([Campaign](../campaign/README.md), [Library](../library-and-workbench/README.md)); authz supplies the mechanism. Commerce entitlements (spend/plan limits) are a separate concern unless this design decides otherwise.
+AuthN supplies verified identity; the owning domain operation enforces permission and business invariants ([Campaign](../campaign/README.md), [Library](../library-and-workbench/README.md)). No separate AuthZ mechanism or package. ENT capability eligibility and Usage expense authority stay independent.
 
 ## Existing material to reconcile (inputs, not blueprints)
 
@@ -28,9 +28,9 @@ Authz consumes the actor from [AUTHN-D01](../../archive/authn/README.md) and ans
 
 - Carried-over industry guidance: [GUIDANCE](GUIDANCE.md) (advisory, from the owner's ChatGPT notes); cross-cutting: [APP-AND-MONOREPO-GUIDANCE](../../../undertakings/open/human-ownership-renewal/APP-AND-MONOREPO-GUIDANCE.md).
 
-## To decide in this design
+## Remaining consumer-owned decisions
 
-1. Model: ownership checks vs roles vs policy engine (smallest that suffices). 2. Where decisions are enforced (API guards, worker, packages). 3. How domain packages declare permissions. 4. Tenant/ownership isolation guarantees. 5. Service-to-service and worker authority. 6. Audit and test strategy. 7. Boundary with commerce entitlements.
+Actual domain schemas, disclosure cutoff, precise owner roots/privileges/writers, real delegation and payer association, sharing/staff product policy and native/paid integration proof are not selected here. Reuse accepted scoped-operation rules; do not manufacture a permission foundation Change.
 
 ## Status log
 

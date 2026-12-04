@@ -1,8 +1,8 @@
 # ENT-D01 | Entitlements renewal
 
-**Standing:** owner-selected Wave III Design investigation, 2026-12-04; not ratified, Ready or commissioned. Selection baseline `2745d9dae236a157532f35a4cf4ad45aa0c0c0ce`. One coordinated designer owns ENT-D01 and [AUTHZ-D01](../authz/README.md) investigation; separate authority records and final package split determined by evidence. Existing `@offscreen/entitlements` workspace manifest and `./policy`, `./resolution`, `./dispatch-authority` exports are present at selection. Inspect actual implementations, consumers and tests before selecting keep/replace. No source, schema, migration, deletion, product grant or spend permission.
+**Standing:** owner-ratified ENT-D01 corrected E1 (2026-12-04) at `26e18f5764376b597cae81880ed93b6fa8cc02ed`, [pass-02 DEFENDED](committee/pass-02.md), ENT-H01 resolved. Additive provider-free pure account eligibility in existing workspace; existing three exports and tests retained. Canonical promotion and packet planning authorized, implementation NOT commissioned. No task-bound grant, source retirement, real grants, schema, provider or funded integration.
 
-**E1 author correction (2026-12-04):** [E1-DRAFT](E1-DRAFT.md), [independent pass-01](committee/pass-01.md), [combined permission model](../authz/E1-DRAFT.md) and [converged counterpart contract](../authz/COUNTERPART-SEAMS.md). ENT-H01 correction selects account-level pure eligibility only and refuses all required/present/unknown operation-bound grants; focused independent re-defense and owner ratification remain. AUTHZ pass-01 DEFENDED is unaffected. ENT-M01/M02, G-ENT-01, actual account, current authority/lock/nonmoney proof, historical custody and C01/H01/H02 remain with their assigned owners and gates. Preserve existing source and exports. No additional negotiation or source commission.
+**Accepted scope and construction:** [canonical contract](../../../../packages/commerce/entitlements/CONTRACT.md#selected-pure-account-eligibility-ent-d01-e1), [ENT-D01-01](../../../changes/open/ent-d01-01-pure-eligibility/CHANGE.md) PROPOSED, independent readiness and commission pending. One Change, three serial tasks, target `implementation/entitlements`, branch `change/ent-d01-01-pure-eligibility`; no branch creation before commission. [Pass 01](committee/pass-01.md) and [pass 02](committee/pass-02.md) preserved; [AUTHZ](../authz/README.md) independently ratified. ENT-M01/M02, G-ENT-01/02, G-AUTHZ-01–04 and native/funded C01/H01/H02 remain assigned. Exact operation-bound grants held. No additional negotiation.
 
 ## Wave III assignment
 
@@ -14,7 +14,7 @@ A small package answering which capabilities an account's plan or grant permits,
 
 ## Boundaries and known coupling
 
-Depends on `@offscreen/config`; consumed by Usage and Models. Overlaps conceptually with [AUTHZ-D01](../authz/README.md): decide whether entitlements are a plan-derived input to authz or stay separate. Pricing/billing candidates are out of scope.
+Current package has Zod runtime and config/toolchain development dependencies; no declared production ENT consumer observed in inspected manifests. Pure E1 does not wire any runtime consumer. [AUTHZ-D01](../authz/README.md), Usage and ENT have distinct ownership. Pricing/billing and actual persistence remain out of scope.
 
 ## Method
 
@@ -29,9 +29,9 @@ Depends on `@offscreen/config`; consumed by Usage and Models. Overlaps conceptua
 
 - Carried-over industry guidance: [GUIDANCE](GUIDANCE.md) (advisory, from the owner's ChatGPT notes); cross-cutting: [APP-AND-MONOREPO-GUIDANCE](../../../undertakings/open/human-ownership-renewal/APP-AND-MONOREPO-GUIDANCE.md).
 
-## To decide in this design
+## Remaining consumer-owned decisions
 
-1. What an entitlement is in this product (plan limits vs capability flags vs grants). 2. Boundary with authz and usage. 3. Where grants are stored. 4. Whether the package stays separate or merges.
+Actual entitlement persistence, approved account associations, operation-bound grant support, shared nonmoney quota enforcement and historical cutover require separately selected real consumers and proof. No source construction beyond the proposed pure component.
 
 ## Status log
 

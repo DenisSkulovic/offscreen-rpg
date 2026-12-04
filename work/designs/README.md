@@ -10,12 +10,12 @@ Reset 2026-12-03: HOR-D01/D02 deleted (recover at `a202807a1dc6eaa26dbd7f33872da
 | [LIB-D01 Library and Workbench](open/library-and-workbench/README.md) | `packages/domain/library` | Versioned collections and private provisional workspace |
 | [STO-D01 Storyteller](open/storyteller/README.md) | `packages/domain/storyteller` | AI writer: missions, context, tools, proposals |
 | [CAM-D01 Campaign](open/campaign/README.md) | `packages/domain/campaign` | Game state, decisions, admission and publication |
-| [AUTHZ-D01 Authorization](open/authz/README.md) | `packages/platform/authz` | Default-deny access decisions on the authenticated actor |
+| [AUTHZ-D01 Authorization](open/authz/README.md) | Owning domain operations; no new workspace | E1 owner-ratified, source-free canonical resource authority; actual consumer integration held |
 | [MONO-D01 Monorepo engineering](open/monorepo-engineering/README.md) | Root/workspace tooling and architecture enforcement | A1/A2/B1 Done and archived; B2 deferred; [open group](../changes/open/monorepo-engineering/README.md); C/D held |
 | [DEV-D01 E2 Optional local platform services](open/development-platform-services/README.md) | Native Compose, host development | Optional Redis/S3/Temporal, checkout isolation and credential boundaries; E1 remains archived |
 | [UI-D01 Frontend engineering foundation](open/ui-foundation/README.md) | `apps/web`, `packages/web/*` | E1 owner-ratified, DEFENDED; [UI-D01-01 READY and commissioned](../changes/open/ui-foundation/README.md), G02 dispatch pending, G06 held |
 | [USG-D01 Usage renewal](open/usage/README.md) | `packages/commerce/usage` | Extract ideas, redesign provider-expense control |
-| [ENT-D01 Entitlements renewal](open/entitlements/README.md) | `packages/commerce/entitlements` | Extract ideas, redesign capability permissions |
+| [ENT-D01 Entitlements renewal](open/entitlements/README.md) | `packages/commerce/entitlements` | Corrected E1 owner-ratified; [ENT-D01-01 proposed](../changes/open/ent-d01-01-pure-eligibility/CHANGE.md); readiness/commission pending, funded integration held |
 
 Raw inputs: [docs/Denis_stuff_dont_delete](../../docs/Denis_stuff_dont_delete/).
 

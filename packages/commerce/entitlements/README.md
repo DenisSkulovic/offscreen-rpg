@@ -4,6 +4,10 @@ Pure constraint and entitlement semantics for inference metering. [Usage](../usa
 
 Grant and platform-policy schema ownership remains **deferred** pending foreign-key reconciliation. **Service credits**, **subscriptions**, and **payments** are **not implemented** here.
 
+## Selected next evolution
+
+ENT-D01 E1 is owner-ratified, independently defended; [pure account eligibility contract](CONTRACT.md#selected-pure-account-eligibility-ent-d01-e1) is selected but NOT IMPLEMENTED. The current source layout/three exports below remain exact legacy realization. `@offscreen/usage/budgets` and former Usage runtime references above denote retired predecessor ownership, not a current import or active writer. No new dependency or database. No task-bound grant, actual lookup, provider dispatch, funding or source retirement. Future source construction: [ENT-D01-01](../../../work/changes/open/ent-d01-01-pure-eligibility/CHANGE.md); current eligibility evidence is not a credential. Preserve legacy source/tests; do not use host-time availability or optional legacy restrictions as current transactional authority.
+
 ## Source layout
 
 ```text

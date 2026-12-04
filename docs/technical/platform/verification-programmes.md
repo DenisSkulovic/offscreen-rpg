@@ -62,6 +62,19 @@ Keep ordinary tests provider-free. Agent replay, static tool admission, cancella
 
 Web/API currently need authentication and identity checks, cookie/owner isolation, sanitized outage behavior and profile/route admission proof. Worker has explicit native process and isolated Kubernetes probe proof; do not infer actual domain workflows, full cluster activation, paid provider use, hard node loss or server failover. Deployment remains transitional. Later domain suites should be chosen from actual requirements, not revived from the old campaign matrices.
 
+## Authorization and eligibility integration obligations
+
+AUTHZ-D01 source-free E1 and ENT-D01 pure E1 owner-ratified 2026-12-04; independent design defense is not behavior or integration proof. [AUTHZ contract](security-and-trust-boundaries.md#selected-resource-authorization-authz-d01-e1), [ENT contract](../../../packages/commerce/entitlements/CONTRACT.md#selected-pure-account-eligibility-ent-d01-e1). Pure ENT construction requires strict positive/negative fixture, existing legacy tests, cold build and export proof at its Change. Native/funded proof NOT RUN; no real consumer activation.
+
+| Owner / gate | Discriminating evidence before affected integration |
+| --- | --- |
+| Domain / G-AUTHZ-01, AUTHZ-M01 | Actual unique beneficiary/payer association, scoped read/list/aggregate/nested and mount access, private Workbench, current effect/publication, expected revisions, duplicate/unknown commit. Foreign or absent scope indistinguishable; mount without independent source denies; revocation between read and delayed disclosure/effect blocks new exposure; already lawful bytes not recalled. |
+| Domain + ENT/Usage / G-AUTHZ-02, AUTHZ-M02 | Native two-connection writer/T2 ordering, absent-child and first association insertion under actual stable parent, deterministic roots, fresh post-wait DB time, lock timeout/rollback/deadlock, unrelated domain writer without finance lock. Actual normal bootstrap roles/default/inherited grants, narrow lock/read rights, no unauthorized DML/role escalation; no detached authorization. Revocation-first zero fake sends, T2-first at most one, lost ACK zero permits; same-transaction and one-use wire binding. |
+| ENT + Usage + actual quota owners / G-AUTHZ-03, G-ENT-01/02, ENT-M02 | Historical whole-task all-applicable quantitative reservation equivalence (not just per-dispatch projections), exact units, scope/rule/window selectors, revisions/tombstones, E=A+U+P, outstanding/unknown/overrun and old history, no reset or double counts. Actual shared nonmoney atomic admission and counted writers including unpaid jobs, exact replay, no phantom headroom; original settlement after permission loss. Track/deployed writer census and exclusive cutover before legacy export/state retirement. Unsupported facts disable admission. |
+| AI/Usage/LLM/ENT/Domain/DB/Worker / G-AUTHZ-04, C01/H01/H02 | Existing exact-wire/price/privacy/receipt/role/legacy exclusivity and explicitly authorized funded gate, actual durable native identity/alias/replay/abort/custody, no duplicate effect, result closure and current publication. Preserve one deliberate development attempt/reconcile rule, existing native AuthN DB role/browser-incarnation and other qualification obligations. Do not claim fixture PASS as integrated authority or grant spend. |
+
+Use actual consumer schemas, approved resources and existing test conventions; no new harness or activation in pure E1. AUTHZ-L01 provenance and original committee evidence retained; refresh counterpart source at integration.
+
 ## Foundation batch closure obligations (2026-12-04)
 
 The nine-Design foundation batch (DB, OBS, AUTHN, API, WEB, DEV, INFRA, WRK, TMP) is source-integrated at `c2ba99442c0bff7461635fa89c694f10bfb2f6a3` and owner-accepted as the pre-POC baseline. It is **not** operationally qualified. Outstanding, owned here:

@@ -1,5 +1,7 @@
 # Open Changes | current sprint / execution horizon
 
+**ENT-D01:** [ENT-D01-01](ent-d01-01-pure-eligibility/CHANGE.md), PROPOSED; corrected E1 owner-ratified, one serial Change on normal Design/Change branches after commission. AUTHZ source-free; operation-grants and funded integration held.
+
 **UI-D01:** [construction group](ui-foundation/README.md), UI-D01-01 READY and owner-commissioned for ratified E1 ([independent packet review](ui-foundation/ui-d01-01-native-ui/READINESS-REVIEW.md)); G02 dispatch pending. No new direct-main exception. G06 held.
 
 **MONO-D01:** [open group](monorepo-engineering/README.md) retains only MONO-D01-04 (B2, deferred: stale compiled-test output and Web generated-type ordering need an owner decision) and held C/D. A1/A2/B1 are Done and archived (`907db26d5`, `d3f0ef84a`, `483393ba0`).
