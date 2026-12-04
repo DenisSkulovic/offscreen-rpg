@@ -42,5 +42,4 @@ Only populated directories exist in a given package; omit empty buckets.
 | `@offscreen/document-versioning` | `test/unit/`, `test/integration/`, `test/fixtures/` | Legacy verification under `verification/` |
 | `@offscreen/object-storage` | `test/unit/`, `test/fixtures/` | `.mjs` against `dist/` |
 | `@offscreen/observability` | `test/unit/` | `.mjs` against `dist/` |
-| `@offscreen/temporal-runtime` | `test/unit/`, `test/integration/`, `verification/` | Native SDK guards on integration |
 | `@offscreen/config` | — | Shared TS configs only |

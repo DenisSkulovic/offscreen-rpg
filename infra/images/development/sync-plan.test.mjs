@@ -27,8 +27,8 @@ const migrationSample = existsSync(
   ? 'packages/foundation/db/migrations/meta/_journal.json'
   : 'packages/foundation/db/migrations/0000_init.sql';
 
-test('temporal-runtime source triggers worker rebuild not live sync', () => {
-  const path = 'packages/foundation/temporal-runtime/src/host.ts';
+test('worker app manifest triggers worker rebuild not live sync', () => {
+  const path = 'apps/worker/package.json';
   const result = resolveDevSync(path, repoRoot);
   assert.equal(result.mode, 'rebuild');
   assert.deepEqual(result.images, ['worker']);
@@ -144,11 +144,7 @@ test('tiltDevSyncConfig exposes sync and rebuild maps without warm release', () 
   assert.ok(
     config.rebuild_paths_by_image.api.includes('packages/foundation/db'),
   );
-  assert.ok(
-    config.rebuild_paths_by_image.worker.includes(
-      'packages/foundation/temporal-runtime',
-    ),
-  );
+  assert.ok(config.rebuild_paths_by_image.worker.includes('pnpm-lock.yaml'));
   assert.ok(config.rebuild_paths_by_image.api.includes('pnpm-lock.yaml'));
 });
 

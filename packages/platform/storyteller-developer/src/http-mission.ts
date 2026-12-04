@@ -83,7 +83,7 @@ export interface ImmediateMissionClientConfig {
   readonly namespaceId: string;
   /** Fixed task queue from validated configuration. */
   readonly queue: string;
-  /** `namespaceRefusal` from @offscreen/temporal-runtime/client, injected at composition. */
+  /** Namespace verdict for a Temporal DescribeNamespace response, injected at composition. */
   readonly namespaceRefusal: (
     response: unknown,
     expected: { readonly namespace: string; readonly namespaceId: string },

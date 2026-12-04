@@ -2,6 +2,13 @@
 
 Done and Cancelled packets from December 2026. Hot queue: [work/changes/README.md](../../../../work/changes/README.md). Ledger: [2026-12](../../ledger/2026-12.md).
 
+- [TMP-04-RETIRE-HOST](temporal-runtime/2026-12-04--tmp-04-retire-host/CHANGE.md) — Done (2026-12-04). Source constructed on main: packages/foundation/temporal-runtime and its consumer references deleted, lockfile regenerated; workspace build and typecheck PASS, retained offline tests PASS, native NOT RUN.
+- [WRK-01-LIFECYCLE-HEALTH](worker-pod/2026-12-04--wrk-01-lifecycle-health/CHANGE.md) — Done (2026-12-04). apps/worker reduced to a dormant fail-closed executable with one offline refusal test; probe, bootstrap, health, diagnostics and Temporal dependencies deleted; build, typecheck and test PASS, native and image/chart/Tilt closure NOT RUN (INFRA/DEV own).
+- [TMP-01-ONE-SHOT-WORKER](temporal-runtime/2026-12-04--tmp-01-one-shot-worker/CHANGE.md) — Withdrawn, never implemented (archived 2026-12-04); superseded by TMP-04 full retirement.
+- [TMP-02-PLAIN-VERIFICATION](temporal-runtime/2026-12-04--tmp-02-plain-verification/CHANGE.md) — Withdrawn, never implemented (archived 2026-12-04); superseded by TMP-04 full retirement.
+- [TMP-03-AGENTS-VERIFICATION](temporal-runtime/2026-12-04--tmp-03-agents-verification/CHANGE.md) — Withdrawn, never implemented (archived 2026-12-04); superseded by TMP-04 full retirement.
+- [WRK-02-OBSERVABILITY](worker-pod/2026-12-04--wrk-02-observability/CHANGE.md) — Withdrawn, never implemented (archived 2026-12-04); actual workload activation owns observability.
+- [WRK-03-REAL-COMPOSITION](worker-pod/2026-12-04--wrk-03-real-composition/CHANGE.md) — Superseded, never implemented (archived 2026-12-04); no first real workload selected.
 - [API-D01-R1-02-AUTH-SETTLEMENT](api/2026-12-03--api-d01-r1-02-auth-settlement/CHANGE.md) — Done; Admitted auth handler, session lookup and readiness probe settle before the database closes; NestLogger.error context validated; OBS package reconciled to its owner revision; offline PASS.
 - [API-D01-O1-01-OBSERVABILITY-BINDING](api/2026-12-03--api-d01-o1-01-observability-binding/CHANGE.md) — Done; API composes @offscreen/observability (startup, logger, pino-http completion record, Nest bridge); runtime-logging deleted; offline tests and process smoke PASS, Collector delivery NOT RUN.
 - [API-D01-R1-01-RUNTIME-HOST](api/2026-12-03--api-d01-r1-01-runtime-host/CHANGE.md) — Done; Native Nest host, Terminus probes at /healthz, Helmet; offline and process smoke PASS, DB/Helm/Tilt NOT RUN.

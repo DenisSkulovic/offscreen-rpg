@@ -1,11 +1,5 @@
 # WRK-D01 | Proposed Worker retirement construction
 
-**Standing:** proposed, no independent readiness, commission or selection. Reviewed `main` `40dd4c6d49c17ef2221b31e429077a9dc23fca0f`, 2026-12-03. [Selected E1](../../../designs/open/worker-pod/FIRST-WORKER.md).
+**Standing:** WRK-01 Done 2026-12-04 on main; cards archived. Reviewed `main` `40dd4c6d49c17ef2221b31e429077a9dc23fca0f`, 2026-12-03. [Selected E1](../../../designs/open/worker-pod/FIRST-WORKER.md).
 
-| Change | Outcome | State |
-| --- | --- | --- |
-| [WRK-01](wrk-01-lifecycle-health/CHANGE.md) | Retire inherited Worker machinery, retain minimal fail-closed skeleton and independent tiny native test; exact app/manifest closure | Proposed, not a dispatch packet; counterpart integration gated |
-| [WRK-02](wrk-02-observability/CHANGE.md) | Withdrawn; actual workload activation owns OBS | Superseded, do not dispatch |
-| [WRK-03](wrk-03-real-composition/CHANGE.md) | No first real workload selected | Superseded, do not dispatch |
-
-Keep WRK-01 ID and legacy folder for continuity; do not dispatch the previous lifecycle/health tasks. Proposed target `implementation/worker-pod`, only after ratification/readiness/commission. WRK owns app/test closure; TMP owns package and actual consumer closure, INFRA shared image/chart/CI, DEV slot/Tilt/status. Coordinate compatible integration before deleting required app entrypoints/roles; TMP package deletion follows actual consumer removal. No OBS prerequisite, live proof or product activation. No QUEUE edit, no branch creation here. Historical proof is not new evidence. No independent chart or shared-tooling writes.
+Archived under [work/changes/archive/2026-12/worker-pod](../../archive/2026-12/worker-pod/): WRK-01 Done (`apps/worker` is a dormant fail-closed executable with one offline refusal test; build/typecheck/test PASS, native NOT RUN); WRK-02/03 withdrawn. Remaining closure owned elsewhere: INFRA retires the worker Dockerfile stage, chart template and image graph; DEV retires the Tilt/renderer worker binding (references are currently left consistent, not removed). No open Change remains here.

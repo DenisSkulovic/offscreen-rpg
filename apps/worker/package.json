@@ -7,19 +7,10 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "test": "pnpm run build && node --test test/*.test.mjs",
-    "test:native": "pnpm run build && node --test test/integration/native-history-assertion.test.mjs test/integration/native-process.test.mjs",
     "start": "node dist/main.js"
-  },
-  "dependencies": {
-    "@offscreen/temporal-runtime": "workspace:*",
-    "@temporalio/activity": "1.24.0",
-    "@temporalio/worker": "1.24.0",
-    "@temporalio/workflow": "1.24.0",
-    "zod": "4.6.5"
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",
-    "@temporalio/testing": "1.24.0",
     "@types/node": "22.20.3",
     "typescript": "5.9.3"
   }
