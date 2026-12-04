@@ -24,7 +24,7 @@ for (const [label, change] of [
   ['orphan SQL', folder => writeFileSync(path.join(folder, '999999_guard_orphan.sql'), 'SELECT 1;')],
   ['invalid journal order', folder => {
     const file = path.join(folder, 'meta/_journal.json');
-    const journal = read(file); journal.entries.at(-1).idx = 1; write(file, journal);
+    const journal = read(file); journal.entries.at(-1).idx = 99; write(file, journal);
   }],
 ]) {
   test(`history guard refuses ${label}`, t => {

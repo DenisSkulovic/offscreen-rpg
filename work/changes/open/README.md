@@ -2,7 +2,7 @@
 
 **Wave III portfolio (2026-12-04):** [handoff](../../designs/committee/foundation-wave-iii/portfolio-handoff.md) to one independent committee; serial construction schedule and shared custody there.
 
-**USG-D01:** [construction group](usage/README.md), USG-D01-01 proposed after ratified E1 with local-source readiness corrections; portfolio committee and separate commission pending. Native/funded proof held.
+**USG-D01:** [construction group](usage/README.md), [USG-D01-01](../archive/2026-12/other/2026-12-04--usg-d01-01-provider-expense-custody/CHANGE.md) Done at source scope on `implementation/usage`; native SQL G03/G04 NOT RUN. Native/funded proof held.
 
 **LLM-D01:** [construction group](llm-execution/README.md), complete generation owner-ratified at `e2c486663` (option A); streaming amended for LLM-PF-H01 (native low-memory stream), focused review REVISE→doc fixes applied, owner ratification/commission of streaming pending; LLM-D01-01 PROPOSED-DRAFT.
 
