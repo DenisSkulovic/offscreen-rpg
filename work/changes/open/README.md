@@ -6,7 +6,7 @@
 
 **LLM-D01:** [construction group](llm-execution/README.md), complete generation owner-ratified at `e2c486663` (option A); streaming amended for LLM-PF-H01 (native low-memory stream), focused review REVISE→doc fixes applied, owner ratification/commission of streaming pending; LLM-D01-01 PROPOSED-DRAFT.
 
-**DEV-D01 E2:** [construction group](development-platform-services/README.md), accepted architecture; DEV-D01-04 G01 pinned mechanism PASS and caller disposition recorded; DEV-D01-05 Redis and -07 Temporal proposed, -06 object store proposed and evidence-gated (C-G01); all at portfolio committee. No direct-main exception, commission, consumer binding, live or deployment activation.
+**DEV-D01 E2:** [construction group](development-platform-services/README.md), accepted architecture; DEV-D01-04 Done at source scope on `implementation/development-platform-services` (native two-checkout proof NOT RUN); DEV-D01-05 Redis and -07 Temporal proposed, -06 object store proposed and evidence-gated (C-G01); all at portfolio committee. No direct-main exception, commission, consumer binding, live or deployment activation.
 
 **ENT-D01:** [ENT-D01-01](../archive/2026-12/other/2026-12-04--ent-d01-01-pure-eligibility/CHANGE.md), Done at source scope (`implementation/entitlements`); no native/consumer proof assigned. AUTHZ source-free; operation-grants and funded integration held.
 

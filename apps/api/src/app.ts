@@ -4,6 +4,7 @@ import {
   type NestExpressApplication,
 } from '@nestjs/platform-express';
 import express from 'express';
+import type { HostTlsOptions } from './config/host-tls.js';
 import type { Logger } from '@offscreen/observability';
 import type { Database } from '@offscreen/db';
 import type { Auth } from '@offscreen/authn';
@@ -17,6 +18,8 @@ export type CreateAppOptions = Readonly<{
   logger?: Logger;
   /** Runs once after the database closes during native shutdown (telemetry flush). */
   onShutdown?: () => Promise<void>;
+  /** Native Nest HTTPS options for the checkout-local development host; absent means plain HTTP. */
+  httpsOptions?: HostTlsOptions | undefined;
 }>;
 
 export async function createApp(
@@ -42,6 +45,7 @@ export async function createApp(
           : ['error', 'warn'],
         bodyParser: false,
         abortOnError: false,
+        ...(options.httpsOptions && { httpsOptions: options.httpsOptions }),
       },
     );
     configureHttp(app, {

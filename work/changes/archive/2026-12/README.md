@@ -48,3 +48,4 @@ Done and Cancelled packets from December 2026. Hot queue: [work/changes/README.m
 - [IF-E1-23](other/2026-12-02--if-e1-23-residual-qualification-correction/CHANGE.md) — residual frozen-port and native cleanup correction; source Done, live SQL/native NOT RUN.
 - [IF-E1-24](other/2026-12-02--if-e1-24-protected-session-refusal-translation/CHANGE.md) — protected-session refusal translation; source Done, live SQL/native see qualification receipt.
 - [ENT-D01-01](other/2026-12-04--ent-d01-01-pure-eligibility/CHANGE.md) — Done at source scope; strict pure `resolveEligibility` with 86 new tests (98/98 PASS), legacy exports unchanged; no native/consumer proof. Commit `868ff3b90` on `implementation/entitlements`.
+- [DEV-D01-04](other/2026-12-04--dev-d01-04-host-identity/CHANGE.md) — Done at source scope; per-checkout ports, native TLS identity, API httpsOptions, Web HTTPS rewrite, clean launcher; infra/development 39/39, web 61/61, api 4/4; native/two-checkout NOT RUN.
