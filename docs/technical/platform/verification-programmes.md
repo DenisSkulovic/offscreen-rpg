@@ -84,7 +84,7 @@ The nine-Design foundation batch (DB, OBS, AUTHN, API, WEB, DEV, INFRA, WRK, TMP
 - **Native proof NOT RUN for the final integrated baseline:** Docker image build, Compose, PostgreSQL, Kind/CNPG, migration Job, Helm install, browser, DB-backed tests and repeatable N→N+1 release.
 - **Known offline failures (baseline-equal):** about 90 stale `tools/dev-environments` tests; two INF-MOVE-MAP atlas tests in `infra-layout.test.mjs` (missing `work/undertakings` path); one object-storage case in `check-lab-manifests.test.mjs`.
 - **Later retirement (coordinate with MONO-D01):** legacy `web-e1-artifact-{fixture,qualification}` files, `tools/dev-environments` and legacy Tilt/stack paths, `infra/images/{development,distribution}` and release-acceptance remnants. Legacy cluster, image and data disposition is a separate owner decision; nothing was deleted.
-- **Development limit:** the dev API port is fixed at 3001 by WEB A1, so two checkouts cannot run their APIs concurrently.
+- **Development limit (current E1 source):** the dev API port is fixed at 3001 by WEB A1, so two checkouts cannot run their APIs concurrently. Ratified DEV-D01 E2 owns the correction; no new native proof implied.
 - **Documentation (coordinate with WIKI-D01):** `local-development.md` and Temporal/worker pages that still describe retired machinery need reconciliation.
 
 ## Foundation Wave II closure obligations (2026-12-04)
@@ -98,6 +98,17 @@ OBJ-D01, CACHE-D01, AI-D01 (offline E1), DOC-D01 and WIKI-D01 are constructed on
 - **CI (MONO-D01-01):** the isolated PostgreSQL `database` and `identity` jobs are NOT RUN until separately authorized; the service port is a host publication on a job-local runner, not proof of loopback-only binding.
 - **MONO B2 (deferred):** native task normalization needs an owner decision on compiled-test output cleanup (stale `dist/test` after test deletion or rename) and Web generated-type ordering; see [MONO-D01-04](../../../work/changes/open/monorepo-engineering/mono-d01-04-tasks/CHANGE.md). C/D stay outside.
 - **Inherited issues (owners):** `pnpm audit` totals (9 critical, 18 high) and the module-graph `@offscreen/web → @offscreen/authn → drizzle-orm` failure with about 87 unresolved-relative warnings (MONO); `.mjs` test lint `no-undef` errors (MONO lint cleanup); broken wiki links and dead-end pages (WIKI).
+
+## DEV-D01 E2 qualification obligations (2026-12-04)
+
+Owner-ratified [E2](developer-environments.md#ratified-dev-d01-e2-development-target-2026-12-04), [independent pass 02](../../../work/designs/open/development-platform-services/committee/pass-02.md). Source-level H01–H03 resolved; M01–M03 remain assigned. No native/pinned runtime proof or consumer release implied. DEV owns the following, with CACHE/OBJ/AUTHN/MONO counterpart owners where specified:
+
+- **A host readiness:** pinned Node 24.19.0, Next 16.3.5, Nest 12.0.3, tsc-watch 7.2.1, installed OpenSSL; provider-free actual native rewrite and SSR forwarding mechanism specimen, exclusive trust, foreign/missing/plaintext/system-trusted peer refusal with zero synthetic cookie/body receipt, actual fork and watcher, standalone, bind/DB/credential admission, auth and production compatibility. Required before packet readiness. Earlier Node 22 mechanism specimen is not this proof. Current standing NOT RUN; full caller census/coordination also required.
+- **B Redis:** installed selected image and Compose model isolation, authenticated ACL/health/reconnect/eviction and disposable-data proof, independent namespace and exact current CACHE settings. G2/G3/G4/G5 remain distinct. No speculative setting rename or activation.
+- **C S3:** installed pinned image and actual Desktop WSL2 perimeter feasibility before commission; no extra listener bypass from Windows/WSL/foreign networks, static IAM positive/negative, bounded conditional write/read, one-shot fresh-volume/receipt failure and uncertainty, no implicit replacement, restart and persistence. OBJ agreement on operator script placement; OBJ G02–G04 and DOC H02 remain separate. No ordinary bucket bootstrap until separately authorized native acceptance; no legacy migration/deletion.
+- **D Temporal:** native CLI/entrypoint/namespace, health and persistent SQLite restart/history, test-only recovery fixture only under separate authority; no runtime Worker, AI H02 or funded workload activation. Preserve distinct Kind/Helm production-oriented persistence.
+- **E consumer bindings:** held for actual CACHE/OBJ contracts and separately authorized adoption, explicit credentials/no ambient fallback and existing OBJ runtime retry/client custody. Preserve AI/LLM/USG provider/spend admission. M01 common literal grammar/role checks and selected-service stop independence (DEV); M02 binding economy (CACHE/OBJ with DEV); M03 actual resource, disk/history, eviction/recovery headroom and two-checkout measurement (DEV).
+- Existing E1 role/DDL/history/unknown-COMMIT, native two-checkout, legacy recovery, AUTHN and deployment gates remain open. No live operations, native qualification or deployment by owner design ratification. Failed indispensable proof returns to designer; do not weaken safety or silently substitute tooling.
 
 ## Historical detail
 

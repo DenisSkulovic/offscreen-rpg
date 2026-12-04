@@ -4,6 +4,8 @@ Compact index after HOR-ROOT-01 (2026-12-03). Historical archive bodies were rem
 
 ## Open
 
+[DEV-D01 E2 group](open/development-platform-services/README.md): owner-ratified, host Change DEV-D01-04 proposed; pinned host evidence and caller-census readiness gates held, no commission. Optional service successors ordered, consumer bindings/live/deployment held.
+
 [ENT-D01-01](open/ent-d01-01-pure-eligibility/CHANGE.md): pure eligibility construction PROPOSED for ratified corrected E1; readiness/commission pending. AUTHZ has no runtime Change.
 
 [UI-D01 group](open/ui-foundation/README.md): owner-ratified E1, UI-D01-01 independently READY and owner-commissioned; G02 dispatch pending, G06 held.
