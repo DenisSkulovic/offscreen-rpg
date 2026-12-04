@@ -62,3 +62,12 @@ Every D1–D8 proof requirement is preserved. The Wave IV E1 Design is now accep
 - Dispatch of an uncommissioned Change.
 - Temporal server execution, which needs the consolidated AGF-06 execution request.
 - A permanent Temporal service, production Workflows or Workers, provider calls, credentials, protected mutation, and release of C01/H01/H02.
+
+## Owner clarification before construction (2026-12-05)
+
+The owner clarified that the informed final construction decision remains pending a final reconciliation pass. That pass is recorded in [record §13](portfolio-convergence.md#13-owner-directed-reconciliation-before-construction-2026-12-05).
+
+- **Previously recorded and preserved:** the ratification and E1-B acceptance above, with their reviews, conditions and evidence gates. They remain the accepted Design.
+- **Directed now:** the confirmed lightweight native harness, the replacement postcondition (no superseded agent implementation beside its replacement), and the fresh-context and headless-result clarifications.
+- **Pending owner decisions:** H01 closure for the legacy Agents scope (D1), the Models pre-SDK utilities (D2), AGF-00 dependency removals (D3), and acceptance of the corrected construction scope with any commission (D4).
+- **Not commissioned:** every AGF Change, including AGF-00. Prior ratification is not permission to start construction.

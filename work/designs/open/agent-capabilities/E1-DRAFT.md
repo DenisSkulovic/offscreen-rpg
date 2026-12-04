@@ -16,6 +16,7 @@
   - **Exports (WIV-M02).** `assembleAgent`, `resolveBindings` and `src/composition/{assemble,bindings}.ts` are Node-side behind `@offscreen/agents/composition`. The `AgentManifest` type, its validation and the exposure staging (`manifest.ts`, `discovery.ts`) are Workflow-safe behind `./turn`.
   - **Native evidence (WIV-M03).** `ai@7.0.183` ships provider-neutral `toolSearch` with `deferLoading` (next-step exposure), bound only by SDK-owned multi-step generation. It also ships `toolApproval` and `experimental_toolCallers`. The E1 selector is justified by the explicit loop, not by an absence of native support, and the deferred dossiers start from these mechanisms.
   - **Manifest integrity (WIV-M06).** In E1 `resolveBindings` rebuilds from the trusted definition and refuses any manifest not identical to it. Digest-bound admission for real namespaces stays in `durable-agent-execution`.
+- **Owner reconciliation (2026-12-05), [record §13](../../committee/foundation-wave-iv/portfolio-convergence.md#13-owner-directed-reconciliation-before-construction-2026-12-05):** retained without change.
 
 ## Decision and stopping boundary
 

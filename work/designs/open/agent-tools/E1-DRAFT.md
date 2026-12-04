@@ -17,6 +17,7 @@
   - Slot facts bind only on an applied effect or an `unknown` outcome. An `unknown` outcome keeps the slot held, so a later different-facts proposal conflicts.
   - Attempt and call identities stay distinct per call, and the business-intent ID stays stable across them.
   - Cancellation adds outcome `cancelled` with a known effect (WIV-M08). Tool binding and invocation are exported through `./composition` (WIV-M02).
+- **Owner reconciliation (2026-12-05), [record §13](../../committee/foundation-wave-iv/portfolio-convergence.md#13-owner-directed-reconciliation-before-construction-2026-12-05):** retained without mechanism change. Author-era constraints that keep legacy Agents modules untouched are superseded: AGF-00 deletes the legacy mission engine before E1 acceptance.
 
 ## 1. Proposed decision and stopping criterion
 
