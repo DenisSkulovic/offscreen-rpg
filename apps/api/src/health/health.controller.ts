@@ -1,26 +1,43 @@
+import { Controller, Get, Inject } from '@nestjs/common';
 import {
-  Controller,
-  Get,
-  Inject,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+  HealthCheck,
+  HealthCheckService,
+  HealthIndicatorService,
+} from '@nestjs/terminus';
 import type { Database } from '@offscreen/db';
 import { DATABASE } from '../database-token.js';
+import { AuthOperations } from '../modules/auth/auth-operations.js';
 
-@Controller('health')
+/** Container probes. Served outside the `/api` prefix and never reached through the Gateway. */
+@Controller('healthz')
 export class HealthController {
-  constructor(@Inject(DATABASE) private readonly database: Database) {}
+  constructor(
+    private readonly health: HealthCheckService,
+    private readonly indicators: HealthIndicatorService,
+    @Inject(DATABASE) private readonly database: Database,
+    private readonly operations: AuthOperations,
+  ) {}
+
+  /** Liveness never depends on a remote service. */
   @Get('live')
   live() {
     return { status: 'ok' };
   }
+
   @Get('ready')
-  async ready() {
-    try {
-      await this.database.checkConnection();
-    } catch {
-      throw new ServiceUnavailableException();
-    }
-    return { status: 'ok' };
+  @HealthCheck()
+  ready() {
+    return this.health.check([
+      async () => {
+        const session = this.indicators.check('database');
+        try {
+          // Tracked so shutdown never closes the database under a probe; refused once shutdown begins.
+          await this.operations.run(() => this.database.checkConnection());
+          return session.up();
+        } catch {
+          return session.down();
+        }
+      },
+    ]);
   }
 }

@@ -42,7 +42,7 @@ Physical layout is `packages/<family>/<leaf>/` for every maintained workspace ma
 | | db | [foundation/db](foundation/db/) |
 | | document-versioning | [foundation/document-versioning](foundation/document-versioning/) |
 | | object-storage | [foundation/object-storage](foundation/object-storage/) |
-| | runtime-logging | [foundation/runtime-logging](foundation/runtime-logging/) |
+| | observability | [foundation/observability](foundation/observability/) |
 | | temporal-runtime | [foundation/temporal-runtime](foundation/temporal-runtime/) |
 
 **README-only candidates (no workspace manifest):** [commerce/pricing](commerce/pricing/README.md), [commerce/billing](commerce/billing/README.md). The four intended **commerce** owners are pricing, billing, entitlements, and usage (the last two are active workspaces in the inventory table). The **ai** family has two active workspaces only; see [ai/README.md](ai/README.md).
@@ -90,7 +90,7 @@ Source investigation at `de6417da7a035f06bd18c9da35e368b1e84567a1`. These are un
 | cache / notifications | API-local PostgreSQL LISTEN fanout is a viable invalidation candidate, with per-pod stream limits and reconnect. Consider reusable bounded delivery primitives only when a second consumer justifies them; domain projection versions and durable GET state stay authoritative. Revisit when multi-replica SSE is selected. |
 | db / identity persistence | Shared raw Drizzle access and managed connection admission coexist. Before real authenticated load, inventory raw versus managed paths, dedicated LISTEN sessions, pool budgets and deadline/queue behavior per process. Reuse DB Foundation rather than creating API-local pools. |
 | library, documents, object-storage | Separate authorized Library read/export requests from storage transport, revision ownership and long-running export execution. Small reads/downloads need no Workflow; large, retryable export production may. Revisit before new Library endpoints; never expose storage keys as authorization. |
-| observability / runtime-logging | API composition should emit bounded request/dependency/stream and admission telemetry without credentials, prompt/result bodies or arbitrary high-cardinality labels. Revisit at E1 process qualification; reuse accepted observability foundations. |
+| observability | API composition should emit bounded request/dependency/stream and admission telemetry without credentials, prompt/result bodies or arbitrary high-cardinality labels. Revisit at E1 process qualification; reuse accepted observability foundations. |
 
 ## Known limitations and next triggers
 

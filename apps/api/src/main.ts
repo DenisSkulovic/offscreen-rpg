@@ -1,13 +1,15 @@
-import { bootstrap, startupStage } from './bootstrap/bootstrap.js';
-import {
-  apiRuntimeLogger,
-  classifyRuntimeError,
-} from './runtime-logging.js';
+import { startTelemetry } from '@offscreen/observability/startup';
+import { readTelemetryConfig } from './config/telemetry.js';
 
-void bootstrap().catch((error) => {
-  apiRuntimeLogger.emit('api.runtime.startup_failed', {
-    stage: startupStage,
-    errorKind: classifyRuntimeError(error),
-  });
-  process.exitCode = 1;
+// Telemetry starts before anything that imports Pino or a framework, so its hooks see them.
+const config = readTelemetryConfig(process.env);
+const telemetry = startTelemetry({
+  serviceName: 'game-api',
+  enabled: config.enabled,
+  endpoint: config.endpoint,
+  deployment: config.deployment,
+  traces: false,
 });
+
+const { run } = await import('./server.js');
+await run(config.level, telemetry.shutdown);

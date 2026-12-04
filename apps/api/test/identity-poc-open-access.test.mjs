@@ -4,6 +4,7 @@ import {
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { AuthOperations } from '../dist/src/modules/auth/auth-operations.js';
 import { IdentityService } from '../dist/src/modules/auth/identity.js';
 
 test('missing session is unauthorized and does not invent a player', async () => {
@@ -13,7 +14,7 @@ test('missing session is unauthorized and does not invent a player', async () =>
         return null;
       },
     },
-  });
+  }, new AuthOperations());
   await assert.rejects(() => identity.requireUser({}), UnauthorizedException);
 });
 
@@ -30,7 +31,7 @@ test('a Better Auth session is the authenticated actor', async () => {
         };
       },
     },
-  });
+  }, new AuthOperations());
   assert.deepEqual(await identity.requireUser({ cookie: 'session=1' }), {
     id: 'github-user',
     name: 'GitHub Player',
@@ -45,7 +46,7 @@ test('authentication backend failure is sanitized service unavailable', async ()
         throw new Error('postgres://leaked credential');
       },
     },
-  });
+  }, new AuthOperations());
   await assert.rejects(
     () => identity.requireUser({ cookie: 'session=1' }),
     (e) =>

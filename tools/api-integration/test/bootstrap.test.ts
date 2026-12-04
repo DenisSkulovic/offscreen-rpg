@@ -22,10 +22,10 @@ test('API binds a real HTTP listener and closes cleanly', async () => {
   try {
     await app.listen(0, '127.0.0.1');
     const origin = await app.getUrl();
-    const response = await fetch(`${origin}/api/health/live`);
+    const response = await fetch(`${origin}/healthz/live`);
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { status: 'ok' });
-    assert.equal((await fetch(`${origin}/health/live`)).status, 404);
+    assert.equal((await fetch(`${origin}/api/health/live`)).status, 404);
     assert.equal(
       (
         await fetch(
