@@ -30,7 +30,6 @@ Physical layout is `packages/<family>/<leaf>/` for every maintained workspace ma
 | **platform** | authn | [platform/authn](platform/authn/) |
 | **web** | authn-web | [web/authn](web/authn/) |
 | | design-system | [web/design-system](web/design-system/) |
-| | storyteller-developer | [platform/storyteller-developer](platform/storyteller-developer/) |
 | **foundation** | cache | [foundation/cache](foundation/cache/) |
 | | config | [foundation/config](foundation/config/) |
 | | db | [foundation/db](foundation/db/) |
@@ -40,7 +39,7 @@ Physical layout is `packages/<family>/<leaf>/` for every maintained workspace ma
 
 **README-only candidates (no workspace manifest):** [commerce/pricing](commerce/pricing/README.md), [commerce/billing](commerce/billing/README.md). The four intended **commerce** owners are pricing, billing, entitlements, and usage (the last two are active workspaces in the inventory table). The **ai** family has two active workspaces only; see [ai/README.md](ai/README.md).
 
-**Deleted legacy identities (provenance only, not workspaces):** `packages/application`, `packages/game`, `packages/story-engine`, `packages/workflows`, `packages/lab-interface`, `packages/domain/game-authority-protocol` (`@offscreen/game-authority-protocol`, retired with the demolished Game Authority service; HOR-DOM-03), and other removed owners referenced in historical evidence. Agent Core has no API or Web consumer.
+**Deleted legacy identities (provenance only, not workspaces):** `packages/application`, `packages/game`, `packages/story-engine`, `packages/workflows`, `packages/lab-interface`, `packages/domain/game-authority-protocol` (`@offscreen/game-authority-protocol`, retired with the demolished Game Authority service; HOR-DOM-03), and other removed owners referenced in historical evidence. The legacy mission engine and `@offscreen/storyteller-developer` were retired by AGF-00 (pinned history: [3f698d4efd53](https://github.com/DenisSkulovic/offscreen-rpg/tree/3f698d4efd530bcfcc89226cee0827bb6bba979a/packages)). `@offscreen/agents` has no API or Web consumer.
 
 ## Longer-term responsibility candidates
 
@@ -54,7 +53,7 @@ Selected workspace activations are described above; other candidate names and sp
 | domain | library | E1 architecture owner-ratified; README-only, construction pending | Governed collections, paths, roots, visibility, mounts, document revision references | Generic revision algorithms, game authority |
 | domain | story-engine / story-authority | Candidate, boundary open | Campaign lifecycle, scene/clock/history/fork/publication authority | Generic AI execution |
 | domain | storyteller | Candidate | Creative behavior, domain prompts, skills, mission definitions, domain tools | Generic loop, authoritative world mutation |
-| ai | agents (`@offscreen/agents`) | Retained legacy E1; H01 retirement gated | Existing Workflow-safe mission contracts, bounded execution; new domains compose native SDK directly | Story fiction, storage adapters, billing, concrete provider wire protocols, Node-side inference, new generic engine |
+| ai | agents (`@offscreen/agents`) | Wave IV E1 foundation (`./turn`, `./composition`); legacy mission engine retired by AGF-00 | Generic agent turn and composition foundation; new domains compose native SDK directly | Story fiction, storage adapters, billing, concrete provider wire protocols, Node-side inference, new generic engine |
 | ai | models (`@offscreen/models`) | AI-D01 OpenRouter-first E1 ratified, offline component construction NOT RUN | Retained route/wire/receipt utilities; native OpenRouter test-only composition; future trusted model configuration and authorized dispatch gated | Agent loop, commercial policy and ledger authority; no funded runtime path now |
 | commerce | pricing | README-only (HOR 2026-12-02) | Product catalogue, versioned plans/offers, tariffs, Stripe Price ID binding | Payment execution, entitlements, usage custody |
 | commerce | billing | README-only (HOR 2026-12-02) | Stripe customer mapping, Checkout/Portal, subscription/invoice lifecycle, idempotent webhooks, verified purchase outcomes for entitlements/usage | Catalogue/tariffs, direct usage balance mutation, provider dispatch |
