@@ -31,3 +31,10 @@ export type {
   StagingRefusal,
   StagingResult,
 } from '../composition/discovery.js';
+
+export { runTurn, WRAP_UP_INSTRUCTION } from './run-turn.js';
+export type { AdmittedTurn, TurnDefinition } from './run-turn.js';
+export { fixtureTurnLimits, resolveTurnLimits } from './limits.js';
+export type { LimitsResolution, TurnLimits } from './limits.js';
+export { createOutcomeRecorder, TURN_CODE_STATE } from './outcome.js';
+export type { AcceptedAnswer, OutcomeRecorder, TurnCode, TurnIdentity, TurnOutcome, TurnState } from './outcome.js';
