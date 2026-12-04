@@ -6,6 +6,7 @@ Reset 2026-12-03: HOR-D01/D02 deleted (recover at `a202807a1dc6eaa26dbd7f33872da
 
 | Design | App | Intent |
 | --- | --- | --- |
+| [LLM-D01 Reliable LLM execution](open/llm-execution/README.md) | AI / consumer policy; placement open | Bounded attempts, validation, deadlines, spend and ambiguous-outcome recovery above AI-D01 |
 | [LIB-D01 Library and Workbench](open/library-and-workbench/README.md) | `packages/domain/library` | Versioned collections and private provisional workspace |
 | [STO-D01 Storyteller](open/storyteller/README.md) | `packages/domain/storyteller` | AI writer: missions, context, tools, proposals |
 | [CAM-D01 Campaign](open/campaign/README.md) | `packages/domain/campaign` | Game state, decisions, admission and publication |
