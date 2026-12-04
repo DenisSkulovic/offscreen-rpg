@@ -9,7 +9,7 @@
 
 | Task | Writes only | Proof |
 | --- | --- | --- |
-| T00 predecessor correction | `src/execution/execute-generation.ts` (quantity validator and no resend after authorization only), `test/unit/execute-generation.test.mjs`, `test/integration/generation-policy.test.ts` (only the cases the correction changes, each listed) | `pnpm --filter @offscreen/models build && pnpm --filter @offscreen/models test && pnpm --filter @offscreen/models typecheck:openrouter && pnpm --filter @offscreen/models test:generation` and `test:openrouter` unchanged |
+| T00 predecessor correction | `src/execution/execute-generation.ts` (quantity validator and no resend after authorization only), `test/unit/execute-generation.test.mjs`, `test/integration/generation-policy.test.ts` (only the helpers and cases the correction changes, each listed) | `pnpm --filter @offscreen/models build && pnpm --filter @offscreen/models test && pnpm --filter @offscreen/models typecheck:openrouter && pnpm --filter @offscreen/models test:generation` and `test:openrouter` unchanged |
 | T01 lane | `src/execution/execute-generation.ts`, new `test/unit/proposal-lane.test.mjs` | `pnpm --filter @offscreen/models build && pnpm --filter @offscreen/models test` |
 | T02 native harness | new `test/integration/proposal-lane.test.ts`, new `tsconfig.proposal-test.json`, `package.json` (scripts only) | `pnpm --filter @offscreen/models typecheck:proposal && pnpm --filter @offscreen/models test:proposal`; `test:openrouter` and `test:generation` unchanged and passing |
 | T03 docs and gate | `README.md`, `CONTRACT.md` | Parent: scope diff, `git diff --check`, cold build, all test commands, `typecheck` |
