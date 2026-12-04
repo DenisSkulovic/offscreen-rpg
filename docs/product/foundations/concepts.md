@@ -2,7 +2,7 @@
 
 These words are the shared vocabulary for product descriptions and for the contracts that implement them. They separate what the player experiences, what the Storyteller proposes, and what the software stores. A definition is selected meaning. It does not require a new table or class for every term. Runtime notation lives in the [execution language](../../../research/authored-scenarios/execution-language.md). What is actually realized lives in [STATUS](../../../STATUS.md).
 
-The player-facing name **Workbench** means the existing technical **Workdesk**. It is not a new service, entity, or API.
+**Workbench** is product vocabulary for the private mission research and draft workspace historically called **Workdesk**. It is not a player-facing editor, new service, entity, or API.
 
 ## The Storyteller and Game Authority
 
@@ -23,7 +23,7 @@ The Storyteller is a product identity. The selected design realizes it through p
 | Intent | Verbatim player purpose, including a Story Prompt used to begin or redirect creation | Authoritative as intent, not automatically a fictional fact |
 | Prepared experience | An authored playable package with its own Library, starting constraints, and optional customization | Not a text seed attached to a generic wizard |
 | Library | Persistent, navigable, versioned story knowledge | Not one prompt and not an open filesystem |
-| Workbench | The player-facing name of the Workdesk: the reconstructable research and draft workspace for one mission | Durable across mission retries; provisional, not canon |
+| Workbench | The writer's private reconstructable research and draft workspace for one mission | Durable across mission retries; provisional, not canon |
 | Writing skill | Versioned craft guidance the Storyteller may load when useful | Cannot grant runtime permissions, money, clock authority, or tools |
 | Research assistant | An independent bounded context commissioned for a separable question | Returns evidence or proposals; does not publish canon |
 | Story / campaign | The continuing playable narrative, with its history, rules, and settings | Story is the player-facing subject; campaign is the existing authority concept. No permanent protagonist, planned plot or compulsory ending is required. |
