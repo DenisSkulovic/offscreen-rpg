@@ -6,6 +6,7 @@ Compact index after HOR-ROOT-01 (2026-12-03). Historical archive bodies were rem
 
 | Change | Role |
 | --- | --- |
+| [OBJ-D01-01](open/obj-d01-01-native-storage/CHANGE.md) | Ratified native byte-storage package cutover; proposed, readiness and commission pending |
 | [AI-D01-01](open/ai-d01-01-openrouter-offline/CHANGE.md) | Ratified OpenRouter-first offline adapter contract; proposed, readiness pending, not commissioned |
 | [CACHE-D01-01](open/cache-d01-01-native-cache/CHANGE.md) | Ratified native Redis renewal; package cutover READY, H01 resolved; not commissioned |
 | [WIKI-D01-01](open/knowledge-architecture/wiki-d01-01-trust-orientation/CHANGE.md) | Trust orientation; readiness and commission in [WIKI-D01 group](open/knowledge-architecture/README.md) |
