@@ -6,6 +6,7 @@ Compact index after HOR-ROOT-01 (2026-12-03). Historical archive bodies were rem
 
 | Change | Role |
 | --- | --- |
+| [CACHE-D01-01](open/cache-d01-01-native-cache/CHANGE.md) | Ratified native Redis renewal; proposed package cutover, readiness/dependency receipt pending |
 | [WIKI-D01-01](open/knowledge-architecture/wiki-d01-01-trust-orientation/CHANGE.md) | Proposed trust orientation; not Ready or commissioned |
 | [WIKI-D01-02](open/knowledge-architecture/wiki-d01-02-semantic-pilot/CHANGE.md) | Proposed semantic pilot; not Ready or commissioned |
 | [DOC-D01-01](open/doc-d01-01-exact-text/CHANGE.md) | Ratified exact UTF-8 renewal; H01 source scope resolved, readiness pending, not commissioned |

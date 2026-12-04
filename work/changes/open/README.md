@@ -1,5 +1,7 @@
 # Open Changes | current sprint / execution horizon
 
+**CACHE-D01 (2026-12-04):** [CACHE-D01-01 native cache cutover](cache-d01-01-native-cache/CHANGE.md) is proposed after ratification and targeted reference census; independent readiness, exact dependency/advisory receipt and shared custody pending. DEV/INFRA and native activation remain held. Not commissioned; no global selection change.
+
 **WIKI-D01 (2026-12-04):** [proposed bounded editorial group](knowledge-architecture/README.md); owner-ratified direction, canonical promotion and planning only. Two proposed docs Changes; independent readiness and commission pending. No global selection change.
 
 **DOC-D01 (2026-12-04):** [DOC-D01-01 exact text renewal](doc-d01-01-exact-text/CHANGE.md) has ratified architecture, H01 active source cutover resolved, packet review pending, OBJ fixture source dependency and H02 native qualification hold; not Ready or commissioned. No global selection change.
