@@ -24,8 +24,12 @@
 - wrong engine: `npipe` other than `dockerDesktopLinuxEngine`, `tcp://`, `ssh://`, other context name on the Desktop pipe, probe `OperatingSystem` other than `Docker Desktop`;
 - ambiguous mapping: two reported sources resolving to one entry; symlinked intended path escaping the checkout;
 - unavailable evidence: absent `/mnt/wsl/docker-desktop-bind-mounts/<distro>/<hash>`, `stat` throws, empty `WSL_DISTRO_NAME`, wrong distro, uppercase/short hash, matching prefix with non-matching hash, matching filename and contents but different inode;
-- UNC with another distro or trailing-separator variants refused.
+- UNC with another distro, case/separator variants or trailing separators refused; `wslpath` failure refused;
+- hard link: inode equal, hash of another path → refused; `st_dev` differs with equal `st_ino` → refused; mount entry is a symlink or non-regular → refused; intended `P` containing a symlink (`realpath(P) !== P`) → refused; a directory source → refused;
+- `verifyBindMounts`: two reported sources resolving to one entry, an unmatched reported source, and a missing expected mount → refused.
 Positive: exact, UNC, opaque with matching inode+hash.
+
+**T02 test boundary (readiness HIGH-1/2).** The launcher tests run `VERIFY_JS` in a real `node -e` and cannot inject `io`, so they cover **only** the exact form, the UNC form (derived from a test-controlled `wslpath` shim on a scrubbed `PATH`, if the existing harness allows one, otherwise exact only) and the engine rule. The opaque form is proven only by the T01 unit tests with injected `io` and natively at D4-G02. There is no test seam to override the mount base. The stub gains an `info` case and a `desktop-linux` context fixture (`setupHost({context:'desktop-linux'})`, endpoint `npipe:////./pipe/dockerDesktopLinuxEngine`); the context inspect format becomes `{{.Endpoints.docker.Host}}|{{.Endpoints.docker.SkipTLSVerify}}`. A `unix:///` context triggers **no** `info` probe, so its argv assertions are unchanged. Existing tests keep passing; exact-argv assertions change only for the added calls, each listed in the receipt.
 
 **T02.** In `VERIFY_JS`, replace the path `!==` comparisons for bind `Source` and the two path labels with calls to the module (passing `root`-derived intended paths); keep every other check. In `resource_state()`, call `acceptEngine`; a context failing it keeps the existing refusal text. Launcher tests (fake docker + fake io): Desktop pipe context accepted and a PostgreSQL/Redis/Temporal resource recognized with UNC and opaque sources; foreign checkout, wrong mount, wrong engine, ambiguous and unavailable evidence each refuse with zero container mutation (no `rm`, `stop`, `up`).
 
