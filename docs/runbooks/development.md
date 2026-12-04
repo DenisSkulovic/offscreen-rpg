@@ -44,6 +44,34 @@ A checkout set up before the API port became explicit keeps working for `pnpm de
 
 After editing a workspace package that the apps consume, rerun `pnpm dev` (dependencies are rebuilt on start). Runs of `pnpm test` and friends do not use this stack. A deployment is unchanged: the production API still starts over plain HTTP from its image and the Gateway owns `/api`; only host development uses the loopback TLS.
 
+## Optional disposable Redis (source only; native proof NOT RUN)
+
+A checkout may run its own cache-only Redis, separate from PostgreSQL:
+
+```bash
+pnpm dev:service redis setup <port>   # once; generates private role files, never prints passwords
+pnpm dev:service redis up             # also: ps, logs, stop, restart
+```
+
+- Setup refuses to overwrite existing role files and picks a loopback port that collides with no other port of this checkout.
+- Credentials live in `.env.redis.*` (0600) and `.offscreen-dev-runtime/redis/users.acl` (hashes only); all are ignored by Git.
+- The `cache` user may use only `GET`, `SET`, `DEL`, `PING` and `CLIENT SETINFO`, on any key (`~*`). The `probe` user may only `PING`. There is no persistence: data is empty after `restart`, and the memory cap is 32 MB with LRU eviction.
+- Before every action the launcher verifies the container, labels, port mapping and network belong to this checkout and refuses otherwise. It never runs `down`, removes volumes or prunes.
+- Nothing binds the API or Web to this Redis yet; no consumer reads `CACHE_REDIS_URL`.
+- Not yet proven natively: image start, ACL behaviour against the real server, restart semantics. See `infra/development/README.md`.
+
+## Optional disposable Temporal dev server (source only; native proof NOT RUN)
+
+```bash
+pnpm dev:service temporal setup <port> <ui-port>   # once; two distinct loopback ports, no credentials
+pnpm dev:service temporal up                       # also: ps, logs, stop, restart
+```
+
+- The dev server (`temporalio/temporal`, digest-pinned) is unauthenticated and loopback-only, namespace equals the Compose project, and its SQLite file lives on a named volume mounted at `/home/temporal`.
+- `stop` keeps the volume; the launcher never runs `down`, removes volumes or prunes, and refuses any container, volume or network that is not this checkout's.
+- Ports must not collide with the base or other optional services. No Worker or workload is started by this command.
+- Not yet proven natively: image start, volume write access for the image user, the health check, restart persistence. See `infra/development/README.md`.
+
 ## Failure rules
 
 * Nothing retries, resets or deletes on your behalf: a failed first database initialization, a partial setup or host identity, a foreign container or volume, or an occupied port stops with a message. Inspect, preserve what is there and decide deliberately; a failed first initialization can leave a partial volume, so do not rerun `pnpm dev:db` blindly.

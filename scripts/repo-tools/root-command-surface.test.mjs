@@ -17,6 +17,7 @@ const REQUIRED_ROOT_KEYS = [
   'dev',
   'dev:setup',
   'dev:db',
+  'dev:service',
   'dev:migrate',
   'dev:stop',
   'build',
@@ -69,6 +70,7 @@ test('root package.json exposes the supported public command surface', () => {
   assert.equal(rootPkg.scripts.dev, 'bash scripts/dev.sh dev');
   assert.equal(rootPkg.scripts['dev:migrate'], 'bash scripts/dev.sh migrate');
   assert.equal(rootPkg.scripts['dev:setup'], 'bash scripts/dev.sh setup');
+  assert.equal(rootPkg.scripts['dev:service'], 'bash scripts/dev.sh service');
 
   for (const [key, value] of Object.entries(rootPkg.scripts)) {
     assert.equal(typeof value, 'string', `root script ${key} must be a string`);

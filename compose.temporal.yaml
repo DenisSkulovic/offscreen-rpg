@@ -1,0 +1,58 @@
+# Optional persistent Temporal dev server for ONE checkout (trusted local use only; no production
+# durability claim). Run it only through `pnpm dev:service temporal <action>` (explicit
+# --project-name, --project-directory and --env-file .env.temporal.ports); `stop` keeps the named
+# volume; never `down -v`. The volume mounts at the image user's home because the image has no /data
+# and a fresh volume at an absent path is root-owned. See infra/development/README.md.
+services:
+  temporal:
+    image: temporalio/temporal:1.10.1@sha256:b228dadf9cdb6c7c02a1394b89dd76f827aac9760e458fce42f0899a10141225
+    command:
+      [
+        'server',
+        'start-dev',
+        '--ip',
+        '0.0.0.0',
+        '--port',
+        '7233',
+        '--ui-ip',
+        '0.0.0.0',
+        '--ui-port',
+        '8233',
+        '--db-filename',
+        '/home/temporal/temporal.db',
+        '--namespace',
+        '${COMPOSE_PROJECT_NAME:?required}',
+      ]
+    ports:
+      - '127.0.0.1:${TEMPORAL_PORT:?required}:7233'
+      - '127.0.0.1:${TEMPORAL_UI_PORT:?required}:8233'
+    volumes:
+      - temporal-data:/home/temporal
+    networks:
+      - temporal
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+          cpus: '1'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'temporal',
+          'operator',
+          'cluster',
+          'health',
+          '--address',
+          '127.0.0.1:7233',
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+volumes:
+  temporal-data:
+
+networks:
+  temporal:
