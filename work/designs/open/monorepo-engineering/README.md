@@ -25,6 +25,13 @@ Use monorepo technology properly, not just nominally. Replace accumulated script
 
 A revision-bound script and tooling disposition inventory, actual workspace/dependency map, before/after developer command surface and file tree, native-first tooling comparison, concrete proposed enforcement rules with examples, and ordered bounded implementation/retirement plan with focused verification. Identify the smallest safe migration from current state, not an all-at-once rewrite. Keep ordinary development and safety/recovery paths usable.
 
+## Investigation checkpoint (2026-12-04)
+
+- [Script inventory](SCRIPT-INVENTORY.md): 83 root commands and 19 workspace manifests, provisional dispositions and evidence limits.
+- [E1 draft](E1-DRAFT.md): native-first direction, dependency topology, proposed boundaries, migration candidates and outstanding qualification.
+
+Neither document is ratified or commissioned.
+
 ## Working method and authority
 
 Owner-selected design investigation only, not ratified, Ready or commissioned. Start from the latest published main; read AGENTS.md, CHATGPT.md, applicable architecture, design, review and placement rules. Report exact inspected revision, coverage, inaccessible evidence and concurrent changes. Prefer established professional tools and native conventions over custom machinery; establish the ordinary baseline using current upstream evidence. Present the smallest coherent target, actual before/after paths, alternatives, material decisions, and proportionate acceptance evidence. Drive the design through owner ratification and implementation planning via the guarded Python handoff route. Keep findings and proposed work in this dossier until accepted; do not silently promote proposed meaning or create a second work selector. Do not modify shared runtime code, manifests, CI, lockfiles, active counterpart dossiers, or operational resources during investigation. Coordinate later implementation with the current main custodian and other Design owners. No destructive cleanup, paid provider calls, deployments or implementation commission follows from selection.
