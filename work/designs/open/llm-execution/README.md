@@ -4,7 +4,7 @@
 
 ## Current investigation checkpoint
 
-[Focused E1 correction](E1-DRAFT.md) addresses [independent pass 01](committee/pass-01.md) LLM-IR-H01: fresh acknowledged execution owner alone enters cleanup; duplicates and ambiguous open remain observation-only, explicit cancellation/protected recovery require separate authority. LLM-IR-H02 stable-task readback remains C01-gated. Unaffected defense and M01–M03 dispositions preserved. Author correction only: impact-only independent review then owner ratification. No runtime export, canonical promotion, implementation commission or live operation; C01/H01/H02 held.
+[General-purpose E1 evolution](E1-DRAFT.md) expands the owner-requested offline scope before ratification: complete and streaming native generation, plain and structured outputs, native prompt/messages, one common bounded execution/ownership policy and provider-neutral native interface proof. [Pass 01](committee/pass-01.md) and [pass 02](committee/pass-02.md) preserve H01 closure for the prior narrower target; expanded mode/preview/retention contracts require impact-only independent review. LLM-IR-H02/C01 and all AI H01/H02 gates held; M01–M03 dispositions preserved. No production export, source construction, canonical promotion or live operation.
 
 ## Wave III selection (2026-12-04)
 
