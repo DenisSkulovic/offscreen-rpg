@@ -29,7 +29,20 @@ The lane is a **sibling entry in the same file** over the **same port contract**
   - Each step is one logical attempt: no regeneration, no repair and no transient resend in E1 (`transient` maps to `failed` with code `transient`, or `unknown` when settlement is unresolved).
   - Preview is unused.
   - The module-private `assertPolicy` and `settled` are reused unexported.
-- Lane ports: `Pick<GenerationPorts, 'clock' | 'openTask' | 'inspectTask' | 'reserveAttempt' | 'authorizeDispatch' | 'settleAttempt' | 'closeTask'>`, plus `bindStep` and `invokeNative(request, {attempt, signal, budgetMs})`. `invokeNative` returns `{finishReason, toolCalls, content, responseMessages, object?, quantity, cleanup}`. `GenerationPorts` itself is not changed.
+- Lane ports: `Pick<GenerationPorts, 'clock' | 'openTask' | 'inspectTask' | 'reserveAttempt' | 'authorizeDispatch' | 'closeTask'>`, plus the lane's **own** `settleAttempt(attempt, LaneObservation) → SettlementResult`, `bindStep` and `invokeNative(request, {attempt, signal, budgetMs})`. `GenerationPorts` and `AttemptResult` are unchanged; the lane reuses only `FinancialDisposition` and `SettlementResult`. `LaneObservation` carries `quantity` and `cost` as `known | absent | unresolved`.
+- **`invokeNative` result union:** `{kind:'ok', finishReason, toolCalls, content, responseMessages, object?, quantity, cost, cleanup}` or `{kind:'error', transient: boolean, quantity, cost, cleanup}`. A throw from the caller's closure is mapped by that closure to `error` with absent quantity and cost, never to zero.
+- **Generic structural types (F01).** `messages`, `tools`, `responseMessages` and `object` are generic type parameters of the lane (`<Msg, Tools, Obj>`), so the file keeps zero imports, not even `import type` from `ai`. AGF-05/06 infer the native types; the T02 `typecheck:proposal` run is the no-cast proof.
+
+### Lane port contract (readiness H1; the fake port and AGF-06 must implement exactly this)
+
+1. `bindStep(operationId, executor, logicalAttemptId)` is **one serialized atomic transition**: verify the exact-Run executor; refuse if a sticky stop exists or any earlier attempt is allocated but unsettled (in flight, or authorized and unsettled after a crash); check caps against recorded counters; allocate and advance logical and physical ordinals; mark this attempt in flight. It returns the recorded policy, deadline, ordinals and a lease bound to the executor.
+2. A second bind with the same `logicalAttemptId`, or while another attempt is in flight, returns `denied`. The lane maps it to `refused` or `unknown` with zero sends.
+3. `authorizeDispatch` is one-use per `AttemptRef`. A repeat returns `denied` or `unknown`, never `authorized` again. `reserveAttempt`, `authorizeDispatch`, the lane `settleAttempt` and `closeTask` are fenced to the lease's executor binding.
+4. **Policy immutability.** The port record holds the policy (or its digest) and deadline from open. The lane uses the recorded policy and deadline. A later call passing a looser policy is ignored or refused. `StepRequest.remaining` is only a lower bound.
+5. **`logicalAttemptId`** is the idempotency key supplied by the caller (record §2.4: the Workflow passes a deterministic Activity input); `bindStep` enforces monotonic order. The lane never invents one. The in-process entry derives it from its own counter.
+6. Cumulative quantity and sticky stops (`unknown` settlement, invalid quantity, unconfirmed cleanup) are written through the lane `settleAttempt` and `bindStep` into the port record, so they survive process loss.
+7. **Hung native call.** The lane races `invokeNative` against `min(attempt cap, remaining deadline)` on the injected clock and aborts the signal. A call that ignores abort, or unconfirmed `cleanup`, becomes `unknown` with a sticky stop, still settled with `unresolved` quantity.
+8. The lane rejects an incomplete executor tuple locally with zero port calls, then calls `bindStep`, then checks deadline and caps from the returned record.
 - This is a construction-plan resolution within record §2.3/§2.4 and the F02 disposition. It changes no ownership. It is confirmed by the focused F01/F02 re-check ([PROOF](PROOF.md#f01f02-focused-re-check-brief)).
 
 ## Planned delta

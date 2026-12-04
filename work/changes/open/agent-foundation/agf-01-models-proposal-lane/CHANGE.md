@@ -36,7 +36,13 @@ Classification and validation stay in the lane. The `generateText({…, stopWhen
 
    `executor` is the value the caller derived from its own trusted runtime metadata. The lane never reads it from request data.
 
-**Preserved.** The existing direct E1 entry and all of its outcomes, tests and stream guard are byte-for-byte behaviorally unchanged.
+**Preserved.** The existing direct E1 entry keeps every outcome, test and the stream guard, except the two defects corrected by T00 below.
+
+**Predecessor correction decision (owner commission 2026-12-05, planner resolution).** `executeGeneration` has no production caller and no package export (`src/index.ts` is unchanged), so it is not eligible for activation today. It still carries the two defects in conditions (1) and (2). The smallest correction is a bounded **T00** in this Change: same package, same file, shared quantity validator, regression tests updated explicitly. A separate LLM corrective Change would add a packet and a readiness cycle for about 30 lines.
+- **Quantity.** Add one module-private `observedQuantity(q)`. Only a finite, nonnegative safe integer in the declared unit is counted. Anything else (NaN, Infinity, negative, fractional, unsafe, absent) sets a sticky stop with an `unresolved` financial reason and is never counted as zero. The attempt still reaches `settleAttempt` first (see condition 6). The lane reuses this validator.
+- **Retry after authorization.** After `authorizeDispatch` returned `authorized`, a `transient` result is never resent. `not-sent` after authorization is an unreleased exposure (USG E1 T4, E1 rows 116/118): terminal `unresolved-effect`, code `authorization-unreleased`, financial `{kind:'unresolved', reason:'possibly-dispatched'}`, no new reserve or send. The rule sits immediately after the `result.kind !== 'transient'` guard and before the preview check. The invalid-quantity stop reports terminal `unresolved-effect`, code `quantity-invalid`, financial `unresolved`, even when settlement was `settled-compatible`. `runAttempt`'s fabricated `quantity: 0` for thrown or cleanup-timeout results is marked unresolved, not counted as known zero.
+- **Recorded for C01, not changed here:** other `AttemptResult` kinds (`failed`, `interrupted`) with a `not-sent` settlement after authorization. A `transient` whose settlement is `settled-compatible` keeps the landed bounded backoff and fresh authorization. Preview, regeneration of invalid output and all other branches are untouched.
+- Regression footprint: the fixture default settles `transient` as `not-sent` (`execute-generation.test.mjs:120`, `generation-policy.test.ts:190-194`). Dependent cases (unit about 212-224, 268-317, 711; integration about `:1088`, outcome assertion) change **explicitly**, each listed in the T00 receipt, together with the shared helpers. No other expectation changes.
 
 **Scale and limits.**
 
@@ -50,7 +56,10 @@ Classification and validation stay in the lane. The `generateText({…, stopWhen
 2. **Finite quantities.** `Math.max(0, NaN)` can disable the quantity cap (`:558`). The lane accepts only a finite, nonnegative, safe-integer `quantity`. Anything else, including absent, classifies as `unknown` and is sticky; it is never counted as zero.
 3. **No inferred zero.** `invokeNative` owns and proves the mapping of terminal validation, usage, cost and errors. Missing usage or an error yields an absent quantity, never 0.
 4. **Evidence gaps closed here:** complete-mode native `messages`/`instructions`, the `unknown` and `error` finishes, and abort and deadline over the real adapter (T02). Readback after a lost settlement ACK and usage/cost custody remain C01, held.
-5. **Low, accepted as landed:** an abort before open returns `observation-only`. The lane maps it the same way.
+5. **Low, accepted as landed:** an abort before open returns `observation-only` (no owner context, no `step`, no send), not a terminal `cancelled`. The lane and its docs state exactly that.
+6. **Attributable expense reaches settlement.** If model output validation or quantity validation fails after a send, the lane still calls `settleAttempt` with whatever was observed (known, absent or unresolved) before classifying the failure. Validation never short-circuits settlement.
+7. **Three-state observations.** The lane's `invokeNative` and its own `settleAttempt` input carry `quantity` and `cost` as `{state:'known', value}`, `{state:'absent'}` or `{state:'unresolved'}`. Absent is never zero. Lane ports are additive and `GenerationPorts` is unchanged.
+8. **Modeled lost settlement ACK.** `ack-unknown` from the fixture disposition port gives `unknown`, a sticky stop and zero further sends, in unit and native cases. Actual readback and funded usage/cost custody are **C01 obligations**. Provider-free fixtures do not establish that guarantee and no document claims it.
 
 [Source map](SOURCE-MAP.md), [tasks](TASKS.md), [proof](PROOF.md).
 
