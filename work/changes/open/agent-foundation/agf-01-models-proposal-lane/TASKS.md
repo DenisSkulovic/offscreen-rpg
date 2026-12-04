@@ -1,6 +1,6 @@
 # AGF-01 | Serial tasks (PROPOSED)
 
-**Dispatch prerequisites:** EG-1, a source-map refresh, independent readiness review and a commission.
+**Dispatch prerequisites:** LLM-D01-01 acceptance (EG-1 remainder), the focused F01/F02 re-check, the `main` merge into the integration branch and a commission. The source map was refreshed on 2026-12-05.
 
 - One executor works in a linked worktree on `change/agf-01-models-proposal-lane` and writes only under `packages/ai/models/`.
 - Read only: [SOURCE-MAP](SOURCE-MAP.md), record §3.2, AGT §5/§5a, LLM E1 §4.
@@ -15,13 +15,14 @@
 
 ## T01: the lane
 
-The owner-bound step function exists only inside the fresh-open branch. Observers, duplicates and ambiguous opens never obtain it.
+Implement `openProposalLane` and `stepOperation` as in [SOURCE-MAP](SOURCE-MAP.md#planner-resolution-2026-12-05). The owner-bound `step` exists only on the `opened` result. Observers, duplicates and ambiguous opens never obtain it.
 
 Each call:
 
 - checks the deadline, cancellation and remaining caps first;
-- allocates a new `logicalAttemptId` (never reused) and its physical ordinal through the existing disposition port;
-- makes one call through the injected `invokeNative` port and classifies the result.
+- calls `bindStep(operationId, executor)`, refusing on `denied` or `unknown` with zero sends;
+- allocates a new `logicalAttemptId` (never reused) and its ordinals from the port record, then runs `reserveAttempt → authorizeDispatch`;
+- makes one call through the injected `invokeNative` port, settles it through `settleAttempt` and classifies the result. There is no transient resend in E1.
 
 Unit cases (fake `invokeNative` and clock):
 
@@ -37,7 +38,7 @@ Unit cases (fake `invokeNative` and clock):
   - the bound executor → proceeds;
   - a different Run of the same Workflow ID, a different Workflow, or an absent field → refused with zero `invokeNative` calls;
   - caps are shared with the lexical entry, and a closed operation refuses.
-- The existing direct-entry unit tests stay green and unchanged.
+- The existing `execute-generation.test.mjs`, `test:generation` and `test:openrouter` stay green and unchanged.
 
 ## T02: native harness
 

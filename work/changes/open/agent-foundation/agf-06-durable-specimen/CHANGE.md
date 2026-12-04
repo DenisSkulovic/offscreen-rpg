@@ -22,7 +22,7 @@ Group: [agent-foundation](../README.md).
 | Activity | Calls | Retry and cancellation |
 | --- | --- | --- |
 | `openAgentTask` | Usage fixture | `maximumAttempts: 1` |
-| `generateAgentStep` | AGF-01 `stepOperation(operationId, executorFromActivityInfo(info), request)` | `maximumAttempts: 1`, heartbeat, `WAIT_CANCELLATION_COMPLETED` |
+| `generateAgentStep` | AGF-01 `stepOperation(operationId, executorFromActivityInfo(info), request, policy, ports, signal)`, with ports bound to the fixture server's port record | `maximumAttempts: 1`, heartbeat, `WAIT_CANCELLATION_COMPLETED` |
 | `invokeAgentTool` | `./composition` invoke | `maximumAttempts: 1`, heartbeat |
 | `readbackAgentTool` | — | Non-cancellable |
 | `observeGeneration` | — | Non-cancellable |

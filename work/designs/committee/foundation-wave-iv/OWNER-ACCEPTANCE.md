@@ -71,3 +71,24 @@ The owner clarified that the informed final construction decision remains pendin
 - **Directed now:** the confirmed lightweight native harness, the replacement postcondition (no superseded agent implementation beside its replacement), and the fresh-context and headless-result clarifications.
 - **Pending owner decisions:** H01 closure for the legacy Agents scope (D1), the Models pre-SDK utilities (D2), AGF-00 dependency removals (D3), and acceptance of the corrected construction scope with any commission (D4).
 - **Not commissioned:** every AGF Change, including AGF-00. Prior ratification is not permission to start construction.
+
+## Owner decisions D1–D4 (2026-12-05)
+
+The owner accepted the reconciliation published at `411babf4137736433b731ed15214ca678ac5e8fd` ([record §13](portfolio-convergence.md#13-owner-directed-reconciliation-before-construction-2026-12-05)). The five designs stand. No further broad design investigation is required.
+
+- **D1, approved.** AI-D01 H01 is closed for the retired legacy Agents engine, its Workflow identities and `storyteller-developer`, on the recorded census.
+  - The census is refreshed at the AGF-00 dispatch base (A0-G00). A newly found liability, retained execution, consumer or unresolved recovery obligation stops the affected deletion.
+  - No external history, financial record or operator evidence is deleted. Git history and receipts are preserved.
+  - C01 and H02 remain held.
+- **D2, approved.** The pre-SDK Models utilities are included in AGF-00. This supersedes the AI-D01 pass-02 source-preservation requirement for that reviewed, unconsumed scope.
+  - Their requirements and regression cases remain mandatory C01 obligations of the future funded composition ([inference](../../../../docs/technical/platform/inference.md#c01-obligations-carried-from-the-retired-pre-sdk-utilities-owner-d2-2026-12-05)). Deletion or native SDK adoption satisfies none of them, and AGF-00 does not reconstruct them.
+  - The LLM generation policy, stream guard, native adapter suites and AGF-01 dependencies are preserved.
+- **D3, approved with corrections.** The AGF-00 dependency and override removals are approved, subject to:
+  - checking usage across surviving source, tests, build configuration and tooling;
+  - moving Zod in Models to devDependencies rather than removing it (the surviving integration tests import it);
+  - an explicit restrictive Models export boundary with no public funded entrypoint;
+  - no stale compiled legacy output;
+  - native lockfile regeneration by the single custodian, with no manual merge or unrelated upgrade.
+- **D4, approved.** The replacement-oriented programme is accepted: AGF-00 runs after AGF-02 joins and before E1-A acceptance. The AGF-01–06 architecture, findings, proofs and ordering are retained.
+
+**Construction remains held.** Wave III is in final native qualification and acceptance. No Wave IV Change is commissioned or dispatched. A coordinated construction commission follows Wave III closure. All financial, security, durable-execution, deployment and live-activation holds are preserved.

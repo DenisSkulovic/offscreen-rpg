@@ -294,7 +294,7 @@ One lockfile and manifest custodian.
 | --- | --- | --- |
 | LLM-D01 owner ratification and LLM-D01-01 landing (proposal lane builds on it) | Wave III pipeline | Pending; dependency-gated, not planner-blocking |
 | Compile-level confirmation that `ai` type-only imports keep `./turn` Workflow-bundle-safe | AGT (construction probe) | NOT RUN; historically supported by legacy bundle at `7da9ad3de` |
-| EG-1 LLM-D01-01 accepted and landed (`execute-generation.ts` absent at `083c20c13`) | Wave III pipeline | Pending; gates construction step 1 |
+| EG-1 LLM-D01-01 accepted and landed (`execute-generation.ts` absent at `083c20c13`) | Wave III pipeline | Source landed at `7a4b04b0b`; independent acceptance pending in Wave III (2026-12-05); gates AGF-01 |
 | EG-2 pinned host Temporal CLI binary | Wave IV group custodian; host-tool table | **Route selected** (§3.1: v1.10.1 linux amd64 archive digest `sha256:4c1500e2…20b1`, manual checksum-verified install outside tests, `existing-path` only). Install and the extracted-binary digest record NOT RUN (needs installation permission). |
 | EG-3 Models dev importer `@offscreen/agents` + `@temporalio/{worker,testing,workflow,activity,client}@1.24.0`, lockfile, module-graph check | Wave IV group lockfile custodian | NOT RUN (needs dependency-installation permission) |
 | Usage executor-binding fence for Activities (real, not fixture) | USG successor, C01/H02 | Deferred to `durable-agent-execution`; specimen models it |
@@ -446,12 +446,14 @@ E1-A and the portfolio architecture are ratified and promoted to [Agents](../../
 ### 13.4 Construction programme amendment
 
 - **New AGF-00 legacy retirement** ([packet](../../../changes/open/agent-foundation/agf-00-legacy-retirement/CHANGE.md)). A separate Change is justified: it deletes a second workspace, removes dependencies and overrides through the lockfile custodian, edits platform and package-map documentation, and depends on an owner H01 closure that AGF-02 does not need. Folding it into AGF-02 would widen a READY Change beyond `packages/ai/agents/` and tie it to a new owner gate.
-- **Order.** AGF-00 and AGF-02 may be built in parallel; joins are serialized on the Agents manifest and README. AGF-00 must be joined before E1-A acceptance. Joining it early is recommended so the integration branch never carries two engines for long.
+- **Order.** AGF-00 is cut after AGF-02 is joined (without AGF-02's source the Agents build and test globs would be empty). It may then run beside AGF-03/04, with joins serialized on the Agents manifest and README. It must be joined before E1-A acceptance.
 - **§3.3 shape (superseded lines).** `packages/ai/agents` ends with exactly two exports, `./turn` and `./composition`; no root export; dependencies `ai`, `zod` and `yaml` only. `src/{index,workflow}.ts`, `src/{loop,missions,runtime,policy,telemetry}/`, `src/tools/{dispatch,registry,typed-read}.ts` and `src/context/assemble.ts` are deleted, not protected. The §3.1 row "Retained, not used by new work" for `@temporalio/vercel-ai-sdk` and `@ai-sdk/mcp` becomes "removed"; MCP returns only through its backlog dossier.
 - AGF-01 to AGF-06: no change to mechanisms. Their "legacy byte-equal" assertions become "no edits to legacy paths", which holds before and after AGF-00.
 - All twelve deferred capabilities remain recorded, unlaunched, with unchanged owners and triggers. They are options driven by real consumers, not a prerequisite sequence.
 
 ### 13.5 Owner decisions this section prepares
+
+*Decided 2026-12-05: D1–D4 approved, D3 with corrections ([acceptance](OWNER-ACCEPTANCE.md#owner-decisions-d1d4-2026-12-05)). Construction remains held until Wave III closes.*
 
 - **D1.** Close AI-D01 H01 for the legacy Agents source, Workflow identities and storyteller-developer, on the census above.
 - **D2.** Include the Models pre-SDK utilities in AGF-00 (recommended), releasing the AI-D01 pass-02 preservation clause for them; or leave them to a later LLM/C01 decision.

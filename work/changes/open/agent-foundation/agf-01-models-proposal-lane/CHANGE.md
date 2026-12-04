@@ -1,6 +1,6 @@
 # AGF-01 | Models proposal lane and structured terminal step
 
-**State:** PROPOSED. **EG-1** source half holds: LLM-D01-01 merged to `main` at `7a4b04b0b` and `execute-generation.ts` exists. Remaining: the refresh below (now unblocked), the focused F01/F02 re-check and LLM-D01-01 acceptance. Not Ready or commissioned. Group: [agent-foundation](../README.md).
+**State:** PROPOSED. **EG-1** source half holds (LLM-D01-01 on `main` at `7a4b04b0b`). The source map was **refreshed 2026-12-05**, and the lane is resolved as a sibling entry over the landed port contract ([SOURCE-MAP](SOURCE-MAP.md#planner-resolution-2026-12-05)). Remaining: LLM-D01-01 independent acceptance (planned in Wave III, not yet recorded) and the focused F01/F02 re-check. Not Ready or commissioned. Group: [agent-foundation](../README.md).
 
 **Authority:**
 
@@ -29,7 +29,7 @@ Each step returns exactly one `StepObservation`:
 
 Classification and validation stay in the lane. The `generateText({…, stopWhen: isStepCount(1), maxRetries: 0})` composition lives only in callers: the T02 harness, AGF-05 `fixtures.ts` and AGF-06 `activities.ts`.
 
-**Two entries over one owner policy (readiness F02, record §2.3 and the §2.4 owner row).**
+**Two entries over one owner policy (readiness F02, record §2.3 and the §2.4 owner row).** As refreshed, both entries share one step path. Caps, ordinals, deadline and sticky stops are held in the port record (`bindStep`), never in memory, because the landed `executeGeneration` keeps call-local counters and cannot be reused across steps.
 
 1. **In-process.** The lexical owner-bound step function, obtainable only from the fresh-open branch (AGF-05).
 2. **Durable.** `stepOperation(operationId, executor, request)`. Each call is authorized by the disposition port against the exact-Run executor binding recorded at open: an absent, mismatched or other-Run executor is refused before any send. It reuses the same caps, ordinals, deadline and sticky stops as the lexical entry. A fresh open never needs repeating, and an `existing` open still returns observation only.
