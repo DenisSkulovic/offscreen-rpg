@@ -246,7 +246,7 @@ Dependency direction stays Agents ↛ Models; Models → Agents is dev-only, for
 
 **E1-A, in-process (unchanged core from author candidates, plus convergence deltas).** Research and editing agents assembled by the same `assembleAgent` from two attachments each, executed by the same turn core through the actual Models proposal lane in the existing no-egress native harness, with skills, group discovery stress and the AGT §7/§9b matrix. Added cases: (1) editing agent proposes stale revision → `recoverable: stale-revision` → model re-reads and edits once; one committed effect; (2) structured terminal definition produces a validated object through the reserved final-only step; (3) skill bundle prepared from an in-memory file set equals the directory-sourced digest.
 
-**E1-B, durable specimen (new; excluded from the 2026-12-04 ratification pending focused re-defense of WIV-H01/H02).** Provider-free, test-only, in Models `test/integration/`:
+**E1-B, durable specimen (new; owner-accepted 2026-12-04 after [refocus 01](refocus-01.md), as corrected at `91571df22` and amended at `69587857c`).** Provider-free, test-only, in Models `test/integration/`:
 
 | Gate | Discriminating proof |
 | --- | --- |
@@ -343,7 +343,7 @@ Proposed exact decision wording, to be presented with the mandatory briefing onc
 
 **Owner decision:** option A of [portfolio review 01](portfolio-review-01.md), recorded in [OWNER-ACCEPTANCE](OWNER-ACCEPTANCE.md).
 
-E1 is ratified as converged at `94dd32a2a883dfda0a91f658d1cda76fb66f47c6`, excluding E1-B and the durable owner clause. Canonical promotion and E1-A implementation planning are authorized.
+E1 is ratified as converged at `94dd32a2a883dfda0a91f658d1cda76fb66f47c6`, excluding E1-B and the durable owner clause. **Final acceptance (same day):** the corrected E1-B and exact-Run owner clauses are owner-accepted ([acceptance](OWNER-ACCEPTANCE.md#final-acceptance-of-e1-b-owner-2026-12-04)). Canonical promotion and E1-A implementation planning are authorized.
 
 This section is the central custodian's correction record. It was written by Claude Code, an author context distinct from the independent reviewer of `94dd32a2a`. The frozen candidate and review 01 are byte-preserved in Git.
 
@@ -378,4 +378,4 @@ None of the Medium or Low corrections alters independently defended architecture
 
 ### 12.3 Standing after correction
 
-E1-A and the portfolio architecture are ratified and promoted to [Agents](../../../../docs/technical/platform/agent-core.md#wave-iv-e1-selected-agent-foundation-owner-ratified-2026-12-04). The focused independent re-defense ([refocus 01](refocus-01.md), candidate `91571df22`) is DEFENDED WITH CONDITIONS: H01 defended; H02 defended once C1 (`shutdownGraceTime`) and C2 (drain acknowledgment before B1) are recorded. Both conditions and the new findings N1 (heartbeat declaration), N2 (`Info.namespace`) and N3 (D7(c) input) are now recorded in §5 and the AGF-06 packet. E1-B and the durable owner clause await owner acceptance. E1-A planning is not blocked by E1-B.
+E1-A and the portfolio architecture are ratified and promoted to [Agents](../../../../docs/technical/platform/agent-core.md#wave-iv-e1-selected-agent-foundation-owner-ratified-2026-12-04). The focused independent re-defense ([refocus 01](refocus-01.md), candidate `91571df22`) is DEFENDED WITH CONDITIONS: H01 defended; H02 defended once C1 (`shutdownGraceTime`) and C2 (drain acknowledgment before B1) are recorded. Both conditions and the new findings N1 (heartbeat declaration), N2 (`Info.namespace`) and N3 (D7(c) input) are now recorded in §5 and the AGF-06 packet. E1-B and the durable owner clause are owner-accepted (2026-12-04, [acceptance](OWNER-ACCEPTANCE.md#final-acceptance-of-e1-b-owner-2026-12-04)). E1-A planning is not blocked by E1-B.

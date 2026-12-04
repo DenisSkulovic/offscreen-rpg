@@ -8,7 +8,7 @@ Source baseline: `07ff78b08d9a5d221d0484bbc8a9fa3451ac5aa0` (2026-12-03). The ma
 
 ### Wave IV E1 selected agent foundation (owner-ratified 2026-12-04)
 
-**Selected, not yet constructed or qualified.** The owner ratified the [Wave IV convergence record](../../../work/designs/committee/foundation-wave-iv/portfolio-convergence.md) at `94dd32a2a883dfda0a91f658d1cda76fb66f47c6`, after independent [portfolio review 01](../../../work/designs/committee/foundation-wave-iv/portfolio-review-01.md) and per the [acceptance record](../../../work/designs/committee/foundation-wave-iv/OWNER-ACCEPTANCE.md). Ratification excludes the E1-B durable specimen and the durable owner clause, which await a focused re-defense of WIV-H01/H02. This governs **new** agent work. The legacy mission boundary below stays unchanged until H01. Construction is planned in [agent-foundation](../../../work/changes/open/agent-foundation/README.md) and is not commissioned.
+**Selected, not yet constructed or qualified.** The owner ratified the [Wave IV convergence record](../../../work/designs/committee/foundation-wave-iv/portfolio-convergence.md) at `94dd32a2a883dfda0a91f658d1cda76fb66f47c6`, after independent [portfolio review 01](../../../work/designs/committee/foundation-wave-iv/portfolio-review-01.md) and per the [acceptance record](../../../work/designs/committee/foundation-wave-iv/OWNER-ACCEPTANCE.md). The E1-B durable specimen and exact-Run owner clause, first excluded, were accepted the same day after [refocus 01](../../../work/designs/committee/foundation-wave-iv/refocus-01.md). The whole E1 Design is accepted. This governs **new** agent work. The legacy mission boundary below stays unchanged until H01. Construction is planned in [agent-foundation](../../../work/changes/open/agent-foundation/README.md) and is not commissioned.
 
 **Turn.** One deterministic, host-neutral turn function (`@offscreen/agents/turn`, Workflow-safe, importing only `ai` types) runs over injected ports `generateStep`, `invokeTool`, `now` and `isCancelled`.
 
@@ -47,7 +47,7 @@ Tool calls carry three identities: a semantic tool version, the untrusted call I
 **Durable architecture (option 4).** The same turn core runs as a Temporal Workflow. Generation, tool, readback, open, observe and close are ordinary Activities that call the same owner functions, with `maximumAttempts: 1` for paid and mutating Activities.
 
 - `@temporalio/vercel-ai-sdk` is not used for new agent work. Its model Activity carries no task, attempt or Usage custody.
-- *Held pending owner acceptance* (re-defense DEFENDED WITH CONDITIONS, [refocus 01](../../../work/designs/committee/foundation-wave-iv/refocus-01.md)): the durable executor is the exact Run `(workflowNamespace, workflowId, runId)` read from each Activity's own `Info`. There is no continue-as-new, reset or replacement-Run inheritance without a future explicit Usage-owned transfer.
+- *Owner-accepted 2026-12-04* after [refocus 01](../../../work/designs/committee/foundation-wave-iv/refocus-01.md) (E1-B test specimen only; production durable execution stays in `durable-agent-execution`): the durable executor is the exact Run `(workflowNamespace, workflowId, runId)` read from each Activity's own `Info`. There is no continue-as-new, reset or replacement-Run inheritance without a future explicit Usage-owned transfer.
 - No production Workflow, Worker role or namespace is selected.
 
 **Limits.** The 4-step, 2-calls-per-step, 4-attempts, serial-effect and 1/4/8 KiB bounds are E1 fixture limits, not architecture.

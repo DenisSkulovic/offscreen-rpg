@@ -3,7 +3,7 @@
 **Design standing:**
 
 - Wave IV E1 was owner-ratified on 2026-12-04 at `94dd32a2a883dfda0a91f658d1cda76fb66f47c6` ([acceptance](../../../designs/committee/foundation-wave-iv/OWNER-ACCEPTANCE.md), [review 01](../../../designs/committee/foundation-wave-iv/portfolio-review-01.md)).
-- E1-B and the durable owner clause are excluded pending focused re-defense of WIV-H01/H02 ([record §12](../../../designs/committee/foundation-wave-iv/portfolio-convergence.md#12-owner-ratification-and-centralized-correction-2026-12-04)).
+- E1-B and the durable owner clause were owner-accepted on 2026-12-04 after [refocus 01](../../../designs/committee/foundation-wave-iv/refocus-01.md) ([final acceptance](../../../designs/committee/foundation-wave-iv/OWNER-ACCEPTANCE.md#final-acceptance-of-e1-b-owner-2026-12-04); [record §12](../../../designs/committee/foundation-wave-iv/portfolio-convergence.md#12-owner-ratification-and-centralized-correction-2026-12-04)).
 - Canonical owner: [Agents](../../../../docs/technical/platform/agent-core.md#wave-iv-e1-selected-agent-foundation-owner-ratified-2026-12-04).
 
 Planned at `main` `083c20c13` by Claude Code as central planner. **All Changes are PROPOSED.** None is Ready or commissioned. Independent packet-readiness review and an explicit owner commission per Change are still required.

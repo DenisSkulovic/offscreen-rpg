@@ -10,7 +10,7 @@ Production durable agent turns: promote the E1 test-only Workflow host (option 4
 
 ## E1 boundary
 
-Advanced into E1: Workflow-safe host-neutral turn core (ratified 2026-12-04) and the provider-free test-only durable specimen (gates D1–D8; excluded from ratification pending focused re-defense of WIV-H01/H02, corrected in [record §12](../../committee/foundation-wave-iv/portfolio-convergence.md#12-owner-ratification-and-centralized-correction-2026-12-04)). Deferred: everything that would run a durable workload or touch real money, namespaces or Workers.
+Advanced into E1: Workflow-safe host-neutral turn core (ratified 2026-12-04) and the provider-free test-only durable specimen (gates D1–D8; owner-accepted 2026-12-04 after refocus 01, corrected in [record §12](../../committee/foundation-wave-iv/portfolio-convergence.md#12-owner-ratification-and-centralized-correction-2026-12-04)). Deferred: everything that would run a durable workload or touch real money, namespaces or Workers.
 
 ## Reason for deferral
 
