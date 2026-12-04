@@ -4,7 +4,7 @@
 
 ## Current investigation checkpoint
 
-[Coordinator-aligned E1 candidate](E1-DRAFT.md) records bounded direct logical generation, stable task/logical/physical identities, one Usage task envelope, final dispatch authority, independent result/financial/publication outcomes, native specimens and offline acceptance. Converged Usage and published AUTHZ/ENT author proposals inspected; no peer ratification or integrated proof claimed. Author-defended proposal only: independent design review and owner ratification next. Funded and durable integration held (C01/H01/H02); no runtime export, canonical promotion, implementation commission or live operation.
+[Focused E1 correction](E1-DRAFT.md) addresses [independent pass 01](committee/pass-01.md) LLM-IR-H01: fresh acknowledged execution owner alone enters cleanup; duplicates and ambiguous open remain observation-only, explicit cancellation/protected recovery require separate authority. LLM-IR-H02 stable-task readback remains C01-gated. Unaffected defense and M01–M03 dispositions preserved. Author correction only: impact-only independent review then owner ratification. No runtime export, canonical promotion, implementation commission or live operation; C01/H01/H02 held.
 
 ## Wave III selection (2026-12-04)
 
