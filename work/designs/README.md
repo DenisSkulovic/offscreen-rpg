@@ -19,8 +19,10 @@ Reset 2026-12-03: HOR-D01/D02 deleted (recover at `a202807a1dc6eaa26dbd7f33872da
 | [OBS-D01 Application observability](open/observability/README.md) | Shared capability (placement TBD) | Common logs, metrics, traces and collection integration for apps |
 | [INFRA-D01 Application deployment foundation](open/application-deployment/README.md) | `infra/` and deployment tooling | Dedicated on-demand Kind test cluster, plain native Helm Web/API chart, separate migration Job, repeatable N → N+1 on one owned test database; optional OTLP |
 | [DEV-D01 Development environment renewal](open/development-environments/README.md) | Compose, host framework development | Independent worktree PostgreSQL and retained Redis, native `next dev` and `tsc-watch`, explicit stopped-worktree `dev:migrate` |
-| [AGT-D01 Agents renewal](open/agents/README.md) | `packages/ai/agents` | Extract ideas, redesign generic agent execution |
-| [MDL-D01 Models renewal](open/models/README.md) | `packages/ai/models` | Extract ideas, redesign model calls and adapters |
+| [CACHE-D01 Redis and caching renewal](open/cache/README.md) | `packages/foundation/cache` | First-class Redis, native integration and conventional caching |
+| [OBJ-D01 Object storage renewal](open/object-storage/README.md) | `packages/foundation/object-storage` | Native byte transport and reusable storage foundation |
+| [DOC-D01 Versioned text storage renewal](open/text-versioning/README.md) | `packages/foundation/document-versioning` (name open) | Forkable exact text revisions, adaptive snapshots and deltas |
+| [AI-D01 AI foundation renewal](open/ai-foundation/README.md) | `packages/ai/models`, `packages/ai/agents` (split open) | Unified native-first model and agent engineering design; supersedes MDL-D01 and AGT-D01 as separate assignments |
 | [USG-D01 Usage renewal](open/usage/README.md) | `packages/commerce/usage` | Extract ideas, redesign provider-expense control |
 | [ENT-D01 Entitlements renewal](open/entitlements/README.md) | `packages/commerce/entitlements` | Extract ideas, redesign capability permissions |
 
