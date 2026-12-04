@@ -4,7 +4,7 @@
 
 ## Current evolution | E1 candidate
 
-[Transactional provider expense custody](E1-DRAFT.md) proposes a small, native PostgreSQL financial boundary with modality-neutral task/attempt reservations, exact known supplier expense, one-use dispatch authority and protected reconciliation. The proposed E1 component is provider-free; no funded composition, media runtime, customer billing or legacy cutover is selected. Investigation baseline `fc0786b159b7e45f8b3ebc26267586e34cfd2a6a`. Author self-defense is recorded in the candidate. Independent review must bind the actual publication SHA, followed by separate owner ratification; no source or migration commission. Peer agreements, legacy custody and C01 remain open.
+[Transactional provider expense custody](E1-DRAFT.md) proposes a small, native PostgreSQL financial boundary with modality-neutral task/attempt reservations, exact known supplier expense, one-use dispatch authority and protected reconciliation. The proposed E1 component is provider-free; no funded composition, media runtime, customer billing or legacy cutover is selected. Investigation baseline `fc0786b159b7e45f8b3ebc26267586e34cfd2a6a`. Author self-defense and coordinator convergence are recorded in the candidate (initial publication `73ec30c6dc0cdfab96706ae4818104967cd3a3d4`, convergence inspection `9d75260ed6309f198ef9f029f2bad38b7882bafc`). Independent review must bind the amended publication SHA after coordinated freeze, followed by separate owner ratification; no source or migration commission. Actual peer E1 contracts and authority/quantitative seams, legacy custody and C01 remain open.
 
 ## Wave III assignment
 
