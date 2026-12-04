@@ -1,6 +1,6 @@
 # WIKI-D01 | Documentation and knowledge architecture
 
-**Standing:** owner-ratified bounded editorial evolution, 2026-12-04. **Kind:** renewal. [Owner decision](OWNER-ACCEPTANCE.md) · [Proposed construction group](../../../changes/open/knowledge-architecture/README.md). Planning only; no Ready or construction commission.
+**Standing:** owner-ratified bounded editorial evolution, 2026-12-04. **Kind:** renewal. [Owner decision](OWNER-ACCEPTANCE.md) · [Construction group](../../../changes/open/knowledge-architecture/README.md). WIKI-D01-01 Ready; WIKI-D01-02 planner-blocked. No construction commission.
 
 **Reviewed historical candidate (ratification bounded by owner decision):** [E1 draft](E1-DRAFT.md) · [Corpus inventory and evidence](INVENTORY.md) · [Pass 2 product coherence and recovery](SEMANTIC-REVIEW.md).
 
