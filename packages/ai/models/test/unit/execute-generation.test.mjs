@@ -210,6 +210,7 @@ test('absolute deadline covers admission, validation, wait and close', async () 
   const clock = makeClock();
   const ports = makePorts(clock, {
     results: [result('transient'), candidate()],
+    settle: [COMPAT, COMPAT],
   });
   const pending = run(clock, ports, {
     deadlineAt: clock.start + 1_000,
@@ -265,10 +266,11 @@ test('caps are independent, never reset and ordinals only increase', async () =>
     );
     assert.equal(new Set(ordinals).size, ordinals.length, row.name);
   }
-  // a no-send transient retry consumes both counters like any other attempt
+  // a settled-compatible transient retry consumes both counters like any other attempt
   const clock = makeClock();
   const ports = makePorts(clock, {
     results: [result('transient'), result('transient'), result('transient')],
+    settle: [COMPAT, COMPAT, COMPAT],
   });
   const pending = run(clock, ports, { maxLogicalAttempts: 2 });
   await clock.advance(5_000);
@@ -282,6 +284,7 @@ test('retry hint is a minimum, implausible hints are ignored, a hint beyond rema
   let clock = makeClock();
   let ports = makePorts(clock, {
     results: [result('transient', { retryAfterMs: 3_000 }), candidate()],
+    settle: [COMPAT, COMPAT],
   });
   let pending = run(clock, ports);
   await clock.advance(10);
@@ -296,6 +299,7 @@ test('retry hint is a minimum, implausible hints are ignored, a hint beyond rema
   clock = makeClock();
   ports = makePorts(clock, {
     results: [result('transient', { retryAfterMs: 9_999_999 }), candidate()],
+    settle: [COMPAT, COMPAT],
   });
   pending = run(clock, ports);
   await clock.advance(1_000);
@@ -308,6 +312,7 @@ test('retry hint is a minimum, implausible hints are ignored, a hint beyond rema
   clock = makeClock();
   ports = makePorts(clock, {
     results: [result('transient', { retryAfterMs: 30_000 }), candidate()],
+    settle: [COMPAT, COMPAT],
   });
   const outcome = await run(clock, ports);
   assert.equal(outcome.reason, 'deadline');
@@ -593,8 +598,16 @@ test('no regeneration after any preview handoff attempt, including a throwing or
     {
       name: 'transient after preview',
       results: [stream('transient')],
+      settle: [COMPAT],
       reason: 'failed',
       code: 'transient-after-preview',
+    },
+    {
+      // the authorization-unreleased rule precedes the preview check
+      name: 'not-sent transient after preview',
+      results: [stream('transient')],
+      reason: 'unresolved-effect',
+      code: 'authorization-unreleased',
     },
   ];
   for (const row of rows) {
@@ -602,6 +615,7 @@ test('no regeneration after any preview handoff attempt, including a throwing or
     const chunks = [];
     const ports = makePorts(clock, {
       results: row.results,
+      ...(row.settle === undefined ? {} : { settle: row.settle }),
       onPreview: (chunk) => void chunks.push(chunk),
     });
     const outcome = await run(clock, ports);
@@ -727,4 +741,88 @@ test('refuses an invalid policy before any port call', async () => {
     await assert.rejects(run(clock, ports, overrides), RangeError);
     assert.deepEqual(ports.calls, []);
   }
+});
+
+test('an invalid observed quantity is never counted as zero and stops unresolved after settlement', async () => {
+  const bad = [
+    ['NaN', Number.NaN],
+    ['Infinity', Infinity],
+    ['negative', -1],
+    ['fractional', 1.5],
+    ['unsafe', Number.MAX_SAFE_INTEGER + 1],
+    ['absent', undefined],
+  ];
+  for (const [name, quantity] of bad) {
+    const clock = makeClock();
+    const ports = makePorts(clock, {
+      results: [{ ...candidate(), quantity }, candidate()],
+    });
+    // quantityCeiling would reject a counted overrun; an invalid value must not disable it or pass as zero
+    const outcome = await run(clock, ports, {
+      quantityCeiling: 15,
+      quantityPerAttempt: 10,
+    });
+    assert.equal(outcome.kind, 'terminal', name);
+    assert.equal(outcome.reason, 'unresolved-effect', name);
+    assert.equal(outcome.code, 'quantity-invalid', name);
+    assert.deepEqual(
+      outcome.financial,
+      { kind: 'unresolved', reason: 'possibly-dispatched' },
+      name,
+    );
+    assert.equal(count(ports.calls, 'settle'), 1, name);
+    assert.equal(count(ports.calls, 'generate'), 1, name);
+    assert.equal(count(ports.calls, 'reserve'), 1, name);
+  }
+});
+
+test('a thrown attempt is unresolved, not a known zero quantity', async () => {
+  const clock = makeClock();
+  const ports = makePorts(clock, {
+    results: [
+      async () => {
+        throw new Error('boom');
+      },
+    ],
+  });
+  const outcome = await run(clock, ports);
+  assert.equal(outcome.kind, 'terminal');
+  assert.deepEqual(outcome.financial, {
+    kind: 'unresolved',
+    reason: 'possibly-dispatched',
+  });
+  assert.equal(count(ports.calls, 'settle'), 1);
+  assert.equal(count(ports.calls, 'reserve'), 1);
+});
+
+test('an authorized transient settled not-sent is never resent', async () => {
+  const clock = makeClock();
+  const ports = makePorts(clock, {
+    results: [result('transient'), candidate()],
+  });
+  const outcome = await run(clock, ports);
+  assert.equal(outcome.kind, 'terminal');
+  assert.equal(outcome.reason, 'unresolved-effect');
+  assert.equal(outcome.code, 'authorization-unreleased');
+  assert.deepEqual(outcome.financial, {
+    kind: 'unresolved',
+    reason: 'possibly-dispatched',
+  });
+  assert.equal(count(ports.calls, 'generate'), 1);
+  assert.equal(count(ports.calls, 'reserve'), 1);
+  assert.equal(count(ports.calls, 'close:'), 1);
+});
+
+test('a settled-compatible transient keeps bounded backoff and fresh authorization', async () => {
+  const clock = makeClock();
+  const ports = makePorts(clock, {
+    results: [result('transient'), candidate()],
+    settle: [COMPAT, COMPAT],
+  });
+  const pending = run(clock, ports);
+  await clock.advance(5_000);
+  assert.equal((await pending).kind, 'accepted');
+  assert.equal(count(ports.calls, 'reserve'), 2);
+  assert.equal(count(ports.calls, 'authorize'), 2);
+  assert.equal(count(ports.calls, 'generate'), 2);
 });

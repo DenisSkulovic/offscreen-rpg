@@ -1095,6 +1095,11 @@ test('complete wire: maxRetries 0 means one POST for a retryable failure; a lost
   );
   const outcome = await drive(f.ports, { maxLogicalAttempts: 1 });
   assert.equal(outcome.kind, 'terminal');
+  if (outcome.kind === 'terminal') {
+    // The default fixture settles a transient as not-sent after authorization: never resent.
+    assert.equal(outcome.reason, 'unresolved-effect');
+    assert.equal(outcome.code, 'authorization-unreleased');
+  }
   assert.equal(wire.posts(), 1, 'the SDK performed no hidden retry');
 
   const lost = openRouter([() => completion('answer')]);

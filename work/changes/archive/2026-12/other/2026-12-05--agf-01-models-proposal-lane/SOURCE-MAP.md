@@ -43,6 +43,9 @@ The lane is a **sibling entry in the same file** over the **same port contract**
 6. Cumulative quantity and sticky stops (`unknown` settlement, invalid quantity, unconfirmed cleanup) are written through the lane `settleAttempt` and `bindStep` into the port record, so they survive process loss.
 7. **Hung native call.** The lane races `invokeNative` against `min(attempt cap, remaining deadline)` on the injected clock and aborts the signal. A call that ignores abort, or unconfirmed `cleanup`, becomes `unknown` with a sticky stop, still settled with `unresolved` quantity.
 8. The lane rejects an incomplete executor tuple locally with zero port calls, then calls `bindStep`, then checks deadline and caps from the returned record.
+9. **No internal retry in `invokeNative` (caller obligation, source check M4).** "One physical send per logical step" holds only if the injected `invokeNative` itself performs a single transport attempt. Every composition (T02 harness, AGF-05 `fixtures.ts`, AGF-06 `activities.ts`) must use `maxRetries: 0`, `stopWhen: isStepCount(1)`, no repair and no download, and prove one POST per step. The lane cannot enforce this.
+10. **Settle after close.** The in-process owner awaits its in-flight step before `closeTask`, but a durable port must still accept and record `settleAttempt` after `closeTask`, or refuse `closeTask` while an attempt is in flight. Otherwise attributable expense can be left unsettled (source check M2). Lease expiry or crash reclaim of an in-flight attempt is **not** modeled: a crashed in-flight attempt blocks the operation conservatively until C01 custody defines reclaim.
+11. **Atomicity is the port's, not the lane's.** The unit and native fakes are atomic only because JavaScript is single-threaded; they do not model a database race. Atomic `bindStep`/`authorizeDispatch` must be proven by the real port in AGF-06's fixture server and by the USG successor (C01), not by lane tests.
 - This is a construction-plan resolution within record §2.3/§2.4 and the F02 disposition. It changes no ownership. It is confirmed by the focused F01/F02 re-check ([PROOF](PROOF.md#f01f02-focused-re-check-brief)).
 
 ## Planned delta
@@ -56,3 +59,14 @@ The lane is a **sibling entry in the same file** over the **same port contract**
 | new `test/integration/proposal-lane.test.ts` | Native composition: `generateText({ model, instructions, messages, tools, toolChoice, stopWhen: isStepCount(1), maxRetries: 0, abortSignal })` inside `invokeNative`, through the OpenRouter adapter with an injected fixture fetch and an independent typed `LanguageModelV4`. It copies, not imports, the offline guard from `openrouter-adapter.test.ts`, and imports the lane from `../../dist/execution/execute-generation.js`. |
 | `README.md`, `CONTRACT.md` | One private-lane row under "Realized generation policy"; NOT RUN beyond what passes |
 | `src/index.ts`, `test/integration/{openrouter-adapter,generation-policy}.test.ts`, `stream-guard.ts` | Unchanged (`index.ts` is deleted by AGF-00 T03 if that has joined first) |
+
+## Landed interpretation (2026-12-05, T01/T02 receipt)
+
+The built lane differs from the planned text in these ways, none of which changes ownership:
+
+- Generics are `<Msg, Tools, Spec, Obj>`; tool selection is a `selectTools(exposure)` port and `outputSpec` a port field, which keeps the file import-free with no cast.
+- `stepOperation`'s `policy` argument is ignored; the recorded policy governs and `request.remaining.deadlineAt` can only shorten the deadline. The in-process `step` derives `logicalAttemptId` as `${operationId}#n` when the request omits it, so a fresh lane over the same record collides unless the caller supplies ids (the durable caller does).
+- Content parts are allowlisted to `text`, `reasoning` and `tool-call`; any other type is `unsupported-content`.
+- Any sent attempt without a valid known quantity (including a provider error with absent usage) is `unknown` and sticky (`quantity-invalid`).
+- The port must derive sticky stops itself from the settled observation (`stop`, non-known quantity, unresolved/`ack-unknown`/`settled-held` settlement, authorized-then-`not-sent`) and keep any unsettled attempt blocking the next `bindStep`.
+- Native harness helper: `test/integration/proposal-lane/native.ts` (usage-to-quantity mapping) is the one place AGF-05 and AGF-06 reuse.
