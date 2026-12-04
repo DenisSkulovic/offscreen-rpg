@@ -1,0 +1,11 @@
+# Dedicated one-node test cluster for kind v0.33.0.
+# The cluster name is the CLI flag --name offscreen-test, not this file.
+# The API server is loopback-only on a native-assigned port (the legacy cluster keeps its own fixed port).
+# No worker, host mount or workload host port.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+networking:
+  apiServerAddress: "127.0.0.1"
+nodes:
+  - role: control-plane
+    image: kindest/node:v1.37.0
