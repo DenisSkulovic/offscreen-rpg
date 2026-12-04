@@ -2,8 +2,7 @@ import { createLogger } from '@offscreen/observability';
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
 import { createApp } from './app.js';
 import { readConfig } from './config/env.schema.js';
-import { createAuth } from './modules/auth/auth.js';
-import { readAuthConfig } from './modules/auth/config.js';
+import { createAuth, readAuthConfig } from '@offscreen/authn';
 
 export async function run(
   level: string,
@@ -20,7 +19,7 @@ export async function run(
     );
     app = await createApp(
       database,
-      createAuth(database, authConfig),
+      createAuth(database.db, authConfig),
       authConfig.origin,
       { logger, onShutdown: shutdownTelemetry },
     );

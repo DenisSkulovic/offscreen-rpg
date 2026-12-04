@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
 import { createApp } from '../dist/src/app.js';
-import { createAuth } from '../dist/src/modules/auth/auth.js';
+import { createAuth } from '@offscreen/authn';
 import { AuthOperations } from '../dist/src/modules/auth/auth-operations.js';
 
 const ORIGIN = 'http://localhost:3000';
@@ -19,7 +19,7 @@ async function harness(configure) {
     checkConnection: async () => {},
     close: async () => void events.push('db.close'),
   };
-  const auth = createAuth(database, {
+  const auth = createAuth(database.db, {
     origin: ORIGIN,
     secret: 'auth-shutdown-placeholder-secret-1234567',
     githubClientId: 'test',

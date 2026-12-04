@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
+import { APIError } from 'better-auth/api';
 import { createApp } from '../dist/src/app.js';
-import { createAuth } from '../dist/src/modules/auth/auth.js';
+import { createAuth } from '@offscreen/authn';
 
 const ORIGIN = 'http://localhost:3000';
 const SECRET = 'auth-me-http-only-placeholder-secret-12';
@@ -9,7 +10,7 @@ const SECRET = 'auth-me-http-only-placeholder-secret-12';
 const database = { close: async () => {}, db: {} };
 
 function testAuth() {
-  return createAuth(database, {
+  return createAuth(database.db, {
     origin: ORIGIN,
     secret: SECRET,
     githubClientId: 'test',
@@ -68,10 +69,13 @@ test('valid session returns safe user DTO', async () => {
   }
 });
 
-test('backend failure produces sanitized 503', async () => {
+test('known storage failure produces sanitized 503 and an unexpected one sanitized 500', async () => {
   const auth = testAuth();
   const getSession = mock.method(auth.api, 'getSession', async () => {
-    throw new Error('postgres://leaked credential');
+    throw APIError.from('INTERNAL_SERVER_ERROR', {
+      code: 'FAILED_TO_GET_SESSION',
+      message: 'postgres://leaked credential',
+    });
   });
   const app = await createApp(database, auth, ORIGIN);
   await app.listen(0, '127.0.0.1');
@@ -84,6 +88,25 @@ test('backend failure produces sanitized 503', async () => {
     const body = await response.text();
     assert.ok(!body.includes('postgres'));
     assert.ok(!body.includes('leaked'));
+  } finally {
+    getSession.mock.restore();
+    await app.close();
+  }
+});
+
+test('an unexpected session failure is a sanitized 500', async () => {
+  const auth = testAuth();
+  const getSession = mock.method(auth.api, 'getSession', async () => {
+    throw new Error('postgres://leaked credential');
+  });
+  const app = await createApp(database, auth, ORIGIN);
+  await app.listen(0, '127.0.0.1');
+  try {
+    const response = await fetch(`${await app.getUrl()}/api/me`, {
+      headers: { cookie: 'session=1' },
+    });
+    assert.equal(response.status, 500);
+    assert.ok(!(await response.text()).includes('leaked'));
   } finally {
     getSession.mock.restore();
     await app.close();
@@ -122,12 +145,50 @@ test('mutations from invalid origins are refused', async () => {
   });
 });
 
-test('native Better Auth handler is reachable', async () => {
+test('only the three admitted native operations reach Better Auth', async () => {
   await withListeningApp(async (app) => {
     const origin = await app.getUrl();
-    const response = await fetch(`${origin}/api/auth/get-session`, {
-      headers: { cookie: 'session=probe' },
+    const sameOrigin = { origin: ORIGIN, 'content-type': 'application/json' };
+    for (const [method, path, headers, body] of [
+      ['POST', '/api/auth/sign-in/social', sameOrigin, '{"provider":"github"}'],
+      ['POST', '/api/auth/sign-out', { origin: ORIGIN }, undefined],
+      ['GET', '/api/auth/callback/github', {}, undefined],
+    ]) {
+      const response = await fetch(`${origin}${path}`, {
+        method,
+        headers,
+        body,
+        redirect: 'manual',
+      });
+      assert.notEqual(response.status, 404, `${method} ${path}`);
+    }
+    for (const [method, path] of [
+      ['GET', '/api/auth/get-session'],
+      ['GET', '/api/auth/ok'],
+      ['POST', '/api/auth/sign-out/'],
+      ['POST', '/api/auth/Sign-Out'],
+      ['GET', '/api/auth/sign-out'],
+      ['HEAD', '/api/auth/callback/github'],
+      ['HEAD', '/api/me'],
+    ]) {
+      const response = await fetch(`${origin}${path}`, {
+        method,
+        headers: { origin: ORIGIN },
+        redirect: 'manual',
+      });
+      assert.equal(response.status, 404, `${method} ${path}`);
+    }
+  });
+});
+
+test('oversized sign-in body is refused before the SDK', async () => {
+  await withListeningApp(async (app) => {
+    const origin = await app.getUrl();
+    const response = await fetch(`${origin}/api/auth/sign-in/social`, {
+      method: 'POST',
+      headers: { origin: ORIGIN, 'content-type': 'application/json' },
+      body: JSON.stringify({ filler: 'x'.repeat(70_000) }),
     });
-    assert.notEqual(response.status, 404);
+    assert.equal(response.status, 413);
   });
 });

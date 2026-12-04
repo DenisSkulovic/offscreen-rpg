@@ -27,8 +27,7 @@ Physical layout is `packages/<family>/<leaf>/` for every maintained workspace ma
 | | models | [ai/models](ai/models/) |
 | **commerce** | usage | [commerce/usage](commerce/usage/) |
 | | entitlements | [commerce/entitlements](commerce/entitlements/) |
-| **platform** | identity-interface | [platform/identity-interface](platform/identity-interface/) |
-| | identity-persistence | [platform/identity-persistence](platform/identity-persistence/) |
+| **platform** | authn | [platform/authn](platform/authn/) |
 | | storyteller-developer | [platform/storyteller-developer](platform/storyteller-developer/) |
 | **foundation** | cache | [foundation/cache](foundation/cache/) |
 | | config | [foundation/config](foundation/config/) |

@@ -7,4 +7,4 @@ export {
   userRelations,
   sessionRelations,
   accountRelations,
-} from '@offscreen/identity-persistence/auth';
+} from '@offscreen/authn/db';

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readAuthConfig } from '@offscreen/api/auth-config';
+import { readAuthConfig } from '@offscreen/authn';
 
 const valid = {
   APP_ORIGIN: 'http://127.0.0.1:3000',

@@ -1,0 +1,43 @@
+import { APIError } from 'better-auth/api';
+import type { Auth } from './auth.js';
+import { currentUserSchema, type CurrentUser } from './schemas.js';
+
+export type AuthenticatedUser = Readonly<{ userId: string }>;
+
+export type SessionResolution =
+  | { status: 'authenticated'; actor: AuthenticatedUser; user: CurrentUser }
+  | { status: 'unauthenticated' }
+  | { status: 'unavailable' };
+
+/**
+ * One verified, database-backed session read. Missing, expired or revoked sessions are
+ * unauthenticated; a native storage failure is unavailable; anything else propagates so the
+ * host answers a sanitized 500. No session refresh and no cookie cache.
+ */
+export async function resolveSession(
+  auth: Pick<Auth, 'api'>,
+  headers: Headers,
+): Promise<SessionResolution> {
+  let session;
+  try {
+    session = await auth.api.getSession({
+      headers,
+      query: { disableCookieCache: true, disableRefresh: true },
+    });
+  } catch (error) {
+    if (
+      error instanceof APIError &&
+      error.body?.code === 'FAILED_TO_GET_SESSION'
+    ) {
+      return { status: 'unavailable' };
+    }
+    throw error;
+  }
+  if (!session) return { status: 'unauthenticated' };
+  const user = currentUserSchema.parse({
+    id: session.user.id,
+    name: session.user.name,
+    email: session.user.email,
+  });
+  return { status: 'authenticated', actor: { userId: user.id }, user };
+}

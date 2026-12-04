@@ -195,7 +195,6 @@ packages/
   game/                framework-free game state, checks, effects, offers and time
   story-interface/     player/story/campaign wire shapes; schema-only document imports
   admin-interface/     staff HTTP wire shapes
-  identity-interface/  terminal pairing/token wire shapes
   usage-policy/        entitlement/limits vocabulary
   game-authority-protocol/  private service wire and custody
   lab-interface/       Chamber and QA wire shapes
@@ -207,7 +206,7 @@ packages/
   object-storage/      byte transport
   content-packages/    authored package import
   db/                  domain-neutral PostgreSQL infrastructure and historical migration assets
-  identity-persistence/ server-only identity declarations
+  authn/               Better Auth instance, session resolution and auth tables
   storyteller/         profiles, context, tasks, planning, providers and fixtures
   config/              validated environment and build configuration
 ```

@@ -16,7 +16,7 @@ import {
   accountRelations as sourceAccountRelations,
   sessionRelations as sourceSessionRelations,
   userRelations as sourceUserRelations,
-} from '@offscreen/identity-persistence/auth';
+} from '@offscreen/authn/db';
 import { canonicalSnapshotDigest } from '../src/canonical-snapshot.js';
 
 const AUTH_TABLE_EXPORTS = [
@@ -180,7 +180,7 @@ test('frozen synthetic baseline digest matches terminal snapshot', () => {
   assert.equal(canonicalSnapshotDigest(baseline), canonicalSnapshotDigest(terminal));
 });
 
-test('auth relation exports are identical to @offscreen/identity-persistence/auth', () => {
+test('auth relation exports are identical to @offscreen/authn/db', () => {
   for (const name of AUTH_RELATION_EXPORTS) {
     const value = auth[name];
     assert.ok(is(value, Relations), `${name} is not Relations`);

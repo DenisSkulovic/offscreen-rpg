@@ -6,7 +6,7 @@ import {
 import express from 'express';
 import type { Logger } from '@offscreen/observability';
 import type { Database } from '@offscreen/db';
-import type { Auth } from './modules/auth/auth.js';
+import type { Auth } from '@offscreen/authn';
 import { buildAppModule } from './app.module.js';
 import { configureHttp } from './bootstrap/configure-http.js';
 import { NestLogger } from './bootstrap/nest-logger.js';
@@ -28,6 +28,10 @@ export async function createApp(
   let app: NestExpressApplication | undefined;
   try {
     const server = express();
+    // Exact route matching: no trailing-slash or letter-case alias of an admitted operation.
+    // Set before the router exists (the router reads these once).
+    server.enable('strict routing');
+    server.enable('case sensitive routing');
     if (options.logger) server.use(requestLogging(options.logger));
     app = await NestFactory.create<NestExpressApplication>(
       buildAppModule({ database, auth, onShutdown: options.onShutdown }),

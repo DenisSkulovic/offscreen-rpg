@@ -12,7 +12,7 @@
     "generate": "node scripts/check-history.mjs && drizzle-kit generate"
   },
   "dependencies": {
-    "@offscreen/identity-persistence": "workspace:*",
+    "@offscreen/authn": "workspace:*",
     "drizzle-orm": "0.45.2"
   },
   "devDependencies": {

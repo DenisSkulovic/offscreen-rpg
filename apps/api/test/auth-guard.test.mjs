@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { APIError } from 'better-auth/api';
+import { AuthGuard } from '../dist/src/modules/auth/auth.guard.js';
+import { AuthOperations } from '../dist/src/modules/auth/auth-operations.js';
+
+function guardFor(getSession) {
+  return new AuthGuard({ api: { getSession } }, new AuthOperations());
+}
+
+function contextFor(headers) {
+  const request = { headers };
+  return { request, context: { switchToHttp: () => ({ getRequest: () => request }) } };
+}
+
+test('missing session is unauthorized and does not invent a player', async () => {
+  const { context } = contextFor({});
+  await assert.rejects(
+    () => guardFor(async () => null).canActivate(context),
+    UnauthorizedException,
+  );
+});
+
+test('a Better Auth session is the authenticated user and only the cookie is forwarded', async () => {
+  let seen;
+  const guard = guardFor(async (input) => {
+    seen = input;
+    return {
+      user: { id: 'github-user', name: 'GitHub Player', email: 'player@example.com' },
+    };
+  });
+  const { request, context } = contextFor({
+    cookie: 'session=1',
+    'x-offscreen-actor-id': 'forged',
+  });
+  assert.equal(await guard.canActivate(context), true);
+  assert.deepEqual(request.user, {
+    id: 'github-user',
+    name: 'GitHub Player',
+    email: 'player@example.com',
+  });
+  assert.deepEqual([...seen.headers.keys()], ['cookie']);
+  assert.deepEqual(seen.query, { disableCookieCache: true, disableRefresh: true });
+});
+
+test('known native storage failure is a sanitized service unavailable', async () => {
+  const guard = guardFor(async () => {
+    throw APIError.from('INTERNAL_SERVER_ERROR', {
+      code: 'FAILED_TO_GET_SESSION',
+      message: 'postgres://leaked credential',
+    });
+  });
+  await assert.rejects(
+    () => guard.canActivate(contextFor({ cookie: 'session=1' }).context),
+    (e) =>
+      e instanceof ServiceUnavailableException &&
+      e.message === 'Identity service unavailable',
+  );
+});
+
+test('an unexpected failure never authenticates', async () => {
+  const guard = guardFor(async () => {
+    throw new Error('unexpected');
+  });
+  await assert.rejects(
+    () => guard.canActivate(contextFor({ cookie: 'session=1' }).context),
+    (e) => !(e instanceof UnauthorizedException) && e.message === 'unexpected',
+  );
+});

@@ -110,11 +110,7 @@ test('classifies only the five bounded source boundaries', () => {
   assert.equal(classifyKnowledgeBoundary('packages/widgets/src/index.ts', 'export {}\n'), null);
 
   const persistedFixtures = [
-    ['packages/platform/identity-persistence/src/auth.ts', 'export const user = pgTable("user", {});\n'],
-    [
-      'packages/platform/identity-persistence/src/terminal-auth.ts',
-      'export const terminalDevicePairing = pgTable("terminal_device_pairing", {});\n',
-    ],
+    ['packages/platform/authn/src/db/tables.ts', 'export const user = pgTable("user", {});\n'],
     ['packages/domain/story-persistence/src/stories.ts', 'export const story = pgTable("story", {});\n'],
     [
       'packages/domain/story-persistence/src/storyteller/writer.ts',

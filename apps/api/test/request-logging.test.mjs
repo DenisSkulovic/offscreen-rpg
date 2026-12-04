@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createLogger } from '@offscreen/observability';
 import { createApp } from '../dist/src/app.js';
-import { createAuth } from '../dist/src/modules/auth/auth.js';
+import { createAuth } from '@offscreen/authn';
 
 const ORIGIN = 'http://localhost:3000';
 
@@ -17,7 +17,7 @@ test('completion logs carry only safe fields, for success, 404 and refusal', asy
     db: {},
     checkConnection: async () => {},
   };
-  const auth = createAuth(database, {
+  const auth = createAuth(database.db, {
     origin: ORIGIN,
     secret: 'request-logging-placeholder-secret-1234',
     githubClientId: 'test',

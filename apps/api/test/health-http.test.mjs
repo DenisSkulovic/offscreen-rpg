@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createApp } from '../dist/src/app.js';
-import { createAuth } from '../dist/src/modules/auth/auth.js';
+import { createAuth } from '@offscreen/authn';
 
 const ORIGIN = 'http://localhost:3000';
 
 async function withApp(checkConnection, run) {
   const database = { close: async () => {}, db: {}, checkConnection };
-  const auth = createAuth(database, {
+  const auth = createAuth(database.db, {
     origin: ORIGIN,
     secret: 'health-http-only-placeholder-secret-123',
     githubClientId: 'test',

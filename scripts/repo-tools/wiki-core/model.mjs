@@ -263,8 +263,7 @@ function classifyPackageExport(name, text) {
 
 function isPersistedEntitySchemaPath(name) {
   if (!name.endsWith('.ts')) return false;
-  if (name === 'packages/platform/identity-persistence/src/auth.ts') return true;
-  if (name === 'packages/platform/identity-persistence/src/terminal-auth.ts') return true;
+  if (name === 'packages/platform/authn/src/db/tables.ts') return true;
   if (name === 'packages/domain/admin/src/persistence/schema.ts') return true;
   if (name === 'packages/platform/outbox/src/schema.ts') return true;
   if (/^packages\/story-persistence\/src\/[^/]+\.ts$/.test(name)) return true;

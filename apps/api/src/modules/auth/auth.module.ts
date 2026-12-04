@@ -1,25 +1,16 @@
 import { DynamicModule, Module } from '@nestjs/common';
-import type { Auth } from './auth.js';
-import { AUTH, IdentityService } from './identity.js';
-import { AuthGuard } from './auth.guard.js';
+import type { Auth } from '@offscreen/authn';
+import { AUTH, AuthGuard } from './auth.guard.js';
 import { IdentityController } from './identity.controller.js';
-
-export type AuthModuleRegisterInput = Readonly<{
-  auth: Auth;
-}>;
 
 @Module({})
 export class AuthModule {
-  static register(input: AuthModuleRegisterInput): DynamicModule {
+  static register(input: Readonly<{ auth: Auth }>): DynamicModule {
     return {
       module: AuthModule,
       controllers: [IdentityController],
-      providers: [
-        IdentityService,
-        AuthGuard,
-        { provide: AUTH, useValue: input.auth },
-      ],
-      exports: [IdentityService, AuthGuard],
+      providers: [AuthGuard, { provide: AUTH, useValue: input.auth }],
+      exports: [AuthGuard],
     };
   }
 }

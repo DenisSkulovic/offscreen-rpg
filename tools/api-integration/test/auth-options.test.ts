@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { authOptions } from '@offscreen/api/auth';
+import { authOptions } from '@offscreen/authn';
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
 
 const database = createDatabase(
@@ -18,7 +18,7 @@ const config = {
 };
 
 test('auth options use GitHub and omit email/password', () => {
-  const options = authOptions(database, config);
+  const options = authOptions(database.db, config);
   assert.equal(options.socialProviders.github.clientId, 'client');
   assert.deepEqual(options.socialProviders.github.scope, ['user:email']);
   assert.equal(options.baseURL, 'http://127.0.0.1:3000');
@@ -34,11 +34,11 @@ test('auth options use GitHub and omit email/password', () => {
 });
 
 test('cookie prefix is passed through without adding another provider', () => {
-  const first = authOptions(database, {
+  const first = authOptions(database.db, {
     ...config,
     cookiePrefix: 'offscreen-dev-1',
   });
-  const second = authOptions(database, {
+  const second = authOptions(database.db, {
     ...config,
     cookiePrefix: 'offscreen-dev-10',
   });

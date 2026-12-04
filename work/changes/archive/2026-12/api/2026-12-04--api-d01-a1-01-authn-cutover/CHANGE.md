@@ -1,5 +1,7 @@
 # API-D01-A1-01 | Exact native AuthN integration
 
+**Note:** Done source (2026-12-04), constructed on main. New `packages/platform/authn` (`@offscreen/authn`: createAuth(db, config), readAuthConfig, resolveSession, browser-safe `./schemas`, generated `./db` tables); API mounts exactly three native routes (POST sign-in/social, GET callback/github, POST sign-out) plus guarded GET /api/me (401 / 503 known storage failure / sanitized 500), strict case-sensitive routing, HEAD refused, one 64kb JSON parser; legacy modules/auth/{auth,config,identity}.ts, auth.generate.ts, old API exports, identity-interface and identity-persistence (terminal-auth) deleted; db-migrations and api-integration rebound. Build, typecheck, authn 4/4, API 22/22, api-integration 10/10, db-migrations PASS; real PostgreSQL, real OAuth, provider-deadline/transaction/revocation native proof, Better Auth 1.7.29 upgrade and Web/INFRA route cutover NOT RUN or deferred.
+
 **Status: PROPOSED — corrected scope, not Ready, commissioned or a dispatchable packet.**
 **Repository:** `DenisSkulovic/offscreen-rpg` · **Source evidence:** `3de72c87d5312699ae25bd9a6799cc6fd96bd8b0` · **Proposed target:** `implementation/api-app-foundation` (not created).
 **Authority:** [API-D01](../../../../designs/open/api-app-foundation/README.md), [register](../README.md); coordinator conveyed owner-approved correction directions, exact corrected candidate acceptance and readiness still required.

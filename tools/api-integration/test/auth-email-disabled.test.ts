@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createApp } from '@offscreen/api/app';
 import { betterAuth } from 'better-auth';
-import { authOptions } from '@offscreen/api/auth';
+import { authOptions } from '@offscreen/authn';
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
 
 test('email sign-in is not a runtime path', async () => {
@@ -14,7 +14,7 @@ test('email sign-in is not a runtime path', async () => {
   );
   const origin = 'http://localhost:3000';
   const auth = betterAuth({
-    ...authOptions(database, {
+    ...authOptions(database.db, {
       origin,
       secret: 'integration-only-not-a-runtime-secret-1234',
       githubClientId: 'client',
@@ -34,7 +34,8 @@ test('email sign-in is not a runtime path', async () => {
         password: 'wrong-password-value',
       }),
     });
-    assert.notEqual(rejected.status, 200);
+    // Not an admitted operation: refused before the SDK, whatever the Origin.
+    assert.equal(rejected.status, 404);
     const csrf = await fetch(`${bound}/api/auth/sign-in/email`, {
       method: 'POST',
       headers: {
@@ -46,7 +47,7 @@ test('email sign-in is not a runtime path', async () => {
         password: 'wrong-password-value',
       }),
     });
-    assert.equal(csrf.status, 403);
+    assert.equal(csrf.status, 404);
     const anonymous = await fetch(`${bound}/api/me`);
     assert.equal(anonymous.status, 401);
   } finally {

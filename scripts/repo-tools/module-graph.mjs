@@ -51,6 +51,7 @@ export const RETIRED_DB_EXPORT_SUBPATHS = new Set([
 export const FORBIDDEN_SQL_CLOSURE_PACKAGES = new Set([
   DB_PACKAGE,
   IDENTITY_PERSISTENCE_PACKAGE,
+  '@offscreen/authn',
   STORY_PERSISTENCE_PACKAGE,
   '@offscreen/outbox',
   '@offscreen/admin',
@@ -84,7 +85,6 @@ export const INTERFACE_LEAF_PACKAGES = new Set([
   '@offscreen/campaign-contracts',
   '@offscreen/story-interface',
   '@offscreen/admin-interface',
-  '@offscreen/identity-interface',
   '@offscreen/entitlements',
   '@offscreen/lab-interface',
 ]);

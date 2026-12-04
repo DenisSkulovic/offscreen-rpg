@@ -16,8 +16,8 @@ const interfaceLeafBackendPatterns = banGroups([
     [
       '@offscreen/db',
       '@offscreen/db/*',
-      '@offscreen/identity-persistence',
-      '@offscreen/identity-persistence/*',
+      '@offscreen/authn',
+      '@offscreen/authn/db',
       '@offscreen/admin',
       '@offscreen/admin/*',
       '@offscreen/object-storage',
@@ -44,8 +44,8 @@ const webBackendPatterns = banGroups([
     [
       '@offscreen/db',
       '@offscreen/db/*',
-      '@offscreen/identity-persistence',
-      '@offscreen/identity-persistence/*',
+      '@offscreen/authn',
+      '@offscreen/authn/db',
       '@offscreen/admin',
       '@offscreen/admin/*',
     ],
@@ -125,7 +125,8 @@ const SERVER_ONLY_SPECIFIERS = [
   /^@\/src\/server(\/|$)/,
   /(^|\/)src\/server(\/|$)/,
   /^(\.\.?\/)+(.*\/)?server(\/|$)/,
-  /^@offscreen\/(db|identity-persistence|admin|application|storyteller|workflows|worker|game-authority-protocol|object-storage|story-engine)(\/|$)/,
+  /^@offscreen\/(db|admin|application|storyteller|workflows|worker|game-authority-protocol|object-storage|story-engine)(\/|$)/,
+  /^@offscreen\/authn(\/db)?$/,
   /^node:/,
 ];
 
@@ -288,17 +289,6 @@ export default ts.config(
     },
   },
   {
-    files: ['packages/platform/identity-interface/src/**/*.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: interfaceLeafBackendPatterns,
-        },
-      ],
-    },
-  },
-  {
     files: ['packages/commerce/entitlements/src/**/*.ts'],
     rules: {
       'no-restricted-imports': [
@@ -423,8 +413,8 @@ export default ts.config(
               [
                 '@offscreen/db',
                 '@offscreen/db/*',
-                '@offscreen/identity-persistence',
-                '@offscreen/identity-persistence/*',
+                '@offscreen/authn',
+                '@offscreen/authn/db',
                 '@offscreen/admin',
                 '@offscreen/admin/*',
                 '@offscreen/application',
@@ -456,8 +446,8 @@ export default ts.config(
               [
                 '@offscreen/db',
                 '@offscreen/db/*',
-                '@offscreen/identity-persistence',
-                '@offscreen/identity-persistence/*',
+                '@offscreen/authn',
+                '@offscreen/authn/db',
                 '@offscreen/admin',
                 '@offscreen/admin/*',
                 '@offscreen/application',

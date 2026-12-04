@@ -1,18 +1,20 @@
 import { betterAuth } from 'better-auth';
 import type { BetterAuthOptions } from 'better-auth';
 import { drizzleAdapter } from '@better-auth/drizzle-adapter';
-import type { Database } from '@offscreen/db';
-import * as schema from '@offscreen/identity-persistence/auth';
+import * as schema from './db/tables.js';
 import type { AuthConfig } from './config.js';
 
-export function authOptions(database: Database, config: AuthConfig) {
+/** The Drizzle PostgreSQL client from `@offscreen/db` (`database.db`), as the native adapter accepts it. */
+export type AuthDatabase = Parameters<typeof drizzleAdapter>[0];
+
+export function authOptions(db: AuthDatabase, config: AuthConfig) {
   return {
     appName: 'Offscreen RPG',
     baseURL: config.origin,
     basePath: '/api/auth',
     secret: config.secret,
     trustedOrigins: [config.origin],
-    database: drizzleAdapter(database.db, { provider: 'pg', schema }),
+    database: drizzleAdapter(db, { provider: 'pg', schema }),
     socialProviders: {
       github: {
         clientId: config.githubClientId,
@@ -36,8 +38,9 @@ export function authOptions(database: Database, config: AuthConfig) {
   } satisfies BetterAuthOptions;
 }
 
-export function createAuth(database: Database, config: AuthConfig) {
-  return betterAuth(authOptions(database, config));
+export function createAuth(db: AuthDatabase, config: AuthConfig) {
+  return betterAuth(authOptions(db, config));
 }
 
+/** What the host needs from an instance; keeps option-specific generics out of its signatures. */
 export type Auth = Pick<ReturnType<typeof createAuth>, 'handler' | 'api'>;

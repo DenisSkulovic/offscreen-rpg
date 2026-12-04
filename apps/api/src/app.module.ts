@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { Module, type DynamicModule } from '@nestjs/common';
 import type { Database } from '@offscreen/db';
-import type { Auth } from './modules/auth/auth.js';
+import type { Auth } from '@offscreen/authn';
 import { DATABASE, ON_SHUTDOWN } from './database-token.js';
 import { DatabaseLifecycle } from './bootstrap/database-lifecycle.js';
 import { AuthOperationsModule } from './modules/auth/auth-operations.js';

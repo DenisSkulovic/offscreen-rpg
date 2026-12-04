@@ -24,7 +24,7 @@ Authority: [Controlled database operations](../../docs/technical/platform/databa
 
 ## Recovery and ordinary schema changes
 
-The active baseline is a single migration (`0000_initial.sql`) generated from the auth-only registry (`@offscreen/identity-persistence/auth`, five tables). Historical product schema SQL was removed in DB-RESET-01 (2026-12-03); do not replay or repair demolished migrations. The terminal snapshot and `test/fixtures/schema-baseline.json` digest track the live registry. Review generated SQL before applying to an owned disposable or dev-slot database. A custom SQL schema change needs corresponding reviewed generator metadata before normal generation resumes.
+The active baseline is a single migration (`0000_initial.sql`) generated from the auth-only registry (`@offscreen/authn/db`, five tables). Historical product schema SQL was removed in DB-RESET-01 (2026-12-03); do not replay or repair demolished migrations. The terminal snapshot and `test/fixtures/schema-baseline.json` digest track the live registry. Review generated SQL before applying to an owned disposable or dev-slot database. A custom SQL schema change needs corresponding reviewed generator metadata before normal generation resumes.
 
 ## Schema change PR template
 

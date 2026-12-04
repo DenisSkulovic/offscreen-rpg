@@ -3,7 +3,7 @@ import { mock, test } from 'node:test';
 import { createApp } from '@offscreen/api/app';
 import { readConfig } from '@offscreen/api/config';
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
-import { createAuth } from '@offscreen/api/auth';
+import { createAuth } from '@offscreen/authn';
 
 test('API binds a real HTTP listener and closes cleanly', async () => {
   const database = createDatabase(
@@ -12,7 +12,7 @@ test('API binds a real HTTP listener and closes cleanly', async () => {
     }),
     () => {},
   );
-  const auth = createAuth(database, {
+  const auth = createAuth(database.db, {
     origin: 'http://localhost:3000',
     secret: 'bootstrap-only-placeholder-secret-1234',
     githubClientId: 'test',
@@ -57,7 +57,7 @@ test('API binds a real HTTP listener and closes cleanly', async () => {
     });
     try {
       const unavailable = await fetch(`${origin}/api/me`);
-      assert.equal(unavailable.status, 503);
+      assert.equal(unavailable.status, 500);
       assert.ok(
         !(await unavailable.text()).includes('sensitive-query-parameter'),
       );
