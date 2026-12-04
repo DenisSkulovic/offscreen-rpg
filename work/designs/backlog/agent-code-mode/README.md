@@ -8,6 +8,8 @@
 
 Programmatic tool composition: model-generated programs calling typed allowlisted tool RPCs in an isolated executor (Dynamic Workers, OS-isolated process/container, or vetted WASM) with hard CPU/memory/time/output bounds and per-call TOOL admission and effect accounting.
 
+**Native starting point (WIV-M03, 2026-12-04):** begin from the pinned `ai@7.0.183` mechanism before any bespoke design: native `experimental_toolCallers` (`Experimental_ToolCallerTool`) programmatic tool calling, and `toolSearch` with `toolDiscovery: 'conversation'`, evaluated against per-call TOOL admission, shared attempt accounting and an isolated executor. Experimental API: qualify the exact pin before use. Not commissioned.
+
 ## E1 boundary
 
 Deferred entirely.

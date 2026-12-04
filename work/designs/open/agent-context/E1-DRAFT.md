@@ -4,7 +4,9 @@
 
 ## Central convergence amendment (2026-12-04)
 
-**Standing:** central Wave IV convergence by Claude Code at refreshed `main` `cc7200fd7`; [convergence record](../../committee/foundation-wave-iv/portfolio-convergence.md) governs where it conflicts with the sections named below. Author record otherwise unchanged. Not independently reviewed, ratified, Ready or commissioned; one independent portfolio review and one consolidated owner acceptance follow. No construction, provider call or live operation.
+**Standing:** central Wave IV convergence by Claude Code at refreshed `main` `cc7200fd7`. The [convergence record](../../committee/foundation-wave-iv/portfolio-convergence.md) governs where it conflicts with the sections named below; the author record is otherwise unchanged.
+
+**Owner-ratified 2026-12-04 at `94dd32a2a`** (option A of [portfolio review 01](../../committee/foundation-wave-iv/portfolio-review-01.md)), excluding E1-B and the durable owner clause. Central corrections are recorded in [record §12](../../committee/foundation-wave-iv/portfolio-convergence.md#12-owner-ratification-and-centralized-correction-2026-12-04). Not Ready or commissioned. No construction, provider call or live operation.
 
 - **§1 and §4 'recoverable error continuation is later' (superseded):** native tool error result parts (`output.type` `error-json`/`error-text`) are admitted for TOOL `recoverable` outcomes only; pairing rules unchanged. G-CTX-03 adds the positive error-result pairing case and keeps the negative cases.
 - **§4 source contract (amended):** `assemble-model-context.ts` and `message-window.ts` are pure and Workflow-safe (no Node, I/O or `ai` runtime imports) because they run inside the durable Workflow host as well as in-process; I/O-backed projections and reauthorization stay in owner Activities/functions.

@@ -4,12 +4,18 @@
 
 ## Central convergence amendment (2026-12-04)
 
-**Standing:** central Wave IV convergence by Claude Code at refreshed `main` `cc7200fd7`; [convergence record](../../committee/foundation-wave-iv/portfolio-convergence.md) governs where it conflicts with the sections named below. Author record otherwise unchanged. Not independently reviewed, ratified, Ready or commissioned; one independent portfolio review and one consolidated owner acceptance follow. No construction, provider call or live operation.
+**Standing:** central Wave IV convergence by Claude Code at refreshed `main` `cc7200fd7`. The [convergence record](../../committee/foundation-wave-iv/portfolio-convergence.md) governs where it conflicts with the sections named below; the author record is otherwise unchanged.
+
+**Owner-ratified 2026-12-04 at `94dd32a2a`** (option A of [portfolio review 01](../../committee/foundation-wave-iv/portfolio-review-01.md)), excluding E1-B and the durable owner clause. Central corrections are recorded in [record §12](../../committee/foundation-wave-iv/portfolio-convergence.md#12-owner-ratification-and-centralized-correction-2026-12-04). Not Ready or commissioned. No construction, provider call or live operation.
 
 - **§3 composition contract, step 4 (amended):** `assembleAgent()` returns `{manifest, bindings}`. `AgentManifest` is serializable data (definition ref/version, ordered attachment refs, ordered tool names and semantic versions, groups, skill refs with digests, model policy ref, limits, terminal kind); `bindings` are process-local closures. `resolveBindings(manifest, trustedScope)` rebuilds bindings in any process from code-owned contributions. The durable Workflow carries only the manifest; every Activity rebuilds and rechecks. This is required now because the E1 durable specimen uses it.
 - **Simultaneous attachments (confirmed first-class):** E1 fixtures assemble base + environment attachments; descriptor provenance records the attachment ref; cross-attachment name collisions refuse.
 - **§4 discovery (generalized):** `select_tool_group` is one implementation of a generic exposure-selection control operation with next-step staging; richer discovery replaces the implementation, not the rule ([agent-tool-discovery](../../backlog/agent-tool-discovery/README.md)). Visible-descriptor and selection counts are fixture limits.
 - **Deferred:** stored definitions and model policy choice in [agent-configuration](../../backlog/agent-configuration/README.md); Code Mode in [agent-code-mode](../../backlog/agent-code-mode/README.md); MCP in [agent-mcp-integration](../../backlog/agent-mcp-integration/README.md).
+- **2026-12-04 corrections:**
+  - **Exports (WIV-M02).** `assembleAgent`, `resolveBindings` and `src/composition/{assemble,bindings}.ts` are Node-side behind `@offscreen/agents/composition`. The `AgentManifest` type, its validation and the exposure staging (`manifest.ts`, `discovery.ts`) are Workflow-safe behind `./turn`.
+  - **Native evidence (WIV-M03).** `ai@7.0.183` ships provider-neutral `toolSearch` with `deferLoading` (next-step exposure), bound only by SDK-owned multi-step generation. It also ships `toolApproval` and `experimental_toolCallers`. The E1 selector is justified by the explicit loop, not by an absence of native support, and the deferred dossiers start from these mechanisms.
+  - **Manifest integrity (WIV-M06).** In E1 `resolveBindings` rebuilds from the trusted definition and refuses any manifest not identical to it. Digest-bound admission for real namespaces stays in `durable-agent-execution`.
 
 ## Decision and stopping boundary
 

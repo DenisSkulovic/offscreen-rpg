@@ -8,6 +8,8 @@
 
 Discovery beyond the E1 closed-enum group selector: metadata or lexical search over admitted descriptors, maintained search processors, provider-native tool search where qualified, quality benchmarks on overlapping verbs.
 
+**Native starting point (WIV-M03, 2026-12-04):** begin from the pinned `ai@7.0.183` mechanism before any bespoke design: provider-neutral `toolSearch` (deferred-tool search; matches exposed on the next step) over tools marked `deferLoading` (`@ai-sdk/provider-utils`). It is bound only by an SDK-owned multi-step generation (its `execute` throws otherwise), so adoption must either run discovery under an SDK-owned loop qualified against the TOOL/LLM invariants, or reproduce the same semantics through the existing exposure-selection staging rule. Not commissioned.
+
 ## E1 boundary
 
 Advanced into E1: `select_tool_group` as one implementation of a generic exposure-selection control operation with next-step staging. Deferred: other selection implementations.

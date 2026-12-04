@@ -8,6 +8,8 @@
 
 Parallel independent tool calls within a step (owner-declared `shared` concurrency, bounded fan-out, all started calls awaited, ordered result group); long-running or asynchronous tools (job start plus completion observation, durable waits); preliminary/streamed tool results; provider-executed tools; remote effects with owner-specific durable reconciliation.
 
+**Also recorded here (WIV-L04, 2026-12-04):** combined tool-bearing structured generation (tools and `Output.object` in one request) and the "answer tool" terminal pattern, as alternatives to E1's reserved tool-free final structured step. Reactivation: a consumer measures the extra final request as material, or a provider route requires it. Must keep whole-batch admission before effects and LLM structured validation.
+
 ## E1 boundary
 
 Advanced into E1: five outcome classes (`ok`, `recoverable`, `denied`, `failed`, `unknown`), outcomes keyed by proposal ordinal, per-call result allocation reserved before start, binding-side concurrency metadata. Deferred: any concurrency above one active effect per task and the other listed capabilities.

@@ -2,7 +2,9 @@
 
 **Standing:** central author convergence, 2026-12-04 (Europe/Vilnius), Claude Code under the owner's Wave IV convergence commission. Repository `DenisSkulovic/offscreen-rpg`, `main`. Commission baseline `dfafed1c3701c9c7b1332989ac544b2aca569a40`; refreshed actual main `cc7200fd76a790d00fa1235c0e1e9cabac6510ea` (two newer commits, AUTHZ archive and DEV-D01-05 hold, neither touching agent scope). The candidate for review is the commit that publishes this file together with the five dossier amendments and the twelve backlog dossiers. **This is an author record, not an independent verdict, ratification, readiness or commission.** No source construction, installs, provider calls (paid or free), credentials, Temporal server, protected mutation or live operation was performed. No QUEUE change, launch or commission.
 
-Inputs, exact blobs at `cc7200fd7`: [TOOL](../../open/agent-tools/E1-DRAFT.md) `37d0a836c3e6086a49ee471bf56fdb62515bc451`, [CTX](../../open/agent-context/E1-DRAFT.md) `d79a10d5b1f6dd3f8c3979e533065e7efb12c44a`, [SKL](../../open/agent-skills/E1-DRAFT.md) `49bdffe261ad218c4a86f185c4c2e6660e6ed015`, [CAP](../../open/agent-capabilities/E1-DRAFT.md) `4ecfe2c45b338507aba395b004b1722e14e6b928`, [AGT](../../open/agent-execution/E1-DRAFT.md) `21cdcaab27aa6f96cc14363bc84e701076ed77e5`; Wave III predecessors [LLM-D01](../../open/llm-execution/E1-DRAFT.md) `97e34323ac6681d0e24c089afea36ae68ee51c69` (DEFENDED, ratification pending), USG/AUTHZ/ENT ratified targets as cited by the five dossiers; canonical [Agents](../../../../docs/technical/platform/agent-core.md) `b3dc3c1c49ee921852832cd4b91a02856fe4d368` and [inference C01/H01/H02](../../../../docs/technical/platform/inference.md). The five investigations are reused; none was restarted.
+**Ratified and centrally corrected (2026-12-04):** the owner selected option A of [portfolio review 01](portfolio-review-01.md) (`083c20c13`). E1 is ratified as converged at frozen candidate `94dd32a2a883dfda0a91f658d1cda76fb66f47c6` (byte-preserved in Git), **excluding the E1-B durable specimen and the durable owner clause** pending focused re-defense of WIV-H01/H02. The clauses changed after that candidate are §2.2 option 3, §2.3, §2.4 (owner, restart, history rows), §3.1, §3.3, §3.5, §4, §5 E1-B and §6. [§12](#12-owner-ratification-and-centralized-correction-2026-12-04) records every correction and finding disposition. [Acceptance record](OWNER-ACCEPTANCE.md).
+
+Inputs, exact blobs at `cc7200fd7`: [TOOL](../../open/agent-tools/E1-DRAFT.md) `37d0a836c3e6086a49ee471bf56fdb62515bc451`, [CTX](../../open/agent-context/E1-DRAFT.md) `d79a10d5b1f6dd3f8c3979e533065e7efb12c44a`, [SKL](../../open/agent-skills/E1-DRAFT.md) `49bdffe261ad218c4a86f185c4c2e6660e6ed015`, [CAP](../../open/agent-capabilities/E1-DRAFT.md) `4ecfe2c45b338507aba395b004b1722e14e6b928`, [AGT](../../open/agent-execution/E1-DRAFT.md) `21cdcaab27aa6f96cc14363bc84e701076ed77e5`; Wave III predecessors [LLM-D01](../../open/llm-execution/E1-DRAFT.md) `97e34323ac6681d0e24c089afea36ae68ee51c69` (complete generation owner-ratified at `e2c486663` per pass 05; streaming correction awaiting focused review; WIV-L01), USG/AUTHZ/ENT ratified targets as cited by the five dossiers; canonical [Agents](../../../../docs/technical/platform/agent-core.md) `b3dc3c1c49ee921852832cd4b91a02856fe4d368` and [inference C01/H01/H02](../../../../docs/technical/platform/inference.md). The five investigations are reused; none was restarted.
 
 ## 0. Decision summary (owner TLDR)
 
@@ -54,7 +56,7 @@ Inputs, exact blobs at `cc7200fd7`: [TOOL](../../open/agent-tools/E1-DRAFT.md) `
 | --- | --- | --- | --- | --- |
 | 1. Native in-process | Turn core in the API/Worker process; ports are direct calls; LLM-IR-H01 lexical owner | All E1 invariants; simplest; streaming-friendly | Process loss ends the turn: result unavailable, unknown effects held. No resume. | **Selected host for disposable tasks** (E1 in-process milestone). |
 | 2. Whole turn as one Activity | Workflow admits task and runs one long Activity that executes option 1 | Durable admission, visibility, cancellation delivery via heartbeat, task-level dedupe | No recovery between steps; any retry re-runs model and tool work, so `maximumAttempts: 1` makes it equivalent to option 1 plus a durable envelope. Long heartbeating Activity. | **Permitted durable-trigger shape** for short tasks where resume is not required; not the recovery specimen. |
-| 3. Native SDK loop in Workflow + plugin Activities | `generateText`/`ToolLoopAgent` in Workflow, `TemporalLanguageModel`, tools whose `execute` call Activities | Native replay and step recovery (historically qualified for fixtures) | Model Activity bypasses LLM/Usage (C01), cannot carry logical/physical identity, unlimited default retries, ambient downloader; SDK auto-executes tool calls before batch admission; full prompt per step in history; `TemporalMCPClient` unsafe as authority map | **Rejected for new agent work.** Retained legacy paths only until H01. Reconsider only if a future plugin exposes per-call trusted context and owner-supplied Activities (backlog `durable-agent-execution`). |
+| 3. Native SDK loop in Workflow + plugin Activities | `generateText`/`ToolLoopAgent` in Workflow, `TemporalLanguageModel`, tools whose `execute` call Activities | Native replay and step recovery (historically qualified for fixtures) | Model Activity bypasses LLM/Usage (C01), cannot carry logical/physical identity, unlimited default retries, ambient downloader; SDK auto-executes tool calls before batch admission; LLM proposal validation would have to run inside the Workflow sandbox; `TemporalMCPClient` unsafe as authority map. (Per-step prompts in history are common to options 3 and 4, so they are not a differentiator; WIV-L03.) | **Rejected for new agent work.** Retained legacy paths only until H01. Reconsider only if a future plugin exposes per-call trusted context and owner-supplied Activities (backlog `durable-agent-execution`). |
 | 4. Explicit Workflow orchestration + ordinary Activities | Same host-neutral turn core runs in the Workflow; `generateStep` = Models-owned Activity running the LLM proposal lane; `invokeTool` = TOOL/domain Activity; open/observe/close Activities for Usage | Every LLM/Usage/TOOL guarantee, because the Activities call the *same* owner functions as option 1; native replay, timers, cancellation, Worker recovery between completed operations | One small Workflow function and five thin Activity adapters; history carries bounded native messages | **Selected durable architecture** and the E1 durable specimen. Temporal's ordinary Workflow-as-orchestrator pattern; not a custom engine. |
 
 ### 2.3 Durable turn sequence (option 4)
@@ -67,8 +69,8 @@ sequenceDiagram
   participant M as Activity: generateAgentStep (Models LLM lane)
   participant T as Activity: invokeAgentTool (TOOL + domain op)
   D->>W: start(workflowId = f(taskId), manifest, admissionRef, deadlineAt)
-  W->>U: open(admissionRef, executor = namespace/workflowId/firstExecutionRunId)
-  U-->>W: opened(operationId) | existing → observation-only outcome
+  W->>U: open(admissionRef); Activity reads own Info (workflowNamespace, workflowId, runId)
+  U-->>W: opened(operationId), executor = exact Run | existing → observation-only outcome (any Run)
   loop steps (counters in Workflow state)
     W->>M: step(operationId, stepId, logicalAttemptId, messages, exposure, finalOnly)
     M-->>W: answer | proposals | refused/failed/unknown (no permit, no raw body)
@@ -84,15 +86,25 @@ sequenceDiagram
 | Concern | In-process host (option 1) | Durable host (option 4) |
 | --- | --- | --- |
 | **Original task admission** | Trusted domain composition admits task (actor/resource/purpose/revision, absolute `deadlineAt`, Usage open). Unchanged from LLM-IR-H01. | Domain admits before start; Workflow ID is a deterministic function of the domain task ID; start uses `WorkflowIdReusePolicy.REJECT_DUPLICATE` and conflict policy `FAIL` (duplicate start = observation). History retention bounds Workflow-ID dedupe, so permanent dedupe stays Usage's `(taskNamespace, taskId, admissionDigest)` operation identity. |
-| **Owner lifetime** | Lexical fresh-open owner context, as LLM-IR-H01. | Owner = Workflow execution chain `(namespace, workflowId, firstExecutionRunId)`, recorded by Usage at open as the *executor identity* the LLM contract already anticipates ([LLM E1](../../open/llm-execution/E1-DRAFT.md) identity table). Each Activity reads its own `Context.current().info.workflowExecution` and Usage fences reserve/authorize against the recorded binding. Ownership is *verified* per Activity, never reconstructed from a token; no permit or owner context enters history. Reset/terminate-and-restart is protected recovery, outside E1. |
+| **Owner lifetime** | Lexical fresh-open owner context, as LLM-IR-H01. | *(Corrected for WIV-H01; held from ratification until focused re-defense.)*<br><br>**Owner = the exact Run `(workflowNamespace, workflowId, runId)`.** Each Activity reads these values from its own server-attested `Context.current().info` (`workflowNamespace`, `workflowExecution.workflowId`, `workflowExecution.runId`). The open Activity's values are recorded by Usage as the *executor identity*: the "namespace/Workflow/Run" binding anticipated by the [LLM E1](../../open/llm-execution/E1-DRAFT.md) identity table and USG E1.<br><br>Every later Activity presents its own values, and Usage fences reserve/authorize/close against the recorded binding. **Refuse** when any field is absent or the tuple differs. Never accept executor identity from Activity input, Workflow arguments or any other caller-supplied value.<br><br>`firstExecutionRunId` and `originalExecutionRunId` are not used: they are invisible to Activities, and Temporal carries them into reset and continue-as-new runs.<br><br>Ownership is verified per Activity, never reconstructed from a token. No permit or owner context enters history.<br><br>**No authority passes to another Run in E1-B:** continue-as-new, reset and terminate-and-restart Runs fail the fence and can only observe or hold. An explicit Usage-owned executor transfer is deferred to [durable-agent-execution](../../backlog/durable-agent-execution/README.md). |
 | **Logical vs physical attempts** | LLM policy counts logical attempts; Usage counts physical ordinals. | Step ordinal and `logicalAttemptId` are deterministic Workflow values passed as Activity input. An Activity attempt is **not** a logical attempt: `generateAgentStep` uses `maximumAttempts: 1`. Physical ordinals are allocated inside the Activity by Usage under key `(operationId, logicalAttemptId, physicalOrdinal)`, so an accidental re-execution resolves to the same reservation, never new authority. Timeout/Worker loss → `observeGeneration` Activity (Usage readback) → positively unsent may permit a new logical attempt only where the LLM policy allows (E1 proposal lane: no) → otherwise `generation-unresolved` hold. |
-| **Financial custody** | Usage sole money authority; one envelope; T0/T1/T2 fences. | Unchanged. History holds only `operationId`, admission digest and dispositions. One-use dispatch permits are minted and consumed inside one Activity execution. Continue-as-new, replay or Worker change never resets counters, deadline or envelope (counters are Workflow state carried by continue-as-new input). |
+| **Financial custody** | Usage sole money authority; one envelope; T0/T1/T2 fences. | Unchanged. History holds only `operationId`, admission digest and dispositions. One-use dispatch permits are minted and consumed inside one Activity execution. Replay or a Worker change never resets counters, deadline or envelope, because counters are Workflow state. E1-B never continues-as-new (see the owner lifetime row). A future transfer must carry counters through the explicit Usage-owned executor transfer. |
 | **Stable effect identity** | Domain business-intent ID independent of call ID and step. | Same ID, passed as `effectKey` Activity input; Activity attempt/Run IDs are additional fences, never the key. Mutating tool Activities default to `maximumAttempts: 1`; an owner may declare idempotent-with-readback to allow bounded retry. |
 | **Current authorization** | Checked at each effect/disclosure. | Each `invokeAgentTool` and disclosure-bearing Activity rechecks current domain permission at execution; Workflow carries scope references, never decisions. Revocation between steps is observed at the next effect or send. |
 | **Restart** | Process loss = result unavailable, unknown effects held, no recovery. | Replay rebuilds turn state from recorded Activity results; completed Activities are not re-executed. Crash mid-Activity → heartbeat/start-to-close timeout → failure (no retry) → readback Activity → known or `unknown-effect` hold. Code change for running Workflows needs patching or Worker Versioning (H02). |
-| **Cancellation** | `AbortSignal` cascade, positive cleanup or quarantine. | Workflow cancellation → `CancellationScope` cancels in-flight Activity with `ActivityCancellationType.WAIT_CANCELLATION_COMPLETED` and heartbeats so the Activity's `cancellationSignal` reaches the SDK/operation; close/settle runs in `CancellationScope.nonCancellable`. A committed effect remains known; no rollback claim. |
+| **Cancellation** (settled for WIV-M08; the common core rule follows the table) | `AbortSignal` cascade, positive cleanup or quarantine. The in-process ports close over the owner's `AbortSignal`, and `isCancelled()` returns `signal.aborted`. | Workflow cancellation → `CancellationScope` cancels in-flight Activity with `ActivityCancellationType.WAIT_CANCELLATION_COMPLETED` and heartbeats so the Activity's `cancellationSignal` reaches the SDK/operation; close/settle runs in `CancellationScope.nonCancellable`. A committed effect remains known; no rollback claim. |
 | **Privacy** | No private values in model input. | History contains Activity inputs/results: bounded native messages (CTX caps), bounded tool projections, refs. Never credentials, permits, closures, provider bodies, raw errors, actor/payer facts. Before any non-synthetic content: payload codec encryption, namespace retention and access policy (H02, Temporal infrastructure owner). |
-| **History budget** | n/a | E1 bound: ≤ 4 steps × (≤ 32 KiB input + ≤ 8 KiB output) + ≤ 8 KiB tool projections ≈ 170 KiB per turn, far below Temporal's per-payload and per-history limits. Long conversations must not live in history: completed turns go to a durable conversation store referenced by ID (backlog `agent-conversations`); `continueAsNewSuggested` triggers continue-as-new with carried counters. |
+| **History budget** | n/a | E1 bound: ≤ 4 steps × (≤ 32 KiB input + ≤ 8 KiB output) + ≤ 8 KiB tool projections ≈ 170 KiB per turn, far below Temporal's per-payload and per-history limits. Long conversations must not live in history: completed turns go to a durable conversation store referenced by ID (backlog `agent-conversations`).<br><br>**In E1-B the Workflow never calls `continueAsNew`.** Before each step the host checks `historySize` against the admitted per-turn budget and checks `continueAsNewSuggested`. If either is exceeded, the turn ends with `limit-reached`/`context-limit` at the admitted limit, without a model send, and closes. Continue-as-new with carried counters requires the deferred executor transfer. |
+
+**Cancellation rule (both hosts, WIV-M08).**
+
+- **No new starts after cancellation.** The core calls `ports.isCancelled()` before every step and every tool start. After cancellation is observed, it schedules no generation, tool or skill operation.
+- **Mapping in-flight operations.** A port returns `{kind:'cancelled'}` for an interrupted generation. An interrupted tool call is resolved by its owner:
+  - `cancelled` with `effect: 'none' | 'applied'` when the result is positively known;
+  - `unknown` with a recovery reference otherwise.
+- **Turn outcome.** The public turn outcome is `cancelled` with code `cancelled` whenever cancellation was observed before any other sticky stop, even if a late `answer` arrives. The original first sticky fault is otherwise kept. Known applied effect IDs and unresolved recovery references are always retained in `effects`, so recovery routing never depends on the public status.
+- **Durable host.** The durable host additionally runs the tool readback, the generation observation and `close` inside `CancellationScope.nonCancellable`.
+- **No rollback.** Cancellation never claims a rollback.
 
 **Not claimed:** replay or Activity retry is not exactly-once external execution; a timeout is not proof of no effect; Workflow-ID uniqueness is not permanent business dedupe.
 
@@ -106,7 +118,7 @@ sequenceDiagram
 | Provider adapter | `@openrouter/ai-sdk-provider@3.1.0` | Models only, dev-only until C01 |
 | Skill parsing / identity | `yaml@2.9.1` (already in lockfile), `node:crypto` SHA-256 | SKL Node-side only |
 | Durable orchestration | `@temporalio/workflow`, `activity`, `common` `1.24.0` | Turn core is Workflow-safe; Activity adapters Node-side |
-| Durable specimen tooling | `@temporalio/worker@1.24.0`, `@temporalio/testing@1.24.0` (new dev-only importer), pinned pre-provisioned Temporal CLI binary (align with DEV-D01-07's Temporal CLI v1.10.1 pin) | Models test scope only |
+| Durable specimen tooling | Models devDependencies `@temporalio/worker`, `testing`, `workflow`, `activity` and `client`, all `1.24.0`, from one lockfile custodian. **Host Temporal CLI binary** `temporal_cli_1.10.1_linux_amd64.tar.gz` (GitHub release asset digest `sha256:4c1500e2ce2d4de136e5fe8852d9b7f82eb62f19b6b383b3e0c040519a9d20b1`), installed manually outside any test, following the pinned host-tool convention in [infra/host/windows-wsl](../../../../infra/host/windows-wsl/README.md), and supplied to the test only as `server.executable = {type:'existing-path'}`. No `cached-download`, and no download at test time. This shares the *version* with DEV-D01-07 but is a different artifact: DEV-D01-07 pins the container image `temporalio/temporal:1.10.1@sha256:b228…`, which cannot run inside `unshare --net` (WIV-M07). | Models test scope only |
 | Retained, not used by new work | `@temporalio/vercel-ai-sdk@2.0.0`, `@ai-sdk/mcp@2.0.66` | Legacy missions until H01; MCP backlog |
 | Rejected for E1 | Mastra, OpenAI Agents SDK, LangChain/Deep Agents, `@ai-sdk/harness`, Cloudflare codemode, any registry/DSL | Evidence in AGT §3, TOOL §3, CAP §5 |
 
@@ -132,40 +144,59 @@ export type ToolOutcome =
   | { kind: 'ok'; output: JSONValue }                         // known success, bounded projection
   | { kind: 'recoverable'; code: string; detail?: string }    // known no effect; model may correct
   | { kind: 'denied' | 'failed'; code: string; effect: 'none' | 'applied' }
+  | { kind: 'cancelled'; effect: 'none' | 'applied' }        // known after cancellation (WIV-M08)
   | { kind: 'unknown'; recoveryRef: string };                 // possibly applied; hold
 export interface TurnPorts {
   generateStep(request: StepRequest): Promise<StepObservation>;          // Models/LLM
   invokeTool(call: Readonly<{ ordinal: number; effectKey: string; toolName: string;
     toolCallId: string; input: JSONValue }>): Promise<ToolOutcome>;      // TOOL + domain
   now(): number;                                                          // host clock
+  isCancelled(): boolean;   // in-process: signal.aborted; Workflow: CancellationScope.current().consideredCancelled
 }
+// Ports return business outcomes; they never throw for them. An unexpected throw is mapped by the
+// core to `failed` (generation) or `unknown` (tool), never to success or a known no-effect.
 ```
 
 `recoverable` is returned only when the owning operation positively establishes no effect; it becomes a native `tool-result` with `output: {type: 'error-json', value: {code, detail}}`, consumes its attempt, and never triggers a runtime retry. Object-level absence and unauthorized objects map to the same `recoverable: not-available` where disclosure policy requires indistinguishability. Task-level authority loss is `denied` (sticky). `failed` with `effect: 'applied'` covers a committed effect whose projection failed. In a batch, `recoverable` does not stop later calls; `denied`, `failed`, `unknown`, cancellation or deadline stop scheduling.
 
+**Attempts versus the committed-write slot (WIV-M04).**
+
+- An owner-proven no-effect refusal (`recoverable`, or `denied`/`failed` with `effect: 'none'`) consumes the attempted call, so the turn's attempt counter never refunds. It does **not** bind or consume the domain's single committed-write slot, and it does not record request facts against that slot.
+- The slot's facts are bound only by an applied effect, or by an `unknown` outcome, which keeps the slot held for recovery.
+- In the E1 editing fixture, a stale-revision refusal at `r1` followed by a re-read and an edit at `r2` therefore commits once, under the same stable business-intent ID, with a distinct call and attempt identity. An `unknown` write keeps the slot held: a later different-facts proposal is a conflict, never a second write.
+
 ### 3.3 Source shape (before → proposed; nothing created by this record)
 
 ```text
-packages/ai/agents/                       (existing workspace; legacy root and ./workflow exports unchanged)
-  package.json                            M  + "./turn" export (Workflow-safe), + yaml 2.9.1
-  src/turn/{index,run-turn,limits,outcome,ports}.ts      A  AGT turn core, Workflow-safe
-  src/context/{assemble-model-context,message-window}.ts A  CTX pure assembly (in ./turn closure)
-  src/composition/{assemble,manifest,discovery}.ts       A  CAP; manifest/discovery Workflow-safe, assemble Node-side
-  src/tools/local-tool.ts                                A  TOOL binding, invocation, outcome classification (Node-side)
-  src/skills/{parse,bundle,source}.ts                    A  SKL Node-side only; source.ts = directory adapter
-  src/{index,workflow}.ts, src/loop|missions|runtime|policy|tools/*   =  legacy, protected until H01
+packages/ai/agents/                       (existing workspace; legacy root "." and "./workflow" exports unchanged)
+  package.json                            M  + "./turn" (Workflow-safe) and + "./composition" (Node-side) exports; + yaml 2.9.1
+  src/turn/index.ts                                      A  ./turn barrel: re-exports Workflow-safe modules ONLY
+  src/turn/{run-turn,limits,outcome,ports}.ts            A  AGT turn core, Workflow-safe
+  src/context/{assemble-model-context,message-window}.ts A  CTX pure assembly (in ./turn closure; legacy context/assemble.ts untouched)
+  src/composition/{manifest,discovery}.ts                A  CAP manifest type/validation + exposure staging, Workflow-safe (in ./turn)
+  src/composition/{index,assemble,bindings}.ts           A  ./composition barrel; assembleAgent, resolveBindings: Node-side
+  src/tools/local-tool.ts                                A  TOOL binding, invocation, outcome classification (Node-side, ./composition)
+  src/skills/{parse,bundle,source}.ts                    A  SKL Node-side only (./composition); source.ts = directory adapter
+  src/{index,workflow}.ts, src/loop|missions|runtime|policy|telemetry/*, src/tools/{dispatch,registry,typed-read}.ts, src/context/assemble.ts  =  legacy, protected until H01
   test/unit/*.test.mjs, test/fixtures/{local-tools,skills}/          A  component proofs
 packages/ai/models/
   src/execution/execute-generation.ts     M  + private proposal lane (LLM owner, Wave IV successor)
-  package.json                            M  devDependencies: @offscreen/agents, @temporalio/worker, @temporalio/testing
+  package.json                            M  devDependencies: @offscreen/agents (workspace:*), @temporalio/{worker,testing,workflow,activity,client} 1.24.0; scripts
   test/integration/agent-turn.test.ts               A  joint in-process proof (single composition root)
-  test/integration/agent-turn-durable.test.ts       A  durable specimen
+  test/integration/agent-turn-durable.test.ts       A  durable specimen: test parent (fixture server, Temporal env, child Workers, history assertions)
   test/integration/durable/agent-turn.workflow.ts   A  test-only Workflow host over @offscreen/agents/turn
+  test/integration/durable/activities.ts            A  test-only Activities: openAgentTask, generateAgentStep, invokeAgentTool, readbackAgentTool, observeGeneration, closeAgentTask
+  test/integration/durable/worker.ts                A  child-process Worker entry (identity from argv), no fixture state
+  test/integration/durable/fixture-server.ts        A  parent-owned loopback fixture: Usage, scripted model, tool store, counters, barriers
 pnpm-lock.yaml                            M  one custodian for both manifests
 apps/*, packages/domain/*, packages/commerce/*      =  unchanged; no Worker registration, no production export
 ```
 
-Dependency direction stays Agents ↛ Models (Models → Agents dev-only for joint tests). The `./turn` entrypoint is Workflow-safe by construction and is proved so by bundling it in the specimen (`bundleWorkflowCode` rejects Node/disallowed imports). Skill parsing, binding resolution and SDK calls never enter that closure.
+Dependency direction stays Agents ↛ Models; Models → Agents is dev-only, for joint tests.
+
+- **`./turn`** is Workflow-safe by construction and is proved so by bundling it in the specimen: `bundleWorkflowCode` rejects Node and disallowed imports. E1-A also proves it with a unit test that walks `dist/turn/` imports.
+- **`./composition`** is the single curated Node-side surface. It is used by the Models joint test, by E1-B's test-only Activities and later by domain composition roots.
+- Neither barrel re-exports the other. Skill parsing, binding resolution and SDK calls never enter the `./turn` closure (WIV-M02).
 
 ### 3.4 Stable responsibility boundaries
 
@@ -190,13 +221,13 @@ Dependency direction stays Agents ↛ Models (Models → Agents dev-only for joi
 | Durable orchestration | Workflow, Activities, `CancellationScope`, Workflow-ID policies, replay, continue-as-new | Five thin Activity adapters calling owner functions; plugin model Activity rejected (§2.1) |
 | Retries | Activity retry policy set explicitly | None added; logical retries are LLM's existing policy |
 | Skills | Open Agent Skills format, `yaml` parser | Strict profile validation and digest (portable spec has no identity) |
-| Discovery | Native `ToolSet` subset per step | Closed-enum group selector (no portable native equivalent without provider lock-in) |
+| Discovery | Native `ToolSet` subset per step (`activeTools`/filtered map) | Closed-enum group selector for E1.<br><br>**Correction (WIV-M03):** `ai@7.0.183` *does* ship provider-neutral native discovery: `toolSearch` over tools marked `deferLoading`, with next-step exposure. It is bound only by an SDK-owned multi-step generation; its `execute` throws otherwise. The selector is therefore justified only by the explicit loop, not by an absence of native support.<br><br>Native `toolApproval` and `experimental_toolCallers` are likewise the starting points for approval and programmatic calls ([discovery](../../backlog/agent-tool-discovery/README.md), [approval](../../backlog/agent-approval-continuation/README.md), [code mode](../../backlog/agent-code-mode/README.md)). |
 
 ## 4. Future-change traces
 
 | Future need | Where it lands | What stays unchanged | Backlog |
 | --- | --- | --- | --- |
-| Long-running, restartable task | Promote specimen Workflow host to `src/durable/`, register on Worker, real namespace/queue | Turn core, ports, LLM/TOOL owners | `durable-agent-execution` |
+| Long-running, restartable task | Promote the specimen Workflow host to `src/workflows/` (`./workflows`) and its Activities to `src/activities/` (`./activities`), per the architecture vocabulary (WIV-L02). Register on a Worker role with a real namespace and queue. Add an explicit Usage-owned executor transfer before continue-as-new or reset. | Turn core, ports, LLM/TOOL owners | `durable-agent-execution` |
 | Parallel independent reads | Raise `maxConcurrentEffects`; scheduler awaits all started calls; parallel Activities in Workflow | Outcome shapes, reservation, CTX ordering | `advanced-tool-execution` |
 | UI shows agent progress | Event projection from turn core + LLM streaming lane; Temporal side channel or API stream | Complete-step admission semantics | `agent-streaming` |
 | Persistent chat threads | PostgreSQL/Drizzle thread store owned by consumer; CTX consumes completed turns by reference | Message format, window rules | `agent-conversations` |
@@ -215,22 +246,43 @@ Dependency direction stays Agents ↛ Models (Models → Agents dev-only for joi
 
 **E1-A, in-process (unchanged core from author candidates, plus convergence deltas).** Research and editing agents assembled by the same `assembleAgent` from two attachments each, executed by the same turn core through the actual Models proposal lane in the existing no-egress native harness, with skills, group discovery stress and the AGT §7/§9b matrix. Added cases: (1) editing agent proposes stale revision → `recoverable: stale-revision` → model re-reads and edits once; one committed effect; (2) structured terminal definition produces a validated object through the reserved final-only step; (3) skill bundle prepared from an in-memory file set equals the directory-sourced digest.
 
-**E1-B, durable specimen (new).** Provider-free, test-only, in Models `test/integration/`:
+**E1-B, durable specimen (new; excluded from the 2026-12-04 ratification pending focused re-defense of WIV-H01/H02).** Provider-free, test-only, in Models `test/integration/`:
 
 | Gate | Discriminating proof |
 | --- | --- |
 | D1 Workflow safety | `bundleWorkflowCode` of the specimen Workflow importing only `@offscreen/agents/turn` succeeds without the AI SDK plugin or polyfills; any Node-only import fails the bundle |
 | D2 Equivalence | Same scripted research turn yields the same outcome, counters and native message group in-process and in the Workflow host |
-| D3 Recovery between operations | Worker A completes step-1 generation and the tool Activity, then shuts down; fresh Worker B (new process) resumes the same Run ID; fixture counters show each completed model/tool operation executed exactly once; turn completes |
-| D4 Replay determinism | `Worker.runReplayHistory` over captured D2/D3 histories passes offline; a deliberately reordered turn core fails replay (negative) |
-| D5 Uncertain mutation | Worker process killed during the write Activity after the fixture commit → timeout, `maximumAttempts: 1`, readback Activity, no second write; outcome known or `unknown-effect` hold |
-| D6 Cancellation | Workflow cancel during a tool Activity → Activity observes cancellation, no further Activities, close runs non-cancellable, outcome `cancelled`, known effects retained |
-| D7 Duplicate start and owner fence | Second start with same task → Workflow-ID conflict observed, no second open; an Activity presenting a different execution binding is refused by the fixture Usage fence |
+| D3 Recovery between completed operations | Worker A completes the step-1 generation Activity, and the step-1 tool Activity commits in the parent fixture. Barrier **B1** holds that tool's reply. The parent sends A `shutdown`, so A stops polling, then releases B1. The tool Activity completes and A exits. Only then does the parent spawn Worker B, a new child process.<br><br>B must reconstruct the Workflow by replay, because it has no cache and A is gone. B resumes **the same Run ID** and the turn completes.<br><br>Parent counters: exactly 1 step-1 generation POST and 1 tool commit; step 2 executed only by B.<br><br>History (`fetchHistory()`): exactly one `ActivityTaskScheduled` per completed operation; `ActivityTaskStarted`/`Completed` for step 1 carry identity **A**; every `WorkflowTaskStarted` after the tool completion carries identity **B**; no second `ActivityTaskScheduled` for any completed operation. |
+| D4 Replay determinism | `Worker.runReplayHistory` passes offline over the **captured D2, D3 and D5 histories**. A deliberately reordered test-only Workflow variant fails the D3 history with a determinism violation (negative). |
+| D5 Uncertain mutation (post-commit, pre-acknowledgment) | The write Activity's tool operation commits in the parent fixture, which records commit evidence. Barrier **B2** then withholds the reply. The parent observes the commit and sends `SIGKILL` to Worker A.<br><br>A heartbeat timeout produces `ActivityTaskTimedOut` (heartbeat) for attempt 1. `maximumAttempts: 1` means no second `ActivityTaskStarted`. Worker B replays, and the Workflow schedules `readbackAgentTool`. The parent fixture returns the recorded receipt, so the outcome is known applied.<br><br>Exactly one commit; no second write. A fixture variant whose readback is indeterminate yields an `unknown-effect` hold. |
+| D6 Cancellation | Workflow cancel during a tool Activity: the Activity observes cancellation (`WAIT_CANCELLATION_COMPLETED`, heartbeat); readback and `close` run non-cancellable; no further generation or tool Activity is scheduled. Outcome `cancelled` per the §2.4 cancellation rule; known effects retained. |
+| D7 Duplicate start and exact-Run owner fence | (a) A second start with the same task while running: Workflow-ID conflict, no second open. (b) An Activity of a **different Workflow execution** presenting the first operation's `operationRef`: refused by the fixture Usage fence, with no reservation. (c) After the first Run is terminated, **a different Run of the same Workflow ID** is started with a test-only reuse policy permitting it. Its `open` gets `existing` (observation only), and its `generateAgentStep`/`invokeAgentTool` with the original `operationRef` are refused. (d) Missing `workflowNamespace` or `workflowExecution` in Activity `Info` is refused, via a unit test of the Info→executor function with constructed `Info` objects. (e) Executor identity supplied in Activity input is ignored, and refused when it differs from `Info`. |
 | D8 History census | Exported history contains no sentinel credential, permit, closure source or private actor field; total history bytes within the §2.4 budget |
 
-Specimen constraints: scripted deterministic model behind the real Models proposal lane with the injected fixture fetch (no egress); contract-faithful test Usage (explicitly not evidence of real money fences); ephemeral local Temporal dev server from a pre-provisioned checksum-verified binary on loopback inside the isolated namespace; no download at test time, no real namespace, Worker app, Helm, Compose or cluster. Hard server crash, failover, payload codec, Worker Versioning and exactly-once effects are **not** claimed.
+**Specimen constraints (corrected for WIV-H02).**
 
-**Proposed construction order (planning input, not a commission):** (1) Models proposal lane + structured terminal, native no-egress proof; (2) TOOL/CTX/SKL/CAP component functions with unit proofs; (3) AGT turn core + in-process host; (4) joint E1-A; (5) durable specimen E1-B. One Wave IV Change group with one lockfile custodian is the expected shape; exact packets after acceptance.
+1. **Topology.** A single test parent (`node --test`) runs inside `unshare --user --map-root-user --net`. Its runner first runs `ip link set lo up` (verified: a fresh namespace has `lo` DOWN with no address, and after `up` it has `127.0.0.1/8`). The parent then `exec`s `env -i` with exactly one allowed variable, `TEMPORAL_CLI` (path). The isolation guard admits only that variable and the runner's own.
+   - The parent starts `TestWorkflowEnvironment.createLocal({ server: { executable: { type: 'existing-path', path } } })` on loopback. Before starting, it checks that the binary exists and that `temporal --version` reports `1.10.1`; otherwise it refuses.
+   - The parent owns a `node:http` fixture server on `127.0.0.1`, built with no new dependency.
+2. **All fixture authority lives in the parent and survives Worker `SIGKILL`.** This covers fixture Usage (operations, exact-Run executor bindings, reservations, dispositions), the scripted model (served as an OpenRouter-compatible endpoint), the tool record store and its commit log, operation counters and barriers. Commit evidence is recorded in the parent **before** a reply leaves it.
+   - Workers hold no fixture state.
+   - The real Models proposal lane runs inside the Worker. Its injected fixture fetch forwards only to the parent's loopback endpoint, and the global fetch sentinel stays in place.
+3. **Workers A and B** are separate `child_process.fork` children of `test/integration/durable/worker.ts`. Each has a distinct Temporal `identity` (`agent-specimen-A`/`-B`) and the same namespace and task queue. Each gets a short `stickyQueueScheduleToStartTimeout`, so a Workflow task can never wait on a dead Worker's sticky queue.
+4. **Barriers** B1 and B2 are parent endpoints that block a specific fixture reply until the parent releases them. They are released or the test fails within bounded timeouts. No sleeps are used for ordering.
+5. **History assertions** are made on `fetchHistory()` event types, attempts and identities as listed in D3/D5. The captured D2, D3 and D5 histories are the D4 replay inputs.
+6. **Never substituted:** a permissive or "unknown operation is owned" fixture, volatile fixture state inside a Worker, a shared-process "fresh Worker", graceful shutdown in place of `SIGKILL` for D5, or a Worker with cached Workflow state standing in for replay.
+
+Contract-faithful test Usage is explicitly **not** evidence of real money fences or of the real USG executor-binding fence. There is no download at test time and no real namespace, Worker app, Helm, Compose or cluster. Hard server crash, failover, payload codec, Worker Versioning, continue-as-new and exactly-once effects are **not** claimed.
+
+**Construction order (planned in the [Wave IV Change group](../../../changes/open/agent-foundation/README.md); not commissioned):**
+
+1. LLM-D01-01 predecessor accepted and landed.
+2. Models proposal lane and structured terminal output.
+3. TOOL/CTX/SKL/CAP component construction.
+4. AGT turn core, in-process host and joint E1-A.
+5. E1-B durable specimen, after focused re-defense, owner acceptance of the corrected clauses and EG-2/EG-3.
+
+One lockfile and manifest custodian.
 
 ## 6. Remaining evidence before freeze and readiness
 
@@ -238,8 +290,9 @@ Specimen constraints: scripted deterministic model behind the real Models propos
 | --- | --- | --- |
 | LLM-D01 owner ratification and LLM-D01-01 landing (proposal lane builds on it) | Wave III pipeline | Pending; dependency-gated, not planner-blocking |
 | Compile-level confirmation that `ai` type-only imports keep `./turn` Workflow-bundle-safe | AGT (construction probe) | NOT RUN; historically supported by legacy bundle at `7da9ad3de` |
-| Pinned Temporal dev-server binary provisioning route for tests (DEV-D01-07 pin or Models-owned checksum fetch outside the test) | Central Wave IV Change + DEV owner | Open choice; D-gates held until settled |
-| `@temporalio/testing`/`worker` dev importer and module-graph check | Central lockfile custodian | NOT RUN |
+| EG-1 LLM-D01-01 accepted and landed (`execute-generation.ts` absent at `083c20c13`) | Wave III pipeline | Pending; gates construction step 1 |
+| EG-2 pinned host Temporal CLI binary | Wave IV group custodian; host-tool table | **Route selected** (§3.1: v1.10.1 linux amd64 archive digest `sha256:4c1500e2…20b1`, manual checksum-verified install outside tests, `existing-path` only). Install and the extracted-binary digest record NOT RUN (needs installation permission). |
+| EG-3 Models dev importer `@offscreen/agents` + `@temporalio/{worker,testing,workflow,activity,client}@1.24.0`, lockfile, module-graph check | Wave IV group lockfile custodian | NOT RUN (needs dependency-installation permission) |
 | Usage executor-binding fence for Activities (real, not fixture) | USG successor, C01/H02 | Deferred to `durable-agent-execution`; specimen models it |
 | Native recoverable error result pairing on the OpenRouter wire fixture | Models/LLM | NOT RUN |
 | All component and joint tests | Construction | NOT RUN; no runtime evidence produced here |
@@ -282,4 +335,47 @@ One independent portfolio review of the candidate commit (this file, five amendm
 
 ## 11. Consolidated owner acceptance (after independent review only)
 
+*Superseded:* the owner decided option A of [portfolio review 01](portfolio-review-01.md) on 2026-12-04; see [§12](#12-owner-ratification-and-centralized-correction-2026-12-04) and [OWNER-ACCEPTANCE](OWNER-ACCEPTANCE.md). The original proposal follows unchanged.
+
 Proposed exact decision wording, to be presented with the mandatory briefing once the review verdict exists: *"Accept Wave IV E1 as converged in `work/designs/committee/foundation-wave-iv/portfolio-convergence.md` at <reviewed SHA> and the five amended dossiers: native AI SDK explicit one-step loop through the Models proposal lane, host-neutral Workflow-safe turn core, option-4 durable architecture with a provider-free test-only durable specimen, five-class tool outcomes, structured terminal output, manifest/bindings composition and bytes-based skills; permit canonical promotion and implementation planning only. Not authorized: construction commission, production Workflow/Worker activation, funded or provider calls, C01/H01/H02 release, any backlog launch."* Alternatives: narrow (drop E1-B and keep the core Workflow-safe), defer structured terminal, or reject option 4 in favour of option 2 for first durable workloads.
+
+## 12. Owner ratification and centralized correction (2026-12-04)
+
+**Owner decision:** option A of [portfolio review 01](portfolio-review-01.md), recorded in [OWNER-ACCEPTANCE](OWNER-ACCEPTANCE.md).
+
+E1 is ratified as converged at `94dd32a2a883dfda0a91f658d1cda76fb66f47c6`, excluding E1-B and the durable owner clause. Canonical promotion and E1-A implementation planning are authorized.
+
+This section is the central custodian's correction record. It was written by Claude Code, an author context distinct from the independent reviewer of `94dd32a2a`. The frozen candidate and review 01 are byte-preserved in Git.
+
+### 12.1 Blocking corrections (focused re-defense required)
+
+| Finding | Correction | Where |
+| --- | --- | --- |
+| WIV-H01 | The owner is the exact Run `(workflowNamespace, workflowId, runId)`, read from the Activity's own `Info`. Missing metadata or a mismatch is refused, and caller-supplied identity is never accepted. E1-B never continues-as-new: history growth ends the turn at the admitted limit. Reset, continue-as-new and replacement Runs inherit nothing; a future explicit Usage-owned executor transfer is recorded in the backlog. | §2.3, §2.4 (owner, financial custody, history budget rows), §5 D7 (a)–(e), AGT amendment §8, [durable-agent-execution](../../backlog/durable-agent-execution/README.md) |
+| WIV-H02 | The test parent owns a loopback fixture inside the isolated namespace, with `lo` brought up. Workers A and B are separate child processes with distinct identities, and all fixture state lives outside them. Barriers B1 (completed-operation recovery) and B2 (post-commit, pre-acknowledgment `SIGKILL`) control ordering. B must replay. History events are asserted per D3/D5, and the captured D2/D3/D5 histories feed D4. Permissive or volatile substitutes are prohibited. | §5 D3–D5, specimen constraints |
+
+D1, D2, D6 and D8 are unchanged in meaning; D6 now cites the §2.4 cancellation rule.
+
+### 12.2 Medium and Low dispositions
+
+| ID | Disposition |
+| --- | --- |
+| M01 | **Corrected.** The AGT amendment explicitly supersedes §6 step 6, the §6a "no recoverable errors" sentence and the §6a loop specimen. |
+| M02 | **Corrected.** There are two curated subpaths: `./turn` (Workflow-safe) and `./composition` (Node-side). Legacy `.` and `./workflow` exports are preserved. The test-only Activities file and the complete dev importer are named (§3.3). |
+| M03 | **Corrected.** The §3.5 discovery row now states the native mechanisms correctly. `toolSearch`/`deferLoading`, `toolApproval` and `experimental_toolCallers` are recorded as starting points in the discovery, approval and code-mode backlog dossiers. No capability is commissioned. |
+| M04 | **Corrected.** A no-effect refusal consumes an attempted call, but does not bind or consume the committed-write slot (§3.2, TOOL amendment). |
+| M05 | **Preserved** as a production durable obligation in `durable-agent-execution`. E1-B opens with `maximumAttempts: 1` and treats any `existing` as observation-only, including from the same Run. There is no permissive reopen. |
+| M06 | **Preserved** as a production durable obligation in `durable-agent-execution`. No unverified manifest authority is introduced in E1: E1-B's `resolveBindings` rebuilds from the trusted fixture definition and refuses any manifest that is not identical to it. |
+| M07 | **Corrected.** Host CLI binary versus DEV-D01-07 container artifact (§3.1). |
+| M08 | **Settled.** `isCancelled()` port, `cancelled` tool outcome and the outcome mapping rule (§2.4, §3.2). |
+| L01 | **Corrected.** LLM standing in Inputs. |
+| L02 | **Corrected.** Future placement in `src/workflows`/`src/activities` (§4, backlog). |
+| L03 | **Corrected.** §2.2 option 3. |
+| L04 | **Recorded.** Combined tool-bearing structured generation and answer tools are in [advanced-tool-execution](../../backlog/advanced-tool-execution/README.md). Multimodal agent context and tool results are in [agent-conversations](../../backlog/agent-conversations/README.md). |
+| L05 | **Preserved.** Any regenerating lane must use USG's fenced `definitelyUnsent` readback (`durable-agent-execution`). |
+
+None of the Medium or Low corrections alters independently defended architecture. M08 adds one boolean port and one outcome kind inside the AGT-owned seam, and its rule follows AGT §6a's existing cancellation priority. No separate review is required for them.
+
+### 12.3 Standing after correction
+
+E1-A and the portfolio architecture are ratified and promoted to [Agents](../../../../docs/technical/platform/agent-core.md#wave-iv-e1-selected-agent-foundation-owner-ratified-2026-12-04). E1-B and the durable owner clause await a focused independent re-defense limited to §12.1 and its regression effect, followed by owner acceptance. E1-A planning is not blocked by E1-B.

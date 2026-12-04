@@ -8,6 +8,8 @@
 
 Human-in-the-loop: pause before selected effects, present the admitted proposal, resume on approve or stop on reject, with the original task envelope and deadline; durable waits through Workflow Signals/Updates; native AI SDK approval parts mapped onto TOOL admission.
 
+**Native starting point (WIV-M03, 2026-12-04):** begin from the pinned `ai@7.0.183` mechanism before any bespoke design: native `toolApproval` configuration with `ToolApprovalRequest`/`ToolApprovalResponse` message parts (and `lastAssistantMessageIsCompleteWithApprovalResponses`), mapped onto TOOL per-effect admission and CTX native messages, never as an authorization by itself. Not commissioned.
+
 ## E1 boundary
 
 Deferred entirely; E1 rejects approval parts and has no waits.

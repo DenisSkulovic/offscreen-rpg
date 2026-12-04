@@ -16,4 +16,13 @@ Install missing tools using their official instructions; retain compatible exist
 | Tilt | 0.35.2 | https://docs.tilt.dev/install.html |
 | Docker Desktop | 29.9.3 | https://docs.docker.com/desktop/features/wsl/ |
 
+**Optional: Temporal CLI 1.10.1, only for the agent durable test specimen** ([agent-foundation](../../../work/changes/open/agent-foundation/README.md), E1-B). It is not needed for normal development; DEV-D01-07's containerized dev server is a different artifact.
+
+1. Download the release asset `temporal_cli_1.10.1_linux_amd64.tar.gz` from https://github.com/temporalio/cli/releases/tag/v1.10.1.
+2. Verify `sha256:4c1500e2ce2d4de136e5fe8852d9b7f82eb62f19b6b383b3e0c040519a9d20b1` with `sha256sum` before extracting. The release `checksums.txt` asset has digest `sha256:97a1738fb22375f2a5098a67765dd1015ca7dff9b58f6d50d076bdf50558bf21`.
+3. Install the `temporal` binary outside the repository.
+4. Pass its absolute path as `TEMPORAL_CLI` to the specimen script.
+
+The test never downloads a server. It refuses a missing binary, or one whose `temporal --version` is not 1.10.1.
+
 Choose Linux amd64 binaries inside WSL, verify upstream checksums where available, install in a directory on PATH. Do not blindly replace existing version managers or pipe downloaded code into a shell. Repeat setup and resolve reported failures before proceeding. Node and pnpm pins are checked exactly; other tool versions are reported, not fully certified by the host check.

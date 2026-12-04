@@ -4,6 +4,12 @@
 
 **Central convergence (2026-12-04):** [Wave IV convergence record](../../committee/foundation-wave-iv/portfolio-convergence.md) amends the [E1 candidate](E1-DRAFT.md#central-convergence-amendment-2026-12-04): host-neutral Workflow-safe turn core, option-4 durable architecture with a provider-free durable specimen, five-class tool outcomes, structured terminal output, CAP manifest/bindings split and bytes-based skill parsing. Deferred scope recorded in the [backlog](../../backlog/README.md#wave-iv-deferred-agent-capabilities). Next: one independent portfolio review, then consolidated owner acceptance; no individual review cycle, construction or launch.
 
+**Owner ratification (2026-12-04):** E1 is ratified as converged at `94dd32a2a883dfda0a91f658d1cda76fb66f47c6` (option A of [portfolio review 01](../../committee/foundation-wave-iv/portfolio-review-01.md); [acceptance](../../committee/foundation-wave-iv/OWNER-ACCEPTANCE.md)), excluding the E1-B durable specimen and the durable owner clause pending focused re-defense of WIV-H01/H02.
+
+- Accepted scope is promoted to [Agents](../../../../docs/technical/platform/agent-core.md#wave-iv-e1-selected-agent-foundation-owner-ratified-2026-12-04).
+- Construction is planned in the [agent-foundation Change group](../../../changes/open/agent-foundation/README.md). It is not commissioned.
+
+
 ## Early shared runtime recommendation (proposed)
 
 [Current E1 investigation](E1-DRAFT.md) recommends **native Vercel AI SDK `ai@7.0.183`, explicit single-step logical generation through LLM-D01, native schema-only tool proposals, trusted TOOL execution and ordinary TypeScript composition**. No new framework dependency or package selected. Mastra is the strongest full TypeScript framework alternative; OpenAI Agents SDK and Deep Agents provide useful delegation/context patterns but introduce alternate run/message/tool or storage owners. `@ai-sdk/harness` is also real at the pinned AI SDK tag, but experimental and centered on sandboxed harness adapters; consider its relevant capabilities separately rather than adopt it for E1. Native Temporal only for actual justified durable workloads. TOOL, CTX, SKL and CAP should use this provisional common reference; no unilateral framework selection, bilateral approval storm or production integration.

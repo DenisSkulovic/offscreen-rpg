@@ -8,6 +8,8 @@
 
 Durable multi-turn threads: owner-scoped thread and ordered turn records in PostgreSQL/Drizzle, single-writer or expected-version append, unique turn request identity, retention and erasure, reauthorization of retained content on each use, references from durable Workflows instead of history-held messages.
 
+**Also recorded here (WIV-L04, 2026-12-04):** multimodal agent context and tool results (native file/image parts in `ModelMessage` and tool `content` outputs) beyond E1's text/json fixture limit, including authorized projection, byte/token accounting, retention and disclosure of binary parts. Reactivation: a consumer needs image or document input/output in an agent turn. Models owns provider media support; Usage owns any media spend.
+
 ## E1 boundary
 
 Advanced into E1: completed turns are plain JSON-serializable native messages; caller-owned in-process retention. Deferred: any persistence, thread service or concurrency policy.

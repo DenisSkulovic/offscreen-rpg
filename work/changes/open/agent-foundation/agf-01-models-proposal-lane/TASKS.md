@@ -1,0 +1,51 @@
+# AGF-01 | Serial tasks (PROPOSED)
+
+**Dispatch prerequisites:** EG-1, a source-map refresh, independent readiness review and a commission.
+
+- One executor works in a linked worktree on `change/agf-01-models-proposal-lane` and writes only under `packages/ai/models/`.
+- Read only: [SOURCE-MAP](SOURCE-MAP.md), record §3.2, AGT §5/§5a, LLM E1 §4.
+- No credentials, provider calls, non-loopback network, dependency or lockfile change.
+- Never cast around native types. Never access `result.output` on a proposal.
+
+| Task | Writes only | Proof |
+| --- | --- | --- |
+| T01 lane | `src/execution/execute-generation.ts`, new `test/unit/proposal-lane.test.mjs` | `pnpm --filter @offscreen/models build && pnpm --filter @offscreen/models test` |
+| T02 native harness | new `test/integration/proposal-lane.test.ts`, new `tsconfig.proposal-test.json`, `package.json` (scripts only) | `pnpm --filter @offscreen/models typecheck:proposal && pnpm --filter @offscreen/models test:proposal`; `test:openrouter` and `test:generation` unchanged and passing |
+| T03 docs and gate | `README.md`, `CONTRACT.md` | Parent: scope diff, `git diff --check`, cold build, all test commands, `typecheck` |
+
+## T01: the lane
+
+The owner-bound step function exists only inside the fresh-open branch. Observers, duplicates and ambiguous opens never obtain it.
+
+Each call:
+
+- checks the deadline, cancellation and remaining caps first;
+- allocates a new `logicalAttemptId` (never reused) and its physical ordinal through the existing disposition port;
+- makes one native invocation and classifies the result.
+
+Unit cases (fake model and clock):
+
+- `tool-calls` with valid unique calls → `proposals`, carrying native `responseMessages`.
+- `stop` with no calls → `answer`.
+- **Rejected:** `tool-calls` with zero calls, duplicate IDs, unknown names, invalid input, provider-executed parts, approval parts or result parts. Also unexpected `length`/`content-filter`/`other` finishes.
+- `finalOnly` with a proposal → refused, with no regeneration.
+- Caps never reset across steps, and attempt and physical ordinals are monotonic.
+- Cancellation before the send makes no send. Cancellation during the send → `cancelled`, with the disposition from the port.
+- Unknown settlement → `unknown`, which is sticky. The next call refuses without a send.
+- Owner close runs once. A second close is refused.
+- The existing direct-entry unit tests stay green and unchanged.
+
+## T02: native harness
+
+Native loopback OpenRouter fixture and the typed V4 model.
+
+- Exact JSON wire for schema-only tools. `toolChoice:'none'` and no `tools` key in final-only steps.
+- A replayed history containing an `error-json` tool result is serialized as the native tool message pairing (the record §6 NOT RUN item).
+- Structured terminal valid and invalid, using `Output.object` with a Zod schema.
+- Local POST count = 1 per logical step.
+- No SDK retry, repair or download.
+- The fetch sentinel stays untouched.
+
+## T03: docs
+
+Realization text covers only what exists. No public export claim, no C01 claim.

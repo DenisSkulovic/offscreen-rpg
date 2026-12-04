@@ -4,12 +4,19 @@
 
 ## Central convergence amendment (2026-12-04)
 
-**Standing:** central Wave IV convergence by Claude Code at refreshed `main` `cc7200fd7`; [convergence record](../../committee/foundation-wave-iv/portfolio-convergence.md) governs where it conflicts with the sections named below. Author record otherwise unchanged. Not independently reviewed, ratified, Ready or commissioned; one independent portfolio review and one consolidated owner acceptance follow. No construction, provider call or live operation.
+**Standing:** central Wave IV convergence by Claude Code at refreshed `main` `cc7200fd7`. The [convergence record](../../committee/foundation-wave-iv/portfolio-convergence.md) governs where it conflicts with the sections named below; the author record is otherwise unchanged.
+
+**Owner-ratified 2026-12-04 at `94dd32a2a`** (option A of [portfolio review 01](../../committee/foundation-wave-iv/portfolio-review-01.md)), excluding E1-B and the durable owner clause. Central corrections are recorded in [record §12](../../committee/foundation-wave-iv/portfolio-convergence.md#12-owner-ratification-and-centralized-correction-2026-12-04). Not Ready or commissioned. No construction, provider call or live operation.
 
 - **§6 step 5 and §6 table, 'any refusal/failure stops' (superseded):** five outcome classes `ok | recoverable | denied | failed | unknown` ([record §3.2](../../committee/foundation-wave-iv/portfolio-convergence.md#32-shared-seam-vocabulary-proposed-internal-types-not-public-api)). `recoverable` only when the owning operation positively proves no effect (domain validation, `not-available` covering both absent and undisclosable objects, stale revision, failed precondition); it returns to the model as a native `error-json` tool result, consumes its attempt, does not stop later calls in the batch and never triggers a runtime retry. Task-level authority loss is `denied` (sticky); `failed` carries `effect: 'none' | 'applied'`; `unknown` holds. E1 adds the stale-revision recovery case to the editing fixture.
 - **§6 serial policy (reclassified):** serial execution is a fixture limit (`maxConcurrentEffects: 1`), not an architectural rule. Outcomes are keyed by proposal ordinal, per-call result allocation is reserved before start, and bindings carry owner-declared `exclusive | shared` concurrency metadata (never model-visible), so parallel independent calls are an AGT limit change ([backlog advanced-tool-execution](../../backlog/advanced-tool-execution/README.md)).
 - **§7 MCP (confirmed deferred):** installed `TemporalMCPClient` (plugin 2.0.0) is not an acceptable authority map ([record §2.1](../../committee/foundation-wave-iv/portfolio-convergence.md#21-inspected-evidence)); see [backlog agent-mcp-integration](../../backlog/agent-mcp-integration/README.md).
 - **§8 source shape:** `src/tools/local-tool.ts` stays Node-side; the Workflow-safe turn core receives only `ToolOutcome` values through its `invokeTool` port. In the durable host each call is one `invokeAgentTool` Activity carrying the domain `effectKey`, `maximumAttempts: 1` for mutations unless the owner proves idempotent readback, current authorization rechecked inside the Activity.
+- **Committed-write slot versus attempts (WIV-M04, 2026-12-04):**
+  - An owner-proven no-effect refusal (`recoverable`, or `denied`/`failed` with `effect: 'none'`) consumes its attempted call. It does **not** bind or consume the single committed-write slot and records no slot facts. This supersedes the reading of §4 line "Same slot + identical facts … different facts or wrong target refuses" for refusals.
+  - Slot facts bind only on an applied effect or an `unknown` outcome. An `unknown` outcome keeps the slot held, so a later different-facts proposal conflicts.
+  - Attempt and call identities stay distinct per call, and the business-intent ID stays stable across them.
+  - Cancellation adds outcome `cancelled` with a known effect (WIV-M08). Tool binding and invocation are exported through `./composition` (WIV-M02).
 
 ## 1. Proposed decision and stopping criterion
 

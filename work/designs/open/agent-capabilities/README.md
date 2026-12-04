@@ -4,6 +4,12 @@
 
 **Central convergence (2026-12-04):** [Wave IV convergence record](../../committee/foundation-wave-iv/portfolio-convergence.md) amends the [E1 candidate](E1-DRAFT.md#central-convergence-amendment-2026-12-04): host-neutral Workflow-safe turn core, option-4 durable architecture with a provider-free durable specimen, five-class tool outcomes, structured terminal output, CAP manifest/bindings split and bytes-based skill parsing. Deferred scope recorded in the [backlog](../../backlog/README.md#wave-iv-deferred-agent-capabilities). Next: one independent portfolio review, then consolidated owner acceptance; no individual review cycle, construction or launch.
 
+**Owner ratification (2026-12-04):** E1 is ratified as converged at `94dd32a2a883dfda0a91f658d1cda76fb66f47c6` (option A of [portfolio review 01](../../committee/foundation-wave-iv/portfolio-review-01.md); [acceptance](../../committee/foundation-wave-iv/OWNER-ACCEPTANCE.md)), excluding the E1-B durable specimen and the durable owner clause pending focused re-defense of WIV-H01/H02.
+
+- Accepted scope is promoted to [Agents](../../../../docs/technical/platform/agent-core.md#wave-iv-e1-selected-agent-foundation-owner-ratified-2026-12-04).
+- Construction is planned in the [agent-foundation Change group](../../../changes/open/agent-foundation/README.md). It is not commissioned.
+
+
 **Working candidate:** [E1-DRAFT.md](E1-DRAFT.md). Ordinary typed assembly, native tool visibility, scoped group discovery and two provider-free synthetic environments; Code Mode investigated but not selected for construction. Exact common framework and peer seams to converge centrally before freeze. No queue/other designer mutation or separate workspace decision.
 
 ## Owner intent and investigation scope

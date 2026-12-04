@@ -4,11 +4,14 @@
 
 ## Central convergence amendment (2026-12-04)
 
-**Standing:** central Wave IV convergence by Claude Code at refreshed `main` `cc7200fd7`; [convergence record](../../committee/foundation-wave-iv/portfolio-convergence.md) governs where it conflicts with the sections named below. Author record otherwise unchanged. Not independently reviewed, ratified, Ready or commissioned; one independent portfolio review and one consolidated owner acceptance follow. No construction, provider call or live operation.
+**Standing:** central Wave IV convergence by Claude Code at refreshed `main` `cc7200fd7`. The [convergence record](../../committee/foundation-wave-iv/portfolio-convergence.md) governs where it conflicts with the sections named below; the author record is otherwise unchanged.
+
+**Owner-ratified 2026-12-04 at `94dd32a2a`** (option A of [portfolio review 01](../../committee/foundation-wave-iv/portfolio-review-01.md)), excluding E1-B and the durable owner clause. Central corrections are recorded in [record §12](../../committee/foundation-wave-iv/portfolio-convergence.md#12-owner-ratification-and-centralized-correction-2026-12-04). Not Ready or commissioned. No construction, provider call or live operation.
 
 - **§5 storage and §9 planning outline (amended):** the only parser entrypoint is `prepareSkillBundle(directoryName, files: readonly {path: string; bytes: Uint8Array}[])`; directory reading is a separate thin source adapter (`src/skills/source.ts`). Runtime activation resolves `SkillRef {name, digest}` through an injected artifact source, so stored or object-storage bundles add a source implementation, never a parser change. E1 adds one proof: in-memory file set and directory source produce the identical digest.
 - **Durable compatibility:** parser, digest and sources are Node-side only and never enter the Workflow-safe `./turn` closure. A durable Workflow carries only `SkillRef`; activation runs in a tool Activity that resolves by digest and holds if the exact digest is unavailable after a deploy.
 - **Deferred successor:** stored/admin/user bundles and scripts in [agent-skill-management](../../backlog/agent-skill-management/README.md). Repository-only sources and size ceilings are fixture limits; digest identity and activation-is-not-permission are permanent.
+- **Exports (WIV-M02, 2026-12-04):** `prepareSkillBundle` and the directory source are exported only through Node-side `@offscreen/agents/composition`, never through `./turn`.
 
 ## 1. Decision and stopping criterion
 
