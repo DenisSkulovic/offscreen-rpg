@@ -1,6 +1,6 @@
 # AGF-05 | Serial tasks (PROPOSED)
 
-**Dispatch prerequisites:** AGF-01, AGF-03 and AGF-04 joined; readiness review and a commission. Writes only under `packages/ai/models/`. Read [SOURCE-MAP](SOURCE-MAP.md), AGT §9b "Joint execution cases" and record §5 E1-A.
+**Dispatch prerequisites:** AGF-01, AGF-03 and AGF-04 joined (done 2026-12-05); readiness review (READY, READINESS-01) refreshed against the landed APIs in [SOURCE-MAP](SOURCE-MAP.md#refresh-at-the-landed-apis-coordinator-2026-12-05-integration-head-after-agf-01); commissioned by the Wave IV launch. Writes only under `packages/ai/models/`. Read [SOURCE-MAP](SOURCE-MAP.md), AGT §9b "Joint execution cases" and record §5 E1-A.
 
 | Task | Writes only | Proof |
 | --- | --- | --- |
