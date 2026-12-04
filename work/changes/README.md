@@ -4,7 +4,7 @@ Compact index after HOR-ROOT-01 (2026-12-03). Historical archive bodies were rem
 
 ## Open
 
-[UI-D01 group](open/ui-foundation/README.md): owner-ratified E1, one proposed Change UI-D01-01; independent readiness and commission pending.
+[UI-D01 group](open/ui-foundation/README.md): owner-ratified E1, UI-D01-01 independently READY and owner-commissioned; G02 dispatch pending, G06 held.
 
 [MONO-D01 group](open/monorepo-engineering/README.md): A1/A2/B1 Done and archived below; B2 ([MONO-D01-04](open/monorepo-engineering/mono-d01-04-tasks/CHANGE.md)) deferred, C/D held.
 
