@@ -51,3 +51,4 @@ Done and Cancelled packets from December 2026. Hot queue: [work/changes/README.m
 - [DEV-D01-04](other/2026-12-04--dev-d01-04-host-identity/CHANGE.md) — Done at source scope; per-checkout ports, native TLS identity, API httpsOptions, Web HTTPS rewrite, clean launcher; infra/development 39/39, web 61/61, api 4/4; native/two-checkout NOT RUN.
 - [LLM-D01-01](other/2026-12-04--llm-d01-01-native-generation-policy/CHANGE.md) — Done at source scope; private owner loop, stream guard, 28-test native harness; models 109 unit + 28 generation PASS; streaming M/B finding held; no export.
 - [DEV-D01-05](other/2026-12-04--dev-d01-05-redis-cache/CHANGE.md) — Done at source scope; dev:service redis, ACL ~*, ownership-verified launcher; infra/development 59 PASS; native R-G02 NOT RUN.
+- [DEV-D01-07](other/2026-12-04--dev-d01-07-temporal-dev/CHANGE.md) — Done at source scope; dev:service temporal, TMP-P01 volume at /home/temporal; infra/development 76 PASS; native T-G02 NOT RUN.
