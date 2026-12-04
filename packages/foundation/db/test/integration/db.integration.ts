@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto';
 import { createServer, connect, type Server, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { after, before, test } from 'node:test';
+import { after, before, test, type TestContext } from 'node:test';
 import { sql } from 'drizzle-orm';
 import { Client } from 'pg';
 import { createDatabase } from '../../src/database';
@@ -65,6 +65,55 @@ async function provision(): Promise<Fixture> {
   };
 }
 
+const EXACT_MIGRATOR = 'game_migrate';
+const EXACT_RUNTIME = 'game_runtime';
+const USAGE_TABLES = [
+  'usage_account', 'usage_admin_action', 'usage_attempt', 'usage_lane',
+  'usage_observation', 'usage_operation', 'usage_policy_revision',
+] as const;
+
+// Exact literal roles and bootstrap-equivalent ownership/defaults, as the selected Usage ACL
+// assertion names them. Refuses any preexisting exact role (never adopts or repairs), tracks only
+// objects this call created and removes them in the test's own cleanup.
+async function provisionExact(t: TestContext): Promise<Fixture> {
+  const taken = await admin.query('SELECT rolname FROM pg_roles WHERE rolname = ANY($1)', [[EXACT_MIGRATOR, EXACT_RUNTIME]]);
+  assert.equal(taken.rowCount, 0, `refusing preexisting role(s): ${taken.rows.map((r) => r.rolname).join(', ')}`);
+  const db = `t_${randomBytes(4).toString('hex')}`;
+  const pw = randomBytes(8).toString('hex');
+  const mine = { db: false, roles: [] as string[] };
+  t.after(async () => {
+    if (mine.db) await admin.query(`DROP DATABASE IF EXISTS ${db} WITH (FORCE)`);
+    for (const role of mine.roles) await admin.query(`DROP ROLE IF EXISTS ${role}`);
+  });
+  const ordinary = 'LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS';
+  await admin.query(`CREATE ROLE ${EXACT_MIGRATOR} ${ordinary} PASSWORD '${pw}'`);
+  mine.roles.push(EXACT_MIGRATOR);
+  await admin.query(`CREATE ROLE ${EXACT_RUNTIME} ${ordinary} PASSWORD '${pw}'`);
+  mine.roles.push(EXACT_RUNTIME);
+  await admin.query(`CREATE DATABASE ${db}`);
+  mine.db = true;
+  await admin.query(`REVOKE CONNECT, TEMPORARY ON DATABASE ${db} FROM PUBLIC`);
+  await admin.query(`GRANT CONNECT, CREATE ON DATABASE ${db} TO ${EXACT_MIGRATOR}`);
+  await admin.query(`GRANT CONNECT ON DATABASE ${db} TO ${EXACT_RUNTIME}`);
+  const owner = new Client({ connectionString: urlFor('postgres', new URL(ADMIN_URL!).password, db) });
+  await owner.connect();
+  try {
+    await owner.query('REVOKE CREATE ON SCHEMA public FROM PUBLIC');
+    await owner.query(`ALTER SCHEMA public OWNER TO ${EXACT_MIGRATOR}`);
+    await owner.query(`GRANT USAGE, CREATE ON SCHEMA public TO ${EXACT_MIGRATOR}`);
+    await owner.query(`GRANT USAGE ON SCHEMA public TO ${EXACT_RUNTIME}`);
+    await owner.query(`ALTER DEFAULT PRIVILEGES FOR ROLE ${EXACT_MIGRATOR} IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${EXACT_RUNTIME}`);
+    await owner.query(`ALTER DEFAULT PRIVILEGES FOR ROLE ${EXACT_MIGRATOR} IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO ${EXACT_RUNTIME}`);
+  } finally {
+    await owner.end();
+  }
+  return {
+    db, migrator: EXACT_MIGRATOR, runtime: EXACT_RUNTIME,
+    target: { connectionString: urlFor(EXACT_MIGRATOR, pw, db), expectedDatabase: db, expectedRole: EXACT_MIGRATOR },
+    runtimeUrl: urlFor(EXACT_RUNTIME, pw, db),
+  };
+}
+
 function ledgerCount(url: string): Promise<number> {
   return withClient(url, async (c) => (await c.query('SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations')).rows[0].n);
 }
@@ -107,10 +156,21 @@ test('migration: clean baseline, complete no-op, then reviewed append preserving
   assert.deepEqual(rows.rows, [{ id: 1, amount: 5, note: null }]);
 });
 
-test('real baseline history applies cleanly', async () => {
-  const f = await provision();
+test('real full history applies cleanly: ledger of two, five auth and seven usage relations, owned by the migrator', async (t) => {
+  const f = await provisionExact(t);
   await applyMigrations(f.target, REAL_HISTORY);
-  assert.ok((await ledgerCount(f.target.connectionString)) >= 1);
+  assert.equal(await ledgerCount(f.target.connectionString), 2);
+  await withClient(f.target.connectionString, async (c) => {
+    const inventory = await c.query(
+      `SELECT c.relname, r.rolname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+         JOIN pg_roles r ON r.oid = c.relowner WHERE n.nspname = 'public' AND c.relkind = 'r' ORDER BY 1`,
+    );
+    assert.deepEqual(
+      inventory.rows.map((r) => r.relname).sort(),
+      ['account', 'rate_limit', 'session', 'user', ...USAGE_TABLES, 'verification'].sort(),
+    );
+    assert.ok(inventory.rows.every((r) => r.rolname === f.migrator));
+  });
 });
 
 test('wrong target: database, role, URL options and unknown schemes are refused before any DDL', async () => {
@@ -230,18 +290,18 @@ test('migration refuses a privileged migrator role and foreign-owned relations',
   await assert.rejects(applyMigrations(g.target, FIXTURE), MigrationStateError);
 });
 
-test('AuthN baseline: material uniqueness, foreign keys, cascade and ownership are real', async () => {
-  const f = await provision();
+test('AuthN baseline: material uniqueness, foreign keys, cascade and ownership are real', async (t) => {
+  const f = await provisionExact(t);
   await applyMigrations(f.target, REAL_HISTORY);
   await withClient(f.target.connectionString, async (c) => {
     const owners = await c.query(
       `SELECT c.relname, r.rolname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
          JOIN pg_roles r ON r.oid = c.relowner WHERE n.nspname IN ('public','drizzle') AND c.relkind = 'r' ORDER BY 1`,
     );
-    assert.deepEqual(owners.rows.map((r) => r.relname), ['__drizzle_migrations', 'account', 'rate_limit', 'session', 'user', 'verification']);
+    assert.deepEqual(owners.rows.map((r) => r.relname).sort(), ['__drizzle_migrations', 'account', 'rate_limit', 'session', 'user', ...USAGE_TABLES, 'verification'].sort());
     assert.ok(owners.rows.every((r) => r.rolname === f.migrator));
     const fks = await c.query(
-      `SELECT conrelid::regclass::text AS t, confrelid::regclass::text AS r, confdeltype FROM pg_constraint WHERE contype = 'f' ORDER BY 1`,
+      `SELECT conrelid::regclass::text AS t, confrelid::regclass::text AS r, confdeltype FROM pg_constraint WHERE contype = 'f' AND conrelid::regclass::text IN ('account', 'session') ORDER BY 1`,
     );
     assert.deepEqual(fks.rows, [
       { t: 'account', r: '"user"', confdeltype: 'c' },

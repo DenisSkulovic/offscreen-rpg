@@ -1,0 +1,467 @@
+import type { Database } from '@offscreen/db';
+import { and, asc, desc, eq, sql, type SQL } from 'drizzle-orm';
+import {
+  selectorEntries,
+  type ScopeRef,
+  type SelectorFacts,
+} from '../budgets.js';
+import type { MoneyRule } from '../schemas.js';
+import {
+  usageAccount,
+  usageAttempt,
+  usageLane,
+  usageOperation,
+  usagePolicyRevision,
+} from './tables.js';
+
+/** The native Drizzle client and its native transaction. */
+export type Db = Database['db'];
+export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+
+export type OperationRow = typeof usageOperation.$inferSelect;
+export type AttemptRow = typeof usageAttempt.$inferSelect;
+export type LaneRow = typeof usageLane.$inferSelect;
+export type AccountRow = typeof usageAccount.$inferSelect;
+export type PolicyRow = typeof usagePolicyRevision.$inferSelect;
+
+/** One serialization point for every finance mutation. */
+const FINANCE_LOCK_KEY = 714092631;
+
+/**
+ * First statement of every owner mutation and readback. Fails fast rather than
+ * queueing indefinitely; no polling, no retry.
+ */
+export async function lockFinance(tx: Tx): Promise<void> {
+  await tx.execute(sql`set local lock_timeout = '1s'`);
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(${sql.raw(String(FINANCE_LOCK_KEY))}::bigint)`,
+  );
+}
+
+/**
+ * One exact timestamp per admission, as database text so no precision is lost to
+ * JavaScript milliseconds. Taken after the lock.
+ */
+export async function sampleNow(tx: Tx): Promise<string> {
+  const result = await tx.execute<{ now: string }>(
+    sql`select clock_timestamp()::text as now`,
+  );
+  const row = result.rows[0];
+  if (row === undefined) throw new Error('Database returned no clock reading');
+  return row.now;
+}
+
+/** Strict comparison of two instants inside the database (no JS rounding). */
+export async function isAfter(
+  tx: Tx,
+  later: string,
+  earlier: string,
+): Promise<boolean> {
+  const result = await tx.execute<{ ok: boolean }>(
+    sql`select ${later}::timestamptz > ${earlier}::timestamptz as ok`,
+  );
+  return result.rows[0]?.ok === true;
+}
+
+const INTEGER_TEXT = /^[0-9]+$/;
+
+/** Exact numeric text from SQL to bigint; anything else is a defect, not a value. */
+export function integerText(value: unknown): bigint {
+  if (typeof value !== 'string' || !INTEGER_TEXT.test(value)) {
+    throw new TypeError('Database returned a non-integer amount');
+  }
+  return BigInt(value);
+}
+
+/* ---------- Finance-lock reads of authoritative rows ---------- */
+
+export async function findOperationByTask(
+  tx: Tx,
+  taskNamespace: string,
+  taskId: string,
+): Promise<OperationRow | undefined> {
+  const [row] = await tx
+    .select()
+    .from(usageOperation)
+    .where(
+      and(
+        eq(usageOperation.taskNamespace, taskNamespace),
+        eq(usageOperation.taskId, taskId),
+      ),
+    );
+  return row;
+}
+
+export async function findOperationById(
+  tx: Tx,
+  operationId: string,
+): Promise<OperationRow | undefined> {
+  const [row] = await tx
+    .select()
+    .from(usageOperation)
+    .where(eq(usageOperation.id, operationId));
+  return row;
+}
+
+export async function findLane(
+  tx: Tx,
+  laneId: string,
+): Promise<LaneRow | undefined> {
+  const [row] = await tx
+    .select()
+    .from(usageLane)
+    .where(eq(usageLane.id, laneId));
+  return row;
+}
+
+export async function findAccount(
+  tx: Tx,
+  accountId: string,
+): Promise<AccountRow | undefined> {
+  const [row] = await tx
+    .select()
+    .from(usageAccount)
+    .where(eq(usageAccount.id, accountId));
+  return row;
+}
+
+/** Bounded by max_physical_dispatches (<= 1000). */
+export async function listAttempts(
+  tx: Tx,
+  operationId: string,
+): Promise<AttemptRow[]> {
+  return tx
+    .select()
+    .from(usageAttempt)
+    .where(eq(usageAttempt.operationId, operationId))
+    .orderBy(asc(usageAttempt.ordinal))
+    .limit(1000);
+}
+
+export async function findAttemptByKey(
+  tx: Tx,
+  operationId: string,
+  physicalDispatchKey: string,
+): Promise<AttemptRow | undefined> {
+  const [row] = await tx
+    .select()
+    .from(usageAttempt)
+    .where(
+      and(
+        eq(usageAttempt.operationId, operationId),
+        eq(usageAttempt.physicalDispatchKey, physicalDispatchKey),
+      ),
+    );
+  return row;
+}
+
+/** Latest immutable revision of one scope, or undefined when none was ever published. */
+export async function latestPolicy(
+  tx: Tx,
+  scope: ScopeRef,
+): Promise<PolicyRow | undefined> {
+  const [row] = await tx
+    .select()
+    .from(usagePolicyRevision)
+    .where(
+      and(
+        eq(usagePolicyRevision.scopeKind, scope.kind),
+        eq(usagePolicyRevision.scopeKey, scope.key),
+      ),
+    )
+    .orderBy(desc(usagePolicyRevision.revision))
+    .limit(1);
+  return row;
+}
+
+/* ---------- A / P / U / H ---------- */
+
+const PENDING_STATES = sql`('reserved', 'dispatch_committed', 'uncertain')`;
+
+export interface OperationTotalsRead {
+  readonly capMicrousd: bigint;
+  readonly open: boolean;
+  readonly settled: bigint;
+  readonly pending: bigint;
+  readonly unreserved: bigint;
+  readonly hold: bigint;
+}
+
+/** Exact SQL numeric: per-attempt ceil, then sum; never an aggregate Number or cast. */
+export async function readTotals(
+  tx: Tx,
+  operationId: string,
+): Promise<OperationTotalsRead | undefined> {
+  const result = await tx.execute<{
+    cap: string;
+    open: boolean;
+    a: string;
+    p: string;
+    u: string;
+  }>(sql`
+    select t.cap::text as cap, t.open, t.a::text as a, t.p::text as p,
+      (case when t.open then greatest(0, t.cap - t.a - t.p) else 0 end)::text as u
+    from (
+      select o.cap_microusd as cap, (o.closed_to_new_at is null) as open,
+        coalesce(sum(ceil(a.actual_usd * 1000000)) filter (where a.state = 'settled'), 0) as a,
+        coalesce(sum(a.reserved_microusd) filter (where a.state in ${PENDING_STATES}), 0) as p
+      from usage_operation o
+      left join usage_attempt a on a.operation_id = o.id
+      where o.id = ${operationId}::uuid
+      group by o.id
+    ) t`);
+  const row = result.rows[0];
+  if (row === undefined) return undefined;
+  const pending = integerText(row.p);
+  const unreserved = integerText(row.u);
+  return {
+    capMicrousd: integerText(row.cap),
+    open: row.open,
+    settled: integerText(row.a),
+    pending,
+    unreserved,
+    hold: pending + unreserved,
+  };
+}
+
+/* ---------- Rule projection ---------- */
+
+export interface RuleProjection {
+  readonly settledInWindow: bigint;
+  readonly held: bigint;
+}
+
+const scopePredicate = (scope: ScopeRef): SQL => {
+  switch (scope.kind) {
+    case 'platform':
+      return sql`true`;
+    case 'account':
+      return sql`o.account_id = ${scope.key}::uuid`;
+    case 'story':
+      return sql`o.story_id = ${scope.key}`;
+  }
+};
+
+const SELECTOR_COLUMNS: Record<keyof SelectorFacts, string> = {
+  capability: 'o.capability',
+  routeId: 'o.route_id',
+  providerId: 'o.provider_id',
+  modelId: 'o.model_id',
+  purpose: 'o.purpose',
+};
+
+const selectorPredicate = (selector: MoneyRule['selector']): SQL => {
+  const parts = selectorEntries(selector).map(
+    ([field, value]) => sql`${sql.raw(SELECTOR_COLUMNS[field])} = ${value}`,
+  );
+  return parts.length === 0 ? sql`true` : sql.join(parts, sql` and `);
+};
+
+const VILNIUS = sql`'Europe/Vilnius'`;
+
+/** Window membership of an attempt's authorization time, against one sampled `now`. */
+const windowPredicate = (
+  window: MoneyRule['window'],
+  now: string,
+  column: SQL,
+): SQL => {
+  switch (window.kind) {
+    case 'lifetime':
+      return sql`true`;
+    case 'local_day': {
+      // Half-open local calendar day; the next midnight is one calendar day later
+      // before conversion back, so DST days are 23 or 25 hours long.
+      const day = sql`date_trunc('day', ${now}::timestamptz at time zone ${VILNIUS})`;
+      return sql`${column} >= (${day} at time zone ${VILNIUS})
+        and ${column} < ((${day} + interval '1 day') at time zone ${VILNIUS})`;
+    }
+    case 'anchored_duration': {
+      const duration = sql`${window.durationSeconds}::numeric`;
+      const index = sql`floor((extract(epoch from ${now}::timestamptz) - extract(epoch from ${window.anchor}::timestamptz)) / ${duration})`;
+      const start = sql`(${window.anchor}::timestamptz + (${index} * ${duration})::float8 * interval '1 second')`;
+      return sql`${column} >= ${start} and ${column} < ${start} + ${duration}::float8 * interval '1 second'`;
+    }
+    case 'rolling':
+      return sql`${column} > ${now}::timestamptz - ${window.durationSeconds}::float8 * interval '1 second'
+        and ${column} <= ${now}::timestamptz`;
+  }
+};
+
+/**
+ * Settled debit inside the rule window plus every matching operation's H once,
+ * regardless of period. Empty sums are numeric 0, not unavailable facts; a failing
+ * statement propagates and denies the admission (no partial result).
+ */
+export async function projectRule(
+  tx: Tx,
+  rule: MoneyRule,
+  scope: ScopeRef,
+  now: string,
+): Promise<RuleProjection> {
+  const match = sql`${scopePredicate(scope)} and ${selectorPredicate(rule.selector)}`;
+  const inWindow = windowPredicate(
+    rule.window,
+    now,
+    sql`a.dispatch_committed_at`,
+  );
+  const result = await tx.execute<{ settled: string; held: string }>(sql`
+    select
+      (select coalesce(sum(ceil(a.actual_usd * 1000000)), 0)::text
+         from usage_attempt a
+         join usage_operation o on o.id = a.operation_id
+         where a.state = 'settled' and ${match} and ${inWindow}) as settled,
+      (select coalesce(sum(t.p + case when t.open then greatest(0, t.cap - t.a - t.p) else 0 end), 0)::text
+         from (
+           select o.cap_microusd as cap, (o.closed_to_new_at is null) as open,
+             coalesce(sum(ceil(a.actual_usd * 1000000)) filter (where a.state = 'settled'), 0) as a,
+             coalesce(sum(a.reserved_microusd) filter (where a.state in ${PENDING_STATES}), 0) as p
+           from usage_operation o
+           left join usage_attempt a on a.operation_id = o.id
+           where ${match}
+           group by o.id
+         ) t) as held`);
+  const row = result.rows[0];
+  if (row === undefined) throw new Error('Rule projection returned no row');
+  return {
+    settledInWindow: integerText(row.settled),
+    held: integerText(row.held),
+  };
+}
+
+/* ---------- Lane eligibility ---------- */
+
+export type LaneRefusal =
+  | 'lane_missing'
+  | 'lane_not_synthetic'
+  | 'route_not_approved'
+  | 'unresolved_effect'
+  | 'unacknowledged_hold'
+  | 'resume_required';
+
+export interface LaneFacts {
+  readonly mode: string;
+  readonly lastResumeRevision: bigint;
+  readonly routeApprovals: unknown;
+  readonly unresolvedEffect: boolean;
+  readonly unacknowledgedHold: boolean;
+  /** Highest hold revision of any hold observation of this lane, if any exist. */
+  readonly maxHoldRevision: bigint | null;
+}
+
+export interface LaneRoute {
+  readonly routeId: string;
+  readonly routeVersion: string;
+  readonly providerId: string;
+  readonly modelId: string;
+}
+
+/**
+ * Pure decision over the sampled facts. Ordinary reserved attempts are not an
+ * unresolved effect (only committed or uncertain ones are); an acknowledged hold
+ * still needs a later explicit resume.
+ */
+export function decideLane(
+  facts: LaneFacts,
+  route: LaneRoute,
+): LaneRefusal | undefined {
+  if (facts.mode !== 'synthetic_only') return 'lane_not_synthetic';
+  const approvals = Array.isArray(facts.routeApprovals)
+    ? facts.routeApprovals
+    : [];
+  const approved = approvals.some(
+    (entry: unknown) =>
+      typeof entry === 'object' &&
+      entry !== null &&
+      (entry as LaneRoute).routeId === route.routeId &&
+      (entry as LaneRoute).routeVersion === route.routeVersion &&
+      (entry as LaneRoute).providerId === route.providerId &&
+      (entry as LaneRoute).modelId === route.modelId,
+  );
+  if (!approved) return 'route_not_approved';
+  if (facts.unresolvedEffect) return 'unresolved_effect';
+  if (facts.unacknowledgedHold) return 'unacknowledged_hold';
+  if (
+    facts.maxHoldRevision !== null &&
+    facts.lastResumeRevision <= facts.maxHoldRevision
+  ) {
+    return 'resume_required';
+  }
+  return undefined;
+}
+
+export async function laneEligible(
+  tx: Tx,
+  laneId: string,
+  route: LaneRoute,
+): Promise<LaneRefusal | undefined> {
+  const lane = await findLane(tx, laneId);
+  if (lane === undefined) return 'lane_missing';
+  const result = await tx.execute<{
+    unresolved: boolean;
+    unacked: boolean;
+    max_hold: string | null;
+  }>(sql`
+    select
+      exists (select 1 from usage_attempt a
+        where a.lane_id = ${laneId}::uuid and a.state in ('dispatch_committed', 'uncertain')) as unresolved,
+      exists (select 1 from usage_observation b
+        join usage_attempt a on a.id = b.attempt_id
+        where a.lane_id = ${laneId}::uuid and b.requires_hold
+          and not exists (select 1 from usage_admin_action x
+            where x.kind = 'acknowledge_incident' and x.incident_id = b.id)) as unacked,
+      (select max(b.hold_lane_revision)::text from usage_observation b
+        join usage_attempt a on a.id = b.attempt_id
+        where a.lane_id = ${laneId}::uuid and b.requires_hold) as max_hold`);
+  const row = result.rows[0];
+  if (row === undefined) throw new Error('Lane facts returned no row');
+  return decideLane(
+    {
+      mode: lane.mode,
+      lastResumeRevision: lane.lastResumeRevision,
+      routeApprovals: lane.routeApprovals,
+      unresolvedEffect: row.unresolved,
+      unacknowledgedHold: row.unacked,
+      maxHoldRevision: row.max_hold === null ? null : integerText(row.max_hold),
+    },
+    route,
+  );
+}
+
+/* ---------- Incidents for readback ---------- */
+
+export interface IncidentRow {
+  readonly attemptId: string;
+  readonly observationId: string;
+  readonly kind: string;
+  readonly holdLaneRevision: bigint;
+  readonly acknowledged: boolean;
+}
+
+/** Every hold observation of one operation's attempts, with exact acknowledgement. */
+export async function listIncidents(
+  tx: Tx,
+  operationId: string,
+): Promise<IncidentRow[]> {
+  const result = await tx.execute<{
+    attempt_id: string;
+    id: string;
+    kind: string;
+    hold: string;
+    acked: boolean;
+  }>(sql`
+    select b.attempt_id, b.id, b.kind, b.hold_lane_revision::text as hold,
+      exists (select 1 from usage_admin_action x
+        where x.kind = 'acknowledge_incident' and x.incident_id = b.id) as acked
+    from usage_observation b
+    join usage_attempt a on a.id = b.attempt_id
+    where a.operation_id = ${operationId}::uuid and b.requires_hold
+    order by b.attempt_id, b.id
+    limit 5000`);
+  return result.rows.map((row) => ({
+    attemptId: row.attempt_id,
+    observationId: row.id,
+    kind: row.kind,
+    holdLaneRevision: integerText(row.hold),
+    acknowledged: row.acked,
+  }));
+}
