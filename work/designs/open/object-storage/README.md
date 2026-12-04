@@ -2,6 +2,8 @@
 
 **Standing:** owner-selected Design investigation, 2026-12-04; not ratified, Ready or commissioned. **Existing workspace:** `packages/foundation/object-storage` (`@offscreen/object-storage`). **Kind:** renewal. Selection baseline `8925815edbfb8399cd13e1d502f4c35eee1d60d9`; re-read current main before design work.
 
+**Current proposal:** [E1: ordinary private S3 byte storage](E1.md). Source-reviewed draft; counterpart convergence and focused review remain open. No ratification, implementation or qualification is implied.
+
 ## Owner intent
 
 A small conventional object-storage foundation for versioned text and future images, media, attachments and exports. Keep physical byte storage separate from logical revisions, domain permissions and publication. Use native S3-compatible SDK operations and ordinary infrastructure where possible; preserve useful existing implementation when it is already simple and correct.
