@@ -16,13 +16,14 @@ Each gate is asserted exactly as record §5 specifies.
 - **D1 bundle.** `bundleWorkflowCode` succeeds for `agent-turn.workflow.ts` without any plugin. It fails for `node-import.workflow.ts`.
 - **D2 equivalence.** The AGF-04 fixed scripted scenario yields an identical outcome object and message group in-process and as a Workflow.
 - **D3 recovery.**
-  - Sequence: B1 holds the tool reply → the parent observes the step-1 commit → A is told to shut down → B1 is released → A exits → B is forked.
+  - Sequence: B1 holds the tool reply → the parent observes the step-1 commit → A is told to shut down → A reports `draining` → B1 is released → the tool Activity completes on A (grace time covers it) → A exits → B is forked.
   - Counters: step-1 generation 1, tool commit 1.
   - History: one `ActivityTaskScheduled` per completed operation; step-1 started/completed events carry identity A; every later `WorkflowTaskStarted` carries identity B; same Run ID.
 - **D4 replay.**
   - The D2, D3 and D5 histories replay cleanly.
   - `reordered.workflow.ts` fails the D3 history with a determinism violation.
 - **D5 uncertain mutation.**
+  - The write Activity declares `heartbeatTimeout` and heartbeats while waiting. Barrier holds stay inside every Activity timeout (refocus N1).
   - Sequence: B2 holds the write reply → the commit log shows 1 → A gets `SIGKILL`.
   - History: `ActivityTaskTimedOut`, heartbeat type, attempt 1; no second `ActivityTaskStarted` for the write.
   - B forks and replays. `readbackAgentTool` is scheduled and returns a known applied effect. The commit count is still 1.
@@ -33,8 +34,8 @@ Each gate is asserted exactly as record §5 specifies.
 - **D7 owner fence.**
   - (a) A second start → conflict, and the open count stays 1.
   - (b) A foreign Workflow presenting the `operationRef` → refused, with zero reservations.
-  - (c) The first Run is terminated, then the same Workflow ID is started as a new Run (test-only `ALLOW_DUPLICATE`). Its open → `existing`. Its step and tool Activities with the old `operationRef` → refused.
-  - (d) Unit test: `executorFromActivityInfo` refuses a missing namespace or execution.
+  - (c) The first Run is terminated, then the same Workflow ID is started as a new Run (test-only `ALLOW_DUPLICATE`) with the original `operationRef` as input (refocus N3). Its open → `existing`. Its step and tool Activities with the old `operationRef` → refused.
+  - (d) Unit test: `executorFromActivityInfo` refuses a missing `workflowExecution` or an empty `namespace`.
   - (e) A mismatched identity planted in the input is ignored and refused.
 - **D8 census.**
   - Exported histories contain no sentinel credential, permit, closure source or private actor field.

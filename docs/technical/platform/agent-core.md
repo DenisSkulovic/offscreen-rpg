@@ -47,7 +47,7 @@ Tool calls carry three identities: a semantic tool version, the untrusted call I
 **Durable architecture (option 4).** The same turn core runs as a Temporal Workflow. Generation, tool, readback, open, observe and close are ordinary Activities that call the same owner functions, with `maximumAttempts: 1` for paid and mutating Activities.
 
 - `@temporalio/vercel-ai-sdk` is not used for new agent work. Its model Activity carries no task, attempt or Usage custody.
-- *Held pending re-defense:* the durable executor is the exact Run `(workflowNamespace, workflowId, runId)` read from each Activity's own `Info`. There is no continue-as-new, reset or replacement-Run inheritance without a future explicit Usage-owned transfer.
+- *Held pending owner acceptance* (re-defense DEFENDED WITH CONDITIONS, [refocus 01](../../../work/designs/committee/foundation-wave-iv/refocus-01.md)): the durable executor is the exact Run `(workflowNamespace, workflowId, runId)` read from each Activity's own `Info`. There is no continue-as-new, reset or replacement-Run inheritance without a future explicit Usage-owned transfer.
 - No production Workflow, Worker role or namespace is selected.
 
 **Limits.** The 4-step, 2-calls-per-step, 4-attempts, serial-effect and 1/4/8 KiB bounds are E1 fixture limits, not architecture.

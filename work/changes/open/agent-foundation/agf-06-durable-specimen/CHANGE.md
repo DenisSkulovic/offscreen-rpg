@@ -2,7 +2,7 @@
 
 **State: HELD.** Nothing here may be marked Ready or dispatched until all of the following hold:
 
-1. the focused independent re-defense of WIV-H01/H02 is DEFENDED;
+1. the focused independent re-defense ([refocus 01](../../../../designs/committee/foundation-wave-iv/refocus-01.md)) is DEFENDED WITH CONDITIONS; its conditions C1/C2 and findings N1–N3 are recorded in record §5 and this packet;
 2. the owner accepts the corrected E1-B clauses;
 3. EG-2: the host Temporal CLI 1.10.1 is installed by checksum;
 4. EG-3: the Temporal dev importer is applied with installation permission;

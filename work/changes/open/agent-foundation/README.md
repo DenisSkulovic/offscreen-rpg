@@ -17,7 +17,7 @@ Planned at `main` `083c20c13` by Claude Code as central planner. **All Changes a
 | [AGF-03](agf-03-portable-skills/CHANGE.md) | Bytes-based Agent Skills, digest identity, skill tools; `yaml@2.9.1` | PROPOSED, after AGF-02 |
 | [AGF-04](agf-04-turn-core/CHANGE.md) | Host-neutral turn core with scripted-port unit proof | PROPOSED, after AGF-02 (AGF-03 for skill cases) |
 | [AGF-05](agf-05-joint-in-process-proof/CHANGE.md) | Joint E1-A: two synthetic agents through the actual Models lane, in-process | PROPOSED, after AGF-01, AGF-03 and AGF-04 |
-| [AGF-06](agf-06-durable-specimen/CHANGE.md) | E1-B provider-free durable specimen, gates D1–D8 | **HELD:** focused re-defense of WIV-H01/H02, owner acceptance of the corrected clauses, EG-2, EG-3; after AGF-05 |
+| [AGF-06](agf-06-durable-specimen/CHANGE.md) | E1-B provider-free durable specimen, gates D1–D8 | **HELD:** re-defense done ([refocus 01](../../../designs/committee/foundation-wave-iv/refocus-01.md), DEFENDED WITH CONDITIONS, recorded); owner acceptance of the corrected clauses, EG-2, EG-3; after AGF-05 |
 
 ## Dependencies and collisions
 

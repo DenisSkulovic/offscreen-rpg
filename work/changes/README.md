@@ -10,7 +10,7 @@ Compact index after HOR-ROOT-01 (2026-12-03). Historical archive bodies were rem
 
 [DEV-D01 E2 group](open/development-platform-services/README.md): owner-ratified, DEV-D01-04 proposed (G01 PASS), DEV-D01-05/-07 proposed, DEV-D01-06 evidence-gated, all at portfolio committee; G01 pinned mechanism PASS and caller disposition recorded, no commission. Optional service successors ordered, consumer bindings/live/deployment held.
 
-[Wave IV agent-foundation group](open/agent-foundation/README.md): E1 owner-ratified 2026-12-04 (excluding E1-B); AGF-01–05 PROPOSED (AGF-01 dependency-gated on LLM-D01-01), AGF-06 durable specimen HELD for the WIV-H01/H02 re-defense; readiness/commission pending.
+[Wave IV agent-foundation group](open/agent-foundation/README.md): E1 owner-ratified 2026-12-04 (excluding E1-B); AGF-01–05 PROPOSED (AGF-01 dependency-gated on LLM-D01-01), AGF-06 durable specimen HELD for owner acceptance of E1-B after refocus 01 (DEFENDED WITH CONDITIONS); readiness/commission pending.
 
 [ENT-D01-01](open/ent-d01-01-pure-eligibility/CHANGE.md): pure eligibility construction PROPOSED for ratified corrected E1; readiness/commission pending. AUTHZ has no runtime Change.
 
