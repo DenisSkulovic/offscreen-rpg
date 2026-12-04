@@ -1,11 +1,11 @@
 # AGF-01 | Models proposal lane and structured terminal step
 
-**State:** PROPOSED. **EG-1** source half holds (LLM-D01-01 on `main` at `7a4b04b0b`). The source map was **refreshed 2026-12-05**, and the lane is resolved as a sibling entry over the landed port contract ([SOURCE-MAP](SOURCE-MAP.md#planner-resolution-2026-12-05)). **EG-1 holds:** complete generation was independently accepted with conditions, with no High findings, at `main` `68235c758` ([LLM-D01 README](../../../../designs/open/llm-execution/README.md), 2026-12-05). Remaining: the focused F01/F02 re-check. Not Ready or commissioned. Group: [agent-foundation](../README.md).
+**State:** DONE at source scope 2026-12-05 (Wave IV commission). Source on `change/agf-01-models-proposal-lane`; models unit 184, test:proposal 26, test:generation 31, test:openrouter 15 PASS; independent source check JOIN (no Critical/High; M1-M3 fixed, M4 recorded as port-contract item 9); funded custody, lost-ACK readback and real-port atomicity NOT established (C01/H02).
 
 **Authority:**
 
-- [Ratified record](../../../../designs/committee/foundation-wave-iv/portfolio-convergence.md) §1 (structured terminal), §3.2 (`StepRequest`/`StepObservation`), §3.4 (Models row).
-- [AGT E1](../../../../designs/open/agent-execution/E1-DRAFT.md) §5 and §5a (the lane, one fresh owner across many logical steps).
+- [Ratified record](../../../../../designs/committee/foundation-wave-iv/portfolio-convergence.md) §1 (structured terminal), §3.2 (`StepRequest`/`StepObservation`), §3.4 (Models row).
+- [AGT E1](../../../../../designs/open/agent-execution/E1-DRAFT.md) §5 and §5a (the lane, one fresh owner across many logical steps).
 - LLM-D01 E1 §4 (identities, LLM-IR-H01).
 
 **One outcome.** The private Models owner policy gains one additive lane. A trusted composition opens the owner once and then runs many logical steps through the same owner context. Each step is one native `generateText` invocation with:
