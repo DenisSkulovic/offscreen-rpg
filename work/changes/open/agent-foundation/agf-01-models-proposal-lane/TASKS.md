@@ -9,9 +9,14 @@
 
 | Task | Writes only | Proof |
 | --- | --- | --- |
+| T00 predecessor correction | `src/execution/execute-generation.ts` (quantity validator and no resend after authorization only), `test/unit/execute-generation.test.mjs`, `test/integration/generation-policy.test.ts` (only the cases the correction changes, each listed) | `pnpm --filter @offscreen/models build && pnpm --filter @offscreen/models test && pnpm --filter @offscreen/models typecheck:openrouter && pnpm --filter @offscreen/models test:generation` and `test:openrouter` unchanged |
 | T01 lane | `src/execution/execute-generation.ts`, new `test/unit/proposal-lane.test.mjs` | `pnpm --filter @offscreen/models build && pnpm --filter @offscreen/models test` |
 | T02 native harness | new `test/integration/proposal-lane.test.ts`, new `tsconfig.proposal-test.json`, `package.json` (scripts only) | `pnpm --filter @offscreen/models typecheck:proposal && pnpm --filter @offscreen/models test:proposal`; `test:openrouter` and `test:generation` unchanged and passing |
 | T03 docs and gate | `README.md`, `CONTRACT.md` | Parent: scope diff, `git diff --check`, cold build, all test commands, `typecheck` |
+
+## T00: predecessor correction (serial, first)
+
+Implement the two corrections decided in [CHANGE](CHANGE.md#llm-d01-01-acceptance-conditions-owned-here-2026-12-05): module-private `observedQuantity`, and no resend after an authorized attempt. New unit cases: `NaN`, `Infinity`, negative, fractional, unsafe and absent quantity each stop with `unresolved` and never disable `quantityCeiling`; `transient` after `authorized` with `not-sent` → one send, terminal `authorization-unreleased`, no second reserve; `transient` with `settled-compatible` keeps bounded backoff. Report every changed existing assertion by name. Do not touch the exported types or any other branch. T01 follows on top and reuses `observedQuantity`.
 
 ## T01: the lane
 
@@ -37,7 +42,10 @@ Unit cases (fake `invokeNative` and clock):
 - **LLM acceptance conditions (CHANGE):**
   - (1) `transient` after `authorized`, with `not-sent` → one send only, `failed`, and no second `invokeNative`;
   - (2) `quantity` of `NaN`, `Infinity`, negative, fractional or absent → `unknown`, sticky, with the cap not disabled and the next step refusing without a send;
-  - (5) abort before open → `observation-only`.
+  - (5) abort before open → `observation-only`, no `step`, no send;
+  - (6) a failing output or quantity validation after a send still calls `settleAttempt` exactly once, with the observed quantity state, before the classified failure is returned;
+  - (7) `quantity`/`cost` known, absent and unresolved reach the port unchanged; absent is never zero;
+  - (8) `ack-unknown` → `unknown`, sticky, no further send (modeled only; readback and funded custody are C01).
 - **`stepOperation`:**
   - the bound executor → proceeds;
   - a different Run of the same Workflow ID, a different Workflow, or an absent field → refused with zero `invokeNative` calls;
@@ -54,7 +62,7 @@ Native loopback OpenRouter fixture and the typed V4 model.
 - Local POST count = 1 per logical step.
 - No SDK retry, repair or download.
 - The fetch sentinel stays untouched.
-- **LLM acceptance conditions (3) and (4):**
+- **LLM acceptance conditions (3), (4), (7) and (8):**
   - `invokeNative` maps usage only from present, finite SDK usage; missing usage and thrown errors yield an absent quantity, asserted end to end;
   - native `messages` plus `instructions` wire in complete mode;
   - `unknown` and `error` finish reasons;

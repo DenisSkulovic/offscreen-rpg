@@ -17,6 +17,7 @@ This is one independent read-only reviewer in a fresh context: a readiness re-ch
 2. **F02.** Does `bindStep` with port-held state give one authorization path for both entries? Is any send possible before the exact-Run check? Do caps, ordinals and sticky stops survive across Activities and processes?
 3. **Predecessor.** Are `executeGeneration`'s behavior and tests untouched, and does the lane reuse the landed port semantics (open mapping, reserve, authorize, settle, close retry) without a second policy?
 4. **Mechanics.** Is the "no transient resend in E1" mapping consistent with the landed `AttemptResult` and `FinancialDisposition` (`transient` → `failed`, unresolved → `unknown`)?
-5. **LLM acceptance conditions.** Do TASKS T01/T02 discharge conditions (1)–(3) and the (4) evidence gaps listed in CHANGE, without editing `executeGeneration`?
+5. **LLM acceptance conditions.** Do TASKS T00/T01/T02 discharge conditions (1)–(8) listed in CHANGE? T00 is the only edit to `executeGeneration`: is it the smallest correction, and does it leave no unsafe direct path?
+6. **Lane safety (commission list).** Atomic admission and counter advancement under duplicate or concurrent `stepOperation`; immutable original policy, deadline and executor binding; exact Run identity only from trusted Activity metadata; no send before admission; sticky stops and closure across processes; no reuse of an authorized or uncertain attempt.
 
 Verdict per finding: CONFIRMED-RESOLVED or a new finding with severity. Only Critical/High block. Run at the dispatch base after the `68235c758` merge.
