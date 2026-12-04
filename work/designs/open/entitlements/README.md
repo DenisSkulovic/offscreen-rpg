@@ -2,7 +2,7 @@
 
 **Standing:** owner-selected Wave III Design investigation, 2026-12-04; not ratified, Ready or commissioned. Selection baseline `2745d9dae236a157532f35a4cf4ad45aa0c0c0ce`. One coordinated designer owns ENT-D01 and [AUTHZ-D01](../authz/README.md) investigation; separate authority records and final package split determined by evidence. Existing `@offscreen/entitlements` workspace manifest and `./policy`, `./resolution`, `./dispatch-authority` exports are present at selection. Inspect actual implementations, consumers and tests before selecting keep/replace. No source, schema, migration, deletion, product grant or spend permission.
 
-**Working proposal (2026-12-04):** [E1-DRAFT](E1-DRAFT.md), [combined permission model](../authz/E1-DRAFT.md) and [counterpart offers](../authz/COUNTERPART-SEAMS.md). Author draft only; counterpart convergence, source census, independent review and owner ratification remain. Preserve existing source and historical financial custody.
+**Coordinator-converged E1 author candidate (2026-12-04):** [E1-DRAFT](E1-DRAFT.md), [combined permission model](../authz/E1-DRAFT.md) and [converged counterpart contract](../authz/COUNTERPART-SEAMS.md). Independent review and owner ratification remain; actual account, current authority/lock/nonmoney proof and legacy source census are integration/retirement gates. No additional negotiation. Preserve existing source and historical financial custody.
 
 ## Wave III assignment
 
