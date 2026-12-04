@@ -62,6 +62,7 @@ import {
   provision,
   scratchHistory,
   seedPrefixHistory,
+  urlFor,
   waitBlocked,
   waitFor,
   withClient,
@@ -146,7 +147,7 @@ const PRIVS = [
 const STATEMENTS = (t: string): string[] => [
   `SELECT 1 FROM ${t} LIMIT 1`,
   `INSERT INTO ${t} DEFAULT VALUES`,
-  `UPDATE ${t} SET id = id`,
+  `UPDATE ${t} SET ${t === 'usage_policy_revision' ? 'scope_kind' : 'id'} = ${t === 'usage_policy_revision' ? 'scope_kind' : 'id'}`,
   `DELETE FROM ${t}`,
   `TRUNCATE ${t}`,
 ];
@@ -159,9 +160,12 @@ async function assertFinanceAcl(p: Profile): Promise<void> {
   await expectCode(url, 'CREATE TABLE usage_sneaky (id int)');
   for (const t of USAGE_TABLES) {
     for (const priv of PRIVS) {
-      const r = await admin.client.query(
-        'SELECT has_table_privilege($1, $2::regclass, $3) AS ok',
-        [RUNTIME, `public.${t}`, priv],
+      const r = await withClient(mig(p), (c) =>
+        c.query('SELECT has_table_privilege($1, $2::regclass, $3) AS ok', [
+          RUNTIME,
+          `public.${t}`,
+          priv,
+        ]),
       );
       assert.equal(
         r.rows[0].ok,
@@ -211,9 +215,12 @@ async function assertFinanceAcl(p: Profile): Promise<void> {
     'rate_limit',
   ]) {
     for (const priv of ['SELECT', 'INSERT', 'UPDATE', 'DELETE']) {
-      const r = await admin.client.query(
-        'SELECT has_table_privilege($1, $2::regclass, $3) AS ok',
-        [RUNTIME, `public.${t}`, priv],
+      const r = await withClient(mig(p), (c) =>
+        c.query('SELECT has_table_privilege($1, $2::regclass, $3) AS ok', [
+          RUNTIME,
+          `public.${t}`,
+          priv,
+        ]),
       );
       assert.equal(r.rows[0].ok, true);
     }
@@ -343,7 +350,7 @@ test('H01 negative control: forced assertion failure after table creation rolls 
       (
         await rows<{ n: number }>(
           p,
-          `SELECT count(*)::int n FROM pg_class WHERE relname LIKE 'usage\\_%'`,
+          `SELECT count(*)::int n FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relname LIKE 'usage\\_%'`,
         )
       )[0]?.n,
       0,
@@ -372,16 +379,24 @@ test('H01 negative control: forced assertion failure after table creation rolls 
           ).rowCount === 1,
         'scratch migration blocked mid-transaction',
       );
-      // Another connection cannot see the new table or ledger row before commit.
+      // Another connection cannot see the new table or ledger row before commit. game_migrate has
+      // CONNECTION LIMIT 2 (the real dev role), both used by holder and migration, so observe as the owned admin.
+      const peek = <T extends object>(sql: string): Promise<T[]> =>
+        withClient(
+          urlFor(admin, 'postgres', admin.password, p.db),
+          async (c) => (await c.query(sql)).rows as T[],
+        );
       assert.equal(
-        (await rows(p, `SELECT to_regclass('public.usage_lane')::text AS t`))[0]
-          ?.t,
+        (
+          await peek<{ t: string | null }>(
+            `SELECT to_regclass('public.usage_lane')::text AS t`,
+          )
+        )[0]?.t,
         null,
       );
       assert.equal(
         (
-          await rows<{ n: number }>(
-            p,
+          await peek<{ n: number }>(
             'SELECT count(*)::int n FROM drizzle.__drizzle_migrations',
           )
         )[0]?.n,
@@ -567,8 +582,8 @@ async function committedAttempt(
   bound = '100000',
   units: Parameters<typeof attemptInputs>[4] = [],
 ) {
-  const { adm, id } = await newOp(env, w, taskId, cap);
-  assert.ok(id, `open ${taskId}`);
+  const { adm, id, r } = await newOp(env, w, taskId, cap);
+  assert.ok(id, `open ${taskId} ${JSON.stringify(r)}`);
   const { inputs, attemptId } = await newReserved(
     env,
     w,
@@ -982,6 +997,26 @@ test('custody component: least privilege, arithmetic, races, ambiguous commit, r
           ).status,
           'applied',
         );
+        // Open envelopes hold their cap against the account lifetime rule, so later subtests that keep
+        // several envelopes open need account headroom too (cap-only change, same rule keys).
+        for (const w of [wA])
+          assert.equal(
+            (
+              await executeAdminCommand(
+                env.op,
+                operatorAuthority,
+                cmd({
+                  kind: 'publish_policy',
+                  laneId,
+                  scopeKind: 'account',
+                  scopeKey: w.accountId,
+                  expectedRevision: '1',
+                  rules: [LIFETIME('a-life', '1000000000000')],
+                }),
+              )
+            ).status,
+            'applied',
+          );
         wA = await refresh(p, wA);
         wB = await refresh(p, wB);
       },
@@ -1317,6 +1352,33 @@ test('custody component: least privilege, arithmetic, races, ambiguous commit, r
         (await newOp(env, await refresh(p, sw), 'ar-story-empty', '1000')).r
           .status,
         'opened',
+      );
+      // The additive-rule case left wB over its one-microUSD rule, which correctly blocks lane resume.
+      // Raising limits (same keys, no removal) restores a usable lane for the later subtests.
+      assert.equal(
+        (
+          await executeAdminCommand(
+            env.op,
+            operatorAuthority,
+            cmd({
+              kind: 'publish_policy',
+              laneId,
+              scopeKind: 'account',
+              scopeKey: wB.accountId,
+              expectedRevision: '2',
+              rules: [
+                LIFETIME('a-life', '1000000000000'),
+                {
+                  key: 'a-small',
+                  limitMicrousd: '1000000000000',
+                  selector: { purpose: 'fixture-purpose' },
+                  window: { kind: 'lifetime' },
+                },
+              ],
+            }),
+          )
+        ).status,
+        'applied',
       );
       wA = await refresh(p, wA);
       wB = await refresh(p, wB);

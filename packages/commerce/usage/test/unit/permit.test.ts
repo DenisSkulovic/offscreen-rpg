@@ -82,7 +82,7 @@ function send(
   signal: AbortSignal,
   counter: { sends: number },
 ) {
-  const result = vault.consume(permit, bound, signal);
+  const result = vault.consume(permit, bound, signal, WIRE);
   if (result.status === 'consumed') counter.sends += 1;
   return result;
 }
@@ -253,13 +253,13 @@ test('the same permit presented in another process identity is foreign', () => {
 test('a token from another vault is unknown to the production boundary', () => {
   const { vault } = fixture();
   const permit = mint(vault);
-  const result = consumePermit(permit, binding(), live);
+  const result = consumePermit(permit, binding(), live, WIRE);
   assert.deepEqual(result, { status: 'denied', reason: 'unknown_permit' });
   // The token remains valid only in its own vault.
-  assert.equal(vault.consume(permit, binding(), live).status, 'consumed');
+  assert.equal(vault.consume(permit, binding(), live, WIRE).status, 'consumed');
 });
 
-test('wire bytes are rehashed against the bound digest when supplied', () => {
+test('wire bytes are always rehashed against the bound digest', () => {
   const counter = { sends: 0 };
   const good = fixture();
   const first = good.vault.consume(mint(good.vault), binding(), live, WIRE);

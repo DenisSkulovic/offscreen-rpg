@@ -37,6 +37,7 @@ import {
   FX_OPERATOR,
   FX_OWNER,
   FX_RUNTIME,
+  urlFor,
   withClient,
   type FixtureAdmin,
   type Profile,
@@ -59,8 +60,10 @@ export const PRICE = sha('synthetic-price');
 /* ---------- Protected fixture-only authority schema ---------- */
 
 export async function createAuthoritySchema(profile: Profile): Promise<void> {
-  await profile.admin.client.query(
-    `CREATE SCHEMA ${AUTH} AUTHORIZATION ${FX_OWNER}`,
+  // The schema belongs in the owned database, not the bootstrap one the admin client is on.
+  await withClient(
+    urlFor(profile.admin, 'postgres', profile.admin.password, profile.db),
+    (c) => c.query(`CREATE SCHEMA ${AUTH} AUTHORIZATION ${FX_OWNER}`),
   );
   await withClient(profile.urlOf(FX_OWNER), async (c) => {
     await c.query(`
