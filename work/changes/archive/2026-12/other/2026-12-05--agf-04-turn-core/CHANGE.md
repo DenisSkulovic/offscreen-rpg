@@ -1,11 +1,11 @@
 # AGF-04 | Host-neutral turn core
 
-**State:** READY, dependency-gated ([readiness 01](../READINESS-01.md)). Source-dependent on AGF-02 (ports, CTX, CAP) only. Its tests use scripted ports and need no AGF-03 runtime (readiness F09). Not commissioned. Group: [agent-foundation](../README.md).
+**State:** DONE at source scope 2026-12-05 (Wave IV commission). Source on `change/agf-04-turn-core`; agents tests 97/97, typecheck, turn-closure PASS; limits are fixture limits; Workflow bundle and native NOT RUN; independent source acceptance rides the E1-A joint review.
 
 **Authority:**
 
-- [AGT E1](../../../../designs/open/agent-execution/E1-DRAFT.md) §6, §6a and §7, and the amendment. The amendment supersedes §6 step 6, the §6a no-recoverable sentence and the §6a specimen (WIV-M01).
-- [Ratified record](../../../../designs/committee/foundation-wave-iv/portfolio-convergence.md) §1, §2.4 cancellation rule, §3.2 and §5 E1-A.
+- [AGT E1](../../../../../designs/open/agent-execution/E1-DRAFT.md) §6, §6a and §7, and the amendment. The amendment supersedes §6 step 6, the §6a no-recoverable sentence and the §6a specimen (WIV-M01).
+- [Ratified record](../../../../../designs/committee/foundation-wave-iv/portfolio-convergence.md) §1, §2.4 cancellation rule, §3.2 and §5 E1-A.
 
 **One outcome.** `runTurn(definition, admitted, ports)` lives in `src/turn/run-turn.ts` and is exported via `./turn`. It is ordinary deterministic TypeScript over `TurnPorts` (`generateStep`, `invokeTool`, `now`, `isCancelled`) and does the following:
 
