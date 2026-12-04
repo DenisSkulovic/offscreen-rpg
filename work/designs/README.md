@@ -23,6 +23,8 @@ Reset 2026-12-03: HOR-D01/D02 deleted (recover at `a202807a1dc6eaa26dbd7f33872da
 | [OBJ-D01 Object storage renewal](open/object-storage/README.md) | `packages/foundation/object-storage` | Native byte transport and reusable storage foundation |
 | [DOC-D01 Versioned text storage renewal](open/text-versioning/README.md) | `packages/foundation/document-versioning` (name open) | Forkable exact text revisions, adaptive snapshots and deltas |
 | [AI-D01 AI foundation renewal](open/ai-foundation/README.md) | `packages/ai/models`, `packages/ai/agents` (split open) | Unified native-first model and agent engineering design; supersedes MDL-D01 and AGT-D01 as separate assignments |
+| [WIKI-D01 Documentation and knowledge architecture](open/knowledge-architecture/README.md) | `docs/` and documentation corpus | Semantic inventory, annotations, provenance and coherent wiki navigation |
+| [MONO-D01 Monorepo engineering](open/monorepo-engineering/README.md) | Root/workspace tooling and architecture enforcement | Native-first scripts, task graph, dependency boundaries and developer experience |
 | [USG-D01 Usage renewal](open/usage/README.md) | `packages/commerce/usage` | Extract ideas, redesign provider-expense control |
 | [ENT-D01 Entitlements renewal](open/entitlements/README.md) | `packages/commerce/entitlements` | Extract ideas, redesign capability permissions |
 
