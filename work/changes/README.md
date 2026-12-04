@@ -4,9 +4,11 @@ Compact index after HOR-ROOT-01 (2026-12-03). Historical archive bodies were rem
 
 ## Open
 
-[USG-D01 group](open/usage/README.md): owner-ratified E1, USG-D01-01 proposed for independent readiness; no commission, native/funded proof held.
+[Wave III portfolio handoff](../designs/committee/foundation-wave-iii/portfolio-handoff.md): one committee, serial schedule. [LLM-D01 group](open/llm-execution/README.md): E1 DEFENDED, ratification pending; LLM-D01-01 draft, ratification-gated.
 
-[DEV-D01 E2 group](open/development-platform-services/README.md): owner-ratified, DEV-D01-04 proposed for independent readiness; G01 pinned mechanism PASS and caller disposition recorded, no commission. Optional service successors ordered, consumer bindings/live/deployment held.
+[USG-D01 group](open/usage/README.md): owner-ratified E1, USG-D01-01 proposed with readiness corrections for the portfolio committee; no commission, native/funded proof held.
+
+[DEV-D01 E2 group](open/development-platform-services/README.md): owner-ratified, DEV-D01-04 proposed (G01 PASS), DEV-D01-05/-07 proposed, DEV-D01-06 evidence-gated, all at portfolio committee; G01 pinned mechanism PASS and caller disposition recorded, no commission. Optional service successors ordered, consumer bindings/live/deployment held.
 
 [ENT-D01-01](open/ent-d01-01-pure-eligibility/CHANGE.md): pure eligibility construction PROPOSED for ratified corrected E1; readiness/commission pending. AUTHZ has no runtime Change.
 

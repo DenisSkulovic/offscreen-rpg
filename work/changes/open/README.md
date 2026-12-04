@@ -1,8 +1,12 @@
 # Open Changes | current sprint / execution horizon
 
-**USG-D01:** [construction group](usage/README.md), USG-D01-01 proposed after ratified E1; independent readiness and separate commission pending. Native/funded proof held.
+**Wave III portfolio (2026-12-04):** [handoff](../../designs/committee/foundation-wave-iii/portfolio-handoff.md) to one independent committee; serial construction schedule and shared custody there.
 
-**DEV-D01 E2:** [construction group](development-platform-services/README.md), accepted architecture; DEV-D01-04 G01 pinned mechanism PASS and caller disposition recorded, independent readiness pending. Optional Redis/S3/Temporal follow shared launcher seams. No direct-main exception, commission, consumer binding, live or deployment activation.
+**USG-D01:** [construction group](usage/README.md), USG-D01-01 proposed after ratified E1 with local-source readiness corrections; portfolio committee and separate commission pending. Native/funded proof held.
+
+**LLM-D01:** [construction group](llm-execution/README.md), E1 DEFENDED (pass 04), owner ratification pending; LLM-D01-01 PROPOSED-DRAFT, ratification-gated.
+
+**DEV-D01 E2:** [construction group](development-platform-services/README.md), accepted architecture; DEV-D01-04 G01 pinned mechanism PASS and caller disposition recorded; DEV-D01-05 Redis and -07 Temporal proposed, -06 object store proposed and evidence-gated (C-G01); all at portfolio committee. No direct-main exception, commission, consumer binding, live or deployment activation.
 
 **ENT-D01:** [ENT-D01-01](ent-d01-01-pure-eligibility/CHANGE.md), PROPOSED; corrected E1 owner-ratified, one serial Change on normal Design/Change branches after commission. AUTHZ source-free; operation-grants and funded integration held.
 
