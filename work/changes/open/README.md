@@ -1,6 +1,6 @@
 # Open Changes | current sprint / execution horizon
 
-**CACHE-D01 (2026-12-04):** [CACHE-D01-01 native cache cutover](cache-d01-01-native-cache/CHANGE.md) is proposed after ratification and targeted reference census; independent readiness, exact dependency/advisory receipt and shared custody pending. DEV/INFRA and native activation remain held. Not commissioned; no global selection change.
+**CACHE-D01 (2026-12-04):** [CACHE-D01-01 native cache cutover](cache-d01-01-native-cache/CHANGE.md) is READY for source construction after [focused impact pass 02](cache-d01-01-native-cache/READINESS-REVIEW-PASS-02.md); H01 resolved, isolated dependency receipt PASS (owner-reported). Exact dispatch source/reference checks and shared custody remain mandatory before commission. DEV/INFRA and native activation remain held. Not commissioned; no global selection change.
 
 **WIKI-D01 (2026-12-04):** [bounded editorial group](knowledge-architecture/README.md); owner-ratified direction, canonical promotion and two independently reviewed documentation Changes. See group for current readiness and commission. No global selection change.
 
