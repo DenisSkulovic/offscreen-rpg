@@ -6,10 +6,6 @@ Compact index after HOR-ROOT-01 (2026-12-03). Historical archive bodies were rem
 
 | Change | Role |
 | --- | --- |
-| [API-D01](open/api-app-foundation/README.md) | Proposed construction scope group; final design reconciliation and ratification pending |
-| [TMP-D01](open/temporal-runtime/README.md) | Proposed native Temporal runtime construction and retirement |
-| [WRK-D01](open/worker-pod/README.md) | Proposed general Worker construction and probe retirement |
-| [WEB-D01 E1](open/web-app-foundation/README.md) | Consolidated H2/A1/H4/O1; owner-selected prefix routing; review and commission pending |
 | [HOR-ROOT-01](open/hor-root-01-demolition/CHANGE.md) | Historical `work/`, `research/`, `evidence/` corpus demolition |
 | [HOR-DOM-RESET-01](open/hor-dom-reset-01-demolition/CHANGE.md) | Rejected gameplay domain source removal (concurrent) |
 

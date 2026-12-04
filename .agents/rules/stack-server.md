@@ -6,7 +6,7 @@
 
 ## NestJS (`apps/api`)
 
-**Shape (D)**, consistent with [API-D01](../../work/designs/open/api-app-foundation/README.md):
+**Shape (D)**, consistent with [API-D01](../../work/designs/archive/api-app-foundation/README.md):
 
 ```text
 apps/api/src/

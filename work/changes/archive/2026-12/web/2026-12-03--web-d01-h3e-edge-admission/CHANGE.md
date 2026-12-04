@@ -2,7 +2,7 @@
 
 # WEB-D01-H3E | Native Web route admission and infrastructure seam
 
-**Status: PLANNER-BLOCKED** on counterpart exposure/cold-install agreement and exact infra receipt/custody; candidate source simplification requires native proof before join. Target `implementation/web-app-foundation`, branch `change/web-d01-h3e-edge-admission`; [register](../README.md). Inspected `9d0ef372dd8932da86b7cc40b14de5ba806c38b9`. [D3](../../../../designs/open/web-app-foundation/E1-DRAFT.md#d3-request-admission-and-release-edge-parity) is selected proposal. No commission or live permission. H1 config maintenance preferred, or explicitly absorb its tiny relocation/fix if not yet constructed; no duplicate config work. H2 header edit is a shared-path collision.
+**Status: PLANNER-BLOCKED** on counterpart exposure/cold-install agreement and exact infra receipt/custody; candidate source simplification requires native proof before join. Target `implementation/web-app-foundation`, branch `change/web-d01-h3e-edge-admission`; [register](../REGISTER.md). Inspected `9d0ef372dd8932da86b7cc40b14de5ba806c38b9`. [D3](../../../../../designs/archive/web-app-foundation/E1-DRAFT.md#d3-request-admission-and-release-edge-parity) is selected proposal. No commission or live permission. H1 config maintenance preferred, or explicitly absorb its tiny relocation/fix if not yet constructed; no duplicate config work. H2 header edit is a shared-path collision.
 
 ## T01 candidate native path selection and guard (one Web source owner)
 

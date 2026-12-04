@@ -14,3 +14,8 @@ Server-side authentication for the product: one native Better Auth instance (Git
 pnpm --filter @offscreen/authn build
 pnpm --filter @offscreen/authn test
 ```
+
+## Open obligations (2026-12-04)
+
+- **Source correction:** `src/auth.ts` does not yet set the selected Better Auth `transaction: true`; fix before external activation.
+- Better Auth stays at 1.7.5: upgrade to 1.7.29, provider deadline and `onAPIError.throw` are open. Native transaction, revocation, provider-settlement and OAuth proof are NOT RUN. Tracked in [foundation closure obligations](../../../docs/technical/platform/verification-programmes.md#foundation-batch-closure-obligations-2026-12-04).

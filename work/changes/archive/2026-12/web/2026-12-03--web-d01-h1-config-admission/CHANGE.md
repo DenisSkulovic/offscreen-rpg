@@ -2,7 +2,7 @@
 
 # WEB-D01-H1 | One web profile/configuration owner
 
-**Status:** PROPOSED, independent readiness and named commission pending. Repository `DenisSkulovic/offscreen-rpg`, standalone target `main`, branch `change/web-d01-h1-config-admission`. Inspected `9d0ef372dd8932da86b7cc40b14de5ba806c38b9`; original H1 source anchors unchanged. [Design](../../../designs/open/web-app-foundation/E1-DRAFT.md). Existing profile contracts only; no new architecture, live work or implicit successor commission.
+**Status:** PROPOSED, independent readiness and named commission pending. Repository `DenisSkulovic/offscreen-rpg`, standalone target `main`, branch `change/web-d01-h1-config-admission`. Inspected `9d0ef372dd8932da86b7cc40b14de5ba806c38b9`; original H1 source anchors unchanged. [Design](../../../../../designs/archive/web-app-foundation/E1-DRAFT.md). Existing profile contracts only; no new architecture, live work or implicit successor commission.
 
 ## Exact delta (one direct assignment)
 

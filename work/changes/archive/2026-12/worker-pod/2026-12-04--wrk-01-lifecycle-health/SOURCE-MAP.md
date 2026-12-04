@@ -1,6 +1,6 @@
 # WRK-01 | Retirement source map (proposed)
 
-Reviewed `40dd4c6d49c17ef2221b31e429077a9dc23fca0f`. Exact tracked tree and selected outcome in [FIRST-WORKER](../../../../../designs/open/worker-pod/FIRST-WORKER.md). No dispatch authority.
+Reviewed `40dd4c6d49c17ef2221b31e429077a9dc23fca0f`. Exact tracked tree and selected outcome in [FIRST-WORKER](../../../../../designs/archive/worker-pod/FIRST-WORKER.md). No dispatch authority.
 
 | Path within `apps/worker` | Disposition |
 | --- | --- |

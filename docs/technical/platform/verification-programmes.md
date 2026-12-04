@@ -62,6 +62,18 @@ Keep ordinary tests provider-free. Agent replay, static tool admission, cancella
 
 Web/API currently need authentication and identity checks, cookie/owner isolation, sanitized outage behavior and profile/route admission proof. Worker has explicit native process and isolated Kubernetes probe proof; do not infer actual domain workflows, full cluster activation, paid provider use, hard node loss or server failover. Deployment remains transitional. Later domain suites should be chosen from actual requirements, not revived from the old campaign matrices.
 
+## Foundation batch closure obligations (2026-12-04)
+
+The nine-Design foundation batch (DB, OBS, AUTHN, API, WEB, DEV, INFRA, WRK, TMP) is source-integrated at `c2ba99442c0bff7461635fa89c694f10bfb2f6a3` and owner-accepted as the pre-POC baseline. It is **not** operationally qualified. Outstanding, owned here:
+
+- **AuthN source correction:** `packages/platform/authn/src/auth.ts` does not configure the selected Better Auth `transaction: true`. Fix before any external activation.
+- **AuthN outstanding:** Better Auth stays at 1.7.5 (upgrade to 1.7.29, provider deadline and `onAPIError.throw` open); native transaction, authoritative revocation, provider settlement and real OAuth proof NOT RUN. External activation must not be certified until these hold.
+- **Native proof NOT RUN for the final integrated baseline:** Docker image build, Compose, PostgreSQL, Kind/CNPG, migration Job, Helm install, browser, DB-backed tests and repeatable N→N+1 release.
+- **Known offline failures (baseline-equal):** about 90 stale `tools/dev-environments` tests; two INF-MOVE-MAP atlas tests in `infra-layout.test.mjs` (missing `work/undertakings` path); one object-storage case in `check-lab-manifests.test.mjs`.
+- **Later retirement (coordinate with MONO-D01):** legacy `web-e1-artifact-{fixture,qualification}` files, `tools/dev-environments` and legacy Tilt/stack paths, `infra/images/{development,distribution}` and release-acceptance remnants. Legacy cluster, image and data disposition is a separate owner decision; nothing was deleted.
+- **Development limit:** the dev API port is fixed at 3001 by WEB A1, so two checkouts cannot run their APIs concurrently.
+- **Documentation (coordinate with WIKI-D01):** `local-development.md` and Temporal/worker pages that still describe retired machinery need reconciliation.
+
 ## Historical detail
 
 The [pre-rewrite verification document](https://github.com/DenisSkulovic/offscreen-rpg/blob/c22c0f4140955ed575e6301829c4ddd285e29def/docs/technical/platform/verification-programmes.md) retains the full earlier matrices, exact historical scenario labels, platform receipts and deferred proof details. Preserve applicable existing predicates and evidence; only the obsolete application architecture loses current authority. No new runtime qualification has been run for this documentation change.

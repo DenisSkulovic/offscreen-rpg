@@ -6,11 +6,11 @@
 
 | Finding | Verified at `2ef59c055` | Correction (owner file) |
 | --- | --- | --- |
-| X-01 | Seven files import `user` from `@offscreen/identity-persistence/auth`: `story-persistence/src/{campaign,drafts,generations,launch,stories,storyteller/policy}.ts` and `lab-support/src/persistence/schema.ts` | [CONSUMERS](../../open/database-foundation/CONSUMERS.md) §3 and §3a: A1's removal of that export requires R5 (`lab-support`) and R7 (`story-persistence`); the contradictory "not blocked" sentence is replaced. R1–R7 never depend on A1 |
-| X-02 | `workspace-graph.test.mjs:101-104` and `sync-plan.test.mjs:30-37,147-150` assert the `temporal-runtime` → `worker` edge that R3 removes | CONSUMERS R3 now owns these assertions in its atomic join; R4 row and [TMP DESIGN](../../open/temporal-runtime/DESIGN.md) line 23 aligned |
+| X-01 | Seven files import `user` from `@offscreen/identity-persistence/auth`: `story-persistence/src/{campaign,drafts,generations,launch,stories,storyteller/policy}.ts` and `lab-support/src/persistence/schema.ts` | [CONSUMERS](../../archive/database-foundation-renewal/CONSUMERS.md) §3 and §3a: A1's removal of that export requires R5 (`lab-support`) and R7 (`story-persistence`); the contradictory "not blocked" sentence is replaced. R1–R7 never depend on A1 |
+| X-02 | `workspace-graph.test.mjs:101-104` and `sync-plan.test.mjs:30-37,147-150` assert the `temporal-runtime` → `worker` edge that R3 removes | CONSUMERS R3 now owns these assertions in its atomic join; R4 row and [TMP DESIGN](../../archive/temporal-runtime/DESIGN.md) line 23 aligned |
 | X-03 | `tools/db-operations` `enroll` can create `offscreen_ops`; it shares advisory lock 683291351 with `packages/foundation/db/src/migrations/migrate.ts` | CONSUMERS R5 gains an inactive-custody gate for the `db-operations` part; if held, only the `lab-support` removal lands (R5a). R6/R7 prerequisites read "R5 or R5a". No record or schema deletion |
-| X-11 | [INFRA E1](../../open/application-deployment/E1.md) line 42 said three slots (2304Mi/7680Mi) against line 60's two | Line 42 now states two slots: 1536Mi requests, 5120Mi limits (arithmetic checked against the 384Mi/1536Mi/1024Mi per-slot figures) |
-| X-12 | WEB assigned `dev-status.mjs` smoke to DEV, but DEV retires `dev:status` (Tilt UI is status) | WEB [E1-DRAFT](../../open/web-app-foundation/E1-DRAFT.md) and [README](../../open/web-app-foundation/README.md) reworded; the `/` and `/healthz/ready` exact-200 assertions stay as activation proof |
+| X-11 | [INFRA E1](../../archive/application-deployment/E1.md) line 42 said three slots (2304Mi/7680Mi) against line 60's two | Line 42 now states two slots: 1536Mi requests, 5120Mi limits (arithmetic checked against the 384Mi/1536Mi/1024Mi per-slot figures) |
+| X-12 | WEB assigned `dev-status.mjs` smoke to DEV, but DEV retires `dev:status` (Tilt UI is status) | WEB [E1-DRAFT](../../archive/web-app-foundation/E1-DRAFT.md) and [README](../../archive/web-app-foundation/README.md) reworded; the `/` and `/healthz/ready` exact-200 assertions stay as activation proof |
 
 ## 2. Remaining findings and durable owners (no further design work)
 

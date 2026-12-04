@@ -1,6 +1,6 @@
 # OBS-D01-PKG | Shared application observability package, export disabled
 
-**Status:** Done on `implementation/observability` (commissioned 2026-12-03). Design: [OBS-D01 E1](../../../designs/open/observability/E1-DRAFT.md).
+**Status:** Done on `implementation/observability` (commissioned 2026-12-03). Design: [OBS-D01 E1](../../../../../designs/archive/observability/E1-DRAFT.md).
 
 Adds `packages/foundation/observability` (`@offscreen/observability`): `createLogger` (native Pino, guarded write-only stdout destination, 64 KiB pending bound) and `./startup` `startTelemetry` (one Node SDK; Pino correlation, runtime-node metrics, optional safe spans; export off unless `enabled: true`; invalid enabled config throws without echoing values; idempotent shutdown; collector outage is best-effort loss).
 
