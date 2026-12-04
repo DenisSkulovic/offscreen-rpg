@@ -6,6 +6,7 @@ Reset 2026-12-03: HOR-D01/D02 deleted (recover at `a202807a1dc6eaa26dbd7f33872da
 
 | Design | App | Intent |
 | --- | --- | --- |
+| [CTX-D01 Agent context, threads and memory](open/agent-context/README.md) | Existing AI Agents; shared placement proposed | Active E1 proposal: authorized native context, progressive disclosure and optional bounded history; central convergence pending |
 | [SKL-D01 Agent Skills](open/agent-skills/README.md) | `packages/ai/agents` (proposed) | Active E1 investigation; portable standard, progressive loading, immutable artifact custody; central freeze pending |
 | [TOOL-D01 Agent tool engineering](open/agent-tools/README.md) | AI / owning tool adapters; placement open | Active investigation; E1 proposed, not frozen or commissioned |
 | [LLM-D01 Reliable LLM execution](open/llm-execution/README.md) | `packages/ai/models` (private policy) | E1 DEFENDED at `e2c486663` (pass 04); owner ratification pending; [LLM-D01-01 draft](../changes/open/llm-execution/README.md); Wave III [portfolio handoff](committee/foundation-wave-iii/portfolio-handoff.md) |

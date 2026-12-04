@@ -1,6 +1,10 @@
 # CTX-D01 | Agent context, threads and memory
 
-**Standing:** owner-requested backlog preparation, 2026-12-04; unselected, unlaunched, unratified and uncommissioned. Preparation baseline `DenisSkulovic/offscreen-rpg`, `main` `e2c486663b9851994646084d1a98e1754b3747f6`. No designer is assigned. Follow the [Wave IV launch condition](../README.md#wave-iv-agent-engineering-foundation). Do not begin investigation merely because this file exists.
+**Standing:** owner-selected, active Design investigation, 2026-12-04; author proposal only, not frozen, independently defended, ratified, Ready or commissioned. Repository `DenisSkulovic/offscreen-rpg`, integration/candidate `main`, inspected `817b2a93bd3874fa14cd1d7d193ce39a49be027e`. Prepared backlog baseline `e2c486663b9851994646084d1a98e1754b3747f6`. The owner explicitly superseded the previous Wave IV launch hold for this assignment; Wave III correction/review/planning/construction is handled centrally by Claude Code. Assume its selected/proposed targets settle safely, not source completion, live proof or permission. No change to the default queue, other dossiers or predecessor held obligations.
+
+## Current checkpoint
+
+[Author E1 proposal](E1-DRAFT.md): lean native `instructions` and `ModelMessage[]`, bounded authorized environment projections, on-demand TOOL results, optional whole completed-turn window, no durable memory service or new workspace. Two shared synthetic environments: read-only research and scoped editing. Preserve existing legacy mission/Workflow contracts and financial, authorization and native gates. AGT leads the shared framework decision; CAP, SKL and TOOL retain their respective seams. Refresh published counterpart contracts and exact predecessor/SDK source before central Wave IV freeze. No separate review cycle requested. No production implementation or provider calls.
 
 ## Owner intent and investigation scope
 
