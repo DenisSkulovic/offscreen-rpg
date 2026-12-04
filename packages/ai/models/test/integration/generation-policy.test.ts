@@ -24,6 +24,7 @@ import type {
 } from '../../dist/execution/execute-generation.js';
 import type {
   StreamGuard,
+  StreamGuardState,
   StreamGuardCaps,
 } from '../../dist/execution/stream-guard.js';
 
@@ -90,13 +91,22 @@ const USAGE = {
   cost: 0.000123,
 };
 
-// Selected offline profile (LLM-PF-H01): never widened to make a proof pass.
-const CAPS: StreamGuardCaps = {
+// Selected offline qualification profile (owner decision, LLM-D01-01 R01): N 8,192 events, T 16,384 UTF-16 code
+// units, M 512 KiB metadata, B 2 MiB raw body. The real adapter emits about three SDK events per upstream chunk and
+// SSE framing adds raw overhead, so the original M/B did not fit 8,192 units in 4- or 16-unit events.
+const SELECTED_PROFILE: StreamGuardCaps = {
   events: 8192,
   textUnits: 16384,
+  metadataBytes: 512 * 1024,
+  rawBytes: 2 * 1024 * 1024,
+};
+// The ORIGINAL restrictive M/B, kept only as a named negative regression witness (intentional cap refusals).
+const RESTRICTIVE_PROFILE: StreamGuardCaps = {
+  ...SELECTED_PROFILE,
   metadataBytes: 64 * 1024,
   rawBytes: 256 * 1024,
 };
+const CAPS = SELECTED_PROFILE;
 const CLEANUP_MS = 2000;
 const SINK_STALL_MS = 1000;
 const CHUNK_MS = 1000;
@@ -1496,45 +1506,201 @@ test('8k code units in token-sized events complete within the caps (V4 source, t
   assert.equal(dense.counts.doStream, 1);
 });
 
-test('8k code units over the real adapter wire: the selected M and B caps are enforced and the measured headroom is reported (L-G01 finding)', async (t) => {
-  const run = async (unitsPerEvent: number) => {
-    const tokens = Array.from({ length: 8192 / unitsPerEvent }, () =>
-      'a'.repeat(unitsPerEvent),
-    );
-    const frames = textFrames(tokens);
-    const wire = openRouter([() => sse(frames, bodyTrack())]);
-    const env = textEnv(wire.model, { wire });
-    const f = streamFixture(env);
-    const outcome = await drive(f.ports, { maxPreviewCount: 8192 });
-    return { outcome, env, f, total: totalBytes(frames) };
-  };
-  const report: string[] = [];
-  const results = new Map<number, Awaited<ReturnType<typeof run>>>();
-  for (const units of [64, 16, 4]) {
-    const r = await run(units);
-    results.set(units, r);
+const REAL_WIRE_UNITS = 8192;
+async function runRealWire(caps: StreamGuardCaps, unitsPerEvent: number) {
+  const pieces = Array.from({ length: REAL_WIRE_UNITS / unitsPerEvent }, () =>
+    'a'.repeat(unitsPerEvent),
+  );
+  const frames = textFrames(pieces);
+  const wire = openRouter([() => sse(frames, bodyTrack())]);
+  const counting = counted(wire.model);
+  const env = textEnv(counting.model, { wire, caps });
+  const f = streamFixture(env);
+  const outcome = await drive(f.ports, { maxPreviewCount: 8192 });
+  return { outcome, env, f, wire, counting, total: totalBytes(frames) };
+}
+const headroom = (caps: StreamGuardCaps, state: StreamGuardState) =>
+  `events ${caps.events - state.events}, text ${caps.textUnits - state.textUnits}, metadata ${caps.metadataBytes - state.metadataBytes} B, raw ${caps.rawBytes - state.rawBytes} B`;
+
+test('SELECTED profile: 8,192 code units over the real adapter wire in 4-, 16- and 64-unit events succeed with exact output and native terminal validation', async (t) => {
+  for (const units of [4, 16, 64]) {
+    const r = await runRealWire(SELECTED_PROFILE, units);
     const state = r.env.guard?.state();
-    report.push(
-      `${units}-unit events: ${r.outcome.kind} stop=${state?.stopReason ?? 'none'} events=${state?.events} metadata=${state?.metadataBytes} B raw=${state?.rawBytes} B (wire total ${r.total} B, units ${state?.textUnits})`,
+    assert.ok(state, `${units}: guard state`);
+    t.diagnostic(
+      `measured ${units}-unit events: events=${state.events} metadata=${state.metadataBytes} B raw=${state.rawBytes} B text=${state.textUnits} units; headroom ${headroom(SELECTED_PROFILE, state)}`,
     );
+    assert.equal(r.outcome.kind, 'accepted', `${units}-unit events`);
+    if (r.outcome.kind === 'accepted')
+      assert.equal(String(r.outcome.candidate), 'a'.repeat(REAL_WIRE_UNITS));
+    assert.equal(state.stopReason, undefined);
+    assert.equal(state.textUnits, REAL_WIRE_UNITS);
+    assert.equal(state.sourceCancels, 0);
+    assert.equal(state.rawBytes, r.total);
+    assert.equal(r.wire.posts(), 1, 'one POST');
+    assert.deepEqual(r.counting.counts, { doGenerate: 0, doStream: 1 });
+    assert.equal(r.f.log.generate, 1, 'no regeneration');
+    assertNativeStreamingEvidence(r.env.facts);
   }
-  t.diagnostic(`info-only: ${report.join(' | ')}`);
-  const wide = results.get(64);
-  assert.equal(wide?.outcome.kind, 'accepted', '64-unit events fit the caps');
-  assert.equal(wide?.env.guard?.state().textUnits, 8192);
-  // Realistic token-sized events: the real adapter adds ~2 response-metadata events and ~100 B of metadata per
-  // chunk, so M (64 KiB) / B (256 KiB) stop the stream. The caps are not widened; the stop must be a clean cap stop.
+});
+
+test('RESTRICTIVE profile (original M 64 KiB / B 256 KiB) intentional cap-refusal witnesses: 4- and 16-unit events refuse deterministically (not realistic-stream success)', async (t) => {
   for (const units of [16, 4]) {
-    const r = results.get(units);
-    assert.equal(r?.outcome.kind, 'terminal', `${units}-unit events`);
+    const r = await runRealWire(RESTRICTIVE_PROFILE, units);
+    const state = r.env.guard?.state();
+    t.diagnostic(
+      `restrictive ${units}-unit events: stop=${state?.stopReason} events=${state?.events} metadata=${state?.metadataBytes} B raw=${state?.rawBytes} B text=${state?.textUnits}`,
+    );
+    assert.equal(r.outcome.kind, 'terminal', `${units}-unit events`);
     assert.ok(
-      ['metadata-limit', 'raw-body-limit', 'event-limit'].includes(
-        r?.env.guard?.state().stopReason ?? '',
+      state?.stopReason === 'metadata-limit' ||
+        state?.stopReason === 'raw-body-limit',
+      `${units}: ${state?.stopReason}`,
+    );
+    assert.equal(state?.sourceCancels, 1, 'one source cancel');
+    await r.env.guard?.sourceCancellation();
+    assert.equal(r.counting.counts.doStream, 1, 'no second doStream');
+    assert.equal(r.wire.posts(), 1, 'no resend');
+    assert.equal(r.f.log.generate, 1, 'no regeneration');
+    assert.equal(r.env.facts.finishChunks.length, 0, 'no terminal reached');
+  }
+});
+
+// ---- every SELECTED cap independently exceeded: refused deterministically, one cancel, no second invocation ----
+async function assertCleanRefusal(
+  env: StreamEnv,
+  f: ReturnType<typeof streamFixture>,
+  doStreams: () => number,
+  reason: string,
+) {
+  const outcome = await drive(f.ports, { maxPreviewCount: 8192 });
+  assert.equal(outcome.kind, 'terminal', reason);
+  assert.equal(env.guard?.state().stopReason, reason);
+  assert.equal(env.guard?.state().sourceCancels, 1, `${reason}: one cancel`);
+  await env.guard?.sourceCancellation();
+  assert.equal(doStreams(), 1, `${reason}: no second invocation`);
+  assert.equal(f.log.generate, 1, `${reason}: no regeneration`);
+  assert.equal(env.facts.finishChunks.length, 0, `${reason}: no terminal`);
+}
+
+test('SELECTED profile caps: N, T and M are accepted at the limit and refused one over', async () => {
+  // Events: stream-start + text-start + k deltas + text-end + finish = k + 4.
+  for (const [over, reason] of [
+    [false, undefined],
+    [true, 'event-limit'],
+  ] as const) {
+    const parts = v4Parts(
+      Array.from(
+        { length: SELECTED_PROFILE.events - 4 + (over ? 1 : 0) },
+        () => 'a',
       ),
     );
-    assert.equal(r?.env.guard?.state().sourceCancels, 1);
-    assert.equal(r?.f.log.generate, 1, 'no regeneration');
+    assert.equal(parts.length, SELECTED_PROFILE.events + (over ? 1 : 0));
+    const source = v4Model({ items: parts });
+    const env = textEnv(source.model);
+    const f = streamFixture(env);
+    if (reason === undefined) {
+      const outcome = await drive(f.ports, { maxPreviewCount: 8192 });
+      assert.equal(outcome.kind, 'accepted', 'events == N');
+      assert.equal(env.guard?.state().events, SELECTED_PROFILE.events);
+    } else {
+      await assertCleanRefusal(env, f, () => source.counts.doStream, reason);
+      assert.equal(source.track.cancels, 1);
+    }
   }
+  // Text: T and T+1 code units in 1,024-unit events.
+  for (const total of [
+    SELECTED_PROFILE.textUnits,
+    SELECTED_PROFILE.textUnits + 1,
+  ]) {
+    const full = Math.floor(total / 1024);
+    const deltas = Array.from({ length: full }, () => 'a'.repeat(1024));
+    if (total % 1024 !== 0) deltas.push('a'.repeat(total % 1024));
+    const source = v4Model({ items: v4Parts(deltas) });
+    const env = textEnv(source.model);
+    const f = streamFixture(env);
+    if (total === SELECTED_PROFILE.textUnits) {
+      const outcome = await drive(f.ports, { maxPreviewCount: 8192 });
+      assert.equal(outcome.kind, 'accepted', 'text == T');
+      assert.equal(env.guard?.state().textUnits, total);
+    } else {
+      await assertCleanRefusal(
+        env,
+        f,
+        () => source.counts.doStream,
+        'text-limit',
+      );
+      assert.equal(source.track.cancels, 1);
+    }
+  }
+  // Metadata: a response-metadata part padded so the metadata total is exactly M, then M + 1.
+  const withPad = (pad: number) => {
+    const items = v4Parts(['a']);
+    items.splice(1, 0, {
+      type: 'response-metadata',
+      id: 'p'.repeat(pad),
+    });
+    return items;
+  };
+  const baseline = v4Model({ items: withPad(0) });
+  const baseEnv = textEnv(baseline.model);
+  await drive(streamFixture(baseEnv).ports);
+  const base = baseEnv.guard?.state().metadataBytes ?? 0;
+  const pad = SELECTED_PROFILE.metadataBytes - base;
+  for (const extra of [0, 1]) {
+    const source = v4Model({ items: withPad(pad + extra) });
+    const env = textEnv(source.model);
+    const f = streamFixture(env);
+    if (extra === 0) {
+      const outcome = await drive(f.ports, { maxPreviewCount: 8192 });
+      assert.equal(outcome.kind, 'accepted', 'metadata == M');
+      assert.equal(
+        env.guard?.state().metadataBytes,
+        SELECTED_PROFILE.metadataBytes,
+      );
+    } else {
+      await assertCleanRefusal(
+        env,
+        f,
+        () => source.counts.doStream,
+        'metadata-limit',
+      );
+      assert.equal(source.track.cancels, 1);
+    }
+  }
+});
+
+test('SELECTED profile cap B: a real-adapter body of exactly 2 MiB is accepted and one byte more stops the stream before the terminal, with no resend', async () => {
+  const base = textFrames(['ok']);
+  const baseBytes = totalBytes(base);
+  const padded = (size: number) => {
+    const comment = `: ${'p'.repeat(size - baseBytes - 4)}\n\n`; // SSE comment: ignored by the parser
+    return [base[0] ?? '', comment, ...base.slice(1)];
+  };
+  const exactFrames = padded(SELECTED_PROFILE.rawBytes);
+  assert.equal(totalBytes(exactFrames), SELECTED_PROFILE.rawBytes);
+  const exact = openRouter([() => sse(exactFrames, bodyTrack())]);
+  const exactEnv = textEnv(exact.model, { wire: exact });
+  const accepted = await drive(streamFixture(exactEnv).ports);
+  assert.equal(accepted.kind, 'accepted', 'raw == B');
+  assert.equal(exactEnv.guard?.state().rawBytes, SELECTED_PROFILE.rawBytes);
+
+  const overFrames = padded(SELECTED_PROFILE.rawBytes + 1);
+  const body = bodyTrack();
+  const over = openRouter([
+    () => sse(overFrames, body),
+    () => sse(overFrames, bodyTrack()),
+  ]);
+  const counting = counted(over.model);
+  const env = textEnv(counting.model, { wire: over });
+  const f = streamFixture(env);
+  await assertCleanRefusal(
+    env,
+    f,
+    () => counting.counts.doStream,
+    'raw-body-limit',
+  );
+  assert.equal(over.posts(), 1, 'no resend');
 });
 
 // ---- cancellation and cleanup -----------------------------------------------------------------------------------------------
