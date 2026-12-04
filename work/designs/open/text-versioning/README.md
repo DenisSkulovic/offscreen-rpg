@@ -2,7 +2,7 @@
 
 **Standing:** owner-selected Design investigation, 2026-12-04; not ratified, Ready or commissioned. **Existing workspace:** `packages/foundation/document-versioning` (`@offscreen/document-versioning`). **Kind:** renewal. Selection baseline `8925815edbfb8399cd13e1d502f4c35eee1d60d9`; re-read current main before design work.
 
-**Current proposed target:** [E1 draft](E1-DRAFT.md) (reviewed `main=f2cb74638afd9e74da67c32d34fd752f6d958a3c`; pending independent review, OBJ-D01 seam agreement and compatibility custody; not ratified).
+**Current proposed target:** [E1 draft](E1-DRAFT.md) (original source review `main=f2cb74638afd9e74da67c32d34fd752f6d958a3c`; DOC/OBJ seam reconciled against `ff0926bfe4facec90ec7a81f37f07a0ce3cbad18`; independent review and compatibility custody pending; not ratified).
 
 ## Owner intent
 
