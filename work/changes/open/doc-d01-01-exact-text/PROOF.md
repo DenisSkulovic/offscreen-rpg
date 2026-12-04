@@ -1,6 +1,6 @@
 # DOC-D01-01 | proof and acceptance boundary
 
-State: NOT RUN. H01 active source cutover resolved; readiness/commission and OBJ fixture source dependency remain. Source evidence at `e1cd343829cb9c2caf7b24e99c1668baa79974ba`, historical accepted v1 is not v2 proof. Independent architecture verdict at `b289dd5c357d4d90590b1fd36ba2381f110700e9` is not packet readiness. Parent must refresh actual candidate after verified OBJ fixture export/caller transition and commission; actual build/test SHA in receipt. No new proof framework. Offline construction requires independent readiness, verified OBJ source predecessor and explicit commission; native acceptance additionally requires H02 and separately authorized disposable store.
+State: NOT RUN. H01 active source cutover resolved; [independent readiness](READINESS.md) is READY (dependency-gated). Commission and OBJ fixture source dependency remain. Source evidence at `e1cd343829cb9c2caf7b24e99c1668baa79974ba`, historical accepted v1 is not v2 proof. Independent architecture verdict at `b289dd5c357d4d90590b1fd36ba2381f110700e9` is not packet readiness. Parent must refresh actual candidate after verified OBJ fixture export/caller transition and commission; actual build/test SHA in receipt. No new proof framework. Offline construction requires independent readiness, verified OBJ source predecessor and explicit commission; native acceptance additionally requires H02 and separately authorized disposable store.
 
 | Check | Positive / discriminating negative |
 |---|---|
