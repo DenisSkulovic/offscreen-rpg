@@ -11,7 +11,7 @@ Cleared 2026-12-03 (HOR-ROOT-01). Recover prior entries at SHA `8e337b2eeac313f9
 
 | Candidate | State |
 | --- | --- |
-| [TOOL-D01 - Agent tool engineering](agent-tools/README.md) | Prepared, not selected or launched |
+| [TOOL-D01 - Agent tool engineering](../open/agent-tools/README.md) | Launched by explicit owner direction; active dossier |
 | [CTX-D01 - Agent context, threads and memory](agent-context/README.md) | Prepared, not selected or launched |
 | [SKL-D01 - Agent Skills](agent-skills/README.md) | Prepared, not selected or launched |
 | [AGT-D01 - Agent turn execution and orchestration](agent-execution/README.md) | Prepared, not selected or launched |

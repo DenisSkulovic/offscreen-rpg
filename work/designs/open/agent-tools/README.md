@@ -1,6 +1,6 @@
 # TOOL-D01 | Agent tool engineering
 
-**Standing:** owner-requested backlog preparation, 2026-12-04; unselected, unlaunched, unratified and uncommissioned. Preparation baseline `DenisSkulovic/offscreen-rpg`, `main` `e2c486663b9851994646084d1a98e1754b3747f6`. No designer is assigned. Follow the [Wave IV launch condition](../README.md#wave-iv-agent-engineering-foundation). Do not begin investigation merely because this file exists.
+**Standing:** owner-launched active design investigation, 2026-12-04; dedicated ChatGPT TOOL-D01 designer. Owner explicitly superseded the earlier Wave IV launch restriction and assigned Wave III completion to Claude Code. Preparation baseline `e2c486663b9851994646084d1a98e1754b3747f6`; investigation baseline `DenisSkulovic/offscreen-rpg`, `main` `817b2a93bd3874fa14cd1d7d193ce39a49be027e`. [E1 working candidate](E1-DRAFT.md) proposes native local tools and explicit effect admission. Not frozen, reviewed, ratified, Ready or commissioned. Central portfolio coordinator schedules freeze; AGT leads framework comparison. No source construction, provider calls, credentials, actual resource mutations or live operations.
 
 ## Owner intent and investigation scope
 
