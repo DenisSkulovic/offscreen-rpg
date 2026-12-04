@@ -1,0 +1,7 @@
+# DOC-D01 | v1 custody disposition and packet convergence
+
+- Date: 2026-12-04; local and published main `e1cd343829cb9c2caf7b24e99c1668baa79974ba` at supplied source census.
+- Owner direction: “There is absolutely no valuable data in this project, no. We are thoroughly shaping and reshaping the code, so... Nothing valuable”. Interpreted for DOC as no requirement for continued active v1 compatibility in this pre-product experimental project, not a statement that all storage is empty. No authority to delete old physical data or old worktrees.
+- H01 source scope resolved: scoped DOC and OBJ grep found only package internals, DOC fixture, OBJ tests, lockfile and navigation; no external executable DOC consumer in those paths. Historical November 30 native receipt records successful exact disposable cleanup, not general inventory. Old branches stay recovery-only for this cutover; contrary concrete active obligations stop affected scope.
+- Accept OBJ mechanical correction: native `import.meta.resolve('@offscreen/object-storage/testing')` in portability parent, URL passed to child; OBJ source predecessor owns existing v1 fixture transition, DOC subsequent v2 adaptation. H02 native qualification unchanged.
+- Proposed packet now submitted for independent readiness; neither construction nor live operations commissioned. Source/runtime tests NOT RUN. Direct `.py` handoff per owner preference; no ZIP.
