@@ -1,5 +1,7 @@
 # INFRA-D01 | E1 construction register
 
+**Construction state (2026-12-04, on main):** INFRA-D01-01..04 source constructed; only the native proofs remain (kind/CNPG/Gateway creation, `docker build`, migration Job, Helm rollout, N→N+1 acceptance) plus the legacy disposition tracked in [CALLER-DISPOSITION](CALLER-DISPOSITION.md).
+
 **Standing:** owner-ratified architecture; bounded source readiness recorded in [impact rereview](INFRA-DEV-PACKET-READINESS-bca9daa57.md). No commission or live authority. Reviewed main `697123bc8b929fc9b7caa0bf92a8cf38bc79ce44`; accepted `65840316`. [Canonical E1](../../../designs/open/application-deployment/E1.md) and [permanent contract](../../../../docs/technical/platform/deployment-and-compatibility.md). No live operations by this planning session. Target `implementation/application-deployment` after valid commission, from main containing this planning packet; exact joint R3 target still requires the existing application-batch custodian's acknowledgement. Dedicated Change branches; no incomplete source publication to main.
 
 | Scope | Intended outcome | Release condition |
@@ -7,7 +9,7 @@
 | [INFRA-D01-01](../../archive/2026-12/application-deployment/2026-12-04--infra-d01-01-test-platform/CHANGE.md) | Dedicated Kind, native CNPG, pinned Gateway source | DONE (source only, 2026-12-04); native proof NOT RUN; join into the Design branch only |
 | [INFRA-D01-02](../../archive/2026-12/application-deployment/2026-12-04--infra-d01-02-native-chart/CHANGE.md) | Direct Web/API chart, separate native migration Job, native render checks | DONE (source only, 2026-12-04, on main); `helm lint`/`template` and 7 focused tests PASS; native install/route proof NOT RUN; old renderer, profiles and release controller retired with it |
 | [INFRA-D01-03](../../archive/2026-12/application-deployment/2026-12-04--infra-d01-03-native-images/CHANGE.md) | Two native immutable Docker artifacts | DONE (source only, 2026-12-04, on main): `turbo prune` per app inside the build, patched lock preserved; static test PASS; `docker build` and container witness NOT RUN (Docker daemon not running) |
-| [INFRA-D01-04](infra-d01-04-repeatable-deploy/CHANGE.md) | Native repeatable deploy runbook and scoped release smoke | READY (dependency-gated), source runbook only; 01–03, actual A1/DB and coherent R3 closure; native proof separate authority |
+| [INFRA-D01-04](../../archive/2026-12/application-deployment/2026-12-04--infra-d01-04-repeatable-deploy/CHANGE.md) | Native repeatable deploy runbook and scoped release smoke | DONE (source runbook, 2026-12-04, on main); every command and joint N→N+1 acceptance NOT RUN, native cluster/image/migration proof needs separate authority |
 
 ## Cross-design execution and urgent R3 join
 
