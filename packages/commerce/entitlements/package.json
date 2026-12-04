@@ -3,6 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    },
     "./policy": {
       "types": "./dist/src/policy.d.ts",
       "default": "./dist/src/policy.js"
