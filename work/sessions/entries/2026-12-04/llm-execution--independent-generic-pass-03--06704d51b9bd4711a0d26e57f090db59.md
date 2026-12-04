@@ -1,0 +1,7 @@
+# LLM-D01 | Independent generic evolution pass 03
+
+Date: 2026-12-04 (Europe/Vilnius)
+
+- Owner requested independent impact review of general-purpose native complete/streamed plain/structured LLM generation, provider portability, resource and financial/authority boundaries before ratification; no source, live calls, credentials, promotion or peer negotiation. Frozen `c090c026249fcc4985ca26b06b6ed8af66e6cbf0`, blob `413ed864e80817844866dc5839330191729d93fc`, observed main `4969ad8c98346ddaa315f27163f63ef9441cef5d`. Pass 01/02 retained at original scope.
+- Independent verdict REVISE AND RE-DEFEND on streaming H03 only; general-purpose architecture and complete generation defended. Native replay and implicit getter consumption require practical aggregate retained-work envelope and external resource-settlement contract. M04/M05 partial data/disclosure and async sink cutoff; L01 native instructions alias. H01 remains resolved, H02 C01-gated, M01–M03 and AI/portfolio gates retained. Current Usage ACL and incident recovery corrections, AUTHZ and corrected ENT compatible with selected offline scope; no funded or actual role proof.
+- Full receipt [pass-03](../../../designs/open/llm-execution/committee/pass-03.md) is delivered with this entry via guarded local Python handoff; source inspection only, installed/runtime tests NOT RUN. Next correct §§6/8/11 and affected proofs, focused independent re-defense; no broader redesign or implementation commission. Publication and owner ratification unconfirmed.
