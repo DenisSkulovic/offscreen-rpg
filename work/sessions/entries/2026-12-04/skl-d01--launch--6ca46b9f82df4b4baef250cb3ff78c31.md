@@ -1,0 +1,11 @@
+# SKL-D01 | Wave IV Agent Skills launch and initial direction
+
+2026-12-04 Europe/Vilnius. Repository `DenisSkulovic/offscreen-rpg`, `main`, observed `817b2a93bd3874fa14cd1d7d193ce39a49be027e`.
+
+**Owner direction:** explicitly release this Wave IV investigation, with Wave III completed centrally by Claude Code; assume predecessor target shapes settle but distinguish source and actual qualification. Industry-standard portable Agent Skills, not a bespoke interpretation. Research actual implementations, preserve independent permissions, no arbitrary execution, runtime implementation, live calls or credentials. Coordinate centrally with TOOL/CTX/AGT/CAP without owner-mediated messages or repeated local review cycles.
+
+**Proposed, not ratified:** use existing SKILL.md/YAML standard with progressive metadata/instruction/resource disclosure, ordinary native AI SDK tools or the equivalent chosen shared framework loader, immutable repo-owned exact-byte bundles, strict bounded text-resource profile, content SHA-256 identity plus trusted provenance. Treat allowed-tools and vendor disclosure hints as inert; no permission grants. CAP controls eligibility, CTX native context, TOOL authority and binding, AGT turn lifecycle; SKL validates portable artifacts and resource access. No new workspace, admin UI, DB, script executor, registry, context engine or loop. Two actual synthetic specimens: evidence review and scoped revision.
+
+**Evidence and status:** Source/docs inspected on exact observed revision; upstream open spec, Vercel SDK, Claude Code, OpenAI, Mastra, Deep Agents and parser/interop alternatives researched. See [active draft](../../../designs/open/agent-skills/E1-DRAFT.md) for anchors, selections, proposed proof and limitations. Local checkout, installed dependency bytes and runtime tests unobserved / NOT RUN. No provider calls; no external inference spend. This entry and dossier are delivered for local custodian application, not proof of publication, review or acceptance.
+
+**Next:** central AGT-led framework comparison, read counterpart active dossiers, refresh actual Wave III source/selected seams, exact parser/SDK proof and central freeze. No canonical promotion, Change commission, or held proof/activation release.

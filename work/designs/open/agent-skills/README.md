@@ -1,6 +1,8 @@
 # SKL-D01 | Agent Skills
 
-**Standing:** owner-requested backlog preparation, 2026-12-04; unselected, unlaunched, unratified and uncommissioned. Preparation baseline `DenisSkulovic/offscreen-rpg`, `main` `e2c486663b9851994646084d1a98e1754b3747f6`. No designer is assigned. Follow the [Wave IV launch condition](../README.md#wave-iv-agent-engineering-foundation). Do not begin investigation merely because this file exists.
+**Standing:** owner-released active investigation, 2026-12-04; SKL-D01 designer assigned. Proposed E1, unreviewed, unratified and uncommissioned. Source observation `DenisSkulovic/offscreen-rpg`, `main` `817b2a93bd3874fa14cd1d7d193ce39a49be027e`. The owner explicitly superseded the previous Wave IV launch hold for this assignment; Wave III is being completed centrally by Claude Code. Treat predecessor target shapes as settling assumptions, not implemented or qualified facts. Preserve all authority and proof gates.
+
+[Current E1 draft](E1-DRAFT.md) | [Two portable skill specimens](specimens/skills/). Central AGT-led framework comparison and shared seam freeze pending; no independent review cycle launched here. No source construction, installation, provider calls, script execution or live operations authorized.
 
 ## Owner intent and investigation scope
 
