@@ -12,7 +12,7 @@ Compact index after HOR-ROOT-01 (2026-12-03). Historical archive bodies were rem
 
 [Wave IV agent-foundation group](open/agent-foundation/README.md): E1 owner-ratified 2026-12-04 (excluding E1-B); AGF-01–05 PROPOSED (AGF-01 dependency-gated on LLM-D01-01), AGF-06 durable specimen HELD for owner acceptance of E1-B after refocus 01 (DEFENDED WITH CONDITIONS); readiness/commission pending.
 
-[ENT-D01-01](open/ent-d01-01-pure-eligibility/CHANGE.md): pure eligibility construction PROPOSED for ratified corrected E1; readiness/commission pending. AUTHZ has no runtime Change.
+[ENT-D01-01](archive/2026-12/other/2026-12-04--ent-d01-01-pure-eligibility/CHANGE.md): pure eligibility Done at source scope on `implementation/entitlements`. AUTHZ has no runtime Change.
 
 [UI-D01 group](open/ui-foundation/README.md): owner-ratified E1, UI-D01-01 independently READY and owner-commissioned; G02 dispatch pending, G06 held.
 
