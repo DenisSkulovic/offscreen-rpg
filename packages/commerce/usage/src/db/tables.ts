@@ -26,7 +26,8 @@ import {
  * declared on the referenced tables so they precede the foreign keys.
  */
 
-const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'string' });
+const ts = (name: string) =>
+  timestamp(name, { withTimezone: true, mode: 'string' });
 const id = () => uuid('id').primaryKey();
 const revision = (name: string) => bigint(name, { mode: 'bigint' });
 
@@ -50,10 +51,16 @@ export const usageLane = pgTable(
     changedAt: ts('changed_at').notNull(),
   },
   (t) => [
-    unique('usage_lane_issuer_namespace_unique').on(t.issuer, t.billingNamespace),
+    unique('usage_lane_issuer_namespace_unique').on(
+      t.issuer,
+      t.billingNamespace,
+    ),
     check('usage_lane_issuer_check', textBytes('issuer', 256)),
     check('usage_lane_namespace_check', textBytes('billing_namespace', 256)),
-    check('usage_lane_mode_check', inList('mode', ['disabled', 'synthetic_only'])),
+    check(
+      'usage_lane_mode_check',
+      inList('mode', ['disabled', 'synthetic_only']),
+    ),
     check('usage_lane_revision_check', sql`${t.revision} > 0`),
     check(
       'usage_lane_resume_revision_check',
@@ -113,7 +120,10 @@ export const usagePolicyRevision = pgTable(
     check('usage_policy_revision_revision_check', sql`${t.revision} > 0`),
     check('usage_policy_revision_digest_check', hex64('digest')),
     check('usage_policy_revision_actor_check', textBytes('actor_id', 256)),
-    check('usage_policy_revision_evidence_digest_check', hex64('evidence_digest')),
+    check(
+      'usage_policy_revision_evidence_digest_check',
+      hex64('evidence_digest'),
+    ),
   ],
 );
 
@@ -163,11 +173,22 @@ export const usageOperation = pgTable(
     })
       .onDelete('restrict')
       .onUpdate('restrict'),
-    index('usage_operation_open_scope_idx').on(t.accountId, t.storyId, t.laneId, t.closedToNewAt),
-    check('usage_operation_task_namespace_check', textBytes('task_namespace', 128)),
+    index('usage_operation_open_scope_idx').on(
+      t.accountId,
+      t.storyId,
+      t.laneId,
+      t.closedToNewAt,
+    ),
+    check(
+      'usage_operation_task_namespace_check',
+      textBytes('task_namespace', 128),
+    ),
     check('usage_operation_task_id_check', textBytes('task_id', 256)),
     check('usage_operation_actor_check', textBytes('actor_id', 256)),
-    check('usage_operation_beneficiary_check', textBytes('beneficiary_user_id', 256)),
+    check(
+      'usage_operation_beneficiary_check',
+      textBytes('beneficiary_user_id', 256),
+    ),
     check('usage_operation_purpose_check', textBytes('purpose', 128)),
     check(
       'usage_operation_story_check',
@@ -175,7 +196,10 @@ export const usageOperation = pgTable(
     ),
     check('usage_operation_capability_check', textBytes('capability', 128)),
     check('usage_operation_route_id_check', textBytes('route_id', 256)),
-    check('usage_operation_route_version_check', textBytes('route_version', 256)),
+    check(
+      'usage_operation_route_version_check',
+      textBytes('route_version', 256),
+    ),
     check('usage_operation_provider_check', textBytes('provider_id', 256)),
     check('usage_operation_model_check', textBytes('model_id', 256)),
     check('usage_operation_price_digest_check', hex64('price_digest')),
@@ -238,8 +262,14 @@ export const usageAttempt = pgTable(
     finalizedAt: ts('finalized_at'),
   },
   (t): PgTableExtraConfigValue[] => [
-    unique('usage_attempt_operation_ordinal_unique').on(t.operationId, t.ordinal),
-    unique('usage_attempt_operation_physical_key_unique').on(t.operationId, t.physicalDispatchKey),
+    unique('usage_attempt_operation_ordinal_unique').on(
+      t.operationId,
+      t.ordinal,
+    ),
+    unique('usage_attempt_operation_physical_key_unique').on(
+      t.operationId,
+      t.physicalDispatchKey,
+    ),
     foreignKey({
       name: 'usage_attempt_operation_lane_fk',
       columns: [t.operationId, t.laneId],
@@ -274,8 +304,14 @@ export const usageAttempt = pgTable(
     index('usage_attempt_unresolved_idx')
       .on(t.state, t.dispatchCommittedAt)
       .where(sql`${t.state} in ('dispatch_committed', 'uncertain')`),
-    check('usage_attempt_logical_id_check', textBytes('logical_attempt_id', 256)),
-    check('usage_attempt_physical_key_check', textBytes('physical_dispatch_key', 256)),
+    check(
+      'usage_attempt_logical_id_check',
+      textBytes('logical_attempt_id', 256),
+    ),
+    check(
+      'usage_attempt_physical_key_check',
+      textBytes('physical_dispatch_key', 256),
+    ),
     check('usage_attempt_wire_digest_check', hex64('wire_digest')),
     check('usage_attempt_quote_digest_check', hex64('quote_digest')),
     check('usage_attempt_reserved_check', sql`${t.reservedMicrousd} > 0`),
@@ -363,7 +399,10 @@ export const usageObservation = pgTable(
         'release_reserved',
       ]),
     ),
-    check('usage_observation_source_check', inList('source', ['guard', 'operator', 'runtime'])),
+    check(
+      'usage_observation_source_check',
+      inList('source', ['guard', 'operator', 'runtime']),
+    ),
     check('usage_observation_digest_check', hex64('digest')),
     check('usage_observation_actor_check', textBytes('actor_id', 256)),
     check(
@@ -453,7 +492,10 @@ export const usageAdminAction = pgTable(
     check('usage_admin_action_operator_check', textBytes('operator_id', 256)),
     check('usage_admin_action_command_digest_check', hex64('command_digest')),
     check('usage_admin_action_evidence_digest_check', hex64('evidence_digest')),
-    check('usage_admin_action_reason_check', sql`octet_length(${t.reason}) between 1 and 1024`),
+    check(
+      'usage_admin_action_reason_check',
+      sql`octet_length(${t.reason}) between 1 and 1024`,
+    ),
     check(
       'usage_admin_action_revision_check',
       sql`(${t.expectedRevision} is null or ${t.expectedRevision} >= 0)

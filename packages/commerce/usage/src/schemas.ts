@@ -36,7 +36,8 @@ export const positiveBigint = bigintString(1n);
 /** Non-negative bigint as decimal string (rule caps may be zero). */
 export const nonNegativeBigint = bigintString(0n);
 
-const boundedList = <T extends z.ZodType>(item: T, max: number) => z.array(item).max(max);
+const boundedList = <T extends z.ZodType>(item: T, max: number) =>
+  z.array(item).max(max);
 
 export const scopeKindSchema = z.enum(['platform', 'account', 'story']);
 export type ScopeKind = z.infer<typeof scopeKindSchema>;
@@ -55,7 +56,10 @@ const durationSeconds = z.number().int().positive();
 
 export const windowSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('lifetime') }),
-  z.strictObject({ kind: z.literal('local_day'), zone: z.literal('Europe/Vilnius') }),
+  z.strictObject({
+    kind: z.literal('local_day'),
+    zone: z.literal('Europe/Vilnius'),
+  }),
   z.strictObject({
     kind: z.literal('anchored_duration'),
     durationSeconds,
@@ -99,7 +103,11 @@ export const executionBindingSchema = z.strictObject({
 export type ExecutionBinding = z.infer<typeof executionBindingSchema>;
 
 const measurementSchema = z.discriminatedUnion('state', [
-  z.strictObject({ state: z.literal('known'), unit: shortText, maximum: positiveBigint }),
+  z.strictObject({
+    state: z.literal('known'),
+    unit: shortText,
+    maximum: positiveBigint,
+  }),
   z.strictObject({ state: z.literal('unavailable'), unit: shortText }),
 ]);
 
@@ -173,7 +181,11 @@ export const observationKindSchema = z.enum([
 ]);
 
 const evidenceMeasurementSchema = z.discriminatedUnion('state', [
-  z.strictObject({ state: z.literal('known'), name: shortText, value: boundedText(64) }),
+  z.strictObject({
+    state: z.literal('known'),
+    name: shortText,
+    value: boundedText(64),
+  }),
   z.strictObject({ state: z.literal('unavailable'), name: shortText }),
 ]);
 
@@ -196,7 +208,10 @@ export const evidenceSchema = z
     measurements: boundedList(evidenceMeasurementSchema, 20),
     evidenceDigest: digestSchema,
   })
-  .refine((value) => utf8Length(canonicalJson(value)) <= MAX_EVIDENCE_BYTES, 'evidence too large');
+  .refine(
+    (value) => utf8Length(canonicalJson(value)) <= MAX_EVIDENCE_BYTES,
+    'evidence too large',
+  );
 
 export const observationSchema = z
   .strictObject({
@@ -218,7 +233,11 @@ export type Observation = z.infer<typeof observationSchema>;
 
 export const operationLocatorSchema = z.discriminatedUnion('by', [
   z.strictObject({ by: z.literal('id'), operationId: uuidSchema }),
-  z.strictObject({ by: z.literal('task'), taskNamespace: shortText, taskId: textId }),
+  z.strictObject({
+    by: z.literal('task'),
+    taskNamespace: shortText,
+    taskId: textId,
+  }),
 ]);
 export type OperationLocator = z.infer<typeof operationLocatorSchema>;
 
@@ -247,7 +266,13 @@ const attemptInspectionSchema = z.strictObject({
   attemptId: uuidSchema,
   physicalDispatchKey: textId,
   ordinal: z.number().int().positive(),
-  state: z.enum(['reserved', 'dispatch_committed', 'uncertain', 'settled', 'released']),
+  state: z.enum([
+    'reserved',
+    'dispatch_committed',
+    'uncertain',
+    'settled',
+    'released',
+  ]),
   reservedMicrousd: positiveBigint,
   disposition: financialDispositionSchema,
 });
@@ -359,21 +384,30 @@ export type AdminCommand = z.infer<typeof adminCommandSchema>;
  * information (undefined, NaN, non-safe numbers, Date, functions) throws.
  */
 export function canonicalJson(value: unknown): string {
-  if (value === null || typeof value === 'string' || typeof value === 'boolean') {
+  if (
+    value === null ||
+    typeof value === 'string' ||
+    typeof value === 'boolean'
+  ) {
     return JSON.stringify(value);
   }
   if (typeof value === 'bigint') return JSON.stringify(value.toString());
   if (typeof value === 'number') {
-    if (!Number.isSafeInteger(value)) throw new TypeError('Non-integer number is not canonical');
+    if (!Number.isSafeInteger(value))
+      throw new TypeError('Non-integer number is not canonical');
     return String(value);
   }
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
-  if (typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
+  if (
+    typeof value === 'object' &&
+    Object.getPrototypeOf(value) === Object.prototype
+  ) {
     // Built as text: assigning to an object would reorder integer-like keys.
     const members = Object.entries(value as Record<string, unknown>)
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
       .map(([key, entry]) => {
-        if (entry === undefined) throw new TypeError('undefined is not canonical');
+        if (entry === undefined)
+          throw new TypeError('undefined is not canonical');
         return `${JSON.stringify(key)}:${canonicalJson(entry)}`;
       });
     return `{${members.join(',')}}`;
@@ -383,5 +417,7 @@ export function canonicalJson(value: unknown): string {
 
 /** SHA-256 hex of the canonical UTF-8 form. */
 export function canonicalDigest(value: unknown): string {
-  return createHash('sha256').update(canonicalJson(value), 'utf8').digest('hex');
+  return createHash('sha256')
+    .update(canonicalJson(value), 'utf8')
+    .digest('hex');
 }

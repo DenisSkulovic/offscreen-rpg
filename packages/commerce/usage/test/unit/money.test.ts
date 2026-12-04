@@ -13,7 +13,16 @@ const canonical = (text: string) => canonicalDecimal(parseDecimal(text));
 const micro = (text: string) => microusdCeil(parseDecimal(text));
 
 test('equivalent spellings normalize to one value and keep the original lexeme', () => {
-  for (const text of ['1', '1.0', '1.000', '01', '0.1e1', '10e-1', '1E0', '100e-2']) {
+  for (const text of [
+    '1',
+    '1.0',
+    '1.000',
+    '01',
+    '0.1e1',
+    '10e-1',
+    '1E0',
+    '100e-2',
+  ]) {
     assert.equal(canonical(text), '1');
   }
   assert.equal(canonical('0.50'), '0.5');
@@ -75,9 +84,16 @@ test('syntactically invalid or unsafe amounts are rejected without echoing input
     '1e' + '0'.repeat(63),
   ];
   for (const text of invalid) {
-    assert.throws(() => parseDecimal(text), MoneyFormatError, JSON.stringify(text));
+    assert.throws(
+      () => parseDecimal(text),
+      MoneyFormatError,
+      JSON.stringify(text),
+    );
   }
-  assert.throws(() => parseDecimal('secret-9'), (error: Error) => !error.message.includes('secret'));
+  assert.throws(
+    () => parseDecimal('secret-9'),
+    (error: Error) => !error.message.includes('secret'),
+  );
 });
 
 test('documented limits are accepted exactly at the boundary', () => {
