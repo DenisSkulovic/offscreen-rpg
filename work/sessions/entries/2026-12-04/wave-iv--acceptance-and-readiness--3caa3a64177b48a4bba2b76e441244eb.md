@@ -52,3 +52,5 @@
 1. Owner commission for AGF-02, optionally including dependency-gated AGF-03/AGF-04.
 2. The LLM-D01 streaming decision, toward EG-1.
 3. Later, AGF-05, then AGF-06 with one consolidated native execution permission.
+
+**Custody note.** A concurrent DEV-D01-05 session in the same primary checkout staged broadly. It committed this episode's readiness corrections inside its own commits `c64a2509d` (READINESS-01, all AGF packet corrections, record §2.4 row) and `f4a626446` (register and CHANGE standing lines). The content is exactly this episode's. Published history was not rewritten.
