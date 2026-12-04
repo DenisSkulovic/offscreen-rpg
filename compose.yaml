@@ -1,0 +1,39 @@
+# Isolated development PostgreSQL for ONE checkout. Source only until DEV cutover: see
+# infra/development/README.md. Run with an explicit --project-name, --project-directory and
+# --env-file; never `down -v`.
+services:
+  postgres:
+    image: postgres:18.7-trixie
+    env_file: .env.postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: game
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    command:
+      - postgres
+      - -c
+      - max_connections=40
+      - -c
+      - shared_buffers=64MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=32MB
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:?required}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./infra/development/postgres-init.sh:/docker-entrypoint-initdb.d/10-offscreen-roles.sh:ro
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-p", "5432", "-U", "game_runtime", "-d", "game"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+
+volumes:
+  pgdata:

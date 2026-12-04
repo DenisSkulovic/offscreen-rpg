@@ -41,6 +41,7 @@ const INTEGRATION_PREFIXES = [
   'infra/platform/',
   'infra/verification/',
   'infra/clusters/',
+  'infra/development/',
   'infra/workloads/',
   'infra/environments/',
   'packages/',
@@ -49,6 +50,7 @@ const INTEGRATION_PREFIXES = [
 ];
 const INTEGRATION_FILES = new Set([
   'Tiltfile',
+  'compose.yaml',
   'pnpm-lock.yaml',
   'pnpm-workspace.yaml',
   'package.json',

@@ -77,12 +77,17 @@ test('a Change packet push skips code and integration', () => {
   assert.equal(scope.runIntegration, false);
 });
 
-test('compose-only push runs code but not integration', () => {
-  assert.equal(isIntegrationPath('compose.yaml'), false);
+test('development compose sources run integration', () => {
+  assert.equal(isIntegrationPath('compose.yaml'), true);
+  assert.equal(isIntegrationPath('infra/development/postgres-init.sh'), true);
   const scope = classifyChangeScope(['compose.yaml'], { eventName: 'push' });
-  assert.equal(scope.runIntegration, false);
+  assert.equal(scope.runIntegration, true);
   assert.equal(scope.runCode, true);
   assert.equal(scope.docsOnly, false);
+  const init = classifyChangeScope(['infra/development/postgres-init.sh'], {
+    eventName: 'push',
+  });
+  assert.equal(init.runIntegration, true);
 });
 
 test('mixed docs and web source is not docs-only', () => {
