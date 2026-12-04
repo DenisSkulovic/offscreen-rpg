@@ -4,6 +4,6 @@
 
 | Change | Status | Gate |
 | --- | --- | --- |
-| [LLM-D01-01](../../archive/2026-12/other/2026-12-04--llm-d01-01-native-generation-policy/CHANGE.md) | PROPOSED-DRAFT (ratification-gated) | Owner ratification of `e2c486663`; portfolio readiness; commission. Offline only; C01/H01/H02 held. |
+| [LLM-D01-01](../../archive/2026-12/other/2026-12-04--llm-d01-01-native-generation-policy/CHANGE.md) | Done at source scope on `implementation/llm-execution`; streaming held on L-G01 M/B finding | Planner M/B decision; independent acceptance. Offline only; C01/H01/H02 held. |
 
 Target `implementation/llm-execution`, branch `change/llm-d01-01-native-generation-policy`, created only after ratification and commission. Writes stay inside `packages/ai/models/`; no shared manifest/lockfile collision with other Wave III Changes (the Models manifest gains scripts only, no dependencies).
