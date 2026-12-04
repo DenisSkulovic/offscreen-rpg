@@ -29,7 +29,7 @@
     "@offscreen/authn": "workspace:*",
     "@offscreen/db": "workspace:*",
     "@offscreen/observability": "workspace:*",
-    "better-auth": "1.7.5",
+    "better-auth": "catalog:",
     "express": "5.2.1",
     "helmet": "8.3.0",
     "pino-http": "11.0.0",
@@ -40,8 +40,8 @@
   "devDependencies": {
     "@offscreen/config": "workspace:*",
     "@types/express": "5.0.6",
-    "@types/node": "22.20.3",
+    "@types/node": "catalog:",
     "tsc-watch": "7.2.1",
-    "typescript": "5.9.3"
+    "typescript": "catalog:"
   }
 }

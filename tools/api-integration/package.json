@@ -13,13 +13,13 @@
     "@offscreen/api": "workspace:*",
     "@offscreen/db": "workspace:*",
     "@offscreen/authn": "workspace:*",
-    "better-auth": "1.7.5",
-    "drizzle-orm": "0.45.2",
+    "better-auth": "catalog:",
+    "drizzle-orm": "catalog:",
     "zod": "4.6.5"
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",
-    "@types/node": "22.20.3",
-    "typescript": "5.9.3"
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
   }
 }
