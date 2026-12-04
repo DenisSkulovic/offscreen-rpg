@@ -9,12 +9,13 @@ Node-only workspaces for commercial boundaries around inference: what may run, w
 | [`pricing`](pricing/) | README-only candidate | Product catalogue, versioned plans/offers, tariffs, Stripe Price binding |
 | [`billing`](billing/) | README-only candidate | Stripe customer mapping, Checkout/Portal, invoices, webhooks, purchase outcomes |
 | [`@offscreen/entitlements`](entitlements/) | Active workspace | Capability permissions, restrictions, and future account grants (no spending) |
+| [Usage E1](../../work/designs/open/usage/README.md) | Ratified design; source absent at planning baseline | Provider expense, monetary caps, task envelopes, physical dispatch, settlement/recovery; no customer credits or funded activation |
 
 **Service credits**, **subscriptions**, and **payments** are **not implemented** in the active workspaces. Customer **payment** (money via Stripe), **service credits** (metered product allowance), and **provider expense** (upstream inference cost) remain independent quantities; no single ledger may conflate them.
 
 **Schema placement (2026-12-02, HOR Commerce Renewal 03–04):**
 
-- Usage owns provider expense, budget enforcement, and future service-credit accounting. Existing Storyteller **funding**, **run**, **attempt**, and **allocation** tables are future Usage ownership candidates—not Pricing or Billing tables.
+- Usage owns provider expense and monetary budget enforcement only in selected E1. Customer credits remain a separate future product decision. The old Storyteller funding/run/attempt/allocation tables are historical; preserve their liabilities/identities and migration provenance, no automatic transfer or replay.
 - Entitlements owns capability permissions, restrictions, and future account grants.
 - Pricing owns offers and tariffs.
 - Billing owns customer payment and subscription lifecycle.
@@ -22,11 +23,10 @@ Node-only workspaces for commercial boundaries around inference: what may run, w
 
 ## Active workspace scripts
 
-| Script | `@offscreen/entitlements` | `@offscreen/usage` |
-| --- | --- | --- |
-| `build` | `tsc` | `tsc` |
-| `typecheck` | `tsc --noEmit` | `tsc --noEmit` |
-| `test` | `build` + `dist/test/unit/*.test.js` | `build` + quoted recursive `'dist/test/unit/**/*.test.js'` |
-| `test:integration` | — | `build` + inference closure build + `dist/test/integration/*.test.js` |
+| Script | `@offscreen/entitlements` |
+| --- | --- |
+| `build` | `tsc` |
+| `typecheck` | `tsc --noEmit` |
+| `test` | `build` + `dist/test/unit/*.test.js` |
 
-Public export paths: `@offscreen/entitlements/{policy,resolution,dispatch-authority}`, `@offscreen/usage`, `@offscreen/usage/schema`, and `@offscreen/usage/budgets`.
+Existing public export paths: `@offscreen/entitlements/{policy,resolution,dispatch-authority}`. Usage source is absent; the ratified successor packet owns its proposed export shape. Legacy Usage root/schema/budgets exports are retired, not current entrypoints.

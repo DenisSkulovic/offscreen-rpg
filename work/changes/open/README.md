@@ -1,5 +1,7 @@
 # Open Changes | current sprint / execution horizon
 
+**USG-D01:** [construction group](usage/README.md), USG-D01-01 proposed after ratified E1; independent readiness and separate commission pending. Native/funded proof held.
+
 **DEV-D01 E2:** [construction group](development-platform-services/README.md), accepted architecture; DEV-D01-04 planning checkpoint, pinned-runtime/caller evidence held before readiness. Optional Redis/S3/Temporal follow shared launcher seams. No direct-main exception, commission, consumer binding, live or deployment activation.
 
 **ENT-D01:** [ENT-D01-01](ent-d01-01-pure-eligibility/CHANGE.md), PROPOSED; corrected E1 owner-ratified, one serial Change on normal Design/Change branches after commission. AUTHZ source-free; operation-grants and funded integration held.
