@@ -2,7 +2,7 @@
 
 `@offscreen/content-packages` reads authored world, rule, and start source
 bundles and returns validated **prepared** packages with deterministic document
-IDs. It does not persist documents; [Document Versioning](../../foundation/document-versioning/README.md) and [Library](../library/README.md) own durable revision storage.
+IDs. It does not persist documents; [Text Versioning](../../foundation/text-versioning/README.md) and [Library](../library/README.md) own durable revision storage.
 
 Preparation validates `WORLD.md`, `RULES.md`, and `START.md`, licenses, engine
 pins, activation classes, path limits, and the checks formerly enforced by

@@ -21,7 +21,7 @@ Logical history should be independent of physical storage: store a full text sna
 
 ## Existing inputs
 
-- [Document versioning](../../../../packages/foundation/document-versioning/README.md), [contract](../../../../packages/foundation/document-versioning/CONTRACT.md), source and tests. Historical source acceptance at `c9216b2cd91ca466f033334b61a69f89b960ec99` is prior evidence, not proof of a new target.
+- [Text versioning](../../../../packages/foundation/text-versioning/README.md), [contract](../../../../packages/foundation/text-versioning/CONTRACT.md), source and tests. Historical source acceptance at `c9216b2cd91ca466f033334b61a69f89b960ec99` is prior evidence, not proof of a new target.
 - [Object storage counterpart](../object-storage/README.md); inspect surviving consumer source and product intent for Library/Workbench/Storyteller without redesigning those domain packages.
 
 ## Working method and authority

@@ -8,7 +8,7 @@ Source baseline: `06686dbc667791b76fd0b542a3730759048764f4` (2026-12-03). This p
 | --- | --- | --- |
 | Relational state | [Database](database-infrastructure.md) | PostgreSQL transactions; domain owns meaning and authorization |
 | Physical objects | [Object Storage](../../../packages/foundation/object-storage/README.md) | Bounded byte I/O and write-once conditional puts |
-| Immutable revisions | [Document Versioning](../../../packages/foundation/document-versioning/CONTRACT.md) | Exact logical revision identity, validation, encoding and reconstruction |
+| Immutable revisions | [Text Versioning](../../../packages/foundation/text-versioning/CONTRACT.md) | Exact text revision identity, validation, encoding and reconstruction |
 | Optional acceleration | [Cache](../../../packages/foundation/cache/README.md) | Native Redis config, client and caller deadline |
 | Durable execution history | [Temporal Runtime](../../../packages/foundation/temporal-runtime/README.md) | Generic client/Worker custody; Temporal history is execution evidence, not domain truth |
 
@@ -20,7 +20,7 @@ A successful byte upload or workflow completion is not by itself a committed bus
 
 **Current source (OBJ-D01-01):** the accepted renewal is implemented as source and unit-proven provider-free; it is not native-qualified. The runtime export is the two-operation port, `S3ObjectStorage` over a caller-owned SDK client, `ObjectStorageError` and the byte ceiling. The filesystem adapter is a testing-only subpath fixture that trusts its root and is not a hostile-filesystem sandbox. An existing key does not prove equal content or authorized access. Native S3 behavior, actual provider proof and infrastructure (G02, G03, DOC-H02) are NOT RUN. See [infrastructure](object-storage-infrastructure.md).
 
-Document Versioning verifies exact immutable logical records, not just physical object hashes. Its package contract owns the encoding/decoding and I/O bounds. It has no authorization, domain head, Library membership or SQL table. A consumer must independently authorize references and decide what revision is visible. The UUID version mismatch with Content Packages is an explicit unresolved ingestion seam; do not silently weaken either validator. Historical native DV-A1–A7 proof is recorded in its README at the original revision, not a current app integration or scale claim. No automatic deletion or erasure policy follows.
+Text Versioning verifies exact immutable logical text records, not just physical object hashes. Its package contract owns the encoding/decoding and I/O bounds. It has no authorization, domain head, Library membership or SQL table. A consumer must independently authorize references and decide what revision is visible. Text IDs are opaque lowercase UUID v4 or v5-shaped strings, so Content Packages IDs are lexically accepted; BOM-preserving ingress stays with the adopting owner. v2 is constructed and offline-tested; native object-storage qualification (DOC-H02) is NOT RUN, and the retired E1 DV-A1–A7 proof is historical, not a current app integration or scale claim. No automatic deletion or erasure policy follows.
 
 ## Redis boundary
 

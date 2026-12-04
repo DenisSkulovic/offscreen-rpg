@@ -14,7 +14,7 @@ Retain `packages/*` and add the five explicit `packages/<family>/*` workspace gl
 
 **Selected Inference Foundation E1 (2026-11-30):** activate [ai/models](ai/models/README.md) (`@offscreen/models`; **HOR-AI-09 (2026-12-03)** renames the maintained workspace from `ai/inference` / `@offscreen/inference`) and [commerce/usage](commerce/usage/README.md), both Node-only, with entitlement semantics in `@offscreen/entitlements` at [commerce/entitlements](commerce/entitlements/README.md) and budget allocation at `@offscreen/usage/budgets`. The [selected contract](../docs/technical/platform/inference.md) owns inference and spending boundaries. Source activation NOT RUN; no new service, second funding ledger or Node import in Core Workflow. Model routing and provider adapters are internal Inference responsibilities ([ai family overview](ai/README.md)); the former `ai/model-routing` and `ai/ai-providers` README-only placeholders are retired. Preserve all original synthetic profile/history and legacy financial facts.
 
-**Selected Document Versioning E1 (2026-11-29):** [foundation/document-versioning](foundation/document-versioning/README.md) is ratified for activation as `@offscreen/document-versioning` using the existing grouped glob; activated, source and native component qualified, owner-accepted 2026-11-30 ([qualification evidence](../evidence/runs/2026-11-30-document-versioning-e1.md)). Private server-only leaf, one runtime workspace edge to `@offscreen/object-storage`, normal config/types/TS development edges. No legacy relocation, app dependency, new service or database. Exact logical identity and bounded adaptive physical representation; D02/D04 own selection/authority. Keep all existing app build/runtime closures unchanged.
+**Text Versioning v2 (2026-12-04):** [foundation/text-versioning](foundation/text-versioning/README.md) replaced the retired Document Versioning E1 package as `@offscreen/text-versioning` using the existing grouped glob; offline-tested, native qualification NOT RUN (the retired E1 [qualification evidence](../evidence/runs/2026-11-30-document-versioning-e1.md) is historical). Private server-only leaf, one runtime workspace edge to `@offscreen/object-storage`, normal config/types/TS development edges. No legacy relocation, app dependency, new service or database. Exact logical identity and bounded adaptive physical representation; D02/D04 own selection/authority. Keep all existing app build/runtime closures unchanged.
 
 ## Grouped workspace inventory (2026-12-02, HOR-D02 package grouping)
 
@@ -33,7 +33,7 @@ Physical layout is `packages/<family>/<leaf>/` for every maintained workspace ma
 | **foundation** | cache | [foundation/cache](foundation/cache/) |
 | | config | [foundation/config](foundation/config/) |
 | | db | [foundation/db](foundation/db/) |
-| | document-versioning | [foundation/document-versioning](foundation/document-versioning/) |
+| | text-versioning | [foundation/text-versioning](foundation/text-versioning/) |
 | | object-storage | [foundation/object-storage](foundation/object-storage/) |
 | | observability | [foundation/observability](foundation/observability/) |
 
@@ -63,7 +63,7 @@ Selected workspace activations are described above; other candidate names and sp
 | platform | observability | Candidate | Shared tracing/metrics/log conventions, correlation and redaction | Authoritative execution or financial ledger |
 | platform | search/retrieval | Discovery candidate | Generic indexing, query and ranking mechanisms if warranted | Library visibility policy, canonical facts |
 | foundation | cache | Outside core | Reusable cache infrastructure | Authoritative agent state or policy |
-| foundation | document-versioning | E1 implemented and component qualified | Exact logical Markdown/JSON revisions and bounded adaptive physical encoding | Library membership, campaign history, authorization, storage selection |
+| foundation | text-versioning | v2 constructed, offline-tested; native NOT RUN | Exact UTF-8 text revisions and bounded adaptive physical encoding | Library membership, campaign history, authorization, storage selection |
 | foundation | object-storage | Candidate | Storage adapter and integrity/error contract | Library semantics |
 | foundation | persistence / db | Candidate family | Connection/migration infrastructure; domain schema ownership remains open | Domain business decisions |
 

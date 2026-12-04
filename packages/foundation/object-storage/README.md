@@ -81,7 +81,7 @@ Malformed programmer input (non-byte body, empty content type, invalid construct
 
 ## Consumers (surviving)
 
-- **Document Versioning** — `storage/origin.ts` binds private `ObjectStorage` implementations; the offline portability suite copies known physical keys into fresh `LocalObjectStorage` roots (`packages/foundation/document-versioning/test/integration/portability.test.mjs`).
+- **Text Versioning** — `storage/origin.ts` binds private `ObjectStorage` implementations; the offline portability suite copies known physical keys into fresh `LocalObjectStorage` roots (`packages/foundation/text-versioning/test/integration/portability.test.mjs`).
 
 ## Tests
 
