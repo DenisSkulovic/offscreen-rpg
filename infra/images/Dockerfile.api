@@ -1,0 +1,37 @@
+# syntax=docker/dockerfile:1
+# Immutable API image. Build from the repository root:
+#   docker build -f infra/images/Dockerfile.api --build-arg BUILD_ID=<id> -t offscreen-api:<id> .
+# Also carries the compiled database migration CLI used by the separate migration Job.
+FROM docker.io/library/node:24.19.0-bookworm-slim@sha256:a9f5f7c91a432850b2a8a7797adf5eadb6c733ceed61167806cee7ea7fbc29df AS base
+ENV PNPM_HOME=/pnpm
+ENV PATH=/pnpm:$PATH
+ENV CI=true
+ENV TURBO_TELEMETRY_DISABLED=1
+ENV npm_config_store_dir=/pnpm/store
+RUN corepack enable && corepack prepare pnpm@11.19.0 --activate
+
+# Reduce the monorepo to the API and its workspace dependencies (keeps lockfile and patches).
+FROM base AS prune
+WORKDIR /src
+RUN npm install --global turbo@2.10.13
+COPY . .
+RUN turbo prune @offscreen/api --docker
+
+FROM base AS build
+WORKDIR /app
+COPY --from=prune /src/out/json/ ./
+RUN --mount=type=cache,target=/pnpm/store pnpm install --frozen-lockfile
+COPY --from=prune /src/out/full/ ./
+RUN pnpm exec turbo run build --filter=@offscreen/api
+RUN --mount=type=cache,target=/pnpm/store \
+    pnpm install --frozen-lockfile --prod --config.confirmModulesPurge=false
+
+FROM docker.io/library/node:24.19.0-bookworm-slim@sha256:a9f5f7c91a432850b2a8a7797adf5eadb6c733ceed61167806cee7ea7fbc29df AS runtime
+ARG BUILD_ID
+LABEL org.opencontainers.image.revision=$BUILD_ID
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=build --chown=1000:1000 /app ./
+USER 1000:1000
+EXPOSE 3001
+CMD ["node", "apps/api/dist/src/main.js"]

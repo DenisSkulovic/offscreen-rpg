@@ -15,7 +15,6 @@ import {
 export const IMAGE_TO_DEV_WORKLOADS = Object.freeze({
   web: ['game-web'],
   api: ['game-api'],
-  worker: ['game-worker'],
 });
 
 const APP_DIRS = new Set(Object.values(IMAGE_APP));

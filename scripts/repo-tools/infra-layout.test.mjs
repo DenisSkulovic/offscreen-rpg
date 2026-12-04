@@ -4,8 +4,6 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { deriveDevWorkloadBindings } from '../../infra/workloads/tests/helpers/dev-bindings.mjs';
-import { renderWorkloadDocuments } from '../../infra/workloads/render.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, '..', '..');
@@ -452,29 +450,27 @@ export function assertInf08WorkloadRetirement(root) {
       throw new Error(`INF08 predecessor must be retired: ${relativePath}`);
     }
   }
+  // The six-role renderer chart and its per-slot profiles are retired; the plain native
+  // chart (INFRA-D01-02) is the only application chart.
   for (const relativePath of [
-    'infra/workloads/chart/templates/deployments.yaml',
-    'infra/workloads/chart/templates/services.yaml',
+    'infra/workloads/chart/templates/web-deployment.yaml',
+    'infra/workloads/chart/templates/api-deployment.yaml',
+    'infra/workloads/chart/templates/httproute.yaml',
     'infra/workloads/chart/templates/migration-job.yaml',
-    'infra/environments/release/game-edge-route.yaml',
-    'infra/workloads/render.mjs',
   ]) {
     if (!existsSync(join(root, relativePath))) {
       throw new Error(`INF08 successor missing: ${relativePath}`);
     }
   }
-  const devOverlay = deriveDevWorkloadBindings('dev-1', 3100);
-  const devDocs = renderWorkloadDocuments({
-    profile: 'development',
-    section: 'all',
-    bindings: devOverlay.bindings,
-  });
-  assert.equal(devDocs.length, 10);
-  const releaseDocs = renderWorkloadDocuments({
-    profile: 'release',
-    section: 'all',
-  });
-  assert.equal(releaseDocs.length, 12);
+  for (const relativePath of [
+    'infra/workloads/render.mjs',
+    'infra/workloads/chart/templates/deployments.yaml',
+    'infra/environments/release/game-edge-route.yaml',
+  ]) {
+    if (existsSync(join(root, relativePath))) {
+      throw new Error(`INF08 renderer path must stay retired: ${relativePath}`);
+    }
+  }
 }
 
 export function assertInf06SuccessorRelocations(root) {

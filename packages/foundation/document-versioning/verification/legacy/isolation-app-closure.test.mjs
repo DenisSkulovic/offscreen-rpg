@@ -14,7 +14,7 @@ const production = await load('infra/images/release/production-workspace-closure
 
 const LEAF = 'packages/foundation/document-versioning';
 const NAME = '@offscreen/document-versioning';
-const APPS = { api: 'apps/api', 'game-authority': 'apps/game-authority', worker: 'apps/worker', web: 'apps/web' };
+const APPS = { api: 'apps/api', web: 'apps/web' };
 
 test('workspaceDirectoryForPath identifies the grouped leaf and not a sibling prefix', () => {
   assert.equal(graph.workspaceDirectoryForPath(repoRoot, LEAF), LEAF);
@@ -22,7 +22,7 @@ test('workspaceDirectoryForPath identifies the grouped leaf and not a sibling pr
   assert.equal(graph.workspaceDirectoryForPath(repoRoot, `${LEAF}-other/src/x.ts`), null);
 });
 
-test('the four actual app identifiers are the helper images and map to real manifests', () => {
+test('the two actual app identifiers are the helper images and map to real manifests', () => {
   assert.deepEqual([...graph.RUNTIME_IMAGES].sort(), Object.keys(APPS).sort());
   for (const [image, app] of Object.entries(APPS)) {
     assert.equal(graph.IMAGE_APP[image], app);

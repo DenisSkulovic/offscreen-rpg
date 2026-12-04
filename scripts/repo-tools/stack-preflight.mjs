@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LOOPBACK_API_ADDRESS, RELEASE_API_PORT, readKindProfile, parseKindTopology } from '../../infra/clusters/kind/manager/config.mjs';
 import { MIN_HOST_MEMORY_MIB } from '../../infra/clusters/kind/manager/host-probe.mjs';
-import { assertHelmAvailable } from '../../infra/workloads/render.mjs';
+import { assertHelmAvailable } from './check-lab-manifests.mjs';
 
 const releaseProfile = readKindProfile('release');
 

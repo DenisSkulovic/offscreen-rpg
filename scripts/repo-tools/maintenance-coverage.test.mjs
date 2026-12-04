@@ -109,26 +109,30 @@ test('classifies only the five bounded source boundaries', () => {
   );
   assert.equal(classifyKnowledgeBoundary('packages/widgets/src/index.ts', 'export {}\n'), null);
 
-  const persistedFixtures = [
-    ['packages/platform/authn/src/db/tables.ts', 'export const user = pgTable("user", {});\n'],
-    ['packages/domain/story-persistence/src/stories.ts', 'export const story = pgTable("story", {});\n'],
-    [
-      'packages/domain/story-persistence/src/storyteller/writer.ts',
-      'export const storytellerRun = pgTable("storyteller_run", {});\n',
-    ],
-    [
-      'packages/domain/admin/src/persistence/schema.ts',
-      'export const adminStaffPrincipal = pgTable("admin_staff_principal", {});\n',
-    ],
-    ['packages/platform/outbox/src/schema.ts', 'export const outbox = pgTable("outbox", {});\n'],
-  ];
-  for (const [rel, text] of persistedFixtures) {
-    assert.equal(classifyKnowledgeBoundary(rel, text).kind, 'persisted-entity', rel);
+  // The only persisted-entity schema in the current tree is the authentication tables.
+  assert.equal(
+    classifyKnowledgeBoundary(
+      'packages/platform/authn/src/db/tables.ts',
+      'export const user = pgTable("user", {});\n',
+    ).kind,
+    'persisted-entity',
+  );
+  // Retired persistence packages no longer classify; only the named schema file does.
+  for (const retired of [
+    'packages/domain/story-persistence/src/stories.ts',
+    'packages/domain/admin/src/persistence/schema.ts',
+    'packages/platform/outbox/src/schema.ts',
+  ]) {
+    assert.equal(
+      classifyKnowledgeBoundary(retired, 'export const t = pgTable("t", {});\n'),
+      null,
+      retired,
+    );
   }
   assert.equal(
     classifyKnowledgeBoundary(
-      'packages/domain/story-persistence/src/storyteller.ts',
-      'export { storytellerRun } from "./storyteller/writer.js";\n',
+      'packages/platform/authn/src/db/index.ts',
+      'export { user } from "./tables.js";\n',
     ),
     null,
   );

@@ -98,27 +98,12 @@ test('selectWorkspaceImages uses workspace prefixes only', () => {
     selectWorkspaceImages(['packages/foundation/db/src/index.ts'], graph),
     ['api'],
   );
-  assert.deepEqual(
-    selectWorkspaceImages(['apps/worker/src/main.ts'], graph),
-    ['worker'],
-  );
+  assert.deepEqual(selectWorkspaceImages(['apps/worker/src/main.ts'], graph), []);
   assert.deepEqual(selectWorkspaceImages(['docs/guide.md'], graph), []);
 });
 
-test('active runtime images are web, api and worker only', () => {
-  assert.deepEqual(RUNTIME_IMAGES, ['web', 'api', 'worker']);
-});
-
-test('select-affected-images refuses historical game-authority selection', () => {
-  const script = path.join(
-    repoRoot,
-    'infra/images/release/select-affected-images.mjs',
-  );
-  const result = spawnSync('node', [script, '--images', 'game-authority'], {
-    encoding: 'utf8',
-  });
-  assert.equal(result.status, 2);
-  assert.match(result.stderr, /unknown image:\s*game-authority/);
+test('active runtime images are web and api only', () => {
+  assert.deepEqual(RUNTIME_IMAGES, ['web', 'api']);
 });
 
 test('grouped leaves join the same closure and placeholders do not', () => {

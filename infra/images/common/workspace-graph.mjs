@@ -2,16 +2,11 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
-export const RUNTIME_IMAGES = Object.freeze([
-  'web',
-  'api',
-  'worker',
-]);
+export const RUNTIME_IMAGES = Object.freeze(['web', 'api']);
 
 export const IMAGE_APP = Object.freeze({
   web: 'apps/web',
   api: 'apps/api',
-  worker: 'apps/worker',
 });
 
 const WORKSPACE_ROOTS = ['apps', 'packages', 'tools'];

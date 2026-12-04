@@ -105,13 +105,32 @@ export function assertArtifactPin(artifactPinText) {
 }
 
 /**
- * @param {string} servicesText
+ * The native application Dockerfiles pin the same toolchain literally (digest on every
+ * node FROM) instead of through build arguments.
+ * @param {string} pinText toolchain.pin bytes
+ * @param {string} dockerText
+ * @param {string} label
  */
-export function assertServicesTargets(servicesText) {
-  for (const target of ['api', 'game-authority', 'worker']) {
-    if (!new RegExp(`FROM runtime-base AS ${target}`).test(servicesText)) {
-      throw new Error(`Dockerfile.services missing target ${target}`);
+export function assertNativeDockerfilePin(pinText, dockerText, label) {
+  const image = pinText.match(/^NODE_IMAGE=(\S+)$/m)?.[1];
+  const digest = pinText.match(/^NODE_DIGEST=(sha256:[a-f0-9]{64})$/m)?.[1];
+  const pnpm = pinText.match(/^PNPM_VERSION=(\S+)$/m)?.[1];
+  if (!image || !digest || !pnpm) {
+    throw new Error('toolchain.pin is incomplete');
+  }
+  const nodeFroms = [...dockerText.matchAll(/^FROM\s+(docker\.io\/library\/node\S*)/gim)].map(
+    (match) => match[1],
+  );
+  if (nodeFroms.length === 0) {
+    throw new Error(`${label}: no pinned node FROM line`);
+  }
+  for (const from of nodeFroms) {
+    if (from !== `${image}@${digest}`) {
+      throw new Error(`${label}: node FROM must be ${image}@${digest}, got ${from}`);
     }
+  }
+  if (!dockerText.includes(`corepack prepare pnpm@${pnpm} --activate`)) {
+    throw new Error(`${label}: pnpm must be prepared at ${pnpm}`);
   }
 }
 
@@ -175,8 +194,7 @@ export function checkDxk05CiGuards(root = repoRoot) {
   const releaseDir = path.join(resolved, 'infra/images/release');
   const toolchainPath = path.join(commonDir, 'toolchain.pin');
   const npmrcPath = path.join(commonDir, 'docker.npmrc');
-  const buildReleasePath = path.join(releaseDir, 'build-release-images.sh');
-  for (const required of [toolchainPath, npmrcPath, buildReleasePath]) {
+  for (const required of [toolchainPath, npmrcPath]) {
     if (!existsSync(required)) {
       throw new Error(`missing required lab image input: ${required}`);
     }
@@ -186,20 +204,18 @@ export function checkDxk05CiGuards(root = repoRoot) {
   const artifactPinText = readFileSync(path.join(releaseDir, 'images.pin'), 'utf8');
   assertArtifactPin(artifactPinText);
 
-  const recipePaths = [
-    path.join(releaseDir, 'Dockerfile.services'),
-    path.join(releaseDir, 'Dockerfile.web'),
+  const devDockerfile = readFileSync(
     path.join(resolved, 'infra/images/development/Dockerfile'),
-  ];
-  const dockerfileTexts = recipePaths.map((filePath) =>
-    readFileSync(filePath, 'utf8'),
+    'utf8',
   );
-  assertImagePin(toolchainText, dockerfileTexts);
-  assertServicesTargets(dockerfileTexts[0]);
-
-  const libBuildText = readFileSync(path.join(releaseDir, 'lib-build.sh'), 'utf8');
-  if (!/--build-arg "NODE_IMAGE=\$\{TOOLCHAIN_NODE_IMAGE\}"/.test(libBuildText)) {
-    throw new Error('lib-build.sh must pass NODE_IMAGE from toolchain.pin before docker build');
+  assertImagePin(toolchainText, [devDockerfile]);
+  const nativeDockerfiles = ['Dockerfile.api', 'Dockerfile.web'];
+  for (const name of nativeDockerfiles) {
+    assertNativeDockerfilePin(
+      toolchainText,
+      readFileSync(path.join(resolved, 'infra/images', name), 'utf8'),
+      name,
+    );
   }
 
   const libPath = path.join(resolved, 'infra/clusters/kind/release/lib.sh');
@@ -213,7 +229,7 @@ export function checkDxk05CiGuards(root = repoRoot) {
   return {
     composeScanCount,
     shellCount: shellFiles.length,
-    dockerfileCount: recipePaths.length,
+    dockerfileCount: nativeDockerfiles.length + 1,
   };
 }
 

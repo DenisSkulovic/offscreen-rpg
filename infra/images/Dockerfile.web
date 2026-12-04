@@ -1,0 +1,41 @@
+# syntax=docker/dockerfile:1
+# Immutable Web image. Build from the repository root:
+#   docker build -f infra/images/Dockerfile.web --build-arg BUILD_ID=<id> -t offscreen-web:<id> .
+# No API origin or credential is baked in; the deployment supplies API_INTERNAL_URL.
+FROM docker.io/library/node:24.19.0-bookworm-slim@sha256:a9f5f7c91a432850b2a8a7797adf5eadb6c733ceed61167806cee7ea7fbc29df AS base
+ENV PNPM_HOME=/pnpm
+ENV PATH=/pnpm:$PATH
+ENV CI=true
+ENV TURBO_TELEMETRY_DISABLED=1
+ENV npm_config_store_dir=/pnpm/store
+RUN corepack enable && corepack prepare pnpm@11.19.0 --activate
+
+FROM base AS prune
+WORKDIR /src
+RUN npm install --global turbo@2.10.13
+COPY . .
+RUN turbo prune @offscreen/web --docker
+
+FROM base AS build
+WORKDIR /app
+COPY --from=prune /src/out/json/ ./
+RUN --mount=type=cache,target=/pnpm/store pnpm install --frozen-lockfile
+COPY --from=prune /src/out/full/ ./
+RUN pnpm exec turbo run build --filter=@offscreen/web
+
+FROM docker.io/library/node:24.19.0-bookworm-slim@sha256:a9f5f7c91a432850b2a8a7797adf5eadb6c733ceed61167806cee7ea7fbc29df AS runtime
+ARG BUILD_ID
+LABEL org.opencontainers.image.revision=$BUILD_ID
+ENV NODE_ENV=production
+ENV HOSTNAME=0.0.0.0
+ENV PORT=3000
+RUN groupadd --system --gid 1001 web && useradd --system --uid 1001 --gid web web
+WORKDIR /app
+# Next standalone output (traced dependencies), static assets and public files.
+COPY --from=build --chown=1001:1001 /app/apps/web/.next/standalone ./
+COPY --from=build --chown=1001:1001 /app/apps/web/.next/static ./apps/web/.next/static
+COPY --from=build --chown=1001:1001 /app/apps/web/public ./apps/web/public
+USER 1001:1001
+WORKDIR /app/apps/web
+EXPOSE 3000
+CMD ["node", "server.js"]

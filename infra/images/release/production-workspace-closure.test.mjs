@@ -16,52 +16,34 @@ import { productionWorkspaceClosure } from './production-workspace-closure.mjs';
 
 const repoRoot = path.resolve(import.meta.dirname, '../../..');
 
-test('API production closure keeps Game Authority and drops Lab packages', () => {
-  const closure = productionWorkspaceClosure(repoRoot, 'apps/api');
-  assert.ok(closure.includes('apps/api'));
-  assert.ok(closure.includes('apps/game-authority'));
-  assert.ok(closure.includes('packages/story-engine'));
-  assert.ok(closure.includes('packages/platform/authn'));
-  assert.equal(closure.includes('packages/platform/lab-support'), false);
-  assert.equal(closure.includes('packages/lab-interface'), false);
-  assert.equal(closure.includes('tools/api-lab'), false);
-  assert.equal(closure.includes('packages/foundation/config'), false);
+test('API production closure is the API plus its runtime workspace dependencies', () => {
+  assert.deepEqual(productionWorkspaceClosure(repoRoot, 'apps/api'), [
+    'apps/api',
+    'packages/foundation/db',
+    'packages/foundation/observability',
+    'packages/platform/authn',
+  ]);
 });
 
-test('Game Authority, Worker and Web closures keep their runtime workspace dependencies', () => {
-  const gameAuthority = productionWorkspaceClosure(
-    repoRoot,
-    'apps/game-authority',
-  );
-  assert.ok(gameAuthority.includes('packages/story-engine'));
-  assert.equal(gameAuthority.includes('packages/foundation/documents'), false);
-  assert.equal(gameAuthority.includes('packages/platform/lab-support'), false);
-  assert.equal(gameAuthority.includes('packages/lab-interface'), false);
-
-  const worker = productionWorkspaceClosure(repoRoot, 'apps/worker');
-  assert.ok(worker.includes('packages/workflows'));
-  assert.ok(worker.includes('packages/platform/authn'));
-  assert.equal(worker.includes('apps/game-authority'), false);
-
+test('Web closure keeps its runtime packages; the dormant Worker has no workspace dependencies', () => {
   const web = productionWorkspaceClosure(repoRoot, 'apps/web');
   assert.deepEqual(web, [
     'apps/web',
-    'packages/domain/admin-interface',
-    'packages/foundation/cache',
-    'packages/game',
-    'packages/lab-interface',
-    'packages/foundation/object-storage',
-    'packages/domain/story-interface',
+    'packages/foundation/observability',
+    'packages/platform/authn',
+    'packages/web/authn',
   ]);
-  for (const forbidden of [
-    'packages/story-engine',
-    'packages/foundation/db',
-    'packages/domain/admin',
-    'packages/platform/lab-support',
-    'packages/domain/game-authority-protocol',
-  ]) {
+  // The Web server never reaches the database package or the API application.
+  for (const forbidden of ['packages/foundation/db', 'apps/api']) {
     assert.equal(web.includes(forbidden), false, forbidden);
   }
+  assert.deepEqual(productionWorkspaceClosure(repoRoot, 'apps/worker'), [
+    'apps/worker',
+  ]);
+  assert.throws(
+    () => productionWorkspaceClosure(repoRoot, 'apps/game-authority'),
+    /unknown workspace path/,
+  );
 });
 
 test('devDependencies and unknown workspace specs are rejected', () => {
@@ -101,7 +83,7 @@ test('devDependencies and unknown workspace specs are rejected', () => {
   );
 });
 
-test('prepared API runtime tree resolves @offscreen/db and omits Lab', {
+test('prepared API runtime tree resolves @offscreen/db', {
   skip: !existsSync(path.join(repoRoot, 'apps/api/dist')),
 }, () => {
   const output = mkdtempSync(path.join(tmpdir(), 'ma12-runtime-'));
@@ -144,26 +126,13 @@ test('prepared API runtime tree resolves @offscreen/db and omits Lab', {
   }
 });
 
-test('release image builds copy the closure helpers into the builder', () => {
-  const releaseDir = path.join(repoRoot, 'infra/images/release');
-  const servicesDockerfile = readFileSync(
-    path.join(releaseDir, 'Dockerfile.services'),
-    'utf8',
-  );
-  assert.match(servicesDockerfile, /production-workspace-closure\.mjs/);
-  assert.match(servicesDockerfile, /infra\/images\/common\/workspace-graph\.mjs/);
-  assert.doesNotMatch(
-    readFileSync(path.join(releaseDir, 'Dockerfile.web'), 'utf8'),
-    /workspace-graph\.mjs/,
-  );
-  for (const script of ['build.sh', 'build-worker.sh']) {
-    assert.match(
-      readFileSync(path.join(releaseDir, script), 'utf8'),
-      /production-workspace-closure\.mjs/,
-    );
+test('native Dockerfiles prune with turbo and do not use the closure helpers', () => {
+  const imagesDir = path.join(repoRoot, 'infra/images');
+  for (const file of ['Dockerfile.api', 'Dockerfile.web']) {
+    const dockerfile = readFileSync(path.join(imagesDir, file), 'utf8');
+    assert.match(dockerfile, /turbo prune @offscreen\/(api|web) --docker/);
+    assert.doesNotMatch(dockerfile, /production-workspace-closure|prepare-runtime-tree/);
   }
-  const libBuild = readFileSync(path.join(releaseDir, 'lib-build.sh'), 'utf8');
-  assert.match(libBuild, /COMMON_DIR\/workspace-graph\.mjs/);
 });
 
 function writeWorkspace(root, relative, manifest) {

@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | [INFRA-D01-01](../../archive/2026-12/application-deployment/2026-12-04--infra-d01-01-test-platform/CHANGE.md) | Dedicated Kind, native CNPG, pinned Gateway source | DONE (source only, 2026-12-04); native proof NOT RUN; join into the Design branch only |
 | [INFRA-D01-02](../../archive/2026-12/application-deployment/2026-12-04--infra-d01-02-native-chart/CHANGE.md) | Direct Web/API chart, separate native migration Job, native render checks | DONE (source only, 2026-12-04, on main); `helm lint`/`template` and 7 focused tests PASS; native install/route proof NOT RUN; old renderer, profiles and release controller retired with it |
-| [INFRA-D01-03](infra-d01-03-native-images/CHANGE.md) | Two native immutable Docker artifacts | PLANNER-BLOCKED H03/H04; exact aggregate Web/API/AuthN/DB/OBS composition and patched frozen lock also required; no dispatch |
+| [INFRA-D01-03](../../archive/2026-12/application-deployment/2026-12-04--infra-d01-03-native-images/CHANGE.md) | Two native immutable Docker artifacts | DONE (source only, 2026-12-04, on main): `turbo prune` per app inside the build, patched lock preserved; static test PASS; `docker build` and container witness NOT RUN (Docker daemon not running) |
 | [INFRA-D01-04](infra-d01-04-repeatable-deploy/CHANGE.md) | Native repeatable deploy runbook and scoped release smoke | READY (dependency-gated), source runbook only; 01–03, actual A1/DB and coherent R3 closure; native proof separate authority |
 
 ## Cross-design execution and urgent R3 join

@@ -27,13 +27,10 @@ const migrationSample = existsSync(
   ? 'packages/foundation/db/migrations/meta/_journal.json'
   : 'packages/foundation/db/migrations/0000_init.sql';
 
-test('worker app manifest triggers worker rebuild not live sync', () => {
-  const path = 'apps/worker/package.json';
-  const result = resolveDevSync(path, repoRoot);
-  assert.equal(result.mode, 'rebuild');
-  assert.deepEqual(result.images, ['worker']);
-  assert.deepEqual(result.workloads, ['game-worker']);
-  assert.equal(isUnsafeDevSyncPath(path), true);
+test('the dormant worker app is not an image: its manifest triggers no rebuild', () => {
+  const result = resolveDevSync('apps/worker/package.json', repoRoot);
+  assert.deepEqual(result.images, []);
+  assert.deepEqual(result.workloads, []);
 });
 
 test('apps/api source syncs api workload only', () => {
@@ -65,7 +62,7 @@ test('release-only path selects no workload rebuild', () => {
 test('pnpm-lock.yaml rebuilds all runtime images', () => {
   const result = resolveDevSync('pnpm-lock.yaml', repoRoot);
   assert.equal(result.mode, 'rebuild');
-  assert.deepEqual(result.images, ['web', 'api', 'worker']);
+  assert.deepEqual(result.images, ['web', 'api']);
   assert.equal(isUnsafeDevSyncPath('pnpm-lock.yaml'), true);
 });
 
@@ -88,7 +85,7 @@ test('db-migrations generator config is rebuild-only', () => {
   assert.equal(resolveDevSync(generatorConfig, repoRoot).mode, 'rebuild');
 });
 
-const ALL_RUNTIME_IMAGES = ['web', 'api', 'worker'];
+const ALL_RUNTIME_IMAGES = ['web', 'api'];
 
 test('dev Dockerfile is build-critical rebuild', () => {
   assert.equal(
@@ -144,7 +141,7 @@ test('tiltDevSyncConfig exposes sync and rebuild maps without warm release', () 
   assert.ok(
     config.rebuild_paths_by_image.api.includes('packages/foundation/db'),
   );
-  assert.ok(config.rebuild_paths_by_image.worker.includes('pnpm-lock.yaml'));
+  assert.ok(config.rebuild_paths_by_image.web.includes('pnpm-lock.yaml'));
   assert.ok(config.rebuild_paths_by_image.api.includes('pnpm-lock.yaml'));
 });
 

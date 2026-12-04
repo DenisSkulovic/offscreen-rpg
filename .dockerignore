@@ -1,0 +1,33 @@
+# Docker build context is the repository root. Keep it to what the Dockerfiles in
+# infra/images need: manifests, lockfile, patches and workspace sources.
+.git
+.github
+.claude
+.agents
+.cursor
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/coverage
+**/*.tsbuildinfo
+out
+data
+saves
+reports
+
+# Not part of any image
+work
+docs
+research
+evidence
+content
+infra
+tools
+scripts
