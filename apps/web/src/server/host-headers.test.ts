@@ -11,7 +11,7 @@ const EXPECTED = {
 };
 
 async function headerRules(phase: string) {
-  vi.stubEnv('API_INTERNAL_URL', 'http://127.0.0.1:3001');
+  vi.stubEnv('API_INTERNAL_URL', 'https://127.0.0.1:3101');
   return (await nextConfig(phase).headers?.()) ?? [];
 }
 
