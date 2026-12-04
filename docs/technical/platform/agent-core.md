@@ -4,6 +4,10 @@ Source baseline: `07ff78b08d9a5d221d0484bbc8a9fa3451ac5aa0` (2026-12-03). The ma
 
 ## Selected boundary
 
+**AI-D01, owner-ratified 2026-12-04:** new domain agent work composes native AI SDK tools, messages, schema output and loops; actual durable workloads use native Temporal Workflow/Activity integration. Domain owns its instructions, schemas, effect authority and terminal policy. No new generic mission/registry/agent engine, universal execution DTO or production workload is selected. The [OpenRouter-first E1](inference.md#ai-d01-openrouter-first-e1) is offline adapter proof only, not a released runtime agent. Existing Agents/Storyteller developer contracts and workflow identities remain unchanged until H01 custody closure; H02 holds all new durable consumer/Worker activation. Apply retained strict-loop and streaming proof obligations in that contract before the first actual consumer. No paid path or new start is authorized here.
+
+### Retained legacy mission boundary
+
 Agents owns Workflow-safe mission admission, context assembly, bounded SDK generation, static tool selection and terminal outcome interpretation. Temporal owns Workflow history; [models](inference.md) owns Node-side provider execution; [usage](spending-and-entitlements.md) owns financial authority. The [Worker application](agent-worker.md) owns process composition. It currently has no product agent role.
 
 | Source | Responsibility |

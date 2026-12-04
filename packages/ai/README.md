@@ -4,8 +4,8 @@ The **ai** family has two active workspace owners under `packages/ai/`. Family d
 
 | Workspace | Package | Role |
 | --- | --- | --- |
-| [agents](agents/README.md) | `@offscreen/agents` | Workflow-safe agent execution (Vercel AI SDK + Temporal); Agent Core E1 contracts. |
-| [models](models/README.md) | `@offscreen/models` | Inference Foundation E1: model configuration, authorized execution, provider adapters, normalized usage and provider recovery. |
+| [agents](agents/README.md) | `@offscreen/agents` | Retained legacy Workflow-safe mission contracts; no new generic engine, H01 custody gate. |
+| [models](models/README.md) | `@offscreen/models` | Retained provider-free utilities; selected AI-D01 offline native OpenRouter adapter proof, future trusted configuration/authorized dispatch gated. |
 
 ## Adjacent owners
 
@@ -14,7 +14,7 @@ The **ai** family has two active workspace owners under `packages/ai/`. Family d
 
 ## Composition boundary
 
-Agent Core must remain Workflow-safe and must **not** import Node-side Inference. Worker composition connects the two execution environments: Core uses a Temporal model Activity; the Worker supplies the guarded Node adapter and custody clients.
+Agent Core remains Workflow-safe and must **not** import Node-side Models. New domain consumers compose native SDK primitives; actual durable Workflows use the native Temporal integration and type-only Activity imports. The Worker has no compiled workload. Any future authorized Node-side adapter/financial custody composition needs the C01 and H02 proof applicable to it. The [ratified AI-D01 E1](../../docs/technical/platform/inference.md#ai-d01-openrouter-first-e1) is test-only and does not change application runtime closure.
 
 ## E1 scope
 
