@@ -1,0 +1,724 @@
+command	classification	path	lines	match_kind
+obs:connect	docs/policy/proposal	docs/runbooks/kubernetes-observability.md	50,51	alias
+obs:connect	docs/policy/proposal	docs/technical/platform/observability-native-infrastructure.md	134,216	alias
+obs:connect	docs/policy/proposal	docs/technical/platform/observability-native-infrastructure.md	216	entry path
+obs:connect	docs/policy/proposal	work/tasks/open/2026-11-29--local-resource-baseline/TASK.md	21	alias
+obs:connect	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	13	alias
+obs:connect	test/fixture/legacy	infra/platform/observability/tests/forward.test.mjs	24	AST relative import of entry
+obs:upgrade	docs/policy/proposal	docs/runbooks/kubernetes-observability.md	31,33	entry path
+obs:upgrade	docs/policy/proposal	docs/technical/platform/observability-native-infrastructure.md	11,120,122,216	alias
+obs:upgrade	docs/policy/proposal	docs/technical/platform/observability-native-infrastructure.md	120,216	entry path
+obs:upgrade	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	14	alias
+obs:upgrade	test/fixture/legacy	infra/platform/observability/tests/e2-upgrade.test.mjs	431	AST relative import of entry
+obs:upgrade	test/fixture/legacy	infra/platform/observability/tests/upgrade.test.mjs	10	AST relative import of entry
+offscreen	docs/policy/proposal	docs/runbooks/kubernetes-observability.md	53	entry path
+offscreen	docs/policy/proposal	docs/runbooks/local-development-platform.md	5,8,9,10,11,13	alias
+offscreen	docs/policy/proposal	docs/runbooks/local-development-platform.md	3	entry path
+offscreen	docs/policy/proposal	docs/technical/platform/infrastructure-operator-experience.md	19,59	alias
+offscreen	docs/policy/proposal	docs/technical/platform/infrastructure-operator-experience.md	21	entry path
+offscreen	history/record	work/designs/archive/development-environments/INVENTORY.md	35	alias
+offscreen	history/record	work/designs/archive/development-environments/INVENTORY.md	35	entry path
+offscreen	source/config	scripts/repo-tools/offscreen.mjs	2,30,41,44,50,51,52,58,64,69,75,79,83,218,235	alias
+offscreen	test/fixture/legacy	scripts/repo-tools/offscreen.test.mjs	3	AST relative import of entry
+dev	docs/policy/proposal	docs/runbooks/dev-worktree-stacks.md	7,18,33,52,97,122	alias
+dev	docs/policy/proposal	docs/runbooks/development.md	14,27,30	alias
+dev	docs/policy/proposal	docs/runbooks/fresh-clone-bootstrap-acceptance.md	68	alias
+dev	docs/policy/proposal	docs/runbooks/fresh-clone-bootstrap-design-history.md	35,107	alias
+dev	docs/policy/proposal	docs/runbooks/fresh-clone-bootstrap.md	98	alias
+dev	docs/policy/proposal	docs/runbooks/kubernetes-developer-ui.md	12,15	alias
+dev	docs/policy/proposal	docs/runbooks/local-development-platform.md	24,103	alias
+dev	docs/policy/proposal	docs/runbooks/local-development.md	7,33,35,41,56,60,102	alias
+dev	docs/policy/proposal	docs/technical/platform/developer-environments.md	17	alias
+dev	docs/policy/proposal	docs/technical/platform/local-developer-platform.md	35,42	alias
+dev	docs/policy/proposal	docs/technical/platform/topology.md	25,107	alias
+dev	docs/policy/proposal	infra/README.md	28	alias
+dev	docs/policy/proposal	infra/development/README.md	3	entry path
+dev	docs/policy/proposal	infra/verification/CAPABILITIES.md	36	alias
+dev	docs/policy/proposal	infra/verification/dev-environments/README.md	3	alias
+dev	docs/policy/proposal	work/changes/ledger/2026-12.md	37	entry path
+dev	docs/policy/proposal	work/designs/committee/foundation-renewal/pass-02.md	87,384,401	alias
+dev	docs/policy/proposal	work/designs/committee/foundation-renewal/pass-03.md	82	alias
+dev	docs/policy/proposal	work/designs/committee/foundation-renewal/pass-04.md	30,118	alias
+dev	history/record	work/designs/archive/application-deployment/E1.md	56	entry path
+dev	history/record	work/designs/archive/development-environments/README.md	16	alias
+dev	history/record	work/designs/archive/development-environments/README.md	35	entry path
+dev	history/record	work/designs/archive/worker-runtime/implementation-record/README.md	74,78,80,82	alias
+dev	history/record	work/sessions/entries/2026-12-03/dev--safety-closure-live-acceptance--DEV-04.md	9,11	alias
+dev	self dossier	work/designs/open/monorepo-engineering/E1-DRAFT.md	114	alias
+dev	source/config	Tiltfile	5	alias
+dev	source/config	apps/api/package.json	19	entry path
+dev	source/config	apps/web/package.json	7	entry path
+dev	source/config	infra/development/config.mjs	3	entry path
+dev	source/config	scripts/dev.sh	79,83	alias
+dev	source/config	scripts/repo-tools/offscreen.mjs	66	alias
+dev	source/config	scripts/repo-tools/stack-acceptance.mjs	140	alias
+dev	source/config	tools/dev-environments/src/application/dev-lifecycle.mjs	2552	alias
+dev	source/config	tools/dev-environments/src/cli/dev-tilt.mjs	71,374	alias
+dev	test/fixture/legacy	infra/development/launcher.test.mjs	130,135	alias
+dev	test/fixture/legacy	infra/development/launcher.test.mjs	1,42,75	entry path
+dev	test/fixture/legacy	scripts/repo-tools/infra-layout.test.mjs	870	entry path
+dev	test/fixture/legacy	scripts/repo-tools/root-command-surface.test.mjs	63,64,65	entry path
+dev	test/fixture/legacy	scripts/repo-tools/stack-acceptance.test.mjs	132	alias
+dev:setup	docs/policy/proposal	docs/runbooks/development.md	10,17	alias
+dev:setup	docs/policy/proposal	docs/runbooks/local-development.md	3	alias
+dev:setup	docs/policy/proposal	infra/development/README.md	3	alias
+dev:setup	docs/policy/proposal	infra/development/README.md	3	entry path
+dev:setup	docs/policy/proposal	work/changes/ledger/2026-12.md	37	alias
+dev:setup	docs/policy/proposal	work/changes/ledger/2026-12.md	37	entry path
+dev:setup	docs/policy/proposal	work/designs/open/cache/E1-DRAFT.md	210	alias
+dev:setup	history/record	work/designs/archive/application-deployment/E1.md	56	entry path
+dev:setup	history/record	work/designs/archive/development-environments/README.md	3	alias
+dev:setup	history/record	work/designs/archive/development-environments/README.md	35	entry path
+dev:setup	source/config	Tiltfile	2	alias
+dev:setup	source/config	apps/api/package.json	19	entry path
+dev:setup	source/config	apps/web/package.json	7	entry path
+dev:setup	source/config	infra/development/config.mjs	3	entry path
+dev:setup	source/config	scripts/dev.sh	32	alias
+dev:setup	source/config	tools/dev-environments/src/cli/dev-tilt.mjs	373	alias
+dev:setup	test/fixture/legacy	infra/development/launcher.test.mjs	1,42,75	entry path
+dev:setup	test/fixture/legacy	scripts/repo-tools/infra-layout.test.mjs	51	alias
+dev:setup	test/fixture/legacy	scripts/repo-tools/infra-layout.test.mjs	870	entry path
+dev:setup	test/fixture/legacy	scripts/repo-tools/root-command-surface.test.mjs	18,65	alias
+dev:setup	test/fixture/legacy	scripts/repo-tools/root-command-surface.test.mjs	63,64,65	entry path
+dev:db	docs/policy/proposal	docs/runbooks/development.md	12,25,34	alias
+dev:db	docs/policy/proposal	docs/runbooks/local-development.md	3	alias
+dev:db	docs/policy/proposal	docs/technical/platform/developer-environments.md	11	alias
+dev:db	docs/policy/proposal	infra/development/README.md	3	alias
+dev:db	docs/policy/proposal	infra/development/README.md	3	entry path
+dev:db	docs/policy/proposal	work/changes/ledger/2026-12.md	37	alias
+dev:db	docs/policy/proposal	work/changes/ledger/2026-12.md	37	entry path
+dev:db	history/record	work/designs/archive/application-deployment/E1.md	56	entry path
+dev:db	history/record	work/designs/archive/development-environments/README.md	3,14	alias
+dev:db	history/record	work/designs/archive/development-environments/README.md	35	entry path
+dev:db	source/config	Tiltfile	2	alias
+dev:db	source/config	apps/api/package.json	19	entry path
+dev:db	source/config	apps/web/package.json	7	entry path
+dev:db	source/config	infra/development/config.mjs	3	entry path
+dev:db	source/config	scripts/dev.sh	47	alias
+dev:db	source/config	tools/dev-environments/src/cli/dev-tilt.mjs	373	alias
+dev:db	test/fixture/legacy	infra/development/launcher.test.mjs	1,42,75	entry path
+dev:db	test/fixture/legacy	scripts/repo-tools/infra-layout.test.mjs	51	alias
+dev:db	test/fixture/legacy	scripts/repo-tools/infra-layout.test.mjs	870	entry path
+dev:db	test/fixture/legacy	scripts/repo-tools/root-command-surface.test.mjs	19	alias
+dev:db	test/fixture/legacy	scripts/repo-tools/root-command-surface.test.mjs	63,64,65	entry path
+dev:migrate	docs/policy/proposal	docs/runbooks/development.md	13,26	alias
+dev:migrate	docs/policy/proposal	docs/runbooks/local-development.md	3	alias
+dev:migrate	docs/policy/proposal	docs/technical/platform/developer-environments.md	11	alias
+dev:migrate	docs/policy/proposal	infra/development/README.md	3	entry path
+dev:migrate	docs/policy/proposal	work/changes/ledger/2026-12.md	37	alias
+dev:migrate	docs/policy/proposal	work/changes/ledger/2026-12.md	37	entry path
+dev:migrate	docs/policy/proposal	work/designs/committee/foundation-renewal/pass-03.md	82,119	alias
+dev:migrate	history/record	work/designs/archive/application-deployment/E1.md	56	entry path
+dev:migrate	history/record	work/designs/archive/database-foundation-renewal/DEPLOYMENT.md	34	alias
+dev:migrate	history/record	work/designs/archive/database-foundation-renewal/E1-DRAFT.md	53	alias
+dev:migrate	history/record	work/designs/archive/database-foundation-renewal/README.md	14	alias
+dev:migrate	history/record	work/designs/archive/development-environments/README.md	3,15	alias
+dev:migrate	history/record	work/designs/archive/development-environments/README.md	35	entry path
+dev:migrate	source/config	Tiltfile	2	alias
+dev:migrate	source/config	apps/api/package.json	19	entry path
+dev:migrate	source/config	apps/web/package.json	7	entry path
+dev:migrate	source/config	infra/development/config.mjs	3	entry path
+dev:migrate	source/config	tools/dev-environments/src/cli/dev-tilt.mjs	374	alias
+dev:migrate	test/fixture/legacy	infra/development/launcher.test.mjs	1,42,75	entry path
+dev:migrate	test/fixture/legacy	scripts/repo-tools/infra-layout.test.mjs	51	alias
+dev:migrate	test/fixture/legacy	scripts/repo-tools/infra-layout.test.mjs	870	entry path
+dev:migrate	test/fixture/legacy	scripts/repo-tools/root-command-surface.test.mjs	20,64	alias
+dev:migrate	test/fixture/legacy	scripts/repo-tools/root-command-surface.test.mjs	63,64,65	entry path
+dev:stop	docs/policy/proposal	docs/runbooks/dev-worktree-stacks.md	7,23,24,33,97	alias
+dev:stop	docs/policy/proposal	docs/runbooks/development.md	28	alias
+dev:stop	docs/policy/proposal	docs/runbooks/fresh-clone-bootstrap-design-history.md	107	alias
+dev:stop	docs/policy/proposal	docs/runbooks/fresh-clone-bootstrap.md	105	alias
+dev:stop	docs/policy/proposal	docs/runbooks/local-development-platform.md	27	alias
+dev:stop	docs/policy/proposal	docs/technical/platform/deployment-and-compatibility.md	29	alias
+dev:stop	docs/policy/proposal	docs/technical/platform/developer-environments.md	11	alias
+dev:stop	docs/policy/proposal	docs/technical/platform/local-developer-platform.md	35,66	alias
+dev:stop	docs/policy/proposal	infra/README.md	28	alias
+dev:stop	docs/policy/proposal	infra/development/README.md	3	entry path
+dev:stop	docs/policy/proposal	infra/verification/CAPABILITIES.md	37	alias
+dev:stop	docs/policy/proposal	work/changes/ledger/2026-12.md	37	alias
+dev:stop	docs/policy/proposal	work/changes/ledger/2026-12.md	37	entry path
+dev:stop	docs/policy/proposal	work/designs/committee/foundation-renewal/pass-03.md	82	alias
+dev:stop	history/record	work/designs/archive/application-deployment/E1.md	56	entry path
+dev:stop	history/record	work/designs/archive/development-environments/INVENTORY.md	23	alias
+dev:stop	history/record	work/designs/archive/development-environments/README.md	3,18	alias
+dev:stop	history/record	work/designs/archive/development-environments/README.md	35	entry path
+dev:stop	history/record	work/designs/archive/worker-runtime/implementation-record/README.md	76,80,82,84	alias
+dev:stop	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	21	alias
+dev:stop	source/config	apps/api/package.json	19	entry path
+dev:stop	source/config	apps/web/package.json	7	entry path
+dev:stop	source/config	infra/development/config.mjs	3	entry path
+dev:stop	source/config	infra/verification/dev-environments/lifecycle-programme.mjs	422,527,603	alias
+dev:stop	source/config	infra/verification/dev-environments/recovery-programme.mjs	499	alias
+dev:stop	source/config	infra/verification/dev-environments/selective-profile-programme.mjs	381,393,485	alias
+dev:stop	source/config	infra/verification/dev-environments/tenant-retention-programme.mjs	278,382	alias
+dev:stop	source/config	tools/dev-environments/src/application/dev-lifecycle.mjs	383,2552	alias
+dev:stop	test/fixture/legacy	infra/development/launcher.test.mjs	1,42,75	entry path
+dev:stop	test/fixture/legacy	infra/verification/dev-environments/lifecycle-programme.test.mjs	154,222	alias
+dev:stop	test/fixture/legacy	scripts/repo-tools/infra-layout.test.mjs	51	alias
+dev:stop	test/fixture/legacy	scripts/repo-tools/infra-layout.test.mjs	870	entry path
+dev:stop	test/fixture/legacy	scripts/repo-tools/root-command-surface.test.mjs	21	alias
+dev:stop	test/fixture/legacy	scripts/repo-tools/root-command-surface.test.mjs	63,64,65	entry path
+dev:legacy:status	docs/policy/proposal	docs/runbooks/dev-worktree-stacks.md	41,112,113,114	entry path
+dev:legacy:status	docs/policy/proposal	docs/runbooks/development.md	40	alias
+dev:legacy:status	docs/policy/proposal	docs/runbooks/local-development-platform.md	3	entry path
+dev:legacy:status	docs/policy/proposal	docs/runbooks/local-development.md	7	entry path
+dev:legacy:status	docs/policy/proposal	docs/technical/platform/infrastructure-operator-experience.md	59	entry path
+dev:legacy:status	docs/policy/proposal	work/changes/ledger/2026-12.md	38	alias
+dev:legacy:status	history/record	work/designs/archive/development-environments/README.md	3	alias
+dev:legacy:status	history/record	work/designs/archive/development-environments/README.md	35	entry path
+dev:legacy:status	source/config	Tiltfile	3	alias
+dev:legacy:status	source/config	tools/api-integration/scripts/d08-native-io.mjs	121	entry path
+dev:legacy:status	source/config	tools/dev-environments/src/cli/dev-tilt.mjs	375	alias
+dev:legacy:status	test/fixture/legacy	scripts/repo-tools/infra-layout.test.mjs	52	alias
+dev:legacy:status	test/fixture/legacy	scripts/repo-tools/infra-layout.test.mjs	872	entry path
+dev:legacy:status	test/fixture/legacy	tools/api-integration/scripts/d08-native-io.test.mjs	551	entry path
+dev:legacy:status	test/fixture/legacy	tools/dev-environments/test/d08-fixture.test.mjs	28	AST relative import of entry
+dev:legacy:status	test/fixture/legacy	tools/dev-environments/test/d08-lifecycle.test.mjs	15	AST relative import of entry
+dev:legacy:status	test/fixture/legacy	tools/dev-environments/test/dev-agent-status-wiring.test.mjs	13	AST relative import of entry
+dev:legacy:status	test/fixture/legacy	tools/dev-environments/test/dev-tilt.test.mjs	8	AST relative import of entry
+dev:legacy:status	test/fixture/legacy	tools/dev-environments/test/dev-v2-cli-startup.test.mjs	19,627	AST relative import of entry
+dev:legacy:stop	docs/policy/proposal	docs/runbooks/dev-worktree-stacks.md	41,112,113,114	entry path
+dev:legacy:stop	docs/policy/proposal	docs/runbooks/development.md	40	alias
+dev:legacy:stop	docs/policy/proposal	docs/runbooks/local-development-platform.md	3	entry path
+dev:legacy:stop	docs/policy/proposal	docs/runbooks/local-development.md	7	entry path
+dev:legacy:stop	docs/policy/proposal	docs/technical/platform/infrastructure-operator-experience.md	59	entry path
+dev:legacy:stop	history/record	work/designs/archive/development-environments/README.md	35	entry path
+dev:legacy:stop	source/config	Tiltfile	4	alias
+dev:legacy:stop	source/config	tools/api-integration/scripts/d08-native-io.mjs	121	entry path
+dev:legacy:stop	source/config	tools/dev-environments/src/cli/dev-tilt.mjs	375	alias
+dev:legacy:stop	test/fixture/legacy	scripts/repo-tools/infra-layout.test.mjs	52	alias
+dev:legacy:stop	test/fixture/legacy	scripts/repo-tools/infra-layout.test.mjs	872	entry path
+dev:legacy:stop	test/fixture/legacy	tools/api-integration/scripts/d08-native-io.test.mjs	551	entry path
+dev:legacy:stop	test/fixture/legacy	tools/dev-environments/test/d08-fixture.test.mjs	28	AST relative import of entry
+dev:legacy:stop	test/fixture/legacy	tools/dev-environments/test/d08-lifecycle.test.mjs	15	AST relative import of entry
+dev:legacy:stop	test/fixture/legacy	tools/dev-environments/test/dev-agent-status-wiring.test.mjs	13	AST relative import of entry
+dev:legacy:stop	test/fixture/legacy	tools/dev-environments/test/dev-tilt.test.mjs	8	AST relative import of entry
+dev:legacy:stop	test/fixture/legacy	tools/dev-environments/test/dev-v2-cli-startup.test.mjs	19,627	AST relative import of entry
+build	CI	.github/workflows/code.yml	82	alias
+build	docs/policy/proposal	.agents/rules/verification.md	87	alias
+build	docs/policy/proposal	ENGINEERING.md	92	alias
+build	docs/policy/proposal	docs/runbooks/local-development.md	121	alias
+build	docs/policy/proposal	packages/commerce/entitlements/README.md	33	alias
+build	self dossier	work/designs/open/monorepo-engineering/E1-DRAFT.md	114	alias
+build	source/config	apps/api/package.json	22	alias
+build	source/config	apps/worker/package.json	9	alias
+build	source/config	packages/commerce/entitlements/package.json	22	alias
+build	source/config	packages/domain/content-packages/package.json	15	alias
+build	source/config	packages/foundation/document-versioning/package.json	18	alias
+build	source/config	packages/foundation/object-storage/package.json	15	alias
+build	source/config	packages/foundation/observability/package.json	22	alias
+build	test/fixture/legacy	tools/dev-environments/test/dev-slot-startup.test.mjs	277	alias
+typecheck	CI	.github/workflows/code.yml	73	alias
+typecheck	docs/policy/proposal	.agents/rules/verification.md	87	alias
+typecheck	docs/policy/proposal	ENGINEERING.md	92	alias
+typecheck	docs/policy/proposal	docs/runbooks/local-development.md	119	alias
+typecheck	docs/policy/proposal	packages/commerce/entitlements/README.md	34	alias
+typecheck	self dossier	work/designs/open/monorepo-engineering/E1-DRAFT.md	114	alias
+test	docs/policy/proposal	.agents/rules/verification.md	87	alias
+test	docs/policy/proposal	ENGINEERING.md	92	alias
+test	docs/policy/proposal	docs/runbooks/development.md	30	alias
+test	docs/policy/proposal	docs/runbooks/local-development.md	17,120,131	alias
+test	docs/policy/proposal	packages/ai/agents/README.md	17,18,19	alias
+test	docs/policy/proposal	packages/ai/models/README.md	22,23	alias
+test	docs/policy/proposal	packages/commerce/entitlements/README.md	35,38	alias
+test	docs/policy/proposal	packages/foundation/document-versioning/README.md	50,53	alias
+test	docs/policy/proposal	tools/db-migrations/README.md	12	alias
+test	self dossier	work/designs/open/monorepo-engineering/E1-DRAFT.md	114	alias
+test:fast	CI	.github/workflows/code.yml	76	alias
+test:fast	docs/policy/proposal	ENGINEERING.md	98	alias
+test:fast	docs/policy/proposal	docs/runbooks/local-development.md	70	alias
+test:fast	docs/policy/proposal	work/changes/ledger/2026-11.md	272,273,279	alias
+test:fast	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	25,104,118	alias
+test:fast	source/config	apps/web/package.json	12	alias
+test:fast	source/config	packages/web/authn/package.json	12	alias
+test:fast	source/config	scripts/repo-tools/affected-check.mjs	11	alias
+test:fast	source/config	scripts/repo-tools/wiki-core/content-health-self-test.mjs	16,20,36	alias
+test:fast	source/config	scripts/repo-tools/wiki-core/route-self-test.mjs	146,353	alias
+test:fast	source/config	turbo.json	10	alias
+test:fast	test/fixture/legacy	scripts/repo-tools/root-command-surface.test.mjs	25	alias
+test:db	CI	.github/workflows/code.yml	148	alias
+test:db	docs/policy/proposal	docs/runbooks/local-integration-tests.md	11	alias
+test:db	docs/policy/proposal	docs/technical/platform/verification-programmes.md	34	alias
+test:db	docs/policy/proposal	packages/foundation/db/README.md	29	alias
+test:db	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	26	alias
+test:auth	docs/policy/proposal	docs/runbooks/local-integration-tests.md	17	alias
+test:auth	docs/policy/proposal	tools/api-integration/README.md	26	alias
+test:auth	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	27	alias
+test:stories	docs/policy/proposal	docs/runbooks/local-integration-tests.md	23	alias
+test:stories	history/record	work/designs/archive/application-deployment/CONVERGENCE.md	35	alias
+test:stories	self dossier	work/designs/open/monorepo-engineering/E1-DRAFT.md	153	alias
+test:stories	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	28,119	alias
+test:focus	docs/policy/proposal	.agents/rules/verification.md	66,88	alias
+test:focus	docs/policy/proposal	docs/runbooks/local-development.md	52,72	alias
+test:focus	docs/policy/proposal	tools/api-integration/README.md	24	alias
+test:focus	docs/policy/proposal	tools/api-integration/README.md	24	entry path
+test:focus	docs/policy/proposal	tools/api-integration/test/README.md	24	alias
+test:focus	docs/policy/proposal	tools/api-integration/test/README.md	4	entry path
+test:focus	history/record	work/designs/archive/application-deployment/CONVERGENCE.md	31	entry path
+test:focus	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	29	alias
+test:focus	source/config	scripts/repo-tools/focused-integration.mjs	161	alias
+test:longform	docs/policy/proposal	work/designs/committee/foundation-renewal/pass-02.md	246	alias
+test:longform	self dossier	work/designs/open/monorepo-engineering/E1-DRAFT.md	152	alias
+test:longform	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	30	alias
+db:baseline	docs/policy/proposal	docs/runbooks/local-development.md	52	alias
+db:baseline	docs/policy/proposal	work/designs/committee/foundation-renewal/pass-04.md	42	alias
+db:baseline	history/record	work/designs/archive/database-foundation-renewal/CONSUMERS.md	72	alias
+db:baseline	history/record	work/designs/archive/database-foundation-renewal/DEPLOYMENT.md	11,46	alias
+db:baseline	history/record	work/sessions/entries/2026-12-03/db--e1-convergence--fc52aafee0c5401daa5a8ef0ed261dbb.md	5	alias
+db:baseline	self dossier	work/designs/open/monorepo-engineering/E1-DRAFT.md	156	alias
+db:baseline	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	32	alias
+db:reset:test	docs/policy/proposal	.agents/rules/verification.md	89	alias
+db:reset:test	docs/policy/proposal	docs/runbooks/local-development.md	52	alias
+db:reset:test	docs/policy/proposal	tools/api-integration/test/README.md	24	entry path
+db:reset:test	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	33	alias
+db:reset:test	source/config	scripts/repo-tools/focused-integration.mjs	12	AST relative import of entry
+admin:bootstrap-staff	docs/policy/proposal	work/designs/committee/foundation-renewal/pass-02.md	246	alias
+admin:bootstrap-staff	self dossier	work/designs/open/monorepo-engineering/E1-DRAFT.md	152	alias
+admin:bootstrap-staff	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	34	alias
+repo:brief	docs/policy/proposal	.agents/README.md	54,58	alias
+repo:brief	docs/policy/proposal	.agents/references/change-work-unit-standard.md	97	alias
+repo:brief	docs/policy/proposal	.agents/references/repository-maintenance.md	10	alias
+repo:brief	docs/policy/proposal	.agents/rules/documentation.md	54	alias
+repo:brief	docs/policy/proposal	.agents/skills/task-workflow/SKILL.md	28	alias
+repo:brief	docs/policy/proposal	ENGINEERING.md	53	alias
+repo:brief	docs/policy/proposal	README.md	75	alias
+repo:brief	docs/policy/proposal	REPOSITORY-STRUCTURE.md	113	alias
+repo:brief	docs/policy/proposal	docs/runbooks/local-development.md	46,47	alias
+repo:brief	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	35	alias
+repo:brief	source/config	scripts/repo-tools/brief-self-test.mjs	6	AST relative import of entry
+repo:brief	source/config	scripts/repo-tools/brief.mjs	184,225,236	alias
+repo:brief	test/fixture/legacy	scripts/repo-tools/maintenance-coverage.test.mjs	6	AST relative import of entry
+repo:brief	test/fixture/legacy	scripts/repo-tools/root-command-surface.test.mjs	26	alias
+repo:snapshot:chatgpt	docs/policy/proposal	.agents/HARNESS.md	78	alias
+repo:snapshot:chatgpt	docs/policy/proposal	.agents/README.md	55	alias
+repo:snapshot:chatgpt	docs/policy/proposal	CHATGPT.md	11	alias
+repo:snapshot:chatgpt	docs/policy/proposal	ENGINEERING.md	85	alias
+repo:snapshot:chatgpt	docs/policy/proposal	README.md	82	alias
+repo:snapshot:chatgpt	docs/policy/proposal	docs/runbooks/chatgpt-design-snapshot.md	10,21,22,23,24,26,30	alias
+repo:snapshot:chatgpt	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	36	alias
+repo:snapshot:chatgpt	source/config	scripts/repo-tools/chatgpt-snapshot.mjs	261	alias
+repo:snapshot:chatgpt	source/config	scripts/repo-tools/chatgpt-snapshot.mjs	193	entry path
+repo:snapshot:chatgpt	test/fixture/legacy	scripts/repo-tools/chatgpt-snapshot.test.mjs	9	AST relative import of entry
+repo:snapshot:chatgpt:test	docs/policy/proposal	docs/runbooks/chatgpt-design-snapshot.md	25	alias
+repo:snapshot:chatgpt:test	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	37	alias
+repo:docs-health	docs/policy/proposal	.agents/README.md	56	alias
+repo:docs-health	docs/policy/proposal	.agents/references/change-work-unit-standard.md	97	alias
+repo:docs-health	docs/policy/proposal	.agents/rules/documentation.md	56	alias
+repo:docs-health	docs/policy/proposal	REPOSITORY-STRUCTURE.md	118	alias
+repo:docs-health	docs/policy/proposal	docs/runbooks/chatgpt-design-snapshot.md	44	alias
+repo:docs-health	docs/policy/proposal	work/designs/open/knowledge-architecture/E1-DRAFT.md	194,205,224	alias
+repo:docs-health	history/record	work/designs/archive/whole-wiki-integration/README.md	50	alias
+repo:docs-health	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	38	alias
+repo:docs-health	source/config	scripts/repo-tools/chatgpt-snapshot.mjs	8	AST relative import of entry
+repo:docs-health	source/config	scripts/repo-tools/docs-health.mjs	273	alias
+repo:docs-health	test/fixture/legacy	scripts/repo-tools/chatgpt-snapshot.test.mjs	11	AST relative import of entry
+repo:maintenance	CI	.github/workflows/maintenance.yml	51,67	entry path
+repo:maintenance	docs/policy/proposal	.agents/README.md	57	alias
+repo:maintenance	docs/policy/proposal	.agents/references/repository-maintenance.md	7,8,9,18	alias
+repo:maintenance	docs/policy/proposal	.agents/skills/task-workflow/SKILL.md	28	alias
+repo:maintenance	docs/policy/proposal	README.md	79	alias
+repo:maintenance	docs/policy/proposal	REPOSITORY-STRUCTURE.md	114,123	alias
+repo:maintenance	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	39	alias
+repo:maintenance	source/config	scripts/repo-tools/brief-self-test.mjs	144	alias
+repo:maintenance	source/config	scripts/repo-tools/brief.mjs	107	alias
+repo:maintenance	source/config	scripts/repo-tools/maintenance.mjs	4,5,6	alias
+repo:maintenance:test	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	40	alias
+repo:code-health	docs/policy/proposal	.agents/rules/architecture-boundaries.md	136	alias
+repo:code-health	docs/policy/proposal	.agents/rules/code-quality.md	115,125,146,150	alias
+repo:code-health	docs/policy/proposal	.agents/rules/code-quality.md	115	entry path
+repo:code-health	docs/policy/proposal	REPOSITORY-STRUCTURE.md	115,123	alias
+repo:code-health	docs/policy/proposal	WORKFLOW.md	150	alias
+repo:code-health	docs/policy/proposal	work/changes/ledger/2026-11.md	142	alias
+repo:code-health	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	41	alias
+repo:code-health	source/config	scripts/repo-tools/code-health.mjs	4,5,6,7	alias
+repo:code-health	test/fixture/legacy	scripts/repo-tools/code-health.test.mjs	24	AST relative import of entry
+repo:code-health:test	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	42	alias
+repo:observatory	docs/policy/proposal	scripts/repo-tools/README.md	17	alias
+repo:observatory	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	43	alias
+repo:observatory:test	docs/policy/proposal	scripts/repo-tools/README.md	21	alias
+repo:observatory:test	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	44	alias
+repo:module-graph	docs/policy/proposal	.agents/rules/architecture-boundaries.md	12,136	alias
+repo:module-graph	docs/policy/proposal	.agents/rules/code-quality.md	146	alias
+repo:module-graph	docs/policy/proposal	REPOSITORY-STRUCTURE.md	116,123	alias
+repo:module-graph	docs/policy/proposal	scripts/repo-tools/README.md	27	entry path
+repo:module-graph	docs/policy/proposal	work/changes/ledger/2026-11.md	141	alias
+repo:module-graph	docs/policy/proposal	work/designs/open/text-versioning/E1-DRAFT.md	133,168	alias
+repo:module-graph	history/record	work/designs/archive/api-app-foundation/SDK-EVIDENCE.md	25	alias
+repo:module-graph	history/record	work/designs/archive/database-foundation-renewal/CONSUMERS.md	47	entry path
+repo:module-graph	history/record	work/designs/archive/durable-execution/implementation-record/README.md	33	entry path
+repo:module-graph	history/record	work/designs/archive/temporal-runtime/DESIGN.md	50	alias
+repo:module-graph	self dossier	work/designs/open/monorepo-engineering/E1-DRAFT.md	128	entry path
+repo:module-graph	self dossier	work/designs/open/monorepo-engineering/README.md	21	entry path
+repo:module-graph	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	45	alias
+repo:module-graph	source/config	scripts/repo-tools/module-graph-core.mjs	2	alias
+repo:module-graph	test/fixture/legacy	scripts/repo-tools/module-graph.test.mjs	16	AST relative import of entry
+repo:module-graph	test/fixture/legacy	scripts/repo-tools/module-graph.test.mjs	359	entry path
+repo:module-graph:test	docs/policy/proposal	scripts/repo-tools/README.md	29	entry path
+repo:module-graph:test	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	46	alias
+repo:host-domain-imports	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	47	alias
+repo:host-domain-imports	source/config	scripts/repo-tools/module-graph.mjs	20	AST relative import of entry
+repo:host-domain-imports	test/fixture/legacy	scripts/repo-tools/host-domain-imports.test.mjs	6	AST relative import of entry
+repo:host-domain-imports:test	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	48	alias
+wiki:health	docs/policy/proposal	.agents/README.md	60	alias
+wiki:health	docs/policy/proposal	.agents/references/documentation-navigation-standard.md	35	alias
+wiki:health	docs/policy/proposal	.agents/rules/verification.md	72	alias
+wiki:health	docs/policy/proposal	ENGINEERING.md	56,62	alias
+wiki:health	docs/policy/proposal	README.md	78	alias
+wiki:health	docs/policy/proposal	REPOSITORY-STRUCTURE.md	119,123	alias
+wiki:health	docs/policy/proposal	work/designs/ledger/2026-11.md	20	alias
+wiki:health	docs/policy/proposal	work/designs/open/knowledge-architecture/E1-DRAFT.md	200,224	alias
+wiki:health	history/record	work/designs/archive/whole-wiki-integration/README.md	50	alias
+wiki:health	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	49,51	alias
+wiki:health	source/config	scripts/repo-tools/chatgpt-snapshot.mjs	9	AST relative import of entry
+wiki:health	source/config	scripts/repo-tools/maintenance-core.mjs	195,578	alias
+wiki:health	source/config	scripts/repo-tools/wiki-health.mjs	4,5,6	alias
+wiki:health	test/fixture/legacy	scripts/repo-tools/chatgpt-snapshot.test.mjs	12	AST relative import of entry
+wiki:health	test/fixture/legacy	scripts/repo-tools/root-command-surface.test.mjs	29	alias
+wiki:content-health	docs/policy/proposal	.agents/references/documentation-navigation-standard.md	36	alias
+wiki:content-health	docs/policy/proposal	ENGINEERING.md	64	alias
+wiki:content-health	docs/policy/proposal	REPOSITORY-STRUCTURE.md	120,123	alias
+wiki:content-health	docs/policy/proposal	scripts/repo-tools/README.md	33	entry path
+wiki:content-health	docs/policy/proposal	work/designs/open/knowledge-architecture/E1-DRAFT.md	201,224	alias
+wiki:content-health	history/record	work/designs/archive/whole-wiki-integration/README.md	50	alias
+wiki:content-health	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	50	alias
+wiki:content-health	source/config	scripts/repo-tools/wiki-content-health.mjs	2,3,4,5	alias
+wiki:graph	docs/policy/proposal	.agents/README.md	60	alias
+wiki:graph	docs/policy/proposal	work/designs/open/knowledge-architecture/E1-DRAFT.md	200	alias
+wiki:graph	history/record	work/designs/archive/whole-wiki-integration/README.md	50	alias
+wiki:graph	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	51	alias
+wiki:graph	source/config	scripts/repo-tools/chatgpt-snapshot.mjs	9	AST relative import of entry
+wiki:graph	source/config	scripts/repo-tools/wiki-health.mjs	7	alias
+wiki:graph	test/fixture/legacy	scripts/repo-tools/chatgpt-snapshot.test.mjs	12	AST relative import of entry
+wiki:bench:static	docs/policy/proposal	.agents/README.md	61	alias
+wiki:bench:static	docs/policy/proposal	ENGINEERING.md	57,63	alias
+wiki:bench:static	docs/policy/proposal	work/designs/open/knowledge-architecture/E1-DRAFT.md	203	alias
+wiki:bench:static	history/record	work/designs/archive/whole-wiki-integration/README.md	50	alias
+wiki:bench:static	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	52	alias
+wiki:change-guard	docs/policy/proposal	.agents/references/change-work-unit-standard.md	65	alias
+wiki:change-guard	docs/policy/proposal	.agents/references/repository-maintenance.md	17	alias
+wiki:change-guard	docs/policy/proposal	.agents/skills/change-workflow/SKILL.md	42	alias
+wiki:change-guard	docs/policy/proposal	.agents/skills/change-workflow/assets/CHANGE.md	99	alias
+wiki:change-guard	docs/policy/proposal	work/designs/open/knowledge-architecture/E1-DRAFT.md	204	alias
+wiki:change-guard	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	53	alias
+wiki:change-guard	source/config	scripts/repo-tools/wiki-change-guard.mjs	4,6,7	alias
+wiki:change-guard	source/config	scripts/repo-tools/wiki-core/change-guard-self-test.mjs	91,112,192,198,200,207,215,221,223,230,237,244,246,253,261,268,271,278,764,770,772,779	entry path
+wiki:change-guard	test/fixture/legacy	scripts/repo-tools/agent-trace.test.mjs	9	entry path
+wiki:find	docs/policy/proposal	.agents/HARNESS.md	76	alias
+wiki:find	docs/policy/proposal	.agents/references/documentation-navigation-standard.md	62	alias
+wiki:find	docs/policy/proposal	ENGINEERING.md	54,60	alias
+wiki:find	docs/policy/proposal	README.md	76	alias
+wiki:find	docs/policy/proposal	work/designs/ledger/2026-11.md	20	alias
+wiki:find	docs/policy/proposal	work/designs/open/knowledge-architecture/E1-DRAFT.md	202,224	alias
+wiki:find	history/record	work/designs/archive/whole-wiki-integration/README.md	22	alias
+wiki:find	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	54	alias
+wiki:find	source/config	scripts/repo-tools/wiki-find.mjs	2,3,11	alias
+wiki:find	test/fixture/legacy	scripts/repo-tools/root-command-surface.test.mjs	27	alias
+wiki:read	docs/policy/proposal	.agents/HARNESS.md	76	alias
+wiki:read	docs/policy/proposal	.agents/references/documentation-navigation-standard.md	62	alias
+wiki:read	docs/policy/proposal	ENGINEERING.md	55,61	alias
+wiki:read	docs/policy/proposal	README.md	77	alias
+wiki:read	docs/policy/proposal	work/designs/open/knowledge-architecture/E1-DRAFT.md	202	alias
+wiki:read	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	55	alias
+wiki:read	source/config	scripts/repo-tools/wiki-read.mjs	2,3,11	alias
+wiki:read	test/fixture/legacy	scripts/repo-tools/root-command-surface.test.mjs	28	alias
+lint	docs/policy/proposal	.agents/rules/verification.md	87	alias
+lint	docs/policy/proposal	docs/runbooks/local-development.md	118	alias
+lint	self dossier	work/designs/open/monorepo-engineering/E1-DRAFT.md	114	alias
+lint:web	CI	.github/workflows/code.yml	67	alias
+lint:web	docs/policy/proposal	work/changes/ledger/2026-12.md	7	alias
+lint:web	self dossier	work/designs/open/monorepo-engineering/E1-DRAFT.md	112	alias
+lint:web	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	57	alias
+lint:web	source/config	eslint.web-negatives.config.mjs	3	alias
+lint:web:negatives	CI	.github/workflows/code.yml	70	alias
+lint:web:negatives	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	58	alias
+format	self dossier	work/designs/open/monorepo-engineering/E1-DRAFT.md	114	alias
+format:check	CI	.github/workflows/code.yml	64	alias
+format:check	docs/policy/proposal	.agents/rules/verification.md	87	alias
+format:check	docs/policy/proposal	docs/runbooks/local-development.md	117	alias
+format:check	self dossier	work/designs/open/monorepo-engineering/E1-DRAFT.md	114	alias
+format:check	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	60	alias
+workload:check	docs/policy/proposal	docs/technical/platform/deployment-and-compatibility.md	55	alias
+workload:check	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	61	alias
+stack:preflight	docs/policy/proposal	docs/runbooks/local-development.md	106	alias
+stack:preflight	docs/policy/proposal	docs/technical/platform/deployment-and-compatibility.md	31	alias
+stack:preflight	history/record	work/designs/archive/development-environments/INVENTORY.md	11	entry path
+stack:preflight	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	62	alias
+stack:preflight	source/config	infra/clusters/kind/manager/cli.mjs	5,100	AST relative import of entry
+stack:preflight	source/config	infra/clusters/kind/manager/cli.mjs	9,14,100	entry path
+stack:preflight	source/config	scripts/repo-tools/headlamp-kubeconfig.mjs	7	AST relative import of entry
+stack:preflight	source/config	scripts/repo-tools/stack-acceptance.mjs	3	AST relative import of entry
+stack:preflight	source/config	scripts/repo-tools/stack-health.mjs	2	AST relative import of entry
+stack:preflight	source/config	scripts/repo-tools/stack-lifecycle.mjs	6	AST relative import of entry
+stack:preflight	source/config	scripts/repo-tools/stack.mjs	8	AST relative import of entry
+stack:preflight	source/config	tools/dev-environments/src/application/dev-lifecycle.mjs	17	AST relative import of entry
+stack:preflight	source/config	tools/dev-environments/src/application/dev-lifecycle.mjs	20	entry path
+stack:preflight	test/fixture/legacy	infra/clusters/kind/manager/lifecycle.test.mjs	9	AST relative import of entry
+stack:preflight	test/fixture/legacy	infra/clusters/kind/manager/lifecycle.test.mjs	14	entry path
+stack:preflight	test/fixture/legacy	scripts/repo-tools/headlamp-kubeconfig.test.mjs	11	AST relative import of entry
+stack:preflight	test/fixture/legacy	scripts/repo-tools/infra-layout.test.mjs	875	entry path
+stack:preflight	test/fixture/legacy	scripts/repo-tools/root-command-surface.test.mjs	30	alias
+stack:preflight	test/fixture/legacy	scripts/repo-tools/stack-acceptance.test.mjs	3	AST relative import of entry
+stack:preflight	test/fixture/legacy	scripts/repo-tools/stack-health.test.mjs	3	AST relative import of entry
+stack:preflight	test/fixture/legacy	scripts/repo-tools/stack-lifecycle.test.mjs	12	AST relative import of entry
+stack:preflight	test/fixture/legacy	scripts/repo-tools/stack-operation.test.mjs	8	AST relative import of entry
+stack:preflight	test/fixture/legacy	scripts/repo-tools/stack-preflight.test.mjs	3	AST relative import of entry
+stack:preflight	test/fixture/legacy	scripts/repo-tools/stack-run.test.mjs	12	AST relative import of entry
+stack:status	docs/policy/proposal	docs/runbooks/local-development-platform.md	33	alias
+stack:status	docs/policy/proposal	docs/runbooks/local-development.md	35,49,106	alias
+stack:status	docs/policy/proposal	docs/technical/platform/deployment-and-compatibility.md	31	alias
+stack:status	docs/policy/proposal	docs/technical/platform/infrastructure-operator-experience.md	59	entry path
+stack:status	docs/policy/proposal	docs/technical/platform/local-developer-platform.md	36	alias
+stack:status	docs/policy/proposal	infra/README.md	32	entry path
+stack:status	docs/policy/proposal	work/changes/ledger/2026-11.md	159	alias
+stack:status	history/record	work/designs/archive/application-deployment/RELEASE.md	74	alias
+stack:status	history/record	work/designs/archive/application-deployment/RELEASE.md	44	entry path
+stack:status	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	64	alias
+stack:status	source/config	scripts/repo-tools/offscreen.mjs	265,271	alias
+stack:status	source/config	scripts/repo-tools/stack-acceptance.mjs	5	AST relative import of entry
+stack:status	test/fixture/legacy	infra/images/development/tests/dev-slot-image-plan.test.mjs	555	entry path
+stack:status	test/fixture/legacy	scripts/repo-tools/infra-layout.test.mjs	56	alias
+stack:status	test/fixture/legacy	scripts/repo-tools/infra-layout.test.mjs	873	entry path
+stack:status	test/fixture/legacy	scripts/repo-tools/root-command-surface.test.mjs	31	alias
+stack:status	test/fixture/legacy	scripts/repo-tools/stack-lifecycle.test.mjs	21	AST relative import of entry
+stack:status	test/fixture/legacy	scripts/repo-tools/stack-lifecycle.test.mjs	177	entry path
+stack:status	test/fixture/legacy	scripts/repo-tools/stack-operation.test.mjs	6	AST relative import of entry
+stack:status	test/fixture/legacy	scripts/repo-tools/stack-run.test.mjs	14	AST relative import of entry
+stack:down	docs/policy/proposal	docs/runbooks/local-development-platform.md	33	alias
+stack:down	docs/policy/proposal	docs/runbooks/local-development.md	80,100,106	alias
+stack:down	docs/policy/proposal	docs/technical/platform/deployment-and-compatibility.md	31	alias
+stack:down	docs/policy/proposal	docs/technical/platform/infrastructure-operator-experience.md	59	entry path
+stack:down	docs/policy/proposal	docs/technical/platform/local-developer-platform.md	36	alias
+stack:down	docs/policy/proposal	infra/README.md	38	alias
+stack:down	docs/policy/proposal	infra/README.md	32	entry path
+stack:down	docs/policy/proposal	infra/verification/CAPABILITIES.md	57	alias
+stack:down	docs/policy/proposal	work/changes/ledger/2026-11.md	159	alias
+stack:down	history/record	work/designs/archive/application-deployment/RELEASE.md	75,101	alias
+stack:down	history/record	work/designs/archive/application-deployment/RELEASE.md	44	entry path
+stack:down	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	65	alias
+stack:down	source/config	scripts/repo-tools/stack-acceptance.mjs	5	AST relative import of entry
+stack:down	test/fixture/legacy	infra/images/development/tests/dev-slot-image-plan.test.mjs	555	entry path
+stack:down	test/fixture/legacy	scripts/repo-tools/infra-layout.test.mjs	56	alias
+stack:down	test/fixture/legacy	scripts/repo-tools/infra-layout.test.mjs	873	entry path
+stack:down	test/fixture/legacy	scripts/repo-tools/root-command-surface.test.mjs	32	alias
+stack:down	test/fixture/legacy	scripts/repo-tools/stack-lifecycle.test.mjs	21	AST relative import of entry
+stack:down	test/fixture/legacy	scripts/repo-tools/stack-lifecycle.test.mjs	177	entry path
+stack:down	test/fixture/legacy	scripts/repo-tools/stack-operation.test.mjs	6	AST relative import of entry
+stack:down	test/fixture/legacy	scripts/repo-tools/stack-run.test.mjs	14	AST relative import of entry
+stack:acceptance	docs/policy/proposal	docs/runbooks/kubernetes-developer-ui.md	3	alias
+stack:acceptance	docs/policy/proposal	docs/runbooks/local-development.md	35,39	alias
+stack:acceptance	docs/policy/proposal	work/changes/ledger/2026-11.md	154	alias
+stack:acceptance	history/record	work/designs/archive/application-deployment/RELEASE.md	77,120	alias
+stack:acceptance	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	67	alias
+stack:acceptance	test/fixture/legacy	scripts/repo-tools/infra-layout.test.mjs	56	alias
+stack:acceptance	test/fixture/legacy	scripts/repo-tools/stack-acceptance.test.mjs	5	AST relative import of entry
+stack:acceptance:test	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	68	alias
+infra:plan	docs/policy/proposal	docs/runbooks/fresh-clone-bootstrap-design-history.md	15,63	alias
+infra:plan	docs/policy/proposal	docs/runbooks/fresh-clone-bootstrap-design-history.md	18,29,30,61,102,103,104,106,128,132	entry path
+infra:plan	docs/policy/proposal	docs/runbooks/fresh-clone-bootstrap.md	19,29,35,41,42,61,87,88	entry path
+infra:plan	docs/policy/proposal	docs/runbooks/kubernetes-observability.md	14	alias
+infra:plan	docs/policy/proposal	docs/runbooks/kubernetes-temporal.md	19	alias
+infra:plan	docs/policy/proposal	docs/runbooks/local-development-platform.md	21,40,44	alias
+infra:plan	docs/policy/proposal	docs/runbooks/local-development-platform.md	3	entry path
+infra:plan	docs/policy/proposal	docs/technical/platform/deployment-and-compatibility.md	30	alias
+infra:plan	docs/policy/proposal	docs/technical/platform/infrastructure-operator-experience.md	53	alias
+infra:plan	docs/policy/proposal	docs/technical/platform/infrastructure-operator-experience.md	58	entry path
+infra:plan	docs/policy/proposal	docs/technical/platform/local-developer-platform.md	34	alias
+infra:plan	docs/policy/proposal	docs/technical/platform/local-developer-platform.md	34	entry path
+infra:plan	docs/policy/proposal	docs/technical/platform/rabbitmq-native-infrastructure.md	75	alias
+infra:plan	docs/policy/proposal	infra/platform/temporal/README.md	12	alias
+infra:plan	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	69	alias
+infra:plan	source/config	infra/environments/infra-cli.mjs	61,90,92,99,100,101,1042	entry path
+infra:plan	source/config	infra/environments/infra-presentation.mjs	175	entry path
+infra:plan	source/config	infra/verification/diagnostic-live.mjs	10,15	AST relative import of entry
+infra:plan	source/config	infra/verification/provisioning.mjs	262	entry path
+infra:plan	test/fixture/legacy	infra/environments/infra-cli-operation.test.mjs	6	AST relative import of entry
+infra:plan	test/fixture/legacy	infra/environments/infra-cli.test.mjs	11	AST relative import of entry
+infra:plan	test/fixture/legacy	infra/environments/infra-presentation.test.mjs	3	AST relative import of entry
+infra:plan	test/fixture/legacy	infra/platform/observability/tests/install.test.mjs	27	AST relative import of entry
+infra:plan	test/fixture/legacy	scripts/repo-tools/root-command-surface.test.mjs	33	alias
+infra:up	docs/policy/proposal	docs/runbooks/dev-worktree-stacks.md	41	alias
+infra:up	docs/policy/proposal	docs/runbooks/fresh-clone-bootstrap-design-history.md	31,32,37,61,108	alias
+infra:up	docs/policy/proposal	docs/runbooks/fresh-clone-bootstrap-design-history.md	18,29,30,61,102,103,104,106,128,132	entry path
+infra:up	docs/policy/proposal	docs/runbooks/fresh-clone-bootstrap.md	19,29,35,41,42,61,87,88	entry path
+infra:up	docs/policy/proposal	docs/runbooks/kubernetes-observability.md	15	alias
+infra:up	docs/policy/proposal	docs/runbooks/kubernetes-temporal.md	27	alias
+infra:up	docs/policy/proposal	docs/runbooks/local-development-platform.md	9,22,40	alias
+infra:up	docs/policy/proposal	docs/runbooks/local-development-platform.md	3	entry path
+infra:up	docs/policy/proposal	docs/technical/platform/deployment-and-compatibility.md	30	alias
+infra:up	docs/policy/proposal	docs/technical/platform/infrastructure-operator-experience.md	58	entry path
+infra:up	docs/policy/proposal	docs/technical/platform/local-developer-platform.md	34	entry path
+infra:up	docs/policy/proposal	docs/technical/platform/observability-native-infrastructure.md	122	alias
+infra:up	docs/policy/proposal	docs/technical/platform/rabbitmq-native-infrastructure.md	75	alias
+infra:up	docs/policy/proposal	infra/platform/temporal/README.md	12	alias
+infra:up	docs/policy/proposal	infra/verification/CAPABILITIES.md	27	alias
+infra:up	history/record	work/designs/archive/application-deployment/RELEASE.md	71	alias
+infra:up	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	70	alias
+infra:up	source/config	infra/environments/infra-cli.mjs	61,90,92,99,100,101,1042	entry path
+infra:up	source/config	infra/environments/infra-presentation.mjs	175	entry path
+infra:up	source/config	infra/verification/diagnostic-live.mjs	10,15	AST relative import of entry
+infra:up	source/config	infra/verification/provisioning.mjs	262	entry path
+infra:up	source/config	infra/verification/smoke/observability/partial-install.mjs	540	alias
+infra:up	test/fixture/legacy	infra/environments/infra-cli-operation.test.mjs	6	AST relative import of entry
+infra:up	test/fixture/legacy	infra/environments/infra-cli.test.mjs	11	AST relative import of entry
+infra:up	test/fixture/legacy	infra/environments/infra-presentation.test.mjs	3	AST relative import of entry
+infra:up	test/fixture/legacy	infra/platform/observability/tests/install.test.mjs	27	AST relative import of entry
+infra:up	test/fixture/legacy	scripts/repo-tools/root-command-surface.test.mjs	34	alias
+infra:status	docs/policy/proposal	docs/runbooks/fresh-clone-bootstrap-design-history.md	18,29,30,61,102,103,104,106,128,132	entry path
+infra:status	docs/policy/proposal	docs/runbooks/fresh-clone-bootstrap.md	19,29,35,41,42,61,87,88	entry path
+infra:status	docs/policy/proposal	docs/runbooks/kubernetes-observability.md	16	alias
+infra:status	docs/policy/proposal	docs/runbooks/kubernetes-temporal.md	21	alias
+infra:status	docs/policy/proposal	docs/runbooks/local-development-platform.md	23,40	alias
+infra:status	docs/policy/proposal	docs/runbooks/local-development-platform.md	3	entry path
+infra:status	docs/policy/proposal	docs/technical/platform/deployment-and-compatibility.md	30	alias
+infra:status	docs/policy/proposal	docs/technical/platform/infrastructure-operator-experience.md	58	entry path
+infra:status	docs/policy/proposal	docs/technical/platform/local-developer-platform.md	34	alias
+infra:status	docs/policy/proposal	docs/technical/platform/local-developer-platform.md	34	entry path
+infra:status	docs/policy/proposal	docs/technical/platform/rabbitmq-native-infrastructure.md	75	alias
+infra:status	docs/policy/proposal	infra/platform/temporal/README.md	12	alias
+infra:status	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	71	alias
+infra:status	source/config	infra/environments/infra-cli.mjs	61,90,92,99,100,101,1042	entry path
+infra:status	source/config	infra/environments/infra-presentation.mjs	175	entry path
+infra:status	source/config	infra/verification/diagnostic-live.mjs	10,15	AST relative import of entry
+infra:status	source/config	infra/verification/provisioning.mjs	262	entry path
+infra:status	test/fixture/legacy	infra/environments/infra-cli-operation.test.mjs	6	AST relative import of entry
+infra:status	test/fixture/legacy	infra/environments/infra-cli.test.mjs	11	AST relative import of entry
+infra:status	test/fixture/legacy	infra/environments/infra-presentation.test.mjs	3	AST relative import of entry
+infra:status	test/fixture/legacy	infra/platform/observability/tests/install.test.mjs	27	AST relative import of entry
+infra:status	test/fixture/legacy	scripts/repo-tools/root-command-surface.test.mjs	35	alias
+infra:postgres	docs/policy/proposal	docs/runbooks/kubernetes-postgres.md	16,52,54,58,63,73,82,84,87,90,94,96	alias
+infra:postgres	docs/policy/proposal	docs/runbooks/local-development-platform.md	46	alias
+infra:postgres	docs/policy/proposal	docs/technical/platform/database-infrastructure.md	65	alias
+infra:postgres	docs/policy/proposal	docs/technical/platform/infrastructure-operator-experience.md	53,58	alias
+infra:postgres	docs/policy/proposal	infra/platform/postgres/README.md	9,60,61,62,64,66,67,69	alias
+infra:postgres	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	72	alias
+infra:postgres	source/config	infra/platform/postgres/topology-presentation.mjs	55,92,93,94,96,98,99,101,364	alias
+infra:postgres	source/config	infra/platform/postgres/topology-presentation.mjs	56	entry path
+infra:postgres	source/config	scripts/repo-tools/offscreen.mjs	77	alias
+infra:postgres	test/fixture/legacy	infra/platform/postgres/tests/topology-presentation.test.mjs	3	AST relative import of entry
+infra:postgres	test/fixture/legacy	infra/platform/postgres/tests/topology-presentation.test.mjs	19,86	alias
+infra:postgres	test/fixture/legacy	infra/platform/postgres/tests/topology.test.mjs	207	entry path
+infra:repair	docs/policy/proposal	docs/runbooks/local-development.md	89	alias
+infra:repair	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	73	alias
+infra:repair	test/fixture/legacy	scripts/repo-tools/root-command-surface.test.mjs	36	alias
+infra:verify	docs/policy/proposal	docs/runbooks/fresh-clone-bootstrap-design-history.md	33	alias
+infra:verify	docs/policy/proposal	docs/runbooks/fresh-clone-bootstrap-design-history.md	136	entry path
+infra:verify	docs/policy/proposal	docs/runbooks/kubernetes-observability.md	69	alias
+infra:verify	docs/policy/proposal	docs/runbooks/kubernetes-rabbitmq.md	37	alias
+infra:verify	docs/policy/proposal	docs/runbooks/kubernetes-temporal.md	76	alias
+infra:verify	docs/policy/proposal	docs/runbooks/local-development-platform.md	36	alias
+infra:verify	docs/policy/proposal	docs/technical/platform/deployment-and-compatibility.md	32	alias
+infra:verify	docs/policy/proposal	docs/technical/platform/infrastructure-operator-experience.md	61	entry path
+infra:verify	docs/policy/proposal	docs/technical/platform/local-developer-platform.md	37,44	alias
+infra:verify	docs/policy/proposal	docs/technical/platform/local-developer-platform.md	37	entry path
+infra:verify	docs/policy/proposal	docs/technical/platform/verification-programmes.md	10	alias
+infra:verify	docs/policy/proposal	infra/platform/rabbitmq/README.md	13	alias
+infra:verify	docs/policy/proposal	infra/verification/CAPABILITIES.md	7,59,66,67,81,89	alias
+infra:verify	docs/policy/proposal	infra/verification/CAPABILITIES.md	89	entry path
+infra:verify	docs/policy/proposal	work/changes/ledger/2026-11.md	48	alias
+infra:verify	history/record	work/designs/archive/application-deployment/CONVERGENCE.md	35	entry path
+infra:verify	history/record	work/designs/archive/application-deployment/RELEASE.md	51,118	entry path
+infra:verify	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	74	alias
+infra:verify	source/config	infra/verification/verify.mjs	688	alias
+infra:verify	source/config	scripts/repo-tools/offscreen.mjs	85	alias
+infra:verify	source/config	tools/verification/suites/infra/adapter.mjs	11	entry path
+infra:verify	source/config	tools/verification/suites/infra/manifest.mjs	1	AST relative import of entry
+infra:verify	source/config	tools/verification/suites/infra/manifest.mjs	5	entry path
+infra:verify	test/fixture/legacy	infra/verification/diagnostic.test.mjs	17	AST relative import of entry
+infra:verify	test/fixture/legacy	infra/verification/verify-operation.test.mjs	6	AST relative import of entry
+infra:verify	test/fixture/legacy	infra/verification/verify-operation.test.mjs	35	alias
+infra:verify	test/fixture/legacy	infra/verification/verify.test.mjs	7	AST relative import of entry
+infra:verify	test/fixture/legacy	tools/verification/suites/infra/adapter.test.mjs	6	AST relative import of entry
+infra:verify	test/fixture/legacy	tools/verification/suites/infra/adapter.test.mjs	6,68	entry path
+infra:monitor:status	docs/policy/proposal	docs/runbooks/workstation-observability.md	67,75	alias
+infra:monitor:status	docs/policy/proposal	docs/technical/platform/infrastructure-operator-experience.md	61	entry path
+infra:monitor:status	docs/policy/proposal	docs/technical/platform/workstation-observability.md	11,43	alias
+infra:monitor:status	docs/policy/proposal	infra/monitoring/README.md	17	alias
+infra:monitor:status	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	75	alias
+infra:monitor:report	docs/policy/proposal	docs/runbooks/workstation-observability.md	68,69,76	alias
+infra:monitor:report	docs/policy/proposal	docs/technical/platform/infrastructure-operator-experience.md	61	entry path
+infra:monitor:report	docs/policy/proposal	docs/technical/platform/workstation-observability.md	43	alias
+infra:monitor:report	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	76	alias
+infra:monitor:export	docs/policy/proposal	docs/runbooks/workstation-observability.md	70,88	alias
+infra:monitor:export	docs/policy/proposal	docs/technical/platform/workstation-observability.md	43	alias
+infra:monitor:export	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	77	alias
+infra:render	docs/policy/proposal	docs/runbooks/kubernetes-observability.md	22	entry path
+infra:render	docs/policy/proposal	docs/runbooks/kubernetes-postgres.md	11,42	entry path
+infra:render	docs/policy/proposal	docs/runbooks/kubernetes-redis.md	58	entry path
+infra:render	docs/policy/proposal	docs/runbooks/kubernetes-temporal.md	20	alias
+infra:render	docs/policy/proposal	docs/runbooks/local-development-platform.md	37	alias
+infra:render	docs/policy/proposal	docs/runbooks/local-development-platform.md	37	entry path
+infra:render	docs/policy/proposal	docs/technical/platform/infrastructure-operator-experience.md	57	alias
+infra:render	docs/policy/proposal	infra/platform/temporal/README.md	12	alias
+infra:render	docs/policy/proposal	work/changes/ledger/2026-11.md	37	alias
+infra:render	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	78	alias
+infra:render	source/config	infra/platform/common/cli.mjs	16,17,18,29,30,31,32,39,44,45,46,53,57,58	entry path
+lint:quality	docs/policy/proposal	.agents/rules/code-quality.md	136	alias
+lint:quality	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	79	alias
+repo:commit:check:test	docs/policy/proposal	.agents/rules/git-commits.md	47	alias
+repo:commit:check:test	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	80	alias
+repo:hooks:install	docs/policy/proposal	.agents/rules/git-commits.md	48	alias
+repo:hooks:install	docs/policy/proposal	.agents/rules/git-lifecycle.md	45	alias
+repo:hooks:install	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	81	alias
+repo:hooks:install	source/config	.githooks/commit-msg	2	alias
+repo:hooks:install	source/config	scripts/repo-tools/install-git-hooks.mjs	17	alias
+repo:commit:check	docs/policy/proposal	.agents/rules/git-commits.md	47	entry path
+repo:commit:check	docs/policy/proposal	scripts/repo-tools/README.md	9	entry path
+repo:commit:check	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	82	alias
+repo:commit:check	source/config	.githooks/commit-msg	5	entry path
+repo:commit:check	source/config	scripts/repo-tools/chatgpt-handoff.py	49,218	entry path
+repo:commit:check	source/config	scripts/repo-tools/check-commit-message.mjs	55	entry path
+repo:commit:check	source/config	scripts/repo-tools/parallel-workspace-test.py	18	entry path
+repo:commit:check	test/fixture/legacy	scripts/repo-tools/change-lifecycle.test.mjs	18	AST relative import of entry
+repo:commit:check	test/fixture/legacy	scripts/repo-tools/check-commit-message.test.mjs	3	AST relative import of entry
+repo:commit:check	test/fixture/legacy	scripts/repo-tools/root-command-surface.test.mjs	37	alias
+repo:cursor-usage	docs/policy/proposal	.agents/README.md	50	alias
+repo:cursor-usage	docs/policy/proposal	.agents/references/cursor-usage-evaluation.md	12	alias
+repo:cursor-usage	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	83	alias
+repo:cursor-usage	source/config	scripts/repo-tools/cursor-usage-window.mjs	73	alias
+repo:cursor-usage	test/fixture/legacy	scripts/repo-tools/cursor-usage-window.test.mjs	3	AST relative import of entry
+repo:cursor-usage:test	docs/policy/proposal	.agents/references/cursor-usage-evaluation.md	13	alias
+repo:cursor-usage:test	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	84	alias
+repo:retirement	docs/policy/proposal	REPOSITORY-STRUCTURE.md	117	alias
+repo:retirement	docs/policy/proposal	work/WORK-TAXONOMY.md	39	alias
+repo:retirement	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	85	alias
+repo:retirement	test/fixture/legacy	scripts/repo-tools/retirement-health.test.mjs	3	AST relative import of entry
+repo:archive-candidates	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	86	alias
+repo:archive-candidates	source/config	scripts/repo-tools/retirement-health.mjs	3	alias
+repo:archive-candidates	test/fixture/legacy	scripts/repo-tools/retirement-health.test.mjs	3	AST relative import of entry
+repo:retirement:test	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	87	alias
+repo:change-branch	docs/policy/proposal	.agents/rules/git-lifecycle.md	17	entry path
+repo:change-branch	history/record	work/designs/archive/durable-execution/implementation-record/README.md	15	entry path
+repo:change-branch	history/record	work/designs/archive/technical-knowledge-refoundation/implementation-record/README.md	23	alias
+repo:change-branch	history/record	work/designs/archive/worker-runtime/implementation-record/README.md	22	entry path
+repo:change-branch	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	88	alias
+repo:change-branch	source/config	scripts/repo-tools/change-branch-guard.mjs	9,10	entry path
+repo:change-branch	source/config	scripts/repo-tools/change-lifecycle.mjs	38	AST relative import of entry
+repo:change-branch	test/fixture/legacy	scripts/repo-tools/change-branch-guard.test.mjs	7	AST relative import of entry
+repo:change-branch	test/fixture/legacy	scripts/repo-tools/change-lifecycle.test.mjs	17	AST relative import of entry
+repo:change-branch:test	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	89	alias
+repo:change-lifecycle	docs/policy/proposal	.agents/references/bounded-parent-orchestration.md	81	entry path
+repo:change-lifecycle	docs/policy/proposal	.agents/references/change-work-unit-standard.md	51	entry path
+repo:change-lifecycle	docs/policy/proposal	.agents/rules/git-lifecycle.md	18,19,43	entry path
+repo:change-lifecycle	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	90	alias
+repo:change-lifecycle	source/config	scripts/repo-tools/change-lifecycle.mjs	15,17	entry path
+repo:change-lifecycle	test/fixture/legacy	scripts/repo-tools/change-lifecycle.test.mjs	19	AST relative import of entry
+repo:change-lifecycle:test	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	91	alias
+repo:code-quality:changed	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	92	alias
+repo:code-quality:changed	source/config	scripts/repo-tools/changed-code-quality.mjs	5,6,50,72	alias
+repo:code-quality:changed	test/fixture/legacy	scripts/repo-tools/changed-code-quality.test.mjs	4	AST relative import of entry
+repo:code-quality:changed:test	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	93	alias
+repo:affected	docs/policy/proposal	.agents/rules/architecture-boundaries.md	111	entry path
+repo:affected	docs/policy/proposal	ENGINEERING.md	95	alias
+repo:affected	docs/policy/proposal	docs/technical/platform/deployment-and-compatibility.md	55	alias
+repo:affected	docs/policy/proposal	work/changes/ledger/2026-11.md	112	alias
+repo:affected	self dossier	work/designs/open/monorepo-engineering/E1-DRAFT.md	130	entry path
+repo:affected	self dossier	work/designs/open/monorepo-engineering/SCRIPT-INVENTORY.md	94	alias
+repo:affected	source/config	scripts/repo-tools/affected-check.mjs	632	entry path
+repo:affected	test/fixture/legacy	scripts/repo-tools/affected-check.test.mjs	3	AST relative import of entry
+repo:affected	test/fixture/legacy	scripts/repo-tools/affected-check.test.mjs	406	entry path
+verify	docs/policy/proposal	docs/technical/platform/deployment-and-compatibility.md	32	alias
+verify	docs/policy/proposal	docs/technical/platform/verification-programmes.md	11	alias
+verify	docs/policy/proposal	work/changes/ledger/2026-11.md	35	alias
+verify	docs/policy/proposal	work/changes/open/README.md	114	alias
+verify	test/fixture/legacy	packages/foundation/cache/test/distributed/harness.mjs	26	alias
+verify	test/fixture/legacy	tools/verification/runner/cli.test.mjs	9	AST relative import of entry

@@ -27,10 +27,11 @@ A revision-bound script and tooling disposition inventory, actual workspace/depe
 
 ## Investigation checkpoint (2026-12-04)
 
-- [Script inventory](SCRIPT-INVENTORY.md): 83 root commands and 19 workspace manifests, provisional dispositions and evidence limits.
-- [E1 draft](E1-DRAFT.md): native-first direction, dependency topology, proposed boundaries, migration candidates and outstanding qualification.
+- [Script inventory](SCRIPT-INVENTORY.md): 81 root commands and 19 workspace manifests, revised dispositions and caller evidence.
+- [E1 draft](E1-DRAFT.md): revised native-first direction and independent scope gates.
+- [Frozen source census](SOURCE-CENSUS.md): measured imports, lockfile, caller anchors, defects and actual offline results.
 
-Neither document is ratified or commissioned.
+Source census is bound to `3f3b228d05951c823bab6bc1f717b13518e069b3`; neither proposed evolution nor any implementation is ratified or commissioned.
 
 ## Working method and authority
 

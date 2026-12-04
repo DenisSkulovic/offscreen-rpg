@@ -1,0 +1,103 @@
+category	path	line	kind	type_only	specifier	owner	classification	note
+workspace-specifier	apps/api/src/app.module.ts	3	import	True	@offscreen/db	apps/api	app/package source	dependencies
+workspace-specifier	apps/api/src/app.module.ts	4	import	True	@offscreen/authn	apps/api	app/package source	dependencies
+workspace-specifier	apps/api/src/app.ts	7	import	True	@offscreen/observability	apps/api	app/package source	dependencies
+workspace-specifier	apps/api/src/app.ts	8	import	True	@offscreen/db	apps/api	app/package source	dependencies
+workspace-specifier	apps/api/src/app.ts	9	import	True	@offscreen/authn	apps/api	app/package source	dependencies
+workspace-specifier	apps/api/src/bootstrap/configure-http.ts	9	import	True	@offscreen/authn	apps/api	app/package source	dependencies
+workspace-specifier	apps/api/src/bootstrap/database-lifecycle.ts	2	import	True	@offscreen/db	apps/api	app/package source	dependencies
+workspace-specifier	apps/api/src/bootstrap/nest-logger.ts	2	import	True	@offscreen/observability	apps/api	app/package source	dependencies
+workspace-specifier	apps/api/src/bootstrap/request-logging.ts	2	import	True	@offscreen/observability	apps/api	app/package source	dependencies
+workspace-specifier	apps/api/src/health/health.controller.ts	7	import	True	@offscreen/db	apps/api	app/package source	dependencies
+workspace-specifier	apps/api/src/health/health.module.ts	3	import	True	@offscreen/db	apps/api	app/package source	dependencies
+workspace-specifier	apps/api/src/main.ts	1	import	False	@offscreen/observability/startup	apps/api	app/package source	dependencies
+workspace-specifier	apps/api/src/modules/auth/auth-http.ts	8	import	True	@offscreen/authn	apps/api	app/package source	dependencies
+workspace-specifier	apps/api/src/modules/auth/auth.guard.ts	10	import	False	@offscreen/authn	apps/api	app/package source	dependencies
+workspace-specifier	apps/api/src/modules/auth/auth.guard.ts	11	import	True	@offscreen/authn/schemas	apps/api	app/package source	dependencies
+workspace-specifier	apps/api/src/modules/auth/auth.module.ts	2	import	True	@offscreen/authn	apps/api	app/package source	dependencies
+workspace-specifier	apps/api/src/server.ts	1	import	False	@offscreen/observability	apps/api	app/package source	dependencies
+workspace-specifier	apps/api/src/server.ts	2	import	False	@offscreen/db	apps/api	app/package source	dependencies
+workspace-specifier	apps/api/src/server.ts	5	import	False	@offscreen/authn	apps/api	app/package source	dependencies
+workspace-specifier	apps/api/test/auth-me-http.test.mjs	5	import	False	@offscreen/authn	apps/api	test/fixture/legacy	dependencies
+workspace-specifier	apps/api/test/auth-shutdown.test.mjs	4	import	False	@offscreen/authn	apps/api	test/fixture/legacy	dependencies
+workspace-specifier	apps/api/test/health-http.test.mjs	4	import	False	@offscreen/authn	apps/api	test/fixture/legacy	dependencies
+workspace-specifier	apps/api/test/request-logging.test.mjs	3	import	False	@offscreen/observability	apps/api	test/fixture/legacy	dependencies
+workspace-specifier	apps/api/test/request-logging.test.mjs	5	import	False	@offscreen/authn	apps/api	test/fixture/legacy	dependencies
+workspace-specifier	apps/web/app/(authenticated)/account/page.tsx	1	import	False	@offscreen/authn-web	apps/web	app/package source	dependencies
+workspace-specifier	apps/web/app/sign-in/page.tsx	1	import	False	@offscreen/authn-web	apps/web	app/package source	dependencies
+workspace-specifier	apps/web/instrumentation.ts	8	dynamic	False	@offscreen/observability/startup	apps/web	app/package source	dependencies
+workspace-specifier	apps/web/src/server/session.ts	6	import	False	@offscreen/authn/schemas	apps/web	app/package source	dependencies
+workspace-specifier	packages/foundation/cache/test/distributed/harness.mjs	8	import	False	@offscreen/cache/core	packages/foundation/cache	test/fixture/legacy	self
+workspace-specifier	packages/foundation/cache/test/distributed/worker.mjs	5	import	False	@offscreen/cache	packages/foundation/cache	test/fixture/legacy	self
+workspace-specifier	packages/foundation/cache/test/distributed/worker.mjs	6	import	False	@offscreen/cache/core	packages/foundation/cache	test/fixture/legacy	self
+workspace-specifier	packages/foundation/cache/test/distributed/worker.mjs	7	import	False	@offscreen/cache/codecs	packages/foundation/cache	test/fixture/legacy	self
+workspace-specifier	packages/foundation/cache/test/distributed/worker.mjs	8	import	False	@offscreen/cache/strategies	packages/foundation/cache	test/fixture/legacy	self
+workspace-specifier	packages/foundation/cache/test/unit/public/exports.test.ts	8	import	False	@offscreen/cache/strategies	packages/foundation/cache	test/fixture/legacy	self
+workspace-specifier	packages/foundation/document-versioning/src/document-versioning.ts	1	import	True	@offscreen/object-storage	packages/foundation/document-versioning	app/package source	dependencies
+workspace-specifier	packages/foundation/document-versioning/src/storage/origin.ts	1	import	False	@offscreen/object-storage	packages/foundation/document-versioning	app/package source	dependencies
+workspace-specifier	packages/foundation/document-versioning/src/storage/revision-reader.ts	1	import	True	@offscreen/object-storage	packages/foundation/document-versioning	app/package source	dependencies
+workspace-specifier	packages/foundation/document-versioning/test/fixtures/memory-origin.mjs	6	import	False	@offscreen/object-storage	packages/foundation/document-versioning	test/fixture/legacy	dependencies
+workspace-specifier	packages/foundation/document-versioning/test/integration/portability.test.mjs	12	import	False	@offscreen/object-storage	packages/foundation/document-versioning	test/fixture/legacy	dependencies
+workspace-specifier	packages/platform/storyteller-developer/src/client-primitives.ts	6	import	False	@offscreen/agents	packages/platform/storyteller-developer	app/package source	dependencies
+workspace-specifier	packages/platform/storyteller-developer/src/http-mission.ts	7	import	False	@offscreen/agents	packages/platform/storyteller-developer	app/package source	dependencies
+workspace-specifier	packages/platform/storyteller-developer/src/profile.ts	2	import	True	@offscreen/agents	packages/platform/storyteller-developer	app/package source	dependencies
+workspace-specifier	packages/web/authn/src/account-screen.tsx	1	import	True	@offscreen/authn/schemas	packages/web/authn	app/package source	dependencies
+workspace-specifier	tools/api-integration/test/auth-config.test.ts	3	import	False	@offscreen/authn	tools/api-integration	test/fixture/legacy	dependencies
+workspace-specifier	tools/api-integration/test/auth-email-disabled.test.ts	3	import	False	@offscreen/api/app	tools/api-integration	test/fixture/legacy	dependencies
+workspace-specifier	tools/api-integration/test/auth-email-disabled.test.ts	5	import	False	@offscreen/authn	tools/api-integration	test/fixture/legacy	dependencies
+workspace-specifier	tools/api-integration/test/auth-email-disabled.test.ts	6	import	False	@offscreen/db	tools/api-integration	test/fixture/legacy	dependencies
+workspace-specifier	tools/api-integration/test/auth-options.test.ts	3	import	False	@offscreen/authn	tools/api-integration	test/fixture/legacy	dependencies
+workspace-specifier	tools/api-integration/test/auth-options.test.ts	4	import	False	@offscreen/db	tools/api-integration	test/fixture/legacy	dependencies
+workspace-specifier	tools/api-integration/test/bootstrap.test.ts	3	import	False	@offscreen/api/app	tools/api-integration	test/fixture/legacy	dependencies
+workspace-specifier	tools/api-integration/test/bootstrap.test.ts	4	import	False	@offscreen/api/config	tools/api-integration	test/fixture/legacy	dependencies
+workspace-specifier	tools/api-integration/test/bootstrap.test.ts	5	import	False	@offscreen/db	tools/api-integration	test/fixture/legacy	dependencies
+workspace-specifier	tools/api-integration/test/bootstrap.test.ts	6	import	False	@offscreen/authn	tools/api-integration	test/fixture/legacy	dependencies
+workspace-specifier	tools/db-migrations/src/registry/auth.ts	1	reexport	False	@offscreen/authn/db	tools/db-migrations	tool/config/other	dependencies
+workspace-specifier	tools/db-migrations/test/schema-registry-identity.test.ts	15	import	False	@offscreen/authn/db	tools/db-migrations	test/fixture/legacy	dependencies
+relative-owner-crossing	packages/foundation/cache/test/distributed/harness.mjs	10	import	False	../../../../../tools/verification/resources/postgres/docker.mjs	packages/foundation/cache	test/fixture/legacy	tools/verification -> tools/verification/resources/postgres/docker.mjs
+relative-owner-crossing	packages/foundation/cache/test/distributed/harness.mjs	11	import	False	../../../../../tools/verification/resources/redis/docker.mjs	packages/foundation/cache	test/fixture/legacy	tools/verification -> tools/verification/resources/redis/docker.mjs
+relative-owner-crossing	packages/foundation/cache/test/distributed/harness.mjs	20	import	False	../../../../../tools/verification/resources/redis/docker-plan.mjs	packages/foundation/cache	test/fixture/legacy	tools/verification -> tools/verification/resources/redis/docker-plan.mjs
+relative-owner-crossing	scripts/repo-tools/plan-storyteller-saved-repair.mjs	4	import	False	../../packages/foundation/db/dist/src/index.js	-	tool/config/other	packages/foundation/db -> packages/foundation/db/dist/src/index.js
+relative-owner-crossing	tools/api-integration/scripts/d08-native-io.mjs	32	import	False	../../dev-environments/src/adapters/dev-sql-catalog-probe.mjs	tools/api-integration	tool/config/other	- -> tools/dev-environments/src/adapters/dev-sql-catalog-probe.mjs
+relative-owner-crossing	tools/api-integration/scripts/d08-native-io.mjs	35	import	False	../../dev-environments/src/application/d08-ready.mjs	tools/api-integration	tool/config/other	- -> tools/dev-environments/src/application/d08-ready.mjs
+relative-owner-crossing	tools/api-integration/scripts/d08-native-io.mjs	36	import	False	../../dev-environments/src/application/d08-zero-barrier.mjs	tools/api-integration	tool/config/other	- -> tools/dev-environments/src/application/d08-zero-barrier.mjs
+relative-owner-crossing	tools/api-integration/scripts/d08-native-io.mjs	41	import	False	../../dev-environments/src/application/dev-lifecycle.mjs	tools/api-integration	tool/config/other	- -> tools/dev-environments/src/application/dev-lifecycle.mjs
+relative-owner-crossing	tools/api-integration/scripts/d08-native-io.mjs	45	import	False	../../dev-environments/src/application/dev-status.mjs	tools/api-integration	tool/config/other	- -> tools/dev-environments/src/application/dev-status.mjs
+relative-owner-crossing	tools/api-integration/scripts/d08-native-io.mjs	51	import	False	../../dev-environments/src/domain/d08-fixture.mjs	tools/api-integration	tool/config/other	- -> tools/dev-environments/src/domain/d08-fixture.mjs
+relative-owner-crossing	tools/api-integration/scripts/d08-native-io.mjs	56	import	False	../../dev-environments/src/domain/dev-environment-session.mjs	tools/api-integration	tool/config/other	- -> tools/dev-environments/src/domain/dev-environment-session.mjs
+relative-owner-crossing	tools/api-integration/scripts/d08-native-io.mjs	61	import	False	../../dev-environments/src/domain/dev-process-identity.mjs	tools/api-integration	tool/config/other	- -> tools/dev-environments/src/domain/dev-process-identity.mjs
+relative-owner-crossing	tools/api-integration/scripts/d08-native-io.mjs	65	import	False	../../dev-environments/src/domain/dev-worktree-registry.mjs	tools/api-integration	tool/config/other	- -> tools/dev-environments/src/domain/dev-worktree-registry.mjs
+relative-owner-crossing	tools/api-integration/scripts/d08-native-io.mjs	71	import	False	../../dev-environments/src/rendering/dev-sql-tenant-contract.mjs	tools/api-integration	tool/config/other	- -> tools/dev-environments/src/rendering/dev-sql-tenant-contract.mjs
+relative-owner-crossing	tools/api-integration/scripts/d08-native-io.mjs	72	import	False	../../dev-environments/runtime/generation.mjs	tools/api-integration	tool/config/other	- -> tools/dev-environments/runtime/generation.mjs
+relative-owner-crossing	tools/api-integration/scripts/d08-native-owner.test.mjs	2325	import	False	../../dev-environments/src/rendering/d08-fixture-render.mjs	tools/api-integration	test/fixture/legacy	- -> tools/dev-environments/src/rendering/d08-fixture-render.mjs
+relative-owner-crossing	tools/api-integration/scripts/d08-native-owner.test.mjs	2326	import	False	../../dev-environments/src/application/d08-ready.mjs	tools/api-integration	test/fixture/legacy	- -> tools/dev-environments/src/application/d08-ready.mjs
+relative-owner-crossing	tools/api-integration/scripts/d08-native-owner.test.mjs	2327	import	False	../../dev-environments/src/domain/d08-fixture.mjs	tools/api-integration	test/fixture/legacy	- -> tools/dev-environments/src/domain/d08-fixture.mjs
+relative-owner-crossing	tools/api-integration/scripts/d08-native-owner.test.mjs	2328	import	False	../../dev-environments/src/application/dev-status.mjs	tools/api-integration	test/fixture/legacy	- -> tools/dev-environments/src/application/dev-status.mjs
+relative-owner-crossing	tools/api-integration/scripts/d08-native-owner.test.mjs	2329	import	False	../../dev-environments/runtime/status.mjs	tools/api-integration	test/fixture/legacy	- -> tools/dev-environments/runtime/status.mjs
+relative-owner-crossing	tools/api-integration/scripts/d08-native-owner.test.mjs	2330	import	False	../../dev-environments/runtime/generation.mjs	tools/api-integration	test/fixture/legacy	- -> tools/dev-environments/runtime/generation.mjs
+relative-owner-crossing	tools/verification/resources/postgres/docker-plan.mjs	7	import	False	../../../../infra/platform/common/pins.mjs	tools/verification	tool/config/other	- -> infra/platform/common/pins.mjs
+relative-owner-crossing	tools/verification/resources/postgres/docker.mjs	8	import	False	../../../../infra/verification/diagnostic-engine.mjs	tools/verification	tool/config/other	- -> infra/verification/diagnostic-engine.mjs
+relative-owner-crossing	tools/verification/runner/execute.mjs	3	import	False	../../../infra/verification/diagnostic-engine.mjs	tools/verification	tool/config/other	- -> infra/verification/diagnostic-engine.mjs
+relative-owner-crossing	tools/verification/runner/execute.test.mjs	165	dynamic	False	../../../infra/verification/diagnostic-engine.mjs	tools/verification	test/fixture/legacy	- -> infra/verification/diagnostic-engine.mjs
+relative-owner-crossing	tools/verification/runner/report.mjs	4	import	False	../../../infra/verification/diagnostic-engine.mjs	tools/verification	tool/config/other	- -> infra/verification/diagnostic-engine.mjs
+relative-owner-crossing	tools/verification/suites/infra/adapter.mjs	3	import	False	../../../../infra/verification/diagnostic-engine.mjs	tools/verification	tool/config/other	- -> infra/verification/diagnostic-engine.mjs
+relative-owner-crossing	tools/verification/suites/infra/adapter.test.mjs	6	import	False	../../../../infra/verification/verify.mjs	tools/verification	test/fixture/legacy	- -> infra/verification/verify.mjs
+relative-owner-crossing	tools/verification/suites/infra/manifest.mjs	1	import	False	../../../../infra/verification/verify.mjs	tools/verification	tool/config/other	- -> infra/verification/verify.mjs
+undeclared-external-candidate	tools/api-integration/scripts/d08-native-io.mjs	1069	literal	False	playwright	tools/api-integration	tool/config/other	inspect actual execution/owner
+undeclared-external-candidate	tools/verification/resources/postgres/docker.mjs	576	literal	False	pg	tools/verification	tool/config/other	inspect actual execution/owner
+undeclared-external-candidate	tools/verification/resources/postgres/docker.mjs	943	literal	False	pg	tools/verification	tool/config/other	inspect actual execution/owner
+computed-import	infra/platform/object-storage/tests/mutation-guard.test.mjs	378	dynamic	unknown	pathToFileURL(modulePath).href	-	manual classification	not a static reachability guarantee
+computed-import	packages/foundation/db/test/unit/native-transaction.test.ts	47	dynamic	unknown	pathToFileURL(join(driverDir, 'index.js')).href	-	manual classification	not a static reachability guarantee
+computed-import	packages/foundation/db/test/unit/native-transaction.test.ts	50	dynamic	unknown	pathToFileURL(join(root, 'index.js')).href	-	manual classification	not a static reachability guarantee
+computed-import	packages/foundation/document-versioning/verification/legacy/isolation-app-closure.test.mjs	10	dynamic	unknown	pathToFileURL(resolve(repoRoot, rel)).href	-	manual classification	not a static reachability guarantee
+computed-import	tools/api-integration/scripts/d08-native-owner.test.mjs	2958	dynamic	unknown	COMPILED.href	-	manual classification	not a static reachability guarantee
+computed-import	tools/api-integration/scripts/d08-native-owner.test.mjs	3142	dynamic	unknown	COMPILED.href	-	manual classification	not a static reachability guarantee
+computed-import	tools/api-integration/scripts/d08-native-owner.test.mjs	3189	dynamic	unknown	COMPILED.href	-	manual classification	not a static reachability guarantee
+computed-import	tools/api-integration/scripts/d08-native-owner.test.mjs	3215	dynamic	unknown	COMPILED.href	-	manual classification	not a static reachability guarantee
+computed-import	tools/api-integration/scripts/d08-native-owner.test.mjs	3263	dynamic	unknown	COMPILED.href	-	manual classification	not a static reachability guarantee
+computed-import	tools/api-integration/scripts/d08-native-owner.test.mjs	3286	dynamic	unknown	COMPILED.href	-	manual classification	not a static reachability guarantee
+computed-import	tools/api-integration/scripts/d08-native.test.mjs	451	dynamic	unknown	`./d08-native.mjs?again=${Date.now()}`	-	manual classification	not a static reachability guarantee
+computed-import	tools/dev-environments/runtime/launch-loaded.mjs	38	dynamic	unknown	entryUrl	-	manual classification	not a static reachability guarantee
+computed-import	tools/dev-environments/src/adapters/dev-slot-migrate.mjs	218	dynamic	unknown	pathToFileURL(migratePath).href	-	manual classification	not a static reachability guarantee
+computed-import	tools/dev-environments/src/adapters/dev-slot-migrate.mjs	219	dynamic	unknown	pathToFileURL(journalPath).href	-	manual classification	not a static reachability guarantee
+computed-import	tools/verification/suites/infra/adapter.mjs	325	dynamic	unknown	pathToFileURL(programmePath).href	-	manual classification	not a static reachability guarantee
