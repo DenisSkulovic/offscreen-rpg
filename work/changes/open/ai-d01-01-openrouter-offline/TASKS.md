@@ -1,6 +1,6 @@
 # AI-D01-01 | Execution cards
 
-One direct agent or parent with one bounded worker at a time; T01 → T02 → T03, no concurrent sibling. Parent reads CHANGE.md and this index; selected task reads its exact anchors. Proposed, not Ready or commissioned. All tasks require current accepted scope, independent packet readiness, explicit commission and exclusive manifest/lock custody. No live operations. If a normal implementation defect is within the listed edits, fix it locally; material SDK incompatibility, scope expansion or isolation failure returns to planner with exact evidence.
+One direct agent or parent with one bounded worker at a time; T01 → T02 → T03, no concurrent sibling. Parent reads CHANGE.md and this index; selected task reads its exact anchors. Independently READY subject to precommission checks, not commissioned. [Readiness receipt](READINESS-REVIEW.md). All tasks require current accepted scope, independent packet readiness, explicit commission and exclusive manifest/lock custody. No live operations. If a normal implementation defect is within the listed edits, fix it locally; material SDK incompatibility, scope expansion or isolation failure returns to planner with exact evidence.
 
 ## T01 | Pin adapter and establish explicit offline lane
 

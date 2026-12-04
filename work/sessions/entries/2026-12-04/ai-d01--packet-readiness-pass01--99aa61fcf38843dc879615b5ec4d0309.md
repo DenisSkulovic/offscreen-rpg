@@ -1,0 +1,3 @@
+# AI-D01 | Independent packet readiness
+
+2026-12-04, Europe/Vilnius. Independently reviewed AI-D01-01 at `5718a305d1263a8f447b36fac845df4a90aaf1c3`; observed main `6bd3621a11feb8653702ed95ec1c311c22f27ff7`. Verdict READY subject to explicit WSL isolation, dependency/advisory and exclusive custody precommission checks; no commission. See [receipt](../../../changes/open/ai-d01-01-openrouter-offline/READINESS-REVIEW.md). One direct executor, T01–T03 serial; no provider calls, secret access, installation, runtime operations or executed component proof. Preserve C01/H01/H02 and all committee findings. Next: verify precommission receipts and owner commission, then recorded branch guard and T01; no direct-main exception or automatic successor.
