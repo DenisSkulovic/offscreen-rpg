@@ -91,7 +91,6 @@ export const INTERFACE_LEAF_PACKAGES = new Set([
 export const SQL_FREE_CLOSURE_ROOTS = [
   '@offscreen/web',
   '@offscreen/workflows',
-  '@offscreen/storyteller',
   ...INTERFACE_LEAF_PACKAGES,
 ];
 const FORBIDDEN_LEAF_TO_APPLICATION = new Set([

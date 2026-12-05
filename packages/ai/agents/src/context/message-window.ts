@@ -27,11 +27,11 @@ export type ContextCaps = Readonly<{
 }>;
 
 export const CONTEXT_CAPS: ContextCaps = Object.freeze({
-  instructionsBytes: 4096, missionInputBytes: 2048, overviewBytes: 2048, overviewItems: 8,
+  instructionsBytes: 64 * 1024, missionInputBytes: 96 * 1024, overviewBytes: 2048, overviewItems: 8,
   procedureItems: 8, historyTurns: 4, historyBytes: 8192, suppliedTurnBytes: 8192,
-  suppliedHistoryBytes: 32768, initialBytes: 16384, stepBytes: 32768, callIdBytes: 128,
-  toolNameBytes: 64, callInputBytes: 1024, resultBytes: 4096, messages: 64, parts: 128,
-  jsonDepth: 8, jsonNodes: 256,
+  suppliedHistoryBytes: 32768, initialBytes: 256 * 1024, stepBytes: 2 * 1024 * 1024, callIdBytes: 128,
+  toolNameBytes: 64, callInputBytes: 256 * 1024, resultBytes: 256 * 1024, messages: 512, parts: 1024,
+  jsonDepth: 16, jsonNodes: 4096,
 });
 
 export type ContextRefusalCode =

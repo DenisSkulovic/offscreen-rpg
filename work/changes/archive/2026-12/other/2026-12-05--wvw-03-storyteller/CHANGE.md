@@ -1,10 +1,10 @@
 # WVW-03 | Storyteller profiles and Mastra versioned skills
 
-**State: PLANNED, corrected through R3 (2026-12-05). Not commissioned; re-review pending.** [Group](../README.md). Branch `change/wvw-03-storyteller`. No dependency inside the group, apart from the custodian pin.
+**State: DONE at source scope 2026-12-05 (owner commission).** [Group](../../../../open/wave-v-writer/README.md). Source on `change/wvw-03-storyteller` (1fb64e4dc, a6f3f4b72, c7696e90c). Unit tests 18/0; native STO-Q1/Q2 12/12 on a disposable PostgreSQL 18.7; migration 0002 with a runtime least-privilege tail; db-migrations check:schema and check:history pass. Accepted deviations: CommonJS package; E2 `presentation jsonb`; receipt columns chosen by the implementer; clone replays by receipt before source authorization (STO E1 section 5).
 
 **Outcome.** A new package `packages/domain/storyteller` (`@offscreen/storyteller`).
 
-**Profiles** ([STO E1](../../../../designs/open/storyteller/E1-PROFILES-CANDIDATE.md) §3–§6, revision bodies per [STO E2](../../../../designs/open/storyteller/E2-CONSOLIDATED.md) §2):
+**Profiles** ([STO E1](../../../../../designs/open/storyteller/E1-PROFILES-CANDIDATE.md) §3–§6, revision bodies per [STO E2](../../../../../designs/open/storyteller/E2-CONSOLIDATED.md) §2):
 
 - tables `storyteller_profile`, `storyteller_profile_member`, `storyteller_profile_revision` and `storyteller_profile_receipt`;
 - operations create, save (exact-revision CAS), restore, history, read and list;
