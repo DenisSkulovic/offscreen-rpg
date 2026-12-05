@@ -1,14 +1,14 @@
 # STO-D01 | Storyteller
 
-**Standing (2026-12-05):** Owner-launched Wave V active Storyteller investigation. Inspected `main` at `6142776f9b05aa74cbaad4777c3922ea8006d43d`; prepared baseline `737b5d7c877486ce3d47834652d766c94ab58e00`. [E1 working draft and counterpart offers](E1-DRAFT.md), not frozen, defended, ratified, ready or commissioned. No source, schema, deletion, activation or spend authorized. **Package candidate:** `packages/domain/storyteller` (game-specific, from scratch). Starting point: [VISION](VISION.md), clarified for generic Library/Workspace and actual Wave IV agent seams.
+**Standing (2026-12-05):** Owner-launched Wave V investigation, reoriented by owner toward reusable creative profiles. [Profile-first direction checkpoint](PROFILE-DIRECTION.md) at `f18043b5268aec5b3b49db972f06a1eb9d4b64e1` is the current proposed direction. [Earlier E1 investigation and convergence](E1-DRAFT.md) remain creative-consumer evidence, not the current selected scope or package map. Candidate `packages/domain/storyteller` owns persistent profiles, not an agent engine; central scope/graph/authorization and counterpart convergence remain open. No freeze, independent defense, ratification, implementation commission, source, schema, deletion, activation or spend authorized.
 
 ## Target
 
-The AI writer's domain: missions (open, continue), context selection, agent definitions and prompts, domain tools, creative direction and proposal interpretation. Proposes; Campaign decides. Reuses generic Agents/Models; rebuilds none of their lifecycle, retries, accounting or workflow runtime.
+A reusable game-facing creative profile resource: built-in and custom Markdown personalities, stable identity, immutable revision and presentation metadata, catalogue, controlled editing, independent cloning, named sharing and explicit public releases. Profiles exist without a campaign or agent. Generic Agent execution remains existing foundation; Campaign owns story assignment, switching, task capture and authoritative publication. Prefer thin code-owned writer configuration near the actual story operation; no separate agent engine. The revised persistent domain and exact graph/authorization require central acceptance.
 
 ## Depends on / owned elsewhere
 
-[LIB-D01](../library/README.md), [WSP-D01](../workspace/README.md), [DOM-D01](../game-domain-decomposition/README.md), CAM-D01, `@offscreen/agents` public `./turn` and `./composition`, Models (private generation/proposal lane, no runtime export), Commerce, FND-D01 and native Temporal composition. No assumption of available real inference, durable production host or funded dispatch. The game composes generic capabilities; no game language or policy enters their APIs. Exact imports and business operation owners must converge.
+Reuse existing Text Versioning, DB, Object Storage and canonical AuthN subject through owner-authorized operations; actual native access/role and storage gates held. [LIB-D01](../library/README.md) coordinates similar collection sharing/release semantics, not compulsory profile membership. [DOM-D01](../game-domain-decomposition/README.md), CAM-D01 and FND-D01 coordinate exact profile resolution, current use, switching and historical provenance, graph and sharing AUTHZ. Agents, Models, generic retrieval and [WSP-D01](../workspace/README.md) remain story-operation capabilities, not mandatory profile dependencies. No funded path, production sharing or deployment implied.
 
 ## Existing material to reconcile (inputs, not blueprints)
 
@@ -18,7 +18,9 @@ The AI writer's domain: missions (open, continue), context selection, agent defi
 
 - Carried-over industry guidance: [GUIDANCE](GUIDANCE.md) (advisory, from the owner's ChatGPT notes); cross-cutting: [APP-AND-MONOREPO-GUIDANCE](../../../undertakings/open/human-ownership-renewal/APP-AND-MONOREPO-GUIDANCE.md).
 
-## To decide in this design
+## Prior launch investigation scope (historical input)
+
+The original creative-execution investigation below is preserved as evidence; current priorities and counterpart offers are in [PROFILE-DIRECTION.md](PROFILE-DIRECTION.md). Do not freeze or commission the earlier allocation.
 
 1. Establish actual creative/product requirements with the owner: Story Prompt, optional prepared material, variable narrative form/participation, sparse continuity, voice, invention authority, investigation and meaningful distinct intentions. Begin opening and continuation design; no fixed researcher/planner/critic chain, permanent NPC agents, universal protagonist or compulsory drama. Consider direct one-call missions where sufficient; disposable headless context is the default selected foundation, not a permanent chat.
 2. Inspect actual Wave IV Agents exports, context/limits/manifest/tool/skill contracts and evidence. Use the existing native AI SDK-oriented harness; no second loop, generic memory framework, financial or provider recovery layer. Select the minimal mission input, scoped tools, prompts/skills, context sources, bounded outputs and proposal validation. A tool delegates actual authorized operations; model inputs cannot grant authority. Do not add generic capabilities simply for hypothetical use.
