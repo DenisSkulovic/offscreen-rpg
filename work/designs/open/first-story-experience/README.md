@@ -1,6 +1,6 @@
 # FSX-D01 | First Story Experience
 
-**Standing (2026-12-05):** prepared by central coordination for [Wave VI](../../committee/first-playable/README.md). Designer assignment pending owner. Not launched, frozen, defended, ratified or commissioned. No source, route or schema change is authorized.
+**Standing (2026-12-05):** owner explicitly launched FSX-D01 for [Wave VI](../../committee/first-playable/README.md). Dedicated designer: ChatGPT (read-only). [E1 candidate](E1-CANDIDATE.md) at inspected `main` `035b26829ace05ce8819be1b2df8db02d91cfcdf` is an author proposal for counterpart convergence, not frozen, independently defended, ratified, commissioned or qualified. No source, route or schema change is authorized.
 
 ## Target
 
