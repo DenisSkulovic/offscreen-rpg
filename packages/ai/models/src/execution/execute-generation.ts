@@ -1057,6 +1057,95 @@ function responseCallIds(
   return calls;
 }
 
+/** Own enumerable data entries of a plain object (no accessors, symbols or exotic prototype). */
+function plainEntries(value: unknown): Record<string, unknown> | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  const proto: unknown = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) return undefined;
+  if (Object.getOwnPropertySymbols(value).length > 0) return undefined;
+  const out: Record<string, unknown> = {};
+  for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(value))) {
+    if (!('value' in d) || d.enumerable !== true) return undefined;
+    out[k] = d.value;
+  }
+  return out;
+}
+function isEmptyPlainArray(value: unknown): boolean {
+  if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype) return false;
+  const names = Object.getOwnPropertyNames(value);
+  return (
+    value.length === 0 &&
+    names.length === 1 &&
+    names[0] === 'length' &&
+    Object.getOwnPropertySymbols(value).length === 0
+  );
+}
+/** Exactly `{ openrouter: { reasoning_details: [] } }`: the only continuation state the lane qualifies. */
+function isContinuationMarker(value: unknown): boolean {
+  const top = plainEntries(value);
+  if (top === undefined || Object.keys(top).length !== 1 || !('openrouter' in top)) return false;
+  const inner = plainEntries(top.openrouter);
+  return (
+    inner !== undefined &&
+    Object.keys(inner).length === 1 &&
+    'reasoning_details' in inner &&
+    isEmptyPlainArray(inner.reasoning_details)
+  );
+}
+const present = (o: object, k: string): unknown => (k in o ? (o as Record<string, unknown>)[k] : undefined);
+
+/**
+ * True only when the native response carries no provider continuation state beyond the exact
+ * empty OpenRouter marker on a tool-call part that the trusted native `content` corroborates.
+ * Never throws: a throwing getter or any malformed shape is a rejection.
+ */
+function continuationQualified(
+  messages: readonly unknown[],
+  content: readonly unknown[],
+): boolean {
+  try {
+    const marked = new Set<string>();
+    for (const message of messages) {
+      if (typeof message !== 'object' || message === null) return false;
+      if (present(message, 'providerOptions') !== undefined) return false;
+      if (present(message, 'providerMetadata') !== undefined) return false;
+      const parts: unknown = present(message, 'content');
+      if (!Array.isArray(parts)) continue;
+      for (const part of parts as readonly unknown[]) {
+        if (typeof part !== 'object' || part === null) return false;
+        const type = present(part, 'type');
+        const options = present(part, 'providerOptions');
+        const metadata = present(part, 'providerMetadata');
+        if (type === 'text') {
+          if (options !== undefined || metadata !== undefined) return false;
+        } else if (type === 'tool-call') {
+          if (options !== undefined && !isContinuationMarker(options)) return false;
+          if (metadata !== undefined && !isContinuationMarker(metadata)) return false;
+          if (options !== undefined || metadata !== undefined) {
+            const id = present(part, 'toolCallId');
+            if (typeof id !== 'string') return false;
+            marked.add(id);
+          }
+        } else return false;
+      }
+    }
+    for (const id of marked) {
+      const match = content.some(
+        (p) =>
+          typeof p === 'object' &&
+          p !== null &&
+          present(p, 'type') === 'tool-call' &&
+          present(p, 'toolCallId') === id &&
+          isContinuationMarker(present(p, 'providerMetadata')),
+      );
+      if (!match) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 type LaneVerdict<Msg, Obj> =
   | { readonly kind: 'accepted'; readonly observation: LaneStepObservation<Msg, Obj> }
   | { readonly kind: 'rejected'; readonly outcome: 'failed' | 'refused'; readonly code: string };
@@ -1077,6 +1166,8 @@ function classifyNative<Msg, Obj>(
   }
   const ids = responseCallIds(native.responseMessages);
   if (ids === undefined) return reject('unsupported-response');
+  if (!continuationQualified(native.responseMessages, native.content))
+    return reject('unsupported-continuation-state');
   if (native.finishReason === 'stop') {
     if (calls.length > 0 || ids.length > 0) return reject('calls-on-stop');
     if (native.content.some((p) => p.type === 'tool-call')) return reject('calls-on-stop');
