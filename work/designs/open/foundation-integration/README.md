@@ -1,6 +1,6 @@
 # FND-D01 | Consumer-driven foundation integration
 
-**Standing (2026-12-05):** Wave V owner-directed preparation. Dedicated foundation integration designer/coordinator owns the investigation once launched in its assigned conversation. Prepared at `737b5d7c877486ce3d47834652d766c94ab58e00`; refresh actual `main` and governing instructions on launch. Not defended, ratified, implementation-ready or commissioned. No source, schema, deployment, provider spend, destructive operation or live activation is authorized.
+**Standing (2026-12-05):** Owner-launched Wave V FND-D01 design investigation. Initial source/gate census and provisional first-consumer integration offers at `6142776f9b05aa74cbaad4777c3922ea8006d43d`: [E1 working draft](E1-DRAFT.md). Counterpart convergence and material seam resolution pending; not frozen, defended, ratified, implementation-ready or commissioned. No source, schema, deployment, provider spend, destructive operation or live activation is authorized.
 
 ## Target
 

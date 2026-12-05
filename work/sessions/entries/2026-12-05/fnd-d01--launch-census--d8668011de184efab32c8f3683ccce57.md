@@ -1,0 +1,7 @@
+# FND-D01 | Wave V initial launch and integration census
+
+Owner direction (2026-12-05): launch FND-D01 at the prepared open dossier, consumer-driven gaps only, retain all existing security, finance, native and activation gates; coordinate indispensable seams with other Wave V designers, edit assigned dossier only. No implementation commission, source activation, paid provider calls or deployment.
+
+Observed `main` at `6142776f9b05aa74cbaad4777c3922ea8006d43d` (read-only GitHub; local state not observable). Initial census shows Agents public turn/composition; Models private generation/proposal lane, Usage inspection-only root, pure ENT evaluator, native synthetic Temporal specimen and inactive Worker. Usage dated owner receipts record G03 PASS on both PG17/18 and narrow USG-D01-02 recovery proof, while `reported_conflict` recovery and C01 remain held. AuthN lacks selected `transaction: true`.
+
+Proposed, not accepted: narrative-only opening/continuation as first consumer hypothesis; complete result and authorized status polling if durability is needed; use native SDK/Temporal and actual owner operations rather than another generic framework. See `work/designs/open/foundation-integration/E1-DRAFT.md` for precise source anchors, gates, provisional offers and proof ladder. No counterpart response observed, no new tests or native operations executed; no canonical changes. Next milestone: converge exact actual consumer/task/authority and trusted generation seams before freeze or independent defense.
