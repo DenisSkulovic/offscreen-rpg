@@ -1,5 +1,9 @@
 # Agent delegation | Wave IV deferred design
 
+**Current standing (2026-12-05):** the owner explicitly launched the bounded Wave V investigation. See the [open Agent Delegation dossier](../../open/agent-delegation/README.md). This backlog document remains historical provenance and retains its original consumer-hypothesis anchors; it is not a second active assignment. No queue change, design ratification, implementation commission, extra allowance, provider activation or deployment.
+
+**Historical standing at recording:**
+
 **State:** recorded 2026-12-04 by the [Wave IV central convergence](../../committee/foundation-wave-iv/portfolio-convergence.md). **Unlaunched backlog candidate: not selected, designed, ready or commissioned.** No queue change, owner decision or successor Change exists. Reactivation requires an explicit owner launch through [work authority](../../../../.agents/rules/work-authority.md) and the [design method](../../../../.agents/rules/target-driven-renewal.md).
 
 **Original Design and provenance:** [AGT-D01 E1](../../open/agent-execution/E1-DRAFT.md) §8 'Agents as tools' and handoff (blob `21cdcaab27aa6f96cc14363bc84e701076ed77e5` at `cc7200fd7`); [CTX-D01 E1](../../open/agent-context/E1-DRAFT.md) §7 what-if (c) (blob `d79a10d5b1f6dd3f8c3979e533065e7efb12c44a` at `cc7200fd7`); convergence record at the commit that publishes it.
