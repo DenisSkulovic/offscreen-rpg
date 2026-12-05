@@ -16,7 +16,7 @@ One consistent, user-facing sharing vocabulary across shareable resources (Docum
 | Capability | Owner | Editor | Reader |
 | --- | --- | --- | --- |
 | Read | ✓ | ✓ | ✓ |
-| Use in own story | ✓ | ✓ | ✓ |
+| Acquire for reuse (resource-specific; not play or arbitrary export) | ✓ | ✓ | ✓ |
 | Make an independent copy | ✓ | ✓ | ✓ |
 | Edit the original | ✓ | ✓ | |
 | Manage sharing | ✓ | | |
@@ -27,7 +27,7 @@ For Stories, **gameplay participation is a separate capability**: reading or adm
 ## Candidates to examine together with LIB, STO and Stories
 
 - Several equal owners, with at least one owner always present.
-- **History floors**: live public access, or a new grant, does not expose earlier private history automatically.
+- **History policy (open):** public current-head read-only; LIB/STO central candidates prefer explicit full-retained-history disclosure to named collaborators with simple current membership rather than history floors or rotating grants. Compare and ratify before exposing historical content; an independent current-edition copy may share only current content.
 - Consistent revocation behavior and copy provenance.
-- Retention of content already admitted into a story after a source is unshared (C2 direction), subject to explicit disclosure and reuse policy.
-- **Open owner question:** whether an adopted Storyteller revision stays usable by its story after the profile is unshared. Continued use is favored but not ratified; it would be a proposed AUTHZ-D01 amendment.
+- Owner-directed frozen adoption: authorize the exact collection edition when attaching; persist consuming-story association; later ordinary source unsharing, edits, retirement or restore do not revoke its use. New acquisition requires current source rights; current story/task rights, private disclosure and actual security/legal policy remain. Future explicitly authorized playable forks remain independent after creation, but public reading is not blanket fork/export authority. Ordinary deletion is reversible retirement, not physical erasure.
+- Copy-first Storytellers: copy another user's readable custom profile into independent private ownership before selecting; no external-original use grant. New selection needs current eligibility; already legitimately selected exact revision stays usable by its story despite ordinary archive/unshare/co-ownership/head changes, including new decisions and same-choice retry (STO/CAM central correction). No raw profile disclosure, arbitrary reuse or actual security/legal withdrawal override. Reconcile canonical AUTHZ-D01 deliberately before activation. See [DOM central review §11](../game-domain-decomposition/E1-REVISED.md#11-central-portfolio-review--ownership-without-unnecessary-coupling-2026-12-05). This charter remains unlaunched.
