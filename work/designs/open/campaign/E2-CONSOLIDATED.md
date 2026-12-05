@@ -28,7 +28,7 @@ Stories owns identity, members, immutable configuration, selected profile revisi
 | Concern | E2 realization | Source |
 | --- | --- | --- |
 | Turn and steps | Agents `runTurn` + per-step Activities (option 4); Models generation; Usage T1/T2 | FND E2 |
-| Model-visible tools | Mastra `list_files`, `read_file`, `grep`, `write_file`, `edit_file`, `delete`; Offscreen `move_file`, `search_documents`, `document_history`, optional `research` | WSP, RET, Delegation E2 |
+| Model-visible tools | Mastra `list_files`, `read_file`, `grep`, `write_file`, `edit_file`, `delete`; Offscreen `move_file`, `list_changes`, `discard_change`, `search_documents`, `document_history`, optional `research`. `apply_patch` disabled. | WSP, RET, Delegation E2 |
 | Skills | Mastra skill tools over the captured profile skill versions (`VersionedSkillSource`) | STO E2 |
 | Instructions | Effective profile revision + creative settings (labelled as creative data) + mission (premise or chosen intent) + current situation + `workspace.getInstructions()` + skills catalog | E1 §4; FND E2 |
 | Mounts | `/story` (working, candidate area, over the managed collection's current edition); `/scratch` (working, scratch area); `/reference/<alias>` (adopted editions, read-only); `/skills` | WSP E2 §4 |

@@ -76,9 +76,9 @@ Nothing below is adopted. **Accepted guarantees** (the Wave IV Agents contract, 
 
 | Area | Decisions |
 | --- | --- |
-| Agents | FND-E2-D1 (strict schemas vs Mastra defaults), D2 (Mastra skills substitution), D3 (option 4 retained). Simplification candidates for turn core, `message-window`, manifest and discovery (FND §5a) are raised, not adopted. |
+| Agents | FND-E2-D1 (strict schemas vs Mastra defaults), D2 (Mastra skills substitution), D3 (option 4 retained), D4 (read-tracker storage). Simplification candidates for turn core, `message-window`, manifest and discovery (FND §5a) are raised, not adopted. |
 | Documents | LIB-E2-D1 (explicit body cap; removing 512 KiB does not make sizes unlimited), D2 (immutable bodies replace Text Versioning), D3 (collaborator history: already selected by AUTHZ policy A, not open) |
-| Working files | WSP-E2-D1 (per-attempt vs persistent desk), D2 (`move_file`; `apply_patch` off), D3 (eviction), D4 (placement; lean Story Play) |
+| Working files | WSP-E2-D1 (per-attempt vs persistent desk), D2 (`move_file`, `list_changes`, `discard_change`; `apply_patch` off), D3 (eviction), D4 (placement; lean Story Play) |
 | Retrieval | RET-E2-D1 (line/column locators; UTF-16 only where needed) |
 | Delegation | DEL-E2-D1 (same-Run vs child Workflow), D2 (researcher reads drafts?) |
 | Storyteller | STO-E2-D1 (Mastra versioned skills + PostgreSQL BlobStore), D2 (where skills attach), D3 (SQL-free reclassification, High, carried) |
@@ -87,3 +87,39 @@ Nothing below is adopted. **Accepted guarantees** (the Wave IV Agents contract, 
 | Packages | DOM-E2-D1 (Mastra in four packages vs two), D2 (= WSP-D4), D3 (Text Versioning / Object Storage retirement), D4 (lock order, carried) |
 
 **Qualification:** all native PostgreSQL, Temporal and provider-path checks listed as `*-E2-Q*` are **NOT RUN**. The happy-path specimens (45/45, 5/5) do not establish safe distributed recovery.
+
+## 5. Independent review (ChatGPT, 2026-12-05, source-and-design, at `3ab7a11fd`)
+
+**Verdict:** keep the technology direction; apply targeted integration corrections before ratification; no further design rewrite.
+
+**Corrections applied in custody** (uncommitted):
+
+| Severity | Finding | Correction |
+| --- | --- | --- |
+| High | Mastra's read-before-write tracker is in-memory per factory and records via a post-read `stat` (verified at 1.82.0) | Durable `readTracker` recording the served revision. Storage is open (FND-E2-D4): durable step results (lighter, preferred for review) or a table (fallback). See FND E2 §3a, FND-E2-Q5. |
+| High | The overlay was inconsistent across operations | One `effective_documents(W)` view masked by `document_id` (WSP E2 §3a) |
+| High | Mastra `PermissionError` was mapped to `recoverable`, while authority refusal must stop | Ordinary file refusals stay `recoverable`; an Offscreen `AuthorityDenied` from the fence or provider is `denied`, a sticky stop. It is raised only for revocation of the attempt's or consuming story's own authority, never for ordinary upstream changes that leave a frozen adoption valid (FND E2 §3). |
+| Medium | FND enabled `apply_patch`; WSP disabled it | Disabled everywhere; rename uses `move_file` |
+| Medium | Change inspection and discard lacked model-facing tools | `list_changes` and `discard_change` kept model-facing (WSP, CAM, walkthroughs) |
+| Medium | The 16 MiB body cap exceeded the 8 MiB publication batch | Body cap proposed at 8 MiB (LIB-E2-D1) |
+
+**Reviewer recommendations on open decisions.** These are recommendations, **not owner decisions**; nothing is adopted.
+
+| Topic | Recommendation |
+| --- | --- |
+| Packages and placement | WSP-E2-D4 → Story Play. No Workspace or Workbench package. |
+| Working tools | `move_file`; `apply_patch` disabled initially; change inspection and discard model-facing |
+| Storage | Immutable PostgreSQL bodies |
+| Retrieval | Path, line and column locators |
+| Researcher | Reads drafts only when the parent's server-defined scope authorizes it (DEL-E2-D2); same Run preferred, subject to native proof (DEL-E2-D1) |
+| Foundation packages | Retire Text Versioning after a consumer and stored-data census; retain Object Storage |
+| Dependencies | Direct native Mastra imports in actual consumers; no wrapper package (DOM-E2-D1) |
+| Product discussion | Three-tier draft custody plus retry vs new attempt (WSP-E2-D1) |
+
+**Priority for owner batching:**
+
+- **High:** Agents execution and recovery; working-file custody and lifetime; document persistence and publication.
+- **Medium:** researcher access; skill attachment; passage granularity.
+- **Low:** ordinary engineering choices, decided directly without ceremony.
+
+**Still NOT RUN:** native PostgreSQL qualification and distributed execution. No construction commission.

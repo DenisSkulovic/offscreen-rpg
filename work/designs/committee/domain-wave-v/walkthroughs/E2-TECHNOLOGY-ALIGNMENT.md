@@ -16,7 +16,7 @@
 | `read_document` | Mastra `read_file` (offset and limit); history via `document_history` | Mastra; RET E2 |
 | `create_document` / `edit_document` | Mastra `write_file` / `edit_file` (read before edit is enforced natively; stale write gives `StaleFileError`) | WSP E2 |
 | `move_document` / `remove_document` | `move_file` (Offscreen) / Mastra `delete` | WSP E2 |
-| `list_changes` | Host function feeding the terminal step; a model-facing tool **only if** product requires it (open, WSP-E2) | WSP E2 |
+| `list_changes` | `list_changes` (Offscreen, model-facing); plus `discard_change` | WSP E2 |
 | `delegate_research` | `research` (optional) | Delegation E2 |
 | `submit_changes` | **Structured terminal output** (`WriterProposal`) with `selected-file` paths; the server resolves identity | CAM E2 |
 | skills | Mastra `skill` / `skill_search` / `skill_read` + catalog in instructions | STO E2 |
@@ -47,5 +47,4 @@ There is no lazy checkout and no copy: the overlay resolves base and working sta
 
 | Question | Owner |
 | --- | --- |
-| Whether `list_changes` is model-facing | CAM / WSP |
 | Size bounds visible to the model (body cap, read limits) are explicit, never unlimited | LIB-E2-D1 |
