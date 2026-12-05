@@ -2,6 +2,10 @@
 
 **Standing (2026-12-05):** Owner-launched Wave V investigation, materially redirected by owner-supplied product vision. **Current investigation:** [Stories and Story Play direction](STORIES-DIRECTION.md). Retain CAM-D01 and this folder only as current assignment/custody until central DOM/portfolio reconciliation; retire Campaign vocabulary in the proposed product. [Earlier E1 draft](E1-DRAFT.md) and its checkpoint 02 are historical design evidence, not the current candidate for freeze. Preserve their accepted product/safety guarantees; reopen owner=player assumption, package allocation and physical relations. **Package candidates:** `packages/domain/stories` and `packages/domain/story-play`, pending DOM and central owner convergence. Explicit one-member participation from first narrative-only POC; no public co-op, sharing, mechanics or new source activation. Not defended, ratified, ready or commissioned; no schema, deletion, deployment or spend authorized. [VISION](VISION.md) remains historical input.
 
+## Current candidate checkpoint (2026-12-05)
+
+[E1 Stories and Story Play](E1-STORIES-PLAY.md) is the author candidate refinement, including recovered decision-versus-attempt custody, document-oriented writer, exact working selection, atomic publication and pending peer offers. Read with the current direction and preserved user-story register. Open authority/durability/transaction decisions block dependent freeze; no ratification or construction. Earlier E1 remains historical evidence.
+
 ## Target
 
 Investigate user-journey-driven Story management, membership, configuration and Story Play progression, with DOM-D01 deciding whether the two proposed cohesive packages merit separate workspaces. Preserve exact narrative publication/history and single admitted decision authority together; distinguish scenes, passages and decisions. Solo is one-member participation, not a separate permanent gameplay model. First playable remains narrative-only; do not design invitations, multiple response protocols, mechanics, clock, autonomy or forks by assumption. No generic workflow engine, scheduler or second collection capability.
