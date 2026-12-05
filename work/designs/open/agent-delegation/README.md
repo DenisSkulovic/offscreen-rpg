@@ -1,5 +1,7 @@
 # Agent Delegation | Wave V bounded continuation
 
+**Active candidate (2026-12-05, technology consolidation):** [E2 consolidated candidate](E2-CONSOLIDATED.md): an optional researcher as an ordinary `research` tool binding running the existing `runTurn` with read-only Mastra tools, a fresh context and the same attempt budget. Mastra native delegation is not adopted. Earlier checkpoints remain history and evidence. Not frozen or ratified.
+
 **Checkpoint 02 (2026-12-05):** [nested-turn discriminator](E1-NESTED-TURN.md), inspected main `56266cc26c75f48c6cbca71a04c51d0755bcf8d7`. RET exploration aligns; real nested-turn fixture prepared, runtime NOT RUN. Child turn-local cleanup is not financial settlement. Same-Run candidate remains provisional.
 
 **Checkpoint 03 (2026-12-05):** [offline receipt and native nested discriminator](E1-NATIVE-NESTED.md), verified main `34dfb6e18f49dc8b2e13539ae1a5fc338d375a7b`. Owner local 13/13 PASS; native specimen prepared, execution NOT RUN. RET native evidence and launch acknowledgment reconciled. Same-Run candidate remains provisional, actual financial/private custody and independent defense held.

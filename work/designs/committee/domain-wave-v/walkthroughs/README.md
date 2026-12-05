@@ -2,6 +2,8 @@
 
 **Standing:** 2026-12-05, `DenisSkulovic/offscreen-rpg`, published `main` inspected at `f04193108f76d096f6729c56cf2e8ac7e7ea0d6e`; local index, worktrees and unpublished edits unobserved. Central coordination owns these shared examples, not the individual designs. Owner requests explicit happy-path walkthroughs with real-shaped data, tool descriptions, model context snapshots, platform/agent division, creative procedures and narrative representation before premature freeze. No construction, canonical promotion, provider call, funding, native test, package decision or new activation. The examples below are **candidate design material**, not actual model transcripts, approved interfaces or proof. Existing guarantees and independent defense/owner ratification remain. Do not cut features to match examples. No new gate or work selector.
 
+**Technology alignment (2026-12-05):** [E2-TECHNOLOGY-ALIGNMENT](E2-TECHNOLOGY-ALIGNMENT.md) re-expresses the physical traces and tool vocabulary against the consolidated E2 candidates. The narratives are unchanged. Unratified candidate.
+
 ## Owner directions and distinctions
 
 - Record the whole writer workflow, including arbitrary user premise, profile creation/selection, deterministic resource setup, creative initialization, first opening, ordinary continuation, research, editing and publication. Start with happy paths to understand the product; safety, exact history, authorization, finance, recovery and negative proofs remain binding.

@@ -2,6 +2,10 @@
 
 **Standing (2026-12-05):** Owner-launched Wave V FND-D01 design investigation. Initial source/gate census and provisional first-consumer integration offers at `6142776f9b05aa74cbaad4777c3922ea8006d43d`: [E1 working draft](E1-DRAFT.md). Counterpart convergence and material seam resolution pending; not frozen, defended, ratified, implementation-ready or commissioned. No source, schema, deployment, provider spend, destructive operation or live activation is authorized.
 
+## Active candidate (2026-12-05, technology consolidation)
+
+[E2 consolidated candidate](E2-CONSOLIDATED.md): owner-directed technology substitution (Mastra Workspace tools and skills under the Agents turn core). Execution granularity stays option 4. Earlier checkpoints below remain binding history and evidence for guarantees. Central map: [TECHNOLOGY-CONSOLIDATION](../../committee/domain-wave-v/TECHNOLOGY-CONSOLIDATION.md). Not frozen or ratified.
+
 ## Current continuation
 
 [Checkpoint 04: multi-step writer integration](E1-MULTISTEP.md) carries the owner's post-revert requirements forward and supersedes the earlier mission-wide Activity recommendation for the actual writer. Earlier exact-wire, authority, start and proof obligations remain. Investigation, not freeze or commission.

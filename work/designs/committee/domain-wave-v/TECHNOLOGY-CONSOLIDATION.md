@@ -1,0 +1,89 @@
+# Wave V | Technology consolidation: central ownership and technology map
+
+**Standing:** owner-commissioned central design custody, 2026-12-05.
+
+- **Baseline:** `main` `5917cddfd2c4790afd1dbb38f62296211937b689`. The evidence is [specimens/mastra-reuse](walkthroughs/specimens/mastra-reuse/).
+- **What this map is:** a provisional map that each revised design inherits.
+- **What it is not:** it is not ratified, and it does not amend canonical contracts (`docs/technical/*`, `docs/product/*`).
+- **Not authorized:** production code, migrations, dependency installation, provider spend, deployment, commit or push.
+
+## 1. Owner-authorized technological direction (2026-12-05)
+
+| Technology | Direction | Qualified by | Not established |
+| --- | --- | --- | --- |
+| Vercel AI SDK `ai@7.0.183` | Primary model and agent composition | Integrated specimen 45/45 | Funded or streaming paths |
+| Mastra `@mastra/core@1.82.0`: `Workspace`, `createWorkspaceTools`, `WorkspaceSkills`, `createSkillTools`, `formatSkillsCatalog` | **Adopt directly.** No Mastra Agent, Memory, Workflows or Server. | workspace-reuse E1 5/5 (no Agent); integrated A 33/33 | Production provider, security review, upgrade cadence (211 releases in about 10.5 months) |
+| PostgreSQL + Drizzle | Authoritative data, immutable document bodies, relational membership and history, durable working files | Integrated `node:sqlite` analogue (90 lines) | Native PostgreSQL concurrency and recovery for the new shape |
+| Git-backed collections | **Credible alternative, not selected.** | workspace-reuse E2/E3 5/5 | Multi-host storage, lifecycle |
+| Temporal (native) | Retain. Wave IV option 4 (per-step Activities) stays binding. | Existing Wave IV acceptance | Whole-mission replay is **not qualified** (replay divergence, fencing open: [recovery-discriminators](walkthroughs/specimens/mastra-reuse/integrated/recovery-discriminators/README.md)) |
+| Child agents | Explicit ordinary invocation with server-bound context, tools, budget and permissions | Integrated A-tool / B | Production delegation |
+| Search | Mastra grep for working documents; PostgreSQL FTS/trigram where collection scale requires it | E1; RET-D01 46/46 | Mastra BM25 (mislabelled ranges, stale index): **not adopted** |
+
+**Defects carried into every design (never hidden):**
+
+- **Replay divergence:** observed.
+- **Stale-executor fencing:** unproven.
+- **Host-path leakage:** Mastra `write_file` prints `resolveAbsolutePath()`. A provider without that method avoids it; still needs a negative test.
+- **Mount-relative `read_file` headers.**
+- **Misleading BM25 ranges.**
+- **Document identity:** Git and paths cannot carry identity, and model-authored front matter is never the trusted id.
+- **Atomic stale-write protection:** the specimen `MountFs.writeFile` ignored `expectedMtime`. Mastra tools pass `context.__expectedMtime` into `filesystem.writeFile`, but `LocalFilesystem` checks it with a separate stat. The Offscreen provider must turn it into a compare-and-swap inside the write transaction.
+- **Incomplete storage custody.**
+
+## 2. Provisional ownership and package map
+
+| Responsibility | Owner (proposed) | Realization |
+| --- | --- | --- |
+| Model generation, exact wire, one-use dispatch | `packages/ai/models` (existing) | Unchanged |
+| Financial custody (T0/T1/T2, settlement) | `packages/commerce/usage`, `entitlements` (existing) | Unchanged |
+| Turn core, five-class outcomes, batch admission, context assembly, composition manifest | `packages/ai/agents` (existing, accepted Wave IV) | **Accepted guarantees are retained.** Their mechanisms (turn core, `message-window`, manifest and bindings, discovery) remain **explicit simplification candidates** (FND E2 §5a). Per-step execution being the binding baseline does not prove they are needed. The skills runtime is replaced by Mastra skills (FND §2). |
+| File and skill tools exposed to models | **Mastra** (dependency) | Bound as trusted tool bindings under Agents `invokeTool` |
+| Collection persistence: documents, bodies, editions, adoption, grants, managed publication; read-only edition provider | `packages/platform/document-collections` (LIB-D01; name kept) | Ordinary Drizzle tables plus a Mastra filesystem provider |
+| Private working-file custody: working set lifetime, fencing, receipts, selection and discard; overlay provider | **Distinct responsibility.** Physical placement to be decided by cohesion (WSP-E2-D4). | The standalone Workspace and Workbench packages are not proposed. The residual is *not* assumed to belong to Document Collections. |
+| Writer mission composition: mounts, tools, skills, research child, publication call | Story Play (CAM-D01 decomposition candidate) | Ordinary composition |
+| Collection-scale retrieval | `document-collections/src/search/` (RET-D01) | PostgreSQL FTS/trigram. No package. |
+| Storyteller profiles, writing skills as content, writer instructions | `packages/domain/storyteller` (STO-D01) | Content and composition |
+| Stories (management, membership, configuration) and Story Play (progression, decisions and attempts, writer) | **Separate decomposition candidates, pending DOM-D01.** No Campaign umbrella runtime package. | Calls Document Collections, Agents, Models and Usage |
+| Authorization | Each resource owner (AUTHZ-D02) | No ACL package |
+| `packages/platform/workspace` (WSP-D01 candidate) | **Proposed unnecessary** | Mastra Workspace plus the Library provider |
+| `packages/platform/document-workbench` | **Proposed unnecessary** | Mastra tools plus Library working-file operations |
+| `packages/foundation/text-versioning` | **No document consumer proposed** | It has no consumers today. Immutable full bodies first (LIB). Retirement needs its own owner decision. |
+
+## 3. Revision status
+
+| # | Design | Status | Consolidated candidate |
+| --- | --- | --- | --- |
+| 1 | FND-D01 + Wave IV Agents | **Revised (candidate)** | [foundation-integration/E2-CONSOLIDATED.md](../../open/foundation-integration/E2-CONSOLIDATED.md) |
+| 2 | LIB-D01 | **Revised (candidate)** | [library/E2-CONSOLIDATED.md](../../open/library/E2-CONSOLIDATED.md) |
+| 3 | WSP-D01 + Document Workbench | **Revised (candidate)** | [workspace/E2-CONSOLIDATED.md](../../open/workspace/E2-CONSOLIDATED.md) |
+| 4 | RET-D01 | **Revised (candidate)** | [retrieval/E2-CONSOLIDATED.md](../../open/retrieval/E2-CONSOLIDATED.md) |
+| 5 | Agent Delegation | **Revised (candidate)** | [agent-delegation/E2-CONSOLIDATED.md](../../open/agent-delegation/E2-CONSOLIDATED.md) |
+| 6 | STO-D01 | **Revised (candidate)** | [storyteller/E2-CONSOLIDATED.md](../../open/storyteller/E2-CONSOLIDATED.md) |
+| 7 | AUTHZ-D02 | **Revised (candidate)** | [collaborative-access/E2-CONSOLIDATED.md](../../open/collaborative-access/E2-CONSOLIDATED.md) |
+| 8 | CAM-D01 (Stories / Story Play) | **Revised (candidate)** | [campaign/E2-CONSOLIDATED.md](../../open/campaign/E2-CONSOLIDATED.md) |
+| 9 | DOM-D01 + package convergence | **Revised (candidate)** | [game-domain-decomposition/E2-CONSOLIDATED.md](../../open/game-domain-decomposition/E2-CONSOLIDATED.md) |
+| 10 | Shared walkthroughs | **Aligned (candidate)** | [walkthroughs/E2-TECHNOLOGY-ALIGNMENT.md](walkthroughs/E2-TECHNOLOGY-ALIGNMENT.md) |
+
+**Convention:**
+
+- Each design gets one consolidated candidate (`E2-CONSOLIDATED.md`), and its README points to it.
+- Earlier E1 files stay unedited as history and evidence.
+- Accepted canonical contracts are amended only by proposal plus owner ratification.
+
+## 4. Consolidated decision register (for independent review and owner ratification)
+
+Nothing below is adopted. **Accepted guarantees** (the Wave IV Agents contract, canonical product policy, AUTHZ A–F) stay binding. **Predecessor mechanisms** (E1 checkpoints) are candidates, not authority.
+
+| Area | Decisions |
+| --- | --- |
+| Agents | FND-E2-D1 (strict schemas vs Mastra defaults), D2 (Mastra skills substitution), D3 (option 4 retained). Simplification candidates for turn core, `message-window`, manifest and discovery (FND §5a) are raised, not adopted. |
+| Documents | LIB-E2-D1 (explicit body cap; removing 512 KiB does not make sizes unlimited), D2 (immutable bodies replace Text Versioning), D3 (collaborator history: already selected by AUTHZ policy A, not open) |
+| Working files | WSP-E2-D1 (per-attempt vs persistent desk), D2 (`move_file`; `apply_patch` off), D3 (eviction), D4 (placement; lean Story Play) |
+| Retrieval | RET-E2-D1 (line/column locators; UTF-16 only where needed) |
+| Delegation | DEL-E2-D1 (same-Run vs child Workflow), D2 (researcher reads drafts?) |
+| Storyteller | STO-E2-D1 (Mastra versioned skills + PostgreSQL BlobStore), D2 (where skills attach), D3 (SQL-free reclassification, High, carried) |
+| Access | AUTHZ-E2-D1 (central amendment, carried) |
+| Stories / Story Play | CAM-E2-D1–D3 (draft survival, passage granularity, §10.4 recovery edge) |
+| Packages | DOM-E2-D1 (Mastra in four packages vs two), D2 (= WSP-D4), D3 (Text Versioning / Object Storage retirement), D4 (lock order, carried) |
+
+**Qualification:** all native PostgreSQL, Temporal and provider-path checks listed as `*-E2-Q*` are **NOT RUN**. The happy-path specimens (45/45, 5/5) do not establish safe distributed recovery.
