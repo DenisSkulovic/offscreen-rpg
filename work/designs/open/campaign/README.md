@@ -4,7 +4,7 @@
 
 ## Current candidate checkpoint (2026-12-05)
 
-[E1 Stories and Story Play](E1-STORIES-PLAY.md), [checkpoint 02](E1-STORIES-PLAY.md#9-checkpoint-02--converged-resource-semantics-and-executable-ownership-offer-2026-12-05), incorporates current peer convergence: Stories/Play ownership, copy-first profiles, frozen collection adoption, isolated attempt workspace, per-step custody and precise admission/publication offers. Current AUTHZ/finance/native proof and independent defense remain held; no ratification or construction. Read with the preserved user-story register. Earlier E1 and superseded offers remain historical evidence.
+[E1 Stories and Story Play](E1-STORIES-PLAY.md), [checkpoint 02](E1-STORIES-PLAY.md#9-checkpoint-02--converged-resource-semantics-and-executable-ownership-offer-2026-12-05), incorporates current peer convergence: Stories/Play ownership, copy-first profiles, frozen collection adoption, isolated attempt workspace, per-step custody and precise admission/publication offers. [Checkpoint 03](E1-STORIES-PLAY.md#10-checkpoint-03--atomic-admission-convergence-and-remaining-central-decisions-2026-12-05) accepts FND atomic T0 and DOM adoption/lock convergence, selects a proposed fresh financial publication cutoff and identifies central profile-retirement/recovery policy. Current AUTHZ/finance/native proof and independent defense remain held; no ratification or construction. Read with the preserved user-story register. Earlier E1 and superseded offers remain historical evidence.
 
 ## Target
 
