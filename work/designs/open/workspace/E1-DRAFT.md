@@ -1,5 +1,7 @@
 # WSP-D01 E1 | Private durable working files
 
+**Direction checkpoint:** The owner expanded the vision to a persistent desk with task-isolated edits, ordinary targeted editing and explicit collection-relative change selection. See [DIRECTION.md](DIRECTION.md) for the current investigation direction. The earlier mechanism evidence below remains useful; the original mission-only lifetime, limits and operation set are reopened and must not be frozen or implemented as the full target.
+
 **Standing:** owner-launched 2026-12-05; author's investigation draft, not independently defended, frozen, ratified, ready or commissioned. Repository `DenisSkulovic/offscreen-rpg`, `main`, inspected `6142776f9b05aa74cbaad4777c3922ea8006d43d`; remote inspection only, local changes unobservable. No runtime source/schema, deployment, provider or live resource mutation. Counterpart offers below are not agreements. [Prepared dossier](README.md) remains the scope authority. Author convergence pass at `30b946cd5ad974a8641605ad900334d3a9671c0e` refines trusted effect identity and metadata-only recovery; see the checkpoint at the end. No independent defense or native execution inferred.
 
 ## Selected evolution (proposed)

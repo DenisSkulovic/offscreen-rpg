@@ -1,0 +1,9 @@
+# WSP-D01 | Owner direction: persistent writer desk and working copies
+
+**Owner intent:** Writer comparable to a coding agent for text; collections hold durable versioned manuscript and supporting knowledge; working environment is close to agent attention, supports drafts, temporary notes, ordinary edits and useful continuing material. Individual tasks end, desk continuity survives. Owner and coordinator explored open references, bookmarks, recency, selected changes and atomic admission; examples and policies are exploratory, not formal E1 ratification. Preserve generic Workspace independent of game, Collections and Agents. No giant prompt, forced scene length, or mandatory new manager/engine package.
+
+**Evidence:** actual `main` `9c0ea44f7f8a45ad9020112c82815df0695d5de6` includes prior WSP convergence and current LIB direction, STO, CAM, DOM and FND drafts. CAM acknowledges earlier private sealed artifact boundary, not revised lifetime. Current AGENTS and review-policy compact direct trial inspected; material design gates remain. Refreshed ordinary Mastra and Deep Agents file tools and Git staging docs. Prior native specimen NOT RUN (no receipt); no new runtime tests performed.
+
+**Action:** propose [direction checkpoint](../../../designs/open/workspace/DIRECTION.md), mark previous draft historical as full target and reopen lifetime, edit, selection and capacity decisions. Keep existing private exact-effect, scoped authorization and publication guarantees. No peer/shared canonical changes. Scoped guarded handoff pending custodian publication.
+
+**Next:** converge two-lifetime, sparse working copy, selected changes and generic composition placement with LIB/STO/CAM/DOM/FND. Revised bounded E1 and focused proof before independent defense and owner ratification. No implementation or live activation commission.
