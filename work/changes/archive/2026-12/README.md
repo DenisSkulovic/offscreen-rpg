@@ -55,3 +55,4 @@ Done and Cancelled packets from December 2026. Hot queue: [work/changes/README.m
 - [DEV-D01-05](other/2026-12-04--dev-d01-05-redis-cache/CHANGE.md) — Done at source scope; dev:service redis, ACL ~*, ownership-verified launcher; infra/development 59 PASS; native R-G02 NOT RUN.
 - [DEV-D01-07](other/2026-12-04--dev-d01-07-temporal-dev/CHANGE.md) — Done at source scope; dev:service temporal, TMP-P01 volume at /home/temporal; infra/development 76 PASS; native T-G02 NOT RUN.
 - [USG-D01-02](other/2026-12-05--usg-d01-02-released-hold-recovery/CHANGE.md) — Done at source scope; released-attempt `state_mismatch` ack narrowed; usage unit 54, native U2-G02 18/18; `reported_conflict` and G03/G04 held.
+- [DEV-D01-08](other/2026-12-05--dev-d01-08-desktop-bind-identity/CHANGE.md) — Done at source scope; Desktop identity verifier; infra/development 125 PASS; native D4-G02 partial.

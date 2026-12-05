@@ -72,6 +72,24 @@ pnpm dev:service temporal up                       # also: ps, logs, stop, resta
 - Ports must not collide with the base or other optional services. No Worker or workload is started by this command.
 - Not yet proven natively: image start, volume write access for the image user, the health check, restart persistence. See `infra/development/README.md`.
 
+## Docker engine and bind-source identity (WSL2 and Docker Desktop)
+
+Before any action on PostgreSQL, Redis or Temporal the launcher accepts the Docker engine only when the context is a local unix socket (`unix:///...`) or exactly context `desktop-linux` on `npipe:////./pipe/dockerDesktopLinuxEngine` with `SkipTLSVerify` false, `/mnt/wsl/docker-desktop` present and `docker info` reporting `docker-desktop|linux|Docker Desktop`. Any other pipe, `tcp://`, `ssh://`, `fd://` or context name is refused. On this WSL2 machine no Unix-socket route exists, so Docker Desktop's pipe is the only usable engine.
+
+A reported bind source is accepted for the repository file path `P` only in one of three forms:
+
+1. Exact: identical to `P`.
+2. UNC: `\\wsl.localhost\<distro>\...` equal to `wslpath -w P`.
+3. Opaque Docker Desktop: `/run/desktop/mnt/host/wsl/docker-desktop-bind-mounts/<distro>/<hash>`, accepted only when `<distro>` equals the derived distro, `<hash>` is 64 lowercase hex and equals the `sha256` of `P`, `realpath(P)` equals `P`, the mirror entry under `/mnt/wsl/docker-desktop-bind-mounts/<distro>/<hash>` is a regular (non-symlink, checked with `lstat`) file, and its device and inode equal those of `P`.
+
+The distro is derived from `wslpath -w /`; `WSL_DISTRO_NAME` is not used. Labels never rescue a bad source, and every failure refuses with exit 1.
+
+Limits you should know:
+
+* The opaque tree, the hash rule and the `/mnt/wsl/docker-desktop` probe are observed Docker Desktop internals on one version (client 29.9.3, Compose 5.7.0), not an upstream API or contract. A Docker Desktop change may make the check refuse.
+* Inode replacement: rewriting a bound file by rename (for example `postgres-init.sh` or `users.acl`, or `git checkout` of them) gives a new inode, and the verifier then refuses your own container (fail closed). Recovery is a deliberate owner recreate. The launcher never repairs, adopts, deletes or recreates automatically after a failed verification.
+* Native proof D4-G02 is PARTIAL (2026-12-05, two disposable fixtures): opaque and UNC sources, refusals, isolation and PostgreSQL/Redis/Temporal start passed; `service redis stop` returned exit 1 (uninvestigated), the watcher was not proven and credential-rewrite coverage is incomplete. DEV-04/05/07 are not fully qualified. See the archived DEV-D01-08 PROOF.
+
 ## Failure rules
 
 * Nothing retries, resets or deletes on your behalf: a failed first database initialization, a partial setup or host identity, a foreign container or volume, or an occupied port stops with a message. Inspect, preserve what is there and decide deliberately; a failed first initialization can leave a partial volume, so do not rerun `pnpm dev:db` blindly.
