@@ -1,0 +1,85 @@
+
+added 301 packages in 30s
+v24.19.0
+a4b42ebf56908cb6f1488698a876b46cbd9fbc4390b57c73c71bbc1f4b124f04  package-lock.json
+offscreen-integrated-specimen@ <LAB>
+├── @mastra/core@1.82.0
+├── @temporalio/activity@1.24.0
+├── @temporalio/client@1.24.0
+├── @temporalio/testing@1.24.0
+├── @temporalio/worker@1.24.0
+├── @temporalio/workflow@1.24.0
+├── ai@7.0.183
+└── zod@4.6.7
+
+
+== D0: no durable engine, real SIGKILL + restart
+✔ b T1-T4 happy path: publication, orientation, scope, child isolation (570.683948ms)
+✔ b T5 budget: the N+1th send is refused and nothing is published (374.469855ms)
+✔ b T6/R2 transient provider error: no hidden retry; restart sends exactly once more (736.682539ms)
+✔ b T7 external change between read and edit is refused (no lost update) (581.3745ms)
+✔ b T8 publication base conflict refuses atomically (1254.717264ms)
+✔ b R1 inside child: kill after a recorded send; restart reuses observations, no duplicate charge (723.641085ms)
+✔ b R1 after writes: kill after a recorded send; restart reuses observations, no duplicate charge (735.014389ms)
+✔ b R2 kill after reserving, before sending: restart sends once (711.390849ms)
+✔ b R3 provider accepted, observation lost: hold, no resend, no publication (727.010554ms)
+✔ b R3 workbench write applied, result lost: hold, no duplicate write (420.103335ms)
+✔ b R3 publication committed, ack lost: restart reports published once (615.476486ms)
+✔ a-tool T1-T4 happy path: publication, orientation, scope, child isolation (1905.492444ms)
+✔ a-tool T5 budget: the N+1th send is refused and nothing is published (931.489401ms)
+✔ a-tool T6/R2 transient provider error: no hidden retry; restart sends exactly once more (1444.39173ms)
+✔ a-tool T7 external change between read and edit is refused (no lost update) (956.309554ms)
+✔ a-tool T8 publication base conflict refuses atomically (2375.534731ms)
+✔ a-tool R1 inside child: kill after a recorded send; restart reuses observations, no duplicate charge (1485.56826ms)
+✔ a-tool R1 after writes: kill after a recorded send; restart reuses observations, no duplicate charge (1462.588937ms)
+✔ a-tool R2 kill after reserving, before sending: restart sends once (1499.065741ms)
+✔ a-tool R3 provider accepted, observation lost: hold, no resend, no publication (933.934291ms)
+✔ a-tool R3 workbench write applied, result lost: hold, no duplicate write (785.59828ms)
+✔ a-tool R3 publication committed, ack lost: restart reports published once (1031.638111ms)
+✔ a-native T1-T4 happy path: publication, orientation, scope, child isolation (1022.912395ms)
+✔ a-native T5 budget: the N+1th send is refused and nothing is published (751.618778ms)
+✔ a-native T6/R2 transient provider error: no hidden retry; restart sends exactly once more (1440.567031ms)
+✔ a-native T7 external change between read and edit is refused (no lost update) (990.565732ms)
+✔ a-native T8 publication base conflict refuses atomically (2422.161348ms)
+✔ a-native R1 inside child: kill after a recorded send; restart reuses observations, no duplicate charge (1450.639995ms)
+✔ a-native R1 after writes: kill after a recorded send; restart reuses observations, no duplicate charge (1475.486664ms)
+✔ a-native R2 kill after reserving, before sending: restart sends once (1446.041168ms)
+✔ a-native R3 provider accepted, observation lost: hold, no resend, no publication (920.814802ms)
+✔ a-native R3 workbench write applied, result lost: hold, no duplicate write (794.264052ms)
+✔ a-native R3 publication committed, ack lost: restart reports published once (1053.061047ms)
+ℹ tests 33
+ℹ suites 0
+ℹ pass 33
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 36076.963978
+
+== D1: one Temporal Activity per mission run
+time=2026-12-05T19:21:14.227 level=WARN msg="Cluster Id in Cluster Metadata config is not a valid uuid. Generating a new Cluster Id" component=metadata-initializer
+Temporal CLI 1.10.1 (Server 1.32.2, UI 2.56.4)
+
+Temporal Server:      localhost:34053
+Temporal Persistence: in-memory
+Temporal Metrics:     http://localhost:41941/metrics
+✔ b D1 happy: one Activity runs the whole mission (1760.67271ms)
+✔ b D1 R1: worker killed after a recorded send inside the child; new worker resumes from the journal (14738.615546ms)
+✔ b D1 R3: worker killed after provider acceptance; workflow holds, no resend (12518.064188ms)
+✔ b D1 R3: worker killed after publication commit; workflow reports published once (12516.821332ms)
+✔ a-tool D1 happy: one Activity runs the whole mission (1460.451926ms)
+✔ a-tool D1 R1: worker killed after a recorded send inside the child; new worker resumes from the journal (16389.162722ms)
+✔ a-tool D1 R3: worker killed after provider acceptance; workflow holds, no resend (13571.776931ms)
+✔ a-tool D1 R3: worker killed after publication commit; workflow reports published once (14959.307941ms)
+✔ a-native D1 happy: one Activity runs the whole mission (1422.991258ms)
+✔ a-native D1 R1: worker killed after a recorded send inside the child; new worker resumes from the journal (14257.036313ms)
+✔ a-native D1 R3: worker killed after provider acceptance; workflow holds, no resend (15469.123337ms)
+✔ a-native D1 R3: worker killed after publication commit; workflow reports published once (13159.740144ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 132600.00789

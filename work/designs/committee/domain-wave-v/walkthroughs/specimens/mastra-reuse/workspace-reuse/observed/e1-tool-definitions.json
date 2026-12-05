@@ -1,0 +1,373 @@
+[
+  {
+    "type": "function",
+    "name": "read_file",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "The path to the file to read (e.g., \"data/config.json\")"
+        },
+        "offset": {
+          "description": "Line number to start reading from (1-indexed). Only used when reading text files; ignored for media and other binary files. Defaults to line 1 if omitted.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "limit": {
+          "description": "Maximum number of lines to read. Only used when reading text files; ignored for media and other binary files. Defaults to the end of the file if omitted.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "showLineNumbers": {
+          "default": true,
+          "description": "Prefix each line with its line number. Only used when reading text files; ignored for media and other binary files. Defaults to true if omitted.",
+          "type": "boolean"
+        },
+        "encoding": {
+          "description": "Usually omit this — text files and supported media are handled automatically. Pass `base64` or `hex` to get the file's raw bytes encoded as text when you need to inspect an unsupported binary file that would otherwise only return metadata (e.g. checking a file header or magic bytes).",
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "utf8",
+            "base64",
+            "hex",
+            "binary"
+          ]
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "description": "Read a file from the workspace filesystem. Text files come back as text — use offset/limit to read a line range from large files. Supported media files come back as a native file part you can view directly. Other binary files return only their metadata (path, size, mime type) since their raw contents are not useful to read."
+  },
+  {
+    "type": "function",
+    "name": "write_file",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "The path where to write the file (e.g., \"data/output.txt\")"
+        },
+        "content": {
+          "type": "string",
+          "description": "The content to write to the file"
+        },
+        "overwrite": {
+          "default": true,
+          "description": "Whether to overwrite the file if it already exists",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path",
+        "content"
+      ],
+      "additionalProperties": false
+    },
+    "description": "Write content to a file in the workspace filesystem. Creates parent directories if needed."
+  },
+  {
+    "type": "function",
+    "name": "edit_file",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "The path to the file to edit"
+        },
+        "old_string": {
+          "type": "string",
+          "description": "The exact text to find and replace. Must be unique in the file."
+        },
+        "new_string": {
+          "type": "string",
+          "description": "The text to replace old_string with"
+        },
+        "replace_all": {
+          "default": false,
+          "description": "If true, replace all occurrences. If false (default), old_string must be unique.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path",
+        "old_string",
+        "new_string"
+      ],
+      "additionalProperties": false
+    },
+    "description": "Edit a file by replacing specific text. The old_string must match exactly and be unique in the file.\n\nUsage:\n- Read the file first to get the exact text to replace.\n- By default, read file output includes line number prefixes (e.g., \"     1→\"). Ensure you preserve the exact indentation as it appears AFTER the arrow. Never include any part of the line number prefix in old_string or new_string.\n- Include enough surrounding context (multiple lines) to make old_string unique. If it still isn't unique, include more lines.\n- Use replace_all only when intentionally replacing all occurrences."
+  },
+  {
+    "type": "function",
+    "name": "list_files",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "path": {
+          "default": ".",
+          "description": "Directory path to list",
+          "type": "string"
+        },
+        "maxDepth": {
+          "default": 2,
+          "description": "Maximum depth to descend (default: 2). Similar to tree -L flag.",
+          "type": "number"
+        },
+        "showHidden": {
+          "default": false,
+          "description": "Show hidden files starting with \".\" (default: false). Similar to tree -a flag.",
+          "type": "boolean"
+        },
+        "dirsOnly": {
+          "default": false,
+          "description": "List directories only, no files (default: false). Similar to tree -d flag.",
+          "type": "boolean"
+        },
+        "exclude": {
+          "description": "Pattern to exclude (e.g., \"node_modules\"). Similar to tree -I flag.",
+          "type": "string"
+        },
+        "extension": {
+          "description": "Filter by file extension (e.g., \".ts\"). Similar to tree -P flag.",
+          "type": "string"
+        },
+        "pattern": {
+          "description": "Glob pattern(s) to filter files. Omit this parameter to list all files (do NOT pass \"*\"). Use \"**/*.ext\" to match files recursively across directories. \"*\" only matches within a single directory level (standard glob). Glob patterns only filter files — directories are always shown to preserve tree structure. Examples: \"**/*.ts\", \"src/**/*.test.ts\", \"*.config.{js,ts}\".",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "respectGitignore": {
+          "default": true,
+          "description": "Respect .gitignore in the listed directory (default: true).",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "description": "List files and directories in the workspace filesystem.\nReturns a compact tab-indented listing for efficient token usage.\nOptions mirror common tree command flags for familiarity.\n\nExamples:\n- List workspace root: { path: \".\" }\n- Deep listing: { path: \"src\", maxDepth: 5 }\n- Directories only: { path: \".\", dirsOnly: true }\n- Exclude node_modules: { path: \".\", exclude: \"node_modules\" }\n- Find TypeScript files: { path: \"src\", pattern: \"**/*.ts\" }\n- Find config files: { path: \".\", pattern: \"*.config.{js,ts}\" }\n- Multiple patterns: { path: \".\", pattern: [\"**/*.ts\", \"**/*.tsx\"] }\n\nTo list ALL files, omit the pattern parameter — do NOT pass pattern: \"*\"."
+  },
+  {
+    "type": "function",
+    "name": "delete",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "The path to the file or directory to delete"
+        },
+        "recursive": {
+          "default": false,
+          "description": "If true, delete directories and their contents recursively. Required for non-empty directories.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "description": "Delete a file or directory from the workspace filesystem"
+  },
+  {
+    "type": "function",
+    "name": "grep",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "pattern": {
+          "type": "string",
+          "description": "Regex pattern to search for"
+        },
+        "path": {
+          "default": ".",
+          "description": "File, directory, or glob pattern to search within (default: \".\"). A plain path searches that file or directory. A glob pattern (e.g., \"**/*.ts\", \"src/**/*.test.ts\") filters which files to search.",
+          "type": "string"
+        },
+        "contextLines": {
+          "default": 0,
+          "description": "Number of lines of context to include before and after each match (default: 0)",
+          "type": "number"
+        },
+        "maxCount": {
+          "description": "Maximum matches per file. Moves on to the next file after this many matches. Similar to grep -m flag.",
+          "type": "number"
+        },
+        "caseSensitive": {
+          "default": true,
+          "description": "Whether the search is case-sensitive (default: true)",
+          "type": "boolean"
+        },
+        "includeHidden": {
+          "default": false,
+          "description": "Include hidden files and directories (names starting with \".\") in the search (default: false)",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "pattern"
+      ],
+      "additionalProperties": false
+    },
+    "description": "Search file contents using a regex pattern. Walks the filesystem and returns matching lines with file paths and line numbers.\n\nUsage:\n- Basic search: { pattern: \"TODO\" }\n- Regex: { pattern: \"function\\s+\\w+\\(\" }\n- Multiple terms: { pattern: \"TODO|FIXME|HACK\" }\n- Case-insensitive: { pattern: \"error\", caseSensitive: false }\n- Search in directory: { pattern: \"import\", path: \"./src\" }\n- Filter by glob: { pattern: \"import\", path: \"**/*.ts\" }\n- Combined path + glob: { pattern: \"import\", path: \"src/**/*.ts\" }\n- Multiple file types: { pattern: \"import\", path: \"**/*.{ts,tsx,js}\" }\n- Multiple directories: { pattern: \"TODO\", path: \"{src,lib}/**/*.ts\" }\n- With context: { pattern: \"function\", contextLines: 2 }"
+  },
+  {
+    "type": "function",
+    "name": "apply_patch",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "patch": {
+          "type": "string",
+          "description": "The full patch text, from \"*** Begin Patch\" to \"*** End Patch\""
+        }
+      },
+      "required": [
+        "patch"
+      ],
+      "additionalProperties": false
+    },
+    "description": "Create, update, move and delete files in one call by applying a patch. Every change applies, or none do.\n\nFormat:\n*** Begin Patch\n*** Add File: path/to/new-file.ts\n+first line of the new file\n+second line\n*** Update File: path/to/existing.ts\n*** Move to: path/to/renamed.ts\n@@ optional line near the change, e.g. a function signature\n unchanged context line\n-line to remove\n+line to add\n*** Delete File: path/to/obsolete.ts\n*** End Patch\n\nRules:\n- Paths are relative to the workspace root. Each path may appear only once per patch.\n- \"*** Move to:\" is optional and must directly follow \"*** Update File:\".\n- In an update, each line starts with \" \" (context), \"-\" (remove) or \"+\" (add). Include about 3 lines of context around each change so it can be located. Start each further hunk with \"@@\".\n- \"*** End of File\" after a hunk anchors it to the end of the file.\n- Added files must not already exist; updated and deleted files must exist."
+  },
+  {
+    "type": "function",
+    "name": "search",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "The search query string"
+        },
+        "topK": {
+          "default": 5,
+          "description": "Maximum number of results to return",
+          "type": "number"
+        },
+        "mode": {
+          "description": "Search mode: bm25",
+          "type": "string",
+          "enum": [
+            "bm25"
+          ]
+        },
+        "minScore": {
+          "description": "Minimum score threshold (0-1 for normalized scores)",
+          "type": "number"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false
+    },
+    "description": "Search indexed content in the workspace. Supports keyword (BM25), semantic (vector), and hybrid search modes."
+  },
+  {
+    "type": "function",
+    "name": "skill",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name or path of the skill to activate. Use the path when multiple skills share the same name."
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "description": "Activate a skill to load its full instructions. You should activate skills proactively when they are relevant to the user's request without asking for permission first."
+  },
+  {
+    "type": "function",
+    "name": "skill_search",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "The search query"
+        },
+        "skillNames": {
+          "description": "Optional list of skill names to search within",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "topK": {
+          "description": "Maximum number of results to return (default: 5)",
+          "type": "number"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false
+    },
+    "description": "Search across skill content to find relevant information. Useful when you need to find specific details within skills."
+  },
+  {
+    "type": "function",
+    "name": "skill_read",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "skillName": {
+          "type": "string",
+          "description": "The name or path of the skill. Use the path when multiple skills share the same name."
+        },
+        "path": {
+          "type": "string",
+          "description": "Path to the file relative to the skill root (e.g. \"references/colors.md\", \"scripts/run.sh\")"
+        },
+        "startLine": {
+          "description": "Starting line number (1-indexed). If omitted, starts from the beginning.",
+          "type": "number"
+        },
+        "endLine": {
+          "description": "Ending line number (1-indexed, inclusive). If omitted, reads to the end.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "skillName",
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "description": "Read a file from a skill directory (references, scripts, or assets). The path is relative to the skill root."
+  }
+]

@@ -1,0 +1,133 @@
+
+added 153 packages in 24s
+v24.19.0
+11.17.0
+142dfdf9654d6b9e69f98d192782c7210f3ecb616ac62696fbb7bb2e4e673516  package-lock.json
+f922641f8bfc54dcffcbd4debc33d8ea7bcd1ea94762b0d053c06533677777e2  specimen.mjs
+c76dd49933fec129f80655f9a0bce0cf0eaec863cec9b40d5b21eeed5d770557  specimen-extended.mjs
+offscreen-mastra-reuse-specimen@0.0.0 <LAB>
+├── @mastra/core@1.82.0
+├── ai@7.0.183
+└── zod@4.6.7
+
+
+Provider-free native tests (only synthetic data):
+OBS x1-edit-after-external-change: {"threw":"File \"characters/steve.md\" was modified since last read (read at: 2026-12-05T16:57:21.958Z, current: 2026-12-05T16:57:26.975Z). Please re-read the file to get the latest contents."}
+OBS x1-file-after-stale-edit: "Steve trusts Bob. Bob owes Steve.\n"
+OBS x1-concurrent-edits: {"a":"Replaced 1 occurrence in characters/steve.md (lines 1)","b":"File \"characters/steve.md\" has not been read. You must read a file before writing to it.","final":"Steve trusts Bob. Bob owes Steve 3 coins.\n"}
+OBS x1-second-factory-edit-without-own-read: {"threw":"File \"characters/steve.md\" has not been read. You must read a file before writing to it."}
+OBS x2-list: {"returned":".\ndrafts\n\tcharacters\n\t\tsteve.md\n\tmanuscript\n\t\t0001.md\nlibrary\n\tlegends\n\t\ttide.md\n\n5 directories, 3 files"}
+OBS x2-read: {"returned":"/characters/steve.md (18 bytes)\n     1→Steve trusts Bob.\n     2→"}
+OBS x2-edit: {"returned":"Replaced 1 occurrence in /drafts/characters/steve.md (lines 1)"}
+OBS x2-create: {"returned":"Wrote 30 bytes to /drafts/manuscript/0002.md"}
+OBS x2-grep-across-mounts: {"returned":"2 matches across 2 files\n---\n/drafts/characters/steve.md:1:7: Steve distrusts Bob.\n/library/legends/tide.md:1:21: The tide remembers. tidelore"}
+OBS x2-library-write: {"threw":"Permission denied: writeFile (filesystem is read-only) on /library/legends/tide.md"}
+OBS x2-provider-state: {"drafts":{"/characters/steve.md":{"body":"Steve distrusts Bob.\n","rev":2,"mtime":"2026-12-05T16:57:21.991Z"},"/manuscript/0001.md":{"body":"Dusk at the lagoon.\n","rev":1,"mtime":"1970-01-01T00:00:01.000Z"},"/manuscript/0002.md":{"body":"The fish demanded a contract.\n","rev":1,"mtime":"2026-12-05T16:57:21.991Z"}},"libraryUnchanged":"The tide remembers. tidelore\n","providerOps":18}
+✔ X1 native edit refuses stale writes after an external change; concurrent tool edits serialize (27.861526ms)
+✔ X2 native tool set over a minimal custom provider (document store seam) with read-only mounted source (7.761877ms)
+OBS x3-index-vs-live: {"initialTrusts":["characters/steve.md"],"afterToolWriteNewTerm":[],"afterToolEditOldTerm":[],"afterToolEditNewTerm":[],"afterRenameTrusts":["characters/steve.md"],"afterDeleteSaltwax":[],"liveGrepSaltwax":"0 matches across 0 files\n---","liveGrepTrusts":"1 match across 1 file\n---\n./characters/stephen.md:1:7: Steve trusts Bob."}
+OBS x4-knowledge-tool-input-fields: {"knowledge_list":["from","depth","limit","cursor","descriptions"],"knowledge_search":["query","scope","limit"],"knowledge_read":["page","notes","mentionedIn","cursor","mentionedInCursor","outline","section","match","context","from","limit"],"knowledge_page":["op","page","scope","parent","into","key","name","description","body","range","expectedVersion"],"knowledge_note":["op","page","note","scope","text","when"],"knowledge_pin":["op","page","audience","kind","depth"]}
+OBS x4-read-with-version-1: {"returned":{"error":true,"message":"Tool input validation failed for knowledge_read. Please fix the following errors and try again:\n- root: must NOT have additional properties\n\nProvided arguments: {\n  \"page\": \"resource:writer-1#steve\",\n  \"version\": 1\n}","validationErrors":{"errors":["must NOT have additional properties"],"fields":{}}}}
+OBS x4-version-1-body-returned: {"containsV1":false,"containsV2":false}
+OBS x4-page-activity: {"returned":{"events":[{"id":"acc62689-bd9e-4fd6-9f6f-24485e675958","action":"page-updated","scopeId":"ace7f7b4-0d71-497c-8a03-75847702fb9c","pageId":"13b40565-48ac-4181-9aa6-e7c7feebac27","provenance":{"author":"agent:x4-writer"},"createdAt":"2026-12-05T16:57:22.047Z"},{"id":"fdc71d4a-5557-4071-9928-3e3b022fa3a3","action":"page-created","scopeId":"ace7f7b4-0d71-497c-8a03-75847702fb9c","pageId":"13b40565-48ac-4181-9aa6-e7c7feebac27","provenance":{"author":"host"},"createdAt":"2026-12-05T16:57:22.019Z"}]}}
+✔ X3 indexed search vs live grep across tool write, edit, rename and delete with autoIndexPaths (19.379363ms)
+OBS x4-agent-run: {"returned":"x4-done"}
+OBS x4-pinned-in-requests: [{"step":1,"tools":["knowledge_list","knowledge_search","knowledge_read","knowledge_page","knowledge_note","knowledge_pin"],"v1":0,"v2":0,"v3":0,"roles":["system","system","system","user"]},{"step":2,"tools":["knowledge_list","knowledge_search","knowledge_read","knowledge_page","knowledge_note","knowledge_pin"],"v1":0,"v2":1,"v3":0,"roles":["system","system","system","user","assistant","tool","user"]},{"step":3,"tools":["knowledge_list","knowledge_search","knowledge_read","knowledge_page","knowledge_note","knowledge_pin"],"v1":0,"v2":1,"v3":0,"roles":["system","system","system","user","assistant","tool","user","assistant","tool"]}]
+OBS x4-pin-tool-result: "{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"<pinned-knowledge count=\\\"1\\\">\\n  • {id: 13b40565-48ac-4181-9aa6-e7c7feebac27} Steve (resource:writer-1#steve, v2, no notes): Steve distrusts Bob. PIN_V2\\n</pinned-knowledge>\",\"providerOptions\":{\"mastra\":{\"createdAt\":1796489842125}}}]}"
+OBS x4-last-request-pinned-fragments: [">\\n  • {id: 13b40565-48ac-4181-9aa6-e7c7feebac27} Steve (resource:writer-1#steve, v2, no notes): Steve distrusts Bob. PIN_V2\\n</pinned-knowledge>"]
+✔ X4 Knowledge tool schemas, version history and pinned context in actual model requests (155.010954ms)
+OBS x5-run: {"returned":"parent-done"}
+OBS x5-delegation-tool: {"name":"agent-researcher","inputFields":["prompt","threadId","resourceId","instructions","maxSteps","suspendedToolCallId","suspendedToolRunId","resumeData"]}
+OBS x5-hooks: [{"start":"researcher","iteration":1,"prompt":"Find what the reference says about the tide. PARENT_TASK_TEXT"},{"complete":"researcher","success":true,"usage":{"inputTokens":40,"outputTokens":80,"totalTokens":120,"raw":{"inputTokens":{"total":10,"noCache":10},"outputTokens":{"total":20,"text":20}}},"childToolResults":1}]
+OBS x5-child-requests: [{"step":1,"tools":["mastra_workspace_read_file","mastra_workspace_list_files","mastra_workspace_file_stat","mastra_workspace_grep"],"parentInstr":1,"childInstr":1,"parentTask":1,"parentUserMsg":1,"parentReadSteve":0,"otherStory":0,"roles":["system","system","system","system","user","user"]},{"step":2,"tools":["mastra_workspace_read_file","mastra_workspace_list_files","mastra_workspace_file_stat","mastra_workspace_grep"],"parentInstr":1,"childInstr":1,"parentTask":1,"parentUserMsg":1,"parentReadSteve":0,"otherStory":0,"roles":["system","system","system","system","user","user","assistant","tool"]},{"step":3,"tools":["mastra_workspace_read_file","mastra_workspace_list_files","mastra_workspace_file_stat","mastra_workspace_grep"],"parentInstr":1,"childInstr":1,"parentTask":1,"parentUserMsg":1,"parentReadSteve":0,"otherStory":0,"roles":["system","system","system","system","user","user","assistant","tool","assistant","tool"]},{"step":4,"tools":["mastra_workspace_read_file","mastra_workspace_list_files","mastra_workspace_file_stat","mastra_workspace_grep"],"parentInstr":1,"childInstr":1,"parentTask":1,"parentUserMsg":1,"parentReadSteve":0,"otherStory":0,"roles":["system","system","system","system","user","user","assistant","tool","assistant","tool","assistant","tool"]}]
+OBS x5-child-traversal-result: "{\"role\":\"tool\",\"content\":[{\"type\":\"tool-result\",\"toolCallId\":\"child-call-2\",\"toolName\":\"mastra_workspace_read_file\",\"output\":{\"type\":\"error-text\",\"value\":\"Permission denied: access (path is outside the workspace; use a path relative to the workspace root, without a leading \\\"/\\\") on /../other-story/secret.md\"},\"input\":{\"path\":\"/../other-story/secret.md\"}}]}"
+OBS x5-parent-requests: [{"step":1,"childFinding":0,"childLagoonRead":0,"roles":["system","system","user"]},{"step":2,"childFinding":0,"childLagoonRead":0,"roles":["system","system","user","assistant","tool"]},{"step":3,"childFinding":3,"childLagoonRead":3,"roles":["system","system","user","assistant","tool","assistant","tool"]}]
+OBS x5-parent-sees-delegation-result: "{\"role\":\"tool\",\"content\":[{\"type\":\"tool-result\",\"toolCallId\":\"parent-call-2\",\"toolName\":\"agent-researcher\",\"output\":{\"type\":\"text\",\"value\":\"CHILD_FINDING: the lagoon tide turns at dusk.\"},\"providerOptions\":{\"mastra\":{\"modelOutput\":{\"type\":\"text\",\"value\":\"CHILD_FINDING: the lagoon tide turns at dusk.\"}}},\"input\":{\"prompt\":\"Find what the reference says about the tide. PARENT_TASK_TEXT\",\"maxSteps\":50}}]}"
+OBS x5b-run: {"returned":"parent2-done"}
+OBS x5b-filtered-child-request: [{"parentInstr":0,"parentUser":0,"childInstr":1,"injected":1,"roles":["system","system","user"]}]
+OBS x5b-delegation-identity: [{"prompt":"TASK2","rcKeys":[]},{"childThread":"2cfa37d6-fb51-49d8-93a4-b169d428cf19","childResource":"writer2-researcher2"}]
+✔ X5 native subagent delegation: child scope, prompts, budget and result projection (73.269393ms)
+OBS x6-default: {"returned":"default-ok"}
+OBS x6-retries0: {"returned":"retries0-ok"}
+Upstream LLM API error {
+  error: APICallError [AI_APICallError]: synthetic 503
+      at transient (file://<LAB>/specimen-extended.mjs:297:27)
+      at file://<LAB>/specimen-extended.mjs:299:77
+      at respond (file://<LAB>/specimen-extended.mjs:42:12)
+      at doGenerate (file://<LAB>/specimen-extended.mjs:50:49)
+      at MockLanguageModelV4.doGenerate (file://<LAB>/node_modules/ai/dist/test/index.js:146:55)
+      at AISDKV7LanguageModel.doGenerate (file://<LAB>/node_modules/@mastra/core/dist/llm-CFkn4z3y.js:321:36)
+      at retryResult.default.retries (file://<LAB>/node_modules/@mastra/core/dist/agent-BP9OWM6D.js:14211:110)
+      at Module.pRetry (file://<LAB>/node_modules/p-retry/index.js:197:25)
+      at createStream (file://<LAB>/node_modules/@mastra/core/dist/agent-BP9OWM6D.js:14198:64)
+      at async Object.start (file://<LAB>/node_modules/@mastra/core/dist/stream-GSsXnWy3.js:3977:20) {
+    cause: undefined,
+    url: 'mock://provider',
+    requestBodyValues: {},
+    statusCode: 503,
+    responseHeaders: undefined,
+    responseBody: undefined,
+    isRetryable: true,
+    data: undefined,
+    Symbol(vercel.ai.error): true,
+    Symbol(vercel.ai.error.AI_APICallError): true
+  },
+  runId: '13a49f14-383b-4784-a904-ab37ff1cd7b3',
+  provider: 'mock-provider',
+  modelId: 'locked-mock'
+}
+OBS x6-locked: {"threw":"synthetic 503"}
+OBS x6-sends-after-one-transient-provider-error: {"defaultAgent":{"sends":2,"outcome":"default-ok"},"maxRetries0Only":{"sends":2,"outcome":"retries0-ok"},"lockedConfig":{"sends":1,"outcome":"threw"}}
+Error in agent stream {
+  error: Error: DISPATCH_REFUSED: budget exhausted
+      at doGenerate (file://<LAB>/specimen-extended.mjs:315:81)
+      at MockLanguageModelV4.doGenerate (file://<LAB>/node_modules/ai/dist/test/index.js:146:55)
+      at AISDKV7LanguageModel.doGenerate (file://<LAB>/node_modules/@mastra/core/dist/llm-CFkn4z3y.js:321:36)
+      at retryResult.default.retries (file://<LAB>/node_modules/@mastra/core/dist/agent-BP9OWM6D.js:14211:110)
+      at Module.pRetry (file://<LAB>/node_modules/p-retry/index.js:197:25)
+      at createStream (file://<LAB>/node_modules/@mastra/core/dist/agent-BP9OWM6D.js:14198:64)
+      at async Object.start (file://<LAB>/node_modules/@mastra/core/dist/stream-GSsXnWy3.js:3977:20),
+  runId: 'b0b302ea-c784-43d1-adbe-b4c66c2a1721',
+  provider: 'mock-provider',
+  modelId: 'authorized'
+}
+OBS x6-wrapped-dispatch-run: {"threw":"DISPATCH_REFUSED: budget exhausted"}
+OBS x6-wrapped-dispatch: {"physicalSends":2,"ledger":["reserved","reserved","refused"],"toolRuns":2,"outcome":"DISPATCH_REFUSED: budget exhausted"}
+OBS x6-processor-gate-run: {"returned":{"text":"","finishReason":"other","tripwire":{"reason":"STEP_GATE_REFUSED","processorId":"step-gate"},"steps":2}}
+OBS x6-processor-gate: {"physicalSends":2,"outcome":{"text":"","finishReason":"other","tripwire":{"reason":"STEP_GATE_REFUSED","processorId":"step-gate"},"steps":2}}
+✔ X6 physical model sends: default retries vs locked config, wrapped dispatch authority and per-step gate (6068.585207ms)
+OBS x7-cancel-run: {"returned":{"text":"","finishReason":"aborted","toolResults":1,"steps":1}}
+OBS x7-cancellation: {"effects":[{"started":"S1","signal":true},{"applied":"S1","abortedSeen":true}],"sendsAfterStart":1,"outcome":{"text":"","finishReason":"aborted","toolResults":1,"steps":1}}
+OBS x7-scope-run: {"returned":"scope-done"}
+OBS x7-model-supplied-storyId-result: "{\"role\":\"tool\",\"content\":[{\"type\":\"tool-result\",\"toolCallId\":\"scope-call-1\",\"toolName\":\"mastra_workspace_list_files\",\"output\":{\"type\":\"text\",\"value\":\".\\ncharacters\\n\\tsteve.md\\n\\n1 directory, 1 file\"},\"input\":{\"path\":\".\",\"maxDepth\":3,\"storyId\":\"story-b\"}}]}"
+OBS x7-grep-result: "{\"role\":\"tool\",\"content\":[{\"type\":\"tool-result\",\"toolCallId\":\"scope-call-2\",\"toolName\":\"mastra_workspace_grep\",\"output\":{\"type\":\"text\",\"value\":\"1 match across 1 file\\n---\\n./characters/steve.md:1:7: Steve trusts Bob.\"},\"input\":{\"path\":\".\",\"pattern\":\"SENTINEL|trusts\",\"contextLines\":0}}]}"
+OBS x7-host-bound-scope: {"resolvedStoryIds":["story-a"],"otherStoryLeaked":false,"toolsOffered":["mastra_workspace_read_file","mastra_workspace_write_file","mastra_workspace_edit_file","mastra_workspace_list_files","mastra_workspace_delete","mastra_workspace_file_stat","mastra_workspace_mkdir","mastra_workspace_grep"]}
+OBS x8-stream: {"returned":{"runId":"01420e02-0e74-4289-bf0f-f061f407ad1b","chunkTypes":["start","step-start","tool-call","tool-call-approval"]}}
+✔ X7 cancellation mid-effect and host-bound scope via RequestContext filesystem resolver (79.53933ms)
+OBS x8-resume: {"returned":{"chunkTypes":["tool-call-resumed","tool-result","step-finish","step-start","text-start","text-delta","text-end","step-finish","finish","(done)"],"keys":["output","fullStream","runId","threadId","resourceId","cleanup","abort"]}}
+OBS x8-durable: {"afterSuspend":{"sends":1,"effects":[],"suspended":[{"tool":"commit_scene_v1"}]},"afterResume":{"sends":2,"effects":["S1"],"ok":true}}
+✔ X8 durable agent: suspend for tool approval, resume, count sends and effects (101.940748ms)
+OBS workspace-tool-names: ["mastra_workspace_read_file","mastra_workspace_write_file","mastra_workspace_edit_file","mastra_workspace_list_files","mastra_workspace_delete","mastra_workspace_file_stat","mastra_workspace_mkdir","mastra_workspace_grep","mastra_workspace_search","mastra_workspace_index"]
+OBS large-file-bounded-read: {"sourceBytes":2399982,"resultJsonBytes":93,"excerpt":"legends.md (lines 350-350 of 50000, 2399982 bytes)\n   350→READ_SENTINEL_NORTHERN_PIER_81"}
+OBS edit-before-read: {"threw":"File \"/story/characters/steve.md\" has not been read. You must read a file before writing to it."}
+OBS live-grep-after-edit: "1 match across 1 file\n---\n/story/characters/steve.md:1:1: Steve distrusts Bob."
+OBS ambiguous-edit: {"returned":"The specified text appears 2 times. Provide more surrounding context to make the match unique, or use replace_all to replace all occurrences."}
+OBS read-only-mount-write: {"threw":"Permission denied: writeFile (filesystem is read-only) on /reference/steve.md"}
+✔ native workspace: mounted views, range read, write, edit, live grep and read-only source (54.677398ms)
+OBS index-freshness: {"initialHits":1,"afterEditHits":1,"afterDeleteHits":1,"liveAfterDelete":"0 matches across 0 files\n---"}
+OBS foreign-knowledge-read: {"threw":"Knowledge page \"resource:alice#steve\" not found."}
+OBS stale-knowledge-write: {"threw":"Knowledge record version conflict: d8caf803-351d-4640-aefb-01ab6570f65f"}
+OBS knowledge-version-observation: {"initial":1,"latest":{"page":{"id":"d8caf803-351d-4640-aefb-01ab6570f65f","name":"Steve","ref":"resource:alice#steve","scope":"resource:alice","version":2,"body":"Steve distrusts Bob. tideproofmarker"},"notes":[],"children":[],"mentionedIn":[]},"readSchema":{"~standard":{"version":1,"vendor":"json-schema","jsonSchema":{}}}}
+✔ native workspace: index freshness is distinct from live file search (28.313529ms)
+✔ native Knowledge: scopes, Markdown pages, lookup, live revision and expected-version conflict (50.978198ms)
+OBS actual-model-requests: [{"step":1,"jsonBytes":357,"oldTextOccurrences":0,"newTextOccurrences":0,"roles":["system","system","user"],"tools":["mastra_workspace_read_file","mastra_workspace_write_file","mastra_workspace_edit_file","mastra_workspace_list_files","mastra_workspace_delete","mastra_workspace_file_stat","mastra_workspace_mkdir","mastra_workspace_grep","mastra_workspace_search","mastra_workspace_index"]},{"step":2,"jsonBytes":876,"oldTextOccurrences":1,"newTextOccurrences":0,"roles":["system","system","user","assistant","tool"],"tools":["mastra_workspace_read_file","mastra_workspace_write_file","mastra_workspace_edit_file","mastra_workspace_list_files","mastra_workspace_delete","mastra_workspace_file_stat","mastra_workspace_mkdir","mastra_workspace_grep","mastra_workspace_search","mastra_workspace_index"]},{"step":3,"jsonBytes":1395,"oldTextOccurrences":2,"newTextOccurrences":0,"roles":["system","system","user","assistant","tool","assistant","tool"],"tools":["mastra_workspace_read_file","mastra_workspace_write_file","mastra_workspace_edit_file","mastra_workspace_list_files","mastra_workspace_delete","mastra_workspace_file_stat","mastra_workspace_mkdir","mastra_workspace_grep","mastra_workspace_search","mastra_workspace_index"]},{"step":4,"jsonBytes":1947,"oldTextOccurrences":2,"newTextOccurrences":0,"roles":["system","system","user","assistant","tool","assistant","tool","assistant","tool"],"tools":["mastra_workspace_read_file","mastra_workspace_write_file","mastra_workspace_edit_file","mastra_workspace_list_files","mastra_workspace_delete","mastra_workspace_file_stat","mastra_workspace_mkdir","mastra_workspace_grep","mastra_workspace_search","mastra_workspace_index"]},{"step":5,"jsonBytes":2469,"oldTextOccurrences":2,"newTextOccurrences":1,"roles":["system","system","user","assistant","tool","assistant","tool","assistant","tool","assistant","tool"],"tools":["mastra_workspace_read_file","mastra_workspace_write_file","mastra_workspace_edit_file","mastra_workspace_list_files","mastra_workspace_delete","mastra_workspace_file_stat","mastra_workspace_mkdir","mastra_workspace_grep","mastra_workspace_search","mastra_workspace_index"]}]
+OBS actual-last-model-prompt: [{"role":"system","content":"Edit only the synthetic story workspace."},{"role":"system","content":"Filesystem mount points:\n- /story: local (read-write)\n- /reference: local (read-only)"},{"role":"user","content":[{"type":"text","text":"Read Steve twice, edit his record, then read the result.","providerOptions":{"mastra":{"createdAt":1796489852038}}}]},{"role":"assistant","content":[{"type":"tool-call","toolCallId":"call-1","toolName":"mastra_workspace_read_file","input":{"limit":1,"offset":1,"path":"/story/characters/steve.md","showLineNumbers":true}}]},{"role":"tool","content":[{"type":"tool-result","toolCallId":"call-1","toolName":"mastra_workspace_read_file","output":{"type":"text","value":"characters/steve.md (lines 1-1 of 2, 18 bytes)\n     1→Steve trusts Bob."},"input":{"path":"/story/characters/steve.md","offset":1,"limit":1,"showLineNumbers":true}}]},{"role":"assistant","content":[{"type":"tool-call","toolCallId":"call-2","toolName":"mastra_workspace_read_file","input":{"limit":1,"offset":1,"path":"/story/characters/steve.md","showLineNumbers":true}}]},{"role":"tool","content":[{"type":"tool-result","toolCallId":"call-2","toolName":"mastra_workspace_read_file","output":{"type":"text","value":"characters/steve.md (lines 1-1 of 2, 18 bytes)\n     1→Steve trusts Bob."},"input":{"path":"/story/characters/steve.md","offset":1,"limit":1,"showLineNumbers":true}}]},{"role":"assistant","content":[{"type":"tool-call","toolCallId":"call-3","toolName":"mastra_workspace_edit_file","input":{"new_string":"distrusts","old_string":"trusts","path":"/story/characters/steve.md","replace_all":false}}]},{"role":"tool","content":[{"type":"tool-result","toolCallId":"call-3","toolName":"mastra_workspace_edit_file","output":{"type":"text","value":"Replaced 1 occurrence in /story/characters/steve.md (lines 1)"},"input":{"path":"/story/characters/steve.md","old_string":"trusts","new_string":"distrusts","replace_all":false}}]},{"role":"assistant","content":[{"type":"tool-call","toolCallId":"call-4","toolName":"mastra_workspace_read_file","input":{"limit":1,"offset":1,"path":"/story/characters/steve.md","showLineNumbers":true}}]},{"role":"tool","content":[{"type":"tool-result","toolCallId":"call-4","toolName":"mastra_workspace_read_file","output":{"type":"text","value":"characters/steve.md (lines 1-1 of 2, 21 bytes)\n     1→Steve distrusts Bob."},"input":{"path":"/story/characters/steve.md","offset":1,"limit":1,"showLineNumbers":true}}]}]
+✔ native Mastra agent + pinned AI SDK v7: repeated scoped reads and edit in actual provider requests (113.035672ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10578.50885

@@ -1,0 +1,347 @@
+--- receipted/shared/fixture.mjs
++++ attempt/shared/fixture.mjs
+@@ -16,8 +16,18 @@
+   seedShelf(db, 'skills', { 'tide-voice/SKILL.md': '---\nname: tide-voice\ndescription: Lagoon prose rhythm.\n---\nShort tidal sentences. SKILL_BODY_SENTINEL\n' });
+ }
+ 
+-/** CRASH_AT=<label>@<key> kills this process with SIGKILL at that point: no handlers, no flush, no cleanup. */
+-export const crash = (label, key) => { if (process.env.CRASH_AT === `${label}@${key}`) process.kill(process.pid, 'SIGKILL'); };
++/** CRASH_AT=<label>@<key> kills this process with SIGKILL at that point (CRASH_MODE=stop freezes it with
++ *  SIGSTOP instead: alive, holding its state, resumable with SIGCONT). No handlers, no flush, no cleanup. */
++export const crash = (label, key) => {
++  if (process.env.CRASH_AT !== `${label}@${key}`) return;
++  if (process.env.CRASH_MODE === 'stop') { process.env.CRASH_AT = ''; process.kill(process.pid, 'SIGSTOP'); return; }
++  process.kill(process.pid, 'SIGKILL');
++};
++/** SLOW_AT=<label>@<key>: announce and wait 4 s at that point (a replacement executor caught mid-run). */
++export const slow = async (label, key) => {
++  if (process.env.SLOW_AT !== `${label}@${key}`) return;
++  console.log(`slow-start ${label}@${key}`); await new Promise(r => setTimeout(r, 4000));
++};
+ 
+ const textOf = prompt => JSON.stringify(prompt);
+ const parentScript = (k, tools) => {
+@@ -53,7 +63,7 @@
+ /** Scripted provider. Its ledger (provider.db) is the provider's own evidence of what it accepted and charged. */
+ export function fakeProvider({ ledgerPath, db, mission, fault = process.env.FAULT }) {
+   const ledger = new DatabaseSync(ledgerPath);
+-  ledger.exec('CREATE TABLE IF NOT EXISTS charges (n INTEGER PRIMARY KEY AUTOINCREMENT, role TEXT, k INTEGER, prompt TEXT, tools TEXT)');
++  ledger.exec('CREATE TABLE IF NOT EXISTS charges (n INTEGER PRIMARY KEY AUTOINCREMENT, role TEXT, k INTEGER, prompt TEXT, tools TEXT, pid INTEGER)');
+   ledger.exec('CREATE TABLE IF NOT EXISTS faults (name TEXT PRIMARY KEY)');
+   const once = name => { try { ledger.prepare('INSERT INTO faults VALUES (?)').run(name); return true; } catch { return false; } };
+   return {
+@@ -66,10 +76,10 @@
+       if (fault === 'external-edit' && role === 'parent' && k === 10 && once('external-edit')) {
+         workbenchWrite(db, mission, 'story/passages/0002.md', 'EXTERNAL_WRITER_SENTINEL edited by someone else.\n');
+       }
+-      ledger.prepare('INSERT INTO charges (role, k, prompt, tools) VALUES (?, ?, ?, ?)').run(role, k, prompt, JSON.stringify(tools));
++      ledger.prepare('INSERT INTO charges (role, k, prompt, tools, pid) VALUES (?, ?, ?, ?, ?)').run(role, k, prompt, JSON.stringify(tools), process.pid);
+       const step = role === 'child' ? childScript(k) : parentScript(k, tools);
+       const content = step.tool
+-        ? [{ type: 'tool-call', toolCallId: `${role[0]}${k}`, toolName: step.tool, input: JSON.stringify(step.input) }]
++        ? [{ type: 'tool-call', toolCallId: fault === 'reuse-call-id' && role === 'parent' && k === 14 ? 'p6' : `${role[0]}${k}`, toolName: step.tool, input: JSON.stringify(step.input) }]
+         : [{ type: 'text', text: step.text }];
+       const reason = step.tool ? 'tool-calls' : 'stop';
+       return { content, finishReason: { unified: reason, raw: reason }, usage: { inputTokens: { total: 1, noCache: 1 }, outputTokens: { total: 1, text: 1 } }, warnings: [] };
+--- receipted/shared/product.mjs
++++ attempt/shared/product.mjs
+@@ -13,7 +13,7 @@
+     CREATE TABLE IF NOT EXISTS publications (mission TEXT PRIMARY KEY, story TEXT, base_rev INTEGER, new_rev INTEGER, scene TEXT, paths TEXT);`);
+   return db;
+ }
+-const tx = (db, fn) => { db.exec('BEGIN IMMEDIATE'); try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } };
++export const tx = (db, fn) => { db.exec('BEGIN IMMEDIATE'); try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } };
+ 
+ // ---- Library: immutable revisions; a shelf head names the exact edition a mission reads.
+ export const head = (db, shelf) => db.prepare('SELECT rev FROM heads WHERE shelf = ?').get(shelf)?.rev ?? 0;
+@@ -30,8 +30,9 @@
+ 
+ // ---- Workbench: private to one mission; stamp is a monotonic per-file version for staleness checks.
+ export const workbenchFiles = (db, mission) => db.prepare('SELECT path, bytes, stamp FROM workbench WHERE mission = ? ORDER BY path').all(mission);
+-export function workbenchWrite(db, mission, path, bytes, { expectedStamp, createOnly } = {}) {
++export function workbenchWrite(db, mission, path, bytes, { expectedStamp, createOnly, guard } = {}) {
+   return tx(db, () => {
++    guard?.(); // ownership fence (recovery.mjs), checked inside the write transaction
+     const cur = db.prepare('SELECT stamp FROM workbench WHERE mission = ? AND path = ?').get(mission, path);
+     if (createOnly && cur) throw Object.assign(new Error(`exists: ${path}`), { code: 'EEXIST' });
+     if (expectedStamp !== undefined && (cur?.stamp ?? 0) !== expectedStamp) throw Object.assign(new Error(`stale: ${path}`), { code: 'ESTALE' });
+@@ -46,24 +47,26 @@
+   db.prepare('INSERT OR IGNORE INTO missions VALUES (?, ?, ?, ?, ?)').run(id, story, head(db, story), budget, 'running');
+   return db.prepare('SELECT * FROM missions WHERE id = ?').get(id);
+ }
+-export const setStatus = (db, id, status) => db.prepare('UPDATE missions SET status = ? WHERE id = ?').run(status, id);
++export const setStatus = (db, id, status, guard) => tx(db, () => { guard?.(); db.prepare('UPDATE missions SET status = ? WHERE id = ?').run(status, id); });
+ export const permit = (db, mission, seq) => db.prepare('SELECT state FROM permits WHERE mission = ? AND seq = ?').get(mission, seq)?.state;
+-export function reservePermit(db, mission, seq) {
++export function reservePermit(db, mission, seq, guard) {
+   return tx(db, () => {
++    guard?.();
+     const { budget } = db.prepare('SELECT budget FROM missions WHERE id = ?').get(mission);
+     const used = db.prepare("SELECT COUNT(*) n FROM permits WHERE mission = ? AND state <> 'released'").get(mission).n;
+     if (used >= budget) throw Object.assign(new Error('budget exhausted'), { code: 'BUDGET' });
+     db.prepare("INSERT INTO permits VALUES (?, ?, 'reserved') ON CONFLICT (mission, seq) DO UPDATE SET state = 'reserved' WHERE state = 'released'").run(mission, seq);
+   });
+ }
+-export const markPermit = (db, mission, seq, state) => db.prepare('UPDATE permits SET state = ? WHERE mission = ? AND seq = ?').run(state, mission, seq);
++export const markPermit = (db, mission, seq, state, guard) => tx(db, () => { guard?.(); db.prepare('UPDATE permits SET state = ? WHERE mission = ? AND seq = ?').run(state, mission, seq); });
+ 
+ // ---- Publication: one transaction; base CAS; selected workbench files only; idempotent per mission.
+-export function publish(db, mission, { scene, changes }, crash = () => {}) {
++export function publish(db, mission, { scene, changes }, crash = () => {}, guard) {
+   const m = db.prepare('SELECT * FROM missions WHERE id = ?').get(mission);
+   const selected = [scene, ...changes];
+   if (selected.some(p => !p.startsWith('story/'))) throw Object.assign(new Error('only story/ paths are publishable'), { code: 'SELECTION' });
+   const result = tx(db, () => {
++    guard?.();
+     const done = db.prepare('SELECT * FROM publications WHERE mission = ?').get(mission);
+     if (done) return { ...done, replayed: true };
+     if (head(db, m.story) !== m.base_rev) throw Object.assign(new Error('library head moved'), { code: 'BASE_CONFLICT' });
+@@ -83,12 +86,12 @@
+ }
+ 
+ // ---- Server-bound scope: which exact shelves and which mission workbench the agent may see.
+-export function mounts(db, mission) {
++export function mounts(db, mission, guard) {
+   const m = db.prepare('SELECT * FROM missions WHERE id = ?').get(mission);
+   const shelf = (name, rev) => ({ files: () => libraryFiles(db, name, rev).map(f => ({ path: f.path, bytes: f.bytes, stamp: f.rev })), write: null });
+   return {
+     story: shelf(m.story, m.base_rev), reference: shelf('ref-lagoon'), skills: shelf('skills'),
+-    workbench: { files: () => workbenchFiles(db, mission), write: (path, bytes, opts) => workbenchWrite(db, mission, path, bytes, opts) },
++    workbench: { files: () => workbenchFiles(db, mission), write: (path, bytes, opts) => workbenchWrite(db, mission, path, bytes, { ...opts, guard }) },
+   };
+ }
+ 
+--- receipted/shared/recovery.mjs
++++ attempt/shared/recovery.mjs
+@@ -1,72 +1,91 @@
+ // Execution recovery machinery. Shared by both sides but MEASURED SEPARATELY: this is custom agent
+ // infrastructure, not product logic. Two journals at the only two boundaries that cost money or change
+-// state (model sends, write tools), plus a start-of-run assessment. No loop, no context reconstruction:
+-// the framework re-runs its own loop and the journal answers recorded sends/effects in order.
++// state (model sends, write tools), a start-of-run assessment, and an ownership fence. No loop, no context
++// reconstruction: the framework re-runs its own loop and the journal answers recorded sends/effects in order,
++// but only for an identical request (fingerprint) or identical tool intent; anything else holds.
++import { createHash } from 'node:crypto';
+ import { MockLanguageModelV4 } from 'ai/test'; // spec-conformant LanguageModelV4 shell; behaviour is ours
+-import { permit, reservePermit, markPermit, setStatus } from './product.mjs';
++import { tx, permit, reservePermit, markPermit, setStatus } from './product.mjs';
+ 
+ export const WRITE_TOOLS = new Set(['write_file', 'edit_file']);
+ const hold = reason => Object.assign(new Error(`HOLD: ${reason}`), { code: 'HOLD' });
++const digest = value => createHash('sha256').update(JSON.stringify(value) ?? '').digest('hex');
+ 
+ export function openJournal(db) {
+-  db.exec(`CREATE TABLE IF NOT EXISTS observations (mission TEXT, seq INTEGER, response TEXT, PRIMARY KEY (mission, seq));
+-           CREATE TABLE IF NOT EXISTS effects (mission TEXT, key TEXT, state TEXT, output TEXT, PRIMARY KEY (mission, key));`);
++  db.exec(`CREATE TABLE IF NOT EXISTS observations (mission TEXT, seq INTEGER, request TEXT, response TEXT, PRIMARY KEY (mission, seq));
++           CREATE TABLE IF NOT EXISTS effects (mission TEXT, key TEXT, intent TEXT, state TEXT, output TEXT, PRIMARY KEY (mission, key));
++           CREATE TABLE IF NOT EXISTS owners (mission TEXT PRIMARY KEY, epoch INTEGER);`);
+ }
+ 
++/** Fencing token: each attempt claims a new epoch; every protected write re-checks it inside its transaction. */
++export function claim(db, mission) {
++  return db.prepare('INSERT INTO owners VALUES (?, 1) ON CONFLICT (mission) DO UPDATE SET epoch = epoch + 1 RETURNING epoch').get(mission).epoch;
++}
++export const fenceFor = (db, mission, epoch) => () => {
++  if (db.prepare('SELECT epoch FROM owners WHERE mission = ?').get(mission)?.epoch !== epoch)
++    throw Object.assign(new Error(`FENCED: attempt ${epoch} no longer owns ${mission}`), { code: 'FENCED' });
++};
++
+ /** Before any run: a consumed send without an observation, or a started write without a result, is ambiguous. */
+-export function assess(db, mission) {
++export function assess(db, mission, guard) {
+   const status = db.prepare('SELECT status FROM missions WHERE id = ?').get(mission).status;
+   if (status === 'published' || status === 'held') return status;
+   const send = db.prepare(`SELECT p.seq FROM permits p LEFT JOIN observations o ON o.mission = p.mission AND o.seq = p.seq
+                            WHERE p.mission = ? AND p.state = 'consumed' AND o.seq IS NULL`).get(mission);
+   const effect = db.prepare("SELECT key FROM effects WHERE mission = ? AND state = 'started'").get(mission);
+-  if (send || effect) { setStatus(db, mission, 'held'); return 'held'; }
++  if (send || effect) { setStatus(db, mission, 'held', guard); return 'held'; }
+   return 'resume';
+ }
+ 
+-/** The single path to the provider: replay a recorded observation, or authorize exactly one send. */
+-export function missionModel({ db, mission, provider, crash }) {
++/** The single path to the provider: replay the observation recorded for this exact request, or authorize one send. */
++export function missionModel({ db, mission, provider, crash, slow = async () => {}, guard }) {
+   let seq = 0;
+   const doGenerate = async options => {
+     const n = ++seq;
+-    const recorded = db.prepare('SELECT response FROM observations WHERE mission = ? AND seq = ?').get(mission, n);
+-    if (recorded) return JSON.parse(recorded.response);
++    const request = digest({ prompt: options.prompt, tools: options.tools, toolChoice: options.toolChoice, responseFormat: options.responseFormat });
++    const recorded = db.prepare('SELECT request, response FROM observations WHERE mission = ? AND seq = ?').get(mission, n);
++    if (recorded?.request === request) return JSON.parse(recorded.response);
++    if (recorded) { setStatus(db, mission, 'held', guard); throw hold(`replay divergence at send ${n}: request differs from the recorded one`); }
+     const state = permit(db, mission, n);
+     if (state === 'consumed' || state === 'settled') throw hold(`send ${n} outcome unknown`);
+-    if (state !== 'reserved') reservePermit(db, mission, n);
++    if (state !== 'reserved') reservePermit(db, mission, n, guard);
+     crash('after-reserve', n);
+-    markPermit(db, mission, n, 'consumed');
++    markPermit(db, mission, n, 'consumed', guard);
+     let response;
+     try { response = await provider.send(options); } catch (e) {
+-      if (e.beforeAccept) markPermit(db, mission, n, 'released'); // provider positively refused before acceptance
+-      throw e;                                                     // anything else stays consumed = ambiguous
++      if (e.beforeAccept) markPermit(db, mission, n, 'released', guard); // provider positively refused before acceptance
++      throw e;                                                            // anything else stays consumed = ambiguous
+     }
+     crash('after-provider', n);
+-    db.exec('BEGIN IMMEDIATE');
+-    db.prepare('INSERT INTO observations VALUES (?, ?, ?)').run(mission, n, JSON.stringify(response));
+-    markPermit(db, mission, n, 'settled');
+-    db.exec('COMMIT');
++    tx(db, () => {
++      guard();
++      db.prepare('INSERT INTO observations VALUES (?, ?, ?, ?)').run(mission, n, request, JSON.stringify(response));
++      db.prepare("UPDATE permits SET state = 'settled' WHERE mission = ? AND seq = ?").run(mission, n);
++    });
+     crash('after-record', n);
++    await slow('after-record', n);
+     return response;
+   };
+   return new MockLanguageModelV4({ provider: 'offscreen-dispatch', modelId: 'scripted', doGenerate });
+ }
+ 
+-/** Write-effect journal keyed by toolCallId: a recorded result is replayed; a started-but-unrecorded write holds. */
+-export function effectJournal({ db, mission, crash }) {
++/** Write-effect journal keyed by toolCallId and bound to the tool intent: a recorded result is replayed only for
++ *  the same intent; a different intent under a known key, or a started-but-unrecorded write, holds. */
++export function effectJournal({ db, mission, crash, guard }) {
+   return {
+-    before(toolName, key) {
++    before(toolName, key, input) {
+       if (!WRITE_TOOLS.has(toolName)) return undefined;
+-      const row = db.prepare('SELECT state, output FROM effects WHERE mission = ? AND key = ?').get(mission, key);
+-      if (row?.state === 'done') return { replay: JSON.parse(row.output) };
+-      if (row) { setStatus(db, mission, 'held'); throw hold(`write ${key} outcome unknown`); }
+-      db.prepare("INSERT INTO effects VALUES (?, ?, 'started', NULL)").run(mission, key);
++      const intent = digest([toolName, input]);
++      const row = db.prepare('SELECT intent, state, output FROM effects WHERE mission = ? AND key = ?').get(mission, key);
++      if (row?.state === 'done' && row.intent === intent) return { replay: JSON.parse(row.output) };
++      if (row) { setStatus(db, mission, 'held', guard); throw hold(`write ${key} ${row.intent === intent ? 'outcome unknown' : 'key reused for a different intent'}`); }
++      tx(db, () => { guard(); db.prepare("INSERT INTO effects VALUES (?, ?, ?, 'started', NULL)").run(mission, key, intent); });
+       return undefined;
+     },
+     after(toolName, key, output) {
+       if (!WRITE_TOOLS.has(toolName)) return;
+       crash('after-effect', key);
+-      db.prepare("UPDATE effects SET state = 'done', output = ? WHERE mission = ? AND key = ?").run(JSON.stringify(output ?? null), mission, key);
++      tx(db, () => { guard(); db.prepare("UPDATE effects SET state = 'done', output = ? WHERE mission = ? AND key = ?").run(JSON.stringify(output ?? null), mission, key); });
+     },
+   };
+ }
+--- receipted/run-mission.mjs
++++ attempt/run-mission.mjs
+@@ -3,33 +3,40 @@
+ import { join } from 'node:path';
+ import './shared/nofetch.mjs';
+ import { openDb, startMission, setStatus, orientation, publish } from './shared/product.mjs';
+-import { openJournal, assess, missionModel, effectJournal } from './shared/recovery.mjs';
+-import { seed, fakeProvider, crash } from './shared/fixture.mjs';
++import { openJournal, claim, fenceFor, assess, missionModel, effectJournal } from './shared/recovery.mjs';
++import { seed, fakeProvider, crash, slow } from './shared/fixture.mjs';
+ 
+ export async function runMission({ side, dir, mission, budget = 40 }) {
+   const db = openDb(join(dir, 'app.db'));
+   openJournal(db);
+   if (!db.prepare('SELECT 1 FROM heads').get()) seed(db);
+   startMission(db, { id: mission, story: 'story-a', budget });
+-  const state = assess(db, mission);
++  const guard = fenceFor(db, mission, claim(db, mission)); // this attempt now owns the mission; older ones are fenced
++  const state = assess(db, mission, guard);
+   if (state !== 'resume') return { status: state };
+-  const model = missionModel({ db, mission, provider: fakeProvider({ ledgerPath: join(dir, 'provider.db'), db, mission }), crash });
+-  const journal = effectJournal({ db, mission, crash });
++  const model = missionModel({ db, mission, provider: fakeProvider({ ledgerPath: join(dir, 'provider.db'), db, mission }), crash, slow, guard });
++  const journal = effectJournal({ db, mission, crash, guard });
++  const mark = status => { try { setStatus(db, mission, status, guard); } catch (e) { if (e.code !== 'FENCED') throw e; } };
+   const app = side === 'b' ? await import('./b-direct/app.mjs') : await import('./a-mastra/app.mjs');
+-  let text;
++  let text, proposal;
+   try {
+-    text = await app.run({ db, mission, model, journal, instructions: orientation(db, mission), delegation: side === 'a-tool' ? 'tool' : 'native' });
++    const drift = process.env.DRIFT ? ' (configuration drifted since the first attempt)' : ''; // test hook: changed deployment
++    text = await app.run({ db, mission, model, journal, instructions: orientation(db, mission) + drift, delegation: side === 'a-tool' ? 'tool' : 'native', guard });
++    proposal = JSON.parse(text);
+   } catch (e) {
+-    const code = e?.code ?? e?.cause?.code ?? (/HOLD/.test(String(e?.message)) ? 'HOLD' : /budget/.test(String(e?.message)) ? 'BUDGET' : 'ERROR');
++    const msg = String(e?.message), code = e?.code ?? e?.cause?.code ?? (/HOLD/.test(msg) ? 'HOLD' : /FENCED/.test(msg) ? 'FENCED' : /budget/.test(msg) ? 'BUDGET' : 'ERROR');
++    if (code === 'FENCED') return { status: 'fenced', error: msg.slice(0, 300) };
+     const status = code === 'HOLD' ? 'held' : code === 'BUDGET' ? 'stopped-budget' : 'failed';
+-    if (db.prepare('SELECT status FROM missions WHERE id = ?').get(mission).status !== 'held') setStatus(db, mission, status);
++    if (db.prepare('SELECT status FROM missions WHERE id = ?').get(mission).status !== 'held') mark(status);
+     return { status, error: String(e?.message ?? e).slice(0, 300) };
+   }
+-  const proposal = JSON.parse(text);
+   const strip = p => p.replace(/^\/workbench\//, '');
+   try {
+-    return { status: 'published', ...publish(db, mission, { scene: strip(proposal.scene), changes: proposal.changes.map(strip) }, l => crash(l, mission)) };
+-  } catch (e) { setStatus(db, mission, `publish-refused:${e.code}`); return { status: `publish-refused:${e.code}` }; }
++    return { status: 'published', ...publish(db, mission, { scene: strip(proposal.scene), changes: proposal.changes.map(strip) }, l => crash(l, mission), guard) };
++  } catch (e) {
++    if (e.code === 'FENCED') return { status: 'fenced' };
++    mark(`publish-refused:${e.code}`); return { status: `publish-refused:${e.code}` };
++  }
+ }
+ 
+ if (import.meta.url === `file://${process.argv[1]}`) {
+--- receipted/a-mastra/app.mjs
++++ attempt/a-mastra/app.mjs
+@@ -50,8 +50,8 @@
+   [F.DELETE]: { enabled: false }, [F.FILE_STAT]: { enabled: false }, [F.MKDIR]: { enabled: false },
+ });
+ 
+-export async function run({ db, mission, model, journal, instructions, delegation = 'native' }) {
+-  const m = mounts(db, mission);
++export async function run({ db, mission, model, journal, instructions, delegation = 'native', guard }) {
++  const m = mounts(db, mission, guard);
+   const workspace = (id, entries, writable, skills) => new Workspace({ id,
+     filesystem: new CompositeFilesystem({ mounts: Object.fromEntries(entries.map(name => [`/${name}`, new MountFs(name, m[name])])) }),
+     tools: toolNames(writable), ...(skills ? { skills: ['/skills'] } : {}) });
+@@ -67,8 +67,8 @@
+   const writer = new Agent({ id: 'writer', name: 'writer', instructions, model, workspace: parentWs, errorProcessorDefaults: false,
+     ...(delegation === 'native' ? { agents: { researcher } } : { tools: { research } }),
+     hooks: {
+-      beforeToolCall: ({ toolName, context }) => {
+-        const r = journal.before(toolName, context?.toolCallId);
++      beforeToolCall: ({ toolName, input, context }) => {
++        const r = journal.before(toolName, context?.toolCallId, input);
+         return r ? { proceed: false, output: r.replay } : undefined;
+       },
+       afterToolCall: ({ toolName, context, output }) => journal.after(toolName, context?.toolCallId, output),
+--- receipted/b-direct/app.mjs
++++ attempt/b-direct/app.mjs
+@@ -13,7 +13,7 @@
+   };
+   const get = ({ mount, rel }) => mount.files().find(f => f.path === rel);
+   const guarded = (name, fn) => async (input, { toolCallId }) => {      // effect journal at the tool boundary
+-    const r = journal.before(name, toolCallId);
++    const r = journal.before(name, toolCallId, input);
+     if (r) return r.replay;
+     const out = await fn(input).catch(e => e.message);
+     journal.after(name, toolCallId, out);
+@@ -61,8 +61,8 @@
+   return tools;
+ }
+ 
+-export async function run({ db, mission, model, journal, instructions }) {
+-  const m = mounts(db, mission);
++export async function run({ db, mission, model, journal, instructions, guard }) {
++  const m = mounts(db, mission, guard);
+   const research = tool({ description: 'Ask the read-only researcher a question.', inputSchema: z.strictObject({ question: z.string() }),
+     execute: async ({ question }) => (await generateText({ model, maxRetries: 0, stopWhen: stepCountIs(6), prompt: question,
+       system: 'RESEARCHER: answer from the reference shelf only; return a compact report.', tools: fileTools(m, ['story', 'reference'], journal) })).text });
+--- receipted/d1/worker.mjs
++++ attempt/d1/worker.mjs
+@@ -10,7 +10,8 @@
+ const activities = {
+   async runMissionActivity(args) {
+     const beat = setInterval(() => Context.current().heartbeat(), 300);
+-    try { return await runMission(args); } finally { clearInterval(beat); }
++    Context.current().cancelled.catch(e => console.log(`activity-cancelled ${e?.message ?? e}`)); // observation: does Temporal tell a superseded attempt?
++    try { const r = await runMission(args); console.log(`activity-finished ${JSON.stringify(r)}`); return r; } finally { clearInterval(beat); }
+   },
+   async inspectMission({ dir, mission }) {
+     const db = openDb(join(dir, 'app.db')); openJournal(db);

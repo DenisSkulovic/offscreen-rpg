@@ -1,0 +1,31 @@
+
+added 153 packages in 23s
+v24.19.0
+git version 2.43.0
+59fdfd25f0bf1f55779fcd0fc8679392653f0964c3d7498f90449556c1a7ee5f  package-lock.json
+offscreen-workspace-reuse@ <LAB>
+├── @mastra/core@1.82.0
+├── ai@7.0.183
+└── zod@4.6.7
+
+OBS e1: {"hostPathInPrompt":true,"c0":"{\"type\":\"text\",\"value\":\".\\nreference\\n\\tlegend.md\\nscratch\\nskills\\n\\ttide-voice\\nstory\\n\\tcharacters\\n\\tnotes\\n\\tpassages\\n\\tSTORY_PROMPT.md\\n\\n8 directories, 2 files (truncated at depth 2)\"}","c9":"{\"type\":\"text\",\"value\":\"Wrote 50 bytes to /story/passages/0002.md (resolved to <LAB>/tmp/offscreen-ws-gnheS9/passages/0002.md)\"}","c12":"{\"type\":\"text\",\"value\":\"Applied patch:\\nR /story/characters/steve.md -> /story/characters/steve-keeper.md\"}","c13":"{\"type\":\"text\",\"value\":\"Deleted /story/notes/old-outline.md\"}","c14":"{\"type\":\"error-text\",\"value\":\"PermissionError: Permission denied: writeFile (filesystem is read-only) on /reference/legend.md\"}","c15":"{\"type\":\"error-text\",\"value\":\"FilesystemError: No mount for path: /story/../../etc/hostname\"}"}
+✔ E1 native Mastra Workspace + tools + skills run under AI SDK generateText without a Mastra Agent (88.356846ms)
+OBS changes: [{"status":"M","path":"STORY_PROMPT.md"},{"status":"D","path":"characters/steve.md"},{"status":"D","path":"notes/old-outline.md"},{"status":"M","path":"passages/0001.md"},{"status":"??","path":"characters/steve-keeper.md"},{"status":"??","path":"draft-idea.md"},{"status":"??","path":"passages/0002.md"}]
+fatal: path 'draft-idea.md' does not exist in 'e644028f5a7e0ef520dacef0b24918788397c23b'
+fatal: path 'notes/old-outline.md' does not exist in 'e644028f5a7e0ef520dacef0b24918788397c23b'
+OBS publish: {"publishMs":25,"nameStatus":"A\tcharacters/steve-keeper.md\nD\tcharacters/steve.md\nD\tnotes/old-outline.md\nM\tpassages/0001.md\nA\tpassages/0002.md","chronicleBytes":2638894,"size":"size-pack: 140.13 KiB"}
+OBS identity: "M\tcharacters/steve.md\nA\tpeople/keeper.md"
+OBS crash: {"orphan":"cd1d3f8c9ec9ecef9cd6eaaf86460f215167a10f","published":"cd1d3f8c9ec9ecef9cd6eaaf86460f215167a10f","sameCommit":true}
+OBS storage: {"gitPackKB":34,"fullSnapshotsKB":11588,"oneEditionKB":579}
+✔ E2/E3 writer desk: Mastra tools on a Git worktree; selection, discard, frozen adoption, history, atomic publish (511.957289ms)
+✔ E3 identity: rename + rewrite (and a new document at the old path) defeats Git rename detection; a stable id must live in the document (181.396908ms)
+✔ E3 publication: SIGKILL after the commit is prepared leaves only an unreferenced commit; retry publishes once; stale base conflicts (304.18661ms)
+✔ E3b storage: 300 passages x 20 one-file editions as Git commits vs full directory snapshots (235.709596ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2109.692948

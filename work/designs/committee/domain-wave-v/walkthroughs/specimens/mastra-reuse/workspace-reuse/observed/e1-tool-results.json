@@ -1,0 +1,66 @@
+{
+  "c0 list_files": {
+    "type": "text",
+    "value": ".\nreference\n\tlegend.md\nscratch\nskills\n\ttide-voice\nstory\n\tcharacters\n\tnotes\n\tpassages\n\tSTORY_PROMPT.md\n\n8 directories, 2 files (truncated at depth 2)"
+  },
+  "c1 read_file": {
+    "type": "text",
+    "value": "legend.md (lines 349-352 of 5001, 88923 bytes)\n   349→Legend line 349.\n   350→Legend line 350.\n   351→LEGEND_SENTINEL: the drowned bell rings twice.\n   352→Legend line 352."
+  },
+  "c2 grep": {
+    "type": "text",
+    "value": "3 matches across 3 files\n---\n/story/STORY_PROMPT.md:1:23: A tide-bound village; Steve keeps the lighthouse.\n/story/characters/steve.md:4:1: Steve: keeper of the light.\n/story/passages/0001.md:4:1: Steve trusts Bob."
+  },
+  "c3 search": {
+    "type": "text",
+    "value": "/reference/legend.md#chunk-1:351-351: Legend line 239.\nLegend line 240.\nLegend line 241.\nLegend line 242.\nLegend line 243.\nLegend line 244.\nLegend line 245.\nLegend line 246.\nLegend line 247.\nLegend line 248.\nLegend line 249.\nLegend line 250.\nLegend line 251.\nLegend line 252.\nLegend line 253.\nLegend line 254.\nLegend line 255.\nLegend line 256.\nLegend line 257.\nLegend line 258.\nLegend line 259.\nLegend line 260.\nLegend line 261.\nLegend line 262.\nLegend line 263.\nLegend line 264.\nLegend line 265.\nLegend line 266.\nLegend line 267.\nLegend line 268.\nLegend line 269.\nLegend line 270.\nLegend line 271.\nLegend line 272.\nLegend line 273.\nLegend line 274.\nLegend line 275.\nLegend line 276.\nLegend line 277.\nLegend line 278.\nLegend line 279.\nLegend line 280.\nLegend line 281.\nLegend line 282.\nLegend line 283.\nLegend line 284.\nLegend line 285.\nLegend line 286.\nLegend line 287.\nLegend line 288.\nLegend line 289.\nLegend line 290.\nLegend line 291.\nLegend line 292.\nLegend line 293.\nLegend line 294.\nLegend line 295.\nLegend line 296.\nLegend line 297.\nLegend line 298.\nLegend line 299.\nLegend line 300.\nLegend line 301.\nLegend line 302.\nLegend line 303.\nLegend line 304.\nLegend line 305.\nLegend line 306.\nLegend line 307.\nLegend line 308.\nLegend line 309.\nLegend line 310.\nLegend line 311.\nLegend line 312.\nLegend line 313.\nLegend line 314.\nLegend line 315.\nLegend line 316.\nLegend line 317.\nLegend line 318.\nLegend line 319.\nLegend line 320.\nLegend line 321.\nLegend line 322.\nLegend line 323.\nLegend line 324.\nLegend line 325.\nLegend line 326.\nLegend line 327.\nLegend line 328.\nLegend line 329.\nLegend line 330.\nLegend line 331.\nLegend line 332.\nLegend line 333.\nLegend line 334.\nLegend line 335.\nLegend line 336.\nLegend line 337.\nLegend line 338.\nLegend line 339.\nLegend line 340.\nLegend line 341.\nLegend line 342.\nLegend line 343.\nLegend line 344.\nLegend line 345.\nLegend line 346.\nLegend line 347.\nLegend line 348.\nLegend line 349.\nLegend line 350.\nLEGEND_SENTINEL: the drowned bell rings twice.\nLegend line 352.\nLegend line 353.\nLegend line 354.\nLegend line 355.\nLegend line 356.\nLegend line 357.\nLegend line 358.\nLegend line 359.\nLegend line 360.\nLegend line 361.\nLegend line 362.\nLegend line 363.\nLegend line 364.\nLegend line 365.\nLegend line 366.\nLegend line 367.\nLegend line 368.\nLegend line 369.\nLegend line 370.\nLegend line 371.\nLegend line 372.\nLegend line 373.\nLegend line 374.\nLegend line 375.\nLegend line 376.\nLegend line 377.\nLegend line 378.\nLegend line 379.\nLegend line 380.\nLegend line 381.\nLegend line 382.\nLegend line 383.\nLegend line 384.\nLegend line 385.\nLegend line 386.\nLegend line 387.\nLegend line 388.\nLegend line 389.\nLegend line 390.\nLegend line 391.\nLegend line 392.\nLegend line 393.\nLegend line 394.\nLegend line 395.\nLegend line 396.\nLegend line 397.\nLegend line 398.\nLegend line 399.\nLegend line 400.\nLegend line 401.\nLegend line 402.\nLegend line 403.\nLegend line 404.\nLegend line 405.\nLegend line 406.\nLegend line 407.\nLegend line 408.\nLegend line 409.\nLegend line 410.\nLegend line 411.\nLegend line 412.\nLegend line 413.\nLegend line 414.\nLegend line 415.\nLegend line 416.\nLegend line 417.\nLegend line 418.\nLegend line 419.\nLegend line 420.\nLegend line 421.\nLegend line 422.\nLegend line 423.\nLegend line 424.\nLegend line 425.\nLegend line 426.\nLegend line 427.\nLegend line 428.\nLegend line 429.\nLegend line 430.\nLegend line 431.\nLegend line 432.\nLegend line 433.\nLegend line 434.\nLegend line 435.\nLegend line 436.\nLegend line 437.\nLegend line 438.\nLegend line 439.\nLegend line 440.\nLegend line 441.\nLegend line 442.\nLegend line 443.\nLegend line 444.\nLegend line 445.\nLegend line 446.\nLegend line 447.\nLegend line 448.\nLegend line 449.\nLegend line 450.\nLegend line 451.\nLegend line 452.\nLegend line 453.\nLegend line 454.\nLegend line 455.\nLegend line 456.\nLegend line 457.\nLegend line 458.\nLegend line 459.\nLegend line 460.\nLegend line 461.\nLegend line 462.\nLegend line 463.\nLegend line 464.\nLegend line 465.\nLegend line 466.\nLegend line 467.\nLegend line 468.\nLegend line 469.\nLegend line 470.\nLegend line 471.\n---\n1 result (bm25 search)"
+  },
+  "c4 skill": {
+    "type": "text",
+    "value": "SKILL_BODY_SENTINEL: use short sentences; end on the water.\nSee references/examples.md.\n\n## References\n- references/examples.md"
+  },
+  "c5 skill_read": {
+    "type": "text",
+    "value": "SKILL_REF_SENTINEL: \"The sea took the steps one by one.\"\n"
+  },
+  "c6 edit_file": {
+    "type": "error-text",
+    "value": "FileReadRequiredError: File \"/story/passages/0001.md\" has not been read. You must read a file before writing to it."
+  },
+  "c7 read_file": {
+    "type": "text",
+    "value": "passages/0001.md (65 bytes)\n     1→---\n     2→id: doc-passage-0001\n     3→---\n     4→Steve trusts Bob.\n     5→The tide came in.\n     6→"
+  },
+  "c8 edit_file": {
+    "type": "text",
+    "value": "Replaced 1 occurrence in /story/passages/0001.md (lines 4)"
+  },
+  "c9 write_file": {
+    "type": "text",
+    "value": "Wrote 50 bytes to /story/passages/0002.md (resolved to <LAB>/tmp/offscreen-ws-gnheS9/passages/0002.md)"
+  },
+  "c10 read_file": {
+    "type": "text",
+    "value": "passages/0002.md (50 bytes)\n     1→---\n     2→id: doc-passage-0002\n     3→---\n     4→The bell rang twice.\n     5→"
+  },
+  "c11 write_file": {
+    "type": "text",
+    "value": "Wrote 17 bytes to /scratch/notes.md (resolved to <LAB>/tmp/offscreen-ws-wPxewN/notes.md)"
+  },
+  "c12 apply_patch": {
+    "type": "text",
+    "value": "Applied patch:\nR /story/characters/steve.md -> /story/characters/steve-keeper.md"
+  },
+  "c13 delete": {
+    "type": "text",
+    "value": "Deleted /story/notes/old-outline.md"
+  },
+  "c14 write_file": {
+    "type": "error-text",
+    "value": "PermissionError: Permission denied: writeFile (filesystem is read-only) on /reference/legend.md"
+  },
+  "c15 read_file": {
+    "type": "error-text",
+    "value": "FilesystemError: No mount for path: /story/../../etc/hostname"
+  }
+}
