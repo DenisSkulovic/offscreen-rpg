@@ -1,0 +1,27 @@
+Owner-supplied terminal receipt, 2026-12-05. Focused test output excerpt, followed by published SHA. Source verified via read-only GitHub; not independently rerun by author.
+
+Done in 1.3s using pnpm v11.19.0
+$ tsc
+✔ direct exact lookup needs two model steps and no child (3.677187ms)
+✔ real nested turns share task/run but not turn IDs or active context; only report returns (2.131049ms)
+✔ hidden-tool: fail closed, no parent continuation (0.453595ms)
+✔ recursive: fail closed, no parent continuation (0.339349ms)
+✔ unauthorized: fail closed, no parent continuation (0.296965ms)
+✔ malformed report is refused after known expense, no false no-effect recovery (0.404363ms)
+✔ oversized report is refused after known expense, no false no-effect recovery (0.356326ms)
+✔ foreign ref report is refused after known expense, no false no-effect recovery (0.343618ms)
+✔ wrong version report is refused after known expense, no false no-effect recovery (0.391126ms)
+✔ current disclosure denial after otherwise valid child report (0.466439ms)
+✔ insufficient child capacity does not start child; parent final reserve remains (0.279161ms)
+✔ unresolved child generation retains exposure, despite turn-local settled cleanup (0.259159ms)
+✔ cancellation stops child and parent; known fixture expense remains (0.185746ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 73.960015
+
+Node 24.19.0; owner publication target main 4402fce27141c8b3ddcf28151e400d9d936b98c4; four guarded paths already applied; scoped text/Python and commit-message check PASS; Published: 34dfb6e18f49dc8b2e13539ae1a5fc338d375a7b. Owner prompt then main [$].

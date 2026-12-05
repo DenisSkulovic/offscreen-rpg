@@ -2,6 +2,8 @@
 
 **Checkpoint 02 (2026-12-05):** [nested-turn discriminator](E1-NESTED-TURN.md), inspected main `56266cc26c75f48c6cbca71a04c51d0755bcf8d7`. RET exploration aligns; real nested-turn fixture prepared, runtime NOT RUN. Child turn-local cleanup is not financial settlement. Same-Run candidate remains provisional.
 
+**Checkpoint 03 (2026-12-05):** [offline receipt and native nested discriminator](E1-NATIVE-NESTED.md), verified main `34dfb6e18f49dc8b2e13539ae1a5fc338d375a7b`. Owner local 13/13 PASS; native specimen prepared, execution NOT RUN. RET native evidence and launch acknowledgment reconciled. Same-Run candidate remains provisional, actual financial/private custody and independent defense held.
+
 **Standing (2026-12-05):** explicitly launched by the owner at the 17:08 Europe/Vilnius assignment; active design investigation, not a frozen E1, independent defense, ratification, Change, construction, provider activation, extra allowance or deployment. Repository `DenisSkulovic/offscreen-rpg`, `main`, observed HEAD `6feb66f22294e4e7136ee6082a98dfedf4562098`. Read-only GitHub; local dirty paths and resources unobserved. Original [backlog provenance and Wave V hypothesis](../../backlog/agent-delegation/README.md) preserved; originating AGT-D01/CTX-D01 and Wave IV acceptance unchanged. The owner selects investigation, not an already demonstrated reactivation benefit. No new design identifier, selector, package or duplicate AGT-D01 ownership. Central catalog custodian must reconcile the open/backlog navigation under the existing join lock; this dossier owns only the delegation successor.
 
 ## 1. Target and scope
