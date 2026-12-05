@@ -99,6 +99,10 @@ Concrete missing functions are `resolveDocument`, `editWorkingDocument`, `listCh
 
 Discriminating provider-free/native tests to prepare (NOT RUN): lazy checkout first edit atomicity, read-your-writes, explicit historical read, ambiguous replacement, directory creation, literal path `%` mapping or explicit refusal according to selected grammar, concurrent same-document first copy, exact replay and changed-input conflict, rename/read stale hit, removal vs scratch, selected stamp stale/refusal, same text with different base identity, adopted write denial, scope disclosure, class transition, loss of acknowledgement, atomic collection+publication and postcommit cleanup. No implementation commissioned; preserve existing full safety and product obligations. Parent/child reads and next-task at-hand inventory are separate from these mutation guarantees.
 
+## Workbench boundary continuation
+
+[07 §2–4](07-document-workbench.md#2-concrete-physical-offer) adds a concrete reusable operation map and exact rename/path-reuse/remove/discard/selection trace. Distinguish current target namespace from committed stable base and scratch; a rename-only candidate may reuse immutable body instead of copying it, pending owner/design review. The mission-private writer custody and cross-task availability/draft alternatives remain distinct. No change to this walkthrough’s submission or admission authority.
+
 ## Concrete checkpoints to capture in subsequent design
 
 Before and after every operation, show document identity/version/range or working stamp, at-hand inventory, actual model-visible content, changed files, intended selection, publication/checkpoint and next context. Inspect same exact reads, overlapping reads, edit followed by read, clean eviction and re-discovery. WSP/RET/FND own candidate message/availability seams; CAM owns intended creative outcome; LIB owns committed versions. No package boundary asserted by this walkthrough.

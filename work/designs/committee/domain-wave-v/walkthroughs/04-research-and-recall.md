@@ -70,6 +70,10 @@ Delegated researcher receives same authorized exact read-only source views, not 
 
 RET/WSP/DOM to settle direction of actual imports: if Workbench calls RET for working-view search, RET must not import Workbench; pass trusted bounded source inputs/ordinary functions as appropriate, not a universal source adapter framework. Alternatively RET implementation inside Collections for committed text and consumer-owned working composition; compare actual query code and dependency graph. A non-game editor reproduces overlay semantics, not story authority. No implementation or new package selected.
 
+## Working retrieval composition continuation
+
+[07 §5](07-document-workbench.md#5-retrieval-do-not-confuse-a-composed-view-with-an-index) identifies the needed pre-ranking committed exclusion predicate, explicit working stamp/target overlay, comparable lexical semantics (bounded native scorer versus separately declared groups), and cursor invalidation even for correspondence-only removals. Do not equate naive JS scanning with PostgreSQL lexical ranking, merge unrelated top-K scores, or introduce a persistent draft index by assumption. RET checkpoint 03/04 remains an offer; no placement or simplification adopted.
+
 ## Compare actual model request representations
 
 Case: same exact `legends.md` range read five times, then overlapping range, then different version of an editable story doc. Distinguish identical content, new version, overlap, failed read, exact historical read and current working read.
