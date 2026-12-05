@@ -1,6 +1,6 @@
 # WSP-D01 | Generic Workspace (working files)
 
-**Standing (2026-12-05):** Owner-launched Wave V investigation. [Persistent desk and working-copy direction](DIRECTION.md) records materially expanded owner intent against actual `main` `9c0ea44f7f8a45ad9020112c82815df0695d5de6`; lifetime, editing, working-set and selection contracts reopened. [Prior E1 investigation](E1-DRAFT.md), effect recovery convergence and [native mechanism specimen](specimens/postgres-mechanisms.py) retained as evidence, not the full current target; native execution NOT RUN. No new E1 frozen, defended, ratified, ready or commissioned. No source, schema, deployment, provider spend, destructive operation or live activation authorized.
+**Standing (2026-12-05):** Owner-launched Wave V investigation. [Revised E1 author candidate](E1-REVISED.md) at inspected `main` `1be6a593faab59ac4d0509f954e39115261bf45a` develops the [persistent-desk direction](DIRECTION.md) into generic durable working files, exact editing, bounded receipt retirement and consumer-side working-set/change-set composition. [Pure contract specimen](specimens/working-files.cjs) 33/33 PASS; [prior E1](E1-DRAFT.md) and native mechanism specimen retained as historical evidence, native execution NOT RUN. Not frozen, independently defended, ratified, ready or commissioned. No source, schema, deployment, provider spend, destructive operation or live activation authorized.
 
 ## Target and independence
 

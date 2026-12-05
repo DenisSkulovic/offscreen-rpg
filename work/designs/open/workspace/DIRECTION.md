@@ -1,5 +1,7 @@
 # WSP-D01 | Persistent desk and working-copy direction checkpoint (2026-12-05)
 
+**Follow-on:** [Revised E1 author candidate](E1-REVISED.md) develops this direction; retain this checkpoint as intent and rationale. Neither is frozen or ratified.
+
 **Standing:** owner supplied a materially expanded writer/Workspace vision and coordinator response in the WSP-D01 conversation. This records the direction and author's recommended distinctions, not owner ratification of a new E1 or accepted peer agreement. Actual `main` inspected at `9c0ea44f7f8a45ad9020112c82815df0695d5de6`; read-only remote inspection, local dirty paths unobserved. Preserve [prior investigation and convergence](E1-DRAFT.md) and its [SQL mechanism specimen](specimens/postgres-mechanisms.py) as evidence for the earlier bounded mission-local proposal. They are NOT the full target or a frozen construction candidate. Reopen lifetime, file editing, selection, quota and storage decisions; no runtime, schema, package activation, canonical or peer-dossier edits, provider calls or deployment.
 
 ## 1. Owner intent and boundary
