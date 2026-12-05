@@ -37,7 +37,7 @@
 
 ## T03 | Seal | PLANNER-READY
 
-- **Requires:** T02.
+- **Requires:** T02, and **OD-3** decided (R1-4).
 - **May write:** `src/writer/seal.ts`, `src/drafts/capacity.ts`, `test/unit/**`.
 - **Read:** CAM E2 §2 terminal row; WSP §4 `captureSelected`.
 - **Algorithm:** as in CHANGE item 2.
@@ -57,7 +57,7 @@
   - group README PD-2.
 - **Algorithm:**
   - As in CHANGE item 3.
-  - At-hand: upsert from parent observations and changed supporting documents with `last_used_publication = this`, then delete beyond 20, ordered by recency then `document_id`.
+  - At-hand: convert per R1-3 (scratch dropped; candidate → `managed` only if in the new edition; adoption only if captured), then upsert with `last_used_publication = this`; delete rows of removed documents; then delete beyond 20, ordered by recency then `document_id`.
 - **Test:** unit tests of disclosure inheritance and eviction order.
 - **Negative:** no export path to `commitPublication`, and no flag parameter.
 - **Stop:** publication needs a caller-controlled clearance input. That would be a PD-2 breach; record it and stop.

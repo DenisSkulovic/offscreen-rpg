@@ -9,7 +9,7 @@
 - `story`: id, title, lifecycle, `managed_collection_id UNIQUE` (FK), `current_configuration_revision`, created_at;
 - `story_member`: id, story_id, user_id, `can_admin`, `can_read`, `can_play`, `UNIQUE(story_id, user_id)`;
 - `story_configuration`: `(story_id, revision)` PK, `profile_id` + `profile_revision_id` (FK), `direction text` (premise or campaign direction, bounded), created_at;
-- `story_configuration_reference`: `(story_id, configuration_revision, collection_id)` PK, `edition`, FK to `collection_edition`; at most 4 per configuration;
+- `story_configuration_reference`: `(story_id, configuration_revision, collection_id)` PK, `edition`, FK to `collection_edition`, `alias` (server-derived path-safe slug, `UNIQUE(story_id, configuration_revision, alias)`); at most 4 per configuration. The adoption identity is `<collection_id>@<edition>` (R1-9);
 - `story_receipt`: actor, action, key and digest.
 
 **Operations:**
@@ -38,5 +38,13 @@
 - recency;
 - finish and archive;
 - forks.
+
+
+## R1 corrections
+
+These bind over any conflicting text above; the contracts are in the [group README](../README.md#review-corrections-r1-independent-audit-of-6bec7e47f-2026-12-05).
+
+- **R1-9:** `readCaptureForAdmission` returns each reference's `alias` and adoption identity.
+- **R1-13:** no `@mastra/core` dependency. The migration Change adds `@offscreen/stories` to `tools/db-migrations/package.json`.
 
 [TASKS](TASKS.md) · [SOURCE-MAP](SOURCE-MAP.md) · [PROOF](PROOF.md).

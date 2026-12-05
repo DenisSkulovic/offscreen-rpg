@@ -19,7 +19,7 @@
 - **Provider.** `workingFilesystem({db, setId, area, fence, invocation})` implements Mastra's `WorkspaceFilesystem`: read, readdir, stat (`modifiedAt = new Date(revision)`), exists, writeFile, deleteFile (a tombstone), moveFile and grep.
   - There is no `resolveAbsolutePath`.
   - Write order: `tx` → `fence` → set lock and `revision_seq + 1` → receipt lookup (same intent returns the stored result; a different intent is held) → CAS on `expectedMtime` → write → receipt.
-- **Selection.** `listChanges`, `discard(…)` with `path_occupied`, and `captureSelected(db, setId, paths)` (candidate view only; scratch refused).
+- **Selection.** `listChanges`, `discard(…)` with `path_occupied`, and `captureSelected(tx, setId, selection)` over the change list, so removals are selectable (R1-1; scratch refused).
 - **Search over the overlay.** Search and grep combine the base edition (masked via WVW-02) with the working rows.
 - **Local tools.** `move_file`, `list_changes` and `discard_change` are bound with `bindLocalTool` (strict objects).
 - **Read observations (PD-9).** `observationReadTracker`, a Mastra `FileReadTracker`, keeps `{scope, document_id, revision}` and records the **served** revision, never the post-read `stat`.
@@ -34,5 +34,16 @@
 | Candidate-area live bytes | 8 MiB |
 
 **Not here:** publication, retained drafts, documents at hand and writer composition (WVW-08).
+
+
+## R1 corrections
+
+These bind over any conflicting text above; the contracts are in the [group README](../README.md#review-corrections-r1-independent-audit-of-6bec7e47f-2026-12-05).
+
+- **R1-1, R1-2:** selection and CAS token as specified there.
+- **R1-6:** the provider calls `observe` with `known-applied` (receipt id) after commit, and with `known-no-effect` for every refusal made before a write.
+- **R1-10:** every read runs the read fence first: `can_play`, attempt `running`, exact `executor_ref`. The fence precedes the receipt lookup, and the receipt lookup precedes CAS. Test: a removed participant's read and replay get `denied`, with no content.
+- **R1-12:** writes, moves and deletes of an earlier publication's passage document are refused (`published-passage`, known-no-effect).
+- **R1-13:** the custodian creates the manifest immediately before dispatch. The migration Change adds `@offscreen/story-play` to `tools/db-migrations/package.json`.
 
 [TASKS](TASKS.md) · [SOURCE-MAP](SOURCE-MAP.md) · [PROOF](PROOF.md).

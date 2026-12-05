@@ -33,6 +33,14 @@
 - Adopted reads never check upstream grants.
 - A mount is never a grant.
 
-**Execution.** One coordinator, serial T01→T06; T05 may overlap T04. [TASKS](TASKS.md), [SOURCE-MAP](SOURCE-MAP.md), [PROOF](PROOF.md). The custodian applies the dependency block (`@mastra/core` `catalog:`, `drizzle-orm` `catalog:`, `pg 8.23.0`, `zod 4.6.7`, `@offscreen/db`) before dispatch. Workers do not edit dependency sections or the lockfile.
+**Execution.** One coordinator, serial T01→T06; T05 may overlap T04. [TASKS](TASKS.md), [SOURCE-MAP](SOURCE-MAP.md), [PROOF](PROOF.md). The custodian creates the package manifest and dependency block (`@mastra/core` `catalog:`, `drizzle-orm` `catalog:`, `pg 8.23.0`, `zod 4.6.7`, `@offscreen/db`) on the target branch immediately before dispatch (R1-13). Workers do not edit dependency sections or the lockfile.
 
 **Closure.** Source gate G01 before join. Native LIB-Q1–Q3 are NOT RUN; they are owned by the acceptance lead and are indispensable before the group's owner acceptance.
+
+## R1 corrections
+
+These bind over any conflicting text above; the contracts are in the [group README](../README.md#review-corrections-r1-independent-audit-of-6bec7e47f-2026-12-05).
+
+- **R1-8:** no `body-not-indexable` refusal. Store a NULL vector on overflow, under OD-4 (a).
+- **R1-10:** `editionFilesystem` takes an `authorize(tx)` callback, run first in the transaction of every read, `grep` included. The consumer supplies it, and Collections defines no story rules.
+- **R1-13:** the T06 migration Change also adds `@offscreen/document-collections` to `tools/db-migrations/package.json`.

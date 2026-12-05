@@ -24,7 +24,7 @@
 - **May write:** `src/adapters/mastra-filesystem/grep.ts`, `test/unit/**`.
 - **Read:** RET E2 §2 (grep row); WVW-01 `editionFilesystem`.
 - **Algorithm:**
-  - Inside the edition scope, optionally under `path`: candidates = open members at the edition whose body matches `toCandidateSql` (trigram GIN) and whose `document_id` is not in `maskedDocumentIds`.
+  - Inside the edition scope, optionally under `path`: candidates = open members at the edition whose body matches `toCandidateSql` (trigram GIN, newline-sensitive `(?n)` and always a superset, per R1-7) and whose `document_id` is not in `maskedDocumentIds`.
   - Fetch candidate bodies in pages.
   - Apply `extractLines` until the bounds are reached, then return Mastra `{path, matches}`.
 - **Test:** unit tests with a stub executor.

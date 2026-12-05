@@ -73,7 +73,7 @@
     2. grant owner or editor;
     3. CAS on the expected version;
     4. `INSERT document_body … ON CONFLICT DO NOTHING`;
-    5. insert the projection with `to_tsvector('simple', text)`. SQLSTATE `54000` → `body-not-indexable` (recoverable), and the transaction rolls back;
+    5. insert the projection with `to_tsvector('simple', text)` inside a savepoint. On SQLSTATE `54000`, store the row with a NULL vector (R1-8, OD-4 (a)). Never refuse the body;
     6. close the open intervals;
     7. validate the final path set, including rename swaps and file/ancestor collisions;
     8. insert versions, the edition and the receipt.

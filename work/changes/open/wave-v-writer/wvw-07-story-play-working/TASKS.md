@@ -36,7 +36,7 @@
 - **Algorithm:**
   - One SQL function or query builder `effectiveDocuments(tx, setId, area)`, used by every operation.
   - A write to a path that is not live creates a fresh `document_id`; a write to a live path keeps it.
-  - CAS token: the row revision, or 0 for an untouched base document.
+  - CAS token (R1-2): the revision of the document's working row in **any** state (`live`, `removed` or `discarded`). It is 0 only when the set has no row for the document. Test: read the base, edit, discard, then write with token 0. The write is refused.
   - A new path is refused if a live row or an unmasked base member already uses it (`FileExistsError`).
   - The receipt is keyed by `invocation.effectKey`, with `intentSha256` from PD-8.
 - **Test:** unit tests of the pure path and token logic.
@@ -66,7 +66,7 @@
   - `move_file` calls `provider.moveFile`; it is refused across areas.
   - `list_changes` reports added, modified, moved, removed and a separate scratch section.
   - `discard_change(path)` per WSP §4, including `path_occupied`.
-  - `captureSelected` per WSP §4.
+  - `captureSelected` per R1-1: path entries and `removed` entries resolved against the change list, never the live view alone.
   - All three tools are strict-object `bindLocalTool` descriptors.
 - **Test:** unit tests.
 - **Stop.**

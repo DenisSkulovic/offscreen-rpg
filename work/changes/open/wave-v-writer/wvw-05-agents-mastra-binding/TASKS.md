@@ -58,6 +58,6 @@
 
 - **Requires:** T01–T03.
 - **May write:** `README.md`, `test/unit/workspace-tools.test.mjs`.
-- **Algorithm:** assemble a manifest with the six Mastra file tools, two skill tools and five stub Offscreen tools. Assert that assembly succeeds and that the exposed descriptor bytes stay at or below `DISCOVERY_LIMITS.maxDescriptorBytes` (16 KiB, `discovery.ts:10`).
+- **Algorithm:** assemble a manifest with the six Mastra file tools and the two skill tools, using their real descriptors (R1-11; the five Offscreen tools are measured in WVW-08 T02). Assert that assembly succeeds and that the exposed descriptor bytes stay at or below `DISCOVERY_LIMITS.maxDescriptorBytes` (16 KiB, `discovery.ts:10`).
 - **Stop:** the bound is exceeded. Do not raise it; report it, because it is a §5a mechanism.
 - **Receipt.**

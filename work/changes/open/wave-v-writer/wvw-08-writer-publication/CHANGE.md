@@ -25,7 +25,7 @@
      ```text
      {
        passage: {kind: 'direct', text} | {kind: 'selected-file', path},
-       changes: [{path, disclosure?}],
+       changes: [{path, disclosure?} | {removed: basePath, disclosure?}],  (R1-1)
        offeredIntentions: [{label, intent}] (1..4),
        privateRetain: [path],
        releaseDrafts: [draftId]
@@ -62,5 +62,18 @@
 **Tables:** `story_publication`, `story_publication_document`, `story_at_hand` (CAM-E2-D5) and `story_retained_draft` (WSP-E2-D1).
 
 **Lock order:** story root, then managed collection root, then Play rows, then the working set. This matches CAM E1 §6 without the finance lock, which step 5 adds first.
+
+
+## R1 corrections
+
+These bind over any conflicting text above; the contracts are in the [group README](../README.md#review-corrections-r1-independent-audit-of-6bec7e47f-2026-12-05).
+
+- **R1-3:** at-hand conversion. Scratch is dropped. A candidate becomes `managed` only if it is in the new edition. An adoption is kept only if it belongs to the captured configuration.
+- **R1-4 / OD-3:** the sealing mechanism (proposal tool, terminal-validation port or no correction) is an owner decision. T03 is blocked until then. Everything else proceeds.
+- **R1-5:** the archive requires `can_read`, not `can_play`.
+- **R1-9:** mounts use the captured `alias`. Skills are those of the captured profile revision.
+- **R1-10:** `/reference` reads check story authority and the captured alias, with no upstream grant check. `/drafts` reads use the read fence.
+- **R1-11:** `WRITER_POLICY` and the real-manifest admission proof.
+- **R1-12:** `sealed_digest`, published-passage immutability, and the negative cases (earlier passage, duplicate selection, cross-story prepared result, stale base, lost acknowledgement).
 
 [TASKS](TASKS.md) · [SOURCE-MAP](SOURCE-MAP.md) · [PROOF](PROOF.md).

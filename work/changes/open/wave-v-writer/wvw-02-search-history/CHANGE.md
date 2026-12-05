@@ -34,4 +34,18 @@
 
 **Safety.** Authorization scope is resolved before the query. Ranking, counts and limits apply only after scope filtering. Statement timeouts and page maximums apply; over a bound, the result is an explicit `incomplete`, never a silent miss.
 
+
+## R1 corrections
+
+These bind over any conflicting text above; the contracts are in the [group README](../README.md#review-corrections-r1-independent-audit-of-6bec7e47f-2026-12-05).
+
+- **R1-7:**
+  - newline-sensitive superset narrowing;
+  - the single result order (`grep`: path `C`, then line; ranked search: rank, then path `C`, then `document_id`);
+  - export the rank expression so Story Play ranks working rows identically;
+  - `limit` after the merge; `incomplete` on truncation.
+  - RET-Q1 adds `^`/`$` matches on lines other than the first.
+- **R1-8:** ranked search lists NULL-vector documents as `unranked` in `incomplete`; `grep` covers them.
+- **R1-10:** every function runs the caller's `authorize(tx)` first.
+
 [TASKS](TASKS.md) · [SOURCE-MAP](SOURCE-MAP.md) · [PROOF](PROOF.md).

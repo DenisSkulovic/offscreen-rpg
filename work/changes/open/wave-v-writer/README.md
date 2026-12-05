@@ -1,6 +1,6 @@
 # Wave V writer | E2 provider-free construction group (steps 1–4)
 
-**Status: PLANNED, not commissioned, not independently reviewed.** No source changed and nothing ran. Every proof below is NOT RUN.
+**Status: PLANNED, corrected after independent audit (R1), not re-reviewed, not commissioned.** No source changed and nothing ran. Every proof below is NOT RUN. Where this file or a packet conflicts with [Review corrections R1](#review-corrections-r1-independent-audit-of-6bec7e47f-2026-12-05), R1 governs.
 
 ## Basis
 
@@ -56,7 +56,7 @@ graph LR
 
 - **`pnpm-lock.yaml` and dependency sections.** The group custodian applies them once, before any dispatch:
   - `@mastra/core: 1.82.0` in the `pnpm-workspace.yaml` catalog;
-  - `catalog:` references in `ai/agents` and the four new packages;
+  - `catalog:` references in `ai/agents`, and later in `document-collections`, `storyteller` and `story-play` (not `stories`), staged per R1-13;
   - `drizzle-orm`/`pg`/`zod 4.6.7` in the new packages;
   - workspace edges.
 
@@ -123,13 +123,185 @@ There is no `packages/platform/workspace`, no `document-workbench`, no `retrieva
   - **Step 5:** FND native, the cross-worker part of FND-Q5, DEL-Q1, CAM-Q6.
   - **Step 6:** CAM-Q3.
 
+## Review corrections R1 (independent audit of `6bec7e47f`, 2026-12-05)
+
+An independent design and construction audit of this group raised findings H01–H13. Each finding was checked against the packets and the actual source; all are confirmed. H02 is Medium (the design and proof were already right; only the task text was wrong). This section is the single owner of the corrected contracts. The packets point here.
+
+| ID | Finding | Correction | Changes |
+| --- | --- | --- | --- |
+| R1-1 | H01: deletions could not be selected, and selection by path could pick a replacement document | Change selection (below) | 07, 08, 09 |
+| R1-2 | H02: the CAS token rule in WVW-07 T03 lost the discarded-row revision | CAS token (below) | 07 |
+| R1-3 | H03: working-scope observations would enter durable at-hand state | At-hand conversion (below) | 08, 09 |
+| R1-4 | H04: `runTurn` returns on the terminal object (`run-turn.ts:177–189`), so a sealing refusal cannot be corrected inside the turn | **OD-3** (owner) | 08, 09 |
+| R1-5 | H05: WVW-09 refused a reader without play rights, contradicting AUTHZ (read access suffices) | Archive uses `can_read` only | 08, 09 |
+| R1-6 | H06: the Mastra binding bypassed the `bindLocalTool` effect-fact sink (`local-tool.ts:192–252`) | Effect facts (below) | 05, 07 |
+| R1-7 | H07: whole-body PostgreSQL regex narrowing can miss line-anchored matches; no merge order | Search contract (below) | 02, 07 |
+| R1-8 | H08: the PD-3 `body-not-indexable` refusal coupled storage to the search index | PD-3 refusal **withdrawn**; **OD-4** (owner) for the fallback | 01, 02 |
+| R1-9 | H09: no persisted link from a profile revision to its skills; no adoption identity or mount alias | Persistent identities (below) | 03, 04, 08 |
+| R1-10 | H10: later read cutoffs and receipt-replay order were not stated | Read authority (below) | 01, 02, 07, 08 |
+| R1-11 | H11: raising `CONTEXT_CAPS` does not cover the descriptor budget, tool output or turn limits | Writer admission policy (below) | 05, 08 |
+| R1-12 | H12: earlier passages were editable, and sealing did not freeze an exact digest | Sealing and passage protection (below) | 07, 08, 09 |
+| R1-13 | H13: one pre-dispatch dependency commit cannot reference packages that do not yet exist; the migrations manifest was not staged; Stories had no reason to depend on Mastra | Staged manifests (below) | all |
+
+**R1-1 Change selection.**
+
+- **Proposal entries:**
+  - `{path, disclosure?}` selects the live candidate document at `path` (created, edited, or the target of a move);
+  - `{removed: basePath, disclosure?}` selects the removal of the base document whose base-edition path is `basePath`. Base paths are unique within one edition, so this is unambiguous.
+- **Resolution.** `captureSelected(tx, setId, selection)` resolves each entry against the change list (`effective_documents` compared with the base edition), never against the live view alone. Each entry yields `{document_id, kind (added | modified | moved | removed), base_version_id, path | null, body_sha256 | null, revision}`.
+- **Reused paths.** If a removed base path is reused by a new document, `{path: P}` selects the new document and `{removed: P}` the removal, and both may be selected. A moved base document selected at its new path carries the rename and keeps its `document_id`.
+- **Recoverable refusals:**
+  - a path with no change;
+  - a scratch path;
+  - the same `document_id` selected twice;
+  - `removed` naming a document that is not removed.
+
+**R1-2 CAS token.** A path's token is the revision of that document's working row in any state (`live`, `removed` or `discarded`). It is 0 only when the set has no row for the document. Proof: read a base document, edit it, discard the edit, then write with the original token 0. The write is refused.
+
+**R1-3 At-hand conversion.** Inside the publication transaction, after the edition commit:
+
+- **`working:scratch`:** dropped.
+- **`working:candidate`:**
+  - becomes `managed` if the `document_id` is a member of the new committed edition;
+  - otherwise dropped (an unselected new document or a selected removal).
+- **`adoption:<id>`:** kept only if `<id>` belongs to the configuration captured for this attempt.
+- **Changed supporting documents:** `managed`.
+- **Removed documents:** their at-hand rows are deleted.
+
+Nothing else is written. Proof: a scratch read and an unselected new document never appear; an adopted read keeps its exact adoption scope.
+
+**R1-6 Effect facts.**
+
+- **Build on `bindLocalTool`.** Mastra tool bindings are built with the existing `bindLocalTool`, not with a second classifier:
+  - descriptor `inputSchema`: Mastra's own schema;
+  - `outputSchema`: string;
+  - operation: `(input, signal, observe) => tool.execute(input, {workspace: resolveWorkspace({effectKey, intentSha256, observe}), abortSignal: signal})`.
+- **Providers report owner facts through `observe`:**
+  - `known-applied`, with the receipt id, immediately after their transaction commits;
+  - `known-no-effect` for every refusal decided before any write: fence, CAS, path conflict, quota, published passage.
+- **Mastra errors.** A Mastra error class becomes a `LocalToolRefusal('recoverable', …)` only when the provider observed `known-no-effect`. Otherwise `bindLocalTool` classifies it as `unknown` (writes) or by nature (reads).
+- **The rule that matters:** an applied fact is never overwritten.
+- **Proof, through the real Agents invoker:**
+  - cancellation before commit (`cancelled`, effect none);
+  - cancellation after commit (`cancelled`, effect applied, receipt kept);
+  - a throw after commit;
+  - output over the limit after commit (`failed`/`projection-failed`, effect applied).
+
+**R1-7 Search contract.**
+
+- **Candidate narrowing:**
+  - uses newline-sensitive matching (the embedded `(?n)` option), so `^`, `$`, `.` and negated brackets act per line, as in the JavaScript extractor;
+  - must always be a superset;
+  - a pattern that cannot be narrowed safely falls back to required-literal trigrams, or to no narrowing.
+- **Bounds.** Page and timeout bounds still apply. Reaching a bound returns an explicit `incomplete`.
+- **One order:**
+  - `grep` results: path (`COLLATE "C"`), then line;
+  - `search_documents`: rank descending, then path (`C`), then `document_id`.
+- **Working rows** are ranked with the same `ts_rank` expression, computed on the fly. The set quotas bound the cost.
+- **Merging.** Base and working results merge before `limit`; truncation is `incomplete`.
+- **Proof:** across both views, including a rename, a removal, a discard, and `^`/`$` matches on lines other than the first.
+
+**R1-9 Persistent identities.**
+
+- **Skills.** Storyteller adds `storyteller_profile_revision_skill(profile_revision_id, skill_version_id)`, PK of both. It holds at most 8 rows per revision, is written in the revision's transaction, and is immutable.
+  - A mission's skills are exactly those of the captured profile revision, and `skillSourceFor` takes those ids.
+  - Built-in craft skills stay held with the publisher.
+- **Adoption.**
+  - The adoption identity is the frozen pair `<collection_id>@<edition>`; the at-hand scope is `adoption:<collection_id>@<edition>`.
+  - `story_configuration_reference` gains `alias`: a server-derived, path-safe slug, `UNIQUE(story_id, configuration_revision, alias)`.
+  - The mount is `/reference/<alias>`.
+  - Adopting a newer edition is a new identity, as CAM-E2-D5 requires.
+  - No new table.
+
+**R1-10 Read authority and replay.**
+
+- **One transaction per read.** Every model-facing read (`read_file`, `list_files`, `stat`, `grep`, `search_documents`, `document_history`, `/drafts`) runs in one transaction that first checks authority:
+  - **working, scratch and drafts:** the read form of the fence: current participant with `can_play`, attempt `running`, exact `executor_ref`;
+  - **`/reference/<alias>`:** the same story authority, plus that alias in the attempt's captured configuration. Frozen adoption means **no** check of current rights on the upstream collection.
+  - **archive:** `can_read` at read time.
+- A removed participant gets `denied` with no content.
+- **Replay.** Writes keep fence → set lock → receipt lookup → CAS. A fenced caller never sees receipt contents, and a same-intent replay returns the stored result even when its CAS token is now stale.
+
+**R1-11 Writer admission policy.**
+
+- **One policy.** Story Play owns one code-owned `WRITER_POLICY`:
+  - turn limits: steps, tool attempts, output tokens and the final-output reserve;
+  - per-binding `maxOutputBytes` (for example 64 KiB for `read_file`);
+  - context caps, passed through `resolveCaps` (lower only, beneath the raised PD-4 ceilings).
+- **WVW-05 T04** measures the **real** Mastra file and skill descriptors, with no stubs.
+- **WVW-08 T02** asserts that the **real** writer manifest fits:
+  - all Mastra tools, plus `move_file`, `list_changes`, `discard_change`, `search_documents` and `document_history` with their actual schemas;
+  - and a proposal tool if OD-3 (a) is approved.
+- **Descriptor ceiling.** If the total exceeds `DISCOVERY_LIMITS.maxDescriptorBytes` (16 KiB), the ceiling is raised as a PD-4 parameter, to at most 32 KiB, unless the owner approves S-1 first.
+- **Proof** (WVW-08 T06), admitted:
+  - the maximum supported prompt (profile 8 KiB, maximum direction, 20 at-hand entries, skills catalog, workspace instructions);
+  - a 64 KiB read, a large edit, and accumulated results up to the step cap, plus the final-output reserve.
+
+  One over-limit case is refused with its exact code.
+
+**R1-12 Sealing and passage protection.**
+
+- **Seal.** One transaction:
+  1. fence;
+  2. `working_set FOR UPDATE`;
+  3. `captureSelected` (R1-1) and the passage;
+  4. validate;
+  5. store the captured rows and `sealed_digest = sha256(canonical JSON of {story_id, attempt_id, base_edition, selection rows, passage, offeredIntentions, privateRetain, releaseDrafts})`;
+  6. attempt `sealed`.
+- **Published passages.** A document that is the passage of an earlier publication (`story_publication_document.role = 'passage'`) is immutable:
+  - the working provider refuses to write, move or delete it (recoverable `published-passage`, known-no-effect);
+  - sealing refuses it again.
+- **Publication** reads only the sealed rows and never re-resolves paths. `prepared` must carry the same digest, story and attempt.
+- **Negative tests:**
+  - modifying an earlier passage;
+  - a duplicate selection;
+  - a prepared result from another story;
+  - a stale base after a competing publication: rollback, nothing written;
+  - a lost acknowledgement: replay returns the existing publication.
+
+**R1-13 Staged manifests.**
+
+- **Pre-dispatch custodian commit.** It now contains only the `@mastra/core` catalog pin and its `catalog:` reference in `ai/agents`.
+- **New packages.** The custodian creates each new package's `package.json` (name, exports, dependency block, lockfile) on the target branch immediately before that Change is dispatched, after its predecessors have joined.
+- **Migrations manifest.** `tools/db-migrations/package.json` gains `@offscreen/<package>` together with that package's registry re-export and migration. That happens inside the database-owning Change and under the migration-stream serialization, in the order 01, 03, 04, 07, 08.
+- **Stories** has **no** `@mastra/core` dependency.
+- **PD-2 export check, widened (WVW-09):**
+  - no `src/index.ts` re-export of `publication/commit`;
+  - no non-test importer of it;
+  - no non-test caller of `commitManagedEdition` outside `story-play/src/publication/`.
+
+### Owner decisions added by the audit
+
+- **OD-3 (owner; blocks WVW-08 T03 and WVW-09 continuation 2; H04).** How does the writer correct a proposal that sealing refuses (a scratch path, draft capacity, a published passage)?
+  - **(a) Recommended: a proposal tool.** `submit_proposal` is a local tool bound with `bindLocalTool` that validates and seals in one fenced transaction, with a receipt.
+    - A refusal is recoverable (known-no-effect), and the model corrects it within the same turn, context and budget.
+    - After sealing, every working write is fenced, and the turn ends with a minimal text terminal.
+    - Agents core is unchanged, and the effect and recovery semantics are the existing ones.
+    - This changes the CAM E2 "structured terminal step" mechanism, not the proposal content.
+  - **(b) A terminal-validation port.** Add an optional `validateTerminal` port to `runTurn`: a recoverable refusal is appended as a message and the turn continues, up to a bounded number of corrections.
+    - This changes the accepted Agents turn core.
+  - **(c) No in-turn correction.** A refused proposal fails the attempt with a known no-effect.
+    - This narrows the walkthrough behaviour, so it is not recommended.
+- **OD-4 (owner; H08).** The ranked-search fallback for bodies whose `tsvector` exceeds PostgreSQL's 1 MB ceiling. Storage is never refused for indexability: the 8 MiB body ceiling stands.
+  - **(a) Recommended for now:** store the body. The projection row gets a NULL vector, built in a savepoint. Ranked search lists such documents as `unranked` in an explicit `incomplete`, and `grep` still covers them fully.
+  - **(b) Chunked ranked projection:** fixed-size segments per body. Complete ranking at the cost of one more table and segment logic.
+
+  WVW-01 builds (a) unless the owner selects (b).
+- **S-1 (owner simplification; not adopted).** Retire Agents dynamic tool discovery (`discovery.ts`, `select_tool_group_v1`, `run-turn.ts:127–132,199–216`).
+  - The first consumer, the writer, has a fixed tool set and never uses groups.
+  - **Lost:** tool-group exposure for large catalogs, which no current consumer has.
+  - **Benefit:** a smaller turn core, and the descriptor budget no longer constrains the writer.
+  - Until approval, nothing changes, and R1-11 applies.
+- **OD-2 refinement.** The audit recommends holding typed creative settings **only for this scripted construction stage**. They are required before real-provider play.
+
+**Readiness after R1:** corrected, but not re-reviewed. A focused re-review of the corrected packets (R1-1 to R1-13) is required before any commission. The native PostgreSQL suites of WVW-01 (LIB-Q1–Q3) should run as soon as WVW-01 is built, before later layers depend on that persistence.
+
 ## Planner decisions (for reviewer confirmation)
 
 - **PD-1 ID family:** as above.
 - **PD-2 Publication safety:** as above.
 - **PD-3 Search projection in WVW-01's migration.** The body insert writes `document_search_body` in the same transaction (RET E2:36). Migration ownership therefore stays with one Change.
-  - **Added bound:** PostgreSQL `tsvector` must be under 1 MB. A body whose projection fails (SQLSTATE `54000`) is refused as a typed recoverable `body-not-indexable`, with no partial state.
-  - This is a new refusal inside the 8 MiB body cap. It is flagged as Medium for the LIB/RET owner.
+  - **Withdrawn (R1-8):** the earlier `body-not-indexable` refusal. A body is never refused because its `tsvector` would exceed 1 MB; the fallback is OD-4.
 - **PD-4 Agents context ceilings.** WVW-05 raises the numbers in `CONTEXT_CAPS` and keeps "lower only" semantics. This is a parameter change: agent-core says fixture limits are not architecture.
 - **PD-5 Native PG fixtures.** Each package gets its own small `test/fixtures/postgres.ts`, following the existing per-package convention (`db`, `usage`), with one shared variable `DB_TEST_ADMIN_URL`.
   - A shared helper would need a new `@offscreen/db` export, and `module-graph.mjs:34` allows only `.` and `./migrate`.
@@ -208,7 +380,7 @@ Publication **can** be built and tested without a bypass under PD-2.
 | C1 | "Seven relations" vs an eighth search table | Candidate:112, LIB E2:57 vs RET E2:36 | Eight tables in WVW-01 (PD-3). Low. |
 | C2 | Per-file limit: 512 KiB vs the 8 MiB LIB cap | WSP E2:44 and :51 vs LIB E2:108 | PD-6. Medium. A 2.6 MB walkthrough document would fail at 512 KiB. |
 | C3 | Agents caps are far below writer needs | `message-window.ts` `CONTEXT_CAPS`; `model-context.test.mjs:176–196`; observed Mastra descriptors total 11,734 bytes vs `local-tool.ts:68` 1,024 | PD-4. High for WVW-08 if not raised. |
-| C4 | `tsvector` 1 MB vs the 8 MiB body cap | RET E1-EXPLORATION:75; LIB E2:108 | PD-3 refusal. Medium. |
+| C4 | `tsvector` 1 MB vs the 8 MiB body cap | RET E1-EXPLORATION:75; LIB E2:108 | No refusal (R1-8); fallback OD-4. |
 | C5 | Publication order includes financial disposition, while step 4 must have no paid operation | CAM E2 §2 "Publication" row vs Candidate:114 | PD-2 |
 | C6 | WSP-Q1 "lost acknowledgement resolved from the receipt" holds at the provider. A replayed Mastra `edit_file` cannot reproduce its original output text, because Mastra builds that text after `writeFile`. | Mastra `edit_file` (`workspace-*.js` `editFileTool`: read, replace, `writeFile`, then format output) | Provider-level proof in WVW-07. Tool-level replay is held for step 5. Medium. |
 | C7 | FND-Q5 requires "Activity A … Activity B on another worker" | FND E2 Q5 row | Two separate in-process runtimes in WVW-07. The Temporal part is held for step 5. |

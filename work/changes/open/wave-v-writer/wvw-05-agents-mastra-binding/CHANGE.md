@@ -14,7 +14,7 @@
   - compute `rawInputSha256`;
   - resolve the per-invocation `Workspace` via `resolveWorkspace({effectKey, toolName, rawInputSha256})` (PD-8);
   - call `tool.execute(effective, {workspace, toolCallId: effectKey, abortSignal})`;
-  - map the result with `classifyMastraResult` (FND E2 §3 table);
+  - run through the existing `bindLocalTool` invoker, so outcome and effect classification come from the provider's `observe` facts (R1-6); Mastra error classes map only to refusal codes;
   - record the private disposition `{raw input, effective input, rawInputSha256, toolVersion: '@mastra/core@1.82.0'}`.
 - **Bounds.** Output is bounded by `maxOutputTokens` plus a byte check against the context `resultBytes`.
 
@@ -46,5 +46,16 @@
 - Workflow or Temporal use.
 
 **Authority.** [FND E2](../../../../designs/open/foundation-integration/E2-CONSOLIDATED.md) §2–§3, FND-E2-D1/D2. Amended [agent-core](../../../../../docs/technical/platform/agent-core.md) (tool-schema clause, skills clause).
+
+
+## R1 corrections
+
+These bind over any conflicting text above; the contracts are in the [group README](../README.md#review-corrections-r1-independent-audit-of-6bec7e47f-2026-12-05).
+
+- **R1-6:**
+  - build every Mastra binding with `bindLocalTool`;
+  - pass `observe` to `resolveWorkspace`;
+  - prove cancellation before and after commit, a throw after commit, and output over the limit after commit, through the real invoker.
+- **R1-11:** T04 measures the real descriptors, not stubs. If the writer total exceeds 16 KiB, raise `DISCOVERY_LIMITS.maxDescriptorBytes` to at most 32 KiB, as a parameter (S-1 pending).
 
 [TASKS](TASKS.md) · [SOURCE-MAP](SOURCE-MAP.md) · [PROOF](PROOF.md).

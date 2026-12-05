@@ -39,4 +39,14 @@
 - Activation grants no authority, and no sandbox is configured.
 - Profile body bounds are the E1 values (8 KiB, name 120, description 512); they are not lifted.
 
+
+## R1 corrections
+
+These bind over any conflicting text above; the contracts are in the [group README](../README.md#review-corrections-r1-independent-audit-of-6bec7e47f-2026-12-05).
+
+- **R1-9:**
+  - add `storyteller_profile_revision_skill(profile_revision_id, skill_version_id)` (PK of both, at most 8, written with the revision, immutable);
+  - `skillSourceFor` takes the skill ids of one captured profile revision.
+- **R1-13:** the custodian creates the manifest immediately before dispatch. The migration Change adds `@offscreen/storyteller` to `tools/db-migrations/package.json`.
+
 [TASKS](TASKS.md) · [SOURCE-MAP](SOURCE-MAP.md) · [PROOF](PROOF.md).
