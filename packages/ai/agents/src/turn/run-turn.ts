@@ -1,15 +1,12 @@
 // Host-neutral turn core (AGT §6/§6a/§7 and amendment). Ordinary deterministic async TypeScript over
 // injected ports; it makes no retry and holds no model-controlled limit. Workflow-safe: the only
-// imports are `ai` types and Workflow-safe siblings (context, manifest, discovery, ports).
+// imports are `ai` types and Workflow-safe siblings (context, manifest, ports).
 import type { JSONValue, ModelMessage } from 'ai';
-import { stageSelection, INITIAL_DISCOVERY, planExposure, SELECT_TOOL_GROUP } from '../composition/discovery.js';
-import type { DiscoveryState } from '../composition/discovery.js';
 import { validateManifest } from '../composition/manifest.js';
 import type { AgentManifest } from '../composition/manifest.js';
 import { assembleModelContext } from '../context/assemble-model-context.js';
 import { buildToolResultMessage, CONTEXT_CAPS } from '../context/message-window.js';
 import type { CompletedTurn, ContextCaps, ContextRefusalCode } from '../context/message-window.js';
-import { SKILL_CONTROL_TOOLS } from './control-tools.js';
 import { resolveTurnLimits } from './limits.js';
 import type { TurnLimits } from './limits.js';
 import { createOutcomeRecorder } from './outcome.js';
@@ -40,12 +37,13 @@ export type AdmittedTurn = Readonly<{
 
 export const WRAP_UP_INSTRUCTION =
   'Produce the final result now from the known work. Do not call tools. State plainly what is incomplete.';
+const submitInstruction = (name: string): string =>
+  `Submit the final result now from the known work by calling ${name}. Call no other tool. State plainly what is incomplete.`;
 
 const SIZE_REFUSALS: ReadonlySet<ContextRefusalCode> = new Set([
   'text-too-large', 'history-too-large', 'turn-too-large', 'projection-too-large', 'too-many-turns',
 ]);
 const OBSERVATION_LIMIT_CODES: ReadonlySet<string> = new Set(['generation-limit', 'capacity-limit', 'context-limit']);
-const LOAD_SKILL = SKILL_CONTROL_TOOLS[0];
 const encoder = new TextEncoder();
 
 function jsonBytes(value: unknown): number | undefined {
@@ -73,14 +71,18 @@ export async function runTurn(
   }
   const { manifest, limits } = checked;
   const terminal = manifest.terminal;
+  const submission = typeof terminal === 'object' ? terminal.tool : undefined;
+  const reserve = submission === undefined ? 0 : (limits.submissionAttempts ?? 0);
   const caps = definition.caps;
   const kindOf = new Map(manifest.tools.map((tool) => [tool.name, tool.kind]));
+  // Exposure is the definition's authorized tool set (already narrowed at assembly).
+  const visible = manifest.tools.map((tool) => tool.name);
 
-  let discovery: DiscoveryState = INITIAL_DISCOVERY;
   let active: readonly ModelMessage[] = [];
   let attempts = 0;
   let resultBytes = 0;
   let forceFinal = false;
+  let finalSteps = 0; // steps run in the final phase of a tool terminal; bounded by `reserve`
   const seenCallIds = new Set<string>();
   const operationRef = `${admitted.taskId}:${admitted.runId}:${admitted.turnId}`;
 
@@ -120,16 +122,25 @@ export async function runTurn(
       return recorder.finish();
     }
     const stepNumber = recorder.steps + 1;
-    const finalOnly = forceFinal
-      || stepNumber >= limits.maxSteps
-      || attempts >= limits.maxToolAttempts
-      || limits.deadlineAt - ports.now() <= limits.finalTimeReserveMs;
-    const plan = finalOnly ? undefined : planExposure(manifest, discovery);
-    if (plan !== undefined && !plan.ok) {
-      recorder.stop('invalid-admission');
-      return recorder.finish();
+    // A tool terminal reserves its submission attempts: the ordinary phase ends when the ordinary
+    // attempts or steps are spent, and the final phase exposes only the submission tool.
+    const finalOnly = submission === undefined
+      ? forceFinal
+        || stepNumber >= limits.maxSteps
+        || attempts >= limits.maxToolAttempts
+        || limits.deadlineAt - ports.now() <= limits.finalTimeReserveMs
+      : forceFinal
+        || stepNumber > limits.maxSteps - reserve
+        || attempts >= limits.maxToolAttempts - reserve
+        || limits.deadlineAt - ports.now() <= limits.finalTimeReserveMs;
+    if (submission !== undefined && finalOnly) {
+      if (finalSteps >= reserve) {
+        recorder.stop('step-limit');
+        return recorder.finish();
+      }
+      finalSteps += 1;
     }
-    const exposure = plan === undefined || !plan.ok ? [] : plan.names;
+    const exposure = finalOnly ? (submission === undefined ? [] : [submission]) : visible;
 
     recorder.reserveStep(); // reserved before the await, against the original limits
     const stepId = `${admitted.turnId}:s${stepNumber}`;
@@ -137,7 +148,9 @@ export async function runTurn(
       operationRef,
       stepId,
       logicalAttemptId: `${stepId}:a1`,
-      instructions: finalOnly ? `${context.value.instructions}\n\n${WRAP_UP_INSTRUCTION}` : context.value.instructions,
+      instructions: finalOnly
+        ? `${context.value.instructions}\n\n${submission === undefined ? WRAP_UP_INSTRUCTION : submitInstruction(submission)}`
+        : context.value.instructions,
       messages: context.value.messages,
       exposure,
       finalOnly,
@@ -177,8 +190,8 @@ export async function runTurn(
     if (observed.kind === 'answer') {
       const hasText = typeof observed.text === 'string' && observed.text.trim().length > 0;
       const hasObject = observed.object !== undefined;
-      if (terminal === 'object' && !finalOnly && hasText && !hasObject) {
-        // A text stop under an object terminal consumes the reserved final-only step.
+      if ((terminal === 'object' || submission !== undefined) && !finalOnly && hasText && !hasObject) {
+        // A text stop under an object or tool terminal consumes the step and enters the final phase.
         forceFinal = true;
         continue;
       }
@@ -191,35 +204,34 @@ export async function runTurn(
 
     // 3. Proposals: whole-batch structural preflight, then synchronous reservation.
     if (observed.kind !== 'proposals') return stopWith(recorder, 'generation-failed');
-    if (finalOnly) return stopWith(recorder, 'invalid-proposal');
+    if (finalOnly && submission === undefined) return stopWith(recorder, 'invalid-proposal');
     const calls = observed.calls;
     const refusal = preflight(calls);
     if (refusal !== undefined) return stopWith(recorder, refusal);
-    if (attempts + calls.length > limits.maxToolAttempts) return stopWith(recorder, 'tool-limit');
-    const staged = stageSelection(manifest, discovery, calls);
-    if (!staged.ok) return stopWith(recorder, 'invalid-proposal');
+    const offered = new Set(exposure);
+    if (calls.some((call) => !offered.has(call.toolName))) return stopWith(recorder, 'invalid-proposal');
+    const ordinaryCeiling = finalOnly ? limits.maxToolAttempts : limits.maxToolAttempts - reserve;
+    if (attempts + calls.length > ordinaryCeiling) return stopWith(recorder, 'tool-limit');
     const first = attempts;
     attempts += calls.length;
     recorder.reserveAttempts(calls.length);
     for (const call of calls) seenCallIds.add(call.toolCallId);
 
-    // 4. Serial execution; stop at the first non-continuable outcome.
+    // 4. Serial execution; stop at the first non-continuable outcome. A submission call mixed with
+    // any other call is refused as a whole before any effect (every call gets its own result).
     const settled: ToolOutcome[] = [];
-    for (let i = 0; i < calls.length; i++) {
+    const mixed = submission !== undefined && calls.length > 1 && calls.some((call) => call.toolName === submission);
+    if (mixed) settled.push(...calls.map((): ToolOutcome => ({ kind: 'recoverable', code: 'submission-not-alone' })));
+    for (let i = 0; i < (mixed ? 0 : calls.length); i++) {
       if (halted()) return recorder.finish();
       const call = calls[i] as Call;
       const ordinal = first + i;
       const effectKey = `${admitted.turnId}:e${ordinal}`;
       let outcome: ToolOutcome;
-      if (call.toolName === SELECT_TOOL_GROUP) {
-        // Selection is a core-local control step: staged now, applied only at the next step.
-        outcome = { kind: 'ok', output: { groupId: staged.selected } };
-      } else {
-        try {
-          outcome = await ports.invokeTool({ ordinal, effectKey, toolName: call.toolName, toolCallId: call.toolCallId, input: call.input });
-        } catch {
-          outcome = { kind: 'unknown', recoveryRef: `recover:${effectKey}` };
-        }
+      try {
+        outcome = await ports.invokeTool({ ordinal, effectKey, toolName: call.toolName, toolCallId: call.toolCallId, input: call.input });
+      } catch {
+        outcome = { kind: 'unknown', recoveryRef: `recover:${effectKey}` };
       }
       const fault = classify(outcome, call, effectKey);
       if (fault !== undefined) {
@@ -227,15 +239,18 @@ export async function runTurn(
         return recorder.finish();
       }
       settled.push(outcome);
+      if (outcome.kind === 'ok' && call.toolName === submission) {
+        // Known-applied submission: the turn ends here, with no further generation or call.
+        return recorder.finish({ submitted: outcome.output });
+      }
     }
 
-    // 5. Commit the complete group through CTX, then stage exposure for the NEXT step only.
+    // 5. Commit the complete group through CTX.
     const message = buildToolResultMessage(calls, settled, caps);
     if (!message.ok) return stopWith(recorder, SIZE_REFUSALS.has(message.code) ? 'context-limit' : 'invalid-proposal');
     active = [...active, ...observed.responseMessages, message.value];
     context = assemble();
     if (!context.ok) return stopWith(recorder, SIZE_REFUSALS.has(context.code) ? 'context-limit' : 'invalid-proposal');
-    discovery = staged.state;
   }
 
   /** Maps one settled tool outcome; returns the sticky code, or undefined to continue. */
@@ -271,7 +286,7 @@ export async function runTurn(
     }
   }
 
-  /** Structural whole-batch checks: counts, IDs, bytes, singleton control batches, visibility. */
+  /** Structural whole-batch checks: counts, IDs, bytes, visibility. */
   function preflight(calls: readonly Call[]): TurnCode | undefined {
     if (!Array.isArray(calls) || calls.length === 0 || calls.length > limits.maxCallsPerStep) return 'invalid-proposal';
     const batchIds = new Set<string>();
@@ -286,8 +301,6 @@ export async function runTurn(
       if (bytes === undefined || bytes > limits.maxToolInputBytes) return 'invalid-proposal';
     }
     if (duplicate) return 'duplicate-conflict';
-    // A skill activation must be alone: a dependent resource read cannot ride on a not-yet-active skill.
-    if (calls.length > 1 && calls.some((call) => call.toolName === LOAD_SKILL)) return 'invalid-proposal';
     return undefined;
   }
 }
@@ -310,7 +323,7 @@ function admit(
   if (typeof admitted.userInput !== 'string' || typeof definition.instructions !== 'string') return { ok: false };
   const manifest = validateManifest(definition.manifest);
   if (!manifest.ok) return { ok: false };
-  const limits = resolveTurnLimits(admitted.limits, manifest.manifest.limits);
+  const limits = resolveTurnLimits(admitted.limits, manifest.manifest.limits, manifest.manifest.terminal);
   if (!limits.ok) return { ok: false };
   return { ok: true, manifest: manifest.manifest, limits: limits.limits };
 }

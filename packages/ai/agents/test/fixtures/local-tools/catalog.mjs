@@ -1,5 +1,5 @@
-// Synthetic CAP stress catalog: a base attachment with 1 always-visible tool and an environment
-// attachment with 10 groups of 10 read tools (101 admitted tools), plus 10 unadmitted negatives.
+// Synthetic CAP stress catalog: a base attachment with 1 tool and an environment
+// attachment with 100 read tools (101 admitted tools), plus 10 unadmitted negatives.
 import { z } from 'zod';
 import { bindLocalTool } from '../../../dist/tools/local-tool.js';
 
@@ -17,7 +17,6 @@ export function readTool(name, description = `Synthetic read ${name}.`, counters
 }
 
 const pad = (n) => String(n).padStart(2, '0');
-export const groupId = (g) => `group_${pad(g)}`;
 export const groupToolName = (g, t) => `cat_g${pad(g)}_t${pad(t)}_v1`;
 
 export const BASE_REF = { id: 'base-read', version: '1.0.0' };
@@ -30,17 +29,13 @@ export function createCatalogContributions(counters) {
     tools: [{ binding: readTool('catalog_ping_v1', 'Synthetic base ping.', counters), version: '1.0.0' }],
   };
   const tools = [];
-  const groups = [];
   for (let g = 1; g <= 10; g += 1) {
-    const toolNames = [];
     for (let t = 1; t <= 10; t += 1) {
       const name = groupToolName(g, t);
       tools.push({ binding: readTool(name, `Synthetic read ${g}/${t}.`, counters), version: '1.0.0' });
-      toolNames.push(name);
     }
-    groups.push({ id: groupId(g), label: `Group ${g}`, toolNames });
   }
-  return [base, { ref: ENV_REF, tools, groups, skills: [{ id: 'catalog-skill', version: '1.0.0', digest: 'a'.repeat(64) }] }];
+  return [base, { ref: ENV_REF, tools, skills: [{ id: 'catalog-skill', version: '1.0.0', digest: 'a'.repeat(64) }] }];
 }
 
 export function createCatalogDefinition(overrides = {}) {

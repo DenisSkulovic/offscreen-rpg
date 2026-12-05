@@ -5,8 +5,9 @@
 // one-turn runner. No credential, provider call or non-loopback network. Erasable TypeScript only. The modeled
 // port is NOT money evidence; charge custody is C01 and is not proven here.
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
-import path from 'node:path';
+import { publishSkill } from '../../fixtures/skill-workspace.ts';
+import type { PublishedSkill } from '../../fixtures/skill-workspace.ts';
+import { readFileSync } from 'node:fs';
 import type { LanguageModelV4 } from '@ai-sdk/provider';
 import type { JSONValue, ModelMessage, OutputInterface, ToolSet } from 'ai';
 import type {
@@ -15,9 +16,6 @@ import type {
   Contribution,
   InvocationResult,
   LocalToolBinding,
-  SkillArtifactSource,
-  SkillRef,
-  SkillTools,
 } from '@offscreen/agents/composition';
 import type {
   AgentManifest,
@@ -89,9 +87,9 @@ const { z } = await import('zod');
 const composition = await import('@offscreen/agents/composition');
 const turn = await import('@offscreen/agents/turn');
 const { openProposalLane } = await import('../../../dist/execution/execute-generation.js');
-const { assembleAgent, resolveBindings, bindLocalTool, LocalToolRefusal, createDirectorySkillSource, prepareSkillBundle, skillTools } =
+const { assembleAgent, resolveBindings, bindLocalTool, LocalToolRefusal } =
   composition;
-const { runTurn, fixtureTurnLimits, SKILL_CONTROL_TOOLS } = turn;
+const { runTurn, fixtureTurnLimits } = turn;
 
 export const MODEL = 'openai/gpt-4o-mini';
 export const BASE = 'https://openrouter.ai/api/v1';
@@ -487,31 +485,6 @@ export function createPortRecord(model: LanguageModelV4, options: PortRecordOpti
 export type PortRecord = ReturnType<typeof createPortRecord>;
 
 // ---- (3) the two synthetic agents, built only through composition ------------------------------------------
-const SKILLS_ROOT = path.resolve(import.meta.dirname, '../../../../agents/test/fixtures/skills');
-export const SKILL_NAMES = ['evidence-review', 'scoped-revision'] as const;
-
-/** Reads the two skill specimens as bytes from the fixed repository-relative path (not an import). */
-export async function loadSkillSource(): Promise<SkillArtifactSource> {
-  const result = await createDirectorySkillSource(SKILL_NAMES.map((name) => path.join(SKILLS_ROOT, name)));
-  if (!result.ok) throw new Error(`skill source: ${result.code}`);
-  return result.source;
-}
-/** The same specimens prepared from in-memory byte sets; digests must equal the directory source's. */
-export function inMemorySkillRefs(): SkillRef[] {
-  return SKILL_NAMES.map((name) => {
-    const dir = path.join(SKILLS_ROOT, name);
-    const files = readdirSync(dir, { recursive: true, withFileTypes: true })
-      .filter((entry) => entry.isFile())
-      .map((entry) => {
-        const full = path.join(entry.parentPath, entry.name);
-        return { path: path.relative(dir, full).split(path.sep).join('/'), bytes: new Uint8Array(readFileSync(full)) };
-      });
-    const prepared = prepareSkillBundle(name, files);
-    if (!prepared.ok) throw new Error(`skill bundle: ${prepared.code}`);
-    return prepared.bundle.ref;
-  });
-}
-
 const idSchema = z.string().regex(/^[a-z0-9_-]{1,48}$/);
 const projection = z.strictObject({
   recordId: idSchema,
@@ -673,47 +646,17 @@ function editingBindings(world: EditingWorld, slotTarget: string, options: Editi
   return [read, replace];
 }
 
-/** CAP stress catalog: 10 admitted groups of 10 read tools (named per CAP: cat_gNN_tNN_v1). */
-const pad = (n: number): string => String(n).padStart(2, '0');
-export const groupId = (g: number): string => `group_${pad(g)}`;
-export const groupToolName = (g: number, t: number): string => `cat_g${pad(g)}_t${pad(t)}_v1`;
-function catalogContribution(counters: Record<string, number>): Contribution {
-  const input = z.strictObject({ key: z.string().min(1).max(32) });
-  const output = z.strictObject({ tool: z.string(), key: z.string() });
-  const tools: Contribution['tools'][number][] = [];
-  const groups: NonNullable<Contribution['groups']>[number][] = [];
-  for (let g = 1; g <= 10; g += 1) {
-    const toolNames: string[] = [];
-    for (let t = 1; t <= 10; t += 1) {
-      const name = groupToolName(g, t);
-      const binding = bindLocalTool(
-        { name, description: `Synthetic read ${g}/${t}.`, kind: 'read', inputSchema: input, outputSchema: output },
-        async ({ key }) => {
-          counters[name] = (counters[name] ?? 0) + 1;
-          return { tool: name, key };
-        },
-      );
-      tools.push({ binding, version: '1.0.0' });
-      toolNames.push(name);
-    }
-    groups.push({ id: groupId(g), label: `Group ${g}`, toolNames });
-  }
-  return { ref: CATALOG_REF, tools, groups };
-}
 const BASE_REF = { id: 'agent-base', version: '1.0.0' };
 const RESEARCH_REF = { id: 'research-env', version: '1.0.0' };
 const EDITING_REF = { id: 'editing-env', version: '1.0.0' };
-const CATALOG_REF = { id: 'catalog-env', version: '1.0.0' };
 
 export type AgentKind = 'research' | 'editing';
 export interface AgentOptions {
   readonly kind: AgentKind;
-  /** Adds the CAP discovery group set (research or editing plus 100 grouped read tools). */
-  readonly stress?: boolean;
   readonly terminal?: 'text' | 'object';
   readonly allowedTools?: readonly string[];
   readonly editing?: EditingOptions;
-  /** Manifest ceilings; the stress case needs more than the 4/4 fixture default. */
+  /** Manifest ceilings; a case may need more than the 4/4 fixture default. */
   readonly limits?: { maxSteps: number; maxToolCalls: number };
 }
 export interface Agent {
@@ -721,27 +664,19 @@ export interface Agent {
   readonly input: AssembleInput;
   readonly manifest: AgentManifest;
   readonly bindings: AgentBindings;
-  readonly skills: SkillTools;
+  readonly skills: PublishedSkill;
   readonly instructions: string;
   readonly research?: ResearchWorld;
   readonly editing?: EditingWorld;
-  /** Counters of the grouped catalog tools by name (stress only). */
-  readonly catalog: Record<string, number>;
 }
 
 /** Builds one agent through `assembleAgent` then `resolveBindings` (the Activity path). Turn-local: build per turn. */
 export async function buildAgent(options: AgentOptions): Promise<Agent> {
-  const source = await loadSkillSource();
-  const skillName = options.kind === 'research' ? 'evidence-review' : 'scoped-revision';
-  const eligible = source.list().filter((b) => b.ref.name === skillName).map((b) => b.ref);
-  const skills = skillTools({ source, eligible });
-  const catalog: Record<string, number> = {};
+  const skills = await publishSkill(options.kind === 'research' ? 'evidence-review' : 'scoped-revision');
   let research: ResearchWorld | undefined;
   let editing: EditingWorld | undefined;
   let env: Contribution;
-  const [ref] = eligible;
-  if (ref === undefined) throw new Error('skill specimen missing');
-  const skill = { id: ref.name, version: '1.1', digest: ref.digest };
+  const skill = { id: skills.id, version: skills.version, digest: skills.digest };
   if (options.kind === 'research') {
     research = {
       scope: { active: true, visibleIds: new Set(['rec-a', 'rec-b']) },
@@ -766,7 +701,7 @@ export async function buildAgent(options: AgentOptions): Promise<Agent> {
     ref: BASE_REF,
     tools: skills.bindings.map((binding) => ({ binding, version: '1.0.0' })),
   };
-  const contributions = [base, env, ...(options.stress === true ? [catalogContribution(catalog)] : [])];
+  const contributions = [base, env];
   const input: AssembleInput = {
     definition: {
       ref: { id: `${options.kind}-agent`, version: '1.0.0' },
@@ -784,7 +719,7 @@ export async function buildAgent(options: AgentOptions): Promise<Agent> {
   const resolved = resolveBindings(assembled.manifest, input);
   if (!resolved.ok) throw new Error(`resolve: ${resolved.code} ${resolved.detail}`);
   const role = options.kind === 'research' ? 'a bounded research agent' : 'a bounded record-editing agent';
-  const summaries = skills.summaries().map((s) => `- ${s.name}: ${s.description}`).join('\n');
+  const summaries = skills.summary;
   return {
     kind: options.kind,
     input,
@@ -794,7 +729,6 @@ export async function buildAgent(options: AgentOptions): Promise<Agent> {
     instructions: `You are ${role}. Use only the tools offered.\nAvailable skills:\n${summaries}`,
     ...(research === undefined ? {} : { research }),
     ...(editing === undefined ? {} : { editing }),
-    catalog,
   };
 }
 
@@ -820,8 +754,6 @@ export interface AdapterContext {
   readonly now?: () => number;
   readonly hooks?: Hooks;
 }
-const isSkillControl = (name: string): boolean => (SKILL_CONTROL_TOOLS as readonly string[]).includes(name);
-
 export function createTurnPorts(context: AdapterContext) {
   const { owner, agent, signal } = context;
   const attempts: ToolAttempt[] = [];
@@ -840,19 +772,7 @@ export function createTurnPorts(context: AdapterContext) {
     async invokeTool(call) {
       await context.hooks?.beforeInvoke?.(call.toolName, call.ordinal);
       const invocation = { effectKey: call.effectKey, signal };
-      let result: InvocationResult | undefined;
-      if (isSkillControl(call.toolName)) {
-        const binding = agent.skills.bindings.find((b) => b.name === call.toolName);
-        if (binding === undefined) throw new Error('skill binding missing');
-        result = await binding.invoke(call.input, invocation);
-        const name = (call.input as { name?: unknown } | null)?.name;
-        if (call.toolName === SKILL_CONTROL_TOOLS[0] && typeof name === 'string') {
-          if (result.outcome.kind === 'ok') agent.skills.commit(name);
-          else agent.skills.release(name); // failure or cancellation frees the pending load
-        }
-      } else {
-        result = await agent.bindings.invoke(call.toolName, call.input, invocation);
-      }
+      const result: InvocationResult = await agent.bindings.invoke(call.toolName, call.input, invocation);
       const attempt: ToolAttempt = {
         toolName: call.toolName,
         effectKey: call.effectKey,
@@ -901,7 +821,6 @@ export interface TurnRun {
   readonly counters: {
     readonly research?: ResearchWorld['counters'];
     readonly editing?: EditingWorld['counters'];
-    readonly catalog: Readonly<Record<string, number>>;
     readonly network: number;
     readonly nativeInvokes: number;
   };
@@ -931,7 +850,6 @@ export async function runOne(options: RunOptions): Promise<TurnRun> {
   const counters = (): TurnRun['counters'] => ({
     ...(agent.research === undefined ? {} : { research: { ...agent.research.counters } }),
     ...(agent.editing === undefined ? {} : { editing: { ...agent.editing.counters } }),
-    catalog: { ...agent.catalog },
     network: unexpectedNetworkAttempts,
     nativeInvokes: record.log.invokes,
   });
@@ -988,8 +906,8 @@ export async function runOne(options: RunOptions): Promise<TurnRun> {
 // ---- scripted scenarios used by T02 (and the smoke) ---------------------------------------------------------
 /** AGT 9b research route: 4 requests, 4 attempts, 1 activation, 2 reads (plus 1 skill resource read). */
 export const researchFrames = (): FixtureStep[] => [
-  calls(['c1', 'load_skill_v1', '{"name":"evidence-review"}']),
-  calls(['c2', 'read_skill_resource_v1', '{"name":"evidence-review","path":"references/rubric.md"}']),
+  calls(['c1', 'skill', '{"name":"evidence-review"}']),
+  calls(['c2', 'skill_read', '{"skillName":"evidence-review","path":"references/rubric.md"}']),
   calls(['c3', 'read_record_v1', '{"id":"rec-a"}'], ['c4', 'read_record_v1', '{"id":"rec-b"}']),
   text('Alpha holds; beta is inconclusive (rec-a, rec-b).'),
 ];
