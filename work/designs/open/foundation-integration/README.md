@@ -5,7 +5,7 @@
 - user-created profile Markdown in context sizing (full 24k prompt + profile + mission);
 - collaborative source grants with story-owned content disclosure (C1/C2).
 
-**C8** accepts your option C (one reference-only mission Activity) for the first playable slice, subject to your independent defense; per-step durability is a backlog evolution. **O2** "Try again" composes with C8 once expense is reconciled. All financial, privacy and native gates remain.
+**C8** accepts your option C (one reference-only mission Activity) for the first playable slice, subject to your independent defense; per-step durability is a backlog evolution. **O2** "Try again" composes with C8 once expense is reconciled. All financial, privacy and native gates remain. **Checkpoint 04:** [FIRST-CONSUMER](FIRST-CONSUMER.md) (2026-12-05) maps the §9/§10 sequence onto Story Play attempts, sets W1 context capacity (≤ 256 KiB, 32 KiB notes), and defines the per-attempt envelope, the Try again cost display and Schedule-driven start reconciliation.
 
 **Standing (2026-12-05):** Owner-launched Wave V FND-D01 design investigation. Initial source/gate census and provisional first-consumer integration offers at `6142776f9b05aa74cbaad4777c3922ea8006d43d`: [E1 working draft](E1-DRAFT.md). Counterpart convergence and material seam resolution pending; not frozen, defended, ratified, implementation-ready or commissioned. No source, schema, deployment, provider spend, destructive operation or live activation is authorized.
 

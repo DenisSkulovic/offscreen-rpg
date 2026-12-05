@@ -51,7 +51,7 @@ Owned and formalized by [AUTHZ-D02](../../open/collaborative-access/README.md). 
 ### C2 — The story's own content belongs to the story
 
 - The story's published passages, and its managed story collection (including the writer's notes kept there) are **story-owned content**. Story members keep reading them after any independent source is revoked, unpublished or deleted. That covers a reference collection, a shared profile or a public resource. The story created that content lawfully at the time, which is ordinary practice: quoting a shared document does not disappear when sharing ends.
-- **Independent sources need current access on every use**: reference documents, profile Markdown, search snippets, titles and counts. Revocation means future reads fail closed, with no fallback to the latest version or to another access path.
+- **Independent sources need current access on every use**: reference documents, search snippets, titles and counts. Profile Markdown is the one exception, for the exact revision a story adopted (C11). Revocation means future reads fail closed, with no fallback to the latest version or to another access path.
 - Story history shows the **captured profile name** as attribution. Reading the profile text itself needs current access.
 - A future fork copies story-owned content and re-resolves every independent source under current access.
 - Already disclosed bytes cannot be recalled; nothing promises that they can.
@@ -132,6 +132,10 @@ The first slices expose the user's own collections and profiles through ordinary
 - **Managed story collection:** created atomically with the story. Ordinary sharing routes are disabled on it. It holds the manuscript (one document per published passage, per CAM §6) and approved knowledge documents. Player-visible versus writer-private documents inside it follow the managed projection that CAM-D01 and LIB-D01 settle together.
 - **Lock order** (all writers, one rule): finance (when applicable) → story root → story member/configuration → profile roots → collection roots in UUID order → Story Play operation/publication → workspace roots. A finance lock is never acquired while a domain lock is held. The [ownership map](../../open/game-domain-decomposition/OWNERSHIP-MAP.md#transactions-and-lock-order) owns this rule.
 - **The 24,000 UTF-16 Story Prompt**, exact history, one admitted decision per boundary, no implicit reroll or charge, and every C01/H01/H02, AUTHZ-M01/M02, OBJ/DOC and Usage gate remain binding.
+
+### C11 — An adopted profile revision stays usable by the story
+
+*Added after the owner was asked; working default, which the owner may override.* When a story adopts an exact Storyteller profile revision (with access checked at that moment), that story may keep using **that exact revision** even if the profile is later unshared or made private. The profile owner can still stop new adoptions, later revisions and copies; a platform takedown still blocks use. Reason: a few kilobytes of persona text should not strand other people's stories mid-play. Collections keep the stricter rule from C2, because reference knowledge is larger and owners revoke it with clearer intent.
 
 ## 3. Revised portfolio
 

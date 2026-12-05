@@ -63,8 +63,8 @@ checkProfileUsable(tx, actor, pin): Promise<boolean>                            
   - Built-in Markdown and metadata live as reviewed files under `packages/domain/storyteller/built-ins/<key>/` (`profile.md` + `manifest.json` with `release`).
   - The same key, release and digest return the prior result. The same release with different bytes conflicts. A lower release is stale.
   - A higher release appends a revision. Existing story pins never move.
-- **`resolveProfileForUse`** checks current access (for a built-in, the active public grant) and returns the exact pinned revision's text. Text is read outside SQL.
-- **`checkProfileUsable`** is called by Stories when it writes a configuration pin, and is kept available to Story Play's publication transaction as a seam. Built-ins are always usable unless the profile is disabled.
+- **`resolveProfileForUse`** returns the exact pinned revision's text. For a pin a story already adopted, the caller's authority over that story is enough (C11); the profile grant was checked when the story adopted the revision. Only a disabled (taken-down) profile is refused. Text is read outside SQL.
+- **`checkProfileUsable`** is the current-access check at **adoption**, called by Stories when it writes a configuration pin. It is kept available to Story Play's publication transaction as a seam. Built-ins are always usable unless the profile is disabled.
 - The built-in cast (how many, their names and voices) is **owner/product content**, not decided here. E1 proof uses one or two reviewed test personas.
 - **Bounds:** name ≤ 120 UTF-16 units; description ≤ 512; Markdown well-formed, nonblank, ≤ 8 KiB UTF-8 (a proof bound, sized with FND for context capacity, not a product cap). The Markdown is rendered with a sanitizing renderer in the UI.
 
@@ -77,7 +77,7 @@ checkProfileUsable(tx, actor, pin): Promise<boolean>                            
 | `copyProfile(actor, {operationId, sourceRevisionId, name?})` | Anyone who can read the source (C1): owner, editor, reader or public. The copy gets a new ID and revision 1, the caller as owner, and no inherited grants. The source is rechecked at commit |
 | `setGrant` / `revokeGrant` / `setPublic(on/off)` | Owners only, serialized on the root. Revoke is terminal. Public-on creates a public reader row with floor = the current ordinal |
 | `listProfileHistory(actor, profileId)` | Owners see all revisions; everyone else sees revisions from their floor |
-| Story use | Any active grant (including public) at a revision ≥ floor |
+| Story use | Adopting needs an active grant (including public) at a revision ≥ floor. Once adopted, that exact revision stays usable by the story (C11) |
 
 Every mutation:
 1. Prepare text outside SQL.
@@ -113,7 +113,7 @@ The construction Change removes `@offscreen/storyteller` from `SQL_FREE_CLOSURE_
 - The last owner cannot be removed.
 - Revoke, then regrant gets a new floor.
 - Pre-floor history is hidden.
-- Public-off denies later use of a pinned revision. The story keeps its own published content (C2), but its writer cannot continue with that profile until the story switches. **Flagged to the owner:** the alternative is that applying a profile grants the story lasting use of that exact revision.
+- Public-off or revoke after a story adopted a revision: that story keeps using the exact adopted revision (C11). New adoptions, later revisions and copies are refused. Platform takedown (`disabled_at`) still blocks use.
 - A copy is independent of later source edits.
 - A copy is refused if the source is revoked during preparation.
 - Foreign IDs, revision IDs and portraits are concealed.

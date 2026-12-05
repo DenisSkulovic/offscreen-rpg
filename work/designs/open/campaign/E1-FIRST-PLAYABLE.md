@@ -144,13 +144,13 @@ All of these follow the [global lock order](../game-domain-decomposition/OWNERSH
 | `choose(actor, {clientCommandId, storyId, expectedPublicationId, optionId})` | Story Play | Replay check. `stories.authorizeAndLock(tx, actor, storyId, 'play')` → member. Verify the head equals `expectedPublicationId`, the option exists in it, the member is addressed, and no operation exists on that base. Insert the operation (captured config revision) and attempt 1. |
 | `tryAgain(actor, {clientCommandId, operationId, acceptCost: true})` | Story Play | Replay check on the retry key. Lock the story, then verify: the operation is `failed`; the latest attempt is `failed` with Usage settled (FND); the actor is the addressed member; no newer publication exists. Insert attempt n+1 `admitted`. Cost visibility comes from ENT/Usage quotation via FND; no charge happens at admission. |
 | `getStory(actor, storyId)` / `listHistory(...)` / `listMyStories(actor, cursor)` | Story Play / Stories | Read-only. Returns the current passage (read from the collection edition outside SQL, after an authorization check), the options, `canChoose`, and the latest attempt's projected status: *writing*, *failed (Try again)* or *unknown (please wait)*. **No GET writes, starts or generates.** |
-| Start relay | Story Play | A bounded periodic query over `admitted` attempts past their commit, oldest first, capped batch. For each: start Workflow `story-turn:<operation>:<attempt>` outside SQL with native duplicate refusal, until the attempt's deadline. Also called right after commit for latency. This is checkpoint 02 §5 unchanged. |
+| Start relay | Story Play | A native Temporal Schedule runs `reconcileStarts` every minute ([FND §4](../foundation-integration/FIRST-CONSUMER.md#4-durable-execution-c8--o2)): a bounded query over `admitted` attempts past their commit, oldest first, capped batch. For each: start Workflow `story-turn:<operation>:<attempt>` outside SQL with native duplicate refusal, until the attempt's deadline. Also called right after commit for latency. This is checkpoint 02 §5 unchanged. |
 | `publish(sealed)` | Story Play | The single publication transaction (below). |
 
 **Publication transaction** (called by the Activity after sealing):
 
 1. Lock the story root, then the member and configuration.
-2. Recheck: the operation is `pending`, the attempt is this one and `sealed` with the bound Run, the head still equals the base, and the actor's membership is current. In E1 the Storyteller pin needs no current-access check because built-ins are public; that is kept as a seam.
+2. Recheck: the operation is `pending`, the attempt is this one and `sealed` with the bound Run, the head still equals the base, and the actor's membership is current. The Storyteller pin needs no current-access check: an adopted revision stays usable by the story (C11).
 3. `collections.commitManagedEdition(tx, manager, prepared)`: the manuscript document plus note changes, prepared as immutable text **outside** the transaction.
 4. Insert the publication (`sequence = base + 1`); set the operation to `published`; call `stories.recordPublication(tx, storyId, at)`, which sets the title if it is null and `last_published_at`.
 5. Commit. A lost acknowledgement is resolved by reading the publication by `operation_id` (checkpoint 02 readback), never by publishing again.
@@ -179,7 +179,7 @@ type WriterOutput = {
   notes: (                                // writer-private continuity, whole-document replacement
     | { op: 'create'; name: string; markdown: string }
     | { op: 'replace'; noteId: string; markdown: string }
-  )[];                                    // ≤ 8 changes, each ≤ 64 KiB
+  )[];                                    // ≤ 8 changes; all notes of the story ≤ 32 KiB total (W1)
 };
 ```
 
@@ -216,7 +216,7 @@ Every failed attempt's actual expense stays charged: no refund is inferred. Try 
 | --- | --- | --- |
 | **LIB-D01** managed mode | `createManagedCollection(tx, manager, op)`; `prepareManagedEdition(db, tv, manager, base, changes)`; `commitManagedEdition(tx, manager, prepared, requiredSources)`; `readManagedDocument(db, manager, edition, docId)`; document `kind` metadata `manuscript` / `note` (the full managed classes come later with STR-08) | **Confirmed** in [LIB E1-MANAGED](../library/E1-MANAGED.md) |
 | **STO-D01** | `resolveProfileForUse(actor, pin) → { markdown, name }` for platform-owned public built-ins; a custodial built-in publish exists before the first story | **Confirmed** in [STO E1-PROFILES](../storyteller/E1-PROFILES.md#3-built-ins-slice-first-playable) |
-| **FND-D01** | Generation seam for one structured step, bound to definition and schema digests; ENT admission and Usage reservation/settlement per attempt; cost quote for Try again; context capacity for the 24k prompt + 8 KiB profile + passages + notes; option-C Activity defense | C8 accepted centrally; capacity numbers open |
+| **FND-D01** | Generation seam for one structured step, bound to definition and schema digests; ENT admission and Usage reservation/settlement per attempt; cost quote for Try again; context capacity for the 24k prompt + 8 KiB profile + passages + notes; option-C Activity defense | **Confirmed** in [FND FIRST-CONSUMER](../foundation-integration/FIRST-CONSUMER.md) (256 KiB context, envelope per attempt, Schedule-driven start reconciliation) |
 | **Stories ↔ Story Play** | `createInTransaction`, `authorizeAndLock(tx, actor, storyId, action)`, `recordPublication(tx, …)`, `getConfiguration(tx, storyId, revision)` | Internal to CAM-D01; defined here |
 | **AuthN** | Verified `userId`; `user.id` FK | Existing |
 
@@ -244,6 +244,5 @@ Native PostgreSQL proof covers constraints, locks and readback, and the Temporal
 ## 10. Remaining decisions before freeze
 
 - LIB confirms the managed API and `kind`-based projection (§8).
-- FND sets the context ceilings and N/outline sizing, and defends option C.
 - Shape of the Try again cost display: an ENT/Usage quote, or "may cost one turn". Product detail for the web owner; it does not affect the backend contract.
 - Independent review of this E1 together with the LIB-managed, STO-built-in and FND first-consumer candidates; then the owner's visual briefing.
