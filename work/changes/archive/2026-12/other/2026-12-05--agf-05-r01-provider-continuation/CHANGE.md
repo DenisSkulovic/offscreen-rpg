@@ -1,6 +1,6 @@
 # AGF-05-R01 | Preserve the provider-originated empty reasoning_details continuation marker
 
-**State:** READY, commissioned 2026-12-05 (owner Wave IV final correction). Corrects the AGF-05 finding; reopens no design.
+**State:** DONE at source scope 2026-12-05 (Wave IV final correction). The exact provider-originated empty reasoning_details marker is preserved natively; all other provider continuation state is refused after settlement and before any effect; fixture stripping removed. Focused impact review: JOIN WITH RECORDED FINDINGS. Native/streaming/real provider NOT RUN.
 
 **Defect.** The pinned `@openrouter/ai-sdk-provider@3.1.0` attaches `providerOptions: {openrouter: {reasoning_details: []}}` to the first tool-call part of `responseMessages` (observed at the AGF-05 seam). **Correction after construction (verified against the pinned dist):** the adapter reads a tool-call part's `reasoning_details` only when the array is nonempty (`findFirstReasoningDetails`), and the empty part-level marker is not sent. The empty-array preservation in the upstream 2.8.1 change concerns the message-level option path, which this adapter version does not populate here and which CTX still refuses. Preserving the exact part-level marker is therefore wire-neutral but keeps the native message byte-identical for any adapter or version that does read it; nonempty details are never admitted. The strict Agents context allowlist refused the part, ending the turn `invalid-proposal`; the AGF-05 fixture hid this by stripping every `providerOptions`.
 
