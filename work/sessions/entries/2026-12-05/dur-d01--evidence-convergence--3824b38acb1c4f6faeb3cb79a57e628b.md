@@ -1,0 +1,3 @@
+# DUR-D01 | Evidence convergence
+
+2026-12-05, main `1c6833eb2de349f773b62d5dc9f24359f951abd5`. Verified previous DUR publication and FSX author agreement. Inspected published LWP/DWB, SCP/PLIB follow-ups and actual current turn/Models source, FND/WSP/Usage contracts. [Evidence convergence](../../../designs/open/durable-agent-execution/E1-EVIDENCE.md): narrow chronology and diagnostic copies, exact shared root/child identity, H-DUR-05 failure-vs-clearance, authored no-execution branch. Design offers only; native/funded proof NOT RUN; owner choices, counterpart confirmations and independent defense held.
