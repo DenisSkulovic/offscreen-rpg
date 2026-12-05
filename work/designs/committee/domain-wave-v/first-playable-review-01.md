@@ -20,3 +20,17 @@
 | L3 | Schedule policy unspecified | **Fixed.** Overlap SKIP, catch-up one interval, start deadline 15 min after admission |
 | L4 | Insufficient funds looks like a generic failure | **Fixed.** Distinct failure codes |
 | L5 | Mutable configuration pointer contradicts the "no mutable pointer" claim | **Resolved** by M8: no configuration pointer in E1 |
+
+## Re-review 02 (focused, at `9649b9d23`)
+
+A fresh independent reviewer closed M1, M4, M5, M6, M7 and M8 and partially closed H1, M2 and M3. Verdict: **NOT DEFENDED**, because of two new High findings, both local. Dispositions (central owner, 2026-12-05), applied in the commit that publishes this section:
+
+| ID | Finding | Disposition |
+| --- | --- | --- |
+| **N1** (High) | `checkAttemptLive` read without a lock: the fence could commit, then readback finds no envelope, then T0 commits → concurrent spend | **Fixed.** `checkAttemptLive` reads the attempt row `FOR SHARE`, so the fence UPDATE waits for T0/T2 commit. The fence transaction touches only the story lock and the attempt row, never Usage. Proof case added |
+| **N2** (High) | A `sealed` attempt whose worker died before publishing had no driver; the `unknown → sealed` row was unreachable | **Fixed.** Reconcile and `resolveAttempt` publish stale `sealed` attempts through the idempotent `publish` (no own-Run requirement). Unreachable row removed. Every non-terminal state now has a driver |
+| N3 (Medium) | Budget computed on single encoding; the packet is double-encoded (worst case ≈ 300 KiB > 256 KiB); other Agents caps unnamed | **Fixed.** Figures restated after both encodings; notes ≤ 16 KiB UTF-8; ceiling 320 KiB (worst case 296 KiB); `missionInputBytes`, `instructionsBytes` and `initialBytes` named. Structured parts are allowed as an alternative, with remeasurement |
+| N4 (Low) | Outline wording mismatch; two timeout constants | **Fixed:** stored `outline`; single `TURN_ACTIVITY_TIMEOUT` |
+| N5 (Low) | The Activity's own failed write was not listed under the fence | **Fixed:** listed explicitly |
+| Low | Orphaned text refs after a rolled-back publication: retention/erasure | **Recorded** for the account-erasure lifecycle (AUTHZ-D02 open edges); harmless and unreachable in E1 |
+| Unknown | Usage treats a T2-committed, in-flight send as unresolved | **Relied on** per FND §9/§10 ("committed unresolved exposure retained"). To be verified in Usage source during construction planning |

@@ -19,7 +19,7 @@ The §9 sequence is applied per **attempt**, because an attempt is the unit that
 1. **Admission** (`choose`, `startStory` or `tryAgain`, in Story Play's SQL transaction) checks ENT eligibility (pure function, no charge) and inserts the attempt `admitted`. For Try again it also records the consented maximum and price revision. There is no finance lock in the domain transaction.
 2. **The Activity binds the Run:** under the story lock it moves the attempt `admitted → running`, recording the exact Run, only before the start deadline ([CAM §5](../campaign/E1-FIRST-PLAYABLE.md#5-attempt-state-machine-and-fencing-review-h1-m2-m5)).
 3. **T0** opens the attempt's Usage envelope with the explicitly associated solo payer (the user's own account, through the §10 association offer).
-   - The transaction is finance-first. After the finance locks it calls Story Play's SQL-only **`checkAttemptLive(tx, attempt, runId)`**, which requires `status='running' AND run_id=<own>`.
+   - The transaction is finance-first. After the finance locks it calls Story Play's SQL-only **`checkAttemptLive(tx, attempt, runId)`**, which reads the attempt row **`FOR SHARE`** and requires `status='running' AND run_id=<own>`. The share lock makes a concurrent fence UPDATE wait until T0 commits (review 02 N1). Lock order stays finance → attempt row; the fence never touches finance tables.
    - The envelope is sized to the route's maximum for one W1 step. If a consented maximum exists and the envelope is larger, T0 refuses.
 4. **One W1 step** runs `runTurn` through the guarded native fetch, with T1/T2 inside it, exactly as in §9. **T2 also runs `checkAttemptLive`**: a fenced attempt cannot be authorized to send.
 5. **Close/settle** the envelope; then validate, prepare text refs outside SQL, **seal** (a compare-and-set on `running` plus the own Run), and **publish** (CAM §6). On a known failure, settle first, then `running → failed(code)`.
@@ -34,26 +34,27 @@ This is a dedicated, code-owned writer context profile, validated at trusted ass
 
 | Part | Raw bound | Worst-case serialized | Rule |
 | --- | --- | --- | --- |
-| Trusted instructions (code-owned) | 8 KiB | 8 KiB | Fixed per definition version |
-| Story Prompt (verbatim) | 72,000 B (24,000 UTF-16) | ≈ 144 KiB (control-character escaping, measured in §10) | **Mandatory, never truncated** |
-| Profile Markdown | 8 KiB | ≈ 48 KiB | Mandatory |
-| Chosen option + status lines | 1 KiB | 2 KiB | Mandatory |
-| Writer notes (one document) | — | **≤ 32 KiB measured as serialized JSON bytes** (review M3) | Mandatory; enforced by `validateProposal`, so it can never be exceeded later |
-| Passages | — | the remainder | Newest-first full passages until the remainder is used; then the first paragraph of every older passage, oldest-first, as an outline, until full |
+| *All serialized figures below are worst-case bytes **after both encodings** (labeled JSON packet inside the `userInput` string, then Agents' `serializedBytes({instructions, messages})`), the same measure Agents enforces (review 02 N3)* | | | |
+| Trusted instructions (code-owned) | 8 KiB | 8 KiB (instructions field, single encoding) | Fixed per definition version |
+| Story Prompt (verbatim) | 72,000 B (24,000 UTF-16) | ≈ 164 KiB (U+0001 × 24,000: 7 B/char after double encoding) | **Mandatory, never truncated** |
+| Profile Markdown | 8 KiB | ≈ 56 KiB | Mandatory |
+| Chosen option + status lines + packet labels | 1 KiB | 4 KiB | Mandatory |
+| Writer notes (one document) | **≤ 16 KiB UTF-8** | ≤ 64 KiB (all quotes or backslashes: 4 B/byte) | Mandatory; enforced by `validateProposal`, so it can never be exceeded later |
+| Passages | — | the remainder | Newest-first full passages until the remainder is used; then the stored `outline` line of every older passage, oldest-first, until full (review 02 N4) |
 | Passage outlines | — | stored ≤ 1 KiB each on the publication | Oldest-first, after full recent passages, while room remains |
-| **Assembled initial context** | | **≤ 256 KiB serialized** | Mandatory worst case: 8 + 144 + 48 + 2 + 32 = **234 KiB**; it fits. Typical prompts leave far more room |
-| **Output** | | `finalOutputTokens` **32,000** | Covers the schema maxima: passage ≤ 24,000 UTF-16 units, notes ≤ 32 KiB, 8 options, outline |
+| **Assembled initial context** | | **≤ 320 KiB serialized** | Mandatory worst case: 8 + 164 + 56 + 4 + 64 = **296 KiB**; it fits, so an over-limit refusal cannot happen for legal inputs. Typical prompts leave far more room |
+| **Output** | | `finalOutputTokens` **32,000** | Covers the schema maxima: passage ≤ 24,000 UTF-16 units, notes ≤ 16 KiB, 8 options, outline |
 
 - **Refusal, not truncation:** if the mandatory parts do not fit, admission refuses before any spend. With the bounds above this cannot happen.
 - **Mapping onto Agents (review M3):** the whole story packet goes into **one** `AdmittedTurn.userInput` as labeled JSON. `mission` is a short code-owned string (`open` / `continue`); `overview` and `completedTurns` are unused. Today `CONTEXT_CAPS.missionInputBytes` is 2 KiB and `resolveCaps` only lowers caps, so this **requires an Agents change**, as in §5.
-- **Route requirement:** the selected route must have a context window of at least **128k tokens** plus the output allowance. 256 KiB of the worst escaped text is a byte bound, not a token count; Models validates actual token maxima from route facts (§9 step 3). The route and price revision remain C01 choices.
-- **Notes cap:** 32 KiB is W1's working limit. W2 reads documents on demand through tools.
+- **Route requirement:** the selected route must have a context window of at least **128k tokens** plus the output allowance. 320 KiB of the worst escaped text is a byte bound, not a token count; Models validates actual token maxima from route facts (§9 step 3). The route and price revision remain C01 choices.
+- **Notes cap:** 16 KiB is W1's working limit. W2 reads documents on demand through tools.
 - **Token check:** byte bounds are not token counts. Models counts actual tokens for the exact serialized request on the selected route before T1, and refuses (no send, `generation_failed`) if input + output allowance exceeds the route window.
 
 ## 4. Durable execution (C8 + O2)
 
 - **Workflow** `story-turn:<operationId>:<attempt>` carries IDs only. The **Activity** `runNarrativeTurn`:
-  - `maximumAttempts: 1`, `startToCloseTimeout` 10 min;
+  - `maximumAttempts: 1`, `startToCloseTimeout` = **`TURN_ACTIVITY_TIMEOUT` (10 min)**, the single constant that reconcile also uses (fence when `running_since` < now − `TURN_ACTIVITY_TIMEOUT` − 2 min);
   - heartbeats carry IDs only;
   - returns a safe status and IDs.
 - **Start reconciliation** uses a **native Temporal Schedule** (every minute) that runs a small Story Play `reconcileStarts` Workflow. Its Activity performs CAM's bounded query (oldest admitted attempts first, capped batch) and starts each turn Workflow with duplicate refusal. Native scheduling, so no custom scheduler or lease. The API also attempts an immediate start after commit, for latency only.
@@ -71,7 +72,7 @@ This is a dedicated, code-owned writer context profile, validated at trusted ass
 
 | Owner | Needed for first playable | Already proposed in |
 | --- | --- | --- |
-| Agents (**required change**, review M3) | A trusted, code-owned context ceiling (`resolveCaps(overrides, ceiling)`, plus `TurnDefinition` propagation) allowing a 256 KiB `userInput`. Set `finalOutputTokens` through `TurnLimits`. **No `WRAP_UP_INSTRUCTION` for single-step definitions.** W1 uses no tools, so the fourth-argument effect key waits for W2 | Proposed §10; now required |
+| Agents (**required change**, review M3) | A trusted, code-owned context ceiling (`resolveCaps(overrides, ceiling)`, plus `TurnDefinition` propagation) naming every affected cap: `missionInputBytes` (raw `userInput`, 128 KiB), `instructionsBytes` (12 KiB), `initialBytes` (**320 KiB** serialized). Alternatively, pass the packet as structured message parts if Agents prefers; the budget is then remeasured. Set `finalOutputTokens` through `TurnLimits`. **No `WRAP_UP_INSTRUCTION` for single-step definitions.** W1 uses no tools, so the fourth-argument effect key waits for W2 | Proposed §10; now required |
 | Models | Node-only bound `generateStep` with guarded native fetch, strict output-schema binding by digest, raw usage capture | §9 steps 3–6 |
 | Usage | Node-only custody seam (T0/T1/T2/close/readback) that calls Story Play's `checkAttemptLive` inside T0 and T2; envelope-maximum quote with price revision; refuse above the consented maximum; solo payer association | §9, §10; fence is new |
 | Entitlements | Pure eligibility per attempt admission | ENT-D01 |
@@ -83,9 +84,10 @@ All of this lands in **provider-free** form first (`synthetic_only` lane and syn
 
 | Case | Expected |
 | --- | --- |
-| Maximum prompt (U+0001 × 24,000) + 8 KiB profile + 32 KiB notes | Assembles ≤ 256 KiB; exact roundtrip; nothing truncated |
-| Notes total would exceed 32 KiB in a proposal | Validation failure → attempt `failed`, nothing published |
-| Kill the Activity before T1, after T2 before the response, and after the seal | Released / held until settled → `failed` / published once |
+| Maximum prompt (U+0001 × 24,000) + 8 KiB control-heavy profile + 16 KiB notes made of quotes and backslashes | Assembles ≤ 320 KiB as measured by Agents; exact roundtrip; nothing truncated |
+| Notes would exceed 16 KiB in a proposal | Validation failure → attempt `failed`, nothing published |
+| Kill the Activity before T1, after T2 before the response, and after the seal | Released / held until settled → `failed` / **reconcile publishes the sealed attempt exactly once** |
+| Hold T0 open mid-transaction (after `checkAttemptLive`), then run the fence | The fence UPDATE blocks until T0 commits; the readback then sees the envelope → stays `unknown` until settled; no attempt 2 overlaps |
 | Try again after a settled failure | New envelope; the old one is untouched; the cost display equals the envelope maximum |
 | Try again while Usage is unknown | Refused |
 | Schedule-driven reconciliation with a crash between commit and start | The turn starts exactly once within the deadline; after the deadline, `failed` with no Run bound |

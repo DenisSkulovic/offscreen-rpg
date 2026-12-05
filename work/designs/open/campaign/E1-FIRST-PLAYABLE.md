@@ -1,6 +1,6 @@
 # CAM-D01 E1 | First playable: Stories and Story Play
 
-**Standing:** author candidate **revision 2**, 2026-12-05, by the Wave V central owner (Claude Code), who now holds CAM-D01. Revised after [independent review 01](../../committee/domain-wave-v/first-playable-review-01.md) (NOT DEFENDED: H1, M1–M8). Built on the [central convergence](../../committee/domain-wave-v/portfolio-convergence.md), the [ownership map](../game-domain-decomposition/OWNERSHIP-MAP.md), the [Stories/Story Play direction](STORIES-DIRECTION.md) and the guarantees in [E1-DRAFT checkpoint 02](E1-DRAFT.md#checkpoint-02--convergence-and-concrete-authority-contract-2026-12-05): the exact request codec, start-recovery reasoning and unknown-commit readback, all reused rather than repeated. **Not frozen, defended, ratified or commissioned.** No source, schema, migration or provider call.
+**Standing:** author candidate **revision 3** (review 02: N1, N2, N4, N5), 2026-12-05, by the Wave V central owner (Claude Code), who now holds CAM-D01. Revised after [independent review 01](../../committee/domain-wave-v/first-playable-review-01.md) (NOT DEFENDED: H1, M1–M8). Built on the [central convergence](../../committee/domain-wave-v/portfolio-convergence.md), the [ownership map](../game-domain-decomposition/OWNERSHIP-MAP.md), the [Stories/Story Play direction](STORIES-DIRECTION.md) and the guarantees in [E1-DRAFT checkpoint 02](E1-DRAFT.md#checkpoint-02--convergence-and-concrete-authority-contract-2026-12-05): the exact request codec, start-recovery reasoning and unknown-commit readback, all reused rather than repeated. **Not frozen, defended, ratified or commissioned.** No source, schema, migration or provider call.
 
 ## 1. What the player can do
 
@@ -144,10 +144,13 @@ admitted ──bind Run (deadline ok)──> running ──seal (CAS)──> sea
 
 **Fence rule:** every effect re-checks `status = 'running' AND run_id = <own Run>` in the same transaction as the effect:
 - the Run bind (story lock);
-- T0 and T2 (Usage's finance-first transaction, which locks finance, then runs Story Play's SQL-only `checkAttemptLive`);
-- seal (story lock).
+- T0 and T2 (Usage's finance-first transaction, which locks finance, then runs Story Play's SQL-only `checkAttemptLive`, reading the attempt row **`FOR SHARE`**, so a fence waits for T0 or T2 to commit; review 02 N1);
+- seal (story lock + compare-and-set);
+- the Activity's own `running → failed(code)` write (story lock + compare-and-set on `running` and own Run; review 02 N5).
 
-Recovery **first** moves `running → unknown` under the story lock. From then on, a slow, not dead, Activity cannot open T0, get T2 authorized or seal. If its T2 committed before the fence, Usage settles that spend; its result is discarded because sealing refuses. Usage readback after the fence is conclusive: no envelope means none can appear.
+The **fence transaction** takes only the story lock and the attempt row (`UPDATE … SET status='unknown' WHERE status='running'`). It never touches Usage tables, so no lock cycle with finance-first transactions is possible.
+
+Recovery **first** moves `running → unknown` under the story lock. From then on, a slow, not dead, Activity cannot open T0, get T2 authorized or seal. If its T2 committed before the fence, Usage settles that spend; its result is discarded because sealing refuses. Because the liveness check holds a share lock until T0/T2 commit, Usage readback after the fence is conclusive: no envelope means none can appear. A T2 committed but still in flight stays *unresolved* in Usage, so the attempt stays `unknown` and Try again cannot overlap it.
 
 | Transition | Who | Condition |
 | --- | --- | --- |
@@ -157,8 +160,9 @@ Recovery **first** moves `running → unknown` under the story lock. From then o
 | `sealed → published` (+ operation `published`) | publication transaction | §6 |
 | `sealed → failed(publish_rejected)` | publication transaction | Fails authority or the head check. Content validation is the same `validateProposal` as at seal, so content never fails here |
 | `running → failed(code)` | Activity, known failure | Usage envelope settled first (known no-send or settled charge) |
-| `running → unknown` | `resolveAttempt` (Workflow catch path) **or** reconcile (Run closed per Temporal describe, or `running_since` older than the Activity timeout + 2 min) | Story lock |
-| `unknown → failed(abandoned)` / → `sealed` publish | `resolveAttempt` / reconcile | Usage readback is settled; a seal exists → publish it, otherwise failed |
+| `running → unknown` | `resolveAttempt` (Workflow catch path) **or** reconcile (Run closed per Temporal describe, or `running_since` older than `TURN_ACTIVITY_TIMEOUT` + 2 min) | Story lock |
+| `unknown → failed(abandoned)` | `resolveAttempt` / reconcile | Usage readback settled (an `unknown` attempt can never hold a seal, because seal is a compare-and-set on `running`) |
+| `sealed → published` after the Activity died before publishing | `resolveAttempt` / reconcile scan of `sealed` attempts older than 1 min (review 02 N2) | The same idempotent `publish(attempt)`: checks `sealed`, head and authority. It does not require its own Run |
 | `unknown` stays | — | Usage unresolved; operator path via existing Usage recovery |
 
 **`tryAgain`** reads only attempt state: the latest attempt is `failed` with a retryable code (`generation_failed`, `output_invalid`, `publish_rejected`, `abandoned`, `start_expired`, or `insufficient_funds` once eligible again). It never reads Usage tables under the story lock (lock rule 1, AUTHZ-M02). `profile_unavailable` is never retryable.
@@ -173,8 +177,8 @@ All of these follow the [global lock order](../game-domain-decomposition/OWNERSH
 | `choose(actor, {clientCommandId, storyId, expectedPublicationId, optionId})` | Replay check. `stories.authorizeAndLock(tx, actor, storyId, 'play')`. Verify: the head equals `expectedPublicationId`, the option exists, the member is addressed, and no operation exists on that base. Insert the operation (capturing the current profile pin) + attempt 1 |
 | `tryAgain(actor, {clientCommandId, operationId, acceptedMaxCredits, priceRevision})` | Replay on `retry_client_command_id` + digest. Story lock; check the addressed member and the §5 retry rule; insert attempt n+1 `admitted` with the consented maximum (review M4) |
 | `getStory` / `listHistory` / `listMyStories` | Read-only projections. Passage text is read from Text Versioning outside SQL, after the scoped check |
-| Reconciliation | Native Temporal Schedule, every minute, overlap SKIP, catch-up one interval. A bounded batch: start turn Workflows for `admitted` attempts (duplicate refusal); fence stale `running` attempts; resolve `unknown` attempts; expire deadlines |
-| `publish(attempt)` | Lock the story → recheck: attempt `sealed` with own Run; operation `pending`; head = base; member current. The profile pin needs no recheck (C11, built-ins). Insert the publication (`sequence = base + 1`) with refs prepared earlier outside SQL; set attempt and operation `published`; `stories.recordPublication`. A lost acknowledgement → readback by `operation_id`; never publish twice |
+| Reconciliation | Native Temporal Schedule, every minute, overlap SKIP, catch-up one interval. A bounded batch: start turn Workflows for `admitted` attempts (duplicate refusal); fence stale `running` attempts; resolve `unknown` attempts; **publish stale `sealed` attempts**; expire deadlines. Every non-terminal state (`admitted`, `running`, `sealed`, `unknown`) therefore has a driver |
+| `publish(attempt)` | Called by the Activity, `resolveAttempt` or reconcile (idempotent). Lock the story → recheck: attempt `sealed`; operation `pending`; head = base; member current. The profile pin needs no recheck (C11, built-ins). Insert the publication (`sequence = base + 1`) with refs prepared earlier outside SQL; set attempt and operation `published`; `stories.recordPublication`. A lost acknowledgement → readback by `operation_id`; never publish twice |
 
 ## 7. The writer (W1: single structured step)
 
@@ -189,7 +193,7 @@ type WriterOutput = {
   paragraphs: string[];            // 1..40; each ≤ 4,000 UTF-16 units; total ≤ 24,000; nonblank; no control chars except \n
   options: { text: string }[];     // 1..8 distinct, nonblank, ≤ 300 units each
   outline: string;                 // ≤ 300 units; one-line summary of this passage for future context
-  notes?: string;                  // full replacement of the writer's private notes; ≤ 32 KiB serialized JSON bytes
+  notes?: string;                  // full replacement of the writer's private notes; ≤ 16 KiB UTF-8 (see FND §3)
 };
 ```
 
@@ -221,6 +225,8 @@ type WriterOutput = {
 | Two options on one head in parallel; stale `expectedPublicationId` | One operation; the other conflicts; the stale one is refused |
 | **Slow attempt fenced:** bind the Run, pause before T0; reconcile marks `unknown`; resume | T0 refuses; settles to `failed(abandoned)`; Try again → attempt 2. Attempt 1 can never seal or publish |
 | **Fence after T2:** pause after T2 before seal; fence; resume | The spend settles, the seal refuses, failed; exactly one publication ever |
+| **Fence during T0:** hold T0 open after `checkAttemptLive`; run the fence | The fence waits; readback sees the envelope; `unknown` until settled; attempt 2 cannot overlap |
+| **Sealed, then worker dies** | Reconcile publishes once; a second reconcile is a no-op |
 | Run closed after a timeout with no catch path (worker killed) | Reconcile detects it → `unknown` → resolved |
 | Proposal fails at publish (head changed is impossible; inject an authority loss) | `failed(publish_rejected)`, retryable |
 | Try again: twice in parallel; while `unknown`; foreign user; replay with the same key and different consent | One attempt / refused / 404 / conflict |
