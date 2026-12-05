@@ -1,6 +1,6 @@
 # AGF-06 | E1-B provider-free durable specimen
 
-**State:** CONSTRUCTED, native A6-G01 PASS 2026-12-05; commissioned by the owner at `d6084deb7` (Wave IV final acceptance). Focused readiness re-check READY WITH CORRECTIONS at `b90113c8a`, M1-M7 applied; no Critical/High. AGF-01..AGF-05 and AGF-05-R01 are joined; E1-A accepted at source/offline scope.
+**State:** JOINED 2026-12-05 to `implementation/agent-foundation`: durable specimen, native A6-G01 PASS (29/29 isolated, D1–D8); E1-B final acceptance and main integration are owner decisions; H02/C01 and live activation held.
 
 **Dispatch prerequisites (all satisfied at commission):**
 
@@ -12,9 +12,9 @@
 
 **Still held:** final E1-B implementation acceptance and integration into `main` (owner), every C01/H02 and live-activation hold. No shared Temporal server, production Worker, funded operation, provider request or deployment.
 
-Group: [agent-foundation](../README.md).
+Group: [agent-foundation](../../../../open/agent-foundation/README.md).
 
-**Authority:** [record](../../../../designs/committee/foundation-wave-iv/portfolio-convergence.md) §2.3, §2.4 (exact-Run owner, no continue-as-new, cancellation rule), §3.1, §3.3, §5 E1-B (D1–D8 and specimen constraints) and §12.1.
+**Authority:** [record](../../../../../designs/committee/foundation-wave-iv/portfolio-convergence.md) §2.3, §2.4 (exact-Run owner, no continue-as-new, cancellation rule), §3.1, §3.3, §5 E1-B (D1–D8 and specimen constraints) and §12.1.
 
 **One outcome.** The same `runTurn` runs inside a test-only Temporal Workflow host (`test/integration/durable/agent-turn.workflow.ts`, importing only `@offscreen/agents/turn` and `@temporalio/workflow`). Its ports are ordinary Activities:
 

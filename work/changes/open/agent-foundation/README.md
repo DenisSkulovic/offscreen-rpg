@@ -20,7 +20,7 @@ Planned at `main` `083c20c13` by Claude Code as central planner. After [readines
 | [AGF-04](../../archive/2026-12/other/2026-12-05--agf-04-turn-core/CHANGE.md) | Host-neutral turn core with scripted-port unit proof | **DONE at source scope**, joined `87f222dbe` (agents 113/113 with AGF-03; limits are fixture limits; native and Workflow NOT RUN) |
 | [AGF-05](../../archive/2026-12/other/2026-12-05--agf-05-joint-in-process-proof/CHANGE.md) | Joint E1-A: two synthetic agents through the actual Models lane, in-process | **DONE at source scope**, joined `8a4047a2c`: `test:agent-turn` 43/43 offline through the real lane and pinned adapter. Its providerOptions finding is **resolved by AGF-05-R01**. |
 | [AGF-05-R01](../../archive/2026-12/other/2026-12-05--agf-05-r01-provider-continuation/CHANGE.md) | Preserve the exact provider-originated empty `reasoning_details` marker; refuse other continuation state; remove the fixture strip | **DONE at source scope**, joined `ce4f26c82`: agents 91, `test:agent-turn` 48/48 unmodified, models 120/26/31/15; focused impact review JOIN WITH RECORDED FINDINGS. Marker is wire-neutral on adapter 3.1.0; reasoning models, streaming and nonempty details unsupported (typed refusal); real provider NOT RUN. |
-| [AGF-06](agf-06-durable-specimen/CHANGE.md) | E1-B provider-free durable specimen, gates D1–D8 | PROPOSED, dependency-gated: AGF-05 joined and AGF-01 `stepOperation`; execution commission (design gates, EG-2 and EG-3 hold) |
+| [AGF-06](agf-06-durable-specimen/CHANGE.md) | E1-B provider-free durable specimen, gates D1–D8 | JOINED 2026-12-05 (native A6-G01 PASS 29/29; E1-B acceptance owner-held) |
 
 ## Dependencies and collisions
 
