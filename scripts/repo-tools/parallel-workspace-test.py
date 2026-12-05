@@ -47,31 +47,43 @@ class Workspace(unittest.TestCase):
         self.base=self.g('rev-parse','HEAD').strip()
         # Only the fixture copy is allowed to point to a synthetic bare remote.
         text=(HERE/'chatgpt-handoff.py').read_text(encoding='utf-8')
-        line=next(l for l in text.splitlines() if l.startswith('    ORIGINS='))
-        self.engine=self.root/'engine.py';self.engine.write_text(text.replace(line,'    ORIGINS={'+repr(str(self.origin))+'}',1),encoding='utf-8')
-        self.payload={'version':1,'base':self.base,'branch':'main','ancestors':[], 'additions':{ENTRY:'# D04\nOne episode\n'},'edits':{'catalog.md':[['D04 old','D04 new']]},'base_blobs':{'catalog.md':self.oid('catalog.md')},'strict':[],'dependencies':{DEP:self.oid(DEP)},'message':MSG}
+        self.assertEqual(text.count('ORIGINS = {'),1)
+        self.engine=self.root/'engine.py';self.engine.write_text(text.replace('ORIGINS = {','ORIGINS = {'+repr(str(self.origin))+', ',1),encoding='utf-8')
+        self.payload={'version':2,'base':self.base,'branch':'main','additions':{ENTRY:'# D04\nOne episode\n'},'edits':{'catalog.md':[['D04 old','D04 new']]},'message':MSG}
 
     def g(self,*args,ok=True): return command(self.repo,'git',*args,ok=ok)
-    def put(self,path,text):
-        p=self.repo/path;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text,encoding='utf-8')
+    def put(self,path,text,repo=None):
+        p=(repo or self.repo)/path;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text,encoding='utf-8')
     def oid(self,path): return self.g('rev-parse',self.base+':'+path).strip()
     def pack(self,name='delivered',payload=None):
         p=self.root/(name+'.json');p.write_text(json.dumps(payload or self.payload),encoding='utf-8')
         out=self.root/(name+'.py');command(self.repo,PY,str(self.engine),'--pack',str(p),str(out));return out
     def apply(self,helper,cwd=None,ok=True):return command(cwd or self.repo,PY,str(helper),'--apply',ok=ok)
-    def publish(self,helper,cwd=None,ok=True):return command(cwd or self.repo,PY,str(helper),'--publish','--','git','commit','-m',MSG,'--then','git','push','origin','HEAD:refs/heads/main',ok=ok)
+    def publish(self,helper,cwd=None,ok=True):return command(cwd or self.repo,PY,str(helper),'--publish',ok=ok)
     def notes(self,*args,ok=True):return command(self.repo,PY,str(HERE/'session-notes.py'),*args,ok=ok)
     def commit(self,path,msg):self.g('add','--',path);self.g('commit','--only','-m',msg,'--',path);self.g('push','origin','HEAD:refs/heads/main')
+    def remote_commit(self,path,text,msg='parallel agent'):
+        other=self.root/'parallel'
+        if not other.exists():
+            command(self.root,'git','clone','-q',str(self.origin),str(other))
+            command(other,'git','config','user.name','Other');command(other,'git','config','user.email','o@example.invalid')
+        command(other,'git','pull','-q','--ff-only');self.put(path,text,repo=other)
+        command(other,'git','add','--',path);command(other,'git','commit','-qm',msg);command(other,'git','push','-q','origin','HEAD:main')
+    def remote_file(self,path):
+        self.g('fetch','-q','origin');return self.g('show','origin/main:'+path)
 
     def test_two_commands_idempotent_dirty_notes_and_unrelated_index(self):
         helper=self.pack();self.put('work/sessions/2026-12-01.md','Uncommitted foreign notes\n');self.put('other.md','Staged foreign edit\n');self.g('add','--','other.md')
         self.apply(helper);self.assertEqual(self.g('rev-parse','HEAD').strip(),self.base)
         self.assertEqual((self.repo/'catalog.md').read_bytes(),b'Header\n\nD04 new\n');self.apply(helper)
         self.publish(helper);tip=self.g('rev-parse','HEAD').strip();self.assertNotEqual(tip,self.base)
+        self.assertEqual(tip,self.g('rev-parse','origin/main').strip())
         self.assertEqual(set(self.g('diff-tree','--no-commit-id','--name-only','-r',tip).splitlines()),{'catalog.md',ENTRY})
+        self.assertEqual(self.g('show','-s','--format=%B',tip).strip(),MSG)
         self.assertEqual(self.g('diff','--cached','--name-only').strip(),'other.md')
         self.assertEqual((self.repo/'work/sessions/2026-12-01.md').read_text(),'Uncommitted foreign notes\n')
-        self.publish(helper);self.assertEqual(self.g('rev-parse','HEAD').strip(),tip)
+        self.assertEqual(self.g('status','--short','--','catalog.md',ENTRY).strip(),'')
+        self.assertIn('Already published',self.publish(helper));self.assertEqual(self.g('rev-parse','HEAD').strip(),tip)
 
     def test_nonoverlapping_descendant_and_independent_entries(self):
         helper=self.pack();self.put('catalog.md','D06 progress\nHeader\n\nD04 old');self.commit('catalog.md','foreign progress')
@@ -83,36 +95,66 @@ class Workspace(unittest.TestCase):
         self.assertNotIn('One episode',self.notes('read','--ref',self.base))
         self.assertIn(OTHER,self.notes('list'))
 
+    def test_remote_moves_between_apply_and_publish(self):
+        helper=self.pack();self.apply(helper)
+        self.remote_commit('catalog.md','Parallel line\nHeader\n\nD04 old\n');self.remote_commit('other.md','Parallel other\n')
+        out=self.publish(helper);self.assertIn('Published',out)
+        self.assertEqual(self.remote_file('catalog.md'),'Parallel line\nHeader\n\nD04 new\n')
+        self.assertEqual(self.remote_file('other.md'),'Parallel other\n')
+        self.assertEqual(self.g('rev-parse','HEAD').strip(),self.g('rev-parse','origin/main').strip())
+        self.assertEqual((self.repo/'catalog.md').read_text(),'Parallel line\nHeader\n\nD04 new\n')
+
+    def test_remote_overlap_after_apply_refuses_publish(self):
+        helper=self.pack();self.apply(helper);self.remote_commit('catalog.md','Header\n\nD04 rewritten elsewhere\n')
+        self.assertIn('anchor 1 not found',self.publish(helper,ok=False))
+        self.assertNotIn('D04 new',self.remote_file('catalog.md'));self.assertIn('D04 new',(self.repo/'catalog.md').read_text())
+
+    def test_published_but_local_cannot_fast_forward_keeps_work(self):
+        helper=self.pack();self.apply(helper);self.put('other.md','Local unrelated draft\n')
+        self.remote_commit('other.md','Parallel other\n')
+        out=self.publish(helper);self.assertIn('could not fast-forward',out)
+        self.assertIn('D04 new',self.remote_file('catalog.md'))
+        self.assertEqual(self.g('rev-parse','HEAD').strip(),self.base)
+        self.assertEqual((self.repo/'other.md').read_text(),'Local unrelated draft\n')
+        self.assertEqual((self.repo/'catalog.md').read_bytes(),b'Header\n\nD04 new\n')
+
     def test_overlap_refuses_before_writing(self):
         helper=self.pack();self.put('catalog.md','Header\nD04 different\n');self.commit('catalog.md','crossed edit')
         self.assertIn('anchor',self.apply(helper,ok=False));self.assertFalse((self.repo/ENTRY).exists())
 
+    def test_ambiguous_anchor_refuses(self):
+        helper=self.pack();self.put('catalog.md','D04 old\nD04 old\n');self.commit('catalog.md','duplicated text')
+        self.assertIn('occurs 2 times',self.apply(helper,ok=False))
+
     def test_same_id_different_bytes_refuses(self):
         helper=self.pack();self.put(ENTRY,'# Contradictory entry\n');self.commit(ENTRY,'crossed identity')
-        self.assertIn('conflicting existing addition',self.apply(helper,ok=False));self.assertIn('D04 old',(self.repo/'catalog.md').read_text())
+        self.assertIn('different content',self.apply(helper,ok=False));self.assertIn('D04 old',(self.repo/'catalog.md').read_text())
 
     def test_dirty_owned_refuses(self):
         helper=self.pack();self.put('catalog.md','Foreign dirty edit\n')
-        self.assertIn('dirty affected path',self.apply(helper,ok=False));self.assertFalse((self.repo/ENTRY).exists())
+        self.assertIn('uncommitted local changes',self.apply(helper,ok=False));self.assertFalse((self.repo/ENTRY).exists())
 
-    def test_strict_governing_drift_refuses(self):
-        self.payload['edits']['governance.md']=[['Original rule','Changed rule']];self.payload['base_blobs']['governance.md']=self.oid('governance.md');self.payload['strict']=['governance.md']
+    def test_pinned_dependency_drift_refuses(self):
+        self.payload['dependencies']={'governance.md':self.oid('governance.md')}
         helper=self.pack();self.put('governance.md','Original rule\nIndependent new rule\n');self.commit('governance.md','policy drift')
-        self.assertIn('governing document drift',self.apply(helper,ok=False));self.assertFalse((self.repo/ENTRY).exists())
+        self.assertIn('pinned dependency changed',self.apply(helper,ok=False));self.assertFalse((self.repo/ENTRY).exists())
 
-    def test_dependency_drift_refuses(self):
-        helper=self.pack();self.put(DEP,'// changed validator\n');self.commit(DEP,'dependency changed')
-        self.assertIn('semantic dependency',self.apply(helper,ok=False));self.assertFalse((self.repo/ENTRY).exists())
+    def test_legacy_payload_fields_are_ignored(self):
+        self.payload.update({'version':1,'ancestors':[],'base_blobs':{'catalog.md':'0'*40},'strict':['catalog.md']})
+        helper=self.pack();self.put('catalog.md','Moved on\nHeader\n\nD04 old\n');self.commit('catalog.md','drift')
+        self.assertIn('ignoring legacy',self.apply(helper))
 
-    def test_wrong_publication_and_missing_apply_refuse(self):
+    def test_bad_message_and_missing_apply_refuse(self):
         helper=self.pack();self.assertIn('apply first',self.publish(helper,ok=False))
-        command(self.repo,PY,str(helper),'--publish','--','git','commit','-m','wrong','--then','git','push','origin','HEAD:refs/heads/main',ok=False)
+        self.payload['message']='docs(repo): no evidence line here';bad=self.pack('bad')
+        self.assertIn('commit message rejected',self.apply(bad,ok=False))
         self.assertEqual(self.g('rev-parse','HEAD').strip(),self.base)
 
     def test_worktree_discovery_from_other_checkout(self):
         helper=self.pack();other=self.root/'other-worktree';self.g('worktree','add','-b','change/fixture',str(other),'main')
         self.apply(helper,cwd=other);self.assertFalse((other/ENTRY).exists());self.publish(helper,cwd=other)
         self.assertEqual(command(other,'git','branch','--show-current').strip(),'change/fixture')
+        self.assertIn('D04 new',self.remote_file('catalog.md'))
 
     def test_reader_ignores_dirty_and_refuses_duplicate_id(self):
         self.put(ENTRY,'# Uncommitted note\n');self.assertNotIn('Uncommitted note',self.notes('read'))
