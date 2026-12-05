@@ -16,7 +16,7 @@ Observed at `main` `083c20c13` with installed declarations read-only; re-pinned 
 | new `tsconfig.agent-durable-test.json` | — | `noEmit`, `rootDir: "."`, `allowImportingTsExtensions: true`, `erasableSyntaxOnly: true`. Includes `test/integration/agent-turn-durable.test.ts` and `test/integration/durable/**/*.ts`. Relative `.ts` specifiers (F06). Workflow files are bundled by `bundleWorkflowCode`, not by tsc. |
 | new `test/integration/durable/fixture-server.ts` | — | `node:http` on `127.0.0.1`. Holds Usage (exact-Run bindings), the OpenRouter-compatible scripted model, the tool store and commit log, counters, and barriers B1/B2. |
 | new `test/integration/durable/worker.ts` | — | Child entry. Reads its identity from argv and the fixture/server addresses from IPC. Has no fixture state. Sets `shutdownGraceTime` longer than any barrier hold (refocus C1). On `shutdown` it begins graceful shutdown and reports `draining` over IPC (C2). It is otherwise SIGKILL-able. |
-| new `test/integration/durable/activities.ts` | — | The six Activities and `executorFromActivityInfo` |
+| new `test/integration/durable/activities.ts` | — | The five Activities (`openAgentTask`, `generateAgentStep`, `executeAgentTool`, `readbackAgentTool`, `closeAgentOperation`) and `executorFromActivityInfo` |
 | new `test/integration/durable/agent-turn.workflow.ts` | — | Workflow host over `runTurn`; nothing else from Agents |
 | new `test/integration/durable/{reordered,node-import}.workflow.ts` | — | D4 and D1 negatives |
 | new `test/integration/agent-turn-durable.test.ts` | — | Test parent |
