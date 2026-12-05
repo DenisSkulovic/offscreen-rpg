@@ -112,6 +112,43 @@ test('unsupported parts, provider state and ill-formed data are refused', () => 
   assert.equal(code(assembleModelContext(input({ instructions: 'bad\udc00' }))), 'invalid-unicode');
 });
 
+test('the exact provider-originated empty reasoning_details marker is preserved; every other provider field is refused', () => {
+  const marker = () => ({ openrouter: { reasoning_details: [] } });
+  const withMarker = { role: 'assistant', content: [{ ...call('c1'), providerOptions: marker() }] };
+  const r = ok(assembleModelContext(input({ activeMessages: [withMarker, { role: 'tool', content: [result('c1')] }] })));
+  const kept = JSON.stringify(r);
+  assert.match(kept, /"providerOptions":\{"openrouter":\{"reasoning_details":\[\]\}\}/);
+  // a fresh copy, never the caller's object
+  assert.notEqual(withMarker.content[0].providerOptions, marker());
+  const refused = {
+    'other provider': { anthropic: { reasoning_details: [] } },
+    'extra key beside the marker': { openrouter: { reasoning_details: [], provider: { order: ['x'] } } },
+    'unknown inner key': { openrouter: { annotations: [] } },
+    'extra outer key': { openrouter: { reasoning_details: [] }, other: {} },
+    'nonempty details': { openrouter: { reasoning_details: [{ type: 'reasoning.text', text: 'secret', signature: 's' }] } },
+    'null details': { openrouter: { reasoning_details: null } },
+    'details not an array': { openrouter: { reasoning_details: {} } },
+    'empty options': {},
+    'no inner record': { openrouter: [] },
+  };
+  for (const [name, providerOptions] of Object.entries(refused)) {
+    const m = { role: 'assistant', content: [{ ...call('c1'), providerOptions }] };
+    assert.equal(code(assembleModelContext(input({ activeMessages: [m, { role: 'tool', content: [result('c1')] }] }))), 'part-not-allowed', name);
+  }
+  // the marker is admitted only on an assistant tool-call part
+  const elsewhere = [
+    { role: 'assistant', content: [{ type: 'text', text: 'x', providerOptions: marker() }] },
+    { role: 'assistant', content: [{ ...call('c1') }], providerOptions: marker() },
+    { role: 'user', content: [{ type: 'text', text: 'x', providerOptions: marker() }] },
+  ];
+  for (const m of elsewhere) assert.equal(assembleModelContext(input({ activeMessages: [m] })).ok, false);
+  const onResult = { role: 'tool', content: [{ ...result('c1'), providerOptions: marker() }] };
+  assert.equal(code(assembleModelContext(input({ activeMessages: [{ role: 'assistant', content: [call('c1')] }, onResult] }))), 'part-not-allowed');
+  // inherited shape: a getter or a non-plain array is not the marker
+  const getter = { openrouter: { get reasoning_details() { return []; } } };
+  assert.equal(code(assembleModelContext(input({ activeMessages: [{ role: 'assistant', content: [{ ...call('c1'), providerOptions: getter }] }] }))), 'part-not-allowed');
+});
+
 const exact = (build, capKey) => {
   // Find the exact serialized size of the accepted projection, then prove cap == size passes, size - 1 refuses.
   const probe = ok(assembleModelContext(build({})));

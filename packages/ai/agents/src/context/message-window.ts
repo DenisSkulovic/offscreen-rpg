@@ -191,8 +191,27 @@ function textPart(p: unknown): { type: 'text'; text: string } {
   return { type: 'text', text: r.text };
 }
 
+/**
+ * The one provider continuation marker admitted on an assistant tool-call part: exactly
+ * `{ openrouter: { reasoning_details: [] } }`. The pinned OpenRouter adapter (3.1.0) attaches it to the
+ * first tool call of a response and sends `reasoning_details: []` on the next request only when the field
+ * is present; an empty array is not equivalent to an absent field. Anything else (other keys or providers,
+ * caller options, nonempty details) is refused rather than silently dropped. Future native reasoning
+ * continuation is a CTX deferred capability, not admitted here.
+ */
+function continuationMarker(v: unknown): { openrouter: { reasoning_details: [] } } {
+  const outer = plainRecord(v, ['openrouter'], 'part-not-allowed');
+  const inner = plainRecord(outer.openrouter, ['reasoning_details'], 'part-not-allowed');
+  const details = inner.reasoning_details;
+  if (Object.keys(outer).length !== 1 || Object.keys(inner).length !== 1) return refuse('part-not-allowed');
+  if (!Array.isArray(details) || details.length !== 0 || Object.getPrototypeOf(details) !== Array.prototype) {
+    return refuse('part-not-allowed');
+  }
+  return { openrouter: { reasoning_details: [] } };
+}
+
 function callPart(p: unknown, caps: ContextCaps) {
-  const r = plainRecord(p, ['type', 'toolCallId', 'toolName', 'input', 'providerExecuted'], 'part-not-allowed');
+  const r = plainRecord(p, ['type', 'toolCallId', 'toolName', 'input', 'providerExecuted', 'providerOptions'], 'part-not-allowed');
   if (r.providerExecuted !== undefined && r.providerExecuted !== false) return refuse('part-not-allowed');
   if (!('input' in r)) return refuse('message-shape');
   const part = {
@@ -200,6 +219,7 @@ function callPart(p: unknown, caps: ContextCaps) {
     toolCallId: idBounded(r.toolCallId, caps.callIdBytes),
     toolName: idBounded(r.toolName, caps.toolNameBytes),
     input: bounded(r.input, caps),
+    ...(r.providerOptions === undefined ? {} : { providerOptions: continuationMarker(r.providerOptions) }),
   };
   if (serializedBytes(part.input) > caps.callInputBytes) return refuse('text-too-large');
   return part;
