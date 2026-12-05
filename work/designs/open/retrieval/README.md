@@ -1,6 +1,6 @@
 # RET-D01 | Knowledge Retrieval
 
-**Standing (2026-12-05):** prepared investigation, recorded by central coordination from the [recovered findings](../../committee/domain-wave-v/recovered-findings.md#27-retrieval-retrieval-investigation). Designer assignment pending owner. Not launched, frozen, defended, ratified or commissioned. No source, schema, index, provider or deployment.
+**Standing (2026-12-05):** Owner-launched Wave V RET-D01 investigation. [E1 exploration checkpoint 01](E1-EXPLORATION.md) at inspected `main` `6feb66f22294e4e7136ee6082a98dfedf4562098`: ordinary navigation, literal and PostgreSQL lexical baseline; version/working-scope and adoption authorization offers; pure reference model 10/10 PASS. Placement, history policy, NUL compatibility, real context and native search evidence remain open. No freeze, independent defense, ratification, commission, runtime package, source, migration, provider or deployment.
 
 ## Target
 
