@@ -15,3 +15,16 @@ All NOT RUN at planning.
 3. Run the rows above through `pnpm dev:*` in each fixture.
 4. Refusals (wrong mount, foreign resource): assert stderr, exit 1 and unchanged container IDs.
 5. Cleanup: `docker compose ... down -v` for the two derived projects only, then `git worktree remove --force` for both fixtures; no prune. Diff inventories against step 0.
+
+## Receipt D4-G02 native (2026-12-05, tested head 5906ec959)
+
+Two disposable worktree fixtures (`dev08-fixA`, `dev08-fixB`; projects `offscreen-a76252ccf057a8e5`, `offscreen-8592089a57fbb877`), Docker Desktop client/server 29.9.3, Compose 5.7.0, context `desktop-linux`, images already local (no pull). **PASS** for the rows run through `scripts/dev.sh`:
+- Desktop opaque bind source accepted for PostgreSQL (both fixtures; first `db` creates, second reports the same container, no recreate); UNC accepted for Redis bind sources. Identity cross-check: mirror entry dev:ino equals the source file and hash equals sha256 of the path for both fixtures.
+- Wrong mount refused: verifier with fixture B root against A's real container sources → `refuse unmatched-reported`; launcher with B pointed at A's project name refused (configuration invalid), containers unchanged.
+- Foreign resource refused: a foreign container with the checkout's name → `conflicting PostgreSQL containers`, exit 1, container id unchanged.
+- Wrong engine refused: `DOCKER_CONTEXT=default` → `Docker context must use a local unix socket`, no mutation; engine verifier: other pipe, other context name, SkipTLSVerify true all refused; real engine `ok desktop-pipe`.
+- DB isolation: distinct runtime/migrate/superuser secrets per fixture; own credentials succeed, cross-fixture credentials fail authentication; secrets never printed.
+- Inode replacement (rename over `postgres-init.sh`) → `PostgreSQL resource is not owned by this checkout (mount source)`, exit 1, container untouched (documented fail-closed limitation).
+- Lifecycle: stop/start for PostgreSQL; Redis and Temporal `setup`/`up` healthy under the Desktop engine; Temporal `stop` exit 0.
+**Not exercised / observed:** `service redis stop` returned exit 1 (not investigated; container removed by cleanup) — recorded as an open observation for the owner; UNC acceptance for PostgreSQL and the watcher were not natively reachable (Desktop yields opaque for PostgreSQL); no `sed` rewrite of credentials beyond the isolation check.
+**Cleanup:** `compose down -v` for the two projects only, both worktrees removed. `docker ps -a`, networks, volumes and worktree inventories diff identical to the baseline (one anonymous volume from my own foreign-fixture container was removed by id). Four Docker Desktop-managed bind-mirror entries under `/mnt/wsl/docker-desktop-bind-mounts/Ubuntu-24.04/` (hashes of the fixture paths) persist after removal; they are Desktop-owned and were not touched. No prune, no foreign mutation.
