@@ -24,6 +24,7 @@
     "@ai-sdk/provider": "catalog:"
   },
   "devDependencies": {
+    "@mastra/core": "catalog:",
     "@offscreen/agents": "workspace:*",
     "@offscreen/config": "workspace:*",
     "@openrouter/ai-sdk-provider": "3.1.0",
