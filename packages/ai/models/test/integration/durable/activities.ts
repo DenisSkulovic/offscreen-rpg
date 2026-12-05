@@ -356,6 +356,8 @@ async function heartbeating<T>(body: (signal: AbortSignal) => Promise<T>): Promi
 export interface ActivityConfig {
   /** `http://127.0.0.1:<port>` of the parent's fixture server. */
   readonly fixtureUrl: string;
+  /** TEST ONLY: the readback Activity throws (a failed readback proves nothing). */
+  readonly failReadback?: boolean;
 }
 const isSkillControl = (name: string): boolean => (SKILL_CONTROL_TOOLS as readonly string[]).includes(name);
 
@@ -438,6 +440,7 @@ export function createActivities(config: ActivityConfig) {
 
     /** Reads the fixture's commit evidence for the tool's intent. Transport failure is `unknown`, never `absent`. */
     async readbackAgentTool(input: ReadbackAgentToolInput): Promise<ReadbackResult> {
+      if (config.failReadback === true) throw new Error('READBACK_FAILED');
       const recordId = (input.input as { recordId?: unknown } | null)?.recordId;
       if (typeof recordId !== 'string') return { state: 'unknown' };
       try {

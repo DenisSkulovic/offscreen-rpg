@@ -4,6 +4,7 @@
 //   AGENT_WORKER_NAMESPACE (default 'default'), AGENT_WORKER_FIXTURE_URL,
 //   AGENT_WORKER_WORKFLOWS (optional workflowsPath; default ./agent-turn.workflow.ts),
 //   AGENT_WORKER_BUNDLE (optional path of a pre-bundled workflow code file; wins over WORKFLOWS),
+//   AGENT_WORKER_FAIL_READBACK (test only: '1' makes the readback Activity throw),
 //   AGENT_WORKER_GRACE_MS (shutdownGraceTime, default 120000: longer than any barrier hold).
 // IPC to the parent: {type:'ready'}, {type:'draining'} (after a {type:'shutdown'} message, polling stopped),
 // {type:'stopped'} (all in-flight Activities finished), {type:'error', message}. SIGKILL needs no cooperation.
@@ -41,7 +42,7 @@ async function main(): Promise<void> {
     ...(bundlePath === undefined || bundlePath === ''
       ? { workflowsPath }
       : { workflowBundle: { code: readFileSync(bundlePath, 'utf8') } }),
-    activities: createActivities({ fixtureUrl }),
+    activities: createActivities({ fixtureUrl, failReadback: process.env['AGENT_WORKER_FAIL_READBACK'] === '1' }),
   });
 
   process.on('message', (message: unknown) => {

@@ -42,6 +42,6 @@ Test-only specimen of one agent turn run as a Temporal Workflow, under `test/int
 
 **Gates:** D1 Workflow bundle (without plugin; a Node import fails), D2 in-process/Workflow equivalence, D3 recovery after worker replacement, D4 replay (and determinism violation for the reordered Workflow), D5 uncertain mutation (heartbeat timeout, readback, `unknown-effect` hold), D6 cancellation, D7 owner fence, D8 history census (no sentinel secret, size budget). Gate definitions: the AGF-06 `TASKS.md`.
 
-**Result:** 25 tests pass in about 40 s, offline.
+**Result:** 29 tests pass in about 55 s, offline.
 
 **Limits:** the tool Activity has no Usage-fence verify endpoint, so tool fencing is evidenced by the commit log, not by a fence read. Skill state is per process. Synthetic Usage only; not money evidence. See [CONTRACT](CONTRACT.md#durable-specimen-agf-06-e1-b).

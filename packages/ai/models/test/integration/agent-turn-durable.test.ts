@@ -23,7 +23,6 @@ import {
   startFixtureServer,
   createUsagePorts,
   textFrame,
-  MODEL,
   USAGE,
   type EphemeralTemporal,
   type Frame,
@@ -113,6 +112,8 @@ export interface WorkerOptions {
   readonly bundle?: string;
   readonly workflowsPath?: string;
   readonly graceMs?: number;
+  /** TEST ONLY: the readback Activity throws. */
+  readonly failReadback?: boolean;
 }
 
 /** Forks a Worker child (identity A/B), waits for `ready`. The child is tracked for cleanup. */
@@ -126,6 +127,7 @@ export async function forkWorker(options: WorkerOptions): Promise<WorkerChild> {
     ...(options.bundle === undefined ? {} : { AGENT_WORKER_BUNDLE: options.bundle }),
     ...(options.workflowsPath === undefined ? {} : { AGENT_WORKER_WORKFLOWS: options.workflowsPath }),
     ...(options.graceMs === undefined ? {} : { AGENT_WORKER_GRACE_MS: String(options.graceMs) }),
+    ...(options.failReadback === true ? { AGENT_WORKER_FAIL_READBACK: '1' } : {}),
   };
   const child = fork(WORKER_FILE, [], { env, stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
   children.add(child);
@@ -884,6 +886,34 @@ describe('D5 uncertain mutation', () => {
   });
 });
 
+describe('D5 failed readback', () => {
+  it('a readback Activity that throws is an unknown-effect hold: no write retry, the operation still closes once', async () => {
+    const fixture = await newFixture();
+    const taskQueue = uid('d5r');
+    const bundle = await bundlePath();
+    fixture.barriers.B2.arm();
+    writeScript(fixture, 'never');
+    const workerA = await forkWorker({ identity: 'A', taskQueue, fixtureUrl: fixture.url, bundle });
+    const ids = newIds();
+    const started = await startTurn(await turnInput(EDITING_SPEC, ids, { heartbeatTimeoutMs: 2_000 }), taskQueue);
+    await fixture.barriers.B2.reached(30_000);
+    await workerA.kill();
+    fixture.barriers.B2.release();
+    const workerB = await forkWorker({ identity: 'B', taskQueue, fixtureUrl: fixture.url, bundle, failReadback: true });
+    const result = await resultOf(started);
+    const summary = summarizeHistory(await fetchHistory(started.handle));
+    assert.equal(countOf(summary, 'ActivityTaskFailed'), 1, 'the readback Activity failed');
+    assert.equal(result.outcome?.code, 'unknown-effect');
+    assert.equal(result.outcome?.effects.unresolvedEffectRefs.length, 1);
+    assert.equal(fixture.counters.toolWrites, 1, 'no write retry');
+    assert.equal(fixture.counters.commits, 1);
+    assert.equal(fixture.counters.modelPosts, 1);
+    assert.equal(result.closed, 'closed');
+    assert.equal(fixture.operation(ids.taskId)!.closeReasons.length, 1, 'closed once');
+    await workerB.shutdown();
+  });
+});
+
 // ---- D6 cancellation -----------------------------------------------------------------------------------------
 describe('D6 cancellation', () => {
   it('cancel during the tool Activity: non-cancellable readback and close, no later generation, effect retained', async () => {
@@ -1006,6 +1036,28 @@ describe('D7 owner fence', () => {
     assert.throws(() => executorFromActivityInfo({ namespace: 'default', workflowExecution: { runId: 'r' } }), /EXECUTOR_IDENTITY_REFUSED/);
   });
 
+  it('(e2) a mismatched identity planted for the tool Activity is refused: denied, no effect, no commit', async () => {
+    const fixture = await newFixture();
+    const taskQueue = uid('d7e2');
+    const worker = await forkWorker({ identity: 'A', taskQueue, fixtureUrl: fixture.url, bundle: await bundlePath() });
+    fixture.barriers.B2.arm(); // never reached: the write must not run
+    writeScript(fixture, 'never');
+    const input = await turnInput(EDITING_SPEC, newIds(), {
+      plantedExecutor: { namespace: 'default', workflowId: 'planted-wf', runId: 'planted-run' },
+      plantedOn: 'tool',
+    });
+    const { started, result } = await runTurnWorkflow(input, taskQueue);
+    const [outcome] = activityResults(await fetchHistory(started.handle), 'executeAgentTool');
+    assert.deepEqual(outcome, { kind: 'denied', code: 'executor-mismatch', effect: 'none' });
+    assert.equal(result.outcome?.code, 'effect-denied');
+    assert.equal(fixture.counters.toolWrites, 0);
+    assert.equal(fixture.counters.commits, 0);
+    assert.equal(fixture.commitLog.length, 0);
+    assert.equal(fixture.counters.modelPosts, 1, 'the step itself was unaffected');
+    fixture.barriers.B2.release();
+    await worker.shutdown();
+  });
+
   it('(e) a mismatched identity planted in the input is ignored and refused', async () => {
     const fixture = await newFixture();
     const taskQueue = uid('d7e');
@@ -1030,13 +1082,67 @@ describe('D8 census', () => {
   const FORBIDDEN = /fixture-only-not-a-real-key|apiKey|authorization|bearer|lease-|permit|invokeNative|selectTools|=>\s*\{|function\s*\(|privateActor|actorId/i;
   const BUDGET_BYTES = 170 * 1024; // record section 2.4 history budget (about 170 KiB per turn)
 
+  /**
+   * Temporal payloads are bytes. This returns a deep copy of the history in which EVERY byte array (payload `data` and
+   * `metadata` in activity inputs/results, workflow input/result, headers, memo, failure details) is replaced by its
+   * UTF-8 text, so a text scan sees the real content.
+   */
+  const decodedView = (value: unknown): unknown => {
+    if (ArrayBuffer.isView(value)) return Buffer.from(value.buffer, value.byteOffset, value.byteLength).toString('utf8');
+    if (Array.isArray(value)) return value.map(decodedView);
+    if (typeof value === 'object' && value !== null) {
+      if ('low' in value && 'high' in value) return value; // Long ids stay as they are
+      return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, decodedView(v)]));
+    }
+    return value;
+  };
+  const scan = (history: History): { readonly hit: string | undefined; readonly text: string } => {
+    const text = JSON.stringify(decodedView(history));
+    return { hit: FORBIDDEN.exec(text)?.[0], text };
+  };
+  /** A copy of the history whose first scheduled Activity input payload carries `content`. */
+  const planted = (history: History, content: string): History => {
+    const copy = structuredClone(history);
+    const event = (copy.events ?? []).find((e) => eventName(e) === 'ActivityTaskScheduled')!;
+    const payload = (attributesOf(event)['input'] as { payloads: { data: Uint8Array }[] }).payloads[0]!;
+    payload.data = Buffer.from(content, 'utf8');
+    return copy;
+  };
+
+  it('the old raw JSON scan cannot see payload text, the decoded scan can', () => {
+    const history = savedHistories.d2!;
+    assert.ok(history, 'D2 history captured');
+    const raw = JSON.stringify(history);
+    assert.equal(raw.includes('Alpha findings'), false, 'payload text is invisible to the raw scan');
+    assert.equal(raw.includes('read_record_v1'), false);
+    const { text } = scan(history);
+    assert.ok(text.includes('Alpha findings'), 'decoded scan sees tool output text');
+    assert.ok(text.includes('read_record_v1'));
+  });
+
+  it('positive controls: a planted sentinel, credential or lease in a payload is detected; clean histories are clean', () => {
+    const clean = savedHistories.d2!;
+    assert.equal(scan(clean).hit, undefined);
+    for (const content of [
+      '{"note":"fixture-only-not-a-real-key"}',
+      '{"authorization":"Bearer abc"}',
+      '{"lease":"lease-op-1"}',
+      '{"closure":"x = () => { return 1 }"}',
+      '{"privateActor":{"actorId":"a1"}}',
+    ]) {
+      const dirty = planted(clean, content);
+      assert.equal(FORBIDDEN.test(JSON.stringify(dirty)), false, 'raw scan is blind to the planted payload');
+      assert.ok(scan(dirty).hit, `decoded scan detects ${content}`);
+    }
+  });
+
   it('the exported D2, D3 and D5 histories hold no credential, permit, closure source or private actor field', () => {
     for (const [name, history] of Object.entries(savedHistories)) {
       assert.ok(history, `${name} history captured`);
-      const text = JSON.stringify(history);
-      const hit = FORBIDDEN.exec(text);
-      assert.equal(hit, null, `${name}: ${hit?.[0]}`);
-      const bytes = Buffer.byteLength(text, 'utf8');
+      const { hit, text } = scan(history);
+      assert.equal(hit, undefined, `${name}: ${hit}`);
+      assert.ok(text.includes('openAgentTask'), 'the scan covers decoded history');
+      const bytes = Buffer.byteLength(JSON.stringify(history), 'utf8');
       assert.ok(bytes <= BUDGET_BYTES, `${name}: ${bytes} bytes`);
       console.log(`D8 ${name}: ${bytes} bytes, ${history.events?.length} events`);
     }
@@ -1106,6 +1212,3 @@ describe('D4 replay', () => {
 });
 
 
-void MODEL;
-void USAGE;
-void readFileSync;

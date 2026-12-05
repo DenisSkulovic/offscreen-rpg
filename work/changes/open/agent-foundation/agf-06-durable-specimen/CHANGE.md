@@ -1,6 +1,6 @@
 # AGF-06 | E1-B provider-free durable specimen
 
-**State:** COMMISSIONED 2026-12-05 by the owner at `d6084deb7` (Wave IV final acceptance). Focused readiness re-check READY WITH CORRECTIONS at `b90113c8a`, M1-M7 applied; no Critical/High. AGF-01..AGF-05 and AGF-05-R01 are joined; E1-A accepted at source/offline scope.
+**State:** CONSTRUCTED, native A6-G01 PASS 2026-12-05; commissioned by the owner at `d6084deb7` (Wave IV final acceptance). Focused readiness re-check READY WITH CORRECTIONS at `b90113c8a`, M1-M7 applied; no Critical/High. AGF-01..AGF-05 and AGF-05-R01 are joined; E1-A accepted at source/offline scope.
 
 **Dispatch prerequisites (all satisfied at commission):**
 
@@ -22,10 +22,11 @@ Group: [agent-foundation](../README.md).
 | --- | --- | --- |
 | `openAgentTask` | Usage fixture | `maximumAttempts: 1` |
 | `generateAgentStep` | AGF-01 `stepOperation(operationId, executorFromActivityInfo(info), request, policy, ports, signal)`, with ports bound to the fixture server's port record | `maximumAttempts: 1`, heartbeat, `WAIT_CANCELLATION_COMPLETED` |
-| `invokeAgentTool` | `./composition` invoke | `maximumAttempts: 1`, heartbeat |
-| `readbackAgentTool` | — | Non-cancellable |
-| `observeGeneration` | — | Non-cancellable |
-| `closeAgentTask` | — | Non-cancellable |
+| `executeAgentTool` | `./composition` invoke | `maximumAttempts: 1`, heartbeat, `WAIT_CANCELLATION_COMPLETED` |
+| `readbackAgentTool` | Fixture commit evidence | Invoked in a non-cancellable scope; a failed or timed-out readback is an `unknown` hold |
+| `closeAgentOperation` | Usage fixture `closeTask` | Invoked in a non-cancellable scope; the owner Run only |
+
+`observeGeneration` was planned and is not implemented: generation evidence is read from the fixture counters and the Activity result.
 
 **Executor identity.** Each Activity derives the executor from its own `Context.current().info` via `executorFromActivityInfo(info)`, which refuses missing fields. The fixture Usage fence compares that value against the exact-Run binding it recorded at open. Activity input carries no executor identity.
 

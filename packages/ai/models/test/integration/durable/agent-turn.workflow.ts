@@ -36,6 +36,8 @@ export interface AgentTurnInput {
   readonly activityTimeoutMs?: number;
   /** TEST ONLY (D7e): forwarded into Activity input; the Activity ignores it and refuses a mismatch. */
   readonly plantedExecutor?: { readonly namespace?: string; readonly workflowId?: string; readonly runId?: string };
+  /** TEST ONLY: restrict the planted identity to the step or the tool Activity (default: both). */
+  readonly plantedOn?: 'step' | 'tool';
 }
 export interface AgentTurnResult {
   readonly operationRef: string;
@@ -98,7 +100,10 @@ export async function executeAgentTurn(input: AgentTurnInput, variant: TurnVaria
     return { operationRef, open: opened.kind, historySize: workflowInfo().historySize };
   }
   const operationId = opened.operationId;
-  const planted = input.plantedExecutor === undefined ? {} : { executor: input.plantedExecutor };
+  const plantedFor = (on: 'step' | 'tool') =>
+    input.plantedExecutor === undefined || (input.plantedOn !== undefined && input.plantedOn !== on)
+      ? {}
+      : { executor: input.plantedExecutor };
   const toolKind = (name: string): 'read' | 'write' | undefined => input.manifest.tools.find((t) => t.name === name)?.kind;
 
   /** Non-cancellable readback of a mutating tool's effect, mapped to the settled ToolOutcome. */
@@ -106,9 +111,15 @@ export async function executeAgentTurn(input: AgentTurnInput, variant: TurnVaria
     call: Parameters<TurnPorts['invokeTool']>[0],
     wasCancelled: boolean,
   ): Promise<ToolOutcome> => {
-    const readback: ReadbackResult = await CancellationScope.nonCancellable(() =>
-      control.readbackAgentTool({ taskId: input.taskId, toolName: call.toolName, input: call.input }),
-    );
+    let readback: ReadbackResult;
+    try {
+      readback = await CancellationScope.nonCancellable(() =>
+        control.readbackAgentTool({ taskId: input.taskId, toolName: call.toolName, input: call.input }),
+      );
+    } catch {
+      // A failed or timed-out readback proves nothing: hold as unknown (never retried, never assumed absent).
+      return { kind: 'unknown', recoveryRef: `recover:${call.effectKey}` };
+    }
     if (readback.state === 'applied') {
       return wasCancelled
         ? { kind: 'cancelled', effect: 'applied' }
@@ -134,7 +145,7 @@ export async function executeAgentTurn(input: AgentTurnInput, variant: TurnVaria
           operationId,
           agent: input.agent,
           request,
-          ...planted,
+          ...plantedFor('step'),
         });
       } catch (error) {
         if (isCancellation(error) || cancelled) return { kind: 'cancelled', code: 'workflow-cancelled' };
@@ -149,7 +160,7 @@ export async function executeAgentTurn(input: AgentTurnInput, variant: TurnVaria
           operationRef,
           agent: input.agent,
           call,
-          ...planted,
+          ...plantedFor('tool'),
         });
       } catch (error) {
         const wasCancelled = isCancellation(error) || cancelled;
