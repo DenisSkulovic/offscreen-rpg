@@ -6,7 +6,7 @@
 - **O1:** no releases; public is live; built-ins are platform-owned public profiles published by custodial operation.
 - **C4:** writer and mission requirements are handed to CAM-D01 (Story Play).
 
-**Next:** a bounded profile E1 (built-ins on the critical path; custom profiles and sharing in parallel), with zero model calls.
+**E1 candidate:** [E1-PROFILES](E1-PROFILES.md) (2026-12-05), with built-ins and custom-with-sharing slices. **Next:** a bounded profile E1 (built-ins on the critical path; custom profiles and sharing in parallel), with zero model calls.
 
 **Standing (2026-12-05):** Owner-launched Wave V investigation, reoriented by owner toward reusable creative profiles. [Profile-first direction checkpoint](PROFILE-DIRECTION.md) at `f18043b5268aec5b3b49db972f06a1eb9d4b64e1` and [profile custody / peer convergence](PROFILE-CONTRACT.md) at `b8cadeaf17a0905ef47528b18c0f94494bd973f8` are the current proposed direction. The latter records CAM settings convergence, current LIB/WSP offers, opaque profile revision identity and seven-case design-only specimen; shared policy/owner selection and native proof remain open. [Earlier E1 investigation and convergence](E1-DRAFT.md) remain creative-consumer evidence, not the current selected scope or package map. Candidate `packages/domain/storyteller` owns persistent profiles, not an agent engine; central scope/graph/authorization and counterpart convergence remain open. No freeze, independent defense, ratification, implementation commission, source, schema, deletion, activation or spend authorized.
 

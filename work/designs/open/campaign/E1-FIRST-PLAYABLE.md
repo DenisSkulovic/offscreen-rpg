@@ -14,7 +14,7 @@ One signed-in user, narrative-only, one built-in Storyteller.
 6. **See my stories:** a bounded list ordered by most recent publication.
 7. **When a turn fails:** *"The storyteller couldn't finish this passage."* **Try again** reruns the same choice after confirmation and shows any extra cost (owner O2). While the outcome is still unknown, the page says so and offers nothing.
 
-Out of this E1: custom or shared profiles, profile switching, metadata editing, archive and finish, attachments, document browsing, recency and Home, sharing, co-op, prepared starts, forks, mechanics, streaming. These are the later horizons in the [user-story map](STORIES-DIRECTION.md#2-user-journey-and-product-requirements-map).
+Story creative settings (canon-invention permission, initiative and the other [profile/settings controls](../../../../docs/product/storyteller/profiles-and-settings.md)) are fixed to one product default in E1. `story_configurations` adds typed columns when the settings editor arrives. Out of this E1: custom or shared profiles, profile switching, metadata editing, archive and finish, attachments, document browsing, recency and Home, sharing, co-op, prepared starts, forks, mechanics, streaming. These are the later horizons in the [user-story map](STORIES-DIRECTION.md#2-user-journey-and-product-requirements-map).
 
 ## 2. Central refinement: notes live in the story collection, not a Workspace
 
@@ -214,8 +214,8 @@ Every failed attempt's actual expense stays charged: no refund is inferred. Try 
 
 | Counterpart | Needed function (illustrative names) | Status |
 | --- | --- | --- |
-| **LIB-D01** managed mode | `createManagedCollection(tx, manager, op)`; `prepareManagedEdition(db, tv, manager, base, changes)`; `commitManagedEdition(tx, manager, prepared, requiredSources)`; `readManagedDocument(db, manager, edition, docId)`; document `kind` metadata `manuscript` / `note` (the full managed classes come later with STR-08) | Offered in LIB COLLABORATION §8.3; confirm names and the `kind` simplification |
-| **STO-D01** | `resolveProfileForUse(actor, pin) → { markdown, name }` for platform-owned public built-ins; a custodial built-in publish exists before the first story | Offered in PROFILE-CONTRACT §5; built-ins only |
+| **LIB-D01** managed mode | `createManagedCollection(tx, manager, op)`; `prepareManagedEdition(db, tv, manager, base, changes)`; `commitManagedEdition(tx, manager, prepared, requiredSources)`; `readManagedDocument(db, manager, edition, docId)`; document `kind` metadata `manuscript` / `note` (the full managed classes come later with STR-08) | **Confirmed** in [LIB E1-MANAGED](../library/E1-MANAGED.md) |
+| **STO-D01** | `resolveProfileForUse(actor, pin) → { markdown, name }` for platform-owned public built-ins; a custodial built-in publish exists before the first story | **Confirmed** in [STO E1-PROFILES](../storyteller/E1-PROFILES.md#3-built-ins-slice-first-playable) |
 | **FND-D01** | Generation seam for one structured step, bound to definition and schema digests; ENT admission and Usage reservation/settlement per attempt; cost quote for Try again; context capacity for the 24k prompt + 8 KiB profile + passages + notes; option-C Activity defense | C8 accepted centrally; capacity numbers open |
 | **Stories ↔ Story Play** | `createInTransaction`, `authorizeAndLock(tx, actor, storyId, action)`, `recordPublication(tx, …)`, `getConfiguration(tx, storyId, revision)` | Internal to CAM-D01; defined here |
 | **AuthN** | Verified `userId`; `user.id` FK | Existing |
