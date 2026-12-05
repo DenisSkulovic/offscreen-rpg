@@ -1,6 +1,6 @@
 # Wave V writer | E2 provider-free construction group (steps 1–4)
 
-**Status: WVW-01, WVW-03 and WVW-05 COMMISSIONED by the owner on 2026-12-05. WVW-02, 04, 06, 07, 08 and 09 are PLANNED and not commissioned.**
+**Status (checkpoint 2026-12-05, merged to main at the owner's direction):** WVW-01, 03, 05, 06 and R01 are DONE at source scope and joined on `implementation/domain-wave-v` (`b87da163c`), which was merged to main as a checkpoint. **The group stays open.** WVW-02, 04, 07, 08 and 09 are PLANNED and not commissioned; WVW-02 and WVW-04 are released for commission now that R01 has joined. Joint proof (WVW-09), `test:agent-durable` (Temporal) and group acceptance are NOT RUN. Construction continues on `implementation/domain-wave-v`. Earlier status: WVW-01, WVW-03 and WVW-05 COMMISSIONED by the owner on 2026-12-05. WVW-02, 04, 06, 07, 08 and 09 are PLANNED and not commissioned.**
 
 **Owner authorization (2026-12-05, given directly by the owner):**
 - **Decisions:** OD-1, OD-2, OD-3, OD-4, OD-5 (passage-level ranked search) and S-1 are approved as recorded at `da55e5406`, together with PD-2.
