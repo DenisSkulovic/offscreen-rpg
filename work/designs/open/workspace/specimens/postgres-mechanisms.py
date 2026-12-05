@@ -282,7 +282,14 @@ def main(exercise_fn=exercise):
     require(not any(os.environ.get(k) for k in ('DOCKER_HOST','DOCKER_CONTEXT','DOCKER_TLS_VERIFY','DOCKER_CERT_PATH')), 'Docker endpoint override; refuse')
     context=docker('context','show').stdout.strip()
     endpoint=json.loads(docker('context','inspect',context).stdout)[0]['Endpoints']['docker']['Host']
-    require(endpoint.startswith('unix://'), 'local Unix-socket Docker context required')
+    # WSL may invoke the Windows Docker Desktop CLI. Its two local named
+    # pipes are local transport too; never permit TCP/SSH or arbitrary pipes.
+    require(endpoint.startswith('unix://') or endpoint in (
+        'npipe:////./pipe/docker_engine',
+        'npipe:////./pipe/dockerDesktopLinuxEngine',
+    ), 'local Unix socket or Docker Desktop named pipe required')
+    require(docker('info', '--format', '{{.OSType}}').stdout.strip() == 'linux',
+            'Linux Docker engine required')
     image_id=docker('image','inspect','--format','{{.Id}}',IMAGE).stdout.strip()
     require(re.fullmatch(r'sha256:[0-9a-f]{64}',image_id) is not None,'cached pinned image unavailable')
     name='wsp-d01-specimen-'+uuid.uuid4().hex
