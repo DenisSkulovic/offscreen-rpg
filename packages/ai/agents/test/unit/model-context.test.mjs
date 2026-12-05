@@ -149,6 +149,12 @@ test('the exact provider-originated empty reasoning_details marker is preserved;
   assert.equal(code(assembleModelContext(input({ activeMessages: [{ role: 'assistant', content: [{ ...call('c1'), providerOptions: getter }] }] }))), 'part-not-allowed');
 });
 
+test('the continuation marker does not bypass the call-input byte limit', () => {
+  const marker = { openrouter: { reasoning_details: [] } };
+  const big = { role: 'assistant', content: [{ ...call('c1', 'n', { q: 'x'.repeat(2000) }), providerOptions: marker }] };
+  assert.equal(code(assembleModelContext(input({ activeMessages: [big, { role: 'tool', content: [result('c1')] }] }))), 'text-too-large');
+});
+
 const exact = (build, capKey) => {
   // Find the exact serialized size of the accepted projection, then prove cap == size passes, size - 1 refuses.
   const probe = ok(assembleModelContext(build({})));

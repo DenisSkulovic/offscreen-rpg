@@ -249,7 +249,7 @@ export const toolResults = (body: Json): Json[] =>
     .map((m) => ({ ...m, content: typeof m['content'] === 'string' ? JSON.parse(m['content']) : m['content'] }));
 
 // ---- (2b) independent typed LanguageModelV4 (non-HTTP) -----------------------------------------------------
-type V4Content = Awaited<ReturnType<LanguageModelV4['doGenerate']>>['content'];
+export type V4Content = Awaited<ReturnType<LanguageModelV4['doGenerate']>>['content'];
 type V4Usage = Awaited<ReturnType<LanguageModelV4['doGenerate']>>['usage'];
 const v4Usage = (total: number): V4Usage => ({
   inputTokens: { total, noCache: total, cacheRead: 0, cacheWrite: 0 },
@@ -267,6 +267,20 @@ export const v4Calls = (...batch: [id: string, name: string, args: unknown][]): 
     toolName,
     input: JSON.stringify(args),
   })),
+  finish: 'tool-calls',
+});
+/** One typed V4 tool call whose part carries scripted `providerMetadata` (the SDK maps it to providerOptions). */
+export const v4CallWithMetadata = (
+  providerMetadata: Record<string, Record<string, unknown>>,
+  id: string,
+  name: string,
+  args: unknown,
+  extra: V4Content = [],
+): V4Step => ({
+  content: [
+    { type: 'tool-call' as const, toolCallId: id, toolName: name, input: JSON.stringify(args), providerMetadata },
+    ...extra,
+  ] as V4Content,
   finish: 'tool-calls',
 });
 export function v4Model(steps: readonly V4Step[]) {
@@ -805,25 +819,6 @@ export interface AdapterContext {
   readonly signal: AbortSignal;
   readonly now?: () => number;
   readonly hooks?: Hooks;
-  /**
-   * LANDED-API LIMITATION (reported): CTX `assembleModelContext` refuses (`part-not-allowed`) the
-   * `providerOptions` member the real OpenRouter adapter puts on tool-call parts of `responseMessages`
-   * (`{openrouter:{reasoning_details:[]}}`). The host adapter therefore drops `providerOptions` from the
-   * proposal's response messages before the core sees them. Default true; set false to observe the refusal.
-   */
-  readonly stripProviderOptions?: boolean;
-}
-/** Drops `providerOptions` from every content part of every message (a shallow, structural copy). */
-export function withoutProviderOptions(messages: readonly ModelMessage[]): ModelMessage[] {
-  return messages.map((message) => {
-    const { providerOptions: _message, ...rest } = message as ModelMessage & { providerOptions?: unknown };
-    if (!Array.isArray(rest.content)) return rest as ModelMessage;
-    const content = (rest.content as readonly Record<string, unknown>[]).map((part) => {
-      const { providerOptions: _part, ...kept } = part;
-      return kept;
-    });
-    return { ...rest, content } as unknown as ModelMessage;
-  });
 }
 const isSkillControl = (name: string): boolean => (SKILL_CONTROL_TOOLS as readonly string[]).includes(name);
 
@@ -837,10 +832,7 @@ export function createTurnPorts(context: AdapterContext) {
       requests.push(request);
       await context.hooks?.beforeGenerate?.(request, requests.length);
       const raw = (await owner.step(request)) as LaneStepObservation<ModelMessage, JSONValue> as StepObservation;
-      const observed: StepObservation =
-        context.stripProviderOptions !== false && (raw.kind === 'proposals' || raw.kind === 'answer')
-          ? { ...raw, responseMessages: withoutProviderOptions(raw.responseMessages) }
-          : raw;
+      const observed: StepObservation = raw;
       observations.push(observed);
       await context.hooks?.afterGenerate?.(observed, observations.length);
       return observed;
@@ -889,7 +881,6 @@ export interface RunOptions {
   readonly settle?: Settle;
   readonly existingOwner?: boolean;
   readonly hooks?: Hooks;
-  readonly stripProviderOptions?: boolean;
   readonly now?: () => number;
   readonly deadlineMs?: number;
   readonly limits?: Record<string, number>;
@@ -964,7 +955,6 @@ export async function runOne(options: RunOptions): Promise<TurnRun> {
     signal: controller.signal,
     ...(options.now === undefined ? {} : { now: options.now }),
     ...(options.hooks === undefined ? {} : { hooks: options.hooks }),
-    ...(options.stripProviderOptions === undefined ? {} : { stripProviderOptions: options.stripProviderOptions }),
   });
   const deadlineAt = (options.now ?? (() => Date.now()))() + (options.deadlineMs ?? 15_000);
   const outcome = await runTurn(
