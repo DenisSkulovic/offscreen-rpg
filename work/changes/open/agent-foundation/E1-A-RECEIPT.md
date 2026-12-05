@@ -10,7 +10,7 @@
 | Agents | 91/91 (turn-closure included) |
 | Models | unit 120/120, `test:proposal` 26/26, `test:generation` 31/31, `test:openrouter` 15/15 |
 | Legacy retirement (AGF-00) | `@offscreen/agents` root and `./workflow`, `@offscreen/models` and its dist: `ERR_PACKAGE_PATH_NOT_EXPORTED`; `./turn`, `./composition` resolve |
-| Root `pnpm build` / `typecheck` | 16/16 and 25/25 (measured at AGF-00 close; unchanged files since except Agents/Models) |
+| Root `pnpm build` / `typecheck` | 16/16 and 25/25 on `b90113c8a` (re-measured) |
 | providerOptions correction (R01) | exact `{openrouter:{reasoning_details:[]}}` preserved byte-identical on assistant tool calls; other provider state, nonempty details, reasoning parts refused after settlement, before effects and next dispatch; one focused impact review JOIN WITH RECORDED FINDINGS, no Critical/High |
 
 **Module graph (not PASS).** `pnpm repo:module-graph` exits 1 on both `main` (`6baeaef24`) and this head with the identical two errors (`forbidden-sql-free-closure`, `@offscreen/web` reaches `@offscreen/authn`) plus `unresolved-relative` warnings in `scripts/repo-tools`. The only differences are counts from the retired `storyteller-developer` package (one fewer package, edge and warning). Wave IV introduces no violation; the failure is entirely inherited. The indispensable "no new violation" gate is therefore established as **no regression**, not as a passing graph.
