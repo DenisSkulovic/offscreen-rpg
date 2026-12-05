@@ -1,6 +1,6 @@
 # WVW-04 | Stories: story, members, configuration capture, participant check
 
-**State: PLANNED. Not commissioned and not reviewed.** [Group](../README.md). Branch `change/wvw-04-stories`. Depends on WVW-01 (managed collection, adoption, `./db` FKs) and WVW-03 (`requireSelectableProfileInTransaction`, `./db` FK).
+**State: PLANNED, corrected through R3 (2026-12-05). Not commissioned; re-review pending. Dispatch after WVW-01 passes N01 and WVW-03 joins.** [Group](../README.md). Branch `change/wvw-04-stories`. Depends on WVW-01 (managed collection, adoption, `./db` FKs) and WVW-03 (`requireSelectableProfileInTransaction`, `./db` FK).
 
 **Outcome.** A new package `packages/domain/stories` (`@offscreen/stories`).
 
@@ -15,8 +15,8 @@
 **Operations:**
 
 - `createStory(db, actor, {operationId, title, profilePin, direction, references})`. One transaction:
-  1. story root;
-  2. `createManagedCollection(tx)`;
+  1. `createManagedCollection(tx)`, which inserts the new root that the story's FK requires. No other transaction can see it yet, so creating it before the story row cannot deadlock;
+  2. the story row (story root);
   3. an owner member with all three capabilities;
   4. configuration revision 1 via profile selection and adoption;
   5. the receipt.
@@ -24,8 +24,11 @@
   - unchanged references are carried forward without a source recheck;
   - new or changed references go through `requireAdoptableEdition` under sorted source-root locks;
   - an unchanged profile pin is carried forward.
-- `requireCurrentParticipant(tx, {storyId, memberId, userId, capability})` takes the story root `FOR SHARE` and checks the member's current capability. Otherwise it throws `AuthorityDenied`.
-- `readCaptureForAdmission(tx, storyId)` returns the exact current configuration with its profile pin and edition pins.
+- `requireCurrentParticipant(tx, {storyId, userId, capability})` takes the **member row** `FOR SHARE` and checks membership and the current capability (`read` or `play`). Otherwise it throws `AuthorityDenied`. It takes no story-root lock; this is the R1-10 serialization point.
+  - `removeMember` and `setCapabilities` lock the story root `FOR UPDATE`, then the member row `FOR UPDATE`, so they wait for share-locked reads in progress, and later reads see them.
+- **Global lock order:** story root → member row → profile roots (sorted) → collection roots (sorted) → Play attempt → working set. Every caller takes a prefix of this order or a sub-sequence of it.
+- `readCaptureForAdmission(tx, storyId)` returns the exact current configuration: the profile pin with its skill version ids, and each reference's edition pin, `alias` and adoption identity `<collection_id>@<edition>` (R1-9).
+- No `@mastra/core` dependency. The migration package gains `@offscreen/stories` in T03.
 
 **Authority.** [CAM E1](../../../../designs/open/campaign/E1-STORIES-PLAY.md) §2, §6 and §9.2; lock order per CAM E1 §6 and STO E1 §6.
 
@@ -40,11 +43,5 @@
 - forks.
 
 
-## R1 corrections
-
-These bind over any conflicting text above; the contracts are in the [group README](../README.md#review-corrections-r1-independent-audit-of-6bec7e47f-2026-12-05).
-
-- **R1-9:** `readCaptureForAdmission` returns each reference's `alias` and adoption identity.
-- **R1-13:** no `@mastra/core` dependency. The migration Change adds `@offscreen/stories` to `tools/db-migrations/package.json`.
 
 [TASKS](TASKS.md) · [SOURCE-MAP](SOURCE-MAP.md) · [PROOF](PROOF.md).

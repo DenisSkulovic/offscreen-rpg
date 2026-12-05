@@ -10,7 +10,7 @@
 - **Read:**
   - CHANGE scenario;
   - `agents/test/fixtures/scripted-ports.mjs`;
-  - WVW-08 `runWriterTurn`, `sealProposal`, `commitPublication`, `readArchive`;
+  - WVW-08 `runWriterTurn`, `submit_proposal` (seal), `commitPublication`, `readArchive`; WVW-07 `resolveWorkingEffect`;
   - WVW-07 `test/fixtures/rows.ts`.
 - **Algorithm:**
   - The scripted `generateStep` returns fixed tool-call batches per step. It inspects the previous tool results only to select the scripted branch (for example on a `StaleFileError`).

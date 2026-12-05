@@ -1,6 +1,6 @@
 # WVW-08 | Tasks (PLANNED)
 
-**Writes:** `packages/domain/story-play/{src/{writer,publication,drafts,at-hand,archive,db}/**,src/index.ts,test/**,README.md}`, plus the migration stream in T06. `package.json` `exports` must not gain a publication path.
+**Writes:** `packages/domain/story-play/{src/{writer,publication,drafts,at-hand,archive,db}/**,src/index.ts,test/**,README.md}`, plus `src/working/{filesystem,move}.ts` (published-passage protection only, in T03) and the migration stream in T06. `package.json` `exports` must not gain a publication path.
 
 ## T01 | Tables | PLANNER-READY
 
@@ -28,21 +28,25 @@
   - `agents/src/composition/assemble.ts`;
   - `agents/test/fixtures/scripted-ports.mjs`.
 - **Algorithm:**
-  - Compose as in CHANGE item 1.
-  - The per-invocation workspace binds `effectKey` (PD-8).
-  - The manifest limits are a writer policy (for example 64 steps and 256 tool calls) and are code-owned.
-- **Test:** the scripted model drives one read and one edit through the real bindings against stubs.
-- **Negative:** no `apply_patch`, `research` or `discovery` group.
-- **Stop:** assembly refuses the descriptor set (WVW-05 T04).
+  - Compose as in CHANGE item 1. `/story` is over `working_set.base_edition`.
+  - The per-invocation workspace binds `effectKey`, `intentSha256` and `observe` (WVW-05).
+  - `WRITER_POLICY` (R1-11) is code-owned: steps, tool attempts, `submissionAttempts: 2`, output tokens, per-binding `maxInputBytes`/`maxOutputBytes`, and context caps lowered through `resolveCaps`.
+- **Test:**
+  - the scripted model drives one read and one edit through the real bindings against stubs;
+  - **real-manifest admission:** every actual descriptor, with the maximum supported prompt (profile 8 KiB, maximum direction, 20 at-hand entries, skills catalog, workspace instructions), is admitted; one over-limit prompt is refused with its exact code.
+- **Negative:** no `apply_patch`, `research` or group selection.
+- **Stop:** the real manifest does not fit any `WRITER_POLICY` within the PD-4 ceilings. Report the measurements.
 
 ## T03 | Seal | PLANNER-READY
 
 - **Requires:** T02 and WVW-06 joined (terminal tool kind; OD-3 approved).
-- **May write:** `src/writer/seal.ts`, `src/drafts/capacity.ts`, `test/unit/**`.
-- **Read:** CAM E2 §2 terminal row; WSP §4 `captureSelected`.
-- **Algorithm:** as in CHANGE item 2.
-- **Test:** unit validation (intentions 1–4, no duplicate paths, the passage file must be in the candidate area).
-- **Negative:** a scratch path is refused as `recoverable`.
+- **May write:** `src/writer/{seal,submit-tool}.ts`, `src/drafts/capacity.ts`, `src/working/{filesystem,move}.ts` (the published-passage refusal only), `test/unit/**`.
+- **Read:** group README OD-3, R1-1, R1-12; CAM E2 §2 terminal row; WVW-07 `captureSelected` and `resolveWorkingEffect`.
+- **Algorithm:** as in CHANGE item 2, including the working-provider passage refusal.
+- **Test:** unit validation: intentions 1–4; duplicate `document_id`; the passage file must be in the candidate area; a `{removed}` entry naming a document that is not removed.
+- **Negative:**
+  - a scratch path is refused as `recoverable` with `known-no-effect`;
+  - an earlier passage is refused both at the provider and at seal.
 - **Stop.**
 
 ## T04 | Publication step | PLANNER-READY
@@ -56,7 +60,7 @@
   - LIB E1 §5 (managed contract);
   - group README PD-2.
 - **Algorithm:**
-  - As in CHANGE item 3.
+  - As in CHANGE item 3, with the replay check before `commitManagedEdition`.
   - At-hand: convert per R1-3 (scratch dropped; candidate → `managed` only if in the new edition; adoption only if captured), then upsert with `last_used_publication = this`; delete rows of removed documents; then delete beyond 20, ordered by recency then `document_id`.
 - **Test:** unit tests of disclosure inheritance and eviction order.
 - **Negative:** no export path to `commitPublication`, and no flag parameter.
@@ -74,5 +78,15 @@
 
 - **Requires:** T01–T05, and a merge of the target head.
 - **May write:** migration stream, `test/integration/**`.
-- **Algorithm:** CAM-Q5 cases, plus publication rollback: a failure at any step leaves no edition, publication, at-hand change or draft change. Also covered: replay, a stale base, and a concurrent second publication for the same admission.
+- **Algorithm:** CAM-Q5 cases, plus publication rollback: a failure at any step leaves no edition, publication, at-hand change or draft change. Also covered:
+  - replay of a published attempt after a competing publication has moved the base: it returns the existing publication, not `stale-base`;
+  - a stale base on a first publication: rolled back;
+  - a concurrent second publication for the same admission;
+  - a prepared result from another story;
+  - a seal whose acknowledgement was lost, resolved after sealing;
+  - an earlier passage edited, moved or deleted: refused;
+  - at-hand conversion (R1-3);
+  - archive and revocation serialization (R1-10);
+  - writer admission at the maximum prompt (R1-11).
+- **Also:** add `@offscreen/story-play` migration-stream entries per WVW-07 T06 (R1-13).
 - **Stop.**

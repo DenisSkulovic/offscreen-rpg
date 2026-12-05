@@ -1,6 +1,6 @@
 # WVW-07 | Story Play working custody
 
-**State: PLANNED. Not commissioned and not reviewed.** [Group](../README.md). Branch `change/wvw-07-story-play-working`. Depends on WVW-02 (edition provider, masking, `extractLines`), WVW-04 (`requireCurrentParticipant`, capture) and WVW-05 (bindings, `classifyMastraResult`).
+**State: PLANNED, corrected through R3 (2026-12-05). Not commissioned; re-review pending.** [Group](../README.md). Branch `change/wvw-07-story-play-working`. Depends on WVW-02 (edition provider, masking, `extractLines`), WVW-04 (`requireCurrentParticipant`, capture) and WVW-05 (bindings, `classifyMastraResult`).
 
 **Outcome.** A new package `packages/domain/story-play` (`@offscreen/story-play`), `src/working/` and `src/attempts/`.
 
@@ -14,14 +14,26 @@
 
 **Working operations:**
 
-- **Fence.** `fence(tx)` runs `requireCurrentParticipant(tx, …, 'play')`, then locks the attempt `FOR UPDATE` and requires `running` with the exact `executor_ref`. Otherwise it throws `AuthorityDenied`.
+- **Fence (writes).** `fence(tx)` runs `requireCurrentParticipant(tx, …, 'play')` (member row `FOR SHARE`), then locks the attempt `FOR UPDATE` and requires `running` with the exact `executor_ref`. Otherwise it throws `AuthorityDenied`.
+- **Read fence (R1-10).** Every read (`readFile`, `readdir`, `stat`, `exists`, `grep`, search, `list_changes`) runs in its own transaction that first takes the member row `FOR SHARE` (`can_play`), then the attempt row `FOR SHARE` (`running`, exact `executor_ref`), before reading any data. The order is member then attempt, as in the global order (WVW-04).
+- **Effect resolution (R3).** `resolveWorkingEffect(db, {attemptId, executorRef, userId, effectKey, intentSha256})` is non-mutating:
+  1. member row `FOR SHARE` (`can_play`);
+  2. attempt row `FOR SHARE`: exact `executor_ref`, **any** status (`running`, `sealed` or `published`);
+  3. look up the receipt by `effectKey`:
+     - found with the same intent → the stored result;
+     - found with a different intent → held;
+     - not found and the attempt is no longer `running` → known no-effect, because every working write requires `running` under the fence;
+     - not found while `running` → not found (the caller may retry the operation).
+
+  It never reopens or modifies the attempt. WVW-08 reuses it for the seal receipt.
 - **Views.** `effective_documents(W)` per WSP §3a: the candidate view masks base documents by `document_id`; scratch has no base.
-- **Provider.** `workingFilesystem({db, setId, area, fence, invocation})` implements Mastra's `WorkspaceFilesystem`: read, readdir, stat (`modifiedAt = new Date(revision)`), exists, writeFile, deleteFile (a tombstone), moveFile and grep.
+- **Provider.** `workingFilesystem({db, setId, area, fence, invocation: {effectKey, intentSha256, observe}})` (from the WVW-05 binding context) implements Mastra's `WorkspaceFilesystem`: read, readdir, stat (`modifiedAt = new Date(revision)`), exists, writeFile, deleteFile (a tombstone), moveFile and grep.
   - There is no `resolveAbsolutePath`.
-  - Write order: `tx` → `fence` → set lock and `revision_seq + 1` → receipt lookup (same intent returns the stored result; a different intent is held) → CAS on `expectedMtime` → write → receipt.
-- **Selection.** `listChanges`, `discard(…)` with `path_occupied`, and `captureSelected(tx, setId, selection)` over the change list, so removals are selectable (R1-1; scratch refused).
-- **Search over the overlay.** Search and grep combine the base edition (masked via WVW-02) with the working rows.
-- **Local tools.** `move_file`, `list_changes` and `discard_change` are bound with `bindLocalTool` (strict objects).
+  - Write order: `tx` → `fence` → set lock and `revision_seq + 1` → receipt lookup by `effectKey` (same intent returns the stored result; a different intent is held) → CAS on `expectedMtime` (R1-2 token rule) → write → receipt.
+  - After commit, `observe({kind: 'known-applied', …receipt id})`. For every refusal decided before a write, `observe({kind: 'known-no-effect'})` (R1-6).
+- **Selection.** `listChanges`, `discard(…)` with `path_occupied`, and `captureSelected(tx, setId, selection)` over the change list, so removals are selectable. Path entries and `{removed: basePath}` entries are handled per R1-1; scratch is refused.
+- **Search over the overlay.** Search and grep combine the base edition (masked via WVW-02) with the working rows. Working rows are ranked with WVW-02 `rankWorkingBodies`, which works per chunk, so an 8 MiB working body never builds a whole-body vector. Results merge under the WVW-02 order before `limit` (R1-7).
+- **Local tools.** `move_file`, `list_changes` and `discard_change` are bound with `bindLocalTool` (strict objects). The write operations (`move_file`, `discard_change`) take `effectKey` from the operation's fourth `context` parameter (WVW-05), and `intentSha256` per WVW-05.
 - **Read observations (PD-9).** `observationReadTracker`, a Mastra `FileReadTracker`, keeps `{scope, document_id, revision}` and records the **served** revision, never the post-read `stat`.
 
 **Quotas** (policy values, PD-6):
@@ -33,21 +45,10 @@
 | Per file | 8 MiB |
 | Candidate-area live bytes | 8 MiB |
 
-**Not here:** publication, retained drafts, documents at hand and writer composition (WVW-08).
+**Not here:** publication, retained drafts, documents at hand, writer composition and **published-passage protection** (WVW-08). The protection needs `story_publication_document`, which WVW-08 creates. WVW-08 may edit this package's working provider.
+
+**Manifest and migration (R1-13).** The custodian creates the manifest immediately before dispatch. T06 adds `@offscreen/story-play: workspace:*` to `tools/db-migrations/package.json`.
 
 
-## R1 corrections
-
-These bind over any conflicting text above; the contracts are in the [group README](../README.md#review-corrections-r1-independent-audit-of-6bec7e47f-2026-12-05).
-
-- **R1-1, R1-2:** selection and CAS token as specified there.
-- **R1-6:** the provider calls `observe` with `known-applied` (receipt id) after commit, and with `known-no-effect` for every refusal made before a write.
-- **R1-10 (corrected in R2):**
-  - every read first takes `FOR SHARE` on the member row (`can_play`), then on the attempt row (`running`, exact `executor_ref`), in that order, before reading any data;
-  - the fence precedes the receipt lookup, and the receipt lookup precedes CAS.
-  - Native two-connection proof: a share-locked read blocks a revocation until it commits; a revocation committed first makes the next read `denied` with no content; a removed participant's replay is denied.
-  - Contract: group README R1-10.
-- **R1-12:** writes, moves and deletes of an earlier publication's passage document are refused (`published-passage`, known-no-effect).
-- **R1-13:** the custodian creates the manifest immediately before dispatch. The migration Change adds `@offscreen/story-play` to `tools/db-migrations/package.json`.
 
 [TASKS](TASKS.md) · [SOURCE-MAP](SOURCE-MAP.md) · [PROOF](PROOF.md).

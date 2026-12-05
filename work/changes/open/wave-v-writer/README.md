@@ -1,6 +1,6 @@
 # Wave V writer | E2 provider-free construction group (steps 1–4)
 
-**Status: PLANNED, corrected after independent audit (R1) and owner decisions (R2), not re-reviewed, not commissioned.** No source changed and nothing ran. Every proof below is NOT RUN. Where this file or a packet conflicts with [Review corrections R1 and R2](#review-corrections-r1-independent-audit-of-6bec7e47f-2026-12-05), R1 governs.
+**Status: PLANNED, corrected after independent audit (R1), owner decisions (R2) and construction re-review (R3), not re-reviewed, not commissioned.** No source changed and nothing ran. Every proof below is NOT RUN. Where this file or a packet conflicts with [Review corrections R1 and R2](#review-corrections-r1-independent-audit-of-6bec7e47f-2026-12-05), R1 governs.
 
 ## Basis
 
@@ -49,18 +49,17 @@ graph LR
 **Safe parallel groups** (each Change in its own worktree):
 
 - **G1:** WVW-01, WVW-03 and WVW-05. These are disjoint packages. Their only shared writes are the migration journal (WVW-01 and WVW-03, see below), plus `eslint.config.mjs` and `module-graph.mjs`, which only WVW-03 owns.
-- **G2:** WVW-02, WVW-04 and WVW-06. Each waits for its own dependencies.
+- **G2:** WVW-02 and WVW-04 (after WVW-01 passes its native gate N01), and WVW-06 (after WVW-05). Each waits for its own dependencies.
 - **G3:** WVW-07. **G4:** WVW-08. **G5:** WVW-09. These run serially.
 
 **Shared exclusive writers.** Each of these is serialized at join, not treated as a dependency:
 
-- **`pnpm-lock.yaml` and dependency sections.** The group custodian applies them once, before any dispatch:
-  - `@mastra/core: 1.82.0` in the `pnpm-workspace.yaml` catalog;
-  - `catalog:` references in `ai/agents`, and later in `document-collections`, `storyteller` and `story-play` (not `stories`), staged per R1-13;
-  - `drizzle-orm`/`pg`/`zod 4.6.7` in the new packages;
-  - workspace edges.
-
-  A worker never edits a manifest dependency block.
+- **`pnpm-lock.yaml` and dependency sections (staged, R1-13).**
+  - **Before any dispatch,** the custodian commits only the `@mastra/core: 1.82.0` catalog pin and its `catalog:` reference in `ai/agents`.
+  - **Immediately before dispatching a Change that creates a package,** the custodian commits that package's `package.json` (name, exports, dependency block) and the lockfile on the target. No manifest exists for a package that has no source yet.
+  - **The migrations manifest** (`tools/db-migrations/package.json`) gains each database-owning package inside that Change's migration task, under the migration-stream serialization.
+  - **OD-1:** the `@mastra/core` devDependency of `@offscreen/models` comes before WVW-06 T02.
+  - A worker never edits a manifest dependency block.
 - **Migration stream:** `packages/foundation/db/migrations/**`, `tools/db-migrations/src/registry/index.ts`, `tools/db-migrations/test/fixtures/schema-baseline.json`, `packages/foundation/db/test/unit/migration-journal.test.ts` and `tools/db-migrations/scripts/rolling-guards.test.mjs` (as in commit `f602aae0c`).
   - Five migrations land, in join order: WVW-01, WVW-03, WVW-04, WVW-07 and WVW-08.
   - **Generate the migration last, after merging the current integration head.** If another migration joined in the meantime, delete and regenerate it. Never renumber by hand.
@@ -108,8 +107,8 @@ There is no `packages/platform/workspace`, no `document-workbench`, no `retrieva
 
 | Change | Gate before join (source scope) | Native PostgreSQL (NOT RUN, named owner) |
 | --- | --- | --- |
-| WVW-01 | build, typecheck, unit, registry identity, `check:history` | LIB-Q1, LIB-Q2, LIB-Q3: acceptance lead on a disposable cluster |
-| WVW-02 | build, unit (line and UTF-16 column extractor vs Mastra local grep) | RET-Q1, RET-Q2, RET-Q3 |
+| WVW-01 | build, typecheck, unit, registry identity, `check:history`; **native N01 (LIB-Q1–Q3, chunk storage) before join** | N01 is the early release gate: acceptance lead on an authorized disposable cluster |
+| WVW-02 | build, unit (line and UTF-16 column extractor vs Mastra local grep); native RET-Q1 and RET-Q3 with thresholds before join | RET-Q2 |
 | WVW-03 | build, unit, module-graph, lint | STO-Q1 (unit part runs offline), STO-Q2 |
 | WVW-04 | build, unit | Stories invariants (CAM E1 §2) |
 | WVW-05 | agents test, turn-closure, FND-Q2 classification at the pin | none |
@@ -208,7 +207,7 @@ Nothing else is written. Proof: a scratch read and an unselected new document ne
 - **One order:**
   - `grep` results: path (`COLLATE "C"`), then line;
   - `search_documents`: rank descending, then path (`C`), then `document_id`.
-- **Working rows** are ranked with the same `ts_rank` expression, computed on the fly. The set quotas bound the cost.
+- **Working rows** are ranked with WVW-02 `rankWorkingBodies`: the same per-chunk expression, computed on the fly, so no whole-body vector is ever built. The set quotas bound the cost.
 - **Merging.** Base and working results merge before `limit`; truncation is `incomplete`.
 - **Proof:** across both views, including a rename, a removal, a discard, and `^`/`$` matches on lines other than the first.
 
@@ -270,7 +269,7 @@ Nothing else is written. Proof: a scratch read and an unselected new document ne
   5. store the captured rows and `sealed_digest = sha256(canonical JSON of {story_id, attempt_id, base_edition, selection rows, passage, offeredIntentions, privateRetain, releaseDrafts})`;
   6. attempt `sealed`.
 - **Published passages.** A document that is the passage of an earlier publication (`story_publication_document.role = 'passage'`) is immutable:
-  - the working provider refuses to write, move or delete it (recoverable `published-passage`, known-no-effect);
+  - the working provider refuses to write, move or delete it (recoverable `published-passage`, known-no-effect). **Built in WVW-08 (R3-06),** which creates `story_publication_document`;
   - sealing refuses it again.
 - **Publication** reads only the sealed rows and never re-resolves paths. `prepared` must carry the same digest, story and attempt.
 - **Negative tests:**
@@ -291,14 +290,14 @@ Nothing else is written. Proof: a scratch read and an unselected new document ne
   - no non-test importer of it;
   - no non-test caller of `commitManagedEdition` outside `story-play/src/publication/`.
 
-### Owner decisions (R2: confirmed by the owner on 2026-12-05 by forwarding the reviewer's confirmation)
+### Owner decisions (R2: recorded on 2026-12-05 from the owner's forwarded confirmation; the owner should confirm directly that this record reflects their authorization)
 
 | Decision | Outcome | Where it lands |
 | --- | --- | --- |
 | **OD-1** | **Approved:** `@mastra/core` as a **test-only** devDependency of `@offscreen/models` | WVW-06 |
 | **OD-2** | **Approved for the scripted construction stage only.** Typed creative settings must have a technical contract and be captured before real-provider play. | WVW-04 (held part) |
 | **OD-3** | **Approved, refined.** `submit_proposal` is a terminal submission tool (contract below). | WVW-06 (Agents turn), WVW-08 (tool and seal) |
-| **OD-4** | **Approved as an investigation direction.** The 8 MiB storage ceiling is independent of indexability. Bounded direct matching comes first; chunked PostgreSQL indexing only if direct matching is insufficient. Unmatched documents are never returned. | WVW-01, WVW-02 |
+| **OD-4** | **Approved as an investigation direction.** The 8 MiB storage ceiling is independent of indexability. Unmatched documents are never returned. **Resolved in R3 to chunked PostgreSQL FTS:** direct matching would have needed an Offscreen re-implementation of `websearch_to_tsquery` (AND, `OR`, phrase, negation), which is the approved condition for using the chunked alternative. | WVW-01, WVW-02 |
 | **S-1** | **Approved:** remove Agents dynamic tool discovery | WVW-06 |
 | **PD-2** | **Approved,** with the R1-13 safeguards and all financial safeguards preserved | WVW-08, WVW-09 |
 
@@ -315,14 +314,17 @@ Nothing else is written. Proof: a scratch read and an unselected new document ne
 - **Where it is built.** The Agents part, the terminal kind with its final-step and singleton rules, lands in WVW-06, together with S-1. Both edit `run-turn.ts`, so one Change owns those edits. The tool and the seal land in WVW-08.
 - **Canonical record.** The [agent-core](../../../../docs/technical/platform/agent-core.md) "Terminal output" clause is amended. CAM E2's terminal row is updated.
 
-**OD-4 search contract for unindexed bodies.**
+**OD-4 search contract (chunked, R3).**
 
-- **Storage.** WVW-01 stores every body up to 8 MiB. Its projection row gets a NULL vector, written in a savepoint, when `tsvector` overflows (SQLSTATE `54000`).
-- **Bounded direct matching (WVW-02).** Ranked search scans in-scope NULL-vector bodies directly in JavaScript, for the query's terms, case-insensitive with the same `simple` tokenization rules. Limits: at most 8 bodies and 32 MiB per call, plus the statement timeout.
-  - Only matching documents are returned, ordered after indexed results by match count, then path (`C`), then `document_id`.
-  - Bodies not scanned within the bound are reported in `incomplete: {unscanned}`.
-  - Unmatched documents are never results.
-- **Investigation gate (RET-Q, native).** Measure p95 latency and recall on 8 MiB fixtures. If direct matching cannot keep useful semantics and acceptable cost, the worker **stops and reports**. The custodian then switches to the approved alternative: chunked PostgreSQL FTS, with multiple rows per body in `document_search_body` keyed by `(body_sha256, chunk_ordinal)` and exact source locators. That needs no new table, embeddings, service or background job.
+- **Storage.** WVW-01 stores every body up to 8 MiB.
+- **Chunk rows.** For each body it writes `document_search_chunk(body_sha256, chunk_ordinal, start_cp, end_cp, tsv NOT NULL)` rows from the pure `chunkBounds` (at most 65,536 code points, ending at line breaks), so no `tsvector` approaches PostgreSQL's 1 MB ceiling. This replaces `document_search_body`, so the table count is unchanged.
+- **Query semantics** are PostgreSQL's own `websearch_to_tsquery`, evaluated per chunk:
+  - a document matches when one of its chunks matches;
+  - its score is the best chunk's `ts_rank`;
+  - working text is ranked the same way (`rankWorkingBodies`).
+- **Documented limits.** Matching is passage-level for bodies larger than one chunk, and a phrase that crosses a chunk boundary is not matched; `grep` covers both.
+- **Acceptance.** RET-Q1 and RET-Q3, with p95 and recall thresholds (WVW-02 PROOF; proposed values for reviewer confirmation).
+- No embeddings, service or background job.
 
 **S-1 removal (WVW-06).**
 
@@ -331,14 +333,34 @@ Nothing else is written. Proof: a scratch read and an unselected new document ne
 - **Preserved:** tool authorization, batch admission, schema validation and exact effect handling.
 - **Reintroduction** waits for an actual consumer.
 
-**Readiness after R2:** decisions recorded and the two R1 defects corrected (R1-6, R1-10), but not re-reviewed. A focused re-review of the corrected packets (R1-1 to R1-13) is required before any commission. The native PostgreSQL suites of WVW-01 (LIB-Q1–Q3) should run as soon as WVW-01 is built, before later layers depend on that persistence.
+### R3 construction corrections (re-review of `e17001ae3`, 2026-12-05)
+
+The R2 re-review found that several corrections had reached this README but not the task cards, plus eight concrete defects. R3 corrects the **task cards, allowed paths, source maps and proof gates directly**, and removes the per-packet "R1 corrections" appendices.
+
+| ID | Defect | Correction (where) |
+| --- | --- | --- |
+| R3-01 | `tsv NOT NULL` contradicted the NULL fallback; the provider authorized only at construction; the native proof came late | Chunked rows with `tsv NOT NULL`; `authorize(tx)` inside every read; the chunk-storage proof is separate from search; native N01 before join (WVW-01) |
+| R3-02 | JavaScript fallback was not equivalent to `websearch_to_tsquery`; working bodies could overflow | OD-4 resolved to chunked FTS; `rankWorkingBodies`; deterministic `grep` progression; measurable thresholds (WVW-01, WVW-02, WVW-07) |
+| R3-03 | Selection allowed any member; the receipt was checked before the lock and authority; the skill table was missing from tasks | OWNER or built-in only (copy-first); lock → authorize → receipt → CAS; seven tables in T01–T03 (WVW-03) |
+| R3-04 | Mastra binding interface incomplete | The existing `LocalToolBinding` and `InvocationContext`; extracted `prevalidateRaw`, `parseJsonText` and `settleInvocation`; `custody`; a pinned-version intent digest; `effectKey` to local writes via the operation's `context` (WVW-05, WVW-07) |
+| R3-05 | Terminal tool scoped to `run-turn.ts` only | Type propagation through `assemble`, `manifest`, `ports`, `run-turn` and `outcome`; reserved submission attempts; a bounded final phase; valid mixed-batch results; the Models discovery scenario removed, others kept (WVW-06) |
+| R3-06 | Passage protection depended on a later table | Moved into WVW-08, which may edit the working provider |
+| R3-07 | Seal recovery and publication replay were blocked by fences and the stale base; composition used the current edition | `resolveWorkingEffect` (any status, non-mutating); replay before `commitManagedEdition`; `/story` over `working_set.base_edition` (WVW-07, WVW-08) |
+| R3-08 | The joint test read and wrote after sealing | All draft work before submission; no generation after the seal is asserted (WVW-09) |
+| — | WVW-04 locking and creation order; contradictory manifest staging | Member-row `FOR SHARE` participant check; the global lock order; collection before story; staged manifests above |
+
+**Readiness after R3:**
+- corrected, not re-reviewed, not commissioned;
+- the **release roots are WVW-01, WVW-03 and WVW-05**, which have no in-group dependency and can be reviewed and commissioned on their own;
+- WVW-02 and WVW-04 follow WVW-01's native gate N01;
+- WVW-06 follows WVW-05;
+- WVW-07 → WVW-08 → WVW-09 last.
 
 ## Planner decisions (for reviewer confirmation)
 
 - **PD-1 ID family:** as above.
 - **PD-2 Publication safety:** as above.
-- **PD-3 Search projection in WVW-01's migration.** The body insert writes `document_search_body` in the same transaction (RET E2:36). Migration ownership therefore stays with one Change.
-  - **Withdrawn (R1-8):** the earlier `body-not-indexable` refusal. A body is never refused because its `tsvector` would exceed 1 MB; the fallback is OD-4.
+- **PD-3 Search projection in WVW-01's migration.** The body insert writes `document_search_chunk` rows in the same transaction (RET E2:36; chunked per OD-4/R3). Migration ownership therefore stays with one Change. No body is ever refused for search reasons.
 - **PD-4 Agents context ceilings.** WVW-05 raises the numbers in `CONTEXT_CAPS` and keeps "lower only" semantics. This is a parameter change: agent-core says fixture limits are not architecture.
 - **PD-5 Native PG fixtures.** Each package gets its own small `test/fixtures/postgres.ts`, following the existing per-package convention (`db`, `usage`), with one shared variable `DB_TEST_ADMIN_URL`.
   - A shared helper would need a new `@offscreen/db` export, and `module-graph.mjs:34` allows only `.` and `./migrate`.

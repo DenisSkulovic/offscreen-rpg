@@ -1,19 +1,27 @@
 # WVW-02 | Search, history and provider grep
 
-**State: PLANNED. Not commissioned and not reviewed.** [Group](../README.md). Branch `change/wvw-02-search-history`. Depends on WVW-01.
+**State: PLANNED, corrected through R3 (2026-12-05). Not commissioned; re-review pending. Dispatch after WVW-01 passes N01.** [Group](../README.md). Branch `change/wvw-02-search-history`. Depends on WVW-01.
 
 **Outcome.** In `@offscreen/document-collections/src/search/`:
 
-- **`searchDocuments(db, scope, {query, mode, limit})`:**
-  - `simple` regconfig, `websearch_to_tsquery`, `ts_rank`;
-  - a deterministic tie-break on `(document_id, version_id)`;
-  - `mode: 'metadata'` over path, title and labels;
-  - results `{document_id, version_id, path, line}`.
-- **`documentHistory(db, scope, documentId)`:** versions at authorized editions.
+- **`searchDocuments(db, scope, {query, mode, limit, authorize})`** (OD-4, chunked alternative selected in R3):
+  - **Query semantics.** PostgreSQL's own `websearch_to_tsquery('simple', $q)` (AND, `OR`, `"phrase"`, `-term`), evaluated **per chunk** in `document_search_chunk`. Offscreen implements no query interpreter.
+  - **Matching.** A document matches when at least one of its chunks matches. This is passage-level matching, and is identical to document-level matching for any body of 65,536 code points or less. A phrase that spans a chunk boundary is not matched; `grep` finds it. These are the documented semantics.
+  - **Ranking:**
+    - document score is `max(ts_rank)` over its matching chunks;
+    - order is score descending, then path (`COLLATE "C"`), then `document_id`;
+    - `limit` is 100 or less, with a keyset cursor over that order.
+  - **`line`.** Found by localizing the first positive query term with `extractLines` inside the best chunk. If it is not found there, `line` is null (a document lead).
+  - `mode: 'metadata'` searches path, title and labels.
+  - Results are `{document_id, version_id, path, line}` plus `incomplete` when the statement bound is reached.
+- **`rankWorkingBodies(tx, bodies, query)`** (exported for Story Play). It ranks working text with the same per-chunk expression: `chunkBounds` offsets, then `to_tsvector('simple', substr(...))` in SQL. A working 8 MiB body therefore never builds a whole-body vector either. Story Play merges its results under the same order, before `limit`.
+- **`documentHistory(db, scope, documentId, authorize)`:** versions at authorized editions.
 - **`grep()` on `editionFilesystem`:**
-  - a `pg_trgm` candidate narrowing;
-  - exact line matching in JavaScript, using a shared exported `extractLines(body, regex, bounds)` with Mastra's `maxCountPerFile`, `maxTotalMatches` and `contextLines`.
-- **Masking.** Every function accepts `maskedDocumentIds`, so the Story Play overlay (WVW-07) can exclude base documents that have working rows. Story Play searches its own working rows and merges the results (RET E2 "Overlay masking", realized across the owner boundary).
+  - `pg_trgm` candidate narrowing that is newline-sensitive (`(?n)`) and always a superset (R1-7);
+  - exact line matching in JavaScript, with the shared exported `extractLines(body, regex, bounds)` and Mastra's `maxCountPerFile`, `maxTotalMatches` and `contextLines`.
+  - **Deterministic progression:** candidates are taken in path (`C`), then `document_id`, order and fetched in pages. Scanning stops at the first bound (matches, bytes scanned 64 MiB, statement timeout) and reports `incomplete`; the same call always yields the same prefix.
+- **Authorization.** Every function runs the caller's `authorize(tx)` first, in its own transaction (R1-10).
+- **Masking.** Every function accepts `maskedDocumentIds`, so the Story Play overlay can exclude base documents that have working rows.
 
 **Placement refinement (for reviewer confirmation).** RET E2 places "the two tool bindings" in Collections. This Change exports plain functions, and Story Play binds them with `bindLocalTool` (WVW-08). Collections therefore gains no `@offscreen/agents` dependency, which would otherwise be a platform→ai edge.
 
@@ -35,21 +43,5 @@
 **Safety.** Authorization scope is resolved before the query. Ranking, counts and limits apply only after scope filtering. Statement timeouts and page maximums apply; over a bound, the result is an explicit `incomplete`, never a silent miss.
 
 
-## R1 corrections
-
-These bind over any conflicting text above; the contracts are in the [group README](../README.md#review-corrections-r1-independent-audit-of-6bec7e47f-2026-12-05).
-
-- **R1-7:**
-  - newline-sensitive superset narrowing;
-  - the single result order (`grep`: path `C`, then line; ranked search: rank, then path `C`, then `document_id`);
-  - export the rank expression so Story Play ranks working rows identically;
-  - `limit` after the merge; `incomplete` on truncation.
-  - RET-Q1 adds `^`/`$` matches on lines other than the first.
-- **OD-4 (R2):**
-  - ranked search scans in-scope NULL-vector bodies by bounded direct matching (at most 8 bodies and 32 MiB per call), returning **only** matching documents, after indexed results;
-  - unscanned bodies are listed in `incomplete`;
-  - the native gate measures p95 latency and recall on 8 MiB fixtures. If it fails, **stop and report**; the custodian switches to chunked rows in `document_search_body`.
-  - Contract: group README, OD-4.
-- **R1-10:** every function runs the caller's `authorize(tx)` first.
 
 [TASKS](TASKS.md) · [SOURCE-MAP](SOURCE-MAP.md) · [PROOF](PROOF.md).

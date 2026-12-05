@@ -28,14 +28,14 @@
   - LIB E1 §3;
   - LIB E2 §2.
 - **Algorithm:**
-  - Define eight Drizzle tables with explicit snake_case names: the LIB E1 §3 six, `document_body(sha256 text PK CHECK 64 hex, text text NOT NULL, utf8_bytes integer CHECK 0..8388608)`, and `document_search_body(body_sha256 PK FK → document_body, tsv tsvector NOT NULL)`.
+  - Define eight Drizzle tables with explicit snake_case names: the LIB E1 §3 six, `document_body(sha256 text PK CHECK 64 hex, text text NOT NULL, utf8_bytes integer CHECK 0..8388608)`, and `document_search_chunk(body_sha256 FK → document_body, chunk_ordinal integer, start_cp integer, end_cp integer, tsv tsvector NOT NULL, PK (body_sha256, chunk_ordinal))`.
   - Constraints:
     - uuid PKs and `timestamptz`;
     - text + CHECK enums;
     - FKs `restrict`;
     - partial unique open `(collection_id, path)`;
     - half-open edition interval CHECK;
-    - GIN on `tsv`;
+    - GIN on `document_search_chunk.tsv`;
     - GIN `gin_trgm_ops` on `document_body.text`.
   - Omit managed class columns (held).
 - **Test:** unit test that the table names and columns match a literal list.
@@ -73,14 +73,19 @@
     2. grant owner or editor;
     3. CAS on the expected version;
     4. `INSERT document_body … ON CONFLICT DO NOTHING`;
-    5. insert the projection with `to_tsvector('simple', text)` inside a savepoint. On SQLSTATE `54000`, store the row with a NULL vector (R1-8, OD-4). Never refuse the body;
+    5. for a newly inserted body only, insert its chunks: offsets from the exported pure `chunkBounds(text)` (below), each row `to_tsvector('simple', substr(text, start_cp + 1, end_cp - start_cp))`. Never refuse the body for search reasons;
     6. close the open intervals;
     7. validate the final path set, including rename swaps and file/ancestor collisions;
     8. insert versions, the edition and the receipt.
   - A same-body edit is a no-op: no version, but a receipt.
   - Batch: base edition plus expected member versions; typed create, update, rename, remove and restore.
   - Reads at `EditionRef`: `listDocuments`, `readDocument` (full or UTF-16 range), `listDocumentHistory`, `getCurrentEdition`.
-- **Test:** unit tests of path envelope, NUL rejection, the 8 MiB bound and UTF-16 range math with astral characters.
+- **`chunkBounds(text)`** (exported, pure, shared with Story Play for working documents):
+  - Offsets are in Unicode code points (PostgreSQL `substr` semantics).
+  - Chunks end at a line break, and are at most 65,536 code points; a longer line is split at the limit.
+  - Even in the worst case (all-unique short tokens, about 22,000 lexemes), a 65,536-code-point chunk's `tsvector` stays far below 1 MB. The native N01 case proves this on adversarial input.
+  - A phrase that crosses a chunk boundary is not matched by ranked search; `grep` still finds it. This is a documented limit.
+- **Test:** unit tests of path envelope, NUL rejection, the 8 MiB bound, UTF-16 range math with astral characters, and `chunkBounds` (line-break ends, the long-line split, astral characters, an empty body gives no chunks, deterministic output).
 - **Negative:** never truncate; reject NFC-unsafe paths instead of normalizing them.
 - **Stop:** the envelope rules conflict.
 - **Receipt.**
@@ -106,8 +111,16 @@
 - **Requires:** T03.
 - **May write:** `src/adapters/mastra-filesystem/**`, `test/unit/**`.
 - **Read:** LIB E2 §4; the specimen `work/designs/committee/domain-wave-v/walkthroughs/specimens/mastra-reuse/workspace-reuse/mastra-env.mjs`.
-- **Algorithm:** `editionFilesystem({db, edition, readable: () => Promise<void>})` implements `readFile`, `readdir`, `exists`, `stat` (`modifiedAt` = version creation time), `getInfo` and `readOnly: true`. Writes throw Mastra `PermissionError`. There is no `resolveAbsolutePath`. Authorization runs before construction.
-- **Test:** unit test with a stub db verifying that `resolveAbsolutePath` is absent and that writes refuse.
+- **Algorithm:**
+  - `editionFilesystem({db, edition, authorize: (tx) => Promise<void>})` implements `readFile`, `readdir`, `exists`, `stat` (`modifiedAt` = version creation time), `getInfo` and `readOnly: true`.
+  - **Every** read method runs `db.transaction(async (tx) => { await authorize(tx); …read… })`. `authorize` is called first, in the same transaction, before any document data is read. WVW-02 adds `grep` under the same rule.
+  - Writes throw Mastra `PermissionError`.
+  - There is no `resolveAbsolutePath`.
+- **Test:**
+  - a stub `authorize` that throws makes every read method refuse, with no data query issued;
+  - `authorize` receives the same `tx` as the data read.
+- **Stop:** Mastra calls a provider method outside this list.
+- **Also tested:** `resolveAbsolutePath` is absent and writes refuse.
 - **Negative:** no absolute or host path appears in any output.
 - **Stop:** the Mastra interface differs at 1.82.0.
 - **Receipt.**
@@ -125,8 +138,8 @@
   - `packages/foundation/db/test/integration/db.integration.ts`;
   - `tools/db-migrations/src/registry/usage.ts`.
 - **Algorithm:**
-  - Add the registry re-export and `CREATE EXTENSION IF NOT EXISTS pg_trgm`.
+  - Add the registry re-export, `@offscreen/document-collections: workspace:*` in `tools/db-migrations/package.json` (with the lockfile; R1-13), and `CREATE EXTENSION IF NOT EXISTS pg_trgm`.
   - Run `drizzle-kit generate` and update the baseline, the journal tests and the rolling guard index.
-  - Write the native tests LIB-Q1–Q3 behind `DB_TEST_ADMIN_URL`. They skip only when it is unset and report NOT RUN.
+  - Write the native tests LIB-Q1–Q3 and the chunk-storage case (an 8 MiB body of unique tokens is stored, and its chunks are all present) behind `DB_TEST_ADMIN_URL`. They skip only when it is unset and report NOT RUN. These form gate N01, which must pass before join.
 - **Stop:** the migrate role cannot create `pg_trgm`. Record it; do not grant superuser.
 - **Receipt:** the generated migration name, and all commands.
