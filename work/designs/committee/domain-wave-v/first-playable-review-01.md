@@ -34,3 +34,14 @@ A fresh independent reviewer closed M1, M4, M5, M6, M7 and M8 and partially clos
 | N5 (Low) | The Activity's own failed write was not listed under the fence | **Fixed:** listed explicitly |
 | Low | Orphaned text refs after a rolled-back publication: retention/erasure | **Recorded** for the account-erasure lifecycle (AUTHZ-D02 open edges); harmless and unreachable in E1 |
 | Unknown | Usage treats a T2-committed, in-flight send as unresolved | **Relied on** per FND §9/§10 ("committed unresolved exposure retained"). To be verified in Usage source during construction planning |
+
+## Re-review 03 (narrow, at `5df2d58a8`)
+
+**N1 CLOSED** (no deadlock, no concurrent spend; READ COMMITTED re-evaluation correct). **N2 CLOSED** (idempotent publish serialized on the story lock; every non-terminal state driven). **N3 OPEN**, plus **N3b** (High), N6 and N7 (Medium). Verdict NOT DEFENDED. Dispositions (central owner, 2026-12-05):
+
+| ID | Finding | Disposition |
+| --- | --- | --- |
+| N3 | Agents escapes the packet three times (wrapper plus measure): worst ≈ 423 KiB; the 128 KiB raw cap refuses the max prompt; token limits unnamed | **Fixed by method change:** sizes are measured with Agents' own function, not hand arithmetic. Caps: `missionInputBytes` 256 KiB, `initialBytes` 512 KiB. All `TurnLimits` named (`maxSteps` 1, output 32,000/33,000, input = window − 33,000) |
+| **N3b** (High) | A legal input can be refused after the slot is consumed | **Fixed:** an invariant (mandatory ≤ 448 KiB by the real measure) is checked at `startStory` before any insert and in `validateProposal`. Prompt and profile are immutable in E1, so it cannot break later |
+| N6 | Bytes are not tokens | **Fixed / accepted:** a token preflight at `startStory` where a local tokenizer exists; otherwise a defined blocked outcome `context_too_large` (no spend, readable, honest message). Accepted E1 limitation, adversarial input only |
+| N7 | Usage cannot import Story Play | **Fixed:** an injected liveness port; recovery's Usage readback runs in its own transaction, outside the story lock |
