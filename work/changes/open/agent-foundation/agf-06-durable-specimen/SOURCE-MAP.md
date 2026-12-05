@@ -1,6 +1,6 @@
 # AGF-06 | Source map
 
-Observed at `main` `083c20c13`, with installed declarations read-only.
+Observed at `main` `083c20c13` with installed declarations read-only; re-pinned 2026-12-05 to `implementation/agent-foundation` `b90113c8a` (AGF-00..AGF-05, R01 joined).
 
 | Anchor | Verified fact | Planned delta |
 | --- | --- | --- |
@@ -30,3 +30,13 @@ timeout --kill-after=10s 300s unshare --user --map-root-user --net -- \
 ```
 
 The isolation guard admits only `TEMPORAL_CLI` and the test runner's own variables, plus exactly one `lo` interface.
+
+## Readiness corrections M1–M7 (2026-12-05, binding on the commission)
+
+- **M2 lane port contract.** Items 9–11 of the AGF-01 source map are tested here, not assumed: the Activity `invokeNative` uses `generateText` with `maxRetries: 0`, `stopWhen: isStepCount(1)` and no executed tools, and the fixture server counts exactly one POST per logical step (assert in D2, D3, D5); the fixture port accepts `settleAttempt` after `closeTask` or refuses close while an attempt is in flight; fixture-server `bindStep` and `authorizeDispatch` are one serialized atomic transition, with one concurrent double-bind test whose second caller is `denied`.
+- **M3 continuation marker.** `{openrouter:{reasoning_details:[]}}` is byte-identical in `responseMessages` in the Activity result and in the next step's request after the history round trip; a nonempty reasoning detail yields `unsupported-continuation-state` through the Activity with no tool effect and the sticky stop recorded.
+- **M4 no import of AGF-05 fixtures.** `agent-turn/fixtures.ts` is copied by hand, never imported: its `requireOffline()` rejects any env other than `NODE_TEST_*` (so `TEMPORAL_CLI` would throw) and it replaces `globalThis.fetch`. Skill bytes are read by path.
+- **M5 D2 equivalence** compares after JSON normalization (in-process `StepObservation` may carry `undefined` keys that Activity serialization drops), including the message group.
+- **M6 lane route and build order.** Import the lane by the relative `dist` path from `activities.ts` (`../../../dist/execution/execute-generation.js`, as AGF-05). Build order: Agents, then Models, then typecheck and tests.
+- **M7 tsc scope.** tsc type-checks `test/integration/durable/**/*.ts` including the workflow files; D1 bundles them separately; `node-import.workflow.ts` must typecheck under `@types/node`.
+- **Verified by reading, not run:** `stepOperation` signature and result union match `StepObservation`; `runTurn` emits `${stepId}:a1` and `operationRef` as `taskId:runId:turnId`; the turn closure has type-only `ai` imports and uses `TextEncoder` (sandbox availability not verified). **Not verified:** Temporal CLI digest on this machine at commission time, `ip` inside the namespace, `bundleWorkflowCode` through the workspace symlink, EG-3 status after R01.

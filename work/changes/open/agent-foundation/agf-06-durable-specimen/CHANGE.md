@@ -1,6 +1,6 @@
 # AGF-06 | E1-B provider-free durable specimen
 
-**State:** PROPOSED, dependency-gated. These gates hold:
+**State:** READY for construction commission (focused readiness re-check 2026-12-05 at `b90113c8a`: READY WITH CORRECTIONS, M1–M7 applied; no Critical/High). AGF-01..AGF-05 and AGF-05-R01 are joined. Not commissioned. These gates still hold and are not satisfied by readiness:
 
 - refocus 01 is DEFENDED WITH CONDITIONS and its conditions are recorded;
 - the owner's final E1-B acceptance;
