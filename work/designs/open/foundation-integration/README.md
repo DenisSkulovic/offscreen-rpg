@@ -6,7 +6,7 @@
 
 [Checkpoint 04: multi-step writer integration](E1-MULTISTEP.md) carries the owner's post-revert requirements forward and supersedes the earlier mission-wide Activity recommendation for the actual writer. Earlier exact-wire, authority, start and proof obligations remain. Investigation, not freeze or commission.
 
-[Checkpoint 05: native payload custody and atomic admission](E1-NATIVE-CUSTODY.md) inspects the exact SDK pin, provides a scoped disposable [native transport discriminator](specimens/native-private-payloads/run.sh), and refines the joint T0/attempt and adopted-source seams. Native proof and peer convergence remain open.
+[Checkpoint 05: native payload custody and atomic admission](E1-NATIVE-CUSTODY.md) inspects the exact SDK pin, provides a scoped disposable [native transport discriminator](specimens/native-private-payloads/run.sh), and refines the joint T0/attempt and adopted-source seams. Native proof and peer convergence remain open. Owner brainstorming records [delegated collection research](../../backlog/agent-delegation/README.md#wave-v-consumer-hypothesis--delegated-collection-research-2026-12-05) as a possible future consumer of the deferred delegation capability. If selected later, reconcile parent/child budget allocation, exact execution/settlement, authority, bounded results and private payload custody with actual Agents and native SDK contracts. No delegation launch, live call, additional allowance or change to the current multi-step baseline.
 
 ## Target
 
