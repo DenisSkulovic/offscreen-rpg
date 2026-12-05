@@ -6,6 +6,8 @@
 
 [Checkpoint 04: multi-step writer integration](E1-MULTISTEP.md) carries the owner's post-revert requirements forward and supersedes the earlier mission-wide Activity recommendation for the actual writer. Earlier exact-wire, authority, start and proof obligations remain. Investigation, not freeze or commission.
 
+[Checkpoint 05: native payload custody and atomic admission](E1-NATIVE-CUSTODY.md) inspects the exact SDK pin, provides a scoped disposable [native transport discriminator](specimens/native-private-payloads/run.sh), and refines the joint T0/attempt and adopted-source seams. Native proof and peer convergence remain open.
+
 ## Target
 
 Determine and resolve the remaining integration gaps required by the first real product workload. This is a coordination/design dossier across existing owners, not a new runtime package, new agent framework, all-platform certification programme or blanket authority to modify predecessor contracts. Source baseline: Wave IV merged at `737b5d7c877486ce3d47834652d766c94ab58e00`; native E1-B specimen D1-D8 29/29 provider-free, not a live Worker or external inference path. Refresh actual source, manifests, tests and acceptance records on launch.
