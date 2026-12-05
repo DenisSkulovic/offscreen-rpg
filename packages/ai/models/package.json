@@ -14,6 +14,8 @@
     "test:openrouter": "timeout --kill-after=5s 45s unshare --user --map-root-user --net -- env -i \"$(command -v node)\" --test test/integration/openrouter-adapter.test.ts",
     "typecheck:proposal": "tsc -p tsconfig.proposal-test.json",
     "test:proposal": "timeout --kill-after=5s 180s unshare --user --map-root-user --net -- env -i \"$(command -v node)\" --test test/integration/proposal-lane.test.ts",
+    "typecheck:agent-turn": "tsc -p tsconfig.agent-turn-test.json",
+    "test:agent-turn": "timeout --kill-after=5s 180s unshare --user --map-root-user --net -- env -i \"$(command -v node)\" --test test/integration/agent-turn.test.ts",
     "test:generation": "timeout --kill-after=5s 180s unshare --user --map-root-user --net -- env -i \"$(command -v node)\" --test test/integration/generation-policy.test.ts"
   },
   "dependencies": {

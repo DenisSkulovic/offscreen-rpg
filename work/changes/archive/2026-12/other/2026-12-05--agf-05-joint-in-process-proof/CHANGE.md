@@ -1,11 +1,11 @@
 # AGF-05 | Joint E1-A in-process proof
 
-**State:** READY, commissioned 2026-12-05 ([readiness 01](../READINESS-01.md), refreshed at the landed APIs). Predecessors AGF-01, AGF-03 and AGF-04 are joined. Group: [agent-foundation](../README.md).
+**State:** DONE at source scope 2026-12-05 (Wave IV commission). Joint in-process agent turn proven offline through the real lane and pinned OpenRouter adapter. Finding open for AGF-06/E1-B: CTX refuses OpenRouter providerOptions on tool-call parts (fixture strips; raw refusal pinned). Native/funded NOT RUN.
 
 **Authority:**
 
-- [Ratified record](../../../../designs/committee/foundation-wave-iv/portfolio-convergence.md) §5 E1-A.
-- [AGT E1](../../../../designs/open/agent-execution/E1-DRAFT.md) §7 and §9b, "One joint proof route" and "Joint execution cases".
+- [Ratified record](../../../../../designs/committee/foundation-wave-iv/portfolio-convergence.md) §5 E1-A.
+- [AGT E1](../../../../../designs/open/agent-execution/E1-DRAFT.md) §7 and §9b, "One joint proof route" and "Joint execution cases".
 - CTX G-CTX-06.
 
 **One outcome.** One test file is the single joint composition root. `packages/ai/models/test/integration/agent-turn.test.ts`:
