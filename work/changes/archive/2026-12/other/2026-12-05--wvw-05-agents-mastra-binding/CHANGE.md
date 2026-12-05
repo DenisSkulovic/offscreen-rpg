@@ -1,6 +1,6 @@
 # WVW-05 | Agents: Mastra tool and skill binding, writer-sized context ceilings
 
-**State: PLANNED, corrected through R3 (2026-12-05). Not commissioned; re-review pending.** [Group](../README.md). Branch `change/wvw-05-agents-mastra-binding`. Requires only the custodian commit (`@mastra/core` `catalog:` in `packages/ai/agents`).
+**State: DONE at source scope 2026-12-05 (owner commission).** [Group](../../../../open/wave-v-writer/README.md). Source on `change/wvw-05-agents-mastra-binding` (4696ec4f6, 294495884). Agents tests 121/0, typecheck clean; Models test 120/0 and test:agent-turn 48/0 after build. Real Mastra descriptors: 9,495 bytes. Workflow-bundle exclusion of Mastra held for step 5. No native gate in this Change. Deviation accepted: Mastra-internal refusals before any provider write are known no-effect via write-entry tracking.
 
 **Outcome.** A new `packages/ai/agents/src/tools/workspace-tools.ts`, exported through `./composition` and Node-only. It provides:
 
@@ -60,7 +60,7 @@
 - any change to `run-turn.ts`, `discovery.ts` or `assemble.ts` (FND §5a candidates stay as they are);
 - Workflow or Temporal use.
 
-**Authority.** [FND E2](../../../../designs/open/foundation-integration/E2-CONSOLIDATED.md) §2–§3, FND-E2-D1/D2. Amended [agent-core](../../../../../docs/technical/platform/agent-core.md) (tool-schema clause, skills clause).
+**Authority.** [FND E2](../../../../../designs/open/foundation-integration/E2-CONSOLIDATED.md) §2–§3, FND-E2-D1/D2. Amended [agent-core](../../../../../../docs/technical/platform/agent-core.md) (tool-schema clause, skills clause).
 
 
 
