@@ -4,7 +4,7 @@
 
 ## Current candidate checkpoint (2026-12-05)
 
-[E1 Stories and Story Play](E1-STORIES-PLAY.md) is the author candidate refinement, including recovered decision-versus-attempt custody, document-oriented writer, exact working selection, atomic publication and pending peer offers. Read with the current direction and preserved user-story register. Open authority/durability/transaction decisions block dependent freeze; no ratification or construction. Earlier E1 remains historical evidence.
+[E1 Stories and Story Play](E1-STORIES-PLAY.md), [checkpoint 02](E1-STORIES-PLAY.md#9-checkpoint-02--converged-resource-semantics-and-executable-ownership-offer-2026-12-05), incorporates current peer convergence: Stories/Play ownership, copy-first profiles, frozen collection adoption, isolated attempt workspace, per-step custody and precise admission/publication offers. Current AUTHZ/finance/native proof and independent defense remain held; no ratification or construction. Read with the preserved user-story register. Earlier E1 and superseded offers remain historical evidence.
 
 ## Target
 
