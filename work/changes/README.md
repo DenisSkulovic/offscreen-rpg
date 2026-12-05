@@ -12,6 +12,8 @@ Compact index after HOR-ROOT-01 (2026-12-03). Historical archive bodies were rem
 
 [Wave IV agent-foundation group](open/agent-foundation/README.md): E1-A and E1-B owner-accepted 2026-12-05 at provider-free source/native specimen scope (AGF-00–AGF-06 and AGF-05-R01 joined and archived; native D1–D8 29/29 at `a8a523cfe`; [E1-A receipt](open/agent-foundation/E1-A-RECEIPT.md)). Held: H02/C01, funded and real-provider execution, reasoning/streaming continuation, production Worker and activation.
 
+[Wave V writer group](open/wave-v-writer/README.md): WVW-01–WVW-09 for ratified E2 steps 1–4 plus the joint scripted-model qualification. PLANNED, not commissioned, not independently reviewed. WVW-06 is blocked on owner decision OD-1; WVW-04 typed settings are held (OD-2). Paid publication, durable recovery and real providers are held.
+
 [ENT-D01-01](archive/2026-12/other/2026-12-04--ent-d01-01-pure-eligibility/CHANGE.md): pure eligibility Done at source scope on `implementation/entitlements`. AUTHZ has no runtime Change.
 
 [UI-D01 group](open/ui-foundation/README.md): owner-ratified E1, UI-D01-01 independently READY and owner-commissioned; G02 dispatch pending, G06 held.
