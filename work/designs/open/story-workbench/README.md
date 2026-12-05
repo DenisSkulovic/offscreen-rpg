@@ -1,6 +1,6 @@
 # DWB-D01 | Developer Story Workbench
 
-**Standing (2026-12-05):** prepared by central coordination for [Wave VI](../../committee/first-playable/README.md). Designer assignment pending owner. Not launched, frozen, defended, ratified or commissioned. No source, grant or data access is authorized.
+**Standing (2026-12-05):** explicitly owner-launched as [Wave VI](../../committee/first-playable/README.md) Track 4, jointly investigated with LWP-D01, separately recorded. [E1 candidate](E1-DRAFT.md) initially inspected at `e17001ae3cb10fd05d32662a259ec2ea894d6016`, reconciled at `f310273bb39955b15c6e6c74e8ae025cf7731ba2`. Not frozen, defended, ratified or commissioned. No source, grant or data access is authorized.
 
 ## Target
 
@@ -8,7 +8,7 @@ A highly transparent development surface for a story, in the style of a coding-a
 
 ## Why it matters
 
-The workbench is how the owner observes the Storyteller's **creative behavior**, not just a coding-agent look-alike: whether it reads character documents, invents lore instead of investigating existing lore, retrieves unnecessarily, loads irrelevant skills or rewrites half the corpus every turn. **Priority:** tool calls, file changes, selected publications, research delegation, context consumption and cost before sophisticated streaming effects. Recommended to share one designer with [LWP-D01](../../backlog/agent-streaming/README.md) for the first evolution; responsibilities and records stay separate. The owner gives explicit UX direction.
+The workbench is how the owner observes the Storyteller's **creative behavior**, not just a coding-agent look-alike: whether it reads character documents, invents lore instead of investigating existing lore, retrieves unnecessarily, loads irrelevant skills or rewrites half the corpus every turn. **Priority:** tool calls, file changes, selected publications, research delegation, context consumption and cost before sophisticated streaming effects. Recommended to share one designer with [LWP-D01](../agent-streaming/README.md) for the first evolution; responsibilities and records stay separate. The owner gives explicit UX direction.
 
 ## Questions
 
