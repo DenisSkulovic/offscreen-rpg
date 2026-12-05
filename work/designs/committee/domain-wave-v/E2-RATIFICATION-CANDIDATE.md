@@ -2,7 +2,7 @@
 
 **Standing:** owner commission "Wave V final architecture convergence", 2026-12-05.
 
-- **Baseline:** `main` `b84049e2e`.
+- **Baseline:** `main` `b84049e2e`; independent-review corrections applied at `d004b8b62` (§8).
 - **Status:** this is the **ratification candidate** for independent defense. It records owner-selected design direction. It is **not** technical acceptance, qualification or a construction commission.
 - **Sources:** the per-design detail stays in the `E2-CONSOLIDATED.md` candidates. The decision history is in [TECHNOLOGY-CONSOLIDATION](TECHNOLOGY-CONSOLIDATION.md). Canonical product amendments of 2026-12-05 are already binding.
 
@@ -39,22 +39,23 @@ Apps stay thin, and the ownership graph is acyclic: Play → Stories → {Storyt
 | WSP-E2-D2 | S | Mastra file tools plus `move_file`, `list_changes`, `discard_change`; `apply_patch` off |
 | WSP-E2-D1 = CAM-E2-D1 | S | Attempt-isolated custody, recoverable within the same authorized execution; retained drafts are a separate private capability |
 | WSP-E2-D3 | S | Host-managed cleanup after affirmative settlement only |
-| WSP key semantics | SQ | Identity-keyed rows, live-only path uniqueness, monotonic per-set revisions, no row deletion while open (WSP §3; WSP-Q1) |
-| WSP-E2-D5 | **O** | Can a never-settled attempt retain drafts? Default: no. |
+| WSP key semantics | SQ | Identity-keyed rows; per-area, live-only path uniqueness; monotonic per-set revisions; rows kept on discard; `path_occupied` refusal on restore; separate candidate and scratch views (WSP §3/§3a/§4; WSP-Q1) |
+| WSP-E2-D5 | S | Unresolved attempts never promote retained drafts; retention only at affirmative settlement from the sealed `privateRetain`; continuation by copy from read-only `/drafts`; disposal by `releaseDrafts` or the owner; no silent eviction |
+| Working body lifetime | S | Ordinary `text` columns for working and retained-draft bodies; insert into `document_body` only at publication (WSP §3) |
 | CAM-E2-D2 | S | One manuscript document per published passage |
-| CAM-E2-D3 | SQ | E1 §10.4: retain the sealed result; publish after clearance; terminal abandonment only after full settlement. **Needs a financial-clearance contract.** |
+| CAM-E2-D3 | SQ | E1 §10.4 retain/publish/abandon. **Financial seam offered** (CAM §2a: `inspectOperationInTransaction` + `publicationClearance`). **Paid publication and terminal abandonment held.** |
 | CAM-E2-D4 | B | Disclosure class (canonical product 2026-12-05) |
-| CAM-E2-D5 | S | Documents at hand: about 20, recency order, refreshed by parent reads and accepted changes |
+| CAM-E2-D5 | S | Documents at hand: references scoped `managed` or `adoption:<id>`; about 20, recency order; refreshed by parent reads and accepted changes |
 | RET-E2-D1 | S | `path:line:column`: 1-based line; 1-based column in UTF-16 code units; `read_file` offsets in lines; no UTF-8 byte offsets |
 | DEL-E2-D1 | SQ | Same-Run child via ordinary invocation (DEL-Q1) |
 | DEL-E2-D2 | S | Explicitly scoped read-only draft access; no scratch, writes or expansion |
 | STO-E2-D1 | SQ | Mastra versioned skills plus a minimal PostgreSQL BlobStore (STO-Q1) |
 | STO-E2-D2 | S | Built-in plus profile-selected skills; exact versions captured |
 | STO-E2-D3 | S | Storyteller SQL-free reclassification (applied in construction) |
-| FND-E2-D1 | SQ | Native schema defaults. **Needs an `agent-core.md` amendment.** Raw and effective input both kept. |
+| FND-E2-D1 | SQ | Mastra tools use native deterministic defaults through a separate binding; local tools stay strict; raw and effective input kept; effect identity = effect key + raw-input hash + pin. **Correction:** the rule is in source, not in the ratified text (amendment offer §9). |
 | FND-E2-D2 | SQ | Mastra skills replace the custom runtime. **Needs formal amendment.** |
 | FND-E2-D3 | B | Per-step Temporal Activities (option 4) |
-| FND-E2-D4 | S | Read observations in durable step results via `readTracker`; table as fallback |
+| FND-E2-D4 | S | Read observations `{scope, document_id, revision}` in durable step results via `readTracker`; no paths or bodies; table as fallback |
 | FND §5a | **O** (by design) | Turn core, `message-window`, manifest/bindings, discovery: necessity evaluated against the first consumer |
 | DOM-E2-D1 | S | Direct pinned Mastra imports in actual consumers |
 | DOM-E2-D3 | S (conditional) | Retire Text Versioning after a census; retain Object Storage |
@@ -83,36 +84,38 @@ Apps stay thin, and the ownership graph is acyclic: Play → Stories → {Storyt
 
 | # | Item | Evidence | Needed |
 | --- | --- | --- | --- |
-| 1 | FND-E2-D1 conflicts with the accepted strict-schema clause | `docs/technical/platform/agent-core.md` (owner-ratified): no transforms or defaults; Mastra schemas carry defaults (FND E2 §6) | Formal amendment before construction relies on Mastra tool schemas |
-| 2 | CAM-E2-D3 relies on "financial clearance" and "affirmatively permanent refusal" | No USG/ENT interface defines either today | Owner contract (USG/ENT) before the recovery edge is accepted |
-| 3 | Read observations in step results must fit payload custody | FND private-payload rule | Carry `document_id` and revision only; verify in FND-Q5 |
+| 1 | ~~FND-E2-D1 conflicts with the accepted contract~~ **Corrected:** the ratified `agent-core.md` does not state the no-defaults rule. It is enforced in `local-tool.ts:27,158` for local tools. | Source inspection at `d004b8b62` | Explicit amendment (§9) so Mastra bindings are not mistaken for local tools |
+| 2 | CAM-E2-D3 needs a same-transaction financial check | `inspectOperation` opens its own transaction (`usage/src/operations.ts:903`) | Usage seam offer (§9, CAM §2a); **paid-publication scope held**. The source of an "affirmatively permanent refusal" fact is still undefined, so terminal abandonment is held too. |
+| 3 | Read observations in step results must fit payload custody | FND private-payload rule | Resolved by design: `{scope, document_id, revision}` with no path or body. Verified in FND-Q5. |
 | 4 | `read_file` header shows mount-relative paths while `grep` shows full paths | workspace-reuse E1 observation | Upstream issue or local tolerance (WSP-Q3) |
 | 5 | PostgreSQL character positions vs UTF-16 columns | RET-E2-D1 | Conversion tested in RET-Q1 |
 
 None of these blocks independent defense. Items 1 and 2 block only their affected construction scope.
 
-## 5. Qualification and construction order (by real dependency)
+## 5. Qualification and construction order (by real dependency; reordered after independent review)
 
-| Step | Work | Proof (all NOT RUN) | Gate |
+Independent rows may overlap. Each consumer is built against **real** owner contracts, never imagined interfaces.
+
+| Step | Work | Proof (all NOT RUN) | Depends on |
 | --- | --- | --- | --- |
-| 0 | Independent defense of this candidate; ratify; apply the AUTHZ amendment, the `agent-core` amendment (FND-D1, D2) and Text Versioning census | Review verdicts | Owner ratification |
-| 1 | `document-collections`: tables, bodies, editions, managed publication, edition provider, search | LIB-Q1–Q3, RET-Q1–Q3 (native PostgreSQL, provider-free) | Construction commission |
-| 2 | `story-play` working custody: working set and files, overlay provider, `move_file`/`list_changes`/`discard_change`, receipts, fence, read observations | WSP-Q1, FND-Q1/Q2/Q5, AUTHZ-Q1 | After 1 |
-| 3 | Writer composition in-process: Agents `runTurn` with Mastra tools and skills over a **scripted model**; initialization and continuation missions; `WriterProposal`; atomic passage plus corpus publication; documents at hand; retained drafts | CAM-Q1, CAM-Q5, CAM-Q4 and AUTHZ-Q3 (archive) | After 2 |
-| 4 | `stories` (minimal management and configuration) and `storyteller` profiles and skills (STO reclassification) | STO-Q1/Q2 | Parallel with 2 and 3 |
-| 5 | Durable execution: Temporal per-step Activities, Usage T0/T1/T2, fencing across Runs, research child same-Run | FND native, DEL-Q1, DOM-D4 concurrency, CAM-D3 (after the USG contract) | After 3; Worker activation needs separate authorization |
-| 6 | Real provider and creative quality | CAM-Q3 representative writer evaluation | **Separate paid-call authorization** |
-| 7 | Text Versioning retirement | Census result | After 0 |
+| 0 | Ratify. Apply the amendments in §9 (AUTHZ, `agent-core`). Text Versioning census. Usage owner reviews the seam offer. | Review verdicts | — |
+| 1 | **Document Collections:** tables, immutable bodies, editions, managed publication API, read-only edition provider, lexical search and provider `grep` | LIB-Q1–Q3, RET-Q1–Q3 | 0 |
+| 2 | **Stories + Storyteller (minimum real owners):** story with managed collection association, members, immutable configuration and profile capture; profiles (revision CAS, copy-first) and Mastra versioned skills; Storyteller reclassification | STO-Q1/Q2, Stories invariants | 0; Stories uses step 1's API (can overlap) |
+| 3 | **Story Play working environment:** working set and files (text bodies, per-area views), overlay provider, `move_file`/`list_changes`/`discard_change`, receipts, fence, read observations, retained drafts | WSP-Q1, FND-Q1/Q2/Q5, AUTHZ-Q1 | 1, 2 |
+| 4 | **Integrated writer:** Agents `runTurn` with Mastra tools and skills over a **scripted model**; creative initialization and continuation; `WriterProposal`; atomic publication of passage plus corpus; documents at hand; archive and spoilers. Publication runs **without paid operations** (the finance seam is held). | CAM-Q1/Q4/Q5, AUTHZ-Q3 | 3 |
+| 5 | **Durable and financial integration:** Temporal per-step Activities, Usage T0/T1/T2, the Usage seam (CAM §2a), fencing across Runs, research child same-Run, lock order | FND native, DEL-Q1, CAM-Q6, DOM-D4 | 4; Usage seam accepted; Worker activation separately authorized |
+| 6 | **Creative qualification:** representative real storytelling | CAM-Q3 | 5; **separate paid-call authorization** |
+| 7 | Text Versioning retirement | Census | 0 |
 
-**Smallest coherent initial slice (steps 1–3, provider-free).** One story with a managed collection runs a creative-initialization mission and continuation missions:
+**Exact proposed first construction scope (steps 1–4).** Every item is provider-free and needs no Worker and no paid call.
 
-- through the real Agents turn core, with native Mastra tools and skills;
-- over PostgreSQL bodies, working custody and the read-only reference provider;
-- publishing a manuscript passage and supporting documents atomically;
-- refreshing documents at hand;
-- serving the story archive with spoiler protection.
+1. **`packages/platform/document-collections`:** the seven relations and migration; documents, editions, adoption validation, managed `prepare`/`commit`; the edition `WorkspaceFilesystem` provider; PostgreSQL search with `grep()` and `search_documents`; native PostgreSQL tests LIB-Q1–Q3 and RET-Q1–Q3.
+2. **`packages/domain/stories` and `packages/domain/storyteller`:** create a story with its managed collection; members; configuration capture; profile CRUD with revision CAS and copy; skill publication and versioned source; the SQL-free reclassification in `module-graph.mjs` and `eslint.config.mjs`.
+3. **`packages/domain/story-play`:** `working/` (tables, provider, three tools, receipts, fence, read observations, retained drafts); `writer/` (mission definition, instructions, terminal schema, Workspace composition and bindings); publication **without a paid operation**; documents at hand; archive read.
+4. **The `@mastra/core` pin added** to `ai/agents`, `story-play`, `storyteller` and `document-collections`; the Mastra tool binding in `ai/agents` (`workspace-tools.ts`); the skills runtime replaced after amendment.
+5. **One provider-free integrated test:** creative initialization, then about 3 continuations with a scripted model. It establishes and revises a corpus, publishes the passage plus supporting documents atomically, refuses scratch, keeps drafts private, serves the archive with spoilers, and refreshes documents at hand.
 
-It uses a **scripted model** only to make the interfaces and integrity provable without paid calls. **This is the first construction stage of the full document-oriented writer product, not a reduced product scope.** The creative-corpus objectives and their creative-quality evaluation (step 6) remain required.
+This is the first construction stage of the full document-oriented writer, **not a reduced product scope**. Paid publication (step 5) and creative quality (step 6) stay required.
 
 ## 6. Existing source: retain, replace, retire
 
@@ -137,3 +140,48 @@ It uses a **scripted model** only to make the interfaces and integrity provable 
 - **Owner ratification** and the formal amendments (AUTHZ, `agent-core`).
 - **Native PostgreSQL, distributed execution and creative-quality qualification**, all NOT RUN.
 - **Construction commission** per step, plus the separate Worker activation and paid-call authorizations.
+
+## 8. Independent defense disposition (ChatGPT, 2026-12-05, at `d004b8b62`)
+
+**Verdict:** favorable on architectural direction; bounded corrections before affected construction; no technology reopened.
+
+| # | Finding | Disposition |
+| --- | --- | --- |
+| 1 | WSP §4 still said discard deletes rows; restoring onto a reused base path | **Corrected:** rows are kept; `path_occupied` is a recoverable refusal (WSP §4) |
+| 2 | Scratch and candidate namespaces | **Corrected:** per-area views and uniqueness; cross-area move refused; scratch never selectable (WSP §3a) |
+| 3 | Document references need collection or adoption scope | **Corrected:** at-hand and read observations carry `scope`; no paths or bodies in durable history (CAM-D5, FND-D4) |
+| 4 | Retained draft continuation and disposal; unresolved attempts | **Corrected and selected:** WSP-E2-D5 |
+| 5 | Temporary bodies in the insert-only store | **Selected simplification (authorized by the commission):** text columns; insert into `document_body` at publication (WSP §3) |
+| 6 | Financial same-transaction check | **Seam offered** (CAM §2a); paid-publication scope held |
+| 7 | Exact tool-schema clause | **Corrected:** the rule is in source, not ratified text; amendment offer below |
+| 8 | Construction order | **Reordered:** Stories and Storyteller before their indispensable Story Play consumers (§5) |
+
+## 9. Exact technical amendment offers (prepared; applied only after ratification)
+
+**A. `docs/technical/platform/agent-core.md`**, section "Wave IV E1 selected agent foundation".
+
+1. **After the bullet "Tool execution. TOOL validates, authorizes per effect and invokes the trusted binding."** add:
+
+   > - Offscreen-authored local tools use strict input objects without transforms, defaults or coercion. Pinned third-party tool bindings (Mastra Workspace file and skill tools at one exact version) may apply their native deterministic schema defaults. Such a binding refuses unknown keys, records both the raw provider input and the effective validated input, and derives effect identity from the code-owned effect key, the raw-input digest and the pinned tool version. A provider call ID never identifies an effect.
+
+2. **Replace the bullet "Skills use the open Agent Skills format with a strict profile. …"** with:
+
+   > - Skills use the open Agent Skills format. A strict profile check runs once at publication. Discovery, catalog formatting and loading use Mastra's native skill source and tools over an exact immutable version captured by `SkillRef {name, digest}`. Activation never grants authority, and no scripts run (no sandbox is configured).
+
+**B. AUTHZ** (`security-and-trust-boundaries.md`): AUTHZ E2 §2b, unchanged.
+
+**C. Usage seam:** CAM E2 §2a. It is an offer to the Usage owner and its technical contract. Applied only with the Usage owner's acceptance and the native proof CAM-Q6.
+
+## 10. Final bounded acceptance scope (what ratification would accept)
+
+- **Accept:**
+  - the architecture, package map and every **S** and **B** row in §2;
+  - the **SQ** rows as selected direction whose technical acceptance waits for the named proof or amendment;
+  - amendments A and B;
+  - construction steps 1–4 for commissioning.
+- **Do not accept yet:**
+  - paid publication and terminal abandonment (seam C plus CAM-Q6);
+  - distributed recovery (FND native, DEL-Q1);
+  - creative quality (CAM-Q3);
+  - Text Versioning deletion (census).
+- **Kept explicitly open:** the FND §5a simplification candidates, evaluated at first-consumer construction.

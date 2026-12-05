@@ -35,7 +35,7 @@
 | Workspace tables `workspace`, `workspace_entry`, `workspace_mutation`; root revision; per-entry stamps | **Two tables**, `working_set` and `working_file`, plus `working_receipt` (§3). A per-file `revision` is the compare-and-swap token. | Mastra passes `expectedMtime` to `writeFile`. The provider maps `revision → mtime` and enforces the compare-and-swap **inside the write transaction**. This fixes the specimen defect where `MountFs` ignored it. |
 | Receipt epochs, `closeAndDiscard`/`purgeClosed`, 2,048 receipts per epoch | **Removed.** Receipts are bounded by the working set's lifetime and deleted with it after closure retention. | No requirement fails: receipts only need to outlive the attempt's recovery window (FND). WSP:336 itself questioned epochs. |
 | Sparse-checkout correspondence tuple; "bound document view" | **`working_file.document_id` + `base_version_id` columns.** Server-assigned at creation, kept across moves. | Identity is a server column, never inferred from path or front matter (evidence: Git and path inference failed, workspace-reuse E3) |
-| Read-your-writes overlay | **One effective view, masked by `document_id`** (§3a). Every provider operation uses it: read, stat, list, grep, search, write, move, delete. | Review finding (High): the overlay was inconsistent across operations |
+| Read-your-writes overlay | **One candidate view, masked by `document_id`, plus a separate scratch view** (§3a). Every provider operation uses the view of its mount: read, stat, list, grep, search, write, move, delete. | Review finding (High): the overlay was inconsistent across operations |
 | Mount/VFS layer, full clone, staging index, snapshot/delta engine | Removed (DW already listed them as removable) | Mastra `Workspace` mounts plus the provider |
 | Custom file tools | **Mastra** `read_file`, `write_file`, `edit_file`, `list_files`, `grep`, `delete`, with a persistent read tracker (FND E2 §3a) | workspace-reuse E1 |
 | Change inspection, discard, selection (DW operations) | **Kept model-facing:** small Offscreen tools `list_changes` and `discard_change`. Selection stays the terminal proposal (`selected-file` paths). | Review finding (Medium): the E2 draft left them conditional, which would have narrowed DW intent |
@@ -48,7 +48,7 @@
 | Relation | Fields |
 | --- | --- |
 | `working_set` | `id` uuid PK; `attempt_id` (one working set per attempt; WSP-E2-D1); `collection_id`; `base_edition` (FK `collection_edition`); **`revision_seq` bigint** (monotonic per set; every mutation takes `revision_seq + 1` under the set row lock); `status` open, settled or closed; `created_at`; `settled_at` |
-| `working_file` | **PK `(working_set_id, document_id)`** (identity, not path). `document_id`: the base id, or a **fresh server UUID for every newly created document**. `base_version_id`: NULL for a new document. `state`: `live`, `removed` (tombstone of a base document) or `discarded`. `path`: the current path (meaningful only when `live`). `body_sha256` (NULL unless `live`). `area`: `candidate` or `scratch` (**set by the mount, never by the path name**, WSP:107). `revision` = the `revision_seq` value of the row's last mutation. `updated_at`. **Partial unique `(working_set_id, path) WHERE state = 'live'`.** |
+| `working_file` | **PK `(working_set_id, document_id)`** (identity, not path). `document_id`: the base id, or a **fresh server UUID for every newly created document**. `base_version_id`: NULL for a new document. `area`: `candidate` or `scratch` (**set by the mount, never by the path name**, WSP:107). `state`: `live`, `removed` (tombstone of a base document; candidate area only) or `discarded`. `path`: meaningful only when `live`. **`body text`**: ordinary working content, NULL unless `live`, ≤ the 8 MiB ceiling. `body_sha256`: hash of `body`, used for exact selection and receipts. `revision`: the `revision_seq` value of the row's last mutation. `updated_at`. **Partial unique `(working_set_id, area, path) WHERE state = 'live'`.** |
 | `working_receipt` | PK `(working_set_id, effect_key)`; `intent_sha256` (tool + raw input); `result` jsonb; `created_at`. A key with a different intent is refused. This fixes the V3 specimen defect. |
 
 **Key and revision semantics (correction selected by owner commission 2026-12-05):**
@@ -59,12 +59,23 @@
 | A replacement document inherits the old identity | A write to a path that is **not** live in the effective view always creates a new row with a **fresh `document_id`**. It never revives a tombstoned or discarded row and never adopts the identity of a removed base document at that path. Only `move_file` and edits of a live document keep an identity. |
 | Discard or recreate resurrects a stale token | Rows are **never deleted** while the set is open. Discard sets `state = discarded` with a new revision from `revision_seq`. For a base document, the effective view then shows the base again, but its token is the discard revision, not 0. A recreated document is a new row with a new revision. A path's compare-and-swap token is the row revision, or **0 only for a base document never touched in this set**. Tokens are therefore never reused within a set, and Mastra's `expectedMtime = new Date(revision)` stays monotonic. |
 
-### 3a. Effective view (single definition)
+**Working body lifetime (owner commission 2026-12-05; replaces the shared-store proposal).**
 
-For one working set `W` over base edition `E`, the effective documents are:
+| Option | Consequence |
+| --- | --- |
+| Earlier proposal: working writes insert into the shared insert-only `document_body` | Every brainstorming paragraph and discarded draft stays in permanent content-addressed storage. Deleting working metadata would not delete content, so a garbage collector would have to be invented. |
+| **Selected:** ordinary `text` columns for working and retained-draft bodies | Working content lives and dies with its working set (or retained draft). Selected bodies are inserted into Document Collections' immutable `document_body` **only at publication**, inside the publication transaction, from the exact captured `body_sha256`. No scratch archive and no garbage-collection subsystem. Exact selection and recovery are unchanged: receipts and `captureSelected` carry the hash, and the working row cannot change after sealing because the set is fenced. |
 
-- every `working_file` row of `W` with `state = live`, at its working path;
+### 3a. Effective views (one per area; single definition each)
+
+For one working set `W` over base edition `E`, the **candidate view** (`/story`) is:
+
+- every `working_file` row of `W` with `area = candidate` and `state = live`, at its working path;
 - **plus** every member of `E` whose `document_id` has **no** `live` or `removed` row in `W` (a `discarded` row of a base document shows the base again), at its base path.
+
+The **scratch view** (`/scratch`) is only `working_file` rows with `area = scratch` and `state = live`. It has **no base overlay**.
+
+The two views have **separate path namespaces**: path uniqueness is per area, and the same relative path may exist in both without collision. `move_file` across areas is refused (recoverable). `captureSelected` and the archive read only the candidate view. Scratch is **never selectable**, and `list_changes` reports it separately as "scratch, never published".
 
 **Consequences:**
 
@@ -89,15 +100,15 @@ For one working set `W` over base edition `E`, the effective documents are:
 | `removeDocument` | Mastra `delete` → tombstone |
 | `searchDocuments` | Mastra `grep` (RET-D01 E2) |
 | `listChanges` | Model-facing `list_changes` → `working.listChanges(db, setId)` over `effective_documents` vs base: added, modified, moved, removed, scratch |
-| `discardChange` | Model-facing `discard_change(path)` → `working.discard(db, fence, setId, path)`; deletes the working row, restoring the base view |
-| `captureSelectedChanges` | `working.captureSelected(db, setId, paths)` returns exact `{document_id, base_version_id, path, body_sha256}`. Scratch is refused. |
+| `discardChange` | Model-facing `discard_change(path)` → `working.discard(db, fence, setId, area, path)`. **The row is kept:** `state = discarded`, with a new revision from `revision_seq`. Effects:<ul><li>a **new** document disappears and its path is freed;</li><li>a changed, moved or removed **base** document shows its base version at its **base path** again;</li><li>scratch rows are simply discarded.</li></ul>**Safe refusal:** if restoring a base document would put it at a base path now occupied by another live candidate document, discard is refused with `recoverable` `path_occupied` and nothing changes. The writer moves or discards the occupant first. Discard never deletes content another row depends on and never reuses a revision token. |
+| `captureSelectedChanges` | `working.captureSelected(db, setId, paths)` returns exact `{document_id, base_version_id, path, body_sha256}` from the **candidate view only**. Scratch paths are refused. The publication transaction inserts those bodies into `document_body` from the sealed working rows. |
 | `publishSealed` | `commitManagedEdition(tx, …)` (LIB) in the Story Play transaction |
 
 **Provider (`story-play/src/working/filesystem.ts`):**
 
 - `readFile`, `readdir`, `stat` (`modifiedAt = new Date(revision)`), `exists`, `writeFile`, `deleteFile`, `moveFile` and `getInfo`.
 - **No `resolveAbsolutePath`.**
-- Every write runs as `tx` → `fence(tx)` → receipt check → compare-and-swap → upsert body → upsert `working_file` → insert receipt → commit.
+- Every write runs as `tx` → `fence(tx)` → `working_set` row lock and `revision_seq + 1` → receipt check → compare-and-swap → write `working_file.body` → insert receipt → commit. **Document Collections is not touched** by working writes.
 
 **Writer mission mounts** (composed in Story Play, CAM):
 
@@ -120,9 +131,9 @@ For one working set `W` over base edition `E`, the effective documents are:
 
 | ID | Item |
 | --- | --- |
-| WSP-E2-D4 | **Selected (= DOM-E2-D2):** private working-file custody lives inside Story Play, its actual consumer. Document Collections owns committed documents, bodies and editions; Story Play stores working bodies through its public `document_body` API. No standalone Workspace, Workbench, Retrieval or Campaign package. |
-| WSP-E2-D1 | **Selected:** attempt-isolated working custody, recoverable across interruption and process replacement of the **same authorized execution** (exact attempt and Run fence). A **new attempt** starts a new working set over the then-current base and inherits **no** unresolved mutations. **Retained unfinished drafts** are a **separate private capability**:<ul><li>The writer may name working files in `WriterProposal.privateRetain` (E1 §4 field).</li><li>On accepted settlement they are copied as immutable private snapshots into Story Play `story_retained_draft(story_id, draft_id, source_document_id?, path, body_sha256, retained_from_publication, created_at)`.</li><li>Later missions mount them **read-only** at `/drafts`; continuing one means copying it into the new working set.</li><li>They are not committed corpus and are not in the archive (hidden like other drafts).</li><li>They are bounded in count and bytes, and released by the writer or the owner. There is **no** permanently writable shared desk.</li></ul>Whether a *failed* attempt may also retain drafts is **open** (WSP-E2-D5). |
-| WSP-E2-D5 | **Open:** whether drafts named for retention survive an attempt that never reaches accepted settlement. Default: no; only accepted settlement retains. |
+| WSP-E2-D4 | **Selected (= DOM-E2-D2):** private working-file custody lives inside Story Play, its actual consumer. Working and retained-draft bodies are ordinary `text` columns there. Document Collections owns committed documents, bodies and editions and receives selected bodies only at publication. No standalone Workspace, Workbench, Retrieval or Campaign package. |
+| WSP-E2-D1 | **Selected:** attempt-isolated working custody, recoverable across interruption and process replacement of the **same authorized execution** (exact attempt and Run fence). A **new attempt** starts a new working set over the then-current base and inherits **no** unresolved mutations. **Retained unfinished drafts** are a **separate private capability**:<ul><li>**Retention:** the writer names candidate or scratch working files in `WriterProposal.privateRetain` (E1 §4 field). At **affirmative settlement** of that attempt, they are copied into `story_retained_draft(story_id, draft_id uuid, title, body text, body_sha256, retained_from_attempt, created_at)`. The new `draft_id` carries no document identity.</li><li>**Continuation:** later missions mount drafts **read-only** at `/drafts/<draft_id>.md`. To continue one, the writer reads it and writes the text into `/story` or `/scratch` in the new working set. It is then an ordinary new working document with a fresh id, publishable only by ordinary selection.</li><li>**Disposal:** `WriterProposal.releaseDrafts` (applied at affirmative settlement), or story owner deletion. Capacity (count and bytes; engineering policy) is checked when the terminal proposal is validated. Over capacity is a `recoverable` validation error, so the writer releases some drafts; **retained drafts are never evicted silently**.</li><li>**Boundaries:** retained drafts are not committed corpus and are not in the archive; they are hidden like all drafts. Retention never confers publication or execution authority and never resurrects effects.</li></ul> |
+| WSP-E2-D5 | **Selected (owner commission 2026-12-05):** unresolved attempts never promote retained drafts. Their working set stays under its original recovery custody until **affirmative settlement**, and retention is applied only within that settlement from the sealed `privateRetain` list. An attempt without a sealed proposal retains nothing. |
 | WSP-E2-D2 | **Selected:** native Mastra file tools plus local `move_file`, `list_changes` and `discard_change`. **`apply_patch` disabled initially.** |
 | WSP-E2-D3 | **Selected:** ordinary host-managed cleanup after **affirmative settlement**. Never evict unresolved effects, sealed proposals, intentionally retained drafts or recovery evidence. Retention durations are engineering policy, never writer duties. |
 | WSP-E2-Q1 | Native PostgreSQL (NOT RUN): compare-and-swap refuses a stale write between read and write; fence refuses after replacement; a lost acknowledgement is resolved from the receipt; intent mismatch is held; overlay read-your-writes; tombstone masking; move keeps the id. **Key-semantics cases:** a path is reusable after removal and after discard; a new document at a reused path gets a fresh id; a discard-then-recreate token is not equal to any earlier token; a base document read before an edit and discard fails compare-and-swap |

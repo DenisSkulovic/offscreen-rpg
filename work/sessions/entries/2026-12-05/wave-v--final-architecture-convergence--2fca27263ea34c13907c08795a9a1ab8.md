@@ -33,3 +33,18 @@ Central custody recorded every decision's standing in the E2 candidates and prod
 - WSP-E2-D5.
 
 **Evidence:** docs only; links and anchors checked; docs-health reports nothing for the changed files. Native, distributed and creative qualification NOT RUN.
+
+## Independent defense corrections (2026-12-05)
+
+The verdict was favorable. Eight bounded findings were dispositioned in E2-RATIFICATION-CANDIDATE §8:
+
+- discard keeps rows, with a `path_occupied` refusal;
+- per-area candidate and scratch views;
+- scoped references and read observations;
+- WSP-E2-D5 selected;
+- working and draft bodies as text columns, inserted into `document_body` at publication;
+- a Usage same-transaction seam offered, from source inspection of `inspectOperation`, `lockFinance` and the dispositions;
+- tool-schema correction: the no-defaults rule is in `local-tool.ts`, not in the ratified `agent-core.md`;
+- construction reordered, with Stories and Storyteller before Story Play.
+
+`agent-core` amendment offers were prepared. Paid publication and terminal abandonment are held. Docs only; NOT RUN.

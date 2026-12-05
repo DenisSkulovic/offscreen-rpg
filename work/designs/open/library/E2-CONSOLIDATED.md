@@ -47,7 +47,7 @@ These come from the product contract `docs/product/storyteller/library-and-workb
 | `collection_document_version` | Replaces `native revision generation/hash` with `body_sha256 → document_body` |
 | `collection_grant` | Unchanged |
 | `collection_operation` | Unchanged |
-| `document_body` | **New.** `sha256 text PK` (64 hex), `text text NOT NULL`, `utf8_bytes int CHECK (≤ cap)`. Insert-only, `ON CONFLICT DO NOTHING`. No deletion path in this evolution. |
+| `document_body` | **New.** `sha256 text PK` (64 hex), `text text NOT NULL`, `utf8_bytes int CHECK (≤ cap)`. Insert-only, `ON CONFLICT DO NOTHING`. No deletion path in this evolution. **Committed content only:** private working and draft bodies live in Story Play `text` columns and enter here only at publication (WSP E2 §3). |
 
 ## 3. Representative implementation shape
 

@@ -230,3 +230,13 @@ The owner selected the architecture direction. The final standing of every decis
 **Prepared, not applied:** AUTHZ-E2-D1 (AUTHZ E2 §2b).
 
 **Correction recorded:** the WSP working-file key and revision semantics (WSP E2 §3).
+
+## 10. Independent defense corrections (2026-12-05)
+
+**Verdict:** favorable. The eight bounded findings are dispositioned in [E2-RATIFICATION-CANDIDATE §8](E2-RATIFICATION-CANDIDATE.md#8-independent-defense-disposition-chatgpt-2026-12-05-at-d004b8b62).
+
+**Selected:** WSP-E2-D5 and the working-body text-column simplification.
+
+**Prepared:** the `agent-core` and Usage seam offers (§9 there).
+
+**Held:** paid publication and terminal abandonment.
