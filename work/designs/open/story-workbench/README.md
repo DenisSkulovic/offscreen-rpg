@@ -6,11 +6,15 @@
 
 A highly transparent development surface for a story, in the style of a coding-agent interface: committed story collection by edition, explicitly authorized adopted references, current working files, scratch, retained drafts, file diffs against the committed base, tool calls and results, provider-supplied reasoning summaries where they exist, explicit creative plans, skills used, child research runs, execution state, token and cost diagnostics, and the exact selected publication changes, with live updates. Functional and verbose, not polished.
 
+## Why it matters
+
+The workbench is how the owner observes the Storyteller's **creative behavior**, not just a coding-agent look-alike: whether it reads character documents, invents lore instead of investigating existing lore, retrieves unnecessarily, loads irrelevant skills or rewrites half the corpus every turn. **Priority:** tool calls, file changes, selected publications, research delegation, context consumption and cost before sophisticated streaming effects. Recommended to share one designer with [LWP-D01](../../backlog/agent-streaming/README.md) for the first evolution; responsibilities and records stay separate. The owner gives explicit UX direction.
+
 ## Questions
 
 - **Authorization:** dev inspection is a separate, audited grant, not implied by story ownership, and not a bypass of writer-private disclosure for ordinary owners (decision D-2; Tier C in [ai-engineering-and-investigation](../../../../docs/product/admin/ai-engineering-and-investigation.md)). Environment gating; audit of every read.
-- **Inspection read model:** what Story Play, working custody (WVW-07), publication (WVW-08), Agents outcome records and Usage already persist versus what must be recorded (tool call/result log, step records; CF-4). Private payload custody: no bodies in Temporal history; reads come from PostgreSQL owners.
-- **Retention:** working bodies are cleaned after affirmative settlement (WSP-E2-D3); propose a bounded dev retention or inspection-before-cleanup without silently changing the selected cleanup (CF-5).
+- **Inspection read model:** first inventory what Agents outcome records, Temporal history, Models, Usage, working-file receipts (WVW-07) and publication (WVW-08) already record; only then propose additional records (CF-4). No second event-sourced execution system is presumed. Private payload custody: no bodies in Temporal history; reads come from PostgreSQL owners.
+- **Retention:** working bodies are cleaned after affirmative settlement (WSP-E2-D3); propose an explicit, bounded diagnostic retention policy (not accidental permanent retention of every working set) for owner approval, without silently changing the selected cleanup (CF-5).
 - **No hidden chain-of-thought:** show only what the provider returns as summaries and what the writer writes explicitly; show missing instrumentation as unknown.
 - **UI:** route group under `/dev/stories/[id]`, file tree by area, diff view, timeline, live preview pane; placement as a separate web feature package. Live data from LWP's dev tier.
 - **Controls:** the opening Start for a held launch (step 10) and nothing that bypasses admission, funding or publication.

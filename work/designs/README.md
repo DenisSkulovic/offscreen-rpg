@@ -20,12 +20,28 @@ Reset 2026-12-03: HOR-D01/D02 deleted (recover at `a202807a1dc6eaa26dbd7f33872da
 | [RET-D01 Knowledge Retrieval](open/retrieval/README.md) | Placement open | Wave V prepared 2026-12-05 from [recovered findings](committee/domain-wave-v/recovered-findings.md); designer assignment pending owner |
 | [AUTHZ-D02 Collaborative Access](open/collaborative-access/README.md) | No shared ACL package; enforced by each resource owner | Wave V prepared 2026-12-05 from recovered findings; O1/O3 settled; designer assignment pending owner |
 | [PLIB-D01 Product Library](open/product-library/README.md) | Web feature packages over Document Collections | Wave V prepared 2026-12-05 from recovered findings; designer assignment pending owner |
+| [FSX-D01 First Story Experience](open/first-story-experience/README.md) | Web feature packages + thin Nest modules | Wave VI prepared 2026-12-05; designer assignment pending owner |
+| [SCP-D01 Starter Content and Profiles](open/starter-content/README.md) | Existing Storyteller, content-packages, `content/` | Wave VI prepared 2026-12-05; designer assignment pending owner |
+| [DWB-D01 Developer Story Workbench](open/story-workbench/README.md) | Web feature package + Story Play inspection reads | Wave VI prepared 2026-12-05; designer assignment pending owner |
 | [MONO-D01 Monorepo engineering](open/monorepo-engineering/README.md) | Root/workspace tooling and architecture enforcement | A1/A2/B1 Done and archived; B2 deferred; [open group](../changes/open/monorepo-engineering/README.md); C/D held |
 | [DEV-D01 E2 Optional local platform services](open/development-platform-services/README.md) | Native Compose, host development | Owner-ratified, DEFENDED; [construction group](../changes/open/development-platform-services/README.md), G01 pinned mechanism PASS, independent readiness pending; E1 remains archived |
 | [UI-D01 Frontend engineering foundation](open/ui-foundation/README.md) | `apps/web`, `packages/web/*` | E1 owner-ratified, DEFENDED; [UI-D01-01 READY and commissioned](../changes/open/ui-foundation/README.md), G02 dispatch pending, G06 held |
 | [USG-D01 Usage renewal](open/usage/README.md) | `packages/commerce/usage` | E1 owner-ratified and independently DEFENDED; [USG-D01-01 Done at source scope](../changes/archive/2026-12/other/2026-12-04--usg-d01-01-provider-expense-custody/CHANGE.md), native/funded proof held |
 | [ENT-D01 Entitlements renewal](open/entitlements/README.md) | `packages/commerce/entitlements` | Corrected E1 owner-ratified; [ENT-D01-01 Done at source scope](../changes/archive/2026-12/other/2026-12-04--ent-d01-01-pure-eligibility/CHANGE.md); Done at source scope on `implementation/entitlements`; funded integration held |
 | [AGT-D01 Agent turn execution and orchestration](open/agent-execution/README.md) | Existing AI / Agents and Models; placement provisional | Owner-launched design, native baseline proposed; E1 draft, no construction; Wave IV [central convergence](committee/foundation-wave-iv/portfolio-convergence.md) published 2026-12-04; independent portfolio review pending |
+
+## Wave VI | First playable development experience (prepared 2026-12-05)
+
+Owner direction: drive the next design wave from the complete first-story browser journey and a transparent Dev UI. Central preparation at `6bec7e47f`: [README](committee/first-playable/README.md) (batch, ownership graph, owner decisions D-1–D-7, blockers), [journey walkthrough](committee/first-playable/JOURNEY.md), [coverage and construction feedback](committee/first-playable/COVERAGE.md), [launch prompts](committee/first-playable/LAUNCH-PROMPTS.md). **Prepared only:** nothing launched, ratified or commissioned; Wave V ratification and the WVW batch unchanged; queue unchanged. Corrected after an independent review (README §8); four design tracks (FSX, SCP, DUR, LWP + DWB with one designer) plus PLIB; designs handed to dedicated design chats on owner launch.
+
+| Design | Record | Standing |
+| --- | --- | --- |
+| FSX-D01 First Story Experience | [open/first-story-experience](open/first-story-experience/README.md) | Prepared; designer pending |
+| SCP-D01 Starter Content and Profiles | [open/starter-content](open/starter-content/README.md) | Prepared; recommended STO-D01 continuation |
+| DUR-D01 Durable Writer and Funded Execution | [backlog/durable-agent-execution](backlog/durable-agent-execution/README.md#wave-vi-reactivation-preparation-2026-12-05--dur-d01-durable-writer-and-funded-execution) | Reactivation prepared; still backlog until launched |
+| LWP-D01 Live Writer Progress | [backlog/agent-streaming](backlog/agent-streaming/README.md#wave-vi-reactivation-preparation-2026-12-05--lwp-d01-live-writer-progress) | Reactivation prepared; still backlog until launched |
+| DWB-D01 Developer Story Workbench | [open/story-workbench](open/story-workbench/README.md) | Prepared; designer pending |
+| PLIB-D01 Product Library | [open/product-library](open/product-library/README.md#wave-vi-first-story-priorities-2026-12-05) | Existing prepared dossier; first-story priorities added |
 
 ## Wave V | Shared writer walkthroughs (2026-12-05)
 

@@ -1,6 +1,6 @@
 # Wave VI | First-story journey: central end-to-end walkthrough
 
-**Standing:** central preparation, 2026-12-05, `main` `6bec7e47f` (clean; other checkouts' dirty paths unobserved). **Candidate design material only.** The routes, payloads, state names and screens below are real-shaped proposals for the dedicated designers to accept, change or reject. They are not approved interfaces, not implemented, and nothing here ran. Existing product requirements and ratified Wave V decisions are preserved; where this walkthrough needs something they do not settle, it names the decision and its owner instead of choosing.
+**Standing:** central preparation, 2026-12-05, `main` `6bec7e47f` (clean; other checkouts' dirty paths unobserved); corrected after the independent review at `8694e7ba4` ([README §8](README.md#8-independent-review-disposition-2026-12-05)). **Candidate design material only.** Central coordination lays out what the designs must cover; it does not design them. Every route, payload, state name, screen and sequence below is an **illustrative starting hypothesis** that the dedicated designer owns and may replace wholesale. The routes, payloads, state names and screens below are real-shaped proposals for the dedicated designers to accept, change or reject. They are not approved interfaces, not implemented, and nothing here ran. Existing product requirements and ratified Wave V decisions are preserved; where this walkthrough needs something they do not settle, it names the decision and its owner instead of choosing.
 
 **Read with:** [README](README.md) (batch, ownership, decisions) · [COVERAGE](COVERAGE.md) (per-step source / Wave V / gap map and construction feedback) · [launch prompts](LAUNCH-PROMPTS.md).
 
@@ -11,7 +11,7 @@
 - **HTTP precedents kept from the canonical [HTTP contract](../../../../docs/technical/platform/http-api-and-client-contracts.md):** client-minted operation UUID on idempotent `PUT`; `202` is admission, not a committed result; `GET` is the only committed truth; SSE carries hints and progress, never committed scene content; a lost acknowledgement is recovered by reading the same operation, never by resubmitting a new one. (That document still describes the demolished pre-reset stories routes; reconciliation is CF-8 in COVERAGE.)
 - **Data:** IDs are UUIDv7 strings; amounts are illustrative credits; text is shortened with `…`.
 
-## 1. State model the screens render
+## 1. State model the screens render (illustrative)
 
 Two owners, two facts. Stories owns the story resource; Story Play owns launch/decision admission, attempts and publications. The web derives one **play view** from a single `GET`.
 
@@ -34,7 +34,9 @@ Launch (opening admission, sequence 0)                 Decision admission (seque
 | `held` | outcome unknown or blocked publication; never auto-regenerated | honest held message, no Try again until resolved | no new dispatch |
 | `failed` | known failure; retry eligible only after affirmative proof (CAM E1 §9.3) | Try again (same choice/premise) | only on explicit retry |
 
-**Reconciliation of the single-launch preference (proposal D-1, owner decides):** canonical product is binding: *"Submitting Play or a Story Prompt creates one durable launch operation … Opening is navigation, not a second launch or approval; no … extra Start ceremony"* ([entry-and-onboarding.md:49–51](../../../../docs/product/experience/entry-and-onboarding.md), :130; also [STORIES-DIRECTION:28](../../open/campaign/STORIES-DIRECTION.md), [CAM E1 §2](../../open/campaign/E1-STORIES-PLAY.md)). The owner's explicit development flow (initialize → ready → Start) is therefore modelled as **one launch with two logical phases and a durable `initialized` checkpoint**, where production continues automatically and an authorized developer may create the launch with `openingPolicy: "hold-after-initialization"`. The hold is a development capability, not a second production gate; ordinary players never see a Start button. The success state still exposes **Open first scene** as navigation. The checkpoint is useful in production too: a crash after initialization committed resumes at the opening instead of regenerating initialization (no duplicate spend). The funding consequence of a long dev hold is decision D-1b.
+**Reconciliation of the single-launch preference (hypothesis for D-1, owner decides; lifecycle design open):** canonical product is binding: *"Submitting Play or a Story Prompt creates one durable launch operation … Opening is navigation, not a second launch or approval; no … extra Start ceremony"* ([entry-and-onboarding.md:49–51](../../../../docs/product/experience/entry-and-onboarding.md), :130; also [STORIES-DIRECTION:28](../../open/campaign/STORIES-DIRECTION.md), [CAM E1 §2](../../open/campaign/E1-STORIES-PLAY.md)). The owner's explicit development flow (initialize → ready → Start) is therefore modelled as **one launch with two logical phases and a durable `initialized` checkpoint**, where production continues automatically and an authorized developer may create the launch with `openingPolicy: "hold-after-initialization"`. The hold is a development capability, not a second production gate; ordinary players never see a Start button. The success state still exposes **Open first scene** as navigation. The checkpoint is useful in production too: a crash after initialization committed resumes at the opening instead of regenerating initialization (no duplicate spend). The funding consequence of a long dev hold is decision D-1b.
+
+Creative initialization is a **meaningful creative operation**, not a technical checkpoint: the Storyteller interprets the premise and establishes useful foundations (for example `creative-direction.md`, `setting.md`, `characters/bob.md`, `groups/lagoon-union.md`, `plans/possible-developments.md`; illustrative, no mandatory template or file quota), and the opening-scene mission then reads them, writes the passage, offers intentions and publishes. **Open lifecycle design (CF-1, owners CAM + DUR + FSX):** WVW-07 already plans `story_play_admission.purpose ∈ {initialization, continuation}` with `UNIQUE(story_id, base_sequence)`; the opening is a further creative mission inside that lifecycle. Its admission identity, attempt identity, publication semantics (is the foundation a committed non-playable edition?) and funding boundary must be designed before the affected tables are built; adding an `initialized` value to an enum is not a design. Whether an ordinary player may one day deliberately prepare a story and start it later is an **open future product question**, neither adopted nor prohibited; automatic continuation is the ordinary production default for now.
 
 ## 2. Walkthrough
 
@@ -127,7 +129,7 @@ HTTP/1.1 202 Accepted
 
 - **Server sequence (one native transaction, finance first, CAM E1 §6 lock order):** Usage T0 admission against the quote (DUR) → Stories `createStoryInTransaction` (story, owner member with play, immutable configuration capturing premise verbatim, profile pin, template provenance, adoption pins) → Collections `createManagedCollection` (edition 0) → Story Play opening admission (sequence 0, `launchId` as actor-scoped key, `openingPolicy`) → commit → start durable execution (Temporal start with deterministic workflow ID derived from the admission).
 - **Authority:** verified session user becomes owner/member; `openingPolicy: "hold-after-initialization"` additionally requires the dev capability (D-2), else `403 dev_capability_required`.
-- **Negative paths:** identical replay → same `202` body (same story, no second charge). Same `launchId` with a different body → `409 launch_conflict`. Insufficient allowance or expired quote → `402/409` with no story created. Lost response → step 14.
+- **Negative paths:** the server must be idempotent for the same `launchId` (a transport-level duplicate yields the same story and no second charge, including **concurrent** duplicates). Same `launchId` with a different body → `409 launch_conflict`. Insufficient allowance or expired quote → `402/409` with no story created. A lost response is **not** recovered by resubmitting; see step 14.
 
 ### Step 8 | Creative initialization and progress
 
@@ -164,11 +166,13 @@ data: {"storyId":"0193a7c2-…","viewVersion":2}
 ### Step 10 | Start the opening (development only)
 
 ```http
-PUT /api/stories/0193a7c2-…/opening-start/0193c3aa-…   {}
+PUT /api/stories/0193a7c2-…/opening-start/0193c3aa-…
+{ "quoteId": "<open: required if Start needs new funding>", "…": "<open: consent fields>" }
 → 202 { "status": "opening", "attempt": 1 }
 ```
 
-- Authority: dev capability + story membership with play. Idempotent by operation ID. Refused with `409 not_initialized` in any other phase.
+- Authority: dev capability + story membership with play. Refused with `409 not_initialized` in any other phase.
+- **Open (CF-11, DUR + FSX; not for an implementation agent):** whether any initialization reservation remains held during the hold, whether Start requires a new financial admission and quote, how consent is expressed in this single action, and how duplicate or concurrent Start requests resolve. The body above is a placeholder, not a contract.
 
 ### Step 11 | Observe the writer generating (Developer Story Workbench)
 
@@ -199,6 +203,7 @@ id: 0193a7c2-…:a1:s5:p12
 data: {"step":5,"textDelta":"The morning Bob found the …","provisional":true}
 ```
 
+- **Purpose:** observe the Storyteller's creative behavior: whether it reads character documents, invents lore instead of investigating existing lore, retrieves unnecessarily, loads irrelevant skills or rewrites half the corpus each turn. **Priority:** tool calls, file changes, selected publications, research delegation, context consumption and cost come before sophisticated streaming effects.
 - **Shows only what exists:** provider-supplied reasoning summaries when the route returns them, explicit plan/scratch files, skills loaded, child research runs, tool calls/results, token and cost. **No hidden chain-of-thought** is requested or reconstructed; missing instrumentation is shown as unknown ([ai-engineering-and-investigation.md](../../../../docs/product/admin/ai-engineering-and-investigation.md)).
 - **Authority:** dev inspection is a separate, audited grant (D-2), not implied by story ownership. Writer-private material (plans, possibilities, scratch) is otherwise never shown to the story owner.
 
@@ -233,7 +238,7 @@ PUT /api/stories/0193a7c2-…/decisions/0193c4b1-…
 
 | Situation | Client behavior | Server guarantee |
 | --- | --- | --- |
-| Reload during launch | Read `launchId` from sessionStorage; `GET /api/stories/launches/{launchId}`; if 404 do **not** conclude nothing happened, retry `PUT` with the same body (idempotent) | same story, one charge |
+| Reload or lost acknowledgement during launch | Read `launchId` from sessionStorage and perform **one status read** `GET /api/stories/launches/{launchId}`. Never resubmit the launch as recovery ([entry-and-onboarding.md:55–57](../../../../docs/product/experience/entry-and-onboarding.md)). A 404, an unavailable read or an expired/cleared local pointer is **not** proof that nothing was admitted: show the preserved prompt with an explicit **Check status**, no automatic resend | same story, one charge; server idempotency still guards transport-level duplicates |
 | Leave and return later | Home lists the story; `/stories/{id}` renders from `GET` | durable phase from Story Play |
 | SSE disconnect | `EventSource` reconnects with `Last-Event-ID`; on `stream-reset` or gap, refetch snapshot | durable progress replay bounded; previews may be lost |
 | Two tabs choose | second gets `409 decision_superseded` | one admission per boundary |

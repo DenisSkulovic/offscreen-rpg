@@ -16,3 +16,7 @@ The user-facing Library: managing one's collections and documents, discovering s
 ## Inputs
 
 [LIB-D01](../library/README.md), [AUTHZ-D02](../collaborative-access/README.md), [RET-D01](../retrieval/README.md), Stories (in [CAM-D01](../campaign/README.md)).
+
+## Wave VI first-story priorities (2026-12-05)
+
+Recorded by central coordination for [Wave VI](../../committee/first-playable/README.md). Standing unchanged (prepared, designer assignment pending). The broader collection-management vision above is preserved and is **not** a prerequisite of the first playable development experience. Prioritize the seams the first story uses: (1) selecting up to four adoptable reference collections at story creation (exact edition, LIB adoption validation, CAM configuration pins); (2) reading the story archive and browsing permitted story documents with spoiler disclosure (WVW-08 archive read); (3) a read-only document view shared with the [Developer Story Workbench](../story-workbench/README.md) where authorized.
