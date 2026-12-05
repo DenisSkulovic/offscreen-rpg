@@ -1,6 +1,6 @@
 # LIB-D01 | Generic Library
 
-**Standing (2026-12-05):** Owner-launched Wave V LIB-D01 investigation. Prepared at `737b5d7c877486ce3d47834652d766c94ab58e00`; investigated actual `main` at `6142776f9b05aa74cbaad4777c3922ea8006d43d`. [Working E1 investigation](E1-DRAFT.md) records provisional generic Library design, evidence, counterpart offers and unresolved LIB-O1..O4. Not frozen, defended, ratified, implementation-ready or commissioned. No source, schema, deployment, provider spend, destructive operation or live activation is authorized.
+**Standing (2026-12-05):** Owner-launched Wave V LIB-D01 investigation. Initial inspection `6142776f9b05aa74cbaad4777c3922ea8006d43d`; peer refresh `baf641b27924f06dfc5e544605d7a3dd1074f2fe`. [Working E1 investigation](E1-DRAFT.md) records refined component architecture, peer alignment and remaining LIB-O1..O4 holds; [design-only interval specimen](specimens/edition-model.py) passed locally (not native proof). Not frozen, defended, ratified, implementation-ready or commissioned. No source, schema, deployment, provider spend, destructive operation or live activation is authorized.
 
 ## Target and independence
 
