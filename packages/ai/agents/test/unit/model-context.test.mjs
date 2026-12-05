@@ -152,7 +152,7 @@ test('the exact provider-originated empty reasoning_details marker is preserved;
 
 test('the continuation marker does not bypass the call-input byte limit', () => {
   const marker = { openrouter: { reasoning_details: [] } };
-  const big = { role: 'assistant', content: [{ ...call('c1', 'n', { q: 'x'.repeat(2000) }), providerOptions: marker }] };
+  const big = { role: 'assistant', content: [{ ...call('c1', 'n', { q: 'x'.repeat(CONTEXT_CAPS.callInputBytes) }), providerOptions: marker }] };
   assert.equal(code(assembleModelContext(input({ activeMessages: [big, { role: 'tool', content: [result('c1')] }] }))), 'text-too-large');
 });
 
@@ -176,8 +176,9 @@ test('field caps: exact boundary and one over refuse, never truncate', () => {
   const e = CONTEXT_CAPS;
   assert.equal(at({ instructions: 'é'.repeat(e.instructionsBytes / 2 - 1) , hostProcedures: ['é'] }).ok, true);
   assert.equal(code(at({ instructions: 'é'.repeat(e.instructionsBytes / 2 - 1), hostProcedures: ['éa'] })), 'text-too-large');
-  assert.equal(at({ mission: '世'.repeat(682), userInput: 'ab' }).ok, true);   // 2046 + 2 bytes
-  assert.equal(code(at({ mission: '世'.repeat(682), userInput: 'abc' })), 'text-too-large');
+  const mission = '世'.repeat(e.missionInputBytes / 3 - 1);                       // cap - 3 bytes
+  assert.equal(at({ mission, userInput: 'abc' }).ok, true);                         // exactly the cap
+  assert.equal(code(at({ mission, userInput: 'abcd' })), 'text-too-large');
   assert.equal(at({ overview: ['é'.repeat(1024)] }).ok, true);
   assert.equal(code(at({ overview: ['é'.repeat(1024) + 'a'] })), 'text-too-large');
   assert.equal(code(at({ overview: Array(9).fill('x') })), 'invalid-input');
@@ -185,15 +186,15 @@ test('field caps: exact boundary and one over refuse, never truncate', () => {
   const mk = (n, esc) => ({ s: (esc ? '"' : 'é').repeat(n) });
   const callBytes = (n, esc) => at({ activeMessages: [{ role: 'assistant', content: [call('c1', 'n', mk(n, esc))] }, { role: 'tool', content: [result('c1', 'n')] }] });
   const overhead = bytes(JSON.stringify({ s: '' }));
-  assert.equal(callBytes((1024 - overhead) / 2, false).ok, true);
-  assert.equal(code(callBytes((1024 - overhead) / 2 + 1, false)), 'text-too-large');
-  assert.equal(callBytes((1024 - overhead) / 2, true).ok, true);       // each '"' serializes to 2 bytes
-  assert.equal(code(callBytes((1024 - overhead) / 2 + 1, true)), 'text-too-large');
+  assert.equal(callBytes((e.callInputBytes - overhead) / 2, false).ok, true);
+  assert.equal(code(callBytes((e.callInputBytes - overhead) / 2 + 1, false)), 'text-too-large');
+  assert.equal(callBytes((e.callInputBytes - overhead) / 2, true).ok, true);       // each '"' serializes to 2 bytes
+  assert.equal(code(callBytes((e.callInputBytes - overhead) / 2 + 1, true)), 'text-too-large');
   const part = (value) => result('c1', 'n', value);
   const resBytes = (n) => at({ activeMessages: [{ role: 'assistant', content: [call('c1', 'n')] }, { role: 'tool', content: [part({ s: 'x'.repeat(n) })] }] });
   const fixed = bytes(JSON.stringify(part({ s: '' })));
-  assert.equal(resBytes(4096 - fixed).ok, true);
-  assert.equal(code(resBytes(4096 - fixed + 1)), 'text-too-large');
+  assert.equal(resBytes(e.resultBytes - fixed).ok, true);
+  assert.equal(code(resBytes(e.resultBytes - fixed + 1)), 'text-too-large');
 });
 
 test('window keeps the newest contiguous suffix and flags omission', () => {
@@ -229,7 +230,7 @@ test('a changed or unknown disclosure scope rejects the prior turn', () => {
 test('caps overrides can only lower, and inputs are never mutated or aliased', () => {
   assert.equal(code(assembleModelContext(input({ caps: { nope: 1 } }))), 'caps-invalid');
   assert.equal(code(assembleModelContext(input({ caps: { initialBytes: -1 } }))), 'caps-invalid');
-  assert.equal(code(assembleModelContext(input({ mission: 'x'.repeat(2049), caps: { missionInputBytes: 99999 } }))), 'text-too-large');
+  assert.equal(code(assembleModelContext(input({ mission: 'x'.repeat(CONTEXT_CAPS.missionInputBytes + 1), caps: { missionInputBytes: CONTEXT_CAPS.missionInputBytes * 2 } }))), 'text-too-large');
   const raw = input({
     completedTurns: [turn(1, 'scope-1', [{ role: 'assistant', content: [call('h1')] }, { role: 'tool', content: [result('h1')] }])],
     activeMessages: [{ role: 'assistant', content: [call('c1')] }, { role: 'tool', content: [result('c1')] }],
