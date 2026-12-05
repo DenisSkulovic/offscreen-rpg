@@ -1,11 +1,11 @@
 # AGF-00 | Legacy agent retirement
 
-**State:** PROPOSED; scope owner-approved 2026-12-05 (D1, D2, D3 with corrections, D4: [acceptance](../../../../designs/committee/foundation-wave-iv/OWNER-ACCEPTANCE.md#owner-decisions-d1d4-2026-12-05)). Source-dependent on AGF-02 joined. Its focused readiness check runs at that dependency boundary. Not commissioned; Wave IV construction is held until Wave III closes. Group: [agent-foundation](../README.md).
+**State:** DONE at source scope 2026-12-05 (Wave IV commission; owner D1-D4). T01/T02 joined at `96bb037db`, T03 closes it. The integration branch carries one agent implementation; legacy mission engine, storyteller-developer and pre-SDK Models utilities are gone; history is retained in Git (pre-retirement revision `3f698d4ef`). Native NOT RUN; C01/H02 unaffected.
 
 **Authority:**
 
-- [Record §13.3–13.4](../../../../designs/committee/foundation-wave-iv/portfolio-convergence.md#133-replacement-postcondition-and-ai-d01-h01): replacement postcondition and the H01 census.
-- [AI-D01 pass 01](../../../../designs/archive/ai-foundation/committee/pass-01.md) AI-D01-IR-H01: retire affected source, tests, exports and lock references atomically, keep history and provenance, rebuild the workspace and verify no references.
+- [Record §13.3–13.4](../../../../../designs/committee/foundation-wave-iv/portfolio-convergence.md#133-replacement-postcondition-and-ai-d01-h01): replacement postcondition and the H01 census.
+- [AI-D01 pass 01](../../../../../designs/archive/ai-foundation/committee/pass-01.md) AI-D01-IR-H01: retire affected source, tests, exports and lock references atomically, keep history and provenance, rebuild the workspace and verify no references.
 
 **One outcome.** The integration branch carries one agent implementation, not two. After this Change:
 
@@ -18,7 +18,7 @@
   - The pre-SDK utilities (`src/{routing,requests,providers}/**`, `src/execution/model-result.ts`, `src/index.ts`) and their five unit tests are gone. `execute-generation.ts`, `stream-guard.ts`, their tests and the native adapter suites remain.
   - The `.` export is replaced by an explicit restrictive map, `"exports": { "./package.json": "./package.json" }`. No deep import of `dist/**` and no public funded entrypoint is possible.
   - Zod moves from `dependencies` to `devDependencies` (same pin), because `openrouter-adapter.test.ts` and `generation-policy.test.ts` import it.
-  - The C01 obligations and regression cases of the deleted code are recorded in [inference](../../../../../docs/technical/platform/inference.md#c01-obligations-carried-from-the-retired-pre-sdk-utilities-owner-d2-2026-12-05). They are not reconstructed here and not claimed satisfied.
+  - The C01 obligations and regression cases of the deleted code are recorded in [inference](../../../../../../docs/technical/platform/inference.md#c01-obligations-carried-from-the-retired-pre-sdk-utilities-owner-d2-2026-12-05). They are not reconstructed here and not claimed satisfied.
 - Neither package's `dist/` keeps compiled legacy output.
 
 **Why a separate Change.** It deletes a second workspace, edits the lockfile and workspace overrides through the custodian, rewrites platform documentation and depends on an owner H01 decision that the READY AGF-02 does not need.
@@ -34,6 +34,6 @@
 - About 2.9k lines deleted from Agents, about 1.3k from storyteller-developer and about 5.0k from Models.
 - Roughly 8 documentation files edited.
 
-**Preserved:** Git history, receipts and operator evidence (no external history or financial record is deleted); the guarantees already in [inference](../../../../../docs/technical/platform/inference.md) and [spending](../../../../../docs/technical/platform/spending-and-entitlements.md); C01, H02, LLM-IR holds; dev and lab Temporal namespaces (nothing is deleted there); `tools/dev-environments` (its string-only `agent-core-e1-` validator is recorded for that owner).
+**Preserved:** Git history, receipts and operator evidence (no external history or financial record is deleted); the guarantees already in [inference](../../../../../../docs/technical/platform/inference.md) and [spending](../../../../../../docs/technical/platform/spending-and-entitlements.md); C01, H02, LLM-IR holds; dev and lab Temporal namespaces (nothing is deleted there); `tools/dev-environments` (its string-only `agent-core-e1-` validator is recorded for that owner).
 
 [Source map](SOURCE-MAP.md), [tasks](TASKS.md), [proof](PROOF.md).

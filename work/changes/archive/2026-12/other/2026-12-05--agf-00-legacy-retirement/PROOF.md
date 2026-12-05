@@ -21,3 +21,7 @@ All NOT RUN; the Change is PROPOSED.
 ## Sequencing decision (coordinator, 2026-12-05)
 
 T01 (Agents) and T02 (storyteller-developer and docs) join immediately after AGF-02 and beside AGF-03/04. **T03 (Models) is built and joined only after AGF-01 joins**, because both edit `packages/ai/models/{package.json,README.md,CONTRACT.md}` and T03 deletes `src/index.ts` and the export map. The group README records one Change with a split join.
+
+## Receipt (2026-12-05)
+
+A0-G01 source/offline PASS: agents 89/89 and models unit 105, test:proposal 26, test:generation 31, test:openrouter 15 on cold builds; root `pnpm build` 16/16 and `pnpm typecheck` 25/25; `lint:web:negatives` 170 cases. Export boundary: `@offscreen/models`, its dist path, `@offscreen/agents` and `./workflow` fail `ERR_PACKAGE_PATH_NOT_EXPORTED`; `./turn` and `./composition` resolve. `dist/` holds only surviving modules. Lockfile delta: removals only (vercel-ai-sdk, @ai-sdk/mcp, @temporalio/plugin and workflow-streams, storyteller-developer importer, Agents importer entries) plus zod moving to Models devDependencies; protobufjs and long stay locked transitively; no new package version. Legacy-symbol grep leaves only historical docs, the C01 section's pinned links, and tools/dev-environments (owner-recorded residue). `pnpm repo:module-graph` has no packages/ai entry (main already fails on unrelated script imports). Not run: Temporal visibility counts and operator receipts (no server; nothing external deleted), native runs.

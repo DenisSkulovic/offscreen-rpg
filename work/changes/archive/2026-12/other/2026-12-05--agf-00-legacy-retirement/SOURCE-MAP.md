@@ -1,6 +1,6 @@
 # AGF-00 | Source map
 
-Observed at `main` `2cc2f9c46` (census in [record §13.3](../../../../designs/committee/foundation-wave-iv/portfolio-convergence.md#133-replacement-postcondition-and-ai-d01-h01)). Rows marked *(AGF-02)* are that Change's planned postconditions.
+Observed at `main` `2cc2f9c46` (census in [record §13.3](../../../../../designs/committee/foundation-wave-iv/portfolio-convergence.md#133-replacement-postcondition-and-ai-d01-h01)). Rows marked *(AGF-02)* are that Change's planned postconditions.
 
 | Anchor | Fact | Delta |
 | --- | --- | --- |
