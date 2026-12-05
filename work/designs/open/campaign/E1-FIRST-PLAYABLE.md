@@ -192,7 +192,7 @@ Story Play assembles one **story packet** and runs `runTurn` with one step and a
 type WriterOutput = {
   title?: string;                  // opening only; ≤ 120 UTF-16 units
   paragraphs: string[];            // 1..40; each ≤ 4,000 UTF-16 units; total ≤ 24,000; nonblank; no control chars except \n
-  options: { text: string }[];     // 1..8 distinct, nonblank, ≤ 300 units each
+  options: { text: string }[];     // 1..8 distinct, nonblank, ≤ 300 units each, no control characters
   outline: string;                 // ≤ 300 units; one-line summary of this passage for future context
   notes?: string;                  // full replacement of the private notes; ≤ 16 KiB UTF-8; no control chars except \n \t; must pass checkWriterContext (FND §3)
 };

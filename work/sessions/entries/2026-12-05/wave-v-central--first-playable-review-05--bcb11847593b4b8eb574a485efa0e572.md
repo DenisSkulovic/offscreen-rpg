@@ -1,0 +1,3 @@
+# Wave V | First-playable narrow re-review 05 and corrections
+
+**Review:** fresh reviewer at `f7d34c263`: N1 High (invariant did not reserve variable parts: option, instructions version, omission line); N2 (token bound valid only on byte-level non-normalizing routes); `maxToolAttempts` missing. **Corrections:** worst-case reserve context (instructions padded to 12 KiB, 300-quote option, omission line); model-visible content defined as L2; bound 140,000 with route qualification and 11k overhead; options control-character-free. Dispositions in the [review record](../../../designs/committee/domain-wave-v/first-playable-review-01.md#re-review-05-narrow-at-f7d34c263). Evidence: design only, NOT RUN. Next: narrow N1/N2 re-check, then owner briefing.

@@ -57,3 +57,13 @@ N7 **CLOSED**; N3 partially closed; N6 partially closed; **F1 (High):** the inva
 | F3 | **Fixed.** Packing uses the same check: newest-first selection, oldest-first presentation, an "N earlier passages omitted" line |
 | F4 | **Fixed.** Every `TurnLimits` field named. Output raised to 48,000/49,000 for CJK headroom; wrap-up suppression stays required |
 | Doc sync | Ownership map fence row updated (share lock, injected port) |
+
+## Re-review 05 (narrow, at `f7d34c263`)
+
+F1–F3 partially closed. **N1 (High):** the invariant did not worst-case the parts that vary between turns: option text, the instructions version and the omission line. N2 (Medium): "tokens ≤ bytes" does not hold for normalizing tokenizers, and there was no template overhead. F4: `maxToolAttempts` was missing. Dispositions (central owner, 2026-12-05):
+
+| ID | Disposition |
+| --- | --- |
+| **N1** (High) | **Fixed.** The reserve context pads instructions to the 12 KiB maximum (wrap-up included), uses a 300-unit worst-escaping option placeholder (options also control-character-free) and a worst-case omission line. "Model-visible content" is defined as L2 (instructions + wrapper content) |
+| N2 | **Fixed.** Bound lowered to 140,000. It is valid only on qualified byte-level non-normalizing routes; C01 route qualification checks this, and 11,000 tokens of overhead are reserved. `context_too_large` is restated as a guard for unqualified routes |
+| F4 | **Fixed:** `maxToolAttempts` 0 |

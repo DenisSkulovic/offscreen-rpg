@@ -43,15 +43,24 @@ This is a dedicated, code-owned writer context profile, validated at trusted ass
 | Writer notes (one document) | ≤ 16 KiB UTF-8 | **No control characters except `\n` and `\t`** (`validateProposal`, like passages) |
 | Passages | — | Already validated free of control characters except `\n` |
 
-**The admission invariant (closes N3b/F1/F2):** `checkWriterContext(mandatory parts + a 300-unit placeholder option, no passages)` must succeed. It does two things.
-1. It calls the real `assembleModelContext` with the W1 caps, so **every** cap is enforced: `missionInputBytes`, `instructionsBytes` and `initialBytes`.
-2. It checks a **tokenizer-free upper bound on tokens:** the UTF-8 bytes of the model-visible content must be ≤ `W1_INPUT_TOKEN_BOUND` (150,000). A byte-level tokenizer never produces more tokens than bytes, so this bound holds on any conforming route.
+**The admission invariant (closes N3b/F1/F2; review 05 N1/N2):** `checkWriterContext(prompt, profile, notes)` assembles a **worst-case reserve context** and must succeed. The reserve uses:
+- the exact prompt, profile and notes;
+- **instructions padded to the full W1 `instructionsBytes` maximum (12 KiB)**, including any wrap-up text, instead of the deployed instructions;
+- a **chosen-option placeholder of 300 units of the worst-escaping legal character** (`"`). Options are also validated free of control characters.
+- a worst-case **"N earlier passages omitted"** line;
+- no passages.
 
-It is checked at two points:
-- **`startStory`, before any insert.** A failure is a validation error and nothing is created. In practice this rejects only prompts dense with escaped control characters or quotes. A 24,000-unit prompt in any script, even 3-byte CJK, is ≤ 72 KB of content and passes.
-- **`validateProposal`, with the proposed notes.** A failure is `output_invalid`, which is retryable, because the writer can write shorter notes.
+It then makes two checks:
+1. It calls the real `assembleModelContext` with the W1 caps, so every cap (`missionInputBytes`, `instructionsBytes`, `initialBytes`) is enforced.
+2. **Token bound:** the UTF-8 bytes of the **model-visible content** must be ≤ `W1_INPUT_TOKEN_BOUND` (**140,000**). Model-visible content means the instructions string plus the wrapper message content string that Agents sends to the provider (escape level L2 in source).
+   - This bounds tokens only on **byte-level BPE routes without Unicode normalization**, where a token never covers less than one byte. NFKC-style tokenizers can expand text.
+   - **Route qualification (C01) must confirm that tokenizer property** and a window ≥ 140,000 + 49,000 output + 11,000 template and schema overhead = **200k tokens**.
 
-Prompt, profile pin and the 300-unit option reserve are fixed in E1. A **code test** asserts that the maximum instructions size still leaves the worst legal mandatory context inside every cap. So once a story exists, the mandatory parts of every later turn are proven to fit, with no dead slot.
+**Where it runs:**
+- **`startStory`, before any insert.** A failure is a validation error and nothing is created. In practice it rejects only prompts dense with escaped characters. A 24,000-unit prompt of ordinary text in any script passes.
+- **`validateProposal`, with the proposed notes.** A failure is `output_invalid`, retryable: the writer can shorten its notes.
+
+Every part that can vary later is reserved at its maximum: options, instructions and the omission line. Prompt and profile pin are fixed in E1. A **code test** asserts that the real instructions plus wrap-up fit inside the 12 KiB reserve. So a story that passed admission can never fail a later turn on its mandatory parts.
 
 **Passage packing:** Story Play adds passages with the same `checkWriterContext` against all caps and the token bound. It selects newest-first: full passages, then stored `outline` lines. It presents them oldest-first, and prefixes a code-owned line *"N earlier passages omitted"* when the oldest outlines do not fit.
 
@@ -62,13 +71,14 @@ Prompt, profile pin and the 300-unit option reserve are fixed in E1. A **code te
 | `initialBytes` (assembled) | **640 KiB** |
 | `maxSteps` / `maxCallsPerStep` | 1 / 1 (single final-only step, wrap-up suppressed) |
 | `maxToolInputBytes` / `maxToolResultBytes` / `maxCumulativeToolResultBytes` | 1 each (W1 has no tools; `limits.ts` requires nonzero values) |
+| `maxToolAttempts` | 0 |
 | `finalOutputTokens` / `maxCumulativeOutputTokens` | **48,000 / 49,000** (headroom for 24,000 CJK units plus notes) |
-| `maxCumulativeInputTokens` | 150,000 (= `W1_INPUT_TOKEN_BOUND`) |
+| `maxCumulativeInputTokens` | 151,000 (token bound + 11,000 overhead) |
 | `finalTimeReserveMs` / `deadlineAt` | 30,000 / Run start + `TURN_ACTIVITY_TIMEOUT` − 60 s |
 
 - **Mapping onto Agents:** the whole story packet goes into **one** `AdmittedTurn.userInput` as labeled JSON. `mission` is a short code-owned string (`open` / `continue`); `overview` and `completedTurns` are unused. Today `CONTEXT_CAPS.missionInputBytes` is 2 KiB and `resolveCaps` only lowers caps, so this **requires an Agents change**, as in §5.
-- **Route requirement:** context window ≥ 150,000 + 49,000 tokens (a 200k-token route). The route and price revision remain C01 choices.
-- **Defensive outcome:** `context_too_large` stays defined (blocked, not retryable, story readable), but with the invariant above it is unreachable unless the route itself changes. A route change is a C01 decision, which must re-verify the bound.
+- **Route requirement:** a qualified byte-level, non-normalizing tokenizer with a context window ≥ 200k tokens (see the token bound above). The route and price revision remain C01 choices.
+- **Defensive outcome:** `context_too_large` stays defined: blocked, not retryable, story readable, T0 settled to zero. It is not reachable on a qualified route; it guards against a route that does not meet the qualification. A route change is a C01 decision that must re-verify the qualification.
 - **Notes cap:** 16 KiB is W1's working limit. W2 reads documents on demand through tools.
 
 ## 4. Durable execution (C8 + O2)
@@ -107,7 +117,8 @@ All of this lands in **provider-free** form first (`synthetic_only` lane and syn
 | 24,000-unit CJK prompt + 8 KiB quote-heavy profile + 16 KiB quote-and-backslash notes + max option | `checkWriterContext` passes; real assembly succeeds under every cap; exact roundtrip; nothing truncated |
 | 24,000 × U+0001 prompt | `startStory` refuses (token bound) with nothing created |
 | Notes containing a control character other than `\n`/`\t`, or over the bound | `output_invalid`, retryable; nothing published |
-| Instructions at their maximum size | Code test: worst legal mandatory context still passes `checkWriterContext` |
+| Instructions at their maximum size | Code test: real instructions plus wrap-up fit the 12 KiB reserve |
+| Prompt and notes accepted at the bound; next turn picks a 300-quote option after an instructions deploy within the reserve; omission line present | Assembly and token bound pass; turn proceeds |
 | History longer than fits | Newest passages full, then outlines, then "N earlier passages omitted"; assembly succeeds |
 | Route window below the bound (synthetic) | `failed(context_too_large)`; no retry offered; T0 envelope settles to zero |
 | Notes would exceed 16 KiB in a proposal | Validation failure → attempt `failed`, nothing published |
