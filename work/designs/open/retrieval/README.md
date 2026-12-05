@@ -12,6 +12,8 @@ Continue E1 using [research and recall](../../committee/domain-wave-v/walkthroug
 
 [Checkpoint 04: researcher experience](E1-RESEARCHER-EXPERIENCE.md), main `65b50f7e6440ee0b421c0b28c0604c6e6617059d`: natural document tools, direct/child evidence-seeking walkthroughs, working and reader views, synthetic serialized projection 12/12 PASS. Actual Agents assembly, shared tool contracts, NUL, held-out quality and authority remain open.
 
+[Checkpoint 05: shared recall and range decisions](E1-SHARED-RECALL.md), main `b95c0ce140972e6e75a1ba49df09c36334e7fd26`: AUTHZ A–F owner-selected (canonical amendment held), common writer trace, proposed line/UTF-16 mapping, Node reference model 14/14 PASS, explicit large-document capacity gap and predeclared diagnostic tasks. R1 initial search sequencing and R2 NUL restriction require scope-bound owner approval; R3 range contract offered to peers. No adoption of simplification, freeze, actual model quality or native rerun.
+
 ## Target
 
 Generic document search, navigation, indexing and evidence retrieval over exact, immutable text from Document Collections and other authorized sources. The goal is for writers, agents and users to find relevant knowledge and cite exactly where it came from.
