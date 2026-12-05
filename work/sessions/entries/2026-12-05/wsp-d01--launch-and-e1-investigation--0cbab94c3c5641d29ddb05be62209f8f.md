@@ -1,0 +1,7 @@
+# WSP-D01 | Owner launch and E1 investigation
+
+- Date: 2026-12-05, Europe/Vilnius. Design owner assignment: Workspace only. Owner authorized investigation and guarded design handoff, not implementation, provider calls, deployment, source activation or destructive operations.
+- Actual remote main inspected: `6142776f9b05aa74cbaad4777c3922ea8006d43d`. Local uncommitted state unobservable. Prepared dossier and current governance read; no shared catalog edits.
+- Proposed E1: private, bounded durable text files/directories in native PostgreSQL, exact scoped permission and CAS, replay receipts, bounded expiry/cleanup; no dependency on Agents or Library, no mounts, binary support or shell. These choices and numerical bounds are proposals, not owner acceptance.
+- Research: pinned Mastra Workspace source `0b8d63de18de4f115dce8103b89693bdd4789e3d`; compared other maintained approaches and actual DB/object-storage/text-versioning/authz/agent contracts. Standalone path/text specimen 36/36 PASS (Node 22.16.0, TS 5.8.3; not repository runtime). Native PostgreSQL, roles, crash/recovery and real consumer tests NOT RUN. No remote writes performed by ChatGPT.
+- Design: [E1 draft](../../../designs/open/workspace/E1-DRAFT.md). Counterpart offers for LIB/STO/CAM/DOM/FND are recorded but not agreements or independently delivered to other designers. Need converge on private authority, stable effects, retention and exact sealed selection; then native provider-free evidence, independent defense and owner ratification. No construction commission.
