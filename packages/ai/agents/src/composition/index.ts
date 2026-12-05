@@ -17,6 +17,7 @@ export { bindLocalTool, createLocalToolInvoker, LocalToolRefusal } from '../tool
 export type {
   EffectFact,
   InvocationContext,
+  InvocationCustody,
   InvocationResult,
   LocalOperation,
   LocalToolBinding,
@@ -40,3 +41,5 @@ export { createDirectorySkillSource, readSkillDirectory } from '../skills/source
 export type { DirectorySkillSourceResult, ReadSkillDirectoryResult } from '../skills/source.js';
 export { skillTools, SKILL_ACTIVATION_LIMITS } from '../skills/activation.js';
 export type { ProposedSkillCall, SkillPreflightResult, SkillTools, SkillToolsOptions } from '../skills/activation.js';
+export { workspaceToolBindings, skillToolBindings, MASTRA_TOOL_VERSION, AUTHORITY_DENIED_MARKER, WORKSPACE_TOOLS_CONFIG } from '../tools/workspace-tools.js';
+export type { WorkspaceFileToolName, WorkspaceToolOptions, WorkspaceToolPolicy } from '../tools/workspace-tools.js';
