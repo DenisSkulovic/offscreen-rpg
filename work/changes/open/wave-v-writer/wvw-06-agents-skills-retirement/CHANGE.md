@@ -1,6 +1,6 @@
 # WVW-06 | Retire the Agents skills runtime and tool discovery; add the terminal submission tool
 
-**State: PLANNED.** OD-1, S-1 and OD-3 were approved in R2. Not commissioned and not re-reviewed. [Group](../README.md). Branch `change/wvw-06-agents-skills-retirement`. Depends on WVW-05. WVW-08 depends on this Change.
+**State: COMMISSIONED by the owner 2026-12-05, concurrently with WVW-R01.** OD-1, S-1 and OD-3 were approved in R2; the source anchors were re-verified at `9092b070b`. No database; main untouched. [Group](../README.md). Branch `change/wvw-06-agents-skills-retirement`. Depends on WVW-05. WVW-08 depends on this Change.
 
 **Outcome.** This is the replacement half of FND-E2-D2 and STO-E2-D1. The amended agent-core skills clause is already applied.
 

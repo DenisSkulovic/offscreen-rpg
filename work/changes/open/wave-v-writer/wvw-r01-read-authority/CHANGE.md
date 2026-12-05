@@ -1,6 +1,6 @@
 # WVW-R01 | Read authority corrections for WVW-01 and WVW-03, plus WVW-05 hardening
 
-**State: PLANNED 2026-12-05. Not commissioned.** [Group](../README.md). Branch `change/wvw-r01-read-authority` from `implementation/domain-wave-v`. Corrects joined WVW-01 (`7a445dd22`) and WVW-03 (`abe70cee8`); no new design, table or framework.
+**State: COMMISSIONED by the owner 2026-12-05, together with WVW-06, to run concurrently. One disposable PostgreSQL 18 instance is authorized: created, used and deleted by the run. Main untouched; no paid calls, production migrations, Worker activation or deployment.** [Group](../README.md). Branch `change/wvw-r01-read-authority` from `implementation/domain-wave-v`. Corrects joined WVW-01 (`7a445dd22`) and WVW-03 (`abe70cee8`); no new design, table or framework.
 
 **Source.** Initial independent source review of `1283d6e25` (owner-forwarded, 2026-12-05), F01–F04. Each was confirmed against source by the custodian:
 
