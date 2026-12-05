@@ -2,6 +2,8 @@
 
 **Standing (2026-12-05):** Owner-launched Wave V RET-D01 investigation. [E1 exploration checkpoint 01](E1-EXPLORATION.md) at inspected `main` `6feb66f22294e4e7136ee6082a98dfedf4562098`: ordinary navigation, literal and PostgreSQL lexical baseline; version/working-scope and adoption authorization offers; pure reference model 10/10 PASS. Placement, history policy, NUL compatibility, real context and native search evidence remain open. No freeze, independent defense, ratification, commission, runtime package, source, migration, provider or deployment.
 
+[Checkpoint 02: native search mechanics](E1-SEARCH-MECHANICS.md), refreshed main `f04193108f76d096f6729c56cf2e8ac7e7ea0d6e`: distinguish immutable body projection from member version, document-level vs passage-local query semantics, prepare [disposable PostgreSQL discriminator](specimens/postgres-search.py) (pure query-builder 5/5 PASS; native NOT RUN). Fresh DOM/AUTHZ convergence recorded; actual owner policy, index consistency/placement and measured relevance/latency remain open.
+
 ## Target
 
 Generic document search, navigation, indexing and evidence retrieval over exact, immutable text from Document Collections and other authorized sources. The goal is for writers, agents and users to find relevant knowledge and cite exactly where it came from.
