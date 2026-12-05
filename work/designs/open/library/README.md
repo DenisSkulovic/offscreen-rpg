@@ -1,6 +1,6 @@
 # LIB-D01 | Generic Library
 
-**Standing (2026-12-05):** Owner-launched Wave V LIB-D01 investigation. Initial inspection `6142776f9b05aa74cbaad4777c3922ea8006d43d`; peer refresh `baf641b27924f06dfc5e544605d7a3dd1074f2fe`. [Working E1 investigation](E1-DRAFT.md) records refined component architecture, peer alignment and remaining LIB-O1..O4 holds; [design-only interval specimen](specimens/edition-model.py) passed locally (not native proof). Not frozen, defended, ratified, implementation-ready or commissioned. No source, schema, deployment, provider spend, destructive operation or live activation is authorized.
+**Standing (2026-12-05):** Owner-launched Wave V LIB-D01 investigation; materially redirected by owner’s exploratory collaborative collection vision. [Direction checkpoint](DIRECTION.md) at inspected `main` `1e3a750195411197fc32e333db1b25b0eaa8c381` proposes Document Collections as the generic capability, distinct from product Library and retrieval. The [prior E1 investigation](E1-DRAFT.md) and [design-only interval specimen](specimens/edition-model.py) are preserved evidence, not the current selected scope; private-owner assumptions, sharing, release/history semantics and metadata-only discovery sufficiency reopened. The existing target/exit text below is historical preparation pending central reconciliation. No freeze, defense, ratification, construction or live activation authorized.
 
 ## Target and independence
 

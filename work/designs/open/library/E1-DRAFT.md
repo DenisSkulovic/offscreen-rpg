@@ -1,5 +1,7 @@
 # LIB-D01 | E1 investigation candidate: versioned document collections
 
+**Direction changed:** [DIRECTION.md](DIRECTION.md) records the owner’s subsequent exploratory collaborative Document Collections direction. This checkpoint is preserved as the prior owner-private candidate, not eligible for freeze or construction as the revised vision. Retain its evidence; reopen assumptions and affected decisions.
+
 **Standing:** converged working proposal, not frozen, independently defended, ratified, ready or commissioned. Initial source inspection `6142776f9b05aa74cbaad4777c3922ea8006d43d`; peer/contract refresh on `main` at `baf641b27924f06dfc5e544605d7a3dd1074f2fe`, 2026-12-05. Local dirty paths unobserved. Wave V owner launch is design-only. Selected recommendation is a small server-side Library, initially owner-private, with native relational publication and immutable text references. This checkpoint resolves Library-owned choices; actual managed composition, cross-owner sharing, native qualification and peer confirmation remain held. No source, schema, live resource, migration, paid request or deployment was changed or authorized. Preserve canonical guarantees. Lean-delivery trial in current AGENTS/review policy does not bypass this material design gate.
 
 ## 1. Need and ownership
