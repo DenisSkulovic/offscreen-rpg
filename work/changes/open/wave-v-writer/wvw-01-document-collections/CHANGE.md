@@ -34,7 +34,7 @@
 - Adopted reads never check upstream grants.
 - A mount is never a grant.
 
-**Execution.** One coordinator, serial T01→T06; T05 may overlap T04. [TASKS](TASKS.md), [SOURCE-MAP](SOURCE-MAP.md), [PROOF](PROOF.md). The custodian creates the package manifest and dependency block (`@mastra/core` `catalog:`, `drizzle-orm` `catalog:`, `pg 8.23.0`, `zod 4.6.7`, `@offscreen/db`) on the target branch immediately before dispatch (R1-13). Workers do not edit dependency sections or the lockfile.
+**Execution.** One coordinator, serial T01→T06; T05 may overlap T04. [TASKS](TASKS.md), [SOURCE-MAP](SOURCE-MAP.md), [PROOF](PROOF.md). On the Change branch, in the Change worktree, the worker creates the package's `package.json` (name, exports, scripts) together with its first source. The custodian adds the dependency block and the lockfile update on that same Change branch before the first build. Nothing is committed to the integration branch for a package before its Change joins. Dependency block: `@mastra/core` `catalog:`, `drizzle-orm` `catalog:`, `pg 8.23.0`, `zod 4.6.7`, `@offscreen/db`. Workers do not edit dependency sections or the lockfile (R1-13).
 
 **Closure.** Source gate G01 **and** native gate N01 (LIB-Q1–Q3 plus the chunk storage case) before join. This is the early PostgreSQL release gate: WVW-02 and WVW-04 are not dispatched until N01 passes. N01 needs an authorized disposable PostgreSQL 18 cluster, and is NOT RUN at planning.
 

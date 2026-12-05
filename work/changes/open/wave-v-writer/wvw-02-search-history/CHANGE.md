@@ -6,7 +6,12 @@
 
 - **`searchDocuments(db, scope, {query, mode, limit, authorize})`** (OD-4, chunked alternative selected in R3):
   - **Query semantics.** PostgreSQL's own `websearch_to_tsquery('simple', $q)` (AND, `OR`, `"phrase"`, `-term`), evaluated **per chunk** in `document_search_chunk`. Offscreen implements no query interpreter.
-  - **Matching.** A document matches when at least one of its chunks matches. This is passage-level matching, and is identical to document-level matching for any body of 65,536 code points or less. A phrase that spans a chunk boundary is not matched; `grep` finds it. These are the documented semantics.
+  - **Matching: passage level (owner approval pending, OD-5).** A document matches when at least one of its chunks matches the whole query. For a body larger than one chunk (4,096 code points), this differs from document-level matching:
+    - `dragon castle` matches only when both terms occur in one chunk;
+    - `dragon -castle` matches a chunk containing `dragon` without `castle`, even when another chunk contains `castle`;
+    - a phrase spanning a chunk boundary is not matched.
+
+    `OR` and single terms are unaffected. `grep` over full bodies is unaffected and exact.
   - **Ranking:**
     - document score is `max(ts_rank)` over its matching chunks;
     - order is score descending, then path (`COLLATE "C"`), then `document_id`;

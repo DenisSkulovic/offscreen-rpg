@@ -4,7 +4,7 @@
 
 ## T01 | Package and tables | PLANNER-READY
 
-- **Requires:** WVW-01 (with N01 passed) and WVW-03 joined; custodian manifest, created immediately before dispatch (deps `@offscreen/document-collections`, `@offscreen/storyteller`, `@offscreen/db`, `drizzle-orm`, `zod`; **no** `@mastra/core`).
+- **Requires:** WVW-01 (with N01 passed) and WVW-03 joined; manifest created with the source in the Change worktree, with the custodian adding the dependency block on the Change branch (deps `@offscreen/document-collections`, `@offscreen/storyteller`, `@offscreen/db`, `drizzle-orm`, `zod`; **no** `@mastra/core`).
 - **May write:** `package.json` (without dependency blocks), `tsconfig*`, `README.md`, `src/db/tables.ts`, `src/index.ts`.
 - **Read:**
   - CAM E1 §6 table rows and §9.2;

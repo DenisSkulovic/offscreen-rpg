@@ -56,7 +56,7 @@ graph LR
 
 - **`pnpm-lock.yaml` and dependency sections (staged, R1-13).**
   - **Before any dispatch,** the custodian commits only the `@mastra/core: 1.82.0` catalog pin and its `catalog:` reference in `ai/agents`.
-  - **Immediately before dispatching a Change that creates a package,** the custodian commits that package's `package.json` (name, exports, dependency block) and the lockfile on the target. No manifest exists for a package that has no source yet.
+  - **New packages:** On the Change branch, in the Change worktree, the worker creates the package's `package.json` (name, exports, scripts) together with its first source. The custodian adds the dependency block and the lockfile update on that same Change branch before the first build. Nothing is committed to the integration branch for a package before its Change joins.
   - **The migrations manifest** (`tools/db-migrations/package.json`) gains each database-owning package inside that Change's migration task, under the migration-stream serialization.
   - **OD-1:** the `@mastra/core` devDependency of `@offscreen/models` comes before WVW-06 T02.
   - A worker never edits a manifest dependency block.
@@ -282,7 +282,7 @@ Nothing else is written. Proof: a scratch read and an unselected new document ne
 **R1-13 Staged manifests.**
 
 - **Pre-dispatch custodian commit.** It now contains only the `@mastra/core` catalog pin and its `catalog:` reference in `ai/agents`.
-- **New packages.** The custodian creates each new package's `package.json` (name, exports, dependency block, lockfile) on the target branch immediately before that Change is dispatched, after its predecessors have joined.
+- **New packages.** On the Change branch, in the Change worktree, the worker creates the package's `package.json` (name, exports, scripts) together with its first source. The custodian adds the dependency block and the lockfile update on that same Change branch before the first build. Nothing is committed to the integration branch for a package before its Change joins. (corrected after the R3 review)
 - **Migrations manifest.** `tools/db-migrations/package.json` gains `@offscreen/<package>` together with that package's registry re-export and migration. That happens inside the database-owning Change and under the migration-stream serialization, in the order 01, 03, 04, 07, 08.
 - **Stories** has **no** `@mastra/core` dependency.
 - **PD-2 export check, widened (WVW-09):**
@@ -317,13 +317,13 @@ Nothing else is written. Proof: a scratch read and an unselected new document ne
 **OD-4 search contract (chunked, R3).**
 
 - **Storage.** WVW-01 stores every body up to 8 MiB.
-- **Chunk rows.** For each body it writes `document_search_chunk(body_sha256, chunk_ordinal, start_cp, end_cp, tsv NOT NULL)` rows from the pure `chunkBounds` (at most 65,536 code points, ending at line breaks), so no `tsvector` approaches PostgreSQL's 1 MB ceiling. This replaces `document_search_body`, so the table count is unchanged.
+- **Chunk rows.** For each body it writes `document_search_chunk(body_sha256, chunk_ordinal, start_cp, end_cp, tsv NOT NULL)` rows from the pure `chunkBounds` (at most 4,096 code points, ending at natural text boundaries), within PostgreSQL's `tsvector` limits (16,383 maximum position, 256 positions per lexeme, 1 MB), and qualified natively in N01. This replaces `document_search_body`, so the table count is unchanged.
 - **Query semantics** are PostgreSQL's own `websearch_to_tsquery`, evaluated per chunk:
   - a document matches when one of its chunks matches;
   - its score is the best chunk's `ts_rank`;
   - working text is ranked the same way (`rankWorkingBodies`).
-- **Documented limits.** Matching is passage-level for bodies larger than one chunk, and a phrase that crosses a chunk boundary is not matched; `grep` covers both.
-- **Acceptance.** RET-Q1 and RET-Q3, with p95 and recall thresholds (WVW-02 PROOF; proposed values for reviewer confirmation).
+- **Passage-level semantics (OD-5, owner approval pending).** For bodies larger than one chunk, AND requires all terms in one chunk, negation is evaluated per chunk, and phrases do not cross chunk boundaries. `OR`, single terms and `grep` are unaffected. The reviewer considers this a reasonable trade-off for the writer's research. It is a semantic difference from document-level search, so it needs your approval. Until then, WVW-02 is not dispatched; WVW-01 can be, because chunk storage is the same either way.
+- **Acceptance.** RET-Q1 and RET-Q3, with provisional reviewer-endorsed targets: ranked search p95 ≤ 300 ms and `grep` p95 ≤ 1 s over 5,000 documents. Corpus size, hardware, cache state and query distribution are recorded. These are not production guarantees.
 - No embeddings, service or background job.
 
 **S-1 removal (WVW-06).**
@@ -348,6 +348,12 @@ The R2 re-review found that several corrections had reached this README but not 
 | R3-07 | Seal recovery and publication replay were blocked by fences and the stale base; composition used the current edition | `resolveWorkingEffect` (any status, non-mutating); replay before `commitManagedEdition`; `/story` over `working_set.base_edition` (WVW-07, WVW-08) |
 | R3-08 | The joint test read and wrote after sealing | All draft work before submission; no generation after the seal is asserted (WVW-09) |
 | — | WVW-04 locking and creation order; contradictory manifest staging | Member-row `FOR SHARE` participant check; the global lock order; collection before story; staged manifests above |
+
+**Focused review of the roots at `9e1ed9ea2` (independent reviewer, 2026-12-05):**
+- **WVW-03 and WVW-05:** recommended for owner commission, with no further planning cycle.
+- **WVW-01:** chunk size reduced to 4,096 code points, and the passage-level semantics recorded as **OD-5**. OD-5 gates WVW-02 only, because chunk storage is the same either way.
+- **Manifest staging** corrected: package manifests are created with their source in the Change worktree.
+- **The reviewer confirmed the six R2 decisions as recommendations.** They become binding only on the human owner's own authorization.
 
 **Readiness after R3:**
 - corrected, not re-reviewed, not commissioned;

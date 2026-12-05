@@ -47,7 +47,7 @@
 
 **Not here:** publication, retained drafts, documents at hand, writer composition and **published-passage protection** (WVW-08). The protection needs `story_publication_document`, which WVW-08 creates. WVW-08 may edit this package's working provider.
 
-**Manifest and migration (R1-13).** The custodian creates the manifest immediately before dispatch. T06 adds `@offscreen/story-play: workspace:*` to `tools/db-migrations/package.json`.
+**Manifest and migration (R1-13).** On the Change branch, in the Change worktree, the worker creates the package's `package.json` (name, exports, scripts) together with its first source. The custodian adds the dependency block and the lockfile update on that same Change branch before the first build. Nothing is committed to the integration branch for a package before its Change joins. T06 adds `@offscreen/story-play: workspace:*` to `tools/db-migrations/package.json`.
 
 
 

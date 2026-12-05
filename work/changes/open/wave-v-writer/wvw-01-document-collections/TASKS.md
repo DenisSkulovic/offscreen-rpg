@@ -82,8 +82,10 @@
   - Reads at `EditionRef`: `listDocuments`, `readDocument` (full or UTF-16 range), `listDocumentHistory`, `getCurrentEdition`.
 - **`chunkBounds(text)`** (exported, pure, shared with Story Play for working documents):
   - Offsets are in Unicode code points (PostgreSQL `substr` semantics).
-  - Chunks end at a line break, and are at most 65,536 code points; a longer line is split at the limit.
-  - Even in the worst case (all-unique short tokens, about 22,000 lexemes), a 65,536-code-point chunk's `tsvector` stays far below 1 MB. The native N01 case proves this on adversarial input.
+  - Chunks are at most `CHUNK_MAX_CP = 4096` code points (a named constant). Each ends at the last paragraph break (`\n\n`) in the window, else the last line break, else the last whitespace; otherwise it splits at the limit.
+  - The size respects PostgreSQL's `tsvector` limits: 16,383 is the maximum token position, and 256 is the maximum number of positions per lexeme, both of which affect phrase matching; and 1 MB is the maximum vector size.
+  - The native N01 case qualifies the size on adversarial input: all-unique tokens, one repeated token, and very long lines. It asserts no position overflow in any chunk, and that phrase queries inside a chunk match.
+  - No token counting.
   - A phrase that crosses a chunk boundary is not matched by ranked search; `grep` still finds it. This is a documented limit.
 - **Test:** unit tests of path envelope, NUL rejection, the 8 MiB bound, UTF-16 range math with astral characters, and `chunkBounds` (line-break ends, the long-line split, astral characters, an empty body gives no chunks, deterministic output).
 - **Negative:** never truncate; reject NFC-unsafe paths instead of normalizing them.
