@@ -118,8 +118,9 @@ test('the exact provider-originated empty reasoning_details marker is preserved;
   const r = ok(assembleModelContext(input({ activeMessages: [withMarker, { role: 'tool', content: [result('c1')] }] })));
   const kept = JSON.stringify(r);
   assert.match(kept, /"providerOptions":\{"openrouter":\{"reasoning_details":\[\]\}\}/);
-  // a fresh copy, never the caller's object
-  assert.notEqual(withMarker.content[0].providerOptions, marker());
+  // a fresh copy, never the caller's object: mutating the input afterwards does not change the output
+  withMarker.content[0].providerOptions.openrouter.extra = 'late';
+  assert.doesNotMatch(JSON.stringify(r), /late/);
   const refused = {
     'other provider': { anthropic: { reasoning_details: [] } },
     'extra key beside the marker': { openrouter: { reasoning_details: [], provider: { order: ['x'] } } },

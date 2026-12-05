@@ -194,8 +194,10 @@ function textPart(p: unknown): { type: 'text'; text: string } {
 /**
  * The one provider continuation marker admitted on an assistant tool-call part: exactly
  * `{ openrouter: { reasoning_details: [] } }`. The pinned OpenRouter adapter (3.1.0) attaches it to the
- * first tool call of a response and sends `reasoning_details: []` on the next request only when the field
- * is present; an empty array is not equivalent to an absent field. Anything else (other keys or providers,
+ * first tool call of a response. That adapter reads a part-level `reasoning_details` only when nonempty, so
+ * the marker is wire-neutral on 3.1.0; it is preserved so the native message stays byte-identical for any
+ * adapter that reads it. The shape is bound only by the literal `openrouter` key; CTX cannot know where a
+ * message came from, and provenance is enforced at the lane for new responses. Anything else (other keys or providers,
  * caller options, nonempty details) is refused rather than silently dropped. Future native reasoning
  * continuation is a CTX deferred capability, not admitted here.
  */

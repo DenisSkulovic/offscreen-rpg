@@ -557,7 +557,7 @@ describe('6 lane and port', () => {
 });
 
 describe('7 native provider continuation (AGF-05-R01)', () => {
-  it('the research turn completes unmodified and the marker reaches the wire on the continuation request', async () => {
+  it('the research turn completes unmodified; the continuation request is the adapter's own replay (the empty part-level marker is not sent by 3.1.0)', async () => {
     const agent = await buildAgent({ kind: 'research' });
     const wire = openRouter(researchFrames());
     const run = await runOne({ agent, wire });
