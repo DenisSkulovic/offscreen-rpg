@@ -807,7 +807,7 @@ export interface LaneStepRequest<Msg> {
   readonly messages: readonly Msg[];
   readonly exposure: readonly string[];
   readonly finalOnly: boolean;
-  readonly terminal: 'text' | 'object';
+  readonly terminal: 'text' | 'object' | { readonly tool: string }; // a tool terminal (OD-3) runs as an ordinary tool step: no native output spec
   readonly remaining?: {
     readonly deadlineAt: number;
     readonly inputTokens: number;

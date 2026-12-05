@@ -10,8 +10,8 @@ import {
 
 const IDS = { taskId: 'task-1', runId: 'run-1', turnId: 'turn-1' };
 
-async function run({ tools = RESEARCH_TOOLS, groups, terminal, manifestLimits, admitted, ...script } = {}) {
-  const manifest = createManifest({ tools, groups, terminal, ...(manifestLimits ? { limits: manifestLimits } : {}) });
+async function run({ tools = RESEARCH_TOOLS, terminal, manifestLimits, admitted, ...script } = {}) {
+  const manifest = createManifest({ tools, terminal, ...(manifestLimits ? { limits: manifestLimits } : {}) });
   const scripted = createScriptedPorts(script);
   const outcome = await runTurn(createDefinition(manifest), createAdmitted(admitted), scripted.ports);
   return { outcome, ...scripted };
@@ -169,32 +169,28 @@ test('three proposals in one step (fixture maximum 2) refuse the whole batch wit
   assert.deepEqual(counts(r), [1, 0]);
 });
 
-test('F10: load_skill_v1 with a dependent read_skill_resource_v1 or any other call makes zero calls', async () => {
-  const tools = [...RESEARCH_TOOLS, ['load_skill_v1', 'read'], ['read_skill_resource_v1', 'read']];
-  for (const batch of [
-    [call('a', 'load_skill_v1', { id: 's' }), call('b', 'read_skill_resource_v1', { id: 's', path: 'p' })],
-    [call('a', 'read_doc_v1'), call('b', 'load_skill_v1', { id: 's' })],
-  ]) {
-    const r = await run({ tools, generate: [proposals(...batch), answer('x')] });
-    assert.deepEqual([r.outcome.code, ...counts(r)], ['invalid-proposal', 1, 0]);
-  }
-  const single = await run({ tools, generate: [proposals(call('a', 'load_skill_v1', { id: 's' })), answer('x')], invoke: [ok({ loaded: 's' })] });
-  assert.equal(single.outcome.code, 'ok');
-  assert.deepEqual(counts(single), [2, 1]);
+test('skill and skill_read calls batch like any read tool', async () => {
+  const tools = [...RESEARCH_TOOLS, ['skill', 'read'], ['skill_read', 'read']];
+  const r = await run({
+    tools,
+    generate: [proposals(call('a', 'skill', { name: 's' }), call('b', 'skill_read', { skillName: 's', path: 'p' })), answer('x')],
+    invoke: [ok({ loaded: 's' }), ok({ text: 't' })],
+  });
+  assert.equal(r.outcome.code, 'ok');
+  assert.deepEqual(counts(r), [2, 2]);
+  assert.equal(r.outcome.toolAttempts, 2);
 });
 
-test('duplicate, unknown, hidden names and selector-plus-hidden refuse the whole batch with zero calls', async () => {
-  const groups = [{ id: 'g1', toolNames: ['grp_tool_v1'] }];
-  const tools = [...RESEARCH_TOOLS, ['grp_tool_v1', 'read']];
+test('duplicate and unknown names and oversized input refuse the whole batch with zero calls', async () => {
+  const tools = RESEARCH_TOOLS;
   const cases = [
     ['duplicate-conflict', [call('a', 'read_doc_v1'), call('a', 'read_doc_v1')]],
     ['invalid-proposal', [call('a', 'read_doc_v1'), call('b', 'nope_v1')]],
-    ['invalid-proposal', [call('a', 'grp_tool_v1')]],
-    ['invalid-proposal', [call('a', 'select_tool_group_v1', { groupId: 'g1' }), call('b', 'grp_tool_v1')]],
+    ['invalid-proposal', [call('a', 'select_tool_group_v1', { groupId: 'g1' })]],
     ['invalid-proposal', [call('a', 'read_doc_v1', { blob: 'x'.repeat(2000) })]],
   ];
   for (const [code, batch] of cases) {
-    const r = await run({ tools, groups, generate: [proposals(...batch), answer('x')] });
+    const r = await run({ tools, generate: [proposals(...batch), answer('x')] });
     assert.deepEqual([r.outcome.code, ...counts(r)], [code, 1, 0], code);
     assert.equal(r.outcome.toolAttempts, 0);
   }
@@ -421,25 +417,128 @@ test('now past the deadline sends nothing; an answer arriving after the deadline
   assert.deepEqual([late.outcome.code, late.outcome.answer, late.outcome.steps], ['deadline', undefined, 1]);
 });
 
-test('an exposure selection changes only the next step exposure and is not a port call', async () => {
-  const groups = [{ id: 'g1', toolNames: ['grp_tool_v1'] }];
-  const tools = [...RESEARCH_TOOLS, ['grp_tool_v1', 'read']];
+test('exposure is the authorized tool set on every non-final step and empty on the final step', async () => {
+  const tools = [...RESEARCH_TOOLS, ['other_v1', 'read']];
   const r = await run({
-    tools, groups,
-    generate: [
-      proposals(call('a', 'select_tool_group_v1', { groupId: 'g1' })),
-      proposals(call('b', 'grp_tool_v1')),
-      answer('done'),
-    ],
+    tools,
+    generate: [proposals(call('a', 'other_v1')), answer('done')],
     invoke: [ok({ r: 1 })],
   });
   assert.equal(r.outcome.code, 'ok');
-  assert.deepEqual(r.log.generate.map((q) => q.exposure), [
-    ['read_doc_v1', 'select_tool_group_v1'],
-    ['read_doc_v1', 'select_tool_group_v1', 'grp_tool_v1'],
-    ['read_doc_v1', 'select_tool_group_v1', 'grp_tool_v1'],
-  ]);
-  assert.deepEqual(r.log.invoke.map((c) => c.toolName), ['grp_tool_v1']);
-  assert.equal(r.outcome.toolAttempts, 2);
-  assert.deepEqual(toolMessage(r.log.generate[1]).content[0].output, { type: 'json', value: { groupId: 'g1' } });
+  assert.deepEqual(r.log.generate.map((q) => q.exposure), [['read_doc_v1', 'other_v1'], ['read_doc_v1', 'other_v1']]);
+  assert.deepEqual(r.log.invoke.map((c) => c.toolName), ['other_v1']);
+});
+
+// ---- OD-3: terminal submission tool -------------------------------------------------------
+
+const SUBMIT = 'edit_record_v1';
+const submitRun = ({ attempts = 2, limits, ...rest } = {}) =>
+  run({
+    tools: EDIT_TOOLS,
+    terminal: { tool: SUBMIT },
+    admitted: { limits: { submissionAttempts: attempts, ...limits } },
+    ...rest,
+  });
+const refused = { kind: 'recoverable', code: 'invalid-field' };
+const exposures = (r) => r.log.generate.map((q) => q.exposure);
+
+test('submission accepted in the ordinary phase finishes at once with no further generation', async () => {
+  const r = await submitRun({ generate: [proposals(call('a', SUBMIT))], invoke: [ok({ sealed: 'ref-1' })] });
+  assert.deepEqual([r.outcome.status, r.outcome.code, r.outcome.submitted], ['completed', 'ok', { sealed: 'ref-1' }]);
+  assert.deepEqual(counts(r), [1, 1]);
+  assert.deepEqual(r.outcome.effects.knownEffectIds, ['turn-1:e0']);
+  assert.equal(r.outcome.answer, undefined);
+});
+
+test('a refused submission is corrected inside the same turn (ordinary phase)', async () => {
+  const r = await submitRun({
+    generate: [proposals(call('a', SUBMIT)), proposals(call('b', SUBMIT))],
+    invoke: [refused, ok({ sealed: 'ref-2' })],
+  });
+  assert.deepEqual([r.outcome.code, r.outcome.submitted], ['ok', { sealed: 'ref-2' }]);
+  assert.deepEqual(counts(r), [2, 2]);
+  assert.equal(toolMessage(r.log.generate[1]).content[0].output.type, 'error-json');
+});
+
+test('exhausted ordinary attempts enter a final phase that exposes only the submission tool', async () => {
+  const r = await submitRun({
+    generate: [proposals(call('a', 'read_record_v1')), proposals(call('b', 'read_record_v1')), proposals(call('c', SUBMIT))],
+    invoke: [ok(), ok(), ok({ sealed: 'ref-3' })],
+  });
+  assert.equal(r.outcome.code, 'ok');
+  assert.deepEqual(exposures(r), [['read_record_v1', SUBMIT], ['read_record_v1', SUBMIT], [SUBMIT]]);
+  assert.deepEqual(r.log.generate.map((q) => q.finalOnly), [false, false, true]);
+  assert.equal(r.log.generate[2].terminal.tool, SUBMIT);
+  assert.match(r.log.generate[2].instructions, /calling edit_record_v1/);
+  assert.equal(r.outcome.toolAttempts, 3);
+});
+
+test('final phase: refused, then corrected on the second reserved step', async () => {
+  const r = await submitRun({
+    generate: [answer('prose'), proposals(call('a', SUBMIT)), proposals(call('b', SUBMIT))],
+    invoke: [refused, ok({ sealed: 'ref-4' })],
+  });
+  assert.deepEqual([r.outcome.code, r.outcome.submitted, r.outcome.steps], ['ok', { sealed: 'ref-4' }, 3]);
+  assert.deepEqual(exposures(r), [['read_record_v1', SUBMIT], [SUBMIT], [SUBMIT]]);
+});
+
+test('final phase refused on every reserved step ends as step-limit with nothing applied', async () => {
+  const r = await submitRun({
+    generate: [answer('prose'), proposals(call('a', SUBMIT)), proposals(call('b', SUBMIT))],
+    invoke: [refused, refused],
+  });
+  assert.deepEqual([r.outcome.status, r.outcome.code, r.outcome.submitted], ['limit-reached', 'step-limit', undefined]);
+  assert.deepEqual(counts(r), [3, 2]);
+  assert.deepEqual(r.outcome.effects.knownEffectIds, []);
+});
+
+test('a text answer in the final phase is invalid-answer, not completion', async () => {
+  const r = await submitRun({ generate: [answer('prose'), answer('more prose')] });
+  assert.deepEqual([r.outcome.code, r.outcome.submitted], ['invalid-answer', undefined]);
+});
+
+test('a mixed batch is refused whole: every call gets submission-not-alone and nothing executes', async () => {
+  const r = await submitRun({
+    generate: [proposals(call('a', 'read_record_v1'), call('b', SUBMIT)), proposals(call('c', SUBMIT))],
+    invoke: [ok({ sealed: 'ref-5' })],
+  });
+  assert.deepEqual([r.outcome.code, r.outcome.submitted], ['ok', { sealed: 'ref-5' }]);
+  assert.deepEqual(r.log.invoke.map((c) => c.toolName), [SUBMIT]);
+  const results = toolMessage(r.log.generate[1]).content;
+  assert.deepEqual(results.map((part) => part.toolCallId), ['a', 'b']);
+  for (const part of results) {
+    assert.equal(part.output.type, 'error-json');
+    assert.equal(part.output.value.code, 'submission-not-alone');
+  }
+  assert.equal(r.outcome.toolAttempts, 3);
+});
+
+test('an unknown submission outcome holds with its recovery reference and generates nothing more', async () => {
+  const r = await submitRun({ generate: [proposals(call('a', SUBMIT)), answer('x')], invoke: [{ kind: 'unknown', recoveryRef: 'recover:seal-1' }] });
+  assert.deepEqual([r.outcome.code, r.outcome.submitted], ['unknown-effect', undefined]);
+  assert.deepEqual(r.outcome.effects.unresolvedEffectRefs, ['recover:seal-1']);
+  assert.deepEqual(counts(r), [1, 1]);
+});
+
+test('a tool call outside the step exposure is refused whole, including a read tool in the final phase', async () => {
+  const r = await submitRun({ generate: [answer('prose'), proposals(call('a', 'read_record_v1'))] });
+  assert.deepEqual([r.outcome.code, ...counts(r)], ['invalid-proposal', 2, 0]);
+});
+
+test('tool terminal admission bounds', async () => {
+  const ceiling = { maxSteps: 4, maxToolCalls: 4 };
+  const tool = { tool: SUBMIT };
+  const limits = (extra) => ({ ...fixtureTurnLimits(DEADLINE), ...extra });
+  assert.equal(resolveTurnLimits(limits({ submissionAttempts: 2 }), ceiling, tool).ok, true);
+  for (const bad of [{}, { submissionAttempts: 0 }, { submissionAttempts: 4 }, { submissionAttempts: 1.5 },
+    { submissionAttempts: 4, maxToolAttempts: 4 }, { submissionAttempts: 3, maxSteps: 3 }, { submissionAttempts: 2, maxToolAttempts: 2 }]) {
+    assert.equal(resolveTurnLimits(limits(bad), ceiling, tool).ok, false, JSON.stringify(bad));
+  }
+  assert.equal(resolveTurnLimits(limits({ submissionAttempts: 1, maxToolAttempts: 2, maxSteps: 2 }), ceiling, tool).ok, true);
+  // The manifest ceilings lower the bounds before the check.
+  assert.equal(resolveTurnLimits(limits({ submissionAttempts: 2 }), { maxSteps: 2, maxToolCalls: 4 }, tool).ok, false);
+  // text and object terminals refuse the key.
+  for (const terminal of ['text', 'object']) {
+    assert.equal(resolveTurnLimits(limits({ submissionAttempts: 2 }), ceiling, terminal).ok, false);
+  }
 });
