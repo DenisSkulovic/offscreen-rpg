@@ -1,6 +1,6 @@
 # DOM-D01 | Game domain decomposition
 
-**Standing (2026-12-05):** Wave V owner-launched investigation. Prepared at `737b5d7c877486ce3d47834652d766c94ab58e00`; launch baseline `6142776f9b05aa74cbaad4777c3922ea8006d43d`. Initial [E1 ownership landscape and convergence offers](E1-DRAFT.md) proposed; source/product coverage and counterpart convergence remain open. Not frozen, defended, ratified, implementation-ready or commissioned. No source, schema, deployment, provider spend, destructive operation or live activation is authorized.
+**Standing (2026-12-05):** Wave V owner-launched investigation. Prepared at `737b5d7c877486ce3d47834652d766c94ab58e00`; launch baseline `6142776f9b05aa74cbaad4777c3922ea8006d43d`. Initial [E1 ownership landscape and convergence offers](E1-DRAFT.md) preserved as historical proposal; [revised E1 ownership map](E1-REVISED.md) now reflects the owner profile-first direction and recovered findings. Source/product coverage, exact lock/role seam and counterpart convergence remain open. Not frozen, defended, ratified, implementation-ready or commissioned. No source, schema, deployment, provider spend, destructive operation or live activation is authorized.
 
 ## Target
 

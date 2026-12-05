@@ -1,6 +1,6 @@
 # DOM-D01 E1 | Responsibility landscape and convergence offers
 
-Status: owner-launched working draft, not frozen or defended. No implementation commission.
+Status: historical owner-launched working draft, not frozen or defended. The proposed ownership allocation is superseded by [E1-REVISED](E1-REVISED.md); retain earlier evidence and requirements. No implementation commission.
 Baseline: `6142776f9b05aa74cbaad4777c3922ea8006d43d` on `main`; tree `f63b8601a7df03c3ead601b241fa7824dd126be3`. Wave IV integrated parent `737b5d7c877486ce3d47834652d766c94ab58e00`. Local worktrees, index, runtime and unpublished counterpart work are unobserved. This is a proposed ownership map, not the canonical package catalog or an accepted replacement for existing contracts.
 
 ## E1 target and limits
