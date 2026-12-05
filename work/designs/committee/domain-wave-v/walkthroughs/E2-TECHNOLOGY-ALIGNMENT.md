@@ -1,6 +1,6 @@
 # Walkthroughs | E2 technology alignment
 
-**Standing:** central design custody under the owner's technology-consolidation commission (2026-12-05).
+**Standing:** central design custody; owner-ratified at bounded scope on 2026-12-05 (E2-RATIFICATION-CANDIDATE §11).
 
 - **What this is:** each walkthrough step re-expressed against the E2 candidates. The narrative walkthroughs 01–07 are **unchanged**; they remain the product examples.
 - **Precedence:** where a "Physical execution trace" in them names a Workbench, a WSP operation or a custom tool, this table is the current candidate. The original stays as history.
@@ -28,9 +28,9 @@
 | --- | --- |
 | 1 | `read_file /story/characters/steve.md` → overlay provider: no `working_file` row → base edition interval D42/V1 → `Steve trusts Bob.` |
 | 2 | `edit_file {path, old_string:'Steve trusts Bob.', new_string:'Steve is increasingly suspicious of Bob.'}`. Mastra reads the full body through the provider, replaces the unique match, and calls `writeFile(…, {expectedMtime})`. |
-| 3 | Provider transaction: `fence(tx)` → receipt by effect key → compare-and-swap (`revision` = expected, or base V1 when there is no row) → `INSERT document_body ON CONFLICT DO NOTHING` → upsert `working_file(D42, base V1, sha, candidate, rev+1)` → receipt → commit |
-| 4 | Next `read_file` returns the working text. A committed or historical read is `document_history` or a `/reference`-style read-only edition mount. |
-| §3 seal and publish | Terminal proposal → `captureSelected` → Story Play publication transaction → `commitManagedEdition` |
+| 3 | Provider transaction: `fence(tx)` → receipt by effect key → compare-and-swap (`revision` = expected, or base V1 when there is no row) → `working_set` lock and next `revision_seq` → upsert `working_file(D42, base V1, candidate, live, body text, sha, rev)` → receipt → commit. Working text stays in Story Play; it enters `document_body` only at publication (WSP E2 §3). |
+| 4 | Next `read_file` returns the working text. A committed or historical read is `document_history` or a `/reference`-style read-only edition mount. The story archive reads committed editions only, never the working view. |
+| §3 seal and publish | Terminal proposal → `captureSelected` (candidate view only: exact revisions, renames as same `document_id`, deletions as `removed` rows) → Story Play publication transaction → selected bodies inserted into `document_body` → `commitManagedEdition` |
 
 There is no lazy checkout and no copy: the overlay resolves base and working state per read.
 

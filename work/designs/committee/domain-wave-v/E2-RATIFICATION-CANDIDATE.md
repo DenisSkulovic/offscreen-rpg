@@ -3,7 +3,7 @@
 **Standing:** owner commission "Wave V final architecture convergence", 2026-12-05.
 
 - **Baseline:** `main` `b84049e2e`; independent-review corrections applied at `d004b8b62` (§8).
-- **Status:** this is the **ratification candidate** for independent defense. It records owner-selected design direction. It is **not** technical acceptance, qualification or a construction commission.
+- **Status:** **owner-ratified 2026-12-05** at the bounded scope of §10 (§11). Ratification is not evidence of implementation, native qualification or paid-execution authority.
 - **Sources:** the per-design detail stays in the `E2-CONSOLIDATED.md` candidates. The decision history is in [TECHNOLOGY-CONSOLIDATION](TECHNOLOGY-CONSOLIDATION.md). Canonical product amendments of 2026-12-05 are already binding.
 
 ## 1. Selected architecture
@@ -185,3 +185,25 @@ This is the first construction stage of the full document-oriented writer, **not
   - creative quality (CAM-Q3);
   - Text Versioning deletion (census).
 - **Kept explicitly open:** the FND §5a simplification candidates, evaluated at first-consumer construction.
+
+## 11. Ratification (owner decision, 2026-12-05, reviewed candidate `3904ba3c1`)
+
+The owner ratified the bounded architecture of §10 after ChatGPT's favorable independent defense.
+
+- **Accepted:**
+  - the selected architecture, package ownership, product direction and **S** mechanisms;
+  - **SQ** rows as conditional on their named evidence.
+- **Amendments A and B** are applied to `docs/technical/platform/agent-core.md` and `security-and-trust-boundaries.md`, with provenance notes. The replaced text is recoverable at `3904ba3c1`.
+- **Amendment C (Usage seam)** stays an offer.
+- **Held:** paid publication, terminal abandonment, distributed recovery, Worker activation and Text Versioning deletion.
+
+**Text Versioning census (source scope, at `3904ba3c1`):**
+
+- Zero workspace package dependents.
+- No database tables or migrations.
+- References only in the `eslint.config.mjs` ban list (line 90) and `scripts/repo-tools/web-lint-negatives.mjs` (lines 73, 112).
+- The package stores objects only through an injected Object Storage origin. **Live bucket contents are unobserved (NOT RUN).**
+
+Retirement may proceed as a construction Change once a stored-data check of deployed buckets is authorized. No deletion now.
+
+**Construction planning** for steps 1–4: see [construction batch](../../../changes/open/wave-v-writer/README.md).

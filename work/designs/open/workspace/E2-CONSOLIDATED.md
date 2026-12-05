@@ -11,7 +11,7 @@
   - **Binding:** already accepted.
   - **Open:** still to decide.
 
-  Ratification candidate: [E2-RATIFICATION-CANDIDATE](../../committee/domain-wave-v/E2-RATIFICATION-CANDIDATE.md). Not yet independently defended, ratified as technical contract, qualified or constructed.
+  Ratification candidate: [E2-RATIFICATION-CANDIDATE](../../committee/domain-wave-v/E2-RATIFICATION-CANDIDATE.md). **Owner-ratified 2026-12-05** at bounded scope (E2-RATIFICATION-CANDIDATE §10–§11), after independent defense. Not qualified or constructed; **SQ** rows remain conditional on their named proof.
 
 ## 1. Product responsibilities (unchanged)
 

@@ -19,6 +19,7 @@ Source baseline: `07ff78b08d9a5d221d0484bbc8a9fa3451ac5aa0` (2026-12-03). The ma
 - **Steps.** Each step is one logical generation through the Models/LLM proposal lane (native `generateText`, `isStepCount(1)`, `maxRetries: 0`, a schema-only `ToolSet`, no SDK tool execution). It returns a terminal answer, accepted proposals, or a refused/failed/unknown/cancelled observation.
 - **Batch admission.** The core preflights the whole proposal batch structurally and reserves its attempts before any effect.
 - **Tool execution.** TOOL validates, authorizes per effect and invokes the trusted binding.
+- **Tool input schemas (amendment, owner-ratified 2026-12-05, Wave V E2).** Offscreen-authored local tools use strict input objects without transforms, defaults or coercion. Pinned third-party tool bindings (Mastra Workspace file and skill tools at one exact version) may apply their native deterministic schema defaults. Such a binding refuses unknown keys, records both the raw provider input and the effective validated input, and derives effect identity from the code-owned effect key, the raw-input digest and the pinned tool version. A provider call ID never identifies an effect.
 - **Context.** CTX assembles native `instructions` plus `ModelMessage[]` purely and commits only complete call/result groups. It admits exactly one provider continuation marker, the empty `openrouter.reasoning_details` on an assistant tool-call part; nonempty reasoning details and any other provider state are refused. Native reasoning continuation is a deferred CTX capability.
 
 The SDK-owned loop (`ToolLoopAgent`/multi-step `generateText`) is not used for these turns. It would execute tools before batch admission and call the model outside the LLM/Usage policy.
@@ -46,7 +47,7 @@ Tool calls carry three identities: a semantic tool version, the untrusted call I
 **Composition and skills.**
 
 - `assembleAgent()` returns a serializable `AgentManifest` (refs, versions, digests, limits) plus process-local bindings. `resolveBindings` rebuilds the bindings in any process from code-owned contributions; it narrows and never widens. Node-side composition, tools and skills are exported only through `@offscreen/agents/composition`.
-- Skills use the open Agent Skills format with a strict profile. They are parsed only from `{path, bytes}` sets, identified by a SHA-256 digest and resolved by `SkillRef {name, digest}` through an injected source. Activation never grants authority, and no scripts run.
+- Skills use the open Agent Skills format. A strict profile check runs once at publication. Discovery, catalog formatting and loading use Mastra's native skill source and tools over an exact immutable version captured by `SkillRef {name, digest}`. Activation never grants authority, and no scripts run (no sandbox is configured). *(Amended, owner-ratified 2026-12-05, Wave V E2. The replaced text said skills are parsed only from `{path, bytes}` sets through an injected source; it is recoverable at `3904ba3c1`. Qualification STO-E2-Q1 and FND-E2-Q2 are NOT RUN.)*
 
 **Durable architecture (option 4).** The same turn core runs as a Temporal Workflow. Generation, tool, readback, open, observe and close are ordinary Activities that call the same owner functions, with `maximumAttempts: 1` for paid and mutating Activities.
 

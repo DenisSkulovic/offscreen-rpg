@@ -240,3 +240,7 @@ The owner selected the architecture direction. The final standing of every decis
 **Prepared:** the `agent-core` and Usage seam offers (§9 there).
 
 **Held:** paid publication and terminal abandonment.
+
+## 11. Ratified (2026-12-05)
+
+The owner ratified the bounded E2 architecture: [E2-RATIFICATION-CANDIDATE §11](E2-RATIFICATION-CANDIDATE.md#11-ratification-owner-decision-2026-12-05-reviewed-candidate-3904ba3c1). Amendments A and B are applied. Construction planning has moved to `work/changes/open/wave-v-writer/`.
