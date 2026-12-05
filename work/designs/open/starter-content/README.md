@@ -1,6 +1,6 @@
 # SCP-D01 | Starter Content and Profiles
 
-**Standing (2026-12-05):** prepared by central coordination for [Wave VI](../../committee/first-playable/README.md). Designer assignment pending owner; recommended as a continuation owned by the STO-D01 designer. Not launched, frozen, defended, ratified or commissioned. No content publication, seeding or source change is authorized.
+**Standing (2026-12-05):** explicitly launched by owner; dedicated designer (read-only ChatGPT) at inspected main `035b26829ace05ce8819be1b2df8db02d91cfcdf`. [E1 candidate](E1-CANDIDATE.md) and [original catalogue draft](CATALOGUE-DRAFT.md) are author proposals pending counterpart convergence and independent review. Not frozen, defended, ratified, commissioned or qualified. No content publication, seeding or production source change is authorized. Central catalogue/canonical updates remain central custody.
 
 ## Target
 

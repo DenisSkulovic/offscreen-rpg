@@ -1,0 +1,11 @@
+# SCP-D01 | E1 starter catalogue investigation
+
+Date: 2026-12-05. Owner explicitly launched this dedicated Wave VI design; no construction, paid calls or architectural ratification authorized. Read-only inspection at main `e17001ae3cb10fd05d32662a259ec2ea894d6016`; local dirty state and unpublished peer work unobserved.
+
+Proposed original catalogue: four profiles (Novelist default, Earnest Absurdist, Observer, Chronicler), five reusable craft skills, five editable prompt templates, BAH as breadth test, and one conditional prepared experience (The Bell Beneath the Tide). Profile/skill publisher reuses STO native immutable revision and Mastra version identity; reviewed static template release data with exact optional provenance offer to Stories; no CMS or new package. Ordinary retirement must preserve captured pins.
+
+Open counterpart offers and blockers: CF-3 builtin key/receipt identity (STO/WVW-03); original copy-first selection wording finding corrected by R3; CF-10 template provenance (CAM/FSX/DUR); SCP-H1 narrative-only prepared format and genuine publication (CAM/content-packages/LIB/DUR/FSX); SCP-H3 fictional subject optional (FSX/CAM/FND); SCP-H4 exact 24k intent/codec and effective constraints (CAM/FND). D-7 prepared inclusion conditional; no implicit narrowing. D-6/default policy, portraits and template rollout semantics remain proposals.
+
+Candidate: [E1](../../../designs/open/starter-content/E1-CANDIDATE.md) and [catalogue](../../../designs/open/starter-content/CATALOGUE-DRAFT.md). Basic offline draft checks passed; no native, database, integration, creative or independent review proof. Repository application and publication are custodian actions. Next: counterpart convergence, then affected native proof and independent defense/owner decision under existing gates.
+
+Revalidation: the initial local apply stopped on WVW-03 CHANGE drift. Refreshed `main` at `035b26829ace05ce8819be1b2df8db02d91cfcdf` (three descendant commits). R3 corrects OWNER/built-in selection, authorization-before-receipt, immutable revision-skill links and exact capture; publisher still held, builtin key uniqueness unspecified. WVW-04 lock order and capture remain compatible, provenance and exact direction codec still open. See E1 §10. Catalogue unchanged. No native or repository application proof.
