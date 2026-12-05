@@ -1,0 +1,91 @@
+import { z } from 'zod';
+import type { Executor, Tx } from './db/types.js';
+import {
+  accessOf,
+  exactRevision,
+  lockRoot,
+  roleOf,
+  skillIdsOf,
+} from './profiles/queries.js';
+import { uuidSchema } from './profiles/schemas.js';
+import { bodySha256 } from './profiles/schemas.js';
+import { decideSelection } from './sharing.js';
+
+export const profilePinSchema = z.strictObject({
+  profileId: uuidSchema,
+  revisionId: uuidSchema,
+});
+/** The exact profile revision a Story configuration or a mission captures. */
+export type ProfilePin = z.infer<typeof profilePinSchema>;
+
+export type SelectionResult =
+  | { status: 'selectable'; pin: ProfilePin }
+  | { status: 'copy-first' }
+  | { status: 'not-available' };
+
+/**
+ * New selection into a Story, inside the caller's transaction (Stories owns the
+ * configuration write). Root `FOR SHARE`, so archive or a role change cannot
+ * interleave: the profile must be a built-in or one the selector OWNS, not
+ * archived, and the pin must name one of its revisions. An editor, reader or
+ * public reader gets `copy-first`; a profile the selector cannot read at all is
+ * `not-available`, the same shape as a missing one. Existing selections are
+ * never rechecked here; they use `readProfileRevision`.
+ */
+export async function requireSelectableProfileInTransaction(
+  tx: Tx,
+  selectorId: string,
+  pin: ProfilePin,
+): Promise<SelectionResult> {
+  const { profileId, revisionId } = profilePinSchema.parse(pin);
+  const root = await lockRoot(tx, profileId, 'share');
+  if (!root) return { status: 'not-available' };
+  const role = await roleOf(tx, profileId, selectorId);
+  const decision = decideSelection(accessOf(root, role));
+  if (decision !== 'selectable') return { status: decision };
+  if (!(await exactRevision(tx, profileId, revisionId)))
+    return { status: 'not-available' };
+  return { status: 'selectable', pin: { profileId, revisionId } };
+}
+
+export interface ProfileRevisionCapture {
+  profileId: string;
+  revisionId: string;
+  revision: number;
+  name: string;
+  description: string;
+  body: string;
+  bodySha256: string;
+  presentation: Record<string, string>;
+  /** Exactly the skill versions of this revision, sorted. */
+  skillVersionIds: string[];
+}
+
+/**
+ * Trusted read of one exact immutable revision for Story Play capture. It takes
+ * no lock and checks no profile ownership, visibility or archive state: the
+ * consuming Story's own authorization governs continued use (E1 §6). No head
+ * fallback. A missing row, or a body that no longer matches its digest, is an
+ * integrity failure, not an ordinary absence.
+ */
+export async function readProfileRevision(
+  db: Executor,
+  pin: ProfilePin,
+): Promise<ProfileRevisionCapture> {
+  const { profileId, revisionId } = profilePinSchema.parse(pin);
+  const row = await exactRevision(db, profileId, revisionId);
+  if (!row) throw new Error('profile revision missing');
+  if (bodySha256(row.body) !== row.bodySha256)
+    throw new Error('profile revision body does not match its digest');
+  return {
+    profileId,
+    revisionId,
+    revision: row.revision,
+    name: row.name,
+    description: row.description,
+    body: row.body,
+    bodySha256: row.bodySha256,
+    presentation: row.presentation as Record<string, string>,
+    skillVersionIds: await skillIdsOf(db, row.id),
+  };
+}

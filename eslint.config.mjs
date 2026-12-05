@@ -87,7 +87,7 @@ const SERVER_ONLY_SPECIFIERS = [
   /^@\/src\/server(\/|$)/,
   /(^|\/)src\/server(\/|$)/,
   /^(\.\.?\/)+(.*\/)?server(\/|$)/,
-  /^@offscreen\/(db|admin|application|storyteller|workflows|worker|game-authority-protocol|object-storage|story-engine|cache|text-versioning|models|agents)(\/|$)/,
+  /^@offscreen\/(db|admin|application|storyteller|workflows|worker|game-authority-protocol|object-storage|story-engine|cache|text-versioning|models|agents|document-collections|stories|story-play)(\/|$)/,
   /^@offscreen\/authn(\/db)?$/,
   /^node:/,
 ];
@@ -444,8 +444,6 @@ export default ts.config(
           patterns: banGroups([
             [
               [
-                '@offscreen/db',
-                '@offscreen/db/*',
                 '@offscreen/authn',
                 '@offscreen/authn/db',
                 '@offscreen/admin',
