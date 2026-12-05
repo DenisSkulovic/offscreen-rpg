@@ -6,7 +6,7 @@ All NOT RUN at planning.
 | --- | --- | --- |
 | U2-G00 | Readiness | Read-only reviewer confirms facts 2-4 are readable from existing tables and the predicate refuses every other path |
 | U2-G01 offline | Join | T01/T02 commands; existing usage unit suite unchanged except added cases |
-| U2-G02 native focused (separate authority, owned disposable PostgreSQL) | Closing the `state_mismatch` part of Medium-1 | T03 file only, including every negative row in TASKS T03. No ordinary migration, no real lane, no funded operation. Not a rerun of G03. See exact command below |
+| U2-G02 native focused (separate authority, owned disposable PostgreSQL) | Closing the `state_mismatch` part of Medium-1 | T03 file only, including every negative row in TASKS T03 and the two independent-outstanding-hold rows (individually resolved incident acknowledged while a sibling or other-attempt incident stays unresolved; `resume_lane` still refused `unacknowledged_hold`; resumption only after both acknowledgements, by its own command). No ordinary migration, no real lane, no funded operation. Not a rerun of G03. See exact command below |
 
 ## U2-G02 exact command
 

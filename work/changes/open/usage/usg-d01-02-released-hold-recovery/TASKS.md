@@ -10,18 +10,21 @@
 
 **Write paths (all tasks):** `packages/commerce/usage/src/admin.ts`, `packages/commerce/usage/test/unit/settlement.test.ts`, and the new integration file above.
 
-**T01 unit cases (pure `ackRefusal` and the sibling-scan decision):** sibling scan refuses on parse failure, amount, effect ID, `final_charge`, `conflict`; accepts only no-amount, no-effect `partial`/`uncertain`/`known_noncharge`/`verified_pre_send_abort`; other-hold rule refuses any other `requires_hold=true` row whose reason is not `state_mismatch`; scan refuses when the 1000 limit is reached. `ackRefusal` cases: `state_mismatch` with `releasedNoEffect && custodyCompatible` → acknowledged; `releasedNoEffect` false → `custody_incompatible`; custody incompatible → refused; every other reason's outcome unchanged (existing table test stays green); `reported_conflict`, `amount_conflict`, `effect_conflict`, `route_anomaly` on a released attempt → refused.
+**T01 unit cases (pure `ackRefusal` and the sibling-scan decision):** sibling scan refuses on parse failure, amount, effect ID, `final_charge`, `conflict`; accepts only no-amount, no-effect `partial`/`uncertain`/`known_noncharge`/`verified_pre_send_abort`; a clean no-amount/no-effect `partial`/`uncertain`/`known_noncharge` sibling (as left by another `state_mismatch` incident) does not refuse; scan refuses when the 1000 limit is reached. `ackRefusal` cases: `state_mismatch` with `releasedNoEffect && custodyCompatible` → acknowledged; `releasedNoEffect` false → `custody_incompatible`; custody incompatible → refused; every other reason's outcome unchanged (existing table test stays green); `reported_conflict`, `amount_conflict`, `effect_conflict`, `route_anomaly` on a released attempt → refused.
 
-**T02.** Compute `releasedNoEffect` as in CHANGE items 1-4 inside the `acknowledge_incident` branch under the existing lock. Extract the sibling-scan decision as a pure function so its edges are unit-tested without PostgreSQL. Add the other-hold rule and `.limit(1000)` refusing at the limit (as `meteringVerified`, `admin.ts:313`). Do not call `laneExposure`.
+**T02.** Compute `releasedNoEffect` as in CHANGE items 1-4 (state, release row, sibling scan, `custodyCompatible`) inside the `acknowledge_incident` branch under the existing lock. Extract the sibling-scan decision as a pure function so its edges are unit-tested without PostgreSQL. The decision never inspects other holds or incident counts. Keep `.limit(1000)` refusing at the limit (as `meteringVerified`, `admin.ts:313`). Do not call `laneExposure`.
 
-**T03 native, one self-contained file.** Local helpers only; no hoist from `custody.integration.ts`. Each row asserts `acknowledge_incident` refused with `custody_incompatible` and `resume_lane` returning `unacknowledged_hold`, unless stated:
+**T03 native, one self-contained file.** Local helpers only; no hoist from `custody.integration.ts`. Each row asserts `acknowledge_incident` refused with `custody_incompatible` and `resume_lane` returning `unacknowledged_hold`, unless stated (the independent-outstanding-hold rows state their own expectations):
 - positive: open, reserve, release; stray no-amount/no-effect observation -> `state_mismatch` hold; `acknowledge_incident` applies; `resume_lane` (separate command, correct `expectedRevision`) succeeds;
 - reserved-then-released: a stray on a `reserved` attempt, then release -> acknowledgeable; a stray while still `reserved` -> refused;
-- `reported_conflict` incident with no amount and no effect id -> refused;
+- `reported_conflict` incident with no amount and no effect id -> refused because its accompanying plain `conflict` observation is found by the sibling scan (not because a hold exists);
 - `state_mismatch` incident with a sibling `conflict` observation -> refused;
 - mixed siblings (a clean partial plus one with an amount) -> refused;
 - `final_charge` with a valid amount on released -> refused; a `final_charge` with a null/malformed amount -> refused;
 - effect-bearing stray (provider effect id; the attempt's own effect id stays null) -> refused;
+- independent outstanding hold, variant A: a second clean stray on the SAME released attempt creates a second unacknowledged `state_mismatch` incident; acknowledging the first incident is APPLIED (not refused); `resume_lane` is still refused `unacknowledged_hold`;
+- independent outstanding hold, variant B: an unresolved `state_mismatch` incident on a DIFFERENT released attempt of the same lane; acknowledging this attempt's incident is APPLIED; `resume_lane` is still refused `unacknowledged_hold`;
+- after variant A or B, acknowledging both incidents (two separate commands) and only then issuing `resume_lane` as its own separate command with the correct `expectedRevision` succeeds; the acknowledgements never resume the lane;
 - unresolved exposure on the lane -> `resume_lane` refuses;
 - ack of a different incident id or attempt id -> `incident_missing`;
 - repeated identical ack: same command id -> `sameCommand`; new command id -> `conflict` with a single `usage_admin_action` row;
