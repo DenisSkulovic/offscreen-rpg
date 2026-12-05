@@ -1,6 +1,6 @@
 // Native focused case for USG-D01-02 (U2-G02): recovery of a stray no-effect observation on a
-// released attempt. SOURCE ONLY until a separately authorized, owned, fresh disposable
-// PostgreSQL run; it has not been run. Serial; no provider network, SDK or credential.
+// released attempt. Run natively once (2026-12-05) on an owned, fresh, disposable PostgreSQL 17.11
+// primary: 18/18 (see the packet PROOF receipt). Serial; no provider network, SDK or credential.
 // Self-contained: local helpers only (adapted from custody.integration.ts, not hoisted).
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
