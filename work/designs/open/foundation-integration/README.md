@@ -2,6 +2,10 @@
 
 **Standing (2026-12-05):** Owner-launched Wave V FND-D01 design investigation. Initial source/gate census and provisional first-consumer integration offers at `6142776f9b05aa74cbaad4777c3922ea8006d43d`: [E1 working draft](E1-DRAFT.md). Counterpart convergence and material seam resolution pending; not frozen, defended, ratified, implementation-ready or commissioned. No source, schema, deployment, provider spend, destructive operation or live activation is authorized.
 
+## Current continuation
+
+[Checkpoint 04: multi-step writer integration](E1-MULTISTEP.md) carries the owner's post-revert requirements forward and supersedes the earlier mission-wide Activity recommendation for the actual writer. Earlier exact-wire, authority, start and proof obligations remain. Investigation, not freeze or commission.
+
 ## Target
 
 Determine and resolve the remaining integration gaps required by the first real product workload. This is a coordination/design dossier across existing owners, not a new runtime package, new agent framework, all-platform certification programme or blanket authority to modify predecessor contracts. Source baseline: Wave IV merged at `737b5d7c877486ce3d47834652d766c94ab58e00`; native E1-B specimen D1-D8 29/29 provider-free, not a live Worker or external inference path. Refresh actual source, manifests, tests and acceptance records on launch.
