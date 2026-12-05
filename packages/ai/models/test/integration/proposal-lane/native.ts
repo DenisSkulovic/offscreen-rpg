@@ -77,7 +77,7 @@ export function laneToolCalls(
   }));
 }
 
-/** Native content parts to the lane's structural parts (type, text, provider-executed flag only). */
+/** Native content parts to the lane's structural parts (type, text, provider-executed flag, and for tool calls the id and provider metadata). */
 export function laneContent(
   content: StepResult<ToolSet, never>['content'],
 ): LanePart[] {
@@ -88,6 +88,13 @@ export function laneContent(
       : {}),
     ...('providerExecuted' in part && part.providerExecuted === true
       ? { providerExecuted: true }
+      : {}),
+    // Trusted native provenance for the continuation marker: the call id and the adapter's own metadata.
+    ...(part.type === 'tool-call'
+      ? {
+          toolCallId: part.toolCallId,
+          ...(part.providerMetadata === undefined ? {} : { providerMetadata: part.providerMetadata }),
+        }
       : {}),
   }));
 }

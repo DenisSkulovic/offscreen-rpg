@@ -19,7 +19,7 @@ Source baseline: `07ff78b08d9a5d221d0484bbc8a9fa3451ac5aa0` (2026-12-03). The ma
 - **Steps.** Each step is one logical generation through the Models/LLM proposal lane (native `generateText`, `isStepCount(1)`, `maxRetries: 0`, a schema-only `ToolSet`, no SDK tool execution). It returns a terminal answer, accepted proposals, or a refused/failed/unknown/cancelled observation.
 - **Batch admission.** The core preflights the whole proposal batch structurally and reserves its attempts before any effect.
 - **Tool execution.** TOOL validates, authorizes per effect and invokes the trusted binding.
-- **Context.** CTX assembles native `instructions` plus `ModelMessage[]` purely and commits only complete call/result groups.
+- **Context.** CTX assembles native `instructions` plus `ModelMessage[]` purely and commits only complete call/result groups. It admits exactly one provider continuation marker, the empty `openrouter.reasoning_details` on an assistant tool-call part; nonempty reasoning details and any other provider state are refused. Native reasoning continuation is a deferred CTX capability.
 
 The SDK-owned loop (`ToolLoopAgent`/multi-step `generateText`) is not used for these turns. It would execute tools before batch admission and call the model outside the LLM/Usage policy.
 

@@ -25,10 +25,13 @@ import {
   runOne,
   text,
   toolResults,
+  v4CallWithMetadata,
   v4Calls,
+
   v4Model,
   v4Text,
   type Json,
+  type V4Content,
 } from './agent-turn/fixtures.ts';
 
 const toolNames = (body: Json): string[] =>
@@ -553,24 +556,73 @@ describe('6 lane and port', () => {
   });
 });
 
-describe('7 landed-API finding', () => {
-  it('FINDING CTX refuses OpenRouter providerOptions on tool-call parts (stripProviderOptions:false)', async () => {
-    const agent = await buildAgent({ kind: 'research' });
-    const wire = openRouter(researchFrames());
-    const run = await runOne({ agent, wire, stripProviderOptions: false });
-    assert.equal(run.outcome?.code, 'invalid-proposal', JSON.stringify(run.outcome));
-    assert.equal(run.outcome?.steps, 1);
-    assert.equal(wire.posts(), 1);
-    const raw = JSON.stringify(run.observations[0]);
-    assert.match(raw, /providerOptions/);
-    assert.equal(run.record.state.closed, true);
-  });
-  it('with the default strip the research turn completes', async () => {
+describe('7 native provider continuation (AGF-05-R01)', () => {
+  it('the research turn completes unmodified; the continuation request is the adapter own replay (the empty part-level marker is not sent by 3.1.0)', async () => {
     const agent = await buildAgent({ kind: 'research' });
     const wire = openRouter(researchFrames());
     const run = await runOne({ agent, wire });
+    assert.equal(run.outcome?.code, 'ok', JSON.stringify(run.outcome));
+    assert.equal(run.outcome?.steps, 4);
+    assert.equal(wire.posts(), 4);
+    const assistants = ((wire.bodies[1] as Json)['messages'] as Json[]).filter((m) => m['role'] === 'assistant');
+    assert.equal(assistants.length, 1);
+    const sent = assistants[0] as Json;
+    // The OpenRouter provider serializes `reasoning_details` only when nonempty, so the empty marker is
+    // admitted by the core and replayed as a plain assistant tool-call message (no reasoning state on the wire).
+    assert.equal('reasoning_details' in sent, false, JSON.stringify(sent));
+    assert.equal(sent['tool_calls'].length, 1);
+    // The first request carries no assistant message, so no marker can be present there.
+    const first = ((wire.bodies[0] as Json)['messages'] as Json[]).filter((m) => m['role'] === 'assistant');
+    assert.equal(first.length, 0);
+  });
+  it('the marker reaches the core byte-identical (no copy-stripping)', async () => {
+    const agent = await buildAgent({ kind: 'research' });
+    const run = await runOne({ agent, wire: openRouter(researchFrames()) });
     assert.equal(run.outcome?.code, 'ok');
-    assert.doesNotMatch(JSON.stringify(run.observations), /"providerOptions"/);
+    const first = run.observations[0];
+    assert.equal(first?.kind, 'proposals');
+    if (first?.kind !== 'proposals') return;
+    const parts = first.responseMessages.flatMap((m) =>
+      Array.isArray(m.content) ? (m.content as unknown as Record<string, unknown>[]) : [],
+    );
+    const toolCall = parts.find((p) => p['type'] === 'tool-call');
+    assert.ok(toolCall);
+    assert.deepEqual(toolCall['providerOptions'], { openrouter: { reasoning_details: [] } });
+  });
+  describe('other continuation state is refused after settlement', () => {
+    const readArgs = { id: 'rec-a' };
+    const scenarios: [string, Parameters<typeof v4CallWithMetadata>[0], V4Content?][] = [
+      ['unknown provider key', { acme: { reasoning_details: [] } }],
+      ['unauthorized provider configuration', { openrouter: { reasoning_details: [], provider: { order: ['x'] } } }],
+      ['nonempty reasoning_details', { openrouter: { reasoning_details: [{ type: 'reasoning.text', text: 'secret' }] } }],
+      ['unknown metadata key', { openrouter: { reasoning_details: [], cache: true } }],
+      [
+        'reasoning part in the response',
+        { openrouter: { reasoning_details: [] } },
+        [{ type: 'reasoning', text: 'thinking' }] as V4Content,
+      ],
+    ];
+    for (const [name, metadata, extra] of scenarios) {
+      it(name, async () => {
+        const agent = await buildAgent({ kind: 'research' });
+        const v4 = v4Model([v4CallWithMetadata(metadata, 'c1', 'read_record_v1', readArgs, extra), v4Text('never')]);
+        const run = await runOne({ agent, model: v4.model });
+        assert.equal(run.outcome?.code, 'generation-failed', JSON.stringify(run.outcome));
+        assert.deepEqual(run.observations[0], { kind: 'failed', code: 'unsupported-continuation-state' });
+        assert.equal(run.attempts.length, 0);
+        assert.equal(agent.research?.counters.reads, 0);
+        assert.equal(run.outcome?.toolAttempts, 0);
+        assert.equal(v4.counts.doGenerate, 1);
+        assert.equal(run.record.log.invokes, 1);
+        assert.equal(run.record.log.settles.length, 1);
+        assert.equal(run.record.log.settles[0]?.observation.quantity.state, 'known');
+        assert.equal(run.record.state.quantity, 14);
+        assert.equal(run.record.state.inFlight, false);
+        assert.equal(run.record.state.closed, true);
+        assert.equal(run.closed, run.record.log.closes[0]);
+        assert.equal(run.counters.network, 0);
+      });
+    }
   });
 });
 

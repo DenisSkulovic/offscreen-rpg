@@ -332,6 +332,118 @@ for (const [name, [native, code]] of Object.entries(rejects)) {
   });
 }
 
+// ---------------------------------------------------------------- provider continuation state
+
+const MARK = () => ({ openrouter: { reasoning_details: [] } });
+function marked(callOpts = {}, contentMeta = MARK(), extra = {}) {
+  const base = proposal([call('c1')], extra);
+  base.content = [
+    {
+      type: 'tool-call',
+      ...call('c1'),
+      ...(contentMeta === null ? {} : { providerMetadata: contentMeta }),
+    },
+  ];
+  base.responseMessages = [
+    {
+      role: 'assistant',
+      content: [{ type: 'tool-call', ...call('c1'), ...callOpts }],
+    },
+  ];
+  return { ...base, ...extra };
+}
+const throwingOptions = () => {
+  const part = { type: 'tool-call', ...call('c1') };
+  Object.defineProperty(part, 'providerOptions', {
+    enumerable: true,
+    get() {
+      throw new Error('getter');
+    },
+  });
+  return marked({}, MARK(), { responseMessages: [{ role: 'assistant', content: [part] }] });
+};
+const withMessages = (messages) => ({ ...proposal([call('c1')]), responseMessages: messages });
+const callPart = { type: 'tool-call', ...call('c1') };
+
+test('continuation: the exact empty marker with native corroboration is accepted by identity', async () => {
+  for (const key of ['providerOptions', 'providerMetadata']) {
+    const native = marked({ [key]: MARK() });
+    const { step } = setup({ native: [native] });
+    const out = await step();
+    assert.equal(out.kind, 'proposals');
+    assert.equal(out.responseMessages, native.responseMessages);
+  }
+});
+
+test('continuation: an absent marker is still accepted', async () => {
+  const { step } = setup({ native: [proposal([call('c1')])] });
+  assert.equal((await step()).kind, 'proposals');
+});
+
+const contRejects = {
+  'other provider key': marked({ providerOptions: { anthropic: { reasoning_details: [] } } }),
+  'extra key provider order': marked({
+    providerOptions: { openrouter: { reasoning_details: [], provider: { order: ['x'] } } },
+  }),
+  'extra top-level key': marked({ providerOptions: { ...MARK(), other: {} } }),
+  'nonempty reasoning_details': marked(
+    { providerOptions: { openrouter: { reasoning_details: [{ type: 'x' }] } } },
+    { openrouter: { reasoning_details: [{ type: 'x' }] } },
+  ),
+  'non-array reasoning_details': marked({
+    providerOptions: { openrouter: { reasoning_details: {} } },
+  }),
+  'marker with no native content corroboration': marked({ providerOptions: MARK() }, null),
+  'corroboration with a different shape': marked({ providerOptions: MARK() }, {
+    openrouter: { reasoning_details: [], annotations: [] },
+  }),
+  'options on a text part': withMessages([
+    { role: 'assistant', content: [{ type: 'text', text: 'a', providerOptions: MARK() }, callPart] },
+  ]),
+  'message-level options': withMessages([
+    { role: 'assistant', providerOptions: MARK(), content: [callPart] },
+  ]),
+  'a reasoning part': withMessages([
+    { role: 'assistant', content: [{ type: 'reasoning', text: 'r' }, callPart] },
+  ]),
+  'a file part': withMessages([
+    { role: 'assistant', content: [{ type: 'file', data: 'x' }, callPart] },
+  ]),
+  'getter-throwing providerOptions': throwingOptions(),
+};
+for (const [name, native] of Object.entries(contRejects)) {
+  test(`continuation rejected: ${name}`, async () => {
+    const { step, ports, record } = setup({ native: [native] });
+    const out = await step();
+    assert.deepEqual(out, { kind: 'failed', code: 'unsupported-continuation-state' });
+    assert.equal(ports.invocations.length, 1, 'no second send');
+    assert.equal(ports.settlements.length, 1, 'settled once before the return');
+    assert.equal(record.sticky, undefined);
+  });
+}
+
+test('continuation rejected: marker with nonempty details on an answer message; quantity still settled', async () => {
+  const native = {
+    ...text('hello'),
+    responseMessages: [
+      {
+        role: 'assistant',
+        content: [
+          {
+            type: 'text',
+            text: 'hello',
+            providerOptions: { openrouter: { reasoning_details: [{ type: 'x' }] } },
+          },
+        ],
+      },
+    ],
+  };
+  const { step, ports } = setup({ native: [native] });
+  assert.deepEqual(await step(), { kind: 'failed', code: 'unsupported-continuation-state' });
+  assert.equal(ports.settlements.length, 1);
+  assert.deepEqual(ports.settlements[0].observation.quantity, known(5));
+});
+
 test('finalOnly with a proposal is refused with no regeneration', async () => {
   const { step, ports } = setup({ native: [proposal()] });
   const out = await step({ finalOnly: true });
