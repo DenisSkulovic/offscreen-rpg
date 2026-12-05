@@ -1,6 +1,12 @@
 # Wave V writer | E2 provider-free construction group (steps 1–4)
 
-**Status: PLANNED, corrected after independent audit (R1), owner decisions (R2) and construction re-review (R3), not re-reviewed, not commissioned.** No source changed and nothing ran. Every proof below is NOT RUN. Where this file or a packet conflicts with [Review corrections R1 and R2](#review-corrections-r1-independent-audit-of-6bec7e47f-2026-12-05), R1 governs.
+**Status: WVW-01, WVW-03 and WVW-05 COMMISSIONED by the owner on 2026-12-05. WVW-02, 04, 06, 07, 08 and 09 are PLANNED and not commissioned.**
+
+**Owner authorization (2026-12-05, given directly by the owner):**
+- **Decisions:** OD-1, OD-2, OD-3, OD-4, OD-5 (passage-level ranked search) and S-1 are approved as recorded at `da55e5406`, together with PD-2.
+- **Commission:** WVW-01, WVW-03 and WVW-05 are commissioned for construction. Construction starts on integration target `implementation/domain-wave-v`, created from `main` at the commit that records this authorization.
+- **Resources:** one isolated, disposable PostgreSQL 18 instance for the native qualification: creation, use and cleanup. Native suites run serially.
+- **Excluded:** paid inference calls, production migrations, Worker activation and deployment. No source changed and nothing ran. Every proof below is NOT RUN. Where this file or a packet conflicts with [Review corrections R1 and R2](#review-corrections-r1-independent-audit-of-6bec7e47f-2026-12-05), R1 governs.
 
 ## Basis
 
@@ -290,7 +296,7 @@ Nothing else is written. Proof: a scratch read and an unselected new document ne
   - no non-test importer of it;
   - no non-test caller of `commitManagedEdition` outside `story-play/src/publication/`.
 
-### Owner decisions (R2: recorded on 2026-12-05 from the owner's forwarded confirmation; the owner should confirm directly that this record reflects their authorization)
+### Owner decisions (R2; directly authorized by the owner on 2026-12-05, with OD-5 added)
 
 | Decision | Outcome | Where it lands |
 | --- | --- | --- |
