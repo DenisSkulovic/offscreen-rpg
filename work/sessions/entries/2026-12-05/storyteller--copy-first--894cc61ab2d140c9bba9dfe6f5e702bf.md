@@ -1,0 +1,7 @@
+# Storyteller | copy-first reuse correction
+
+Owner direction: public read of an original profile enables discovery and copying. Another user makes an independent private copy in their own list of Storytellers. The original owner can change or unshare the original without affecting the copy. Do not design intellectual-property controls or complex inter-profile dependencies/versioning.
+
+Selected correction: copy first for another user's custom profile; no provenance FK, source synchronization, permanent use grant, public-use epoch or post-revocation licence. Retain ordinary own-profile revisions and exact admitted mission capture, direct builtin selection and previously requested collaborator editing; no forced per-story copy or Document Collection. Direct use of owned/co-owned custom profiles and platform builtins is the proposed precise interpretation, not a new general access policy. Future search UI remains intended without separate listing toggle.
+
+Evidence: refreshed `main` at `7d32bccf9bb2a79a8463a875e341bcf91535498d`, verified prior STO handoff publication and unchanged governing blobs through exact commit comparison. Corrected active dossier and README; prior evidence stays in Git. Native/runtime/independent review NOT RUN; no implementation or canonical promotion. Central/CAM/AUTHZ-D02 receive copy-first direction; no other design launched or edited. Local dirty state unobserved.
