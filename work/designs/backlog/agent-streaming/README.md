@@ -26,4 +26,6 @@ LLM-D01 streaming lane landed; UI-D01 consumer; for durable delivery, `durable-a
 
 ## Reactivation trigger
 
+Wave V: [FND-D01](../../open/foundation-integration/README.md) coordinates whether the first product consumer needs progressive delivery or complete-only plus durable status suffices. Agent streaming remains deferred until the concrete trigger below is demonstrated and a bounded successor scope is selected; no streaming acceptance inferred from Wave IV.
+
 A product screen must show agent progress within a turn, or measured latency makes complete-only delivery unacceptable.

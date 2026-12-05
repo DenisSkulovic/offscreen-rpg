@@ -1,5 +1,7 @@
 # Library and Workbench | low-resolution replacement vision
 
+**Historical input after 2026-12-05:** The combined package direction is superseded for investigation by [generic Library](../library/README.md) and [generic Workspace](../workspace/README.md). The game-specific vocabulary and joint ownership in the original text below describe consumer expectations, not generic API requirements. Preserve privacy, durability, exact history and atomic publication constraints in the new owner seams; no canonical policy is changed by this note.
+
 **Location:** preserved from `work/designs/open/library-and-workbench/LOW-RESOLUTION-VISION.md` during HOR-ROOT-01 (2026-12-03).
 
 **Standing (2026-12-03):** Owner-directed working vision for the domain reset. Capture the intended responsibilities of Library, Storyteller and Campaign before dismantling rejected implementations. This is the current starting point for new Library design discussion, not a defended technical architecture, implementation commission, deletion authorization or change to existing production guarantees.

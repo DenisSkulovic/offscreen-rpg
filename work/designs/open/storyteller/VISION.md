@@ -1,5 +1,7 @@
 # Storyteller | low-resolution replacement vision
 
+**Wave V clarification (2026-12-05):** [Library](../library/README.md) and [Workspace](../workspace/README.md) are separate generic capability investigations. Storyteller composes them, supplies game-specific knowledge interpretation and selected proposals, and cannot publish authoritative state. [DOM-D01](../game-domain-decomposition/README.md) owns the game responsibility map; [FND-D01](../foundation-integration/README.md) coordinates the remaining real-consumer foundation gaps. The merged Wave IV Agents harness is available at bounded scope; Models is private and funded/durable production activation remains held. Historical text below is not proof of runtime readiness or final package ownership.
+
 **Standing (2026-12-03):** Owner-agreed working direction for the domain reset, following the [Library and Workbench vision](../library-and-workbench/VISION.md). This is a conceptual responsibility checkpoint, not a defended technical architecture, implementation commission, deletion authorization or supersession of existing contracts.
 
 ## Purpose

@@ -1,18 +1,18 @@
 # CAM-D01 | Campaign
 
-**Standing:** stub, opened 2026-12-03. Not ratified, ready or commissioned; no source, schema or deletion is authorized. **Package direction:** `packages/domain/campaign` (new, from scratch). Starting point: [VISION](VISION.md) (low-resolution, owner-agreed, not a defended architecture).
+**Standing (2026-12-05):** Revised for Wave V, prepared for dedicated Campaign designer investigation. Refresh actual `main` on launch; baseline `737b5d7c877486ce3d47834652d766c94ab58e00`. Not defended, ratified, ready or commissioned. No source, schema, deletion, activation or spend authorized. [VISION](VISION.md) is historical working intent, not the package allocation decision. **Package candidate:** `packages/domain/campaign`, scope provisional pending [DOM-D01](../game-domain-decomposition/README.md).
 
 ## Target
 
-The core game domain: campaign lifecycle and configuration, scenes and exact history, decisions (stale/duplicate-safe), authoritative state, and publication/admission of proposals with Library changes as one coherent outcome. First slice: narrative-only solo play. Not a workflow engine, scheduler or second Library.
+Investigate the cohesive Campaign lifecycle, ownership, settings and core player-facing operations. Determine with DOM-D01 which of narrative history, decisions, admission/publication and structured state truly belong together; do not assume all game mechanics, time, autonomy, branching or world state belong here. Start with the existing narrative-only solo candidate, but preserve owner authority over product scope. No generic workflow engine, scheduler, agent runtime or second Library.
 
 ## Depends on / owned elsewhere
 
-Storyteller (proposes), Library/Workbench, Database/Documents/Storage, application/worker/Temporal for orchestration.
+STO-D01 (creative proposals), [LIB-D01](../library/README.md) (generic authorized pinned knowledge), [WSP-D01](../workspace/README.md) (generic working artifacts), DOM-D01 (package/authority map), FND-D01 (consumer integration), native DB/Temporal/technical primitives. Cross-owner business admission and workflow definitions live in the appropriate packages, never the app host. The direction of actual imports is unresolved; avoid cycles.
 
 ## Existing material to reconcile (inputs, not blueprints)
 
-- Product intent: [vision](../../../../docs/product/foundations/vision.md), [play and decisions](../../../../docs/product/experience/play-and-decisions.md), [continuity](../../../../docs/product/gameplay/continuity.md), [rules](../../../../docs/product/gameplay/rules.md), [actions and commitments](../../../../docs/product/gameplay/actions-and-commitments.md), [time and autonomy](../../../../docs/product/gameplay/time-and-autonomy.md). Existing [`packages/domain/story-persistence`](../../../../packages/domain/story-persistence) and `content-packages` need a keep/replace disposition.
+- Product intent: [vision](../../../../docs/product/foundations/vision.md), [play and decisions](../../../../docs/product/experience/play-and-decisions.md), [continuity](../../../../docs/product/gameplay/continuity.md), [rules](../../../../docs/product/gameplay/rules.md), [actions and commitments](../../../../docs/product/gameplay/actions-and-commitments.md), [time and autonomy](../../../../docs/product/gameplay/time-and-autonomy.md). Inspect actual `packages/domain/content-packages`; retired `story-persistence` is historical input only. No replacement or deletion is implied.
 - Package convention: [package architecture](../../../undertakings/open/human-ownership-renewal/PACKAGE-ARCHITECTURE.md). Reset context: [RESET-RECORD](../../../undertakings/open/human-ownership-renewal/RESET-RECORD.md).
 - Pre-demolition dossiers recoverable at `8e337b2eeac313f990cd15f4e53374b700c7523d` under `work/designs/open/` (historical input only).
 
@@ -20,7 +20,14 @@ Storyteller (proposes), Library/Workbench, Database/Documents/Storage, applicati
 
 ## To decide in this design
 
-1. Entities and ownership. 2. Decision and admission protocol (idempotency, terminal rejection). 3. Publication atomicity and history reconstruction. 4. Disposition of existing domain packages. 5. First playable narrative-only slice. 6. What mechanics are deferred.
+1. Inspect authoritative product requirements, actual source/accepted contracts and prior guidance. Map Campaign ownership and lifecycle/configuration operations independently of hypothetical game engines. Produce candidate boundaries with DOM-D01 before freezing persisted schemas or cross-domain authority; do not take over other designers' owners.
+2. Establish resource authorization, actual state and transaction owners, stale/duplicate decisions, stable operation identity, terminal rejected admitted-operation boundary, concurrency, unknown commit and deterministic recovery. Preserve exact history and complete 24,000 UTF-16-code-unit prompt input; no implicit reroll or historical action. Resolve publication of selected immutable Library references and scene/state together through a native transaction seam; Workspace edits alone never publish. Do not put product semantics in generic Library or Workspace.
+3. With STO-D01 select the minimum explicit mission/proposal seam and with FND-D01 name actual durable task identity, admission, failure/resume and first consumer needs; no arbitrary app-level orchestration or provider bypass. Inspect content-packages and proposed optional domain boundaries; keep mechanics/time/autonomy/forks separate or deferred where appropriate.
+4. Prepare conventional package/tree/public interfaces, representative TypeScript/SQL, data and transaction map, positive/negative proof and alternatives. Record disputed cross-owner semantics, no cycles and no forced package split across an atomic invariant. Present visual owner briefing before ratification; no source/commission.
+
+## Parallel launch
+
+Read current AGENTS.md, CHATGPT.md, applicable architecture/design/security/engineering rules and [Wave V coordination](../../README.md#wave-v--domain-and-reusable-application-capabilities). Begin requirements and bounded source investigation now once individually launched, but do not freeze package scope before DOM-D01 convergence. Write only this dossier through guarded handoff; report shared offers to counterpart owners. Independent defense and owner ratification precede canonical promotion and construction planning.
 
 ## Status log
 

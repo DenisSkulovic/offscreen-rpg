@@ -1,6 +1,6 @@
 # Designs | lifecycle catalog
 
-Reset 2026-12-03: HOR-D01/D02 deleted (recover at `a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3`). Earlier terminal dossiers: `8e337b2eeac313f990cd15f4e53374b700c7523d`. [Archive](archive/README.md) keeps minimal markers; [backlog](backlog/README.md) cleared. One folder per encapsulated design; all below are stubs; the domain three start from a [vision](open/library-and-workbench/VISION.md).
+Reset 2026-12-03: HOR-D01/D02 deleted (recover at `a202807a1dc6eaa26dbd7f33872da4d2b31d9ae3`). Earlier terminal dossiers: `8e337b2eeac313f990cd15f4e53374b700c7523d`. [Archive](archive/README.md) keeps minimal markers; [backlog](backlog/README.md) cleared. One folder per encapsulated design. Entries below have their own standing. The former [combined Library/Workbench](open/library-and-workbench/README.md) dossier is superseded for Wave V and retained only as historical input/link compatibility.
 
 ## Open
 
@@ -11,15 +11,35 @@ Reset 2026-12-03: HOR-D01/D02 deleted (recover at `a202807a1dc6eaa26dbd7f33872da
 | [SKL-D01 Agent Skills](open/agent-skills/README.md) | `packages/ai/agents` (proposed) | Active E1 investigation; portable standard, progressive loading, immutable artifact custody; central freeze pending; Wave IV [central convergence](committee/foundation-wave-iv/portfolio-convergence.md) published 2026-12-04; independent portfolio review pending |
 | [TOOL-D01 Agent tool engineering](open/agent-tools/README.md) | AI / owning tool adapters; placement open | Active investigation; E1 proposed, not frozen or commissioned; Wave IV [central convergence](committee/foundation-wave-iv/portfolio-convergence.md) published 2026-12-04; independent portfolio review pending |
 | [LLM-D01 Reliable LLM execution](open/llm-execution/README.md) | `packages/ai/models` (private policy) | E1 DEFENDED at `e2c486663` (pass 04); owner ratification pending; [LLM-D01-01 draft](../changes/open/llm-execution/README.md); Wave III [portfolio handoff](committee/foundation-wave-iii/portfolio-handoff.md) |
-| [LIB-D01 Library and Workbench](open/library-and-workbench/README.md) | `packages/domain/library` | Versioned collections and private provisional workspace |
-| [STO-D01 Storyteller](open/storyteller/README.md) | `packages/domain/storyteller` | AI writer: missions, context, tools, proposals |
-| [CAM-D01 Campaign](open/campaign/README.md) | `packages/domain/campaign` | Game state, decisions, admission and publication |
+| [LIB-D01 Generic Library](open/library/README.md) | `packages/platform/library` (candidate) | Wave V prepared; generic versioned knowledge |
+| [WSP-D01 Generic Workspace](open/workspace/README.md) | `packages/platform/workspace` (candidate) | Wave V prepared; generic working files and isolation |
+| [FND-D01 Foundation integration](open/foundation-integration/README.md) | Existing foundation/AI/commerce/host owners | Wave V prepared; consumer-driven gap coordination, no new package |
+| [DOM-D01 Game domain decomposition](open/game-domain-decomposition/README.md) | Game responsibility map, no package | Wave V prepared; discover cohesion and package boundaries |
+| [STO-D01 Storyteller](open/storyteller/README.md) | `packages/domain/storyteller` (candidate) | Wave V prepared; game-specific creative intelligence, generic capability consumer |
+| [CAM-D01 Campaign](open/campaign/README.md) | `packages/domain/campaign` (scope provisional) | Wave V prepared; cohesive Campaign responsibilities subject to DOM-D01 convergence |
 | [MONO-D01 Monorepo engineering](open/monorepo-engineering/README.md) | Root/workspace tooling and architecture enforcement | A1/A2/B1 Done and archived; B2 deferred; [open group](../changes/open/monorepo-engineering/README.md); C/D held |
 | [DEV-D01 E2 Optional local platform services](open/development-platform-services/README.md) | Native Compose, host development | Owner-ratified, DEFENDED; [construction group](../changes/open/development-platform-services/README.md), G01 pinned mechanism PASS, independent readiness pending; E1 remains archived |
 | [UI-D01 Frontend engineering foundation](open/ui-foundation/README.md) | `apps/web`, `packages/web/*` | E1 owner-ratified, DEFENDED; [UI-D01-01 READY and commissioned](../changes/open/ui-foundation/README.md), G02 dispatch pending, G06 held |
 | [USG-D01 Usage renewal](open/usage/README.md) | `packages/commerce/usage` | E1 owner-ratified and independently DEFENDED; [USG-D01-01 Done at source scope](../changes/archive/2026-12/other/2026-12-04--usg-d01-01-provider-expense-custody/CHANGE.md), native/funded proof held |
 | [ENT-D01 Entitlements renewal](open/entitlements/README.md) | `packages/commerce/entitlements` | Corrected E1 owner-ratified; [ENT-D01-01 Done at source scope](../changes/archive/2026-12/other/2026-12-04--ent-d01-01-pure-eligibility/CHANGE.md); Done at source scope on `implementation/entitlements`; funded integration held |
 | [AGT-D01 Agent turn execution and orchestration](open/agent-execution/README.md) | Existing AI / Agents and Models; placement provisional | Owner-launched design, native baseline proposed; E1 draft, no construction; Wave IV [central convergence](committee/foundation-wave-iv/portfolio-convergence.md) published 2026-12-04; independent portfolio review pending |
+
+## Wave V | Domain and reusable application capabilities
+
+Owner-directed preparation 2026-12-05, baseline `737b5d7c877486ce3d47834652d766c94ab58e00`. Wave IV E1-A/E1-B integrated at this revision; source/offline and provider-free native specimen acceptance only. No real inference, funded integration or workload activation inferred. The owner requests splitting generic Library and Workspace, comprehensive game-domain decomposition, remaining foundation integration and preparation for parallel design. **No construction commission or canonical package placement ratification.** Open dossiers are the current prepared investigation horizon; individual launch prompts appoint their dedicated owner. `work/QUEUE.md` remains unchanged; no implicit dispatch.
+
+| Investigation | Parallel start | Indispensable convergence |
+| --- | --- | --- |
+| FND-D01 | Current foundation inventory/gates and actual seams | Concrete first-consumer requirements from game and generic owners; no duplicate predecessor authority |
+| LIB-D01 | Generic collection, pinned view and transaction investigation | Readonly source/output seam with WSP; atomic caller transaction with CAM/DOM; STO consumer needs |
+| WSP-D01 | Generic working environment and maintained workspace comparison | Pinned readonly sources and explicit artifact selection; no automatic publication; durable needs with STO/FND |
+| DOM-D01 | Full product responsibility landscape | Provisional owners/edges before CAM freeze; share requirements with all owners |
+| STO-D01 | Creative behavior, mission and source-backed agent investigation | DOM/CAM authority; LIB/WSP tools; FND generation and workload seam |
+| CAM-D01 | Lifecycle, ownership, invariants and narrative slice investigation | DOM ownership decisions; LIB transaction and STO mission/proposal seam; FND workload requirements |
+
+Run the six investigations concurrently once individually launched. DOM-D01 coordinates game responsibility/ownership convergence; FND-D01 coordinates existing foundation owners and gaps; the owner/central custodian resolves material cross-domain tradeoffs. Each designer edits only its own dossier; shared catalog or canonical contract changes belong to central custody. Record counterpart offers and exact evidence revision, not unilateral acceptance; independent work may proceed while unresolved cross-owner semantics gate only dependent scope. No speculative package, service, generic framework or future feature activation. Prefer mainstream mechanisms and small representative specimens. Separate product decisions from technical evidence; present visual owner briefing with actual/proposed tree, alternatives, evidence and risk before material ratification. Follow existing design lifecycle and independent defense. No new approval gate, work selector or source commission. Additional game designs require explicit owner selection after DOM-D01 proposes boundaries. Deferred agent entries remain held except selected requirements coordinated through FND-D01.
+
+**Supersession:** original `open/library-and-workbench/` at `737b5d7c877486ce3d47834652d766c94ab58e00` is retained in place as historical/link compatibility, not active or dispatchable; LIB-D01 and WSP-D01 are the successors. No old accepted product/technical policy is silently revoked. Reconcile package-map and canonical contract changes at actual ratification. No archive pruning/deletion in this preparation.
 
 Raw inputs: [docs/Denis_stuff_dont_delete](../../docs/Denis_stuff_dont_delete/).
 

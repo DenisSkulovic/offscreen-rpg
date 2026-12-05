@@ -26,4 +26,6 @@ E1-B specimen PASS; LLM-D01 and USG constructed; Temporal server path (DEV-D01-0
 
 ## Reactivation trigger
 
+Wave V: [FND-D01](../../open/foundation-integration/README.md) coordinates the first real workload investigation with DOM/CAM/STO. The trigger below is evaluated against that actual consumer; this pointer is not wholesale reactivation, authorization or H02/C01 release. Retain the obligations above and canonical owners.
+
 A selected product capability needs restart survival, long waits or external callbacks, and its domain Design names the durable task. Reconsider the native plugin only if a release exposes per-call trusted context and owner-supplied Activities.

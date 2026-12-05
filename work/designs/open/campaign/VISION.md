@@ -1,5 +1,7 @@
 # Campaign | low-resolution replacement vision
 
+**Wave V clarification (2026-12-05):** The responsibility inventory below is product input, not a mandate to keep one umbrella package. [DOM-D01](../game-domain-decomposition/README.md) will discover and recommend game package boundaries; [CAM-D01](README.md) investigates the cohesive Campaign slice in parallel. Generic [Library](../library/README.md) and [Workspace](../workspace/README.md) are independent. Retain existing publication/history/authority constraints; exact ownership and future supersession require design convergence and owner acceptance.
+
 **Standing (2026-12-03):** Owner-agreed working direction for the domain reset, alongside [Library and Workbench](../library-and-workbench/VISION.md) and [Storyteller](../storyteller/VISION.md). This is a conceptual responsibility checkpoint, not a defended technical architecture, implementation commission, deletion authorization or supersession of existing contracts.
 
 ## Purpose

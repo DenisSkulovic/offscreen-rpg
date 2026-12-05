@@ -1,4 +1,8 @@
-# LIB-D01 | Library and Workbench
+# Superseded | combined Library and Workbench vision
+
+**Disposition (2026-12-05):** Owner-directed Wave V split. The active successor investigations are [LIB-D01 Generic Library](../library/README.md) and [WSP-D01 Generic Workspace](../workspace/README.md), provisionally platform-family capabilities. This path is retained only as an inbound-link compatibility and historical-input location; it is not an active Design, not an assignment and must not be dispatched. Exact original: `737b5d7c877486ce3d47834652d766c94ab58e00:work/designs/open/library-and-workbench/`. Preserve the vision, guidance and API expectations below as historical consumer requirements, not a joint package blueprint. The new designers must reconcile canonical contracts and carry safety requirements forward; no prior accepted product requirement is silently revoked.
+
+## Historical entrypoint (before split)
 
 **Standing:** stub, opened 2026-12-03. Not ratified, ready or commissioned; no source, schema or deletion is authorized. **Package direction:** `packages/domain/library` (new, from scratch). Starting point: [VISION](VISION.md) (low-resolution, owner-agreed, not a defended architecture).
 
