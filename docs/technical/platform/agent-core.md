@@ -1,10 +1,10 @@
 # Agents
 
-Source baseline: `07ff78b08d9a5d221d0484bbc8a9fa3451ac5aa0` (2026-12-03). The maintained workspace is [`@offscreen/agents`](../../../packages/ai/agents/README.md), formerly Agent Core. This is a generic execution foundation, not the product Storyteller. Earlier E1 architecture and review records are historical; this page retains the applicable execution guarantees, not a commission to reconstruct retired consumers.
+Source baseline: `07ff78b08d9a5d221d0484bbc8a9fa3451ac5aa0` (2026-12-03). The maintained workspace is [`@offscreen/agents`](../../../packages/ai/agents/README.md), formerly Agent Core. This is a generic execution foundation, not the product Storyteller. Earlier E1 architecture, the legacy mission engine and review records are historical; this page retains the applicable execution guarantees and the Wave IV foundation, not a commission to reconstruct retired consumers.
 
 ## Selected boundary
 
-**AI-D01, owner-ratified 2026-12-04:** new domain agent work composes native AI SDK tools, messages, schema output and loops; actual durable workloads use native Temporal Workflow/Activity integration. Domain owns its instructions, schemas, effect authority and terminal policy. No new generic mission/registry/agent engine, universal execution DTO or production workload is selected. The [OpenRouter-first E1](inference.md#ai-d01-openrouter-first-e1) is offline adapter proof only, not a released runtime agent. Existing Agents/Storyteller developer contracts and workflow identities remain unchanged until H01 custody closure; H02 holds all new durable consumer/Worker activation. Apply retained strict-loop and streaming proof obligations in that contract before the first actual consumer. No paid path or new start is authorized here.
+**AI-D01, owner-ratified 2026-12-04:** new domain agent work composes native AI SDK tools, messages, schema output and loops; actual durable workloads use native Temporal Workflow/Activity integration. Domain owns its instructions, schemas, effect authority and terminal policy. No new generic mission/registry/agent engine, universal execution DTO or production workload is selected. The [OpenRouter-first E1](inference.md#ai-d01-openrouter-first-e1) is offline adapter proof only, not a released runtime agent. The legacy mission contracts and Storyteller developer consumer were retired by AGF-00; H02 holds all new durable consumer/Worker activation. Apply retained strict-loop and streaming proof obligations in that contract before the first actual consumer. No paid path or new start is authorized here.
 
 ### Wave IV E1 selected agent foundation (owner-ratified 2026-12-04)
 
@@ -19,7 +19,7 @@ Source baseline: `07ff78b08d9a5d221d0484bbc8a9fa3451ac5aa0` (2026-12-03). The ma
 - **Steps.** Each step is one logical generation through the Models/LLM proposal lane (native `generateText`, `isStepCount(1)`, `maxRetries: 0`, a schema-only `ToolSet`, no SDK tool execution). It returns a terminal answer, accepted proposals, or a refused/failed/unknown/cancelled observation.
 - **Batch admission.** The core preflights the whole proposal batch structurally and reserves its attempts before any effect.
 - **Tool execution.** TOOL validates, authorizes per effect and invokes the trusted binding.
-- **Context.** CTX assembles native `instructions` plus `ModelMessage[]` purely and commits only complete call/result groups.
+- **Context.** CTX assembles native `instructions` plus `ModelMessage[]` purely and commits only complete call/result groups. It admits exactly one provider continuation marker, the empty `openrouter.reasoning_details` on an assistant tool-call part; nonempty reasoning details and any other provider state are refused. Native reasoning continuation is a deferred CTX capability.
 
 The SDK-owned loop (`ToolLoopAgent`/multi-step `generateText`) is not used for these turns. It would execute tools before batch admission and call the model outside the LLM/Usage policy.
 
@@ -58,30 +58,13 @@ Tool calls carry three identities: a semantic tool version, the untrusted call I
 
 **Gates.** C01, H01, H02, LLM-IR-H01/H02/H03, Usage, AUTHZ and ENT gates are unchanged. Deferred capabilities each have an owner and trigger in the [Wave IV backlog](../../../work/designs/backlog/README.md#wave-iv-deferred-agent-capabilities): streaming, parallel/async tools, conversations, compaction, stored skills, delegation, approval, discovery, MCP, code mode, configuration and production durability.
 
-### Retained legacy mission boundary (scheduled for retirement by AGF-00)
+### Retired legacy mission engine (AGF-00)
 
-Agents owns Workflow-safe mission admission, context assembly, bounded SDK generation, static tool selection and terminal outcome interpretation. Temporal owns Workflow history; [models](inference.md) owns Node-side provider execution; [usage](spending-and-entitlements.md) owns financial authority. The [Worker application](agent-worker.md) owns process composition. It currently has no product agent role.
+The legacy Workflow-safe mission engine (`MissionV1`, `executeMission`, `executeTypedMission`, `missionWorkflowId`) and the `storyteller-developer` mission consumer were retired by AGF-00 and are no longer source. Their contracts, histories and review dispositions remain available at the pre-retirement revision [`3f698d4efd53`](https://github.com/DenisSkulovic/offscreen-rpg/tree/3f698d4efd530bcfcc89226cee0827bb6bba979a/packages/ai/agents) ([`docs/technical/platform/agent-core.md` at that revision](https://github.com/DenisSkulovic/offscreen-rpg/blob/3f698d4efd530bcfcc89226cee0827bb6bba979a/docs/technical/platform/agent-core.md)). Historical receipts and evidence stay at their original revisions. The rules below are generally applicable to any agent work and survive the retirement.
 
-| Source | Responsibility |
-| --- | --- |
-| `src/index.ts`, `src/missions/` | Serializable mission contracts and admission |
-| `src/workflow.ts`, `src/runtime/` | `executeMission`, `executeTypedMission` |
-| `src/context/`, `src/loop/` | Context assembly and AI SDK generation |
-| `src/tools/`, `src/policy/` | Static capabilities and execution limits |
-| `src/telemetry/` | Sanitized execution summaries |
-
-Paths in this table are relative to `packages/ai/agents`. The package README and actual exports govern integration; no domain state, provider credential, billing or database runtime belongs in the Workflow-safe closure.
-
-## Concrete mission contract
-
-Two bounded execution paths survive:
-
-- Original `AgentDefinitionV1`, `MissionV1`, `MissionOutcomeV1`: bounded text missions using a trusted definition and static fixture tools. `missionWorkflowId` derives the Workflow identity from the mission ID. The original fixture limits are 1–3 steps, two admitted tool attempts, 4096 UTF-16 code units each for instructions and input, and 1024 units for serialized tool arguments.
-- `TypedMissionV1` / `TypedMissionOutcomeV1`: fixed `direct.v1` or `read-then-result.v1` recipes; the latter admits exactly one static `read_source` call before the typed `{ answer: string }` result. The current 4096-unit input limit and recipe registry in `missions/typed-contracts.ts` are fixture boundaries, not product prompt or future schema decisions. Existing serialized Workflow contracts and histories must not be reinterpreted.
-
-A mission ID, Workflow input or model response is not a permission grant. Trusted host bindings must be known, versioned and restricted. Requested tools cannot widen the definition or host allowlist; reject invalid inputs and unknown tools before dispatch. Reserve bounded tool attempts before awaiting effects, including parallel calls. No arbitrary function resolution, URL downloads, MCP or dynamic grants are implied. Validate terminal output; denied, unfinished, failed or over-limit work cannot become success merely because the model produced text. Original text-mission outcome precedence is denial, limit, failure, then valid terminal text. Propagate Temporal cancellation and preserve native infrastructure failures rather than restarting missions automatically.
-
-Use the SDK loop and native Temporal integration, not a second orchestration engine. Preserve deterministic admission and outcome mapping, static bindings, bounded time and input, and explicit retry restrictions (the original synthetic path uses model/tool `maximumAttempts: 1` and SDK `maxRetries: 0`). Do not carry secrets, SDK instances or resource handles in serialized Workflow data. History retention bounds Workflow identity deduplication; it is not permanent business-effect idempotency. Actual side effects require independent authorization, stable effect identity and recovery. No provider dispatch or canonical game mutation is authorized by this page.
+- A mission ID, Workflow input or model response is not a permission grant. Reject invalid inputs and unknown tools before dispatch; requested tools cannot widen a trusted definition or host allowlist. Validate terminal output; denied, unfinished, failed or over-limit work cannot become success merely because the model produced text.
+- Do not carry secrets, SDK instances or resource handles in serialized Workflow data. Propagate Temporal cancellation and preserve native infrastructure failures rather than restarting automatically.
+- History retention bounds Workflow identity deduplication; it is not permanent business-effect idempotency. Actual side effects require independent authorization, stable effect identity and recovery. No provider dispatch or canonical game mutation is authorized by this page.
 
 ## Review findings and follow-through
 
@@ -93,6 +76,6 @@ No persistent autonomous agent, domain memory system, general delegation, produc
 
 ## Evidence and limits
 
-The package README records the 2026-11-29 native qualification at `7da9ad3de205122207d997f3954433717cbd89d6`: 29 maintained synthetic cases, replay and graceful fresh-Worker recovery with the same Run ID, two physical model starts and one completed tool, without a second-generation tool. This is historical bounded evidence, not proof for the current HEAD or a paid/typed production consumer. Hard crash, server failover, exactly-once external effects and comprehensive dependency/security/license qualification remain outside that receipt. The typed path has its own [inference proof boundary](inference.md). No runtime tests are claimed by this documentation rewrite.
+The 2026-11-29 native qualification of the retired mission engine (`7da9ad3de205122207d997f3954433717cbd89d6`) is historical evidence for source that no longer exists; it is not proof for the current HEAD, the Wave IV foundation or any paid or typed production consumer. Hard crash, server failover, exactly-once external effects and comprehensive dependency/security/license qualification were never established. No runtime tests are claimed by this documentation.
 
-Original [contract at the pre-reset revision](https://github.com/DenisSkulovic/offscreen-rpg/blob/0be3a9fa17433dbe4de911ecfe58acd551a69e19/docs/technical/platform/agent-core.md) is available for historical rationale and exact review dispositions.
+Original [contract at the pre-reset revision](https://github.com/DenisSkulovic/offscreen-rpg/blob/0be3a9fa17433dbe4de911ecfe58acd551a69e19/docs/technical/platform/agent-core.md) and the [pre-retirement revision](https://github.com/DenisSkulovic/offscreen-rpg/blob/3f698d4efd530bcfcc89226cee0827bb6bba979a/docs/technical/platform/agent-core.md) are available for historical rationale and exact review dispositions.

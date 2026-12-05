@@ -56,3 +56,11 @@ Done and Cancelled packets from December 2026. Hot queue: [work/changes/README.m
 - [DEV-D01-07](other/2026-12-04--dev-d01-07-temporal-dev/CHANGE.md) — Done at source scope; dev:service temporal, TMP-P01 volume at /home/temporal; infra/development 76 PASS; native T-G02 NOT RUN.
 - [USG-D01-02](other/2026-12-05--usg-d01-02-released-hold-recovery/CHANGE.md) — Done at source scope; released-attempt `state_mismatch` ack narrowed; usage unit 54, native U2-G02 18/18; `reported_conflict` and G03/G04 held.
 - [DEV-D01-08](other/2026-12-05--dev-d01-08-desktop-bind-identity/CHANGE.md) — Done at source scope; Desktop identity verifier; infra/development 125 PASS; native D4-G02 partial.
+- [AGF-00](other/2026-12-05--agf-00-legacy-retirement/CHANGE.md) — Done on `implementation/agent-foundation`; legacy agent surfaces retired.
+- [AGF-01](other/2026-12-05--agf-01-models-proposal-lane/CHANGE.md) — Done on `implementation/agent-foundation`; Models proposal lane, one-use dispatch.
+- [AGF-02](other/2026-12-05--agf-02-tool-context-composition/CHANGE.md) — Done on `implementation/agent-foundation`; tool/context composition.
+- [AGF-03](other/2026-12-05--agf-03-portable-skills/CHANGE.md) — Done on `implementation/agent-foundation`; portable skills.
+- [AGF-04](other/2026-12-05--agf-04-turn-core/CHANGE.md) — Done on `implementation/agent-foundation`; turn core.
+- [AGF-05](other/2026-12-05--agf-05-joint-in-process-proof/CHANGE.md) — Done on `implementation/agent-foundation`; joint in-process proof.
+- [AGF-05-R01](other/2026-12-05--agf-05-r01-provider-continuation/CHANGE.md) — Done on `implementation/agent-foundation`; provider continuation marker.
+- [AGF-06](other/2026-12-05--agf-06-durable-specimen/CHANGE.md) — Done on `implementation/agent-foundation`; durable specimen, native D1–D8 29/29.

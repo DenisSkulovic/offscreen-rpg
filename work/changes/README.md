@@ -10,7 +10,7 @@ Compact index after HOR-ROOT-01 (2026-12-03). Historical archive bodies were rem
 
 [DEV-D01 E2 group](open/development-platform-services/README.md): owner-ratified, DEV-D01-04 proposed (G01 PASS), DEV-D01-05/-07 proposed, DEV-D01-06 evidence-gated, all at portfolio committee; G01 pinned mechanism PASS and caller disposition recorded, no commission. Optional service successors ordered, consumer bindings/live/deployment held.
 
-[Wave IV agent-foundation group](open/agent-foundation/README.md): E1 fully owner-accepted 2026-12-04 (E1-B included); dependencies at `implementation/agent-foundation` `a9805fd50`; [readiness 01](open/agent-foundation/READINESS-01.md): AGF-02 READY, AGF-03/04/05 READY dependency-gated, AGF-01 (EG-1 refresh) and AGF-06 PROPOSED dependency-gated; AGF-00 legacy retirement PROPOSED (scope owner-approved D1–D4 2026-12-05); AGF-01 source map refreshed and EG-1 holds (`68235c758`); Wave III final; Wave IV awaits its readiness checks and owner commission.
+[Wave IV agent-foundation group](open/agent-foundation/README.md): E1-A and E1-B owner-accepted 2026-12-05 at provider-free source/native specimen scope (AGF-00–AGF-06 and AGF-05-R01 joined and archived; native D1–D8 29/29 at `a8a523cfe`; [E1-A receipt](open/agent-foundation/E1-A-RECEIPT.md)). Held: H02/C01, funded and real-provider execution, reasoning/streaming continuation, production Worker and activation.
 
 [ENT-D01-01](archive/2026-12/other/2026-12-04--ent-d01-01-pure-eligibility/CHANGE.md): pure eligibility Done at source scope on `implementation/entitlements`. AUTHZ has no runtime Change.
 

@@ -4,10 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
-    }
+    "./package.json": "./package.json"
   },
   "scripts": {
     "build": "tsc",
@@ -15,17 +12,29 @@
     "test": "node --test test/unit/*.test.mjs",
     "typecheck:openrouter": "tsc -p tsconfig.openrouter-test.json",
     "test:openrouter": "timeout --kill-after=5s 45s unshare --user --map-root-user --net -- env -i \"$(command -v node)\" --test test/integration/openrouter-adapter.test.ts",
+    "typecheck:proposal": "tsc -p tsconfig.proposal-test.json",
+    "test:proposal": "timeout --kill-after=5s 180s unshare --user --map-root-user --net -- env -i \"$(command -v node)\" --test test/integration/proposal-lane.test.ts",
+    "typecheck:agent-turn": "tsc -p tsconfig.agent-turn-test.json",
+    "test:agent-turn": "timeout --kill-after=5s 180s unshare --user --map-root-user --net -- env -i \"$(command -v node)\" --test test/integration/agent-turn.test.ts",
+    "typecheck:agent-durable": "tsc -p tsconfig.agent-durable-test.json",
+    "test:agent-durable": "timeout --kill-after=10s 300s unshare --user --map-root-user --net -- sh -c 'ip link set lo up && exec env -i TEMPORAL_CLI=\"$1\" \"$2\" --test test/integration/agent-turn-durable.test.ts' sh \"${TEMPORAL_CLI:?}\" \"$(command -v node)\"",
     "test:generation": "timeout --kill-after=5s 180s unshare --user --map-root-user --net -- env -i \"$(command -v node)\" --test test/integration/generation-policy.test.ts"
   },
   "dependencies": {
-    "@ai-sdk/provider": "catalog:",
-    "zod": "4.6.7"
+    "@ai-sdk/provider": "catalog:"
   },
   "devDependencies": {
+    "@offscreen/agents": "workspace:*",
     "@offscreen/config": "workspace:*",
     "@openrouter/ai-sdk-provider": "3.1.0",
+    "@temporalio/activity": "1.24.0",
+    "@temporalio/client": "1.24.0",
+    "@temporalio/testing": "1.24.0",
+    "@temporalio/worker": "1.24.0",
+    "@temporalio/workflow": "1.24.0",
     "@types/node": "catalog:",
     "ai": "7.0.183",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "zod": "4.6.7"
   }
 }
