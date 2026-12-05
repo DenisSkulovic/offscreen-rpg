@@ -1,6 +1,6 @@
 # STO-D01 | Storyteller
 
-**Standing (2026-12-05):** Revised for Wave V, prepared for dedicated Storyteller designer investigation. Refresh actual `main` on launch; baseline `737b5d7c877486ce3d47834652d766c94ab58e00`. Not defended, ratified, ready or commissioned. No source, schema, deletion, activation or spend authorized. **Package candidate:** `packages/domain/storyteller` (game-specific, from scratch). Starting point: [VISION](VISION.md), clarified for generic Library/Workspace and actual Wave IV agent seams.
+**Standing (2026-12-05):** Owner-launched Wave V active Storyteller investigation. Inspected `main` at `6142776f9b05aa74cbaad4777c3922ea8006d43d`; prepared baseline `737b5d7c877486ce3d47834652d766c94ab58e00`. [E1 working draft and counterpart offers](E1-DRAFT.md), not frozen, defended, ratified, ready or commissioned. No source, schema, deletion, activation or spend authorized. **Package candidate:** `packages/domain/storyteller` (game-specific, from scratch). Starting point: [VISION](VISION.md), clarified for generic Library/Workspace and actual Wave IV agent seams.
 
 ## Target
 
