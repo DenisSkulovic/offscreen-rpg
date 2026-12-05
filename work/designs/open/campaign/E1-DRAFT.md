@@ -1,5 +1,7 @@
 # CAM-D01 | E1 working proposal and convergence offers
 
+> **Direction supersession (2026-12-05):** [Stories and Story Play direction](STORIES-DIRECTION.md) is the current investigation. This draft and checkpoint 02 retain earlier authority, concurrency, exact-input and recovery reasoning as historical evidence; their Campaign package allocation, owner=player assumption and physical schema candidates are reopened. Do not defend, ratify or construct this earlier draft as the new vision.
+
 **Standing:** owner-launched 2026-12-05; working investigation, NOT frozen, defended, ratified, ready or commissioned. **Current refinement:** [Checkpoint 02](#checkpoint-02--convergence-and-concrete-authority-contract-2026-12-05) records peer convergence, exact-input correction, configuration revision and execution/publication offers; earlier speculative shapes are retained as provenance. Repository `DenisSkulovic/offscreen-rpg`, integration `main`, inspected `6142776f9b05aa74cbaad4777c3922ea8006d43d`; preparation at `737b5d7c877486ce3d47834652d766c94ab58e00`. Local worktree/dirty paths unobserved. No source, schema, live resource, paid call, provider activation or deployment change. This document is a counterpart offer, not an accepted shared contract. [Assignment](README.md), [Wave V](../../README.md#wave-v--domain-and-reusable-application-capabilities).
 
 ## Selected investigation horizon (not a scope freeze)
