@@ -1,6 +1,6 @@
 # WVW-06 | Retire the Agents skills runtime and tool discovery; add the terminal submission tool
 
-**State: COMMISSIONED by the owner 2026-12-05, concurrently with WVW-R01.** OD-1, S-1 and OD-3 were approved in R2; the source anchors were re-verified at `9092b070b`. No database; main untouched. [Group](../README.md). Branch `change/wvw-06-agents-skills-retirement`. Depends on WVW-05. WVW-08 depends on this Change.
+**State: DONE at source scope 2026-12-05 (owner commission).** [Group](../../../../open/wave-v-writer/README.md). Source on `change/wvw-06-agents-skills-retirement` (daddca91b custodian deps, 37a5f9306). After merging WVW-R01: agents 120/0, models 120/0, agent-turn 46/0 (two discovery scenarios removed per S-1), typecheck:agent-turn and :agent-durable clean. test:agent-durable NOT RUN (needs Temporal; acceptance lead). Accepted deviations: new manifest refusal `invalid-terminal`; custodian widening of the Models lane terminal type to accept `{tool}`; test-side skill digest scheme. Recorded for WVW-08 (Medium): each final step gets the full `finalOutputTokens` cap, because steps report no usage; a final-phase mixed batch consumes more than one reserved attempt.
 
 **Outcome.** This is the replacement half of FND-E2-D2 and STO-E2-D1. The amended agent-core skills clause is already applied.
 
