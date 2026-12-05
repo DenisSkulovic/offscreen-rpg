@@ -63,7 +63,7 @@ checkProfileUsable(tx, actor, pin): Promise<boolean>                            
   - Built-in Markdown and metadata live as reviewed files under `packages/domain/storyteller/built-ins/<key>/` (`profile.md` + `manifest.json` with `release`).
   - The same key, release and digest return the prior result. The same release with different bytes conflicts. A lower release is stale.
   - A higher release appends a revision. Existing story pins never move.
-- **`resolveProfileForUse`** returns the exact pinned revision's text. For a pin a story already adopted, the caller's authority over that story is enough (C11); the profile grant was checked when the story adopted the revision. Only a disabled (taken-down) profile is refused. Text is read outside SQL.
+- **`resolveProfileForUse`** returns the exact pinned revision's text. For a story's adopted pin of a **built-in**, the caller's authority over that story is enough (C11, E1 scope). Custom profiles recheck current access until the AUTHZ-D01 amendment is ratified. A disabled (taken-down) profile is refused, giving `profile_unavailable` in Story Play. Text is read outside SQL.
 - **`checkProfileUsable`** is the current-access check at **adoption**, called by Stories when it writes a configuration pin. It is kept available to Story Play's publication transaction as a seam. Built-ins are always usable unless the profile is disabled.
 - The built-in cast (how many, their names and voices) is **owner/product content**, not decided here. E1 proof uses one or two reviewed test personas.
 - **Bounds:** name ≤ 120 UTF-16 units; description ≤ 512; Markdown well-formed, nonblank, ≤ 8 KiB UTF-8 (a proof bound, sized with FND for context capacity, not a product cap). The Markdown is rendered with a sanitizing renderer in the UI.
@@ -113,7 +113,7 @@ The construction Change removes `@offscreen/storyteller` from `SQL_FREE_CLOSURE_
 - The last owner cannot be removed.
 - Revoke, then regrant gets a new floor.
 - Pre-floor history is hidden.
-- Public-off or revoke after a story adopted a revision: that story keeps using the exact adopted revision (C11). New adoptions, later revisions and copies are refused. Platform takedown (`disabled_at`) still blocks use.
+- Public-off or revoke after a story adopted a revision: under C11's **proposed** extension (pending owner ratification of the AUTHZ-D01 amendment), the story keeps using the exact adopted revision. Until then, custom profiles follow AUTHZ-D01, and current access is required. New adoptions, later revisions and copies are refused. Platform takedown (`disabled_at`) still blocks use.
 - A copy is independent of later source edits.
 - A copy is refused if the source is revoked during preparation.
 - Foreign IDs, revision IDs and portraits are concealed.

@@ -7,7 +7,7 @@
 | Owner (candidate package) | Owns | Does not own |
 | --- | --- | --- |
 | **Stories** `domain/stories` | Story identity, title/synopsis/cover/tags, administrative lifecycle, accessible list and details, membership (owner / player / reader), immutable configuration revisions (profile pin, collection pins, mode `narrative-v1`), personal recency (early) | Progression, current head, decisions, writer, agents, spend |
-| **Story Play** `domain/story-play` | Opening, offered decisions, admission and receipts, the writer (role/mission config, output contract, tool binding, sparse checkout, change-set sealing), the desk, publication into the managed story collection, history, recovery and Try again, the Workflow/Activity definitions for this workload | Profile CRUD, collection internals, file storage, accounts, payment policy, mechanics |
+| **Story Play** `domain/story-play` | Opening, offered decisions, admission and receipts, the writer (role/mission config, output contract, tool binding, sparse checkout, change-set sealing), the desk, publication (passage and notes as text refs in E1; the managed story collection later), history, recovery and Try again, the Workflow/Activity definitions for this workload | Profile CRUD, collection internals, file storage, accounts, payment policy, mechanics |
 | **Storyteller** `domain/storyteller` | Persistent creative profiles: identity, immutable revisions over Text Versioning, presentation metadata, built-ins (custodial publish), copies, grants and public toggle, authorized exact resolution for use | Which profile a story uses, execution, prompts as host instructions, tools |
 | **Content Packages** `domain/content-packages` (existing) | Validating authored world/rule/start packages | Persistence, story state, rule execution |
 | **Document Collections** `platform/document-collections` | Collections, documents, editions, interval membership, version compare-and-set, grants and public toggle, managed mode with manager association, shared-transaction managed commit, exact range reads | Game meaning, story publication decisions, search ranking, working files |
@@ -58,10 +58,11 @@ Collection and profile writers that run independently of a story (owner edits, g
 
 | Unit | Committed together |
 | --- | --- |
-| Story creation from a prompt | Story root, owner+player member, configuration revision, empty managed collection (genesis), admitted opening operation |
+| Story creation from a prompt | Story root (with profile pin), owner+player member, admitted opening operation + attempt 1 |
 | Admission | Operation row consuming the current offered decision, captured configuration and pins |
-| Publication | Managed collection edition (manuscript document plus approved knowledge changes), publication row, receipt, offered decisions for the next boundary |
-| Try again (owner O2) | New attempt on the same admitted operation slot; only if the prior attempt is known terminal, with no publication and resolved expense |
+| Publication | Publication row (passage and notes text refs prepared outside SQL, offered options), attempt and operation `published`, story `last_published_at`. Later: plus the managed collection edition |
+| Try again (owner O2) | New attempt on the same slot, only when the latest attempt is `failed` with a retryable code (written after expense settled); stores the consented maximum |
+| Attempt fence | `running → unknown` under the story lock before any recovery reads Usage; T0 and T2 check liveness (CAM §5) |
 
 Generation, object preparation, provider calls and Temporal starts always happen **outside** SQL transactions.
 

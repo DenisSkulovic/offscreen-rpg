@@ -1,78 +1,79 @@
 # CAM-D01 E1 | First playable: Stories and Story Play
 
-**Standing:** author candidate, 2026-12-05, by the Wave V central owner (Claude Code), who now holds CAM-D01. Baseline `main` `f1c68148d`. Built on the [central convergence](../../committee/domain-wave-v/portfolio-convergence.md), the [ownership map](../game-domain-decomposition/OWNERSHIP-MAP.md), the [Stories/Story Play direction](STORIES-DIRECTION.md) and the guarantees in [E1-DRAFT checkpoint 02](E1-DRAFT.md#checkpoint-02--convergence-and-concrete-authority-contract-2026-12-05). The detailed reasoning (exact request codec, start relay, unknown-commit readback, lock cases) stays there and is reused, not repeated. **Not frozen, defended, ratified or commissioned.** No source, schema, migration or provider call.
+**Standing:** author candidate **revision 2**, 2026-12-05, by the Wave V central owner (Claude Code), who now holds CAM-D01. Revised after [independent review 01](../../committee/domain-wave-v/first-playable-review-01.md) (NOT DEFENDED: H1, M1–M8). Built on the [central convergence](../../committee/domain-wave-v/portfolio-convergence.md), the [ownership map](../game-domain-decomposition/OWNERSHIP-MAP.md), the [Stories/Story Play direction](STORIES-DIRECTION.md) and the guarantees in [E1-DRAFT checkpoint 02](E1-DRAFT.md#checkpoint-02--convergence-and-concrete-authority-contract-2026-12-05): the exact request codec, start-recovery reasoning and unknown-commit readback, all reused rather than repeated. **Not frozen, defended, ratified or commissioned.** No source, schema, migration or provider call.
 
 ## 1. What the player can do
 
 One signed-in user, narrative-only, one built-in Storyteller.
 
-1. **Create a story** from a Story Prompt of up to 24,000 UTF-16 units, kept exact, with an optional title and a choice of built-in Storyteller. They land on the story page right away; it shows *"The story is being written"* (an honest status, not fiction).
+1. **Create a story** from a Story Prompt of up to 24,000 UTF-16 units, kept exact, with an optional title and a choice of built-in Storyteller. They land on the story page at once; it shows *"The story is being written"* (an honest status, not fiction).
 2. **Read the opening** when it is published: the passage paragraphs in full, then the offered options as one group.
-3. **Choose an option.** The choice shows *"Received"* and the options disable at once. The next passage appears when it is published.
-4. **Leave and come back.** Reloading or returning later shows the same state. Work that was already admitted keeps running without the browser open.
-5. **Read history:** every earlier passage in order, together with the option that was chosen. Historical options are never clickable.
-6. **See my stories:** a bounded list ordered by most recent publication.
-7. **When a turn fails:** *"The storyteller couldn't finish this passage."* **Try again** reruns the same choice after confirmation and shows any extra cost (owner O2). While the outcome is still unknown, the page says so and offers nothing.
+3. **Choose an option.** It shows *"Received"* and the options disable at once.
+4. **Leave and come back.** The same state returns. Admitted work continues without the browser open.
+5. **Read history:** earlier passages in order, each with the option that was chosen. Historical options are never clickable.
+6. **See my stories:** a bounded list, ordered by most recent publication.
+7. **When a turn fails, the page explains why:**
+   - *"The storyteller couldn't finish this passage."* **Try again** reruns the same choice after confirming a shown maximum cost (owner O2).
+   - *"Not enough credits"*: Try again is offered only once eligible.
+   - *"This Storyteller is no longer available"*: no retry; the story stays readable.
+   - *Still resolving*: shown while the outcome is unknown, with nothing offered.
 
-Story creative settings (canon-invention permission, initiative and the other [profile/settings controls](../../../../docs/product/storyteller/profiles-and-settings.md)) are fixed to one product default in E1. `story_configurations` adds typed columns when the settings editor arrives. Out of this E1: custom or shared profiles, profile switching, metadata editing, archive and finish, attachments, document browsing, recency and Home, sharing, co-op, prepared starts, forks, mechanics, streaming. These are the later horizons in the [user-story map](STORIES-DIRECTION.md#2-user-journey-and-product-requirements-map).
+Story creative settings (canon-invention permission, initiative and the other [profile/settings controls](../../../../docs/product/storyteller/profiles-and-settings.md)) are fixed to one product default in E1. Out of this E1:
+- custom or shared profiles, profile switching, a settings editor;
+- metadata editing, archive or finish, attachments, document browsing, recency and Home;
+- sharing, co-op, prepared starts, forks, mechanics, streaming.
 
-## 2. Central refinement: notes live in the story collection, not a Workspace
+These are the later horizons in the [user-story map](STORIES-DIRECTION.md#2-user-journey-and-product-requirements-map).
 
-Convergence C6 placed the writer's retained notes in a long-lived per-story Workspace. This E1 **refines** that (and the convergence record is amended to match): **the writer's notes are private documents in the managed story collection.** Every publication commits passage and note changes as **one collection edition**, so:
+**Accepted E1 limitation (for the owner):** a story whose built-in Storyteller is withdrawn by the platform cannot continue until profile switching exists. The story stays fully readable.
 
-- the exact notes at any historical checkpoint are reconstructable (needed for forks, and honest history);
-- the first slice needs no Workspace, desk table or extra lifetime policy;
-- C2 still holds: notes are story-owned content.
+## 2. Storage of story text (review M8)
 
-Workspace enters with the **tool-using writer (W2, §6)**, for drafts and scratch in a bounded task workspace. The desk's open-reference inventory remains a backlog evolution.
+Passage text and the writer's notes are **immutable Text Versioning revisions referenced from the publication row**. One passage revision and at most one notes revision are created per publication, outside SQL, and committed atomically by the publication insert. A historical checkpoint's notes are that row's own `notes_ref`, so exact history and later forks reconstruct exactly (C2, C6).
+
+The **managed story collection leaves the first playable.** When a later evolution needs it (document browsing, reference attachments, forks), Document Collections can backfill document versions that point at **the same** text revisions: no text migrates. The [LIB managed slice](../library/E1-MANAGED.md) remains that later design.
 
 ## 3. Packages
 
 ```text
 packages/domain/stories/            @offscreen/stories
-  src/index.ts                      curated server exports
-  src/stories.ts                    create (SQL-only, called by Story Play), list, get, authorizeAndLock
-  src/configuration.ts              immutable configuration revisions
-  src/schemas.ts                    request/response validation (browser-safe subpath ./schemas)
-  src/db/tables.ts                  stories, story_members, story_configurations
+  src/index.ts
+  src/stories.ts                    createInTransaction, authorizeAndLock, list, get, recordPublication
+  src/schemas.ts                    browser-safe subpath ./schemas
+  src/db/tables.ts                  stories, story_members
   test/
 packages/domain/story-play/         @offscreen/story-play
   src/index.ts
-  src/opening.ts                    startStory: create story + admit opening
-  src/decisions.ts                  choose: admit a decision; tryAgain
-  src/publication.ts                publish sealed proposal (one transaction)
+  src/opening.ts                    startStory
+  src/decisions.ts                  choose, tryAgain
+  src/attempts.ts                   attempt state machine + fenced transitions (§5)
+  src/publication.ts                publish (one transaction)
   src/history.ts                    current + history projections
-  src/request-codec.ts              exact canonical request text + digest (CAM checkpoint 02 §3)
-  src/writer/                       W1 definition: instructions.md, output schema, context assembly, validation
-  src/workflows/narrative-turn.workflow.ts   deterministic, ids only (no SQL/network imports)
-  src/activities/narrative-turn.ts  the single mission Activity (C8)
-  src/relay.ts                      bounded start reconciliation of admitted attempts
+  src/request-codec.ts              exact canonical request text + digest (checkpoint 02 §3)
+  src/writer/                       instructions.md, output schema, validateProposal, story packet assembly
+  src/workflows/narrative-turn.workflow.ts   ids only; no SQL/network imports
+  src/workflows/reconcile.workflow.ts
+  src/activities/                   runNarrativeTurn, resolveAttempt, reconcile
   src/db/tables.ts                  story_operations, story_attempts, story_publications
   test/
 ```
 
-The API (`apps/api`) adds thin story routes, and the Worker (`apps/worker`) registers the workflow, activity and relay. Neither contains business logic. The web UI is a later `packages/web/story-play` + `packages/web/stories`, composed in `apps/web` routes. Rough size: 25–35 source, config and test files across both packages, excluding generated migrations and UI.
+The API adds thin routes, and the Worker registers workflows, activities and the Schedule. Neither contains business logic. Rough size: 22–30 files across both packages, excluding migrations and UI.
 
-**Dependencies:**
-- `story-play → stories, document-collections, storyteller (exact profile read), agents, FND generation seam, usage/entitlements (via FND)`.
-- `stories → db, authn (user FK), storyteller (verify pin exists and is usable)`.
-
-`stories` never imports `story-play`.
+**Dependencies:** `story-play → stories, storyteller, text-versioning, agents, FND generation and Usage seams`; `stories → db, authn, storyteller`. Document Collections and Workspace are not dependencies in E1.
 
 ## 4. Data
-
-Candidate DDL shape. Final names, types and indexes are settled at construction; the constraints shown are the point.
 
 ```sql
 -- Stories
 CREATE TABLE stories (
   id uuid PRIMARY KEY,
-  title text,                                   -- nullable until set by user or opening
-  current_configuration int NOT NULL,           -- scoped FK below (set in creation tx)
+  title text,                                    -- user-supplied, or the opening's title
+  profile_id uuid NOT NULL, profile_revision_id uuid NOT NULL,  -- current Storyteller pin (switching later)
   created_at timestamptz NOT NULL DEFAULT now(),
-  last_published_at timestamptz                 -- for "my stories" order; written only by Play's publication via Stories function
+  last_published_at timestamptz
 );
-CREATE TABLE story_members (
+CREATE TABLE story_members (                     -- explicit participation from day one (owner direction)
   id uuid PRIMARY KEY,
   story_id uuid NOT NULL REFERENCES stories(id),
   user_id text NOT NULL REFERENCES "user"(id) ON DELETE RESTRICT,
@@ -80,169 +81,151 @@ CREATE TABLE story_members (
   can_play boolean NOT NULL,
   UNIQUE (story_id, user_id), UNIQUE (story_id, id)
 );
-CREATE TABLE story_configurations (
-  story_id uuid NOT NULL REFERENCES stories(id),
-  revision int NOT NULL CHECK (revision > 0),
-  mode text NOT NULL CHECK (mode = 'narrative-v1'),
-  profile_id uuid NOT NULL, profile_revision_id uuid NOT NULL,  -- exact Storyteller pin
-  story_collection_id uuid NOT NULL,                             -- managed collection (C10)
-  PRIMARY KEY (story_id, revision)
-);
 
 -- Story Play
-CREATE TABLE story_operations (            -- one admitted opening or decision = one consumed slot
+CREATE TABLE story_operations (                  -- one admitted opening/decision = one consumed slot, forever
   id uuid PRIMARY KEY,
-  story_id uuid NOT NULL, member_id uuid NOT NULL,   -- scoped FK (story_id, member_id)
+  story_id uuid NOT NULL, member_id uuid NOT NULL,          -- scoped FK
   actor_user_id text NOT NULL, client_command_id uuid NOT NULL,
-  base_sequence int NOT NULL,                        -- 0 = opening
-  option_id text,                                    -- null for opening
-  configuration_revision int NOT NULL,               -- captured
-  request_text text NOT NULL, request_sha256 bytea NOT NULL,   -- exact canonical tuple (codec)
-  result_publication_id uuid NOT NULL UNIQUE,        -- reserved at admission
-  status text NOT NULL CHECK (status IN ('pending','published','failed')),
+  base_sequence int NOT NULL,                                -- 0 = opening
+  option_id text,                                            -- null for opening
+  profile_revision_id uuid NOT NULL,                         -- captured pin
+  request_text text NOT NULL, request_sha256 bytea NOT NULL, -- exact canonical tuple (codec)
+  status text NOT NULL CHECK (status IN ('pending','published')),
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (actor_user_id, client_command_id),
-  UNIQUE (story_id, base_sequence)                   -- one admitted operation per boundary, forever
+  UNIQUE (story_id, base_sequence)
 );
-CREATE TABLE story_attempts (              -- one execution of an operation; Try again adds the next
+CREATE TABLE story_attempts (
   operation_id uuid NOT NULL REFERENCES story_operations(id),
   attempt int NOT NULL CHECK (attempt > 0),
-  workflow_id text NOT NULL UNIQUE,                  -- derived from (operation, attempt)
-  start_deadline timestamptz NOT NULL,
-  run_id text,                                       -- bound once by the Activity
-  status text NOT NULL CHECK (status IN ('admitted','running','sealed','failed','unknown')),
-  failure_code text,
-  sealed_proposal_ref text,                          -- immutable text ref of the validated proposal
-  retry_client_command_id uuid,                      -- Try again command key (attempt > 1)
-  PRIMARY KEY (operation_id, attempt)
+  status text NOT NULL CHECK (status IN ('admitted','running','sealed','published','unknown','failed')),
+  failure_code text CHECK (failure_code IN ('generation_failed','output_invalid','publish_rejected',
+                           'start_expired','insufficient_funds','profile_unavailable','abandoned')),
+  start_deadline timestamptz NOT NULL,                       -- admission + 15 min
+  workflow_id text NOT NULL UNIQUE,                          -- story-turn:<operation>:<attempt>
+  run_id text,                                               -- bound once at admitted → running
+  running_since timestamptz,
+  sealed_proposal_ref text,                                  -- immutable text ref of the validated proposal
+  accepted_max_credits numeric, price_revision text,         -- O2 consent (attempt > 1)
+  retry_client_command_id uuid UNIQUE, retry_request_sha256 bytea,
+  PRIMARY KEY (operation_id, attempt),
+  CHECK ((status = 'failed') = (failure_code IS NOT NULL))
 );
+CREATE UNIQUE INDEX ON story_attempts (operation_id) WHERE status <> 'failed';   -- at most one live or successful attempt
 CREATE TABLE story_publications (
   story_id uuid NOT NULL, sequence int NOT NULL CHECK (sequence > 0),
   id uuid NOT NULL UNIQUE,
-  operation_id uuid NOT NULL UNIQUE, attempt int NOT NULL,     -- FK to story_attempts
-  collection_edition int NOT NULL,                   -- exact edition holding passage + notes
-  passage_document_id uuid NOT NULL,                 -- manuscript doc in that edition
-  options jsonb NOT NULL,                            -- [{id, text}], NUL-free validated, 1..8
-  addressed_member_id uuid NOT NULL,                 -- the sole member in E1
+  operation_id uuid NOT NULL UNIQUE, attempt int NOT NULL,   -- FK story_attempts
+  passage_ref text NOT NULL,                                 -- TextRevisionRef of the exact passage
+  notes_ref text,                                            -- notes as of this checkpoint (null = none yet)
+  outline text NOT NULL,                                     -- ≤ 1 KiB summary line for later context (L1)
+  options jsonb NOT NULL,                                    -- [{id, text}], validated NUL-free, 1..8
+  addressed_member_id uuid NOT NULL,
   committed_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (story_id, sequence)
 );
 ```
 
-- **Current head** = highest `sequence` for the story, read under the story root lock. There is no mutable pointer.
-- **Passage text exists once**, as the manuscript document in the collection edition (CAM §6). There is no second copy in SQL.
-- **Options** are short, model-generated and validated NUL-free, so `jsonb` is fine. The user's prompt is not, which is why it uses the text codec.
-- **Try again keeps the slot:** the operation stays unique per base, and only attempts multiply. There is at most one non-failed attempt per operation (enforced under the story lock, plus a partial unique index on `operation_id WHERE status <> 'failed'`).
+- **Current head** is the highest `sequence`. The only mutable fields are `stories.title`, `stories.last_published_at`, the operation status and the attempt status, each changed under the story lock.
+- **Notes carry forward:** a publication whose proposal does not change notes copies the previous `notes_ref`.
+- The **operation** is a consumed slot: it is `pending` until published, and failure is a property of attempts (review M1).
 
-## 5. Operations and transactions
+## 5. Attempt state machine and fencing (review H1, M2, M5)
 
-All of these follow the [global lock order](../game-domain-decomposition/OWNERSHIP-MAP.md#transactions-and-lock-order). The verified `userId` always comes from AuthN, never from the request body. Foreign or missing stories return a concealed 404.
+```text
+admitted ──bind Run (deadline ok)──> running ──seal (CAS)──> sealed ──publish tx──> published
+   │                                   │                       │
+   └─ deadline passed, no Run ─> failed(start_expired)         └─ publish rejects ─> failed(publish_rejected)
+                                       │
+                 recovery fence (Activity lost or timed out) ─> unknown ──Usage settled──> failed(abandoned | …)
+                 known failure inside the Activity (Usage settled first) ───────────────> failed(code)
+```
 
-| Operation | Owner | Transaction |
+**Fence rule:** every effect re-checks `status = 'running' AND run_id = <own Run>` in the same transaction as the effect:
+- the Run bind (story lock);
+- T0 and T2 (Usage's finance-first transaction, which locks finance, then runs Story Play's SQL-only `checkAttemptLive`);
+- seal (story lock).
+
+Recovery **first** moves `running → unknown` under the story lock. From then on, a slow, not dead, Activity cannot open T0, get T2 authorized or seal. If its T2 committed before the fence, Usage settles that spend; its result is discarded because sealing refuses. Usage readback after the fence is conclusive: no envelope means none can appear.
+
+| Transition | Who | Condition |
 | --- | --- | --- |
-| `startStory(actor, {clientCommandId, prompt, title?, profile})` | Story Play | Replay check on `(actor, clientCommandId)` first: an exact match returns the prior receipt, and a mismatch conflicts. Otherwise: `stories.createInTransaction` (root, owner+player member, configuration r1 with the exact profile pin), `collections.createManagedCollection` (genesis edition 0), operation `base_sequence=0`, attempt 1 `admitted`. Commit, read back, return the receipt. A key collision rolls everything back and returns the winner. |
-| `choose(actor, {clientCommandId, storyId, expectedPublicationId, optionId})` | Story Play | Replay check. `stories.authorizeAndLock(tx, actor, storyId, 'play')` → member. Verify the head equals `expectedPublicationId`, the option exists in it, the member is addressed, and no operation exists on that base. Insert the operation (captured config revision) and attempt 1. |
-| `tryAgain(actor, {clientCommandId, operationId, acceptCost: true})` | Story Play | Replay check on the retry key. Lock the story, then verify: the operation is `failed`; the latest attempt is `failed` with Usage settled (FND); the actor is the addressed member; no newer publication exists. Insert attempt n+1 `admitted`. Cost visibility comes from ENT/Usage quotation via FND; no charge happens at admission. |
-| `getStory(actor, storyId)` / `listHistory(...)` / `listMyStories(actor, cursor)` | Story Play / Stories | Read-only. Returns the current passage (read from the collection edition outside SQL, after an authorization check), the options, `canChoose`, and the latest attempt's projected status: *writing*, *failed (Try again)* or *unknown (please wait)*. **No GET writes, starts or generates.** |
-| Start relay | Story Play | A native Temporal Schedule runs `reconcileStarts` every minute ([FND §4](../foundation-integration/FIRST-CONSUMER.md#4-durable-execution-c8--o2)): a bounded query over `admitted` attempts past their commit, oldest first, capped batch. For each: start Workflow `story-turn:<operation>:<attempt>` outside SQL with native duplicate refusal, until the attempt's deadline. Also called right after commit for latency. This is checkpoint 02 §5 unchanged. |
-| `publish(sealed)` | Story Play | The single publication transaction (below). |
+| `admitted → running` | `runNarrativeTurn`, first statement | Story lock, `now() < start_deadline`, no Run bound |
+| `admitted → failed(start_expired)` | reconcile | Deadline passed, no Run bound |
+| `running → sealed` | Activity | Fence, validated proposal persisted |
+| `sealed → published` (+ operation `published`) | publication transaction | §6 |
+| `sealed → failed(publish_rejected)` | publication transaction | Fails authority or the head check. Content validation is the same `validateProposal` as at seal, so content never fails here |
+| `running → failed(code)` | Activity, known failure | Usage envelope settled first (known no-send or settled charge) |
+| `running → unknown` | `resolveAttempt` (Workflow catch path) **or** reconcile (Run closed per Temporal describe, or `running_since` older than the Activity timeout + 2 min) | Story lock |
+| `unknown → failed(abandoned)` / → `sealed` publish | `resolveAttempt` / reconcile | Usage readback is settled; a seal exists → publish it, otherwise failed |
+| `unknown` stays | — | Usage unresolved; operator path via existing Usage recovery |
 
-**Publication transaction** (called by the Activity after sealing):
+**`tryAgain`** reads only attempt state: the latest attempt is `failed` with a retryable code (`generation_failed`, `output_invalid`, `publish_rejected`, `abandoned`, `start_expired`, or `insufficient_funds` once eligible again). It never reads Usage tables under the story lock (lock rule 1, AUTHZ-M02). `profile_unavailable` is never retryable.
 
-1. Lock the story root, then the member and configuration.
-2. Recheck: the operation is `pending`, the attempt is this one and `sealed` with the bound Run, the head still equals the base, and the actor's membership is current. The Storyteller pin needs no current-access check: an adopted revision stays usable by the story (C11).
-3. `collections.commitManagedEdition(tx, manager, prepared)`: the manuscript document plus note changes, prepared as immutable text **outside** the transaction.
-4. Insert the publication (`sequence = base + 1`); set the operation to `published`; call `stories.recordPublication(tx, storyId, at)`, which sets the title if it is null and `last_published_at`.
-5. Commit. A lost acknowledgement is resolved by reading the publication by `operation_id` (checkpoint 02 readback), never by publishing again.
+## 6. Operations
 
-## 6. The writer
+All of these follow the [global lock order](../game-domain-decomposition/OWNERSHIP-MAP.md#transactions-and-lock-order). The verified `userId` comes from AuthN, never the body. Foreign or missing stories return a concealed 404. **No GET writes, starts or generates.**
 
-**W1: single structured step (this E1).** The model makes one call with no tools. Story Play assembles its context through the existing `assembleModelContext` / `runTurn` with `maxSteps: 1` and an object terminal:
+| Operation | Transaction |
+| --- | --- |
+| `startStory(actor, {clientCommandId, prompt, title?, profileRevisionId})` | Replay check on the key first: an exact match returns the receipt; a mismatch conflicts. `storyteller.checkProfileUsable` → `stories.createInTransaction` (root + owner/player member) → operation `base 0` + attempt 1 `admitted`. A key collision rolls back and returns the winner |
+| `choose(actor, {clientCommandId, storyId, expectedPublicationId, optionId})` | Replay check. `stories.authorizeAndLock(tx, actor, storyId, 'play')`. Verify: the head equals `expectedPublicationId`, the option exists, the member is addressed, and no operation exists on that base. Insert the operation (capturing the current profile pin) + attempt 1 |
+| `tryAgain(actor, {clientCommandId, operationId, acceptedMaxCredits, priceRevision})` | Replay on `retry_client_command_id` + digest. Story lock; check the addressed member and the §5 retry rule; insert attempt n+1 `admitted` with the consented maximum (review M4) |
+| `getStory` / `listHistory` / `listMyStories` | Read-only projections. Passage text is read from Text Versioning outside SQL, after the scoped check |
+| Reconciliation | Native Temporal Schedule, every minute, overlap SKIP, catch-up one interval. A bounded batch: start turn Workflows for `admitted` attempts (duplicate refusal); fence stale `running` attempts; resolve `unknown` attempts; expire deadlines |
+| `publish(attempt)` | Lock the story → recheck: attempt `sealed` with own Run; operation `pending`; head = base; member current. The profile pin needs no recheck (C11, built-ins). Insert the publication (`sequence = base + 1`) with refs prepared earlier outside SQL; set attempt and operation `published`; `stories.recordPublication`. A lost acknowledgement → readback by `operation_id`; never publish twice |
 
-- **Trusted instructions** (code-owned `writer/instructions.md`, versioned): how to write, how to treat the profile and the player's prompt (as *labeled data*), and the output contract.
-- **Labeled data:**
-  - the exact Story Prompt (opening only, or always: the prompt is the story's premise);
-  - the profile's creative Markdown at the pinned revision;
-  - the last N passages in full, plus every earlier passage's first paragraph as an outline;
-  - all writer notes documents;
-  - the chosen option text.
+## 7. The writer (W1: single structured step)
 
-  All of it is bounded, and an over-limit request refuses: there is no silent truncation. Selecting what fits (N, outline) is a deterministic Story Play policy, sized with FND (§8).
-
-**Output schema** (strict, validated twice: in the Activity, then semantically at publish):
+Story Play assembles one **story packet** and runs `runTurn` with one step and an object terminal. The exact mapping onto Agents is in [FND §3](../foundation-integration/FIRST-CONSUMER.md#3-context-capacity-for-w1-closing-sto-f01):
+- trusted instructions: code-owned `writer/instructions.md`;
+- labeled data: the Story Prompt (**always**), the pinned profile Markdown, the current notes, the newest passages in full, and older passages' `outline` lines, oldest first;
+- the chosen option.
 
 ```ts
 type WriterOutput = {
-  title?: string;                         // opening only; ≤ 120 UTF-16 units
-  paragraphs: string[];                   // 1..40, nonblank, exact, no NUL
-  options: { text: string }[];            // 1..8 distinct nonblank, ≤ 300 units each
-  notes: (                                // writer-private continuity, whole-document replacement
-    | { op: 'create'; name: string; markdown: string }
-    | { op: 'replace'; noteId: string; markdown: string }
-  )[];                                    // ≤ 8 changes; all notes of the story ≤ 32 KiB total (W1)
+  title?: string;                  // opening only; ≤ 120 UTF-16 units
+  paragraphs: string[];            // 1..40; each ≤ 4,000 UTF-16 units; total ≤ 24,000; nonblank; no control chars except \n
+  options: { text: string }[];     // 1..8 distinct, nonblank, ≤ 300 units each
+  outline: string;                 // ≤ 300 units; one-line summary of this passage for future context
+  notes?: string;                  // full replacement of the writer's private notes; ≤ 32 KiB serialized JSON bytes
 };
 ```
 
-- Option IDs are assigned by the server when sealing, never by the model.
-- Note names and IDs map to collection documents through a trusted mapping; the model never sees document UUIDs or paths.
-- The manuscript document for each passage is created by the server, never the model.
-- No game-state, mechanics, clock, payment or authority fields exist, so none can be proposed.
-- The opening requires a nonempty `options`. A story "ending" is not part of E1.
+- `validateProposal` is **one** function, run before seal. Publication adds only authority and head checks (review M2).
+- The server assigns option IDs. No authority, state, clock or payment fields exist.
+- Notes are one private Markdown document per story, replaced whole. That is enough for W1. **W2** (the tool-using writer with a task Workspace, multi-document notes and retrieval) is a later evolution with its own design.
 
-**W2: tool-using writer (next evolution, same package).** This adds bounded tools: `list_documents`, `read_document_range`, and `edit_note`/`write_draft` against a bounded **task Workspace** (WSP-D01). Only exactly selected bytes are sealed. It also adds retrieval `search` once RET-D01 lands. It uses the same publication transaction. W2 waits for FND's effect-key and context-capacity work and for the WSP native specimen; it is not on the first-playable path.
+## 8. Failure handling and privacy
 
-## 7. Execution and failure (C8 + O2)
+- **Codes only (review M6):** Activities throw only `ApplicationFailure` with a closed code and no message text, cause chain, model output or stack-derived detail. Workflow inputs, results, heartbeats and failures carry IDs and codes only.
+- **Expense:** every failed attempt's actual incurred expense stays settled; no refund is inferred. Try again opens a new envelope bounded by the consented maximum.
 
-```text
-attempt admitted ──relay──> Workflow story-turn:<op>:<n> ──> Activity runNarrativeTurn(ref)  [maximumAttempts: 1]
-   Activity: bind Run once ─> load capture (SQL) ─> read sources (collection, profile) ─> FND generation seam
-             ─> validate ─> prepare immutable texts ─> seal (attempt.sealed + proposal ref) ─> publish tx
-   returns: ids + status only. No prompt, prose or notes in Workflow input, result, heartbeat or history.
-```
+## 9. Counterpart contracts
 
-| What happened | Attempt status | Player sees | Next |
-| --- | --- | --- | --- |
-| Published | `sealed` → operation `published` | New passage | — |
-| Model refused, output invalid, or source access lost (known, no seal) | `failed` once Usage settles | Failed + **Try again** | Explicit retry → attempt n+1 |
-| Activity lost mid-flight (worker death, timeout) | `unknown` | "Still resolving" | Readback: Usage operation, sealed ref. If a seal exists → publish it. If no seal and expense is settled → `failed`. If expense is unresolved → hold. Never regenerate automatically. |
-| Sealed but publish acknowledgement lost | `sealed` | "Writing" | Readback by `operation_id`; publish once if absent under lock |
-| Start never happened before the deadline | `failed` (known: no Run bound, no expense) | Failed + Try again | — |
-
-Every failed attempt's actual expense stays charged: no refund is inferred. Try again needs a fresh ENT/Usage admission, so the retry is a new, visible, consented cost.
-
-## 8. Counterpart contracts this E1 needs
-
-| Counterpart | Needed function (illustrative names) | Status |
+| Counterpart | Needed | Status |
 | --- | --- | --- |
-| **LIB-D01** managed mode | `createManagedCollection(tx, manager, op)`; `prepareManagedEdition(db, tv, manager, base, changes)`; `commitManagedEdition(tx, manager, prepared, requiredSources)`; `readManagedDocument(db, manager, edition, docId)`; document `kind` metadata `manuscript` / `note` (the full managed classes come later with STR-08) | **Confirmed** in [LIB E1-MANAGED](../library/E1-MANAGED.md) |
-| **STO-D01** | `resolveProfileForUse(actor, pin) → { markdown, name }` for platform-owned public built-ins; a custodial built-in publish exists before the first story | **Confirmed** in [STO E1-PROFILES](../storyteller/E1-PROFILES.md#3-built-ins-slice-first-playable) |
-| **FND-D01** | Generation seam for one structured step, bound to definition and schema digests; ENT admission and Usage reservation/settlement per attempt; cost quote for Try again; context capacity for the 24k prompt + 8 KiB profile + passages + notes; option-C Activity defense | **Confirmed** in [FND FIRST-CONSUMER](../foundation-integration/FIRST-CONSUMER.md) (256 KiB context, envelope per attempt, Schedule-driven start reconciliation) |
-| **Stories ↔ Story Play** | `createInTransaction`, `authorizeAndLock(tx, actor, storyId, action)`, `recordPublication(tx, …)`, `getConfiguration(tx, storyId, revision)` | Internal to CAM-D01; defined here |
-| **AuthN** | Verified `userId`; `user.id` FK | Existing |
+| **STO-D01** | `checkProfileUsable(tx, actor, pin)` at story creation; `resolveProfileForUse(db, tv, story-authorized pin)`; custodial built-in publish | Confirmed in [E1-PROFILES §3](../storyteller/E1-PROFILES.md#3-built-ins-slice-first-playable) |
+| **FND-D01** | Generation seam; per-attempt Usage envelope with `checkAttemptLive` in T0/T2; consented maximum; context packet; Schedule | Confirmed in [FIRST-CONSUMER](../foundation-integration/FIRST-CONSUMER.md) |
+| **Agents** (required change) | Trusted writer context ceiling, `finalOutputTokens`, no wrap-up instruction for single-step definitions | Listed in FND §5 as required |
+| Text Versioning, AuthN | Existing `create`/`read`; verified `userId` and `user.id` FK | Existing |
+| LIB-D01, WSP-D01 | Not needed in E1 | — |
 
-## 9. Proof cases (provider-free; NOT RUN)
+## 10. Proof cases (provider-free; NOT RUN)
 
 | Case | Expected |
 | --- | --- |
-| 24,000-unit prompt with NUL, astral characters, CRLF; and max+1 | Exact roundtrip through codec, capture and context; max+1 refused before admission |
-| Same `startStory` key twice in parallel | One story, one collection, one operation; the loser reads the winner's receipt |
-| Two different options on one head in parallel | One operation; the other gets a conflict; an exact replay returns the receipt |
-| Stale `expectedPublicationId` | Refused; nothing admitted |
-| GET story, history and list during pending | No writes, no Workflow start, no model call |
-| Publication rollback (fault injected after collection commit, before insert) | Neither the edition nor the publication is visible; head unchanged |
-| Lost publish acknowledgement | Readback finds the publication; no second edition |
-| Activity killed before seal / after seal | Before: `unknown` → `failed` after settlement, Try again offered. After: published exactly once |
-| Try again while `unknown`, twice in parallel, by a foreign user | Refused / one attempt / concealed 404 |
-| Try again then success | Same operation slot; the publication links attempt 2; history shows one passage |
-| Workflow history inspection | No prompt, prose, notes or profile text sentinel present |
-| Model output with extra fields, NUL, 0 or 9 options, model-supplied IDs | Validation failure → `failed`; nothing published |
-| Writer notes across turns | Turn n+1 context contains the notes from edition n exactly; the edition at sequence k reproduces the notes as of k |
-| Foreign story ID on every route | Concealed 404 |
-
-Native PostgreSQL proof covers constraints, locks and readback, and the Temporal specimen covers the IDs-only history. Both run under a later assigned construction, together with the existing AuthN, OBJ/DOC, C01/H01/H02 and Usage gates.
-
-## 10. Remaining decisions before freeze
-
-- LIB confirms the managed API and `kind`-based projection (§8).
-- Shape of the Try again cost display: an ENT/Usage quote, or "may cost one turn". Product detail for the web owner; it does not affect the backend contract.
-- Independent review of this E1 together with the LIB-managed, STO-built-in and FND first-consumer candidates; then the owner's visual briefing.
+| 24,000-unit prompt with NUL, astral characters, CRLF; and max+1 | Exact roundtrip; max+1 refused before admission |
+| Parallel identical `startStory` keys | One story, one operation; the loser reads the winner's receipt |
+| Two options on one head in parallel; stale `expectedPublicationId` | One operation; the other conflicts; the stale one is refused |
+| **Slow attempt fenced:** bind the Run, pause before T0; reconcile marks `unknown`; resume | T0 refuses; settles to `failed(abandoned)`; Try again → attempt 2. Attempt 1 can never seal or publish |
+| **Fence after T2:** pause after T2 before seal; fence; resume | The spend settles, the seal refuses, failed; exactly one publication ever |
+| Run closed after a timeout with no catch path (worker killed) | Reconcile detects it → `unknown` → resolved |
+| Proposal fails at publish (head changed is impossible; inject an authority loss) | `failed(publish_rejected)`, retryable |
+| Try again: twice in parallel; while `unknown`; foreign user; replay with the same key and different consent | One attempt / refused / 404 / conflict |
+| T0 sized above the consented maximum | T0 refuses; `failed(generation_failed)`; nothing spent |
+| GET during pending | No writes, starts or model calls |
+| Publication rollback injected after the insert | No publication; head unchanged; text refs unreachable but harmless |
+| History sentinel scan over success, validation failure, timeout and lost-Activity paths | No prompt, profile, passage, notes or proposal text |
+| Notes at sequence k | Equal to `notes_ref` of publication k, exactly |

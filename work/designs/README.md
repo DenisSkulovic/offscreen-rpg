@@ -11,7 +11,7 @@ Reset 2026-12-03: HOR-D01/D02 deleted (recover at `a202807a1dc6eaa26dbd7f33872da
 | [SKL-D01 Agent Skills](open/agent-skills/README.md) | `packages/ai/agents` (proposed) | Active E1 investigation; portable standard, progressive loading, immutable artifact custody; central freeze pending; Wave IV [central convergence](committee/foundation-wave-iv/portfolio-convergence.md) published 2026-12-04; independent portfolio review pending |
 | [TOOL-D01 Agent tool engineering](open/agent-tools/README.md) | AI / owning tool adapters; placement open | Active investigation; E1 proposed, not frozen or commissioned; Wave IV [central convergence](committee/foundation-wave-iv/portfolio-convergence.md) published 2026-12-04; independent portfolio review pending |
 | [LLM-D01 Reliable LLM execution](open/llm-execution/README.md) | `packages/ai/models` (private policy) | E1 DEFENDED at `e2c486663` (pass 04); owner ratification pending; [LLM-D01-01 draft](../changes/open/llm-execution/README.md); Wave III [portfolio handoff](committee/foundation-wave-iii/portfolio-handoff.md) |
-| [LIB-D01 Document Collections](open/library/README.md) | `packages/platform/document-collections` (candidate) | Wave V; retargeted to collaborative Document Collections; apply O1/O3/C1 per [central convergence](committee/domain-wave-v/portfolio-convergence.md); next: bounded E1 (managed mode first) |
+| [LIB-D01 Document Collections](open/library/README.md) | `packages/platform/document-collections` (candidate) | Wave V; retargeted to collaborative Document Collections; apply O1/O3/C1 per [central convergence](committee/domain-wave-v/portfolio-convergence.md); next: collaboration E1 (managed mode designed, off first-playable path) |
 | [WSP-D01 Workspace](open/workspace/README.md) | `packages/platform/workspace` (candidate) | Wave V; revised E1 stands as generic files; desk policy moved to Story Play (C6); next: native specimen, E1 defense |
 | [FND-D01 Foundation integration](open/foundation-integration/README.md) | Existing foundation/AI/commerce/host owners | Wave V; consumer map refresh (Story Play is first consumer); defend C8 reference-only mission Activity per [central convergence](committee/domain-wave-v/portfolio-convergence.md) |
 | [DOM-D01 Domain decomposition](open/game-domain-decomposition/README.md) | Responsibility map, no package | Wave V; [ownership map](open/game-domain-decomposition/OWNERSHIP-MAP.md) refreshed centrally 2026-12-05, supersedes cohesive-Campaign allocation |
@@ -34,8 +34,8 @@ Reset 2026-12-03: HOR-D01/D02 deleted (recover at `a202807a1dc6eaa26dbd7f33872da
 | --- | --- | --- |
 | CAM-D01 Stories and Story Play | Story resource; progression, writer, desk, publication, repair | Yes |
 | FND-D01 Foundation integration | First-consumer generation, durable execution (C8), finance/privacy gates | Yes |
-| LIB-D01 Document Collections | Generic collections; managed story collection; collaboration | Managed mode yes; collaboration parallel |
-| WSP-D01 Workspace | Generic durable working files | Yes |
+| LIB-D01 Document Collections | Generic collections; managed story collection; collaboration | No (review 01 M8); collaboration parallel |
+| WSP-D01 Workspace | Generic durable working files | No (arrives with writer W2) |
 | STO-D01 Storyteller Profiles | Versioned creative profiles | Built-ins yes; custom/sharing parallel |
 | AUTHZ-D02 Collaborative resource access | Shared sharing semantics, canonical security evolution | No (gates any sharing activation) |
 | RET-D01 Knowledge Retrieval | Search over exact immutable text | No (before large reference attachments) |

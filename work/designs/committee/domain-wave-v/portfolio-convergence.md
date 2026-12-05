@@ -90,13 +90,14 @@ Built-in profiles are platform-owned public profiles, published by an explicit c
 
 The SQL-free closure rule on `@offscreen/storyteller` (in `scripts/repo-tools/module-graph.mjs` and `eslint.config.mjs`) protected the retired creative-executor role. The profile construction Change removes it from that package. Workflow-safe and browser-safe isolation still apply where they matter: Story Play's workflow entry, and any `./schemas` subpath. Profile management makes zero model calls.
 
-### C6 — Writer memory lives in the story collection; Story Play owns the desk; Workspace stays generic files
+### C6 — Writer memory is versioned with each publication; Story Play owns the desk; Workspace stays generic files
 
-*Refined the same day by the [CAM-D01 first-playable E1](../../open/campaign/E1-FIRST-PLAYABLE.md#2-central-refinement-notes-live-in-the-story-collection-not-a-workspace). The first version of this decision put notes in a per-story Workspace.*
+*Refined twice on 2026-12-05: first by the [CAM E1](../../open/campaign/E1-FIRST-PLAYABLE.md), then by [independent review 01](first-playable-review-01.md) M8. The original text placed notes in a per-story Workspace.*
 
-- **Retained notes** are writer-private documents in the **managed story collection**. Every publication commits passage and note changes as one edition, so history and forks reconstruct the notes exactly. They are story-owned content (C2), never shown to players in E1, and never published implicitly.
-- **Task work:** Workspace ([revised E1](../../open/workspace/E1-REVISED.md), generic files) arrives with the tool-using writer (W2), as one bounded Workspace per attempt for drafts and scratch. Only exactly selected bytes are sealed; scratch is never selected.
-- **Desk inventory:** open references, bookmarks, recency and deterministic eviction. Owned by Story Play, and a later evolution. It holds references, not copies; dirty or unresolved material is never evicted.
+- **Retained notes** are one private Markdown document per story: an immutable Text Versioning revision referenced from every publication row (`notes_ref`). History and forks reconstruct them exactly. They are story-owned content (C2), never shown to players, and never published implicitly.
+- **Passages** are likewise immutable text revisions referenced from their publication. The **managed story collection is not in the first playable**. When document browsing, reference attachments or forks need it, Document Collections backfills versions that point at the same revisions.
+- **Task work:** Workspace ([revised E1](../../open/workspace/E1-REVISED.md)) arrives with the tool-using writer W2, as one bounded Workspace per attempt. Only exactly selected bytes are sealed.
+- **Desk inventory:** open references, bookmarks, recency, deterministic eviction. Owned by Story Play; a later evolution.
 
 ### C7 — Retrieval is its own investigation
 
@@ -135,7 +136,7 @@ The first slices expose the user's own collections and profiles through ordinary
 
 ### C11 — An adopted profile revision stays usable by the story
 
-*Added after the owner was asked; working default, which the owner may override.* When a story adopts an exact Storyteller profile revision (with access checked at that moment), that story may keep using **that exact revision** even if the profile is later unshared or made private. The profile owner can still stop new adoptions, later revisions and copies; a platform takedown still blocks use. Reason: a few kilobytes of persona text should not strand other people's stories mid-play. Collections keep the stricter rule from C2, because reference knowledge is larger and owners revoke it with clearer intent.
+*Added after the owner was asked; working default, which the owner may override. **Scoped by review 01 M7:** in E1 it applies only to platform-owned built-in profiles, which are public anyway, so it changes no ratified rule. Extending it to user profiles is a **proposed amendment to AUTHZ-D01**, carried by AUTHZ-D02 for owner ratification.* When a story adopts an exact Storyteller profile revision (with access checked at that moment), that story may keep using **that exact revision** even if the profile is later unshared or made private. The profile owner can still stop new adoptions, later revisions and copies; a platform takedown still blocks use. Reason: a few kilobytes of persona text should not strand other people's stories mid-play. Collections keep the stricter rule from C2, because reference knowledge is larger and owners revoke it with clearer intent.
 
 ## 3. Revised portfolio
 
@@ -158,10 +159,10 @@ One user creates a story from a prompt, using a built-in Storyteller profile. Th
 
 | Owner | Needed for the first playable slice | Not needed yet |
 | --- | --- | --- |
-| Stories | Create, list and read; one owner+player member; configuration pinning a built-in profile revision | Recency, metadata editing, archive, attachments, sharing |
+| Stories | Create, list and read; one owner+player member; built-in profile pin on the story | Configuration revisions (with the settings editor), recency, metadata editing, archive, attachments, sharing |
 | Story Play | Opening, offered decisions, admission, writer (single structured step first), publication, history, recovery, Try again | Desk inventory, forks, co-op |
 | Storyteller | Built-in profiles: custodial publish, exact read | Custom profiles, editing, sharing UI |
-| Document Collections | Managed story collection: atomic creation, prepared edition, shared-transaction commit, exact reads | Ordinary collections, sharing, public |
+| Document Collections | **Not needed** (review M8): passages and notes are text refs on publications | Managed collection (later backfill), ordinary collections, sharing |
 | Workspace | Not needed by the single-step writer (W1); task workspaces arrive with the tool-using writer (W2) | Desk inventory |
 | Agents / Models / Usage / ENT | Existing foundations through FND's first-consumer seam | Streaming, per-step durability |
 | Retrieval, AUTHZ-D02 | Not on the critical path | — |
@@ -171,7 +172,7 @@ The sharing work (AUTHZ-D02, LIB collaboration, STO custom profiles and sharing)
 ## 5. Sequence
 
 1. **This record** (central convergence): the portfolio, decisions and map are published.
-2. **Dossier revisions:** each dossier applies §6 and produces a bounded E1 candidate. The critical path is CAM, FND, LIB (managed), WSP, and STO (built-ins).
+2. **Dossier revisions:** each dossier applies §6 and produces a bounded E1 candidate. The critical path is CAM, FND and STO (built-ins); after review 01, LIB managed mode and WSP are off it.
 3. **Parallel E1s:** AUTHZ-D02 shared semantics, RET-D01 baseline, LIB and STO collaboration.
 4. **Interface convergence:** exact signatures and locks across Story Play, Stories, Collections, Workspace and FND.
 5. **Independent defense** of the critical-path E1s, sized by risk. Finance, privacy, durable execution and transaction semantics get full depth; the rest gets a focused review.

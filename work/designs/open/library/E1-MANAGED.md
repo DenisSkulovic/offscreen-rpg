@@ -1,6 +1,6 @@
 # LIB-D01 E1 | Managed collections slice (first playable)
 
-**Standing:** author candidate, 2026-12-05, by the Wave V central owner (Claude Code), who now holds LIB-D01. Baseline `main` `06e5cffe0`. This is the slice of Document Collections that the [CAM first-playable E1](../campaign/E1-FIRST-PLAYABLE.md#8-counterpart-contracts-this-e1-needs) needs. It narrows [COLLABORATION §8.3](COLLABORATION.md#83-managed-scope-and-atomic-commit-offer-to-camdomfnd) to what the first slice uses and confirms the API there. Ordinary collaborative collections remain a parallel E1 slice (§6). **Not frozen, defended, ratified or commissioned.**
+**Standing:** author candidate, 2026-12-05, by the Wave V central owner (Claude Code), who now holds LIB-D01. Baseline `main` `06e5cffe0`. **Off the first-playable path since [review 01](../../committee/domain-wave-v/first-playable-review-01.md) M8:** the first playable stores passages and notes as text refs on publication rows. This slice is the design for when document browsing, reference attachments or forks need a story collection; it backfills versions pointing at those same text revisions. It was written as the slice the CAM E1 would need. It narrows [COLLABORATION §8.3](COLLABORATION.md#83-managed-scope-and-atomic-commit-offer-to-camdomfnd) to what the first slice uses and confirms the API there. Ordinary collaborative collections remain a parallel E1 slice (§6). **Not frozen, defended, ratified or commissioned.**
 
 ## 1. Scope
 
@@ -87,6 +87,8 @@ readManagedDocument(db, textVersioning, manager, { edition, documentId, range? }
 - **Reads** resolve an exact edition through interval membership, fetch text outside SQL, and verify the manager scope. No result exposes text references, storage keys or other scopes. `range` follows the [UTF-16 range contract](COLLABORATION.md#82-exact-source-and-range-contract-offered-to-retrievalstowsp).
 
 **Kinds:** the package treats `kind` as an opaque filter label. Story Play uses `manuscript` and `note` and projects only `manuscript` to players. Player-visible document browsing (STR-08) later needs real managed projection classes, designed with CAM at that point.
+
+**Manager binding (review M8):** a `Manager` must not be a plain value any package can build. It is created only by `bindManager(scopeId)` from a server-only subpath (`./managed`). The module graph and lint restrict that subpath to the declared managing package (`@offscreen/story-play`), and every exported function rechecks `mode = 'managed'` through one internal guard used by all queries.
 
 **Lock order:** a caller lock comes first, then collection roots in UUID order (ownership map), and there is never a reverse edge. The first slice locks exactly one managed collection per transaction.
 

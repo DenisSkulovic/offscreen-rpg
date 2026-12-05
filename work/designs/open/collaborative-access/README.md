@@ -28,7 +28,7 @@ Three resources are now shareable: document collections, Storyteller profiles an
 
 **Story resource:** owner (administers), player (acts when addressed), reader (later, together with public story reading). Administration never implies acting for another player. E1 creates one member who is both owner and player.
 
-**Story-owned content (C2):** published passages and the managed story collection, including the writer's notes, stay readable to story members after any independent source is revoked. Independent sources need current access on every use. Story history keeps the captured profile name as attribution. An adopted profile revision stays usable by its story after revocation (C11); this exception applies to profiles only.
+**Story-owned content (C2):** published passages and the managed story collection, including the writer's notes, stay readable to story members after any independent source is revoked. Independent sources need current access on every use. Story history keeps the captured profile name as attribution. **Proposed amendment to AUTHZ-D01 (C11, review 01 M7):** an adopted profile revision stays usable by its story after revocation. This is profiles only and needs owner ratification; in E1 it applies only to public built-ins.
 
 ## Investigate
 
