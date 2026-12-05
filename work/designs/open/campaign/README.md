@@ -1,6 +1,6 @@
 # CAM-D01 | Campaign
 
-**Standing (2026-12-05):** Revised for Wave V, owner-launched dedicated Campaign designer investigation. See [E1 working draft and convergence offers](E1-DRAFT.md); not frozen. Refresh actual `main` on launch; baseline `737b5d7c877486ce3d47834652d766c94ab58e00`. Not defended, ratified, ready or commissioned. No source, schema, deletion, activation or spend authorized. [VISION](VISION.md) is historical working intent, not the package allocation decision. **Package candidate:** `packages/domain/campaign`, scope provisional pending [DOM-D01](../game-domain-decomposition/README.md).
+**Standing (2026-12-05):** Revised for Wave V, owner-launched dedicated Campaign designer investigation. See [E1 working draft and convergence offers](E1-DRAFT.md); not frozen. [Checkpoint 02](E1-DRAFT.md#checkpoint-02--convergence-and-concrete-authority-contract-2026-12-05) reconciles published peer offers and identifies remaining material seams. Refresh actual `main` on launch; baseline `737b5d7c877486ce3d47834652d766c94ab58e00`. Not defended, ratified, ready or commissioned. No source, schema, deletion, activation or spend authorized. [VISION](VISION.md) is historical working intent, not the package allocation decision. **Package candidate:** `packages/domain/campaign`, scope provisional pending [DOM-D01](../game-domain-decomposition/README.md).
 
 ## Target
 
@@ -33,3 +33,4 @@ Read current AGENTS.md, CHATGPT.md, applicable architecture/design/security/engi
 
 - 2026-12-03 — folder created; vision moved here from the Human Ownership Renewal undertaking.
 - 2026-12-05 — owner-launched Wave V investigation; provisional E1 draft and counterpart offers at inspected main `6142776f9b05aa74cbaad4777c3922ea8006d43d`. No counterpart acceptance, defense, ratification or commission.
+- 2026-12-05 — checkpoint 02 at `baf641b27924f06dfc5e544605d7a3dd1074f2fe`: compatible DOM ownership direction, SQL-free Storyteller binding correction, exact prompt codec, immutable settings, managed Library and durable start offers. Not frozen; independent defense and integrated recovery/disclosure/authority decisions remain.
