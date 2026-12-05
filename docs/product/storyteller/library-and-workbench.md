@@ -22,6 +22,47 @@ Three surfaces cooperate inside one bounded turn:
 
 The Storyteller proposes; **admission** is Game Authority's gate. A saved sentence in the Workbench is provisional. A readable Markdown paragraph is not mechanical state. That split is developed in [from proposal to published continuity](#from-proposal-to-published-continuity) and in technical [generation and publication](../../technical/storyteller/generation-and-publication.md).
 
+## The story collection is the story's world
+
+**Owner decision (2026-12-05), confirmed product intent; technical realization is not ratified.**
+
+**The principle.** *The manuscript tells the story. The collection contains the world from which the story emerges.* The Story Library is a story's evolving **creative corpus**, not an implementation memory. Lore of a place may never be fully explained in the manuscript, but its existence shapes every later passage set there.
+
+**What the corpus holds.** Beside the published manuscript it holds independently authored and revised supporting documents: mythology, history, geography, characters, relationships, culture, retained creative possibilities and whatever else the story benefits from. The writer chooses their content and organization; there is no required ontology or folder template.
+
+**The writer's obligations:**
+
+- Distinguish established fictional facts, attributed accounts and retained creative possibilities.
+- Never treat a plan as an event that already happened.
+- Publish the passage and the selected supporting-document changes **atomically** in one coherent story edition. Both are available to later missions.
+- Keep provisional exploration private and scratch disposable, as before.
+
+| Content | Persistent | Versioned | Current authorized story members |
+| --- | --- | --- | --- |
+| Published passages | Yes | Yes | Accessible (the primary experience) |
+| Committed supporting documents | Yes | Yes | Accessible through the story archive |
+| Spoiler-sensitive committed documents | Yes | Yes | Accessible after a deliberate reveal |
+| History of committed documents | Yes | Yes | Accessible; each version keeps its own disclosure class |
+| Provisional working changes, unresolved or rejected proposals | While needed | Provisional | Hidden |
+| Disposable scratch | Temporary | No | Hidden |
+| Model internals, execution logs, financial receipts | Separate custody | As required | Hidden |
+| Independently protected reference collections | Their owner | Their owner | Their existing authorization only |
+
+**Story archive (selected visibility, V1).**
+
+- **Who and what:** current story members with story read access may explore the committed corpus at exact publications, including eligible historical versions. It is a secondary feature; reading and playing the manuscript stays primary.
+- **What it grants:** nothing on adopted reference sources, and no access to drafts.
+- **Later audiences:** people who later receive shared published fiction do **not** automatically get the archive. That is a separate future decision.
+
+**Spoiler protection** is a reader-experience feature inside the already authorized archive, not another access-control system:
+
+- Each committed document version is either ordinary or spoiler-sensitive.
+- Revealing is a deliberate **story-level viewing preference**. Individual documents may show spoiler indicators and collapsed previews, but there is no per-document reveal ledger.
+- **The classification** is trusted publication metadata, never inferred from paths or front matter. The writer may propose it through the bounded publication contract.
+  - A new document defaults to spoiler-sensitive.
+  - A revised document inherits its previous classification unless deliberately changed.
+  - Historical versions keep their own classification. A reveal never reclassifies history or exposes unpublished drafts.
+
 ## Library, sources, and authored experiences
 
 The **Library** is persistent, branch-aware, versioned knowledge. Paths help authors navigate; immutable object identity, content hash, role, provenance, visibility, and historical root membership are authority. A story has a **Story Library** whose head advances only through admitted publication. **Reference libraries**—reusable world packages, rule packages, and similar authored roots—are the selected shape for read-only shelves with pinned hashes. Pinned reference shelves are a [historical selected target, never implemented](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/docs/technical/storyteller/canonical-documents-and-packages.md#pinned-reference-shelves--selected-target-not-implemented-lib04). Reading from a shelf is evidence, not an automatic commit into campaign canon.
@@ -95,7 +136,7 @@ Exact **pinned roots** bound every mission: Story Library head at capture, admit
 | Workdesk draft | Never, until transformed into an admitted proposal and accepted |
 | Search snippet or summary | Never alone; cites committed sources |
 
-No prompt grant, no prose grant of money or tools, and no player-facing file browser over private writer custody. Provider rounds and budget fences remain server-owned; documentation does not authorize paid calls.
+No prompt grant, no prose grant of money or tools, and no player-facing file browser over private writer custody. The read-only [story archive](#the-story-collection-is-the-storys-world) shows only the committed corpus; it is not a view of private custody. Provider rounds and budget fences remain server-owned; documentation does not authorize paid calls.
 
 Retired physical package, trie-root and overlay descriptions are preserved in the historical [canonical documents and packages](https://github.com/DenisSkulovic/offscreen-rpg/blob/8e337b2eeac313f990cd15f4e53374b700c7523d/docs/technical/storyteller/canonical-documents-and-packages.md); they do not select a replacement. The Storyteller route index is [context and memory](../../technical/storyteller/context-and-memory.md). Player journey surfaces that consume admitted material link from [entry](../experience/entry-and-onboarding.md), [memory and continuity](memory-and-continuity.md), and [behavior and quality](behavior-and-quality.md).
 

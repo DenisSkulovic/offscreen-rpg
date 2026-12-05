@@ -43,6 +43,18 @@ There is no lazy checkout and no copy: the overlay resolves base and working sta
 | 06 long-running | Per-body search index; bodies deduplicated; the draft policy question is WSP-E2-D1 / CAM-E2-D1. |
 | 07 Workbench boundary | Answered by WSP E2: no Workbench package. Placement of custody is WSP-E2-D4. |
 
+## 3a. Owner product clarification (2026-12-05, creative corpus); canonical product
+
+These apply to all walkthroughs; detail is in CAM E2 §1a.
+
+| Walkthrough | Expected writer behaviour |
+| --- | --- |
+| 01 creation | Initialization authors a **substantial supporting corpus** (lore, characters, places, relationships, plans as the premise warrants), organized as the writer judges. Folder names are illustrative, never a template. |
+| 02/03 missions | Two deliverables: the passage plus new or revised supporting documents when the story benefits. A quiet scene may change nothing durable. |
+| 05 representation | Established fact, attributed account and retained possibility are distinguished in the writer's text. Plans are not events. New documents default to `spoiler`; revisions inherit their class; the writer may change it deliberately. |
+| 06 long-running | The corpus grows and is reconciled over hundreds of passages. Passage-only drift is a quality failure (CAM-E2-Q3). |
+| New: story archive | A current member with read access opens the read-only archive at the current publication and browses ordinary documents and their history. With the story-level "show spoilers" preference, spoiler documents also appear. Drafts, scratch and adopted sources never appear. V1 selected. |
+
 ## 4. Open questions surfaced here
 
 | Question | Owner |

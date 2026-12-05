@@ -13,7 +13,13 @@
 - Built-in and custom profiles. Edit with exact-revision compare-and-swap. History and restore. Clone. Named sharing. Live public read. Archive.
 - **Copy-first use of another user's custom profile.** Exact revisions are captured per mission. The canonical creative controls and precedence come from `docs/product/storyteller/profiles-and-settings.md`.
 
-**Skills:** **rich writing skills** are versioned craft guidance that never grant permissions, money or tools (PC:59). They use the open Agent Skills `SKILL.md` format.
+**Skills:** **rich writing skills** are versioned craft guidance that never grant permissions, money or tools (PC:59). They use the open Agent Skills `SKILL.md` format. **Corpus craft (owner decision 2026-12-05):**
+
+- Built-in craft guidance should cover developing and reconciling a supporting corpus, and distinguishing fact, account and possibility.
+- It should cover avoiding duplication and churn, and marking plans and unrevealed material as spoiler-sensitive.
+- It must not impose a template or ontology.
+
+See [behavior-and-quality](../../../../docs/product/storyteller/behavior-and-quality.md#falsifiable-principles-adopted).
 
 ## 2. Decisions
 

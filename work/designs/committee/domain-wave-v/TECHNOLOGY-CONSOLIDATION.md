@@ -82,8 +82,8 @@ Nothing below is adopted. **Accepted guarantees** (the Wave IV Agents contract, 
 | Retrieval | RET-E2-D1 (line/column locators; UTF-16 only where needed) |
 | Delegation | DEL-E2-D1 (same-Run vs child Workflow), D2 (researcher reads drafts?) |
 | Storyteller | STO-E2-D1 (Mastra versioned skills + PostgreSQL BlobStore), D2 (where skills attach), D3 (SQL-free reclassification, High, carried) |
-| Access | AUTHZ-E2-D1 (central amendment, carried) |
-| Stories / Story Play | CAM-E2-D1–D3 (draft survival, passage granularity, §10.4 recovery edge) |
+| Access | AUTHZ-E2-D1 (central amendment, carried); D2 **resolved: V1** (technical amendment prepared, not applied) |
+| Stories / Story Play | CAM-E2-D1–D3 (draft survival, passage granularity, §10.4 recovery edge); D4 disclosure class **resolved** |
 | Packages | DOM-E2-D1 (Mastra in four packages vs two), D2 (= WSP-D4), D3 (Text Versioning / Object Storage retirement), D4 (lock order, carried) |
 
 **Qualification:** all native PostgreSQL, Temporal and provider-path checks listed as `*-E2-Q*` are **NOT RUN**. The happy-path specimens (45/45, 5/5) do not establish safe distributed recovery.
@@ -123,3 +123,69 @@ Nothing below is adopted. **Accepted guarantees** (the Wave IV Agents contract, 
 - **Low:** ordinary engineering choices, decided directly without ceremony.
 
 **Still NOT RUN:** native PostgreSQL qualification and distributed execution. No construction commission.
+
+## 6. Owner product clarification (2026-12-05, creative corpus)
+
+**The direction:**
+
+- The Storyteller is a document-oriented creative author.
+- Supporting documents are first-class story content alongside the passage, published atomically with it.
+- Sustained passage-only generation is a creative-quality failure, judged over sustained play, with **no per-turn write quota**.
+- There is no universal ontology or directory template.
+- Fact, account and possibility are distinguished without treating plans as events.
+- The committed corpus becomes an explorable archive for authorized users, with spoiler protection.
+
+**Recorded in:**
+
+| Candidate | Location |
+| --- | --- |
+| CAM E2 | §1a, §1b, CAM-E2-Q3, CAM-E2-D4 |
+| AUTHZ E2 | §2a: policy D reopened **only** for committed supporting documents |
+| WSP E2 | §1 |
+| Walkthroughs | §3a |
+
+**Owner selection still required before canonical promotion:** AUTHZ-E2-D2, with options V1–V4. The central recommendation is V1: current story members read the committed corpus at exact publications, and `spoiler` documents need an explicit reveal.
+
+**Unchanged:**
+
+- the technology decisions;
+- atomic publication, exact history, financial custody and authorization;
+- the privacy of working changes, scratch, internals, receipts and protected upstream references.
+
+**Not yet reconciled:** the canonical product documents (`docs/product/storyteller/*`), pending ratification.
+
+## 7. Owner decision (2026-12-05): creative corpus, product intent and visibility
+
+**Canonical product amended (authorized):**
+
+| Document | Sections |
+| --- | --- |
+| `docs/product/storyteller/behavior-and-quality.md` | Role; Creative freedoms; Falsifiable principles (new adopted **Creative corpus** principle, now ten); Evaluation item 4 |
+| `docs/product/storyteller/library-and-workbench.md` | New section "The story collection is the story's world" (corpus meaning, content table, V1 story archive, spoiler protection); Source boundaries clarification |
+| `docs/product/storyteller/memory-and-continuity.md` | Promotion; private plans vs archive |
+
+**Resolved:**
+
+- AUTHZ-E2-D2 → V1.
+- CAM-E2-D4 → `ordinary`/`spoiler`. Revisions inherit their class, new documents default to `spoiler`, and the reveal is a story-level viewing preference with no ledger.
+
+**Prepared, not applied:** the AUTHZ technical amendment (AUTHZ E2 §2a).
+
+**Not promoted:** the broader E2 technical architecture.
+
+**Product-intent preservation check** (E2 candidates vs walkthrough README directions and canonical product):
+
+| # | Finding | Disposition |
+| --- | --- | --- |
+| 1 | The creative corpus was compressed into "document tools are available" | Corrected: canonical product plus CAM §1a, LIB, WSP, STO, walkthroughs |
+| 2 | **Creative initialization as a distinct logical assignment** (walkthrough README direction) appeared only as "an ordinary writer mission" | Corrected in CAM E2 §1a: an initialization mission with its own purpose, not a bare first continuation |
+| 3 | **Optional creative exploration** (memory-and-continuity: bounded lenses, private directions; optional and costed) had no realization note | Recorded in CAM E2 §2: realized as ordinary writer work with existing tools, scratch and skills. No new tool or mandatory stage. |
+| 4 | **Exact-handle reattachment of existing records to the active scene** (memory-and-continuity, promotion and attachment) was not mapped | **Escalated, not guessed:** canonical product still names scene anchors and `ask_memory`/`read_memory`, which predate the Mastra tool vocabulary. Reconciling the attachment and retrieval facade with E2 tools is a consequential product-versus-technology decision for the owner. |
+
+**Still required:**
+
+- independent review of these changes;
+- ratification of the remaining register;
+- the AUTHZ technical amendment under the existing lifecycle;
+- every `*-E2-Q*` qualification (NOT RUN);
+- a separately authorized representative writer evaluation for creative quality.

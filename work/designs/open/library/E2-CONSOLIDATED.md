@@ -17,6 +17,7 @@ These come from the product contract `docs/product/storyteller/library-and-workb
 - **Frozen adoption** of an exact edition, unaffected by upstream edits, visibility, revocation or retirement. **Independent copy.**
 - **Managed collections:** selected documents publish atomically with the manager's state (PC:5 "single admission advances the scene and Library root atomically").
 - **Idempotent operations** with exact receipts.
+- **A story's managed collection is its creative corpus** (owner decision 2026-12-05, canonical [library-and-workbench](../../../../docs/product/storyteller/library-and-workbench.md#the-story-collection-is-the-storys-world)). Supporting documents are first-class content published atomically with the passage. Disclosure class is Story Play publication metadata (CAM E2 §1b), not a collection grant.
 
 ## 2. Technology and mechanism decisions
 

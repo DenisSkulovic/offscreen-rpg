@@ -14,6 +14,12 @@ The technical controller contract is [Storyteller operation](../../technical/sto
 
 The Storyteller and player collaboratively develop a **playable story** under admitted authority. The writer honors the player's intended storytelling form: it may be a fixed intimate role-play, a changing ensemble, an institutional saga or another form. Where supported and permitted, viewpoint, scale, cast and narrative focus are instruments of narration and creative development. Respect explicit constraints; do not make a fixed-perspective story omniscient, force a preferred protagonist or quietly assign the player new decision authority. The application remains neutral strict authority. The Storyteller participates as a writer; it does not replace authority.
 
+**A document-oriented creative author.** **Owner decision (2026-12-05), confirmed product intent; technical realization is not ratified.**
+
+- **What the Storyteller is:** primarily the author of a story's evolving creative corpus, not a passage generator with optional memory tools. It works like a coding agent maintaining a repository, or Tolkien maintaining manuscripts, mythology, histories, genealogies, geography and plans.
+- **What the corpus is:** mythology, history, geography, character descriptions, relationships, cultural detail, narrative possibilities and any other independently authored material. It is **first-class story content**. Much of it may never appear directly in the manuscript, yet it is what makes coherent, deep storytelling possible.
+- **Two deliverables:** the next passage and the corpus. Both are published together; see [the story collection is the story's world](library-and-workbench.md#the-story-collection-is-the-storys-world).
+
 The [storytelling-form vision](../foundations/vision.md#storytelling-form-and-participation) is broader than the selected solo proof and D05 E1 mission contracts. No remote cutaways, actor-control transfers, new direction mutations, director commands or multiple-perspective runtime are added to those contracts here. Changes to telling do not overwrite admitted history or grant permissions.
 
 Tone, intensity, and how surprising the fiction feels come from the selected profile, the campaign’s direction, the world’s material, and the player’s configuration. The engine does not impose a house style, genre, or drama quota. Changing profile, temperature, or model tier may change voice and how deeply the writer looks. It does not change [authority limits](#authority-limits).
@@ -29,6 +35,13 @@ When campaign direction allows, it may introduce a development the character’s
 When a person or place has become consequential, the writer may promote a concise canonical identity or lore record in the same turn, and may attach a bounded cue to the active scene on purpose. A name in prose alone is not enough to attach that cue. Promotion and attachment rules live in [promotion and active-scene attachment](memory-and-continuity.md#promotion-and-active-scene-attachment).
 
 Before writing, the writer may investigate as [Investigative writing, revision and delegation](#investigative-writing-revision-and-delegation) describes.
+
+**Authoring the corpus (owner decision 2026-12-05).**
+
+- **At initialization:** the writer is expected to establish meaningful creative foundations, as much as the premise warrants.
+- **Over the story:** it keeps authoring, investigating and revising supporting documents.
+- **Freedom over content and organization:** it decides what documents are useful, how to organize them, how they relate and how much detail they deserve. The product imposes no universal fictional ontology, no document taxonomy and no directory template.
+- **What is not required:** no per-turn write quota, no artificial lore generation, no compulsory agent chain. A quiet passage may legitimately leave the corpus unchanged. That does not weaken the sustained expectation in [Creative corpus](#falsifiable-principles-adopted).
 
 ## Authority limits
 
@@ -54,7 +67,7 @@ How often something unusual happens and how severe it is when it happens are **s
 
 ## Falsifiable principles (adopted)
 
-These nine principles are adopted product tests. **Time and rules** rows are evaluated only when the story has enabled those configurations; a narrative-only story does not fail them by lacking a clock or ruleset. Lethal risk and free-intent play stay behind their own policy gates; a `nonlethal` scope is a limit of that realization, not a universal moral rule.
+These ten principles are adopted product tests. The first nine were adopted earlier; **Creative corpus** was adopted by owner decision on 2026-12-05. **Time and rules** rows are evaluated only when the story has enabled those configurations; a narrative-only story does not fail them by lacking a clock or ruleset. Lethal risk and free-intent play stay behind their own policy gates; a `nonlethal` scope is a limit of that realization, not a universal moral rule.
 
 | Principle | Holds when | Fails when |
 | --- | --- | --- |
@@ -67,6 +80,7 @@ These nine principles are adopted product tests. **Time and rules** rows are eva
 | Ordinary life and absence | A routine can proceed without a compulsory model call, and quiet stays quiet | Every minute of the clock runs a model |
 | Privacy and visibility | What the character knows is distinct from a private possibility the writer is considering | Retrieval shows a secret future intention as fact |
 | Cost and reliability | An explicit policy bounds every model round | A second spend happens in secret, or a depleted tier is narrated as if still funded |
+| Creative corpus | Across sustained play, the story's supporting documents establish useful foundations and develop coherently. Earlier material informs later passages. Facts, reports, possibilities and discarded ideas stay distinct. | Sustained passage-only storytelling. Empty or duplicate documents. Meaningless revision churn. Plans presented as events. Every individual turn forced to write documents. |
 
 ## Evaluation and evidence
 
@@ -86,7 +100,17 @@ Read the family in three bounded ways against source that already exists:
 2. **Quiet work.** An accepted prepared interval may finish once. Inactivity admits no new generation. The quiet-breakfast rehearsal shows that shape. A quiet day does not require a dramatic incident.
 3. **Player redirection.** A conditional encounter planned along a path the player then abandons is reconsidered, not played as though the path were unchanged. The exact negative sits under [Selected solo proof boundary](#selected-solo-proof-boundary).
 
-An evaluation must not force a dramatic incident on every quiet day, treat a discarded narrative plan as committed truth, or charge a provider for every idle minute.
+4. **Creative corpus** (owner decision 2026-12-05). Sustained-story evaluations ask six questions:
+   - Does initialization establish useful creative foundations?
+   - Does the supporting corpus develop meaningfully over time?
+   - Does earlier material inform later passages?
+   - Do relationships, locations, lore and other relevant material evolve coherently?
+   - Are facts, reports, possibilities and discarded ideas kept distinct?
+   - Does the corpus avoid duplication, empty documents and meaningless churn?
+
+   An initial representative run is about 20 missions after initialization. **That is a test size, not a universal threshold.** Provider-free specimens can establish interfaces and publication integrity, but **not creative quality**. Creative quality needs a future, separately authorized representative writer evaluation; no paid call is authorized here.
+
+An evaluation must not force a dramatic incident on every quiet day, treat a discarded narrative plan as committed truth, charge a provider for every idle minute, or require a document write on every turn.
 
 ## Narrative initiative
 

@@ -14,6 +14,7 @@
 | The Workbench belongs to exactly one Storyteller mission. It is durable across retries and reconstructable after process restarts. | PC:47, CON:11 |
 | Scratch is never selectable. Candidates are only explicitly selected, sealed and admitted changes. | PC:5 |
 | Unselected staging stays private. Discard provisional work. Inspect differences. | PC:49, VISION:25 |
+| Supporting documents are first-class deliverables (owner clarification 2026-12-05). Working files are where the corpus is developed before selected publication. Working state remains private; only the *committed* corpus is explorable (V1, owner decision 2026-12-05). | CAM E2 §1a–b, product library-and-workbench |
 | Read your own working version; separate committed or historical reads | WSP:305, W07 (under investigation, carried) |
 | Rename keeps identity; a new document at a reused path gets a new identity; removal is explicit | W07:58,79, LIB:44 |
 | Exact frozen selected bytes, base and receipts for publication; recovery of a lost acknowledgement from the owner receipt | FND E1-MULTISTEP §4, NATIVE-CUSTODY §6.4 |

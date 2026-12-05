@@ -19,7 +19,40 @@ These are carried from E1 §1–5 and §11:
 | Decisions | Admission with atomic T0 (O2 selected) |
 | Attempts | One live attempt; same-choice retry; honest recovery |
 | Publication | Exact publication of one manuscript passage plus independently versioned knowledge documents, atomically with progression |
-| Privacy | Writer-private knowledge stays hidden from humans (AUTHZ D) |
+| Privacy | Working changes, scratch, unresolved or rejected proposals, model internals and receipts stay hidden from humans. **Committed supporting documents** are explorable by current members with story read access (V1, §1b). |
+
+### 1a. Owner product clarification (2026-12-05, creative corpus); now canonical product
+
+Canonical product: [product: library-and-workbench](../../../../docs/product/storyteller/library-and-workbench.md#the-story-collection-is-the-storys-world), [behavior-and-quality](../../../../docs/product/storyteller/behavior-and-quality.md#falsifiable-principles-adopted).
+
+**The Storyteller is a document-oriented creative author.** It works like a coding agent maintaining a repository, or Tolkien maintaining manuscripts, mythology, character records, histories, relationships, geography and creative plans. Each mission has two first-class deliverables:
+
+- **the next passage** (reader-facing);
+- **new and revised supporting documents** (enduring creative substance), even when that substance never appears directly in the manuscript.
+
+Both publish atomically in one story edition and are available to later missions.
+
+| Requirement | Consequence |
+| --- | --- |
+| Substantial creative preparation at initialization; meaningful ongoing development of the supporting corpus | **Creative initialization is a distinct mission purpose** (walkthrough 01 and README direction). It turns the freeform premise into durable story material before or with the opening, not a bare first continuation. Later missions develop the corpus. |
+| **Sustained passage-only generation is a creative-quality failure** | It is judged in representative evaluations over sustained play (CAM-E2-Q3). **No per-turn minimum** of writes or documents: a quiet scene may need no durable change. |
+| Author freedom over content, organization and relationships | **No universal fictional ontology and no mandatory directory template.** Folder shapes in the walkthroughs are illustrative. |
+| Distinguish established facts, attributed accounts and retained creative possibilities | Plans are never treated as events that already happened. Expressed by the writer in document text and by craft guidance in skills (STO), **not** a server ontology. Planning documents carry a server disclosure class (§1b). |
+| Committed corpus is an explorable product feature for authorized users, secondary to reading and playing | Story Play exposes a read-only story archive of the committed corpus at exact publications. **V1 selected** (§1b). |
+| Never exposed by implication | Working changes, scratch, model internals, execution receipts, and independently protected upstream reference content (adopted editions keep their own access) |
+
+### 1b. Disclosure class (product selected 2026-12-05; mechanism candidate)
+
+**Product decisions (V1, spoiler protection):** [product: library-and-workbench](../../../../docs/product/storyteller/library-and-workbench.md#the-story-collection-is-the-storys-world), [behavior-and-quality](../../../../docs/product/storyteller/behavior-and-quality.md#falsifiable-principles-adopted).
+
+| Aspect | Candidate mechanism |
+| --- | --- |
+| Storage | `disclosure` column (`ordinary` / `spoiler`) on each **published supporting-document version** in Story Play's publication record. Trusted metadata, never derived from path or front matter. |
+| Proposal | `WriterProposal` per selected document: an **optional** `disclosure` |
+| Defaults | A new document defaults to `spoiler`. A revised document inherits its previous version's class. The writer never has to restate it. |
+| History | Each historical version keeps its own class. A later change never reclassifies history. |
+| Reveal | A **story-level viewing preference** of the reader (`show spoilers` on or off). Documents show indicators and collapsed previews. There is no per-document reveal ledger and no access-control rows. |
+| Archive read | Ordinary Story Play read: Stories read capability → exact publication → committed supporting documents at that edition (LIB) → disclosure filter by viewing preference. Never working sets, scratch, rejected proposals, receipts or adopted sources. |
 
 Stories owns identity, members, immutable configuration, selected profile revision, adopted reference pins and the managed collection association.
 
@@ -30,6 +63,7 @@ Stories owns identity, members, immutable configuration, selected profile revisi
 | Turn and steps | Agents `runTurn` + per-step Activities (option 4); Models generation; Usage T1/T2 | FND E2 |
 | Model-visible tools | Mastra `list_files`, `read_file`, `grep`, `write_file`, `edit_file`, `delete`; Offscreen `move_file`, `list_changes`, `discard_change`, `search_documents`, `document_history`, optional `research`. `apply_patch` disabled. | WSP, RET, Delegation E2 |
 | Skills | Mastra skill tools over the captured profile skill versions (`VersionedSkillSource`) | STO E2 |
+| Optional creative exploration | Ordinary writer work with the existing tools, scratch and skills (memory-and-continuity, "Creative exploration is not retrieval"). It is optional and costed. No dedicated tool and no mandatory stage. |
 | Instructions | Effective profile revision + creative settings (labelled as creative data) + mission (premise or chosen intent) + current situation + `workspace.getInstructions()` + skills catalog | E1 §4; FND E2 |
 | Mounts | `/story` (working, candidate area, over the managed collection's current edition); `/scratch` (working, scratch area); `/reference/<alias>` (adopted editions, read-only); `/skills` | WSP E2 §4 |
 | Working-file custody | **Story Play owns lifetime and fencing.** Default per attempt (WSP-E2-D1). Bodies and editions come through Document Collections' public API. This is the WSP-E2-D4 lean (b), pending DOM. | WSP E2 |
@@ -77,3 +111,6 @@ packages/domain/story-play/src/
 | CAM-E2-D3 | E1 §10.4 product recovery edge (carried central decision) |
 | CAM-E2-Q1 | Provider-free writer fixture: the full tool chain over PostgreSQL providers; publish selected changes only; scratch refused; private files hidden; retry fenced. NOT RUN. |
 | CAM-E2-Q2 | E1 §8 horizons (carried) |
+| CAM-E2-Q3 | Creative-corpus evaluation against the adopted **Creative corpus** principle and evaluation item 4 (behavior-and-quality). It covers initialization foundations, meaningful development, reuse in later passages, coherent evolution of relationships, places and lore, and the separation of facts, reports, possibilities and discarded ideas. It also checks for duplication, empty documents and churn. About 20 missions is an initial representative size, not a threshold. **Provider-free specimens prove only interfaces and publication integrity.** Creative quality needs a future, separately authorized representative writer evaluation. NOT RUN; no paid call authorized. |
+| CAM-E2-Q4 | Provider-free archive: members see only committed documents; `spoiler` hidden until the story-level reveal; history keeps each version's class; a new document defaults to `spoiler`; a revision inherits its class; working sets, scratch, rejected proposals, receipts and adopted sources never appear. NOT RUN. |
+| CAM-E2-D4 | **Resolved by owner decision 2026-12-05:** `ordinary`/`spoiler`, inherit on revision, `spoiler` default for new documents, story-level reveal (§1b). |
