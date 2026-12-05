@@ -1,6 +1,6 @@
 # SCP-D01 | Starter Content and Profiles
 
-**Standing (2026-12-05):** explicitly launched by owner; dedicated designer (read-only ChatGPT) at inspected main `035b26829ace05ce8819be1b2df8db02d91cfcdf`. [E1 candidate](E1-CANDIDATE.md) and [original catalogue draft](CATALOGUE-DRAFT.md) are author proposals pending counterpart convergence and independent review. Not frozen, defended, ratified, commissioned or qualified. No content publication, seeding or production source change is authorized. Central catalogue/canonical updates remain central custody.
+**Standing (2026-12-05):** explicitly launched by owner; dedicated designer (read-only ChatGPT) at inspected main `3b26fb22c59bbc33134d22a0fd59c1d474616bea`. [E1 candidate](E1-CANDIDATE.md) and [original catalogue draft](CATALOGUE-DRAFT.md) are author proposals. [Checkpoint 02](E1-CANDIDATE.md#11-checkpoint-02--first-wave-vi-counterpart-convergence-2026-12-05) records initial FSX/DUR/PLIB alignment and unresolved prepared-publication/creative-policy offers; independent review and counterpart acceptance remain pending. Not frozen, defended, ratified, commissioned or qualified. No content publication, seeding or production source change is authorized. Central catalogue/canonical updates remain central custody.
 
 ## Target
 
