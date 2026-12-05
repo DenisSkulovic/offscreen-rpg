@@ -4,7 +4,13 @@
 
 - **Baseline:** `main` `5917cddfd`. The central map is [TECHNOLOGY-CONSOLIDATION](../../committee/domain-wave-v/TECHNOLOGY-CONSOLIDATION.md).
 - **[E1-REVISED](E1-REVISED.md)** remains the source for ownership reasoning: why Stories and Story Play are split, transaction order (§5, §10.4) and the module-graph correction (§10.5).
-- **Not done:** no package is created or approved by this file. Names are candidates.
+- **Status (final convergence, owner commission 2026-12-05):** decision rows carry their standing.
+  - **Selected:** owner-selected direction.
+  - **Selected, qualification-dependent:** needs the named proof or amendment before technical acceptance.
+  - **Binding:** already accepted.
+  - **Open:** still to decide.
+
+  Ratification candidate: [E2-RATIFICATION-CANDIDATE](../../committee/domain-wave-v/E2-RATIFICATION-CANDIDATE.md). Not yet independently defended, ratified as technical contract, qualified or constructed.
 
 ## 1. Physical map: current, E1 proposal, E2 candidate
 
@@ -12,7 +18,7 @@
 | --- | --- | --- | --- |
 | `domain/content-packages` | yes | retain | retain |
 | `domain/stories` | — | proposed | **proposed** (unchanged) |
-| `domain/story-play` | — | proposed | **proposed.** Also holds writer composition and, under the WSP-E2-D4 lean, private working-file custody (`working/`). |
+| `domain/story-play` | — | proposed | **selected.** Also holds writer composition, private working-file custody (`working/`), retained drafts and documents at hand. |
 | `domain/storyteller` | — | proposed | **proposed.** Profiles plus published writing skills (STO E2). |
 | `domain/campaign` | — | not proposed | **not proposed.** No umbrella runtime package. |
 | `platform/document-collections` | — | proposed | **proposed.** Collection persistence, `document_body`, editions, adoption, grants, managed publication, search, and a read-only edition provider. |
@@ -57,7 +63,7 @@ flowchart TD
 
 | Rule | Detail |
 | --- | --- |
-| **One pinned `@mastra/core` version** | Shared through the pnpm catalog and used by four packages. `document-collections` only implements the `WorkspaceFilesystem` interface and the error classes. **DOM-E2-D1:** accept the dependency in four packages, or confine it to `agents` plus `story-play` by having providers export a plain interface adapted in Play. |
+| **One pinned `@mastra/core` version** | Shared through the pnpm catalog. Imported directly by the packages that consume its APIs (DOM-E2-D1 selected). `document-collections` implements only the `WorkspaceFilesystem` interface and the error classes. |
 | **Temporal workflow sandbox** | Mastra, PostgreSQL and the AI SDK are reachable only from Activities. Workflow code imports only plain types (FND option 4). The existing module-graph check extends to `@mastra/core`. |
 | **Storyteller reclassification** | `@offscreen/storyteller` is no longer SQL-free. E1 §10.5 carried the High correction to `module-graph.mjs` and `eslint.config.mjs`; it is applied when the package is activated. |
 | **Apps** | Thin. `apps/worker` registers Play Activities and Workflows generically. Mastra never appears in an app. |
@@ -80,7 +86,7 @@ flowchart TD
 
 | ID | Item |
 | --- | --- |
-| DOM-E2-D1 | Mastra dependency spread (§3) |
-| DOM-E2-D2 | WSP-E2-D4 placement of working-file custody (lean: Story Play) |
-| DOM-E2-D3 | Text Versioning and Object Storage retirement or keep. Separate decision; not adopted here. |
-| DOM-E2-D4 | Carried from E1: the transaction lock order across Stories, Play, Docs and Usage (E1 §10.4) |
+| DOM-E2-D1 | **Selected:** direct pinned `@mastra/core` dependencies in packages that genuinely consume its APIs (`ai/agents`, `story-play`, `storyteller`, and `document-collections` for the provider interface). No adapter package or plain-interface abstraction just to reduce importers. |
+| DOM-E2-D2 | **Selected (= WSP-E2-D4):** working-file custody inside Story Play |
+| DOM-E2-D3 | **Selected direction, conditional:** retire `foundation/text-versioning` after an actual consumer, dependency and stored-data census. No deletion or data migration now. **Retain** `foundation/object-storage` for media and other legitimate consumers. |
+| DOM-E2-D4 | **Preserved, qualification-dependent:** the finance-first and domain lock order (E1 §10.4), subject to the actual owner interfaces, roles and native concurrency proof |

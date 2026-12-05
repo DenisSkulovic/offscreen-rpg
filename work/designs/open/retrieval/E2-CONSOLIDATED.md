@@ -4,7 +4,13 @@
 
 - **Baseline:** `main` `5917cddfd`. The central map is [TECHNOLOGY-CONSOLIDATION](../../committee/domain-wave-v/TECHNOLOGY-CONSOLIDATION.md).
 - **Earlier files remain history and evidence:** E1-EXPLORATION, E1-SEARCH-MECHANICS, E1-SHARED-RECALL and E1-NATIVE-RESULTS. In particular the **46/46 native PostgreSQL** result (8,016 bodies, 55 MiB) is retained evidence.
-- **Not done:** no freeze, review or ratification.
+- **Status (final convergence, owner commission 2026-12-05):** decision rows carry their standing.
+  - **Selected:** owner-selected direction.
+  - **Selected, qualification-dependent:** needs the named proof or amendment before technical acceptance.
+  - **Binding:** already accepted.
+  - **Open:** still to decide.
+
+  Ratification candidate: [E2-RATIFICATION-CANDIDATE](../../committee/domain-wave-v/E2-RATIFICATION-CANDIDATE.md). Not yet independently defended, ratified as technical contract, qualified or constructed.
 
 ## 1. Product responsibilities (unchanged)
 
@@ -64,7 +70,7 @@ The recovered UTF-16 range contract (RF:102) is kept **only where a consumer nee
 
 | ID | Item |
 | --- | --- |
-| RET-E2-D1 | Locator: line and column (Mastra) as the model contract, with UTF-16 ranges only for consumers that need byte-exact citations |
-| RET-E2-Q1 | Provider `grep` on PostgreSQL: regex correctness vs Mastra's local grep on the same corpus; bounds; overlay masking; authorization before counts; p95 at 5k documents. NOT RUN. |
+| RET-E2-D1 | **Selected:** ordinary `path:line:column` as the writer-facing locator. **Coordinate convention**, as in Mastra at the pin:<ul><li>`line` is 1-based.</li><li>`column` is 1-based and counted in **UTF-16 code units** (JS string index + 1). The provider `grep()` returns a 0-based UTF-16 `column`.</li><li>`read_file` offset and limit count **lines**.</li><li>None of these are UTF-8 byte offsets.</li></ul>The PostgreSQL provider must convert database character positions to UTF-16 (astral characters count as 2). The server keeps the exact `document_id` and version. UTF-16 ranges for byte-exact citation consumers stay server-side. Lexical search is the current baseline; semantic, conceptual and hybrid retrieval stay at their future horizon. |
+| RET-E2-Q1 | Provider `grep` on PostgreSQL: regex correctness and **identical line and UTF-16 column** vs Mastra's local grep on the same corpus, including astral characters; bounds; overlay masking; authorization before counts; p95 at 5k documents. NOT RUN. |
 | RET-E2-Q2 | Trigram index size and write cost on large bodies (2.6 MB) |
 | RET-E2-Q3 | Re-run the existing 46/46 lexical suite against the per-body projection |

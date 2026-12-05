@@ -5,7 +5,13 @@
 - **Baseline:** `main` `5917cddfd`. **Scope:** one candidate for both WSP-D01 ([E1-REVISED](E1-REVISED.md)) and the Document Workbench ([E1-STANDARD-FIRST](../document-workbench/E1-STANDARD-FIRST.md)).
 - **Inputs:** the central map is [TECHNOLOGY-CONSOLIDATION](../../committee/domain-wave-v/TECHNOLOGY-CONSOLIDATION.md). The companion is [LIB E2](../library/E2-CONSOLIDATED.md).
 - **Earlier files** remain history and evidence.
-- **Not done:** no freeze, review, ratification, migration or source.
+- **Status (final convergence, owner commission 2026-12-05):** decision rows carry their standing.
+  - **Selected:** owner-selected direction.
+  - **Selected, qualification-dependent:** needs the named proof or amendment before technical acceptance.
+  - **Binding:** already accepted.
+  - **Open:** still to decide.
+
+  Ratification candidate: [E2-RATIFICATION-CANDIDATE](../../committee/domain-wave-v/E2-RATIFICATION-CANDIDATE.md). Not yet independently defended, ratified as technical contract, qualified or constructed.
 
 ## 1. Product responsibilities (unchanged)
 
@@ -37,20 +43,28 @@
 | Persistent writable desk vs metadata-only working set plus attempt root (WSP:334) | Both are representable. `working_set.owner_ref` is the attempt (default) or the story (desk). | **Still an owner decision** (WSP-E2-D1) |
 | Quotas (8 open / 32 retained / 512 entries / 8 MiB / 512 KiB per file) | Plain checks in the write transaction. The per-file limit follows the LIB body cap (LIB-E2-D1, aligned to never exceed the 8 MiB publication batch). | Limits are policy values, not a mechanism |
 
-## 3. Data (placement per WSP-E2-D4)
+## 3. Data (in `@offscreen/story-play`, `src/working/`; WSP-E2-D4 selected)
 
 | Relation | Fields |
 | --- | --- |
-| `working_set` | `id` uuid PK; `owner_kind` + `owner_ref` (consumer-defined, e.g. Story Play attempt); `collection_id`; `base_edition` (FK `collection_edition`); `status` open/closed; `created_at`; `closed_at` |
-| `working_file` | PK `(working_set_id, path)`; `document_id` uuid NOT NULL (base id, or a new server UUID at creation); `base_version_id` NULL for a new document; `body_sha256` NULL = tombstone for a removed base document; `area` `candidate`/`scratch` (**set by the mount, never by the path name**, WSP:107); `revision` bigint; `updated_at`. Unique `(working_set_id, document_id)`. |
+| `working_set` | `id` uuid PK; `attempt_id` (one working set per attempt; WSP-E2-D1); `collection_id`; `base_edition` (FK `collection_edition`); **`revision_seq` bigint** (monotonic per set; every mutation takes `revision_seq + 1` under the set row lock); `status` open, settled or closed; `created_at`; `settled_at` |
+| `working_file` | **PK `(working_set_id, document_id)`** (identity, not path). `document_id`: the base id, or a **fresh server UUID for every newly created document**. `base_version_id`: NULL for a new document. `state`: `live`, `removed` (tombstone of a base document) or `discarded`. `path`: the current path (meaningful only when `live`). `body_sha256` (NULL unless `live`). `area`: `candidate` or `scratch` (**set by the mount, never by the path name**, WSP:107). `revision` = the `revision_seq` value of the row's last mutation. `updated_at`. **Partial unique `(working_set_id, path) WHERE state = 'live'`.** |
 | `working_receipt` | PK `(working_set_id, effect_key)`; `intent_sha256` (tool + raw input); `result` jsonb; `created_at`. A key with a different intent is refused. This fixes the V3 specimen defect. |
+
+**Key and revision semantics (correction selected by owner commission 2026-12-05):**
+
+| Hazard | Rule |
+| --- | --- |
+| A tombstone blocks legitimate path reuse | Tombstones and discarded rows hold no path uniqueness: the partial unique index covers `live` rows only, and the effective-view check below ignores masked base paths. |
+| A replacement document inherits the old identity | A write to a path that is **not** live in the effective view always creates a new row with a **fresh `document_id`**. It never revives a tombstoned or discarded row and never adopts the identity of a removed base document at that path. Only `move_file` and edits of a live document keep an identity. |
+| Discard or recreate resurrects a stale token | Rows are **never deleted** while the set is open. Discard sets `state = discarded` with a new revision from `revision_seq`. For a base document, the effective view then shows the base again, but its token is the discard revision, not 0. A recreated document is a new row with a new revision. A path's compare-and-swap token is the row revision, or **0 only for a base document never touched in this set**. Tokens are therefore never reused within a set, and Mastra's `expectedMtime = new Date(revision)` stays monotonic. |
 
 ### 3a. Effective view (single definition)
 
 For one working set `W` over base edition `E`, the effective documents are:
 
-- every `working_file` row of `W` whose `body_sha256` is not null, at its working path;
-- **plus** every member of `E` whose `document_id` has **no** `working_file` row in `W`, at its base path.
+- every `working_file` row of `W` with `state = live`, at its working path;
+- **plus** every member of `E` whose `document_id` has **no** `live` or `removed` row in `W` (a `discarded` row of a base document shows the base again), at its base path.
 
 **Consequences:**
 
@@ -79,7 +93,7 @@ For one working set `W` over base edition `E`, the effective documents are:
 | `captureSelectedChanges` | `working.captureSelected(db, setId, paths)` returns exact `{document_id, base_version_id, path, body_sha256}`. Scratch is refused. |
 | `publishSealed` | `commitManagedEdition(tx, …)` (LIB) in the Story Play transaction |
 
-**Provider (`working/filesystem.ts` where custody lives, WSP-E2-D4):**
+**Provider (`story-play/src/working/filesystem.ts`):**
 
 - `readFile`, `readdir`, `stat` (`modifiedAt = new Date(revision)`), `exists`, `writeFile`, `deleteFile`, `moveFile` and `getInfo`.
 - **No `resolveAbsolutePath`.**
@@ -106,10 +120,11 @@ For one working set `W` over base edition `E`, the effective documents are:
 
 | ID | Item |
 | --- | --- |
-| WSP-E2-D4 | **Placement of working-file custody.** The options have different cohesion:<ul><li>**(a)** a `working/` feature in `document-collections`. It shares bodies, document ids and the overlay with editions, so persistence is cohesive. Lifetime and fencing are consumer facts passed in.</li><li>**(b)** inside Story Play, the only consumer today. Custody follows the attempt; it reuses `document_body` and editions through public exports.</li><li>**(c)** a small dedicated package. This is justified only if a second consumer appears.</li></ul>Central lean: **(b) for custody and lifetime, with body storage through Document Collections' public API.** This is an ownership question that DOM-D01 converges. Not adopted. |
-| WSP-E2-D1 | Working set lifetime: per attempt (default, never reused) or per-story persistent desk (cross-task drafts, WSP:334, W07:85). Same tables; owner selects. **Independent review (ChatGPT, 2026-12-05, source-and-design, at `3ab7a11fd`) framing:** distinguish three things rather than choose wholesale. Committed writer knowledge is durable versioned documents. Unfinished drafts are private and durable, retained where intentionally useful and never auto-published. Scratch is mission-local and cleaned after settlement. Also distinguish **retrying an interrupted attempt** (same custody) from a **new attempt**. Not adopted. |
-| WSP-E2-D2 | Approve the three small Offscreen working tools (`move_file`, `list_changes`, `discard_change`) and the `apply_patch` disablement |
-| WSP-E2-D3 | Availability and eviction policy for closed working sets (WSP:326). Housekeeping only; no model involvement. |
-| WSP-E2-Q1 | Native PostgreSQL: compare-and-swap refuses a stale write between read and write; fence refuses after replacement; a lost acknowledgement is resolved from the receipt; intent mismatch is held; overlay read-your-writes; tombstone masking; move keeps the id; a new document at a reused path gets a new id. NOT RUN. |
+| WSP-E2-D4 | **Selected (= DOM-E2-D2):** private working-file custody lives inside Story Play, its actual consumer. Document Collections owns committed documents, bodies and editions; Story Play stores working bodies through its public `document_body` API. No standalone Workspace, Workbench, Retrieval or Campaign package. |
+| WSP-E2-D1 | **Selected:** attempt-isolated working custody, recoverable across interruption and process replacement of the **same authorized execution** (exact attempt and Run fence). A **new attempt** starts a new working set over the then-current base and inherits **no** unresolved mutations. **Retained unfinished drafts** are a **separate private capability**:<ul><li>The writer may name working files in `WriterProposal.privateRetain` (E1 §4 field).</li><li>On accepted settlement they are copied as immutable private snapshots into Story Play `story_retained_draft(story_id, draft_id, source_document_id?, path, body_sha256, retained_from_publication, created_at)`.</li><li>Later missions mount them **read-only** at `/drafts`; continuing one means copying it into the new working set.</li><li>They are not committed corpus and are not in the archive (hidden like other drafts).</li><li>They are bounded in count and bytes, and released by the writer or the owner. There is **no** permanently writable shared desk.</li></ul>Whether a *failed* attempt may also retain drafts is **open** (WSP-E2-D5). |
+| WSP-E2-D5 | **Open:** whether drafts named for retention survive an attempt that never reaches accepted settlement. Default: no; only accepted settlement retains. |
+| WSP-E2-D2 | **Selected:** native Mastra file tools plus local `move_file`, `list_changes` and `discard_change`. **`apply_patch` disabled initially.** |
+| WSP-E2-D3 | **Selected:** ordinary host-managed cleanup after **affirmative settlement**. Never evict unresolved effects, sealed proposals, intentionally retained drafts or recovery evidence. Retention durations are engineering policy, never writer duties. |
+| WSP-E2-Q1 | Native PostgreSQL (NOT RUN): compare-and-swap refuses a stale write between read and write; fence refuses after replacement; a lost acknowledgement is resolved from the receipt; intent mismatch is held; overlay read-your-writes; tombstone masking; move keeps the id. **Key-semantics cases:** a path is reusable after removal and after discard; a new document at a reused path gets a fresh id; a discard-then-recreate token is not equal to any earlier token; a base document read before an edit and discard fails compare-and-swap |
 | WSP-E2-Q2 | Mastra outcome mapping for each provider error (FND-E2-Q2) |
 | WSP-E2-Q3 | Mount-relative `read_file` header (upstream defect): measure model confusion, or patch upstream (FND-E2-Q4) |

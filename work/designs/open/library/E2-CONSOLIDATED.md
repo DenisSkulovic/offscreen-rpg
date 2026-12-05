@@ -4,7 +4,13 @@
 
 - **Baseline:** `main` `5917cddfd`. The central map is [TECHNOLOGY-CONSOLIDATION](../../committee/domain-wave-v/TECHNOLOGY-CONSOLIDATION.md).
 - **Supersedes as active candidate:** [E1-CANDIDATE](E1-CANDIDATE.md) (checkpoint 07), **only where a row below says so**. All its product outcomes, collaboration policy candidates, adoption semantics and proof obligations are carried forward.
-- **Not done:** no freeze, review, ratification, migration or source.
+- **Status (final convergence, owner commission 2026-12-05):** decision rows carry their standing.
+  - **Selected:** owner-selected direction.
+  - **Selected, qualification-dependent:** needs the named proof or amendment before technical acceptance.
+  - **Binding:** already accepted.
+  - **Open:** still to decide.
+
+  Ratification candidate: [E2-RATIFICATION-CANDIDATE](../../committee/domain-wave-v/E2-RATIFICATION-CANDIDATE.md). Not yet independently defended, ratified as technical contract, qualified or constructed.
 
 ## 1. Product responsibilities (unchanged)
 
@@ -54,7 +60,6 @@ packages/platform/document-collections/        @offscreen/document-collections (
   src/editions/                  read at EditionRef, history, copyCollection
   src/adoption/                  validateAdoption(tx, …) — consumer persists FK in its own tx
   src/managed/                   prepareManagedEdition / commitManagedEdition (caller tx)
-  src/working/                   only if WSP-E2-D4 selects (a); working-file custody is a distinct responsibility
   src/search/                    (RET-D01 E2)
   src/adapters/mastra-filesystem/ read-only edition provider (the working provider lives with custody, WSP-E2-D4)
   test/unit, test/integration
@@ -100,9 +105,9 @@ It is mounted by the consumer (Story Play) as `/reference/<alias>` or `/story` (
 
 | ID | Item |
 | --- | --- |
-| LIB-E2-D1 | Body size cap. **Proposed 8 MiB UTF-8 per document version, aligned with the carried 8 MiB publication-batch bound,** so any single document can be published. (The earlier draft said 16 MiB, which exceeded the batch bound; review finding, Medium.) It covers the 2.6 MB walkthrough document. If imports ever need larger bodies, that is a separate import bound, not a publication bound. Owner or product confirmation. **Removing the 512 KiB Text Versioning limit does not make document or context size unlimited.** The body cap, per-collection and per-batch bounds (E1: 4,096 documents, 256 changed documents / 8 MiB per batch, provisional) and model-facing read bounds (Mastra `read_file` offset and limit, tool `maxOutputTokens`, per-request token limits owned by Agents and Models) all remain explicit, separate limits. |
-| LIB-E2-D2 | Ratify replacing Text Versioning with immutable bodies for collection documents. Retiring the `text-versioning` package is separate. |
-| LIB-E2-D3 | ~~Open~~ **Already owner-selected:** current named collaborators read retained content history ([AUTHZ-D02 policy A](../collaborative-access/E1-SELECTED-POLICY.md)). Not reopened; listed only so the history read path is implemented. |
+| LIB-E2-D1 | **Selected:** 8 MiB UTF-8 initial per-document body ceiling. Publication batches, collection capacity, reads and model-facing outputs have their own separate bounds. All numbers are adjustable engineering policy. Removing the 512 KiB limit never means unlimited sizes. |
+| LIB-E2-D2 | **Selected, qualification-dependent (LIB-E2-Q1):** ordinary immutable PostgreSQL bodies, relational edition history (intervals), stable server-assigned identity, atomic managed publication. Frozen adoption and exact history kept. Retiring the Text Versioning package is DOM-E2-D3. |
+| LIB-E2-D3 | **Binding (already selected):** current named collaborators read retained content history ([AUTHZ-D02 policy A](../collaborative-access/E1-SELECTED-POLICY.md)). Not reopened. |
 | LIB-E2-Q1 | Native PostgreSQL: interval invariants, rename swap, last-owner race, version ABA, lost COMMIT, managed publication rollback. NOT RUN (E1 §7, carried). |
 | LIB-E2-Q2 | Provider: exact edition reads, range reads over a 2.6 MB body, no absolute path, writes refused, authorization resolved before mount |
 | LIB-E2-Q3 | Storage growth: body deduplication on an edit-heavy synthetic story (bytes per edition). Compare with the Git result as a reference point. |

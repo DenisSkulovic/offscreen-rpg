@@ -4,7 +4,13 @@
 
 - **Baseline:** `main` `5917cddfd`. The central map is [TECHNOLOGY-CONSOLIDATION](../../committee/domain-wave-v/TECHNOLOGY-CONSOLIDATION.md).
 - **[E1-PROFILES-CANDIDATE](E1-PROFILES-CANDIDATE.md)** stays the source for every product journey (§1), collaboration rule (§4), mutation contract (§5), copy-first story use (§6) and counterpart requirement (§8). Those are carried unchanged.
-- **Not done:** no freeze, review, ratification or source.
+- **Status (final convergence, owner commission 2026-12-05):** decision rows carry their standing.
+  - **Selected:** owner-selected direction.
+  - **Selected, qualification-dependent:** needs the named proof or amendment before technical acceptance.
+  - **Binding:** already accepted.
+  - **Open:** still to decide.
+
+  Ratification candidate: [E2-RATIFICATION-CANDIDATE](../../committee/domain-wave-v/E2-RATIFICATION-CANDIDATE.md). Not yet independently defended, ratified as technical contract, qualified or constructed.
 
 ## 1. Product responsibilities (unchanged)
 
@@ -48,15 +54,15 @@ The `-web` package is unchanged.
 ## 3. Removed proposed machinery
 
 - **Text Versioning for profiles.**
-- **The Agents skills runtime:** 537 lines on `main`, also listed in FND E2.
+- **The Agents skills runtime:** 629 physical lines at `b84049e2e`, also listed in FND E2.
 - **A custom read-only skills mount:** FND E2 §2 is refined. Mastra's native `skillSource` replaces it.
 
 ## 4. Remaining decisions and qualification
 
 | ID | Item |
 | --- | --- |
-| STO-E2-D1 | Adopt Mastra `VersionedSkillSource` and `collectSkillForPublish` with a PostgreSQL `BlobStore`. Inspect the exact `BlobStore` and `SkillVersionTree` contracts at the pin before construction. |
-| STO-E2-D2 | Where skills attach: built-in catalog only, per profile, or per story. E1 and the walkthroughs (W02) imply profile-bundled craft guidance. Owner and product confirmation. |
-| STO-E2-D3 | **Carried High structural reconciliation** (E1 §7): `@offscreen/storyteller` is classified SQL-free in lint and the module graph. A persistent profile owner needs the explicit reclassification. Belongs to DOM-D01. |
+| STO-E2-D1 | **Selected, qualification-dependent (STO-E2-Q1):** native Mastra `VersionedSkillSource` and `collectSkillForPublish`, with minimal PostgreSQL persistence (a `BlobStore` plus a version table). Inspect the exact `BlobStore` and `SkillVersionTree` contracts at the pin before construction. |
+| STO-E2-D2 | **Selected:** built-in reusable craft skills plus profile-selected skills. Exact versions are captured per mission. No separate skills-management platform. |
+| STO-E2-D3 | **Selected:** reclassify the persistent Storyteller profile owner away from SQL-free. The actual `module-graph.mjs` and `eslint.config.mjs` changes belong to authorized construction. |
 | STO-E2-Q1 | Skill version immutability: same digest gives same tree and bytes; publication refuses non-conforming bundles; `skill`/`skill_read` read only the pinned version |
 | STO-E2-Q2 | Native PostgreSQL profile invariants (E1 §9, carried) |

@@ -4,7 +4,13 @@
 
 - **Baseline:** `main` `5917cddfd`. The central map is [TECHNOLOGY-CONSOLIDATION](../../committee/domain-wave-v/TECHNOLOGY-CONSOLIDATION.md).
 - **Earlier files remain history and evidence:** [E1-NESTED-TURN](E1-NESTED-TURN.md) and [E1-NATIVE-NESTED](E1-NATIVE-NESTED.md) (offline 13/13; native NOT RUN).
-- **Not done:** no freeze, review, ratification or activation.
+- **Status (final convergence, owner commission 2026-12-05):** decision rows carry their standing.
+  - **Selected:** owner-selected direction.
+  - **Selected, qualification-dependent:** needs the named proof or amendment before technical acceptance.
+  - **Binding:** already accepted.
+  - **Open:** still to decide.
+
+  Ratification candidate: [E2-RATIFICATION-CANDIDATE](../../committee/domain-wave-v/E2-RATIFICATION-CANDIDATE.md). Not yet independently defended, ratified as technical contract, qualified or constructed.
 
 ## 1. Product responsibilities (unchanged; README §1)
 
@@ -40,6 +46,6 @@ Nothing in the flow is mandatory: no required researcher, compulsory stage, hand
 
 | ID | Item |
 | --- | --- |
-| DEL-E2-D1 | Same-Run child steps (proposed) vs a child Workflow (native Temporal alternative) |
-| DEL-E2-D2 | Can the researcher read working candidates (the parent's drafts)? Default: no. |
+| DEL-E2-D1 | **Selected preference, qualification-dependent (DEL-E2-Q1):** same-Run child execution through ordinary trusted invocation. A child Workflow is the fallback only if native proof fails. No generic delegation framework. |
+| DEL-E2-D2 | **Selected:** explicitly scoped, **read-only** access to relevant working drafts when the parent task requires it, as a server-built read-only view of named working paths. No default unrestricted draft access, no scratch access, no child writes and no authority expansion. Child reads never refresh documents at hand. |
 | DEL-E2-Q1 | Native nested discriminator (E1-NATIVE-NESTED): cancellation propagation, child `unknown` → parent hold, cumulative budget, exact-Run fencing. NOT RUN. |

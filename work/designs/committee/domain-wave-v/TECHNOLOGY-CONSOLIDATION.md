@@ -210,3 +210,23 @@ Nothing below is adopted. **Accepted guarantees** (the Wave IV Agents contract, 
 **Not amended:** technical contracts. `docs/technical/storyteller/context-selection-and-recall.md` no longer exists on `main`; existing product links to it were already broken and are unchanged. Any technical reconciliation follows its applicable approval.
 
 **Recorded in:** RET E2 §2a, CAM E2 §2 and D5, walkthrough alignment.
+
+## 9. Owner commission (2026-12-05): final architecture convergence
+
+The owner selected the architecture direction. The final standing of every decision, the contradictions and gaps, the qualification and construction order, the initial slice and the source dispositions are in **[E2-RATIFICATION-CANDIDATE](E2-RATIFICATION-CANDIDATE.md)**. That file supersedes the provisional standing in §2 and §4 above; those sections are history.
+
+**Selected:** LIB D1/D2; WSP D1–D4; CAM D1, D2 and D5; RET D1; DEL D2; STO D2/D3; FND D4; DOM D1–D3.
+
+**Selected, qualification- or amendment-dependent:** LIB D2, WSP key semantics, CAM D3, DEL D1, STO D1, FND D1/D2, DOM D4.
+
+**Binding:** LIB D3, CAM D4, FND D3, AUTHZ D2.
+
+**Open:**
+
+- WSP-E2-D5 (draft retention from never-settled attempts);
+- the FND §5a simplification candidates (by design);
+- the CAM-D3 financial-clearance contract gap.
+
+**Prepared, not applied:** AUTHZ-E2-D1 (AUTHZ E2 §2b).
+
+**Correction recorded:** the WSP working-file key and revision semantics (WSP E2 §3).

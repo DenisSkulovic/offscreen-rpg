@@ -4,7 +4,13 @@
 
 - **Baseline:** `main` `5917cddfd`. The central map is [TECHNOLOGY-CONSOLIDATION](../../committee/domain-wave-v/TECHNOLOGY-CONSOLIDATION.md).
 - **Supersedes as active candidate:** E1-DRAFT, E1-MULTISTEP and E1-NATIVE-CUSTODY, **for technology and ownership only**. Every guarantee in those files and in the accepted [Agents contract](../../../../docs/technical/platform/agent-core.md) remains binding unless a row below names a proposed amendment.
-- **Not done:** no freeze, review, ratification, source, dependency installation or spend.
+- **Status (final convergence, owner commission 2026-12-05):** decision rows carry their standing.
+  - **Selected:** owner-selected direction.
+  - **Selected, qualification-dependent:** needs the named proof or amendment before technical acceptance.
+  - **Binding:** already accepted.
+  - **Open:** still to decide.
+
+  Ratification candidate: [E2-RATIFICATION-CANDIDATE](../../committee/domain-wave-v/E2-RATIFICATION-CANDIDATE.md). Not yet independently defended, ratified as technical contract, qualified or constructed.
 
 ## 1. Responsibilities and guarantees (unchanged)
 
@@ -32,7 +38,7 @@
 
 | Current mechanism | Substitution | Guarantee preserved by |
 | --- | --- | --- |
-| `agents/src/skills/{parse,bundle,source,activation}.ts` (537 lines): strict SKILL.md parse, bundle digest, artifact source, skill activation tools | **Mastra** `WorkspaceSkills` (via `Workspace({ skills: ['/skills'] })`), `createSkillTools` (`skill`, `skill_read`; `skill_search` optional) and `formatSkillsCatalog` (`@mastra/core/processors`) | **Digest custody:** an exact skill version resolved from `SkillRef {name, digest}` (STO owns the artifacts; refined in STO E2 to Mastra's native `VersionedSkillSource` via `Workspace({ skillSource })`). **No authority from activation:** the skill tools only read. **No scripts:** no sandbox is configured, so no command tool exists. The strict-profile check runs once, when an artifact is published (STO), not on every load. |
+| `agents/src/skills/{parse,bundle,source,activation}.ts` (629 physical lines at `b84049e2e`): strict SKILL.md parse, bundle digest, artifact source, skill activation tools | **Mastra** `WorkspaceSkills` (via `Workspace({ skills: ['/skills'] })`), `createSkillTools` (`skill`, `skill_read`; `skill_search` optional) and `formatSkillsCatalog` (`@mastra/core/processors`) | **Digest custody:** an exact skill version resolved from `SkillRef {name, digest}` (STO owns the artifacts; refined in STO E2 to Mastra's native `VersionedSkillSource` via `Workspace({ skillSource })`). **No authority from activation:** the skill tools only read. **No scripts:** no sandbox is configured, so no command tool exists. The strict-profile check runs once, when an artifact is published (STO), not on every load. |
 | Hand-written file tools (none built yet; TOOL/WSP proposals) | **Mastra** `createWorkspaceTools(workspace, { readTracker })`, renamed to plain names. **`apply_patch` disabled** (WSP E2: a move becomes write + delete, losing identity); rename uses the WSP `move_file` tool. The read tracker is persistent (§3a). | See §3: each Mastra tool is a trusted binding behind Agents `invokeTool`, so batch admission, outcome classes and effect keys are unchanged |
 | Context assembly (`context/`) | **Retained.** Native `instructions` plus `ModelMessage[]`. `workspace.getInstructions()` and the skills catalog become ordinary instruction text. | Exact LLM proposal lane, complete call/result groups |
 | Turn core (`turn/`) and composition manifest (`composition/`) | **Retained** | Accepted Wave IV contract |
@@ -122,7 +128,7 @@ src/composition/*               keep; SkillContribution becomes a mount contribu
 
 ## 5. Proposed machinery removed
 
-- **The Agents skills runtime: 537 lines** (owner-authorized substitution, pending ratification of the Agents amendment).
+- **The Agents skills runtime: 629 physical lines** (owner-authorized substitution, pending ratification of the Agents amendment).
 - **Any planned Offscreen file-tool implementations:** read, write, edit, list, grep, delete and move become Mastra tools.
 
 **Not removed** (an owner decision would be required):
@@ -133,6 +139,8 @@ src/composition/*               keep; SkillContribution becomes a mount contribu
 - CAP group discovery. Its necessity is **raised, not adopted**: with about 11 fixed workspace tools, discovery may be unnecessary.
 
 ## 5a. Simplification candidates (raised, not adopted; owner approval required)
+
+**Owner commission 2026-12-05:** these stay explicit. Keeping per-step execution does **not** justify them permanently. Evaluate each against the actual first consumer when its construction work is prepared. Accepted guarantees stay in force until a specific replacement is approved.
 
 Keeping per-step execution as the binding baseline does **not** establish that these mechanisms are needed. Each one is a candidate for the deletion test. None is re-investigated through new recovery experiments.
 
@@ -147,11 +155,11 @@ Keeping per-step execution as the binding baseline does **not** establish that t
 
 | ID | Decision or proof | Why it matters |
 | --- | --- | --- |
-| FND-E2-D1 | **Strict tool-schema rule vs Mastra schemas.** Mastra schemas are strict objects but carry defaults (read_file 1, grep 4, list_files 5). The accepted contract forbids defaults. Proposal: fingerprint the **raw proposed input** and allow defaults applied by a pinned tool version recorded in the manifest. | Requires an owner amendment of `agent-core.md` |
-| FND-E2-D2 | Ratify replacing the skills runtime with Mastra skills over digest-pinned mounts | Amends the accepted Wave IV skills clause |
-| FND-E2-D3 | Execution granularity stays option 4. Whole-mission replay is reopened only with the evidence in §1. | Binding guarantee |
+| FND-E2-D1 | **Selected, qualification-dependent; needs an accepted-contract amendment:** deterministic native Mastra tool-schema defaults at the pinned version. Raw input and effective (defaulted) input are both kept in custody; trusted schema validation; the replay identity is the raw input plus the pinned version. The accepted `agent-core.md` strict-schema clause (no defaults) must be formally amended before construction relies on it. |
+| FND-E2-D2 | **Selected, qualification-dependent; needs formal amendment:** native Mastra skill discovery and loading replace the custom skills runtime (with STO-E2-D1) |
+| FND-E2-D3 | **Binding baseline:** native Temporal per-step Activities (option 4). Whole-mission replay is not reopened. |
 | FND-E2-Q1 | Provider negative test: no host path or absolute path in any tool output; compare-and-swap refuses a stale write between read and write | Specimen showed the defect |
-| FND-E2-D4 | Read-tracker storage: durable step results (lighter, preferred for review) vs a `working_read` table |
+| FND-E2-D4 | **Selected preference:** exact served-revision read observations travel in existing durable step results and are fed back through the native `readTracker` extension point. The `working_read` table is a fallback only. **Custody note:** observations carry `document_id` and revision, not private bodies; the provider maps paths. That keeps them within the private-payload custody rule. |
 | FND-E2-Q5 | Persistent read tracker: `read_file` in Activity A followed by `edit_file` in Activity B on another worker succeeds; an intervening external write gives `StaleFileError`; the record matches the served bytes, not a later `stat`. NOT RUN. |
 | FND-E2-Q2 | Outcome classification for every Mastra error type at the pin, and the `recoverable` vs `denied` split above (`apply_patch` is disabled) | `unknown` vs `recoverable` correctness |
 | FND-E2-Q3 | Native payload transport discriminator (NATIVE-CUSTODY §2) | Still NOT RUN |

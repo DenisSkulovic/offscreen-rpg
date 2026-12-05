@@ -4,7 +4,13 @@
 
 - **Baseline:** `main` `5917cddfd`. The central map is [TECHNOLOGY-CONSOLIDATION](../../committee/domain-wave-v/TECHNOLOGY-CONSOLIDATION.md).
 - **[E1-STORIES-PLAY](E1-STORIES-PLAY.md)** (checkpoints 01–03 and central review §11) remains the source for every product requirement and ownership boundary. **No Campaign umbrella package:** Stories and Story Play stay separate decomposition candidates, pending DOM-D01.
-- **Not done:** no freeze, review, ratification or source.
+- **Status (final convergence, owner commission 2026-12-05):** decision rows carry their standing.
+  - **Selected:** owner-selected direction.
+  - **Selected, qualification-dependent:** needs the named proof or amendment before technical acceptance.
+  - **Binding:** already accepted.
+  - **Open:** still to decide.
+
+  Ratification candidate: [E2-RATIFICATION-CANDIDATE](../../committee/domain-wave-v/E2-RATIFICATION-CANDIDATE.md). Not yet independently defended, ratified as technical contract, qualified or constructed.
 
 ## 1. Product responsibilities (unchanged)
 
@@ -63,11 +69,11 @@ Stories owns identity, members, immutable configuration, selected profile revisi
 | Turn and steps | Agents `runTurn` + per-step Activities (option 4); Models generation; Usage T1/T2 | FND E2 |
 | Model-visible tools | Mastra `list_files`, `read_file`, `grep`, `write_file`, `edit_file`, `delete`; Offscreen `move_file`, `list_changes`, `discard_change`, `search_documents`, `document_history`, optional `research`. `apply_patch` disabled. | WSP, RET, Delegation E2 |
 | Skills | Mastra skill tools over the captured profile skill versions (`VersionedSkillSource`) | STO E2 |
-| **Documents at hand** (owner decision 2026-12-05; [product](../../../../docs/product/storyteller/memory-and-continuity.md#promotion-and-documents-at-hand)) | This replaces typed identity/place/thread scene attachment. Story Play gives each mission a concise list of at-hand documents: path, exact current version and one-line title. It never injects bodies. Any document kind may be at hand. Entries resolve by `document_id`, so a rename follows the document; a removed or inaccessible document is dropped. **Candidate sources to compare** (CAM-E2-D5), none selected:<ul><li>(a) documents read in the previous accepted mission;</li><li>(b) documents changed in accepted publications;</li><li>(c) the writer's optional `at_hand` list in `WriterProposal`.</li></ul>All are bounded, with no scoring model and no required housekeeping. |
+| **Documents at hand** (owner decision 2026-12-05; [product](../../../../docs/product/storyteller/memory-and-continuity.md#promotion-and-documents-at-hand)) | This replaces typed identity/place/thread scene attachment. Story Play gives each mission a concise list of at-hand documents: path, exact current version and one-line title. It never injects bodies. Any document kind may be at hand. Entries resolve by `document_id`, so a rename follows the document; a removed or inaccessible document is dropped. **Selected (CAM-E2-D5):** refreshed by parent-writer reads and supporting-document changes in accepted work; capacity about 20, recency order. |
 | Optional creative exploration | Ordinary writer work with the existing tools, scratch and skills (memory-and-continuity, "Creative exploration is not retrieval"). It is optional and costed. No dedicated tool and no mandatory stage. |
 | Instructions | Effective profile revision + creative settings (labelled as creative data) + mission (premise or chosen intent) + current situation + `workspace.getInstructions()` + skills catalog | E1 §4; FND E2 |
 | Mounts | `/story` (working, candidate area, over the managed collection's current edition); `/scratch` (working, scratch area); `/reference/<alias>` (adopted editions, read-only); `/skills` | WSP E2 §4 |
-| Working-file custody | **Story Play owns lifetime and fencing.** Default per attempt (WSP-E2-D1). Bodies and editions come through Document Collections' public API. This is the WSP-E2-D4 lean (b), pending DOM. | WSP E2 |
+| Working-file custody | **Selected:** Story Play owns lifetime and fencing, with one working set per attempt (WSP-E2-D1/D4). Bodies and editions come through Document Collections' public API. Retained drafts are a separate private capability (WSP-E2-D1). | WSP E2 |
 | Terminal output | E1 `WriterProposal`, structured terminal step. `selected-file` handles are working paths resolved server-side to `{document_id, base_version_id, body_sha256}` via `captureSelected`. Scratch is refused. | E1 §4; WSP E2 |
 | Publication | One transaction, in this order: fence and authority under the E1 lock order → final financial disposition (USG) → `commitManagedEdition(tx, …)` (LIB) → `story_publication` row. | E1 §5, §10 |
 
@@ -87,7 +93,7 @@ Stories owns identity, members, immutable configuration, selected profile revisi
 packages/domain/story-play/src/
   decisions/  attempts/  publication/  history/  opening/
   writer/        mission definition, instructions, terminal schema, workspace composition (mounts + tool bindings, ~80 lines), research child (~30 lines)
-  working/       working_set / working_file / working_receipt + overlay provider (WSP-E2-D4 lean b)
+  working/       working_set / working_file / working_receipt + overlay provider (WSP-E2-D4 selected); retained drafts; documents at hand
   workflows/  activities/   only after FND gates
   db/tables.ts
 ```
@@ -107,12 +113,13 @@ packages/domain/story-play/src/
 
 | ID | Item |
 | --- | --- |
-| CAM-E2-D1 | Working set per attempt (default) vs persistent story desk (WSP-E2-D1). Product question: do unfinished drafts survive a failed attempt? |
-| CAM-E2-D2 | Publication granularity: one manuscript document per passage (E1 §5 recommendation), carried |
-| CAM-E2-D3 | E1 §10.4 product recovery edge (carried central decision) |
+| CAM-E2-D1 | **Selected (= WSP-E2-D1):** attempt-isolated working custody, recoverable within the same authorized execution; a new attempt inherits no unresolved mutations; retained unfinished drafts are a distinct private capability, never confused with committed planning documents |
+| CAM-E2-D2 | **Selected:** one immutable manuscript document per published passage. The ordered manuscript is distinct from the supporting corpus; both are first-class story content and publish atomically in one edition where the publication includes both |
+| CAM-E2-D3 | **Selected recommendation, qualification-dependent (E1 §10.4):** a valid but temporarily blocked **sealed result is retained exactly** and published only after the applicable authority and financial clearance. **No regeneration.**<ul><li>An *affirmatively permanent* refusal may enter terminal abandonment only after all liabilities, publication questions and effects are settled.</li><li>The consumed decision, the last published passage and the recovery evidence are preserved.</li><li>No reroll and no reopened choices.</li></ul>**Contract gap (flagged, not invented):** the financial-clearance predicate and the "affirmatively permanent" classification have no owner interface in USG/ENT today. They need that owner's contract before acceptance. |
 | CAM-E2-Q1 | Provider-free writer fixture: the full tool chain over PostgreSQL providers; publish selected changes only; scratch refused; private files hidden; retry fenced. NOT RUN. |
 | CAM-E2-Q2 | E1 §8 horizons (carried) |
-| CAM-E2-D5 | **Lifecycle of documents at hand:** which of sources (a), (b) and (c) apply, the bound, and expiry. Resolved through walkthrough 03/06 and WSP-E2-D1, not a revived attachment system. |
+| CAM-E2-D5 | **Selected:** a simple bounded **documents-at-hand** list, refreshed by actual **parent-writer** reads and supporting-document changes in **accepted** work.<ul><li>**Storage and capacity:** `story_at_hand(story_id, document_id, last_used_publication)`. Configurable capacity, initially about 20, in ordinary recency order.</li><li>**Updates:** written only inside the accepted publication transaction, from the attempt's recorded parent reads (FND-E2-D4 read observations) and changed supporting documents. Child-researcher reads and search hits do not count. Failed or unresolved attempts change nothing.</li><li>**Resolution:** at mission start, ids resolve against current authorized versions (frozen reference editions stay at their adopted edition). Removed or inaccessible documents are omitted.</li><li>**Eviction** drops references, never content.</li><li>**Not required:** an at-hand output field, scoring, time-based relevance or writer housekeeping.</li></ul> |
+| CAM-E2-Q5 | Documents at hand (NOT RUN, provider-free): only parent reads and accepted changes refresh; child reads, search hits and failed attempts do not; capacity eviction is in recency order; a renamed document follows its id; removed and inaccessible documents are omitted |
 | CAM-E2-Q3 | Creative-corpus evaluation against the adopted **Creative corpus** principle and evaluation item 4 (behavior-and-quality). It covers initialization foundations, meaningful development, reuse in later passages, coherent evolution of relationships, places and lore, and the separation of facts, reports, possibilities and discarded ideas. It also checks for duplication, empty documents and churn. About 20 missions is an initial representative size, not a threshold. **Provider-free specimens prove only interfaces and publication integrity.** Creative quality needs a future, separately authorized representative writer evaluation. NOT RUN; no paid call authorized. |
 | CAM-E2-Q4 | Provider-free archive: members see only committed documents; `spoiler` hidden until the story-level reveal; history keeps each version's class; a new document defaults to `spoiler`; a revision inherits its class; working sets, scratch, rejected proposals, receipts and adopted sources never appear. NOT RUN. |
 | CAM-E2-D4 | **Resolved by owner decision 2026-12-05:** `ordinary`/`spoiler`, inherit on revision, `spoiler` default for new documents, story-level reveal (§1b). |
