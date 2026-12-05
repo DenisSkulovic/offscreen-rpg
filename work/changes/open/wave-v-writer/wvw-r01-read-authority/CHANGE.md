@@ -1,4 +1,4 @@
-# WVW-R01 | Read authority corrections for WVW-01 and WVW-03
+# WVW-R01 | Read authority corrections for WVW-01 and WVW-03, plus WVW-05 hardening
 
 **State: PLANNED 2026-12-05. Not commissioned.** [Group](../README.md). Branch `change/wvw-r01-read-authority` from `implementation/domain-wave-v`. Corrects joined WVW-01 (`7a445dd22`) and WVW-03 (`abe70cee8`); no new design, table or framework.
 
@@ -20,7 +20,17 @@
    - **Storyteller.** Every read (`getProfile`, `listProfileHistory`, `getProfileRevision`, and `listProfiles` page items) runs in one transaction. The root is locked `FOR SHARE` because public and archived state live on the root. Membership mutations already take the root `FOR UPDATE` first, so this serializes against role change, removal, public and archive.
 4. **F04.** Every mutation that captures a skill set (create, save, restore and clone, if clone re-validates) refuses selected versions with duplicate skill names, returning `{status: 'ambiguous-skill'}` before the revision insert. This is the same check `skillSourceFor` makes. `skillSourceFor` keeps its throw as a defensive invariant.
 
-**Not changed:** tables, migrations, privileges, mutation order, the receipt model, the Mastra bindings and WVW-05.
+5. **WVW-05 hardening.** An independent diff review of WVW-05 (`0c91f2a3b..48f71a174`) found no Critical or High issue. It reported three Medium and two Low items, all confirmed and all non-blocking. They are fixed here because each is small:
+   - **M1:** `trackWrites` (`workspace-tools.ts:144–146`) returns the workspace untouched when it has no static filesystem. A resolver-backed workspace would bypass write tracking and could report known-no-effect after a write landed. Fix: refuse such a workspace at bind time, and per call with `failed`/`workspace-config-mismatch`.
+   - **M2:** `MASTRA_TOOL_VERSION` (`:21`) is hard-coded. Fix: a unit test equating it to the installed `@mastra/core` version.
+   - **M3:** tests do not catch some effect-classification regressions. Fix: add these cases:
+     - "provider reports nothing, then the mutator throws" for each of `write_file`, `edit_file` and `delete` (recursive);
+     - an abort after entry with no provider fact;
+     - the exact effect asserted in the existing abort test.
+   - **L4:** `matchesToolsConfig` should also require `hooks` and `background` to be unset.
+   - **L5:** a unit test for the changed `invokeText` throw path.
+
+**Not changed:** tables, migrations, privileges, mutation order, the receipt model, and the binding design.
 
 **Proof.** The original native results (N01 17/17 and STO 12/12 on `1283d6e25`) remain evidence for that revision. After correction, rerun in full on one disposable PostgreSQL 18:
 

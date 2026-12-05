@@ -4,7 +4,9 @@
 - `packages/platform/document-collections/{src/editions/read.ts,src/adapters/mastra-filesystem/edition-filesystem.ts,test/**}`
 - `packages/domain/storyteller/{src/profiles/{reads,operations,results}.ts,test/**}`
 
-No schema, migration, dependency or WVW-05 edit.
+- `packages/ai/agents/{src/tools/workspace-tools.ts,test/**}` (T04 only)
+
+No schema, migration or dependency edit.
 
 ## T01 | Collections read transactions (F01–F03) | PLANNER-READY
 
@@ -24,6 +26,12 @@ No schema, migration, dependency or WVW-05 edit.
   - a native test showing no revision row is written;
   - a native test where unshare or revoke racing a read serializes.
 - **Stop:** a read path that cannot take the root lock without changing the mutation lock order.
+
+## T04 | WVW-05 hardening (M1–M3, L4–L5) | PLANNER-READY
+
+- **Algorithm:** CHANGE item 5.
+- **Proof:** agents build, typecheck and test; models `test:agent-turn`.
+- **Stop:** Mastra requires a resolver-only filesystem for a supported writer path.
 
 ## T03 | Native rerun and closure | PLANNER-READY
 
