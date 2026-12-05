@@ -53,6 +53,8 @@ Proposed kinds: step reserved / result observed, tool batch proposed / admitted,
 
 Player sees preparation, writing/research (only if disclosure is safe), awaiting publication, held/failed/completed derived from authorized public owner state. No private paths, raw text, tool names/count, provider cost, private cursor gaps or worker errors. Separate DTO/endpoint; no frontend filtering of developer DTO. Player cursors use only visible progress milestones or safe latest-state revision. Private observation ordinal is not exposed to player.
 
+> **Owner direction 2026-12-05:** [Historical retention](../story-workbench/HISTORY-RETENTION-DIRECTION.md) distinguishes transient delivery/replay from durable creative evidence and complete story checkpoints. The candidate replay limits below cannot be interpreted as expiry of the underlying historical evidence. Numerical historical retention policy remains open.
+
 ## 5. Delivery and recovery
 
 Proposed routes (FSX/AUTHN convergence): `GET /api/stories/:id/events`, `GET /api/dev/stories/:id/events`; retain the selected authenticated web alias and owner-tag semantics, rather than revive deleted pre-reset controllers. Committed story GET stays with FSX, dev snapshot/detail GET with DWB. Same-origin cookie auth; exact owner/session-incarnation tag per existing contract, redacted in logs, not a bearer grant. Do not accept credentials or actor ID from query parameters. If route prefix must be `/api/web/v1`, follow the current canonical contract and reconcile explicit aliases with FSX. No fallback to unversioned endpoints when denied.
