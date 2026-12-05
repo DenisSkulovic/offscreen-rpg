@@ -67,3 +67,4 @@ Done and Cancelled packets from December 2026. Hot queue: [work/changes/README.m
 - [WVW-05](other/2026-12-05--wvw-05-agents-mastra-binding/CHANGE.md) — Done on `implementation/domain-wave-v`; Mastra tool and skill bindings, shared effect settlement, writer context ceilings.
 - [WVW-03](other/2026-12-05--wvw-03-storyteller/CHANGE.md) — Done on `implementation/domain-wave-v`; Storyteller profiles, revision skills, Mastra skills on PostgreSQL, migration 0002.
 - [WVW-01](other/2026-12-05--wvw-01-document-collections/CHANGE.md) — Done on `implementation/domain-wave-v`; Document Collections, editions, managed publication, edition provider, chunked FTS, migration 0003.
+- [WVW-R01](other/2026-12-05--wvw-r01-read-authority/CHANGE.md) — Done on `implementation/domain-wave-v`; read authority corrections and WVW-05 hardening.
