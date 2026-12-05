@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   checkRuleContinuity,
@@ -147,6 +147,8 @@ export function ackRefusal(facts: {
   readonly settled: boolean;
   readonly meteringVerified: boolean;
   readonly custodyCompatible: boolean;
+  /** Stored-state fact: released attempt, clean release row, no contradictory sibling. */
+  readonly releasedNoEffect?: boolean;
 }): AckRefusal | undefined {
   switch (facts.reason) {
     case 'amount_conflict':
@@ -163,12 +165,65 @@ export function ackRefusal(facts: {
       return facts.settled ? undefined : 'overrun_unbooked';
     case 'effect_conflict':
     case 'route_anomaly':
-    case 'state_mismatch':
     case 'reported_conflict':
       return facts.settled && facts.custodyCompatible
         ? undefined
         : 'custody_incompatible';
+    case 'state_mismatch':
+      return (facts.settled || facts.releasedNoEffect === true) &&
+        facts.custodyCompatible
+        ? undefined
+        : 'custody_incompatible';
   }
+}
+
+/** One stored observation row as the released-no-effect decision reads it. */
+export interface StoredObservationFacts {
+  readonly id: string;
+  readonly kind: string;
+  readonly requiresHold: boolean;
+  readonly evidence: unknown;
+}
+
+export const SIBLING_SCAN_LIMIT = 1000;
+
+/**
+ * A `state_mismatch` on a released attempt is acknowledgeable only when custody
+ * shows no effect: the stored release row is clean and no other no-hold observation
+ * of the attempt carries an amount, effect id, final charge, conflict or bad evidence.
+ * Holds and incident counts are never inputs. Fails closed at the scan limit.
+ */
+export function releasedNoEffectDecision(input: {
+  readonly attemptState: string;
+  readonly release: StoredObservationFacts | undefined;
+  readonly siblings: readonly StoredObservationFacts[];
+}): boolean {
+  const { release, siblings } = input;
+  if (input.attemptState !== 'released') return false;
+  if (release === undefined) return false;
+  if (release.kind !== 'release_reserved' || release.requiresHold) return false;
+  const releaseEvidence = evidenceSchema.safeParse(release.evidence);
+  if (
+    !releaseEvidence.success ||
+    releaseEvidence.data.amountLexeme !== null ||
+    releaseEvidence.data.providerEffectId !== null
+  ) {
+    return false;
+  }
+  if (siblings.length >= SIBLING_SCAN_LIMIT) return false;
+  for (const row of siblings) {
+    if (row.id === release.id || row.requiresHold) continue;
+    if (row.kind === 'final_charge' || row.kind === 'conflict') return false;
+    const evidence = evidenceSchema.safeParse(row.evidence);
+    if (
+      !evidence.success ||
+      evidence.data.amountLexeme !== null ||
+      evidence.data.providerEffectId !== null
+    ) {
+      return false;
+    }
+  }
+  return true;
 }
 
 export type ResumeRefusal =
@@ -656,6 +711,40 @@ export async function executeAdminCommand(
           );
         if (competing !== undefined) throw new Rollback({ status: 'conflict' });
         const settled = context.attempt.state === 'settled';
+        let releaseObservationId: string | null = null;
+        let releasedNoEffect = false;
+        if (
+          reason === 'state_mismatch' &&
+          context.attempt.state === 'released' &&
+          context.attempt.releaseObservationId !== null
+        ) {
+          releaseObservationId = context.attempt.releaseObservationId;
+          const [release] = await tx
+            .select()
+            .from(usageObservation)
+            .where(
+              and(
+                eq(usageObservation.id, releaseObservationId),
+                eq(usageObservation.attemptId, cmd.attemptId),
+              ),
+            );
+          const siblings = await tx
+            .select()
+            .from(usageObservation)
+            .where(
+              and(
+                eq(usageObservation.attemptId, cmd.attemptId),
+                eq(usageObservation.requiresHold, false),
+                ne(usageObservation.id, releaseObservationId),
+              ),
+            )
+            .limit(SIBLING_SCAN_LIMIT);
+          releasedNoEffect = releasedNoEffectDecision({
+            attemptState: context.attempt.state,
+            release,
+            siblings,
+          });
+        }
         const refusal = ackRefusal({
           reason,
           settled,
@@ -664,6 +753,7 @@ export async function executeAdminCommand(
               ? await meteringVerified(tx, context)
               : false,
           custodyCompatible: custodyCompatible(context),
+          releasedNoEffect,
         });
         if (refusal !== undefined) return refuse(refusal);
         // Append-only: no expense, revision or mode change; no other incident matters.
@@ -673,7 +763,13 @@ export async function executeAdminCommand(
             attemptId: cmd.attemptId,
             incidentId: cmd.incidentId,
             expectedRevision: lane.revision,
-            resolutionEvidence: { reason, state: context.attempt.state },
+            resolutionEvidence: {
+              reason,
+              state: context.attempt.state,
+              ...(releasedNoEffect && releaseObservationId !== null
+                ? { releaseObservationId }
+                : {}),
+            },
           }),
         );
         return applied(null);

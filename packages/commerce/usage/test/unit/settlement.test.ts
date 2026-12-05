@@ -4,7 +4,10 @@ import {
   ackRefusal,
   checkPolicyPublish,
   policyDigest,
+  releasedNoEffectDecision,
   resumeRefusal,
+  SIBLING_SCAN_LIMIT,
+  type StoredObservationFacts,
 } from '../../src/admin.js';
 import { parseDecimal } from '../../src/money.js';
 import type { MoneyRule } from '../../src/schemas.js';
@@ -447,4 +450,212 @@ test('resume only when every prerequisite is reconciled; acknowledgements alone 
     resumeRefusal({ ...ready, revision: 9223372036854775807n }),
     'revision_exhausted',
   );
+});
+
+/* ---------- released-hold recovery (USG-D01-02) ---------- */
+
+const ackBase = {
+  settled: false,
+  meteringVerified: false,
+  custodyCompatible: true,
+};
+
+test('state_mismatch is acknowledgeable on a released no-effect attempt only with compatible custody', () => {
+  const reason = 'state_mismatch' as const;
+  assert.equal(
+    ackRefusal({ ...ackBase, reason, releasedNoEffect: true }),
+    undefined,
+  );
+  assert.equal(
+    ackRefusal({ ...ackBase, reason, releasedNoEffect: false }),
+    'custody_incompatible',
+  );
+  assert.equal(ackRefusal({ ...ackBase, reason }), 'custody_incompatible');
+  assert.equal(
+    ackRefusal({
+      ...ackBase,
+      reason,
+      releasedNoEffect: true,
+      custodyCompatible: false,
+    }),
+    'custody_incompatible',
+  );
+  assert.equal(ackRefusal({ ...ackBase, reason, settled: true }), undefined);
+  assert.equal(
+    ackRefusal({
+      ...ackBase,
+      reason,
+      settled: true,
+      custodyCompatible: false,
+    }),
+    'custody_incompatible',
+  );
+});
+
+test('releasedNoEffect changes no other reason', () => {
+  const reasons = [
+    'effect_conflict',
+    'route_anomaly',
+    'reported_conflict',
+    'amount_conflict',
+  ] as const;
+  for (const reason of reasons) {
+    for (const settled of [false, true]) {
+      for (const custodyCompatible of [false, true]) {
+        const facts = { ...ackBase, reason, settled, custodyCompatible };
+        assert.equal(
+          ackRefusal({ ...facts, releasedNoEffect: true }),
+          ackRefusal(facts),
+          `${reason} settled=${settled} custody=${custodyCompatible}`,
+        );
+      }
+    }
+  }
+  assert.equal(
+    ackRefusal({
+      ...ackBase,
+      reason: 'reported_conflict',
+      releasedNoEffect: true,
+    }),
+    'custody_incompatible',
+  );
+  assert.equal(
+    ackRefusal({
+      ...ackBase,
+      reason: 'amount_conflict',
+      releasedNoEffect: true,
+    }),
+    'invoice_correction_unresolved',
+  );
+});
+
+const rowEvidence = (over: Record<string, unknown> = {}) => ({
+  version: 1,
+  operationId: '22222222-2222-4222-8222-222222222222',
+  physicalDispatchKey: 'p',
+  logicalAttemptId: 'l',
+  executionInvocationId: '55555555-5555-4555-8555-555555555555',
+  routeId: 'r',
+  issuer: 'i',
+  billingNamespace: 'b',
+  providerEffectId: null,
+  amountLexeme: null,
+  final: false,
+  measurements: [],
+  evidenceDigest: sha('a'),
+  ...over,
+});
+const obs = (
+  id: string,
+  kind: string,
+  over: Partial<StoredObservationFacts> & { ev?: Record<string, unknown> } = {},
+): StoredObservationFacts => ({
+  id,
+  kind,
+  requiresHold: false,
+  evidence: rowEvidence(over.ev),
+  ...(over.requiresHold === undefined
+    ? {}
+    : { requiresHold: over.requiresHold }),
+  ...(over.evidence === undefined ? {} : { evidence: over.evidence }),
+});
+const release = obs('rel', 'release_reserved');
+const decide = (
+  siblings: StoredObservationFacts[],
+  over: {
+    attemptState?: string;
+    release?: StoredObservationFacts | undefined;
+  } = {},
+) =>
+  releasedNoEffectDecision({
+    attemptState: over.attemptState ?? 'released',
+    release: 'release' in over ? over.release : release,
+    siblings,
+  });
+
+test('released no-effect decision accepts clean siblings, including strays of other state_mismatch incidents', () => {
+  assert.equal(decide([]), true);
+  for (const kind of [
+    'partial',
+    'uncertain',
+    'known_noncharge',
+    'verified_pre_send_abort',
+  ]) {
+    assert.equal(decide([obs('s1', kind)]), true, kind);
+  }
+  assert.equal(
+    decide([
+      obs('s1', 'partial', { ev: { evidenceDigest: sha('b') } }),
+      obs('s2', 'known_noncharge', { ev: { evidenceDigest: sha('c') } }),
+      obs('s3', 'uncertain', { ev: { evidenceDigest: sha('d') } }),
+    ]),
+    true,
+  );
+});
+
+test('released no-effect decision refuses contradictory siblings', () => {
+  const refused: [string, StoredObservationFacts][] = [
+    ['amount', obs('s', 'partial', { ev: { amountLexeme: '1.00' } })],
+    ['effect id', obs('s', 'uncertain', { ev: { providerEffectId: 'e1' } })],
+    ['final_charge', obs('s', 'final_charge')],
+    [
+      'final_charge with amount',
+      obs('s', 'final_charge', { ev: { amountLexeme: '1', final: true } }),
+    ],
+    ['conflict', obs('s', 'conflict')],
+    ['unparsable', obs('s', 'partial', { evidence: { version: 2 } })],
+    ['null evidence', obs('s', 'partial', { evidence: null })],
+    ['extra key', obs('s', 'partial', { ev: { extra: 1 } })],
+  ];
+  for (const [name, row] of refused) {
+    assert.equal(decide([row]), false, name);
+    assert.equal(decide([obs('ok', 'partial'), row]), false, `mixed ${name}`);
+  }
+});
+
+test('released no-effect decision fails closed at the scan limit', () => {
+  const rows = (n: number) =>
+    Array.from({ length: n }, (_, i) => obs(`s${i}`, 'partial'));
+  assert.equal(decide(rows(SIBLING_SCAN_LIMIT - 1)), true);
+  assert.equal(decide(rows(SIBLING_SCAN_LIMIT)), false);
+  assert.equal(decide(rows(SIBLING_SCAN_LIMIT + 1)), false);
+});
+
+test('released no-effect decision requires a clean stored release row on a released attempt', () => {
+  assert.equal(decide([], { release: undefined }), false);
+  assert.equal(decide([], { release: obs('rel', 'partial') }), false);
+  assert.equal(
+    decide([], {
+      release: obs('rel', 'release_reserved', { requiresHold: true }),
+    }),
+    false,
+  );
+  assert.equal(
+    decide([], {
+      release: obs('rel', 'release_reserved', { ev: { amountLexeme: '1' } }),
+    }),
+    false,
+  );
+  assert.equal(
+    decide([], {
+      release: obs('rel', 'release_reserved', {
+        ev: { providerEffectId: 'e' },
+      }),
+    }),
+    false,
+  );
+  assert.equal(
+    decide([], {
+      release: obs('rel', 'release_reserved', { evidence: {} }),
+    }),
+    false,
+  );
+  for (const attemptState of [
+    'reserved',
+    'settled',
+    'dispatch_committed',
+    'hold',
+  ]) {
+    assert.equal(decide([], { attemptState }), false, attemptState);
+  }
 });
