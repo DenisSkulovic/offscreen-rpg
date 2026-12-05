@@ -1,14 +1,4 @@
-# CAM-D01 | Stories and Story Play
-
-**Central direction (2026-12-05):** per the [central convergence](../../committee/domain-wave-v/portfolio-convergence.md), CAM-D01 owns **Stories and Story Play**.
-- **C3:** two packages, one-way `story-play → stories`, as proposed in [STORIES-DIRECTION](STORIES-DIRECTION.md).
-- **C4:** Story Play owns the writer: role and mission configuration, output contract, tool binding, sparse checkout, change-set sealing. It takes over STO's [creative-mission requirements](../storyteller/E1-DRAFT.md).
-- **C6:** writer notes are versioned in the story collection; Story Play owns the desk.
-- **C2:** story-owned content stays readable after source revocation.
-- **C8:** the first workload is one reference-only mission Activity.
-- **O2:** a failed turn offers explicit **Try again** with the same choice, as a new attempt on the same operation slot, with visible cost; unavailable while the outcome is unknown.
-
-**E1 candidate:** [E1-FIRST-PLAYABLE](E1-FIRST-PLAYABLE.md) (2026-12-05; it refines C6 so that writer notes live in the story collection). **Next:** counterpart confirmation and independent review, against [convergence §4](../../committee/domain-wave-v/portfolio-convergence.md#4-convergence-target-the-first-playable-slice), using the [ownership map](../game-domain-decomposition/OWNERSHIP-MAP.md) lock order.
+# CAM-D01 | Campaign
 
 **Standing (2026-12-05):** Owner-launched Wave V investigation, materially redirected by owner-supplied product vision. **Current investigation:** [Stories and Story Play direction](STORIES-DIRECTION.md). Retain CAM-D01 and this folder only as current assignment/custody until central DOM/portfolio reconciliation; retire Campaign vocabulary in the proposed product. [Earlier E1 draft](E1-DRAFT.md) and its checkpoint 02 are historical design evidence, not the current candidate for freeze. Preserve their accepted product/safety guarantees; reopen owner=player assumption, package allocation and physical relations. **Package candidates:** `packages/domain/stories` and `packages/domain/story-play`, pending DOM and central owner convergence. Explicit one-member participation from first narrative-only POC; no public co-op, sharing, mechanics or new source activation. Not defended, ratified, ready or commissioned; no schema, deletion, deployment or spend authorized. [VISION](VISION.md) remains historical input.
 

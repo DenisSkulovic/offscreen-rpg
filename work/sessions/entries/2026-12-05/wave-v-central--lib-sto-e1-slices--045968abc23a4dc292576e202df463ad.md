@@ -1,7 +1,0 @@
-# Wave V | LIB managed slice and STO profile E1 confirm CAM counterpart contracts
-
-**Proposed (central owner, not ratified):** [LIB E1-MANAGED](../../../designs/open/library/E1-MANAGED.md) defines five relations (no grants on managed collections), create/prepare/commit-in-caller-transaction, edition reads, opaque `kind` labels (Story Play uses `manuscript`/`note`), zero-change editions and proof cases. It also lists the collaboration-candidate changes from O1/O3/C1: no releases, public as a grant-like row with a floor, no document grants in E1. [STO E1-PROFILES](../../../designs/open/storyteller/E1-PROFILES.md) defines four relations (one grants table, public as a row, no releases), a custodial built-in publish from reviewed repo files, `resolveProfileForUse` and `checkProfileUsable`, and a custom-with-sharing slice gated by AUTHZ-D02. CAM E1 §8 now marks the LIB and STO contracts confirmed. CAM E1 fixes story creative settings to one product default until the settings editor arrives.
-
-**Open for owner:** if a profile owner turns public off (or revokes), stories using that profile cannot continue writing with it under C1/C2 current-access rules. The alternative: applying a profile grants the story lasting use of that exact revision. Built-in cast content is owner/product content.
-
-**Evidence:** design only; tests NOT RUN. **Next:** FND first-consumer refresh (capacity numbers, option-C defense, Try again cost), then independent review of the critical-path set.
