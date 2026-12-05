@@ -25,6 +25,7 @@ There is no `src/index.ts` and no deep `dist` import.
 | Generation policy (LLM-D01-01) | `test/integration/generation-policy.test.ts` | `pnpm test:generation` only (same `unshare --net`/`env -i` isolation); not ordinary CI discovery |
 | Proposal lane (AGF-01) | `test/unit/proposal-lane.test.mjs`; `test/integration/proposal-lane.test.ts` | unit under `pnpm test`; native offline `pnpm typecheck:proposal` and `pnpm test:proposal` (same `unshare --net`/`env -i` isolation), not ordinary CI discovery |
 | Joint agent turn (AGF-05) | `test/integration/agent-turn.test.ts`; `test/integration/agent-turn/fixtures.ts` | native offline `pnpm typecheck:agent-turn` and `pnpm test:agent-turn` (no network, no credentials): `@offscreen/agents` assembly, skills and `runTurn` over the real lane and pinned OpenRouter adapter. Test-only; not a runtime entry. |
+| Durable specimen (AGF-06) | `test/integration/agent-turn-durable.test.ts`; `test/integration/durable/` | native offline `pnpm typecheck:agent-durable` and `TEMPORAL_CLI=<pinned 1.10.1 path> pnpm --filter @offscreen/models test:agent-durable`; see [Durable specimen](#durable-specimen-agf-06-e1-b). Test-only; not ordinary CI discovery. |
 
 `pnpm --filter @offscreen/models build` and `typecheck` compile `src`. `test` runs the unit files against compiled `dist/`. `test:openrouter` runs the real maintained `@openrouter/ai-sdk-provider` 3.1.0 V4 chat adapter through `ai` 7.0.183 against a synthetic HTTP fixture inside `unshare --user --map-root-user --net` with an empty environment (`env -i`). The test refuses to start (`OPENROUTER_OFFLINE_REQUIRED`) outside a loopback-only namespace or with an ambient environment, uses a dummy key, replaces global `fetch` with a sentinel, and sends only through an injected fixture fetch. Both SDK packages are dev dependencies; there is no runtime export, provider factory or application edge. No provider, credential, SQL or native Temporal call is made. The adapter suite is an offline component contract, not a deployed OpenRouter service or funded path. The native qualification suite was retired (DB-D01 R1); a future funded path is designed from scratch.
 
@@ -32,3 +33,15 @@ There is no `src/index.ts` and no deep `dist` import.
 
 [Contract](CONTRACT.md) · [Platform integration and proof](../../../docs/technical/platform/inference.md) · [Usage custody](../../commerce/usage/README.md). Retained Core uses the native Workflow-safe model proxy and never imports this Node package. The historic Worker adapter composition is retired; future real wiring is subject to C01 and H02.
 **Retired (DB-D01 R6, 2026-12-03):** the guarded provider, Temporal plugin, OpenRouter transport, operator lookup and Activity binding, together with `@offscreen/usage` and the inference-custody CLI. This package keeps no public utilities (AGF-00 retired the routing, request/wire, normalization and result utilities). A future funded path is designed from scratch and must prove reserve-before-dispatch, single-use permit, exact budget and identity, idempotent settlement and unknown-effect reconciliation.
+
+## Durable specimen (AGF-06, E1-B)
+
+Test-only specimen of one agent turn run as a Temporal Workflow, under `test/integration/durable/` (fixture server, Workflow host, Activities, Worker entry) and `test/integration/agent-turn-durable.test.ts` (parent and gates D1-D8). It is not a production Worker and activates nothing: no runtime export, no app or Worker wiring, no shared Temporal, no provider, no credential, no funded operation.
+
+**Run:** `TEMPORAL_CLI=<pinned 1.10.1 path> pnpm --filter @offscreen/models test:agent-durable`. The script runs inside `unshare --user --map-root-user --net` (loopback only) with `env -i` and a 300 s bound. The test starts and owns an ephemeral Temporal server through the CLI; typecheck is `pnpm --filter @offscreen/models typecheck:agent-durable`.
+
+**Gates:** D1 Workflow bundle (without plugin; a Node import fails), D2 in-process/Workflow equivalence, D3 recovery after worker replacement, D4 replay (and determinism violation for the reordered Workflow), D5 uncertain mutation (heartbeat timeout, readback, `unknown-effect` hold), D6 cancellation, D7 owner fence, D8 history census (no sentinel secret, size budget). Gate definitions: the AGF-06 `TASKS.md`.
+
+**Result:** 25 tests pass in about 40 s, offline.
+
+**Limits:** the tool Activity has no Usage-fence verify endpoint, so tool fencing is evidenced by the commit log, not by a fence read. Skill state is per process. Synthetic Usage only; not money evidence. See [CONTRACT](CONTRACT.md#durable-specimen-agf-06-e1-b).

@@ -16,6 +16,8 @@
     "test:proposal": "timeout --kill-after=5s 180s unshare --user --map-root-user --net -- env -i \"$(command -v node)\" --test test/integration/proposal-lane.test.ts",
     "typecheck:agent-turn": "tsc -p tsconfig.agent-turn-test.json",
     "test:agent-turn": "timeout --kill-after=5s 180s unshare --user --map-root-user --net -- env -i \"$(command -v node)\" --test test/integration/agent-turn.test.ts",
+    "typecheck:agent-durable": "tsc -p tsconfig.agent-durable-test.json",
+    "test:agent-durable": "timeout --kill-after=10s 300s unshare --user --map-root-user --net -- sh -c 'ip link set lo up && exec env -i TEMPORAL_CLI=\"$1\" \"$2\" --test test/integration/agent-turn-durable.test.ts' sh \"${TEMPORAL_CLI:?}\" \"$(command -v node)\"",
     "test:generation": "timeout --kill-after=5s 180s unshare --user --map-root-user --net -- env -i \"$(command -v node)\" --test test/integration/generation-policy.test.ts"
   },
   "dependencies": {
