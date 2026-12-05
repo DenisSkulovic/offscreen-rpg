@@ -354,8 +354,15 @@ async function resumeApplied(env: Env, w: World) {
   assert.equal(after.mode, 'synthetic_only');
 }
 
-test('released-hold recovery: state_mismatch acknowledgement on a released attempt', async (t: TestContext) => {
+/**
+ * Each row runs in its own provisioned profile and lane: a hold on one lane blocks another
+ * row's resume and the fixture lane identity is constant, so rows never share a profile.
+ * Rows are sequential and the profile database name is fixed, so cleanup finishes before the next.
+ */
+let totalDispatches = 0;
+async function withProfile(fn: (env: Env) => Promise<void>): Promise<void> {
   const p = await provision(admin, 'dev');
+  const sender = new FakeSender();
   try {
     await p.migrate();
     await createAuthoritySchema(p);
@@ -365,31 +372,39 @@ test('released-hold recovery: state_mismatch acknowledgement on a released attem
       rt: p.open(FX_RUNTIME, 'fx-rt-a', 4).db,
       op: p.open(FX_OPERATOR, 'fx-op', 4).db,
       auth: createAuthority(),
-      sender: new FakeSender(),
+      sender,
     };
+    await fn(env);
+  } finally {
+    totalDispatches += sender.count;
+    await p.cleanup();
+  }
+}
 
-    await t.test(
-      'positive: ack applies, resume is a separate command',
-      async () => {
-        const w = await fresh(env);
-        const a = await released(env, w, 'pos');
-        const inc = await strayClean(env, a, 'x');
-        const lane = await laneRow(p, w.laneId);
-        await resumeRefused(env, w);
-        await ackApplied(env, w, a, inc);
-        assert.deepEqual(
-          await laneRow(p, w.laneId),
-          lane,
-          'ack never resumes: revision and mode unchanged',
-        );
-        assert.equal((await attemptState(p, a.attemptId)).state, 'released');
-        await resumeApplied(env, w);
-      },
-    );
+test('released-hold recovery: state_mismatch acknowledgement on a released attempt', async (t: TestContext) => {
+  await t.test('positive: ack applies, resume is a separate command', () =>
+    withProfile(async (env) => {
+      const { p } = env;
+      const w = await fresh(env);
+      const a = await released(env, w, 'pos');
+      const inc = await strayClean(env, a, 'x');
+      const lane = await laneRow(p, w.laneId);
+      await resumeRefused(env, w);
+      await ackApplied(env, w, a, inc);
+      assert.deepEqual(
+        await laneRow(p, w.laneId),
+        lane,
+        'ack never resumes: revision and mode unchanged',
+      );
+      assert.equal((await attemptState(p, a.attemptId)).state, 'released');
+      await resumeApplied(env, w);
+    }),
+  );
 
-    await t.test(
-      'reserved-then-released: refused while reserved, acknowledgeable after release',
-      async () => {
+  await t.test(
+    'reserved-then-released: refused while reserved, acknowledgeable after release',
+    () =>
+      withProfile(async (env) => {
         const w = await fresh(env);
         const a = await reserved(env, w, 'rr');
         const inc = await strayClean(env, a, 'while-reserved');
@@ -398,23 +413,25 @@ test('released-hold recovery: state_mismatch acknowledgement on a released attem
         await release(env, a);
         await ackApplied(env, w, a, inc);
         await resumeApplied(env, w);
-      },
-    );
+      }),
+  );
 
-    await t.test(
-      'reported_conflict incident is refused by its own reason branch',
-      async () => {
+  await t.test(
+    'reported_conflict incident is refused by its own reason branch',
+    () =>
+      withProfile(async (env) => {
         const w = await fresh(env);
         const a = await released(env, w, 'rc');
         const inc = await conflictOn(env, a, 'c');
         await ackRefused(env, w, a, inc);
         await resumeRefused(env, w);
-      },
-    );
+      }),
+  );
 
-    await t.test(
-      'state_mismatch with a sibling conflict observation (conflict after, conflict before)',
-      async () => {
+  await t.test(
+    'state_mismatch with a sibling conflict observation (conflict after, conflict before)',
+    () =>
+      withProfile(async (env) => {
         const w = await fresh(env);
         // Every attempt is opened before the first hold: a hold fences new operations.
         const a = await released(env, w, 'sib-after');
@@ -429,12 +446,13 @@ test('released-hold recovery: state_mismatch acknowledgement on a released attem
         await ackRefused(env, w, b, s2);
         await ackRefused(env, w, b, c2);
         await resumeRefused(env, w);
-      },
-    );
+      }),
+  );
 
-    await t.test(
-      'amount-bearing same-attempt stray refuses the otherwise clean incident',
-      async () => {
+  await t.test(
+    'amount-bearing same-attempt stray refuses the otherwise clean incident',
+    () =>
+      withProfile(async (env) => {
         const w = await fresh(env);
         const a = await released(env, w, 'amt');
         const clean = await strayClean(env, a, 'clean');
@@ -447,12 +465,13 @@ test('released-hold recovery: state_mismatch acknowledgement on a released attem
         await ackRefused(env, w, a, clean);
         await ackRefused(env, w, a, amount);
         await resumeRefused(env, w);
-      },
-    );
+      }),
+  );
 
-    await t.test(
-      'mixed siblings: clean partial plus an amount-bearing one is refused',
-      async () => {
+  await t.test(
+    'mixed siblings: clean partial plus an amount-bearing one is refused',
+    () =>
+      withProfile(async (env) => {
         const w = await fresh(env);
         const a = await released(env, w, 'mix');
         const first = await inject(
@@ -476,12 +495,14 @@ test('released-hold recovery: state_mismatch acknowledgement on a released attem
         for (const id of [first, second, third])
           await ackRefused(env, w, a, id);
         await resumeRefused(env, w);
-      },
-    );
+      }),
+  );
 
-    await t.test(
-      'final_charge on a released attempt: valid, null and malformed amounts are refused',
-      async () => {
+  await t.test(
+    'final_charge on a released attempt: valid, null and malformed amounts are refused',
+    () =>
+      withProfile(async (env) => {
+        const { p } = env;
         const w = await fresh(env);
         const cases = [
           ['valid', '0.000001'],
@@ -504,12 +525,14 @@ test('released-hold recovery: state_mismatch acknowledgement on a released attem
           await ackRefused(env, w, a, inc);
         }
         await resumeRefused(env, w);
-      },
-    );
+      }),
+  );
 
-    await t.test(
-      'effect-bearing stray is refused; the attempt keeps a null effect id',
-      async () => {
+  await t.test(
+    'effect-bearing stray is refused; the attempt keeps a null effect id',
+    () =>
+      withProfile(async (env) => {
+        const { p } = env;
         const w = await fresh(env);
         const a = await released(env, w, 'eff');
         const inc = await inject(
@@ -524,15 +547,18 @@ test('released-hold recovery: state_mismatch acknowledgement on a released attem
         );
         await ackRefused(env, w, a, inc);
         await resumeRefused(env, w);
-      },
-    );
+      }),
+  );
 
-    await t.test(
-      'unresolved exposure on the lane still refuses resume after a valid ack',
-      async () => {
+  await t.test(
+    'unresolved exposure on the lane still refuses resume after a valid ack',
+    () =>
+      withProfile(async (env) => {
+        const { p } = env;
         const w = await fresh(env);
-        const pending = await committed(env, w, 'pending');
+        // Open and release the attempt first: the lane refuses new operations once a dispatch is unresolved.
         const a = await released(env, w, 'exp');
+        const pending = await committed(env, w, 'pending');
         const inc = await strayClean(env, a, 'x');
         await ackApplied(env, w, a, inc);
         assert.equal(
@@ -540,12 +566,14 @@ test('released-hold recovery: state_mismatch acknowledgement on a released attem
           'dispatch_committed',
         );
         await resumeRefused(env, w, 'unresolved_effect');
-      },
-    );
+      }),
+  );
 
-    await t.test(
-      'ack of another incident or attempt id is incident_missing',
-      async () => {
+  await t.test(
+    'ack of another incident or attempt id is incident_missing',
+    () =>
+      withProfile(async (env) => {
+        const { p } = env;
         const w = await fresh(env);
         const a = await released(env, w, 'm-a');
         const b = await released(env, w, 'm-b');
@@ -572,12 +600,14 @@ test('released-hold recovery: state_mismatch acknowledgement on a released attem
         assert.deepEqual(r4, denied('attempt_missing'));
         assert.equal(await actionCount(p, ia), 0);
         assert.equal(await actionCount(p, ib), 0);
-      },
-    );
+      }),
+  );
 
-    await t.test(
-      'repeated ack: same command id replays, a new id conflicts, one action row',
-      async () => {
+  await t.test(
+    'repeated ack: same command id replays, a new id conflicts, one action row',
+    () =>
+      withProfile(async (env) => {
+        const { p } = env;
         const w = await fresh(env);
         const a = await released(env, w, 'rep');
         const inc = await strayClean(env, a, 'x');
@@ -592,12 +622,14 @@ test('released-hold recovery: state_mismatch acknowledgement on a released attem
         assert.equal(again.status, 'conflict');
         assert.deepEqual(await laneRow(p, w.laneId), lane);
         assert.equal(await actionCount(p, inc), 1);
-      },
-    );
+      }),
+  );
 
-    await t.test(
-      'concurrent ack race: one wins, one conflict, one action row',
-      async () => {
+  await t.test(
+    'concurrent ack race: one wins, one conflict, one action row',
+    () =>
+      withProfile(async (env) => {
+        const { p } = env;
         const w = await fresh(env);
         const a = await released(env, w, 'race');
         const inc = await strayClean(env, a, 'x');
@@ -612,12 +644,14 @@ test('released-hold recovery: state_mismatch acknowledgement on a released attem
         ]);
         assert.equal(await actionCount(p, inc), 1);
         await resumeApplied(env, w);
-      },
-    );
+      }),
+  );
 
-    await t.test(
-      'independent hold, variant A: a second distinct stray on the same attempt blocks only resume',
-      async () => {
+  await t.test(
+    'independent hold, variant A: a second distinct stray on the same attempt blocks only resume',
+    () =>
+      withProfile(async (env) => {
+        const { p } = env;
         const w = await fresh(env);
         const a = await released(env, w, 'va');
         const first = await strayClean(env, a, 'one');
@@ -637,12 +671,14 @@ test('released-hold recovery: state_mismatch acknowledgement on a released attem
         assert.equal(await actionCount(p, second), 0);
         await ackApplied(env, w, a, second);
         await resumeApplied(env, w);
-      },
-    );
+      }),
+  );
 
-    await t.test(
-      'independent hold, variant B: an unresolved incident on another released attempt blocks only resume',
-      async () => {
+  await t.test(
+    'independent hold, variant B: an unresolved incident on another released attempt blocks only resume',
+    () =>
+      withProfile(async (env) => {
+        const { p } = env;
         const w = await fresh(env);
         const a = await released(env, w, 'vb-a');
         const b = await released(env, w, 'vb-b');
@@ -653,12 +689,13 @@ test('released-hold recovery: state_mismatch acknowledgement on a released attem
         assert.equal(await actionCount(p, ib), 0);
         await ackApplied(env, w, b, ib);
         await resumeApplied(env, w);
-      },
-    );
+      }),
+  );
 
-    await t.test(
-      'cross-attempt reported_conflict or amount-bearing incident does not block a clean ack',
-      async () => {
+  await t.test(
+    'cross-attempt reported_conflict or amount-bearing incident does not block a clean ack',
+    () =>
+      withProfile(async (env) => {
         const w = await fresh(env);
         const clean = await released(env, w, 'x-clean');
         const rc = await released(env, w, 'x-rc');
@@ -676,12 +713,13 @@ test('released-hold recovery: state_mismatch acknowledgement on a released attem
         await ackRefused(env, w, rc, irc);
         await ackRefused(env, w, am, iam);
         await resumeRefused(env, w);
-      },
-    );
+      }),
+  );
 
-    await t.test(
-      'a stray arriving after the ack is a new unacknowledged hold',
-      async () => {
+  await t.test(
+    'a stray arriving after the ack is a new unacknowledged hold',
+    () =>
+      withProfile(async (env) => {
         const w = await fresh(env);
         const a = await released(env, w, 'late');
         const first = await strayClean(env, a, 'one');
@@ -691,13 +729,10 @@ test('released-hold recovery: state_mismatch acknowledgement on a released attem
         await resumeRefused(env, w);
         await ackApplied(env, w, a, late);
         await resumeApplied(env, w);
-      },
-    );
+      }),
+  );
 
-    await t.test('no dispatch happened anywhere in the suite', () => {
-      assert.equal(env.sender.count, 0);
-    });
-  } finally {
-    await p.cleanup();
-  }
+  await t.test('no dispatch happened anywhere in the suite', () => {
+    assert.equal(totalDispatches, 0);
+  });
 });
