@@ -1,17 +1,16 @@
 # AGF-06 | E1-B provider-free durable specimen
 
-**State:** READY for construction commission (focused readiness re-check 2026-12-05 at `b90113c8a`: READY WITH CORRECTIONS, M1–M7 applied; no Critical/High). AGF-01..AGF-05 and AGF-05-R01 are joined. Not commissioned. These gates still hold and are not satisfied by readiness:
+**State:** COMMISSIONED 2026-12-05 by the owner at `d6084deb7` (Wave IV final acceptance). Focused readiness re-check READY WITH CORRECTIONS at `b90113c8a`, M1-M7 applied; no Critical/High. AGF-01..AGF-05 and AGF-05-R01 are joined; E1-A accepted at source/offline scope.
 
-- refocus 01 is DEFENDED WITH CONDITIONS and its conditions are recorded;
-- the owner's final E1-B acceptance;
-- EG-2 (binary);
-- EG-3 (`a9805fd50`).
+**Dispatch prerequisites (all satisfied at commission):**
 
-**Remaining before Ready and dispatch:**
+- refocus 01 DEFENDED WITH CONDITIONS, conditions recorded;
+- accepted E1-B **design** (owner commission of the reviewed scope; the circular wording is resolved: final E1-B **implementation** acceptance follows construction and native proof and is not a dispatch prerequisite);
+- EG-2 binary: `~/.local/opt/temporal-cli-1.10.1/temporal` sha256 `960afddde142595ea4bf6c74f0213b4634a4ef2ef8778c2e930af2cce30d7c8a`, `--version` 1.10.1 (verified 2026-12-05);
+- EG-3 dependency baseline `a9805fd50`: Temporal 1.24.0 packages locked as Models devDependencies, no dependency edit in this Change;
+- F02 wiring re-checked; native execution of the `existing-path` ephemeral loopback server inside the isolated namespace authorized after the A6-G00 environment verification (namespace shows only `lo`; `bundleWorkflowCode` of a workflow importing `@offscreen/agents/turn` verified feasible).
 
-1. AGF-05 joined, and AGF-01's `stepOperation` landed (readiness F02).
-2. A focused readiness re-check of the F02 wiring.
-3. A commission that also authorizes native execution of the `existing-path` ephemeral server on loopback inside the namespace, after the environment verification in PROOF A6-G00.
+**Still held:** final E1-B implementation acceptance and integration into `main` (owner), every C01/H02 and live-activation hold. No shared Temporal server, production Worker, funded operation, provider request or deployment.
 
 Group: [agent-foundation](../README.md).
 

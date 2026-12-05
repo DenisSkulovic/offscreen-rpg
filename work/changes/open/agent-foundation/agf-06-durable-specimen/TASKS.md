@@ -1,6 +1,6 @@
 # AGF-06 | Serial tasks (PROPOSED, dependency-gated)
 
-**Do not dispatch** until the owner gates in [CHANGE](CHANGE.md) hold (EG-2, EG-3, owner E1-B acceptance) and a construction commission exists; AGF-01..AGF-05 and AGF-05-R01 are joined. Writes only under `packages/ai/models/`. Read [SOURCE-MAP](SOURCE-MAP.md) and record §2.4, §5 E1-B and §12.1. No download, no server other than the `existing-path` ephemeral server, no provider call.
+**Commissioned** 2026-12-05 (see [CHANGE](CHANGE.md)); dispatch prerequisites are satisfied. Final E1-B implementation acceptance follows construction and native proof. Writes only under `packages/ai/models/`. Read [SOURCE-MAP](SOURCE-MAP.md) and record §2.4, §5 E1-B and §12.1. No download, no server other than the `existing-path` ephemeral server, no provider call.
 
 | Task | Writes only | Proof |
 | --- | --- | --- |
