@@ -24,7 +24,7 @@ Every maintained file has one purpose, one audience, clear ownership and an entr
 
 ## 3. Execution packet shape
 
-Use established packet profiles. A tiny PATCH or exact documentation/VERIFY route may fit in CHANGE.md alone; never manufacture empty companions. For a material multi-task delegated Change the following roles are required. Use these established filenames for their roles; split large details into named sections or task-scoped companions, linked directly. Equivalent compact canonical references can supply technical details, not missing decisions.
+Use established packet profiles. A compact direct Change under [review policy](../rules/review-policy.md#investigation-depth) normally fits in CHANGE.md alone, retaining the existing impact/reconciliation fields and guards. Record a concise outcome, accepted authority, baseline/target, scope, proof and actual-diff review; no task-count or reading-budget inventory is required. Never manufacture empty companions. For a material multi-task delegated Change the following roles are required. Use these established filenames for their roles; split large details into named sections or task-scoped companions, linked directly. Equivalent compact canonical references can supply technical details, not missing decisions.
 
 | File | Required contents and exclusions |
 | --- | --- |
@@ -55,7 +55,7 @@ Above 15 current planning documents or 100 KiB current prose, or when independen
 
 ### Change profiles (bounded execution)
 
-These bands are planning signals. Exceeding one prompts a look at scope and readability. It does not by itself block readiness, commission or review.
+These bands are planning signals for delegated packets, not time limits on compact direct delivery. Exceeding one prompts a look at scope and readability. It does not by itself block readiness, commission or review.
 
 | Scale | Actual executable tasks | Current planning documents | Current prose | Estimated active implementation |
 | --- | ---: | ---: | ---: | --- |
@@ -63,7 +63,7 @@ These bands are planning signals. Exceeding one prompts a look at scope and read
 | Standard | 3–5 | 3–6 | 8–20 KiB | 5–10 min |
 | Upper end | 6–7 | 6–8 | 20–35 KiB | 10–15 min |
 
-**Default boundaries.** Prefer exactly one independently measurable outcome. **Seven actual executor tasks is a strong default**, including independently dispatched subcards, join tasks and nested assignments. T05.1–T05.9 count as nine, not one. A tiny direct edit counts as one assignment without TASKS.md. One parent commission is one Change. Do not hide a larger campaign inside subcards or auto-next.
+**Default boundaries.** Prefer exactly one independently measurable outcome. **Seven actual executor tasks is a strong default for delegated packets**, including independently dispatched subcards, join tasks and nested assignments. T05.1–T05.9 count as nine, not one. A tiny direct edit counts as one assignment without TASKS.md. One parent commission is one Change. Do not hide a larger campaign inside subcards or auto-next.
 
 A narrowly justified exception may exceed seven tasks when splitting the outcome would add coordination, break an atomic correctness boundary, or increase implementation and integration risk. The exception still needs bounded child context, clear ownership, manageable dispatch and meaningful acceptance. Do not use it to restore a monolithic packet. Do not manufacture several Changes merely to satisfy the count when one coherent bounded Change is safer and more economical.
 

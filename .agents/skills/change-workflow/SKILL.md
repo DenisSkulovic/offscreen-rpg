@@ -13,7 +13,7 @@ A direct named Change assignment authorizes that Change's routine lifecycle, not
 
 ## 1. Select a measurable documentation or code outcome
 
-Check [QUEUE](../../../work/QUEUE.md), the [Change catalog](../../../work/changes/README.md), existing work and the actual target and HEAD. Use the [submission standard](../../references/planning-artifact-quality.md): one preferred measurable outcome, normally 5–10 minutes of active implementation. Seven actual assignments is a strong default. Consolidate, simplify or split work whose size prevents reliable execution. Do not split a coherent bounded Change merely to satisfy a count. A tiny settled edit needs no invented packet. Do not create a duplicate active folder.
+Check [QUEUE](../../../work/QUEUE.md), the [Change catalog](../../../work/changes/README.md), existing work and the actual target and HEAD. Use the [review policy](../../rules/review-policy.md#investigation-depth): default to a compact direct Change for agreed behavior under established architecture. The [submission standard](../../references/planning-artifact-quality.md) gives delegated size signals, not a time or task quota for direct work. Consolidate, simplify or split work whose size prevents reliable execution. Do not split a coherent bounded Change merely to satisfy a count. A tiny settled edit needs no invented packet. Do not create a duplicate active folder.
 
 ## 2. Resolve intent and authority before implementation
 
@@ -23,7 +23,7 @@ Use `planned-impact.v1`: Product, Technical, Code, Related rows, each changed wi
 
 ## 3. Write a self-contained executor handoff
 
-Use the [CHANGE template](assets/CHANGE.md) at `work/changes/open/<leaf>/` or, inside a multi-Change Design, `work/changes/open/<design-slug>/<leaf>/`. Material delegated work requires TASKS, SOURCE-MAP, PROOF and exact execution contracts where necessary. An optional [PLAN](assets/PLAN.md) is only a current resumable checkpoint. [Packet construction](../../references/packet-design-manual.md) and [submission roles](../../references/planning-artifact-quality.md#3-execution-packet-shape) own the details. The planner writes source-grounded decisions. The implementation agent does not invent them. Independently review the [readiness dimensions](../../references/packet-readiness-review.md) on the actual candidate. Document completeness is not Ready. Only Critical and High findings block the affected scope. [Implementation handoff](../implementation-handoff/SKILL.md) formats a short launch after commission.
+Use the [CHANGE template](assets/CHANGE.md) at `work/changes/open/<leaf>/` or, inside a multi-Change Design, `work/changes/open/<design-slug>/<leaf>/`. Material delegated work requires TASKS, SOURCE-MAP, PROOF and exact execution contracts where necessary. An optional [PLAN](assets/PLAN.md) is only a current resumable checkpoint. [Packet construction](../../references/packet-design-manual.md) and [submission roles](../../references/planning-artifact-quality.md#3-execution-packet-shape) own the details. The planner writes source-grounded decisions. The implementation agent does not invent them. For the material/delegated route, independently review the [readiness dimensions](../../references/packet-readiness-review.md) on the actual candidate; [implementation handoff](../implementation-handoff/SKILL.md) formats the launch. For compact direct work, record a concise CHANGE.md and the existing impact fields; one agent proceeds under the explicit owner commission without a separate packet audit or handoff. Only Critical and High findings block affected scope.
 
 ### Bundle scheduling and parallel execution
 
@@ -31,7 +31,7 @@ Use [parallel Change standard](../../references/change-work-unit-standard.md#bat
 
 ## 4. Implement only when authorized
 
-Follow [parent procedure](../../references/bounded-parent-orchestration.md) and [implementation slice](../implementation-slice/SKILL.md). Edit only scoped owners, inspect the diff, and run the checks [staged verification](../../rules/verification.md) assigns. A construction Change may have none. Documentation scope does not authorize executable edits. Preserve existing work and safety and authority boundaries. A material contradiction returns to the planner; no silent new selected behavior.
+For delegated work follow [parent procedure](../../references/bounded-parent-orchestration.md) and [implementation slice](../implementation-slice/SKILL.md). For compact direct work use ordinary source inspection, implementation and focused checks in the assigned Change worktree; the same agent owns custody. Obtain the focused independent actual-diff/evidence review before join, not an extra formal packet review. Edit only scoped owners, inspect the diff, and run the checks [staged verification](../../rules/verification.md) assigns. A construction Change may have none. Documentation scope does not authorize executable edits. Preserve existing work and safety and authority boundaries. A material contradiction returns to the planner; no silent new selected behavior.
 
 ## 5. Converge, record evidence and retire
 

@@ -2,7 +2,7 @@
 
 This is the human and agent navigation map for the sequence of engineering work. [AGENTS.md](AGENTS.md) is the shared entrypoint; [work authority](.agents/rules/work-authority.md), [review policy](.agents/rules/review-policy.md) and [Git lifecycle](.agents/rules/git-lifecycle.md) own the respective shared policies; [repository structure](REPOSITORY-STRUCTURE.md) owns placement and retention; [engineering tour](ENGINEERING.md) explains the system. Follow detailed standards by decision point, not as universal preload.
 
-**Principle:** decide what must be true, ratify it in canonical documentation, plan against actual source, implement the smallest sufficient delta, verify and retire temporary work. Proposed, selected, implemented and proven are distinct. Design, planning, documentation and review exist to accelerate correct, safe and maintainable software. [AGENTS.md](AGENTS.md#delivery-over-procedure-owner-decision-2026-11-27) owns that principle; [review policy](.agents/rules/review-policy.md) owns finding severity and investigation depth. [Progressive resolution](.agents/rules/target-driven-renewal.md#progressive-resolution-owner-decision-2026-11-27) selects the next sufficient evolution, implements it, and learns. Do not wait for a comprehensive final architecture.
+**Principle:** agree what must be true, ratify consequential new contracts, inspect real source, implement the smallest sufficient working outcome, verify and retire temporary work. The [compact direct route](.agents/rules/review-policy.md#investigation-depth) is the default for newly commissioned settled work. Proposed, selected, implemented and proven are distinct. Design, planning, documentation and review exist to accelerate correct, safe and maintainable software. [AGENTS.md](AGENTS.md#delivery-over-procedure-owner-decision-2026-11-27) owns that principle; [review policy](.agents/rules/review-policy.md) owns finding severity and investigation depth. [Progressive resolution](.agents/rules/target-driven-renewal.md#progressive-resolution-owner-decision-2026-11-27) selects the next sufficient evolution, implements it, and learns. Do not wait for a comprehensive final architecture.
 
 ## Dependency readiness is not a planner blocker
 
@@ -30,9 +30,10 @@ flowchart TD
   Exec -->|Delegated| Ready{"No open Critical or High, and commissioned?"}
   Ready -->|Affected scope blocked| Hold
   Ready -->|Eligible scope| Work["Dedicated Change branch and bounded tasks"]
-  Exec -->|Direct / hybrid| Work
+  Exec -->|Compact direct; commissioned| Work
   Work --> Focus["Focused checks and committed implementation"]
-  Focus --> Accept{"Required acceptance passes?"}
+  Focus --> DiffReview["Compact direct: independent diff review; otherwise assigned acceptance"]
+  DiffReview --> Accept{"Required acceptance passes?"}
   Accept -->|Heavy proof pending| Heavy["Acceptance lead + owner"]
   Heavy --> Accept
   Accept -->|Implementation defect| Work
@@ -40,7 +41,7 @@ flowchart TD
   Accept -->|Yes| Close["Reconcile, integrate to recorded target, retire"]
 ```
 
-An Undertaking is optional and does not imply a separate integration branch. Settled-contract fixes need neither a Design nor a manufactured rewrite of canonical docs. Evolutionary work does not take the material-architecture ceremony merely because it touches infrastructure. A blocked scope does not stop unrelated eligible work. Pure evaluation or operational work follows its own evidence/Task route.
+An Undertaking is optional and does not imply a separate integration branch. Settled-contract fixes and ordinary features within accepted architecture default to one compact Change and direct investigation/implementation; no Design dossier, separate readiness committee or manufactured rewrite of canonical docs. Evolutionary work does not take the material-architecture ceremony merely because it touches infrastructure. A blocked scope does not stop unrelated eligible work. Pure evaluation or operational work follows its own evidence/Task route.
 
 ### Roles and read budgets
 
@@ -139,7 +140,7 @@ If essential safety, functional and affected compatibility gates pass, a specifi
 
 At a full Change close: demonstrate its accepted Goal; reconcile the Change's product/technical/code/related ledgers; update canonical docs as needed; reconcile actual changed demonstrated capability/proof limits in `STATUS.md` and evidence without overstating implementation, through the [shared-file custodian](.agents/rules/git-lifecycle.md#shared-work-management-file-custody); run applicable link/maintenance/close guards; archive and record the terminal disposition; integrate into the reference branch. **For Changes inside an Undertaking, the integration custodian also refreshes its `OVERVIEW.md` and checks/updates its required rough percentages when the completed outcome materially changes the human big picture; otherwise records that it remains accurate.** A passing subagent task alone is **not** a completed Change.
 
-**Independent implementation-diff review beyond required acceptance is normally post-merge.** Precommission design defense and packet readiness are distinct mandatory gates where applicable. A full Change commission authorizes its coordinator to complete the assigned checks and inspect the focused diff; reconcile and integrate when that Change's own gate passes. Heavy acceptance stays with the acceptance lead and owner and is required at the boundary that owns it, which may be a later qualification Change or the design-level closure. An explicit owner-selected pre-merge review is exceptional. Failed required negative tests, credible unresolved authorization/financial/data integrity issues and unsafe Git/resource operations still stop integration. The planner or independent reviewer reviews source and evidence when that adds judgment: challenge what could fail, audit interfaces, permissions and acceptance holes, and create a new bounded Change for a genuine persistent fix or revise remaining tasks. Do not force the implementation agent to repeat that audit. A review result is not a permission grant or a claim of passed live tests.
+**Compact direct work uses one independent actual-diff/evidence review before join;** reuse required acceptance review rather than duplicating it. For the existing formal route, independent implementation-diff review beyond required acceptance is normally post-merge. Precommission design defense and packet readiness remain mandatory where applicable. A full Change commission authorizes its coordinator to complete the assigned checks and inspect the focused diff; reconcile and integrate when that Change's own gate passes. Heavy acceptance stays with the acceptance lead and owner and is required at the boundary that owns it, which may be a later qualification Change or the design-level closure. Outside the compact direct route and required acceptance, an additional owner-selected pre-merge review is exceptional. Failed required negative tests, credible unresolved authorization/financial/data integrity issues and unsafe Git/resource operations still stop integration. The planner or independent reviewer reviews source and evidence when that adds judgment: challenge what could fail, audit interfaces, permissions and acceptance holes, and create a new bounded Change for a genuine persistent fix or revise remaining tasks. Do not force the implementation agent to repeat that audit. A review result is not a permission grant or a claim of passed live tests.
 
 **Standalone operational Tasks** handle genuinely independent verification, approved one-off migrations, environment acceptance, cleanup/housekeeping runs or scheduled experiments where the outcome is an *action receipt* rather than persistent new code/docs. If a missing runner or permanent repair is needed, create a separate Change. [Tasks standard](work/tasks/README.md) · [Task workflow](.agents/skills/task-workflow/SKILL.md) · [evidence](evidence/README.md).
 

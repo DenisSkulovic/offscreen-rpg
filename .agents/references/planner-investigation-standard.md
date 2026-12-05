@@ -60,7 +60,7 @@ When the assigned designer, planner or reviewer lacks repository write access, p
 
 ## Responsibility split
 
-The planner investigates relevant source, settles authority, architecture, interfaces and safety, and records exact mappings and proof. The implementation agent verifies named local facts, performs the decided edit and the assigned checks, and reports contradictions. Local error-directed diagnosis is essential. Heavy acceptance stays with the acceptance lead and the owner.
+For delegated or material work, the planner investigates relevant source, settles authority, architecture, interfaces and safety, and records exact mappings and proof. The implementation agent verifies named local facts, performs the decided edit and the assigned checks, and reports contradictions. For the [compact direct route](../rules/review-policy.md#investigation-depth), the same agent investigates, plans and implements; record outcome, boundaries and proof first, resolve ordinary reversible details during implementation, and use independent actual-diff review instead of formal packet simulation. Local error-directed diagnosis is essential. Heavy acceptance stays with the acceptance lead and the owner unless explicitly delegated.
 
 ## Before authoring: settle design, then map the current repo
 
@@ -91,7 +91,7 @@ Record relevant source facts by path and symbol, authority/selected versus imple
 
 ## Readiness gate and audit
 
-Apply [packet readiness](packet-readiness-review.md) to each actual candidate in the authorized batch. Reuse shared source and contract evidence. Verify source and decisions, ownership and dependency order, task simulation, proof and closure. On the initial review, validate every actual task at a depth scaled to its risk. On a correction pass, repeat the affected simulations. Missing indispensable authority or source is Proposed, PLANNER-BLOCKED or UNVERIFIED for the affected scope, not guessed Ready. Medium and Low findings do not block. Verified frozen predecessor postconditions may gate later dispatch without another planner approval. Changed semantics require a refresh. Use tools now when they are available rather than assigning broad research to paid execution.
+Apply [packet readiness](packet-readiness-review.md) to each actual candidate requiring formal readiness in the authorized batch. Compact direct work uses the review-policy route instead; do not generate formal audit artifacts for it. Reuse shared source and contract evidence. Verify source and decisions, ownership and dependency order, task simulation, proof and closure. On the initial review, validate every actual task at a depth scaled to its risk. On a correction pass, repeat the affected simulations. Missing indispensable authority or source is Proposed, PLANNER-BLOCKED or UNVERIFIED for the affected scope, not guessed Ready. Medium and Low findings do not block. Verified frozen predecessor postconditions may gate later dispatch without another planner approval. Changed semantics require a refresh. Use tools now when they are available rather than assigning broad research to paid execution.
 
 ## Example: DATA04 historical fork
 

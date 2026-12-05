@@ -9,11 +9,11 @@
 **Approval and owner:** [owner ratification of any changed selected meaning, execution authorization and executor; no implied approval from historical notes].
 **Parent initiative (optional):** [link to one program, not a copied dossier].
 
-**Planner admission:** [verify actual source/authority, apply .agents/references/planning-artifact-quality.md and packet-readiness-review.md; material multi-task work requires TASKS, SOURCE-MAP, PROOF and selected contracts. Record current disposition; do not leave this instruction in a completed packet.]
+**Planner admission:** [verify actual source/authority and apply review-policy.md#investigation-depth. Compact direct work uses this file alone, retaining planned-impact.v1 and reconciliation; record the explicit commission and pre-join independent diff review. Material/delegated work uses formal readiness and applicable companion files. Record current disposition; remove template instructions.]
 
 ## Implementation first-screen brief
 
-[Actual task count; current planning count/KiB; parent/largest child required words; estimated active implementation minutes; heavy acceptance owner. Use existing readiness/review receipt, not another ledger.]
+[For delegated packets only: actual task count; current planning count/KiB; parent/largest child required words; estimated active implementation minutes; heavy acceptance owner. Compact direct work can omit these measurements. Use existing receipt, not another ledger.]
 
 > **Current-source map:** [nearest document hub or source README; inspected SHA/date].  
 > **Primary governing heading:** [exact selected product/technical claim with Markdown link/fragment; distinguish proposals].  
