@@ -1,6 +1,6 @@
 # WSP-D01 | Generic Workspace (working files)
 
-**Standing (2026-12-05):** Owner-launched Wave V investigation, actual `main` inspected at `6142776f9b05aa74cbaad4777c3922ea8006d43d`. [E1 investigation draft](E1-DRAFT.md) proposes bounded durable private text files, with counterpart offers and proof obligations. Not defended, frozen, ratified, implementation-ready or commissioned. No source, schema, deployment, provider spend, destructive operation or live activation is authorized.
+**Standing (2026-12-05):** Owner-launched Wave V investigation, actual `main` inspected at `6142776f9b05aa74cbaad4777c3922ea8006d43d`. [E1 investigation draft](E1-DRAFT.md) proposes bounded durable private text files, with counterpart offers and proof obligations; author convergence pass at `30b946cd5ad974a8641605ad900334d3a9671c0e` refines effect-key and recovery boundaries and provides a [native mechanism specimen](specimens/postgres-mechanisms.py), native execution pending. Not defended, frozen, ratified, implementation-ready or commissioned. No source, schema, deployment, provider spend, destructive operation or live activation is authorized.
 
 ## Target and independence
 
