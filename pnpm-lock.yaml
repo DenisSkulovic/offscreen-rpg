@@ -732,6 +732,9 @@ importers:
       '@offscreen/authn':
         specifier: workspace:*
         version: link:../../packages/platform/authn
+      '@offscreen/storyteller':
+        specifier: workspace:*
+        version: link:../../packages/domain/storyteller
       '@offscreen/usage':
         specifier: workspace:*
         version: link:../../packages/commerce/usage

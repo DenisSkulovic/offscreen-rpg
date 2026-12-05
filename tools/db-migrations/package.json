@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@offscreen/authn": "workspace:*",
+    "@offscreen/storyteller": "workspace:*",
     "@offscreen/usage": "workspace:*",
     "drizzle-orm": "catalog:"
   },
