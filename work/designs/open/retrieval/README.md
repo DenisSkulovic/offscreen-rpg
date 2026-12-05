@@ -4,6 +4,8 @@
 
 [Checkpoint 02: native search mechanics](E1-SEARCH-MECHANICS.md), refreshed main `f04193108f76d096f6729c56cf2e8ac7e7ea0d6e`: distinguish immutable body projection from member version, document-level vs passage-local query semantics, prepare [disposable PostgreSQL discriminator](specimens/postgres-search.py) (pure query-builder 5/5 PASS; native NOT RUN). Fresh DOM/AUTHZ convergence recorded; actual owner policy, index consistency/placement and measured relevance/latency remain open.
 
+[Checkpoint 03: native results and baseline candidate](E1-NATIVE-RESULTS.md): owner local PostgreSQL 18.7 at `d114e773538b49d97a78ccb561529c0210c1d8f6`, 46/46 PASS; complete receipt preserved. Prefer whole-document lexical GIN plus trigram literal search, explicit exact read/localization; passage/semantic evolution remains open. Initial synchronous projection candidate, not ratification. Real authorization, batch publication, held-out relevance, NUL admission and model context remain held; new AUTHZ and Delegation offers reconciled.
+
 ## Target
 
 Generic document search, navigation, indexing and evidence retrieval over exact, immutable text from Document Collections and other authorized sources. The goal is for writers, agents and users to find relevant knowledge and cite exactly where it came from.

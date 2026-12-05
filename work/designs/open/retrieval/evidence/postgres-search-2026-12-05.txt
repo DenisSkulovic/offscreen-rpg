@@ -1,0 +1,92 @@
+
+offscreen-rpg on  main [$] via  v24.19.0
+❯ git rev-parse HEAD
+python3 work/designs/open/retrieval/specimens/postgres-search.py --run
+d114e773538b49d97a78ccb561529c0210c1d8f6
+Owned disposable container: ffd4ccf1d2ecb853a0b729d4afd5c227b9b5cf26427c9d9743b2c3eefceb0b7d image: sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+PostgreSQL: 18.7 (Debian 18.7-1.pgdg13+5)
+FIXTURE {"load_wall_seconds": 11.103, "counts_bytes": "8016|57517115", "versions": "8017", "writer_visible": "5012", "chunks": "37077"}
+PASS: scan writer 'Old Beacon'
+PASS: LIKE writer 'Old Beacon'
+PASS: scan history 'Old Beacon'
+PASS: LIKE history 'Old Beacon'
+PASS: scan writer 'amber compass'
+PASS: LIKE writer 'amber compass'
+PASS: scan ordinary 'amber compass'
+PASS: LIKE ordinary 'amber compass'
+PASS: scan ordinary 'silver compass'
+PASS: LIKE ordinary 'silver compass'
+PASS: scan writer 'silver compass'
+PASS: LIKE writer 'silver compass'
+PASS: scan writer 'tideglass'
+PASS: LIKE writer 'tideglass'
+PASS: scan player 'tideglass'
+PASS: LIKE player 'tideglass'
+PASS: scan other 'tideglass'
+PASS: LIKE other 'tideglass'
+PASS: scan writer 'retiredbeacon'
+PASS: LIKE writer 'retiredbeacon'
+PASS: scan history 'retiredbeacon'
+PASS: LIKE history 'retiredbeacon'
+PASS: scan writer '100%_\\literal'
+PASS: LIKE writer '100%_\\literal'
+PASS: scan writer '🚀 é\r\n'
+PASS: LIKE writer '🚀 é\r\n'
+PASS: scan writer 'é'
+PASS: LIKE writer 'é'
+PASS: one indexed body shared by two exact metadata versions
+PASS: whole-document distant AND
+PASS: passage-local distant AND misses document
+PASS: whole-document negation excludes traitor
+PASS: passage-local negation admits document with distant exclusion
+LONG_PHRASE {"whole": [], "chunks": [10]}
+PASS: tail phrase available through exact literal
+QUALITY {"query": "Mara lighthouse", "gold": [2, 7], "results": {"whole": {"ids": [2, 7], "recall_at_5": 1.0, "reciprocal_rank": 1.0}, "passage": {"ids": [2], "recall_at_5": 0.5, "reciprocal_rank": 1.0}}}
+QUALITY {"query": "tideglass", "gold": [3], "results": {"whole": {"ids": [3], "recall_at_5": 1.0, "reciprocal_rank": 1.0}, "passage": {"ids": [3], "recall_at_5": 1.0, "reciprocal_rank": 1.0}}}
+QUALITY {"query": "amber compass", "gold": [4], "results": {"whole": {"ids": [4], "recall_at_5": 1.0, "reciprocal_rank": 1.0}, "passage": {"ids": [4], "recall_at_5": 1.0, "reciprocal_rank": 1.0}}}
+QUALITY {"query": "Vilniaus gatvės", "gold": [11], "results": {"whole": {"ids": [11], "recall_at_5": 1.0, "reciprocal_rank": 1.0}, "passage": {"ids": [11], "recall_at_5": 1.0, "reciprocal_rank": 1.0}}}
+QUALITY {"query": "Русский маяк", "gold": [11], "results": {"whole": {"ids": [11], "recall_at_5": 1.0, "reciprocal_rank": 1.0}, "passage": {"ids": [11], "recall_at_5": 1.0, "reciprocal_rank": 1.0}}}
+QUALITY {"query": "familial obligation", "gold": [12], "results": {"whole": {"ids": [], "recall_at_5": 0.0, "reciprocal_rank": 0}, "passage": {"ids": [], "recall_at_5": 0.0, "reciprocal_rank": 0}}}
+PASS: initial eligible coverage complete
+PASS: rollback leaves projection unchanged
+PASS: missing eligible projection is distinguishable
+PASS: overlay masks changed and deleted bases, exposes new and renamed path, excludes other attempt
+PASS: explicit committed view retains original deleted candidate
+BENCH {"case": "scan literal rare", "server_ms_median": 27.612, "min_ms": 27.429, "max_ms": 31.29, "samples": [27.569, 31.29, 27.713, 27.612, 27.429], "last_plan": ["Limit", "Nested Loop", "Nested Loop", "Index Scan:member_version_pkey", "Materialize", "Seq Scan", "Index Scan:source_body_pkey"], "last_shared_hits": 15152, "last_shared_reads": 0}
+BENCH {"case": "LIKE no trigram rare", "server_ms_median": 78.484, "min_ms": 78.068, "max_ms": 81.061, "samples": [78.484, 79.07, 81.061, 78.453, 78.068], "last_plan": ["Limit", "Sort", "Nested Loop", "Hash Join", "Seq Scan", "Hash", "Seq Scan", "Seq Scan"], "last_shared_hits": 504, "last_shared_reads": 622}
+BENCH {"case": "scan literal common", "server_ms_median": 0.3, "min_ms": 0.297, "max_ms": 0.316, "samples": [0.298, 0.314, 0.297, 0.316, 0.3], "last_plan": ["Limit", "Nested Loop", "Nested Loop", "Index Scan:member_version_pkey", "Materialize", "Seq Scan", "Index Scan:source_body_pkey"], "last_shared_hits": 160, "last_shared_reads": 0}
+BENCH {"case": "LIKE no trigram common", "server_ms_median": 34.21, "min_ms": 34.049, "max_ms": 34.791, "samples": [34.35, 34.791, 34.049, 34.21, 34.124], "last_plan": ["Limit", "Sort", "Nested Loop", "Hash Join", "Seq Scan", "Hash", "Seq Scan", "Materialize", "Seq Scan"], "last_shared_hits": 773, "last_shared_reads": 352}
+BENCH {"case": "scan literal short", "server_ms_median": 0.238, "min_ms": 0.222, "max_ms": 0.242, "samples": [0.238, 0.242, 0.24, 0.237, 0.222], "last_plan": ["Limit", "Nested Loop", "Nested Loop", "Index Scan:member_version_pkey", "Materialize", "Seq Scan", "Index Scan:source_body_pkey"], "last_shared_hits": 67, "last_shared_reads": 0}
+BENCH {"case": "LIKE no trigram short", "server_ms_median": 0.185, "min_ms": 0.183, "max_ms": 0.217, "samples": [0.185, 0.185, 0.183, 0.217, 0.183], "last_plan": ["Limit", "Nested Loop", "Nested Loop", "Index Scan:member_version_pkey", "Materialize", "Seq Scan", "Index Scan:search_body_pkey"], "last_shared_hits": 67, "last_shared_reads": 0}
+BENCH {"case": "whole FTS no GIN amber compass", "server_ms_median": 30.458, "min_ms": 30.179, "max_ms": 31.41, "samples": [30.499, 31.41, 30.179, 30.231, 30.458], "last_plan": ["Limit", "Sort", "Nested Loop", "Hash Join", "Seq Scan", "Hash", "Seq Scan", "Seq Scan"], "last_shared_hits": 18698, "last_shared_reads": 5787}
+BENCH {"case": "whole FTS no GIN harbor", "server_ms_median": 37.547, "min_ms": 37.069, "max_ms": 42.012, "samples": [37.547, 37.405, 42.012, 39.248, 37.069], "last_plan": ["Limit", "Sort", "Hash Join", "Seq Scan", "Hash", "Hash Join", "Seq Scan", "Hash", "Seq Scan"], "last_shared_hits": 25362, "last_shared_reads": 5789}
+BENCH {"case": "chunk FTS no GIN amber compass", "server_ms_median": 23.399, "min_ms": 20.967, "max_ms": 25.169, "samples": [21.566, 23.577, 23.399, 20.967, 25.169], "last_plan": ["Limit", "Sort", "Aggregate", "Sort", "Nested Loop", "Hash Join", "Seq Scan", "Hash", "Seq Scan", "Index Scan:search_chunk_pkey"], "last_shared_hits": 14789, "last_shared_reads": 4601}
+BENCH {"case": "chunk FTS no GIN harbor", "server_ms_median": 31.617, "min_ms": 29.799, "max_ms": 31.651, "samples": [29.799, 31.643, 31.651, 30.214, 31.617], "last_plan": ["Limit", "Sort", "Aggregate", "Nested Loop", "Hash Join", "Seq Scan", "Hash", "Seq Scan", "Index Scan:search_chunk_pkey"], "last_shared_hits": 15097, "last_shared_reads": 4293}
+WRITE {"case": "whole before indexes", "rows": 32, "server_ms": 19.59, "shared_hits": 534, "shared_reads": 37}
+PASS: whole before indexes rollback removed prepared rows
+INDEX {"name": "search_body_fts_gin", "wall_seconds": 0.363, "bytes": 3137536}
+INDEX {"name": "search_chunk_fts_gin", "wall_seconds": 0.564, "bytes": 5332992}
+INDEX {"name": "search_body_trgm_gin", "wall_seconds": 4.259, "bytes": 6676480}
+WRITE {"case": "whole after FTS and trigram indexes", "rows": 32, "server_ms": 38.288, "shared_hits": 706, "shared_reads": 31}
+PASS: whole after FTS and trigram indexes rollback removed prepared rows
+BENCH {"case": "LIKE trigram rare", "server_ms_median": 1.066, "min_ms": 1.016, "max_ms": 1.073, "samples": [1.066, 1.016, 1.033, 1.073, 1.066], "last_plan": ["Limit", "Sort", "Nested Loop", "Hash Join", "Seq Scan", "Hash", "Bitmap Heap Scan", "Bitmap Index Scan:search_body_trgm_gin", "Seq Scan"], "last_shared_hits": 158, "last_shared_reads": 0}
+PASS: trigram equivalence rare
+BENCH {"case": "LIKE trigram common", "server_ms_median": 9.861, "min_ms": 9.802, "max_ms": 10.184, "samples": [9.802, 9.836, 9.94, 10.184, 9.861], "last_plan": ["Limit", "Sort", "Nested Loop", "Hash Join", "Seq Scan", "Hash", "Bitmap Heap Scan", "Bitmap Index Scan:search_body_trgm_gin", "Materialize", "Seq Scan"], "last_shared_hits": 1173, "last_shared_reads": 0}
+PASS: trigram equivalence common
+BENCH {"case": "LIKE trigram short", "server_ms_median": 0.176, "min_ms": 0.17, "max_ms": 0.195, "samples": [0.177, 0.195, 0.176, 0.175, 0.17], "last_plan": ["Limit", "Nested Loop", "Nested Loop", "Index Scan:member_version_pkey", "Materialize", "Seq Scan", "Index Scan:search_body_pkey"], "last_shared_hits": 67, "last_shared_reads": 0}
+PASS: trigram equivalence short
+BENCH {"case": "whole FTS GIN amber compass", "server_ms_median": 0.94, "min_ms": 0.899, "max_ms": 0.994, "samples": [0.987, 0.94, 0.994, 0.899, 0.921], "last_plan": ["Limit", "Sort", "Nested Loop", "Hash Join", "Seq Scan", "Hash", "Bitmap Heap Scan", "Bitmap Index Scan:search_body_fts_gin", "Seq Scan"], "last_shared_hits": 122, "last_shared_reads": 0}
+BENCH {"case": "whole FTS GIN harbor", "server_ms_median": 35.426, "min_ms": 32.426, "max_ms": 37.869, "samples": [35.426, 32.426, 33.929, 37.326, 37.869], "last_plan": ["Limit", "Sort", "Hash Join", "Seq Scan", "Hash", "Hash Join", "Seq Scan", "Hash", "Seq Scan"], "last_shared_hits": 26239, "last_shared_reads": 4919}
+BENCH {"case": "chunk FTS GIN amber compass", "server_ms_median": 0.882, "min_ms": 0.869, "max_ms": 0.909, "samples": [0.87, 0.869, 0.909, 0.882, 0.886], "last_plan": ["Limit", "Sort", "Aggregate", "Sort", "Nested Loop", "Hash Join", "Seq Scan", "Hash", "Bitmap Heap Scan", "Bitmap Index Scan:search_chunk_fts_gin", "Seq Scan"], "last_shared_hits": 106, "last_shared_reads": 0}
+BENCH {"case": "chunk FTS GIN harbor", "server_ms_median": 31.474, "min_ms": 30.0, "max_ms": 33.044, "samples": [30.704, 33.044, 30.0, 31.983, 31.474], "last_plan": ["Limit", "Sort", "Aggregate", "Nested Loop", "Hash Join", "Seq Scan", "Hash", "Seq Scan", "Index Scan:search_chunk_pkey"], "last_shared_hits": 15158, "last_shared_reads": 4232}
+PASS: foreign higher-score addition cannot alter visible ranked results
+PASS: foreign insert cannot alter writer coverage
+RELATIONS member_version:1089536
+search_body:58032128
+search_chunk:75448320
+source_body:7069696
+46/46 checks passed; raw SQL synthetic scopes only. Real roles, AUTHZ, concurrency, object read, index worker, exact Agents wire, held-out relevance, cold/concurrent latency NOT RUN.
+Owned disposable container removed: ffd4ccf1d2ecb853a0b729d4afd5c227b9b5cf26427c9d9743b2c3eefceb0b7d
+
+offscreen-rpg on  main [$] via  v24.19.0 took 39s
+❯
