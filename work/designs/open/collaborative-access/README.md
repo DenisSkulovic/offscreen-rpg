@@ -2,6 +2,10 @@
 
 **Standing (2026-12-05):** individually owner-launched Wave V investigation. [Initial candidate](E1-CANDIDATE.md) and [checkpoint 02](E1-SHARING-AND-STORY-AUTHORITY.md) verified published. [Owner-selected product policies and proposed AUTHZ-D01 amendment](E1-SELECTED-POLICY.md) at inspected main `d114e773538b49d97a78ccb561529c0210c1d8f6` record explicit selection A–F. No further owner product decision on those six is needed. Technical reconciliation, exact central amendment, independent defense and applicable proof remain open; no freeze, technical ratification, construction or activation. Existing [AUTHZ-D01](../../../../docs/technical/platform/security-and-trust-boundaries.md) remains binding until amendment.
 
+## Shared writer walkthrough continuation (2026-12-05)
+
+Apply current policy candidate to [shared walkthroughs](../../committee/domain-wave-v/walkthroughs/README.md), particularly [creation](../../committee/domain-wave-v/walkthroughs/01-story-creation.md), [research](../../committee/domain-wave-v/walkthroughs/04-research-and-recall.md) and [representation](../../committee/domain-wave-v/walkthroughs/05-narrative-representation.md). Show exact acquisition, ordinary source browsing vs adopted view, selected profile and current consuming-story/participant scope at every step. Parent/child tool bindings cannot be widened by model, profile, text markup or path; distinguish available refs, read bodies, derived excerpts/search/disclosure, private plans, scratch and admitted player-facing passage. Preserve exact command authority for parsed text options; no historical execution or path-based disclosure. Named history, frozen profile use and audience remain unresolved where E1 says so; existing AUTHZ-D01 remains binding until amendment. No generic ACL service or implementation activation.
+
 ## Target
 
 One consistent, user-facing sharing vocabulary across shareable resources (Document Collections, Storyteller profiles and Stories), enforced by each resource owner. **No generic IAM framework or shared ACL package.**

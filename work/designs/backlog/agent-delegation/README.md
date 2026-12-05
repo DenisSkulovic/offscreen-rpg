@@ -32,6 +32,10 @@ E1 joint proof; `durable-agent-execution` for durable children; Usage allocation
 
 A consumer task demonstrably benefits from isolated sub-context (e.g. research fan-out) beyond what tools provide.
 
+## Shared writer walkthrough continuation (2026-12-05)
+
+[Research and recall](../../committee/domain-wave-v/walkthroughs/04-research-and-recall.md) provides the concrete focused assignment, same bounded browse/search/range tools, isolated context, compact findings/uncertainty/recommended exact sources and parent follow-up. User requests evaluating this as part of the creative workflow, not compulsory delegation. Parent reads only selected recommended ranges; child reads do not count as parent reads or automatic availability. Compare direct and delegated investigation using actual context sizes, total costs, child allocation, exact effect/settlement, cancellation, scope and recovery. The owner has requested separate launch prompts; consult actual dedicated promotion/commission standing before editing or activating. This central note does not promote or overwrite the backlog dossier, authorize spending, create a second runtime or enable delegation. Preserve prior inherited constraints. See [shared standing](../../committee/domain-wave-v/walkthroughs/README.md).
+
 ## Wave V consumer hypothesis | delegated collection research (2026-12-05)
 
 **Standing:** owner brainstorming, recorded during central Workspace review at `d561cfd6216faabddc1d95ae5e753b5134de886b`. The owner proposes that a writer may delegate substantial collection exploration to a research subagent to keep exploratory noise out of the writer's immediate context. This is a concrete candidate consumer for the existing deferred delegation investigation, not evidence that the reactivation trigger is satisfied. No launch, E1 change, ratification, implementation, provider calls, spend or new package selected. Existing [Agents package](../../../../packages/ai/agents/package.json) exposes `./turn` and `./composition`; do not claim a supported delegation runtime already exists.

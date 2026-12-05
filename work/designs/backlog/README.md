@@ -36,6 +36,10 @@ Recorded 2026-12-04 by the [Wave IV central convergence](../committee/foundation
 | [Agent code mode](agent-code-mode/README.md) | CAP | Isolated programmatic tool composition |
 | [Agent configuration](agent-configuration/README.md) | CAP | Stored data-only definitions, model policy choice |
 
+## Wave V cross-design hypotheses (2026-12-05)
+
+[Shared writer walkthroughs](../committee/domain-wave-v/walkthroughs/README.md) reopen two logical questions without commissioning new packages or Designs: document workbench composition (WSP/CAM/DOM with LIB/RET) and managed document-excerpt context projection (FND with existing CTX/AGT/TOOL). Compare ordinary bounded reads and simple composition first. Record a separate successor only if actual consumer evidence justifies one and the owner selects it. Generic memory/compaction, conversations, advanced tools, code mode and other held entries are not automatically reactivated. Optional research delegation has a concrete consumer and dedicated launch route; check actual lifecycle. No-option narrative and exact historical fork are stress cases for representations, not activation. Product Library remains at its existing standing.
+
 ## Wave V product evolution candidates
 
 Recorded 2026-12-05 from the [recovered findings](../committee/domain-wave-v/recovered-findings.md). These are **future product evolutions beyond the current Wave V designs**. Recording them here neither removes them from nor defers them out of any design that already plans them, and it is not a work selector, launch or commission. Each has an activation condition, so it is neither forgotten nor implemented prematurely; activation requires explicit owner selection.

@@ -6,6 +6,10 @@
 
 [Checkpoint 03: native results and baseline candidate](E1-NATIVE-RESULTS.md): owner local PostgreSQL 18.7 at `d114e773538b49d97a78ccb561529c0210c1d8f6`, 46/46 PASS; complete receipt preserved. Prefer whole-document lexical GIN plus trigram literal search, explicit exact read/localization; passage/semantic evolution remains open. Initial synchronous projection candidate, not ratification. Real authorization, batch publication, held-out relevance, NUL admission and model context remain held; new AUTHZ and Delegation offers reconciled.
 
+## Shared writer walkthrough continuation (2026-12-05)
+
+Continue E1 using [research and recall](../../committee/domain-wave-v/walkthroughs/04-research-and-recall.md), [ordinary continuation](../../committee/domain-wave-v/walkthroughs/03-ordinary-continuation.md) and [long-story](../../committee/domain-wave-v/walkthroughs/06-long-running-story.md). Show actual browse/search/grep-like/exact bounded read tool descriptions, input/output and exact reference/line-range mapping (Unicode/newline, version and working stamp), including a hypothetical 50k-line source without assuming it fits current caps. Distinguish current committed, working and historical views; no snippets/bodies until authorized and bounded. Direct and delegated research reuse same tools. A hit is not a body read, a child read is not parent attention, and source availability is not model inclusion. Coordinate actual context footprint/projection with FND/CTX/WSP; no vector service or workbench package by assumption. Keep E1 model and remaining native/permission proof standing. [Shared status](../../committee/domain-wave-v/walkthroughs/README.md).
+
 ## Target
 
 Generic document search, navigation, indexing and evidence retrieval over exact, immutable text from Document Collections and other authorized sources. The goal is for writers, agents and users to find relevant knowledge and cite exactly where it came from.
