@@ -11,7 +11,7 @@ This record settles cross-design ownership and semantics so the dossiers converg
 | 1 | Collaboration and reuse semantics | One shared vocabulary (§2 C1), owned by the new AUTHZ-D02. Each resource package enforces it in its own tables. Live public sharing. | Owner O1, O3 + central C1 |
 | 2 | Historical disclosure after revocation | A story's own content stays readable to its members. Independent sources need current access on every use. | Central C2 |
 | 3 | Writer change-set boundary | Story Play owns checkout mapping, selection, sealing and publication. Workspace and Collections provide primitives. | Central C4 |
-| 4 | Persistent working-set ownership | Story Play owns the desk. Workspace stays generic files. | Central C6 |
+| 4 | Persistent working-set ownership | Notes are versioned in the story collection; Story Play owns the desk; Workspace stays generic files. | Central C6 |
 | 5 | Retrieval architecture | New RET-D01 starts from PostgreSQL full-text. It does not block the first playable slice. | Central C7 |
 | 6 | Stories / Story Play ownership | Two packages, one-way `story-play → stories`. CAM-D01 keeps both. | Central C3 |
 | 7 | Profile persistence and graph rules | `@offscreen/storyteller` becomes a database-owning profile domain. Its SQL-free rule is retired with it. | Central C5 |
@@ -50,7 +50,7 @@ Owned and formalized by [AUTHZ-D02](../../open/collaborative-access/README.md). 
 
 ### C2 — The story's own content belongs to the story
 
-- The story's published passages, its managed story collection and the writer's retained desk notes are **story-owned content**. Story members keep reading them after any independent source is revoked, unpublished or deleted. That covers a reference collection, a shared profile or a public resource. The story created that content lawfully at the time, which is ordinary practice: quoting a shared document does not disappear when sharing ends.
+- The story's published passages, and its managed story collection (including the writer's notes kept there) are **story-owned content**. Story members keep reading them after any independent source is revoked, unpublished or deleted. That covers a reference collection, a shared profile or a public resource. The story created that content lawfully at the time, which is ordinary practice: quoting a shared document does not disappear when sharing ends.
 - **Independent sources need current access on every use**: reference documents, profile Markdown, search snippets, titles and counts. Revocation means future reads fail closed, with no fallback to the latest version or to another access path.
 - Story history shows the **captured profile name** as attribution. Reading the profile text itself needs current access.
 - A future fork copies story-owned content and re-resolves every independent source under current access.
@@ -90,14 +90,13 @@ Built-in profiles are platform-owned public profiles, published by an explicit c
 
 The SQL-free closure rule on `@offscreen/storyteller` (in `scripts/repo-tools/module-graph.mjs` and `eslint.config.mjs`) protected the retired creative-executor role. The profile construction Change removes it from that package. Workflow-safe and browser-safe isolation still apply where they matter: Story Play's workflow entry, and any `./schemas` subpath. Profile management makes zero model calls.
 
-### C6 — The desk belongs to Story Play; Workspace stays generic files
+### C6 — Writer memory lives in the story collection; Story Play owns the desk; Workspace stays generic files
 
-Accept WSP's [revised E1](../../open/workspace/E1-REVISED.md) as the generic capability. Story Play composes it:
+*Refined the same day by the [CAM-D01 first-playable E1](../../open/campaign/E1-FIRST-PLAYABLE.md#2-central-refinement-notes-live-in-the-story-collection-not-a-workspace). The first version of this decision put notes in a per-story Workspace.*
 
-- **Desk:** one long-lived Workspace per story for the writer's private retained notes. These are story-owned content (C2), never visible to players and never published implicitly. No source-dependency quarantine is needed.
-- **Task work:** one bounded Workspace per admitted operation for drafts and scratch. Only exactly selected bytes are sealed into a proposal; scratch is never selected.
-- The desk holds **references, not copies** of reference documents. The writer's own notes may quote sources; that is derivative content under C2.
-- The open-reference inventory (bookmarks, recency, deterministic eviction) is a later Story Play evolution, not part of the first playable slice. Dirty or unresolved material is never evicted.
+- **Retained notes** are writer-private documents in the **managed story collection**. Every publication commits passage and note changes as one edition, so history and forks reconstruct the notes exactly. They are story-owned content (C2), never shown to players in E1, and never published implicitly.
+- **Task work:** Workspace ([revised E1](../../open/workspace/E1-REVISED.md), generic files) arrives with the tool-using writer (W2), as one bounded Workspace per attempt for drafts and scratch. Only exactly selected bytes are sealed; scratch is never selected.
+- **Desk inventory:** open references, bookmarks, recency and deterministic eviction. Owned by Story Play, and a later evolution. It holds references, not copies; dirty or unresolved material is never evicted.
 
 ### C7 — Retrieval is its own investigation
 
@@ -159,7 +158,7 @@ One user creates a story from a prompt, using a built-in Storyteller profile. Th
 | Story Play | Opening, offered decisions, admission, writer (single structured step first), publication, history, recovery, Try again | Desk inventory, forks, co-op |
 | Storyteller | Built-in profiles: custodial publish, exact read | Custom profiles, editing, sharing UI |
 | Document Collections | Managed story collection: atomic creation, prepared edition, shared-transaction commit, exact reads | Ordinary collections, sharing, public |
-| Workspace | Task workspace; desk workspace for retained notes | — |
+| Workspace | Not needed by the single-step writer (W1); task workspaces arrive with the tool-using writer (W2) | Desk inventory |
 | Agents / Models / Usage / ENT | Existing foundations through FND's first-consumer seam | Streaming, per-step durability |
 | Retrieval, AUTHZ-D02 | Not on the critical path | — |
 
@@ -185,7 +184,7 @@ The sharing work (AUTHZ-D02, LIB collaboration, STO custom profiles and sharing)
 - Coordinate managed projection classes (player-visible vs writer-private) with CAM.
 
 **WSP-D01 Workspace.**
-- The revised E1 stands as the generic capability. Remove working-set and desk policy from scope (C6); it is Story Play's.
+- The revised E1 stands as the generic capability. Remove working-set and desk policy from scope (C6); it is Story Play's. The first consumer is the tool-using writer's task Workspace (W2), not the first playable slice.
 - Keep the receipt epoch, paths, edits and lifetime design.
 - Next: the native specimen, then a defense-ready E1.
 
