@@ -275,7 +275,7 @@ def exercise(lab):
     print(f'{len(lab.passed)}/{len(lab.passed)} checks passed; raw SQL specimen only. True lost-COMMIT-ACK wire fault, actual roles, Drizzle, external owner fence and full CRUD NOT RUN.')
 
 
-def main():
+def main(exercise_fn=exercise):
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--run', action='store_true', required=True, help='explicitly authorize a new disposable local container only')
     ap.parse_args()
@@ -304,7 +304,7 @@ def main():
             if p.returncode==0: break
             time.sleep(.25)
         else: raise RuntimeError('disposable postgres not ready')
-        exercise(Lab(cid))
+        exercise_fn(Lab(cid))
     finally:
         if cid and re.fullmatch(r'[0-9a-f]{64}',cid):
             docker('rm','-f','-v',cid,timeout=30)
