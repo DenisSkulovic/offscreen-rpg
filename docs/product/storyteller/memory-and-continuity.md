@@ -32,29 +32,47 @@ Useful detail must survive more than the next choice. When later play changes a 
 
 *Negative.* A sibling-branch revelation, a similar-name hit, or a private draft is treated as proven fact; no-match is read as proof that history never contained the detail.
 
-## Promotion and active-scene attachment
+## Promotion and documents at hand
 
 When play introduces a person, place, or other descriptive subject with durable continuity value, the Storyteller may **promote** it into a concise canonical identity or lore record in the **same turn** the admission establishes it, using selective concise identity and lore—not mechanics inferred from promotion alone. Passing scenery and disposable names need no permanent files. Promotion is one part of the writer's broader [corpus authoring](library-and-workbench.md#the-story-collection-is-the-storys-world): supporting documents may be as substantial as the story merits, and sustained development of the corpus is an [adopted quality principle](behavior-and-quality.md#falsifiable-principles-adopted). Promotion preserves the published passage as evidence and gives later turns a stable identity. It does **not** automatically create statistics, inventory, agency, or simulation.
 
-Promoted records that remain part of the newly current situation may attach to its active-scene anchor as an **identity**, **place**, or **thread**. Ordinary continuations then receive their current canonical versions. Attachment is **bounded and deliberate**: not inferred from names, paths, or prose alone. Restarting the active situation **replaces** focused cues rather than accumulating them without bound.
+**Documents at hand.** **Owner decision (2026-12-05):** this replaces the earlier typed active-scene attachment. The earlier rule attached promoted records to an active-scene anchor as an identity, place or thread, and reattached existing records by handle. The product outcome is kept: if the writer spends five passages in the same tavern, it does not rediscover, rewrite or reload the tavern and its occupants from scratch each time.
 
-When a situation restarts, the writer may attach an **existing** record from the exact campaign catalogue via its handle, declaring identity, place, or thread role. Publication validates the role and resolves the handle. The record need not be rewritten merely to become relevant again.
+- **What can be at hand:** any relevant document, not only characters, places or threads. At-hand documents stay conveniently available across successive creative missions.
+- **How they are presented:** as concise, exact references to their **current versions**, never as automatically injected full bodies. The writer reads what it needs within the mission's bounds. The rest of the story collection remains searchable on demand.
+- **How documents become at hand:** a document is not at hand merely because a name appears in prose. Availability comes from ordinary host-managed evidence, such as documents the writer actually read or changed in accepted work, plus optional deliberate selection by the writer. The writer is never required to do housekeeping, and there is no elaborate retention or scoring model.
+- **Identity and history:**
+  - Exact document identity and current-version resolution hold.
+  - Access restrictions and bounds apply as for any read.
+  - A renamed document stays the same document. A removed or inaccessible one drops out rather than silently resolving to a similarly named record.
+  - Historical versions remain readable as history.
+- **Still open:** the exact lifecycle of documents at hand (how long they stay and what refreshes them) is a technical and working-environment decision, not part of this product rule.
 
 ## Selected retrieval routes
 
 These routes describe the **writer-facing capability** the selected target owes—not guaranteed search ranking, not a completed general agent, and not permission to dump the Library. Unanticipated returns require discovery rather than permanent prompt inclusion.
 
-The Storyteller may ask campaign memory **one or two ordinary-language questions** and optionally open **exact returned handles** (`ask_memory` / `read_memory` in the technical contract). It should not need indexes or ranking controls; the application translates the need into permitted retrieval over the captured story's current canonical records. That facade is a **selected retrieval target**, not a standing delivered agent.
+**Owner decision (2026-12-05):** the historical `ask_memory` / `read_memory` tool names and their prescribed question-then-open-handle interaction are **no longer required product interfaces**. The Storyteller investigates its corpus as an author working through documents does. It navigates and lists, searches literal text and patterns, runs ranked lexical search, reads exact bounded ranges, inspects document history, and may optionally delegate a broader question to a bounded research assistant. **The required outcomes are unchanged:**
+
+- finding relevant knowledge;
+- retrieving exact evidence;
+- distinguishing current truth from history;
+- paraphrased callbacks where a qualified route supports them;
+- broader investigation and synthesis;
+- scope isolation;
+- bounded cost.
+
+The writer should not need index or ranking controls. No separate memory facade is required alongside the document tools. Earlier technical text that names those tools is historical mechanism, not the product interface.
 
 | Need | Starts from |
 | --- | --- |
 | Current possession or health | Exact state, not a text search |
 | A returning person or place | Admitted identity and relationship links |
 | Remembered wording | The exact source |
-| A paraphrased callback | Hybrid search, then open the loaded document |
+| A paraphrased callback | Lexical search and ordinary investigation today; hybrid or semantic routes only once qualified. Then read the exact document. |
 | A broad regional question | Separately budgeted synthesis, not a free dump |
 
-When the application already knows a current character, place, or thread is relevant, it supplies that **admitted stable identity** directly: the current canonical version is a **deterministic candidate before any text search**. Unknown wording remains an explicit search. A **stale identity cannot silently select** a similarly named record.
+When the application already knows a document is relevant, for example because it is [at hand](#promotion-and-documents-at-hand), it supplies that **admitted stable identity** directly: the current canonical version is a **deterministic candidate before any text search**. Unknown wording remains an explicit search. A **stale identity cannot silently select** a similarly named record.
 
 **Lexical today; hybrid and conceptual routes tomorrow.** The first baseline route is deterministic lexical retrieval under the technical contract. Future hybrid, semantic, relational, and hierarchical synthesis routes share the same provenance and budget envelope but are **not** interchangeable scores or proof of semantic recall by themselves—see [Lexical baseline and structured recall](../../technical/storyteller/context-selection-and-recall.md#lexical-baseline-and-structured-recall) and [Conceptual future retrieval](../../technical/storyteller/context-selection-and-recall.md#conceptual-future-retrieval). **Technical search limits (accepted with lexical baseline):** the reference path does not search superseded bodies as current truth, does not infer an information need from arbitrary player prose, and does not treat partial scan coverage as proof of absence unless coverage is complete.
 

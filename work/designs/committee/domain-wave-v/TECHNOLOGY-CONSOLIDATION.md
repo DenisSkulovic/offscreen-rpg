@@ -180,7 +180,7 @@ Nothing below is adopted. **Accepted guarantees** (the Wave IV Agents contract, 
 | 1 | The creative corpus was compressed into "document tools are available" | Corrected: canonical product plus CAM §1a, LIB, WSP, STO, walkthroughs |
 | 2 | **Creative initialization as a distinct logical assignment** (walkthrough README direction) appeared only as "an ordinary writer mission" | Corrected in CAM E2 §1a: an initialization mission with its own purpose, not a bare first continuation |
 | 3 | **Optional creative exploration** (memory-and-continuity: bounded lenses, private directions; optional and costed) had no realization note | Recorded in CAM E2 §2: realized as ordinary writer work with existing tools, scratch and skills. No new tool or mandatory stage. |
-| 4 | **Exact-handle reattachment of existing records to the active scene** (memory-and-continuity, promotion and attachment) was not mapped | **Escalated, not guessed:** canonical product still names scene anchors and `ask_memory`/`read_memory`, which predate the Mastra tool vocabulary. Reconciling the attachment and retrieval facade with E2 tools is a consequential product-versus-technology decision for the owner. |
+| 4 | **Exact-handle reattachment of existing records to the active scene** and the `ask_memory`/`read_memory` facade (memory-and-continuity) were not mapped | Escalated; **resolved by owner decision 2026-12-05** (§8) |
 
 **Still required:**
 
@@ -189,3 +189,24 @@ Nothing below is adopted. **Accepted guarantees** (the Wave IV Agents contract, 
 - the AUTHZ technical amendment under the existing lifecycle;
 - every `*-E2-Q*` qualification (NOT RUN);
 - a separately authorized representative writer evaluation for creative quality.
+
+## 8. Owner decision (2026-12-05): documents at hand and the retrieval facade
+
+**Canonical product amended (authorized):**
+
+| Document | Change |
+| --- | --- |
+| `memory-and-continuity.md` | "Promotion and active-scene attachment" becomes **"Promotion and documents at hand"**. The "Selected retrieval routes" facade paragraph is replaced. The paraphrased-callback row no longer assumes hybrid search. |
+| `behavior-and-quality.md` | Creative-freedoms cross-reference |
+| `gameplay/knowledge-and-perspective.md` | Source-linked recall |
+
+**Selected:**
+
+- **Typed identity/place/thread scene attachment is replaced by documents at hand.** Any relevant document can be at hand, shown as a concise exact current-version reference, never as an auto-injected body. Identity, history, access and stale-reference rules are kept. There is no scoring model and no required writer housekeeping.
+- **`ask_memory` / `read_memory` are no longer required interfaces.** The E2 document tools and optional research deliver the same outcomes. Lexical retrieval is not claimed to be semantic; semantic, conceptual and hybrid routes stay a future horizon.
+
+**Open:** CAM-E2-D5, the lifecycle of documents at hand. It is resolved through walkthroughs 03/06 and WSP-E2-D1, not a revived attachment system.
+
+**Not amended:** technical contracts. `docs/technical/storyteller/context-selection-and-recall.md` no longer exists on `main`; existing product links to it were already broken and are unchanged. Any technical reconciliation follows its applicable approval.
+
+**Recorded in:** RET E2 §2a, CAM E2 §2 and D5, walkthrough alignment.

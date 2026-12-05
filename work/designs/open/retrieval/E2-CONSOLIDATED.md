@@ -32,6 +32,22 @@
 
 **Placement:** `@offscreen/document-collections/src/search/`. That covers the queries, the provider `grep` implementation and the two tool bindings. **No retrieval package.**
 
+## 2a. Historical memory facade replaced (owner decision 2026-12-05; [product](../../../../docs/product/storyteller/memory-and-continuity.md#selected-retrieval-routes))
+
+| Historical mechanism | E2 realization |
+| --- | --- |
+| `ask_memory` | `grep`, `search_documents`, ordinary investigation, optional `research` |
+| `read_memory` | `read_file` with bounded ranges |
+| Returned memory handles | Exact scoped document references (path at an exact edition or working revision; the server keeps `document_id` and version) |
+| Memory synthesis | Optional bounded research (Delegation E2) |
+| Active-scene attachment | Documents at hand (CAM E2 §2) |
+
+**Rules:**
+
+- No duplicate memory facade or memory package.
+- **Lexical retrieval is not claimed to be semantic retrieval.** Paraphrased callbacks rely on lexical search plus investigation until a hybrid or semantic route is qualified.
+- Conceptual, semantic and hybrid retrieval stay at their existing future horizon, behind the same provenance, scope and budget rules.
+
 ## 3. Locator contract
 
 Model-facing locators are Mastra's `path:line:col` at an exact edition or working revision. The server keeps the exact `document_id` and `version_id` for every hit.

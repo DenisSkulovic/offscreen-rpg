@@ -26,3 +26,18 @@ The commission selected **V1 visibility**: current members with story read acces
 **Evidence:** links and anchors checked; docs-health shows no findings in the changed files, and its 11 existing violations are unrelated. Broken links already present in the product docs, which point to retired technical pages, are unchanged.
 
 **NOT RUN:** native qualification, the archive negatives, and any representative creative evaluation (no paid calls).
+
+## Follow-up owner decision (2026-12-05): documents at hand and the retrieval facade
+
+**Selected:**
+
+- Typed identity/place/thread active-scene attachment is replaced by **documents at hand**. Any relevant document qualifies. It is shown as a concise exact current-version reference, never as an auto-injected body. Identity, history, access and stale-reference rules are kept.
+- `ask_memory` / `read_memory` are no longer required interfaces. The E2 document tools and optional research deliver the outcomes. Lexical retrieval is not claimed to be semantic; semantic, conceptual and hybrid routes stay a future horizon.
+
+**Amended:** `memory-and-continuity.md`, `behavior-and-quality.md` and `gameplay/knowledge-and-perspective.md`. Candidates: RET E2 §2a, CAM E2 §2 and D5, walkthrough alignment, register §8.
+
+**Open:** CAM-E2-D5, the lifecycle of documents at hand.
+
+**Correction:** the earlier report said the walkthrough alignment file was missing from `ff97ebc35`. In fact it was included; the claim was wrong.
+
+**Evidence:** new links and anchors resolve; docs-health reports nothing for the changed files.

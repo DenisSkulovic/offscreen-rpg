@@ -20,6 +20,7 @@
 | `delegate_research` | `research` (optional) | Delegation E2 |
 | `submit_changes` | **Structured terminal output** (`WriterProposal`) with `selected-file` paths; the server resolves identity | CAM E2 |
 | skills | Mastra `skill` / `skill_search` / `skill_read` + catalog in instructions | STO E2 |
+| historical `ask_memory` / `read_memory`, active-scene attachment | Not required (owner decision 2026-12-05). Replaced by the tools above plus **documents at hand**: a concise current-version list in mission instructions. | RET E2 §2a; CAM E2 §2 |
 
 ## 2. Walkthrough 03 §1 (read, edit, read again) on E2
 
@@ -52,7 +53,7 @@ These apply to all walkthroughs; detail is in CAM E2 §1a.
 | 01 creation | Initialization authors a **substantial supporting corpus** (lore, characters, places, relationships, plans as the premise warrants), organized as the writer judges. Folder names are illustrative, never a template. |
 | 02/03 missions | Two deliverables: the passage plus new or revised supporting documents when the story benefits. A quiet scene may change nothing durable. |
 | 05 representation | Established fact, attributed account and retained possibility are distinguished in the writer's text. Plans are not events. New documents default to `spoiler`; revisions inherit their class; the writer may change it deliberately. |
-| 06 long-running | The corpus grows and is reconciled over hundreds of passages. Passage-only drift is a quality failure (CAM-E2-Q3). |
+| 06 long-running | The corpus grows and is reconciled over hundreds of passages. Passage-only drift is a quality failure (CAM-E2-Q3). Successive missions in one location keep its documents at hand rather than rediscovering them; the lifecycle is CAM-E2-D5. |
 | New: story archive | A current member with read access opens the read-only archive at the current publication and browses ordinary documents and their history. With the story-level "show spoilers" preference, spoiler documents also appear. Drafts, scratch and adopted sources never appear. V1 selected. |
 
 ## 4. Open questions surfaced here

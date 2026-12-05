@@ -32,7 +32,7 @@ The writer may shape scenes, judgments, and developments from premise, preferenc
 
 When campaign direction allows, it may introduce a development the character’s immediate routine would not have produced, and it may keep a private narrative intention that remains revisable. That permission is [narrative initiative](#narrative-initiative).
 
-When a person or place has become consequential, the writer may promote a concise canonical identity or lore record in the same turn, and may attach a bounded cue to the active scene on purpose. A name in prose alone is not enough to attach that cue. Promotion and attachment rules live in [promotion and active-scene attachment](memory-and-continuity.md#promotion-and-active-scene-attachment).
+When a person or place has become consequential, the writer may promote a canonical identity or lore record in the same turn. Relevant existing documents can stay conveniently **at hand** across successive missions. A name in prose alone does not put a document at hand. The rules live in [promotion and documents at hand](memory-and-continuity.md#promotion-and-documents-at-hand).
 
 Before writing, the writer may investigate as [Investigative writing, revision and delegation](#investigative-writing-revision-and-delegation) describes.
 
