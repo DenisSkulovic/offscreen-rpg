@@ -1,0 +1,7 @@
+# LIB-D01 | Cross-owner contract convergence
+
+- Date: 2026-12-05. Integration `main`, inspected `f18043b5268aec5b3b49db972f06a1eb9d4b64e1`. Read-only GitHub; local dirty paths unobserved.
+- User continued after publication of collaboration checkpoint and asked to remain aware of parallel designs. Verified prior dossier, read current governing instructions and adjacent design proposals. WSP direction now persistent desk/sparse working copies; STO requests cross-document lexical recall and UTF-16 reads; CAM checkpoint 02 supports joint genesis/admission/receipt; FND retains authority and privacy gates. DOM/central owns decomposition and additional assignments. Exact peer blobs and outstanding seams recorded in COLLABORATION.md §8.
+- Proposed document-version UUID CAS, exact source-lane and UTF-16 paged read, narrow managed binding/projection and sorted-root commit, explicit selected working copies and revocation boundary. No peer ratification inferred, no new retrieval/product design launched. Current authorization contract and proof gates preserved.
+- Actual evidence: pure Python range-model.py 8 cases PASS. No native, runtime, paid, implementation or independent design review evidence.
+- Next: central decisions on collaboration/history/releases and shared-access AUTHZ, confirm affected peer seams, then finalize bounded E1 schema/exports and seek independent defense; no implementation commission or live activation.
