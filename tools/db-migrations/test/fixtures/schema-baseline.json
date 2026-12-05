@@ -1,6 +1,6 @@
 {
-  "id": "c2811491-6dfa-4e57-a412-7d23cba9fd10",
-  "prevId": "2e9702bd-dd52-4a79-b4b9-9c63c78056dd",
+  "id": "ab840b85-6b04-492f-b935-9eb028d41ae7",
+  "prevId": "c2811491-6dfa-4e57-a412-7d23cba9fd10",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2393,6 +2393,848 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.collection_document": {
+      "name": "collection_document",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "collection_id": {
+          "name": "collection_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "collection_document_collection_id_fkey": {
+          "name": "collection_document_collection_id_fkey",
+          "tableFrom": "collection_document",
+          "tableTo": "document_collection",
+          "columnsFrom": [
+            "collection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "collection_document_collection_id_id_key": {
+          "name": "collection_document_collection_id_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "collection_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.collection_document_version": {
+      "name": "collection_document_version",
+      "schema": "",
+      "columns": {
+        "collection_id": {
+          "name": "collection_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "document_id": {
+          "name": "document_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "from_edition": {
+          "name": "from_edition",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "to_edition": {
+          "name": "to_edition",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_id": {
+          "name": "version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "path": {
+          "name": "path",
+          "type": "text COLLATE \"C\"",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "media_type": {
+          "name": "media_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "labels": {
+          "name": "labels",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "body_sha256": {
+          "name": "body_sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "collection_document_version_open_path_key": {
+          "name": "collection_document_version_open_path_key",
+          "columns": [
+            {
+              "expression": "collection_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "path",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "to_edition is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "collection_document_version_open_document_key": {
+          "name": "collection_document_version_open_document_key",
+          "columns": [
+            {
+              "expression": "collection_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "document_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "to_edition is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "collection_document_version_path_idx": {
+          "name": "collection_document_version_path_idx",
+          "columns": [
+            {
+              "expression": "collection_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "path",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "from_edition",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "collection_document_version_body_sha256_idx": {
+          "name": "collection_document_version_body_sha256_idx",
+          "columns": [
+            {
+              "expression": "body_sha256",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "collection_document_version_document_fkey": {
+          "name": "collection_document_version_document_fkey",
+          "tableFrom": "collection_document_version",
+          "tableTo": "collection_document",
+          "columnsFrom": [
+            "collection_id",
+            "document_id"
+          ],
+          "columnsTo": [
+            "collection_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "collection_document_version_from_edition_fkey": {
+          "name": "collection_document_version_from_edition_fkey",
+          "tableFrom": "collection_document_version",
+          "tableTo": "collection_edition",
+          "columnsFrom": [
+            "collection_id",
+            "from_edition"
+          ],
+          "columnsTo": [
+            "collection_id",
+            "edition"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "collection_document_version_to_edition_fkey": {
+          "name": "collection_document_version_to_edition_fkey",
+          "tableFrom": "collection_document_version",
+          "tableTo": "collection_edition",
+          "columnsFrom": [
+            "collection_id",
+            "to_edition"
+          ],
+          "columnsTo": [
+            "collection_id",
+            "edition"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "collection_document_version_body_sha256_fkey": {
+          "name": "collection_document_version_body_sha256_fkey",
+          "tableFrom": "collection_document_version",
+          "tableTo": "document_body",
+          "columnsFrom": [
+            "body_sha256"
+          ],
+          "columnsTo": [
+            "sha256"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "collection_document_version_pkey": {
+          "name": "collection_document_version_pkey",
+          "columns": [
+            "collection_id",
+            "document_id",
+            "from_edition"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "collection_document_version_version_id_key": {
+          "name": "collection_document_version_version_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "version_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "collection_document_version_interval_check": {
+          "name": "collection_document_version_interval_check",
+          "value": "from_edition >= 1 and (to_edition is null or to_edition > from_edition)"
+        },
+        "collection_document_version_path_check": {
+          "name": "collection_document_version_path_check",
+          "value": "octet_length(path) between 1 and 1024"
+        },
+        "collection_document_version_title_check": {
+          "name": "collection_document_version_title_check",
+          "value": "char_length(title) between 1 and 200"
+        },
+        "collection_document_version_media_type_check": {
+          "name": "collection_document_version_media_type_check",
+          "value": "char_length(media_type) between 1 and 255"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.collection_edition": {
+      "name": "collection_edition",
+      "schema": "",
+      "columns": {
+        "collection_id": {
+          "name": "collection_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "edition": {
+          "name": "edition",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "operation_id": {
+          "name": "operation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "collection_edition_collection_id_fkey": {
+          "name": "collection_edition_collection_id_fkey",
+          "tableFrom": "collection_edition",
+          "tableTo": "document_collection",
+          "columnsFrom": [
+            "collection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "collection_edition_operation_fkey": {
+          "name": "collection_edition_operation_fkey",
+          "tableFrom": "collection_edition",
+          "tableTo": "collection_operation",
+          "columnsFrom": [
+            "collection_id",
+            "operation_id"
+          ],
+          "columnsTo": [
+            "collection_id",
+            "operation_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "collection_edition_pkey": {
+          "name": "collection_edition_pkey",
+          "columns": [
+            "collection_id",
+            "edition"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "collection_edition_operation_key": {
+          "name": "collection_edition_operation_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "collection_id",
+            "operation_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "collection_edition_edition_check": {
+          "name": "collection_edition_edition_check",
+          "value": "edition >= 0"
+        },
+        "collection_edition_genesis_operation_check": {
+          "name": "collection_edition_genesis_operation_check",
+          "value": "(edition = 0) = (operation_id is null)"
+        },
+        "collection_edition_title_check": {
+          "name": "collection_edition_title_check",
+          "value": "char_length(title) between 1 and 200"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.collection_grant": {
+      "name": "collection_grant",
+      "schema": "",
+      "columns": {
+        "collection_id": {
+          "name": "collection_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "collection_grant_user_id_collection_id_idx": {
+          "name": "collection_grant_user_id_collection_id_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "collection_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "collection_grant_collection_id_fkey": {
+          "name": "collection_grant_collection_id_fkey",
+          "tableFrom": "collection_grant",
+          "tableTo": "document_collection",
+          "columnsFrom": [
+            "collection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "collection_grant_pkey": {
+          "name": "collection_grant_pkey",
+          "columns": [
+            "collection_id",
+            "user_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "collection_grant_role_check": {
+          "name": "collection_grant_role_check",
+          "value": "role in ('owner', 'editor', 'reader')"
+        },
+        "collection_grant_user_id_check": {
+          "name": "collection_grant_user_id_check",
+          "value": "char_length(user_id) between 1 and 256"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.collection_operation": {
+      "name": "collection_operation",
+      "schema": "",
+      "columns": {
+        "collection_id": {
+          "name": "collection_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "operation_id": {
+          "name": "operation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_user_id": {
+          "name": "actor_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "digest": {
+          "name": "digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "result_kind": {
+          "name": "result_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "result_edition": {
+          "name": "result_edition",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "collection_operation_collection_id_fkey": {
+          "name": "collection_operation_collection_id_fkey",
+          "tableFrom": "collection_operation",
+          "tableTo": "document_collection",
+          "columnsFrom": [
+            "collection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "collection_operation_pkey": {
+          "name": "collection_operation_pkey",
+          "columns": [
+            "collection_id",
+            "operation_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "collection_operation_action_check": {
+          "name": "collection_operation_action_check",
+          "value": "action in ('set-grant-role', 'revoke-grant', 'edit-batch', 'publish-managed-edition')"
+        },
+        "collection_operation_result_kind_check": {
+          "name": "collection_operation_result_kind_check",
+          "value": "result_kind in ('grant-added', 'grant-role-changed', 'grant-unchanged', 'grant-revoked', 'edition-created', 'no-op')"
+        },
+        "collection_operation_digest_check": {
+          "name": "collection_operation_digest_check",
+          "value": "digest ~ '^[0-9a-f]{64}$'"
+        },
+        "collection_operation_result_edition_check": {
+          "name": "collection_operation_result_edition_check",
+          "value": "result_edition is null or result_edition >= 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.document_body": {
+      "name": "document_body",
+      "schema": "",
+      "columns": {
+        "sha256": {
+          "name": "sha256",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "text": {
+          "name": "text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "utf8_bytes": {
+          "name": "utf8_bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "document_body_text_trgm_idx": {
+          "name": "document_body_text_trgm_idx",
+          "columns": [
+            {
+              "expression": "text",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last",
+              "opclass": "gin_trgm_ops"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "document_body_sha256_check": {
+          "name": "document_body_sha256_check",
+          "value": "sha256 ~ '^[0-9a-f]{64}$'"
+        },
+        "document_body_utf8_bytes_check": {
+          "name": "document_body_utf8_bytes_check",
+          "value": "utf8_bytes between 0 and 8388608 and utf8_bytes = octet_length(text)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.document_collection": {
+      "name": "document_collection",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "creator_user_id": {
+          "name": "creator_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "creation_operation_id": {
+          "name": "creation_operation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "creation_digest": {
+          "name": "creation_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mode": {
+          "name": "mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "manager_scope_id": {
+          "name": "manager_scope_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "retired_at": {
+          "name": "retired_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_public": {
+          "name": "is_public",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "document_collection_creator_operation_key": {
+          "name": "document_collection_creator_operation_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "creator_user_id",
+            "creation_operation_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "document_collection_mode_check": {
+          "name": "document_collection_mode_check",
+          "value": "mode in ('ordinary', 'managed')"
+        },
+        "document_collection_manager_scope_check": {
+          "name": "document_collection_manager_scope_check",
+          "value": "(mode = 'ordinary' and manager_scope_id is null) or (mode = 'managed' and manager_scope_id is not null)"
+        },
+        "document_collection_managed_private_check": {
+          "name": "document_collection_managed_private_check",
+          "value": "mode = 'ordinary' or (not is_public and retired_at is null)"
+        },
+        "document_collection_creation_digest_check": {
+          "name": "document_collection_creation_digest_check",
+          "value": "creation_digest ~ '^[0-9a-f]{64}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.document_search_chunk": {
+      "name": "document_search_chunk",
+      "schema": "",
+      "columns": {
+        "body_sha256": {
+          "name": "body_sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "chunk_ordinal": {
+          "name": "chunk_ordinal",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "start_cp": {
+          "name": "start_cp",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "end_cp": {
+          "name": "end_cp",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tsv": {
+          "name": "tsv",
+          "type": "tsvector",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "document_search_chunk_tsv_idx": {
+          "name": "document_search_chunk_tsv_idx",
+          "columns": [
+            {
+              "expression": "tsv",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "document_search_chunk_body_sha256_fkey": {
+          "name": "document_search_chunk_body_sha256_fkey",
+          "tableFrom": "document_search_chunk",
+          "tableTo": "document_body",
+          "columnsFrom": [
+            "body_sha256"
+          ],
+          "columnsTo": [
+            "sha256"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "document_search_chunk_pkey": {
+          "name": "document_search_chunk_pkey",
+          "columns": [
+            "body_sha256",
+            "chunk_ordinal"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "document_search_chunk_bounds_check": {
+          "name": "document_search_chunk_bounds_check",
+          "value": "chunk_ordinal >= 0 and start_cp >= 0 and end_cp > start_cp"
+        }
+      },
       "isRLSEnabled": false
     }
   },

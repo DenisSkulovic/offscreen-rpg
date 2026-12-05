@@ -1,0 +1,945 @@
+// WVW-01 native gate N01: LIB-Q1 (invariants), LIB-Q2 (provider and reads), LIB-Q3 (bytes per
+// edition) and chunk storage. Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { after, before, test } from 'node:test';
+import { sql } from 'drizzle-orm';
+import {
+  applyBatch,
+  chunkBounds,
+  commitManagedEdition,
+  createCollection,
+  createManagedCollection,
+  editDocument,
+  editionFilesystem,
+  getCurrentEdition,
+  listDocumentHistory,
+  listDocuments,
+  prepareManagedEdition,
+  readDocument,
+  requireAdoptableEdition,
+  revokeGrant,
+  setGrantRole,
+  type Db,
+  type EditResult,
+} from '../../src/index.js';
+import { provision, type CollectionsFixture } from '../fixtures/postgres.js';
+
+let fx: CollectionsFixture;
+let db: Db;
+before(async () => {
+  fx = await provision();
+  db = fx.runtime;
+});
+after(async () => {
+  await fx?.cleanup();
+});
+
+const alice = { userId: 'alice' };
+const bob = { userId: 'bob' };
+const mallory = { userId: 'mallory' };
+const op = () => randomUUID();
+
+async function newCollection(actor = alice, title = 'Story') {
+  const result = await createCollection(db, actor, {
+    operationId: op(),
+    title,
+  });
+  assert.equal(result.kind, 'created');
+  if (result.kind !== 'created') throw new Error('unreachable');
+  return result.collectionId;
+}
+
+const create = (path: string, body: string) => ({
+  kind: 'create',
+  path,
+  title: path,
+  mediaType: 'text/markdown',
+  body,
+});
+
+async function batch(
+  collectionId: string,
+  changes: unknown[],
+  extra: { baseEdition?: number; actor?: { userId: string } } = {},
+) {
+  const { actor, ...rest } = extra;
+  return applyBatch(db, actor ?? alice, {
+    collectionId,
+    operationId: op(),
+    changes,
+    ...rest,
+  });
+}
+
+function committed(result: EditResult) {
+  assert.equal(result.kind, 'committed', JSON.stringify(result));
+  if (result.kind !== 'committed') throw new Error('unreachable');
+  return result;
+}
+
+async function sqlCode(
+  statement: () => Promise<unknown>,
+): Promise<string | undefined> {
+  try {
+    await statement();
+  } catch (error) {
+    const cause = (error as { cause?: { code?: string } }).cause;
+    return cause?.code ?? (error as { code?: string }).code;
+  }
+  return undefined;
+}
+
+const count = async (query: ReturnType<typeof sql>) =>
+  Number((await db.execute<{ n: string }>(query)).rows[0]?.n);
+
+// ---------------------------------------------------------------- LIB-Q1
+
+test('Q1 creation is atomic and replays; a different digest conflicts', async () => {
+  const operationId = op();
+  const first = await createCollection(db, alice, {
+    operationId,
+    title: 'One',
+  });
+  const again = await createCollection(db, alice, {
+    operationId,
+    title: 'One',
+  });
+  assert.ok(first.kind === 'created' && again.kind === 'created');
+  assert.equal(again.collectionId, first.collectionId);
+  assert.equal(again.replayed, true);
+  assert.deepEqual(
+    await createCollection(db, alice, { operationId, title: 'Two' }),
+    {
+      kind: 'operation-conflict',
+    },
+  );
+  const head = await getCurrentEdition(db, alice, first.collectionId);
+  assert.ok(head.kind === 'ok');
+  assert.equal(head.edition, 0);
+  // Concurrent identical creations settle on one root.
+  const shared = op();
+  const raced = await Promise.all(
+    [1, 2, 3].map(() =>
+      createCollection(db, bob, { operationId: shared, title: 'Race' }),
+    ),
+  );
+  assert.equal(
+    new Set(raced.map((r) => (r.kind === 'created' ? r.collectionId : r.kind)))
+      .size,
+    1,
+  );
+});
+
+test('Q1 non-member and missing collection are indistinguishable', async () => {
+  const id = await newCollection();
+  const missing = randomUUID();
+  const read = (actor: { userId: string }, collectionId: string) =>
+    getCurrentEdition(db, actor, collectionId);
+  assert.deepEqual(await read(mallory, id), await read(mallory, missing));
+  assert.deepEqual(
+    await setGrantRole(db, mallory, {
+      collectionId: id,
+      operationId: op(),
+      userId: 'x',
+      role: 'reader',
+    }),
+    await setGrantRole(db, mallory, {
+      collectionId: missing,
+      operationId: op(),
+      userId: 'x',
+      role: 'reader',
+    }),
+  );
+});
+
+test('Q1 last-owner rule and the concurrent demotion race', async () => {
+  const id = await newCollection();
+  const self = await revokeGrant(db, alice, {
+    collectionId: id,
+    operationId: op(),
+    userId: 'alice',
+  });
+  assert.deepEqual(self, { kind: 'last-owner' });
+  assert.deepEqual(
+    await setGrantRole(db, alice, {
+      collectionId: id,
+      operationId: op(),
+      userId: 'alice',
+      role: 'reader',
+    }),
+    { kind: 'last-owner' },
+  );
+  const added = await setGrantRole(db, alice, {
+    collectionId: id,
+    operationId: op(),
+    userId: 'bob',
+    role: 'owner',
+  });
+  assert.equal(added.kind, 'grant-added');
+
+  // Each demotion alone is legal; together they would leave no owner.
+  const results = await Promise.all([
+    setGrantRole(db, alice, {
+      collectionId: id,
+      operationId: op(),
+      userId: 'bob',
+      role: 'reader',
+    }),
+    setGrantRole(db, bob, {
+      collectionId: id,
+      operationId: op(),
+      userId: 'alice',
+      role: 'reader',
+    }),
+  ]);
+  assert.equal(
+    results.filter((r) => r.kind === 'grant-role-changed').length,
+    1,
+    JSON.stringify(results),
+  );
+  assert.equal(
+    await count(
+      sql`select count(*) n from collection_grant where collection_id = ${id} and role = 'owner'`,
+    ),
+    1,
+  );
+});
+
+test('Q1 grant replay survives the actor losing owner rights; roles gate writes', async () => {
+  const id = await newCollection();
+  const operationId = op();
+  const input = {
+    collectionId: id,
+    operationId,
+    userId: 'bob',
+    role: 'editor',
+  };
+  assert.equal((await setGrantRole(db, alice, input)).kind, 'grant-added');
+  const replay = await setGrantRole(db, alice, input);
+  assert.deepEqual(replay, { kind: 'grant-added', replayed: true });
+  assert.deepEqual(
+    await setGrantRole(db, alice, { ...input, role: 'reader' }),
+    { kind: 'operation-conflict' },
+  );
+  assert.deepEqual(
+    await setGrantRole(db, bob, {
+      ...input,
+      operationId: op(),
+      userId: 'carol',
+    }),
+    { kind: 'forbidden' },
+  );
+  await setGrantRole(db, alice, {
+    collectionId: id,
+    operationId: op(),
+    userId: 'carl',
+    role: 'reader',
+  });
+  assert.deepEqual(
+    await batch(id, [create('a.md', 'x')], { actor: { userId: 'carl' } }),
+    { kind: 'forbidden' },
+  );
+  assert.equal(
+    (await batch(id, [create('a.md', 'x')], { actor: bob })).kind,
+    'committed',
+  );
+});
+
+test('Q1 interval invariants hold across edits, renames and removals', async () => {
+  const id = await newCollection();
+  const one = committed(
+    await batch(id, [create('a.md', 'one'), create('b.md', 'two')]),
+  );
+  const byPath = (path: string) => one.changed.find((c) => c.path === path)!;
+  const a = byPath('a.md');
+  const b = byPath('b.md');
+  // Rename swap in one edition.
+  const swapped = committed(
+    await batch(
+      id,
+      [
+        {
+          kind: 'rename',
+          documentId: a.documentId,
+          expectedVersionId: a.versionId,
+          path: 'b.md',
+        },
+        {
+          kind: 'rename',
+          documentId: b.documentId,
+          expectedVersionId: b.versionId,
+          path: 'a.md',
+        },
+      ],
+      { baseEdition: 1 },
+    ),
+  );
+  assert.equal(swapped.edition, 2);
+  // File under file and duplicate paths are refused; nothing is written.
+  const clash = await batch(id, [create('a.md/x.md', 'y')], { baseEdition: 2 });
+  assert.equal(clash.kind, 'path-conflict');
+  const dup = await batch(id, [create('a.md', 'y')], { baseEdition: 2 });
+  assert.equal(dup.kind, 'path-conflict');
+  assert.equal(
+    (await getCurrentEdition(db, alice, id)).kind === 'ok' &&
+      ((await getCurrentEdition(db, alice, id)) as { edition: number }).edition,
+    2,
+  );
+
+  // Remove then restore keeps the identity under a fresh version.
+  const history = await listDocumentHistory(db, alice, {
+    collectionId: id,
+    documentId: a.documentId,
+  });
+  assert.ok(history.kind === 'ok');
+  const open = history.versions.find((v) => v.toEdition === null)!;
+  const removed = committed(
+    await batch(
+      id,
+      [
+        {
+          kind: 'remove',
+          documentId: a.documentId,
+          expectedVersionId: open.versionId,
+        },
+      ],
+      { baseEdition: 2 },
+    ),
+  );
+  assert.deepEqual(removed.removed, [a.documentId]);
+  const restored = committed(
+    await batch(
+      id,
+      [{ kind: 'restore', documentId: a.documentId, path: 'restored.md' }],
+      { baseEdition: 3 },
+    ),
+  );
+  assert.equal(restored.changed[0]?.documentId, a.documentId);
+  assert.notEqual(restored.changed[0]?.versionId, open.versionId);
+
+  // Structural invariants by SQL: one open interval per document and per path, no overlap, no gap-free reuse.
+  assert.equal(
+    await count(
+      sql`select count(*) n from (select document_id from collection_document_version where collection_id = ${id} and to_edition is null group by document_id having count(*) > 1) x`,
+    ),
+    0,
+  );
+  assert.equal(
+    await count(
+      sql`select count(*) n from collection_document_version v join collection_document_version w on v.collection_id = w.collection_id and v.document_id = w.document_id and v.from_edition < w.from_edition and (v.to_edition is null or v.to_edition > w.from_edition) where v.collection_id = ${id}`,
+    ),
+    0,
+  );
+  // Restoring onto an occupied path is refused, never overwritten.
+  const occupied = await batch(
+    id,
+    [{ kind: 'restore', documentId: b.documentId, path: 'restored.md' }],
+    { baseEdition: 4 },
+  );
+  assert.equal(occupied.kind, 'conflict');
+});
+
+test('Q1 version ABA: A to B to A makes a new version and the old CAS fails; same body is a no-op', async () => {
+  const id = await newCollection();
+  const first = committed(await batch(id, [create('n.md', 'A')])).changed[0]!;
+  const toB = committed(
+    await editDocument(db, alice, {
+      collectionId: id,
+      operationId: op(),
+      documentId: first.documentId,
+      expectedVersionId: first.versionId,
+      body: 'B',
+    }),
+  ).changed[0]!;
+  const backToA = committed(
+    await editDocument(db, alice, {
+      collectionId: id,
+      operationId: op(),
+      documentId: first.documentId,
+      expectedVersionId: toB.versionId,
+      body: 'A',
+    }),
+  ).changed[0]!;
+  assert.notEqual(backToA.versionId, first.versionId);
+  const stale = await editDocument(db, alice, {
+    collectionId: id,
+    operationId: op(),
+    documentId: first.documentId,
+    expectedVersionId: first.versionId,
+    body: 'C',
+  });
+  assert.deepEqual(stale, {
+    kind: 'conflict',
+    reason: 'version',
+    documentId: first.documentId,
+  });
+  const noop = await editDocument(db, alice, {
+    collectionId: id,
+    operationId: op(),
+    documentId: first.documentId,
+    expectedVersionId: backToA.versionId,
+    body: 'A',
+  });
+  assert.deepEqual(noop, { kind: 'no-op', replayed: false });
+  const head = await getCurrentEdition(db, alice, id);
+  assert.ok(head.kind === 'ok');
+  assert.equal(head.edition, 3);
+  // One body row per distinct content: A and B only.
+  assert.equal(
+    await count(
+      sql`select count(*) n from collection_document_version v join document_body b on b.sha256 = v.body_sha256 where v.collection_id = ${id}`,
+    ),
+    3,
+  );
+});
+
+test('Q1 concurrent edits on one version: exactly one wins; unrelated documents do not conflict', async () => {
+  const id = await newCollection();
+  const made = committed(
+    await batch(id, [create('x.md', 'x0'), create('y.md', 'y0')]),
+  );
+  const x = made.changed.find((c) => c.path === 'x.md')!;
+  const y = made.changed.find((c) => c.path === 'y.md')!;
+  const edits = await Promise.all(
+    ['x1', 'x2'].map((body) =>
+      editDocument(db, alice, {
+        collectionId: id,
+        operationId: op(),
+        documentId: x.documentId,
+        expectedVersionId: x.versionId,
+        body,
+      }),
+    ),
+  );
+  assert.deepEqual(edits.map((e) => e.kind).sort(), ['committed', 'conflict']);
+  const other = await editDocument(db, alice, {
+    collectionId: id,
+    operationId: op(),
+    documentId: y.documentId,
+    expectedVersionId: y.versionId,
+    body: 'y1',
+  });
+  assert.equal(other.kind, 'committed');
+  const editions = await count(
+    sql`select count(*) n from collection_edition where collection_id = ${id}`,
+  );
+  assert.equal(editions, 4); // genesis, create, one winning x edit, y edit
+});
+
+test('Q1 a replayed operation resolves to the stored edition (lost COMMIT) and a changed digest conflicts', async () => {
+  const id = await newCollection();
+  const operationId = op();
+  const input = {
+    collectionId: id,
+    operationId,
+    changes: [create('r.md', 'replay')],
+  };
+  const first = committed(await applyBatch(db, alice, input));
+  const again = committed(await applyBatch(db, alice, input));
+  assert.equal(again.replayed, true);
+  assert.equal(again.edition, first.edition);
+  assert.equal(again.changed[0]?.versionId, first.changed[0]?.versionId);
+  assert.deepEqual(
+    await applyBatch(db, alice, {
+      ...input,
+      changes: [create('r.md', 'different')],
+    }),
+    { kind: 'operation-conflict' },
+  );
+  assert.equal(
+    await count(
+      sql`select count(*) n from collection_edition where collection_id = ${id}`,
+    ),
+    2,
+  );
+});
+
+test('Q1 managed publication: exact base, scope, ordinary refusal and rollback leaves nothing', async () => {
+  const manager = { scopeId: 'story-1', actorId: 'play' };
+  const created = await db.transaction((tx) =>
+    createManagedCollection(tx, manager, {
+      operationId: op(),
+      title: 'Managed',
+    }),
+  );
+  assert.ok(created.kind === 'created');
+  const id = created.collectionId;
+  assert.deepEqual(await getCurrentEdition(db, alice, id), {
+    kind: 'not-available',
+  });
+  assert.deepEqual(await batch(id, [create('a.md', 'x')]), {
+    kind: 'not-available',
+  });
+  assert.equal(
+    await count(
+      sql`select count(*) n from collection_grant where collection_id = ${id}`,
+    ),
+    0,
+  );
+
+  const body = `rollback-marker-${randomUUID()} `.repeat(400);
+  const prepared = prepareManagedEdition(manager, {
+    collectionId: id,
+    operationId: op(),
+    baseEdition: 0,
+    changes: [create('m.md', body)],
+  });
+  assert.ok(prepared.kind === 'ok');
+  const sentinel = new Error('rollback');
+  await assert.rejects(
+    db.transaction(async (tx) => {
+      const result = await commitManagedEdition(tx, manager, prepared.prepared);
+      assert.equal(result.kind, 'committed');
+      throw sentinel;
+    }),
+    sentinel,
+  );
+  assert.equal(
+    await count(
+      sql`select count(*) n from collection_edition where collection_id = ${id}`,
+    ),
+    1,
+  );
+  assert.equal(
+    await count(
+      sql`select count(*) n from document_body where text like ${'rollback-marker-%'}`,
+    ),
+    0,
+  );
+  assert.equal(
+    await count(
+      sql`select count(*) n from document_search_chunk c join document_body b on b.sha256 = c.body_sha256 where b.text like ${'rollback-marker-%'}`,
+    ),
+    0,
+  );
+
+  // Committing for real, then a stale base and a foreign scope are refused.
+  const ok = await db.transaction((tx) =>
+    commitManagedEdition(tx, manager, prepared.prepared),
+  );
+  assert.equal(committed(ok).edition, 1);
+  const stale = prepareManagedEdition(manager, {
+    collectionId: id,
+    operationId: op(),
+    baseEdition: 0,
+    changes: [],
+  });
+  assert.ok(stale.kind === 'ok');
+  assert.deepEqual(
+    await db.transaction((tx) =>
+      commitManagedEdition(tx, manager, stale.prepared),
+    ),
+    { kind: 'conflict', reason: 'base-edition' },
+  );
+  const foreign = { scopeId: 'story-2', actorId: 'play' };
+  const other = prepareManagedEdition(foreign, {
+    collectionId: id,
+    operationId: op(),
+    baseEdition: 1,
+    changes: [],
+  });
+  assert.ok(other.kind === 'ok');
+  assert.deepEqual(
+    await db.transaction((tx) =>
+      commitManagedEdition(tx, foreign, other.prepared),
+    ),
+    { kind: 'not-available' },
+  );
+  // An intentional empty checkpoint advances the edition.
+  const empty = prepareManagedEdition(manager, {
+    collectionId: id,
+    operationId: op(),
+    baseEdition: 1,
+    changes: [],
+  });
+  assert.ok(empty.kind === 'ok');
+  assert.equal(
+    committed(
+      await db.transaction((tx) =>
+        commitManagedEdition(tx, manager, empty.prepared),
+      ),
+    ).edition,
+    2,
+  );
+});
+
+test('Q1 adoption admission needs current active ordinary access to an existing edition', async () => {
+  const id = await newCollection();
+  const pin = { collectionId: id, edition: 0 };
+  assert.equal(
+    (await db.transaction((tx) => requireAdoptableEdition(tx, alice, pin)))
+      .kind,
+    'ok',
+  );
+  assert.deepEqual(
+    await db.transaction((tx) => requireAdoptableEdition(tx, mallory, pin)),
+    { kind: 'not-available' },
+  );
+  assert.deepEqual(
+    await db.transaction((tx) =>
+      requireAdoptableEdition(tx, alice, { ...pin, edition: 9 }),
+    ),
+    { kind: 'not-available' },
+  );
+});
+
+test('Q1 the runtime role cannot rewrite immutable rows', async () => {
+  const id = await newCollection();
+  const made = committed(await batch(id, [create('i.md', 'immutable')]))
+    .changed[0]!;
+  const denied = [
+    sql`update document_body set text = 'x'`,
+    sql`delete from document_body`,
+    sql`update document_search_chunk set start_cp = 1`,
+    sql`delete from document_search_chunk`,
+    sql`update collection_edition set title = 'x'`,
+    sql`delete from collection_edition`,
+    sql`update collection_operation set digest = 'x'`,
+    sql`delete from collection_operation`,
+    sql`update collection_document_version set path = 'z' where version_id = ${made.versionId}`,
+    sql`update collection_document_version set body_sha256 = body_sha256`,
+    sql`delete from collection_document_version`,
+    sql`delete from document_collection`,
+  ];
+  for (const statement of denied)
+    assert.equal(await sqlCode(() => db.execute(statement)), '42501');
+  // Closing an interval (to_edition only) stays lawful and is already exercised by edits.
+  assert.equal(
+    await sqlCode(() =>
+      db.execute(
+        sql`update collection_document_version set to_edition = to_edition where version_id = ${made.versionId}`,
+      ),
+    ),
+    undefined,
+  );
+});
+
+// ---------------------------------------------------------------- LIB-Q2
+
+test('Q2 exact edition reads, history and a UTF-16 range over a 2.6 MB body', async () => {
+  const id = await newCollection();
+  const body = 'prose line 😀 with text\n'.repeat(110_000); // about 2.6 MB
+  assert.ok(Buffer.byteLength(body) > 2_500_000);
+  const made = committed(
+    await batch(id, [create('big.md', body), create('small.md', 's0')]),
+  ).changed;
+  const big = made.find((c) => c.path === 'big.md')!;
+  committed(
+    await editDocument(db, alice, {
+      collectionId: id,
+      operationId: op(),
+      documentId: big.documentId,
+      expectedVersionId: big.versionId,
+      body: `${body}tail`,
+    }),
+  );
+
+  const old = await readDocument(db, alice, {
+    ref: { collectionId: id, edition: 1 },
+    documentId: big.documentId,
+  });
+  assert.ok(old.kind === 'ok');
+  assert.equal(old.text, body);
+  assert.equal(old.utf16Length, body.length);
+  const now = await readDocument(db, alice, {
+    ref: { collectionId: id, edition: 2 },
+    documentId: big.documentId,
+  });
+  assert.ok(now.kind === 'ok' && now.text.endsWith('tail'));
+
+  const start = body.indexOf('😀', 1_000_000);
+  const range = await readDocument(db, alice, {
+    ref: { collectionId: id, edition: 1 },
+    documentId: big.documentId,
+    range: { start, end: start + 2 },
+  });
+  assert.deepEqual(range.kind === 'ok' && range.text, '😀');
+  assert.deepEqual(
+    await readDocument(db, alice, {
+      ref: { collectionId: id, edition: 1 },
+      documentId: big.documentId,
+      range: { start: start + 1, end: start + 3 },
+    }),
+    { kind: 'invalid-range' },
+  );
+
+  const listed = await listDocuments(db, alice, {
+    ref: { collectionId: id, edition: 1 },
+  });
+  assert.ok(listed.kind === 'ok');
+  assert.deepEqual(
+    listed.documents.map((d) => d.path),
+    ['big.md', 'small.md'],
+  );
+  assert.deepEqual(
+    await listDocuments(db, mallory, { ref: { collectionId: id, edition: 1 } }),
+    { kind: 'not-available' },
+  );
+  assert.deepEqual(
+    await listDocuments(db, alice, { ref: { collectionId: id, edition: 99 } }),
+    { kind: 'not-available' },
+  );
+});
+
+test('Q2 the edition provider reads through its own read-only transaction after authorize', async () => {
+  const id = await newCollection();
+  committed(
+    await batch(id, [
+      create('top.md', 'top'),
+      create('dir/a.md', 'aa'),
+      create('dir/sub/b.md', 'bbb'),
+    ]),
+  );
+  const seen: string[] = [];
+  const fs = editionFilesystem({
+    db,
+    edition: { collectionId: id, edition: 1 },
+    authorize: async (tx) => {
+      const mode = await tx.execute<{
+        transaction_read_only: string;
+        transaction_isolation: string;
+      }>(
+        sql`select current_setting('transaction_read_only') as transaction_read_only, current_setting('transaction_isolation') as transaction_isolation`,
+      );
+      seen.push(
+        `${mode.rows[0]?.transaction_read_only}/${mode.rows[0]?.transaction_isolation}`,
+      );
+    },
+  });
+  assert.equal(await fs.readFile('/dir/a.md'), 'aa');
+  assert.equal(await fs.exists('/dir'), true);
+  assert.equal(await fs.exists('/nope'), false);
+  const stat = await fs.stat('/dir/sub/b.md');
+  assert.deepEqual(
+    [stat.type, stat.size, stat.path],
+    ['file', 3, '/dir/sub/b.md'],
+  );
+  assert.ok(
+    stat.modifiedAt instanceof Date && !Number.isNaN(stat.modifiedAt.getTime()),
+  );
+  assert.deepEqual(await fs.readdir('/'), [
+    { name: 'dir', type: 'directory' },
+    { name: 'top.md', type: 'file', size: 3 },
+  ]);
+  // Recursive naming mirrors Mastra's LocalFilesystem: relative paths, directories before children.
+  assert.deepEqual(
+    (await fs.readdir('/', { recursive: true })).map((e) => e.name),
+    ['dir', 'dir/a.md', 'dir/sub', 'dir/sub/b.md', 'top.md'],
+  );
+  assert.deepEqual(
+    (await fs.readdir('/', { recursive: true, maxDepth: 1 })).map(
+      (e) => e.name,
+    ),
+    ['dir', 'dir/a.md', 'dir/sub', 'top.md'],
+  );
+  assert.ok(
+    seen.length >= 6 && seen.every((entry) => entry === 'on/repeatable read'),
+    seen.join(),
+  );
+  await assert.rejects(
+    fs.writeFile('/x', 'y'),
+    /ermission|read-only|not permitted/i,
+  );
+  assert.equal('resolveAbsolutePath' in fs, false);
+  assert.doesNotMatch(
+    JSON.stringify([stat, await fs.getInfo?.()]),
+    /\/home|\/tmp|\/var/,
+  );
+
+  const refusing = editionFilesystem({
+    db,
+    edition: { collectionId: id, edition: 1 },
+    authorize: async () => {
+      throw new Error('not authorized');
+    },
+  });
+  await assert.rejects(refusing.readFile('/top.md'), /not authorized/);
+  await assert.rejects(refusing.readdir('/'), /not authorized/);
+});
+
+// ---------------------------------------------------------------- LIB-Q3
+
+test('Q3 bytes per edition on an edit-heavy synthetic story, with deduplication observed', async () => {
+  const id = await newCollection();
+  const docs = 60;
+  const paragraph = (seed: number) =>
+    `Scene ${seed}: ${'The ledger recorded another quiet evening in the harbour town. '.repeat(180)}`;
+  const made = committed(
+    await batch(
+      id,
+      Array.from({ length: docs }, (_, i) =>
+        create(`ch/${String(i).padStart(3, '0')}.md`, paragraph(i)),
+      ),
+    ),
+  );
+  const versions = made.changed.map((c) => ({ ...c }));
+  const total = async () =>
+    count(
+      sql`select pg_total_relation_size('document_body') + pg_total_relation_size('document_search_chunk') + pg_total_relation_size('collection_document_version') + pg_total_relation_size('collection_edition') + pg_total_relation_size('collection_operation') n`,
+    );
+  const baseline = await total();
+  const editions = 40;
+  for (let round = 0; round < editions; round += 1) {
+    const targets = [round % docs, (round * 7 + 3) % docs].filter(
+      (v, i, a) => a.indexOf(v) === i,
+    );
+    const result = committed(
+      await applyBatch(db, alice, {
+        collectionId: id,
+        operationId: op(),
+        changes: targets.map((index) => ({
+          kind: 'update',
+          documentId: versions[index]!.documentId,
+          expectedVersionId: versions[index]!.versionId,
+          body: `${paragraph(index)} revision ${round}`,
+        })),
+      }),
+    );
+    for (const change of result.changed)
+      versions[versions.findIndex((v) => v.documentId === change.documentId)] =
+        { ...change };
+  }
+  const grown = (await total()) - baseline;
+  const naiveSnapshot = editions * docs * Buffer.byteLength(paragraph(0));
+  const perEdition = Math.round(grown / editions);
+  console.log(
+    `Q3: ${editions} editions, ${docs} docs: ${grown} bytes total, ${perEdition} bytes/edition; naive full snapshots would be ${naiveSnapshot} bytes`,
+  );
+  assert.ok(
+    grown < naiveSnapshot / 10,
+    'storage must be proportional to changed documents, not whole collections',
+  );
+  // Re-saving an earlier body adds no body row.
+  const bodies = await count(sql`select count(*) n from document_body`);
+  const first = versions[0]!;
+  const old = paragraph(0);
+  committed(
+    await editDocument(db, alice, {
+      collectionId: id,
+      operationId: op(),
+      documentId: first.documentId,
+      expectedVersionId: first.versionId,
+      body: old,
+    }),
+  );
+  assert.equal(await count(sql`select count(*) n from document_body`), bodies);
+});
+
+// ---------------------------------------------------------------- chunk storage
+
+const MAX_BYTES = 8_388_608;
+
+async function chunkCase(label: string, text: string) {
+  assert.ok(Buffer.byteLength(text) <= MAX_BYTES, label);
+  const id = await newCollection();
+  const started = Date.now();
+  const made = committed(await batch(id, [create('c.md', text)]));
+  const bounds = chunkBounds(text);
+  const sha = (
+    await db.execute<{ body_sha256: string }>(
+      sql`select body_sha256 from collection_document_version where document_id = ${made.changed[0]!.documentId}`,
+    )
+  ).rows[0]!.body_sha256;
+  const stored = (
+    await db.execute<{
+      chunk_ordinal: number;
+      start_cp: number;
+      end_cp: number;
+      has_tsv: boolean;
+    }>(
+      sql`select chunk_ordinal, start_cp, end_cp, tsv is not null as has_tsv from document_search_chunk where body_sha256 = ${sha} order by chunk_ordinal`,
+    )
+  ).rows;
+  assert.equal(stored.length, bounds.length, label);
+  stored.forEach((row, index) => {
+    assert.deepEqual(
+      [row.chunk_ordinal, row.start_cp, row.end_cp, row.has_tsv],
+      [index, bounds[index]!.startCp, bounds[index]!.endCp, true],
+      `${label} chunk ${index}`,
+    );
+  });
+  const read = await readDocument(db, alice, {
+    ref: { collectionId: id, edition: 1 },
+    documentId: made.changed[0]!.documentId,
+  });
+  assert.ok(read.kind === 'ok');
+  assert.equal(read.text, text);
+  console.log(
+    `chunk case ${label}: ${Buffer.byteLength(text)} bytes, ${stored.length} chunks, ${Date.now() - started} ms`,
+  );
+  return { id, sha };
+}
+
+test('chunk storage: an 8 MiB body of unique tokens is stored, every chunk present, every token findable, phrases match inside a chunk', async () => {
+  const tokens: string[] = [];
+  let bytes = 0;
+  for (let i = 0; bytes + 9 <= MAX_BYTES; i += 1) {
+    const token = `w${String(i).padStart(7, '0')}`;
+    tokens.push(token);
+    bytes += 9;
+  }
+  const text = tokens.join(' ') + ' ';
+  const { sha } = await chunkCase('unique tokens', text);
+  const distinct = await count(
+    sql`select count(*) n from (select unnest(tsvector_to_array(tsv)) from document_search_chunk where body_sha256 = ${sha}) x`,
+  );
+  assert.equal(distinct, tokens.length);
+  // Boundary spot checks plus a phrase inside one chunk.
+  for (const probe of [tokens[0]!, tokens[4095]!, tokens[tokens.length - 1]!]) {
+    assert.equal(
+      await count(
+        sql`select count(*) n from document_search_chunk where body_sha256 = ${sha} and tsv @@ to_tsquery('simple', ${probe})`,
+      ),
+      1,
+      probe,
+    );
+  }
+  assert.equal(
+    await count(
+      sql`select count(*) n from document_search_chunk where body_sha256 = ${sha} and tsv @@ phraseto_tsquery('simple', ${`${tokens[10]} ${tokens[11]}`})`,
+    ),
+    1,
+  );
+  // The trigram index serves substring search on the body text.
+  assert.equal(
+    await count(
+      sql`select count(*) n from document_body where sha256 = ${sha} and text like ${`%${tokens[500_000]}%`}`,
+    ),
+    1,
+  );
+});
+
+test('chunk storage: one repeated token and one very long line are stored with no position overflow', async () => {
+  const repeated = await chunkCase('repeated token', 'foo '.repeat(2_000_000));
+  const overflow = await db.execute<{
+    max_pos: number;
+    max_per_lexeme: number;
+  }>(sql`
+    select max(p) as max_pos, max(array_length(u.positions, 1)) as max_per_lexeme
+    from document_search_chunk c, unnest(c.tsv) u, unnest(u.positions) p where c.body_sha256 = ${repeated.sha}`);
+  assert.ok(Number(overflow.rows[0]!.max_pos) <= 16_383);
+  assert.ok(Number(overflow.rows[0]!.max_per_lexeme) <= 256);
+  assert.equal(
+    (await count(
+      sql`select count(*) n from document_search_chunk where body_sha256 = ${repeated.sha} and tsv @@ phraseto_tsquery('simple', 'foo foo')`,
+    )) > 0,
+    true,
+  );
+  await chunkCase('very long line', `${'x'.repeat(3_000_000)} tail`);
+});
+
+test('chunk storage: the extension and the GIN indexes exist', async () => {
+  assert.equal(
+    await count(
+      sql`select count(*) n from pg_extension where extname = 'pg_trgm'`,
+    ),
+    1,
+  );
+  assert.equal(
+    await count(
+      sql`select count(*) n from pg_indexes where indexname in ('document_search_chunk_tsv_idx', 'document_body_text_trgm_idx')`,
+    ),
+    2,
+  );
+});

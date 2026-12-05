@@ -1,6 +1,6 @@
 # WVW-01 | Document Collections core
 
-**State: PLANNED, corrected through R3 (2026-12-05). Not commissioned; re-review pending.** [Group](../README.md). Planning base `main` `5a11570e9`. Target `implementation/domain-wave-v`. Branch `change/wvw-01-document-collections`.
+**State: DONE at source scope 2026-12-05 (owner commission).** [Group](../../../../open/wave-v-writer/README.md). Source on `change/wvw-01-document-collections` (cca208822, baa4735ac). Unit 35/35; native gate N01 (LIB-Q1–Q3 plus chunk storage) 17/17 on a disposable PostgreSQL 18.7; migration 0003 with pg_trgm and a runtime least-privilege tail. Accepted deviations: CommonJS package with the `@offscreen/db` Db type; invented bounds (title 200, media type 255, labels 32x64, batch 256 changes / 8 MiB); replay order lock, membership, receipt, owner check; application-side chunk slicing with batched inserts in place of per-chunk SQL substr (same offsets, proven natively).
 
 **Outcome.** A new package `packages/platform/document-collections` (`@offscreen/document-collections`).
 
@@ -15,7 +15,7 @@
 - **Read-only provider.** A read-only `editionFilesystem` implementing Mastra `WorkspaceFilesystem`, without `resolveAbsolutePath`. Every read runs in its own transaction, which first calls the consumer's `authorize(tx)` (R1-10). Collections defines no story rules.
 - **Search chunks.** A body is never refused because of its search representation. Each body is split into bounded chunks, each with its own `tsvector`, so the PostgreSQL 1 MB `tsvector` ceiling is never reached (OD-4, chunked alternative selected in R3).
 
-**Authority.** Candidate §5 step 1. [LIB E2](../../../../designs/open/library/E2-CONSOLIDATED.md) §2–§4. [LIB E1](../../../../designs/open/library/E1-CANDIDATE.md) §3–§5: relations, path envelope, CAS and managed contract. LIB-E2-D1 sets the 8 MiB body ceiling. RET E2:36 places the projection.
+**Authority.** Candidate §5 step 1. [LIB E2](../../../../../designs/open/library/E2-CONSOLIDATED.md) §2–§4. [LIB E1](../../../../../designs/open/library/E1-CANDIDATE.md) §3–§5: relations, path envelope, CAS and managed contract. LIB-E2-D1 sets the 8 MiB body ceiling. RET E2:36 places the projection.
 
 **Not in scope** (held, still required):
 
