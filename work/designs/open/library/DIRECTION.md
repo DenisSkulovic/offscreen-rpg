@@ -1,5 +1,7 @@
 # LIB-D01 | Document Collections direction checkpoint (2026-12-05)
 
+**Superseded policy proposals:** [Checkpoint 05 / E1 candidate](E1-CANDIDATE.md) reconciles owner decisions O1 live public read-only and O3 whole-collection sharing first. Preserve this checkpoint as earlier evidence; exact-release and direct-document-grant proposals below are not current.
+
 **Standing:** owner supplied exploratory Library vision and coordinator response in the LIB-D01 conversation after checkpoint 02. This is a material direction change, not formal owner ratification, accepted peer agreement, selected E1, construction readiness or commission. Actual `main` inspected at `1e3a750195411197fc32e333db1b25b0eaa8c381`; local dirty paths unobserved, read-only GitHub. Preserve [prior investigation](E1-DRAFT.md) and its model specimen as historical design evidence. Their private-owner assumption, class model, four-table schema, package name and metadata-only discovery sufficiency are reopened; do not defend or implement them as the new vision. No runtime, schema, package activation, shared/canonical contract or live operation change in this checkpoint.
 
 ## 1. Owner direction and recommended boundaries

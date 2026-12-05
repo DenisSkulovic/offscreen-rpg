@@ -1,5 +1,7 @@
 # LIB-D01 | Collaborative Document Collections: policy and relational candidate
 
+**Checkpoint 05 supersession:** [Current E1 candidate](E1-CANDIDATE.md) preserves the valid interval, CAS, range, access-cutoff and managed publication mechanisms, but replaces separate exact releases/direct-document grants with owner-selected live whole-collection sharing. Historical sections below retain their exact prior meaning; do not treat superseded proposals or prior model cases as current policy proof.
+
 **Standing:** design investigation, not a frozen E1 or an accepted policy. Owner authorized continuation after [direction checkpoint](DIRECTION.md), published on `main` and verified at `abdcd8e9220f6d3e8714b5484c2932cbbc9ce1cc` (2026-12-05). Read-only GitHub, local checkout/dirty paths unobserved. Owner's vision is collaborative collection/document access, public reading, no public editing, nested organization, product Library distinct from generic infrastructure. Specific history, publication, role, revocation and storage choices below are recommendations, not inferred ratifications. [Prior owner-private candidate](E1-DRAFT.md) and its interval specimen remain evidence of that earlier scope only. No shared/canonical contract, runtime source, DB schema, permissions, migration, paid call or deployment mutation. Material sharing evolution must explicitly supersede affected AUTHZ guarantees at central ratification; no current grant to use it in production.
 
 ## 1. Scope and mainstream alternatives
