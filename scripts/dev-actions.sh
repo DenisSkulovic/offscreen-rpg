@@ -78,6 +78,8 @@ const SPECS = {
     ],
   },
 };
+const { realIo, sameBindSource, verifyBindMounts } = require(root + "/infra/development/docker-identity.mjs");
+const io = realIo();
 const spec = SPECS[service];
 const fail = (why) => { console.error("dev: " + spec.what + " resource is not owned by this checkout (" + why + ")"); process.exit(1); };
 const sub = (kind, short, json) => {
@@ -106,7 +108,12 @@ const want = {
   "com.docker.compose.container-number": "1",
   "com.docker.compose.oneoff": "False",
 };
-for (const [k, v] of Object.entries(want)) if (l[k] !== v) fail("label " + k);
+// Labels: exact, or the UNC spelling of the same path; never the opaque form.
+for (const [k, v] of Object.entries(want)) {
+  const got = l[k];
+  const path = k.endsWith("working_dir") || k.endsWith("config_files");
+  if (got !== v && !(path && typeof got === "string" && got.startsWith("\\\\") && sameBindSource(got, v, io).ok)) fail("label " + k);
+}
 const ports = c.ports ?? {};
 const keys = Object.keys(ports);
 const hostPorts = hostPort.split(",");
@@ -117,10 +124,18 @@ spec.containerPorts.forEach((containerPort, i) => {
 });
 const mounts = c.mounts ?? [];
 if (mounts.length !== spec.mounts.length) fail("mounts");
+const reported = [];
+const intended = [];
 for (const exp of spec.mounts) {
   const found = mounts.filter((m) => m.Destination === exp.Destination);
-  if (found.length !== 1 || Object.entries(exp).some(([k, v]) => found[0][k] !== v)) fail("mount " + exp.Destination);
+  const isBind = exp.Type === "bind";
+  if (found.length !== 1 || Object.entries(exp).some(([k, v]) => !(isBind && k === "Source") && found[0][k] !== v)) fail("mount " + exp.Destination);
+  if (isBind) {
+    reported.push(found[0].Source);
+    intended.push(exp.Source.slice(root.length + 1));
+  }
 }
+if (intended.length > 0 && !verifyBindMounts(reported, intended.map((rel) => root + "/" + rel), io).ok) fail("mount source");
 console.log(String(c.status) + " " + String(c.health?.Status ?? "none"));
 '
 
@@ -135,10 +150,16 @@ resource_state() {
     temporal) what=Temporal; volume=temporal-data; network=temporal ;;
     *) refuse "unknown service" ;;
   esac
-  local host ids_label ids_name id listing volume_json='null' network_json='null' container_json='null' result
-  host="$(docker context inspect "$DOCKER_CONTEXT" --format '{{.Endpoints.docker.Host}}' 2>/dev/null)" \
+  local ctx_out host skip_tls ids_label ids_name id listing volume_json='null' network_json='null' container_json='null' result
+  ctx_out="$(docker context inspect "$DOCKER_CONTEXT" \
+    --format '{{.Endpoints.docker.Host}}|{{.Endpoints.docker.SkipTLSVerify}}' 2>/dev/null)" \
     || refuse "Docker context '$DOCKER_CONTEXT' is unreadable"
-  [[ "$host" =~ ^unix:///[^[:space:]]+$ ]] || refuse "Docker context must use a local unix socket"
+  host="${ctx_out%|*}"
+  skip_tls="${ctx_out##*|}"
+  if ! [[ "$host" =~ ^unix:///[^[:space:]]+$ ]]; then
+    node "$ROOT/infra/development/docker-identity.mjs" engine "$DOCKER_CONTEXT" "$host" "$skip_tls" >/dev/null 2>&1 \
+      || refuse "Docker context must use a local unix socket"
+  fi
   ids_label="$(dk ps -a --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" \
     --filter "label=com.docker.compose.service=$service" --format '{{.ID}}' 2>/dev/null)" \
     || refuse "Docker is not reachable through the selected context"
