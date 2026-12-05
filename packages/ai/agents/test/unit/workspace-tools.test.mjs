@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { InMemoryBlobStore } from '@mastra/core/storage';
 import { CompositeVersionedSkillSource, DirectoryNotEmptyError, DirectoryNotFoundError, FileExistsError, FileNotFoundError, FileReadRequiredError, IsDirectoryError, NotDirectoryError, PermissionError, StaleFileError, WorkspaceReadOnlyError } from '@mastra/core/workspace';
 import { createHash } from 'node:crypto';
+import { assembleAgent } from '../../dist/composition/assemble.js';
+import { DISCOVERY_LIMITS, INITIAL_DISCOVERY, planExposure } from '../../dist/composition/discovery.js';
 import { createLocalToolInvoker, bindLocalTool } from '../../dist/tools/local-tool.js';
 import { AUTHORITY_DENIED_MARKER, MASTRA_TOOL_VERSION, WORKSPACE_TOOLS_CONFIG, skillToolBindings, workspaceToolBindings } from '../../dist/tools/workspace-tools.js';
 import { createMemoryFilesystem, createReadTracker, createWorkspace } from '../fixtures/mastra/memory-filesystem.mjs';
@@ -271,4 +273,33 @@ test('skill and skill_read serve the pinned bytes; both are reads; skill_search 
   assert.match(missing.outcome.output, /not found/);
   assert.equal((await invoker.invoke('skill_search', { query: 'x' }, ctx())).outcome.code, 'unknown-tool');
   assert.equal((await invoker.invoke('skill', { name: 'x', extra: 1 }, ctx())).outcome.detail, 'unknown-key');
+});
+
+// T04: the real Mastra descriptors assemble into one manifest (no ceiling raised, discovery untouched).
+test('six file tools and two skill tools assemble with their real descriptors; bytes are recorded', async (t) => {
+  const { bindings } = await harness();
+  const skills = skillToolBindings(await skillWorkspace());
+  const all = [...bindings, ...skills];
+  const base = { id: 'mastra-tools', version: '1.0.0' };
+  const result = assembleAgent({
+    definition: {
+      ref: { id: 'writer-fixture', version: '1.0.0' },
+      attachments: [base],
+      modelPolicy: { id: 'policy-fixture', version: '1' },
+      limits: { maxSteps: 8, maxToolCalls: 16 },
+      terminal: 'text',
+    },
+    admittedTask: { taskId: 'task-1' },
+    contributions: [{ ref: base, tools: all.map((binding) => ({ binding, version: '1.82.0' })) }],
+  });
+  assert.ok(result.ok, JSON.stringify(result));
+  const sizes = Object.fromEntries(result.manifest.tools.map((entry) => [entry.name, entry.bytes]));
+  const total = Object.values(sizes).reduce((a, b) => a + b, 0);
+  t.diagnostic(`descriptor bytes ${JSON.stringify(sizes)} total ${total}`);
+  assert.deepEqual(Object.keys(sizes), ['read_file', 'write_file', 'edit_file', 'list_files', 'delete', 'grep', 'skill', 'skill_read']);
+  assert.ok(Object.values(sizes).every((bytes) => bytes > 0));
+  assert.ok(total <= DISCOVERY_LIMITS.maxDescriptorBytes);
+  const plan = planExposure(result.manifest, INITIAL_DISCOVERY);
+  assert.ok(plan.ok, JSON.stringify(plan));
+  assert.equal(plan.descriptorBytes, total);
 });
