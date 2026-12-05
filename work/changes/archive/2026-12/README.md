@@ -54,3 +54,4 @@ Done and Cancelled packets from December 2026. Hot queue: [work/changes/README.m
 - [LLM-D01-01](other/2026-12-04--llm-d01-01-native-generation-policy/CHANGE.md) — Done at source scope; private owner loop, stream guard, 28-test native harness; models 109 unit + 28 generation PASS; streaming M/B finding held; no export.
 - [DEV-D01-05](other/2026-12-04--dev-d01-05-redis-cache/CHANGE.md) — Done at source scope; dev:service redis, ACL ~*, ownership-verified launcher; infra/development 59 PASS; native R-G02 NOT RUN.
 - [DEV-D01-07](other/2026-12-04--dev-d01-07-temporal-dev/CHANGE.md) — Done at source scope; dev:service temporal, TMP-P01 volume at /home/temporal; infra/development 76 PASS; native T-G02 NOT RUN.
+- [USG-D01-02](other/2026-12-05--usg-d01-02-released-hold-recovery/CHANGE.md) — Done at source scope; released-attempt `state_mismatch` ack narrowed; usage unit 54, native U2-G02 18/18; `reported_conflict` and G03/G04 held.
