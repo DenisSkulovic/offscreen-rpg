@@ -47,7 +47,7 @@ This is a dedicated, code-owned writer context profile, validated at trusted ass
 - the exact prompt, profile and notes;
 - **instructions padded to the full W1 `instructionsBytes` maximum (12 KiB)**, including any wrap-up text, instead of the deployed instructions;
 - a **chosen-option placeholder of 300 units of the worst-escaping legal character** (`"`). Options are also validated free of control characters.
-- a worst-case **"N earlier passages omitted"** line;
+- a worst-case **"N earlier passages omitted"** line, the longer `mission` variant, `previousTurnsOmitted` set, and the longest variant of every code-owned status line (maximum digit counts), all covered by the instructions code test;
 - no passages.
 
 It then makes two checks:
@@ -114,7 +114,8 @@ All of this lands in **provider-free** form first (`synthetic_only` lane and syn
 
 | Case | Expected |
 | --- | --- |
-| 24,000-unit CJK prompt + 8 KiB quote-heavy profile + 16 KiB quote-and-backslash notes + max option | `checkWriterContext` passes; real assembly succeeds under every cap; exact roundtrip; nothing truncated |
+| 24,000-unit CJK prompt + 8 KiB ordinary profile + 16 KiB ordinary notes + reserve | `checkWriterContext` passes; real assembly succeeds under every cap; exact roundtrip; nothing truncated |
+| Inputs tuned to land exactly at the 140,000 bound, then one byte over (escape-heavy notes) | At the bound: passes. One over: `output_invalid` (retryable; empty notes always pass) |
 | 24,000 × U+0001 prompt | `startStory` refuses (token bound) with nothing created |
 | Notes containing a control character other than `\n`/`\t`, or over the bound | `output_invalid`, retryable; nothing published |
 | Instructions at their maximum size | Code test: real instructions plus wrap-up fit the 12 KiB reserve |

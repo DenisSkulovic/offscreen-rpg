@@ -67,3 +67,21 @@ F1–F3 partially closed. **N1 (High):** the invariant did not worst-case the pa
 | **N1** (High) | **Fixed.** The reserve context pads instructions to the 12 KiB maximum (wrap-up included), uses a 300-unit worst-escaping option placeholder (options also control-character-free) and a worst-case omission line. "Model-visible content" is defined as L2 (instructions + wrapper content) |
 | N2 | **Fixed.** Bound lowered to 140,000. It is valid only on qualified byte-level non-normalizing routes; C01 route qualification checks this, and 11,000 tokens of overhead are reserved. `context_too_large` is restated as a guard for unqualified routes |
 | F4 | **Fixed:** `maxToolAttempts` 0 |
+
+## Re-review 06 (narrow, at `9661a35b3`): **DEFENDED**
+
+N1 **CLOSED** (worst-case reserve holds; `"` confirmed as the worst-escaping legal character). N2 **CLOSED** (route-qualified bound honest; all `TurnLimits` valid against `limits.ts`). No open Critical/High. Non-blocking findings, fixed in the commit that publishes this section:
+
+| ID | Disposition |
+| --- | --- |
+| Medium: proof case 1 contradicted the bound (CJK maximum + escape-heavy notes exceed 140,000) | **Fixed:** case uses ordinary text; a separate at-bound / one-over case added. A maximal CJK prompt leaves less room for escape-heavy notes; this is accepted, because the outcome is retryable `output_invalid` and empty notes always pass |
+| Low: reserve inputs unnamed (`mission`, `previousTurnsOmitted`, status-line digits) | **Fixed:** the reserve uses the longest variant of each |
+
+## Committee verdict
+
+**First-playable set DEFENDED** at the commit that publishes this section: CAM E1-FIRST-PLAYABLE r3, FND FIRST-CONSUMER r2, STO E1-PROFILES, DOM OWNERSHIP-MAP; LIB E1-MANAGED is off the path. It took six independent rounds from fresh reviewers with no author context. Unverified items handed forward:
+- the Usage readback treating a T2-committed in-flight send as unresolved (to verify in Usage source at construction planning);
+- the C01 route qualification (byte-level tokenizer, 200k window, overhead estimate);
+- native PostgreSQL and Temporal behavior (proof cases NOT RUN).
+
+**Next:** owner visual decision briefing for ratification.
