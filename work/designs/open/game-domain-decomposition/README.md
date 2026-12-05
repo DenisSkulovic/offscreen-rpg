@@ -23,3 +23,7 @@ Present an owner-facing visual briefing of the complete responsibility landscape
 ## Launch and handoff
 
 Read `AGENTS.md`, `CHATGPT.md`, applicable current design, architecture, security and engineering rules, and the [Wave V coordination boundary](../../README.md#wave-v--domain-and-reusable-application-capabilities). Work only in this dossier; use the existing guarded read-only handoff. Record exact predecessor source and accepted contract revisions, distinguishing implemented, specimen-proven, assumed and held behavior. Use existing design lifecycle, not another queue. Continue authorized design investigation to the next measurable milestone; stop for consequential owner decisions, missing indispensable proof or material contradiction. Provide the required visual owner briefing, conventional source-tree and interface specimens, alternatives, safety/negative proof matrix, counterpart offers and unresolved decisions before ratification. Independent defense and owner ratification are required before canonical promotion or construction planning. No implementation dispatch.
+
+## Recovered inputs (2026-12-05)
+
+For evaluation by this dossier's designer, against the product vision. These are inputs, not decisions, and they change no existing requirement: §2.6 global lock order and owner-exported atomic functions; §3 assignment matrix and new investigations; backlog activation conditions. Source: [recovered findings](../../committee/domain-wave-v/recovered-findings.md). Rejected material is listed in its §4.

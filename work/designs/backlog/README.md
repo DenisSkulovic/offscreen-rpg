@@ -35,3 +35,20 @@ Recorded 2026-12-04 by the [Wave IV central convergence](../committee/foundation
 | [Agent MCP integration](agent-mcp-integration/README.md) | TOOL, CAP | Remote MCP transport adapters |
 | [Agent code mode](agent-code-mode/README.md) | CAP | Isolated programmatic tool composition |
 | [Agent configuration](agent-configuration/README.md) | CAP | Stored data-only definitions, model policy choice |
+
+## Wave V product evolution candidates
+
+Recorded 2026-12-05 from the [recovered findings](../committee/domain-wave-v/recovered-findings.md). These are **future product evolutions beyond the current Wave V designs**. Recording them here neither removes them from nor defers them out of any design that already plans them, and it is not a work selector, launch or commission. Each has an activation condition, so it is neither forgotten nor implemented prematurely; activation requires explicit owner selection.
+
+| Candidate | Likely owner | Activation condition |
+| --- | --- | --- |
+| Cooperative play | Stories (membership, invitations) + Story Play (interaction policy) | Solo Story Play works end to end and the owner selects multiplayer |
+| Advanced participation | Stories + Story Play | Cooperative play exists and needs roles beyond play and read |
+| Forking | Story Play (lineage, checkpoint) + Stories (new resource) | Exact historical checkpoints of story-owned knowledge exist |
+| RPG mechanics | Pure rules package; Story Play integrates outcomes | First mechanic selected by the owner |
+| World state | New package | The first mechanic needs authoritative entities, possessions or attributes |
+| Time and activities | Progression owner, possibly with world state | A selected mechanic depends on time |
+| Cooperative funding | Commerce + Stories | Cooperative play exists and shared spending is wanted |
+| Prepared experiences | Stories + Content Packages | Authored starting content is selected |
+| Published snapshots | Document Collections / Collaborative Access | Live public access (O1) proves insufficient for a real use case |
+| Per-document sharing | Document Collections / Collaborative Access | Owner selects it after whole-collection sharing (O3) |

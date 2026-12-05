@@ -35,3 +35,7 @@ Read current AGENTS.md, CHATGPT.md, applicable architecture/design/security/engi
 ## Status log
 
 - 2026-12-03 — folder created; vision moved here from the Human Ownership Renewal undertaking.
+
+## Recovered inputs (2026-12-05)
+
+For evaluation by this dossier's designer, against the product vision. These are inputs, not decisions, and they change no existing requirement: §2.4 built-in publication, one persistence model, pinned revisions, versioned metadata, clones with provenance, no authority from instructions; §1 open owner question on continued use after unsharing. Source: [recovered findings](../../committee/domain-wave-v/recovered-findings.md). Rejected material is listed in its §4.
