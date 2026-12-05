@@ -35,3 +35,25 @@ Recorded 2026-12-04 by the [Wave IV central convergence](../committee/foundation
 | [Agent MCP integration](agent-mcp-integration/README.md) | TOOL, CAP | Remote MCP transport adapters |
 | [Agent code mode](agent-code-mode/README.md) | CAP | Isolated programmatic tool composition |
 | [Agent configuration](agent-configuration/README.md) | CAP | Stored data-only definitions, model policy choice |
+
+## Wave V product evolution candidates
+
+Recorded 2026-12-05 by the [Wave V central convergence](../committee/domain-wave-v/portfolio-convergence.md#3-revised-portfolio). Each is an **unlaunched** candidate: product intent plus the condition for revisiting it. None is a work selector, commission or owner decision. Each gets its own folder when it is launched. The twelve Wave IV agent-capability entries above stay as they are. Likely owners are in the [DOM-D01 ownership map](../open/game-domain-decomposition/OWNERSHIP-MAP.md#responsibilities-not-yet-owned-backlog-activation-conditions).
+
+| Candidate | Product intent | Revisit when |
+| --- | --- | --- |
+| Product Experience | Home (Continue, recent), My Stories, Details, Play, Library and Storyteller screens as one coherent UX. May start at low resolution early, to check the backend contracts | Owner chooses; at the latest when the first-playable E1s are ratified |
+| Library product | Discover, create, import, collaborate on, share and reuse collections in stories; catalogue and curation over Document Collections | Collections collaboration E1 and live public (O1) ratified |
+| Explicit published snapshots | Publish an exact version publicly while newer edits stay private (complements live public, O1) | Users need it |
+| Per-document sharing | Share one document inside a larger collection (O3) | Collection-level sharing shipped |
+| Desk inventory | Writer's open references, bookmarks, recency, deterministic eviction (Story Play, C6) | First playable works; long stories show rediscovery cost |
+| Per-step durable execution | Resume multi-step missions after a worker loss (Wave IV option-4; see [durable agent execution](durable-agent-execution/README.md)) | Multi-step writer missions make losing in-flight work costly (C8) |
+| Cooperative play | Invitations, membership changes, designated-player decisions, absence | Solo progression works |
+| Advanced participation | Voting, simultaneous intentions, delegated control | Co-op needs richer interactions |
+| Story forking | Exact historical reconstruction, independent continuity | Stable publication checkpoints exist |
+| Public story reading | Read-only public or shared stories (COP-01) | AUTHZ-D02 ratified; owner wants it |
+| RPG mechanics | Supported ruleset resolution, dice, rule-governed outcomes | Narrative play works |
+| World state | Protected entities, attributes, resources, possessions | The first mechanic needs authoritative state |
+| Time and activities | Fictional time, durations, autonomous progression | First timed gameplay requirement |
+| Cooperative funding | Sponsor, individual or shared spending | Before real cooperative generation |
+| Prepared experiences | Reusable authored story setups and starting situations (with Content Packages) | Stories and Collections contracts stabilize |

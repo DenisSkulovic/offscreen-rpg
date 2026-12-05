@@ -1,4 +1,6 @@
-# WSP-D01 | Generic Workspace (working files)
+# WSP-D01 | Workspace
+
+**Central direction (2026-12-05):** the [revised E1](E1-REVISED.md) stands as the generic working-files capability, per the [central convergence](../../committee/domain-wave-v/portfolio-convergence.md#c6--the-desk-belongs-to-story-play-workspace-stays-generic-files). Story Play (CAM-D01) owns the desk: one long-lived workspace per story for retained notes, bounded task workspaces, and later the reference inventory. It also owns the checkout correspondence and change-set sealing (C4). Retained notes are story-owned content under C2, so no derived-source quarantine is needed in Workspace. **Next:** the native PostgreSQL specimen for compare-and-set, epochs, moves, quotas and lifetime, then a defense-ready E1. Lifetimes and retention are settled with CAM and FND.
 
 **Standing (2026-12-05):** Owner-launched Wave V investigation. [Revised E1 author candidate](E1-REVISED.md) at inspected `main` `1be6a593faab59ac4d0509f954e39115261bf45a` develops the [persistent-desk direction](DIRECTION.md) into generic durable working files, exact editing, bounded receipt retirement and consumer-side working-set/change-set composition. [Pure contract specimen](specimens/working-files.cjs) 33/33 PASS; [prior E1](E1-DRAFT.md) and native mechanism specimen retained as historical evidence, native execution NOT RUN. Not frozen, independently defended, ratified, ready or commissioned. No source, schema, deployment, provider spend, destructive operation or live activation authorized.
 

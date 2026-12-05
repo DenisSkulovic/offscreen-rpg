@@ -1,4 +1,12 @@
-# LIB-D01 | Generic Library
+# LIB-D01 | Document Collections
+
+**Central direction (2026-12-05):** retargeted to generic **Document Collections** (`packages/platform/document-collections`) by the Wave V [central convergence](../../committee/domain-wave-v/portfolio-convergence.md). The product Library (discovery, catalogue, reuse) and retrieval are separate: a [backlog candidate](../../backlog/README.md#wave-v-product-evolution-candidates) and [RET-D01](../retrieval/README.md). Apply these to the [collaboration candidate](COLLABORATION.md):
+- **O1 live public:** no `collection_releases`; public is a live grant-like access with its own floor, and turning it off ends access.
+- **O3:** collection-level grants only in E1.
+- **C1:** shared vocabulary from [AUTHZ-D02](../collaborative-access/README.md); readers may attach and copy.
+- **C2:** story-owned content survives source revocation; independent sources need current access.
+
+Keep interval membership, version-UUID compare-and-set, the UTF-16 range contract, managed mode and the shared-transaction commit. **Next:** a bounded E1 with managed mode first (on the first-playable critical path), with ordinary collaboration as a parallel slice. Managed projection classes are settled with CAM-D01. The standing text below is the designer's history and stays evidence.
 
 **Standing (2026-12-05):** Owner-launched Wave V LIB-D01 investigation, redirected toward collaborative Document Collections. [Direction](DIRECTION.md) and [collaboration candidate, including checkpoint 04](COLLABORATION.md#8-checkpoint-04--cross-owner-contract-convergence-2026-12-05) at inspected `main` `f18043b5268aec5b3b49db972f06a1eb9d4b64e1` record proposed collaborative permissions/releases, document-version CAS, exact UTF-16 range and source-lane access, working-copy and managed commit seams, and current parallel-owner coordination. Design-only [collaboration policy](specimens/collaboration-policy.py) 14 cases and [range model](specimens/range-model.py) 8 cases PASS locally; no native proof. The [prior E1 investigation](E1-DRAFT.md) and interval specimen are historical evidence, not the selected private-owner scope. Current decisions remain proposed; owner/central and affected counterpart selection, shared-access AUTHZ reconciliation, native feasibility and independent defense remain. Target/exit text below is historical preparation pending central reconciliation. No freeze, ratification, construction or live activation authorized.
 

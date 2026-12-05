@@ -1,5 +1,7 @@
 # DOM-D01 | Game domain decomposition
 
+**Central direction (2026-12-05):** the Wave V central owner refreshed the responsibility map in [OWNERSHIP-MAP](OWNERSHIP-MAP.md), per the [central convergence](../../committee/domain-wave-v/portfolio-convergence.md). It supersedes the cohesive-Campaign / creative-executor allocation in [E1-DRAFT](E1-DRAFT.md); the landscape, invariants and proof cases there remain evidence. DOM-D01 keeps the map current as E1s converge, defends it together with the critical-path E1s, and proposes boundaries for future gameplay owners (world state, mechanics, time, co-op, forking) when those backlog candidates launch. No runtime package.
+
 **Standing (2026-12-05):** Wave V owner-launched investigation. Prepared at `737b5d7c877486ce3d47834652d766c94ab58e00`; launch baseline `6142776f9b05aa74cbaad4777c3922ea8006d43d`. Initial [E1 ownership landscape and convergence offers](E1-DRAFT.md) proposed; source/product coverage and counterpart convergence remain open. Not frozen, defended, ratified, implementation-ready or commissioned. No source, schema, deployment, provider spend, destructive operation or live activation is authorized.
 
 ## Target
