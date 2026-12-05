@@ -1,5 +1,6 @@
-import { and, count, eq } from 'drizzle-orm';
+import { and, count, eq, inArray } from 'drizzle-orm';
 import {
+  skillVersion,
   storytellerProfile,
   storytellerProfileMember,
   type MemberRole,
@@ -21,7 +22,12 @@ import {
   type ProfileRoot,
   type RevisionRow,
 } from './queries.js';
-import { inTransaction, Rollback, type MutationResult } from './results.js';
+import {
+  inTransaction,
+  Rollback,
+  type MutationResult,
+  type Refusal,
+} from './results.js';
 import {
   PROFILE_ROOT_NAMESPACE,
   normalizeContent,
@@ -176,8 +182,8 @@ export async function createRoot(
       const prepared = await input.beforeInsert(tx);
       if (prepared.status !== 'ok') return prepared;
       const content = normalizeContent(prepared.content);
-      if (!(await allSkillVersionsExist(tx, content.skillVersionIds)))
-        return { status: 'unknown-skill' };
+      const skillRefusal = await skillSetRefusal(tx, content.skillVersionIds);
+      if (skillRefusal) return skillRefusal;
 
       // 3. Root, first owner, revision 1. A same-id root already in flight
       //    means the same request committed first: read its receipt back.
@@ -283,8 +289,8 @@ export async function saveProfile(
         return head
           ? { status: 'stale-revision', headRevisionId: head.id }
           : { status: 'not-available' };
-      if (!(await allSkillVersionsExist(tx, content.skillVersionIds)))
-        return { status: 'unknown-skill' };
+      const skillRefusal = await skillSetRefusal(tx, content.skillVersionIds);
+      if (skillRefusal) return skillRefusal;
       // A fully identical save returns the head without a new revision.
       if (await isIdentical(tx, head, content))
         return { status: 'ok', revisionId: head.id };
@@ -329,9 +335,31 @@ export async function restoreProfile(
       const content = normalizeContent(
         contentOf(source, await skillIdsOf(tx, source.id)),
       );
+      const skillRefusal = await skillSetRefusal(tx, content.skillVersionIds);
+      if (skillRefusal) return skillRefusal;
       return appendRevision(tx, head, content, input.actorId);
     },
   );
+}
+
+/**
+ * A captured skill set must exist and mount: the same name rule `skillSourceFor`
+ * enforces, checked before any revision is written.
+ */
+async function skillSetRefusal(
+  tx: Tx,
+  ids: readonly string[],
+): Promise<Refusal | undefined> {
+  if (!(await allSkillVersionsExist(tx, ids)))
+    return { status: 'unknown-skill' };
+  if (ids.length < 2) return undefined;
+  const rows = await tx
+    .select({ name: skillVersion.name })
+    .from(skillVersion)
+    .where(inArray(skillVersion.id, [...ids]));
+  return new Set(rows.map((row) => row.name)).size === rows.length
+    ? undefined
+    : { status: 'ambiguous-skill' };
 }
 
 function parseScope(input: { profileId: string; requestKey: string }) {

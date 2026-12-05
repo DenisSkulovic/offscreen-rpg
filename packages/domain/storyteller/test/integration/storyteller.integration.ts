@@ -408,26 +408,22 @@ test('selection: owner selects; editor, reader and public reader copy first; for
   // A platform built-in is directly selectable by anyone.
   const builtinId = crypto.randomUUID();
   const builtinRev = crypto.randomUUID();
-  await db
-    .insert(storytellerProfile)
-    .values({
-      id: builtinId,
-      kind: 'builtin',
-      builtinKey: `b-${builtinId}`,
-      isPublic: true,
-    });
-  await db
-    .insert(storytellerProfileRevision)
-    .values({
-      id: builtinRev,
-      profileId: builtinId,
-      revision: 1,
-      name: 'Built-in',
-      description: '',
-      body: 'Built-in body.',
-      bodySha256: 'a'.repeat(64),
-      createdBy: 'operator',
-    });
+  await db.insert(storytellerProfile).values({
+    id: builtinId,
+    kind: 'builtin',
+    builtinKey: `b-${builtinId}`,
+    isPublic: true,
+  });
+  await db.insert(storytellerProfileRevision).values({
+    id: builtinRev,
+    profileId: builtinId,
+    revision: 1,
+    name: 'Built-in',
+    description: '',
+    body: 'Built-in body.',
+    bodySha256: 'a'.repeat(64),
+    createdBy: 'operator',
+  });
   const builtinPin = { profileId: builtinId, revisionId: builtinRev };
   assert.deepEqual(await select('stranger', builtinPin), {
     status: 'selectable',
@@ -649,4 +645,113 @@ test('STO-Q1: same digest gives the same tree and bytes through PostgresBlobStor
   // Revision skill rows use only versions that exist.
   const links = await db.select().from(storytellerProfileRevisionSkill);
   assert.ok(Array.isArray(links));
+});
+
+test('R01 two selected skill versions sharing one name are refused before any revision row is written', async () => {
+  const publish = async (extra: string) => {
+    const result = await publishSkill(
+      db,
+      memorySource({
+        'dup-name/SKILL.md': skillMd('dup-name'),
+        'dup-name/references/note.md': extra,
+      }),
+      'dup-name',
+    );
+    assert.equal(result.status, 'published');
+    if (result.status !== 'published') throw new Error('unreachable');
+    return result.skillVersionId;
+  };
+  const first = await publish('# One\n');
+  const second = await publish('# Two\n');
+  assert.notEqual(first, second);
+  const revisions = async () =>
+    Number(
+      (
+        await db.execute<{ n: string }>(
+          sql`select count(*) n from storyteller_profile_revision`,
+        )
+      ).rows[0]?.n,
+    );
+
+  const before = await revisions();
+  const created = await createProfile(db, {
+    actorId: 'u-dup',
+    requestKey: key(),
+    content: content('x', [first, second]),
+  });
+  assert.equal(created.status, 'ambiguous-skill');
+  assert.equal(await revisions(), before);
+
+  const mine = await newProfile('u-dup');
+  const afterCreate = await revisions();
+  const saved = await saveProfile(db, {
+    actorId: 'u-dup',
+    profileId: mine.profileId,
+    requestKey: key(),
+    expectedRevisionId: mine.revisionId,
+    content: content('y', [first, second]),
+  });
+  assert.equal(saved.status, 'ambiguous-skill');
+  assert.equal(await revisions(), afterCreate);
+  // One of them alone is still fine.
+  applied(
+    await saveProfile(db, {
+      actorId: 'u-dup',
+      profileId: mine.profileId,
+      requestKey: key(),
+      expectedRevisionId: mine.revisionId,
+      content: content('y', [first]),
+    }),
+  );
+});
+
+test('R01 a membership removal in flight serializes with every profile read', async () => {
+  const p = await newProfile('u-own');
+  await share('u-own', p.profileId, 'u-rdr', 'READER');
+  assert.equal((await getProfile(db, 'u-rdr', p.profileId)).status, 'ok');
+
+  const pending = async (promise: Promise<unknown>) => {
+    const none = Symbol('pending');
+    return (
+      (await Promise.race([
+        promise.then(() => 'done'),
+        new Promise((resolve) => setTimeout(() => resolve(none), 400)),
+      ])) === none
+    );
+  };
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  let held!: () => void;
+  const holding = new Promise<void>((resolve) => (held = resolve));
+  // The same lock order as a membership mutation: root FOR UPDATE, then the member row.
+  const removal = db.transaction(async (tx) => {
+    await tx.execute(
+      sql`select 1 from storyteller_profile where id = ${p.profileId} for update`,
+    );
+    await tx.execute(
+      sql`delete from storyteller_profile_member where profile_id = ${p.profileId} and user_id = 'u-rdr'`,
+    );
+    held();
+    await gate;
+  });
+  await holding;
+  const reads = [
+    getProfile(db, 'u-rdr', p.profileId),
+    listProfileHistory(db, 'u-rdr', p.profileId),
+    getProfileRevision(db, 'u-rdr', p.profileId, p.revisionId),
+  ];
+  for (const read of reads) assert.equal(await pending(read), true);
+  const listed = listProfiles(db, 'u-rdr');
+  assert.equal(await pending(listed), true);
+  release();
+  await removal;
+  assert.deepEqual(await Promise.all(reads), [
+    { status: 'not-available' },
+    { status: 'not-available' },
+    { status: 'not-available' },
+  ]);
+  const page = await listed;
+  assert.ok(
+    'items' in page && !page.items.some((item) => item.id === p.profileId),
+  );
 });

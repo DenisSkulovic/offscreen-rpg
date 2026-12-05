@@ -1,6 +1,6 @@
 # WVW-R01 | Read authority corrections for WVW-01 and WVW-03, plus WVW-05 hardening
 
-**State: COMMISSIONED by the owner 2026-12-05, together with WVW-06, to run concurrently. One disposable PostgreSQL 18 instance is authorized: created, used and deleted by the run. Main untouched; no paid calls, production migrations, Worker activation or deployment.** [Group](../README.md). Branch `change/wvw-r01-read-authority` from `implementation/domain-wave-v`. Corrects joined WVW-01 (`7a445dd22`) and WVW-03 (`abe70cee8`); no new design, table or framework.
+**State: DONE at source scope 2026-12-05 (owner commission).** [Group](../../../../open/wave-v-writer/README.md). Source on `change/wvw-r01-read-authority`. F01–F04 and M1–M3, L4, L5 corrected. Native Collections 20/20 and Storyteller 14/14 on a disposable PostgreSQL 18.7; agents 128/0; models agent-turn 48/0. Original N01 17/17 and STO 12/12 remain evidence for `1283d6e25`. Accepted deviations: restore also runs the skill-set check; `listProfiles` locks candidate roots then re-reads the page; the duplicate-name proof is native only; the old provider test asserting read-only/repeatable-read is inverted.
 
 **Source.** Initial independent source review of `1283d6e25` (owner-forwarded, 2026-12-05), F01–F04. Each was confirmed against source by the custodian:
 
