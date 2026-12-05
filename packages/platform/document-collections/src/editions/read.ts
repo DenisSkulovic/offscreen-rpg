@@ -2,15 +2,17 @@ import { and, desc, eq, gt, isNull, lt, or, asc } from 'drizzle-orm';
 import {
   collectionDocumentVersion,
   collectionEdition,
+  collectionGrant,
   documentBody,
   documentCollection,
 } from '../db/tables.js';
 import {
   NOT_AVAILABLE,
-  readGrantRole,
   type Actor,
-  type Executor,
+  type Db,
+  type GrantRole,
   type NotAvailable,
+  type Tx,
 } from '../operations.js';
 import { sliceUtf16 } from './range.js';
 
@@ -38,7 +40,7 @@ export interface DocumentSummary {
  * missing collection are indistinguishable. Public access is held.
  */
 async function authorizeRead(
-  executor: Executor,
+  executor: Tx,
   actor: Actor,
   collectionId: string,
 ): Promise<boolean> {
@@ -50,13 +52,37 @@ async function authorizeRead(
     .from(documentCollection)
     .where(eq(documentCollection.id, collectionId));
   if (root === undefined || root.mode !== 'ordinary') return false;
-  const role = await readGrantRole(executor, collectionId, actor.userId);
-  if (role === undefined) return false;
-  return root.retiredAt === null || role === 'owner';
+  // FOR SHARE keeps the member row until the read commits: a revocation (which updates
+  // or deletes that row) waits for the read, and a revocation committed first is seen.
+  const [grant] = await executor
+    .select({ role: collectionGrant.role })
+    .from(collectionGrant)
+    .where(
+      and(
+        eq(collectionGrant.collectionId, collectionId),
+        eq(collectionGrant.userId, actor.userId),
+      ),
+    )
+    .for('share');
+  if (grant === undefined) return false;
+  return root.retiredAt === null || (grant.role as GrantRole) === 'owner';
+}
+
+/**
+ * One ordinary read = one read-committed transaction whose first act is the shared
+ * member-row lock. A caller already holding a transaction may pass it.
+ */
+function readTransaction<T>(
+  executor: Db | Tx,
+  read: (tx: Tx) => Promise<T>,
+): Promise<T> {
+  return 'rollback' in executor
+    ? read(executor)
+    : executor.transaction((tx) => read(tx));
 }
 
 export async function editionExists(
-  executor: Executor,
+  executor: Db | Tx,
   ref: EditionRef,
 ): Promise<boolean> {
   const [row] = await executor
@@ -82,8 +108,8 @@ export const liveAt = (ref: EditionRef) =>
     ),
   );
 
-export async function getCurrentEdition(
-  executor: Executor,
+export function getCurrentEdition(
+  executor: Db | Tx,
   actor: Actor,
   collectionId: string,
 ): Promise<
@@ -95,24 +121,25 @@ export async function getCurrentEdition(
     }
   | NotAvailable
 > {
-  if (!(await authorizeRead(executor, actor, collectionId)))
-    return NOT_AVAILABLE;
-  const [row] = await executor
-    .select({
-      edition: collectionEdition.edition,
-      title: collectionEdition.title,
-      createdAt: collectionEdition.createdAt,
-    })
-    .from(collectionEdition)
-    .where(eq(collectionEdition.collectionId, collectionId))
-    .orderBy(desc(collectionEdition.edition))
-    .limit(1);
-  return row === undefined ? NOT_AVAILABLE : { kind: 'ok', ...row };
+  return readTransaction(executor, async (tx) => {
+    if (!(await authorizeRead(tx, actor, collectionId))) return NOT_AVAILABLE;
+    const [row] = await tx
+      .select({
+        edition: collectionEdition.edition,
+        title: collectionEdition.title,
+        createdAt: collectionEdition.createdAt,
+      })
+      .from(collectionEdition)
+      .where(eq(collectionEdition.collectionId, collectionId))
+      .orderBy(desc(collectionEdition.edition))
+      .limit(1);
+    return row === undefined ? NOT_AVAILABLE : { kind: 'ok', ...row };
+  });
 }
 
 /** Keyset page over the edition's documents, ordered by path (C collation). */
-export async function listDocuments(
-  executor: Executor,
+export function listDocuments(
+  executor: Db | Tx,
   actor: Actor,
   input: { ref: EditionRef; afterPath?: string; limit?: number },
 ): Promise<
@@ -123,48 +150,50 @@ export async function listDocuments(
     }
   | NotAvailable
 > {
-  const { ref } = input;
-  if (!(await authorizeRead(executor, actor, ref.collectionId)))
-    return NOT_AVAILABLE;
-  if (!(await editionExists(executor, ref))) return NOT_AVAILABLE;
-  const limit = Math.min(Math.max(input.limit ?? MAX_PAGE, 1), MAX_PAGE);
+  return readTransaction(executor, async (tx) => {
+    const { ref } = input;
+    if (!(await authorizeRead(tx, actor, ref.collectionId)))
+      return NOT_AVAILABLE;
+    if (!(await editionExists(tx, ref))) return NOT_AVAILABLE;
+    const limit = Math.min(Math.max(input.limit ?? MAX_PAGE, 1), MAX_PAGE);
 
-  const rows = await executor
-    .select({
-      documentId: collectionDocumentVersion.documentId,
-      versionId: collectionDocumentVersion.versionId,
-      path: collectionDocumentVersion.path,
-      title: collectionDocumentVersion.title,
-      mediaType: collectionDocumentVersion.mediaType,
-      labels: collectionDocumentVersion.labels,
-      utf8Bytes: documentBody.utf8Bytes,
-    })
-    .from(collectionDocumentVersion)
-    .innerJoin(
-      documentBody,
-      eq(documentBody.sha256, collectionDocumentVersion.bodySha256),
-    )
-    .where(
-      and(
-        liveAt(ref),
-        input.afterPath === undefined
-          ? undefined
-          : gt(collectionDocumentVersion.path, input.afterPath),
-      ),
-    )
-    .orderBy(asc(collectionDocumentVersion.path))
-    .limit(limit + 1);
+    const rows = await tx
+      .select({
+        documentId: collectionDocumentVersion.documentId,
+        versionId: collectionDocumentVersion.versionId,
+        path: collectionDocumentVersion.path,
+        title: collectionDocumentVersion.title,
+        mediaType: collectionDocumentVersion.mediaType,
+        labels: collectionDocumentVersion.labels,
+        utf8Bytes: documentBody.utf8Bytes,
+      })
+      .from(collectionDocumentVersion)
+      .innerJoin(
+        documentBody,
+        eq(documentBody.sha256, collectionDocumentVersion.bodySha256),
+      )
+      .where(
+        and(
+          liveAt(ref),
+          input.afterPath === undefined
+            ? undefined
+            : gt(collectionDocumentVersion.path, input.afterPath),
+        ),
+      )
+      .orderBy(asc(collectionDocumentVersion.path))
+      .limit(limit + 1);
 
-  const documents = rows.slice(0, limit);
-  const last = documents[documents.length - 1];
-  return rows.length > limit && last !== undefined
-    ? { kind: 'ok', documents, nextAfterPath: last.path }
-    : { kind: 'ok', documents };
+    const documents = rows.slice(0, limit);
+    const last = documents[documents.length - 1];
+    return rows.length > limit && last !== undefined
+      ? { kind: 'ok', documents, nextAfterPath: last.path }
+      : { kind: 'ok', documents };
+  });
 }
 
 /** Full text, or a UTF-16 code-unit range `[start, end)`; never truncated silently. */
-export async function readDocument(
-  executor: Executor,
+export function readDocument(
+  executor: Db | Tx,
   actor: Actor,
   input: {
     ref: EditionRef;
@@ -180,59 +209,62 @@ export async function readDocument(
   | { readonly kind: 'invalid-range' }
   | NotAvailable
 > {
-  const { ref } = input;
-  if (!(await authorizeRead(executor, actor, ref.collectionId)))
-    return NOT_AVAILABLE;
+  return readTransaction(executor, async (tx) => {
+    const { ref } = input;
+    if (!(await authorizeRead(tx, actor, ref.collectionId)))
+      return NOT_AVAILABLE;
+    if (!(await editionExists(tx, ref))) return NOT_AVAILABLE;
 
-  const [row] = await executor
-    .select({
-      documentId: collectionDocumentVersion.documentId,
-      versionId: collectionDocumentVersion.versionId,
-      path: collectionDocumentVersion.path,
-      title: collectionDocumentVersion.title,
-      mediaType: collectionDocumentVersion.mediaType,
-      labels: collectionDocumentVersion.labels,
-      utf8Bytes: documentBody.utf8Bytes,
-      text: documentBody.text,
-    })
-    .from(collectionDocumentVersion)
-    .innerJoin(
-      documentBody,
-      eq(documentBody.sha256, collectionDocumentVersion.bodySha256),
-    )
-    .where(
-      and(
-        liveAt(ref),
-        eq(collectionDocumentVersion.documentId, input.documentId),
-      ),
-    );
-  if (row === undefined) return NOT_AVAILABLE;
+    const [row] = await tx
+      .select({
+        documentId: collectionDocumentVersion.documentId,
+        versionId: collectionDocumentVersion.versionId,
+        path: collectionDocumentVersion.path,
+        title: collectionDocumentVersion.title,
+        mediaType: collectionDocumentVersion.mediaType,
+        labels: collectionDocumentVersion.labels,
+        utf8Bytes: documentBody.utf8Bytes,
+        text: documentBody.text,
+      })
+      .from(collectionDocumentVersion)
+      .innerJoin(
+        documentBody,
+        eq(documentBody.sha256, collectionDocumentVersion.bodySha256),
+      )
+      .where(
+        and(
+          liveAt(ref),
+          eq(collectionDocumentVersion.documentId, input.documentId),
+        ),
+      );
+    if (row === undefined) return NOT_AVAILABLE;
 
-  const utf16Length = row.text.length;
-  const slice =
-    input.range === undefined
-      ? ({ kind: 'ok', text: row.text } as const)
-      : sliceUtf16(row.text, input.range.start, input.range.end);
-  if (slice.kind === 'invalid-range') return slice;
-  const { documentId, versionId, path, title, mediaType, labels, utf8Bytes } =
-    row;
-  return {
-    kind: 'ok',
-    documentId,
-    versionId,
-    path,
-    title,
-    mediaType,
-    labels,
-    utf8Bytes,
-    text: slice.text,
-    utf16Length,
-  };
+    const utf16Length = row.text.length;
+    const slice =
+      input.range === undefined
+        ? ({ kind: 'ok', text: row.text } as const)
+        : sliceUtf16(row.text, input.range.start, input.range.end);
+    if (slice.kind === 'invalid-range') return slice;
+    const { documentId, versionId, path, title, mediaType, labels, utf8Bytes } =
+      row;
+    return {
+      kind: 'ok',
+      documentId,
+      versionId,
+      path,
+      title,
+      mediaType,
+      labels,
+      utf8Bytes,
+      text: slice.text,
+      utf16Length,
+    };
+  });
 }
 
 /** A document's retained versions, newest first, keyset on `from_edition`. */
-export async function listDocumentHistory(
-  executor: Executor,
+export function listDocumentHistory(
+  executor: Db | Tx,
   actor: Actor,
   input: {
     collectionId: string;
@@ -254,32 +286,34 @@ export async function listDocumentHistory(
     }
   | NotAvailable
 > {
-  if (!(await authorizeRead(executor, actor, input.collectionId)))
-    return NOT_AVAILABLE;
-  const limit = Math.min(Math.max(input.limit ?? MAX_PAGE, 1), MAX_PAGE);
-  const rows = await executor
-    .select({
-      versionId: collectionDocumentVersion.versionId,
-      fromEdition: collectionDocumentVersion.fromEdition,
-      toEdition: collectionDocumentVersion.toEdition,
-      path: collectionDocumentVersion.path,
-      title: collectionDocumentVersion.title,
-    })
-    .from(collectionDocumentVersion)
-    .where(
-      and(
-        eq(collectionDocumentVersion.collectionId, input.collectionId),
-        eq(collectionDocumentVersion.documentId, input.documentId),
-        input.beforeEdition === undefined
-          ? undefined
-          : lt(collectionDocumentVersion.fromEdition, input.beforeEdition),
-      ),
-    )
-    .orderBy(desc(collectionDocumentVersion.fromEdition))
-    .limit(limit + 1);
-  const versions = rows.slice(0, limit);
-  const last = versions[versions.length - 1];
-  return rows.length > limit && last !== undefined
-    ? { kind: 'ok', versions, nextBeforeEdition: last.fromEdition }
-    : { kind: 'ok', versions };
+  return readTransaction(executor, async (tx) => {
+    if (!(await authorizeRead(tx, actor, input.collectionId)))
+      return NOT_AVAILABLE;
+    const limit = Math.min(Math.max(input.limit ?? MAX_PAGE, 1), MAX_PAGE);
+    const rows = await tx
+      .select({
+        versionId: collectionDocumentVersion.versionId,
+        fromEdition: collectionDocumentVersion.fromEdition,
+        toEdition: collectionDocumentVersion.toEdition,
+        path: collectionDocumentVersion.path,
+        title: collectionDocumentVersion.title,
+      })
+      .from(collectionDocumentVersion)
+      .where(
+        and(
+          eq(collectionDocumentVersion.collectionId, input.collectionId),
+          eq(collectionDocumentVersion.documentId, input.documentId),
+          input.beforeEdition === undefined
+            ? undefined
+            : lt(collectionDocumentVersion.fromEdition, input.beforeEdition),
+        ),
+      )
+      .orderBy(desc(collectionDocumentVersion.fromEdition))
+      .limit(limit + 1);
+    const versions = rows.slice(0, limit);
+    const last = versions[versions.length - 1];
+    return rows.length > limit && last !== undefined
+      ? { kind: 'ok', versions, nextBeforeEdition: last.fromEdition }
+      : { kind: 'ok', versions };
+  });
 }

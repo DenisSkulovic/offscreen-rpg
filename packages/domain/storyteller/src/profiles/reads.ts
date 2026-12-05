@@ -1,4 +1,4 @@
-import { and, asc, eq, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
 import {
   storytellerProfile,
   storytellerProfileMember,
@@ -6,7 +6,7 @@ import {
   type MemberRole,
   type ProfileKind,
 } from '../db/tables.js';
-import type { Db } from '../db/types.js';
+import type { Db, Executor, Tx } from '../db/types.js';
 import {
   canReadCurrent,
   canReadHistory,
@@ -16,8 +16,10 @@ import {
   accessOf,
   exactRevision,
   headRevision,
+  lockRoot,
   roleOf,
   skillIdsOf,
+  type ProfileRoot,
   type RevisionRow,
 } from './queries.js';
 import { PROFILE_LIMITS, uuidSchema } from './schemas.js';
@@ -49,7 +51,7 @@ export type ReadResult<T> =
 
 const notAvailable = { status: 'not-available' } as const;
 
-async function viewOf(db: Db, row: RevisionRow): Promise<RevisionView> {
+async function viewOf(db: Executor, row: RevisionRow): Promise<RevisionView> {
   return {
     id: row.id,
     revision: row.revision,
@@ -62,82 +64,99 @@ async function viewOf(db: Db, row: RevisionRow): Promise<RevisionView> {
   };
 }
 
+/**
+ * Every read is one transaction that locks the root FOR SHARE first. Public and
+ * archived state live on the root, and membership mutations take it FOR UPDATE
+ * first, so a role change, removal, public or archive change waits for the read
+ * (or was committed before it) and no later statement sees post-revocation data.
+ */
 async function authorize(
-  db: Db,
+  tx: Tx,
   actorId: string,
   profileId: string,
-): Promise<ProfileAccess | undefined> {
-  const [root] = await db
-    .select()
-    .from(storytellerProfile)
-    .where(eq(storytellerProfile.id, uuidSchema.parse(profileId)));
+): Promise<{ root: ProfileRoot; access: ProfileAccess } | undefined> {
+  const root = await lockRoot(tx, uuidSchema.parse(profileId), 'share');
   if (!root) return undefined;
-  return accessOf(root, await roleOf(db, profileId, actorId));
+  return {
+    root,
+    access: accessOf(root, await roleOf(tx, profileId, actorId)),
+  };
 }
 
-export async function getProfile(
+export function getProfile(
   db: Db,
   actorId: string,
   profileId: string,
 ): Promise<ReadResult<ProfileView>> {
-  const [root] = await db
-    .select()
-    .from(storytellerProfile)
-    .where(eq(storytellerProfile.id, uuidSchema.parse(profileId)));
-  if (!root) return notAvailable;
-  const access = accessOf(root, await roleOf(db, profileId, actorId));
-  const head = await headRevision(db, profileId);
-  if (!canReadCurrent(access) || !head) return notAvailable;
-  return {
-    status: 'ok',
-    value: {
-      id: root.id,
-      kind: root.kind,
-      isPublic: root.isPublic,
-      isArchived: root.isArchived,
-      role: access.role,
-      head: await viewOf(db, head),
-    },
-  };
+  return db.transaction(async (tx): Promise<ReadResult<ProfileView>> => {
+    const found = await authorize(tx, actorId, profileId);
+    if (!found) return notAvailable;
+    const { root, access } = found;
+    const head = await headRevision(tx, profileId);
+    if (!canReadCurrent(access) || !head) return notAvailable;
+    return {
+      status: 'ok',
+      value: {
+        id: root.id,
+        kind: root.kind,
+        isPublic: root.isPublic,
+        isArchived: root.isArchived,
+        role: access.role,
+        head: await viewOf(tx, head),
+      },
+    };
+  });
 }
 
 /** Full history for named collaborators only; a public reader gets no history. */
-export async function listProfileHistory(
+export function listProfileHistory(
   db: Db,
   actorId: string,
   profileId: string,
   limit: number = PROFILE_LIMITS.listMax,
 ): Promise<ReadResult<RevisionView[]>> {
-  const access = await authorize(db, actorId, profileId);
-  if (!access || !canReadHistory(access)) return notAvailable;
-  const rows = await db
-    .select()
-    .from(storytellerProfileRevision)
-    .where(eq(storytellerProfileRevision.profileId, profileId))
-    .orderBy(sql`${storytellerProfileRevision.revision} desc`)
-    .limit(Math.min(Math.max(limit, 1), PROFILE_LIMITS.listMax));
-  return {
-    status: 'ok',
-    value: await Promise.all(rows.map((row) => viewOf(db, row))),
-  };
+  return db.transaction(async (tx): Promise<ReadResult<RevisionView[]>> => {
+    const found = await authorize(tx, actorId, profileId);
+    if (!found || !canReadHistory(found.access)) return notAvailable;
+    const rows = await tx
+      .select()
+      .from(storytellerProfileRevision)
+      .where(eq(storytellerProfileRevision.profileId, profileId))
+      .orderBy(sql`${storytellerProfileRevision.revision} desc`)
+      .limit(Math.min(Math.max(limit, 1), PROFILE_LIMITS.listMax));
+    return {
+      status: 'ok',
+      value: await Promise.all(rows.map((row) => viewOf(tx, row))),
+    };
+  });
 }
 
 /** Exact `(profile, revision)`; a public reader may read only the current head. */
-export async function getProfileRevision(
+export function getProfileRevision(
   db: Db,
   actorId: string,
   profileId: string,
   revisionId: string,
 ): Promise<ReadResult<RevisionView> | { status: 'stale-revision' }> {
-  const access = await authorize(db, actorId, profileId);
-  if (!access || !canReadCurrent(access)) return notAvailable;
-  const row = await exactRevision(db, profileId, uuidSchema.parse(revisionId));
-  if (!row) return notAvailable;
-  if (!canReadHistory(access)) {
-    const head = await headRevision(db, profileId);
-    if (head?.id !== row.id) return { status: 'stale-revision' };
-  }
-  return { status: 'ok', value: await viewOf(db, row) };
+  return db.transaction(
+    async (
+      tx,
+    ): Promise<ReadResult<RevisionView> | { status: 'stale-revision' }> => {
+      const found = await authorize(tx, actorId, profileId);
+      if (!found || !canReadCurrent(found.access)) return notAvailable;
+      const row = await exactRevision(
+        tx,
+        profileId,
+        uuidSchema.parse(revisionId),
+      );
+      if (!row) return notAvailable;
+      if (!canReadHistory(found.access)) {
+        const head = await headRevision(tx, profileId);
+        if (head?.id !== row.id) return { status: 'stale-revision' };
+      }
+      return { status: 'ok', value: await viewOf(tx, row) };
+    },
+  );
 }
 
 export interface ProfileListItem {
@@ -197,43 +216,63 @@ export async function listProfiles(
   const p = storytellerProfile;
   const r = storytellerProfileRevision;
   const m = storytellerProfileMember;
-  const rows = await db
-    .select({
-      id: p.id,
-      kind: p.kind,
-      isPublic: p.isPublic,
-      createdAt: p.createdAt,
-      role: m.role,
-      name: r.name,
-      description: r.description,
-    })
-    .from(p)
-    .leftJoin(m, and(eq(m.profileId, p.id), eq(m.userId, actorId)))
-    .innerJoin(
-      r,
-      and(
-        eq(r.profileId, p.id),
-        eq(
-          r.revision,
-          sql`(select max(h.revision) from ${r} h where h.profile_id = ${p.id})`,
+  const pageQuery = (tx: Tx) =>
+    tx
+      .select({
+        id: p.id,
+        kind: p.kind,
+        isPublic: p.isPublic,
+        createdAt: p.createdAt,
+        role: m.role,
+        name: r.name,
+        description: r.description,
+      })
+      .from(p)
+      .leftJoin(m, and(eq(m.profileId, p.id), eq(m.userId, actorId)))
+      .innerJoin(
+        r,
+        and(
+          eq(r.profileId, p.id),
+          eq(
+            r.revision,
+            sql`(select max(h.revision) from ${r} h where h.profile_id = ${p.id})`,
+          ),
         ),
-      ),
-    )
-    .where(
-      and(
-        eq(p.isArchived, false),
-        or(
-          eq(p.kind, 'builtin'),
-          eq(p.isPublic, true),
-          sql`${m.userId} is not null`,
+      )
+      .where(
+        and(
+          eq(p.isArchived, false),
+          or(
+            eq(p.kind, 'builtin'),
+            eq(p.isPublic, true),
+            sql`${m.userId} is not null`,
+          ),
+          after
+            ? sql`(${p.createdAt}, ${p.id}) > (${after[0]}::timestamptz, ${after[1]}::uuid)`
+            : undefined,
         ),
-        after
-          ? sql`(${p.createdAt}, ${p.id}) > (${after[0]}::timestamptz, ${after[1]}::uuid)`
-          : undefined,
-      ),
-    )
-    .orderBy(asc(p.createdAt), asc(p.id))
-    .limit(limit + 1);
+      )
+      .orderBy(asc(p.createdAt), asc(p.id))
+      .limit(limit + 1);
+  // Candidates first, then their roots FOR SHARE (id order), then the page again: the
+  // second statement's snapshot is taken after the locks, so a membership, public or
+  // archive change committed before them is seen and a later one waits for this read.
+  const rows = await db.transaction(async (tx) => {
+    const candidates = await pageQuery(tx);
+    if (candidates.length === 0) return candidates;
+    await tx
+      .select({ id: p.id })
+      .from(p)
+      .where(
+        inArray(
+          p.id,
+          candidates.map((row) => row.id),
+        ),
+      )
+      .orderBy(asc(p.id))
+      .for('share');
+    return pageQuery(tx);
+  });
   const page = rows.slice(0, limit);
   const last = page.at(-1);
   return {

@@ -124,6 +124,8 @@ export const WORKSPACE_TOOLS_CONFIG = Object.freeze({
 function matchesToolsConfig(workspace: Workspace): boolean {
   const actual = workspace.getToolsConfig() as Record<string, { enabled?: unknown; name?: unknown; requireReadBeforeWrite?: unknown } | boolean | undefined> | undefined;
   if (actual === undefined || actual['enabled'] !== false) return false;
+  // Code-owned tools run inline and unhooked: no lifecycle hooks and no background defaults.
+  if (actual['hooks'] !== undefined || actual['background'] !== undefined) return false;
   const expected = WORKSPACE_TOOLS_CONFIG as Record<string, { enabled?: unknown; name?: unknown; requireReadBeforeWrite?: unknown } | boolean>;
   const known = new Set(Object.values(FILE_TOOLS).map((spec) => spec.mastra as string));
   for (const key of known) {
@@ -131,6 +133,7 @@ function matchesToolsConfig(workspace: Workspace): boolean {
     const got = actual[key];
     if (typeof got !== 'object' || got === null) return false;
     if (got.enabled !== want.enabled || got.name !== want.name || got.requireReadBeforeWrite !== want.requireReadBeforeWrite) return false;
+    if ((got as { hooks?: unknown }).hooks !== undefined || (got as { background?: unknown }).background !== undefined) return false;
   }
   // No other tool may be enabled.
   return Object.entries(actual).every(([key, value]) => known.has(key) || typeof value !== 'object' || value === null || (value as { enabled?: unknown }).enabled !== true);
@@ -143,7 +146,7 @@ const MUTATING_FILESYSTEM_METHODS: ReadonlySet<PropertyKey> = new Set([
 /** Views the workspace through a filesystem that records entry into any mutating method before delegating. */
 function trackWrites(workspace: Workspace, entered: { value: boolean }): Workspace {
   const fs = workspace.filesystem;
-  if (fs === undefined) return workspace;
+  if (fs === undefined) throw new LocalToolRefusal('failed', 'workspace-config-mismatch');
   const trackedFs = new Proxy(fs, {
     get(target, prop) {
       const member = (target as unknown as Record<PropertyKey, unknown>)[prop];
@@ -212,7 +215,8 @@ function bindMastraTool(spec: BindingSpec): LocalToolBinding {
         try {
           let workspace = await spec.workspaceFor({ effectKey: context.effectKey, intentSha256, observe });
           if (spec.trackWrites && workspace !== undefined) {
-            if (!matchesToolsConfig(workspace)) throw new LocalToolRefusal('failed', 'workspace-config-mismatch');
+            // A resolver-backed workspace has no static filesystem to track: refuse it.
+            if (!matchesToolsConfig(workspace) || workspace.filesystem === undefined) throw new LocalToolRefusal('failed', 'workspace-config-mismatch');
             workspace = trackWrites(workspace, entered);
           }
           return await mastra.execute(effective, { workspace, abortSignal: context.signal });
@@ -248,6 +252,9 @@ function bindMastraTool(spec: BindingSpec): LocalToolBinding {
 export async function workspaceToolBindings(baseWorkspace: Workspace, options: WorkspaceToolOptions): Promise<LocalToolBinding[]> {
   if (!matchesToolsConfig(baseWorkspace)) {
     throw new Error('workspace tools configuration must be WORKSPACE_TOOLS_CONFIG');
+  }
+  if (baseWorkspace.filesystem === undefined) {
+    throw new Error('workspace must have a static filesystem so writes can be tracked');
   }
   const created = (await createWorkspaceTools(baseWorkspace, { workspace: baseWorkspace, readTracker: options.readTracker })) as Record<string, MastraTool>;
   return (Object.keys(FILE_TOOLS) as WorkspaceFileToolName[]).map((name) => {

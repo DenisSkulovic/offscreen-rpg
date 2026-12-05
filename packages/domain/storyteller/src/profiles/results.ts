@@ -5,6 +5,8 @@ export type Refusal =
   | { status: 'stale-revision'; headRevisionId: string }
   | { status: 'last-owner' }
   | { status: 'unknown-skill' }
+  /** Two selected skill versions share one skill name; the set cannot mount. */
+  | { status: 'ambiguous-skill' }
   | { status: 'revision-not-found' };
 
 export interface Applied {
