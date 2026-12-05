@@ -1,0 +1,106 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  PROFILE_LIMITS,
+  PROFILE_ROOT_NAMESPACE,
+  bodySha256,
+  normalizeContent,
+  profileContentSchema,
+  requestDigest,
+  uuidV5,
+} from '../../src/profiles/schemas.js';
+import { canonicalDigest } from '../../src/canonical.js';
+
+const base = { name: 'Dry wit', description: '', body: 'Narrate plainly.' };
+const parse = (patch: object) =>
+  profileContentSchema.safeParse({ ...base, ...patch }).success;
+
+test('bounds are the E1 values: body 8 KiB bytes, name 120 units, description 512 units', () => {
+  assert.ok(parse({}));
+  assert.ok(parse({ body: 'a'.repeat(PROFILE_LIMITS.bodyBytes) }));
+  assert.ok(!parse({ body: 'a'.repeat(PROFILE_LIMITS.bodyBytes + 1) }));
+  // 2-byte characters: 4097 of them exceed 8192 bytes though under 8192 units.
+  assert.ok(!parse({ body: 'é'.repeat(4097) }));
+  assert.ok(parse({ name: 'n'.repeat(120) }));
+  assert.ok(!parse({ name: 'n'.repeat(121) }));
+  // An astral character is 2 UTF-16 units.
+  assert.ok(!parse({ name: '😀'.repeat(61) }));
+  assert.ok(parse({ description: 'd'.repeat(512) }));
+  assert.ok(!parse({ description: 'd'.repeat(513) }));
+});
+
+test('blank name or body and lone surrogates are refused; exact text is kept', () => {
+  assert.ok(!parse({ name: '   ' }));
+  assert.ok(!parse({ body: '\n ' }));
+  assert.ok(!parse({ body: 'x\ud800' }));
+  const decomposed = 'é';
+  const parsed = profileContentSchema.parse({ ...base, body: decomposed });
+  assert.equal(parsed.body, decomposed);
+});
+
+test('at most 8 distinct skill versions per revision', () => {
+  const id = (n: number) =>
+    `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const ids = (n: number) => Array.from({ length: n }, (_, i) => id(i + 1));
+  assert.ok(parse({ skillVersionIds: ids(8) }));
+  assert.ok(!parse({ skillVersionIds: ids(9) }));
+  assert.ok(!parse({ skillVersionIds: [id(1), id(1)] }));
+});
+
+test('digest canonicalization ignores key order and skill order, binds scope', () => {
+  const a = normalizeContent(
+    profileContentSchema.parse({
+      ...base,
+      skillVersionIds: [
+        '00000000-0000-4000-8000-000000000002',
+        '00000000-0000-4000-8000-000000000001',
+      ],
+    }),
+  );
+  const b = normalizeContent(
+    profileContentSchema.parse({
+      skillVersionIds: [
+        '00000000-0000-4000-8000-000000000001',
+        '00000000-0000-4000-8000-000000000002',
+      ],
+      body: base.body,
+      description: base.description,
+      name: base.name,
+    }),
+  );
+  const scope = { profileId: 'p', expectedRevisionId: 'r' };
+  assert.equal(
+    requestDigest('save', { ...scope, content: a }),
+    requestDigest('save', {
+      content: b,
+      expectedRevisionId: 'r',
+      profileId: 'p',
+    }),
+  );
+  assert.notEqual(
+    requestDigest('save', { ...scope, content: a }),
+    requestDigest('save', { ...scope, expectedRevisionId: 'r2', content: a }),
+  );
+  assert.notEqual(
+    requestDigest('save', { x: 1 }),
+    requestDigest('restore', { x: 1 }),
+  );
+  assert.match(bodySha256('x'), /^[0-9a-f]{64}$/);
+  assert.throws(() => canonicalDigest({ n: 1.5 }));
+});
+
+test('uuid v5 matches the RFC 9562 example and is deterministic', () => {
+  // RFC 4122 appendix B style vector: DNS namespace, "www.example.com".
+  assert.equal(
+    uuidV5('6ba7b810-9dad-11d1-80b4-00c04fd430c8', 'www.example.com'),
+    '2ed6657d-e927-568b-95e1-2665a8aea6a2',
+  );
+  assert.equal(
+    uuidV5(PROFILE_ROOT_NAMESPACE, 'k'),
+    uuidV5(PROFILE_ROOT_NAMESPACE, 'k'),
+  );
+  assert.notEqual(
+    uuidV5(PROFILE_ROOT_NAMESPACE, 'k'),
+    uuidV5(PROFILE_ROOT_NAMESPACE, 'k2'),
+  );
+});
