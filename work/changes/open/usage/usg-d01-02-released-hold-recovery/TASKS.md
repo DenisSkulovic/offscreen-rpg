@@ -17,12 +17,14 @@
 **T03 native, one self-contained file.** Local helpers only; no hoist from `custody.integration.ts`. Each row asserts `acknowledge_incident` refused with `custody_incompatible` and `resume_lane` returning `unacknowledged_hold`, unless stated (the independent-outstanding-hold rows state their own expectations):
 - positive: open, reserve, release; stray no-amount/no-effect observation -> `state_mismatch` hold; `acknowledge_incident` applies; `resume_lane` (separate command, correct `expectedRevision`) succeeds;
 - reserved-then-released: a stray on a `reserved` attempt, then release -> acknowledgeable; a stray while still `reserved` -> refused;
-- `reported_conflict` incident with no amount and no effect id -> refused because its accompanying plain `conflict` observation is found by the sibling scan (not because a hold exists);
-- `state_mismatch` incident with a sibling `conflict` observation -> refused;
+- `reported_conflict` incident with no amount and no effect id -> refused by its OWN reason branch of `ackRefusal` (old `settled && custodyCompatible` rule; a released attempt is never settled), regardless of `releasedNoEffect`;
+- `state_mismatch` incident whose attempt also has a sibling `conflict` observation (plain row written with a `reported_conflict` hold) -> refused by the sibling scan;
+- same-attempt sibling `reported_conflict` or amount-bearing stray -> refuses the otherwise clean `state_mismatch` incident;
+- a `reported_conflict` or amount-bearing incident on a DIFFERENT released attempt of the same lane does NOT block acknowledging a clean incident (APPLIED); `resume_lane` still refused `unacknowledged_hold`;
 - mixed siblings (a clean partial plus one with an amount) -> refused;
 - `final_charge` with a valid amount on released -> refused; a `final_charge` with a null/malformed amount -> refused;
 - effect-bearing stray (provider effect id; the attempt's own effect id stays null) -> refused;
-- independent outstanding hold, variant A: a second clean stray on the SAME released attempt creates a second unacknowledged `state_mismatch` incident; acknowledging the first incident is APPLIED (not refused); `resume_lane` is still refused `unacknowledged_hold`;
+- independent outstanding hold, variant A: a second clean stray on the SAME released attempt (with a DISTINCT `evidenceDigest`; a replay is an idempotent no-op under `findObservationId` and creates no second incident) creates a second unacknowledged `state_mismatch` incident; acknowledging the first incident is APPLIED (not refused); `resume_lane` is still refused `unacknowledged_hold`;
 - independent outstanding hold, variant B: an unresolved `state_mismatch` incident on a DIFFERENT released attempt of the same lane; acknowledging this attempt's incident is APPLIED; `resume_lane` is still refused `unacknowledged_hold`;
 - after variant A or B, acknowledging both incidents (two separate commands) and only then issuing `resume_lane` as its own separate command with the correct `expectedRevision` succeeds; the acknowledgements never resume the lane;
 - unresolved exposure on the lane -> `resume_lane` refuses;

@@ -27,4 +27,4 @@ env -u DATABASE_URL USAGE_TEST_DISPOSABLE=1 USAGE_TEST_PG_MAJOR=<17|18> USAGE_TE
 - U2-G02 passing does not lift any activation hold; activation and real-lane exposure stay HELD. `reported_conflict` stays refused and open under USG-R01-H02 / the C01 successor.
 - Owner's final approval of the conservative narrowing recorded 2026-12-05. Preserved: immutable release evidence, incident-specific acknowledgment, finance-lock serialization, separate explicit resumption, no new permit, zero dispatch.
 - Release-row immutability via G03 ACL isolation is NOT re-verified here (G03 NOT RUN).
-- The Usage README obligation line is NARROWED to the `reported_conflict` case at closure, not removed.
+- The Usage README obligation line (`work/designs/open/usage/README.md:23`) is NARROWED to the `reported_conflict` case by the closing coordinator only after U2-G02 passes, not removed and not edited earlier.
