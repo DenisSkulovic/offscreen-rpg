@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, isNull, max, sql } from 'drizzle-orm';
-import { chunkBounds, type PreparedBody } from '../bodies.js';
+import { chunkBounds, chunkTexts, type PreparedBody } from '../bodies.js';
 import {
   collectionDocument,
   collectionDocumentVersion,
@@ -441,25 +441,43 @@ async function insertBodies(
   }
 }
 
+/** Chunk rows are written in bounded statements so each stays inside the statement timeout. */
+const CHUNK_INSERT_BATCH = 128;
+
 async function insertChunks(tx: Tx, body: PreparedBody): Promise<void> {
   const bounds = chunkBounds(body.text);
-  if (bounds.length === 0) return;
-  const starts = sql.join(
-    bounds.map((b) => sql`${b.startCp}`),
-    sql`, `,
-  );
-  const ends = sql.join(
-    bounds.map((b) => sql`${b.endCp}`),
-    sql`, `,
-  );
-  await tx.execute(sql`
-    insert into ${documentSearchChunk} (body_sha256, chunk_ordinal, start_cp, end_cp, tsv)
-    select b.sha256, (c.ordinal - 1)::integer, c.start_cp, c.end_cp,
-           to_tsvector('simple', substr(b.text, c.start_cp + 1, c.end_cp - c.start_cp))
-    from ${documentBody} b,
-         unnest(array[${starts}]::integer[], array[${ends}]::integer[])
-           with ordinality as c(start_cp, end_cp, ordinal)
-    where b.sha256 = ${body.sha256}`);
+  const texts = chunkTexts(body.text, bounds);
+  for (let from = 0; from < bounds.length; from += CHUNK_INSERT_BATCH) {
+    const rows = bounds
+      .slice(from, from + CHUNK_INSERT_BATCH)
+      .map((bound, offset) => ({
+        ordinal: from + offset,
+        startCp: bound.startCp,
+        endCp: bound.endCp,
+        text: texts[from + offset] ?? '',
+      }));
+    await tx.execute(sql`
+      insert into ${documentSearchChunk} (body_sha256, chunk_ordinal, start_cp, end_cp, tsv)
+      select ${body.sha256}, c.ordinal, c.start_cp, c.end_cp, to_tsvector('simple', c.chunk)
+      from unnest(
+        array[${sql.join(
+          rows.map((r) => sql`${r.ordinal}`),
+          sql`, `,
+        )}]::integer[],
+        array[${sql.join(
+          rows.map((r) => sql`${r.startCp}`),
+          sql`, `,
+        )}]::integer[],
+        array[${sql.join(
+          rows.map((r) => sql`${r.endCp}`),
+          sql`, `,
+        )}]::integer[],
+        array[${sql.join(
+          rows.map((r) => sql`${r.text}`),
+          sql`, `,
+        )}]::text[]
+      ) as c(ordinal, start_cp, end_cp, chunk)`);
+  }
 }
 
 async function readEditionTitle(

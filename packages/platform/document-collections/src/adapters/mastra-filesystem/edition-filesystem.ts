@@ -8,7 +8,6 @@ import {
   type FileStat,
   type FilesystemInfo,
   type ListOptions,
-  type ReadOptions,
   type WorkspaceFilesystem,
 } from '@mastra/core/workspace';
 import { and, asc, eq, sql } from 'drizzle-orm';
@@ -161,7 +160,7 @@ export function editionFilesystem(
       }));
     },
 
-    async readFile(path: string, _options?: ReadOptions): Promise<string> {
+    async readFile(path: string): Promise<string> {
       const logical = toLogicalPath(path);
       return inReadTransaction(async (tx) => {
         if (logical === undefined) throw new FileNotFoundError(path);
@@ -279,7 +278,8 @@ function entriesOf(
 
   for (const row of rows) {
     const segments = row.path.slice(prefix.length).split('/');
-    const limit = recursive ? Math.min(segments.length, maxDepth) : 1;
+    // Mastra's LocalFilesystem lists `maxDepth` levels below the top level (checked in N01).
+    const limit = recursive ? Math.min(segments.length, maxDepth + 1) : 1;
     for (let depth = 1; depth <= limit; depth += 1) {
       const relative = segments.slice(0, depth).join('/');
       if (depth === segments.length) {

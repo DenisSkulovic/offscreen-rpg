@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CHUNK_MAX_CP, chunkBounds, prepareBody } from '../../src/bodies.js';
+import {
+  CHUNK_MAX_CP,
+  chunkBounds,
+  chunkTexts,
+  prepareBody,
+} from '../../src/bodies.js';
 import { prepareBatch } from '../../src/documents/changes.js';
 import { pathSetCollision, pathViolation } from '../../src/documents/path.js';
 import { sliceUtf16 } from '../../src/editions/range.js';
@@ -207,4 +212,18 @@ test('the batch digest input holds body hashes, not bodies, and is stable across
   assert.ok(first.kind === 'ok' && second.kind === 'ok');
   assert.ok(!JSON.stringify(first.batch.digestInput).includes('secret body'));
   assert.deepEqual(first.batch.digestInput, second.batch.digestInput);
+});
+
+test('chunkTexts cuts by code points exactly as substr would', () => {
+  const text = `${'😀'.repeat(3000)}\n\n${'é'.repeat(3000)}`;
+  const bounds = chunkBounds(text);
+  const texts = chunkTexts(text, bounds);
+  assert.equal(texts.join(''), text);
+  const points = [...text];
+  bounds.forEach((bound, index) => {
+    assert.equal(
+      texts[index],
+      points.slice(bound.startCp, bound.endCp).join(''),
+    );
+  });
 });

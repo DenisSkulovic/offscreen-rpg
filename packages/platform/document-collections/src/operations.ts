@@ -2,12 +2,12 @@ import { createHash } from 'node:crypto';
 import type { Database } from '@offscreen/db';
 import { and, eq } from 'drizzle-orm';
 import {
-  OPERATION_ACTIONS,
-  OPERATION_RESULT_KINDS,
   collectionGrant,
   collectionOperation,
   documentCollection,
   type GRANT_ROLES,
+  type OPERATION_ACTIONS,
+  type OPERATION_RESULT_KINDS,
 } from './db/tables.js';
 
 /** The native Drizzle client and its native transaction. */

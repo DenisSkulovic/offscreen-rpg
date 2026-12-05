@@ -214,8 +214,20 @@ export async function readDocument(
       ? ({ kind: 'ok', text: row.text } as const)
       : sliceUtf16(row.text, input.range.start, input.range.end);
   if (slice.kind === 'invalid-range') return slice;
-  const { text: _full, ...summary } = row;
-  return { kind: 'ok', ...summary, text: slice.text, utf16Length };
+  const { documentId, versionId, path, title, mediaType, labels, utf8Bytes } =
+    row;
+  return {
+    kind: 'ok',
+    documentId,
+    versionId,
+    path,
+    title,
+    mediaType,
+    labels,
+    utf8Bytes,
+    text: slice.text,
+    utf16Length,
+  };
 }
 
 /** A document's retained versions, newest first, keyset on `from_edition`. */

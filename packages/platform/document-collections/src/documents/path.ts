@@ -14,6 +14,7 @@ export type PathReason =
   | 'forbidden-character';
 
 // C0, DEL, C1 controls, backslash and colon.
+// eslint-disable-next-line no-control-regex -- control characters are exactly what is refused
 const FORBIDDEN = /[\u0000-\u001f\u007f-\u009f\\:]/u;
 
 /** Returns the first violated rule, or `undefined` for a valid path. Never normalizes. */

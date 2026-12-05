@@ -14,7 +14,7 @@ function fakeDb(rows: unknown[][] = []) {
   let queue = [...rows];
   const tx = new Proxy({} as object, {
     get(_target, method: string) {
-      return (..._args: unknown[]) => {
+      return () => {
         log.push(`query:${method}`);
         const chain: unknown = new Proxy(() => undefined, {
           get: (_t, key) =>

@@ -101,3 +101,28 @@ function chunkEnd(
   }
   return lineEnd || spaceEnd || limit;
 }
+
+/**
+ * The text of each chunk, cut by the same code-point offsets as `substr(text, start + 1,
+ * end - start)`. Cut in the application so the database never re-detoasts an 8 MiB body
+ * once per chunk (measured to exceed the statement timeout).
+ */
+export function chunkTexts(
+  text: string,
+  bounds: readonly ChunkBound[],
+): string[] {
+  const chunks: string[] = [];
+  let unit = 0;
+  for (const bound of bounds) {
+    const from = unit;
+    for (
+      let remaining = bound.endCp - bound.startCp;
+      remaining > 0;
+      remaining -= 1
+    ) {
+      unit += (text.codePointAt(unit) ?? 0) > 0xffff ? 2 : 1;
+    }
+    chunks.push(text.slice(from, unit));
+  }
+  return chunks;
+}
