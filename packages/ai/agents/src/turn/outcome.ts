@@ -27,6 +27,7 @@ export type TurnOutcome = Readonly<{
   code: TurnCode;
   answer?: string;          // accepted text terminal only
   object?: JSONValue;       // accepted object terminal only
+  submitted?: JSONValue;    // projected output of the accepted submission tool (tool terminal only)
   steps: number;            // generateStep reservations
   toolAttempts: number;     // reserved attempts, never refunded
   effects: Readonly<{ knownEffectIds: readonly string[]; unresolvedEffectRefs: readonly string[] }>;
@@ -34,7 +35,7 @@ export type TurnOutcome = Readonly<{
 }>;
 
 export type TurnIdentity = Readonly<{ taskId: string; runId: string; turnId: string }>;
-export type AcceptedAnswer = Readonly<{ answer?: string; object?: JSONValue }>;
+export type AcceptedAnswer = Readonly<{ answer?: string; object?: JSONValue; submitted?: JSONValue }>;
 
 /**
  * Accumulates one turn's facts. The first `stop` is sticky: later stops and later text never
@@ -70,6 +71,7 @@ export function createOutcomeRecorder(identity: TurnIdentity): OutcomeRecorder {
     code,
     ...(code === 'ok' && accepted?.answer !== undefined ? { answer: accepted.answer } : {}),
     ...(code === 'ok' && accepted?.object !== undefined ? { object: accepted.object } : {}),
+    ...(code === 'ok' && accepted?.submitted !== undefined ? { submitted: accepted.submitted } : {}),
     steps,
     toolAttempts,
     effects: { knownEffectIds: [...known], unresolvedEffectRefs: [...unresolved] },

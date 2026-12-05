@@ -51,7 +51,7 @@ test('turn closure has no Node built-ins and no heavy runtime dependencies', () 
   for (const { file, spec } of external) {
     const bare = spec.replace(/^node:/, '').split('/')[0];
     assert.ok(!spec.startsWith('node:') && !builtins.has(bare), `${file} imports Node built-in ${spec}`);
-    assert.ok(!/^(ai|zod|yaml)(\/|$)/.test(spec) && !spec.startsWith('@temporalio/'), `${file} imports ${spec} at runtime`);
+    assert.ok(!/^(ai|zod|yaml)(\/|$)/.test(spec) && !spec.startsWith('@temporalio/') && !spec.startsWith('@mastra/'), `${file} imports ${spec} at runtime`);
   }
 });
 

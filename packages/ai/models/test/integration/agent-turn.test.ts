@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
+import { directorySkillDigest, publishSkill, SKILL_NAMES } from '../fixtures/skill-workspace.ts';
 import { openProposalLane } from '../../dist/execution/execute-generation.js';
 import {
   EXECUTOR,
@@ -11,13 +12,9 @@ import {
   buildAgent,
   calls,
   createPortRecord,
-  groupId,
-  groupToolName,
   hang,
   httpError,
-  inMemorySkillRefs,
   inspect,
-  loadSkillSource,
   networkAttempts,
   object,
   openRouter,
@@ -36,11 +33,7 @@ import {
 
 const toolNames = (body: Json): string[] =>
   ((body['tools'] ?? []) as Json[]).map((t) => t['function']['name'] as string);
-const researchCalls = [
-  'load_skill_v1',
-  'read_skill_resource_v1',
-  'read_record_v1',
-];
+const researchCalls = ['skill', 'skill_read', 'read_record_v1'];
 
 describe('1 research with skill', () => {
   it('4 POSTs, 4 attempts, 1 activation, 2 reads, owner closed', async () => {
@@ -55,9 +48,9 @@ describe('1 research with skill', () => {
     assert.equal(wire.remaining(), 0);
     assert.deepEqual(
       run.attempts.map((a) => a.toolName),
-      ['load_skill_v1', 'read_skill_resource_v1', 'read_record_v1', 'read_record_v1'],
+      ['skill', 'skill_read', 'read_record_v1', 'read_record_v1'],
     );
-    assert.equal(run.attempts.filter((a) => a.toolName === 'load_skill_v1').length, 1);
+    assert.equal(run.attempts.filter((a) => a.toolName === 'skill').length, 1);
     assert.equal(agent.research?.counters.reads, 2);
     assert.equal(agent.research?.counters.searches, 0);
     assert.deepEqual(run.effects, { known: [], unresolved: [] });
@@ -71,17 +64,18 @@ describe('1 research with skill', () => {
     assert.equal(run.outcome?.cleanup, 'settled');
     // The last step offers no tools and the earlier ones do.
     assert.equal(toolNames(wire.bodies[3] as Json).length, 0);
-    assert.ok(toolNames(wire.bodies[0] as Json).includes('load_skill_v1'));
+    assert.ok(toolNames(wire.bodies[0] as Json).includes('skill'));
     // Serial batch: both reads replayed in the step-4 body.
     assert.equal(toolResults(wire.bodies[3] as Json).length, 4);
     assert.equal(networkAttempts(), 0);
     assert.ok(researchCalls.length === 3);
   });
-  it('skill digest from the directory source equals the digest from in-memory bytes', async () => {
-    const source = await loadSkillSource();
-    const fromDirectory = source.list().map((b) => `${b.ref.name}:${b.ref.digest}`).sort();
-    const fromMemory = inMemorySkillRefs().map((r) => `${r.name}:${r.digest}`).sort();
-    assert.deepEqual(fromDirectory, fromMemory);
+  it('skill digest from the directory bytes equals the digest of the Mastra-published tree', async () => {
+    const fromDirectory = SKILL_NAMES.map((name) => `${name}:${directorySkillDigest(name)}`).sort();
+    const fromPublished = (await Promise.all(SKILL_NAMES.map((name) => publishSkill(name))))
+      .map((skill) => `${skill.id}:${skill.digest}`)
+      .sort();
+    assert.deepEqual(fromDirectory, fromPublished);
     assert.equal(fromDirectory.length, 2);
   });
 });
@@ -90,7 +84,7 @@ describe('2 editing with skill', () => {
   it('4 POSTs, 3 attempts, one mutation with one effect', async () => {
     const agent = await buildAgent({ kind: 'editing' });
     const wire = openRouter([
-      calls(['c1', 'load_skill_v1', '{"name":"scoped-revision"}']),
+      calls(['c1', 'skill', '{"name":"scoped-revision"}']),
       calls(['c2', 'read_editable_v1', '{"recordId":"doc-1"}']),
       calls(['c3', 'replace_label_v1', '{"recordId":"doc-1","expectedRevision":3,"label":"New label"}']),
       text('Label replaced.'),
@@ -114,7 +108,7 @@ describe('2 editing with skill', () => {
   it('stale revision: error-json is replayed, re-read, then one commit', async () => {
     const agent = await buildAgent({ kind: 'editing', limits: { maxSteps: 6, maxToolCalls: 6 } });
     const wire = openRouter([
-      calls(['c1', 'load_skill_v1', '{"name":"scoped-revision"}']),
+      calls(['c1', 'skill', '{"name":"scoped-revision"}']),
       calls(['c2', 'replace_label_v1', '{"recordId":"doc-1","expectedRevision":2,"label":"New label"}']),
       inspect(
         (body) => {
@@ -166,52 +160,6 @@ describe('structured object terminal', () => {
     assert.equal(run.outcome?.code, 'generation-failed', JSON.stringify(run.outcome));
     assert.equal(run.outcome?.object, undefined);
     assert.equal(run.observations.at(-1)?.kind, 'failed');
-  });
-});
-
-describe('3 discovery stress (10 groups x 10 tools)', () => {
-  const limits = { maxSteps: 4, maxToolCalls: 4 };
-  it('select A, select B, read via B, final; no A or hidden schema after the switch', async () => {
-    const agent = await buildAgent({ kind: 'research', stress: true, limits });
-    const a = groupId(1);
-    const b = groupId(2);
-    const wire = openRouter([
-      calls(['c1', 'select_tool_group_v1', JSON.stringify({ groupId: a })]),
-      calls(['c2', 'select_tool_group_v1', JSON.stringify({ groupId: b })]),
-      calls(['c3', groupToolName(2, 3), '{"key":"k"}']),
-      text('done'),
-    ]);
-    const run = await runOne({ agent, wire });
-    assert.equal(run.outcome?.code, 'ok', JSON.stringify(run.outcome));
-    assert.equal(wire.posts(), 4);
-    assert.equal(run.outcome?.toolAttempts, 3);
-    const names = wire.bodies.map(toolNames);
-    assert.ok(!names[0]?.some((n) => n.startsWith('cat_')), 'no group tool before selection');
-    assert.ok(names[1]?.includes(groupToolName(1, 1)));
-    assert.ok(!names[2]?.some((n) => n.startsWith('cat_g01_')), 'A-only tools hidden after switch');
-    assert.ok(names[2]?.includes(groupToolName(2, 3)));
-    assert.ok(!names[2]?.some((n) => n.startsWith('cat_g03_')));
-    assert.equal(names[3]?.length, 0);
-    assert.deepEqual(agent.catalog, { [groupToolName(2, 3)]: 1 });
-    assert.equal(run.effects?.known.length, 0);
-  });
-  it('same-response selector plus tool batch is refused with zero effects', async () => {
-    const agent = await buildAgent({ kind: 'research', stress: true, limits });
-    const wire = openRouter([
-      calls(
-        ['c1', 'select_tool_group_v1', JSON.stringify({ groupId: groupId(1) })],
-        ['c2', groupToolName(1, 1), '{"key":"k"}'],
-      ),
-    ]);
-    const run = await runOne({ agent, wire });
-    // The lane refuses the unexposed group tool in the same response before the core sees a proposal.
-    assert.equal(run.outcome?.code, 'generation-failed', JSON.stringify(run.outcome));
-    assert.deepEqual(run.observations[0], { kind: 'failed', code: 'unsupported-content' });
-    assert.equal(wire.posts(), 1);
-    assert.equal(run.attempts.length, 0);
-    assert.deepEqual(agent.catalog, {});
-    assert.equal(run.outcome?.toolAttempts, 0);
-    assert.equal(run.record.state.closed, true);
   });
 });
 
@@ -538,8 +486,8 @@ describe('6 lane and port', () => {
   it('a second, independent typed V4 model completes the same research turn through the same core', async () => {
     const agent = await buildAgent({ kind: 'research' });
     const v4 = v4Model([
-      v4Calls(['c1', 'load_skill_v1', { name: 'evidence-review' }]),
-      v4Calls(['c2', 'read_skill_resource_v1', { name: 'evidence-review', path: 'references/rubric.md' }]),
+      v4Calls(['c1', 'skill', { name: 'evidence-review' }]),
+      v4Calls(['c2', 'skill_read', { skillName: 'evidence-review', path: 'references/rubric.md' }]),
       v4Calls(['c3', 'read_record_v1', { id: 'rec-a' }], ['c4', 'read_record_v1', { id: 'rec-b' }]),
       v4Text('Alpha holds; beta is inconclusive.'),
     ]);

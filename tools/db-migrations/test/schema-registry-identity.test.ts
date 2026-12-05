@@ -13,6 +13,10 @@ import {
 import * as auth from '../src/registry/auth.js';
 import * as usage from '../src/registry/usage.js';
 import * as usageSource from '@offscreen/usage/db';
+import * as storyteller from '../src/registry/storyteller.js';
+import * as storytellerSource from '@offscreen/storyteller/db';
+import * as collections from '../src/registry/collections.js';
+import * as collectionsSource from '@offscreen/document-collections/db';
 import * as registry from '../src/registry/index.js';
 import {
   accountRelations as sourceAccountRelations,
@@ -57,16 +61,58 @@ const USAGE_TERMINAL_TABLES = [
   'public.usage_policy_revision',
 ] as const;
 
+const STORYTELLER_TABLE_EXPORTS = [
+  'storytellerProfile',
+  'storytellerProfileRevision',
+  'storytellerProfileMember',
+  'storytellerProfileReceipt',
+  'storytellerProfileRevisionSkill',
+  'skillVersion',
+  'skillBlob',
+] as const;
+
+const STORYTELLER_TERMINAL_TABLES = [
+  'public.skill_blob',
+  'public.skill_version',
+  'public.storyteller_profile',
+  'public.storyteller_profile_member',
+  'public.storyteller_profile_receipt',
+  'public.storyteller_profile_revision',
+  'public.storyteller_profile_revision_skill',
+] as const;
+
+const COLLECTIONS_TABLE_EXPORTS = [
+  'documentCollection',
+  'collectionOperation',
+  'collectionEdition',
+  'collectionDocument',
+  'documentBody',
+  'documentSearchChunk',
+  'collectionDocumentVersion',
+  'collectionGrant',
+] as const;
+
+const COLLECTIONS_TERMINAL_TABLES = [
+  'public.collection_document',
+  'public.collection_document_version',
+  'public.collection_edition',
+  'public.collection_grant',
+  'public.collection_operation',
+  'public.document_body',
+  'public.document_collection',
+  'public.document_search_chunk',
+] as const;
+
 const AUTH_RELATION_EXPORTS = [
   'userRelations',
   'sessionRelations',
   'accountRelations',
 ] as const;
 
-const MIGRATION_TERMINAL_TAG = '0001_provider_expense_custody';
+const MIGRATION_TERMINAL_TAG = '0003_document_collections';
 
 const MIGRATION_JOURNAL_DIGEST =
-  'dab6e67a5357f4aff2ae2dab54f23aedc7df1cf9163fc1e9d76f6cf7979627ab';
+  'e27ba00cf63cfadcf014bf22f62ae2c3d871ab3662d8d1d3b896beede8f6748d';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 
@@ -79,15 +125,22 @@ function loadBaseline(): Record<string, unknown> {
 
 function terminalNames(): string[] {
   const meta = path.resolve('../../packages/foundation/db/migrations/meta');
-  const journal = JSON.parse(readFileSync(path.join(meta, '_journal.json'), 'utf8'));
+  const journal = JSON.parse(
+    readFileSync(path.join(meta, '_journal.json'), 'utf8'),
+  );
   const idx = journal.entries.at(-1).idx;
   const terminal = JSON.parse(
-    readFileSync(path.join(meta, `${String(idx).padStart(4, '0')}_snapshot.json`), 'utf8'),
+    readFileSync(
+      path.join(meta, `${String(idx).padStart(4, '0')}_snapshot.json`),
+      'utf8',
+    ),
   );
   return Object.keys(terminal.tables).sort();
 }
 
-function collectTables(moduleNs: Record<string, unknown>): Map<string, PgTable> {
+function collectTables(
+  moduleNs: Record<string, unknown>,
+): Map<string, PgTable> {
   const tables = new Map<string, PgTable>();
   for (const [name, value] of Object.entries(moduleNs)) {
     if (is(value, PgTable)) tables.set(name, value);
@@ -132,7 +185,7 @@ function assertRegistry(
   );
 }
 
-const partitions = [auth, usage];
+const partitions = [auth, usage, storyteller, collections];
 
 test('actual explicit registry and root exports match rolling terminal identity', () => {
   assertRegistry(partitions, registry, terminalNames());
@@ -141,7 +194,12 @@ test('actual explicit registry and root exports match rolling terminal identity'
 test('duplicate, omitted, unexpected and shadowed table exports are refused', () => {
   const expected = terminalNames();
   assert.throws(
-    () => assertRegistry([...partitions, { duplicateUser: auth.user }], registry, expected),
+    () =>
+      assertRegistry(
+        [...partitions, { duplicateUser: auth.user }],
+        registry,
+        expected,
+      ),
     /duplicate qualified name/,
   );
   const { user: omitted, ...withoutUser } = auth;
@@ -149,16 +207,28 @@ test('duplicate, omitted, unexpected and shadowed table exports are refused', ()
   const { user: omittedRoot, ...withoutRootUser } = registry;
   assert.equal(omittedRoot, auth.user);
   assert.throws(
-    () => assertRegistry([withoutUser, usage], registry, expected),
+    () => assertRegistry([withoutUser, usage, storyteller, collections], registry, expected),
     /root\/partition/,
   );
   assert.throws(
-    () => assertRegistry([withoutUser, usage], withoutRootUser, expected),
+    () =>
+      assertRegistry(
+        [withoutUser, usage, storyteller, collections],
+        withoutRootUser,
+        expected,
+      ),
     /terminal\/registry/,
   );
-  const extra = pgTable('dbf_guard_unexpected', { id: integer('id').primaryKey() });
+  const extra = pgTable('dbf_guard_unexpected', {
+    id: integer('id').primaryKey(),
+  });
   assert.throws(
-    () => assertRegistry([...partitions, { extra }], { ...registry, extra }, expected),
+    () =>
+      assertRegistry(
+        [...partitions, { extra }],
+        { ...registry, extra },
+        expected,
+      ),
     /terminal\/registry/,
   );
   assert.throws(
@@ -188,8 +258,16 @@ test('usage registry partition exposes exactly the seven finance tables by objec
     [...USAGE_TABLE_EXPORTS].sort(),
   );
   for (const name of USAGE_TABLE_EXPORTS) {
-    assert.equal(usage[name], usageSource[name], `${name} is not the @offscreen/usage/db object`);
-    assert.equal(registry[name], usageSource[name], `root ${name} is not the @offscreen/usage/db object`);
+    assert.equal(
+      usage[name],
+      usageSource[name],
+      `${name} is not the @offscreen/usage/db object`,
+    );
+    assert.equal(
+      registry[name],
+      usageSource[name],
+      `root ${name} is not the @offscreen/usage/db object`,
+    );
   }
   const qualified = [...partitionTables.values()].map((table) => {
     const cfg = getTableConfig(table);
@@ -198,25 +276,91 @@ test('usage registry partition exposes exactly the seven finance tables by objec
   assert.deepEqual([...qualified].sort(), [...USAGE_TERMINAL_TABLES].sort());
 });
 
+test('storyteller registry partition exposes exactly the seven profile and skill tables by object identity', () => {
+  const partitionTables = collectTables(storyteller);
+  assert.deepEqual(
+    [...partitionTables.keys()].sort(),
+    [...STORYTELLER_TABLE_EXPORTS].sort(),
+  );
+  for (const name of STORYTELLER_TABLE_EXPORTS) {
+    assert.equal(
+      storyteller[name],
+      storytellerSource[name],
+      `${name} is not the @offscreen/storyteller/db object`,
+    );
+    assert.equal(
+      registry[name],
+      storytellerSource[name],
+      `root ${name} is not the @offscreen/storyteller/db object`,
+    );
+  }
+  const qualified = [...partitionTables.values()].map((table) => {
+    const cfg = getTableConfig(table);
+    return `${cfg.schema ?? 'public'}.${cfg.name}`;
+  });
+  assert.deepEqual(
+    [...qualified].sort(),
+    [...STORYTELLER_TERMINAL_TABLES].sort(),
+  );
+});
+
+test('collections registry partition exposes exactly the eight collection tables by object identity', () => {
+  const partitionTables = collectTables(collections);
+  assert.deepEqual(
+    [...partitionTables.keys()].sort(),
+    [...COLLECTIONS_TABLE_EXPORTS].sort(),
+  );
+  for (const name of COLLECTIONS_TABLE_EXPORTS) {
+    assert.equal(
+      collections[name],
+      collectionsSource[name],
+      `${name} is not the @offscreen/document-collections/db object`,
+    );
+    assert.equal(
+      registry[name],
+      collectionsSource[name],
+      `root ${name} is not the @offscreen/document-collections/db object`,
+    );
+  }
+  const qualified = [...partitionTables.values()].map((table) => {
+    const cfg = getTableConfig(table);
+    return `${cfg.schema ?? 'public'}.${cfg.name}`;
+  });
+  assert.deepEqual(
+    [...qualified].sort(),
+    [...COLLECTIONS_TERMINAL_TABLES].sort(),
+  );
+});
+
 test('migration journal on this branch is unchanged', () => {
-  const journalPath = path.resolve('../../packages/foundation/db/migrations/meta/_journal.json');
+  const journalPath = path.resolve(
+    '../../packages/foundation/db/migrations/meta/_journal.json',
+  );
   const journalText = readFileSync(journalPath, 'utf8');
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
   const journal = JSON.parse(journalText) as { entries: { tag: string }[] };
-  assert.equal(journal.entries.length, 2);
+  assert.equal(journal.entries.length, 4);
   assert.equal(journal.entries.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 
 test('frozen synthetic baseline digest matches terminal snapshot', () => {
   const baseline = loadBaseline();
   const meta = path.resolve('../../packages/foundation/db/migrations/meta');
-  const journal = JSON.parse(readFileSync(path.join(meta, '_journal.json'), 'utf8'));
+  const journal = JSON.parse(
+    readFileSync(path.join(meta, '_journal.json'), 'utf8'),
+  );
   const idx = journal.entries.at(-1).idx;
   const terminal = JSON.parse(
-    readFileSync(path.join(meta, `${String(idx).padStart(4, '0')}_snapshot.json`), 'utf8'),
+    readFileSync(
+      path.join(meta, `${String(idx).padStart(4, '0')}_snapshot.json`),
+      'utf8',
+    ),
   );
-  assert.equal(canonicalSnapshotDigest(baseline), canonicalSnapshotDigest(terminal));
+  assert.equal(
+    canonicalSnapshotDigest(baseline),
+    canonicalSnapshotDigest(terminal),
+  );
 });
 
 test('auth relation exports are identical to @offscreen/authn/db', () => {
@@ -239,10 +383,15 @@ test('mutating a copied snapshot table name breaks the baseline digest', () => {
   const firstKey = Object.keys(copy.tables).sort()[0]!;
   copy.tables[firstKey]!.name = 'mutated_table_name';
   const meta = path.resolve('../../packages/foundation/db/migrations/meta');
-  const journal = JSON.parse(readFileSync(path.join(meta, '_journal.json'), 'utf8'));
+  const journal = JSON.parse(
+    readFileSync(path.join(meta, '_journal.json'), 'utf8'),
+  );
   const idx = journal.entries.at(-1).idx;
   const terminal = JSON.parse(
-    readFileSync(path.join(meta, `${String(idx).padStart(4, '0')}_snapshot.json`), 'utf8'),
+    readFileSync(
+      path.join(meta, `${String(idx).padStart(4, '0')}_snapshot.json`),
+      'utf8',
+    ),
   );
   assert.notEqual(
     canonicalSnapshotDigest(copy),

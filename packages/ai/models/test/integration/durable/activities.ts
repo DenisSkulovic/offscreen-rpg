@@ -2,10 +2,10 @@
 // and the fixture server. Each Activity derives the exact-Run executor from its OWN `Context.current().info`; no
 // executor identity is read from Activity input (a planted `executor` is compared with Info and refused on
 // mismatch). Nothing here is a production Worker, and the modeled Usage port is not money evidence.
-// Turn-local agent state (skill activation) is cached per (Temporal Run, operationRef) in the Worker process and is
-// NOT reconstructed after a Worker change: a skill loaded by Worker A is not active on Worker B (limitation).
+// Skills are Mastra tools over a pinned published version, so a Worker change loses no skill state.
 // Erasable TypeScript only. Not imported by the Workflow bundle (type-only import there).
-import path from 'node:path';
+import { publishSkill } from '../../fixtures/skill-workspace.ts';
+import type { PublishedSkill } from '../../fixtures/skill-workspace.ts';
 import type { Info } from '@temporalio/activity';
 import { Context } from '@temporalio/activity';
 import type { LanguageModelV4 } from '@ai-sdk/provider';
@@ -19,18 +19,14 @@ import type {
   Contribution,
   InvocationResult,
   LocalToolBinding,
-  SkillTools,
 } from '@offscreen/agents/composition';
 import {
   assembleAgent,
   bindLocalTool,
-  createDirectorySkillSource,
   LocalToolRefusal,
   resolveBindings,
-  skillTools,
 } from '@offscreen/agents/composition';
 import type { AgentManifest, StepObservation, StepRequest, ToolOutcome } from '@offscreen/agents/turn';
-import { SKILL_CONTROL_TOOLS } from '@offscreen/agents/turn';
 import type {
   GenerationClock,
   LaneExecutor,
@@ -111,7 +107,6 @@ export type OpenAgentTaskResult = { readonly kind: string; readonly operationId?
 export type AgentActivities = ReturnType<typeof createActivities>;
 
 // ---- agent assembly (copied from the AGF-05 fixtures; editing tools are backed by the fixture server) ---------
-const SKILLS_ROOT = path.resolve(import.meta.dirname, '../../../../agents/test/fixtures/skills');
 const SKILL_NAMES = { research: 'evidence-review', editing: 'scoped-revision' } as const;
 const idSchema = z.string().regex(/^[a-z0-9_-]{1,48}$/);
 const projection = z.strictObject({
@@ -219,22 +214,17 @@ export interface Agent {
   readonly spec: AgentSpec;
   readonly manifest: AgentManifest;
   readonly bindings: AgentBindings;
-  readonly skills: SkillTools;
+  readonly skills: PublishedSkill;
   readonly instructions: string;
 }
 const BASE_REF = { id: 'agent-base', version: '1.0.0' };
 const RESEARCH_REF = { id: 'research-env', version: '1.0.0' };
 const EDITING_REF = { id: 'editing-env', version: '1.0.0' };
 
-/** Builds one agent through `assembleAgent` then `resolveBindings`. Turn-local: skill state lives in `skills`. */
+/** Builds one agent through `assembleAgent` then `resolveBindings`. Skills are Mastra tools over a pinned published version. */
 export async function buildAgent(spec: AgentSpec, taskId: string, fixtureUrl: string): Promise<Agent> {
-  const created = await createDirectorySkillSource([path.join(SKILLS_ROOT, SKILL_NAMES[spec.kind])]);
-  if (!created.ok) throw new Error(`skill source: ${created.code}`);
-  const { source } = created;
-  const [ref] = source.list().map((bundle) => bundle.ref);
-  if (ref === undefined) throw new Error('skill specimen missing');
-  const skills = skillTools({ source, eligible: [ref] });
-  const skill = { id: ref.name, version: '1.1', digest: ref.digest };
+  const skills = await publishSkill(SKILL_NAMES[spec.kind]);
+  const skill = { id: skills.id, version: skills.version, digest: skills.digest };
   const env: Contribution =
     spec.kind === 'research'
       ? { ref: RESEARCH_REF, tools: researchBindings().map((binding) => ({ binding, version: '1.0.0' })), skills: [skill] }
@@ -256,7 +246,7 @@ export async function buildAgent(spec: AgentSpec, taskId: string, fixtureUrl: st
   const resolved = resolveBindings(assembled.manifest, input);
   if (!resolved.ok) throw new Error(`resolve: ${resolved.code} ${resolved.detail}`);
   const role = spec.kind === 'research' ? 'a bounded research agent' : 'a bounded record-editing agent';
-  const summaries = skills.summaries().map((s) => `- ${s.name}: ${s.description}`).join('\n');
+  const summaries = skills.summary;
   return {
     spec,
     manifest: resolved.manifest,
@@ -359,7 +349,6 @@ export interface ActivityConfig {
   /** TEST ONLY: the readback Activity throws (a failed readback proves nothing). */
   readonly failReadback?: boolean;
 }
-const isSkillControl = (name: string): boolean => (SKILL_CONTROL_TOOLS as readonly string[]).includes(name);
 
 /** The Activity set for one Worker process. All fixture state lives in the parent; only agent turn-state is cached. */
 export function createActivities(config: ActivityConfig) {
@@ -421,19 +410,7 @@ export function createActivities(config: ActivityConfig) {
       const { call } = input;
       return heartbeating(async (signal) => {
         const invocation = { effectKey: call.effectKey, signal };
-        let result: InvocationResult;
-        if (isSkillControl(call.toolName)) {
-          const binding = agent.skills.bindings.find((b) => b.name === call.toolName);
-          if (binding === undefined) throw new Error('skill binding missing');
-          result = await binding.invoke(call.input, invocation);
-          const name = (call.input as { name?: unknown } | null)?.name;
-          if (call.toolName === SKILL_CONTROL_TOOLS[0] && typeof name === 'string') {
-            if (result.outcome.kind === 'ok') agent.skills.commit(name);
-            else agent.skills.release(name);
-          }
-        } else {
-          result = await agent.bindings.invoke(call.toolName, call.input, invocation);
-        }
+        const result: InvocationResult = await agent.bindings.invoke(call.toolName, call.input, invocation);
         return result.outcome;
       });
     },

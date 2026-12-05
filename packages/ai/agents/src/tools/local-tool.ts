@@ -16,6 +16,7 @@ export type LocalOperation<Input, Output> = (
   input: Input,
   signal: AbortSignal,
   observe: ObserveEffect,
+  context?: InvocationContext,
 ) => Promise<Output>;
 
 export interface LocalToolDescriptor<Input, Output> {
@@ -53,6 +54,16 @@ export interface InvocationResult {
   outcome: ToolOutcome;
   /** Private disposition retained independently of the model projection. */
   disposition: EffectFact | { kind: 'none-observed' };
+  /** Third-party bindings only: what the code observed, kept by the consumer with the step record. */
+  custody?: InvocationCustody;
+}
+
+export interface InvocationCustody {
+  rawInputSha256: string;
+  /** The input after the pinned tool's own schema (native defaults applied); null if it never validated. */
+  effectiveInput: unknown;
+  toolVersion: string;
+  intentSha256: string;
 }
 
 export interface LocalToolBinding {
@@ -147,6 +158,110 @@ const recoverable = (code: string, detail?: string): InvocationResult => ({
   disposition: { kind: 'known-no-effect' },
 });
 
+/** Refusals decided before any validation or operation: cancellation, unsafe keys, size. Undefined means proceed. */
+export function prevalidateRaw(raw: unknown, maxInputBytes: number, signal: AbortSignal): InvocationResult | undefined {
+  if (signal.aborted) {
+    return { outcome: { kind: 'cancelled', effect: 'none' }, disposition: { kind: 'known-no-effect' } };
+  }
+  if (hasUnsafeKey(raw)) return recoverable('invalid-input', 'unsafe-key');
+  let size: number;
+  try {
+    size = byteLength(raw);
+  } catch {
+    return recoverable('invalid-input', 'not-json');
+  }
+  if (size > maxInputBytes) return recoverable('input-too-large');
+  return undefined;
+}
+
+/** Text bound (2x the input bound), duplicate-key refusal and JSON parse. */
+export function parseJsonText(text: string, maxInputBytes: number): { value: unknown } | { refusal: InvocationResult } {
+  if (encoder.encode(text).length > maxInputBytes * 2) return { refusal: recoverable('input-too-large') };
+  try {
+    assertNoDuplicateKeys(text);
+    return { value: JSON.parse(text) as unknown };
+  } catch (error) {
+    return { refusal: recoverable('invalid-input', error instanceof Error && error.message === 'duplicate-key' ? 'duplicate-key' : 'not-json') };
+  }
+}
+
+export interface SettleInput {
+  isWrite: boolean;
+  signal: AbortSignal;
+  effectKey: string;
+  /** Runs the owner's operation; the owner reports effect facts through `observe`. */
+  run: (observe: ObserveEffect) => Promise<unknown>;
+  /** Parses and bounds the output after the fact is retained; `ok: false` is a projection failure. */
+  project: (value: unknown) => { ok: true; output: JSONValue } | { ok: false };
+}
+
+/** The post-validation half: private effect-fact sink, known-effect rule, cancellation, refusal mapping, projection. */
+export async function settleInvocation(input: SettleInput): Promise<InvocationResult> {
+  const { isWrite, signal, effectKey, run, project } = input;
+  // Private per-call sink: owner facts are retained before output parsing or projection.
+  let fact: EffectFact | undefined;
+  const observe: ObserveEffect = (next) => {
+    if (fact?.kind === 'known-applied') return; // applied is never overwritten
+    if (next.kind === 'known-no-effect' && fact?.kind === 'unresolved') return; // never downgrade uncertainty
+    fact = next;
+  };
+  const dispositionOf = (): InvocationResult['disposition'] => fact ?? { kind: 'none-observed' };
+  const recoveryRef = (): string =>
+    fact?.kind === 'unresolved' && fact.recoveryRef !== undefined ? fact.recoveryRef : effectKey;
+  // The effect is known only from the owner's fact, or by nature for reads.
+  const knownEffect = (): 'none' | 'applied' | undefined => {
+    if (fact?.kind === 'known-applied') return 'applied';
+    if (fact?.kind === 'known-no-effect') return 'none';
+    if (fact === undefined && !isWrite) return 'none';
+    return undefined; // unresolved, or a write with no owner fact
+  };
+  const unknown = (): InvocationResult => ({
+    outcome: { kind: 'unknown', recoveryRef: recoveryRef() },
+    disposition: dispositionOf(),
+  });
+  const classified = (outcome: ToolOutcome): InvocationResult => ({ outcome, disposition: dispositionOf() });
+
+  let value: unknown;
+  let thrown: unknown;
+  let threw = false;
+  try {
+    value = await run(observe);
+  } catch (error) {
+    threw = true;
+    thrown = error;
+  }
+
+  const effect = knownEffect();
+  if (signal.aborted) {
+    // Never deliver late bytes; report the known effect after cancellation.
+    return effect === undefined ? unknown() : classified({ kind: 'cancelled', effect });
+  }
+  if (threw) {
+    if (thrown instanceof LocalToolRefusal) {
+      if (effect === 'applied') return classified({ kind: 'failed', code: 'operation-refused-after-effect', effect });
+      if (effect === undefined) return unknown(); // unproven refusal is never no-effect
+      if (thrown.refusal === 'recoverable') {
+        return classified(
+          thrown.detail === undefined
+            ? { kind: 'recoverable', code: thrown.code }
+            : { kind: 'recoverable', code: thrown.code, detail: thrown.detail },
+        );
+      }
+      return classified({ kind: thrown.refusal, code: thrown.code, effect: 'none' });
+    }
+    if (effect === undefined) return unknown(); // unknown error is never known no-effect
+    return classified({ kind: 'failed', code: 'operation-error', effect });
+  }
+
+  // Projection happens only after the fact is retained; a failure never rewrites the effect.
+  const projected = project(value);
+  if (!projected.ok) {
+    return effect === undefined ? unknown() : classified({ kind: 'failed', code: 'projection-failed', effect });
+  }
+  if (effect === undefined) return unknown(); // a write that returned without an owner fact
+  return classified({ kind: 'ok', output: projected.output });
+}
+
 export function bindLocalTool<Input, Output extends JSONValue>(
   descriptor: LocalToolDescriptor<Input, Output>,
   operation: LocalOperation<Input, Output>,
@@ -171,96 +286,28 @@ export function bindLocalTool<Input, Output extends JSONValue>(
 
   async function invoke(raw: unknown, context: InvocationContext): Promise<InvocationResult> {
     // 1. Refusals before the operation: nothing started, so no effect.
-    if (context.signal.aborted) {
-      return { outcome: { kind: 'cancelled', effect: 'none' }, disposition: { kind: 'known-no-effect' } };
-    }
-    if (hasUnsafeKey(raw)) return recoverable('invalid-input', 'unsafe-key');
-    let size: number;
-    try {
-      size = byteLength(raw);
-    } catch {
-      return recoverable('invalid-input', 'not-json');
-    }
-    if (size > maxInputBytes) return recoverable('input-too-large');
+    const refused = prevalidateRaw(raw, maxInputBytes, context.signal);
+    if (refused !== undefined) return refused;
     const parsed = descriptor.inputSchema.safeParse(raw);
     if (!parsed.success) {
       const detail = parsed.error.issues.map((issue) => `${issue.path.join('.') || '(root)'}:${issue.code}`).join(',').slice(0, 200);
       return recoverable('invalid-input', detail);
     }
-
-    // 2. Private per-call sink: owner facts are retained before output parsing or projection.
-    let fact: EffectFact | undefined;
-    const observe: ObserveEffect = (next) => {
-      if (fact?.kind === 'known-applied') return; // applied is never overwritten
-      if (next.kind === 'known-no-effect' && fact?.kind === 'unresolved') return; // never downgrade uncertainty
-      fact = next;
-    };
-    const dispositionOf = (): InvocationResult['disposition'] => fact ?? { kind: 'none-observed' };
-    const recoveryRef = (): string =>
-      fact?.kind === 'unresolved' && fact.recoveryRef !== undefined ? fact.recoveryRef : context.effectKey;
-    // The effect is known only from the owner's fact, or by nature for reads.
-    const knownEffect = (): 'none' | 'applied' | undefined => {
-      if (fact?.kind === 'known-applied') return 'applied';
-      if (fact?.kind === 'known-no-effect') return 'none';
-      if (fact === undefined && !isWrite) return 'none';
-      return undefined; // unresolved, or a write with no owner fact
-    };
-    const unknown = (): InvocationResult => ({
-      outcome: { kind: 'unknown', recoveryRef: recoveryRef() },
-      disposition: dispositionOf(),
+    return settleInvocation({
+      isWrite,
+      signal: context.signal,
+      effectKey: context.effectKey,
+      run: (observe) => operation(parsed.data, context.signal, observe, context),
+      project: (value) => {
+        const output = descriptor.outputSchema.safeParse(value);
+        return output.success && byteLength(output.data) <= maxOutputBytes ? { ok: true, output: output.data } : { ok: false };
+      },
     });
-    const classified = (outcome: ToolOutcome): InvocationResult => ({ outcome, disposition: dispositionOf() });
-
-    let value: Output | undefined;
-    let thrown: unknown;
-    let threw = false;
-    try {
-      value = await operation(parsed.data, context.signal, observe);
-    } catch (error) {
-      threw = true;
-      thrown = error;
-    }
-
-    const effect = knownEffect();
-    if (context.signal.aborted) {
-      // Never deliver late bytes; report the known effect after cancellation.
-      return effect === undefined ? unknown() : classified({ kind: 'cancelled', effect });
-    }
-    if (threw) {
-      if (thrown instanceof LocalToolRefusal) {
-        if (effect === 'applied') return classified({ kind: 'failed', code: 'operation-refused-after-effect', effect });
-        if (effect === undefined) return unknown(); // unproven refusal is never no-effect
-        if (thrown.refusal === 'recoverable') {
-          return classified(
-            thrown.detail === undefined
-              ? { kind: 'recoverable', code: thrown.code }
-              : { kind: 'recoverable', code: thrown.code, detail: thrown.detail },
-          );
-        }
-        return classified({ kind: thrown.refusal, code: thrown.code, effect: 'none' });
-      }
-      if (effect === undefined) return unknown(); // unknown error is never known no-effect
-      return classified({ kind: 'failed', code: 'operation-error', effect });
-    }
-
-    // 3. Projection happens only after the fact is retained; a failure never rewrites the effect.
-    const output = descriptor.outputSchema.safeParse(value);
-    const projectionOk = output.success && byteLength(output.data) <= maxOutputBytes;
-    if (!projectionOk) {
-      return effect === undefined ? unknown() : classified({ kind: 'failed', code: 'projection-failed', effect });
-    }
-    if (effect === undefined) return unknown(); // a write that returned without an owner fact
-    return classified({ kind: 'ok', output: output.data });
   }
 
   async function invokeText(text: string, context: InvocationContext): Promise<InvocationResult> {
-    if (encoder.encode(text).length > maxInputBytes * 2) return recoverable('input-too-large');
-    try {
-      assertNoDuplicateKeys(text);
-      return await invoke(JSON.parse(text) as unknown, context);
-    } catch (error) {
-      return recoverable('invalid-input', error instanceof Error && error.message === 'duplicate-key' ? 'duplicate-key' : 'not-json');
-    }
+    const parsed = parseJsonText(text, maxInputBytes);
+    return 'refusal' in parsed ? parsed.refusal : invoke(parsed.value, context);
   }
 
   return Object.freeze({ name: descriptor.name, kind: descriptor.kind, definition, invoke, invokeText });

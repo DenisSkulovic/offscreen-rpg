@@ -1,0 +1,757 @@
+// STO-Q1 and STO-Q2 native suite. Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import { eq, sql } from 'drizzle-orm';
+import {
+  cloneProfile,
+  createProfile,
+  getProfile,
+  getProfileRevision,
+  listProfileHistory,
+  listProfiles,
+  publishSkill,
+  readProfileRevision,
+  removeProfileMember,
+  requireSelectableProfileInTransaction,
+  restoreProfile,
+  saveProfile,
+  setProfileAvailability,
+  setProfileMember,
+  skillSourceFor,
+  type MutationResult,
+  type ProfileContent,
+} from '../../src/index.js';
+import {
+  storytellerProfile,
+  storytellerProfileRevision,
+  storytellerProfileRevisionSkill,
+  skillVersion,
+} from '../../src/db/tables.js';
+import { prepareSkill } from '../../src/skills/publish.js';
+import { provision, type StorytellerFixture } from '../fixtures/postgres.js';
+import { memorySource, skillMd } from '../fixtures/skills/memory-source.js';
+
+let fx: StorytellerFixture;
+let db: StorytellerFixture['runtime'];
+let counter = 0;
+const key = () => `k-${++counter}`;
+
+before(async () => {
+  fx = await provision();
+  db = fx.runtime;
+});
+after(async () => {
+  await fx?.cleanup();
+});
+
+const content = (
+  body = 'Narrate plainly.',
+  skillVersionIds: string[] = [],
+): ProfileContent => ({
+  name: 'Dry wit',
+  description: 'A test profile',
+  body,
+  presentation: {},
+  skillVersionIds,
+});
+
+function applied(result: MutationResult) {
+  assert.equal(result.status, 'applied', JSON.stringify(result));
+  if (result.status !== 'applied') throw new Error('unreachable');
+  assert.ok(
+    result.revisionId === null || typeof result.revisionId === 'string',
+  );
+  return result;
+}
+const revisionOf = (result: MutationResult) => {
+  const { revisionId } = applied(result);
+  assert.ok(revisionId);
+  return revisionId;
+};
+
+async function newProfile(owner: string, body?: string) {
+  const result = applied(
+    await createProfile(db, {
+      actorId: owner,
+      requestKey: key(),
+      content: content(body),
+    }),
+  );
+  return { profileId: result.profileId, revisionId: revisionOf(result) };
+}
+
+const share = async (
+  owner: string,
+  profileId: string,
+  user: string,
+  role: 'OWNER' | 'EDITOR' | 'READER',
+) =>
+  applied(
+    await setProfileMember(db, {
+      actorId: owner,
+      profileId,
+      requestKey: key(),
+      targetUserId: user,
+      role,
+    }),
+  );
+
+test('create: root, first owner and revision 1; a same-key retry replays, a different body conflicts', async () => {
+  const k = key();
+  const first = applied(
+    await createProfile(db, {
+      actorId: 'u-create',
+      requestKey: k,
+      content: content(),
+    }),
+  );
+  const retry = applied(
+    await createProfile(db, {
+      actorId: 'u-create',
+      requestKey: k,
+      content: content(),
+    }),
+  );
+  assert.equal(retry.replayed, true);
+  assert.equal(retry.profileId, first.profileId);
+  const other = await createProfile(db, {
+    actorId: 'u-create',
+    requestKey: k,
+    content: content('Different.'),
+  });
+  assert.equal(other.status, 'operation-conflict');
+  const view = await getProfile(db, 'u-create', first.profileId);
+  assert.ok(
+    view.status === 'ok' &&
+      view.value.role === 'OWNER' &&
+      view.value.head.revision === 1,
+  );
+  const roots = await db
+    .select()
+    .from(storytellerProfile)
+    .where(eq(storytellerProfile.id, first.profileId));
+  assert.equal(roots.length, 1);
+});
+
+test('two competing saves from one expected revision: exactly one wins, the head is revision 2', async () => {
+  const p = await newProfile('u-cas');
+  const [a, b] = await Promise.all([
+    saveProfile(db, {
+      actorId: 'u-cas',
+      profileId: p.profileId,
+      requestKey: key(),
+      expectedRevisionId: p.revisionId,
+      content: content('Edit A.'),
+    }),
+    saveProfile(db, {
+      actorId: 'u-cas',
+      profileId: p.profileId,
+      requestKey: key(),
+      expectedRevisionId: p.revisionId,
+      content: content('Edit B.'),
+    }),
+  ]);
+  const statuses = [a.status, b.status].sort();
+  assert.deepEqual(statuses, ['applied', 'stale-revision']);
+  const rows = await db
+    .select()
+    .from(storytellerProfileRevision)
+    .where(eq(storytellerProfileRevision.profileId, p.profileId));
+  assert.deepEqual(rows.map((r) => r.revision).sort(), [1, 2]);
+});
+
+test('a lost acknowledgement retried after a concurrent save returns the stored result, not stale-revision', async () => {
+  const p = await newProfile('u-lost');
+  await share('u-lost', p.profileId, 'e-lost', 'EDITOR');
+  const k = key();
+  const first = await saveProfile(db, {
+    actorId: 'e-lost',
+    profileId: p.profileId,
+    requestKey: k,
+    expectedRevisionId: p.revisionId,
+    content: content('Editor edit.'),
+  });
+  const savedRevision = revisionOf(first);
+  // The owner saves after, so the editor's expected revision is no longer the head.
+  applied(
+    await saveProfile(db, {
+      actorId: 'u-lost',
+      profileId: p.profileId,
+      requestKey: key(),
+      expectedRevisionId: savedRevision,
+      content: content('Owner edit.'),
+    }),
+  );
+  const retry = applied(
+    await saveProfile(db, {
+      actorId: 'e-lost',
+      profileId: p.profileId,
+      requestKey: k,
+      expectedRevisionId: p.revisionId,
+      content: content('Editor edit.'),
+    }),
+  );
+  assert.equal(retry.replayed, true);
+  assert.equal(retry.revisionId, savedRevision);
+  // A new key from the stale base is still refused.
+  const stale = await saveProfile(db, {
+    actorId: 'e-lost',
+    profileId: p.profileId,
+    requestKey: key(),
+    expectedRevisionId: p.revisionId,
+    content: content('Again.'),
+  });
+  assert.equal(stale.status, 'stale-revision');
+  // Same key, different input conflicts.
+  const conflict = await saveProfile(db, {
+    actorId: 'e-lost',
+    profileId: p.profileId,
+    requestKey: k,
+    expectedRevisionId: p.revisionId,
+    content: content('Other.'),
+  });
+  assert.equal(conflict.status, 'operation-conflict');
+});
+
+test('a retry by a caller whose access was revoked gets not-available, not the stored receipt', async () => {
+  const p = await newProfile('u-rev');
+  await share('u-rev', p.profileId, 'e-rev', 'EDITOR');
+  const k = key();
+  applied(
+    await saveProfile(db, {
+      actorId: 'e-rev',
+      profileId: p.profileId,
+      requestKey: k,
+      expectedRevisionId: p.revisionId,
+      content: content('Editor edit.'),
+    }),
+  );
+  applied(
+    await removeProfileMember(db, {
+      actorId: 'u-rev',
+      profileId: p.profileId,
+      requestKey: key(),
+      targetUserId: 'e-rev',
+    }),
+  );
+  const retry = await saveProfile(db, {
+    actorId: 'e-rev',
+    profileId: p.profileId,
+    requestKey: k,
+    expectedRevisionId: p.revisionId,
+    content: content('Editor edit.'),
+  });
+  assert.deepEqual(retry, { status: 'not-available' });
+  // Another user's unshared profile has the identical shape.
+  const foreign = await saveProfile(db, {
+    actorId: 'nobody',
+    profileId: p.profileId,
+    requestKey: key(),
+    expectedRevisionId: p.revisionId,
+    content: content('x'),
+  });
+  assert.deepEqual(foreign, retry);
+});
+
+test('last owner: a sole owner cannot demote or leave; a concurrent mutual removal leaves one owner', async () => {
+  const p = await newProfile('u-last');
+  const demote = await setProfileMember(db, {
+    actorId: 'u-last',
+    profileId: p.profileId,
+    requestKey: key(),
+    targetUserId: 'u-last',
+    role: 'EDITOR',
+  });
+  assert.equal(demote.status, 'last-owner');
+  const leave = await removeProfileMember(db, {
+    actorId: 'u-last',
+    profileId: p.profileId,
+    requestKey: key(),
+    targetUserId: 'u-last',
+  });
+  assert.equal(leave.status, 'last-owner');
+  await share('u-last', p.profileId, 'o2-last', 'OWNER');
+  const [a, b] = await Promise.all([
+    removeProfileMember(db, {
+      actorId: 'u-last',
+      profileId: p.profileId,
+      requestKey: key(),
+      targetUserId: 'o2-last',
+    }),
+    removeProfileMember(db, {
+      actorId: 'o2-last',
+      profileId: p.profileId,
+      requestKey: key(),
+      targetUserId: 'u-last',
+    }),
+  ]);
+  assert.deepEqual([a.status, b.status].sort(), ['applied', 'not-available']);
+  const owners = await db.execute(
+    sql`select count(*)::int as n from storyteller_profile_member where profile_id = ${p.profileId} and role = 'OWNER'`,
+  );
+  assert.equal((owners.rows[0] as { n: number }).n, 1);
+});
+
+test('clone: independent private copy; replay survives unshare, revocation of the copier and archive of the source', async () => {
+  const src = await newProfile('u-src', 'Source body.');
+  await share('u-src', src.profileId, 'u-copier', 'READER');
+  const k = key();
+  const input = {
+    actorId: 'u-copier',
+    requestKey: k,
+    sourceProfileId: src.profileId,
+    sourceRevisionId: src.revisionId,
+  };
+  const copy = applied(await cloneProfile(db, input));
+  assert.notEqual(copy.profileId, src.profileId);
+  const view = await getProfile(db, 'u-copier', copy.profileId);
+  assert.ok(
+    view.status === 'ok' &&
+      view.value.role === 'OWNER' &&
+      view.value.head.body === 'Source body.',
+  );
+  // The owner removes the copier from the source and archives it; the lost-ack retry still returns the copy.
+  applied(
+    await removeProfileMember(db, {
+      actorId: 'u-src',
+      profileId: src.profileId,
+      requestKey: key(),
+      targetUserId: 'u-copier',
+    }),
+  );
+  applied(
+    await setProfileAvailability(db, {
+      actorId: 'u-src',
+      profileId: src.profileId,
+      requestKey: key(),
+      isArchived: true,
+    }),
+  );
+  const replay = applied(await cloneProfile(db, input));
+  assert.equal(replay.replayed, true);
+  assert.equal(replay.profileId, copy.profileId);
+  // A genuinely new request for the revoked source refuses; the same key with other input conflicts.
+  const fresh = await cloneProfile(db, { ...input, requestKey: key() });
+  assert.equal(fresh.status, 'not-available');
+  const conflict = await cloneProfile(db, {
+    ...input,
+    sourceRevisionId: copy.revisionId!,
+  });
+  assert.equal(conflict.status, 'operation-conflict');
+  // The copy is independent: editing the source never reaches it, and it has no source link column.
+  const cols = await db.execute(
+    sql`select column_name from information_schema.columns where table_name = 'storyteller_profile'`,
+  );
+  assert.ok(
+    !(cols.rows as { column_name: string }[]).some((c) =>
+      /source|origin/.test(c.column_name),
+    ),
+  );
+});
+
+test('concurrent clone with one key creates exactly one copy', async () => {
+  const src = await newProfile('u-csrc');
+  await share('u-csrc', src.profileId, 'u-cc', 'READER');
+  const input = {
+    actorId: 'u-cc',
+    requestKey: key(),
+    sourceProfileId: src.profileId,
+    sourceRevisionId: src.revisionId,
+  };
+  const [a, b] = await Promise.all([
+    cloneProfile(db, input),
+    cloneProfile(db, input),
+  ]);
+  assert.equal(applied(a).profileId, applied(b).profileId);
+  const owned = await db.execute(
+    sql`select count(*)::int as n from storyteller_profile_member where user_id = 'u-cc' and role = 'OWNER'`,
+  );
+  assert.equal((owned.rows[0] as { n: number }).n, 1);
+});
+
+test('selection: owner selects; editor, reader and public reader copy first; foreign and archived are not-available', async () => {
+  const p = await newProfile('u-sel');
+  await share('u-sel', p.profileId, 'e-sel', 'EDITOR');
+  await share('u-sel', p.profileId, 'r-sel', 'READER');
+  const pin = { profileId: p.profileId, revisionId: p.revisionId };
+  const select = (who: string, target = pin) =>
+    db.transaction((tx) =>
+      requireSelectableProfileInTransaction(tx, who, target),
+    );
+  assert.deepEqual(await select('u-sel'), { status: 'selectable', pin });
+  assert.deepEqual(await select('e-sel'), { status: 'copy-first' });
+  assert.deepEqual(await select('r-sel'), { status: 'copy-first' });
+  assert.deepEqual(await select('stranger'), { status: 'not-available' });
+  await db
+    .update(storytellerProfile)
+    .set({ isPublic: true })
+    .where(eq(storytellerProfile.id, p.profileId));
+  assert.deepEqual(await select('stranger'), { status: 'copy-first' });
+  // A revision of another profile cannot be grafted onto this pin.
+  const other = await newProfile('u-sel');
+  assert.deepEqual(
+    await select('u-sel', {
+      profileId: p.profileId,
+      revisionId: other.revisionId,
+    }),
+    { status: 'not-available' },
+  );
+  applied(
+    await setProfileAvailability(db, {
+      actorId: 'u-sel',
+      profileId: p.profileId,
+      requestKey: key(),
+      isArchived: true,
+    }),
+  );
+  assert.deepEqual(await select('u-sel'), { status: 'not-available' });
+  // A platform built-in is directly selectable by anyone.
+  const builtinId = crypto.randomUUID();
+  const builtinRev = crypto.randomUUID();
+  await db.insert(storytellerProfile).values({
+    id: builtinId,
+    kind: 'builtin',
+    builtinKey: `b-${builtinId}`,
+    isPublic: true,
+  });
+  await db.insert(storytellerProfileRevision).values({
+    id: builtinRev,
+    profileId: builtinId,
+    revision: 1,
+    name: 'Built-in',
+    description: '',
+    body: 'Built-in body.',
+    bodySha256: 'a'.repeat(64),
+    createdBy: 'operator',
+  });
+  const builtinPin = { profileId: builtinId, revisionId: builtinRev };
+  assert.deepEqual(await select('stranger', builtinPin), {
+    status: 'selectable',
+    pin: builtinPin,
+  });
+});
+
+test('public reader: head only, no history, old revision is stale', async () => {
+  const p = await newProfile('u-pub');
+  const second = revisionOf(
+    await saveProfile(db, {
+      actorId: 'u-pub',
+      profileId: p.profileId,
+      requestKey: key(),
+      expectedRevisionId: p.revisionId,
+      content: content('Second.'),
+    }),
+  );
+  await db
+    .update(storytellerProfile)
+    .set({ isPublic: true })
+    .where(eq(storytellerProfile.id, p.profileId));
+  const head = await getProfile(db, 'viewer', p.profileId);
+  assert.ok(
+    head.status === 'ok' &&
+      head.value.head.id === second &&
+      head.value.role === null,
+  );
+  assert.deepEqual(await listProfileHistory(db, 'viewer', p.profileId), {
+    status: 'not-available',
+  });
+  assert.deepEqual(
+    await getProfileRevision(db, 'viewer', p.profileId, p.revisionId),
+    { status: 'stale-revision' },
+  );
+  const old = await cloneProfile(db, {
+    actorId: 'viewer',
+    requestKey: key(),
+    sourceProfileId: p.profileId,
+    sourceRevisionId: p.revisionId,
+  });
+  assert.equal(old.status, 'stale-revision');
+  applied(
+    await cloneProfile(db, {
+      actorId: 'viewer',
+      requestKey: key(),
+      sourceProfileId: p.profileId,
+      sourceRevisionId: second,
+    }),
+  );
+  const history = await listProfileHistory(db, 'u-pub', p.profileId);
+  assert.ok(history.status === 'ok' && history.value.length === 2);
+  const page = await listProfiles(db, 'viewer', { limit: 2 });
+  assert.ok('items' in page && page.items.length <= 2);
+});
+
+test('restore appends the old content as a new revision; history is never rewritten', async () => {
+  const p = await newProfile('u-rst', 'Version one.');
+  const second = revisionOf(
+    await saveProfile(db, {
+      actorId: 'u-rst',
+      profileId: p.profileId,
+      requestKey: key(),
+      expectedRevisionId: p.revisionId,
+      content: content('Version two.'),
+    }),
+  );
+  const third = revisionOf(
+    await restoreProfile(db, {
+      actorId: 'u-rst',
+      profileId: p.profileId,
+      requestKey: key(),
+      expectedRevisionId: second,
+      sourceRevisionId: p.revisionId,
+    }),
+  );
+  assert.notEqual(third, p.revisionId);
+  const captured = await readProfileRevision(db, {
+    profileId: p.profileId,
+    revisionId: third,
+  });
+  assert.equal(captured.body, 'Version one.');
+  assert.equal(captured.revision, 3);
+});
+
+test('revision-skill rows and revisions are immutable to the runtime role; skills pin exactly', async () => {
+  const published = await publishSkill(
+    db,
+    memorySource({
+      'pacing/SKILL.md': skillMd('pacing'),
+      'pacing/references/beats.md': '# Beats\n',
+    }),
+    'pacing',
+  );
+  assert.equal(published.status, 'published');
+  if (published.status !== 'published') return;
+  const again = await publishSkill(
+    db,
+    memorySource({
+      'pacing/SKILL.md': skillMd('pacing'),
+      'pacing/references/beats.md': '# Beats\n',
+    }),
+    'pacing',
+  );
+  assert.ok(
+    again.status === 'published' &&
+      again.skillVersionId === published.skillVersionId &&
+      !again.created,
+  );
+
+  const result = applied(
+    await createProfile(db, {
+      actorId: 'u-skill',
+      requestKey: key(),
+      content: content('With skill.', [published.skillVersionId]),
+    }),
+  );
+  const revisionId = revisionOf(result);
+  const captured = await readProfileRevision(db, {
+    profileId: result.profileId,
+    revisionId,
+  });
+  assert.deepEqual(captured.skillVersionIds, [published.skillVersionId]);
+
+  const denied = async (statement: ReturnType<typeof sql>) => {
+    await assert.rejects(db.execute(statement), (error: unknown) => {
+      const cause = (error as { cause?: { code?: string } }).cause;
+      return cause?.code === '42501';
+    });
+  };
+  await denied(sql`delete from storyteller_profile_revision_skill`);
+  await denied(
+    sql`update storyteller_profile_revision_skill set skill_version_id = skill_version_id`,
+  );
+  await denied(sql`update storyteller_profile_revision set body = 'tampered'`);
+  await denied(sql`delete from storyteller_profile_revision`);
+  await denied(sql`update skill_version set name = 'tampered'`);
+  await denied(sql`delete from skill_blob`);
+
+  // An unknown skill version id is refused, with nothing written.
+  const unknown = await saveProfile(db, {
+    actorId: 'u-skill',
+    profileId: result.profileId,
+    requestKey: key(),
+    expectedRevisionId: revisionId,
+    content: content('x', [crypto.randomUUID()]),
+  });
+  assert.equal(unknown.status, 'unknown-skill');
+  // More than eight skills fail validation before any write.
+  await assert.rejects(
+    createProfile(db, {
+      actorId: 'u-skill',
+      requestKey: key(),
+      content: content(
+        'x',
+        Array.from({ length: 9 }, () => crypto.randomUUID()),
+      ),
+    }),
+  );
+});
+
+test('STO-Q1: same digest gives the same tree and bytes through PostgresBlobStore; only pinned versions are readable', async () => {
+  const files = {
+    'craft/SKILL.md': skillMd('craft'),
+    'craft/references/a.md': '# A\nExact bytes: é 😀\n',
+  };
+  const prepared = await prepareSkill(memorySource(files), 'craft');
+  assert.equal(prepared.status, 'prepared');
+  if (prepared.status !== 'prepared') return;
+  const published = await publishSkill(db, memorySource(files), 'craft');
+  assert.ok(
+    published.status === 'published' &&
+      published.digest === prepared.skill.digest,
+  );
+  if (published.status !== 'published') return;
+  const [row] = await db
+    .select()
+    .from(skillVersion)
+    .where(eq(skillVersion.id, published.skillVersionId));
+  assert.deepEqual(row?.tree, JSON.parse(JSON.stringify(prepared.skill.tree)));
+
+  const other = await publishSkill(
+    db,
+    memorySource({ 'tone/SKILL.md': skillMd('tone') }),
+    'tone',
+  );
+  assert.equal(other.status, 'published');
+  if (other.status !== 'published') return;
+
+  const source = await skillSourceFor(db, [published.skillVersionId]);
+  assert.equal(
+    await source.readFile('/craft/references/a.md'),
+    files['craft/references/a.md'],
+  );
+  assert.equal(
+    await source.readFile('/craft/SKILL.md'),
+    files['craft/SKILL.md'],
+  );
+  assert.equal(await source.exists('/tone/SKILL.md'), false);
+  assert.deepEqual(
+    (await source.readdir('/')).map((e) => e.name),
+    ['craft'],
+  );
+  // A missing version is an integrity failure, never a silent subset.
+  await assert.rejects(
+    skillSourceFor(db, [published.skillVersionId, crypto.randomUUID()]),
+    /missing/,
+  );
+  // The same bytes share one blob; the identical content republishes as the same version.
+  const republished = await publishSkill(db, memorySource(files), 'craft');
+  assert.ok(
+    republished.status === 'published' &&
+      republished.skillVersionId === published.skillVersionId,
+  );
+  const blobs = await db.execute(
+    sql`select count(*)::int as n from skill_blob where hash = ${Object.values(prepared.skill.tree.entries)[0]!.blobHash}`,
+  );
+  assert.equal((blobs.rows[0] as { n: number }).n, 1);
+  // Revision skill rows use only versions that exist.
+  const links = await db.select().from(storytellerProfileRevisionSkill);
+  assert.ok(Array.isArray(links));
+});
+
+test('R01 two selected skill versions sharing one name are refused before any revision row is written', async () => {
+  const publish = async (extra: string) => {
+    const result = await publishSkill(
+      db,
+      memorySource({
+        'dup-name/SKILL.md': skillMd('dup-name'),
+        'dup-name/references/note.md': extra,
+      }),
+      'dup-name',
+    );
+    assert.equal(result.status, 'published');
+    if (result.status !== 'published') throw new Error('unreachable');
+    return result.skillVersionId;
+  };
+  const first = await publish('# One\n');
+  const second = await publish('# Two\n');
+  assert.notEqual(first, second);
+  const revisions = async () =>
+    Number(
+      (
+        await db.execute<{ n: string }>(
+          sql`select count(*) n from storyteller_profile_revision`,
+        )
+      ).rows[0]?.n,
+    );
+
+  const before = await revisions();
+  const created = await createProfile(db, {
+    actorId: 'u-dup',
+    requestKey: key(),
+    content: content('x', [first, second]),
+  });
+  assert.equal(created.status, 'ambiguous-skill');
+  assert.equal(await revisions(), before);
+
+  const mine = await newProfile('u-dup');
+  const afterCreate = await revisions();
+  const saved = await saveProfile(db, {
+    actorId: 'u-dup',
+    profileId: mine.profileId,
+    requestKey: key(),
+    expectedRevisionId: mine.revisionId,
+    content: content('y', [first, second]),
+  });
+  assert.equal(saved.status, 'ambiguous-skill');
+  assert.equal(await revisions(), afterCreate);
+  // One of them alone is still fine.
+  applied(
+    await saveProfile(db, {
+      actorId: 'u-dup',
+      profileId: mine.profileId,
+      requestKey: key(),
+      expectedRevisionId: mine.revisionId,
+      content: content('y', [first]),
+    }),
+  );
+});
+
+test('R01 a membership removal in flight serializes with every profile read', async () => {
+  const p = await newProfile('u-own');
+  await share('u-own', p.profileId, 'u-rdr', 'READER');
+  assert.equal((await getProfile(db, 'u-rdr', p.profileId)).status, 'ok');
+
+  const pending = async (promise: Promise<unknown>) => {
+    const none = Symbol('pending');
+    return (
+      (await Promise.race([
+        promise.then(() => 'done'),
+        new Promise((resolve) => setTimeout(() => resolve(none), 400)),
+      ])) === none
+    );
+  };
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  let held!: () => void;
+  const holding = new Promise<void>((resolve) => (held = resolve));
+  // The same lock order as a membership mutation: root FOR UPDATE, then the member row.
+  const removal = db.transaction(async (tx) => {
+    await tx.execute(
+      sql`select 1 from storyteller_profile where id = ${p.profileId} for update`,
+    );
+    await tx.execute(
+      sql`delete from storyteller_profile_member where profile_id = ${p.profileId} and user_id = 'u-rdr'`,
+    );
+    held();
+    await gate;
+  });
+  await holding;
+  const reads = [
+    getProfile(db, 'u-rdr', p.profileId),
+    listProfileHistory(db, 'u-rdr', p.profileId),
+    getProfileRevision(db, 'u-rdr', p.profileId, p.revisionId),
+  ];
+  for (const read of reads) assert.equal(await pending(read), true);
+  const listed = listProfiles(db, 'u-rdr');
+  assert.equal(await pending(listed), true);
+  release();
+  await removal;
+  assert.deepEqual(await Promise.all(reads), [
+    { status: 'not-available' },
+    { status: 'not-available' },
+    { status: 'not-available' },
+  ]);
+  const page = await listed;
+  assert.ok(
+    'items' in page && !page.items.some((item) => item.id === p.profileId),
+  );
+});

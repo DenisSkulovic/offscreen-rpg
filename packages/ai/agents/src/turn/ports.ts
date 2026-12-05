@@ -1,11 +1,12 @@
 // Workflow-safe seam vocabulary: types only from 'ai'.
 import type { ModelMessage, JSONValue } from 'ai';
+import type { Terminal } from '../composition/manifest.js';
 
 export type StepRequest = Readonly<{
   operationRef: string; stepId: string; logicalAttemptId: string;
   instructions: string; messages: readonly ModelMessage[];
   exposure: readonly string[];            // tool names for this step (from manifest)
-  finalOnly: boolean; terminal: 'text' | 'object';
+  finalOnly: boolean; terminal: Terminal;
   remaining: Readonly<{ deadlineAt: number; inputTokens: number; outputTokens: number }>;
 }>;
 

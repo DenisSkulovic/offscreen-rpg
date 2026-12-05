@@ -64,3 +64,8 @@ Done and Cancelled packets from December 2026. Hot queue: [work/changes/README.m
 - [AGF-05](other/2026-12-05--agf-05-joint-in-process-proof/CHANGE.md) — Done on `implementation/agent-foundation`; joint in-process proof.
 - [AGF-05-R01](other/2026-12-05--agf-05-r01-provider-continuation/CHANGE.md) — Done on `implementation/agent-foundation`; provider continuation marker.
 - [AGF-06](other/2026-12-05--agf-06-durable-specimen/CHANGE.md) — Done on `implementation/agent-foundation`; durable specimen, native D1–D8 29/29.
+- [WVW-05](other/2026-12-05--wvw-05-agents-mastra-binding/CHANGE.md) — Done on `implementation/domain-wave-v`; Mastra tool and skill bindings, shared effect settlement, writer context ceilings.
+- [WVW-03](other/2026-12-05--wvw-03-storyteller/CHANGE.md) — Done on `implementation/domain-wave-v`; Storyteller profiles, revision skills, Mastra skills on PostgreSQL, migration 0002.
+- [WVW-01](other/2026-12-05--wvw-01-document-collections/CHANGE.md) — Done on `implementation/domain-wave-v`; Document Collections, editions, managed publication, edition provider, chunked FTS, migration 0003.
+- [WVW-R01](other/2026-12-05--wvw-r01-read-authority/CHANGE.md) — Done on `implementation/domain-wave-v`; read authority corrections and WVW-05 hardening.
+- [WVW-06](other/2026-12-05--wvw-06-agents-skills-retirement/CHANGE.md) — Done on `implementation/domain-wave-v`; skills runtime and discovery retired; terminal submission tool (OD-3).

@@ -1,6 +1,6 @@
 // Workflow-safe turn limits (AGT §6/§6a). Pure: no imports beyond the manifest type.
 // Every numeric value is a fixture limit, not a product default. No limit is model-controlled.
-import type { AgentLimits } from '../composition/manifest.js';
+import type { AgentLimits, Terminal } from '../composition/manifest.js';
 
 export type TurnLimits = Readonly<{
   deadlineAt: number;                 // original absolute deadline (ms, host clock)
@@ -14,6 +14,8 @@ export type TurnLimits = Readonly<{
   maxCumulativeOutputTokens: number;
   finalOutputTokens: number;          // reserved for the final-only step
   finalTimeReserveMs: number;         // at or inside this window only the final-only step is offered
+  /** Tool terminal only (1..3): attempts reserved for the final phase. Absent otherwise. */
+  submissionAttempts?: number;
 }>;
 
 /** Fixture limits (AGT §6a); `deadlineAt` is the only admitted value. */
@@ -50,16 +52,22 @@ const POSITIVE: ReadonlySet<string> = new Set([
  * non-integer, negative, missing or extra values are refused (no clamping), so nothing is sent
  * or invoked under an unusable budget.
  */
-export function resolveTurnLimits(value: unknown, ceiling: AgentLimits): LimitsResolution {
+export function resolveTurnLimits(value: unknown, ceiling: AgentLimits, terminal: Terminal = 'text'): LimitsResolution {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return { ok: false, detail: 'limits' };
   const raw = value as Record<string, unknown>;
-  const extra = Object.keys(raw).filter((key) => !(KEYS as readonly string[]).includes(key));
+  const toolTerminal = typeof terminal === 'object';
+  const allowed: readonly string[] = toolTerminal ? [...KEYS, 'submissionAttempts'] : KEYS;
+  const extra = Object.keys(raw).filter((key) => !allowed.includes(key));
   if (extra.length > 0) return { ok: false, detail: `limits.${extra[0]}` };
   for (const key of KEYS) {
     const v = raw[key];
     if (typeof v !== 'number' || !Number.isSafeInteger(v) || v < 0 || (POSITIVE.has(key) && v === 0)) {
       return { ok: false, detail: `limits.${key}` };
     }
+  }
+  const reserved = raw['submissionAttempts'];
+  if (toolTerminal && (typeof reserved !== 'number' || !Number.isSafeInteger(reserved) || reserved < 1 || reserved > 3)) {
+    return { ok: false, detail: 'limits.submissionAttempts' };
   }
   const admitted = raw as TurnLimits;
   const limits: TurnLimits = {
@@ -70,6 +78,11 @@ export function resolveTurnLimits(value: unknown, ceiling: AgentLimits): LimitsR
   if (limits.maxSteps < 1) return { ok: false, detail: 'limits.maxSteps' };
   if (limits.maxCumulativeOutputTokens <= limits.finalOutputTokens) {
     return { ok: false, detail: 'limits.finalOutputTokens' };
+  }
+  if (toolTerminal) {
+    const need = (reserved as number) + 1;
+    if (limits.maxToolAttempts < need) return { ok: false, detail: 'limits.maxToolAttempts' };
+    if (limits.maxSteps < need) return { ok: false, detail: 'limits.maxSteps' };
   }
   return { ok: true, limits: Object.freeze(limits) };
 }

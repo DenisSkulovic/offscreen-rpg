@@ -1,8 +1,6 @@
 // Workflow-safe, serializable agent manifest and its structural validation (CAP §3).
 // The durable Workflow carries only this data; closures live in process-local bindings.
 // Pure: no Node and no runtime `ai`/`zod`/`yaml` imports.
-import { DISCOVERY_LIMITS, INITIAL_DISCOVERY, SELECT_TOOL_GROUP, planExposure } from './discovery.js';
-
 export type VersionRef = Readonly<{ id: string; version: string }>;
 export type AgentLimits = Readonly<{ maxSteps: number; maxToolCalls: number }>;
 
@@ -17,28 +15,27 @@ export type ManifestTool = Readonly<{
   /** UTF-8 bytes of the model-visible descriptor. */
   bytes: number;
 }>;
-export type ManifestGroup = Readonly<{ id: string; label: string; attachment: string; toolNames: readonly string[] }>;
 export type ManifestSkill = Readonly<{ id: string; version: string; digest: string; attachment: string }>;
+
+/** `text` and `object` end on an answer; `{tool}` ends on one successful submission tool call. */
+export type Terminal = 'text' | 'object' | Readonly<{ tool: string }>;
 
 export type AgentManifest = Readonly<{
   format: 'agent-manifest-v1';
   definition: VersionRef;
   attachments: readonly VersionRef[];
   tools: readonly ManifestTool[];
-  groups: readonly ManifestGroup[];
   skills: readonly ManifestSkill[];
-  /** Present exactly when groups exist (the singleton exposure selector). */
-  selector: Readonly<{ name: string; bytes: number }> | null;
   modelPolicy: VersionRef;
   limits: AgentLimits;
-  terminal: 'text' | 'object';
+  terminal: Terminal;
 }>;
 
 export const MANIFEST_FORMAT = 'agent-manifest-v1';
 export const MANIFEST_CAPS = Object.freeze({
   attachments: 8,
   tools: 128,
-  groups: 32,
+  descriptorBytes: 64 * 1024,
   skills: 32,
   labelLength: 64,
   limitValue: 10_000,
@@ -50,10 +47,7 @@ export type ManifestRefusal =
   | 'oversized'
   | 'duplicate'
   | 'unknown-reference'
-  | 'selector-mismatch'
-  | 'too-many-descriptors'
-  | 'descriptors-too-large'
-  | 'unknown-group';
+  | 'invalid-terminal';
 export type ManifestValidation =
   | { ok: true; manifest: AgentManifest }
   | { ok: false; code: ManifestRefusal; detail: string };
@@ -112,18 +106,13 @@ function unique<T>(items: readonly T[], key: (item: T) => string, where: string)
 
 /**
  * Validates untrusted manifest data and returns a normalized copy with a fixed key order, so
- * `JSON.stringify` of a valid manifest is canonical. Extra or missing keys are refused. Reachable
- * exposure (base + selector + each group) must fit the discovery budgets.
+ * `JSON.stringify` of a valid manifest is canonical. Extra or missing keys are refused.
  */
 export function validateManifest(value: unknown): ManifestValidation {
   try {
     const manifest = normalize(value);
     if (new TextEncoder().encode(JSON.stringify(manifest)).length > MANIFEST_CAPS.serializedBytes) {
       return fail('oversized', 'manifest');
-    }
-    for (const state of [INITIAL_DISCOVERY, ...manifest.groups.map((group) => ({ group: group.id, selections: 0 }))]) {
-      const plan = planExposure(manifest, state);
-      if (!plan.ok) return fail(plan.code, plan.detail ?? 'exposure');
     }
     return { ok: true, manifest };
   } catch (error) {
@@ -135,11 +124,10 @@ export function validateManifest(value: unknown): ManifestValidation {
 function normalize(value: unknown): AgentManifest {
   const raw = record(
     value,
-    ['format', 'definition', 'attachments', 'tools', 'groups', 'skills', 'selector', 'modelPolicy', 'limits', 'terminal'],
+    ['format', 'definition', 'attachments', 'tools', 'skills', 'modelPolicy', 'limits', 'terminal'],
     'manifest',
   );
   if (raw['format'] !== MANIFEST_FORMAT) fail('malformed', 'format');
-  if (raw['terminal'] !== 'text' && raw['terminal'] !== 'object') fail('malformed', 'terminal');
 
   const attachments = array(raw['attachments'], MANIFEST_CAPS.attachments, 'attachments').map((item, i) =>
     versionRef(item, `attachments[${i}]`),
@@ -151,7 +139,6 @@ function normalize(value: unknown): AgentManifest {
   const tools = array(raw['tools'], MANIFEST_CAPS.tools, 'tools').map((item, i): ManifestTool => {
     const t = record(item, ['name', 'version', 'kind', 'attachment', 'digest', 'bytes'], `tools[${i}]`);
     const name = text(t['name'], TOOL_NAME_PATTERN, `tools[${i}].name`);
-    if (name === SELECT_TOOL_GROUP) fail('duplicate', `reserved:${name}`);
     if (t['kind'] !== 'read' && t['kind'] !== 'write') fail('malformed', `tools[${i}].kind`);
     return {
       name,
@@ -159,31 +146,11 @@ function normalize(value: unknown): AgentManifest {
       kind: t['kind'] as 'read' | 'write',
       attachment: known(text(t['attachment'], ID_PATTERN, `tools[${i}].attachment`), `tools[${i}].attachment`),
       digest: text(t['digest'], DIGEST_PATTERN, `tools[${i}].digest`),
-      bytes: count(t['bytes'], DISCOVERY_LIMITS.maxDescriptorBytes * 4, `tools[${i}].bytes`),
+      bytes: count(t['bytes'], MANIFEST_CAPS.descriptorBytes, `tools[${i}].bytes`),
     };
   });
   unique(tools, (t) => t.name, 'tools');
   const toolByName = new Map(tools.map((t) => [t.name, t]));
-
-  const groups = array(raw['groups'], MANIFEST_CAPS.groups, 'groups').map((item, i): ManifestGroup => {
-    const g = record(item, ['id', 'label', 'attachment', 'toolNames'], `groups[${i}]`);
-    const label = typeof g['label'] === 'string' && g['label'].length > 0 && g['label'].length <= MANIFEST_CAPS.labelLength
-      ? g['label']
-      : fail('malformed', `groups[${i}].label`);
-    const attachment = known(text(g['attachment'], ID_PATTERN, `groups[${i}].attachment`), `groups[${i}].attachment`);
-    const toolNames = array(g['toolNames'], MANIFEST_CAPS.tools, `groups[${i}].toolNames`).map((name) =>
-      text(name, TOOL_NAME_PATTERN, `groups[${i}].toolNames`),
-    );
-    if (toolNames.length === 0) fail('malformed', `groups[${i}].toolNames`);
-    unique(toolNames, (n) => n, `groups[${i}].toolNames`);
-    for (const name of toolNames) {
-      // A group never lends another attachment's tool.
-      if (toolByName.get(name)?.attachment !== attachment) fail('unknown-reference', `groups[${i}]:${name}`);
-    }
-    return { id: text(g['id'], ID_PATTERN, `groups[${i}].id`), label, attachment, toolNames };
-  });
-  unique(groups, (g) => g.id, 'groups');
-  unique(groups.flatMap((g) => g.toolNames), (n) => n, 'group-membership');
 
   const skills = array(raw['skills'], MANIFEST_CAPS.skills, 'skills').map((item, i): ManifestSkill => {
     const s = record(item, ['id', 'version', 'digest', 'attachment'], `skills[${i}]`);
@@ -196,13 +163,7 @@ function normalize(value: unknown): AgentManifest {
   });
   unique(skills, (s) => s.id, 'skills');
 
-  let selector: AgentManifest['selector'] = null;
-  if (raw['selector'] !== null) {
-    const s = record(raw['selector'], ['name', 'bytes'], 'selector');
-    if (s['name'] !== SELECT_TOOL_GROUP) fail('malformed', 'selector.name');
-    selector = { name: SELECT_TOOL_GROUP, bytes: count(s['bytes'], DISCOVERY_LIMITS.maxDescriptorBytes * 4, 'selector.bytes') };
-  }
-  if ((selector !== null) !== (groups.length > 0)) fail('selector-mismatch', 'selector');
+  const terminal = terminalOf(raw['terminal'], toolByName);
 
   const limits = record(raw['limits'], ['maxSteps', 'maxToolCalls'], 'limits');
   return {
@@ -210,14 +171,21 @@ function normalize(value: unknown): AgentManifest {
     definition: versionRef(raw['definition'], 'definition'),
     attachments,
     tools,
-    groups,
     skills,
-    selector,
     modelPolicy: versionRef(raw['modelPolicy'], 'modelPolicy'),
     limits: {
       maxSteps: count(limits['maxSteps'], MANIFEST_CAPS.limitValue, 'limits.maxSteps'),
       maxToolCalls: count(limits['maxToolCalls'], MANIFEST_CAPS.limitValue, 'limits.maxToolCalls'),
     },
-    terminal: raw['terminal'] as 'text' | 'object',
+    terminal,
   };
+}
+
+/** The submission tool must be one of the definition's own write tools. */
+function terminalOf(value: unknown, toolByName: ReadonlyMap<string, ManifestTool>): Terminal {
+  if (value === 'text' || value === 'object') return value;
+  const raw = record(value, ['tool'], 'terminal');
+  const name = text(raw['tool'], TOOL_NAME_PATTERN, 'terminal.tool');
+  if (toolByName.get(name)?.kind !== 'write') return fail('invalid-terminal', name);
+  return { tool: name };
 }
