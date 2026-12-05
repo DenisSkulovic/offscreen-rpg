@@ -1,6 +1,6 @@
 # AUTHZ-D02 | Collaborative Access
 
-**Standing (2026-12-05):** prepared investigation, recorded by central coordination from the [recovered findings](../../committee/domain-wave-v/recovered-findings.md#22-shared-collaboration-semantics-collaborative-access-with-lib-sto-and-stories). Designer assignment pending owner. Not launched, frozen, defended, ratified or commissioned. It builds on the ratified [AUTHZ-D01](../../../../docs/technical/platform/security-and-trust-boundaries.md) and does not change it unless the owner ratifies an amendment.
+**Standing (2026-12-05):** individually owner-launched Wave V investigation. [E1 policy convergence candidate](E1-CANDIDATE.md) at inspected main `6feb66f22294e4e7136ee6082a98dfedf4562098` reconciles ordinary live sharing, independent copies, frozen collection adoption, proposed frozen selected-profile use, current story/participant/attempt authority, private writer projections and native race/role proof. Earlier history-floor and shared-profile adoption questions below are recovered inputs, not selected policy; latest LIB/STO candidates favor full named history and copy-first external custom profiles. Owner decisions on history, frozen profile use and audience/disclosure remain open. No freeze, independent defense, ratification, construction or activation. The ratified [AUTHZ-D01](../../../../docs/technical/platform/security-and-trust-boundaries.md) remains binding; central must ratify an amendment before affected activation.
 
 ## Target
 
