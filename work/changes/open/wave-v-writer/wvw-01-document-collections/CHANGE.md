@@ -41,6 +41,6 @@
 
 These bind over any conflicting text above; the contracts are in the [group README](../README.md#review-corrections-r1-independent-audit-of-6bec7e47f-2026-12-05).
 
-- **R1-8:** no `body-not-indexable` refusal. Store a NULL vector on overflow, under OD-4 (a).
+- **R1-8:** no `body-not-indexable` refusal. Store a NULL vector on overflow, written in a savepoint (OD-4, approved in R2).
 - **R1-10:** `editionFilesystem` takes an `authorize(tx)` callback, run first in the transaction of every read, `grep` included. The consumer supplies it, and Collections defines no story rules.
 - **R1-13:** the T06 migration Change also adds `@offscreen/document-collections` to `tools/db-migrations/package.json`.

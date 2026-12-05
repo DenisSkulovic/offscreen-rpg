@@ -42,7 +42,11 @@ These bind over any conflicting text above; the contracts are in the [group READ
 
 - **R1-1, R1-2:** selection and CAS token as specified there.
 - **R1-6:** the provider calls `observe` with `known-applied` (receipt id) after commit, and with `known-no-effect` for every refusal made before a write.
-- **R1-10:** every read runs the read fence first: `can_play`, attempt `running`, exact `executor_ref`. The fence precedes the receipt lookup, and the receipt lookup precedes CAS. Test: a removed participant's read and replay get `denied`, with no content.
+- **R1-10 (corrected in R2):**
+  - every read first takes `FOR SHARE` on the member row (`can_play`), then on the attempt row (`running`, exact `executor_ref`), in that order, before reading any data;
+  - the fence precedes the receipt lookup, and the receipt lookup precedes CAS.
+  - Native two-connection proof: a share-locked read blocks a revocation until it commits; a revocation committed first makes the next read `denied` with no content; a removed participant's replay is denied.
+  - Contract: group README R1-10.
 - **R1-12:** writes, moves and deletes of an earlier publication's passage document are refused (`published-passage`, known-no-effect).
 - **R1-13:** the custodian creates the manifest immediately before dispatch. The migration Change adds `@offscreen/story-play` to `tools/db-migrations/package.json`.
 

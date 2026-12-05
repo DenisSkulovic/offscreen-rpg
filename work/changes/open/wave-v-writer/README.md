@@ -1,6 +1,6 @@
 # Wave V writer | E2 provider-free construction group (steps 1–4)
 
-**Status: PLANNED, corrected after independent audit (R1), not re-reviewed, not commissioned.** No source changed and nothing ran. Every proof below is NOT RUN. Where this file or a packet conflicts with [Review corrections R1](#review-corrections-r1-independent-audit-of-6bec7e47f-2026-12-05), R1 governs.
+**Status: PLANNED, corrected after independent audit (R1) and owner decisions (R2), not re-reviewed, not commissioned.** No source changed and nothing ran. Every proof below is NOT RUN. Where this file or a packet conflicts with [Review corrections R1 and R2](#review-corrections-r1-independent-audit-of-6bec7e47f-2026-12-05), R1 governs.
 
 ## Basis
 
@@ -23,9 +23,9 @@
 | [WVW-03](wvw-03-storyteller/CHANGE.md) | `@offscreen/storyteller`: profiles (revision CAS, history, restore, copy, members, archive), Mastra versioned skills on a PostgreSQL `BlobStore`, and the STO-D3 tooling reclassification | Mastra pin | 2 |
 | [WVW-04](wvw-04-stories/CHANGE.md) | `@offscreen/stories`: story with its managed collection, members, immutable configuration with profile and edition capture, and `requireCurrentParticipant` | WVW-01, WVW-03 | 2 |
 | [WVW-05](wvw-05-agents-mastra-binding/CHANGE.md) | Agents: Mastra tool and skill binding (`workspace-tools.ts`, `classifyMastraResult`), writer-sized context ceilings, and Mastra excluded from the turn closure | Mastra pin | 4 (binding) |
-| [WVW-06](wvw-06-agents-skills-retirement/CHANGE.md) | Retire the Agents skills runtime and the `LOAD_SKILL` turn rule; migrate the Models specimen tests | WVW-05, **OD-1** | 4 (replacement) |
+| [WVW-06](wvw-06-agents-skills-retirement/CHANGE.md) | Retire the Agents skills runtime and the `LOAD_SKILL` turn rule; migrate the Models specimen tests (OD-1 approved); remove tool discovery (S-1); add the terminal submission tool kind (OD-3) | WVW-05 | 4 (replacement) |
 | [WVW-07](wvw-07-story-play-working/CHANGE.md) | `@offscreen/story-play` working custody: admission and attempt rows, working set and files, overlay provider, `move_file`/`list_changes`/`discard_change`, receipts, fence, read observations | WVW-02, WVW-04, WVW-05 | 3 |
-| [WVW-08](wvw-08-writer-publication/CHANGE.md) | Writer composition, the internal post-clearance publication step, retained drafts, documents at hand, archive read | WVW-03, WVW-07 | 4 |
+| [WVW-08](wvw-08-writer-publication/CHANGE.md) | Writer composition, `submit_proposal` and sealing, the internal post-clearance publication step, retained drafts, documents at hand, archive read | WVW-03, WVW-06, WVW-07 | 4 |
 | [WVW-09](wvw-09-joint-qualification/CHANGE.md) | Joint provider-free qualification: initialization plus three continuations over a scripted model | WVW-08 | 4 (proof) |
 
 ```mermaid
@@ -36,12 +36,12 @@ graph LR
   W01 --> W02[WVW-02 Search]
   W01 --> W04[WVW-04 Stories]
   W03 --> W04
-  W05 --> W06[WVW-06 Skills retirement]
-  OD1{{OD-1 owner}} --> W06
+  W05 --> W06[WVW-06 Skills, discovery, terminal tool]
   W02 --> W07[WVW-07 Working custody]
   W04 --> W07
   W05 --> W07
   W03 --> W08[WVW-08 Writer + publication]
+  W06 --> W08
   W07 --> W08
   W08 --> W09[WVW-09 Joint qualification]
 ```
@@ -49,7 +49,7 @@ graph LR
 **Safe parallel groups** (each Change in its own worktree):
 
 - **G1:** WVW-01, WVW-03 and WVW-05. These are disjoint packages. Their only shared writes are the migration journal (WVW-01 and WVW-03, see below), plus `eslint.config.mjs` and `module-graph.mjs`, which only WVW-03 owns.
-- **G2:** WVW-02, WVW-04, and WVW-06 (once OD-1 is decided). Each waits for its own dependencies.
+- **G2:** WVW-02, WVW-04 and WVW-06. Each waits for its own dependencies.
 - **G3:** WVW-07. **G4:** WVW-08. **G5:** WVW-09. These run serially.
 
 **Shared exclusive writers.** Each of these is serialized at join, not treated as a dependency:
@@ -170,22 +170,33 @@ An independent design and construction audit of this group raised findings H01�
 
 Nothing else is written. Proof: a scratch read and an unselected new document never appear; an adopted read keeps its exact adoption scope.
 
-**R1-6 Effect facts.**
+**R1-6 Effect facts (corrected in R2; the R1 text routed Mastra schemas through `bindLocalTool`, whose strict-object check at `local-tool.ts:140–143`, run at bind time, would refuse them).**
 
-- **Build on `bindLocalTool`.** Mastra tool bindings are built with the existing `bindLocalTool`, not with a second classifier:
-  - descriptor `inputSchema`: Mastra's own schema;
-  - `outputSchema`: string;
-  - operation: `(input, signal, observe) => tool.execute(input, {workspace: resolveWorkspace({effectKey, intentSha256, observe}), abortSignal: signal})`.
-- **Providers report owner facts through `observe`:**
-  - `known-applied`, with the receipt id, immediately after their transaction commits;
-  - `known-no-effect` for every refusal decided before any write: fence, CAS, path conflict, quota, published passage.
-- **Mastra errors.** A Mastra error class becomes a `LocalToolRefusal('recoverable', …)` only when the provider observed `known-no-effect`. Otherwise `bindLocalTool` classifies it as `unknown` (writes) or by nature (reads).
-- **The rule that matters:** an applied fact is never overwritten.
+- **One shared function, not a new layer.** Extract the post-validation half of `bindLocalTool` (`local-tool.ts:192–252`) into one exported function in the same file, `settleInvocation({isWrite, signal, effectKey, run, project})`. It owns, unchanged:
+  - the fact sink, where an applied fact is never overwritten and uncertainty is never downgraded;
+  - the known-effect rule;
+  - cancellation, both before and after the effect;
+  - refusal mapping;
+  - projection failure.
+
+  `bindLocalTool` keeps its strict-schema validation and calls it; its behaviour and existing tests are unchanged.
+- **Mastra bindings** validate as amendment A states:
+  - refuse unknown keys against the raw input;
+  - run Mastra's own schema, so native defaults apply;
+  - record `{raw input, effective input, rawInputSha256, toolVersion}`;
+  - then call `settleInvocation` with `run = (observe) => tool.execute(effective, {workspace: resolveWorkspace({effectKey, intentSha256, observe}), abortSignal})`.
+
+  They never pass through the strict-object check.
+- **Effect identity is code-owned:** `effectKey` comes from Agents, never from the provider's `toolCallId`.
+- **Owner facts.** Providers report `known-applied` (with the receipt id) right after commit, and `known-no-effect` for every refusal decided before a write. A Mastra error class becomes a recoverable refusal only after `known-no-effect`.
 - **Proof, through the real Agents invoker:**
-  - cancellation before commit (`cancelled`, effect none);
-  - cancellation after commit (`cancelled`, effect applied, receipt kept);
+  - cancellation before and after commit;
   - a throw after commit;
-  - output over the limit after commit (`failed`/`projection-failed`, effect applied).
+  - output over the limit after commit;
+  - a defaulted Mastra field recorded as effective input;
+  - an unknown raw key refused.
+
+  The existing `bindLocalTool` suite must pass unchanged.
 
 **R1-7 Search contract.**
 
@@ -213,29 +224,39 @@ Nothing else is written. Proof: a scratch read and an unselected new document ne
   - Adopting a newer edition is a new identity, as CAM-E2-D5 requires.
   - No new table.
 
-**R1-10 Read authority and replay.**
+**R1-10 Read authority and replay (serialization contract corrected in R2).**
 
-- **One transaction per read.** Every model-facing read (`read_file`, `list_files`, `stat`, `grep`, `search_documents`, `document_history`, `/drafts`) runs in one transaction that first checks authority:
-  - **working, scratch and drafts:** the read form of the fence: current participant with `can_play`, attempt `running`, exact `executor_ref`;
-  - **`/reference/<alias>`:** the same story authority, plus that alias in the attempt's captured configuration. Frozen adoption means **no** check of current rights on the upstream collection.
-  - **archive:** `can_read` at read time.
-- A removed participant gets `denied` with no content.
-- **Replay.** Writes keep fence → set lock → receipt lookup → CAS. A fenced caller never sees receipt contents, and a same-intent replay returns the stored result even when its CAS token is now stale.
+- **Authoritative rows:**
+  - the `story_member` row: membership, `can_read` and `can_play`;
+  - the `story_play_attempt` row: status and `executor_ref`.
 
-**R1-11 Writer admission policy.**
+  Revocation (Stories) updates or deletes the member row under its existing order, story root then member row `FOR UPDATE`. Replacing an attempt (Story Play) updates the attempt row `FOR UPDATE`.
+- **Reads.** Every model-facing read and every archive read runs in one transaction that **first** takes `FOR SHARE` on the member row (the archive needs `can_read`; working, scratch, drafts and `/reference` need `can_play`). For Play mounts it then takes `FOR SHARE` on the attempt row (`running`, exact `executor_ref`). Only then does it read the data.
+- **Lock order** is the existing one, member then attempt, never reversed. No story-root lock and no new lock is added for reads.
+- **What this guarantees:**
+  - A revocation that commits first is seen by every later read, because a locking read sees the latest committed row.
+  - A read that holds the share lock first completes, and the revocation waits for it to commit.
+- **The disclosure cutoff is the revocation's commit.** Bytes returned by a read that committed before it count as already disclosed; they cannot be recalled, and nothing claims otherwise.
+- **`/reference`:** the captured alias must be in the attempt's configuration. There is no upstream grant check, because adoption is frozen.
+- **Writes** keep fence → set lock → receipt lookup → CAS. A fenced caller never sees receipt contents. A same-intent replay returns the stored result, even when its CAS token is now stale.
+- **Proof** (native, two connections):
+  - a read holding the share lock blocks a revocation until it commits;
+  - a revocation committed first makes the next read `denied` with no content;
+  - a removed participant's replay is denied;
+  - an archive reader losing `can_read` follows the same order.
+
+**R1-11 Writer admission policy (adjusted in R2 for S-1).**
 
 - **One policy.** Story Play owns one code-owned `WRITER_POLICY`:
-  - turn limits: steps, tool attempts, output tokens and the final-output reserve;
+  - turn limits: steps, tool attempts, output tokens and the submission reserve (OD-3);
   - per-binding `maxOutputBytes` (for example 64 KiB for `read_file`);
   - context caps, passed through `resolveCaps` (lower only, beneath the raised PD-4 ceilings).
-- **WVW-05 T04** measures the **real** Mastra file and skill descriptors, with no stubs.
-- **WVW-08 T02** asserts that the **real** writer manifest fits:
-  - all Mastra tools, plus `move_file`, `list_changes`, `discard_change`, `search_documents` and `document_history` with their actual schemas;
-  - and a proposal tool if OD-3 (a) is approved.
-- **Descriptor ceiling.** If the total exceeds `DISCOVERY_LIMITS.maxDescriptorBytes` (16 KiB), the ceiling is raised as a PD-4 parameter, to at most 32 KiB, unless the owner approves S-1 first.
+- **Descriptors.** With S-1 approved, the discovery descriptor ceiling (`DISCOVERY_LIMITS.maxDescriptorBytes`) goes away with discovery. It is neither raised nor reused. Instead, the real descriptor bytes count against the writer's context admission in `WRITER_POLICY`.
+- **WVW-05 T04** reports the measured real Mastra file and skill descriptors.
+- **WVW-08 T02** asserts that the **real** writer manifest is admitted: all Mastra tools, `move_file`, `list_changes`, `discard_change`, `search_documents`, `document_history` and `submit_proposal`, with their actual schemas.
 - **Proof** (WVW-08 T06), admitted:
   - the maximum supported prompt (profile 8 KiB, maximum direction, 20 at-hand entries, skills catalog, workspace instructions);
-  - a 64 KiB read, a large edit, and accumulated results up to the step cap, plus the final-output reserve.
+  - a 64 KiB read, a large edit, and accumulated results up to the step cap, plus the submission reserve.
 
   One over-limit case is refused with its exact code.
 
@@ -270,31 +291,47 @@ Nothing else is written. Proof: a scratch read and an unselected new document ne
   - no non-test importer of it;
   - no non-test caller of `commitManagedEdition` outside `story-play/src/publication/`.
 
-### Owner decisions added by the audit
+### Owner decisions (R2: confirmed by the owner on 2026-12-05 by forwarding the reviewer's confirmation)
 
-- **OD-3 (owner; blocks WVW-08 T03 and WVW-09 continuation 2; H04).** How does the writer correct a proposal that sealing refuses (a scratch path, draft capacity, a published passage)?
-  - **(a) Recommended: a proposal tool.** `submit_proposal` is a local tool bound with `bindLocalTool` that validates and seals in one fenced transaction, with a receipt.
-    - A refusal is recoverable (known-no-effect), and the model corrects it within the same turn, context and budget.
-    - After sealing, every working write is fenced, and the turn ends with a minimal text terminal.
-    - Agents core is unchanged, and the effect and recovery semantics are the existing ones.
-    - This changes the CAM E2 "structured terminal step" mechanism, not the proposal content.
-  - **(b) A terminal-validation port.** Add an optional `validateTerminal` port to `runTurn`: a recoverable refusal is appended as a message and the turn continues, up to a bounded number of corrections.
-    - This changes the accepted Agents turn core.
-  - **(c) No in-turn correction.** A refused proposal fails the attempt with a known no-effect.
-    - This narrows the walkthrough behaviour, so it is not recommended.
-- **OD-4 (owner; H08).** The ranked-search fallback for bodies whose `tsvector` exceeds PostgreSQL's 1 MB ceiling. Storage is never refused for indexability: the 8 MiB body ceiling stands.
-  - **(a) Recommended for now:** store the body. The projection row gets a NULL vector, built in a savepoint. Ranked search lists such documents as `unranked` in an explicit `incomplete`, and `grep` still covers them fully.
-  - **(b) Chunked ranked projection:** fixed-size segments per body. Complete ranking at the cost of one more table and segment logic.
+| Decision | Outcome | Where it lands |
+| --- | --- | --- |
+| **OD-1** | **Approved:** `@mastra/core` as a **test-only** devDependency of `@offscreen/models` | WVW-06 |
+| **OD-2** | **Approved for the scripted construction stage only.** Typed creative settings must have a technical contract and be captured before real-provider play. | WVW-04 (held part) |
+| **OD-3** | **Approved, refined.** `submit_proposal` is a terminal submission tool (contract below). | WVW-06 (Agents turn), WVW-08 (tool and seal) |
+| **OD-4** | **Approved as an investigation direction.** The 8 MiB storage ceiling is independent of indexability. Bounded direct matching comes first; chunked PostgreSQL indexing only if direct matching is insufficient. Unmatched documents are never returned. | WVW-01, WVW-02 |
+| **S-1** | **Approved:** remove Agents dynamic tool discovery | WVW-06 |
+| **PD-2** | **Approved,** with the R1-13 safeguards and all financial safeguards preserved | WVW-08, WVW-09 |
 
-  WVW-01 builds (a) unless the owner selects (b).
-- **S-1 (owner simplification; not adopted).** Retire Agents dynamic tool discovery (`discovery.ts`, `select_tool_group_v1`, `run-turn.ts:127–132,199–216`).
-  - The first consumer, the writer, has a fixed tool set and never uses groups.
-  - **Lost:** tool-group exposure for large catalogs, which no current consumer has.
-  - **Benefit:** a smaller turn core, and the descriptor budget no longer constrains the writer.
-  - Until approval, nothing changes, and R1-11 applies.
-- **OD-2 refinement.** The audit recommends holding typed creative settings **only for this scripted construction stage**. They are required before real-provider play.
+**OD-3 terminal submission contract.**
 
-**Readiness after R1:** corrected, but not re-reviewed. A focused re-review of the corrected packets (R1-1 to R1-13) is required before any commission. The native PostgreSQL suites of WVW-01 (LIB-Q1–Q3) should run as soon as WVW-01 is built, before later layers depend on that persistence.
+- **Definition.** A turn definition may select `terminal: {tool: 'submit_proposal'}` in addition to `text | object`. It is the conventional AI SDK pattern: the reference is `stopWhen: hasToolCall(name)`. The difference is that the turn stops on **successful submission**, not on the call itself.
+- **Singleton.** `submit_proposal` must be the only call in its batch. A mixed batch is refused as a whole, before any effect: every call gets a recoverable `submission-not-alone`, the step counts, and the turn continues.
+- **Outcomes:**
+  - **`ok`** (sealed, known-applied, with its receipt): the turn finishes at once, with the sealed reference. There is no further generation, no further tool call and no second proposal; working writes are already fenced by the sealed attempt.
+  - **`recoverable`** (known-no-effect, for example a scratch path, draft capacity, a published passage or an invalid field): the refusal returns to the model, which corrects the proposal in the same context and budget.
+  - **`unknown`**: the turn stops with its `recoveryRef`, and the attempt is held for exact recovery from the seal receipt. Nothing is regenerated.
+  - **`denied` / `failed`**: the existing classes apply.
+- **Final step.** The existing final-only step (`run-turn.ts:123–126`, which exposes no tools) is reconciled as follows. Under a tool terminal, the final-only step exposes **only** `submit_proposal`. `finalOutputTokens` reserves the submission input size, so the writer is never forbidden from using the tool it needs to finish. A recoverable refusal in the final-only step may be corrected only within the remaining reserve; when the reserve is exhausted, the turn ends with the existing `step-limit` outcome and a known no-effect for the submission. A text-only answer under a tool terminal consumes the final step, exactly as a text answer does today under an object terminal.
+- **Where it is built.** The Agents part, the terminal kind with its final-step and singleton rules, lands in WVW-06, together with S-1. Both edit `run-turn.ts`, so one Change owns those edits. The tool and the seal land in WVW-08.
+- **Canonical record.** The [agent-core](../../../../docs/technical/platform/agent-core.md) "Terminal output" clause is amended. CAM E2's terminal row is updated.
+
+**OD-4 search contract for unindexed bodies.**
+
+- **Storage.** WVW-01 stores every body up to 8 MiB. Its projection row gets a NULL vector, written in a savepoint, when `tsvector` overflows (SQLSTATE `54000`).
+- **Bounded direct matching (WVW-02).** Ranked search scans in-scope NULL-vector bodies directly in JavaScript, for the query's terms, case-insensitive with the same `simple` tokenization rules. Limits: at most 8 bodies and 32 MiB per call, plus the statement timeout.
+  - Only matching documents are returned, ordered after indexed results by match count, then path (`C`), then `document_id`.
+  - Bodies not scanned within the bound are reported in `incomplete: {unscanned}`.
+  - Unmatched documents are never results.
+- **Investigation gate (RET-Q, native).** Measure p95 latency and recall on 8 MiB fixtures. If direct matching cannot keep useful semantics and acceptable cost, the worker **stops and reports**. The custodian then switches to the approved alternative: chunked PostgreSQL FTS, with multiple rows per body in `document_search_body` keyed by `(body_sha256, chunk_ordinal)` and exact source locators. That needs no new table, embeddings, service or background job.
+
+**S-1 removal (WVW-06).**
+
+- **Delete:** `composition/discovery.ts`, `SELECT_TOOL_GROUP`/`select_tool_group_v1`, discovery state and staging in `run-turn.ts` (`:127–132`, `:199–216`), the manifest `groups`/`selector` fields and the obsolete tests.
+- **The definition exposes its authorized tool set directly.**
+- **Preserved:** tool authorization, batch admission, schema validation and exact effect handling.
+- **Reintroduction** waits for an actual consumer.
+
+**Readiness after R2:** decisions recorded and the two R1 defects corrected (R1-6, R1-10), but not re-reviewed. A focused re-review of the corrected packets (R1-1 to R1-13) is required before any commission. The native PostgreSQL suites of WVW-01 (LIB-Q1–Q3) should run as soon as WVW-01 is built, before later layers depend on that persistence.
 
 ## Planner decisions (for reviewer confirmation)
 
@@ -324,7 +361,7 @@ Nothing else is written. Proof: a scratch read and an unselected new document ne
 
 ## Planner-blocked decisions
 
-- **OD-1 (owner; blocks WVW-06 only).** Retiring the skills runtime breaks the accepted Models specimen tests.
+- **OD-1 (approved in R2, option (a)).** Retiring the skills runtime breaks the accepted Models specimen tests.
   - **Evidence:** they use `load_skill_v1`/`read_skill_resource_v1` (`packages/ai/models/test/integration/agent-turn.test.ts:40–117,541`) and `skillTools` (`test/integration/durable/activities.ts:30,114–265`).
   - **Problem:** migrating them to Mastra `skill`/`skill_read` needs `@mastra/core` as a devDependency of `@offscreen/models`. The ratified pin list covers only `ai/agents`, `story-play`, `storyteller` and `document-collections`.
   - **Options:**
@@ -334,7 +371,7 @@ Nothing else is written. Proof: a scratch read and an unselected new document ne
   - **Recommendation:** (a).
   - **Writer impact:** none. The writer uses Mastra skills through WVW-05 either way.
 
-- **OD-2 (owner or design; blocks only the typed-settings part of WVW-04 configuration capture).** No technical contract exists for the eight creative controls or the per-domain canon-invention matrix.
+- **OD-2 (approved in R2 for the scripted stage only).** No technical contract exists for the eight creative controls or the per-domain canon-invention matrix.
   - **Evidence:** `docs/product/storyteller/profiles-and-settings.md:21–60` defines them, and `:120–135` states that capture is a known gap. `docs/technical/storyteller/` does not exist.
   - **What WVW-04 does:** it captures the profile pin, the references and the direction text. Typed settings are held, not invented.
 
@@ -347,7 +384,7 @@ Publication **can** be built and tested without a bypass under PD-2.
 | Turn core (`run-turn.ts`, `limits.ts`, `outcome.ts`) | The writer needs batch admission, the five outcome classes and the object terminal (agent-core.md:25). It uses neither the discovery path (`run-turn.ts:127–132`, `:199–216`) nor the skill-control path (`:48`, `:289–290`). | Keep for the writer. Ask the owner to approve removing the discovery and skill-control paths together with the discovery candidate. Compare against a plain consumer loop once step 5 exists. |
 | `message-window.ts` | The writer starts each step from a fresh context. It does not use `selectWindow` (`:342`) or completed-turn windows. The default caps are about 1/50 of what the writer needs. | Keep. Raise the ceilings only (PD-4). Evaluate the `prepareStep` alternative at step 5, where durable continuation exists. |
 | `assemble.ts` + `manifest.ts` + `bindings.ts` | The writer needs the manifest digests for durable rebuild later. `assemble.ts:104–106` assumes a Zod `inputSchema`, so Mastra bindings must take the `LocalToolBinding` shape. | Keep and fit Mastra bindings to the existing shape; this does not extend the mechanism. Put a plain typed definition object to the owner. |
-| `discovery.ts` | The writer has a fixed set of 11 tools plus 3 skill tools. No Change adds groups. | Recommend deletion; the owner decides. Packets must not use or extend it. |
+| `discovery.ts` | The writer has a fixed set of 11 tools plus 3 skill tools. No Change adds groups. | **Approved for removal (S-1, R2)**; WVW-06 deletes it. |
 
 ## Held scope (still required, not dropped)
 

@@ -42,7 +42,9 @@ Tool calls carry three identities: a semantic tool version, the untrusted call I
 - In-flight operations resolve to `cancelled` (with a known effect) or `unknown`.
 - The public outcome is `cancelled` when cancellation came first. Known and unresolved effects are always retained.
 
-**Terminal output.** A definition selects `text` or `object`. Object answers come from a reserved, tool-free, final structured step in LLM-D01's structured mode.
+**Terminal output.** A definition selects `text`, `object` or a terminal submission tool `{tool}`. Object answers come from a reserved, tool-free, final structured step in LLM-D01's structured mode. A terminal submission tool must be the only call in its batch; a mixed batch is refused before any effect. The turn ends only on that tool's **successful** owner-confirmed effect, never on the call alone, and nothing is generated afterwards. A recoverable refusal lets the agent correct its submission in the same context and budget. An unknown outcome stops the turn for exact recovery. The reserved final step exposes only the submission tool, within the reserved budget. *(Amended, owner-approved 2026-12-05, Wave V OD-3; the replaced text allowed only `text` or `object`. Not yet built: [WVW-06](../../../work/changes/open/wave-v-writer/wvw-06-agents-skills-retirement/CHANGE.md).)*
+
+**Tool exposure.** A definition exposes its authorized tool set directly. Scoped group discovery (`select_tool_group_v1`) is retired by owner decision S-1 (2026-12-05) until an actual consumer needs it.
 
 **Composition and skills.**
 

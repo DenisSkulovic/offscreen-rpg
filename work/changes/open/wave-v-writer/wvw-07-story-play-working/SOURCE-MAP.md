@@ -8,4 +8,4 @@
 | Mastra `edit_file` | The output text is built after `writeFile`; `StringNotFoundError` is returned as text | Recorded as C6 (tool-level replay held) |
 | WVW-01/02 | `editionFilesystem`, `searchDocuments`/`grep` with `maskedDocumentIds`, `extractLines` (planned) | Consumed |
 | WVW-04 | `requireCurrentParticipant`, `AuthorityDenied` (planned) | Consumed |
-| WVW-05 | `workspaceToolBindings`, `classifyMastraResult` (planned); `bindLocalTool` (exists) | Consumed |
+| WVW-05 | `workspaceToolBindings`, `settleInvocation` (planned, R1-6); `bindLocalTool` (exists) | Consumed |

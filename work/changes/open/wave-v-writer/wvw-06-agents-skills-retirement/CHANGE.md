@@ -1,6 +1,6 @@
-# WVW-06 | Retire the Agents skills runtime
+# WVW-06 | Retire the Agents skills runtime and tool discovery; add the terminal submission tool
 
-**State: PLANNED and PLANNER-BLOCKED on OD-1.** Not commissioned and not reviewed. [Group](../README.md). Branch `change/wvw-06-agents-skills-retirement`. Depends on WVW-05 and the OD-1 owner decision.
+**State: PLANNED.** OD-1, S-1 and OD-3 were approved in R2. Not commissioned and not re-reviewed. [Group](../README.md). Branch `change/wvw-06-agents-skills-retirement`. Depends on WVW-05. WVW-08 depends on this Change.
 
 **Outcome.** This is the replacement half of FND-E2-D2 and STO-E2-D1. The amended agent-core skills clause is already applied.
 
@@ -24,14 +24,29 @@
 
 The "skill state lost across Workers" limitation comment (`activities.ts:5–6`) disappears, because Mastra reads the pinned version on each call.
 
-**OD-1.** This migration needs `@mastra/core` as a **devDependency of `@offscreen/models`**, which is outside the ratified pin list (Candidate §5 item 4). Owner options:
+**OD-1 (approved, option (a)).** `@mastra/core` becomes a **test-only devDependency of `@offscreen/models`**. The custodian adds it before T02.
 
-- (a) approve the test-only devDependency (recommended);
-- (b) drop the skills scenarios from the Models specimen. This narrows accepted E1-A proof;
-- (c) defer this Change to step 5.
+**S-1: remove tool discovery (approved).**
 
-Until the owner decides, this Change is not dispatchable. The writer is not affected.
+- **Delete:**
+  - `composition/discovery.ts`;
+  - `SELECT_TOOL_GROUP`/`select_tool_group_v1`;
+  - the discovery state, exposure planning and staging in `run-turn.ts` (`:127–132`, `:199–216`);
+  - the manifest `groups` and `selector` fields with their digests (`manifest.ts`);
+  - the obsolete discovery tests.
+- **Replacement.** The visible tools are the definition's authorized tool set.
+- **Preserved:** tool authorization, batch admission, schema validation and exact effect handling.
 
-**Authority.** FND E2 §2 skills row, FND-E2-D2, STO-E2-D1; agent-core amendment A2 (applied).
+**OD-3: terminal submission tool kind (approved).**
+
+- **Terminal kind.** `terminal` gains `{tool: name}` beside `text | object`.
+- **Singleton.** The submission call must be alone in its batch. A mixed batch is refused before any effect: every call gets a recoverable `submission-not-alone`.
+- **`ok` (known-applied):** finishes the turn with the tool output. No further step.
+- **`recoverable`:** the turn continues.
+- **`unknown`:** stops with its `recoveryRef`, as today.
+- **Final step.** The final-only step exposes only the submission tool, and `finalOutputTokens` reserves its input.
+- The full contract is in the group README (OD-3).
+
+**Authority.** FND E2 §2 skills row, FND-E2-D2, STO-E2-D1; agent-core amendment A2 (applied); agent-core Terminal output amendment (OD-3, R2); FND E2 §5a (S-1, R2).
 
 [TASKS](TASKS.md) · [SOURCE-MAP](SOURCE-MAP.md) · [PROOF](PROOF.md).

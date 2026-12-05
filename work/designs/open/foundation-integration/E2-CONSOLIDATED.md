@@ -136,7 +136,7 @@ src/composition/*               keep; SkillContribution becomes a mount contribu
 - the turn core;
 - context assembly;
 - the composition manifest;
-- CAP group discovery. Its necessity is **raised, not adopted**: with about 11 fixed workspace tools, discovery may be unnecessary.
+- CAP group discovery. **Removal approved by the owner (S-1, 2026-12-05):** the writer has a fixed tool set. It is removed in WVW-06.
 
 ## 5a. Simplification candidates (raised, not adopted; owner approval required)
 

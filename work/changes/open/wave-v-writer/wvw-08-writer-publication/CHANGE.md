@@ -69,10 +69,15 @@
 These bind over any conflicting text above; the contracts are in the [group README](../README.md#review-corrections-r1-independent-audit-of-6bec7e47f-2026-12-05).
 
 - **R1-3:** at-hand conversion. Scratch is dropped. A candidate becomes `managed` only if it is in the new edition. An adoption is kept only if it belongs to the captured configuration.
-- **R1-4 / OD-3:** the sealing mechanism (proposal tool, terminal-validation port or no correction) is an owner decision. T03 is blocked until then. Everything else proceeds.
+- **OD-3 (approved in R2):**
+  - `sealProposal` runs inside the `submit_proposal` local tool: a single fenced transaction with a receipt, using the R1-12 seal;
+  - it reports `known-applied` on seal and `known-no-effect` on every refusal;
+  - the turn definition uses `terminal: {tool: 'submit_proposal'}` from WVW-06;
+  - the proposal schema becomes the tool's strict input.
+  - Contract: group README OD-3.
 - **R1-5:** the archive requires `can_read`, not `can_play`.
 - **R1-9:** mounts use the captured `alias`. Skills are those of the captured profile revision.
-- **R1-10:** `/reference` reads check story authority and the captured alias, with no upstream grant check. `/drafts` reads use the read fence.
+- **R1-10:** `/reference` and `/drafts` reads take the member and attempt share locks first (group README R1-10). `/reference` also requires the captured alias; there is no upstream grant check. Archive reads take the member share lock with `can_read`.
 - **R1-11:** `WRITER_POLICY` and the real-manifest admission proof.
 - **R1-12:** `sealed_digest`, published-passage immutability, and the negative cases (earlier passage, duplicate selection, cross-story prepared result, stale base, lost acknowledgement).
 

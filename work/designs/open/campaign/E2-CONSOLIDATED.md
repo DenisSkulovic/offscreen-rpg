@@ -74,7 +74,7 @@ Stories owns identity, members, immutable configuration, selected profile revisi
 | Instructions | Effective profile revision + creative settings (labelled as creative data) + mission (premise or chosen intent) + current situation + `workspace.getInstructions()` + skills catalog | E1 §4; FND E2 |
 | Mounts | `/story` (working, candidate area, over the managed collection's current edition); `/scratch` (working, scratch area); `/reference/<alias>` (adopted editions, read-only); `/skills` | WSP E2 §4 |
 | Working-file custody | **Selected:** Story Play owns lifetime and fencing, with one working set per attempt (WSP-E2-D1/D4). Bodies and editions come through Document Collections' public API. Retained drafts are a separate private capability (WSP-E2-D1). | WSP E2 |
-| Terminal output | E1 `WriterProposal`, structured terminal step. `selected-file` handles are working paths resolved server-side to `{document_id, base_version_id, body_sha256}` via `captureSelected`. Scratch is refused. | E1 §4; WSP E2 |
+| Terminal output | E1 `WriterProposal`, submitted through the terminal submission tool `submit_proposal` (OD-3, owner-approved 2026-12-05; replaces the structured terminal step, whose correction path `runTurn` could not support). The turn ends only on a successful seal. `selected-file` handles are working paths resolved server-side to `{document_id, base_version_id, body_sha256}` via `captureSelected`. Scratch is refused. | E1 §4; WSP E2 |
 | Publication | One transaction, in this order: fence and authority under the E1 lock order → final financial disposition (USG) → `commitManagedEdition(tx, …)` (LIB) → `story_publication` row. | E1 §5, §10 |
 
 **Representative call chain (continuation):**
@@ -85,7 +85,7 @@ Stories owns identity, members, immutable configuration, selected profile revisi
    - Activity `generateStep` (Models, T1/T2) → batch admission → Activity `invokeTool`.
    - That Activity builds the mission `Workspace` from the attempt's server scope and calls the Mastra tool.
    - A provider write runs in a fenced transaction that records a receipt.
-4. The terminal object step produces a proposal → `captureSelected` → publication transaction → the next decision is offered.
+4. A successful `submit_proposal` seals the proposal (`captureSelected`) → publication transaction → the next decision is offered.
 
 **Proposed Story Play shape** (refines E1 §1):
 

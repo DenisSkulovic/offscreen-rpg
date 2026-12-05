@@ -14,7 +14,7 @@
   - compute `rawInputSha256`;
   - resolve the per-invocation `Workspace` via `resolveWorkspace({effectKey, toolName, rawInputSha256})` (PD-8);
   - call `tool.execute(effective, {workspace, toolCallId: effectKey, abortSignal})`;
-  - run through the existing `bindLocalTool` invoker, so outcome and effect classification come from the provider's `observe` facts (R1-6); Mastra error classes map only to refusal codes;
+  - call `settleInvocation`, the post-validation half extracted from `bindLocalTool`, so outcome and effect classification come from the provider's `observe` facts (R1-6 as corrected in R2). Mastra error classes map only to refusal codes;
   - record the private disposition `{raw input, effective input, rawInputSha256, toolVersion: '@mastra/core@1.82.0'}`.
 - **Bounds.** Output is bounded by `maxOutputTokens` plus a byte check against the context `resultBytes`.
 
@@ -53,9 +53,9 @@
 These bind over any conflicting text above; the contracts are in the [group README](../README.md#review-corrections-r1-independent-audit-of-6bec7e47f-2026-12-05).
 
 - **R1-6:**
-  - build every Mastra binding with `bindLocalTool`;
+  - extract `settleInvocation` from `bindLocalTool` (`local-tool.ts:192–252`), keeping its suite unchanged; Mastra bindings call it after amendment-A validation, never the strict-object check;
   - pass `observe` to `resolveWorkspace`;
   - prove cancellation before and after commit, a throw after commit, and output over the limit after commit, through the real invoker.
-- **R1-11:** T04 measures the real descriptors, not stubs. If the writer total exceeds 16 KiB, raise `DISCOVERY_LIMITS.maxDescriptorBytes` to at most 32 KiB, as a parameter (S-1 pending).
+- **R1-11:** T04 measures the real descriptors, not stubs. It reports them; no descriptor ceiling is raised, because S-1 removes the discovery ceiling in WVW-06 and the writer admission (WVW-08) counts descriptors.
 
 [TASKS](TASKS.md) · [SOURCE-MAP](SOURCE-MAP.md) · [PROOF](PROOF.md).

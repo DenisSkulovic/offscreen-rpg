@@ -45,7 +45,11 @@ These bind over any conflicting text above; the contracts are in the [group READ
   - export the rank expression so Story Play ranks working rows identically;
   - `limit` after the merge; `incomplete` on truncation.
   - RET-Q1 adds `^`/`$` matches on lines other than the first.
-- **R1-8:** ranked search lists NULL-vector documents as `unranked` in `incomplete`; `grep` covers them.
+- **OD-4 (R2):**
+  - ranked search scans in-scope NULL-vector bodies by bounded direct matching (at most 8 bodies and 32 MiB per call), returning **only** matching documents, after indexed results;
+  - unscanned bodies are listed in `incomplete`;
+  - the native gate measures p95 latency and recall on 8 MiB fixtures. If it fails, **stop and report**; the custodian switches to chunked rows in `document_search_body`.
+  - Contract: group README, OD-4.
 - **R1-10:** every function runs the caller's `authorize(tx)` first.
 
 [TASKS](TASKS.md) · [SOURCE-MAP](SOURCE-MAP.md) · [PROOF](PROOF.md).

@@ -37,7 +37,7 @@
 
 ## T03 | Seal | PLANNER-READY
 
-- **Requires:** T02, and **OD-3** decided (R1-4).
+- **Requires:** T02 and WVW-06 joined (terminal tool kind; OD-3 approved).
 - **May write:** `src/writer/seal.ts`, `src/drafts/capacity.ts`, `test/unit/**`.
 - **Read:** CAM E2 §2 terminal row; WSP §4 `captureSelected`.
 - **Algorithm:** as in CHANGE item 2.

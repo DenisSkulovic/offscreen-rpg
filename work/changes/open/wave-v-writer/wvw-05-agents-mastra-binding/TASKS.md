@@ -6,7 +6,7 @@
 
 - **DEPTH:** high: effect identity and outcome classes.
 - **Requires:** the custodian commit.
-- **May write:** `src/tools/workspace-tools.ts`, `src/composition/index.ts` (export only), `test/unit/workspace-tools.test.mjs`, `test/fixtures/mastra/**`.
+- **May write:** `src/tools/local-tool.ts` (extract `settleInvocation` only; R1-6), `src/tools/workspace-tools.ts`, `src/composition/index.ts` (export only), `test/unit/workspace-tools.test.mjs`, `test/fixtures/mastra/**`.
 - **Read:**
   - FND E2 §3 (sketch and classification table);
   - `src/tools/local-tool.ts:20–66` (`LocalToolBinding`, `InvocationContext`, `InvocationResult`, `LocalToolRefusal`);
@@ -58,6 +58,6 @@
 
 - **Requires:** T01–T03.
 - **May write:** `README.md`, `test/unit/workspace-tools.test.mjs`.
-- **Algorithm:** assemble a manifest with the six Mastra file tools and the two skill tools, using their real descriptors (R1-11; the five Offscreen tools are measured in WVW-08 T02). Assert that assembly succeeds and that the exposed descriptor bytes stay at or below `DISCOVERY_LIMITS.maxDescriptorBytes` (16 KiB, `discovery.ts:10`).
-- **Stop:** the bound is exceeded. Do not raise it; report it, because it is a §5a mechanism.
+- **Algorithm:** assemble a manifest with the six Mastra file tools and the two skill tools, using their real descriptors (R1-11; the five Offscreen tools are measured in WVW-08 T02). Assert that assembly succeeds, and record the exact descriptor bytes in the receipt (R1-11). No ceiling is raised.
+- **Stop:** assembly refuses them. Report it; do not change discovery, which WVW-06 removes.
 - **Receipt.**

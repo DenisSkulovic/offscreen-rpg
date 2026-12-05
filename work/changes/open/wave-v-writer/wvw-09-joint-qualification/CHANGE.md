@@ -18,7 +18,7 @@
 - **Seal and publish.** `sealProposal`, then `prepareManagedEdition`, then `commitPublication` (relative test import).
 - **Three continuations:**
   - **1:** reads `a.md` and edits it with CAS. A concurrent fixture write in between forces a `StaleFileError`; the model re-reads and edits. It also renames `b.md` and publishes.
-  - **2:** proposes a scratch path, gets a `recoverable` refusal and corrects it (mechanism per OD-3; blocked until decided). It reads the retained draft at `/drafts/<id>.md`, writes its text into `/story/…`, releases the draft and publishes.
+  - **2:** proposes a scratch path, gets a `recoverable` refusal and corrects it through `submit_proposal` (OD-3). It then submits a mixed batch, which is refused with `submission-not-alone`, and finally submits alone; the turn ends with no further generation after the successful seal. It reads the retained draft at `/drafts/<id>.md`, writes its text into `/story/…`, releases the draft and publishes.
   - **3:** removes `c.md` and creates a new document at the same path, selects both (`{removed}` and `{path}`, R1-1), discards one other change, and publishes. Then a replay of `commitPublication` returns the same publication.
 
 **Assertions:**
