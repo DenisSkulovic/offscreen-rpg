@@ -48,16 +48,17 @@ export function editionFilesystem(
   const { db, edition, authorize } = options;
   const ref = edition;
 
-  /** One read = one repeatable-read transaction whose first act is `authorize(tx)`. */
+  /**
+   * One read = one ordinary read-committed transaction whose first act is `authorize(tx)`
+   * (which may take row locks, so it cannot be read-only). Editions are immutable, so one
+   * snapshot is not needed; the read performs no mutation.
+   */
   const inReadTransaction = <T>(read: (tx: Tx) => Promise<T>): Promise<T> =>
-    db.transaction(
-      async (tx) => {
-        await authorize(tx);
-        if (!(await editionExists(tx, ref))) throw new FileNotFoundError('/');
-        return read(tx);
-      },
-      { accessMode: 'read only', isolationLevel: 'repeatable read' },
-    );
+    db.transaction(async (tx) => {
+      await authorize(tx);
+      if (!(await editionExists(tx, ref))) throw new FileNotFoundError('/');
+      return read(tx);
+    });
 
   const refuse =
     (operation: string) =>

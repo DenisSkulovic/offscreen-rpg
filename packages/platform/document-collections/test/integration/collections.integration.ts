@@ -39,6 +39,7 @@ const alice = { userId: 'alice' };
 const bob = { userId: 'bob' };
 const mallory = { userId: 'mallory' };
 const op = () => randomUUID();
+const NOT_AVAILABLE_RESULT = { kind: 'not-available' };
 
 async function newCollection(actor = alice, title = 'Story') {
   const result = await createCollection(db, actor, {
@@ -682,7 +683,7 @@ test('Q2 exact edition reads, history and a UTF-16 range over a 2.6 MB body', as
   );
 });
 
-test('Q2 the edition provider reads through its own read-only transaction after authorize', async () => {
+test('Q2 the edition provider reads through its own read-committed transaction after authorize', async () => {
   const id = await newCollection();
   committed(
     await batch(id, [
@@ -734,7 +735,7 @@ test('Q2 the edition provider reads through its own read-only transaction after 
     ['dir', 'dir/a.md', 'dir/sub', 'top.md'],
   );
   assert.ok(
-    seen.length >= 6 && seen.every((entry) => entry === 'on/repeatable read'),
+    seen.length >= 6 && seen.every((entry) => entry === 'off/read committed'),
     seen.join(),
   );
   await assert.rejects(
@@ -756,6 +757,130 @@ test('Q2 the edition provider reads through its own read-only transaction after 
   });
   await assert.rejects(refusing.readFile('/top.md'), /not authorized/);
   await assert.rejects(refusing.readdir('/'), /not authorized/);
+});
+
+const stillPending = async (promise: Promise<unknown>, ms = 400) => {
+  const marker = Symbol('pending');
+  const winner = await Promise.race([
+    promise.then(
+      () => 'settled',
+      () => 'settled',
+    ),
+    new Promise((resolve) => setTimeout(() => resolve(marker), ms)),
+  ]);
+  return winner === marker;
+};
+
+async function sharedReader() {
+  const id = await newCollection();
+  committed(await batch(id, [create('a.md', 'first')]));
+  const added = await setGrantRole(db, alice, {
+    collectionId: id,
+    operationId: op(),
+    userId: 'bob',
+    role: 'reader',
+  });
+  assert.equal(added.kind, 'grant-added');
+  return id;
+}
+
+const revokeBob = (id: string) =>
+  revokeGrant(db, alice, {
+    collectionId: id,
+    operationId: op(),
+    userId: 'bob',
+  });
+
+test('R01 a locking authorize runs inside the provider; a concurrent revoke waits for the read, and a revoke committed first refuses', async () => {
+  const id = await sharedReader();
+  let revoke: ReturnType<typeof revokeBob> | undefined;
+  let blockedDuringRead = false;
+  const fs = editionFilesystem({
+    db,
+    edition: { collectionId: id, edition: 1 },
+    authorize: async (tx) => {
+      const locked = await tx.execute(
+        sql`select 1 from collection_grant where collection_id = ${id} and user_id = 'bob' for share`,
+      );
+      assert.equal(locked.rows.length, 1);
+      if (revoke === undefined) {
+        revoke = revokeBob(id);
+        blockedDuringRead = await stillPending(revoke);
+      }
+    },
+  });
+  assert.equal(await fs.readFile('/a.md'), 'first');
+  assert.equal(blockedDuringRead, true, 'revoke must wait for the read');
+  assert.equal((await revoke!).kind, 'grant-revoked');
+
+  // The revoke committed first: the same provider now refuses, locking authorize included.
+  const lockingRefusal = editionFilesystem({
+    db,
+    edition: { collectionId: id, edition: 1 },
+    authorize: async (tx) => {
+      const rows = await tx.execute(
+        sql`select 1 from collection_grant where collection_id = ${id} and user_id = 'bob' for share`,
+      );
+      if (rows.rows.length === 0) throw new Error('revoked');
+    },
+  });
+  await assert.rejects(lockingRefusal.readdir('/'), /revoked/);
+  assert.deepEqual(await getCurrentEdition(db, bob, id), NOT_AVAILABLE_RESULT);
+});
+
+test('R01 readDocument at a nonexistent future edition is not available', async () => {
+  const id = await newCollection();
+  const made = committed(await batch(id, [create('a.md', 'now')])).changed;
+  const doc = made[0]!;
+  const ok = await readDocument(db, alice, {
+    ref: { collectionId: id, edition: 1 },
+    documentId: doc.documentId,
+  });
+  assert.equal(ok.kind, 'ok');
+  assert.deepEqual(
+    await readDocument(db, alice, {
+      ref: { collectionId: id, edition: 999 },
+      documentId: doc.documentId,
+    }),
+    NOT_AVAILABLE_RESULT,
+  );
+});
+
+test('R01 an ordinary read racing a revocation never returns content committed after the revoke', async () => {
+  const id = await sharedReader();
+  const first = committed(await batch(id, [create('b.md', 'before')])).changed;
+  const doc = first[0]!;
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  let deleted!: () => void;
+  const deletedRow = new Promise<void>((resolve) => (deleted = resolve));
+  // The revocation: the member row is deleted but not yet committed.
+  const revoking = db.transaction(async (tx) => {
+    await tx.execute(
+      sql`delete from collection_grant where collection_id = ${id} and user_id = 'bob'`,
+    );
+    deleted();
+    await gate;
+  });
+  await deletedRow;
+  // An edit commits after the revoke began (edition 3), so bob must never see it.
+  const edited = committed(
+    await editDocument(db, alice, {
+      collectionId: id,
+      operationId: op(),
+      documentId: doc.documentId,
+      expectedVersionId: doc.versionId,
+      body: 'after revoke',
+    }),
+  );
+  const read = readDocument(db, bob, {
+    ref: { collectionId: id, edition: edited.edition },
+    documentId: doc.documentId,
+  });
+  assert.equal(await stillPending(read), true, 'read waits on the member row');
+  release();
+  await revoking;
+  assert.deepEqual(await read, NOT_AVAILABLE_RESULT);
 });
 
 // ---------------------------------------------------------------- LIB-Q3

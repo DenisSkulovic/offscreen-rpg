@@ -303,3 +303,93 @@ test('six file tools and two skill tools assemble with their real descriptors; b
   assert.ok(plan.ok, JSON.stringify(plan));
   assert.equal(plan.descriptorBytes, total);
 });
+
+// ---- WVW-R01 hardening (M1-M3, L4, L5)
+
+test('MASTRA_TOOL_VERSION equals the installed @mastra/core version', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { createRequire } = await import('node:module');
+  const entry = createRequire(import.meta.url).resolve('@mastra/core/workspace');
+  let dir = entry;
+  let manifest;
+  while (manifest === undefined) {
+    dir = dir.replace(/\/[^/]+$/, '');
+    try {
+      const parsed = JSON.parse(readFileSync(`${dir}/package.json`, 'utf8'));
+      if (parsed.name === '@mastra/core') manifest = parsed;
+    } catch {
+      /* keep climbing */
+    }
+  }
+  assert.equal(MASTRA_TOOL_VERSION, `@mastra/core@${manifest.version}`);
+});
+
+/** A memory filesystem whose mutators throw without ever reporting a provider fact. */
+async function silentThrowHarness(files) {
+  const shared = createMemoryFilesystem({ files, sink: () => undefined });
+  const boom = async () => { throw new Error('mutator-died'); };
+  shared.fs.writeFile = boom;
+  shared.fs.deleteFile = boom;
+  shared.fs.rmdir = boom;
+  const tracker = createReadTracker();
+  const workspace = createWorkspace(shared.fs);
+  const bindings = await workspaceToolBindings(workspace, { readTracker: tracker, resolveWorkspace: () => workspace });
+  return { by: Object.fromEntries(bindings.map((b) => [b.name, b])), store: shared.store };
+}
+
+test('provider reports nothing, then the mutator throws: unknown for write_file, edit_file and recursive delete', async () => {
+  const { by } = await silentThrowHarness({ 'a.txt': 'old' });
+  await by.read_file.invoke({ path: 'a.txt' }, ctx());
+  const unknown = { kind: 'unknown', recoveryRef: 'effect-1' };
+  assert.deepEqual((await by.write_file.invoke({ path: 'n.txt', content: 'x' }, ctx())).outcome, unknown);
+  assert.deepEqual((await by.edit_file.invoke({ path: 'a.txt', old_string: 'old', new_string: 'new' }, ctx())).outcome, unknown);
+  assert.deepEqual((await by.delete.invoke({ path: 'a.txt', recursive: true }, ctx())).outcome, unknown);
+});
+
+test('abort after a write entered with no provider fact is unknown, never no-effect', async () => {
+  const controller = new AbortController();
+  const { by } = await harness({ hooks: { silent: true, beforeWrite: () => controller.abort() } });
+  const result = await by.write_file.invoke({ path: 'n.txt', content: 'x' }, ctx(controller.signal));
+  assert.deepEqual(result.outcome, { kind: 'unknown', recoveryRef: 'effect-1' });
+  assert.notEqual(result.disposition.kind, 'known-no-effect');
+});
+
+test('abort before the provider commits, with its own fact, reports the exact effect', async () => {
+  const mid = new AbortController();
+  const { by, store } = await harness({ hooks: { beforeWrite: () => mid.abort() } });
+  const result = await by.write_file.invoke({ path: 'n.txt', content: 'x' }, ctx(mid.signal));
+  assert.deepEqual(result.outcome, { kind: 'cancelled', effect: 'applied' });
+  assert.equal(store.get('/n.txt').content, 'x');
+});
+
+test('a workspace without a static filesystem is refused at bind time and per call', async () => {
+  const tracker = createReadTracker();
+  const none = createWorkspace(() => createMemoryFilesystem().fs);
+  assert.equal(none.filesystem, undefined);
+  await assert.rejects(workspaceToolBindings(none, { readTracker: tracker, resolveWorkspace: () => none }), /static filesystem/);
+  const good = createWorkspace(createMemoryFilesystem().fs);
+  const bindings = await workspaceToolBindings(good, { readTracker: tracker, resolveWorkspace: () => none });
+  const result = await bindings.find((b) => b.name === 'write_file').invoke({ path: 'n.txt', content: 'x' }, ctx());
+  assert.deepEqual(result.outcome, { kind: 'failed', code: 'workspace-config-mismatch', effect: 'none' });
+  assert.deepEqual(result.disposition, { kind: 'known-no-effect' });
+});
+
+test('a workspace tool configuration with hooks or background is refused', async () => {
+  const tracker = createReadTracker();
+  const fs = createMemoryFilesystem().fs;
+  for (const extra of [{ hooks: {} }, { background: {} }]) {
+    const bad = createWorkspace(fs, { tools: { ...WORKSPACE_TOOLS_CONFIG, ...extra } });
+    await assert.rejects(workspaceToolBindings(bad, { readTracker: tracker, resolveWorkspace: () => bad }), /WORKSPACE_TOOLS_CONFIG/);
+  }
+});
+
+test('invokeText maps a thrown mutator through the same settlement as invoke', async () => {
+  const proven = await harness({ hooks: { refuseWith: () => new PermissionError('n.txt', 'write') } });
+  const text = JSON.stringify({ path: 'n.txt', content: 'x' });
+  const viaText = await proven.by.write_file.invokeText(text, ctx());
+  const viaInvoke = await proven.by.write_file.invoke({ path: 'n.txt', content: 'x' }, ctx());
+  assert.deepEqual(viaText.outcome, { kind: 'failed', code: 'permission-error', effect: 'none' });
+  assert.deepEqual(viaText.outcome, viaInvoke.outcome);
+  const silent = await silentThrowHarness({});
+  assert.deepEqual((await silent.by.write_file.invokeText(text, ctx())).outcome, { kind: 'unknown', recoveryRef: 'effect-1' });
+});
