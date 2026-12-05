@@ -32,40 +32,43 @@ Each attempt has its own envelope. Try again opens a **new** envelope; it never 
 
 This is a dedicated, code-owned writer context profile, validated at trusted assembly and bound to the attempt by version and digest, following the §10 `resolveCaps(overrides, ceiling)` proposal. The fixture defaults stay unchanged for every other consumer.
 
-**Measure (review 03 N3):** all sizes are measured with **Agents' own assembly and `serializedBytes` function**, never with hand arithmetic. Agents wraps `userInput` inside a JSON wrapper (`assemble-model-context.ts`) and then serializes the whole request again, so the labeled packet is escaped three times. The figures below are estimates for sizing the caps; the enforced rule is the invariant.
+**Measure (reviews 03–04):** every size rule is checked by **running Agents' real `assembleModelContext` with the exact W1 caps and limits**, never by hand arithmetic. Agents escapes the labeled packet once into `userInput` (raw cap) and twice more in its wrapper and final measure (assembled cap). Figures here are sizing estimates only.
 
-| Part | Raw bound | Rule |
+| Part | Raw bound | Characters allowed |
 | --- | --- | --- |
-| Trusted instructions (code-owned) | 8 KiB | Fixed per definition version |
-| Story Prompt (verbatim) | 72,000 B (24,000 UTF-16) | **Mandatory, never truncated** |
-| Profile Markdown | 8 KiB | Mandatory |
-| Chosen option, status lines, packet labels | 4 KiB | Mandatory |
-| Writer notes (one document) | ≤ 16 KiB UTF-8 | Mandatory |
-| Passages | — | Newest-first full passages while room remains, then the stored `outline` line of older passages, oldest-first |
+| Trusted instructions (code-owned) | 8 KiB | Code-owned |
+| Story Prompt (verbatim, mandatory, never truncated) | 24,000 UTF-16 units | Any well-formed text, NUL included (exact codec) |
+| Profile Markdown (built-in, operator-published) | 8 KiB | **No control characters except `\n` and `\t`** (validated at publish) |
+| Chosen option, status lines, packet labels | ≤ 300-unit option + code-owned lines | Validated model output / code-owned |
+| Writer notes (one document) | ≤ 16 KiB UTF-8 | **No control characters except `\n` and `\t`** (`validateProposal`, like passages) |
+| Passages | — | Already validated free of control characters except `\n` |
 
-**Invariant (review 03 N3b): the mandatory parts of every future turn always fit.** `mandatoryContextBytes(instructions, prompt, profile, notes, maxOption)` runs the real Agents measure and must stay ≤ `MANDATORY_CEILING` (448 KiB):
-- **`startStory`** checks it with empty notes **before inserting anything**. A failure is an ordinary validation error; no story or slot is created.
-- **`validateProposal`** checks it with the proposed notes. A failure is `output_invalid` (retryable: the next attempt may write shorter notes).
-- The profile pin and the prompt cannot change in E1, and instructions changes are bounded by a code test. The mandatory parts therefore can never exceed the ceiling after admission.
+**The admission invariant (closes N3b/F1/F2):** `checkWriterContext(mandatory parts + a 300-unit placeholder option, no passages)` must succeed. It does two things.
+1. It calls the real `assembleModelContext` with the W1 caps, so **every** cap is enforced: `missionInputBytes`, `instructionsBytes` and `initialBytes`.
+2. It checks a **tokenizer-free upper bound on tokens:** the UTF-8 bytes of the model-visible content must be ≤ `W1_INPUT_TOKEN_BOUND` (150,000). A byte-level tokenizer never produces more tokens than bytes, so this bound holds on any conforming route.
 
-Estimated worst case under triple escaping: prompt ≈ 211 KiB, profile ≈ 72 KiB, notes ≈ 128 KiB, instructions and labels ≈ 12 KiB, total ≈ **423 KiB**. So no legal input fails the invariant today; it is enforced anyway.
+It is checked at two points:
+- **`startStory`, before any insert.** A failure is a validation error and nothing is created. In practice this rejects only prompts dense with escaped control characters or quotes. A 24,000-unit prompt in any script, even 3-byte CJK, is ≤ 72 KB of content and passes.
+- **`validateProposal`, with the proposed notes.** A failure is `output_invalid`, which is retryable, because the writer can write shorter notes.
 
-| Agents cap (W1 writer profile) | Value |
+Prompt, profile pin and the 300-unit option reserve are fixed in E1. A **code test** asserts that the maximum instructions size still leaves the worst legal mandatory context inside every cap. So once a story exists, the mandatory parts of every later turn are proven to fit, with no dead slot.
+
+**Passage packing:** Story Play adds passages with the same `checkWriterContext` against all caps and the token bound. It selects newest-first: full passages, then stored `outline` lines. It presents them oldest-first, and prefixes a code-owned line *"N earlier passages omitted"* when the oldest outlines do not fit.
+
+| Agents setting (W1 writer profile) | Value |
 | --- | --- |
-| `missionInputBytes` (raw `userInput` UTF-8) | **256 KiB** (raw packet worst case ≈ 229 KiB) |
+| `missionInputBytes` (raw `userInput`) | **320 KiB** (the token bound binds first; this is headroom) |
 | `instructionsBytes` | 12 KiB |
-| `initialBytes` (assembled, serialized) | **512 KiB**: mandatory ≤ 448 KiB plus at least 64 KiB of passages |
-| `maxSteps` | 1 (single final-only step, with wrap-up suppressed) |
-| `finalOutputTokens` | 32,000 (passage ≤ 24,000 UTF-16 units, notes ≤ 16 KiB, 8 options, outline) |
-| `maxCumulativeOutputTokens` | 33,000 (must exceed `finalOutputTokens`, per `limits.ts`) |
-| `maxCumulativeInputTokens` | route window − 33,000 |
+| `initialBytes` (assembled) | **640 KiB** |
+| `maxSteps` / `maxCallsPerStep` | 1 / 1 (single final-only step, wrap-up suppressed) |
+| `maxToolInputBytes` / `maxToolResultBytes` / `maxCumulativeToolResultBytes` | 1 each (W1 has no tools; `limits.ts` requires nonzero values) |
+| `finalOutputTokens` / `maxCumulativeOutputTokens` | **48,000 / 49,000** (headroom for 24,000 CJK units plus notes) |
+| `maxCumulativeInputTokens` | 150,000 (= `W1_INPUT_TOKEN_BOUND`) |
+| `finalTimeReserveMs` / `deadlineAt` | 30,000 / Run start + `TURN_ACTIVITY_TIMEOUT` − 60 s |
 
 - **Mapping onto Agents:** the whole story packet goes into **one** `AdmittedTurn.userInput` as labeled JSON. `mission` is a short code-owned string (`open` / `continue`); `overview` and `completedTurns` are unused. Today `CONTEXT_CAPS.missionInputBytes` is 2 KiB and `resolveCaps` only lowers caps, so this **requires an Agents change**, as in §5.
-- **Route requirement:** a context window of at least **200k tokens**. The route and price revision remain C01 choices.
-- **Tokens (review 03 N6):** bytes are not tokens. Escape-heavy adversarial text (for example thousands of control characters) can exceed a route window even when the byte invariant holds.
-  - `startStory` runs the Models token preflight on the mandatory parts when the route's tokenizer is available without a provider call. A failure is a validation error, and no slot is created.
-  - Otherwise Models' exact pre-T1 count can refuse at turn time. That is a **defined blocked outcome** `context_too_large`: not retryable, no spend, the story stays readable, and the player sees *"This story's prompt is too large for the Storyteller."*
-  - This is expected only for adversarial input and is recorded as an accepted E1 limitation.
+- **Route requirement:** context window ≥ 150,000 + 49,000 tokens (a 200k-token route). The route and price revision remain C01 choices.
+- **Defensive outcome:** `context_too_large` stays defined (blocked, not retryable, story readable), but with the invariant above it is unreachable unless the route itself changes. A route change is a C01 decision, which must re-verify the bound.
 - **Notes cap:** 16 KiB is W1's working limit. W2 reads documents on demand through tools.
 
 ## 4. Durable execution (C8 + O2)
@@ -89,7 +92,7 @@ Estimated worst case under triple escaping: prompt ≈ 211 KiB, profile ≈ 72 K
 
 | Owner | Needed for first playable | Already proposed in |
 | --- | --- | --- |
-| Agents (**required change**, review M3) | A trusted, code-owned context ceiling (`resolveCaps(overrides, ceiling)`, plus `TurnDefinition` propagation) setting the W1 caps in the §3 table (`missionInputBytes` 256 KiB, `instructionsBytes` 12 KiB, `initialBytes` 512 KiB). Export the measure as a pure `measureAssembledContext` so Story Play can check the invariant. Set `TurnLimits`: `maxSteps` 1, `finalOutputTokens` 32,000, `maxCumulativeOutputTokens` 33,000, `maxCumulativeInputTokens` (route window − 33,000). **No `WRAP_UP_INSTRUCTION` for single-step definitions.** W1 uses no tools, so the fourth-argument effect key waits for W2 | Proposed §10; now required |
+| Agents (**required change**, review M3) | A trusted, code-owned context ceiling (`resolveCaps(overrides, ceiling)`, plus `TurnDefinition` propagation) setting the W1 caps and every `TurnLimits` field in the §3 table. `assembleModelContext` is already pure; Story Play calls it with the W1 profile in `checkWriterContext` and reads its success or its refusal code. **No `WRAP_UP_INSTRUCTION` for single-step definitions.** W1 uses no tools, so the fourth-argument effect key waits for W2 | Proposed §10; now required |
 | Models | Node-only bound `generateStep` with guarded native fetch, strict output-schema binding by digest, raw usage capture | §9 steps 3–6 |
 | Usage | Node-only custody seam (T0/T1/T2/close/readback) that accepts an injected **attempt-liveness port** (Story Play supplies `checkAttemptLive`; Usage never imports `domain/*`, review 03 N7) and calls it inside T0 and T2. Recovery's Usage readback runs in its own transaction, never while holding the story lock; envelope-maximum quote with price revision; refuse above the consented maximum; solo payer association | §9, §10; fence is new |
 | Entitlements | Pure eligibility per attempt admission | ENT-D01 |
@@ -101,9 +104,12 @@ All of this lands in **provider-free** form first (`synthetic_only` lane and syn
 
 | Case | Expected |
 | --- | --- |
-| Maximum prompt (U+0001 × 24,000) + 8 KiB control-heavy profile + 16 KiB notes made of quotes and backslashes | Invariant holds (mandatory ≤ 448 KiB by the real Agents measure); assembled ≤ 512 KiB; exact roundtrip; nothing truncated |
-| Instructions file grows past its bound | Code test fails (invariant headroom protected) |
-| Synthetic route window smaller than the mandatory tokens | Preflight refuses `startStory` with nothing created; or, without preflight, `failed(context_too_large)`, no retry offered, no spend |
+| 24,000-unit CJK prompt + 8 KiB quote-heavy profile + 16 KiB quote-and-backslash notes + max option | `checkWriterContext` passes; real assembly succeeds under every cap; exact roundtrip; nothing truncated |
+| 24,000 × U+0001 prompt | `startStory` refuses (token bound) with nothing created |
+| Notes containing a control character other than `\n`/`\t`, or over the bound | `output_invalid`, retryable; nothing published |
+| Instructions at their maximum size | Code test: worst legal mandatory context still passes `checkWriterContext` |
+| History longer than fits | Newest passages full, then outlines, then "N earlier passages omitted"; assembly succeeds |
+| Route window below the bound (synthetic) | `failed(context_too_large)`; no retry offered; T0 envelope settles to zero |
 | Notes would exceed 16 KiB in a proposal | Validation failure → attempt `failed`, nothing published |
 | Kill the Activity before T1, after T2 before the response, and after the seal | Released / held until settled → `failed` / **reconcile publishes the sealed attempt exactly once** |
 | Hold T0 open mid-transaction (after `checkAttemptLive`), then run the fence | The fence UPDATE blocks until T0 commits; the readback then sees the envelope → stays `unknown` until settled; no attempt 2 overlaps |

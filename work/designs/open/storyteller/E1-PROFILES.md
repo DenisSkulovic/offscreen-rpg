@@ -117,3 +117,5 @@ The construction Change removes `@offscreen/storyteller` from `SQL_FREE_CLOSURE_
 - A copy is independent of later source edits.
 - A copy is refused if the source is revoked during preparation.
 - Foreign IDs, revision IDs and portraits are concealed.
+
+**Character rule (first-playable review 04):** profile Markdown contains no control characters except `\n` and `\t`; validated at publish (built-ins) and at revision creation (custom, later). This keeps the writer-context invariant in [FND §3](../foundation-integration/FIRST-CONSUMER.md#3-context-capacity-for-w1-closing-sto-f01) provable.

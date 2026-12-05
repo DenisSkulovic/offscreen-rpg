@@ -62,7 +62,7 @@ Collection and profile writers that run independently of a story (owner edits, g
 | Admission | Operation row consuming the current offered decision, captured configuration and pins |
 | Publication | Publication row (passage and notes text refs prepared outside SQL, offered options), attempt and operation `published`, story `last_published_at`. Later: plus the managed collection edition |
 | Try again (owner O2) | New attempt on the same slot, only when the latest attempt is `failed` with a retryable code (written after expense settled); stores the consented maximum |
-| Attempt fence | `running → unknown` under the story lock before any recovery reads Usage; T0 and T2 check liveness (CAM §5) |
+| Attempt fence | `running → unknown` under the story lock before any recovery reads Usage (in its own transaction). T0 and T2 call Story Play's liveness check through a port injected into Usage, reading the attempt row `FOR SHARE` (CAM §5) |
 
 Generation, object preparation, provider calls and Temporal starts always happen **outside** SQL transactions.
 

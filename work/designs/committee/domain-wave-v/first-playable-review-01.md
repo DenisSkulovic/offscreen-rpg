@@ -45,3 +45,15 @@ A fresh independent reviewer closed M1, M4, M5, M6, M7 and M8 and partially clos
 | **N3b** (High) | A legal input can be refused after the slot is consumed | **Fixed:** an invariant (mandatory ≤ 448 KiB by the real measure) is checked at `startStory` before any insert and in `validateProposal`. Prompt and profile are immutable in E1, so it cannot break later |
 | N6 | Bytes are not tokens | **Fixed / accepted:** a token preflight at `startStory` where a local tokenizer exists; otherwise a defined blocked outcome `context_too_large` (no spend, readable, honest message). Accepted E1 limitation, adversarial input only |
 | N7 | Usage cannot import Story Play | **Fixed:** an injected liveness port; recovery's Usage readback runs in its own transaction, outside the story lock |
+
+## Re-review 04 (narrow, at `a2539ce85`)
+
+N7 **CLOSED**; N3 partially closed; N6 partially closed; **F1 (High):** the invariant checked only the assembled cap, so control-character notes (raw ≈ 285 KiB > 256 KiB) could pass and then dead-slot the next turn. Also F2 (token overflow after a consumed slot), F3 (passage packing) and F4 (incomplete `TurnLimits`). Dispositions (central owner, 2026-12-05):
+
+| ID | Disposition |
+| --- | --- |
+| **F1** (High) | **Fixed structurally.** `checkWriterContext` runs the real `assembleModelContext` with all W1 caps. Notes and profile may contain no control characters except `\n`/`\t` (passages already could not). The code test covers maximum instructions. Caps: raw 320 KiB, assembled 640 KiB. Hand figures are demoted to estimates |
+| F2 | **Fixed.** A tokenizer-free token bound (UTF-8 content bytes ≤ 150,000 ≥ tokens) is checked at `startStory` (nothing created) and in `validateProposal` (retryable). `context_too_large` becomes defensive-only, and the T0-settles-to-zero proof case is added |
+| F3 | **Fixed.** Packing uses the same check: newest-first selection, oldest-first presentation, an "N earlier passages omitted" line |
+| F4 | **Fixed.** Every `TurnLimits` field named. Output raised to 48,000/49,000 for CJK headroom; wrap-up suppression stays required |
+| Doc sync | Ownership map fence row updated (share lock, injected port) |

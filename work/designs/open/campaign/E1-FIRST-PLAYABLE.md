@@ -16,7 +16,7 @@ One signed-in user, narrative-only, one built-in Storyteller.
    - *"The storyteller couldn't finish this passage."* **Try again** reruns the same choice after confirming a shown maximum cost (owner O2).
    - *"Not enough credits"*: Try again is offered only once eligible.
    - *"This Storyteller is no longer available"*: no retry; the story stays readable.
-   - *"This story's prompt is too large for the Storyteller"*: no retry; only adversarial prompts can reach this (FND §3).
+   - *"This story's prompt is too large for the Storyteller"*: no retry. Defensive only: creation already rejects such prompts (FND §3).
    - *Still resolving*: shown while the outcome is unknown, with nothing offered.
 
 Story creative settings (canon-invention permission, initiative and the other [profile/settings controls](../../../../docs/product/storyteller/profiles-and-settings.md)) are fixed to one product default in E1. Out of this E1:
@@ -174,7 +174,7 @@ All of these follow the [global lock order](../game-domain-decomposition/OWNERSH
 
 | Operation | Transaction |
 | --- | --- |
-| `startStory(actor, {clientCommandId, prompt, title?, profileRevisionId})` | Replay check on the key first: an exact match returns the receipt; a mismatch conflicts. Before any insert, check the [context invariant and token preflight](../foundation-integration/FIRST-CONSUMER.md#3-context-capacity-for-w1-closing-sto-f01); failure is a validation error and creates nothing. `storyteller.checkProfileUsable` → `stories.createInTransaction` (root + owner/player member) → operation `base 0` + attempt 1 `admitted`. A key collision rolls back and returns the winner |
+| `startStory(actor, {clientCommandId, prompt, title?, profileRevisionId})` | Replay check on the key first: an exact match returns the receipt; a mismatch conflicts. Before any insert, run [`checkWriterContext`](../foundation-integration/FIRST-CONSUMER.md#3-context-capacity-for-w1-closing-sto-f01); failure is a validation error and creates nothing. `storyteller.checkProfileUsable` → `stories.createInTransaction` (root + owner/player member) → operation `base 0` + attempt 1 `admitted`. A key collision rolls back and returns the winner |
 | `choose(actor, {clientCommandId, storyId, expectedPublicationId, optionId})` | Replay check. `stories.authorizeAndLock(tx, actor, storyId, 'play')`. Verify: the head equals `expectedPublicationId`, the option exists, the member is addressed, and no operation exists on that base. Insert the operation (capturing the current profile pin) + attempt 1 |
 | `tryAgain(actor, {clientCommandId, operationId, acceptedMaxCredits, priceRevision})` | Replay on `retry_client_command_id` + digest. Story lock; check the addressed member and the §5 retry rule; insert attempt n+1 `admitted` with the consented maximum (review M4) |
 | `getStory` / `listHistory` / `listMyStories` | Read-only projections. Passage text is read from Text Versioning outside SQL, after the scoped check |
@@ -194,7 +194,7 @@ type WriterOutput = {
   paragraphs: string[];            // 1..40; each ≤ 4,000 UTF-16 units; total ≤ 24,000; nonblank; no control chars except \n
   options: { text: string }[];     // 1..8 distinct, nonblank, ≤ 300 units each
   outline: string;                 // ≤ 300 units; one-line summary of this passage for future context
-  notes?: string;                  // full replacement of the writer's private notes; ≤ 16 KiB UTF-8 and within the FND §3 invariant
+  notes?: string;                  // full replacement of the private notes; ≤ 16 KiB UTF-8; no control chars except \n \t; must pass checkWriterContext (FND §3)
 };
 ```
 
