@@ -57,4 +57,24 @@ export {
   preparedStartStructuredEntrySchema,
   startPackageDocumentKindSchema,
 } from './start/schema.js';
-export type { PreparedStartPackage } from './start/schema.js';
+export type { PreparedStartPackage } from './start/schema.js';export {
+  INVENTION_DOMAINS,
+  INVENTION_LEVELS,
+  experienceDescriptorSchema,
+  inventionDomainSchema,
+  inventionLevelSchema,
+  narrativeStartFormat,
+} from './narrative-start/schema.js';
+export type {
+  ExperienceDescriptor,
+  InventionDomain,
+  InventionLevel,
+} from './narrative-start/schema.js';
+export {
+  narrativeStartDigest,
+  validateNarrativeStart,
+} from './narrative-start/validate.js';
+export type {
+  PreparedNarrativeDocument,
+  PreparedNarrativeStart,
+} from './narrative-start/validate.js';
