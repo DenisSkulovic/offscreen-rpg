@@ -32,7 +32,7 @@
 - **Algorithm:**
   - `createFence` as in CHANGE.
   - `admitInTransaction` as in CHANGE, at READ COMMITTED, implementing the launch (initialization and prepared-opening) and retry branches only (opening-start and decision are WVW-08 T04b):
-    - the command-key lock comes first; for an existing story `requireCurrentParticipant(read)` before any receipt replay or conflict, then `lockStoryRoot`, then the shared content scope lock; free-text intent fields are stored as content and referenced by digest;
+    - the command-key lock comes first; for an existing story `lockStoryRoot`, then `requireCurrentParticipant(read)`, then the receipt replay or conflict, then the shared content scope lock (root before member, as every root holder does); free-text intent fields are stored as content and referenced by digest;
     - canonical intent text is compared by exact equality;
     - a Stories `replayed` result re-reads the receipt;
     - the purpose CHECKs are mirrored as typed refusals;
