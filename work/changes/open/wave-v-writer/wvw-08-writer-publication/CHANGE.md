@@ -1,6 +1,6 @@
 # WVW-08 | Writer composition, sealing, publication relations and internal publication bodies, drafts, at-hand, archive
 
-**State: PLANNED, amended 2026-12-06 to the [Wave VI shared contracts](../../../../designs/committee/first-playable/CONVERGENCE.md) and the ratified [STOR-INV-1](../../../../designs/open/library/STORAGE-INVESTIGATION.md#71-shape-and-rules) storage. Not commissioned; focused review of the storage amendment pending.** [Group](../README.md). Branch `change/wvw-08-writer-publication`. Depends on WVW-03, WVW-06, WVW-07 and WVW-10 (Collections `collection_content` through the managed commit path).
+**State: PLANNED, amended 2026-12-06 to the [Wave VI shared contracts](../../../../designs/committee/first-playable/CONVERGENCE.md) and the ratified [STOR-INV-1](../../../../designs/open/library/STORAGE-INVESTIGATION.md#71-shape-and-rules) storage. Not commissioned; the focused readiness review against `10aaebc81` (2026-12-06) is applied, and its focused confirmation is pending. See [commission readiness](../README.md#commission-readiness-wvw-070809-2026-12-06).** [Group](../README.md). Branch `change/wvw-08-writer-publication`. Depends on WVW-03, WVW-06, WVW-07 and WVW-10 (Collections `collection_content` through the managed commit path).
 
 **Outcome.** The work lands in `@offscreen/story-play`. Everything is inactive and fixture-only. Neither publication body is exported (PD-2).
 
@@ -68,7 +68,7 @@
    Each failure is a recoverable refusal with `known-no-effect`. A lost acknowledgement is resolved by `resolveWorkingEffect`.
    - **Published-passage protection.** The working provider and `move` refuse changes to an earlier passage with `published-passage` (recoverable). This lives here because it needs `story_publication_document`.
 3. **`src/publication/commit.ts`: `commitPublication(tx, input)`.** One private body that follows the [§3.2 order](../../../../designs/committee/first-playable/CONVERGENCE.md#32-commitpublication-order):
-   1. story root `FOR NO KEY UPDATE`, `requireCurrentParticipant`, then the shared story content scope lock (drafts and class upgrades write story content). Collections takes no content scope lock (it has no erasure). This serializes publications per story, so the replay check, the stale-base check and the ordinal allocation all run with no concurrent publisher, and FK inserts referencing the story are not blocked;
+   1. story root `FOR NO KEY UPDATE` (the Stories export `lockStoryRoot`, added by WVW-07 T02), `requireCurrentParticipant`, then the shared story content scope lock (drafts and class upgrades write story content). Collections takes no content scope lock (it has no erasure). This serializes publications per story, so the replay check, the stale-base check and the ordinal allocation all run with no concurrent publisher, and FK inserts referencing the story are not blocked;
    1b. under the shared scope lock, verify `erased_at IS NULL` for every sealed digest and the passage digest; any erased digest refuses `content-erased` with nothing written (an erasure that committed after `prepareManagedEdition` cannot reach `collection_content`, which has no erasure);
    2. replay by `admission_id`, which returns the existing publication before any stale-base check. A concurrent second publisher for the same admission waits at step 1 and then replays;
    3. `effective_configuration_revision`;
@@ -83,9 +83,12 @@
    - **`publishGenerated(tx, {attemptId, executorRef, prepared})`** is the generated predicate. Step 5 adds the DUR clearance read in front of it.
    - **`publishPreparedOpening(tx, {storyId, admissionId, release})`** is the authored predicate:
      - it requires a base-0 `prepared-opening` admission with no attempt;
-     - `release` is a verified `{key, version, digest, passage, documents}` value;
+     - `release` is a verified `{key, version, digest, passage, documents, offeredIntentions: [{label, intent}] (1..4)}` value, validated with the same strict `offeredIntentions` schema as `submit_proposal` and stored in `offered_intentions`;
      - there is no Usage operation, and no fabricated Run, seal or settlement;
      - production byte verification against the published release belongs to SCP construction; tests pass a fixture release.
+3b. **Opening-start and decision admission (`src/admission/`).** WVW-08 adds the two branches of `admitInTransaction` that read `story_publication` ([§2.3](../../../../designs/committee/first-playable/CONVERGENCE.md#23-other-commands)), under the story root lock taken through `lockStoryRoot`:
+   - opening-start: the foundation is the head, the policy is `hold` or `opening_block` is set, and the slot is free; under `continue` with no block it is refused;
+   - decision (continuation): `expectedPublicationId` is the playable head and the chosen option is in its `offered_intentions`.
 4. **At-hand.** Converted per R1-3:
    - scratch is dropped;
    - a candidate becomes `managed` only if it is in the new edition;
@@ -99,7 +102,7 @@
      - `readArchiveDocument(…, {publicationId, documentId, versionId, range})`, where the version must match the edition;
      - `readDocumentHistory(…, {publicationId, documentId, cursor})`, which returns the retained versions at or before the publication;
      - `readPublication(…, {storyId, sequence})`.
-   - Each read runs `requireCurrentParticipant(tx, …, 'read')` first, then resolves exact identities.
+   - Each read runs `requireCurrentParticipant(tx, …, 'read')` first, then resolves exact identities through the T05a exact pair; history uses the existing mode-agnostic `documentHistory(db, scope, documentId, {authorize})` (`search/history.ts`), because the ordinary `listDocumentHistory` refuses managed roots.
    - The reads never touch working, scratch, drafts, receipts or adopted sources.
    - There is no spoiler parameter and no hidden shape.
 

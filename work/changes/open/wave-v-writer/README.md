@@ -1,8 +1,8 @@
 # Wave V writer | E2 provider-free construction group (steps 1–4)
 
-**Text storage (owner ratification 2026-12-06):** [STOR-INV-1](../../../designs/open/library/STORAGE-INVESTIGATION.md) is ratified: STOR-D1, STOR-D2, P-1 and synchronous erasure. [WVW-10](wvw-10-text-storage/CHANGE.md) is the storage correction; the owner approved OD-W10-1 and commissioned its construction against `implementation/domain-wave-v` on 2026-12-06 (packet `4c9a4235d`; disposable PostgreSQL only; no paid calls, production migrations, deployment or integration into main; join after independent review and guarded join authorization). WVW-07/08/09 work that creates or writes bodies (`story_play_content`, working revisions, retained-draft and publication bodies, Collections content writes) and its schema generation stays **held** until WVW-10 joins and the Wave VI amendments to WVW-07/08/09 are reviewed. Joined WVW-01..06 and R01 source, migrations 0000–0004, tests, branches and evidence are preserved. WVW-07/08/09 remain uncommissioned.
+**Text storage (owner ratification 2026-12-06):** [STOR-INV-1](../../../designs/open/library/STORAGE-INVESTIGATION.md) is ratified: STOR-D1, STOR-D2, P-1 and synchronous erasure. [WVW-10](https://github.com/DenisSkulovic/offscreen-rpg/blob/10aaebc81397e30300bf8fe74dca7f616bfbbe6e/work/changes/archive/2026-12/other/2026-12-06--wvw-10-text-storage/CHANGE.md), the storage correction (with OD-W10-1), is DONE at source scope and joined on `implementation/domain-wave-v` at `10aaebc81` (2026-12-06, owner join authorization; migration 0005). That join releases the storage hold on WVW-07/08/09 body work. They remain uncommissioned: they need the focused confirmation of their readiness corrections ([commission readiness](#commission-readiness-wvw-070809-2026-12-06)) and an owner commission. WVW-10's remaining joint obligations, transferred to [STOR-INV-1 §10](../../../designs/open/library/STORAGE-INVESTIGATION.md#10-decisions-and-remaining-evidence) and not passed: G03/STOR-Q1 and G04/STOR-Q4 (acceptance lead), STOR-Q2 (WVW-07/09) and STOR-Q5 (retained). Joined WVW-01..06, R01 and WVW-10 source, migrations 0000–0005, tests, branches and evidence are preserved. The archived WVW-02, WVW-04 and WVW-10 records exist on the target branch until it is merged to main, so this register links them at `10aaebc81`.
 
-**Status (checkpoint 2026-12-05, merged to main at the owner's direction):** WVW-01, 03, 05, 06 and R01 are DONE at source scope and joined on `implementation/domain-wave-v` (`b87da163c`), which was merged to main as a checkpoint. **The group stays open.** WVW-02, 04, 07, 08 and 09 are PLANNED and not commissioned; WVW-02 and WVW-04 are released for commission now that R01 has joined. Joint proof (WVW-09), `test:agent-durable` (Temporal) and group acceptance are NOT RUN. Construction continues on `implementation/domain-wave-v`. Earlier status: WVW-01, WVW-03 and WVW-05 COMMISSIONED by the owner on 2026-12-05. WVW-02, 04, 06, 07, 08 and 09 are PLANNED and not commissioned.**
+**Status (2026-12-06):** WVW-01, 02, 03, 04, 05, 06, R01 and 10 are DONE at source scope and joined on `implementation/domain-wave-v` (WVW-04 `566e8972b`, WVW-02 `de2731304`, then lint fix `c00aabe57`; WVW-10 at `10aaebc81` with migration 0005). WVW-01, 03, 05, 06 and R01 were merged to main as the 2026-12-05 checkpoint (`b87da163c`); nothing later from this batch is merged to main. The group stays open. WVW-07, 08 and 09 are PLANNED and not commissioned. Recorded construction facts: WVW-04 migration 0004 adds `UNIQUE(profile_id, id)` to `storyteller_profile_revision` (the one authorized predecessor change) and `createStoryInTransaction` is the single creation path; WVW-02 records that Mastra 1.82.0 `grep?()` cannot carry `incomplete` (see its archived CHANGE). Joint proof (WVW-09), `test:agent-durable` (Temporal) and group acceptance are NOT RUN.
 
 **Owner authorization (2026-12-05, given directly by the owner):**
 - **Decisions:** OD-1, OD-2, OD-3, OD-4, OD-5 (passage-level ranked search) and S-1 are approved as recorded at `da55e5406`, together with PD-2.
@@ -27,16 +27,16 @@
 | Change | Outcome | Depends on | Step |
 | --- | --- | --- | --- |
 | [WVW-01](../../archive/2026-12/other/2026-12-05--wvw-01-document-collections/CHANGE.md) | `@offscreen/document-collections`: the relations plus the search projection, the migration, edits and editions, adoption validation, managed `prepare`/`commit`, and a read-only edition `WorkspaceFilesystem` | Mastra pin (custodian) | **DONE at source scope**, joined `7a445dd22` (unit 35/35; native N01 17/17 on disposable PostgreSQL 18.7; migration 0003) |
-| [WVW-02](wvw-02-search-history/CHANGE.md) | `search_documents`, `document_history` and provider `grep()` over PostgreSQL, with the shared line extractor for overlays | WVW-01 | 1 |
+| [WVW-02](https://github.com/DenisSkulovic/offscreen-rpg/blob/10aaebc81397e30300bf8fe74dca7f616bfbbe6e/work/changes/archive/2026-12/other/2026-12-06--wvw-02-search-history/CHANGE.md) | `search_documents`, `document_history` and provider `grep()` over PostgreSQL, with the shared line extractor for overlays | WVW-01 | **DONE at source scope**, joined `de2731304` (lint fix `c00aabe57`) |
 | [WVW-03](../../archive/2026-12/other/2026-12-05--wvw-03-storyteller/CHANGE.md) | `@offscreen/storyteller`: profiles (revision CAS, history, restore, copy, members, archive), Mastra versioned skills on a PostgreSQL `BlobStore`, and the STO-D3 tooling reclassification | Mastra pin | **DONE at source scope**, joined `abe70cee8` (unit 18/0; native STO-Q1/Q2 12/12 on disposable PostgreSQL 18.7; migration 0002) |
-| [WVW-04](wvw-04-stories/CHANGE.md) | `@offscreen/stories`: story with its managed collection, members, immutable configuration with profile and edition capture, and `requireCurrentParticipant` | WVW-01, WVW-03 | 2 |
+| [WVW-04](https://github.com/DenisSkulovic/offscreen-rpg/blob/10aaebc81397e30300bf8fe74dca7f616bfbbe6e/work/changes/archive/2026-12/other/2026-12-06--wvw-04-stories/CHANGE.md) | `@offscreen/stories`: story with its managed collection, members, immutable configuration with profile and edition capture, and `requireCurrentParticipant` | WVW-01, WVW-03 | **DONE at source scope**, joined `566e8972b` (migration 0004) |
 | [WVW-05](../../archive/2026-12/other/2026-12-05--wvw-05-agents-mastra-binding/CHANGE.md) | Agents: Mastra tool and skill binding (`workspace-tools.ts`, `classifyMastraResult`), writer-sized context ceilings, and Mastra excluded from the turn closure | Mastra pin | **DONE at source scope**, joined `48f71a174` (agents 121/0, models 120/0, agent-turn 48/0; Workflow bundle held for step 5) |
 | [WVW-R01](../../archive/2026-12/other/2026-12-05--wvw-r01-read-authority/CHANGE.md) | Read authority corrections to WVW-01/03 (review F01–F04) and WVW-05 hardening (review M1–M3, L4–L5) | WVW-01, WVW-03, WVW-05 | **DONE**, joined `81a0f0723` (native 20/20 and 14/14) |
 | [WVW-06](../../archive/2026-12/other/2026-12-05--wvw-06-agents-skills-retirement/CHANGE.md) | Retire the Agents skills runtime and the `LOAD_SKILL` turn rule; migrate the Models specimen tests (OD-1 approved); remove tool discovery (S-1); add the terminal submission tool kind (OD-3) | WVW-05 | **DONE at source scope**, joined `42b571985` (agents 120/0, models 120/0, agent-turn 46/0; agent-durable NOT RUN) |
 | [WVW-07](wvw-07-story-play-working/CHANGE.md) | `@offscreen/story-play` admission and working custody: admission, attempt and command-receipt relations, the provider-free admission body, the story content store with erasure, working revisions and effect records, the overlay provider, local tools, the bounded `grep` tool, fence, read observations | WVW-02, WVW-04, WVW-05, WVW-10 | 3 |
 | [WVW-08](wvw-08-writer-publication/CHANGE.md) | Purpose-specific writer composition and sealing; publication relations with the admission-to-publication composite FKs; the internal `commitPublication` body with its generated and prepared-opening predicates; retained drafts; immutable at-hand rows; archive and history reads | WVW-03, WVW-06, WVW-07, WVW-10 | 4 |
 | [WVW-09](wvw-09-joint-qualification/CHANGE.md) | Joint provider-free qualification of the whole boundary: foundation, opening and three continuations over a scripted model, plus an authored prepared opening | WVW-08 | 4 (proof) |
-| [WVW-10](wvw-10-text-storage/CHANGE.md) | Text storage correction (STOR-INV-1): Text Versioning renewed as the shared zstd codec; Collections content as collection-scoped delta chains with an indexed-text projection; on-demand historical search; one migration with backfill | WVW-02, WVW-04 (joined) | 3, before WVW-07. **Commissioned 2026-12-06** |
+| [WVW-10](https://github.com/DenisSkulovic/offscreen-rpg/blob/10aaebc81397e30300bf8fe74dca7f616bfbbe6e/work/changes/archive/2026-12/other/2026-12-06--wvw-10-text-storage/CHANGE.md) | Text storage correction (STOR-INV-1): Text Versioning renewed as the shared zstd codec; Collections content as collection-scoped delta chains with an indexed-text projection; on-demand historical search; one migration with backfill | WVW-02, WVW-04 (joined) | **DONE at source scope**, joined `10aaebc81` (migration 0005); joint obligations G03/STOR-Q1, G04/STOR-Q4, STOR-Q2 and STOR-Q5 open (STOR-INV-1 §10) |
 
 ```mermaid
 graph LR
@@ -92,7 +92,7 @@ packages/domain/content-packages              packages/domain/content-packages
 packages/ai/agents/src/skills/*  (629 lines)  deleted                                       (WVW-06)
 packages/ai/agents/src/turn/control-tools.ts  deleted                                       (WVW-06)
 packages/ai/agents/src/tools/local-tool.ts    retained; + tools/workspace-tools.ts          (WVW-05)
-packages/foundation/db/migrations 0000,0001   + four generated migrations
+packages/foundation/db/migrations 0000–0005   + 0006 (WVW-07), 0007 (WVW-08)
 tools/db-migrations/src/registry/{auth,usage} + collections, storyteller, stories, story-play
 ```
 
@@ -100,7 +100,7 @@ There is no `packages/platform/workspace`, no `document-workbench`, no `retrieva
 
 **Existing source:**
 
-- **Retained:** `agents/src/{turn,context,composition}` (caps and turn-closure edits only), `local-tool.ts`, `models`, `usage`, `db`, `object-storage`, `text-versioning` (no deletion; census only).
+- **Retained:** `agents/src/{turn,context,composition}` (caps and turn-closure edits only), `local-tool.ts`, `models`, `usage`, `db`, `object-storage`, `text-versioning` (renewed by WVW-10 as the shared zstd codec; no deletion).
 - **Replaced:** `agents/src/skills/*`, `control-tools.ts` and the `LOAD_SKILL` rule (`run-turn.ts:48`, `:289–290`), in WVW-06.
 - **Changed:** `module-graph.mjs:94` (remove `@offscreen/storyteller` from `SQL_FREE_CLOSURE_ROOTS`), `eslint.config.mjs:439–474` (lift the Storyteller db ban) and `:90` (server-only specifiers).
 
@@ -115,6 +115,22 @@ There is no `packages/platform/workspace`, no `document-workbench`, no `retrieva
 - **Test rows.** Tests create admissions through `admitInTransaction` and publish through the internal bodies, by relative import inside the package's own tests. Raw inserts appear only in deliberate constraint-violation cases.
 - **Evidence.** WVW-09 includes a negative export check: `exports` resolution cannot reach `commitPublication`, and a repo grep finds no non-test importer.
 - **Open for review.** This position is consequential. An independent reviewer and the owner should confirm it. If it is rejected, publication cannot be tested without a held seam, so WVW-08 T05 and WVW-09 would stop. Nothing would be designed around it.
+
+## Commission readiness (WVW-07/08/09, 2026-12-06)
+
+All three are PLANNED and not commissioned.
+- **Readiness:** a focused independent review of main `6f93fcd1c` against `implementation/domain-wave-v` `10aaebc81` found five blocking findings and five Mediums. Those findings are applied in the packets. The packets are READY (dependency-gated) subject to the focused confirmation of those corrections.
+- **Execution order for one commission:**
+  - WVW-07: T01 → T02 → T03 → {T04, T05} → T06;
+  - WVW-08: T01 → {T02, T05a} → T03 → T04 → T04b → T05 → T06;
+  - WVW-09: T01 → T02.
+- **Collisions** (serialized by the Change order):
+  - `document-collections/src/index.ts`: WVW-07 T05, then WVW-08 T05a;
+  - `src/admission/admit.ts`: WVW-07 T02, then WVW-08 T04b;
+  - `src/working/{filesystem,move}.ts`: WVW-07 T03, then WVW-08 T03;
+  - Stories `src/{stories/locks.ts,participant.ts,index.ts}`: WVW-07 T02 only;
+  - the migration stream is regenerated last in each Change after merging the target (WVW-07 0006, WVW-08 0007).
+- **First dispatch:** WVW-07 T01, on `change/wvw-07-story-play-working` cut from the target after main (which carries the current packets) is merged into it.
 
 ## Wave VI shared contracts
 
@@ -349,7 +365,7 @@ The result is written as the new publication's immutable `story_publication_at_h
 
 - **Pre-dispatch custodian commit.** It now contains only the `@mastra/core` catalog pin and its `catalog:` reference in `ai/agents`.
 - **New packages.** On the Change branch, in the Change worktree, the worker creates the package's `package.json` (name, exports, scripts) together with its first source. The custodian adds the dependency block and the lockfile update on that same Change branch before the first build. Nothing is committed to the integration branch for a package before its Change joins. (corrected after the R3 review)
-- **Migrations manifest.** `tools/db-migrations/package.json` gains `@offscreen/<package>` together with that package's registry re-export and migration. That happens inside the database-owning Change and under the migration-stream serialization, in the order 01, 03, 04, 07, 08.
+- **Migrations manifest.** `tools/db-migrations/package.json` gains `@offscreen/<package>` together with that package's registry re-export and migration. That happens inside the database-owning Change and under the migration-stream serialization, in the order 01, 03, 04, 10, 07, 08.
 - **Stories** has **no** `@mastra/core` dependency.
 - **PD-2 export check, widened (WVW-09):**
   - no `src/index.ts` re-export of `publication/` or `admission/`;
@@ -447,7 +463,7 @@ The R2 re-review found that several corrections had reached this README but not 
   - The `working_read` fallback is not built.
   - Carrying observations through durable step results across Activities belongs to step 5.
 - **PD-10 Story Play schema split and migration order.**
-  - **WVW-07** creates the admission, attempt, command-receipt, content, working, working-revision and tool-effect relations, including the referenced uniqueness `UNIQUE(id, story_id, publication_sequence)` on admission and `UNIQUE(id, admission_id)` on attempt.
+  - **WVW-07** creates the admission, attempt, command-receipt, content, working, working-revision and tool-effect relations, including the referenced uniqueness `UNIQUE(id, story_id, publication_sequence, publication_kind, publication_provenance)` on admission and `UNIQUE(id, admission_id)` on attempt.
   - **WVW-08** creates the publication, publication-document, `story_publication_at_hand` and retained-draft relations, together with `UNIQUE(story_id, sequence, kind)`. It installs the admission-to-publication composite FK, the attempt FK, and the admission base FK `(story_id, base_sequence, base_kind)` → publication.
   - **WVW-09** proves the complete boundary natively.
   - Each migration contains only the relations its Change uses. The intermediate source stays inactive and fixture-only.

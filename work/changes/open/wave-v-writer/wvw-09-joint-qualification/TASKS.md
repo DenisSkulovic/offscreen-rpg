@@ -13,6 +13,8 @@
   - WVW-08 `runWriterTurn`, the seal, `publishGenerated`, `publishPreparedOpening`, and the archive reads;
   - WVW-07 `admitInTransaction`, `resolveWorkingEffect`, `eraseContent`, and the fixtures.
 - **Algorithm:**
+  - `prepared-release.ts` builds a fixture release `{key, version, digest, passage, documents, offeredIntentions}` with three intentions; Scenario B's decision chooses option 1.
+  - Scenario A launches with `opening_policy = hold` and reaches the opening through an `opening-start` command.
   - The scripted `generateStep` returns fixed tool-call batches per step. It inspects previous results only to choose the scripted branch.
   - The model makes no direct database calls. Database access is limited to fixtures, concurrent-write injection, and the deliberate constraint-violation cases.
 - **Negative:** the suite fails if any step makes a provider or network call. It runs with no egress (the Models `unshare` pattern) or behind a fetch guard.
