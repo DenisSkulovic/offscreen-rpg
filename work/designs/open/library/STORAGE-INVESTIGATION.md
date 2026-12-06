@@ -297,7 +297,8 @@ Story Play current text:                       the current working revision's co
    - Story Play encodes outside the transaction against the captured base text (the version the writer edited).
    - Collections encodes inside the edit transaction, after the root lock and version compare-and-swap identify the base. A batch is at most 8 MiB, so this costs one base reconstruction plus one encode (about 0.1 s at 8 MiB, measured components).
 2. Inside the existing transaction, holding the shared content scope lock and its existing domain locks:
-   1. `SELECT … FOR NO KEY UPDATE` on the base row, together with any other content rows the transaction locks, in digest order.
+   1. `SELECT … FOR NO KEY UPDATE` on the base row, together with any other content rows the transaction locks, in digest order. A row lock needs `UPDATE` on at least one column. Story Play has that through its column-level erasure grants.
+      - **Collections takes no base row lock.** Its runtime role has no `UPDATE` on content. It has no erasure, so nothing else locks content rows. Its root `FOR UPDATE` already serializes every writer of the collection, so the reads in step 2 are stable without a row lock.
    2. Under that lock, read the base's liveness, `depth` and `chain_bytes`, and count its live dependents (a hard bound under concurrency). Re-apply the whole chain policy to those values, not to the values seen at encode time.
    3. If any check fails, insert a full frame instead, encoding it in the transaction if not prepared.
    4. Insert with the existing conflict rule (Story Play upsert as above; Collections `DO NOTHING`).

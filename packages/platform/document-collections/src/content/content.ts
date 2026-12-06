@@ -205,11 +205,12 @@ async function presentDigests(
 }
 
 /**
- * Locks the base rows in digest order. The caller holds the collection root FOR UPDATE, so no
- * other writer runs; the row lock still keeps the dependent count below stable for this
- * statement's lifetime and any future non-root writer.
+ * Reads the base rows' chain metadata and live dependents. No row lock is taken: the caller
+ * holds the collection root FOR UPDATE, which serializes every Collections writer, Collections
+ * has no erasure, and `game_runtime` has no UPDATE on `collection_content`, which any row lock
+ * would require (STOR-INV-1 §7.1 Write). Rows are write-once, so these values are stable here.
  */
-async function lockBases(
+async function readBases(
   tx: Tx,
   collectionId: string,
   digests: readonly string[],
@@ -217,8 +218,7 @@ async function lockBases(
   if (digests.length === 0) return new Map();
   const { rows } = await tx.execute<{ digest: string; depth: number; chain_bytes: number }>(sql`
     select digest, depth, chain_bytes from collection_content
-    where collection_id = ${collectionId} and digest = any(${textArray(digests)})
-    order by digest for no key update`);
+    where collection_id = ${collectionId} and digest = any(${textArray(digests)})`);
   const dependents = await dependentCounts(tx, collectionId, digests);
   return new Map(
     rows.map((row) => [
@@ -301,7 +301,7 @@ export async function writeContents(
   if (fresh.length === 0) return;
 
   const baseDigests = [...new Set(fresh.flatMap((i) => (i.baseDigest ? [i.baseDigest] : [])))].sort();
-  const bases = await lockBases(tx, collectionId, baseDigests);
+  const bases = await readBases(tx, collectionId, baseDigests);
   const baseTexts = await readTexts(tx, collectionId, [...bases.keys()]);
 
   const rows: (typeof collectionContent.$inferInsert)[] = [];

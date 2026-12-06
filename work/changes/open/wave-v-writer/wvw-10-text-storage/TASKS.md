@@ -80,7 +80,7 @@
     5. A missing root, or a chain longer than 33 rows, is `CorruptContentError`.
   - **`writeContents(tx, collectionId, items: {digest, text, baseDigest?}[], policy = CHAIN_POLICY)`.** The caller already holds the collection root `FOR UPDATE`.
     1. Deduplicate items and drop the digests already present.
-    2. Lock bases in one `SELECT digest, depth, chain_bytes … WHERE collection_id = $1 AND digest = ANY($2) ORDER BY digest FOR NO KEY UPDATE`.
+    2. Read the bases in one `SELECT digest, depth, chain_bytes … WHERE collection_id = $1 AND digest = ANY($2)`. There is no row lock: the root `FOR UPDATE` serializes writers, and `game_runtime` has no `UPDATE` on `collection_content`, which every row lock requires (STOR-INV-1 §7.1 Write).
     3. Count live dependents per base (`GROUP BY base_digest`).
     4. Get base texts with `readTexts`.
     5. Per item, if the base row exists, `deltaAllowed` holds, and `acceptDelta` holds after `encodeDelta`, write `zstd-delta` with `depth + 1` and `chainBytes + delta`. Otherwise write `encodeFull` with depth 0.

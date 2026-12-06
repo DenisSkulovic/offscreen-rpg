@@ -86,7 +86,7 @@ function fakeTx(
         for (const r of stored) if (r.base && digests.includes(r.base)) counts.set(r.base, (counts.get(r.base) ?? 0) + 1);
         return { rows: [...counts].map(([base_digest, n]) => ({ base_digest, n: String(n) })) };
       }
-      if (sql.includes('for no key update')) {
+      if (sql.includes('select digest, depth, chain_bytes')) {
         return {
           rows: digests.flatMap((d) => {
             const r = byDigest.get(d);
@@ -180,7 +180,7 @@ test('writeContents writes a delta against a stored base and a full frame withou
   const base = body(6);
   const next = `${base}added\n`;
   const [root] = await storeChain([base]);
-  const { tx, inserted } = fakeTx([root!]);
+  const { tx, inserted, statements } = fakeTx([root!]);
   const fresh = body(7);
   await writeContents(tx, COLLECTION, [
     { digest: digestOf(next), text: next, baseDigest: digestOf(base) },
@@ -201,6 +201,8 @@ test('writeContents writes a delta against a stored base and a full frame withou
   assert.equal(full.depth, 0);
   assert.equal(full.chainBytes, 0);
   assert.deepEqual(inserted.map((r) => r.digest), [...inserted.map((r) => r.digest as string)].sort());
+  // game_runtime has no UPDATE on collection_content, which any row lock requires.
+  assert.equal(statements.some((s) => /\bfor (no key )?update\b|\bfor (key )?share\b/.test(s)), false);
 });
 
 test('writeContents falls back to a full frame when the policy refuses a delta', async () => {
@@ -240,5 +242,5 @@ test('writeContents inserts nothing when every digest is present', async () => {
   const { tx, inserted, statements } = fakeTx([root!]);
   await writeContents(tx, COLLECTION, [{ digest: digestOf(text), text }]);
   assert.equal(inserted.length, 0);
-  assert.equal(statements.some((s) => s.includes('for no key update')), false);
+  assert.equal(statements.some((s) => s.includes('select digest, depth, chain_bytes')), false);
 });
