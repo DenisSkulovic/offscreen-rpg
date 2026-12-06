@@ -1,0 +1,49 @@
+/** Business outcomes are values; only unexpected failures throw. */
+export type NotAvailable = { readonly kind: 'not-available' };
+export type CopyFirst = { readonly kind: 'copy-first' };
+export type OperationConflict = { readonly kind: 'operation-conflict' };
+export type InvalidInput = {
+  readonly kind: 'invalid-input';
+  readonly issues: readonly string[];
+};
+export type StaleRevision = {
+  readonly kind: 'stale-revision';
+  readonly currentRevision: number;
+};
+
+export const NOT_AVAILABLE: NotAvailable = { kind: 'not-available' };
+export const COPY_FIRST: CopyFirst = { kind: 'copy-first' };
+export const OPERATION_CONFLICT: OperationConflict = {
+  kind: 'operation-conflict',
+};
+
+export type Refusal = NotAvailable | CopyFirst | OperationConflict;
+
+export type CreateStoryResult =
+  | {
+      readonly kind: 'created';
+      readonly storyId: string;
+      readonly configurationRevision: number;
+      readonly replayed: boolean;
+    }
+  | Refusal
+  | InvalidInput;
+
+export type SaveConfigurationResult =
+  | {
+      readonly kind: 'saved';
+      readonly storyId: string;
+      readonly configurationRevision: number;
+      readonly replayed: boolean;
+    }
+  | Refusal
+  | StaleRevision
+  | InvalidInput;
+
+/** Thrown inside a transaction to roll everything back with a business outcome. */
+export class Rollback extends Error {
+  constructor(readonly outcome: Refusal) {
+    super(outcome.kind);
+    this.name = 'Rollback';
+  }
+}
