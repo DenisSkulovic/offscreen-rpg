@@ -14,7 +14,7 @@
 - **Algorithm:**
   - `KeyRing = {current: {id, key: Buffer(32)}, previous: {id, key}[]}`; constructor refuses a wrong key length or a duplicate id.
   - `EncryptionCodec implements PayloadCodec`: encode each payload by serializing it (`Payload.encode`) and sealing it with AES-256-GCM, 12-byte random IV, the key id as associated data; output metadata `encoding = binary/encrypted`, `encryption-key-id`; data `iv ‖ ciphertext ‖ tag`. Decode passes through payloads without that encoding, looks the key up in current then previous, and throws a non-retryable `PayloadDecodeError` (sanitized message) for an unknown id or a failed tag.
-  - `failure-converter.ts` default-exports `new DefaultFailureConverter({encodeCommonAttributes: true})`; `failureConverterPath` is its resolved file path (exported constant).
+  - `failure-converter.ts` exports the named `failureConverter` (the SDK reads that name) `= new DefaultFailureConverter({encodeCommonAttributes: true})`; `failureConverterPath` is its resolved file path (exported constant).
   - `createDataConverter({keyRing, claimCheck?})` returns `{payloadCodecs: [encryption, claimCheck?], failureConverterPath}`.
 - **Test:** round trip; decoding with a previous key; rotation (encode with B, decode with ring {B, A}); a flipped byte and an unknown id fail; failure message and stack encrypted after `encodeFailure`.
 - **Stop:** 1.24.0 lacks `failureConverterPath` on the Client or bundle options.

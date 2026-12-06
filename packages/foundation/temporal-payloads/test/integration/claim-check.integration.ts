@@ -46,12 +46,12 @@ test('E4 claim check: 600 KiB round trip, references in history, outage blocks d
     });
     // Worker restart plus replay through the same converter.
     await replayWithConverter({ workflowsPath, history, dataConverter });
-    const restarted = await Worker.create({ connection: env.nativeConnection, taskQueue: 'claim', workflowsPath, activities, dataConverter });
-    await restarted.runUntil(async () => assert.equal(await (await start('claim-restart')).result(), blob));
+    const newWorker = () => Worker.create({ connection: env.nativeConnection, taskQueue: 'claim', workflowsPath, activities, dataConverter });
+    await (await newWorker()).runUntil(async () => assert.equal(await (await start('claim-restart')).result(), blob));
 
     // Outage: storage unreadable before the activity is scheduled; it must not start until storage returns.
     unreadable = true;
-    const outage = await restarted.runUntil(async () => {
+    const outage = await (await newWorker()).runUntil(async () => {
       const handle = await start('claim-outage');
       await new Promise((resolve) => setTimeout(resolve, 3_000));
       const description = await handle.describe();
