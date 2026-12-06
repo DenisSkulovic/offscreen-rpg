@@ -6,7 +6,10 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import type { LanguageModelV4, LanguageModelV4StreamPart } from '@ai-sdk/provider';
+import type {
+  LanguageModelV4,
+  LanguageModelV4StreamPart,
+} from '@ai-sdk/provider';
 import type { ModelMessage, OutputInterface, ToolSet } from 'ai';
 import type { LaneNativeRequest } from '../../dist/execution/execute-generation.js';
 import type { StreamGuardCaps } from '../../dist/execution/stream-guard.js';
@@ -42,7 +45,13 @@ globalThis.fetch = ((): never => {
 }) as unknown as typeof fetch;
 
 const { createOpenRouter } = await import('@openrouter/ai-sdk-provider');
-const { generateText, experimental_streamTextLowMemory: streamLow, isStepCount, tool, Output } = await import('ai');
+const {
+  generateText,
+  experimental_streamTextLowMemory: streamLow,
+  isStepCount,
+  tool,
+  Output,
+} = await import('ai');
 const { z } = await import('zod');
 const {
   createPreviewHandoff,
@@ -59,9 +68,25 @@ const { streamedCompletion } = await import('./completion-sse.ts');
 
 const BASE = 'https://openrouter.invalid/api/v1';
 const MODEL = 'openai/gpt-4o-mini';
-const ROUTING = { only: ['openai'], allow_fallbacks: false, require_parameters: true, data_collection: 'deny', zdr: true };
-const USAGE = { prompt_tokens: 4, completion_tokens: 3, total_tokens: 7, cost: 0.000123 };
-const CAPS: StreamGuardCaps = { events: 8192, textUnits: 16384, metadataBytes: 512 * 1024, rawBytes: 2 * 1024 * 1024 };
+const ROUTING = {
+  only: ['openai'],
+  allow_fallbacks: false,
+  require_parameters: true,
+  data_collection: 'deny',
+  zdr: true,
+};
+const USAGE = {
+  prompt_tokens: 4,
+  completion_tokens: 3,
+  total_tokens: 7,
+  cost: 0.000123,
+};
+const CAPS: StreamGuardCaps = {
+  events: 8192,
+  textUnits: 16384,
+  metadataBytes: 512 * 1024,
+  rawBytes: 2 * 1024 * 1024,
+};
 const bounds = {
   baseURL: BASE,
   endpointPath: '/chat/completions' as const,
@@ -72,7 +97,12 @@ const bounds = {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = Record<string, any>;
-const completion = (content: string | null, finish = 'stop', extra: Json = {}, headers: Record<string, string> = {}): Response =>
+const completion = (
+  content: string | null,
+  finish = 'stop',
+  extra: Json = {},
+  headers: Record<string, string> = {},
+): Response =>
   new Response(
     JSON.stringify({
       id: 'fixture-gen-1',
@@ -80,22 +110,43 @@ const completion = (content: string | null, finish = 'stop', extra: Json = {}, h
       created: 1711115037,
       model: MODEL,
       provider: 'OpenAI',
-      choices: [{ index: 0, message: { role: 'assistant', content, ...extra }, finish_reason: finish, logprobs: null }],
+      choices: [
+        {
+          index: 0,
+          message: { role: 'assistant', content, ...extra },
+          finish_reason: finish,
+          logprobs: null,
+        },
+      ],
       usage: USAGE,
     }),
-    { status: 200, headers: { 'content-type': 'application/json', ...headers } },
+    {
+      status: 200,
+      headers: { 'content-type': 'application/json', ...headers },
+    },
   );
 const toolCalls = (): Response =>
   completion(null, 'tool_calls', {
-    tool_calls: [{ id: 'c1', type: 'function', function: { name: 'read_record', arguments: '{"id":"rec-a"}' } }],
+    tool_calls: [
+      {
+        id: 'c1',
+        type: 'function',
+        function: { name: 'read_record', arguments: '{"id":"rec-a"}' },
+      },
+    ],
   });
 
 const LabelSchema = z.strictObject({ label: z.string().min(1).max(120) });
 const labelOutput: OutputInterface = Output.object({ schema: LabelSchema });
 const tools = (): ToolSet => ({
-  read_record: tool({ description: 'Read one record.', inputSchema: z.strictObject({ id: z.string() }) }),
+  read_record: tool({
+    description: 'Read one record.',
+    inputSchema: z.strictObject({ id: z.string() }),
+  }),
 });
-const request = (over: Partial<LaneNativeRequest<ModelMessage, ToolSet, OutputInterface>> = {}) => ({
+const request = (
+  over: Partial<LaneNativeRequest<ModelMessage, ToolSet, OutputInterface>> = {},
+) => ({
   instructions: 'Be brief.',
   messages: [{ role: 'user' as const, content: 'hello' }],
   toolChoice: 'auto' as const,
@@ -104,7 +155,10 @@ const request = (over: Partial<LaneNativeRequest<ModelMessage, ToolSet, OutputIn
 });
 
 type Script = (wire: Uint8Array, index: number) => Response | Promise<Response>;
-async function makeInvoker(script: Script, over: Partial<typeof bounds> & { caps?: StreamGuardCaps } = {}) {
+async function makeInvoker(
+  script: Script,
+  over: Partial<typeof bounds> & { caps?: StreamGuardCaps } = {},
+) {
   const wires: Uint8Array[] = [];
   const { caps, ...boundOver } = over;
   const transport = await createTransport({
@@ -116,34 +170,59 @@ async function makeInvoker(script: Script, over: Partial<typeof bounds> & { caps
       return streamedCompletion(await script(wire, wires.length - 1));
     },
   });
-  const invoker = createStepInvoker({ transport, model: MODEL, routing: ROUTING, caps: caps ?? CAPS, cleanupMs: 500 });
+  const invoker = createStepInvoker({
+    transport,
+    model: MODEL,
+    routing: ROUTING,
+    caps: caps ?? CAPS,
+    cleanupMs: 500,
+  });
   return { invoker, wires };
 }
-const ctx = (over: Partial<Parameters<ReturnType<typeof createStepInvoker>['invokeNative']>[1]> = {}) => ({
+const ctx = (
+  over: Partial<
+    Parameters<ReturnType<typeof createStepInvoker>['invokeNative']>[1]
+  > = {},
+) => ({
   consume: () => true,
   onEffectId: () => undefined,
   ...over,
 });
-const sha = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
-const tick = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+const sha = (bytes: Uint8Array): string =>
+  createHash('sha256').update(bytes).digest('hex');
+const tick = (): Promise<void> =>
+  new Promise((resolve) => setImmediate(resolve));
 
 // ---- the former generateText specimen, as the equivalence oracle --------------------------------------------
-async function specimen(script: (wire: Uint8Array) => Response, req: ReturnType<typeof request>) {
+async function specimen(
+  script: (wire: Uint8Array) => Response,
+  req: ReturnType<typeof request>,
+) {
   const provider = createOpenRouter({
     apiKey: 'fixture-only-not-a-real-key',
     baseURL: BASE,
     compatibility: 'strict',
-    fetch: async (input, init) => script(new Uint8Array(await new Request(input as string, init).arrayBuffer())),
+    fetch: async (input, init) =>
+      script(
+        new Uint8Array(await new Request(input as string, init).arrayBuffer()),
+      ),
   });
-  const model = provider.chat(MODEL, { provider: ROUTING, usage: { include: true } });
+  const model = provider.chat(MODEL, {
+    provider: ROUTING,
+    usage: { include: true },
+  });
   try {
     const result = await generateText({
       model,
       instructions: req.instructions,
       messages: [...req.messages],
-      ...('tools' in req && req.tools !== undefined ? { tools: req.tools } : {}),
+      ...('tools' in req && req.tools !== undefined
+        ? { tools: req.tools }
+        : {}),
       toolChoice: req.toolChoice,
-      ...('output' in req && req.output !== undefined ? { output: req.output } : {}),
+      ...('output' in req && req.output !== undefined
+        ? { output: req.output }
+        : {}),
       stopWhen: isStepCount(1),
       maxRetries: 0,
       abortSignal: req.abortSignal,
@@ -154,7 +233,11 @@ async function specimen(script: (wire: Uint8Array) => Response, req: ReturnType<
       toolCalls: laneToolCalls(result.toolCalls),
       content: laneContent(result.content),
       responseMessages: result.responseMessages,
-      ...('output' in req && req.output !== undefined && result.finishReason === 'stop' ? { object: result.output } : {}),
+      ...('output' in req &&
+      req.output !== undefined &&
+      result.finishReason === 'stop'
+        ? { object: result.output }
+        : {}),
       quantity: quantityFromUsage(result.usage),
       cost: costFromMetadata(result.providerMetadata),
       cleanup: 'confirmed' as const,
@@ -167,24 +250,37 @@ async function specimen(script: (wire: Uint8Array) => Response, req: ReturnType<
 // ---- send guard ------------------------------------------------------------------------------------------------
 test('consume false gives zero fixture requests and an error result', async () => {
   const { invoker, wires } = await makeInvoker(() => completion('hi'));
-  const result = await invoker.invokeNative(request(), ctx({ consume: () => false }));
+  const result = await invoker.invokeNative(
+    request(),
+    ctx({ consume: () => false }),
+  );
   assert.equal(wires.length, 0);
   assert.equal(result.kind, 'error');
   if (result.kind === 'error') assert.equal(result.transient, false);
 });
 
 test('an oversize request, a 302 and an oversize response are refused', async () => {
-  const small = await makeInvoker(() => completion('hi'), { maxRequestBytes: 32 });
+  const small = await makeInvoker(() => completion('hi'), {
+    maxRequestBytes: 32,
+  });
   const tooBig = await small.invoker.invokeNative(request(), ctx());
   assert.equal(tooBig.kind, 'error');
   assert.equal(small.wires.length, 0);
 
-  const redirect = await makeInvoker(() => new Response(null, { status: 302, headers: { location: 'https://elsewhere.invalid/' } }));
+  const redirect = await makeInvoker(
+    () =>
+      new Response(null, {
+        status: 302,
+        headers: { location: 'https://elsewhere.invalid/' },
+      }),
+  );
   const redirected = await redirect.invoker.invokeNative(request(), ctx());
   assert.equal(redirected.kind, 'error');
   assert.equal(redirect.wires.length, 1, 'no follow, no second request');
 
-  const big = await makeInvoker(() => completion('x'.repeat(5000)), { maxResponseBytes: 600 });
+  const big = await makeInvoker(() => completion('x'.repeat(5000)), {
+    maxResponseBytes: 600,
+  });
   const oversized = await big.invoker.invokeNative(request(), ctx());
   assert.equal(oversized.kind, 'error');
   assert.equal(oversized.cleanup, 'confirmed');
@@ -195,7 +291,11 @@ test('prepareWire sha256 equals the bytes the fixture received for text, tool an
   const cases: [string, ReturnType<typeof request>, () => Response][] = [
     ['text', request(), () => completion('hi')],
     ['tool', request({ tools: tools() }), toolCalls],
-    ['object', request({ output: labelOutput }), () => completion('{"label":"x"}')],
+    [
+      'object',
+      request({ output: labelOutput }),
+      () => completion('{"label":"x"}'),
+    ],
   ];
   for (const [name, req, reply] of cases) {
     const { invoker, wires } = await makeInvoker(reply);
@@ -208,7 +308,11 @@ test('prepareWire sha256 equals the bytes the fixture received for text, tool an
     await invoker.invokeNative(req, ctx());
     assert.equal(wires.length, 1, name);
     const sent = wires[0] as Uint8Array;
-    assert.equal(sha(sent), first.sha256, `${name}: sent bytes match the prepared wire`);
+    assert.equal(
+      sha(sent),
+      first.sha256,
+      `${name}: sent bytes match the prepared wire`,
+    );
     assert.deepEqual(Buffer.from(sent), Buffer.from(first.bytes), name);
   }
 });
@@ -218,7 +322,11 @@ test('the former generateText fixtures give equal mapped results through the str
   const cases: [string, ReturnType<typeof request>, () => Response][] = [
     ['text', request(), () => completion('Hello there')],
     ['tool calls', request({ tools: tools() }), toolCalls],
-    ['object', request({ output: labelOutput }), () => completion('{"label":"x"}')],
+    [
+      'object',
+      request({ output: labelOutput }),
+      () => completion('{"label":"x"}'),
+    ],
     ['length stop', request(), () => completion('cut', 'length')],
   ];
   for (const [name, req, reply] of cases) {
@@ -234,7 +342,11 @@ test('the former generateText fixtures give equal mapped results through the str
     assert.deepEqual(streamed.cost, generated.cost, name);
     assert.deepEqual(streamed.object, generated.object, name);
     assert.deepEqual(streamed.cleanup, generated.cleanup, name);
-    assert.equal(streamed.responseMessages.length, generated.responseMessages.length, name);
+    assert.equal(
+      streamed.responseMessages.length,
+      generated.responseMessages.length,
+      name,
+    );
   }
 });
 
@@ -246,19 +358,31 @@ test('error classification matches: NoObjectGeneratedError keeps usage; APICallE
   const generated = await specimen(badObject, invalid);
   assert.deepEqual(streamed, generated);
   assert.equal(streamed.kind, 'error');
-  if (streamed.kind === 'error') assert.deepEqual(streamed.quantity, { state: 'known', value: 7 });
+  if (streamed.kind === 'error')
+    assert.deepEqual(streamed.quantity, { state: 'known', value: 7 });
 
-  for (const [status, transient] of [[500, true], [429, true], [400, false]] as const) {
+  for (const [status, transient] of [
+    [500, true],
+    [429, true],
+    [400, false],
+  ] as const) {
     const failing = () =>
-      new Response(JSON.stringify({ error: { message: 'fixture error', code: status } }), {
-        status,
-        headers: { 'content-type': 'application/json' },
-      });
+      new Response(
+        JSON.stringify({ error: { message: 'fixture error', code: status } }),
+        {
+          status,
+          headers: { 'content-type': 'application/json' },
+        },
+      );
     const run = await makeInvoker(failing);
     const result = await run.invoker.invokeNative(request(), ctx());
     const reference = await specimen(failing, request());
     assert.deepEqual(result, reference, `status ${status}`);
-    assert.equal(result.kind === 'error' && result.transient, transient, `status ${status}`);
+    assert.equal(
+      result.kind === 'error' && result.transient,
+      transient,
+      `status ${status}`,
+    );
     assert.equal(run.wires.length, 1, 'no retry');
   }
 });
@@ -266,24 +390,42 @@ test('error classification matches: NoObjectGeneratedError keeps usage; APICallE
 // ---- effect id -------------------------------------------------------------------------------------------------------
 test('a header id reaches onEffectId exactly once, before the first text-delta is offered', async () => {
   const order: string[] = [];
-  const { invoker } = await makeInvoker(() => completion('hello', 'stop', {}, { 'x-generation-id': 'hdr-1' }));
-  const preview = createPreviewHandoff<string>({ maxChunks: 8, maxBytes: 1024, drainMs: 50, publish: async () => undefined });
+  const { invoker } = await makeInvoker(() =>
+    completion('hello', 'stop', {}, { 'x-generation-id': 'hdr-1' }),
+  );
+  const preview = createPreviewHandoff<string>({
+    maxChunks: 8,
+    maxBytes: 1024,
+    drainMs: 50,
+    publish: async () => undefined,
+  });
   const offer = preview.offer.bind(preview);
   preview.offer = (chunk, bytes) => {
     order.push('offer');
     offer(chunk, bytes);
   };
-  const result = await invoker.invokeNative(request(), ctx({ preview, onEffectId: (id) => void order.push(`id:${id}`) }));
+  const result = await invoker.invokeNative(
+    request(),
+    ctx({ preview, onEffectId: (id) => void order.push(`id:${id}`) }),
+  );
   assert.equal(result.kind, 'ok');
   // The header id arrives first; the later response-metadata id is the same port's to deduplicate.
   assert.equal(order[0], 'id:hdr-1');
   assert.equal(order.filter((entry) => entry === 'id:hdr-1').length, 1);
-  assert.ok(order.indexOf('offer') > 0, 'the id precedes the first offered text-delta');
+  assert.ok(
+    order.indexOf('offer') > 0,
+    'the id precedes the first offered text-delta',
+  );
 });
 
 test('an onEffectId that never resolves does not delay the stream or change the result', async () => {
-  const { invoker } = await makeInvoker(() => completion('hello', 'stop', {}, { 'x-generation-id': 'hdr-1' }));
-  const blocked = await invoker.invokeNative(request(), ctx({ onEffectId: () => new Promise<void>(() => undefined) }));
+  const { invoker } = await makeInvoker(() =>
+    completion('hello', 'stop', {}, { 'x-generation-id': 'hdr-1' }),
+  );
+  const blocked = await invoker.invokeNative(
+    request(),
+    ctx({ onEffectId: () => new Promise<void>(() => undefined) }),
+  );
   const plain = await invoker.invokeNative(request(), ctx());
   assert.deepEqual(blocked, plain);
 });
@@ -291,7 +433,15 @@ test('an onEffectId that never resolves does not delay the stream or change the 
 test('without the header the first response-metadata id is delivered; without either the port is not called', async () => {
   const ids: string[] = [];
   const { invoker } = await makeInvoker(() => completion('hello'));
-  assert.equal((await invoker.invokeNative(request(), ctx({ onEffectId: (id) => void ids.push(id) }))).kind, 'ok');
+  assert.equal(
+    (
+      await invoker.invokeNative(
+        request(),
+        ctx({ onEffectId: (id) => void ids.push(id) }),
+      )
+    ).kind,
+    'ok',
+  );
   await tick();
   assert.deepEqual(ids, ['fixture-gen-1']);
 
@@ -303,13 +453,25 @@ test('without the header the first response-metadata id is delivered; without ei
       const chunk = (delta: Json, finish: string | null) =>
         `data: ${JSON.stringify({ object: 'chat.completion.chunk', choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
       return new Response(
-        [chunk({ role: 'assistant', content: 'hi' }, null), chunk({}, 'stop'), 'data: [DONE]\n\n'].join(''),
+        [
+          chunk({ role: 'assistant', content: 'hi' }, null),
+          chunk({}, 'stop'),
+          'data: [DONE]\n\n',
+        ].join(''),
         { headers: { 'content-type': 'text/event-stream' } },
       );
     },
   });
-  const bare = createStepInvoker({ transport, model: MODEL, routing: ROUTING, caps: CAPS });
-  await bare.invokeNative(request(), ctx({ onEffectId: (id) => void none.push(id) }));
+  const bare = createStepInvoker({
+    transport,
+    model: MODEL,
+    routing: ROUTING,
+    caps: CAPS,
+  });
+  await bare.invokeNative(
+    request(),
+    ctx({ onEffectId: (id) => void none.push(id) }),
+  );
   await tick();
   assert.deepEqual(none, [], 'an id is never invented');
 });
@@ -325,12 +487,28 @@ test('scripted receives the exact bytes after consume; an unknown kind throws', 
       return completion('hi');
     },
   });
-  const invoker = createStepInvoker({ transport, model: MODEL, routing: ROUTING, caps: CAPS });
-  await invoker.invokeNative(request(), ctx({ consume: (bytes) => (events.push(`consume:${bytes.byteLength}`), true) }));
+  const invoker = createStepInvoker({
+    transport,
+    model: MODEL,
+    routing: ROUTING,
+    caps: CAPS,
+  });
+  await invoker.invokeNative(
+    request(),
+    ctx({
+      consume: (bytes) => (events.push(`consume:${bytes.byteLength}`), true),
+    }),
+  );
   assert.equal(events.length, 2);
-  assert.equal(events[0]?.replace('consume', 'x'), events[1]?.replace('script', 'x'));
+  assert.equal(
+    events[0]?.replace('consume', 'x'),
+    events[1]?.replace('script', 'x'),
+  );
   assert.match(events[0] ?? '', /^consume:/);
-  await assert.rejects(createTransport({ kind: 'mock', ...bounds } as never), TypeError);
+  await assert.rejects(
+    createTransport({ kind: 'mock', ...bounds } as never),
+    TypeError,
+  );
 });
 
 // ---- single consumer and the guard ---------------------------------------------------------------------------------------
@@ -358,8 +536,17 @@ function v4(parts: LanguageModelV4StreamPart[]) {
   };
   return { model, counts };
 }
-const usage = { inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 1, text: 1, reasoning: 0 } };
-const finish = (unified: 'stop' | 'tool-calls' = 'stop'): LanguageModelV4StreamPart => ({ type: 'finish', finishReason: { unified, raw: unified }, usage });
+const usage = {
+  inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+  outputTokens: { total: 1, text: 1, reasoning: 0 },
+};
+const finish = (
+  unified: 'stop' | 'tool-calls' = 'stop',
+): LanguageModelV4StreamPart => ({
+  type: 'finish',
+  finishReason: { unified, raw: unified },
+  usage,
+});
 
 test('doStream is called once per step, and a second fullStream read throws', async () => {
   const source = v4([
@@ -372,7 +559,11 @@ test('doStream is called once per step, and a second fullStream read throws', as
   const result = await invokeStepOnModel(source.model, CAPS, request(), ctx());
   assert.equal(result.kind, 'ok');
   assert.equal(source.counts.doStream, 1);
-  const probe = streamLow({ model: v4([{ type: 'stream-start', warnings: [] }, finish()]).model, prompt: 'x', maxRetries: 0 });
+  const probe = streamLow({
+    model: v4([{ type: 'stream-start', warnings: [] }, finish()]).model,
+    prompt: 'x',
+    maxRetries: 0,
+  });
   void probe.fullStream;
   assert.throws(() => probe.fullStream, /already consumed|AlreadyConsumed/i);
 });
@@ -383,19 +574,38 @@ test('a tool-call step passes the guard; a part outside the allowed set is refus
     { type: 'tool-input-start', id: 'c1', toolName: 'read_record' },
     { type: 'tool-input-delta', id: 'c1', delta: '{"id":"rec-a"}' },
     { type: 'tool-input-end', id: 'c1' },
-    { type: 'tool-call', toolCallId: 'c1', toolName: 'read_record', input: '{"id":"rec-a"}' },
+    {
+      type: 'tool-call',
+      toolCallId: 'c1',
+      toolName: 'read_record',
+      input: '{"id":"rec-a"}',
+    },
     finish('tool-calls'),
   ]);
-  const passed = await invokeStepOnModel(toolStep.model, CAPS, request({ tools: tools() }), ctx());
+  const passed = await invokeStepOnModel(
+    toolStep.model,
+    CAPS,
+    request({ tools: tools() }),
+    ctx(),
+  );
   assert.equal(passed.kind, 'ok');
-  if (passed.kind === 'ok') assert.deepEqual(passed.toolCalls.map((call) => call.toolName), ['read_record']);
+  if (passed.kind === 'ok')
+    assert.deepEqual(
+      passed.toolCalls.map((call) => call.toolName),
+      ['read_record'],
+    );
 
   const unsupported = v4([
     { type: 'stream-start', warnings: [] },
     { type: 'source', sourceType: 'url', id: 's', url: 'https://x.invalid' },
     finish(),
   ]);
-  const refused = await invokeStepOnModel(unsupported.model, CAPS, request(), ctx());
+  const refused = await invokeStepOnModel(
+    unsupported.model,
+    CAPS,
+    request(),
+    ctx(),
+  );
   assert.equal(refused.kind, 'error');
   assert.equal(unsupported.counts.doStream, 1);
 });
@@ -412,8 +622,18 @@ test('reasoning bytes settle with the measured usage, are never offered to the p
     finish(),
   ];
   const offered: string[] = [];
-  const preview = createPreviewHandoff<string>({ maxChunks: 8, maxBytes: 1024, drainMs: 50, publish: async (chunk) => void offered.push(chunk) });
-  const ok = await invokeStepOnModel(v4(parts('SECRET-REASONING')).model, CAPS, request(), ctx({ preview }));
+  const preview = createPreviewHandoff<string>({
+    maxChunks: 8,
+    maxBytes: 1024,
+    drainMs: 50,
+    publish: async (chunk) => void offered.push(chunk),
+  });
+  const ok = await invokeStepOnModel(
+    v4(parts('SECRET-REASONING')).model,
+    CAPS,
+    request(),
+    ctx({ preview }),
+  );
   await preview.drain();
   assert.equal(ok.kind, 'ok');
   if (ok.kind === 'ok') {
@@ -423,7 +643,12 @@ test('reasoning bytes settle with the measured usage, are never offered to the p
   assert.equal(offered.join(''), 'answer');
   assert.ok(!offered.join('').includes('SECRET'));
 
-  const over = await invokeStepOnModel(v4(parts('x'.repeat(4000))).model, { events: 100, textUnits: 100, metadataBytes: 1024, rawBytes: 4096 }, request(), ctx());
+  const over = await invokeStepOnModel(
+    v4(parts('x'.repeat(4000))).model,
+    { events: 100, textUnits: 100, metadataBytes: 1024, rawBytes: 4096 },
+    request(),
+    ctx(),
+  );
   assert.equal(over.kind, 'error');
 });
 
@@ -433,16 +658,62 @@ test('preview text is offered; a throwing, stalled or absent publisher gives the
   const { invoker } = await makeInvoker(reply);
   const baseline = await invoker.invokeNative(request(), ctx());
   const seen: string[] = [];
-  const delivered = createPreviewHandoff<string>({ maxChunks: 8, maxBytes: 1024, drainMs: 50, publish: async (chunk) => void seen.push(chunk) });
-  assert.deepEqual(await invoker.invokeNative(request(), ctx({ preview: delivered })), baseline);
+  const delivered = createPreviewHandoff<string>({
+    maxChunks: 8,
+    maxBytes: 1024,
+    drainMs: 50,
+    publish: async (chunk) => void seen.push(chunk),
+  });
+  assert.deepEqual(
+    await invoker.invokeNative(request(), ctx({ preview: delivered })),
+    baseline,
+  );
   await delivered.drain();
   assert.equal(seen.join(''), 'Hello world');
-  const throws = createPreviewHandoff<string>({ maxChunks: 8, maxBytes: 1024, drainMs: 50, publish: async () => { throw new Error('down'); } });
-  assert.deepEqual(await invoker.invokeNative(request(), ctx({ preview: throws })), baseline);
-  const stalls = createPreviewHandoff<string>({ maxChunks: 1, maxBytes: 1024, drainMs: 50, publish: () => new Promise<void>(() => undefined) });
-  assert.deepEqual(await invoker.invokeNative(request(), ctx({ preview: stalls })), baseline);
+  const throws = createPreviewHandoff<string>({
+    maxChunks: 8,
+    maxBytes: 1024,
+    drainMs: 50,
+    publish: async () => {
+      throw new Error('down');
+    },
+  });
+  assert.deepEqual(
+    await invoker.invokeNative(request(), ctx({ preview: throws })),
+    baseline,
+  );
+  const stalls = createPreviewHandoff<string>({
+    maxChunks: 1,
+    maxBytes: 1024,
+    drainMs: 50,
+    publish: () => new Promise<void>(() => undefined),
+  });
+  assert.deepEqual(
+    await invoker.invokeNative(request(), ctx({ preview: stalls })),
+    baseline,
+  );
 });
 
 test('no unexpected network attempt happened', () => {
   assert.equal(unexpectedNetworkAttempts, 0);
+});
+
+test('createStepInvoker refuses routing that could fall back or retain data', async () => {
+  const transport = await createTransport({
+    kind: 'scripted',
+    ...bounds,
+    script: () => new Response(''),
+  });
+  for (const routing of [
+    { ...ROUTING, allow_fallbacks: true },
+    { ...ROUTING, allow_fallbacks: undefined },
+    { ...ROUTING, zdr: false },
+    { ...ROUTING, only: [] },
+    { allow_fallbacks: false, zdr: true },
+  ]) {
+    assert.throws(
+      () => createStepInvoker({ transport, model: MODEL, routing, caps: CAPS }),
+      TypeError,
+    );
+  }
 });
