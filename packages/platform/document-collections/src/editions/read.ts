@@ -3,7 +3,7 @@ import {
   collectionDocumentVersion,
   collectionEdition,
   collectionGrant,
-  documentBody,
+  collectionContent,
   documentCollection,
 } from '../db/tables.js';
 import {
@@ -14,6 +14,8 @@ import {
   type NotAvailable,
   type Tx,
 } from '../operations.js';
+import { CorruptContentError } from '@offscreen/text-versioning';
+import { readTexts } from '../content/content.js';
 import { sliceUtf16 } from './range.js';
 
 /** The exact immutable pair every ordinary read selects. */
@@ -137,57 +139,146 @@ export function getCurrentEdition(
   });
 }
 
+type DocumentPage = {
+  readonly kind: 'ok';
+  readonly documents: readonly DocumentSummary[];
+  readonly nextAfterPath?: string;
+};
+
+/** The shared keyset query behind both listing entry points. */
+async function pageDocuments(
+  tx: Tx,
+  ref: EditionRef,
+  afterPath: string | undefined,
+  requested: number | undefined,
+): Promise<DocumentPage> {
+  const limit = Math.min(Math.max(requested ?? MAX_PAGE, 1), MAX_PAGE);
+  const rows = await tx
+    .select({
+      documentId: collectionDocumentVersion.documentId,
+      versionId: collectionDocumentVersion.versionId,
+      path: collectionDocumentVersion.path,
+      title: collectionDocumentVersion.title,
+      mediaType: collectionDocumentVersion.mediaType,
+      labels: collectionDocumentVersion.labels,
+      utf8Bytes: collectionContent.byteLength,
+    })
+    .from(collectionDocumentVersion)
+    .innerJoin(
+      collectionContent,
+      and(
+        eq(
+          collectionContent.collectionId,
+          collectionDocumentVersion.collectionId,
+        ),
+        eq(collectionContent.digest, collectionDocumentVersion.bodySha256),
+      ),
+    )
+    .where(
+      and(
+        liveAt(ref),
+        afterPath === undefined
+          ? undefined
+          : gt(collectionDocumentVersion.path, afterPath),
+      ),
+    )
+    .orderBy(asc(collectionDocumentVersion.path))
+    .limit(limit + 1);
+
+  const documents = rows.slice(0, limit);
+  const last = documents[documents.length - 1];
+  return rows.length > limit && last !== undefined
+    ? { kind: 'ok', documents, nextAfterPath: last.path }
+    : { kind: 'ok', documents };
+}
+
+type DocumentRead =
+  | (DocumentSummary & {
+      readonly kind: 'ok';
+      readonly text: string;
+      readonly utf16Length: number;
+    })
+  | { readonly kind: 'invalid-range' }
+  | NotAvailable;
+
+/** The shared live-row read behind both document entry points; `versionId` pins the version. */
+async function readLive(
+  tx: Tx,
+  ref: EditionRef,
+  documentId: string,
+  versionId: string | undefined,
+  range: { start: number; end?: number } | undefined,
+): Promise<DocumentRead> {
+  const [row] = await tx
+    .select({
+      documentId: collectionDocumentVersion.documentId,
+      versionId: collectionDocumentVersion.versionId,
+      path: collectionDocumentVersion.path,
+      title: collectionDocumentVersion.title,
+      mediaType: collectionDocumentVersion.mediaType,
+      labels: collectionDocumentVersion.labels,
+      utf8Bytes: collectionContent.byteLength,
+      digest: collectionDocumentVersion.bodySha256,
+    })
+    .from(collectionDocumentVersion)
+    .innerJoin(
+      collectionContent,
+      and(
+        eq(
+          collectionContent.collectionId,
+          collectionDocumentVersion.collectionId,
+        ),
+        eq(collectionContent.digest, collectionDocumentVersion.bodySha256),
+      ),
+    )
+    .where(
+      and(
+        liveAt(ref),
+        eq(collectionDocumentVersion.documentId, documentId),
+        versionId === undefined
+          ? undefined
+          : eq(collectionDocumentVersion.versionId, versionId),
+      ),
+    );
+  if (row === undefined) return NOT_AVAILABLE;
+
+  const text = (await readTexts(tx, ref.collectionId, [row.digest])).get(
+    row.digest,
+  );
+  if (text === undefined) throw new Error('document text is missing');
+  const utf16Length = text.length;
+  const slice =
+    range === undefined
+      ? ({ kind: 'ok', text } as const)
+      : sliceUtf16(text, range.start, range.end);
+  if (slice.kind === 'invalid-range') return slice;
+  const { path, title, mediaType, labels, utf8Bytes } = row;
+  return {
+    kind: 'ok',
+    documentId: row.documentId,
+    versionId: row.versionId,
+    path,
+    title,
+    mediaType,
+    labels,
+    utf8Bytes,
+    text: slice.text,
+    utf16Length,
+  };
+}
+
 /** Keyset page over the edition's documents, ordered by path (C collation). */
 export function listDocuments(
   executor: Db | Tx,
   actor: Actor,
   input: { ref: EditionRef; afterPath?: string; limit?: number },
-): Promise<
-  | {
-      readonly kind: 'ok';
-      readonly documents: readonly DocumentSummary[];
-      readonly nextAfterPath?: string;
-    }
-  | NotAvailable
-> {
+): Promise<DocumentPage | NotAvailable> {
   return readTransaction(executor, async (tx) => {
     const { ref } = input;
     if (!(await authorizeRead(tx, actor, ref.collectionId)))
       return NOT_AVAILABLE;
     if (!(await editionExists(tx, ref))) return NOT_AVAILABLE;
-    const limit = Math.min(Math.max(input.limit ?? MAX_PAGE, 1), MAX_PAGE);
-
-    const rows = await tx
-      .select({
-        documentId: collectionDocumentVersion.documentId,
-        versionId: collectionDocumentVersion.versionId,
-        path: collectionDocumentVersion.path,
-        title: collectionDocumentVersion.title,
-        mediaType: collectionDocumentVersion.mediaType,
-        labels: collectionDocumentVersion.labels,
-        utf8Bytes: documentBody.utf8Bytes,
-      })
-      .from(collectionDocumentVersion)
-      .innerJoin(
-        documentBody,
-        eq(documentBody.sha256, collectionDocumentVersion.bodySha256),
-      )
-      .where(
-        and(
-          liveAt(ref),
-          input.afterPath === undefined
-            ? undefined
-            : gt(collectionDocumentVersion.path, input.afterPath),
-        ),
-      )
-      .orderBy(asc(collectionDocumentVersion.path))
-      .limit(limit + 1);
-
-    const documents = rows.slice(0, limit);
-    const last = documents[documents.length - 1];
-    return rows.length > limit && last !== undefined
-      ? { kind: 'ok', documents, nextAfterPath: last.path }
-      : { kind: 'ok', documents };
+    return pageDocuments(tx, ref, input.afterPath, input.limit);
   });
 }
 
@@ -200,66 +291,61 @@ export function readDocument(
     documentId: string;
     range?: { start: number; end?: number };
   },
-): Promise<
-  | (DocumentSummary & {
-      readonly kind: 'ok';
-      readonly text: string;
-      readonly utf16Length: number;
-    })
-  | { readonly kind: 'invalid-range' }
-  | NotAvailable
-> {
+): Promise<DocumentRead> {
   return readTransaction(executor, async (tx) => {
     const { ref } = input;
     if (!(await authorizeRead(tx, actor, ref.collectionId)))
       return NOT_AVAILABLE;
     if (!(await editionExists(tx, ref))) return NOT_AVAILABLE;
-
-    const [row] = await tx
-      .select({
-        documentId: collectionDocumentVersion.documentId,
-        versionId: collectionDocumentVersion.versionId,
-        path: collectionDocumentVersion.path,
-        title: collectionDocumentVersion.title,
-        mediaType: collectionDocumentVersion.mediaType,
-        labels: collectionDocumentVersion.labels,
-        utf8Bytes: documentBody.utf8Bytes,
-        text: documentBody.text,
-      })
-      .from(collectionDocumentVersion)
-      .innerJoin(
-        documentBody,
-        eq(documentBody.sha256, collectionDocumentVersion.bodySha256),
-      )
-      .where(
-        and(
-          liveAt(ref),
-          eq(collectionDocumentVersion.documentId, input.documentId),
-        ),
-      );
-    if (row === undefined) return NOT_AVAILABLE;
-
-    const utf16Length = row.text.length;
-    const slice =
-      input.range === undefined
-        ? ({ kind: 'ok', text: row.text } as const)
-        : sliceUtf16(row.text, input.range.start, input.range.end);
-    if (slice.kind === 'invalid-range') return slice;
-    const { documentId, versionId, path, title, mediaType, labels, utf8Bytes } =
-      row;
-    return {
-      kind: 'ok',
-      documentId,
-      versionId,
-      path,
-      title,
-      mediaType,
-      labels,
-      utf8Bytes,
-      text: slice.text,
-      utf16Length,
-    };
+    return readLive(tx, ref, input.documentId, undefined, input.range);
   });
+}
+
+/**
+ * Exact reads for trusted composition (archive, writer): run in the caller's transaction
+ * after its own `authorize(tx)`, mode-agnostic (managed roots allowed), never falling back
+ * to the latest edition. An erased or corrupt body is not available.
+ */
+export type ExactAuthorize = (tx: Tx) => Promise<void>;
+
+export async function readDocumentAt(
+  tx: Tx,
+  input: {
+    ref: EditionRef;
+    documentId: string;
+    versionId?: string;
+    range?: { start: number; end?: number };
+    authorize: ExactAuthorize;
+  },
+): Promise<DocumentRead> {
+  await input.authorize(tx);
+  if (!(await editionExists(tx, input.ref))) return NOT_AVAILABLE;
+  try {
+    return await readLive(
+      tx,
+      input.ref,
+      input.documentId,
+      input.versionId,
+      input.range,
+    );
+  } catch (error) {
+    if (error instanceof CorruptContentError) return NOT_AVAILABLE;
+    throw error;
+  }
+}
+
+export async function listDocumentsAt(
+  tx: Tx,
+  input: {
+    ref: EditionRef;
+    afterPath?: string;
+    limit?: number;
+    authorize: ExactAuthorize;
+  },
+): Promise<DocumentPage | NotAvailable> {
+  await input.authorize(tx);
+  if (!(await editionExists(tx, input.ref))) return NOT_AVAILABLE;
+  return pageDocuments(tx, input.ref, input.afterPath, input.limit);
 }
 
 /** A document's retained versions, newest first, keyset on `from_edition`. */

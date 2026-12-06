@@ -41,6 +41,29 @@ export const OPERATION_CONFLICT: OperationConflict = {
   kind: 'operation-conflict',
 };
 
+/** PostgreSQL `serialization_failure`. Drizzle wraps the driver error as `cause`. */
+export function isSerializationFailure(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const { cause } = error as { cause?: unknown };
+  const source = (cause ?? error) as { code?: unknown } | null;
+  return source?.code === '40001';
+}
+
+/**
+ * Runs a whole repeatable-read transaction, retrying it once when PostgreSQL reports a
+ * serialization failure. A second failure is thrown.
+ */
+export async function retryOnSerializationFailure<T>(
+  run: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (!isSerializationFailure(error)) throw error;
+    return run();
+  }
+}
+
 /** Versioned canonical digest of an operation's meaning: sorted keys, no whitespace. */
 export function canonicalDigest(
   action: OperationAction,

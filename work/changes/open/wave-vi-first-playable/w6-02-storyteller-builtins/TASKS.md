@@ -1,7 +1,7 @@
 # W6-02 | Task queue
 
-- **Base:** `implementation/wave-vi-first-playable` after Wave V is on main. Anchors verified at `26a3e2d2f` (`implementation/domain-wave-v`); recheck at dispatch.
-- **State:** PLANNED, not commissioned. **Selected task:** none.
+- **Base:** `implementation/wave-vi-first-playable` containing main `c7ed34cd214d9c27a627269547825330f7cf24da`. T01 anchors rechecked at source `56c5a11a4`.
+- **State:** T01 released under the group commission. Later tasks follow this DAG. **Selected task:** none.
 - **Contract owners:** [SCP E2 §3](../../../../designs/open/starter-content/E2-CANDIDATE.md#3-built-in-profiles-and-skills-operator-publisher), [CONVERGENCE §5.1](../../../../designs/committee/first-playable/CONVERGENCE.md#51-persisted-shape) and [CHANGE](CHANGE.md).
 - **Shared locks:** the migration stream belongs to T02 (registry and identity list) and T07 (generation). The new tool manifest and the lockfile belong to the custodian.
 - **DAG:** T01 → T02 → T03 → T04 → T05 → T07; T06 after T01 and T04 (it calls the builtins module), before T07.
@@ -18,7 +18,7 @@
 - **Depth:** PATCH.
 - **Requires:** the commission.
 - **May write:** `src/settings/writer-facing.ts` (new), `src/profiles/{schemas,queries,reads}.ts`, `src/profile-use.ts`, `src/db/tables.ts` (one column and its CHECK), `src/index.ts`, `test/unit/{profiles,tables}.test.ts`.
-- **Read:** CONVERGENCE §5.1 (the `WriterFacingSettingsV1` block and its bounds); `src/profiles/schemas.ts:25–59`; `src/profiles/queries.ts:118–162` (`contentOf`, `insertRevision`); `src/profile-use.ts:51–91`; `src/profiles/reads.ts:28–64` (`RevisionView`, `viewOf`); `src/db/tables.ts:60–117`.
+- **Read:** CONVERGENCE §5.1 (the `WriterFacingSettingsV1` block and its bounds); `src/profiles/schemas.ts:25–59`; `src/profiles/queries.ts:118–162` (`contentOf`, `insertRevision`); `src/profiles/operations.ts:392` (`isIdentical`); `src/profiles/reads.ts:28–64` (`RevisionView`, `viewOf`); `src/db/tables.ts:60–117`.
 - **Algorithm:**
   - `writerFacingSettingsSchema`: a closed `z.strictObject` with every field optional. Bounds count UTF-16 units, as `PROFILE_LIMITS` does:
     - `tone {tags ≤8 × ≤40, guidance? ≤1000}`;

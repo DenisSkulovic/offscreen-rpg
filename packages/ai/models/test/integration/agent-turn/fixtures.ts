@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { publishSkill } from '../../fixtures/skill-workspace.ts';
 import type { PublishedSkill } from '../../fixtures/skill-workspace.ts';
 import { readFileSync } from 'node:fs';
-import type { LanguageModelV4 } from '@ai-sdk/provider';
+import type { LanguageModelV4, LanguageModelV4StreamPart } from '@ai-sdk/provider';
 import type { JSONValue, ModelMessage, OutputInterface, ToolSet } from 'ai';
 import type {
   AgentBindings,
@@ -34,19 +34,14 @@ import type {
   LaneBinding,
   LaneExecutor,
   LaneNativeRequest,
-  LaneNativeResult,
   LaneObservation,
   LaneStepObservation,
   ProposalLaneOpen,
   ProposalLanePorts,
   SettlementResult,
 } from '../../../dist/execution/execute-generation.js';
-import {
-  costFromMetadata,
-  laneContent,
-  laneToolCalls,
-  quantityFromUsage,
-} from '../proposal-lane/native.ts';
+import type { StreamGuardCaps } from '../../../dist/execution/stream-guard.js';
+import { streamedCompletion } from '../completion-sse.ts';
 
 // ---- isolation guard: built-ins only, before any SDK import (copied from proposal-lane.test.ts) -------------
 export function requireOffline(): void {
@@ -81,12 +76,12 @@ globalThis.fetch = ((): never => {
 export const networkAttempts = (): number => unexpectedNetworkAttempts;
 
 const { createOpenRouter } = await import('@openrouter/ai-sdk-provider');
-const { generateText, Output, isStepCount, NoObjectGeneratedError, APICallError } =
-  await import('ai');
+const { Output } = await import('ai');
 const { z } = await import('zod');
 const composition = await import('@offscreen/agents/composition');
 const turn = await import('@offscreen/agents/turn');
 const { openProposalLane } = await import('../../../dist/execution/execute-generation.js');
+const { invokeStepOnModel } = await import('../../../dist/execution/index.js');
 const { assembleAgent, resolveBindings, bindLocalTool, LocalToolRefusal } =
   composition;
 const { runTurn, fixtureTurnLimits } = turn;
@@ -134,7 +129,6 @@ export function policy(over: Partial<GenerationPolicy> = {}): GenerationPolicy {
     backoffBaseMs: 5,
     backoffMaxMs: 20,
     maxRetryAfterMs: 50,
-    sinkStallMs: 1000,
     cleanupMs: 1000,
     maxPreviewCount: 1,
     maxPreviewBytes: 1,
@@ -169,7 +163,7 @@ export function openRouter(steps: readonly FixtureStep[]): Wire {
     urls.push(request.url);
     const next = queue.shift();
     if (!next) throw new Error('UNEXPECTED_FIXTURE_CALL');
-    return next(request, body);
+    return streamedCompletion(await next(request, body));
   };
   const provider = createOpenRouter({
     apiKey: 'fixture-only-not-a-real-key',
@@ -283,85 +277,51 @@ export const v4CallWithMetadata = (
 });
 export function v4Model(steps: readonly V4Step[]) {
   const queue = [...steps];
-  const seen: Parameters<LanguageModelV4['doGenerate']>[0][] = [];
+  const seen: Parameters<LanguageModelV4['doStream']>[0][] = [];
   const counts = { doGenerate: 0, doStream: 0 };
   const model: LanguageModelV4 = {
     specificationVersion: 'v4',
     provider: 'fixture-native',
     modelId: 'fixture-v4',
     supportedUrls: {},
-    async doGenerate(callOptions) {
+    async doGenerate() {
       counts.doGenerate += 1;
+      throw new Error('GENERATE_NOT_EXPECTED');
+    },
+    async doStream(callOptions) {
+      counts.doStream += 1;
       seen.push(callOptions);
       const next = queue.shift();
       if (!next) throw new Error('UNEXPECTED_V4_CALL');
       const finish = next.finish ?? 'stop';
-      return {
-        content: next.content,
-        finishReason: { unified: finish, raw: finish },
-        usage: v4Usage(7),
-        warnings: [],
-      };
-    },
-    async doStream() {
-      counts.doStream += 1;
-      throw new Error('STREAM_NOT_EXPECTED');
+      const parts: LanguageModelV4StreamPart[] = [
+        { type: 'stream-start', warnings: [] },
+        { type: 'response-metadata', id: 'fixture-v4-gen-1' },
+      ];
+      next.content.forEach((part, index) => {
+        if (part.type === 'text') {
+          const id = `t${index}`;
+          parts.push({ type: 'text-start', id }, { type: 'text-delta', id, delta: part.text }, { type: 'text-end', id });
+        } else if (part.type === 'reasoning') {
+          const id = `r${index}`;
+          parts.push({ type: 'reasoning-start', id }, { type: 'reasoning-delta', id, delta: part.text }, { type: 'reasoning-end', id });
+        } else parts.push(part as LanguageModelV4StreamPart);
+      });
+      parts.push({ type: 'finish', finishReason: { unified: finish, raw: finish }, usage: v4Usage(7) });
+      return { stream: new ReadableStream<LanguageModelV4StreamPart>({
+        start(controller) {
+          for (const part of parts) controller.enqueue(part);
+          controller.close();
+        },
+      }) };
     },
   };
   return { model, counts, seen, remaining: () => queue.length };
 }
 
 // ---- the native composition (copied from proposal-lane.test.ts; the F01 injected port) ---------------------
-type LaneNative = LaneNativeResult<ModelMessage, unknown>;
-function nativeFailure(error: unknown): LaneNative {
-  if (NoObjectGeneratedError.isInstance(error) && error.usage !== undefined)
-    return {
-      kind: 'error',
-      transient: false,
-      quantity: quantityFromUsage(error.usage),
-      cost: { state: 'absent' },
-      cleanup: 'confirmed',
-    };
-  return {
-    kind: 'error',
-    transient: APICallError.isInstance(error) && error.isRetryable,
-    quantity: { state: 'absent' },
-    cost: { state: 'absent' },
-    cleanup: 'confirmed',
-  };
-}
-/** One physical send per logical step: `isStepCount(1)`, `maxRetries: 0`, no executable tool. */
-export async function invokeNative(
-  model: LanguageModelV4,
-  request: LaneNativeRequest<ModelMessage, ToolSet, OutputInterface>,
-): Promise<LaneNative> {
-  try {
-    const result = await generateText({
-      model,
-      instructions: request.instructions,
-      messages: [...request.messages],
-      ...(request.tools === undefined ? {} : { tools: request.tools }),
-      toolChoice: request.toolChoice,
-      ...(request.output === undefined ? {} : { output: request.output }),
-      stopWhen: isStepCount(1),
-      maxRetries: 0,
-      abortSignal: request.abortSignal,
-    });
-    return {
-      kind: 'ok',
-      finishReason: result.finishReason,
-      toolCalls: laneToolCalls(result.toolCalls),
-      content: laneContent(result.content),
-      responseMessages: result.responseMessages,
-      ...(request.output !== undefined && result.finishReason === 'stop' ? { object: result.output } : {}),
-      quantity: quantityFromUsage(result.usage),
-      cost: costFromMetadata(result.providerMetadata),
-      cleanup: 'confirmed',
-    };
-  } catch (error) {
-    return nativeFailure(error);
-  }
-}
+/** The offline guard caps for the production step path (same shape as the generation-policy fixtures). */
+const STEP_CAPS: StreamGuardCaps = { events: 8192, textUnits: 16384, metadataBytes: 512 * 1024, rawBytes: 2 * 1024 * 1024 };
 
 // ---- (1) contract-faithful modeled port record (port contract items 1-11; no custody claim) ----------------
 export const COMPATIBLE: FinancialDisposition = { kind: 'settled-compatible', acknowledged: true };
@@ -477,7 +437,7 @@ export function createPortRecord(model: LanguageModelV4, options: PortRecordOpti
     invokeNative: async (request) => {
       log.invokes += 1;
       log.requests.push(request);
-      return invokeNative(model, request);
+      return invokeStepOnModel(model, STEP_CAPS, request, { consume: () => true, onEffectId: () => undefined });
     },
   };
   return { ports, log, state, recorded };

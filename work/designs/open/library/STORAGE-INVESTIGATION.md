@@ -3,16 +3,15 @@
 **Standing:** owner-commissioned architecture investigation, 2026-12-06. Reopens [LIB-E2-D2](E2-CONSOLIDATED.md#6-remaining-decisions-and-qualification) and [DOM-E2-D3](../game-domain-decomposition/E2-CONSOLIDATED.md#5-remaining-decisions), and affects the Story Play body store ([Wave VI CONVERGENCE](../../committee/first-playable/CONVERGENCE.md) §3.3, §4).
 
 - **Status: RATIFIED by the owner on 2026-12-06** against `baab6829d`: STOR-D1, STOR-D2, P-1 and synchronous transactional erasure. The focused confirmation corrections (§11) followed.
-- **Authorizes** design closure and implementation planning: the [WVW-10 storage correction](../../../changes/open/wave-v-writer/wvw-10-text-storage/CHANGE.md) and the Wave VI amendments.
-- **Does not authorize** construction, production migrations or integration.
-- **Construction branch:** `implementation/domain-wave-v` `26a3e2d2f`.
+- **Realized at source scope:** the [WVW-10 storage correction](../../../changes/archive/2026-12/other/2026-12-06--wvw-10-text-storage/CHANGE.md) was owner-commissioned (with OD-W10-1), independently reviewed, and joined on `implementation/domain-wave-v` on 2026-12-06 (native G02 128/128; storage 29.6× below logical). Production migrations and integration into main are not authorized.
+- **Open proof:** STOR-Q1 and STOR-Q4 (acceptance lead), STOR-Q2 (WVW-07/09) and STOR-Q5 (retained); see §10.
 - **Lab:** [specimens/storage-lab](specimens/storage-lab/), with scripts and raw results.
 - **Review:** two independent reviews, both DEFENDED WITH CHANGES. This revision corrects every finding from both (§11).
 
-## Containment (in force until WVW-10 is commissioned and joined)
+## Containment
 
-- WVW-07/08/09 work that depends on body storage stays held until WVW-10 joins and the Wave VI amendments are reviewed ([group index](../../../changes/open/wave-v-writer/README.md)).
-- `@offscreen/text-versioning` is retained and becomes the shared codec in WVW-10.
+- WVW-10 has joined, which releases the storage hold on WVW-07/08/09. Their remaining release conditions are tracked in the [group index](../../../changes/open/wave-v-writer/README.md).
+- `@offscreen/text-versioning` is retained as the shared codec (WVW-10).
 - Completed Wave V source, migrations 0003/0004, tests, branches and evidence are preserved.
 - Unrelated work continues.
 
@@ -117,7 +116,7 @@ An extensive rewrite replaces 30–60% of paragraphs in documents of up to 400 p
 - **Native PostgreSQL 18.7:** disposable container, created and removed. Measured: heap, TOAST, indexes, WAL deltas, per-write latency, recursive-CTE reads, and 8 concurrent readers.
 - The **constructed** variant reproduces migration 0003's `document_body` and `document_search_chunk` DDL and the source's chunking logic. It is a lab copy; the exact equivalence is to be confirmed in re-review against `implementation/domain-wave-v`.
 - The **proposed** variant uses the proposed scoped DDL (§7.1): digest PK, base FK, base index, base lock and dependent count, under the §7.1 policy.
-- **zstd parameters:** deltas use level 9 with the window sized to base + target. Full frames use level 3. Text Versioning keeps its own codec and parameters.
+- **zstd parameters:** deltas use level 9 with the window sized to base + target, and hash and chain logs `min(windowLog, 22)`. Without the larger tables a high-entropy 8 MiB base gave a 2.25 MB delta for one small edit; with them, about 2 KB, for about 25 MB of encoder state (WVW-10 construction measurement). Full frames use level 3. Text Versioning keeps its own codec and parameters.
 
 **Not run:**
 - Real agent edit traces.
@@ -297,7 +296,8 @@ Story Play current text:                       the current working revision's co
    - Story Play encodes outside the transaction against the captured base text (the version the writer edited).
    - Collections encodes inside the edit transaction, after the root lock and version compare-and-swap identify the base. A batch is at most 8 MiB, so this costs one base reconstruction plus one encode (about 0.1 s at 8 MiB, measured components).
 2. Inside the existing transaction, holding the shared content scope lock and its existing domain locks:
-   1. `SELECT … FOR NO KEY UPDATE` on the base row, together with any other content rows the transaction locks, in digest order.
+   1. `SELECT … FOR NO KEY UPDATE` on the base row, together with any other content rows the transaction locks, in digest order. A row lock needs `UPDATE` on at least one column. Story Play has that through its column-level erasure grants.
+      - **Collections takes no base row lock.** Its runtime role has no `UPDATE` on content. It has no erasure, so nothing else locks content rows. Its root `FOR UPDATE` already serializes every writer of the collection, so the reads in step 2 are stable without a row lock.
    2. Under that lock, read the base's liveness, `depth` and `chain_bytes`, and count its live dependents (a hard bound under concurrency). Re-apply the whole chain policy to those values, not to the values seen at encode time.
    3. If any check fails, insert a full frame instead, encoding it in the transaction if not prepared.
    4. Insert with the existing conflict rule (Story Play upsert as above; Collections `DO NOTHING`).
@@ -460,7 +460,7 @@ Story Play current text:                       the current working revision's co
 - WVW-02's tools and locator contract.
 - All evidence and branches.
 
-**Corrected by [WVW-10](../../../changes/open/wave-v-writer/wvw-10-text-storage/CHANGE.md) (commissioned 2026-12-06):**
+**Corrected by [WVW-10](../../../changes/archive/2026-12/other/2026-12-06--wvw-10-text-storage/CHANGE.md) (joined on `implementation/domain-wave-v`, 2026-12-06):**
 - **Schema:** a new migration on top of 0003, which is not edited, because migration history is preserved:
   - `document_body` → collection-scoped `collection_content`.
   - `document_search_chunk` → `collection_search_text` and `collection_search_chunk` (indexed text only), plus `collection_indexed_edition`.
@@ -496,7 +496,7 @@ Story Play current text:                       the current working revision's co
 | STOR-Q3 | Corruption and missing-base detection; conflict and upgrade rules; idempotent replay |
 
 **Proof owners.**
-- [WVW-10 PROOF](../../../changes/open/wave-v-writer/wvw-10-text-storage/PROOF.md) owns STOR-Q1, STOR-Q3 and STOR-Q4 for the codec and Collections.
+- [WVW-10 PROOF](../../../changes/archive/2026-12/other/2026-12-06--wvw-10-text-storage/PROOF.md) proved STOR-Q3 natively for the codec and Collections. Its G03 (STOR-Q1) and G04 (STOR-Q4) remain with the acceptance lead and are NOT RUN.
 - STOR-Q2 (erasure), and the Story Play parts of Q1 and Q3, belong to the Story Play erasure and content Changes (WVW-07, proven jointly in WVW-09), because Collections has no erasure operation.
 - STOR-Q5 is retained for real-agent workload calibration after first playable.
 | STOR-Q4 | Backup/restore round trip and logical replication of content rows |

@@ -1,3 +1,200 @@
-export { TextVersioning } from './text-versioning.js';
-export { TextVersioningError } from './model.js';
-export type { TextRevision, TextRevisionRef, TextVersioningErrorCode } from './model.js';
+import { createHash } from 'node:crypto';
+import { promisify } from 'node:util';
+import { constants as Z, zstdCompress, zstdDecompress } from 'node:zlib';
+import { Admission, CodecBusyError } from './admission.js';
+
+export { CodecBusyError };
+
+const compress = promisify(zstdCompress);
+const decompress = promisify(zstdDecompress);
+
+export type ContentEncoding = 'raw' | 'zstd' | 'zstd-delta';
+
+export interface Frame {
+  readonly encoding: ContentEncoding;
+  readonly payload: Buffer;
+}
+
+export const MAX_TEXT_BYTES = 8_388_608;
+
+export interface ChainPolicy {
+  /** Longest delta chain, counted in deltas above the root frame. */
+  readonly maxDepth: number;
+  /** Cap on bytes held while reconstructing: (depth + 2) * text bytes. */
+  readonly maxReconstructionBytes: number;
+  /** Cap on the chain's delta bytes as a multiple of the text size; the root is not counted. */
+  readonly maxChainFactor: number;
+  /** Direct live dependents one base may carry. */
+  readonly maxDependents: number;
+}
+
+export const CHAIN_POLICY: ChainPolicy = {
+  maxDepth: 32,
+  maxReconstructionBytes: 134_217_728,
+  maxChainFactor: 2,
+  maxDependents: 16,
+};
+
+export class CorruptContentError extends Error {
+  constructor(reason: string, options?: ErrorOptions) {
+    super(`corrupt content: ${reason}`, options);
+    this.name = 'CorruptContentError';
+  }
+}
+
+const FULL_LEVEL = 3;
+const DELTA_LEVEL = 9;
+const MIN_WINDOW_LOG = 17;
+/** 2^27 = 128 MiB, the reconstruction cap; frames asking for more are refused, not allocated. */
+const DECODE_WINDOW_LOG_MAX = 27;
+
+const admission = new Admission();
+
+function utf8(text: string): Buffer {
+  if (!text.isWellFormed()) throw new RangeError('text is not well-formed Unicode');
+  const bytes = Buffer.from(text, 'utf8');
+  if (bytes.length > MAX_TEXT_BYTES) throw new RangeError(`text exceeds ${MAX_TEXT_BYTES} bytes`);
+  return bytes;
+}
+
+function sha256Hex(bytes: Buffer): string {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
+/** SHA-256 hex of the UTF-8 bytes. Throws RangeError for lone surrogates or over-cap text. */
+export function digestOf(text: string): string {
+  return sha256Hex(utf8(text));
+}
+
+/** Compresses the text alone; falls back to the raw bytes when zstd does not make them smaller. */
+export async function encodeFull(text: string): Promise<Frame> {
+  const bytes = utf8(text);
+  const packed = await admission.run(bytes.length, () =>
+    compress(bytes, { params: { [Z.ZSTD_c_compressionLevel]: FULL_LEVEL } }),
+  );
+  return packed.length < bytes.length
+    ? { encoding: 'zstd', payload: packed }
+    : { encoding: 'raw', payload: bytes };
+}
+
+/**
+ * Compresses the text against `baseText` as a zstd dictionary. The window must cover base plus
+ * target, and the match tables must be large enough to index a multi-MB dictionary: at level 9
+ * defaults a high-entropy 8 MiB base degenerates to a near-full frame (2.25 MB measured for one
+ * small edit), while hash and chain logs of 22 give about 2 KB for about 25 MB of encoder state.
+ */
+/** Hash and chain table size cap for deltas (2^22 entries each, about 25 MB of encoder state). */
+const MAX_MATCH_TABLE_LOG = 22;
+
+export async function encodeDelta(text: string, baseText: string): Promise<Frame> {
+  const bytes = utf8(text);
+  const base = utf8(baseText);
+  const windowLog = Math.max(MIN_WINDOW_LOG, Math.ceil(Math.log2(base.length + bytes.length + 1)));
+  const payload = await admission.run(Math.max(bytes.length, base.length), () =>
+    compress(bytes, {
+      dictionary: base,
+      params: {
+        [Z.ZSTD_c_compressionLevel]: DELTA_LEVEL,
+        [Z.ZSTD_c_windowLog]: windowLog,
+        [Z.ZSTD_c_hashLog]: Math.min(windowLog, MAX_MATCH_TABLE_LOG),
+        [Z.ZSTD_c_chainLog]: Math.min(windowLog, MAX_MATCH_TABLE_LOG),
+      },
+    }),
+  );
+  return { encoding: 'zstd-delta', payload };
+}
+
+export interface DeltaBase {
+  readonly depth: number;
+  readonly chainBytes: number;
+  readonly liveDependents: number;
+}
+
+/** Whether a new row may be written as a delta against this (live) base. */
+export function deltaAllowed(
+  base: DeltaBase,
+  textBytes: number,
+  policy: ChainPolicy = CHAIN_POLICY,
+): boolean {
+  return (
+    base.liveDependents < policy.maxDependents &&
+    base.depth + 1 <= policy.maxDepth &&
+    (base.depth + 2) * textBytes <= policy.maxReconstructionBytes
+  );
+}
+
+/**
+ * Whether an encoded delta is worth keeping. `fullBytes` is the full frame's size; the caller
+ * encodes it only when the delta is not already under a quarter of the text.
+ */
+export function acceptDelta(
+  base: DeltaBase,
+  textBytes: number,
+  deltaBytes: number,
+  fullBytes?: number,
+  policy: ChainPolicy = CHAIN_POLICY,
+): boolean {
+  if (base.chainBytes + deltaBytes > policy.maxChainFactor * textBytes) return false;
+  if (deltaBytes * 4 < textBytes) return true;
+  return fullBytes !== undefined && deltaBytes < fullBytes;
+}
+
+async function decodeFrame(frame: Frame, previous: Buffer | undefined): Promise<Buffer> {
+  const { encoding, payload } = frame;
+  if (!Buffer.isBuffer(payload)) throw new CorruptContentError('payload is not a Buffer');
+  // A raw frame may be empty (the empty text); a compressed frame never is.
+  if (encoding === 'raw') return payload;
+  if (encoding !== 'zstd' && encoding !== 'zstd-delta') {
+    throw new CorruptContentError('unknown encoding');
+  }
+  if (payload.length === 0) throw new CorruptContentError('empty frame payload');
+  if (encoding === 'zstd-delta' && previous === undefined) {
+    throw new CorruptContentError('delta frame has no base');
+  }
+  const dictionary = encoding === 'zstd-delta' ? previous : undefined;
+  try {
+    return await admission.run(Math.max(payload.length, dictionary?.length ?? 0), () =>
+      decompress(payload, {
+        ...(dictionary ? { dictionary } : {}),
+        maxOutputLength: MAX_TEXT_BYTES,
+        params: { [Z.ZSTD_d_windowLogMax]: DECODE_WINDOW_LOG_MAX },
+      }),
+    );
+  } catch (cause) {
+    if (cause instanceof CodecBusyError) throw cause;
+    throw new CorruptContentError('frame does not decode', { cause });
+  }
+}
+
+async function replay(
+  start: Buffer | undefined,
+  frames: readonly Frame[],
+  expectedDigest: string,
+): Promise<string> {
+  let current = start;
+  for (const frame of frames) current = await decodeFrame(frame, current);
+  if (current === undefined) throw new CorruptContentError('no frames');
+  if (current.length > MAX_TEXT_BYTES) throw new CorruptContentError('decoded text over cap');
+  if (sha256Hex(current) !== expectedDigest) throw new CorruptContentError('digest mismatch');
+  return current.toString('utf8');
+}
+
+/** Decodes a chain given root first and verifies it against `expectedDigest`. */
+export async function decodeChain(
+  framesRootFirst: readonly Frame[],
+  expectedDigest: string,
+): Promise<string> {
+  if (framesRootFirst[0]?.encoding === 'zstd-delta') {
+    throw new CorruptContentError('chain starts with a delta');
+  }
+  return replay(undefined, framesRootFirst, expectedDigest);
+}
+
+/** As `decodeChain`, but starts from an already decoded ancestor and applies only the later frames. */
+export async function decodeFrom(
+  baseText: string,
+  framesAfterBase: readonly Frame[],
+  expectedDigest: string,
+): Promise<string> {
+  return replay(utf8(baseText), framesAfterBase, expectedDigest);
+}

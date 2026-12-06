@@ -34,6 +34,7 @@ Physical layout is `packages/<family>/<leaf>/` for every maintained workspace ma
 | | config | [foundation/config](foundation/config/) |
 | | db | [foundation/db](foundation/db/) |
 | | text-versioning | [foundation/text-versioning](foundation/text-versioning/) |
+| | temporal-payloads | [foundation/temporal-payloads](foundation/temporal-payloads/) |
 | | object-storage | [foundation/object-storage](foundation/object-storage/) |
 | | observability | [foundation/observability](foundation/observability/) |
 

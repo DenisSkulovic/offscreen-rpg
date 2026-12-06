@@ -262,7 +262,7 @@ describe('5 failure and admission matrix', () => {
     const run = await runOne({ agent, model: v4.model });
     assert.equal(run.outcome?.code, 'generation-failed', JSON.stringify(run.outcome));
     assert.equal(run.observations[0]?.kind, 'failed');
-    assert.equal(v4.counts.doGenerate, 1);
+    assert.equal(v4.counts.doStream, 1);
     zeroEffects(run, agent);
   });
   it('a call id reused in a later step: duplicate-conflict, one read only', async () => {
@@ -495,8 +495,8 @@ describe('6 lane and port', () => {
     assert.equal(run.outcome?.code, 'ok', JSON.stringify(run.outcome));
     assert.equal(run.outcome?.steps, 4);
     assert.equal(run.outcome?.toolAttempts, 4);
-    assert.equal(v4.counts.doGenerate, 4);
-    assert.equal(v4.counts.doStream, 0);
+    assert.equal(v4.counts.doStream, 4);
+    assert.equal(v4.counts.doGenerate, 0);
     assert.equal(v4.remaining(), 0);
     assert.equal(agent.research?.counters.reads, 2);
     assert.equal(run.record.state.closed, true);
@@ -560,7 +560,7 @@ describe('7 native provider continuation (AGF-05-R01)', () => {
         assert.equal(run.attempts.length, 0);
         assert.equal(agent.research?.counters.reads, 0);
         assert.equal(run.outcome?.toolAttempts, 0);
-        assert.equal(v4.counts.doGenerate, 1);
+        assert.equal(v4.counts.doStream, 1);
         assert.equal(run.record.log.invokes, 1);
         assert.equal(run.record.log.settles.length, 1);
         assert.equal(run.record.log.settles[0]?.observation.quantity.state, 'known');

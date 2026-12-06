@@ -8,7 +8,7 @@
 
 **Measurable postconditions:**
 - A scripted launch reaches a published foundation, auto-admits the opening and publishes passage 1 with zero paid calls.
-- Each DUR §12 construction case 1–3 and 6–16 passes on a local Temporal dev server and disposable PostgreSQL (cases 4 and 5, and the replay harness of 12, belong to [W6-07b](../w6-07b-temporal-payload-codec/CHANGE.md); 17 to W6-05).
+- Each DUR §12 construction case 1–3 and 6–16 passes on a local Temporal dev server and disposable PostgreSQL (cases 4 and 5, and the replay harness of 12, belong to [W6-07b](../../../archive/2026-12/other/2026-12-06--w6-07b-temporal-payload-codec/CHANGE.md); 17 to W6-05).
 - The four owner-named cases pass: input erasure between T1 and T2, fresh dispatch authority, reserved-step recovery, ambiguous commit outcomes ([TASKS T02](TASKS.md#t02--generation-step-custody--planner-ready)).
 
 ## Authority and baseline
@@ -48,7 +48,7 @@
 ## Route
 
 - **Tasks:** [TASKS](TASKS.md), T01–T07. **Proof:** [PROOF](PROOF.md).
-- **Split.** Payload confidentiality, claim check and replay tooling are a generic Temporal concern owned by FND, built from `main` without Wave V, so they form [W6-07b](../w6-07b-temporal-payload-codec/CHANGE.md) and can run in parallel now. Step custody, Workflow and host stay together: the Workflow, its Activities and the custody transactions are one atomic financial boundary, and a partial join would leave a Workflow that can send without custody.
+- **Split.** Payload confidentiality, claim check and replay tooling are a generic Temporal concern owned by FND, built from `main` without Wave V, so they form [W6-07b](../../../archive/2026-12/other/2026-12-06--w6-07b-temporal-payload-codec/CHANGE.md) and can run in parallel now. Step custody, Workflow and host stay together: the Workflow, its Activities and the custody transactions are one atomic financial boundary, and a partial join would leave a Workflow that can send without custody.
 
 ## Design-level acceptance left open
 
