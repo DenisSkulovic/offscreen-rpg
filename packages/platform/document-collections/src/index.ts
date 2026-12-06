@@ -8,6 +8,13 @@ export {
 } from './bodies.js';
 export type { ChunkBound, PreparedBody } from './bodies.js';
 export { createCollection } from './collections/create-collection.js';
+export { listCollections } from './collections/list-collections.js';
+export type {
+  ListCollectionItem,
+  ListCollectionsOptions,
+  ListCollectionsResult,
+  ListCollectionsScope,
+} from './collections/list-collections.js';
 export { revokeGrant, setGrantRole } from './collections/grants.js';
 export { applyBatch, editDocument } from './documents/edit.js';
 export type { EditResult } from './documents/edit.js';
