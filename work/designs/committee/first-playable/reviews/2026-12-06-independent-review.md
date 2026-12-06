@@ -105,3 +105,14 @@ Re-defence is due on the revised catalogue.
 | Advice | — | Simplification candidates: SSE now vs polling first; markdown mode; catalogue tabs | not adopted; listed for the owner in the final report |
 
 Re-defence is due on findings 1 and 2.
+
+**Re-defence of review A** at `aaad2aa2e` (fresh-context design-challenger, read-only): REVISE AND RE-DEFEND. Both High findings stayed open:
+- The archive gate keyed on `NODE_ENV=production`, which is not fail-closed (unset or staging enabled it).
+- A `transaction_timeout` cannot bound a commit already in progress. A slow commit could land after the GET answered `launch_not_admitted`.
+
+Dispositions at the next revision:
+- The archive is enabled only by an explicit allowlist (`OFFSCREEN_DEPLOYMENT=development-poc`); everything else refuses to boot.
+- Absence is proven structurally: a per-command advisory lock is held by T0 before the expiry check on `clock_timestamp()`, and the GET takes the same lock and re-reads the receipt. The timer is only an operational guard.
+- Quote TTL config, key rotation, header redaction and the lost-token consequence are stated.
+- The "one-use" wording was corrected.
+- Mediums 5, 6, 8 and 10 were not independently verified by this pass.
