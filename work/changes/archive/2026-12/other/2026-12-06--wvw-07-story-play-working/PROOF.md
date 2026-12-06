@@ -1,6 +1,6 @@
 # WVW-07 | Proof
 
-All NOT RUN at planning.
+Gates are as planned; results are in the construction receipt below.
 
 | Gate | Before | Content |
 | --- | --- | --- |
@@ -17,3 +17,28 @@ All NOT RUN at planning.
 | Grep bounds | Same | The README grep-safety cases on the pinned Node runtime, plus: one slow SQL page is cancelled by the remaining-deadline `statement_timeout`; abort cancels an in-flight page query; no row lock is held while the worker matches (a concurrent write fence acquires the attempt during matching) |
 | Read and lock concurrency | Same | Two connections: a multi-page grep with a concurrent rename or Collections prune between pages returns neither a duplicate nor a miss (one `REPEATABLE READ` snapshot); a revocation committed during a grep makes its effect transaction return `denied` and no result; concurrent reads do not block each other; a seal proceeds while a grep is matching; a revocation waits at most one statement; a fence failure at the effect transaction returns `denied` and no result; FK inserts referencing the attempt are not blocked by the fence |
 | Content class and erasure edges | Same | An `optional` digest is upgraded by an authoritative reference; a write of an erased digest is refused `content-erased`; a read of an erased body returns `content-erased`; erasing a premise digest leaves the command receipt replay equal |
+
+## Construction receipt (2026-12-06)
+
+Candidate `change/wvw-07-story-play-working`, from `implementation/domain-wave-v` `33affa4b5`. Native runs used one disposable PostgreSQL 18.7 instance on loopback, serially.
+
+| Gate | Result |
+| --- | --- |
+| G01 source | PASS. Builds and typecheck; unit: story-play 55, stories 19, document-collections 168, db 45, db-migrations 12 + 11, agents 120, all passing. ESLint clean on every touched package; the repository-wide lint and module-graph failures are identical to the baseline `33affa4b5`. `exports` are `.` and `./db` only. |
+| Admission and replay native | PASS (admission 15, privileges 5) |
+| WSP-Q1, working revisions, FND-Q1/Q2/WSP-Q2 native | PASS (working 14) |
+| Content, STOR-Q1/Q3 (Story Play parts), content class and erasure edges | PASS (content 10, corrections 5) |
+| STOR-Q2 (Story Play erasure) native | PASS (erasure 13; I-1 checked after every step) |
+| Effect records | Partly: one effect row per operation and refusal, and contiguous ordinals under the attempt lock, PASS in the corrections suite. Concurrent research-style writers: NOT RUN |
+| Grep bounds | Unit PASS (deadline, abort, semaphore, catastrophic pattern, worker smoke). Native slow-page cancellation, abort of an in-flight page and no-row-lock-while-matching: NOT RUN |
+| Read and lock concurrency; FND-Q5 (in-process); AUTHZ-Q1, R1-10, R3 | NOT RUN |
+
+Native total: 61/61. The rows marked NOT RUN are due at group acceptance and run in the WVW-08/09 window; they are not waived.
+
+**Defects found by the native proof and fixed:** an admission `member_id` FK blocked Stories `removeMember` (dropped; the value stays as the historical member); admission now refuses anything other than READ COMMITTED before any lock; Stories member and configuration administration take the story root `FOR NO KEY UPDATE`, which removed a 40P01 between a writer, an erasure and a revocation.
+
+**Review:** independent review of `af29786fa` ACCEPT; corrections M1–M3, L2–L7 and the deadlock fix applied; focused confirmation of `b06ec15c3` CONFIRMED. Deferred with owners: L1 (Collections grep applies one cumulative deadline across pages when a caller passes limits; Collections owner to acknowledge); L8 (WVW-08 publication takes the shared content scope lock before the story root); `discard.ts` repeats the provider's private mutation shell (maintenance only); `EffectStatus` has no `failed`, so a corrupt refusal is stored `recoverable` while the tool reports `failed` (WVW-08, before settlement reads effect status); a full-frame write over a corrupt base raises no signal (observability, WVW-09); grep re-records a refusal before closing its matcher (Low).
+
+**Capacity:** erasing a base re-encodes each live dependent: 2.4 ms per ordinary dependent, 260–560 ms per 8 MiB dependent, so about 4–9 s at K = 16 under the story's exclusive content scope lock. Recorded for the STOR-Q1 qualification.
+
+**Stories owner review at join:** exports `lockStoryRoot` and `readCurrentParticipant`, and the `FOR NO KEY UPDATE` root lock in `members.ts` and `save-configuration.ts`.

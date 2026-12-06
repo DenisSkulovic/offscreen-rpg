@@ -107,7 +107,7 @@ The two views have **separate path namespaces**: path uniqueness is per area, an
 
 - `readFile`, `readdir`, `stat` (`modifiedAt = new Date(revision)`), `exists`, `writeFile`, `deleteFile`, `moveFile` and `getInfo`.
 - **No `resolveAbsolutePath`.**
-- Every write encodes its text before the transaction, then runs as `tx` → shared story content scope lock → `fence(tx)` → `working_set` row lock and `revision_seq + 1` → receipt check → compare-and-swap → content row (digest-ordered locks, chain policy re-checked, full-frame fallback) → revision row → `working_file.current_revision_seq` → effect row → receipt → commit ([WVW-07](../../../changes/open/wave-v-writer/wvw-07-story-play-working/CHANGE.md)). **Document Collections is not touched** by working writes.
+- Every write encodes its text before the transaction, then runs as `tx` → shared story content scope lock → `fence(tx)` → `working_set` row lock and `revision_seq + 1` → receipt check → compare-and-swap → content row (digest-ordered locks, chain policy re-checked, full-frame fallback) → revision row → `working_file.current_revision_seq` → effect row → receipt → commit ([WVW-07](../../../changes/archive/2026-12/other/2026-12-06--wvw-07-story-play-working/CHANGE.md)). **Document Collections is not touched** by working writes.
 
 **Writer mission mounts** (composed in Story Play, CAM):
 
