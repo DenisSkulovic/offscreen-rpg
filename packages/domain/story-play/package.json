@@ -1,0 +1,23 @@
+{
+  "name": "@offscreen/story-play",
+  "version": "0.0.0",
+  "private": true,
+  "dependencies": {
+    "@mastra/core": "catalog:",
+    "@offscreen/agents": "workspace:*",
+    "@offscreen/db": "workspace:*",
+    "@offscreen/document-collections": "workspace:*",
+    "@offscreen/stories": "workspace:*",
+    "@offscreen/storyteller": "workspace:*",
+    "@offscreen/text-versioning": "workspace:*",
+    "drizzle-orm": "catalog:",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@offscreen/config": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/pg": "8.23.1",
+    "pg": "8.23.0",
+    "typescript": "catalog:"
+  }
+}
