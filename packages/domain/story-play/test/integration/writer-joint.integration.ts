@@ -146,7 +146,7 @@ const A = {} as ScenarioA;
 
 test('Scenario A / initialization: scripted model researches, writes, seals; the foundation publishes at sequence 1', async () => {
   const lore = await newBaseCollection(fx.runtime, alice.userId, {
-    '/lore/rivers.md': 'The river Alder runs north.\n',
+    'lore/rivers.md': 'The river Alder runs north.\n',
   });
   A.lore = lore;
   const skill = await publishSkill(
@@ -233,7 +233,11 @@ test('Scenario A / initialization: scripted model researches, writes, seals; the
       where pd.publication_id = $1 order by d.path`,
     [foundation.id],
   );
-  assert.deepEqual(docs.map((d) => d.path), ['/characters/a.md', '/places/b.md', '/plans/c.md'].map((p) => p));
+  assert.deepEqual(docs.map((d) => d.path), [
+    'characters/a.md',
+    'places/b.md',
+    'plans/c.md',
+  ]);
   const drafts = await q('select id, path, created_at_sequence, released_at_sequence from story_retained_draft where story_id = $1', [launched.storyId]);
   assert.equal(drafts.length, 1);
   assert.equal(drafts[0].released_at_sequence, null);
@@ -439,7 +443,10 @@ test('Scenario A / continuation 3: remove and recreate a path, discard, lost sea
   const first = await publishSealed(fx.runtime, started);
   await competingEdition(fx.runtime, started, (await pubs(A.storyId)).at(-1)!.collection_edition);
   const replay = await publishSealed(fx.runtime, started);
-  assert.deepEqual(replay, first, 'a replay after a competing edition returns the same publication');
+  assert.equal(replay.publicationId, first.publicationId);
+  assert.equal(replay.sequence, first.sequence);
+  assert.equal(first.replayed, false);
+  assert.equal(replay.replayed, true);
   const all = await pubs(A.storyId);
   assert.equal(all.length, 5);
   assert.deepEqual([all[4].sequence, all[4].passage_ordinal], [5, 4]);
@@ -626,8 +633,11 @@ test('Concurrency: two concurrent publications of one admission return one publi
   ]);
   assert.equal(run.outcome.status, 'completed', sealedSummary(run));
   const [one, two] = await Promise.all([publishSealed(fx.runtime, started), publishSealed(fx.runtime, started)]);
-  assert.deepEqual(one, two);
+  assert.equal(one.publicationId, two.publicationId);
+  assert.equal(one.sequence, two.sequence);
   assert.equal((await pubs(l.storyId)).length, 1);
+  assert.ok(one.replayed !== two.replayed);
+  assert.ok(one.replayed || two.replayed);
 
   // a revocation racing a read: each read either completes before the revocation commits or is refused after it
   const reader = 'racer';
@@ -678,17 +688,24 @@ test('Grep safety: a polynomial pattern over /story returns incomplete deadline 
   const started = await startAttempt(fx, l);
   const mission = await composeFor(fx.runtime, started);
   const sig = new AbortController().signal;
-  await mission.bindings.invoke('write_file', { path: '/story/characters/long.md', content: `${'a'.repeat(60_000)}!\n` }, { effectKey: 'g-w', signal: sig });
+  await mission.bindings.invoke(
+    'write_file',
+    { path: '/story/characters/long.md', content: `${'a'.repeat(300)}c\n` },
+    { effectKey: 'g-w', signal: sig },
+  );
   let ticks = 0;
   const timer = setInterval(() => (ticks += 1), 20);
   const t0 = performance.now();
-  const r = await mission.bindings.invoke('grep', { pattern: '(a+)+$', path: '/story' }, { effectKey: 'g-1', signal: sig });
+  const r = await mission.bindings.invoke(
+    'grep',
+    { pattern: 'a*a*a*a*a*b', path: '/story' },
+    { effectKey: 'g-1', signal: sig },
+  );
   const elapsed = performance.now() - t0;
   clearInterval(timer);
   assert.equal(r.outcome.kind, 'ok');
   const out = (r.outcome as unknown as { output: { incomplete: string | null } }).output;
-  // either the engine is linear (complete) or the deadline fires; never a hang
-  assert.ok(out.incomplete === 'deadline' || out.incomplete === null);
+  assert.equal(out.incomplete, 'deadline');
   assert.ok(elapsed < 5000 + 2500, `grep took ${elapsed}ms`);
   if (elapsed > 500) assert.ok(ticks > 0, 'the event loop stayed responsive');
 });

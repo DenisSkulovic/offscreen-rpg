@@ -1,14 +1,16 @@
 # WVW-09 | Proof
 
-**Qualification boundary (2026-12-06).** T01 source is aligned to the joined writer APIs (`preparePublication`, `submitProposalOperation`, `readArchiveEntry`) and `pnpm --filter @offscreen/story-play typecheck` PASS. The joint native suite, including the WVW-08 T06b publication integration, is NOT RUN. It is this Change's acceptance proof. No required case is waived and the suite is not passed.
+**Qualification (2026-12-06).** Parent `56c5a11a493253d9ca7e032528f8783afa67d10c`. First native run of `5516cdda017a119273a91fe7703f851b40e4a64b` on Node 24.19.0, serial, disposable PostgreSQL 18.7 at `127.0.0.1:55668`: exit 1, 145 tests, 128 pass, 17 fail, 0 skipped. Log `/tmp/wvw-09-t02-5516cdda0.log`.
 
-The unexecuted command, on Node 24.19.0, serial, loopback disposable PostgreSQL only, no egress, with WVW-08 parent `56c5a11a4`:
+Fixture corrections then ran `admission.integration.js`, `publication.integration.js`, and `writer-joint.integration.js` together: exit 1, 46 tests, 36 pass, 10 fail, 0 skipped. Admission and publication, including the three CHECK negatives, replay, stale-base baseline, foreign-collection, foreign-admission, storage join, and one revocation race, passed. Log `/tmp/wvw-09-affected-fixtures.log`.
+
+The joint file still fails. The first failed tool in Scenario A is `write_file` of `/story/characters/a.md` (`Ada, the ferrywoman.\n`), outcome `{kind:'recoverable', code:'file-not-found'}`. The same code is returned for `/scratch/idea.md` and for the independently initialized concurrency write of `/story/characters/z.md`. List, reference grep, and the skill read in that turn returned ok. The supported grep pattern `a*a*a*a*a*b` then returned `{matches:[], incomplete:null}` because the preceding write did not create the slow body. The multi-page concurrency snapshot was not edited: its earlier actual set was only `w/a-hit.md` against 521 expected paths.
+
+The complete integration glob was not re-run after these corrections. The suite is not passed. WVW-10 G03/STOR-Q1 and G04/STOR-Q4 remain NOT RUN.
 
 ```bash
 pnpm --filter @offscreen/story-play build && DB_TEST_ADMIN_URL=<verified disposable superuser> pnpm --filter @offscreen/story-play test:integration
 ```
-
-Owner: the acceptance lead. Expected result: the WVW-09 scenarios plus the WVW-08 native rows (relation integrity, CAM-Q5, publication atomicity including the decision race, both erasure cases and their race, storage, prepared opening, archive and drafts, revocation serialization). The seal regression already PASSed 13/13 on WVW-08; this command would run it again inside the integration glob.
 
 | Gate | Before | Content |
 | --- | --- | --- |

@@ -391,12 +391,13 @@ export async function competingEdition(
 ): Promise<void> {
   const manager = { scopeId: `story:${started.storyId}`, actorId: started.userId };
   const prepared = prepareManagedEdition(manager, {
+    collectionId: started.collectionId,
     operationId: randomUUID(),
     baseEdition,
     changes: [
       {
         kind: 'create',
-        path: `/competing/${randomUUID()}.md`,
+        path: `competing/${randomUUID()}.md`,
         title: 'Competing',
         mediaType: 'text/markdown',
         body: 'fixture edition',

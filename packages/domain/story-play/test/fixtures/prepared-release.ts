@@ -31,13 +31,13 @@ export function preparedRelease(
   over: Partial<PreparedRelease> = {},
 ): PreparedRelease {
   const passage: ReleaseDocument = {
-    path: '/story/passages/opening.md',
+    path: 'passages/opening.md',
     title: 'The opening',
     text: 'The door stood ajar. Rain ticked on the sill.',
   };
   const documents: ReleaseDocument[] = [
     {
-      path: '/story/places/threshold.md',
+      path: 'places/threshold.md',
       title: 'The threshold',
       text: 'A worn stone step.',
     },
