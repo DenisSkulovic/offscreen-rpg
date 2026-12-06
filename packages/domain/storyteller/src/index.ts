@@ -1,3 +1,22 @@
+export {
+  BUILTIN_MANIFEST_SCHEMA_ID,
+  builtinManifestSchema,
+} from './builtins/manifest.js';
+export type { BuiltinManifest } from './builtins/manifest.js';
+export { builtinReleaseDigest, builtinRootId } from './builtins/digest.js';
+export {
+  publishBuiltinProfile,
+  readRelease,
+} from './builtins/publish.js';
+export type {
+  PreparedBuiltinProfile,
+  PublishBuiltinRefusalCode,
+  PublishBuiltinResult,
+} from './builtins/publish.js';
+export { setBuiltinAvailability } from './builtins/availability.js';
+export type { SetBuiltinAvailabilityResult } from './builtins/availability.js';
+export { resolveBuiltinRelease } from './builtins/resolve.js';
+export type { BuiltinReleasePin } from './builtins/resolve.js';
 export { cloneProfile } from './clone-profile.js';
 export type { CloneProfileInput } from './clone-profile.js';
 export {
