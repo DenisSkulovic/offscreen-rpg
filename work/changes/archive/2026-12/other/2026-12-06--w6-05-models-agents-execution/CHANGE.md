@@ -1,7 +1,7 @@
 # W6-05 | Models step adapter, transport, preview sink and Agents `notInvoked`
 
-**State: PLANNED — not commissioned.** Wave VI was ratified on 2026-12-06 at `7aa286d42` for planning only. Dispatch needs an owner commission. No paid call, live provider key or funded activation is authorized.
-- [Group](../README.md). Change branch `change/w6-05-models-agents-execution`, joined into `implementation/wave-vi-first-playable`.
+**State: DONE at source scope (2026-12-06).** Joined on `implementation/wave-vi-first-playable` from `change/w6-05-models-agents-execution`. The independent diff review returned ACCEPT WITH DEFERRED. Receipt in [PROOF](PROOF.md#construction-receipt-2026-12-06). The paid-call wire proofs C01, H01 and H02 and the effect-id header availability proof stay HELD; they need separate paid-call permission. W6-10 installs the real preview publisher.
+- [Group](../../../../open/wave-vi-first-playable/README.md). Change branch `change/w6-05-models-agents-execution`, joined into `implementation/wave-vi-first-playable`.
 - **Kind:** implementation.
 
 **Outcome.** Models provides a production step adapter that Story Play activities (W6-07) can call. It makes exactly one guarded physical send per authorized step, through either a live or a scripted transport. It reports the provider effect id as early as the stream allows, without blocking. It streams preview text to an optional bounded handoff that can never stop or fail a funded step. Agents reports the tool ordinals that were reserved but never invoked.
@@ -21,7 +21,7 @@
   - bounds the request and response bytes and the deadline.
 - **Effect id.** It is read from the configured response headers when the first byte arrives, and otherwise from the first `response-metadata` part. It is handed to a fire-and-forget `onEffectId` port that runs off the consumer path.
 - **Closed transport factory.** The scripted module is loaded only on the `scripted` branch. The live branch never reaches it.
-- **Preview** (exactly as in [LWP §8](../../../../designs/open/agent-streaming/E2-CANDIDATE.md#8-models-preview-sink-amendment-owner-models)):
+- **Preview** (exactly as in [LWP §8](../../../../../designs/open/agent-streaming/E2-CANDIDATE.md#8-models-preview-sink-amendment-owner-models)):
   - `emit()` is O(1) and never awaits the publisher.
   - Cap, denial, stall and failure turn preview off and generation continues; `emit()` returns `true`.
   - `emit()` returns `false` only for a deadline, a caller abort or a cleanup stop.
@@ -32,13 +32,13 @@
 ## Authority and baseline
 
 - **Design:**
-  - DUR [§7.1](../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#71-generation-step) step 3, the physical path;
-  - DUR [§7.2](../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#72-failure-windows-and-the-usage-attempt-as-the-fence), "Provider effect id as early as possible";
-  - DUR [§7.3](../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#73-tool-effects);
-  - DUR [§10](../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#10-funding-and-the-scripted-environment), the scripted transport;
-  - DUR [§11](../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#11-counterpart-obligations), the Models and Agents rows;
-  - [LWP §8](../../../../designs/open/agent-streaming/E2-CANDIDATE.md#8-models-preview-sink-amendment-owner-models).
-- **Canon:** [inference](../../../../../docs/technical/platform/inference.md), C01, H01 and H02, "Dispatch and recovery guarantees".
+  - DUR [§7.1](../../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#71-generation-step) step 3, the physical path;
+  - DUR [§7.2](../../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#72-failure-windows-and-the-usage-attempt-as-the-fence), "Provider effect id as early as possible";
+  - DUR [§7.3](../../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#73-tool-effects);
+  - DUR [§10](../../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#10-funding-and-the-scripted-environment), the scripted transport;
+  - DUR [§11](../../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#11-counterpart-obligations), the Models and Agents rows;
+  - [LWP §8](../../../../../designs/open/agent-streaming/E2-CANDIDATE.md#8-models-preview-sink-amendment-owner-models).
+- **Canon:** [inference](../../../../../../docs/technical/platform/inference.md), C01, H01 and H02, "Dispatch and recovery guarantees".
 - **Baseline:** `main` `9ec1a05f4`.
   - `packages/ai/{models,agents}` are byte-identical on `implementation/domain-wave-v` `26a3e2d2f` (see [SOURCE-MAP](SOURCE-MAP.md)).
   - Re-verify at dispatch.
@@ -76,7 +76,7 @@
 | Plane | Disposition | Evidence |
 | --- | --- | --- |
 | Product | unchanged | — |
-| Technical | changed at closure: Models `README.md` and `CONTRACT.md` (a public `./execution` entry, the transport, the preview sink); inference.md "Realization" paragraph (production adapter exists at source scope; C01/H01/H02 still held); [agent-core](../../../../../docs/technical/platform/agent-core.md) outcome fields | PROOF G01–G02 |
+| Technical | changed at closure: Models `README.md` and `CONTRACT.md` (a public `./execution` entry, the transport, the preview sink); inference.md "Realization" paragraph (production adapter exists at source scope; C01/H01/H02 still held); [agent-core](../../../../../../docs/technical/platform/agent-core.md) outcome fields | PROOF G01–G02 |
 | Code | changed: see SOURCE-MAP. Negative: a send without a consumed permit, a redirect, an oversize body, a second stream reader and the scripted module under `live` are all refused | PROOF |
 
 Reconciliation ledger: completed at closure.

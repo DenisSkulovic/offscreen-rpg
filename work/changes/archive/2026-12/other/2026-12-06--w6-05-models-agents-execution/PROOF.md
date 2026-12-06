@@ -56,3 +56,25 @@ These are owned elsewhere:
 - **W6-07 composition root:** the production startup refusal of `MODELS_TRANSPORT=scripted`.
 - **W6-07:** the Usage `consumePermit` port and the effect-id observation write.
 - **W6-10:** the Redis preview publisher and designation-aware `canDisclose` (they read the inspection designation W6-10 owns).
+
+## Construction receipt (2026-12-06)
+
+Source: `change/w6-05-models-agents-execution` (base `implementation/wave-vi-first-playable` `0ab0ed888`). Provider-free. No network or paid call.
+- **Unit tests: PASS.** `@offscreen/agents` 124/124; `@offscreen/models` 143/143.
+- **Integration suites: PASS.** `test:step-invoker` 15/15; `test:agent-turn` 46/46; `test:generation` 31/31; `test:proposal` 26/26; `test:openrouter` 15/15.
+- **Native: PASS.** `test:agent-durable` 29/29 with temporal-cli 1.10.1. The base branch also gives 29/29.
+- **Typecheck and module graph:** typecheck clean; `repo:module-graph:test` 38/38.
+- **Lockfile:** limited to moving `ai` and `@openrouter/ai-sdk-provider` into dependencies.
+- **Settlement equivalence after the streaming switch:**
+  - The first fix left a reasoning detail held with unmeasured spend. The coordinator rejected it: DUR §7.1 requires known expense to be recorded, and a held attempt blocks a single-flight lane.
+  - Reasoning parts now pass the guard under the metadata cap and never reach the preview sink.
+  - The continuation state is refused after the step settles with known quantity.
+- **Independent diff review:** ACCEPT WITH DEFERRED.
+  - Spend safety holds: the permit is consumed before any bytes, `maxRetries: 0`, `redirect: 'error'`, the transport union is closed, and there is one POST per attempt.
+  - M1 (routing not enforced) is fixed: `createStepInvoker` refuses routing without `allow_fallbacks: false`, `zdr: true` and a non-empty `only`, with a negative test.
+  - L1 and L2 are fixed.
+- **Deferred:**
+  - L3: optionally assert that `prepareWire` capture never calls `consume`.
+  - The funded effect-id consumer (W6-07) must stay idempotent across header and metadata ids.
+- **HELD:** C01, H01, H02 and effect-id header availability.
+

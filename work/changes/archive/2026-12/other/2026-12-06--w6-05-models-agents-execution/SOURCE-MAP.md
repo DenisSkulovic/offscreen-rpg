@@ -20,7 +20,7 @@ Verified on `main` `9ec1a05f4` (2026-12-06). `git diff main implementation/domai
 | `agents/src/turn/outcome.ts:20–100` | `TurnOutcome` has no `notInvoked`; `toolAttempts` means "reserved, never refunded" | `notInvoked` added (T01) |
 | `agents/src/turn/run-turn.ts:214–240` | `reserveAttempts` (L217); `mixed` refuses the whole batch with no `invokeTool` (L223–225); `halted()` inside the loop (L226); a fault stops at L236–239; effect key `${turnId}:e${ordinal}` | Records uninvoked keys (T01) |
 | `agents/test/unit/turn-core.test.mjs:159` | `deepEqual` on the whole outcome | Gains `notInvoked: []` |
-| [inference.md](../../../../../docs/technical/platform/inference.md) L17–19, "Dispatch and recovery guarantees" | C01, H01 and H02 hold every funded binding; no automatic retry; no invented id or zero | Kept. The wire proofs stay HELD |
+| [inference.md](../../../../../../docs/technical/platform/inference.md) L17–19, "Dispatch and recovery guarantees" | C01, H01 and H02 hold every funded binding; no automatic retry; no invented id or zero | Kept. The wire proofs stay HELD |
 
 ## Planning questions
 

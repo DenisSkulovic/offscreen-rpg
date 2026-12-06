@@ -14,7 +14,7 @@
 - **Read:**
   - `outcome.ts:20–100` (`TurnOutcome`, `createOutcomeRecorder`);
   - `run-turn.ts:214–240`;
-  - [DUR §7.3](../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#73-tool-effects).
+  - [DUR §7.3](../../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#73-tool-effects).
 - **Algorithm:**
   1. **Recorder:** add `notInvoked(key)` (deduplicated, in order of insertion) and `TurnOutcome.notInvoked: readonly string[]`, always present.
   2. **Reservation:** in `run-turn.ts`, after `recorder.reserveAttempts(calls.length)` (L217), the keys `${admitted.turnId}:e${first + i}` are the reserved set.
@@ -60,7 +60,7 @@
   - `test/unit/{preview-handoff,execute-generation}.test.mjs`;
   - the preview cases in `test/integration/generation-policy.test.ts`. That file and `execute-generation.ts` are the only other users of `canDisclose` and `onPreview`.
 - **Read:**
-  - [LWP §8](../../../../designs/open/agent-streaming/E2-CANDIDATE.md#8-models-preview-sink-amendment-owner-models), every bullet;
+  - [LWP §8](../../../../../designs/open/agent-streaming/E2-CANDIDATE.md#8-models-preview-sink-amendment-owner-models), every bullet;
   - `execute-generation.ts:150–197` (`GenerationPorts`), `:320–413` (`emit`), `:490–505`, `:657`, `:680`.
 - **Algorithm:**
   - **`createPreviewHandoff({maxChunks, maxBytes, publish: (chunk) => Promise<void>, drainMs: 1000})`:**
@@ -88,7 +88,7 @@
 - **Requires:** T03.
 - **May write:** `src/execution/{transport.ts,transport-scripted.ts}`, `test/unit/transport.test.mjs`.
 - **Read:**
-  - DUR [§7.1](../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#71-generation-step) step 3, and §7.2 "Provider effect id";
+  - DUR [§7.1](../../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#71-generation-step) step 3, and §7.2 "Provider effect id";
   - `test/integration/agent-turn/fixtures.ts:158–186` (fetch injection);
   - `stream-guard.ts:55–64` (`recordRawBytes`).
 - **Algorithm:**
@@ -133,7 +133,7 @@
       - The first `response-metadata.id` goes to `ctx.onEffectId`.
     - Result: then await `result.response`, `usage`, `providerMetadata`, `toolCalls`, `content` and `output`, and map them through `native-mapping`, as the specimen does.
     - Errors use the specimen's `nativeFailure`.
-  - **Guard.** Extend `ALLOWED_PARTS` with `tool-input-start`, `tool-input-delta`, `tool-input-end` and `tool-call`, each counted against `metadataBytes`. All other parts stay refused.
+  - **Guard.** Extend `ALLOWED_PARTS` with `tool-input-start`, `tool-input-delta`, `tool-input-end`, `tool-call` and the reasoning parts `reasoning-start`, `reasoning-delta` and `reasoning-end`, each counted against `metadataBytes` (reasoning is admitted only so the step settles with its measured usage, as the old `generateText` path did; the lane then refuses the continuation state, and reasoning bytes never reach the preview sink or any player event). All other parts stay refused.
 - **Test:** the existing offline suites pass on the invoker (G01). `wire.sha256` from `prepareWire` equals the sha256 of the bytes the fixture received for the same request. **`streamText` equivalence:** the former `generateText` specimen fixtures run through the new invoker give the same mapped result and the same error paths: `NoObjectGeneratedError` for an invalid object, and `APICallError` arriving as a stream `error` part maps to the same `nativeFailure` classification.
 - **Stop:**
   - Two serializations of the same request differ. That makes it a C01 issue: return it, never relax the check.
