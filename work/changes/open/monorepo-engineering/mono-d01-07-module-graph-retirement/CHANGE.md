@@ -1,0 +1,41 @@
+# MONO-D01-07 | Retire `module-graph` and `host-domain-imports`
+
+**State: PLANNED, not commissioned.** Only MONO-D01-04 is commissioned. Dispatchable only after an owner commission and after MONO-D01-06 has joined. Planning base `main` `5bf9111b79002357d1065300a83e5a0db499ac20`; every code line anchor of design §6.3 was re-verified against it. Not Done; no source changed. [Group](../README.md) · [Tasks](TASKS.md) · [Source map](SOURCE-MAP.md) · [Proof](PROOF.md).
+
+**Predecessors:** [MONO-D01-06](../mono-d01-06-rule-enforcement/CHANGE.md) joined (rules at final severity, ESLint computed-import refusal), hence D01-05, D01-04 and INFRA B1a/B1b. D01-07 and [D01-08](../mono-d01-08-native-affected/CHANGE.md) are independent of each other after D01-06 but share root files, so they join serially through the root custodian; the later refreshes on the landed tip.
+
+## Authority
+
+[Wave VII design](../../../designs/open/monorepo-engineering/WAVE-VII-CANDIDATE.md) §6.1 (disposition), §6.3 (the 27-code parity table), §6.6 steps 4–5, §8 row D01-07, §11 (durable owners, required `architecture-boundaries` L12 rewrite). Owner-ratified 2026-12-06 including the §4.3 conditional fallback. "Existing enforcement retained until equivalent safeguards pass": nothing is deleted before the parity ledger is complete.
+
+## Outcome
+
+Branch is fixed by D01-05's recorded G-ISO result (the planner writes it here at D01-05 join: **Selected branch: not yet determined**).
+
+**Common to both branches**
+
+1. Every `carry` row of the §6.3 table (27 codes), and the four fail-closed operational codes found at verification ([SOURCE-MAP](SOURCE-MAP.md#parity-ledger)), has a positive and a negative fixture against the production `.dependency-cruiser.cjs`, asserting rule name and resolved path; every `drop` row has its justification re-verified in current source. Every restricted-subpath entry present in `module-graph.mjs` at dispatch (W6-04 T06) is carried into the config with a fixture.
+2. `host-domain-imports.mjs` and its test are deleted (its host root `apps/game-authority/src` does not exist; `apps/` holds `api`, `web`, `worker`).
+3. Root `repo:host-domain-imports`, `repo:host-domain-imports:test`, and (Branch A) `repo:module-graph`, `repo:module-graph:test` are removed from `package.json` and added to `FORBIDDEN_ROOT_KEYS`.
+4. Current instructions are rewritten in place (no notes, no correction layer): `architecture-boundaries.md` L12, L111, L136; `REPOSITORY-STRUCTURE.md` L116 and L123; `code-quality.md` L152; `docs/technical/platform/verification-programmes.md` L100; `scripts/repo-tools/README.md` L3, L29, L31; the module-graph sentence in `ENGINEERING.md` L92. The L12 rewrite states the laws `lint:deps` actually enforces and encodes no family-direction matrix. L111 states the current web family (the "activation work not yet done" bullet is stale: `packages/web/*` exists and is in `pnpm-workspace.yaml`).
+5. Open packets owned by others that name `repo:module-graph` as proof are **not edited here**. The census and the replacement wording go to their custodians; retirement joins only when none of them is commissioned and still pending on it ([TASKS T05](TASKS.md#t05--custodian-hand-off-and-join-condition--planned)).
+
+**Branch A (G-ISO PASS: native isolation refuses every undeclared workspace import case).** Delete `module-graph.mjs`, `module-graph-core.mjs`, `module-graph.test.mjs`. No executable caller remains.
+
+**Branch B (G-ISO FAIL: any undeclared case resolved).** Reduce `module-graph.mjs` to the one manifest-versus-specifier check (`undeclared-production-import`, `undeclared-test-import`; production accepts only `dependencies` and `peerDependencies`), keeping the AST specifier collection and the small `stripComments` helper moved in from the deleted `host-domain-imports.mjs`. Delete `module-graph-core.mjs` and every other check. Reduce `module-graph.test.mjs` to that check, including the devDependency, optionalDependency, peer and test-file cases. MONO owns it. `lint:deps` becomes `depcruise … && node scripts/repo-tools/module-graph.mjs`, so the existing CI `Dependency rules` step runs both; `lint:deps:test` also runs the reduced test. `repo:module-graph(:test)` aliases are still removed. No new script, no new dependency. The named removal trigger is: the D01-05 expected-gap fixtures for the failing cases flip to refused on a native mechanism, after which this branch's script is deleted by a later MONO Change.
+
+## Scope and exclusions
+
+Only the paths in [TASKS](TASKS.md). Not in scope: `affected-check` (D01-08), other repo-tools, `ci-change-scope`, `changed-code-quality`, `infra/images/common/workspace-graph.mjs`, historical receipts, archived work, other Changes' packets, dependency or lock edits.
+
+## Custody and dependencies
+
+Root `package.json` and `root-command-surface.test.mjs` have one custodian at a time, serialized with D01-08 and INFRA. `.dependency-cruiser.cjs` may be touched only to add carried restricted-subpath entries and missing parity fixtures' rules. The instruction files above are single-writer in this Change except `ENGINEERING.md` (also D01-08, disjoint sentences; the later join rebases). No retirement while any carry row lacks fixtures or any restricted subpath lacks its entry.
+
+## Execution
+
+One coordinator, serial T01 → T06. Proposed branch `change/mono-d01-07-module-graph-retirement`, linked worktree, normal guard/join lock/archive/retirement; deletions are Git-recoverable and no compatibility alias remains. No installs, services or paid calls.
+
+## Proof and closure
+
+[PROOF](PROOF.md). Full CI and qualification are NOT RUN. Closure: the planner updates the group README row and, if Branch B, records the retained check and its removal trigger there.
