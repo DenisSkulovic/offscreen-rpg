@@ -6,7 +6,7 @@ Design: [§4 anchors and caller closure](../../../designs/open/application-deplo
 
 | Order | Change | Outcome | Predecessor / collision |
 |---|---|---|---|
-| 1 | [INFRA-E2-A](infra-e2-a-operational-docs/CHANGE.md) | Truthful operational entrance pages; documentation only | None. Collides with B1a/B1b on entrance pages |
+| 1 | [INFRA-E2-A](../../archive/2026-12/application-deployment/2026-12-06--infra-e2-a-operational-docs/CHANGE.md) | Truthful operational entrance pages; documentation only | **Done at source scope 2026-12-06**, archived; independent review corrected |
 | 2 | [INFRA-E2-B1a](infra-e2-b1a-generic-provisioning-retirement/CHANGE.md) | No generic `infra:up`/`infra:plan` or `offscreen cluster start`, `platform plan/up` activation; dependent proofs and selectors closed first | A joined (B1a edits the recovery bullets A writes). MONO serialization on root manifest and verification selectors |
 | 3 | [INFRA-E2-B1b](infra-e2-b1b-stack-activation-retirement/CHANGE.md) | `stack up`/`reset` rejected before any effect; dashboard and dead activation code deleted | A joined. Ownership collision with B1a on `scripts/repo-tools/offscreen.mjs`, `offscreen.test.mjs` and the recovery bullets; serialize, either may join first |
 
@@ -14,7 +14,7 @@ Design: [§4 anchors and caller closure](../../../designs/open/application-deplo
 
 **Why A precedes B1.** B1 must update every page that presents a removed command at the moment of removal. A gives the entrance pages one compact "exposed but not supported" bullet per page, so each B1 Change deletes its own commands from that bullet instead of rewriting entrance pages itself.
 
-**Proposed target** `implementation/application-deployment`, branches `change/infra-e2-a-operational-docs`, `change/infra-e2-b1a-generic-provisioning-retirement`, `change/infra-e2-b1b-stack-activation-retirement`. Created only after independent readiness and explicit commission, from verified main. One coordinator per Change; no direct-main exception.
+**Target** `implementation/application-deployment` (fast-forwarded from `2d11b4b01` to main `b00ebb9ed` at commission; no unique commits were lost), branches `change/infra-e2-a-operational-docs`, `change/infra-e2-b1a-generic-provisioning-retirement`, `change/infra-e2-b1b-stack-activation-retirement`. Created only after independent readiness and explicit commission, from verified main. One coordinator per Change; no direct-main exception.
 
 **Shared custody.** MONO custodies `package.json`, `scripts/repo-tools/root-command-surface.test.mjs`, `infra/verification/{verify.mjs,verify.test.mjs,CAPABILITIES.md}` (§13). [MONO-D01-04](../monorepo-engineering/mono-d01-04-tasks/CHANGE.md) (planned at the same base) also writes `package.json` and `root-command-surface.test.mjs`. Serialize the joins: whichever joins second refreshes those two files and keeps both deltas. DEV owns its host/Compose/launcher paragraphs and `tools/dev-environments`; OBS owns the observability proof decision recorded in §13.
 

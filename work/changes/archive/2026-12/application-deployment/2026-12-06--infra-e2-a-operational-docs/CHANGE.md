@@ -1,14 +1,14 @@
 # INFRA-E2-A | Truthful operational entrance pages
 
-**State: COMMISSIONED in Claude Code (owner, 2026-12-06, against `0b05212e5`); READY (readiness review at `e4d959c46`, see [group](../README.md)).** Documentation kind, DOC profile. Planning base `main` `3a23a33037b8d5906a6ca857305ff316bca10c31`. [Group](../README.md) · [Tasks](TASKS.md).
+**State:** Done at source scope (documentation only), 2026-12-06. Commissioned in Claude Code (owner, against `0b05212e5`); built on `implementation/application-deployment` from `b00ebb9ed`; independent diff review found one High (Worker paragraph), corrected with the Mediums and Lows in `5f6210895`; native proof NOT RUN and not assigned. Documentation kind, DOC profile. Planning base `main` `3a23a33037b8d5906a6ca857305ff316bca10c31`. [Group](../../../../open/infra-operational-ownership/README.md) · [Tasks](TASKS.md).
 
 ## Outcome
 
-A reader who opens any entrance page learns the current routes: host development through [development.md](../../../../../docs/runbooks/development.md), and dedicated Kind deployment testing through [infra/clusters/README.md](../../../../../infra/clusters/README.md) and [deployment-testing.md](../../../../../docs/runbooks/deployment-testing.md). Legacy dev/release Kind material appears only as recovery navigation. Each recovery section sorts commands into four groups: read-only, owned stop, refused, and exposed but not supported. Old procedures stay reachable through SHA-bound GitHub links, not live text.
+A reader who opens any entrance page learns the current routes: host development through [development.md](../../../../../../docs/runbooks/development.md), and dedicated Kind deployment testing through [infra/clusters/README.md](../../../../../../infra/clusters/README.md) and [deployment-testing.md](../../../../../../docs/runbooks/deployment-testing.md). Legacy dev/release Kind material appears only as recovery navigation. Each recovery section sorts commands into four groups: read-only, owned stop, refused, and exposed but not supported. Old procedures stay reachable through SHA-bound GitHub links, not live text.
 
 ## Authority
 
-[E2 §9 A paragraph](../../../../designs/open/application-deployment/E2-OPERATIONAL-OWNERSHIP.md#ratified-ab1-scope-owner-d1-at-5c717fa72) (page list, DEV conditions), [§7 outline and table](../../../../designs/open/application-deployment/E2-OPERATIONAL-OWNERSHIP.md#7-priority-findings-and-documentation-reconciliation), owner ratification at `5c717fa722b0f1c2d85061176409fb16c293b104`. A changes navigation and status claims only. It changes no accepted guarantee or intended capability.
+[E2 §9 A paragraph](../../../../../designs/open/application-deployment/E2-OPERATIONAL-OWNERSHIP.md#ratified-ab1-scope-owner-d1-at-5c717fa72) (page list, DEV conditions), [§7 outline and table](../../../../../designs/open/application-deployment/E2-OPERATIONAL-OWNERSHIP.md#7-priority-findings-and-documentation-reconciliation), owner ratification at `5c717fa722b0f1c2d85061176409fb16c293b104`. A changes navigation and status claims only. It changes no accepted guarantee or intended capability.
 
 ## Scope
 
