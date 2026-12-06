@@ -99,6 +99,10 @@ test('retired executable entrypoints stay absent', () => {
     'reset-test-db.mjs',
     'longform-acceptance.mjs',
     'admin-bootstrap-staff.mjs',
+    'story-play.mjs',
+    'story-session-report.mjs',
+    'story-session-report.test.mjs',
+    'plan-storyteller-saved-repair.mjs',
   ]) {
     assert.ok(
       !existsSync(join(repoRoot, 'scripts', 'repo-tools', file)),
