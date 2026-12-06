@@ -2,6 +2,22 @@
   "name": "@offscreen/story-play",
   "version": "0.0.0",
   "private": true,
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    },
+    "./db": {
+      "types": "./dist/src/db/tables.d.ts",
+      "default": "./dist/src/db/tables.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "tsc && node --test dist/test/unit/*.test.js",
+    "test:integration": "tsc && node --test --test-concurrency=1 dist/test/integration/*.integration.js"
+  },
   "dependencies": {
     "@mastra/core": "catalog:",
     "@offscreen/agents": "workspace:*",
