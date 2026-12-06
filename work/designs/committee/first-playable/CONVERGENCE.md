@@ -2,7 +2,7 @@
 
 **Standing:** current central candidate, 2026-12-06. Owned by the Wave VI central design coordinator (Claude Code) under the owner assignment of 2026-12-06.
 
-- **Basis:** source facts inspected at `main` `678d3a522` and `implementation/domain-wave-v` `99bc9b8db` (WVW-04 Stories joined at `566e8972b`). Body storage follows the owner-ratified [STOR-INV-1](../../open/library/STORAGE-INVESTIGATION.md) and the commissioned [WVW-10](../../../changes/open/wave-v-writer/wvw-10-text-storage/CHANGE.md) packet (`4c9a4235d`).
+- **Basis:** source facts inspected at `main` `678d3a522` and `implementation/domain-wave-v` `99bc9b8db` (WVW-04 Stories joined at `566e8972b`). Body storage follows the owner-ratified [STOR-INV-1](../../open/library/STORAGE-INVESTIGATION.md) and the commissioned [WVW-10](../../../changes/archive/2026-12/other/2026-12-06--wvw-10-text-storage/CHANGE.md) packet (`4c9a4235d`, joined `10aaebc81`).
 - **Scope:** the contracts that span the six Wave VI dossiers. Each dossier's own contract lives in its current candidate (§9).
 - **Status:** independently defended and ratified by the owner 2026-12-06 at `7aa286d42` (scope: design and canon promotion and construction planning). Not commissioned, not run.
 - **Reviews:** verdicts are evidence bound to the revisions they reviewed, kept in the [review record](reviews/2026-12-06-independent-review.md). Changes after those revisions are covered by the focused reviews listed there.
