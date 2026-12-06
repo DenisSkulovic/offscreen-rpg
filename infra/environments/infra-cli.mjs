@@ -20,34 +20,14 @@ import { observeGatewayStatus } from '../platform/gateway/install.mjs';
 import { observeRedisReady } from '../platform/redis/readiness.mjs';
 import { observeRabbitmqReady } from '../platform/rabbitmq/readiness.mjs';
 import { observeOperationalObservability } from '../platform/observability/readiness.mjs';
-import {
-  buildPlatformPlan,
-  defaultPlatformRunner,
-  parsePlatformServiceSelection,
-  runPlatformPlan,
-  REPO_ROOT,
-} from './platform-plan.mjs';
-import { runTrackedEntrypoint } from '../monitoring/operation-entrypoint.mjs';
+import { parsePlatformServiceSelection } from './platform-plan.mjs';
 import { formatInfraResult } from './infra-presentation.mjs';
-import {
-  createInfraProgressReporter,
-  formatInfraProgressLine,
-} from './infra-progress.mjs';
 
-/** @typedef {'plan' | 'up' | 'status'} InfraCommand */
+/** @typedef {'status'} InfraCommand */
 /** @typedef {'json' | 'human'} InfraOutputMode */
 /** @typedef {'dev' | 'release'} InfraProfileId */
 
-export const DEV_CLUSTER_CLI = join(
-  REPO_ROOT,
-  'infra/clusters/kind/manager/dev-cli.mjs',
-);
-export const RELEASE_CLUSTER_UP = join(
-  REPO_ROOT,
-  'infra/clusters/kind/release/up.sh',
-);
-
-const INFRA_COMMANDS = ['plan', 'up', 'status'];
+const INFRA_COMMANDS = ['status'];
 
 /**
  * @param {InfraCommand | undefined} [focusedCommand]
@@ -58,12 +38,13 @@ export function buildInfraCliHelp(focusedCommand) {
   const lines = [
     'OFFSCREEN PLATFORM',
     '',
-    'usage: node infra/environments/infra-cli.mjs <plan|up|status> [options]',
+    'usage: node infra/environments/infra-cli.mjs status [options]',
     '',
     'commands:',
-    '  plan    read-only ensure preview (no cluster mutation)',
-    '  status  read-only cluster and service observation',
-    '  up      may create cluster and apply selected services',
+    '  status  legacy recovery status (read-only cluster and service observation)',
+    '',
+    'operator:',
+    '  See docs/runbooks/deployment-testing.md for supported activation routes.',
     '',
     'options:',
     '  --env dev|release           target profile (required except --help)',
@@ -82,10 +63,6 @@ export function buildInfraCliHelp(focusedCommand) {
     '  --services core',
     '  --services postgres,redis',
     '',
-    'read-only vs mutating:',
-    '  plan and status perform no Helm apply or cluster create',
-    '  up may run cluster ensure, verify, and platform ensure phases',
-    '',
     'output examples:',
     '  node infra/environments/infra-cli.mjs status --env dev --json',
     '    {"ok":true,"phase":"status",...}',
@@ -96,17 +73,10 @@ export function buildInfraCliHelp(focusedCommand) {
     '    env: dev',
     '',
     'examples:',
-    '  node infra/environments/infra-cli.mjs plan --env dev --services core',
     '  node infra/environments/infra-cli.mjs status --env release --services postgres',
-    '  node infra/environments/infra-cli.mjs up --env dev --services none --human',
   ];
   if (focusedCommand) {
-    lines.splice(
-      2,
-      0,
-      '',
-      `focused: ${focusedCommand} (${focusedCommand === 'up' ? 'mutating' : 'read-only'})`,
-    );
+    lines.splice(2, 0, '', `focused: ${focusedCommand} (read-only legacy recovery)`);
   }
   return `${lines.join('\n')}\n`;
 }
@@ -326,7 +296,7 @@ export function inventoryKindClusters(run) {
  * @param {InfraProfileId} profileId
  * @param {typeof runPlatformCommand} run
  */
-export function verifyClusterNodesReady(profileId, run, { wait = false } = {}) {
+export function verifyClusterNodesReady(profileId, run) {
   const profile = readPlatformProfile(profileId);
   const observe = () => {
     const result = run('kubectl', [
@@ -354,23 +324,6 @@ export function verifyClusterNodesReady(profileId, run, { wait = false } = {}) {
     );
   };
   if (observe()) return;
-  if (wait) {
-    const result = run(
-      'kubectl',
-      [
-        '--context',
-        profile.contextName,
-        'wait',
-        '--for=condition=Ready',
-        'nodes',
-        '--all',
-        '--timeout=120s',
-      ],
-      { timeoutMs: 125_000 },
-    );
-    if (!result.ok) throw new Error('cluster node readiness wait failed');
-    if (observe()) return;
-  }
   throw new Error('cluster node is not Ready');
 }
 
@@ -378,11 +331,7 @@ export function verifyClusterNodesReady(profileId, run, { wait = false } = {}) {
  * @param {typeof runPlatformCommand} run
  * @param {string} contextName
  */
-export function verifyReleaseLocalPathProvisioner(
-  run,
-  contextName,
-  { wait = false } = {},
-) {
+export function verifyReleaseLocalPathProvisioner(run, contextName) {
   if (typeof contextName !== 'string' || contextName.length === 0) {
     throw new Error('release context is required');
   }
@@ -408,25 +357,6 @@ export function verifyReleaseLocalPathProvisioner(
     : [];
   const available = conditions.find((item) => item?.type === 'Available');
   if (available?.status !== 'True') {
-    if (wait) {
-      const result = run(
-        'kubectl',
-        [
-          '--context',
-          contextName,
-          '-n',
-          'local-path-storage',
-          'wait',
-          '--for=condition=Available',
-          'deployment/local-path-provisioner',
-          '--timeout=120s',
-        ],
-        { timeoutMs: 125_000 },
-      );
-      if (!result.ok)
-        throw new Error('local-path provisioner readiness wait failed');
-      return verifyReleaseLocalPathProvisioner(run, contextName);
-    }
     throw new Error('local-path provisioner is not Available');
   }
 }
@@ -703,219 +633,6 @@ export function observeSelectedServiceState(profileId, serviceId, deps = {}) {
 }
 
 /**
- * @param {{ profileId: InfraProfileId, services?: string }} input
- */
-export function buildInfraEnsurePreview(input) {
-  const profile = readPlatformProfile(input.profileId);
-  const plan = buildPlatformPlan({
-    profileId: input.profileId,
-    command: 'ensure',
-    services: input.services ?? 'core',
-    confirmation: profile.contextName,
-  });
-  if (!plan.ok) {
-    return {
-      ok: false,
-      exitCode: 2,
-      phase: 'selection',
-      refusals: plan.refusals,
-    };
-  }
-  return {
-    ok: true,
-    exitCode: 0,
-    phase: 'plan',
-    profileId: plan.profileId,
-    contextName: plan.contextName,
-    selectedServices: plan.selectedServices,
-    preflight: plan.preflight,
-    phases: plan.phases.map((item) => ({
-      id: item.id,
-      argv: item.argv,
-      mutate: item.mutate,
-    })),
-  };
-}
-
-/**
- * @param {{
- *   profileId: InfraProfileId,
- *   services?: string,
- *   run?: typeof runPlatformCommand,
- *   runner?: typeof defaultPlatformRunner,
- *   memoryMiB?: number | null,
- *   onProgress?: import('./infra-progress.mjs').InfraProgressCallback,
- *   now?: () => number,
- * }} input
- */
-export function runInfraUp(input) {
-  const profile = readPlatformProfile(input.profileId);
-  const selection = parsePlatformServiceSelection(
-    input.profileId,
-    input.services ?? 'core',
-  );
-  if (!selection.ok) {
-    return {
-      contextName: profile.contextName,
-      ok: false,
-      exitCode: 2,
-      phase: 'selection',
-      refusals: [selection.refusal],
-      ran: [],
-    };
-  }
-
-  const run = input.run ?? runPlatformCommand;
-  const runner = input.runner ?? defaultPlatformRunner;
-  const progressReporter =
-    input.onProgress != null
-      ? createInfraProgressReporter({
-          onProgress: input.onProgress,
-          now: input.now,
-        })
-      : null;
-
-  progressReporter?.phaseStart('cluster-inventory');
-  const inventory = inventoryKindClusters(run);
-  if (!inventory.ok) {
-    progressReporter?.phaseFail('cluster-inventory');
-    process.stderr.write(`cluster inventory: ${inventory.reason}\n`);
-    return {
-      contextName: profile.contextName,
-      ok: false,
-      exitCode: 1,
-      phase: 'cluster-inventory',
-      message: inventory.reason,
-      ran: [],
-    };
-  }
-  const clusterPresent = inventory.clusters.includes(profile.clusterName);
-
-  if (!clusterPresent && selection.selected.includes('observability')) {
-    progressReporter?.phaseFail('cluster-inventory');
-    const message =
-      'Refusing observability ensure: cluster is missing. Use --services none to bootstrap the cluster first.';
-    process.stderr.write(`${message}\n`);
-    return {
-      contextName: profile.contextName,
-      ok: false,
-      exitCode: 1,
-      phase: 'cluster-inventory',
-      message,
-      ran: [],
-    };
-  }
-
-  progressReporter?.phaseOk('cluster-inventory');
-
-  /** @type {string[]} */
-  const clusterPhases = [];
-
-  if (!clusterPresent) {
-    const argv =
-      input.profileId === 'dev'
-        ? [process.execPath, DEV_CLUSTER_CLI, 'ensure']
-        : ['bash', RELEASE_CLUSTER_UP];
-    progressReporter?.phaseStart('cluster-ensure');
-    const result = runner(argv, {
-      env:
-        input.profileId === 'dev'
-          ? { OFFSCREEN_DEV_CLUSTER_ENSURE: 'authorized' }
-          : undefined,
-      phaseId: 'cluster-ensure',
-    });
-    clusterPhases.push('cluster-ensure');
-    if (!result.ok) {
-      progressReporter?.phaseFail('cluster-ensure');
-      process.stderr.write('cluster ensure failed\n');
-      return {
-        contextName: profile.contextName,
-        ok: false,
-        exitCode: result.status ?? 1,
-        phase: 'cluster-ensure',
-        ran: clusterPhases,
-      };
-    }
-    progressReporter?.phaseOk('cluster-ensure');
-  }
-
-  progressReporter?.phaseStart('cluster-verify');
-  const waitForBootstrapReadiness =
-    !clusterPresent && !selection.selected.includes('observability');
-  try {
-    assertPlatformTarget(input.profileId, { run });
-    verifyClusterNodesReady(input.profileId, run, {
-      wait: waitForBootstrapReadiness,
-    });
-    if (input.profileId === 'release') {
-      verifyReleaseLocalPathProvisioner(run, profile.contextName, {
-        wait: waitForBootstrapReadiness,
-      });
-    }
-    if (!clusterPresent) assertPlatformTarget(input.profileId, { run });
-    progressReporter?.phaseOk('cluster-verify');
-    clusterPhases.push('cluster-verify');
-  } catch (error) {
-    progressReporter?.phaseFail('cluster-verify');
-    const message = error instanceof Error ? error.message : String(error);
-    process.stderr.write(`${message}\n`);
-    return {
-      contextName: profile.contextName,
-      ok: false,
-      exitCode: 1,
-      phase: 'cluster-verify',
-      message,
-      ran: clusterPhases,
-    };
-  }
-
-  if (selection.selected.length === 0) {
-    return {
-      contextName: profile.contextName,
-      ok: true,
-      exitCode: 0,
-      phase: 'cluster-ready',
-      selectedServices: [],
-      cluster: clusterPresent ? 'present' : 'created',
-      ran: clusterPhases,
-    };
-  }
-
-  const plan = buildPlatformPlan({
-    profileId: input.profileId,
-    command: 'ensure',
-    services: input.services ?? 'core',
-    confirmation: profile.contextName,
-  });
-
-  const receipt = runPlatformPlan(plan, runner, {
-    run,
-    memoryMiB: input.memoryMiB,
-    progress: progressReporter ?? undefined,
-  });
-
-  if (!receipt.ok) {
-    const refusal = receipt.refusals[0];
-    const failedPhase = receipt.phases.find((phase) => !phase.ok)?.id;
-    const message = refusal?.id
-      ? `platform ensure refused: ${refusal.id}`
-      : `platform ensure failed: ${failedPhase ?? 'unknown phase'}`;
-    process.stderr.write(`${message}\n`);
-  }
-
-  return {
-    contextName: profile.contextName,
-    ok: receipt.ok,
-    exitCode: receipt.exitCode,
-    phase: receipt.ok ? 'complete' : 'platform-ensure',
-    selectedServices: plan.selectedServices,
-    cluster: clusterPresent ? 'present' : 'created',
-    ran: [...clusterPhases, ...receipt.ran.map((item) => item.id)],
-    receipt,
-  };
-}
-
-/**
  * @param {{
  *   profileId: InfraProfileId,
  *   services?: string,
@@ -978,7 +695,7 @@ export function runInfraStatus(input) {
  *   profileId: InfraProfileId,
  *   services: string,
  * } | { ok: false, exitCode: number, message: string }} parsed
- * @param {{ run?: typeof runPlatformCommand, runner?: typeof defaultPlatformRunner, memoryMiB?: number | null }} [deps]
+ * @param {{ run?: typeof runPlatformCommand }} [deps]
  */
 export function dispatchInfraCli(parsed, deps = {}) {
   if (!parsed.ok) {
@@ -989,31 +706,12 @@ export function dispatchInfraCli(parsed, deps = {}) {
     };
   }
 
-  if (parsed.command === 'plan') {
-    const preview = buildInfraEnsurePreview({
-      profileId: parsed.profileId,
-      services: parsed.services,
-    });
-    if (!preview.ok) {
-      const message =
-        preview.refusals?.map((item) => item.message).join('; ') ??
-        'invalid selection';
-      return {
-        exitCode: preview.exitCode,
-        payload: preview,
-        stderr: `${message}\n`,
-      };
-    }
-    return { exitCode: 0, payload: preview };
-  }
-
-  if (parsed.command === 'up') {
-    const result = runInfraUp({
-      profileId: parsed.profileId,
-      services: parsed.services,
-      ...deps,
-    });
-    return { exitCode: result.exitCode, payload: result };
+  if (parsed.command !== 'status') {
+    return {
+      exitCode: 2,
+      payload: { ok: false, message: 'unknown command' },
+      stderr: 'unknown command\n',
+    };
   }
 
   const result = runInfraStatus({
@@ -1039,7 +737,7 @@ export function dispatchInfraCli(parsed, deps = {}) {
  */
 function usage(writeError) {
   writeError(
-    'usage: node infra/environments/infra-cli.mjs <plan|up|status> --env dev|release [--services none|core|all|service,...]\n',
+    'usage: node infra/environments/infra-cli.mjs status --env dev|release [--services none|core|all|service,...]\n',
   );
 }
 
@@ -1049,9 +747,6 @@ function usage(writeError) {
  *   run?: typeof runPlatformCommand,
  *   runner?: typeof defaultPlatformRunner,
  *   memoryMiB?: number | null,
- *   operationDeps?: object,
- *   onProgress?: import('./infra-progress.mjs').InfraProgressCallback,
- *   now?: () => number,
  *   io?: { write?: (chunk: string) => void, writeError?: (chunk: string) => void },
  * }} [deps]
  */
@@ -1086,29 +781,6 @@ export function runInfraCliArgv(argv, deps = {}) {
     }
     return result.exitCode;
   };
-
-  if (parsed.command === 'up') {
-    /** @type {typeof deps} */
-    const upDeps = { ...deps };
-    if (parsed.outputMode === 'human' && upDeps.onProgress == null) {
-      upDeps.onProgress = (event) => {
-        writeError(formatInfraProgressLine(event));
-      };
-    }
-    let dispatchResult;
-    runTrackedEntrypoint(
-      `infra.up.${parsed.profileId}`,
-      () => {
-        dispatchResult = dispatchInfraCli(parsed, upDeps);
-        return {
-          exitCode: dispatchResult.exitCode,
-          refused: dispatchResult.exitCode === 2,
-        };
-      },
-      { repoRoot: REPO_ROOT, ...deps.operationDeps },
-    );
-    return { exitCode: writeDispatch(dispatchResult) };
-  }
 
   const dispatchResult = dispatchInfraCli(parsed, deps);
   return { exitCode: writeDispatch(dispatchResult) };

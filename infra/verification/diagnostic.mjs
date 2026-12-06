@@ -297,7 +297,6 @@ export function buildDiagnosticChecks({
     'infra/verification/verify-operation.test.mjs',
     'infra/verification/diagnostic.test.mjs',
     'infra/environments/infra-cli.test.mjs',
-    'infra/environments/infra-cli-operation.test.mjs',
     'infra/clusters/kind/manager/host-probe.test.mjs',
     'infra/clusters/kind/manager/config.test.mjs',
     'infra/clusters/kind/manager/lifecycle.test.mjs',
