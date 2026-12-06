@@ -204,3 +204,15 @@ Dispositions at the next revision:
 - **Verdict: DEFENDED.** No Critical or High finding.
 - Mediums applied at `52675fc0d`: M1, an erasure committing after `prepareManagedEdition` could leak erased bytes into `collection_content` (now an in-transaction liveness re-check of sealed digests); M2, WSP E2 still defined a `working_file` body (reconciled in place). Lows L3–L5 applied.
 - The six dossier candidates did not change between `cba9fec17` and this review.
+
+## Counterpart and impact reviews of `185d238ce`, 2026-12-06
+
+Four fresh-context reviewers, read-only, each acting for the named owners against source on `implementation/domain-wave-v` `26a3e2d2f` and canon. Corrections are applied in place at the next revision.
+
+| Review | Verdict | High findings and disposition | Mediums applied |
+| --- | --- | --- | --- |
+| Usage and Entitlements | ACCEPT WITH CONDITIONS | (1) DUR claimed the lane keeps serving other users; the lane unique index makes it single-flight, so an id-less attempt blocks the lane: stated in DUR §7.2. (2) OD-W6-10 option B cannot take effect under the single-flight lane: OD-W6-10 reframed and deferred to a Usage lane-concurrency selection (§8). (3) The sponsored allowance needs no new rule type and "refused below spend" contradicted canon L39: now an ordinary `publish_policy` account lifetime rule (DUR §10) | `financeTransaction` mints the handle; new versus existing functions labelled; write-once Run binding column; capacity estimates and T0 lock-hold gate |
+| Models and Agents | ACCEPT WITH CONDITIONS (both) | none for ratification. Models M1/M2 (`emit()` returning `false`, and cleanup at L502, would still stop or quarantine a paid step) are corrected in LWP §8 | revocation lets the funded step finish; early effect id via a fetch wrapper off the consumer path; closed `live \| scripted` transport factory; production step adapter is new; Agents `notInvoked` covers mixed, halted and fault paths |
+| Storyteller, Stories, Collections | ACCEPT WITH CONDITIONS | F1: Collections has no exact read for managed roots: WVW-08 T05a adds `listDocumentsAt`/`readDocumentAt`. F8: fork copy of managed documents has no owner: fork is out of Wave V/VI scope, and the copy is owned by the future fork Change (§3.3) | STO `creative_defaults` conditions; Stories successor (CHECKs, versioned intent label, `publishPreparedOpening`); `listCollections` parity; Collections withdrawal owned by a future Change |
+| Storage and security impact, with review C bound verification | REVISE (narrow, no High) | none | DWB storage text, decoder outcomes (`erased`, `corrupt`, `busy`) and diff bound; LWP gap display; PLIB unavailable on erased or corrupt. Review C dispositions confirmed present in DWB and CONVERGENCE; LWP lines confirmed by the Models counterpart. Drafted security-canon (OD-W6-3) and CF-8 edits, held for ratification |
+
