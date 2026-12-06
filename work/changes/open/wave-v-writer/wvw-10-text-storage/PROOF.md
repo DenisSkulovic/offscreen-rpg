@@ -1,6 +1,37 @@
 # WVW-10 | Proof
 
-All of these are NOT RUN at planning. Native gates run on a disposable PostgreSQL 18.7 behind `DB_TEST_ADMIN_URL`. They skip only when the variable is unset, and then report NOT RUN.
+Native gates run on a disposable PostgreSQL 18.7 behind `DB_TEST_ADMIN_URL`. They skip only when the variable is unset, and then report NOT RUN.
+
+## Construction receipt (2026-12-06)
+
+Source: `change/wvw-10-text-storage` at `a8fe20dd0` (base `implementation/domain-wave-v` `26a3e2d2f`). Disposable `postgres:18.7-bookworm` container owned by WVW-10; no other database.
+
+**G01: PASS.**
+- **Unit tests:** `@offscreen/text-versioning` 8/8; `@offscreen/document-collections` tsc and unit 161/161; `@offscreen/db` 45/45.
+- **`tools/db-migrations`:** tests 11/11, rolling guards 11/11, `check:schema ok`.
+- **eslint:** clean on text-versioning, document-collections and db.
+- **Baseline noise, identical at `26a3e2d2f` and not caused by this Change:** 37 lint errors in untouched `tools/db-migrations/scripts`; `repo:module-graph` errors.
+- **Prettier:** applied to new files and to files that were formatted at baseline.
+
+**G02: PASS.** `node --test --test-concurrency=1 dist/test/integration/*.integration.js` with `RET_PERF=1`: 128/128.
+- **Storage:** 1,000 revisions, 87,590,774 logical bytes, 969 delta rows.
+  - `pg_total_relation_size` delta: 2,957,312 bytes, **29.6×** below logical (threshold ≥ 20×).
+  - Full frames only: 45,056,000 bytes, **15.2×** larger (threshold ≥ 8×).
+  - Every revision is byte-exact.
+- **8 MiB:** 21 versions byte-exact; 19 delta rows; maximum delta **1,899 B** (< 64 KiB).
+- **Migration:** passes from a populated 0004 database, including the story pin, the shared body and chunks.
+- **Indexed text:** edit, adopt and restore pass, as do OD-W10-1 `on-demand` over 64 MiB, `CodecBusyError` rollback by real saturation, and the READ COMMITTED refusal.
+- **Retry:** 40001 is retried once, then the read refuses.
+- **Snapshot consistency:** holds under a concurrent prune.
+- **On-demand search:** `scan-bytes` and the >500-body bound pass.
+- **STOR-Q3:** corruption, missing-base FK, replay and shared base pass.
+- **Privileges:** 42501 as expected.
+- **Existing suites:** N01, RET-Q1–Q3 and R01 pass.
+- **Performance:** search p95 104 ms (first touch), grep p95 103 ms (first touch), up to 160 ms after a restart. Limits: 300 ms and 1 s.
+
+**Review:** one independent diff review, ACCEPT WITH CORRECTIONS with no Critical or High findings. Its corrections are in `a8fe20dd0`; the deferred Medium/Low findings are recorded in the Collections README.
+
+**G03 and G04: NOT RUN** (acceptance lead). **STOR-Q2:** WVW-07/09. **STOR-Q5:** retained.
 
 | Gate | Before | Content |
 | --- | --- | --- |

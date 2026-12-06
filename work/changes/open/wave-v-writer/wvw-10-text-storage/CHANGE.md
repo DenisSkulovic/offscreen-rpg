@@ -1,6 +1,6 @@
 # WVW-10 | Text storage correction (STOR-INV-1)
 
-**State: COMMISSIONED (2026-12-06).** The owner accepted packet `4c9a4235d`, approved OD-W10-1 and commissioned construction against `implementation/domain-wave-v`, using disposable PostgreSQL only. The candidate and proof receipt return for independent review and guarded join authorization. No paid inference, production migrations, deployment or integration into main.
+**State: IMPLEMENTED — awaiting independent confirmation and guarded join authorization (2026-12-06).** Candidate `change/wvw-10-text-storage` at `a8fe20dd0`; receipt in [PROOF](PROOF.md#construction-receipt-2026-12-06). Commissioned 2026-12-06: the owner accepted packet `4c9a4235d`, approved OD-W10-1 and commissioned construction against `implementation/domain-wave-v`, using disposable PostgreSQL only. The candidate and proof receipt return for independent review and guarded join authorization. No paid inference, production migrations, deployment or integration into main.
 - [Group](../README.md). Branch `change/wvw-10-text-storage`, from `implementation/domain-wave-v`.
 - **Kind:** implementation.
 - **Authority:** owner ratification of STOR-D1, STOR-D2, P-1 and synchronous erasure (2026-12-06, against `baab6829d`); owner construction commission and OD-W10-1 approval (2026-12-06, against `4c9a4235d`).
