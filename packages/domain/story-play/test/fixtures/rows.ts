@@ -505,3 +505,108 @@ export async function bounded<T>(p: Promise<T>, ms = 30000): Promise<T> {
     clearTimeout(timer);
   }
 }
+
+// ---------------------------------------------------------------------------------------
+// Erasure proof helpers (WVW-07 T06d).
+// ---------------------------------------------------------------------------------------
+
+/** Advisory content-scope lock requests of one story, as seen by a superuser observer. */
+export interface ScopeLockState {
+  readonly sharedGranted: number;
+  readonly exclusiveGranted: number;
+  readonly waiting: number;
+}
+
+/** pg_locks view of `pg_advisory_xact_lock[_shared](CONTENT_SCOPE_LOCK_CLASS, hashtext(storyId))`. */
+export async function scopeLockState(
+  observer: Client,
+  storyId: string,
+): Promise<ScopeLockState> {
+  const { rows } = await observer.query(
+    `select count(*) filter (where granted and mode = 'ShareLock')::int as shared_granted,
+            count(*) filter (where granted and mode = 'ExclusiveLock')::int as exclusive_granted,
+            count(*) filter (where not granted)::int as waiting
+     from pg_locks
+     where locktype = 'advisory' and database = (select oid from pg_database where datname = current_database())
+       and classid::bigint = $1 and objsubid = 2
+       and objid::bigint = (hashtext($2::text)::bigint & 4294967295)`,
+    [0x53504332, storyId],
+  );
+  return {
+    sharedGranted: rows[0].shared_granted,
+    exclusiveGranted: rows[0].exclusive_granted,
+    waiting: rows[0].waiting,
+  };
+}
+
+/** Polls until `count` requests wait on the story's content scope lock (a condition wait, not a sleep). */
+export async function waitForScopeWaiters(
+  observer: Client,
+  storyId: string,
+  count: number,
+  timeoutMs = 20000,
+): Promise<ScopeLockState> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const state = await scopeLockState(observer, storyId);
+    if (state.waiting >= count) return state;
+    if (Date.now() > deadline)
+      throw new Error(`timed out waiting for ${count} scope-lock waiters`);
+    await new Promise((r) => setTimeout(r, 10));
+  }
+}
+
+/**
+ * The I-1 checker over `story_play_content` (STOR-INV-1 section 7.1). Returns one line per
+ * violation; empty means the invariant holds: no authoritative row on an optional base, no
+ * live row on an erased or missing base, an erased row holds no bytes or base, a live row
+ * holds a payload, stored depth and chain_bytes are upper bounds of the true chain values,
+ * depth <= 32 and at most 16 live dependents per base.
+ */
+export async function i1Violations(
+  client: Client,
+  storyId: string,
+): Promise<string[]> {
+  const { rows } = await client.query(
+    `with recursive c(target, base, plen, lvl, bytes) as (
+       select digest, base_digest, octet_length(payload)::bigint, 0, 0::bigint
+       from story_play_content where story_id = $1 and erased_at is null
+       union all
+       select c.target, k.base_digest, octet_length(k.payload)::bigint, c.lvl + 1, c.bytes + c.plen
+       from c join story_play_content k on k.story_id = $1 and k.digest = c.base
+       where c.lvl < 64
+     ), truth as (
+       select distinct on (target) target, lvl as true_depth, bytes as true_bytes
+       from c order by target, lvl desc
+     )
+     select 'authoritative-on-optional-base ' || t.digest as v
+       from story_play_content t join story_play_content b on b.story_id = t.story_id and b.digest = t.base_digest
+       where t.story_id = $1 and t.erased_at is null and t.class = 'authoritative' and b.class = 'optional'
+     union all
+     select 'live-on-erased-or-missing-base ' || t.digest
+       from story_play_content t left join story_play_content b on b.story_id = t.story_id and b.digest = t.base_digest
+       where t.story_id = $1 and t.erased_at is null and t.base_digest is not null
+         and (b.digest is null or b.erased_at is not null)
+     union all
+     select 'erased-keeps-data ' || digest from story_play_content
+       where story_id = $1 and erased_at is not null and (payload is not null or base_digest is not null)
+     union all
+     select 'live-without-payload ' || digest from story_play_content
+       where story_id = $1 and erased_at is null and payload is null
+     union all
+     select 'stored-bound-below-truth ' || t.digest || ' depth ' || r.depth || '<' || truth.true_depth
+              || ' chain_bytes ' || r.chain_bytes || '<' || truth.true_bytes
+       from truth join story_play_content r on r.story_id = $1 and r.digest = truth.target
+       join story_play_content t on t.story_id = r.story_id and t.digest = r.digest
+       where r.depth < truth.true_depth or r.chain_bytes < truth.true_bytes
+     union all
+     select 'depth-over-cap ' || digest from story_play_content
+       where story_id = $1 and erased_at is null and depth > 32
+     union all
+     select 'dependents-over-cap ' || base_digest from story_play_content
+       where story_id = $1 and erased_at is null and base_digest is not null
+       group by base_digest having count(*) > 16`,
+    [storyId],
+  );
+  return rows.map((r) => r.v as string);
+}
