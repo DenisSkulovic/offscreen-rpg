@@ -162,3 +162,25 @@ Dispositions at the next revision:
 | A1–A4 | Advice | Designation constraint; Redis wording; merged reads; diff bound | applied |
 | A2, A6 | Advice | Simplification: PostgreSQL-polled SSE first, Redis only for preview | not adopted; listed for the owner |
 | A5 | Advice | Retention needs measurement before storage sign-off | already gated (shared contracts §4.4) |
+
+## Re-defences at `273c3fa1c`
+
+- **Review A, finding 2 (third pass): DEFENDED.** No High finding. Mediums applied:
+  - database preconditions (single fenced primary, synchronous commit, slewed clock) are now stated for the DB owner;
+  - a new launch after a lost pointer is stated as a new consented launch;
+  - invalid or rotated tokens answer `launch_unknown`.
+  Lows applied: a lock-free expiry pre-check with rate limiting, and the duplicate wording.
+- **Review B: REVISE AND RE-DEFEND.** The design described Usage's attempt states incorrectly: it omitted `uncertain`, and `definitelyUnsent` is reachable only from `reserved`. It also invented a "settle at reserved maximum" exit that Usage does not have.
+  - Disposition: DUR §7.2 was rewritten against `settlement.ts` and `admin.ts`, with the canon (L47) on held unknowns. The provider effect id is recorded at the first header, so `reconcile_attempt` can settle.
+  - The unresolvable case (crash before the headers) is raised as owner decision **OD-W6-10**.
+  - Orphan content and the lifecycle bounds (24 h run timeout, 8-day blob expiry measured from creation) are stated.
+- **Review C: REVISE AND RE-DEFEND.**
+  - N1 High: `previewAttempted` changes the retry outcome. Disposition: kept deliberately and stated as a development-only difference; `emit()` stops awaiting.
+  - N2 High: erasure fan-out details. Disposition:
+    - erasure takes a reference and erases the bytes;
+    - the tombstone survives re-insert;
+    - LIB withdrawal fans out per consuming story;
+    - authoritative class wins;
+    - open attempts are not terminated mid-effect;
+    - the invoking authority is named.
+  - N3–N7: boot refusal for `DEV_INSPECTORS`; a 2 s publish-time window accepted for non-production; the route list aligned to §3; the security-canon exception and reactivation dependency recorded; stale Start text removed.
