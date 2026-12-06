@@ -254,6 +254,32 @@ current text + search (derived, rebuildable):  collection_current(collection_id,
 - It has two real consumers, Collections and Story Play, so a shared foundation module is justified. `@offscreen/text-versioning` is its natural owner (DOM-E2-D3).
 - Its object-storage persistence, custom COPY/ADD codec and 512 KiB cap are replaced by the zstd chain codec. It has no tables, so each owner keeps its own table and transaction.
 
+### 7.1a Operating limits, saturation and growth (initial engineering policy)
+
+**Per-operation memory.**
+- Encode or decode of an 8 MiB revision holds the base, the target and a 2^25 window.
+- Measured as feasible; peak RSS per operation is NOT RUN (STOR-Q1).
+- A historical reconstruction materializes at most 128 MiB of intermediate output, then releases it.
+
+**Admission.**
+- Decode and encode run on the libuv thread pool, through the asynchronous zstd API.
+- A per-process admission bound caps concurrent large reconstructions, sized from STOR-Q1. This follows the existing Text Versioning four-permit precedent.
+- When saturated, the operation reports `busy`, and the caller's existing retry or backpressure path handles it. No queue grows without bound.
+
+**Reads per historical revision.** One SQL round trip of at most 32 rows.
+
+**Current-text reads.** No decode. Projection reads cost the same as today's full-body reads.
+
+**Growth route.**
+- Monitor content-table size per scope and fleet.
+- When cold history makes database storage the dominant cost (projected above about 10–20 TB), move sealed chains to immutable object-storage segment objects behind the same reader. This needs no logical change.
+- Before that, plain vertical PostgreSQL storage growth is sufficient (projection §6).
+
+**Sensitivity of the projection.**
+- If every edit were an extensive rewrite (H5), chains would still be 7.7× vs 1.4× for full lz4 bodies.
+- If the traces underestimate small edits, real ratios rise toward the H1 and H6 values.
+- The selection does not flip within the measured classes. Only an edit distribution dominated by whole-document regeneration would narrow the gap. Even then, chains are never larger than snapshots, because the chain bound falls back to a snapshot.
+
 ### 7.2 Why this is the simplest sufficient solution
 
 - **One authority.** PostgreSQL stays the only durable authority: one transaction, one backup and PITR stream, one replication path, one place for tenancy and erasure.
@@ -345,7 +371,7 @@ current text + search (derived, rebuildable):  collection_current(collection_id,
 | STOR-D1 | **Proposed:** §7 architecture (owner ratification after independent review) |
 | STOR-D2 | **Proposed:** collection bodies scoped per collection, ending global cross-collection deduplication |
 | P-1 | **Product confirmation (owner):** eager ranked search covers current corpora and adopted editions. Historical editions get on-demand grep, history and reads, plus bounded on-demand ranked search. No capability is removed; latency differs. |
-| STOR-Q1 | Native qualification of the codec module: async decode, memory per operation at 8 MiB (window 2^25), 8–64 concurrent readers and writers, and event-loop latency |
+| STOR-Q1 | Native qualification of the codec module: async decode, peak RSS per operation at 8 MiB (window 2^25), 8–64 concurrent readers and writers, event-loop latency, admission bound, and `EXPLAIN (ANALYZE, BUFFERS)` of the chain CTE and current-projection searches on realistic volumes |
 | STOR-Q2 | Erasure with dependents: re-encode, tombstone and concurrent readers |
 | STOR-Q3 | Corruption and missing-base detection; idempotent replay with differing physical encodings |
 | STOR-Q4 | Backup/restore round trip and logical replication of `bytea` content rows |
