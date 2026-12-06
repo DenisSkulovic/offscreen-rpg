@@ -32,6 +32,8 @@ All of these are NOT RUN at planning. Native gates run on a disposable PostgreSQ
 - Adopting the current edition inserts no search text.
 - Restoring an unindexed version indexes it.
 - A forced `CodecBusyError` during adoption indexing rolls back the caller's transaction: no reference and no indexed edition row are left.
+- Adopting an edition with more than 64 MiB of unindexed text records `on-demand`, indexes nothing, and that edition's search still finds a historical-only term through the on-demand path.
+- **Retry:** a grant revocation committed between the snapshot and the grant `FOR SHARE` makes the first attempt fail with 40001. The retry returns not-available.
 - **Consistency:** while an edit of the head edition commits and prunes, a concurrent ranked search and a multi-page grep of the old head, each in its REPEATABLE READ transaction, return exactly the old head's matches, with no miss.
 
 **On-demand search:**
@@ -52,7 +54,8 @@ All of these are NOT RUN at planning. Native gates run on a disposable PostgreSQ
 - **8 MiB encode and decode:** peak RSS per operation.
 - **Load:** 8, 16 and 64 concurrent readers and writers, with event-loop delay p99 under 50 ms while decoding.
 - **Admission:** saturation returns `CodecBusyError`, with no unbounded queue.
-- **On-demand search at its bound:** grep over a 64 MiB historical edition, with latency recorded against the 5 s aggregate deadline.
+- **On-demand search at its bound:** grep over a 64 MiB historical edition, with latency recorded against the 5 s aggregate deadline. Ranked search is recorded against its 10 s deadline.
+- **Adoption lock hold:** adopting a 64 MiB unindexed edition, with the time the root lock is held recorded.
 - **Query plans:** `EXPLAIN (ANALYZE, BUFFERS)` of the chain CTE, indexed ranked search and indexed grep at about 10,000 documents.
 - **Records:** results are recorded with their thresholds. A threshold miss returns to the planner and is not waived.
 

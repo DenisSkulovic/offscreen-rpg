@@ -59,7 +59,7 @@
     - partial index `(collection_id, base_digest) WHERE base_digest IS NOT NULL`.
   - **`collectionSearchText`:** `(collection_id, digest)` PK, FK → `collection_content` restrict; `text text not null`; `utf8_bytes` CHECK `= octet_length(text)`; trigram GIN on `text`.
   - **`collectionSearchChunk`:** `(collection_id, digest, chunk_ordinal)` PK, FK → `collection_search_text` `ON DELETE CASCADE`; `start_cp`, `end_cp` with the existing bounds CHECK; `tsv` with GIN.
-  - **`collectionIndexedEdition`:** `(collection_id, edition)` PK, FK → `collection_edition` restrict.
+  - **`collectionIndexedEdition`:** `(collection_id, edition)` PK, FK → `collection_edition` restrict, `mode text not null` CHECK in (`eager`, `on-demand`) (OD-W10-1).
   - **`collectionDocumentVersion`:** replace the body FK with `(collection_id, body_sha256)` → `collection_content(collection_id, digest)`, and the body index with `(collection_id, body_sha256)`.
 - **Test:** `tables.test.ts` asserts the table, constraint and index names.
 - **Negative:** none assigned. T07's native suite owns it.
@@ -101,14 +101,16 @@
   - **Content write.** Step 7 becomes `writeContents`.
   - **`indexed-text.ts`.**
     - Move the `insertChunks` SQL here. It inserts into `collection_search_text` and `collection_search_chunk` with `collection_id`.
-    - `ensureIndexed(tx, collectionId, Map<digest, text | undefined>)`: skip present rows; read any missing text with `readTexts`.
+      - `ensureIndexed(tx, collectionId, Map<digest, text | undefined>)`: skip present rows; read any missing text with `readTexts`.
     - `pruneIndexed(tx, collectionId, digests)` deletes a text row only when:
       - no open version has that digest, and
-      - no version with that digest covers an edition in `collection_indexed_edition` (`from_edition ≤ e.edition` and (`to_edition` is null or `to_edition > e.edition`)).
+      - no version with that digest covers an `eager` edition in `collection_indexed_edition` (`from_edition ≤ e.edition` and (`to_edition` is null or `to_edition > e.edition`)).
   - **After step 8** (intervals and opens): `ensureIndexed` the digests of `plan.opens`, using texts from `plan.bodies` (a restore has none). Then `pruneIndexed` the digests of `plan.closes`.
   - **Adoption.** After the existing checks in `requireAdoptableEdition`:
-    - `INSERT collection_indexed_edition … ON CONFLICT DO NOTHING RETURNING`. When it inserted, `ensureIndexed` the digests of the versions covering that edition.
-    - **Work bound:** only digests not already indexed. Adopting the head edition, the common case, indexes nothing new. Otherwise the work is at most that edition's own body bytes.
+    - Sum the `byte_length` of the edition's digests that are not yet indexed.
+      - **≤ 64 MiB and ≤ 500 bodies:** insert the pin with `mode = 'eager'` (`ON CONFLICT DO NOTHING`), then `ensureIndexed` those digests.
+      - **Larger:** insert `mode = 'on-demand'` and index nothing. The edition stays fully searchable through the on-demand path (OD-W10-1).
+    - **Work bound:** the root lock is held for at most 64 MiB of decoding and indexing. Adopting the head edition, the common case, indexes nothing new.
     - **Failure contract:** `CodecBusyError`, `CorruptContentError` and statement errors are thrown, not mapped. That rolls back the caller's transaction (the Stories configuration write), which the caller retries or reports as it does any failure. The result type stays `ok | not-available`, and Stories needs no change.
     - Update the doc comment from "does no object work" to "records the pin and indexes it".
   - Remove `insertBodies` and `insertChunks`.
@@ -137,8 +139,11 @@
 - **May write:** `src/search/search.ts`, `src/adapters/mastra-filesystem/grep.ts`, `src/adapters/mastra-filesystem/edition-filesystem.ts` (transaction options only), `test/unit/{search,grep-provider}.test.ts`.
 - **Read:** `search.ts` `buildContentStatement` (L234–272), `searchDocuments` (L340–430), `localizeLine` (L327) and `rankWorkingBodies` (L495–520); `grep.ts` `buildCandidateWhere` (L141), `buildPageQuery` (L193–255), `scanPages` (L302) and `grepEdition` (L363); STOR-INV-1 §7.1 "Search".
 - **Algorithm:**
-  - **One snapshot.** `searchDocuments` and `inReadTransaction` open `db.transaction(fn, {isolationLevel: 'repeatable read'})`, so the indexed check and every later page see one snapshot; a concurrent edit's prune can never cause a miss. Retry once on SQLSTATE `40001` from `authorize`. `grepEdition` asserts `current_setting('transaction_isolation') = 'repeatable read'` and throws otherwise; WVW-07's overlay uses the same rule.
-  - **`isIndexedEdition(tx, ref)`:** the edition is the head edition, or a row exists in `collection_indexed_edition`.
+  - **One snapshot.** `searchDocuments` and `inReadTransaction` open `db.transaction(fn, {isolationLevel: 'repeatable read'})`, so the indexed check and every later page see one snapshot, and a concurrent edit's prune can never cause a miss.
+    - `grepEdition` asserts `current_setting('transaction_isolation') = 'repeatable read'` and throws otherwise. WVW-07's overlay uses the same rule.
+    - **`authorize` rule.** Inside these transactions, `authorize` may take only `FOR SHARE` or `FOR KEY SHARE` row locks, never `lockRoot` or `FOR UPDATE`. Today's `authorizeRead` (`read.ts:57–66`, grant `FOR SHARE`) complies. Document the rule on the `authorize` option.
+    - **Retry.** A serialization failure is detected as `(error.cause ?? error).code === '40001'`, because Drizzle wraps driver errors. The whole transaction, `authorize` included, is retried once. A second failure is thrown.
+  - **`isIndexedEdition(tx, ref)`:** the edition is the head edition, or an `eager` row exists in `collection_indexed_edition`.
   - **Indexed ranked search:** the current statement, reading `collection_search_chunk` and `collection_search_text` joined on `(collection_id, digest = body_sha256)`.
   - **On-demand ranked search** (content mode), under the same `statement_timeout` savepoint (timeout means `incomplete`):
     1. Select in-scope versions (interval and mask) in `path COLLATE "C"`, then `document_id`, order, with `byte_length`.
@@ -146,13 +151,14 @@
     3. Call `readTexts`, then `rankWorkingBodies(tx, bodies, query)`.
     4. Map each result to a `SearchItem`. Its `line` is `localizeLine(query, chunk, linesBefore)`, where `chunk = chunkTexts(text, chunkBounds(text))[bestChunk]` and `linesBefore` counts newlines before that chunk's start.
     5. Order exactly as indexed search does (score descending, path `C`, `document_id`). The existing keyset cursor applies in memory. Because the prefix is deterministic, later pages rank the same prefix, and `incomplete` repeats on every page.
+    6. **Wall-clock deadline.** The same `statementTimeoutMs` is measured from the start of the call. It is checked between decode batches and before ranking. When exceeded, return the items ranked so far, or none, with `incomplete: true`.
   - **Indexed grep:** narrowing and text come from `collection_search_text`.
   - **On-demand grep:**
     - no narrowing (`narrowing = undefined`);
     - the page query selects `byte_length` from `collection_content` and no text;
     - the page fetcher fills text with `readTexts` for the page's digests;
     - `scanPages`, its bounds and `IncompleteReason` are unchanged.
-- **Test:** the unit tests: on-demand line localization, cursor ordering, and `incomplete` on every page.
+- **Test:** the unit tests: on-demand line localization, cursor ordering, `incomplete` on every page, the wall-clock deadline, and 40001 detection on a wrapped error (retried once, then thrown).
 - **Negative:** a non-indexed edition never reads `collection_search_*` (asserted on the built SQL); `grepEdition` in a READ COMMITTED transaction throws.
 - **Stop:** changing `GrepEditionResult` or the `incomplete` values.
 
@@ -171,7 +177,7 @@
 - **Algorithm:**
   1. Run `drizzle-kit generate`. In the generated SQL, place the following after the `CREATE TABLE` statements and before the new version FK and the `DROP TABLE` statements (move generated lines if needed):
      - **(a)** Insert into `collection_content` the distinct `(collection_id, body_sha256)` pairs from versions, joined to `document_body`, as `raw` rows: `convert_to(text, 'UTF8')`, depth 0, `chain_bytes` 0, `byte_length = utf8_bytes`.
-     - **(b)** Insert into `collection_indexed_edition` the distinct `(collection_id, edition)` pairs from `story_configuration_reference`. This carries existing adoption pins.
+     - **(b)** Insert into `collection_indexed_edition` the distinct `(collection_id, edition)` pairs from `story_configuration_reference`, as `eager`. This carries existing adoption pins. Preproduction volumes are small; the migration's own transaction is the bound.
      - **(c)** Insert into `collection_search_text` the digests of open versions and of versions covering a (b) edition, with their text.
      - **(d)** Insert into `collection_search_chunk` the matching `document_search_chunk` rows.
      - `ALTER … payload SET STORAGE EXTERNAL`.
@@ -192,6 +198,9 @@
   - the generated statements cannot be ordered around the backfill;
   - a pre-existing migration diff;
   - the migrate role lacks a privilege;
-  - a G02 threshold misses (return to the planner; never weaken it).
+  - a G02 threshold misses (return to the planner; never weaken it);
+  - the rolling-guard test rejects the `DROP TABLE` of `document_body` and `document_search_chunk`.
+
+  The migration runs as one transaction under the stream's runner, holding `ACCESS EXCLUSIVE` on the dropped tables. It assumes no old-version Collections writer is running, which holds in preproduction because there is no production deployment.
 
   Record it; do not edit 0000–0004.

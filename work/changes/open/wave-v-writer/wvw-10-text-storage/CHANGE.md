@@ -1,6 +1,6 @@
 # WVW-10 | Text storage correction (STOR-INV-1)
 
-**State: PLANNED (implementation-ready draft, 2026-12-06).** Not commissioned; formal readiness review pending.
+**State: PLANNED (READY WITH CORRECTIONS, corrections applied, 2026-12-06).** Not commissioned. The independent readiness review found no Critical or High issue after its corrections. Commission requires the owner's answer to OD-W10-1.
 - [Group](../README.md). Branch `change/wvw-10-text-storage`, from `implementation/domain-wave-v`.
 - **Kind:** implementation.
 - **Authority:** owner ratification of STOR-D1, STOR-D2, P-1 and synchronous erasure (2026-12-06, against `baab6829d`). That ratification authorizes planning only. Construction, production migrations and integration each need a separate commission.
@@ -33,6 +33,16 @@
   - `copyCollection`, which is not constructed.
   - `foundation/object-storage`, which is kept for media.
   - Any production database, deployment or paid call.
+
+## Owner decision required at commission
+
+**OD-W10-1 (proposed, not adopted).** It concerns adopting a historical edition whose not-yet-indexed text exceeds 64 MiB (or 500 bodies).
+
+- **Behaviour:** the adoption succeeds, and the edition is searched on demand (explicit `incomplete` beyond the bounds) instead of being indexed eagerly.
+- **Reason:** eager indexing runs under the source collection's root lock inside the adopter's transaction, so unbounded indexing would block every editor of that collection. Adopting the head edition, the common case, is unaffected.
+- **Trade-off:** P-1's eager search of adopted editions is narrowed for these large historical adoptions only, as a latency change; no capability is removed.
+- **Alternative:** background indexing of pending pins. It keeps P-1 exact, but adds a driver and a pending state.
+- **Packet state:** T04, T06 and PROOF are written for the proposal. If the owner rejects it, the planner replaces those lines with the alternative before commission; nothing else in the packet changes.
 
 ## Preserve
 

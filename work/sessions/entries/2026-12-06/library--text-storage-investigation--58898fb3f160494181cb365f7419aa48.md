@@ -59,9 +59,18 @@
   - the historical search budget folded into the existing 64 MiB bounds, the 5 s grep deadline and the 10 s ranked-search budget, using the existing `incomplete` channels.
 - No product source changed. No native test ran for WVW-10.
 
+**Readiness.** The WVW-10 readiness review returned NOT READY (silent miss from a head-check race, undefined adoption failure, unanchored storage fixture). The corrections landed at `3e4949b20`. The narrow re-review returned READY WITH CORRECTIONS with no Critical or High issue; its Medium corrections landed next:
+- the `authorize` lock rule under REPEATABLE READ;
+- 40001 detection on the wrapped Drizzle error;
+- a bounded adoption-indexing cap;
+- migration transaction and rolling-guard notes;
+- a ranked-search wall-clock deadline.
+
+The lock-order notes from the Wave VI coordinator landed at `7e55f10ed`. Its amendments landed at `3729c7ec8` and `de4dc6d37` (WVW-07 grep in one REPEATABLE READ snapshot).
+
 **Next.**
-- Independent readiness review of WVW-10 (running).
+- Owner answer to OD-W10-1: large historical adoptions are searched on demand, instead of eager indexing under the source root lock.
 - Owner commission of WVW-10.
-- The Wave VI coordinator amends CONVERGENCE §3.3/§4 and WVW-07/08/09, including the STOR-Q2 cases.
+- The independent review of the Wave VI amendments (running in the coordinator's session).
 - The body-work hold stays until WVW-10 joins and those amendments are reviewed.
 - Do not reopen Git, lz4 or Text Versioning v2 without materially contradictory evidence.
