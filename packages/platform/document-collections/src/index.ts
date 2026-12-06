@@ -1,6 +1,11 @@
 // Public root. Trusted composition operations (adoption, managed publication, provider)
 // are added by later WVW-01 tasks.
-export { chunkBounds, chunkTexts, CHUNK_MAX_CP, prepareBody } from './bodies.js';
+export {
+  chunkBounds,
+  chunkTexts,
+  CHUNK_MAX_CP,
+  prepareBody,
+} from './bodies.js';
 export type { ChunkBound, PreparedBody } from './bodies.js';
 export { createCollection } from './collections/create-collection.js';
 export { revokeGrant, setGrantRole } from './collections/grants.js';
@@ -59,3 +64,10 @@ export type {
   DocumentHistoryResult,
   DocumentHistoryVersion,
 } from './search/history.js';
+export { boundedMatch } from './search/bounded-match.js';
+export type {
+  BoundedMatcher,
+  BoundedMatchOptions,
+  BoundedMatchStop,
+  BoundedMatchStopped,
+} from './search/bounded-match.js';
