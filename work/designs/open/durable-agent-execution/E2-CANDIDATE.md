@@ -1,9 +1,9 @@
 # DUR-D01 | Durable writer and funded execution: current candidate
 
-**Standing:** current candidate, 2026-12-06, central Wave VI design coordinator. Basis `main` `678d3a522`.
+**Standing:** current candidate, 2026-12-06, central Wave VI design coordinator. Source facts inspected at `main` `678d3a522`.
 
-- **Not** frozen, defended, ratified, commissioned or activated. No paid call, namespace or Worker activation.
-- **DUR-INV-1 concluded** (§9) with native provider-free evidence. The candidate is ready for counterpart reviews and independent review B.
+- Independently defended (review B, [record](../../committee/first-playable/reviews/2026-12-06-independent-review.md)). Awaiting owner decision OD-W6-10 and scope-bound owner ratification. **Not** ratified, commissioned or activated. No paid call, namespace or Worker activation.
+- **DUR-INV-1 concluded** (§9) with native provider-free evidence.
 - **Owner direction** (D-1, D-1b, H-DUR-04, D-3, D-4, D-7) and inherited constraints are in the [README](README.md).
 - **Shared contracts** live in [Wave VI shared contracts](../../committee/first-playable/CONVERGENCE.md): lifecycle §1, commands and launch T0 §2, publication §3, evidence records §4.
 - **Prior drafts** are kept in Git for provenance: [E1](https://github.com/DenisSkulovic/offscreen-rpg/blob/a86e04ecc7bcbe099cf7f91fdc6540ff403a03f6/work/designs/open/durable-agent-execution/E1-DRAFT.md), [round 1](https://github.com/DenisSkulovic/offscreen-rpg/blob/a86e04ecc7bcbe099cf7f91fdc6540ff403a03f6/work/designs/open/durable-agent-execution/E1-CONVERGENCE.md) and [round 2](https://github.com/DenisSkulovic/offscreen-rpg/blob/a86e04ecc7bcbe099cf7f91fdc6540ff403a03f6/work/designs/open/durable-agent-execution/E1-EVIDENCE.md).
@@ -264,4 +264,4 @@ Core `failed`, or a locally `settled` cleanup, is **never** financial or effect 
 
 ## 13. Next milestone
 
-Independent review B of this candidate and the shared execution contracts. Counterpart reviews by Usage (§5, §10 sponsored allowance), Agents (§7.3) and the object-storage owner (`delete`). Then defense and owner ratification.
+Owner decision OD-W6-10, the counterpart reviews in §11 (Usage §5 and §10, Agents §7.3, Models effect id), then scope-bound owner ratification and dependency-gated construction planning.

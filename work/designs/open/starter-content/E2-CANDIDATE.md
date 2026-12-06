@@ -1,6 +1,6 @@
 # SCP-D01 | Starter Content and Profiles — current candidate
 
-**Standing:** candidate; the owner approved independent editorial review of the catalogue including the prepared experience (owner direction OD-W6-9). Basis: `main` `a86e04ecc`. Not ratified, commissioned, published or qualified. No content publication, seeding or production source change is authorized. Shared contracts are owned by [central convergence](../../committee/first-playable/CONVERGENCE.md): lifecycle and `publishPreparedOpening` (§1, §3.1), creative settings (§5), POC spoiler deferral (§6), packet amendments (§7), decisions (§8).
+**Standing (2026-12-06):** independently defended: the catalogue, including the prepared experience, passed the creative and editorial review the owner directed (OD-W6-9; review D at `92553581a`, [record](../../committee/first-playable/reviews/2026-12-06-independent-review.md)). Awaiting scope-bound owner ratification. Not ratified, commissioned, published or qualified. Source facts as cited in §3.3. No content publication, seeding or production source change is authorized. Shared contracts are owned by [central convergence](../../committee/first-playable/CONVERGENCE.md): lifecycle and `publishPreparedOpening` (§1, §3.1), creative settings (§5), POC spoiler deferral (§6), packet amendments (§7), decisions (§8).
 
 ## 1. Target and creative thesis
 
@@ -154,7 +154,7 @@ Both are reviewed Git files bundled into the API build, not database rows. Rejec
 
 | Choice | State |
 | --- | --- |
-| Catalogue and prepared experience | owner direction OD-W6-9: independent editorial review, prepared experience included |
+| Catalogue and prepared experience | owner direction OD-W6-9: independent editorial review, prepared experience included; review D defended it |
 | Profile selection | owner direction D-6: optional selector, server `novelist` default, exact pin at quote; no fallback to another profile |
 | Template and prepared publication | selected: reviewed static release data. A DB-backed catalogue is reconsidered only if an instant global cutoff becomes a requirement |
 | Built-in publisher | selected: dedicated immutable release record and operator command. Rejected: an actor-scoped generic receipt, and startup seeding |
@@ -162,7 +162,7 @@ Both are reviewed Git files bundled into the API build, not database rows. Rejec
 
 ## 10. Editorial review obligations
 
-An independent editorial reviewer (not the author) checks: voice distinctness across the four profiles, that no profile or skill assumes a humanoid, character or fixed form, the template and prepared texts, IP and rights, and the authoring of each profile's typed `creativeDefaults`. The review does not run models.
+Review D performed this review and defended the catalogue at `92553581a`. An independent editorial reviewer (not the author) checks: voice distinctness across the four profiles, that no profile or skill assumes a humanoid, character or fixed form, the template and prepared texts, IP and rights, and the authoring of each profile's typed `creativeDefaults`. The review does not run models.
 
 ## 11. Proof (all NOT RUN)
 

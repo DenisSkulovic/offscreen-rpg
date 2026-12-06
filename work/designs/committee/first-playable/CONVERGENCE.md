@@ -2,10 +2,10 @@
 
 **Standing:** current central candidate, 2026-12-06. Owned by the Wave VI central design coordinator (Claude Code) under the owner assignment of 2026-12-06.
 
-- **Basis:** `main` `678d3a522`. Construction: `implementation/domain-wave-v` `99bc9b8db`, where WVW-04 Stories joined at `566e8972b`.
+- **Basis:** source facts inspected at `main` `678d3a522` and `implementation/domain-wave-v` `99bc9b8db` (WVW-04 Stories joined at `566e8972b`). Body storage follows the owner-ratified [STOR-INV-1](../../open/library/STORAGE-INVESTIGATION.md) and the commissioned [WVW-10](../../../changes/open/wave-v-writer/wvw-10-text-storage/CHANGE.md) packet (`4c9a4235d`).
 - **Scope:** the contracts that span the six Wave VI dossiers. Each dossier's own contract lives in its current candidate (§9).
-- **Status:** proposed, not ratified, not commissioned, not run, except rows that cite owner direction.
-- **Reviews:** independent reviews of earlier revisions are recorded as evidence in [reviews](reviews/2026-12-06-independent-review.md). They do not certify this revision.
+- **Status:** independently defended, not ratified, not commissioned, not run, except rows that cite owner direction.
+- **Reviews:** verdicts are evidence bound to the revisions they reviewed, kept in the [review record](reviews/2026-12-06-independent-review.md). Changes after those revisions are covered by the focused reviews listed there.
 
 Owner direction applied here, not re-asked:
 - D-1: separate initialization and opening missions; production auto-advances; development can pause.
@@ -17,6 +17,8 @@ Owner direction applied here, not re-asked:
 - Complete historical state and meaningful intermediate evidence are kept, including in production ([direction](../../open/story-workbench/HISTORY-RETENTION-DIRECTION.md)).
 - Spoiler features are deferred for the developer POC.
 - D-6: profile selection is optional.
+- OD-W6-3 to OD-W6-9 (§8).
+- STOR-INV-1 text storage (STOR-D1, STOR-D2, P-1, synchronous erasure), ratified 2026-12-06, and OD-W10-1, approved 2026-12-06.
 
 ## 1. Lifecycle: launch, foundation, opening, continuation
 

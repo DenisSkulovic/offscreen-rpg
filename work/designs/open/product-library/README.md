@@ -1,6 +1,6 @@
 # PLIB-D01 | Product Library
 
-**Standing (2026-12-06):** current candidate, proposed, not ratified, not commissioned, not run. Part of [Wave VI](../../committee/first-playable/README.md); shared contracts in [CONVERGENCE](../../committee/first-playable/CONVERGENCE.md). No source, provider call or deployment is authorized.
+**Standing (2026-12-06):** current candidate, independently defended (review A), awaiting owner ratification; not ratified, commissioned or run. Part of [Wave VI](../../committee/first-playable/README.md); shared contracts in [CONVERGENCE](../../committee/first-playable/CONVERGENCE.md). No source, provider call or deployment is authorized.
 
 ## Purpose
 

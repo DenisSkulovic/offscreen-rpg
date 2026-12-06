@@ -197,3 +197,10 @@ Dispositions at the next revision:
   - erasure wins over `class`, and settlement never depends on bytes;
   - the security-canon edit is a gate before any dev route ships.
   Low applied: the API writes preview-batch audit rows.
+
+## Focused storage review of `3729c7ec8`, 2026-12-06
+
+- **Reviewed:** the reconciliation of CONVERGENCE §3.3, §4.1, §4.3 and §7 and of the WVW-07/08/09 packets to the owner-ratified STOR-INV-1 (`3729c7ec8`, grep snapshot `de4dc6d37`). Fresh-context reviewer, read-only.
+- **Verdict: DEFENDED.** No Critical or High finding.
+- Mediums applied at `52675fc0d`: M1, an erasure committing after `prepareManagedEdition` could leak erased bytes into `collection_content` (now an in-transaction liveness re-check of sealed digests); M2, WSP E2 still defined a `working_file` body (reconciled in place). Lows L3–L5 applied.
+- The six dossier candidates did not change between `cba9fec17` and this review.
