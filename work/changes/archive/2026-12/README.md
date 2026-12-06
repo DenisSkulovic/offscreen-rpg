@@ -69,5 +69,8 @@ Done and Cancelled packets from December 2026. Hot queue: [work/changes/README.m
 - [WVW-01](other/2026-12-05--wvw-01-document-collections/CHANGE.md) — Done on `implementation/domain-wave-v`; Document Collections, editions, managed publication, edition provider, chunked FTS, migration 0003.
 - [WVW-R01](other/2026-12-05--wvw-r01-read-authority/CHANGE.md) — Done on `implementation/domain-wave-v`; read authority corrections and WVW-05 hardening.
 - [WVW-06](other/2026-12-05--wvw-06-agents-skills-retirement/CHANGE.md) — Done on `implementation/domain-wave-v`; skills runtime and discovery retired; terminal submission tool (OD-3).
-
+- [WVW-02](other/2026-12-06--wvw-02-search-history/CHANGE.md) — Done on `implementation/domain-wave-v`; passage-level `search_documents`, `rankWorkingBodies`, `documentHistory` and bounded provider `grep`; native RET-Q1–Q3 PASS, performance targets met.
+- [WVW-04](other/2026-12-06--wvw-04-stories/CHANGE.md) — Done on `implementation/domain-wave-v`; `@offscreen/stories` tables, transaction-composable creation, configuration capture, participant fence, migration 0004, native 19/19.
+- [WVW-10](other/2026-12-06--wvw-10-text-storage/CHANGE.md) — Done on `implementation/domain-wave-v`; Text Versioning as the shared zstd codec, Collections content as collection-scoped delta chains with indexed/on-demand search, migration 0005; native 128/128, storage 29.6× below logical.
+- [WVW-07](other/2026-12-06--wvw-07-story-play-working/CHANGE.md) — Done on `implementation/domain-wave-v`; `@offscreen/story-play` admission, working custody, story content with erasure, bounded grep, migration 0006; native 61/61.
 - [HOR-LEG-01](other/2026-12-06--hor-leg-01-retire-gameplay-tools/CHANGE.md) — Done integrated source (`50184adf6ed5658e88868c4d43150c84b42ec47c`); four files retired, 1,415 lines removed; independent source acceptance, focused 2/2 PASS; no data custody inspection. Reviewed source `57ccd501bed0efa75512a9347ff87ab82e25e19a`.

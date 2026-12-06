@@ -5,7 +5,15 @@
 // real migration history, and on cleanup drops only what it created. Serial use only.
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { resolve } from 'node:path';
+import {
+  cpSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { Client } from 'pg';
 import {
   createDatabase,
@@ -28,7 +36,54 @@ export interface CollectionsFixture {
   readonly runtime: Database['db'];
   /** Migrator-role connection string, for setup that the runtime may not do. */
   readonly migratorUrl: string;
+  /** Superuser connection string to this fixture's own database (seeding that bypasses FKs). */
+  readonly superUrl: string;
+  /** Applies the migrations that `stopAfter` held back; a no-op when none were. */
+  applyRemaining(): Promise<void>;
   cleanup(): Promise<void>;
+}
+
+export interface ProvisionOptions {
+  /** Apply the history only through this migration tag (for example `0004_stories`). */
+  readonly stopAfter?: string;
+}
+
+/** A copy of the real history ending at `tag`, for a migration-in-the-middle test. */
+function truncatedHistory(tag: string): { folder: string; remove(): void } {
+  const root = mkdtempSync(join(tmpdir(), 'wvw10-history-'));
+  const journalPath = join(REAL_HISTORY, 'meta/_journal.json');
+  const journal = JSON.parse(readFileSync(journalPath, 'utf8')) as {
+    entries: { idx: number; tag: string }[];
+  };
+  const last = journal.entries.findIndex((entry) => entry.tag === tag);
+  assert.ok(last >= 0, `unknown migration tag ${tag}`);
+  const kept = journal.entries.slice(0, last + 1);
+  cpSync(join(REAL_HISTORY, 'meta'), join(root, 'meta'), { recursive: true });
+  for (const entry of journal.entries) {
+    const keep = kept.includes(entry);
+    if (keep)
+      cpSync(
+        join(REAL_HISTORY, `${entry.tag}.sql`),
+        join(root, `${entry.tag}.sql`),
+      );
+    else
+      rmSync(
+        join(
+          root,
+          'meta',
+          `${String(entry.idx).padStart(4, '0')}_snapshot.json`,
+        ),
+        { force: true },
+      );
+  }
+  writeFileSync(
+    join(root, 'meta/_journal.json'),
+    JSON.stringify({ ...journal, entries: kept }, null, 2),
+  );
+  return {
+    folder: root,
+    remove: () => rmSync(root, { recursive: true, force: true }),
+  };
 }
 
 function urlFor(admin: URL, user: string, password: string, database: string) {
@@ -39,7 +94,9 @@ function urlFor(admin: URL, user: string, password: string, database: string) {
   return url.toString();
 }
 
-export async function provision(): Promise<CollectionsFixture> {
+export async function provision(
+  options: ProvisionOptions = {},
+): Promise<CollectionsFixture> {
   const raw = process.env.DB_TEST_ADMIN_URL;
   assert.ok(raw, 'DB_TEST_ADMIN_URL is required (disposable instance only)');
   const adminUrl = new URL(raw);
@@ -49,17 +106,26 @@ export async function provision(): Promise<CollectionsFixture> {
   );
   const adminPassword = decodeURIComponent(adminUrl.password);
   const admin = new Client({ connectionString: raw });
+  admin.on('error', () => undefined); // a server restart under the test kills this idle connection
   await admin.connect();
 
   const mine = { db: undefined as string | undefined, roles: [] as string[] };
   let runtimeDb: Database | undefined;
   const cleanup = async () => {
     await runtimeDb?.close().catch(() => undefined);
-    if (mine.db)
-      await admin.query(`DROP DATABASE IF EXISTS ${mine.db} WITH (FORCE)`);
-    for (const role of mine.roles.reverse())
-      await admin.query(`DROP ROLE IF EXISTS ${role}`);
-    await admin.end();
+    // The server may have been restarted under the test (RET_PERF cold pass), which kills
+    // this long-lived admin connection; clean up over a fresh one.
+    const live = new Client({ connectionString: raw });
+    await live.connect();
+    try {
+      if (mine.db)
+        await live.query(`DROP DATABASE IF EXISTS ${mine.db} WITH (FORCE)`);
+      for (const role of mine.roles.reverse())
+        await live.query(`DROP ROLE IF EXISTS ${role}`);
+    } finally {
+      await live.end();
+      await admin.end().catch(() => undefined);
+    }
   };
 
   try {
@@ -124,7 +190,16 @@ export async function provision(): Promise<CollectionsFixture> {
       expectedDatabase: db,
       expectedRole: MIGRATOR,
     };
-    await applyMigrations(target, REAL_HISTORY);
+    if (options.stopAfter === undefined) {
+      await applyMigrations(target, REAL_HISTORY);
+    } else {
+      const partial = truncatedHistory(options.stopAfter);
+      try {
+        await applyMigrations(target, partial.folder);
+      } finally {
+        partial.remove();
+      }
+    }
 
     runtimeDb = createDatabase(
       readDatabaseConfig({
@@ -133,7 +208,16 @@ export async function provision(): Promise<CollectionsFixture> {
       }),
       () => undefined,
     );
-    return { runtime: runtimeDb.db, migratorUrl, cleanup };
+    return {
+      runtime: runtimeDb.db,
+      migratorUrl,
+      superUrl: urlFor(adminUrl, 'postgres', adminPassword, db),
+      applyRemaining: () =>
+        options.stopAfter === undefined
+          ? Promise.resolve()
+          : applyMigrations(target, REAL_HISTORY),
+      cleanup,
+    };
   } catch (error) {
     await cleanup();
     throw error;
