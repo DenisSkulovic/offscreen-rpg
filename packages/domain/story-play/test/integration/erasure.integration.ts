@@ -311,58 +311,46 @@ const revokePlay = (storyId: string) =>
     canPlay: false,
   });
 
-// todo: SOURCE DEFECT, reproduced deterministically. The write path holds the member row FOR
-// SHARE (fence) and later inserts story_play_content / working rows whose foreign keys take
-// FOR KEY SHARE on the story root; Stories setCapabilities holds the story root FOR UPDATE and
-// then waits for the member row. Cycle: writer -> root (revoker) -> member (writer): 40P01.
-// Remove `todo` when the writer takes the story root before the member row (or the revoker
-// order is reconciled).
-test(
-  'an effect transaction, an erasure and a revocation never deadlock (no 40P01, bounded time)',
-  {
-    todo: 'writer(member share -> FK key share on story) vs revocation(story for update -> member): 40P01',
-  },
-  async () => {
-    // The effect transaction is a real write by bob: scope lock, fence (member FOR SHARE, attempt), then the
-    // working set row. An observer holds the working set row so the writer is parked mid-fence; the erasure
-    // then waits on the scope lock and the revocation on bob's member row: three connections.
-    const h = await openWorking(fx, { participant: { userId: 'bob' } });
-    await h.mount().fs.writeFile('n.md', 'note to erase');
-    const digest = digestOf('note to erase');
-    const hold = new Client({ connectionString: fx.migratorUrl });
-    await hold.connect();
-    await hold.query('begin');
-    await hold.query('select id from working_set where id = $1 for update', [
-      h.setId,
-    ]);
-    const effect = h
-      .mountWith({ userId: 'bob' })
-      .fs.writeFile('m.md', 'second note');
-    effect.catch(() => undefined);
-    await waitBlocked(1);
-    const erasure = eraseContent(fx.runtime, h.storyId, digest);
-    erasure.catch(() => undefined);
-    await waitForScopeWaiters(observer, h.storyId, 1);
-    const revocation = revokePlay(h.storyId);
-    revocation.catch(() => undefined);
-    await waitBlocked(3);
-    await hold.query('commit');
-    await hold.end();
-    const settled = await bounded(
-      Promise.allSettled([effect, erasure, revocation]),
-      20000,
-    );
-    const states = settled.map((s) =>
-      s.status === 'rejected' ? (sqlState(s.reason) ?? String(s.reason)) : 'ok',
-    );
-    assert.ok(
-      !states.includes('40P01'),
-      `deadlock between the effect transaction, the erasure and the revocation: ${states.join('/')}`,
-    );
-    assert.deepEqual(states, ['ok', 'ok', 'ok']);
-    await assertI1(h.storyId, 'three connections');
-  },
-);
+test('an effect transaction, an erasure and a revocation never deadlock (no 40P01, bounded time)', async () => {
+  // The effect transaction is a real write by bob: scope lock, fence (member FOR SHARE, attempt), then the
+  // working set row. An observer holds the working set row so the writer is parked mid-fence; the erasure
+  // then waits on the scope lock and the revocation on bob's member row: three connections.
+  const h = await openWorking(fx, { participant: { userId: 'bob' } });
+  await h.mount().fs.writeFile('n.md', 'note to erase');
+  const digest = digestOf('note to erase');
+  const hold = new Client({ connectionString: fx.migratorUrl });
+  await hold.connect();
+  await hold.query('begin');
+  await hold.query('select id from working_set where id = $1 for update', [
+    h.setId,
+  ]);
+  const effect = h
+    .mountWith({ userId: 'bob' })
+    .fs.writeFile('m.md', 'second note');
+  effect.catch(() => undefined);
+  await waitBlocked(1);
+  const erasure = eraseContent(fx.runtime, h.storyId, digest);
+  erasure.catch(() => undefined);
+  await waitForScopeWaiters(observer, h.storyId, 1);
+  const revocation = revokePlay(h.storyId);
+  revocation.catch(() => undefined);
+  await waitBlocked(3);
+  await hold.query('commit');
+  await hold.end();
+  const settled = await bounded(
+    Promise.allSettled([effect, erasure, revocation]),
+    20000,
+  );
+  const states = settled.map((s) =>
+    s.status === 'rejected' ? (sqlState(s.reason) ?? String(s.reason)) : 'ok',
+  );
+  assert.ok(
+    !states.includes('40P01'),
+    `deadlock between the effect transaction, the erasure and the revocation: ${states.join('/')}`,
+  );
+  assert.deepEqual(states, ['ok', 'ok', 'ok']);
+  await assertI1(h.storyId, 'three connections');
+});
 
 test('an unordered race of a write, an erasure and a revocation never deadlocks', async () => {
   const codes: string[] = [];

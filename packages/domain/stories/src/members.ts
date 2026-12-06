@@ -29,7 +29,7 @@ const capabilitiesSchema = targetSchema
   .strict();
 
 /**
- * Shared prefix: story root FOR UPDATE, then the actor's member row (current
+ * Shared prefix: story root FOR NO KEY UPDATE (the row is never deleted or re-keyed, so FK key-share writers elsewhere do not conflict), then the actor's member row (current
  * admin authority, re-read under the lock), then the target's member row FOR
  * UPDATE. Every administrative member change holds the story root, so two such
  * calls cannot deadlock on member rows; read checks only share-lock member rows.
@@ -45,7 +45,7 @@ async function withAdmin(
   ) => Promise<MemberResult>,
 ): Promise<MemberResult> {
   return db.transaction(async (tx) => {
-    if (!(await lockStory(tx, storyId, 'update'))) return NOT_AVAILABLE;
+    if (!(await lockStory(tx, storyId, 'no key update'))) return NOT_AVAILABLE;
     const admin = await lockMember(tx, storyId, actor.userId, 'update');
     if (!admin || !admin.canAdmin) return NOT_AVAILABLE;
     const target =
