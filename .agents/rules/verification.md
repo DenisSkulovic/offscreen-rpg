@@ -63,7 +63,7 @@ A known financial-integrity defect or an unsafe live operation stops the affecte
 - **Useful local boundary:** one relevant normal case and, where it discriminates, one negative case, plus targeted lint/typecheck of touched files when that check is useful and the tree is expected to support it. Batch several small edits into one check.
 - **V3 integration seam:** when Next SSR/auth, mutation receipts, forms or SSE become operationally connected, run one representative filtered build or real provider-free contract test before dependent work relies on it. Do not defer a security or idempotency negative that protects an exposed boundary until after that exposure.
 - **Qualification / V4:** broad unit, lint, type and build checks, and selected real browser or database checks, at the planned qualification boundary. Not an inner-loop default.
-- Expensive commands with side effects (notably explicit disposable database integration) require explicit authorization and inspection of the target database. A skipped or unassigned check is NOT RUN. Never record it as PASS. Source inspection is not a test result and is not certification.
+- Inspect side effects, actual target and available capacity before executable checks. Ordinary scoped isolated native/browser/database proof is covered by [standing experiment authority](work-authority.md#resource-authority-and-live-operations); exceptional operations and explicit restrictions still require their applicable permission. Preserve assigned proof ownership and avoid unassigned broad expensive suites. A skipped or unassigned check is NOT RUN. Never record it as PASS. Source inspection is not a test result and is not certification.
 
 ## Choose by risk at the boundary that owns the proof
 
@@ -85,7 +85,7 @@ A known financial-integrity defect or an unsafe live operation stops the affecte
 - Web-only typecheck without a production build: `pnpm --filter @offscreen/web typecheck` (Next `typegen`, incremental `tsc`). Cross-package typecheck when needed: `pnpm exec turbo run typecheck --filter=@offscreen/<package>` (builds workspace dependencies).
 - Narrow pure package tests: `pnpm exec turbo run test --filter=@offscreen/api`; inspect the selected scripts. Current Turbo `test` depends on the **same-package `build`**.
 - Repository-wide checks at a qualification or V4 boundary when warranted, not after each construction edit: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`.
-- `pnpm test:db` only after a verified isolated disposable PostgreSQL admin target and separate authorization; never a shared or production instance.
+- `pnpm test:db` only after verifying an independently owned isolated disposable PostgreSQL admin target, the actual command scope and safe capacity under standing experiment authority; never a shared or production instance. No separate owner approval for ordinary in-scope disposable proof.
 - The legacy focus, reset and baseline routes are retired; do not invoke them. Docker startup, browser installs and Story mode and other side-effectful checks are **not** reflexive verification. Understand prerequisites and side effects first.
 
 Node, pnpm, Docker/Temporal and Postgres are not interchangeable. Never claim a test is green based on an old `dist/` build. A currently failing unrelated check remains a known baseline problem; distinguish it from a failure caused by this change, and from an intermediate failure the packet already expected.
