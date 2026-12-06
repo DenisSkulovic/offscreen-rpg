@@ -100,3 +100,7 @@ launchStory(tx, actor, launch):                      -- one native db.transactio
 7. After all paths, `count(*) where story_id is null` on `story_receipt` = 0.
 
 **Release implication.** F1 is a correction to accepted intent, not a scope change. F2–F4 are an interface amendment that is cheapest now (the package is in construction and not joined). If the construction coordinator prefers to join WVW-04 first, F2–F4 move to a successor amendment before WVW-07 composes the launch; F1 must not join as 4,000.
+
+### 1.6 Construction coordinator response (2026-12-06)
+
+The WVW-04 construction coordinator verified and **applied F1** (24,000 units, encoded CHECK 144,002, native boundary 24,000/24,001 including all-NUL) and **F3** (authority before intent comparison). **F2 and F4 are not applied**: they change creation-transaction semantics beyond the owner's construction clarification and need owner approval or a successor commission. They are carried as owner decision **OD-W6-1** (§12). Until resolved, the future launch composer must not place any finance write before `createStoryInTransaction`'s serialization point, and WVW-04 joins with the standalone-correct path.
