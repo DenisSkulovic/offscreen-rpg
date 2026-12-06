@@ -1,6 +1,19 @@
 # WVW-08 | Proof
 
-All NOT RUN at planning.
+## Construction receipt (2026-12-06)
+
+G01 passed on `change/wvw-08-writer-publication` before join. The native rows below are source-present and **NOT RUN**. They transfer to the WVW-09 qualification window and are not waived. No paid inference, production migration, deployment, or integration into main.
+
+| Check | Result |
+| --- | --- |
+| Reference grep | `editionGrepMount` keeps repeatable read and drops only `accessMode: 'read only'`, so the read fence can take `FOR SHARE`. `seal.integration.js` 13/13 PASS on disposable PostgreSQL 18.7 (`wvw-08-native-pg`, loopback 55668), including the `/reference` edition mount and the seal refusals |
+| `@offscreen/document-collections` | build, typecheck, unit 172/172 PASS |
+| `@offscreen/story-play` | build, typecheck, unit 96/96 PASS. `exports` are `.` and `./db`. The built package root does not export `commitPublication`, `publishGenerated`, `publishPreparedOpening`, or `admitInTransaction` |
+| Module graph | Same 2 pre-existing `forbidden-sql-free-closure` errors as `implementation/domain-wave-v` at `669e533a6`. No new violation |
+| Independent confirmation | ACCEPT of T05a `3b20020cb`, T04 `3403de2e9`, T05 `043f3e4ab`, correction `256f068d3`, and the grep fix. No Critical or High finding. Medium: the sequence read is `readArchiveEntry`, not a `readPublication` alias; archive-vs-revocation racing is in the native file and NOT RUN |
+| T06b publication integration | Source is in `test/integration/publication.integration.ts` and `test/fixtures/publish.ts`. NOT RUN |
+
+## Planned gates
 
 | Gate | Before | Content |
 | --- | --- | --- |
