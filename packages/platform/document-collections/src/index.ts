@@ -51,7 +51,13 @@ export type {
   GrepLineMatch,
   LineBounds,
 } from './search/lines.js';
-export { rankWorkingBodies, searchDocuments } from './search/search.js';
+export {
+  localizeLine,
+  MAX_WORKING_BODIES,
+  MAX_WORKING_TOTAL_BYTES,
+  rankWorkingBodies,
+  searchDocuments,
+} from './search/search.js';
 export type {
   RankedWorkingBody,
   RankWorkingResult,

@@ -23,7 +23,6 @@ import {
 import {
   documentHistory,
   editionFilesystem,
-  searchDocuments,
   type Db,
   type EditionRef,
   type Tx,
@@ -66,6 +65,7 @@ import {
   type WriterPurpose,
 } from './policy.js';
 import { proposalSchemaFor, type Proposal } from './proposal.js';
+import { createOverlaySearch } from './search-overlay.js';
 import { bindResearchTools, type ResearchHost } from './research-tools.js';
 
 const HOST_INSTRUCTIONS = [
@@ -464,18 +464,14 @@ export async function composeWriterMission(
       ).map((r) => r.id),
     );
   const research: ResearchHost = {
-    async search(query) {
-      // Documents the working set changed or removed are masked from the base results.
-      const masked = await db.transaction(async (tx) => {
-        await readFence(tx);
-        return maskedIds(tx);
-      });
-      return searchDocuments(db, edition, {
-        ...query,
-        maskedDocumentIds: masked,
-        authorize: async (tx) => void (await readFence(tx)),
-      });
-    },
+    search: createOverlaySearch({
+      db,
+      edition,
+      storyId: identity.storyId,
+      setId: identity.setId,
+      readFence,
+      maskedIds,
+    }),
     async history(query) {
       return documentHistory(db, edition, query.documentId, {
         authorize: async (tx) => void (await readFence(tx)),

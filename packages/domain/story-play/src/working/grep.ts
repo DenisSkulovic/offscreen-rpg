@@ -346,7 +346,7 @@ export function statementCanceller(
 }
 
 async function readSnapshot(
-  tx: Tx,
+  snapshot: Tx,
   o: OverlayGrepOptions,
   request: GrepRequest,
   matcher: BoundedMatcher,
@@ -355,7 +355,7 @@ async function readSnapshot(
 ): Promise<{ hits: Hit[]; stop: Stop | undefined }> {
   const { db, setId, area, signal, storyId } = o;
   const scope = request.path;
-  const { rows: pidRows } = await tx.execute<{ pid: number }>(
+  const { rows: pidRows } = await snapshot.execute<{ pid: number }>(
     sql`select pg_backend_pid() as pid`,
   );
   const pid = pidRows[0]?.pid;
@@ -363,54 +363,58 @@ async function readSnapshot(
     () => db.execute(sql`select pg_cancel_backend(${pid})`),
     signal,
   );
-  const exec = <R extends Record<string, unknown>>(query: SQL) =>
-    canceller.track(() => tx.execute<R>(query));
-  const budget = async (): Promise<void> => {
-    const remaining = deadlineAt - performance.now();
-    if (remaining <= 0)
-      throw Object.assign(new Error('deadline'), { code: QUERY_CANCELED });
-    await exec(
-      sql`select set_config('statement_timeout', ${String(Math.max(1, Math.floor(remaining)))}, true)`,
-    );
-  };
   const hits: Hit[] = [];
   let stop: Stop | undefined;
   try {
-    await budget();
-    const { rows: setRows } = await exec<{
-      attempt_id: string;
-      status: string;
-      collection_id: string;
-      base_edition: number;
-    }>(
-      sql`select attempt_id, status, collection_id, base_edition from working_set where id = ${setId}`,
-    );
-    const set = setRows[0];
-    if (
-      set === undefined ||
-      set.attempt_id !== o.attemptId ||
-      set.status !== 'open'
-    )
-      throw new AuthorityDenied();
-
-    // Candidate overlay: identity masking (a discarded base document shows its base again).
-    let masked = new Set<string>();
-    if (area === 'candidate') {
+    // One savepoint around the page statements: a cancelled statement (deadline or abort)
+    // aborts only the savepoint, so the snapshot transaction stays usable and commits with the
+    // hits collected so far.
+    await snapshot.transaction(async (tx) => {
+      const exec = <R extends Record<string, unknown>>(query: SQL) =>
+        canceller.track(() => tx.execute<R>(query));
+      const budget = async (): Promise<void> => {
+        const remaining = deadlineAt - performance.now();
+        if (remaining <= 0)
+          throw Object.assign(new Error('deadline'), { code: QUERY_CANCELED });
+        await exec(
+          sql`select set_config('statement_timeout', ${String(Math.max(1, Math.floor(remaining)))}, true)`,
+        );
+      };
       await budget();
-      const { rows } = await exec<{ document_id: string }>(sql`
+      const { rows: setRows } = await exec<{
+        attempt_id: string;
+        status: string;
+        collection_id: string;
+        base_edition: number;
+      }>(
+        sql`select attempt_id, status, collection_id, base_edition from working_set where id = ${setId}`,
+      );
+      const set = setRows[0];
+      if (
+        set === undefined ||
+        set.attempt_id !== o.attemptId ||
+        set.status !== 'open'
+      )
+        throw new AuthorityDenied();
+
+      // Candidate overlay: identity masking (a discarded base document shows its base again).
+      let masked = new Set<string>();
+      if (area === 'candidate') {
+        await budget();
+        const { rows } = await exec<{ document_id: string }>(sql`
         select document_id from working_file
         where working_set_id = ${setId} and state in ('live', 'removed')`);
-      masked = new Set(rows.map((r) => r.document_id));
-    }
+        masked = new Set(rows.map((r) => r.document_id));
+      }
 
-    // Live working bodies of this area under the scope.
-    await budget();
-    const { rows: working } = await exec<{
-      document_id: string;
-      path: string;
-      revision: string | number;
-      digest: string;
-    }>(sql`
+      // Live working bodies of this area under the scope.
+      await budget();
+      const { rows: working } = await exec<{
+        document_id: string;
+        path: string;
+        revision: string | number;
+        digest: string;
+      }>(sql`
       select f.document_id, f.path, f.revision, r.content_digest as digest
       from working_file f
       join story_play_working_revision r
@@ -420,112 +424,113 @@ async function readSnapshot(
         and (${scope} = '' or f.path = ${scope} or starts_with(f.path, ${`${scope}/`}))
       order by f.path collate "C"`);
 
-    const matched = new Map<string, Hit['matches']>();
-    let baseHits: { path: string; matches: Hit['matches'] }[] = [];
-    if (area === 'candidate') {
-      const ref: EditionRef = {
-        collectionId: set.collection_id,
-        edition: Number(set.base_edition),
-      };
-      try {
-        const base = await canceller.track(() =>
-          grepEdition(tx, ref, {
-            pattern: request.pattern,
-            path: scope,
-            caseSensitive: request.caseSensitive,
-            maxTotalMatches: limit,
-            contextLines: request.contextLines,
-            maskedDocumentIds: masked,
-            deadlineAt,
-            signal,
-            matcher: (text, bounds) => matcher.matchBody(text, bounds),
-          }),
-        );
-        baseHits = base.results.map((r) => ({
-          path: r.path,
-          matches: r.matches as Hit['matches'],
-        }));
-        if (base.incomplete === 'scan-bytes') stop = 'scan-limit';
-        else if (base.incomplete === 'statement-timeout') stop = 'deadline';
-        else if (base.incomplete !== undefined) stop = base.incomplete;
-      } catch (error) {
-        if (error instanceof UnsupportedGrepPatternError)
-          throw new GrepRefusal('unsupported-pattern', scope);
-        throw error;
-      }
-    }
-
-    // Overlay matching, between statements, through the same worker.
-    let remaining = limit - baseHits.reduce((n, h) => n + h.matches.length, 0);
-    if (stop === undefined && remaining > 0 && working.length > 0) {
-      const texts = new Map<string, string>();
-      const digests = [...new Set(working.map((w) => w.digest))];
-      for (let i = 0; i < digests.length && stop === undefined; i += 16) {
-        await budget();
-        const batch = digests.slice(i, i + 16);
+      const matched = new Map<string, Hit['matches']>();
+      let baseHits: { path: string; matches: Hit['matches'] }[] = [];
+      if (area === 'candidate') {
+        const ref: EditionRef = {
+          collectionId: set.collection_id,
+          edition: Number(set.base_edition),
+        };
         try {
-          for (const [d, t] of await canceller.track(() =>
-            readContentTexts(tx, storyId, batch),
-          ))
-            texts.set(d, t);
+          const base = await canceller.track(() =>
+            grepEdition(tx, ref, {
+              pattern: request.pattern,
+              path: scope,
+              caseSensitive: request.caseSensitive,
+              maxTotalMatches: limit,
+              contextLines: request.contextLines,
+              maskedDocumentIds: masked,
+              deadlineAt,
+              signal,
+              matcher: (text, bounds) => matcher.matchBody(text, bounds),
+            }),
+          );
+          baseHits = base.results.map((r) => ({
+            path: r.path,
+            matches: r.matches as Hit['matches'],
+          }));
+          if (base.incomplete === 'scan-bytes') stop = 'scan-limit';
+          else if (base.incomplete === 'statement-timeout') stop = 'deadline';
+          else if (base.incomplete !== undefined) stop = base.incomplete;
         } catch (error) {
-          if (!(error instanceof ContentErasedError)) throw error;
-          // An erased body is gone by design and matches nothing; the rest of the batch still does.
-          for (const d of batch) {
-            try {
-              for (const [k, t] of await canceller.track(() =>
-                readContentTexts(tx, storyId, [d]),
-              ))
-                texts.set(k, t);
-            } catch (inner) {
-              if (!(inner instanceof ContentErasedError)) throw inner;
+          if (error instanceof UnsupportedGrepPatternError)
+            throw new GrepRefusal('unsupported-pattern', scope);
+          throw error;
+        }
+      }
+
+      // Overlay matching, between statements, through the same worker.
+      let remaining =
+        limit - baseHits.reduce((n, h) => n + h.matches.length, 0);
+      if (stop === undefined && remaining > 0 && working.length > 0) {
+        const texts = new Map<string, string>();
+        const digests = [...new Set(working.map((w) => w.digest))];
+        for (let i = 0; i < digests.length && stop === undefined; i += 16) {
+          await budget();
+          const batch = digests.slice(i, i + 16);
+          try {
+            for (const [d, t] of await canceller.track(() =>
+              readContentTexts(tx, storyId, batch),
+            ))
+              texts.set(d, t);
+          } catch (error) {
+            if (!(error instanceof ContentErasedError)) throw error;
+            // An erased body is gone by design and matches nothing; the rest of the batch still does.
+            for (const d of batch) {
+              try {
+                for (const [k, t] of await canceller.track(() =>
+                  readContentTexts(tx, storyId, [d]),
+                ))
+                  texts.set(k, t);
+              } catch (inner) {
+                if (!(inner instanceof ContentErasedError)) throw inner;
+              }
             }
           }
         }
-      }
-      for (const w of working) {
-        if (stop !== undefined || remaining <= 0) break;
-        const text = texts.get(w.digest);
-        if (text === undefined) continue;
-        try {
-          const out = await matcher.matchBody(text, {
-            maxTotalMatches: remaining,
-            contextLines: request.contextLines,
-          });
-          if (out.matches.length > 0) {
-            matched.set(w.path, out.matches);
-            remaining -= out.matches.length;
+        for (const w of working) {
+          if (stop !== undefined || remaining <= 0) break;
+          const text = texts.get(w.digest);
+          if (text === undefined) continue;
+          try {
+            const out = await matcher.matchBody(text, {
+              maxTotalMatches: remaining,
+              contextLines: request.contextLines,
+            });
+            if (out.matches.length > 0) {
+              matched.set(w.path, out.matches);
+              remaining -= out.matches.length;
+            }
+          } catch (error) {
+            const reason = stopOf(error);
+            if (reason === undefined) throw error;
+            stop = reason;
           }
-        } catch (error) {
-          const reason = stopOf(error);
-          if (reason === undefined) throw error;
-          stop = reason;
         }
       }
-    }
-    const info = new Map(working.map((w) => [w.path, w]));
-    for (const [path, matches] of matched) {
-      const w = info.get(path)!;
-      hits.push({
-        path,
-        documentId: w.document_id,
-        revision: Number(w.revision),
-        matches,
-      });
-    }
+      const info = new Map(working.map((w) => [w.path, w]));
+      for (const [path, matches] of matched) {
+        const w = info.get(path)!;
+        hits.push({
+          path,
+          documentId: w.document_id,
+          revision: Number(w.revision),
+          matches,
+        });
+      }
 
-    // Base hits: absolute path and document id of each matched base document.
-    if (baseHits.length > 0) {
-      const absolute = (rel: string): string =>
-        scope === '' ? rel : `${scope}/${rel}`;
-      const wanted = [
-        ...new Set(baseHits.flatMap((h) => [absolute(h.path), scope])),
-      ].filter((p) => p !== '');
-      await budget();
-      const { rows } = await exec<{
-        path: string;
-        document_id: string;
-      }>(sql`
+      // Base hits: absolute path and document id of each matched base document.
+      if (baseHits.length > 0) {
+        const absolute = (rel: string): string =>
+          scope === '' ? rel : `${scope}/${rel}`;
+        const wanted = [
+          ...new Set(baseHits.flatMap((h) => [absolute(h.path), scope])),
+        ].filter((p) => p !== '');
+        await budget();
+        const { rows } = await exec<{
+          path: string;
+          document_id: string;
+        }>(sql`
         select v.path, v.document_id from collection_document_version v
         where v.collection_id = ${set.collection_id}
           and v.from_edition <= ${Number(set.base_edition)}
@@ -534,19 +539,20 @@ async function readSnapshot(
             wanted.map((p) => sql`${p}`),
             sql`, `,
           )})`);
-      const ids = new Map(rows.map((r) => [r.path, r.document_id]));
-      for (const h of baseHits) {
-        const abs = ids.has(absolute(h.path)) ? absolute(h.path) : scope;
-        const id = ids.get(abs);
-        if (id !== undefined)
-          hits.push({
-            path: abs,
-            documentId: id,
-            revision: 0,
-            matches: h.matches,
-          });
+        const ids = new Map(rows.map((r) => [r.path, r.document_id]));
+        for (const h of baseHits) {
+          const abs = ids.has(absolute(h.path)) ? absolute(h.path) : scope;
+          const id = ids.get(abs);
+          if (id !== undefined)
+            hits.push({
+              path: abs,
+              documentId: id,
+              revision: 0,
+              matches: h.matches,
+            });
+        }
       }
-    }
+    });
   } catch (error) {
     if (errorCode(error) !== QUERY_CANCELED) throw error;
     stop = signal.aborted ? 'aborted' : 'deadline';
