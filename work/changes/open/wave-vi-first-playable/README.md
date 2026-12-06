@@ -70,7 +70,7 @@
 **Migration numbers (expected, not reserved):** main carries 0000–0003. Wave V carries 0004, 0005 (WVW-10), 0006 (WVW-07) and 0007 (WVW-08). Wave VI migrations follow in join order: W6-02, W6-01, W6-04 T07, W6-06, W6-07, then W6-10, which is expected as 0008–0013. Each migration is generated last from the current joined target, never numbered by hand. A different join order changes the numbers, not the content. W6-03, W6-05, W6-07b, W6-08, W6-09, W6-10b and W6-11 add no migration.
 
 **UI-D01 coordination:**
-- UI-D01 E2 (the design-system evolution) is an open, unratified investigation. It is comparing Base UI, React Aria and Mantine in [UI-D01 E2](../../../designs/open/ui-foundation/E2-INVESTIGATION.md).
+- UI-D01 E2 (the design-system evolution) is an open, unratified investigation. It is comparing Base UI, React Aria and Mantine in [UI-D01 E2](https://github.com/DenisSkulovic/offscreen-rpg/blob/e8281de08d5fe78fbd9302224d785d2d3ad7711a/work/designs/open/ui-foundation/E2-INVESTIGATION.md).
 - Wave VI does not adopt any E2 candidate and adds no shared primitive to `packages/web/design-system`. W6-09, W6-10 and W6-10b consume the ratified E1 `@offscreen/design-system` as it stands. Their screen-specific components stay inside their own feature packages (`stories-web`, `story-play-web`, `story-workbench`, `library`, `document-viewer`).
 - **If UI-D01 E2 is ratified before W6-09 dispatches:** those coordinators consume its ratified primitives, which is a successor-owned adaptation.
 - **If it is ratified later:** UI-D01's construction owns migrating these screens.
