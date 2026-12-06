@@ -8,6 +8,7 @@ import {
   integer,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
   unique,
@@ -16,9 +17,10 @@ import {
 } from 'drizzle-orm/pg-core';
 
 /*
- * Document Collections schema (LIB E1 §3 six relations, LIB E2 §2 `document_body`,
- * plus `document_search_chunk`). Every foreign key is RESTRICT: there is no
- * deletion path in this evolution. Domain transitions (last owner, version CAS,
+ * Document Collections schema (LIB E1 §3 six relations; content, derived search
+ * text and indexed-edition pins per STOR-INV-1 §7.1). Every foreign key is
+ * RESTRICT (NO ACTION for a delta base), except a search chunk, which cascades
+ * from its derived search text: there is no deletion path in this evolution. Domain transitions (last owner, version CAS,
  * path-set validity, interval closing) belong to the owning operations under the
  * root `FOR UPDATE` lock; the constraints here only fix shape, bounds and state.
  * Managed access classes and copy provenance are held and have no columns yet.
@@ -37,6 +39,11 @@ const cText = customType<{ data: string }>({
 /** PostgreSQL full-text vector; written only by SQL `to_tsvector`, never read into TypeScript. */
 const tsvector = customType<{ data: string }>({
   dataType: () => 'tsvector',
+});
+
+/** Binary column (zstd frames); read and written as a Node `Buffer`. */
+const bytea = customType<{ data: Buffer }>({
+  dataType: () => 'bytea',
 });
 
 export const COLLECTION_MODES = ['ordinary', 'managed'] as const;
@@ -195,31 +202,114 @@ export const collectionDocument = pgTable(
   ],
 );
 
-export const documentBody = pgTable(
-  'document_body',
+export const CONTENT_ENCODINGS = ['raw', 'zstd', 'zstd-delta'] as const;
+export const INDEXED_EDITION_MODES = ['eager', 'on-demand'] as const;
+/** Maximum delta-chain depth stored on a content row (mirrors the text-versioning chain policy). */
+const MAX_CONTENT_DEPTH = 32;
+
+/**
+ * Collection-scoped, write-once content: a raw, zstd or zstd-delta frame keyed by
+ * the SHA-256 of the body text. A delta names its base in the same collection.
+ */
+export const collectionContent = pgTable(
+  'collection_content',
   {
-    sha256: text('sha256').primaryKey(),
+    collectionId: uuid('collection_id').notNull(),
+    digest: text('digest').notNull(),
+    encoding: text('encoding').notNull(),
+    baseDigest: text('base_digest'),
+    depth: smallint('depth').notNull(),
+    chainBytes: integer('chain_bytes').notNull(),
+    byteLength: integer('byte_length').notNull(),
+    payload: bytea('payload').notNull(),
+  },
+  (t) => [
+    primaryKey({
+      name: 'collection_content_pkey',
+      columns: [t.collectionId, t.digest],
+    }),
+    foreignKey({
+      name: 'collection_content_collection_id_fkey',
+      columns: [t.collectionId],
+      foreignColumns: [documentCollection.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'collection_content_base_fkey',
+      columns: [t.collectionId, t.baseDigest],
+      foreignColumns: [t.collectionId, t.digest],
+    }).onDelete('no action'),
+    index('collection_content_base_idx')
+      .on(t.collectionId, t.baseDigest)
+      .where(sql`base_digest is not null`),
+    check('collection_content_digest_check', hex64('digest')),
+    check(
+      'collection_content_encoding_check',
+      inList('encoding', CONTENT_ENCODINGS),
+    ),
+    check(
+      'collection_content_base_digest_check',
+      sql`base_digest is null or base_digest ~ '^[0-9a-f]{64}$'`,
+    ),
+    check(
+      'collection_content_delta_base_check',
+      sql`(encoding = 'zstd-delta') = (base_digest is not null)`,
+    ),
+    check(
+      'collection_content_root_depth_check',
+      sql`base_digest is not null or depth = 0`,
+    ),
+    check(
+      'collection_content_depth_check',
+      sql`depth between 0 and ${sql.raw(String(MAX_CONTENT_DEPTH))}`,
+    ),
+    check('collection_content_chain_bytes_check', sql`chain_bytes >= 0`),
+    check(
+      'collection_content_byte_length_check',
+      sql`byte_length between 0 and ${sql.raw(String(MAX_BODY_BYTES))}`,
+    ),
+  ],
+);
+
+/** Derived: decoded text of the digests that are searchable now (open or in an indexed edition). */
+export const collectionSearchText = pgTable(
+  'collection_search_text',
+  {
+    collectionId: uuid('collection_id').notNull(),
+    digest: text('digest').notNull(),
     text: text('text').notNull(),
     utf8Bytes: integer('utf8_bytes').notNull(),
   },
   (t) => [
-    check('document_body_sha256_check', hex64('sha256')),
+    primaryKey({
+      name: 'collection_search_text_pkey',
+      columns: [t.collectionId, t.digest],
+    }),
+    foreignKey({
+      name: 'collection_search_text_content_fkey',
+      columns: [t.collectionId, t.digest],
+      foreignColumns: [
+        collectionContent.collectionId,
+        collectionContent.digest,
+      ],
+    }).onDelete('restrict'),
     check(
-      'document_body_utf8_bytes_check',
+      'collection_search_text_utf8_bytes_check',
       sql`utf8_bytes between 0 and ${sql.raw(String(MAX_BODY_BYTES))} and utf8_bytes = octet_length(text)`,
     ),
     // Substring/grep support (RET E2); requires the pg_trgm extension.
-    index('document_body_text_trgm_idx').using(
+    index('collection_search_text_trgm_idx').using(
       'gin',
       t.text.op('gin_trgm_ops'),
     ),
   ],
 );
 
-export const documentSearchChunk = pgTable(
-  'document_search_chunk',
+/** Derived: dropping a search text drops its chunks with it (the one CASCADE in this schema). */
+export const collectionSearchChunk = pgTable(
+  'collection_search_chunk',
   {
-    bodySha256: text('body_sha256').notNull(),
+    collectionId: uuid('collection_id').notNull(),
+    digest: text('digest').notNull(),
     chunkOrdinal: integer('chunk_ordinal').notNull(),
     // Unicode code-point offsets, half-open, PostgreSQL substr semantics.
     startCp: integer('start_cp').notNull(),
@@ -228,19 +318,50 @@ export const documentSearchChunk = pgTable(
   },
   (t) => [
     primaryKey({
-      name: 'document_search_chunk_pkey',
-      columns: [t.bodySha256, t.chunkOrdinal],
+      name: 'collection_search_chunk_pkey',
+      columns: [t.collectionId, t.digest, t.chunkOrdinal],
     }),
     foreignKey({
-      name: 'document_search_chunk_body_sha256_fkey',
-      columns: [t.bodySha256],
-      foreignColumns: [documentBody.sha256],
-    }).onDelete('restrict'),
+      name: 'collection_search_chunk_text_fkey',
+      columns: [t.collectionId, t.digest],
+      foreignColumns: [
+        collectionSearchText.collectionId,
+        collectionSearchText.digest,
+      ],
+    }).onDelete('cascade'),
     check(
-      'document_search_chunk_bounds_check',
+      'collection_search_chunk_bounds_check',
       sql`chunk_ordinal >= 0 and start_cp >= 0 and end_cp > start_cp`,
     ),
-    index('document_search_chunk_tsv_idx').using('gin', t.tsv),
+    index('collection_search_chunk_tsv_idx').using('gin', t.tsv),
+  ],
+);
+
+/** Editions pinned by adoption; `mode` records whether their text was indexed eagerly (OD-W10-1). */
+export const collectionIndexedEdition = pgTable(
+  'collection_indexed_edition',
+  {
+    collectionId: uuid('collection_id').notNull(),
+    edition: integer('edition').notNull(),
+    mode: text('mode').notNull(),
+  },
+  (t) => [
+    primaryKey({
+      name: 'collection_indexed_edition_pkey',
+      columns: [t.collectionId, t.edition],
+    }),
+    foreignKey({
+      name: 'collection_indexed_edition_edition_fkey',
+      columns: [t.collectionId, t.edition],
+      foreignColumns: [
+        collectionEdition.collectionId,
+        collectionEdition.edition,
+      ],
+    }).onDelete('restrict'),
+    check(
+      'collection_indexed_edition_mode_check',
+      inList('mode', INDEXED_EDITION_MODES),
+    ),
   ],
 );
 
@@ -290,8 +411,11 @@ export const collectionDocumentVersion = pgTable(
     }).onDelete('restrict'),
     foreignKey({
       name: 'collection_document_version_body_sha256_fkey',
-      columns: [t.bodySha256],
-      foreignColumns: [documentBody.sha256],
+      columns: [t.collectionId, t.bodySha256],
+      foreignColumns: [
+        collectionContent.collectionId,
+        collectionContent.digest,
+      ],
     }).onDelete('restrict'),
     unique('collection_document_version_version_id_key').on(t.versionId),
     // At most one open interval per path and per document.
@@ -306,7 +430,10 @@ export const collectionDocumentVersion = pgTable(
       t.path,
       t.fromEdition,
     ),
-    index('collection_document_version_body_sha256_idx').on(t.bodySha256),
+    index('collection_document_version_body_sha256_idx').on(
+      t.collectionId,
+      t.bodySha256,
+    ),
     check(
       'collection_document_version_interval_check',
       sql`from_edition >= 1 and (to_edition is null or to_edition > from_edition)`,

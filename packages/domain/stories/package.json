@@ -1,0 +1,35 @@
+{
+  "name": "@offscreen/stories",
+  "version": "0.0.0",
+  "private": true,
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    },
+    "./db": {
+      "types": "./dist/src/db/tables.d.ts",
+      "default": "./dist/src/db/tables.js"
+    }
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
+    "test": "rm -rf build && tsc -p tsconfig.test.json && node --test build/test/unit/*.test.js",
+    "test:integration": "rm -rf build && tsc -p tsconfig.test.json && node --test --test-concurrency=1 build/test/integration/*.integration.js"
+  },
+  "dependencies": {
+    "@offscreen/db": "workspace:*",
+    "@offscreen/document-collections": "workspace:*",
+    "@offscreen/storyteller": "workspace:*",
+    "drizzle-orm": "catalog:",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@offscreen/config": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/pg": "8.23.1",
+    "pg": "8.23.0",
+    "typescript": "catalog:"
+  }
+}

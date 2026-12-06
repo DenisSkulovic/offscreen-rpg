@@ -52,7 +52,7 @@ return fresh;
 
 ```bash
 pnpm --filter @offscreen/cache typecheck   # cold source typecheck; leaves no dist
-pnpm --filter @offscreen/cache test        # build, unit tests, real root export map, public declaration check
+pnpm exec turbo run test --filter=@offscreen/cache   # build, unit tests, real root export map, public declaration check
 pnpm --filter @offscreen/cache test:integration   # explicit, owner-authorized disposable loopback Redis only
 ```
 

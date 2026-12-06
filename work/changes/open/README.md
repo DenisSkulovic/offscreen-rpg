@@ -10,7 +10,7 @@
 
 **ENT-D01:** [ENT-D01-01](../archive/2026-12/other/2026-12-04--ent-d01-01-pure-eligibility/CHANGE.md), Done at source scope (`implementation/entitlements`); no native/consumer proof assigned. AUTHZ source-free; operation-grants and funded integration held.
 
-**UI-D01:** [construction group](ui-foundation/README.md), UI-D01-01 Done at source scope on `implementation/ui-foundation` (G04 HMR, G05 browser held) for ratified E1 ([independent packet review](archive/2026-12/other/2026-12-04--ui-d01-01-native-ui/READINESS-REVIEW.md)); G02 dispatch pending. No new direct-main exception. G06 held.
+**UI-D01:** [construction group](ui-foundation/README.md), E1 source on main, bounded G04/G05 recorded. E2 owner-ratified; UI-D01-02–06 planned, not commissioned, P1–P4 actual proof pending; P5 separate. No direct-main Change exception; G06 held.
 
 **MONO-D01:** [open group](monorepo-engineering/README.md) retains only MONO-D01-04 (B2, deferred: stale compiled-test output and Web generated-type ordering need an owner decision) and held C/D. A1/A2/B1 are Done and archived (`907db26d5`, `d3f0ef84a`, `483393ba0`).
 

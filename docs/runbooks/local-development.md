@@ -67,7 +67,7 @@ pnpm --filter @offscreen/web typecheck    # Next typegen + incremental tsc, no N
 pnpm exec eslint apps/web/src/features/play/view.tsx  # A single touched file
 ```
 
-`pnpm --filter @offscreen/web test:watch`, `pnpm --filter @offscreen/web test:fast`, and root `pnpm test:fast` are present in package.json. `test:fast` runs the web Vitest suite through Turbo and does not build Next first. A script name is not a fresh test pass; this runbook does not record one. Do not treat those commands as still planned.
+`pnpm --filter @offscreen/web test:watch` is present in package.json. Run the Web suite with `pnpm exec turbo run test --filter=@offscreen/web`; it builds workspace dependencies but not Next. A script name is not a fresh test pass; this runbook does not record one. Do not treat those commands as still planned.
 
 Keep pnpm's store and warm `.turbo`, `.next/dev`, `dist` and TypeScript incremental output. Use host-side Next/Node; Docker is required only for the actual PostgreSQL/Temporal integration step. Do not run `pnpm install` absent a changed lockfile/new checkout, or restart a successful dev/test watcher after each edit. Check one normal/negative behavior when its code boundary is complete, then batch expensive checks at architecture integration milestones. The retired focused integration route performs no SQL reset as frontend verification; see [Disposable database checks](local-integration-tests.md#disposable-database-checks).
 

@@ -9,8 +9,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "test:fast": "vitest run"
+    "test": "vitest run"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",

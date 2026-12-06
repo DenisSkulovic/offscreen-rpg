@@ -7,7 +7,7 @@ The [package README](../../packages/domain/content-packages/README.md) lists the
 Use a trusted stable directory. Importers reject traversal, symlinks and special files; they are not an OS sandbox against concurrent hostile ancestor replacement. Per authored file limit 512 KiB, aggregate content 8 MiB, descriptor cap 4 MiB separately. See package source for exact schemas and budgets.
 
 ```bash
-pnpm --filter @offscreen/content-packages test
+pnpm exec turbo run test --filter=@offscreen/content-packages
 ```
 
 The command builds the package and runs its tests, not a product import. The old fixture pin/publish/instantiate commands and Kubernetes importer route are not a current Library contract. Durable ingestion and publication need new explicit ownership and authorization. Never invent placeholder IDs or claim an immutable object is published merely because it exists.

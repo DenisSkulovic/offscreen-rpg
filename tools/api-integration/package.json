@@ -4,10 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "test": "node --test dist/test/*.test.js",
-    "test:integration": "node --test dist/test/auth-options.test.js dist/test/auth-config.test.js dist/test/auth-email-disabled.test.js dist/test/bootstrap.test.js"
+    "test": "node --test test/*.test.ts",
+    "test:integration": "node --test test/auth-options.test.ts test/auth-config.test.ts test/auth-email-disabled.test.ts test/bootstrap.test.ts"
   },
   "dependencies": {
     "@offscreen/api": "workspace:*",

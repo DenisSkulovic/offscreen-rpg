@@ -13,14 +13,15 @@
     }
   },
   "scripts": {
-    "build": "tsc",
-    "typecheck": "tsc --noEmit",
-    "test": "tsc && node --test dist/test/unit/*.test.js",
-    "test:integration": "tsc && node --test --test-concurrency=1 dist/test/integration/*.integration.js"
+    "build": "rm -rf dist && tsc",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
+    "test": "rm -rf build && tsc -p tsconfig.test.json && node --test build/test/unit/*.test.js",
+    "test:integration": "rm -rf build && tsc -p tsconfig.test.json && node --test --test-concurrency=1 build/test/integration/*.integration.js"
   },
   "dependencies": {
     "@mastra/core": "catalog:",
     "@offscreen/db": "workspace:*",
+    "@offscreen/text-versioning": "workspace:*",
     "drizzle-orm": "catalog:",
     "zod": "4.6.7"
   },
