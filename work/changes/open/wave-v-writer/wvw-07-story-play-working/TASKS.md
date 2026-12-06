@@ -4,7 +4,7 @@
 
 ## T01 | Package and relations | PLANNER-READY
 
-- **Requires:** WVW-02, WVW-04 and WVW-05 joined; custodian manifest (`@mastra/core`, `@offscreen/{agents,db,document-collections,stories,storyteller}`, `drizzle-orm`, `zod`).
+- **Requires:** WVW-02, WVW-04, WVW-05 and WVW-10 joined; custodian manifest (`@mastra/core`, `@offscreen/{agents,db,document-collections,stories,storyteller,text-versioning}`, `drizzle-orm`, `zod`).
 - **May write:** `package.json` (exports `.` and `./db` only), `tsconfig*`, `README.md`, `src/db/tables.ts`, `src/index.ts`.
 - **Read:**
   - CHANGE "Relations";
@@ -16,7 +16,7 @@
   - `UNIQUE(id, story_id, publication_sequence, publication_kind, publication_provenance)` on admission;
   - `UNIQUE(id, admission_id)` on attempt;
   - the one-live-attempt partial index;
-  - the CHECK tying the content body to `erased_at`;
+  - the content row's encoding columns, the same-story base FK (NO ACTION), the `(story_id, base_digest)` index, the payload/`erased_at` and encoding/base CHECKs, and the column-level `UPDATE` grant;
   - the working partial unique `(working_set_id, area, path) WHERE` live.
 
   `working_file` has no body column.
@@ -32,7 +32,7 @@
 - **Algorithm:**
   - `createFence` as in CHANGE.
   - `admitInTransaction` as in CHANGE:
-    - the command-key lock comes first, then the story root `FOR NO KEY UPDATE` for an existing story;
+    - the command-key lock comes first, then the story root `FOR NO KEY UPDATE` for an existing story, then the shared content scope lock; free-text intent fields are stored as content and referenced by digest;
     - canonical intent text is compared by exact equality;
     - a Stories `replayed` result re-reads the receipt;
     - the purpose CHECKs are mirrored as typed refusals;
@@ -49,6 +49,7 @@
 - **Requires:** T02.
 - **May write:** `src/content/**`, `src/effects/**`, `src/working/{views,filesystem,receipts,quotas,resolve,revisions}.ts`, `test/unit/**`.
 - **Read:**
+  - STOR-INV-1 §7.1 (Write, Read, erasure, I-1, privileges) and the WVW-10 codec exports;
   - WSP E2 §3, §3a and §4;
   - Mastra `wrapWithReadTracker` (SOURCE-MAP);
   - WVW-01 `editionFilesystem`.
@@ -56,10 +57,11 @@
   - `effectiveDocuments(tx, setId, area)` over the current revisions.
   - A write to a path that is not live gets a fresh `document_id`.
   - The CAS token is the document's current `revision_seq`, in any state (R1-2).
-  - The write order is as in CHANGE: the content upsert (class upgrade only), then the revision row, then the effect row, then the receipt. An erased digest is refused.
+  - The write order is as in CHANGE: encode outside the transaction; shared scope lock; fence; set lock; receipt; CAS; content rows locked in digest order with the policy re-checked under the base lock and the full-frame fallback; upgrade-only upsert with the re-encode rule; revision row; effect row; receipt. An erased digest is refused.
+  - `eraseContent` and the chain read as in CHANGE, in `src/content/`.
   - Reads use the read and effect transactions of CHANGE "Read fence".
   - `observe` facts, `resolveWorkingEffect`, `putContent` and `eraseContent` are as in CHANGE.
-- **Test:** unit tests of the path, token and digest logic.
+- **Test:** unit tests of the path, token and digest logic, of the chain-policy decision under stored values, and of the erasure re-encode choice.
 - **Negative:** no Collections writes; no absolute path; no body outside `story_play_content`.
 - **Stop:** Mastra calls a provider method outside the CHANGE list.
 

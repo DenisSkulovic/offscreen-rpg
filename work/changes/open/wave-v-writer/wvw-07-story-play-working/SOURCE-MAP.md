@@ -10,3 +10,5 @@
 | Mastra grep tool (`workspace-iIUnzVkl.js` `createGrepTool`, about L10010–10310) | Any provider `grep` error falls back to a host walk (60 s, 1,000 matches); `FilesystemGrepResult[]` has no channel for an incomplete scan | README "Grep safety" |
 | `packages/platform/document-collections/src/adapters/mastra-filesystem/grep.ts`, `search/lines.ts`, `search/dialect.ts` | `grepEdition` returns `{results, incomplete}`; `extractLines` runs a synchronous `RegExp.exec`; the dialect refuses only the classic exponential shapes | Consumed through the bounded executor |
 | WVW-05 | `workspaceToolBindings`, `settleInvocation`, `bindLocalTool` | Consumed |
+| WVW-10 (planned) `@offscreen/text-versioning` | `encodeFull`, `encodeDelta`, `deltaAllowed`, `acceptDelta`, `decodeChain`, `digestOf`, `CHAIN_POLICY`, `CodecBusyError`, `CorruptContentError`; 4 permits above 1 MiB, `busy` beyond 64 waiters | Consumed for all `story_play_content` rows |
+| [STOR-INV-1 §7.1](../../../../designs/open/library/STORAGE-INVESTIGATION.md#71-shape-and-rules) | Ratified physical rules: content scope lock, write, read, erasure, I-1, privileges | Implemented for the story scope |

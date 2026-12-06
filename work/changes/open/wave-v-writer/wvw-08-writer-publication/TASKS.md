@@ -9,7 +9,7 @@
 
 ## T01 | Relations and the admission base FK | PLANNER-READY
 
-- **Requires:** WVW-07 joined.
+- **Requires:** WVW-07 and WVW-10 joined.
 - **May write:** `src/db/tables.ts`.
 - **Read:** CHANGE "Relations"; shared contracts §1, §3.1 and §3.2; `stack-data.md`.
 - **Algorithm:** the four relations, with every CHECK, unique key and composite FK in CHANGE, plus `UNIQUE(story_id, sequence, kind)` and the admission base FK, both added in this migration. `kind` and `provenance` are text with CHECK, the same type as the admission's generated columns; the DDL test asserts every FK was created.
@@ -57,7 +57,7 @@
 - **May write:** `src/publication/{prepare,commit,generated,prepared-opening}.ts`, `src/at-hand/**`, `src/drafts/settle.ts`, `test/unit/**`.
 - **Read:** shared contracts §3.2; LIB E1 §5; README PD-2; SCP E2 "Publication".
 - **Algorithm:**
-  - `commitPublication` in the §3.2 order, with the two predicates in CHANGE item 3;
+  - `commitPublication` in the §3.2 order (story root, member, shared story content scope lock, collection root, attempt, working set, content rows), with the two predicates in CHANGE item 3;
   - at-hand as in CHANGE item 4;
   - `passage_ordinal` allocated as max + 1 under the story root `FOR NO KEY UPDATE` lock of step 1; the unique key is the backstop.
 - **Test:** unit tests of the at-hand ordering, the draft intervals and the ordinal allocation.

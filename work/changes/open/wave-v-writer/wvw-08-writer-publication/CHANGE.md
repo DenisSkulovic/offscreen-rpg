@@ -1,6 +1,6 @@
 # WVW-08 | Writer composition, sealing, publication relations and internal publication bodies, drafts, at-hand, archive
 
-**State: PLANNED, amended 2026-12-06 to the [Wave VI shared contracts](../../../../designs/committee/first-playable/CONVERGENCE.md). Not commissioned; independent re-review pending.** [Group](../README.md). Branch `change/wvw-08-writer-publication`. Depends on WVW-03, WVW-06 and WVW-07.
+**State: PLANNED, amended 2026-12-06 to the [Wave VI shared contracts](../../../../designs/committee/first-playable/CONVERGENCE.md) and the ratified [STOR-INV-1](../../../../designs/open/library/STORAGE-INVESTIGATION.md#71-shape-and-rules) storage. Not commissioned; focused review of the storage amendment pending.** [Group](../README.md). Branch `change/wvw-08-writer-publication`. Depends on WVW-03, WVW-06, WVW-07 and WVW-10 (Collections `collection_content` through the managed commit path).
 
 **Outcome.** The work lands in `@offscreen/story-play`. Everything is inactive and fixture-only. Neither publication body is exported (PD-2).
 
@@ -50,8 +50,8 @@
      ```
 
    `runWriterTurn(ports, mission)` calls `runTurn` with the caller's `generateStep` port. The only callers in this group are test fixtures.
-2. **`submit_proposal` = `sealProposal`: a `bindLocalTool` write, in one transaction:**
-   1. the fence;
+2. **`submit_proposal` = `sealProposal`: a `bindLocalTool` write, in one transaction** (a `direct` passage text is encoded before it):
+   1. the shared story content scope lock, then the fence;
    2. `working_set FOR UPDATE`;
    3. the receipt lookup;
    4. `captureSelected` and the passage;
@@ -68,14 +68,14 @@
    Each failure is a recoverable refusal with `known-no-effect`. A lost acknowledgement is resolved by `resolveWorkingEffect`.
    - **Published-passage protection.** The working provider and `move` refuse changes to an earlier passage with `published-passage` (recoverable). This lives here because it needs `story_publication_document`.
 3. **`src/publication/commit.ts`: `commitPublication(tx, input)`.** One private body that follows the [§3.2 order](../../../../designs/committee/first-playable/CONVERGENCE.md#32-commitpublication-order):
-   1. story root `FOR NO KEY UPDATE` and `requireCurrentParticipant`. This serializes publications per story, so the replay check, the stale-base check and the ordinal allocation all run with no concurrent publisher, and FK inserts referencing the story are not blocked;
+   1. story root `FOR NO KEY UPDATE`, `requireCurrentParticipant`, then the shared story content scope lock (drafts and class upgrades write story content). Collections takes no content scope lock (it has no erasure). This serializes publications per story, so the replay check, the stale-base check and the ordinal allocation all run with no concurrent publisher, and FK inserts referencing the story are not blocked;
    2. replay by `admission_id`, which returns the existing publication before any stale-base check. A concurrent second publisher for the same admission waits at step 1 and then replays;
    3. `effective_configuration_revision`;
-   4. `commitManagedEdition`;
+   4. `commitManagedEdition`, which inserts the selected bodies into `collection_content` as collection-scoped chains through the WVW-10 path;
    5. for generated work only: attempt `FOR UPDATE`, which must be `sealed`, with the exact executor and a matching digest;
    6. `story_publication` and its documents, with `kind`, `passage_ordinal` (the previous maximum + 1, for a passage) and `provenance`;
    7. the at-hand rows;
-   8. drafts: create them from `privateRetain` (bodies in `story_play_content`) and set `released_at_sequence` for `releaseDrafts`;
+   8. drafts: create them from `privateRetain` by digest (the bodies are already in `story_play_content`; an authoritative reference upgrades the class per STOR-INV-1) and set `released_at_sequence` for `releaseDrafts`;
    9. attempt `published` and working set `settled`; nothing is deleted.
 
    `prepareManagedEdition` runs before the transaction, from the sealed rows only. If any sealed body is erased it refuses `content-erased` and publishes nothing; the attempt stays `sealed` for the step-5 owner to resolve (fail closed). Two predicates call the body:

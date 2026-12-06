@@ -162,7 +162,7 @@ This order resolves the three conflicting orders in the Wave V packets:
 
 The ratified lock order decides it: story root → member → collection roots → Play attempt → working set.
 
-1. Story root `FOR NO KEY UPDATE` (publications serialize per story; FK inserts referencing the story are not blocked), then `requireCurrentParticipant` (member row `FOR SHARE`).
+1. Story root `FOR NO KEY UPDATE` (publications serialize per story; FK inserts referencing the story are not blocked), then `requireCurrentParticipant` (member row `FOR SHARE`), then the shared story content scope lock (§4.1). Collections takes no content scope lock until a lawful-erasure Change adds one; it would then sit inside `commitEdit`, after the story scope lock and before the collection root.
 2. Replay: if a publication already exists for this `admission_id`, return it. This happens before the stale-base check, and because of step 1 a concurrent second publisher for the same admission replays instead of failing.
 3. Read `story.current_configuration_revision` into `effective_configuration_revision`.
 4. `commitManagedEdition(tx, …)` (managed collection root).
@@ -189,15 +189,15 @@ For generated work, a finance-first clearance read precedes step 1 (DUR). Public
 
 - **Release** unmounts a draft from future missions; its bytes stay, for history and fork.
 - **Erase** (lawful or security withdrawal) is a separate Story Play owner operation, `eraseContent(storyId, digest)`, and the single fan-out:
-  - Every body in a story lives once in `story_play_content(story_id, digest)`: drafts, working revisions, tool inputs and results, model inputs and outputs, and copies of adopted-reference text. The operation takes a reference (draft, working revision, step or effect) and resolves its digest; erasure is of the bytes, so every reference to that digest in the story reads as erased. Erasing nulls the row's `body` and sets `erased_at`, a story-scoped tombstone; a later insert of the same digest is `ON CONFLICT DO NOTHING`, so erased bytes are never resurrected. Every referencing row keeps its digest and reads as an honest gap ("erased"); nothing is substituted, including in fork.
+  - Every body in a story lives once in `story_play_content(story_id, digest)`: drafts, working revisions, tool inputs and results, model inputs and outputs, and copies of adopted-reference text. The operation takes a reference (draft, working revision, step or effect) and resolves its digest; erasure is of the bytes, so every reference to that digest in the story reads as erased. It follows the ratified single-transaction procedure ([STOR-INV-1 §7.1](../../open/library/STORAGE-INVESTIGATION.md#71-shape-and-rules)): a new transaction whose first statement is the **exclusive** story content scope lock; then every affected attempt (`FOR NO KEY UPDATE`, in id order) and working set (in id order); then content rows ancestor-first (base, target, live direct dependents in digest order, at most K = 16); each dependent is re-encoded against the base or as a full frame; the target's `payload` and `base_digest` are nulled and `erased_at` set. The tombstone is story-scoped and never resurrected: a later insert of the same digest never writes bytes into it, and a writer of an erased digest is refused `content-erased`. Every referencing row keeps its digest and reads as an honest gap ("erased"); nothing is substituted, including in fork. `eraseContent` never runs inside a transaction that already holds domain or content locks, including the reconciler's `erasure_pending` bookkeeping.
   - Erasure wins over `class`: an authoritative body is erased like any other. Financial and recovery records keep digests, charges and states, never bytes, so settlement does not depend on the body. A step whose result was erased reads as erased, and an attempt still running is handled by `erasure_pending` below.
-  - When LIB withdraws an adopted source, it invokes `eraseContent` for each consuming story association at that edition, which removes the per-story copies.
+  - When LIB withdraws an adopted source, it invokes `eraseContent` for each consuming story association at that edition, one transaction per story in ascending story id, idempotent and resumable from the withdrawal operation's durable record. No erasure transaction holds two scope locks.
   - Temporal: closed executions of the story are deleted at once ([DUR §9](../../open/durable-agent-execution/E2-CANDIDATE.md#9-temporal-history-content-payloads-versioning-and-run-transfer-dur-inv-1-concluded)). An open attempt is never terminated by erasure while a paid effect may be in flight: erasure records `erasure_pending` on the attempt, cancellation is requested, and the reconciler deletes the execution once the attempt is closed or `held`. Usage custody is unaffected. Claim blobs expire within DUR's lifecycle bound.
   - **Invoking authority:** the player-data-lifecycle owner (canon open at [security and trust boundaries](../../../../docs/technical/platform/security-and-trust-boundaries.md) L122) and LIB withdrawal. No other caller.
   - Published passages and supporting documents live in LIB editions and follow LIB's withdrawal semantics; this operation does not rewrite publications.
 - The draft capacity of 32 drafts / 8 MiB counts active drafts only.
 - **After settlement** the working set is unmounted: no further reads or writes. Receipts and revisions stay. This replaces WSP-E2-D3's "remove working bodies after settlement".
-- **Fork** takes `(story_id, sequence)`. It creates a new story, member, collection and receipts, re-acquires references under current authority, and inherits no reservation, attempt, grant or executable choice. Historical navigation never admits anything.
+- **Fork** takes `(story_id, sequence)`. It copies the checkpoint's content closure (every referenced digest and its base ancestry) into the new story bases-first, erased digests as tombstones, which preserves invariant I-1 (no row with live bytes has an erased base). It creates a new story, member, collection and receipts, re-acquires references under current authority, and inherits no reservation, attempt, grant or executable choice. Historical navigation never admits anything.
 
 ## 4. Execution evidence and retention
 
@@ -209,7 +209,7 @@ Paid-result recovery needs a durable per-step result and a per-effect receipt an
 | --- | --- | --- |
 | `story_play_step` | PK `(attempt_id, step_id, logical_attempt_id)`; `ordinal` from `attempt.next_event_ordinal` under the attempt lock; `turn_id`; `parent_effect_key` for research children | `status (answer \| proposals \| refused \| failed \| unknown \| cancelled)`, `usage_attempt_id`, `input_manifest`, `result_digest`, token and expense summary copied from Usage observation ids, timestamps. `input_manifest` holds the ordered content digests of instructions, messages and exposed tools, plus route and options, labelled "normalized, not byte-exact wire" |
 | `story_play_tool_effect` | PK `(attempt_id, effect_key)`; `ordinal` | `tool_name`, `tool_version`, `input_digest`, `effective_input_digest`, `status`, `receipt_ref`, `served_observations` (`{scope, document_id, revision, range}`), `result_digest`, timestamps. `status` is one of `reserved \| not_invoked \| invoked \| ok \| recoverable \| denied \| failed \| unknown \| cancelled` |
-| `story_play_content` | PK `(story_id, digest)` | `media_type`, `byte_length`, `body` (TOAST, `lz4`, NULL once erased), `erased_at`, `class (authoritative \| optional)`, where any authoritative reference sets `authoritative` and it is never downgraded. The story's single body store, shared by drafts, working revisions and evidence; deduplicated within a story, erased with the story, never referenced across stories |
+| `story_play_content` | PK `(story_id, digest)`; index `(story_id, base_digest)` | `media_type`, `byte_length`, `encoding (raw \| zstd \| zstd-delta)`, `base_digest` (same-story FK, NO ACTION; NULL for a full frame and for a tombstone), `depth`, `chain_bytes` (both upper bounds), `payload bytea` (NULL once erased), `erased_at`, `class (authoritative \| optional)`, where any authoritative reference sets `authoritative` (upgrade-only) and it is never downgraded. Physical encoding, chain policy and codec are [STOR-INV-1 §7.1](../../open/library/STORAGE-INVESTIGATION.md#71-shape-and-rules) with `@offscreen/text-versioning`: a delta's base is the previous working revision of the same file; content with no logical parent (model inputs and outputs, tool results, evidence, sealed passages) is a full zstd frame. A delta's base is at least as strong as the row (authoritative only on authoritative); an upgrade that leaves a delta on an optional base re-encodes the row as a full frame in the same transaction. Runtime `UPDATE` is granted only on the encoding columns, `payload`, `erased_at` and `class`; rows are otherwise insert-only. The story's single body store, shared by drafts, working revisions and evidence; deduplicated within a story, erased with the story, never referenced across stories |
 
 - The following are distinct recorded values, never inferred from one another:
   - reserved vs invoked;
@@ -220,7 +220,9 @@ Paid-result recovery needs a durable per-step result and a per-effect receipt an
 - A missing row is shown as **not recorded**, never as "no effect".
 - Explicit plans and scratch are working revisions. Hidden reasoning is never captured.
 - **Ordinals:** the attempt row lock that allocates `ordinal` is held until the writing transaction commits, so allocation order equals visibility order and replay by `after=<ordinal>` never skips a lower ordinal written concurrently. Working revisions allocate `revision_seq` the same way.
-- **Content class:** model outputs, tool results, working-revision and draft bodies are `authoritative`. Model inputs (`input_manifest` bodies) are `optional`. Only rows still `optional` (referenced by nothing authoritative) may ever fall under a measured capacity limit (§4.4).
+- **Content class:** model outputs, tool results, working-revision and draft bodies are `authoritative`. Model inputs (`input_manifest` bodies) are `optional`. Only rows still `optional` (referenced by nothing authoritative) may ever fall under a measured capacity limit (§4.4), and that removal uses the erasure procedure (§3.3), never a plain null.
+- **Content scope lock.** Every transaction that inserts, upserts, upgrades or copies a story's content rows takes the **shared** story content scope lock `(CONTENT_SCOPE_LOCK_CLASS, hashtext(story_id))` after the finance, actor/payer and command-key locks and before its first Story Play domain row lock (attempt, then working set). A launch takes it right after creating the story. A Play read's effect transaction is a writer (its tool result is a content row); read-data transactions write nothing and take no scope lock. Content rows a writer locks (bases, existing upsert targets) are locked in one statement in ascending digest order. A writer may hold several shared scope locks, always story before collection; no erasure or fan-out transaction holds two scope locks.
+- **Reads** of a revision decode its chain (one recursive query, at most 33 rows, digest verified). A missing or erased base or a mismatch is `corrupt`, never substituted; a saturated codec is `busy` to the caller's existing retry path.
 
 ### 4.2 Capture points
 
@@ -242,12 +244,12 @@ Paid-result recovery needs a durable per-step result and a per-effect receipt an
 | 4 Delivery replay | none of its own: SSE replays class 2 rows by ordinal | while class 2 rows exist |
 | 5 Ephemeral preview | in-process handoff and Redis Pub/Sub | none |
 
-**Why PostgreSQL for classes 1–2:**
-- Paid-result custody must commit in the same transaction as Usage settlement.
-- Bodies are expected to be kilobytes to low megabytes, well inside TOAST.
-- Erasure is a plain delete with the story.
+**Why PostgreSQL for classes 1–2** ([STOR-INV-1](../../open/library/STORAGE-INVESTIGATION.md), owner-ratified 2026-12-06):
+- Paid-result custody must commit in the same transaction as Usage settlement; encoding happens before the transaction and the insert inside it, so capture never fails for physical reasons.
+- Bounded zstd delta chains store revision history at 4–73× below its logical size, where full bodies compressed only 1.05–1.55×.
+- Story-scoped erasure is a bounded single transaction; whole-story deletion is one statement.
 
-Object storage would also work in principle, since S3 supports delete and lifecycle expiry. But our `ObjectStorage` abstraction has only `putIfAbsent`/`get`, and it cannot join the settlement transaction. If measured bodies turn out large, object storage becomes the route, with delete added to the abstraction.
+The ratified growth route, if cold history ever dominates cost, moves sealed chains to immutable object-storage segments behind the same reader with no logical change ([STOR-INV-1 §7.2](../../open/library/STORAGE-INVESTIGATION.md#72-operating-limits-saturation-and-growth-initial-engineering-policy)).
 
 ### 4.4 Retention (owner direction OD-W6-5)
 
@@ -323,7 +325,7 @@ The provider-free part of §1–§4 is planned in the amended [WVW-07/08/09 pack
 - WVW-08 owns publication, the admission-to-publication FKs, drafts, at-hand and archive.
 - WVW-09 is the native joint proof.
 
-**Hold (owner, 2026-12-06):** the physical text-storage selection is reopened ([STOR-INV-1](../../open/library/STORAGE-INVESTIGATION.md)). Work that creates or writes `story_play_content`, working revisions, retained-draft bodies, publication bodies or `document_body` rows, and the schema generation for those tables, is held until independent review and owner ratification of the result. The required outcomes are unchanged: digest references, story-scoped erasure, same-transaction capture with Usage settlement and exact history. The grep-safety decision does not depend on storage and is not held.
+**Text storage (owner ratification 2026-12-06):** [STOR-INV-1](../../open/library/STORAGE-INVESTIGATION.md) selects the physical encoding above (§3.3, §4.1, §4.3). WVW-07/08 body work depends on [WVW-10](../../../changes/open/wave-v-writer/wvw-10-text-storage/CHANGE.md) (shared codec and Collections storage) joining first; it stays held until then and until the amended packets pass their focused review. Grep safety and the WVW-07 parts that write no bodies do not depend on it.
 
 The packets own the task-level detail. Their release does not wait for ratification of the other Wave VI designs. **WVW-04 needs no amendment** (§2.2). The settings and provenance columns go to a Stories successor after ratification (§5, [SCP](../../open/starter-content/E2-CANDIDATE.md)).
 
