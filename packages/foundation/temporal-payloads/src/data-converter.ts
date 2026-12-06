@@ -16,6 +16,6 @@ export function createDataConverter(options: {
   claimCheck?: ClaimCheckOptions;
 }): DataConverter {
   const payloadCodecs: PayloadCodec[] = [new EncryptionCodec(options.keyRing)];
-  if (options.claimCheck) payloadCodecs.push(new ClaimCheckCodec(options.claimCheck));
+  if (options.claimCheck) {payloadCodecs.push(new ClaimCheckCodec(options.claimCheck));}
   return { payloadCodecs, failureConverterPath };
 }

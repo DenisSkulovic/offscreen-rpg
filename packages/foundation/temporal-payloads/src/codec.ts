@@ -59,7 +59,7 @@ export class EncryptionCodec implements PayloadCodec {
 
   async decode(payloads: Payload[]): Promise<Payload[]> {
     return payloads.map((payload) => {
-      if (metadataString(payload, encodingKey) !== encryptedEncoding) return payload;
+      if (metadataString(payload, encodingKey) !== encryptedEncoding) {return payload;}
       const keyId = metadataString(payload, keyIdKey);
       const entry = keyId === undefined ? undefined : this.keyRing.find(keyId);
       const data = payload.data;

@@ -67,7 +67,7 @@ export class ClaimCheckCodec implements PayloadCodec {
         out.push(payload);
         continue;
       }
-      if (bytes.byteLength > maximumObjectBytes) throw new PayloadTooLargeError();
+      if (bytes.byteLength > maximumObjectBytes) {throw new PayloadTooLargeError();}
       const hash = sha256Hex(bytes);
       // `already-exists` is acceptable: the key is the content hash.
       await this.storage.putIfAbsent(this.keyFor(hash), bytes, 'application/octet-stream');

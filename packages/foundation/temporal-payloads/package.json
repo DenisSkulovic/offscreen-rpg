@@ -16,7 +16,9 @@
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "test": "pnpm run build && node --test test/unit/*.test.ts"
+    "test": "pnpm run build && node --test test/unit/*.test.ts",
+    "test:native": "timeout --kill-after=10s 300s unshare --user --map-root-user --net -- sh -c 'ip link set lo up && exec env -i TEMPORAL_CLI=\"$1\" \"$2\" --test test/integration/*.integration.ts' sh \"${TEMPORAL_CLI:?}\" \"$(command -v node)\"",
+    "typecheck:native": "tsc -p tsconfig.native-test.json"
   },
   "dependencies": {
     "@offscreen/object-storage": "workspace:*",
@@ -25,6 +27,11 @@
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",
+    "@temporalio/activity": "1.24.0",
+    "@temporalio/client": "1.24.0",
+    "@temporalio/testing": "1.24.0",
+    "@temporalio/worker": "1.24.0",
+    "@temporalio/workflow": "1.24.0",
     "@types/node": "catalog:",
     "typescript": "catalog:"
   }
