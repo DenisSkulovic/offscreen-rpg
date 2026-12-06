@@ -44,20 +44,17 @@ processors:
       != AGGREGATION_TEMPORALITY_CUMULATIVE)
     - metric.name == "v8js.gc.duration" and (Len(datapoint.attributes) != 1 or not IsString(datapoint.attributes["v8js.gc.type"]) or not IsMatch(datapoint.attributes["v8js.gc.type"],
       "^(incremental|major|minor|weakcb)$"))
-    - metric.name == "v8js.memory.heap.space.available_size" and (metric.unit != "By" or metric.type != METRIC_DATA_TYPE_SUM or metric.aggregation_temporality
-      != AGGREGATION_TEMPORALITY_CUMULATIVE or metric.is_monotonic != false)
+    - metric.name == "v8js.memory.heap.space.available_size" and (metric.unit != "By" or metric.type != METRIC_DATA_TYPE_GAUGE)
     - metric.name == "v8js.memory.heap.space.available_size" and (Len(datapoint.attributes) != 1 or not IsString(datapoint.attributes["v8js.heap.space.name"])
       or not IsMatch(datapoint.attributes["v8js.heap.space.name"], "^(code_large_object_space|code_space|large_object_space|new_large_object_space|new_space|old_space|read_only_space|shared_large_object_space|shared_space|shared_trusted_large_object_space|shared_trusted_space|trusted_large_object_space|trusted_space|map_space)$"))
-    - metric.name == "v8js.memory.heap.space.physical_size" and (metric.unit != "By" or metric.type != METRIC_DATA_TYPE_SUM or metric.aggregation_temporality
-      != AGGREGATION_TEMPORALITY_CUMULATIVE or metric.is_monotonic != false)
+    - metric.name == "v8js.memory.heap.space.physical_size" and (metric.unit != "By" or metric.type != METRIC_DATA_TYPE_GAUGE)
     - metric.name == "v8js.memory.heap.space.physical_size" and (Len(datapoint.attributes) != 1 or not IsString(datapoint.attributes["v8js.heap.space.name"])
       or not IsMatch(datapoint.attributes["v8js.heap.space.name"], "^(code_large_object_space|code_space|large_object_space|new_large_object_space|new_space|old_space|read_only_space|shared_large_object_space|shared_space|shared_trusted_large_object_space|shared_trusted_space|trusted_large_object_space|trusted_space|map_space)$"))
     - metric.name == "v8js.memory.heap.space.size" and (metric.unit != "By" or metric.type != METRIC_DATA_TYPE_SUM or metric.aggregation_temporality
       != AGGREGATION_TEMPORALITY_CUMULATIVE or metric.is_monotonic != false)
     - metric.name == "v8js.memory.heap.space.size" and (Len(datapoint.attributes) != 1 or not IsString(datapoint.attributes["v8js.heap.space.name"])
       or not IsMatch(datapoint.attributes["v8js.heap.space.name"], "^(code_large_object_space|code_space|large_object_space|new_large_object_space|new_space|old_space|read_only_space|shared_large_object_space|shared_space|shared_trusted_large_object_space|shared_trusted_space|trusted_large_object_space|trusted_space|map_space)$"))
-    - metric.name == "v8js.memory.heap.used" and (metric.unit != "By" or metric.type != METRIC_DATA_TYPE_SUM or metric.aggregation_temporality
-      != AGGREGATION_TEMPORALITY_CUMULATIVE or metric.is_monotonic != false)
+    - metric.name == "v8js.memory.heap.used" and (metric.unit != "By" or metric.type != METRIC_DATA_TYPE_GAUGE)
     - metric.name == "v8js.memory.heap.used" and (Len(datapoint.attributes) != 1 or not IsString(datapoint.attributes["v8js.heap.space.name"])
       or not IsMatch(datapoint.attributes["v8js.heap.space.name"], "^(code_large_object_space|code_space|large_object_space|new_large_object_space|new_space|old_space|read_only_space|shared_large_object_space|shared_space|shared_trusted_large_object_space|shared_trusted_space|trusted_large_object_space|trusted_space|map_space)$"))
     - metric.name == "v8js.resource.active" and (metric.unit != "{resource}" or metric.type != METRIC_DATA_TYPE_GAUGE)
