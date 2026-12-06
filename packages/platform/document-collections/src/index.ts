@@ -1,6 +1,11 @@
 // Public root. Trusted composition operations (adoption, managed publication, provider)
 // are added by later WVW-01 tasks.
-export { chunkBounds, chunkTexts, CHUNK_MAX_CP, prepareBody } from './bodies.js';
+export {
+  chunkBounds,
+  chunkTexts,
+  CHUNK_MAX_CP,
+  prepareBody,
+} from './bodies.js';
 export type { ChunkBound, PreparedBody } from './bodies.js';
 export { createCollection } from './collections/create-collection.js';
 export { revokeGrant, setGrantRole } from './collections/grants.js';
@@ -13,6 +18,8 @@ export {
   readDocument,
 } from './editions/read.js';
 export type { DocumentSummary, EditionRef } from './editions/read.js';
+export { listDocumentsAt, readDocumentAt } from './editions/read.js';
+export type { ExactAuthorize } from './editions/read.js';
 export type { Actor, Db, GrantRole } from './operations.js';
 export { requireAdoptableEdition } from './adoption/require-adoptable-edition.js';
 export type { AdoptableEdition } from './adoption/require-adoptable-edition.js';
