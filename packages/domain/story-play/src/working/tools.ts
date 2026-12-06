@@ -120,6 +120,13 @@ async function refusing<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
+/** Every effect row is keyed by the call's effect key; a missing one is a binding defect, never `''`. */
+const requireEffectKey = (effectKey: string | undefined): string => {
+  if (effectKey === undefined || effectKey.length === 0)
+    throw new RangeError('effectKey must not be empty');
+  return effectKey;
+};
+
 const invocationOf = (
   toolName: string,
   input: unknown,
@@ -164,7 +171,7 @@ export function bindWorkingTools(host: WorkingToolHost): LocalToolBinding[] {
         const invocation = invocationOf(
           'move_file',
           input,
-          context?.effectKey ?? '',
+          requireEffectKey(context?.effectKey),
           observe,
         );
         // A refusal before the provider is known-no-effect by construction.
@@ -195,7 +202,7 @@ export function bindWorkingTools(host: WorkingToolHost): LocalToolBinding[] {
         const invocation = invocationOf(
           'list_changes',
           input,
-          context?.effectKey ?? '',
+          requireEffectKey(context?.effectKey),
           observe,
         );
         const changes = await host.db.transaction(async (tx) => {
@@ -244,7 +251,7 @@ export function bindWorkingTools(host: WorkingToolHost): LocalToolBinding[] {
         const invocation = invocationOf(
           'discard_change',
           input,
-          context?.effectKey ?? '',
+          requireEffectKey(context?.effectKey),
           observe,
         );
         if ((input.path === undefined) === (input.removed === undefined)) {
@@ -298,7 +305,12 @@ export function bindWorkingTools(host: WorkingToolHost): LocalToolBinding[] {
         host.grep(
           input,
           signal,
-          invocationOf('grep', input, context?.effectKey ?? '', observe),
+          invocationOf(
+            'grep',
+            input,
+            requireEffectKey(context?.effectKey),
+            observe,
+          ),
         ),
       ),
   );

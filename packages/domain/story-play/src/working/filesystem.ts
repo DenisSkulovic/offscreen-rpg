@@ -192,6 +192,7 @@ export function workingFilesystem(
           tx,
           setId,
           grant.attemptId,
+          storyId,
         );
         const replay = await lookupReceipt(
           tx,

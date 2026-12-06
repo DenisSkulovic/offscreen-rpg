@@ -109,6 +109,7 @@ export async function discardChange(
         tx,
         setId,
         grant.attemptId,
+        storyId,
       );
       const replay = await lookupReceipt(
         tx,

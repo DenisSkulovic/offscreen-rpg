@@ -3,19 +3,23 @@ import type { Tx } from '@offscreen/document-collections';
 import { AuthorityDenied } from '@offscreen/stories';
 import type { WorkingArea } from './views.js';
 
-/** Locks the set `FOR UPDATE` and checks it belongs to the fenced attempt and is open. `next` is `revision_seq + 1`; `commitRevision` stores it. */
+/** Locks the set `FOR NO KEY UPDATE` and checks it belongs to the fenced attempt and is open, and that the fenced attempt's story is `storyId` (the story of every revision row written). `next` is `revision_seq + 1`; `commitRevision` stores it. */
 export async function allocateRevision(
   tx: Tx,
   setId: string,
   attemptId: string,
+  storyId: string,
 ): Promise<{ readonly revisionSeq: number }> {
   const { rows } = await tx.execute<{
     attempt_id: string;
     status: string;
     revision_seq: string | number;
   }>(sql`
-    select attempt_id, status, revision_seq
-    from working_set where id = ${setId} for update`);
+    select s.attempt_id, s.status, s.revision_seq
+    from working_set s
+    join story_play_attempt a on a.id = s.attempt_id
+    join story_play_admission m on m.id = a.admission_id and m.story_id = ${storyId}
+    where s.id = ${setId} for no key update of s`);
   const set = rows[0];
   if (
     set === undefined ||

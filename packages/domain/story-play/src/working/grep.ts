@@ -2,7 +2,7 @@ import {
   FilesystemError,
   UnsupportedGrepPatternError,
 } from '@mastra/core/workspace';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, sql, type SQL } from 'drizzle-orm';
 import {
   boundedMatch,
   grepEdition,
@@ -281,6 +281,49 @@ async function snapshotChecks(tx: Tx, o: OverlayGrepOptions): Promise<void> {
     throw new AuthorityDenied();
 }
 
+/**
+ * Cancels the backend's running statement when the operation aborts, and only then: a cancel
+ * is sent only while a tracked statement is in flight, is kept, and `settle` awaits it, so
+ * none can reach a later statement or a connection already back in the pool.
+ */
+export interface StatementCanceller {
+  /** Runs one statement (or statement group) of the read transaction under cancellation. */
+  track<T>(run: () => Promise<T>): Promise<T>;
+  /** Detaches the abort listener and awaits every cancel sent; call before the transaction ends. */
+  settle(): Promise<void>;
+}
+
+export function statementCanceller(
+  cancelBackend: () => Promise<unknown>,
+  signal: AbortSignal,
+): StatementCanceller {
+  let inFlight = 0;
+  let settled = false;
+  const pending: Promise<unknown>[] = [];
+  const cancel = (): void => {
+    if (inFlight > 0 && !settled)
+      pending.push(cancelBackend().catch(() => undefined));
+  };
+  signal.addEventListener('abort', cancel, { once: true });
+  return {
+    async track<T>(run: () => Promise<T>): Promise<T> {
+      if (signal.aborted)
+        throw Object.assign(new Error('aborted'), { code: QUERY_CANCELED });
+      inFlight += 1;
+      try {
+        return await run();
+      } finally {
+        inFlight -= 1;
+      }
+    },
+    async settle(): Promise<void> {
+      settled = true;
+      signal.removeEventListener('abort', cancel);
+      await Promise.all(pending);
+    },
+  };
+}
+
 async function readSnapshot(
   tx: Tx,
   o: OverlayGrepOptions,
@@ -295,17 +338,17 @@ async function readSnapshot(
     sql`select pg_backend_pid() as pid`,
   );
   const pid = pidRows[0]?.pid;
-  const cancel = (): void => {
-    void db
-      .execute(sql`select pg_cancel_backend(${pid})`)
-      .catch(() => undefined);
-  };
-  signal.addEventListener('abort', cancel, { once: true });
+  const canceller = statementCanceller(
+    () => db.execute(sql`select pg_cancel_backend(${pid})`),
+    signal,
+  );
+  const exec = <R extends Record<string, unknown>>(query: SQL) =>
+    canceller.track(() => tx.execute<R>(query));
   const budget = async (): Promise<void> => {
     const remaining = deadlineAt - performance.now();
     if (remaining <= 0)
       throw Object.assign(new Error('deadline'), { code: QUERY_CANCELED });
-    await tx.execute(
+    await exec(
       sql`select set_config('statement_timeout', ${String(Math.max(1, Math.floor(remaining)))}, true)`,
     );
   };
@@ -313,7 +356,7 @@ async function readSnapshot(
   let stop: Stop | undefined;
   try {
     await budget();
-    const { rows: setRows } = await tx.execute<{
+    const { rows: setRows } = await exec<{
       attempt_id: string;
       status: string;
       collection_id: string;
@@ -333,7 +376,7 @@ async function readSnapshot(
     let masked = new Set<string>();
     if (area === 'candidate') {
       await budget();
-      const { rows } = await tx.execute<{ document_id: string }>(sql`
+      const { rows } = await exec<{ document_id: string }>(sql`
         select document_id from working_file
         where working_set_id = ${setId} and state in ('live', 'removed')`);
       masked = new Set(rows.map((r) => r.document_id));
@@ -341,7 +384,7 @@ async function readSnapshot(
 
     // Live working bodies of this area under the scope.
     await budget();
-    const { rows: working } = await tx.execute<{
+    const { rows: working } = await exec<{
       document_id: string;
       path: string;
       revision: string | number;
@@ -364,17 +407,19 @@ async function readSnapshot(
         edition: Number(set.base_edition),
       };
       try {
-        const base = await grepEdition(tx, ref, {
-          pattern: request.pattern,
-          path: scope,
-          caseSensitive: request.caseSensitive,
-          maxTotalMatches: limit,
-          contextLines: request.contextLines,
-          maskedDocumentIds: masked,
-          deadlineAt,
-          signal,
-          matcher: (text, bounds) => matcher.matchBody(text, bounds),
-        });
+        const base = await canceller.track(() =>
+          grepEdition(tx, ref, {
+            pattern: request.pattern,
+            path: scope,
+            caseSensitive: request.caseSensitive,
+            maxTotalMatches: limit,
+            contextLines: request.contextLines,
+            maskedDocumentIds: masked,
+            deadlineAt,
+            signal,
+            matcher: (text, bounds) => matcher.matchBody(text, bounds),
+          }),
+        );
         baseHits = base.results.map((r) => ({
           path: r.path,
           matches: r.matches as Hit['matches'],
@@ -398,14 +443,18 @@ async function readSnapshot(
         await budget();
         const batch = digests.slice(i, i + 16);
         try {
-          for (const [d, t] of await readContentTexts(tx, storyId, batch))
+          for (const [d, t] of await canceller.track(() =>
+            readContentTexts(tx, storyId, batch),
+          ))
             texts.set(d, t);
         } catch (error) {
           if (!(error instanceof ContentErasedError)) throw error;
           // An erased body is gone by design and matches nothing; the rest of the batch still does.
           for (const d of batch) {
             try {
-              for (const [k, t] of await readContentTexts(tx, storyId, [d]))
+              for (const [k, t] of await canceller.track(() =>
+                readContentTexts(tx, storyId, [d]),
+              ))
                 texts.set(k, t);
             } catch (inner) {
               if (!(inner instanceof ContentErasedError)) throw inner;
@@ -452,7 +501,7 @@ async function readSnapshot(
         ...new Set(baseHits.flatMap((h) => [absolute(h.path), scope])),
       ].filter((p) => p !== '');
       await budget();
-      const { rows } = await tx.execute<{
+      const { rows } = await exec<{
         path: string;
         document_id: string;
       }>(sql`
@@ -481,7 +530,7 @@ async function readSnapshot(
     if (errorCode(error) !== QUERY_CANCELED) throw error;
     stop = signal.aborted ? 'aborted' : 'deadline';
   } finally {
-    signal.removeEventListener('abort', cancel);
+    await canceller.settle();
   }
   return { hits, stop };
 }

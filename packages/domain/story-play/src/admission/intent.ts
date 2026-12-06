@@ -105,7 +105,9 @@ export async function prepareIntent(input: {
  * Stores the free-text bodies as parentless authoritative content. The caller holds
  * the shared content scope lock. A body that already exists (the same text twice,
  * or earlier content) is left untouched: a launch's story is new, so no earlier row
- * exists, and no upgrade of an existing row is needed here.
+ * exists, and no upgrade of an existing row is needed here. Parentless full frames are
+ * what `putContent` writes for a brand-new story (no captured base, so no delta), so the
+ * stored rows are equivalent.
  */
 export async function storeIntentContent(
   tx: Tx,

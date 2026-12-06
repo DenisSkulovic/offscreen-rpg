@@ -423,18 +423,28 @@ export async function eraseContent(
         where attempt_id = any(${sql.param(attemptIds)}::uuid[]) order by id for no key update`);
     }
 
+    // The exclusive scope lock freezes every chain edge, so the base digest is read plainly
+    // and the rows are then locked in the CHANGE order: base, then target.
+    const { rows: edge } = await tx.execute<{
+      base_digest: string | null;
+      erased: boolean;
+    }>(sql`
+      select base_digest, erased_at is not null as erased from story_play_content
+      where story_id = ${storyId} and digest = ${digest}`);
+    if (edge[0] === undefined) return { kind: 'absent' } as const;
+    if (edge[0].erased) return { kind: 'already-erased' } as const;
+    // Ancestor first: the base, then the target, then the dependents.
+    const parentRow =
+      edge[0].base_digest === null
+        ? undefined
+        : (
+            await lockRows(tx, storyId, [edge[0].base_digest], 'no key update')
+          ).get(edge[0].base_digest);
     const targetRow = (await lockRows(tx, storyId, [digest], 'update')).get(
       digest,
     );
     if (targetRow === undefined) return { kind: 'absent' } as const;
     if (targetRow.erased) return { kind: 'already-erased' } as const;
-    // Ancestor first: the base, then the target, then the dependents.
-    const parentRow =
-      targetRow.baseDigest === null
-        ? undefined
-        : (
-            await lockRows(tx, storyId, [targetRow.baseDigest], 'no key update')
-          ).get(targetRow.baseDigest);
     const dependents = await lockRows(
       tx,
       storyId,
