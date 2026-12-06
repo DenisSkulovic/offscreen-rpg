@@ -1,6 +1,6 @@
 {
-  "id": "641d6675-80de-40cc-aeb0-6e923a7be9eb",
-  "prevId": "ab840b85-6b04-492f-b935-9eb028d41ae7",
+  "id": "ad59bf30-f528-4287-ac94-6e4c3677f407",
+  "prevId": "641d6675-80de-40cc-aeb0-6e923a7be9eb",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2403,6 +2403,160 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.collection_content": {
+      "name": "collection_content",
+      "schema": "",
+      "columns": {
+        "collection_id": {
+          "name": "collection_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "digest": {
+          "name": "digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "encoding": {
+          "name": "encoding",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "base_digest": {
+          "name": "base_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "depth": {
+          "name": "depth",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "chain_bytes": {
+          "name": "chain_bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "byte_length": {
+          "name": "byte_length",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payload": {
+          "name": "payload",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "collection_content_base_idx": {
+          "name": "collection_content_base_idx",
+          "columns": [
+            {
+              "expression": "collection_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "base_digest",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "base_digest is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "collection_content_collection_id_fkey": {
+          "name": "collection_content_collection_id_fkey",
+          "tableFrom": "collection_content",
+          "tableTo": "document_collection",
+          "columnsFrom": [
+            "collection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "collection_content_base_fkey": {
+          "name": "collection_content_base_fkey",
+          "tableFrom": "collection_content",
+          "tableTo": "collection_content",
+          "columnsFrom": [
+            "collection_id",
+            "base_digest"
+          ],
+          "columnsTo": [
+            "collection_id",
+            "digest"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "collection_content_pkey": {
+          "name": "collection_content_pkey",
+          "columns": [
+            "collection_id",
+            "digest"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "collection_content_digest_check": {
+          "name": "collection_content_digest_check",
+          "value": "digest ~ '^[0-9a-f]{64}$'"
+        },
+        "collection_content_encoding_check": {
+          "name": "collection_content_encoding_check",
+          "value": "encoding in ('raw', 'zstd', 'zstd-delta')"
+        },
+        "collection_content_base_digest_check": {
+          "name": "collection_content_base_digest_check",
+          "value": "base_digest is null or base_digest ~ '^[0-9a-f]{64}$'"
+        },
+        "collection_content_delta_base_check": {
+          "name": "collection_content_delta_base_check",
+          "value": "(encoding = 'zstd-delta') = (base_digest is not null)"
+        },
+        "collection_content_root_depth_check": {
+          "name": "collection_content_root_depth_check",
+          "value": "base_digest is not null or depth = 0"
+        },
+        "collection_content_depth_check": {
+          "name": "collection_content_depth_check",
+          "value": "depth between 0 and 32"
+        },
+        "collection_content_chain_bytes_check": {
+          "name": "collection_content_chain_bytes_check",
+          "value": "chain_bytes >= 0"
+        },
+        "collection_content_byte_length_check": {
+          "name": "collection_content_byte_length_check",
+          "value": "byte_length between 0 and 8388608"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.collection_document": {
       "name": "collection_document",
       "schema": "",
@@ -2600,6 +2754,12 @@
           "name": "collection_document_version_body_sha256_idx",
           "columns": [
             {
+              "expression": "collection_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
               "expression": "body_sha256",
               "isExpression": false,
               "asc": true,
@@ -2661,12 +2821,14 @@
         "collection_document_version_body_sha256_fkey": {
           "name": "collection_document_version_body_sha256_fkey",
           "tableFrom": "collection_document_version",
-          "tableTo": "document_body",
+          "tableTo": "collection_content",
           "columnsFrom": [
+            "collection_id",
             "body_sha256"
           ],
           "columnsTo": [
-            "sha256"
+            "collection_id",
+            "digest"
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
@@ -2906,6 +3068,66 @@
       },
       "isRLSEnabled": false
     },
+    "public.collection_indexed_edition": {
+      "name": "collection_indexed_edition",
+      "schema": "",
+      "columns": {
+        "collection_id": {
+          "name": "collection_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "edition": {
+          "name": "edition",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mode": {
+          "name": "mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "collection_indexed_edition_edition_fkey": {
+          "name": "collection_indexed_edition_edition_fkey",
+          "tableFrom": "collection_indexed_edition",
+          "tableTo": "collection_edition",
+          "columnsFrom": [
+            "collection_id",
+            "edition"
+          ],
+          "columnsTo": [
+            "collection_id",
+            "edition"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "collection_indexed_edition_pkey": {
+          "name": "collection_indexed_edition_pkey",
+          "columns": [
+            "collection_id",
+            "edition"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "collection_indexed_edition_mode_check": {
+          "name": "collection_indexed_edition_mode_check",
+          "value": "mode in ('eager', 'on-demand')"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.collection_operation": {
       "name": "collection_operation",
       "schema": "",
@@ -3007,14 +3229,115 @@
       },
       "isRLSEnabled": false
     },
-    "public.document_body": {
-      "name": "document_body",
+    "public.collection_search_chunk": {
+      "name": "collection_search_chunk",
       "schema": "",
       "columns": {
-        "sha256": {
-          "name": "sha256",
+        "collection_id": {
+          "name": "collection_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "digest": {
+          "name": "digest",
           "type": "text",
-          "primaryKey": true,
+          "primaryKey": false,
+          "notNull": true
+        },
+        "chunk_ordinal": {
+          "name": "chunk_ordinal",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "start_cp": {
+          "name": "start_cp",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "end_cp": {
+          "name": "end_cp",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tsv": {
+          "name": "tsv",
+          "type": "tsvector",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "collection_search_chunk_tsv_idx": {
+          "name": "collection_search_chunk_tsv_idx",
+          "columns": [
+            {
+              "expression": "tsv",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "collection_search_chunk_text_fkey": {
+          "name": "collection_search_chunk_text_fkey",
+          "tableFrom": "collection_search_chunk",
+          "tableTo": "collection_search_text",
+          "columnsFrom": [
+            "collection_id",
+            "digest"
+          ],
+          "columnsTo": [
+            "collection_id",
+            "digest"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "collection_search_chunk_pkey": {
+          "name": "collection_search_chunk_pkey",
+          "columns": [
+            "collection_id",
+            "digest",
+            "chunk_ordinal"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "collection_search_chunk_bounds_check": {
+          "name": "collection_search_chunk_bounds_check",
+          "value": "chunk_ordinal >= 0 and start_cp >= 0 and end_cp > start_cp"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.collection_search_text": {
+      "name": "collection_search_text",
+      "schema": "",
+      "columns": {
+        "collection_id": {
+          "name": "collection_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "digest": {
+          "name": "digest",
+          "type": "text",
+          "primaryKey": false,
           "notNull": true
         },
         "text": {
@@ -3031,8 +3354,8 @@
         }
       },
       "indexes": {
-        "document_body_text_trgm_idx": {
-          "name": "document_body_text_trgm_idx",
+        "collection_search_text_trgm_idx": {
+          "name": "collection_search_text_trgm_idx",
           "columns": [
             {
               "expression": "text",
@@ -3048,17 +3371,37 @@
           "with": {}
         }
       },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
+      "foreignKeys": {
+        "collection_search_text_content_fkey": {
+          "name": "collection_search_text_content_fkey",
+          "tableFrom": "collection_search_text",
+          "tableTo": "collection_content",
+          "columnsFrom": [
+            "collection_id",
+            "digest"
+          ],
+          "columnsTo": [
+            "collection_id",
+            "digest"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "collection_search_text_pkey": {
+          "name": "collection_search_text_pkey",
+          "columns": [
+            "collection_id",
+            "digest"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "document_body_sha256_check": {
-          "name": "document_body_sha256_check",
-          "value": "sha256 ~ '^[0-9a-f]{64}$'"
-        },
-        "document_body_utf8_bytes_check": {
-          "name": "document_body_utf8_bytes_check",
+        "collection_search_text_utf8_bytes_check": {
+          "name": "collection_search_text_utf8_bytes_check",
           "value": "utf8_bytes between 0 and 8388608 and utf8_bytes = octet_length(text)"
         }
       },
@@ -3155,92 +3498,6 @@
         "document_collection_creation_digest_check": {
           "name": "document_collection_creation_digest_check",
           "value": "creation_digest ~ '^[0-9a-f]{64}$'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.document_search_chunk": {
-      "name": "document_search_chunk",
-      "schema": "",
-      "columns": {
-        "body_sha256": {
-          "name": "body_sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "chunk_ordinal": {
-          "name": "chunk_ordinal",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "start_cp": {
-          "name": "start_cp",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "end_cp": {
-          "name": "end_cp",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "tsv": {
-          "name": "tsv",
-          "type": "tsvector",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "document_search_chunk_tsv_idx": {
-          "name": "document_search_chunk_tsv_idx",
-          "columns": [
-            {
-              "expression": "tsv",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "gin",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "document_search_chunk_body_sha256_fkey": {
-          "name": "document_search_chunk_body_sha256_fkey",
-          "tableFrom": "document_search_chunk",
-          "tableTo": "document_body",
-          "columnsFrom": [
-            "body_sha256"
-          ],
-          "columnsTo": [
-            "sha256"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "document_search_chunk_pkey": {
-          "name": "document_search_chunk_pkey",
-          "columns": [
-            "body_sha256",
-            "chunk_ordinal"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "document_search_chunk_bounds_check": {
-          "name": "document_search_chunk_bounds_check",
-          "value": "chunk_ordinal >= 0 and start_cp >= 0 and end_cp > start_cp"
         }
       },
       "isRLSEnabled": false

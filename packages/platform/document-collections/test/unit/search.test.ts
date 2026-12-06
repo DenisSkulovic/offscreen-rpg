@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PgDialect } from 'drizzle-orm/pg-core';
-import { MAX_MASKED_DOCUMENTS, normalizeMaskedIds } from '../../src/search/mask.js';
+import { normalizeMaskedIds } from '../../src/search/mask.js';
 import { documentHistory } from '../../src/search/history.js';
 import {
   MAX_QUERY_LENGTH,
