@@ -241,3 +241,14 @@ Four fresh-context reviewers, read-only, each acting for the named owners agains
   - Low applied: FSX §6 gains the malformed or duplicate owner header → 400 case that the canon states.
   - Lows 4 and 5 were confirmed by the coordinator against source: `auth-http.ts` mounts exactly three Better Auth routes, and `identity.controller.ts` and `auth-me-http.test.mjs` exist.
 
+## Owner-side review of `1fabdb956` and its verification, 2026-12-06
+
+- **Owner-side review (ChatGPT, relayed by the owner):** favourable. The six architectures are accepted in direction, the D08 retirement is accepted, and no further broad review is requested. It asked for five narrow corrections:
+  - launch ids are server-minted;
+  - T2 permit minting happens only after an acknowledged durable commit;
+  - a tombstone met on result insertion never blocks settlement;
+  - automatic retries are distinguished from fresh consented attempts;
+  - staff step-up and terminal pairing intent are kept with their owners.
+- All five were applied at `16d688844`.
+- **Focused verification: DEFENDED,** with no actionable finding. It was checked against Usage `dispatch.ts` (the permit is minted after the `dispatch_committed` update; `not_reserved` guard) and canon L25. The pinned provenance anchors exist at `2a13b78ba` (checked by the coordinator).
+
