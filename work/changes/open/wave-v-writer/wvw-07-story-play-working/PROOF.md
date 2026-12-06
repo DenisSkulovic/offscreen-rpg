@@ -12,4 +12,6 @@ All NOT RUN at planning.
 | FND-Q1 / FND-Q2 / WSP-Q2 | Same | No host or absolute path; CAS between read and write; each provider error maps to its class |
 | FND-Q5 (in-process part) | Same | Two runtimes with separate pools and trackers. The cross-Activity part is held for step 5 |
 | AUTHZ-Q1, R1-10, R3 | Same | Per-provider negatives; read and revocation serialization on two connections; `resolveWorkingEffect` after sealing; R1-1 removal capture; R1-2 discard token; ranking an 8 MiB working body |
-| Grep bounds | Same | The README grep-safety cases on the pinned Node runtime |
+| Grep bounds | Same | The README grep-safety cases on the pinned Node runtime, plus: one slow SQL page is cancelled by the remaining-deadline `statement_timeout`; abort cancels an in-flight page query; no row lock is held while the worker matches (a concurrent write fence acquires the attempt during matching) |
+| Read and lock concurrency | Same | Two connections: concurrent reads do not block each other; a seal proceeds while a grep is matching; a revocation waits at most one statement; a fence failure at the effect transaction returns `denied` and no result; FK inserts referencing the attempt are not blocked by the fence |
+| Content class and erasure edges | Same | An `optional` digest is upgraded by an authoritative reference; a write of an erased digest is refused `content-erased`; a read of an erased body returns `content-erased`; erasing a premise digest leaves the command receipt replay equal |

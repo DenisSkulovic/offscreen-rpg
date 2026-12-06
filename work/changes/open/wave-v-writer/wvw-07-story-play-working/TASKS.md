@@ -11,9 +11,9 @@
   - shared contracts §1.1, §1.2, §2.1, §3.2 and §4.1;
   - WSP E2 §3;
   - `stack-data.md`.
-- **Algorithm:** the eight relations with every CHECK, unique key and FK in CHANGE, including:
-  - the generated `publication_sequence`;
-  - `UNIQUE(id, story_id, publication_sequence)` on admission;
+- **Algorithm:** the nine relations (admission, attempt, command, content, working set, working file, working receipt, working revision, tool effect) with every CHECK, unique key and FK in CHANGE, including:
+  - the `STORED` generated `publication_sequence`, `publication_kind` and `publication_provenance` (assert the emitted DDL says `STORED`);
+  - `UNIQUE(id, story_id, publication_sequence, publication_kind, publication_provenance)` on admission;
   - `UNIQUE(id, admission_id)` on attempt;
   - the one-live-attempt partial index;
   - the CHECK tying the content body to `erased_at`;
@@ -56,8 +56,8 @@
   - `effectiveDocuments(tx, setId, area)` over the current revisions.
   - A write to a path that is not live gets a fresh `document_id`.
   - The CAS token is the document's current `revision_seq`, in any state (R1-2).
-  - The write order is as in CHANGE: content `ON CONFLICT DO NOTHING`, then the revision row, then the effect row, then the receipt.
-  - Reads take the read fence and write their effect row with the served observation.
+  - The write order is as in CHANGE: the content upsert (class upgrade only), then the revision row, then the effect row, then the receipt. An erased digest is refused.
+  - Reads use the read and effect transactions of CHANGE "Read fence".
   - `observe` facts, `resolveWorkingEffect`, `putContent` and `eraseContent` are as in CHANGE.
 - **Test:** unit tests of the path, token and digest logic.
 - **Negative:** no Collections writes; no absolute path; no body outside `story_play_content`.
@@ -88,7 +88,8 @@
 - **Algorithm:**
   - `move_file` (refused across areas), `list_changes`, `discard_change` (with `path_occupied`) and `captureSelected` (R1-1).
   - Overlay search: masked base results plus `rankWorkingBodies`, merged before `limit`.
-  - Overlay grep through the bounded executor and the tool surface defined in README "Grep safety".
+  - Overlay grep through the bounded executor and the tool surface defined in README "Grep safety": per-page read transactions under `statement_timeout` = remaining deadline, query cancellation on abort, matching between pages, one effect transaction at the end.
+  - Worker loading: `new Worker(new URL('./match-worker.js', import.meta.url))` from the compiled module; the Collections `tsc` build emits it beside `bounded-match.js`. A build-then-load smoke test asserts the file exists in `dist` and answers one match.
 - **Test:** unit tests, including the grep bounds: deadline, abort and the incomplete shape.
 - **Stop.**
 

@@ -59,11 +59,11 @@
 - **Algorithm:**
   - `commitPublication` in the §3.2 order, with the two predicates in CHANGE item 3;
   - at-hand as in CHANGE item 4;
-  - `passage_ordinal` allocated under the story root lock.
+  - `passage_ordinal` allocated as max + 1 under the story root `FOR NO KEY UPDATE` lock of step 1; the unique key is the backstop.
 - **Test:** unit tests of the at-hand ordering, the draft intervals and the ordinal allocation.
 - **Negative:**
   - no export path, and no clearance flag or parameter;
-  - `publishPreparedOpening` refuses an admission that has an attempt, or that is not base 0 with purpose `prepared-opening`.
+  - `publishPreparedOpening` refuses an admission that has an attempt, or that is not base 0 with purpose `prepared-opening`; the composite FK refuses it again.
 - **Stop:** publication needs a caller-controlled clearance input (a PD-2 breach).
 
 ## T05 | Archive reads | PLANNER-READY

@@ -8,7 +8,7 @@
 
 | Relation | Contract |
 | --- | --- |
-| `story_publication` | **Columns:** id; story_id; `sequence`; `admission_id`; `attempt_id` (NULL exactly when `provenance = authored`); `kind` (`foundation \| passage`); `provenance` (`generated \| authored`); `passage_ordinal` (NULL exactly for `foundation`); `prior_publication_id`; `collection_edition`; the passage document and version; `offered_intentions jsonb`; `effective_configuration_revision`; `prepared_release_{key,version,digest}` (all-or-none, non-null exactly when `authored`); created_at. **Unique keys:** `UNIQUE(story_id, sequence)`, `UNIQUE(admission_id)`, `UNIQUE(story_id, passage_ordinal)`, and `UNIQUE(story_id, sequence, kind)`, which is the referenced uniqueness for the admission base FK. **Composite FKs:** `(admission_id, story_id, sequence)` → `story_play_admission(id, story_id, publication_sequence)`, so a publication sits in its admission's slot; `(attempt_id, admission_id)` → `story_play_attempt(id, admission_id)`. **CHECKs:** a foundation has NULL passage columns, intentions and ordinal; a passage has all of them; `(provenance = 'generated') = (attempt_id IS NOT NULL)`. The admitting function enforces that a `prepared-opening` admission yields an authored publication |
+| `story_publication` | **Columns:** id; story_id; `sequence`; `admission_id`; `attempt_id` (NULL exactly when `provenance = authored`); `kind` (`foundation \| passage`); `provenance` (`generated \| authored`); `passage_ordinal` (NULL exactly for `foundation`); `prior_publication_id`; `collection_edition`; the passage document and version; `offered_intentions jsonb`; `effective_configuration_revision`; `prepared_release_{key,version,digest}` (all-or-none, non-null exactly when `authored`); created_at. **Unique keys:** `UNIQUE(story_id, sequence)`, `UNIQUE(admission_id)`, `UNIQUE(story_id, passage_ordinal)`, and `UNIQUE(story_id, sequence, kind)`, which is the referenced uniqueness for the admission base FK. **Composite FKs:** `(admission_id, story_id, sequence, kind, provenance)` → `story_play_admission(id, story_id, publication_sequence, publication_kind, publication_provenance)`, so a publication sits in its admission's slot with the kind and provenance its purpose requires; `(attempt_id, admission_id)` → `story_play_attempt(id, admission_id)`. **CHECKs:** a foundation has NULL passage columns, intentions and ordinal; a passage has all of them; `(provenance = 'generated') = (attempt_id IS NOT NULL)`. `prior_publication_id` equals the publication at `sequence − 1` (asserted in tests; removal is raised as a simplification proposal, not adopted) |
 | `story_publication_document` | PK `(publication_id, document_id)`; `version_id`; `role` (`passage \| supporting`). It gives exact publication identity and immutable-passage protection. It has no `disclosure` column ([§6](../../../../designs/committee/first-playable/CONVERGENCE.md#6-developer-poc-scope-spoiler-deferral)) |
 | `story_publication_at_hand` | PK `(publication_id, ordinal)`; `scope`; `document_id`; `version_id`. At most 20 immutable rows per publication. The latest publication's rows are the current set, and there is no mutable at-hand table |
 | `story_retained_draft` | id; story_id; `path`; `content_digest` (FK to `story_play_content`); `created_at_sequence`; `released_at_sequence` NULL. A draft belongs to publication *p* when created ≤ *p* < released |
@@ -68,8 +68,8 @@
    Each failure is a recoverable refusal with `known-no-effect`. A lost acknowledgement is resolved by `resolveWorkingEffect`.
    - **Published-passage protection.** The working provider and `move` refuse changes to an earlier passage with `published-passage` (recoverable). This lives here because it needs `story_publication_document`.
 3. **`src/publication/commit.ts`: `commitPublication(tx, input)`.** One private body that follows the [§3.2 order](../../../../designs/committee/first-playable/CONVERGENCE.md#32-commitpublication-order):
-   1. story root `FOR SHARE` and `requireCurrentParticipant`;
-   2. replay by `admission_id`, which returns the existing publication before any stale-base check;
+   1. story root `FOR NO KEY UPDATE` and `requireCurrentParticipant`. This serializes publications per story, so the replay check, the stale-base check and the ordinal allocation all run with no concurrent publisher, and FK inserts referencing the story are not blocked;
+   2. replay by `admission_id`, which returns the existing publication before any stale-base check. A concurrent second publisher for the same admission waits at step 1 and then replays;
    3. `effective_configuration_revision`;
    4. `commitManagedEdition`;
    5. for generated work only: attempt `FOR UPDATE`, which must be `sealed`, with the exact executor and a matching digest;
@@ -78,7 +78,7 @@
    8. drafts: create them from `privateRetain` (bodies in `story_play_content`) and set `released_at_sequence` for `releaseDrafts`;
    9. attempt `published` and working set `settled`; nothing is deleted.
 
-   `prepareManagedEdition` runs before the transaction, from the sealed rows only. Two predicates call the body:
+   `prepareManagedEdition` runs before the transaction, from the sealed rows only. If any sealed body is erased it refuses `content-erased` and publishes nothing; the attempt stays `sealed` for the step-5 owner to resolve (fail closed). Two predicates call the body:
    - **`publishGenerated(tx, {attemptId, executorRef, prepared})`** is the generated predicate. Step 5 adds the DUR clearance read in front of it.
    - **`publishPreparedOpening(tx, {storyId, admissionId, release})`** is the authored predicate:
      - it requires a base-0 `prepared-opening` admission with no attempt;

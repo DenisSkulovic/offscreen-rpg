@@ -134,7 +134,8 @@ WVW-07/08/09 implement the provider-free part of the [first-playable shared cont
     - Bodies are sent as strings by structured clone. A UTF-8 transfer would turn lone surrogates into U+FFFD and change JavaScript regex semantics.
     - Matches stream back per body, so the matches already collected survive termination.
     - A per-process semaphore admits at most 2 concurrent grep workers. Waiting counts against the deadline.
-  - **One aggregate operation deadline,** `GREP_DEADLINE_MS = 5,000`. It covers SQL candidate pages, the overlay and matching. The deadline and the tool's `AbortSignal` both call `worker.terminate()`.
+  - **One aggregate operation deadline,** `GREP_DEADLINE_MS = 5,000`. It covers semaphore waiting, SQL candidate pages, the overlay and matching. Each page query runs under `SET LOCAL statement_timeout` equal to the remaining deadline, and abort cancels the in-flight query. The deadline and the tool's `AbortSignal` both call `worker.terminate()`. No row lock is held while waiting or matching (WVW-07 read fence).
+  - **Packaging.** The worker is loaded with `new URL('./match-worker.js', import.meta.url)` from the compiled module; a build-then-load smoke test proves the emitted file. The executor is generic Collections code carried by WVW-07 T05 and reviewed by the Collections owner at join.
   - **Failures.** `ERR_WORKER_OUT_OF_MEMORY` and a stack `RangeError` map to `resource`.
   - **Integration.** `grepEdition` and the overlay take `{deadline, signal}`. The SQL page loop checks the deadline between pages.
 - **Rejected:**
@@ -289,8 +290,8 @@ The result is written as the new publication's immutable `story_publication_at_h
   - the `story_play_attempt` row: status and `executor_ref`.
 
   Revocation (Stories) updates or deletes the member row under its existing order, story root then member row `FOR UPDATE`. Replacing an attempt (Story Play) updates the attempt row `FOR UPDATE`.
-- **Reads.** Every model-facing read and every archive read runs in one transaction that **first** takes `FOR SHARE` on the member row (the archive needs `can_read`; working, scratch, drafts and `/reference` need `can_play`). For Play mounts it then takes `FOR SHARE` on the attempt row (`running`, exact `executor_ref`). Only then does it read the data.
-- **Lock order** is the existing one, member then attempt, never reversed. No story-root lock and no new lock is added for reads.
+- **Reads.** Every model-facing read and every archive read runs in a transaction that **first** takes `FOR SHARE` on the member row (the archive needs `can_read`; working, scratch, drafts and `/reference` need `can_play`). For Play mounts it then takes `FOR SHARE` on the attempt row (`running`, exact `executor_ref`). Only then does it read the data, with each statement under the remaining operation deadline. A Play read then records its effect row in a short second transaction (member `FOR SHARE`, attempt `FOR NO KEY UPDATE` for the ordinal) before the result returns; a fence failure there returns `denied`. Multi-page reads use one read transaction per page and hold no lock while matching ([WVW-07 read fence](wvw-07-story-play-working/CHANGE.md)).
+- **Lock order** is the existing one, member then attempt, never reversed. Reads take no story-root, collection-root or grant lock. Write fences take the attempt `FOR NO KEY UPDATE`.
 - **What this guarantees:**
   - A revocation that commits first is seen by every later read, because a locking read sees the latest committed row.
   - A read that holds the share lock first completes, and the revocation waits for it to commit.
@@ -447,7 +448,7 @@ The R2 re-review found that several corrections had reached this README but not 
 - **PD-11 Spoilers deferred for the POC** ([shared §6](../../../designs/committee/first-playable/CONVERGENCE.md#6-developer-poc-scope-spoiler-deferral)). There is no `disclosure` column, proposal field or `showSpoilers` input. The archive reads are unfiltered and are activated only in the development POC deployment.
 - **PD-12 Search tool placement.** Collections exports the `search_documents` and `document_history` functions, and Story Play binds them as local tools. This avoids a platform→`@offscreen/agents` edge. RET E2 placed "the two tool bindings" in Collections.
 - **PD-13 Grep dialect.** The provider `grep` accepts a conservative JavaScript/PostgreSQL-common regex subset. Other patterns are refused (recoverable). PostgreSQL only narrows candidates and JavaScript decides the matches (WVW-02), executed under [grep safety](#grep-safety-retwspfnd). Proven by RET-Q1.
-- **PD-14 Lock order in publication.** Story root → managed collection root (inside `commitManagedEdition`) → attempt → working set. The attempt is verified after the edition is applied, and any mismatch rolls back. This keeps CAM E1 §6 order without a new Collections lock export.
+- **PD-14 Lock order in publication.** Story root (`FOR NO KEY UPDATE`, serializing publications per story) → member (`FOR SHARE`) → managed collection root (inside `commitManagedEdition`) → attempt → working set. The attempt is verified after the edition is applied, and any mismatch rolls back. This keeps CAM E1 §6 order without a new Collections lock export.
 - **PD-15 Managed access classes (LIB E1 §5).** Not built. CAM E2 §1b disclosure is deferred for the POC (PD-11). Both are held as future intent, not dropped.
 
 ## Planner-blocked decisions

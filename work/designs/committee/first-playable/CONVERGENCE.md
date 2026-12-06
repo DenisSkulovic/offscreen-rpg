@@ -74,7 +74,7 @@ An authored prepared opening has **no attempt** (D-7).
 Every Story Play command (launch, decision, opening start, retry) has one receipt row:
 `story_play_command(actor_user_id, command_key, kind, intent TEXT, intent_digest, story_id, admission_id, attempt_id, created_at)`, PK `(actor_user_id, command_key)`.
 
-- `intent` is the **complete** canonical command intent as escaped canonical JSON text. Exact string equality is authoritative; the digest is only a fast path.
+- `intent` is the **complete** canonical command intent as escaped canonical JSON text. Exact string equality is authoritative; the digest is only a fast path. Free-text fields (premise, direction, chosen intention text) appear as content digests with their bodies in `story_play_content` (§4.1), so erasure reaches them without changing replay equality.
 - For a launch, the intent contains:
   - the selection (custom premise, template pin or prepared pin);
   - profile pin;
@@ -162,8 +162,8 @@ This order resolves the three conflicting orders in the Wave V packets:
 
 The ratified lock order decides it: story root → member → collection roots → Play attempt → working set.
 
-1. Story root `FOR SHARE`, then `requireCurrentParticipant` (member row `FOR SHARE`).
-2. Replay: if a publication already exists for this `admission_id`, return it. This happens before the stale-base check.
+1. Story root `FOR NO KEY UPDATE` (publications serialize per story; FK inserts referencing the story are not blocked), then `requireCurrentParticipant` (member row `FOR SHARE`).
+2. Replay: if a publication already exists for this `admission_id`, return it. This happens before the stale-base check, and because of step 1 a concurrent second publisher for the same admission replays instead of failing.
 3. Read `story.current_configuration_revision` into `effective_configuration_revision`.
 4. `commitManagedEdition(tx, …)` (managed collection root).
 5. Attempt `FOR UPDATE`: sealed, exact executor, `sealed_digest` matches what was prepared (generated work only).

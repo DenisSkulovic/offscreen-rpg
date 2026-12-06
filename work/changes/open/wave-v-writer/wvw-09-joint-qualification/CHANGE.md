@@ -50,12 +50,13 @@
 
 | Case | Assertions |
 | --- | --- |
-| Lifecycle | Sequences, kinds, ordinals and provenance as in the scenarios. A foundation proposal containing a passage is refused. An opening proposal without intentions is refused. The opening slot is unique (a second opening command loses and never admits). The composite FKs hold on every row |
+| Lifecycle | A prepared opening is continued at base 1 over its `passage` base. An initialization admission with a non-NULL `base_kind` is refused. Sequences, kinds, ordinals and provenance as in the scenarios. A foundation proposal containing a passage is refused. An opening proposal without intentions is refused. The opening slot is unique (a second opening command loses and never admits). The composite FKs hold on every row |
 | Commands | An identical launch replays one story and one receipt. A different intent under the same key gets `operation-conflict` |
 | CAM-Q1 | Only the selected changes are published. Scratch is refused. Private files are hidden. A retry is fenced (a second executor is denied) |
 | CAM-Q4 / AUTHZ-Q3 | The archive at each publication shows exact versions, and history keeps each version. The foundation and the authored opening are labelled. A reader with `can_read` but not `can_play` is allowed (R1-5). A non-member and a removed member are refused. No working, scratch, draft, receipt or adopted-source content is reachable |
 | CAM-Q5 | The at-hand rows of each publication. A scratch read and an unselected new document never appear. An adopted read keeps its `adoption:<collection_id>@<edition>` scope (R1-3, R1-9) |
-| Evidence and erasure | Every working mutation has a revision and every tool invocation has an effect row, with contiguous ordinals. Revisions survive settlement. `eraseContent` on a draft makes the draft, the revision and the effect read as erased, with no substitution |
+| Concurrency | A revocation racing a read, a seal and a publication: each either completes before the revocation commits or is refused after it. Two concurrent publications of one admission return one publication |
+| Evidence and erasure | Erasing a sealed body before publication refuses publication with nothing written. Every working mutation has a revision and every tool invocation has an effect row, with contiguous ordinals. Revisions survive settlement. `eraseContent` on a draft makes the draft, the revision and the effect read as erased, with no substitution |
 | Corpus | The edition after each publication contains the expected documents and identities; a rename keeps the id |
 | Grep safety | A polynomial pattern over `/story` returns `incomplete: 'deadline'` within the deadline plus the stated slack. The event loop stays responsive. No host walk runs |
 | Export safety | `exports` resolution cannot reach `commitPublication`, `publishGenerated`, `publishPreparedOpening` or `admitInTransaction`. No non-test importer of `publication/` or `admission/`. No non-test caller of `commitManagedEdition` outside `story-play/src/publication/` (R1-13) |
