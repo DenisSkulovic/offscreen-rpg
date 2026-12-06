@@ -97,7 +97,7 @@ It is mounted by the consumer (Story Play) as `/reference/<alias>` or `/story` (
 
 ## 5. Removed proposed machinery
 
-- **`@offscreen/text-versioning` as the document body engine:** the delta reconstruction, `TextRevisionRef`, the 512 KiB cap. **Object storage for bodies.** The package itself has no consumers; its retirement is a separate owner decision, not adopted here.
+- **`@offscreen/text-versioning` as the document body engine** (delta reconstruction, `TextRevisionRef`, the 512 KiB cap) and **object storage for bodies**: removal is **reopened** by [STOR-INV-1](STORAGE-INVESTIGATION.md). The package is retained; it is not retired or deleted.
 - **Any Offscreen document-tool layer:** Mastra tools over the provider replace it.
 - **Nothing else from E1 is removed.** Grants, visibility, retirement, adoption, copy and managed publication are product requirements.
 
@@ -106,8 +106,8 @@ It is mounted by the consumer (Story Play) as `/reference/<alias>` or `/story` (
 | ID | Item |
 | --- | --- |
 | LIB-E2-D1 | **Selected:** 8 MiB UTF-8 initial per-document body ceiling. Publication batches, collection capacity, reads and model-facing outputs have their own separate bounds. All numbers are adjustable engineering policy. Removing the 512 KiB limit never means unlimited sizes. |
-| LIB-E2-D2 | **Selected, qualification-dependent (LIB-E2-Q1):** ordinary immutable PostgreSQL bodies, relational edition history (intervals), stable server-assigned identity, atomic managed publication. Frozen adoption and exact history kept. Retiring the Text Versioning package is DOM-E2-D3. |
+| LIB-E2-D2 | **Reopened by the owner (2026-12-06), [STOR-INV-1](STORAGE-INVESTIGATION.md).** The physical body representation is under investigation: today one immutable full PostgreSQL body per changed document version, plus per-body search indexes. Relational edition history (intervals), stable server-assigned identity, atomic managed publication, frozen adoption and exact history remain required outcomes. Construction that writes bodies is held until review and owner ratification. |
 | LIB-E2-D3 | **Binding (already selected):** current named collaborators read retained content history ([AUTHZ-D02 policy A](../collaborative-access/E1-SELECTED-POLICY.md)). Not reopened. |
 | LIB-E2-Q1 | Native PostgreSQL: interval invariants, rename swap, last-owner race, version ABA, lost COMMIT, managed publication rollback. NOT RUN (E1 §7, carried). |
 | LIB-E2-Q2 | Provider: exact edition reads, range reads over a 2.6 MB body, no absolute path, writes refused, authorization resolved before mount |
-| LIB-E2-Q3 | Storage growth: body deduplication on an edit-heavy synthetic story (bytes per edition). Compare with the Git result as a reference point. |
+| LIB-E2-Q3 | Storage growth of identical changed-document histories under each competing physical representation, on realistic text and edit traces ([STOR-INV-1](STORAGE-INVESTIGATION.md)). The constructed N01 Q3 test compares against whole-collection snapshots on repeated text; it does not answer this question. |

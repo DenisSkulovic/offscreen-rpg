@@ -323,6 +323,8 @@ The provider-free part of §1–§4 is planned in the amended [WVW-07/08/09 pack
 - WVW-08 owns publication, the admission-to-publication FKs, drafts, at-hand and archive.
 - WVW-09 is the native joint proof.
 
+**Hold (owner, 2026-12-06):** the physical text-storage selection is reopened ([STOR-INV-1](../../open/library/STORAGE-INVESTIGATION.md)). Work that creates or writes `story_play_content`, working revisions, retained-draft bodies, publication bodies or `document_body` rows, and the schema generation for those tables, is held until independent review and owner ratification of the result. The required outcomes are unchanged: digest references, story-scoped erasure, same-transaction capture with Usage settlement and exact history. The grep-safety decision does not depend on storage and is not held.
+
 The packets own the task-level detail. Their release does not wait for ratification of the other Wave VI designs. **WVW-04 needs no amendment** (§2.2). The settings and provenance columns go to a Stories successor after ratification (§5, [SCP](../../open/starter-content/E2-CANDIDATE.md)).
 
 ## 8. Owner decisions

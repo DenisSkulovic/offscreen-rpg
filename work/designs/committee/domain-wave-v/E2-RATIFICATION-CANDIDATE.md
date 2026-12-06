@@ -33,7 +33,7 @@ Apps stay thin, and the ownership graph is acyclic: Play → Stories → {Storyt
 | ID | Standing | Decision |
 | --- | --- | --- |
 | LIB-E2-D1 | S | 8 MiB initial body ceiling; separate bounds for batches, collection, reads and outputs; numbers are adjustable policy |
-| LIB-E2-D2 | SQ | Immutable PostgreSQL bodies, relational history, server identity, atomic managed publication (LIB-Q1) |
+| LIB-E2-D2 | **Reopened** (owner, 2026-12-06) | Physical body representation under [STOR-INV-1](../../open/library/STORAGE-INVESTIGATION.md); relational history, server identity and atomic managed publication remain required |
 | LIB-E2-D3 | B | Collaborators read retained history (AUTHZ policy A) |
 | WSP-E2-D4 = DOM-E2-D2 | S | Working-file custody in Story Play |
 | WSP-E2-D2 | S | Mastra file tools plus `move_file`, `list_changes`, `discard_change`; `apply_patch` off |
@@ -58,7 +58,7 @@ Apps stay thin, and the ownership graph is acyclic: Play → Stories → {Storyt
 | FND-E2-D4 | S | Read observations `{scope, document_id, revision}` in durable step results via `readTracker`; no paths or bodies; table as fallback |
 | FND §5a | **O** (by design) | Turn core, `message-window`, manifest/bindings, discovery: necessity evaluated against the first consumer |
 | DOM-E2-D1 | S | Direct pinned Mastra imports in actual consumers |
-| DOM-E2-D3 | S (conditional) | Retire Text Versioning after a census; retain Object Storage |
+| DOM-E2-D3 | **Reopened** (owner, 2026-12-06) | Text Versioning retained pending STOR-INV-1; retain Object Storage |
 | DOM-E2-D4 | SQ | Finance-first and domain lock order (native concurrency proof) |
 | AUTHZ-E2-D1 | Prepared | Consolidated technical amendment (AUTHZ E2 §2b) |
 | AUTHZ-E2-D2 | B | V1 archive (canonical product) |
@@ -124,7 +124,7 @@ This is the first construction stage of the full document-oriented writer, **not
 | `packages/ai/agents/src/turn/*` (about 560 lines), `context/*` (486), `composition/*` (619) | **Retain** as accepted. Explicit simplification candidates (FND §5a), evaluated at first-consumer construction. |
 | `packages/ai/agents/src/skills/*` (629) | **Replace** with Mastra skills (FND-D2, STO-D1) after amendment and qualification |
 | `packages/ai/agents/src/tools/local-tool.ts` (284) | **Retain** for Offscreen tools (`move_file`, `list_changes`, `discard_change`, `search_documents`, `document_history`, `research`). Mastra tools bind beside it (FND §3). |
-| `packages/foundation/text-versioning` | **Retire** after the census (no package consumer found on `main`). No deletion now. |
+| `packages/foundation/text-versioning` | **Retain**; disposition reopened (STOR-INV-1). No deletion. |
 | `packages/foundation/object-storage` | **Retain** (media, portraits, other consumers) |
 | `packages/ai/models`, `commerce/*`, `domain/content-packages`, `foundation/{db,config,cache,observability}`, `platform/authn` | Retain |
 | `scripts/repo-tools/module-graph.mjs`, `eslint.config.mjs` | **Change** in construction: Storyteller reclassification (STO-D3); a Mastra exclusion from Workflow closures |

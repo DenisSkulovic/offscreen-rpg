@@ -1,5 +1,7 @@
 # Wave V writer | E2 provider-free construction group (steps 1–4)
 
+**Hold (owner, 2026-12-06):** the owner reopened the text-storage architecture (LIB-E2-D2, DOM-E2-D3; [STOR-INV-1](../../../designs/open/library/STORAGE-INVESTIGATION.md)). WVW-07/08/09 work that depends on body storage is held: `story_play_content`, working revisions, retained-draft bodies, publication bodies and `document_body` writes, and their schema generation. Joined WVW-01..06 and R01 source, migrations 0003/0004, tests, branches and evidence are preserved unchanged. `@offscreen/text-versioning` is retained. Resuming needs independent review and owner ratification.
+
 **Status (checkpoint 2026-12-05, merged to main at the owner's direction):** WVW-01, 03, 05, 06 and R01 are DONE at source scope and joined on `implementation/domain-wave-v` (`b87da163c`), which was merged to main as a checkpoint. **The group stays open.** WVW-02, 04, 07, 08 and 09 are PLANNED and not commissioned; WVW-02 and WVW-04 are released for commission now that R01 has joined. Joint proof (WVW-09), `test:agent-durable` (Temporal) and group acceptance are NOT RUN. Construction continues on `implementation/domain-wave-v`. Earlier status: WVW-01, WVW-03 and WVW-05 COMMISSIONED by the owner on 2026-12-05. WVW-02, 04, 06, 07, 08 and 09 are PLANNED and not commissioned.**
 
 **Owner authorization (2026-12-05, given directly by the owner):**
