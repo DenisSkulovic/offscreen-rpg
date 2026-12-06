@@ -78,3 +78,14 @@ export type {
   PreparedNarrativeDocument,
   PreparedNarrativeStart,
 } from './narrative-start/validate.js';
+export {
+  maximumTemplateTextUnits,
+  starterTemplatesFormat,
+  templateCatalogueSchema,
+} from './starter-templates/schema.js';
+export type { TemplateCatalogue } from './starter-templates/schema.js';
+export {
+  templateDigest,
+  validateTemplates,
+} from './starter-templates/validate.js';
+export type { PreparedTemplate } from './starter-templates/validate.js';
