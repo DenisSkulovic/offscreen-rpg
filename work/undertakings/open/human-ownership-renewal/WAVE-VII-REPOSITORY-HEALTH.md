@@ -1,8 +1,8 @@
 # Wave VII | Repository health, human ownership and legacy retirement
 
-Status: investigation evidence and proposed work, not ratified, ready or commissioned Changes. Owner: repository-health investigation, with domain decisions retained by their existing owners.
+Status: investigation evidence and proposed work; RH-LEG closed at integrated source scope by HOR-LEG-01. Other proposals retain their own authority and proof gates. Owner: repository-health investigation, with domain decisions retained by their existing owners.
 
-## Projected-main refresh (2026-12-06, second pass; controls over older standing below)
+## Projected-main refresh (2026-12-06; historical comparison and current dispositions)
 
 **Owner direction:** assess surviving debt against integrated main PLUS actual branch construction PLUS the full selected design target, not a frozen main-only snapshot. Maintain three distinct overlays: observed branch source, authorized/selected but unbuilt work, and unratified candidate scenarios. Only explicit removal or a proved cutover counts as replacement; "MOD" or addition is not removal. No duplicate Change on a path already owned by a successor. Revalidate this overlay before each commission; if a successor already removes a finding, close that finding rather than refactor it. Unresolved design and unverified branch/source/data state remain explicit; do not pretend to have a synthetic merged checkout.
 
@@ -31,7 +31,7 @@ Refreshed remote main `3d2ab3a0058d6f6e3fb5290aa704c2e11aa4c612`: two commits af
 | Storyteller profile operations | WVW-04 incoming FK/constraint change; SCP adds built-in profiles and prepared-content composition; WVW-08 writer uses selected profiles/skills | Existing operations remain, no explicit replacement. | RH-STO later targeted readability only. |
 | Text Versioning | LIB E2 uses full immutable PostgreSQL bodies; DOM-E2-D3 conditional retirement | Intended to disappear after consumer/dependency/data custody proof and owner decision. | Fold RH-TXT into DOM/Foundation retirement, not refactor or duplicate successor. Retain Object Storage. |
 | Entitlements legacy subpaths | ENT E1 explicitly preserves; DUR/ADM need eligibility, not proven legacy consumers | Still present unless explicit successor retires them. | ENT owner determines actual necessary policy; RH-ENT conditional, no deletion now. |
-| Old gameplay CLI/report/repair scripts | FSX/PLIB/DWB build new player/dev surfaces; ADM explicitly rejects restoring historical admin/chamber machinery | No evidence old scripts themselves are scheduled for deletion. | RH-LEG candidate subject to actual caller and recovery custody proof; new inspection functions belong to their product owners. |
+| Old gameplay CLI/report/repair scripts and report test | FSX/PLIB/DWB build new player/dev surfaces; ADM owns new inspection | Retired on main by HOR-LEG-01 (`50184adf6e`). | RH-LEG closed at integrated source scope; no recovery or data operation performed. |
 | Cache and content packages | LWP proposes native cache subscriber; SCP narrative-start validators | Dormant does not equal dead; named incoming use. | Retain, no speculative deletion; native proof remains separate. |
 | Worker shell | DUR proposes native host | Intentional inactive shell replaced by incoming host. | No cleanup Change; verify owner composition on integration. |
 | Tooling/infra legacy and analyzers | MONO and infrastructure Wave VII owners plus DEV existing corrective work | Exact successor/removal lists unresolved, recovery may survive. | Forward evidence; wait for counterpart source maps; no duplicate implementation or operational deletion. |
@@ -76,9 +76,9 @@ Measured physical lines (terminal newline not a line), paths relative to root. P
 | scripts/repo-tools/module-graph.mjs | 1593 | Tooling owner. Retired-package bans are not compatibility paths. |
 | scripts/repo-tools/affected-check.mjs | 726 | Tooling owner. Native Turbo planner and fallback; existing deferred MONO-D01-04. |
 | scripts/repo-tools/code-health.mjs | 622 | Tooling owner. Launcher; code-health-core.mjs 1220 lines. Stale DESIGN_POINTER references absent work/designs/open/code-architecture-health/README.md. |
-| scripts/repo-tools/story-play.mjs | 541 | P1; old gameplay CLI references removed API routes and obsolete campaign flow; no current story:play root command. |
-| scripts/repo-tools/story-session-report.mjs | 513 | P1; direct SQL old gameplay tables and obsolete chamber help; assess old-data recovery before retirement. |
-| scripts/repo-tools/plan-storyteller-saved-repair.mjs | 211 | P1; imports absent packages/story-engine/dist/storyteller/saved-repair-apply.js and plan. Disconnected executable. Preserve actual recovery obligations. |
+| scripts/repo-tools/story-play.mjs | 541 | Historical measurement; retired by HOR-LEG-01. |
+| scripts/repo-tools/story-session-report.mjs | 513 | Historical measurement; retired by HOR-LEG-01. |
+| scripts/repo-tools/plan-storyteller-saved-repair.mjs | 211 | Historical measurement; retired by HOR-LEG-01. |
 
 ### Workspace-level coverage and incoming dependencies
 
@@ -152,9 +152,9 @@ Keep current wrappers and deliberate operation-specific response semantics; use 
 
 After owner authorization: inventory tracked references, runtime exports, CI, verification suites, manifests/lockfile, and read-only inventory of every relevant bucket/local store plus consumers and recovery needs. If data exists, explicitly approve narrow reader/export/migration with integrity readback before removing any capability. If no required consumer/data custody, remove package and its exclusive tests, references, workspace lockfile entries, documentation links (including content-packages stale dependency reference) in one bounded Change; keep object-storage, all migrations/history, and evidence Git SHA. No data or bucket deletion. Positive native Collections read/edit/version/hash proof, existing object-storage consumers/tests. Negative old export unavailable and no stale test artifacts or imports; clean checkout build/graph/lockfile; verified old-object recovery if applicable. Stop on any unknown custody or live consumer. Retain the ideas: exact UTF-8/BOM, conditional put/readback, immutable hash, bounded reads; delta compression only if a real future workload justifies it.
 
-### RH-LEG: executable gameplay remnants
+### RH-LEG: closed executable retirement
 
-Candidates: scripts/repo-tools/story-play.mjs (old /api/stories, /api/drafts, /api/storytellers, campaign choices/holds and confirm-live), story-session-report.mjs (old story_passage/storyteller_attempt/storyteller_publication/campaign/funding SQL, @offscreen/chamber), plan-storyteller-saved-repair.mjs (missing story-engine imports). Current API module mounts only auth/identity/health; no current Story endpoints. These scripts are not appropriate for new Stories/Story Play. Read-only reference and recovery census before retirement; historical report/repair SQL may contain a useful recovery idea, not authority to execute it. If no remaining recovery requirement, remove the three scripts and exclusively obsolete tests/docs/commands; if actual data requires recovery, preserve a tightly scoped, read-only or explicitly authorized repair path with operator consent and integrity checks. No replacement CLI until new domain owner has real contracts. Positive current auth/API and existing integration tests; negative obsolete command/import/route absence, no accidental paid path, no new migration, no stale generated tests. Stop on actual recovery/data dependency or active owner overlap.
+[HOR-LEG-01](../../../changes/archive/2026-12/other/2026-12-06--hor-leg-01-retire-gameplay-tools/CHANGE.md) retired the three obsolete scripts and exclusive report test (1,415 lines) at main source squash `50184adf6ed5658e88868c4d43150c84b42ec47c`. Independent source review accepted exact candidate `57ccd501bed0efa75512a9347ff87ab82e25e19a` (0 Critical/High); local caller and overlap guards plus candidate and integrated root-command regression 2/2 PASS. Four negative absence checks protect the removed entrypoints. Git preserves exact predecessor `d2e64f579caf2ed30db7c9b09b980fc54affc7f9`. No historical data custody inspection, recovery, migration or runtime qualification performed. New diagnostics belong to Administration/DUR/Story Play; MONO's dated inventory remains historical evidence. No successor cleanup assigned here.
 
 ### RH-ENT: reconcile old policy surface with actual commerce consumer
 
@@ -180,7 +180,7 @@ Now: thin API/Web with auth; worker intentionally inactive; 16 package owners, M
 
 If currently planned Wave V completes: Collections search/history + grep; new domain/stories, domain/story-play with working custody and writer/publication composition and scripted qualification; Agents remains current core; Models and Usage not magically retired. No production admission inferred. UI work belongs to its separate commissioned owner.
 
-If Wave VI is accepted and commissioned after R1 gates: thin API/web first-story and library/workbench adapters; native Temporal worker host and Story Play orchestration, trusted Models production execution and Usage tx-scoped composition; content-packages narrative-start; evidence/inspection surfaces. Exact package names for unratified UI/admin work not assumed. No automatic deletion of legacy scripts, Entitlements or Text Versioning. No history ids-only claim, no codec decision, no paid activation without proof.
+If Wave VI is accepted and commissioned after R1 gates: thin API/web first-story and library/workbench adapters; native Temporal worker host and Story Play orchestration, trusted Models production execution and Usage tx-scoped composition; content-packages narrative-start; evidence/inspection surfaces. Exact package names for unratified UI/admin work not assumed. HOR-LEG-01 retired the named gameplay tools; no automatic deletion of Entitlements or Text Versioning. No history ids-only claim, no codec decision, no paid activation without proof.
 
 After separately authorized cleanup: legacy executable scripts gone except explicit recovery needs; Text Versioning absent only after no required consumers/data custody or verified recovery migration; one current Entitlements policy surface; coherent Models execution modules and one Usage row-admission/commit classification owner. Preserve existing app/package ownership and migration/data history. No numerical LOC savings promised before selected designs.
 
@@ -193,7 +193,7 @@ Propose short addition to existing repository structure/architecture retirement 
 ## Recommended sequence and next decision
 
 1. Share RH-MDL/RH-USG with DUR/Models/Usage now; require explicit retained/replaced/deleted source map before new funded runtime is promoted. This is a gate on the affected binding, not a block on unrelated Wave V work.
-2. Review RH-TXT and RH-LEG as first bounded retirement decisions after read-only custody/reference census; no paid agent investigative swarm. ENT remains owner-reconciled, not automatic removal.
+2. RH-LEG is closed by HOR-LEG-01. RH-TXT remains with the existing conditional DOM retirement decision and data-custody proof; ENT remains owner-reconciled, not automatic removal.
 3. Let active WVW owners land first consumer, then RH-AGT/RH-COL/RH-STO focused structural Changes if justified. Tooling/infra owners receive their own inventory signals.
 4. Adopt narrow rule amendments only after owner review. No new custom analyzer or separate task lifecycle.
 
