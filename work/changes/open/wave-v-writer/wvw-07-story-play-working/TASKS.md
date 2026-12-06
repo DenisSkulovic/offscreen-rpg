@@ -32,7 +32,7 @@
 - **Algorithm:**
   - `createFence` as in CHANGE.
   - `admitInTransaction` as in CHANGE:
-    - the command-key lock comes first;
+    - the command-key lock comes first, then the story root `FOR NO KEY UPDATE` for an existing story;
     - canonical intent text is compared by exact equality;
     - a Stories `replayed` result re-reads the receipt;
     - the purpose CHECKs are mirrored as typed refusals;

@@ -12,7 +12,7 @@
 - **Requires:** WVW-07 joined.
 - **May write:** `src/db/tables.ts`.
 - **Read:** CHANGE "Relations"; shared contracts §1, §3.1 and §3.2; `stack-data.md`.
-- **Algorithm:** the four relations, with every CHECK, unique key and composite FK in CHANGE, plus `UNIQUE(story_id, sequence, kind)` and the admission base FK, both added in this migration.
+- **Algorithm:** the four relations, with every CHECK, unique key and composite FK in CHANGE, plus `UNIQUE(story_id, sequence, kind)` and the admission base FK, both added in this migration. `kind` and `provenance` are text with CHECK, the same type as the admission's generated columns; the DDL test asserts every FK was created.
 - **Test:** the table and constraint list.
 - **Stop:** a column appears in neither CHANGE nor the shared contracts.
 

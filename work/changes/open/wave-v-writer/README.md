@@ -493,6 +493,7 @@ Publication **can** be built and tested without a bypass under PD-2.
 - Stories invitations, recency, finish and archive.
 - Lost-acknowledgement replay of a Mastra tool's own output text (C6).
 - Spoiler classification and preference (PD-11), before any production archive activation.
+- For the player-data-lifecycle owner: the `content-erased` write refusal reveals whether given bytes were erased in that story; acceptable while inactive, to be decided before activation.
 
 ## Branches and worktrees
 
