@@ -116,9 +116,15 @@ There is no `packages/platform/workspace`, no `document-workbench`, no `retrieva
 - **Evidence.** WVW-09 includes a negative export check: `exports` resolution cannot reach `commitPublication`, and a repo grep finds no non-test importer.
 - **Open for review.** This position is consequential. An independent reviewer and the owner should confirm it. If it is rejected, publication cannot be tested without a held seam, so WVW-08 T05 and WVW-09 would stop. Nothing would be designed around it.
 
-## Commission readiness (WVW-07/08/09, 2026-12-06)
+## Commission (WVW-07/08/09, 2026-12-06)
 
-All three are PLANNED and not commissioned.
+**COMMISSIONED by the owner on 2026-12-06**, as one dependency-ordered batch on `implementation/domain-wave-v`, from packets `4cd7d4820`. The commission comes from the owner's direct approval of the [commission briefing](https://claude.ai/artifact/RyHQQoAYR7rA2yq5j3vYLs).
+- **Authorized:**
+  - merging these planning documents into main, and main into the target;
+  - one isolated disposable PostgreSQL 18 instance and a local Temporal dev server, for provider-free tests;
+  - guarded joins into the target after review.
+- **Excluded:** paid calls, live provider keys, production migrations, deployment, shared Worker or namespace activation, integration of implementation source into main, and funded activation.
+- **Execution:** later tasks are released as their recorded predecessors join, with no repeated routine approvals.
 - **Readiness:** a focused independent review of main `6f93fcd1c` against `implementation/domain-wave-v` `10aaebc81` found five blocking findings and five Mediums. Those findings are applied in the packets. The packets are READY (dependency-gated) subject to the focused confirmation of those corrections.
 - **Execution order for one commission:**
   - WVW-07: T01 → T02 → T03 → {T04, T05} → T06;
