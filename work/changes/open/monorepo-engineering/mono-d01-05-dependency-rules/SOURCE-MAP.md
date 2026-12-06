@@ -7,7 +7,7 @@ Verified at `main` `586d07efc8428a6e0b58a1b0799eb0fd2e11bc00` (clean). Pins: Nod
 | Anchor | Fact at base | Use |
 |---|---|---|
 | `package.json` | 73 scripts, no `lint:deps`; `devDependencies` has no `dependency-cruiser`; no `type` field. Since `5bf9111b7`: `test:fast`, `infra:plan` and `infra:up` removed; `test:db` and `test:auth` rewritten | T02 adds the devDependency, T03 the scripts; config must be `.cjs` |
-| `.npmrc` | `save-exact=true`, `engine-strict=true` | `pnpm add` writes the exact pin |
+| `.npmrc` | `save-exact=true`, `engine-strict=true` | the manifest pin is written exactly (no range) |
 | `pnpm-workspace.yaml` | 9 workspace globs, `allowBuilds` of 7 names, one patch | No edit; new build script stops the Change |
 | `.github/workflows/code.yml:77-79` | `Build` step has no `id`, runs `pnpm build`, `if` on `steps.dependencies.outcome` | Locate the step by name |
 | `.github/workflows/code.yml:168` | `ci_gate` needs `code` | No edit |

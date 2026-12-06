@@ -14,10 +14,11 @@ Target, tool versions, workspace-versus-glob coverage table, and `module-graph.m
 |---|---|
 | Files changed | `package.json` and `pnpm-lock.yaml` only |
 | Importer entries | Only the root importer gains `dependency-cruiser` `18.9.0`; all others byte-identical |
-| Existing resolution | No existing package, snapshot or peer-context line changes |
-| Closure size | About +27 package records (re-measured; a large difference stops) |
+| Existing resolution | No existing package, snapshot or peer-context line changes except `@typescript-eslint/eslint-plugin@8.70.0` `ignore` `7.0.9`→`7.0.17` and removal of the then-unreferenced `ignore@7.0.9` record (owner-authorized, one-time) |
+| Closure size | 28 new package records (re-measured; a large difference stops) |
 | Build scripts | No ignored-build warning, no `allowBuilds` edit |
 | Reinstall | `pnpm install --frozen-lockfile` exit 0 |
+| Lint regression | `pnpm lint` and `pnpm lint:quality` output identical to the base worktree after path normalization; `pnpm lint:web:negatives` passes |
 
 ## P2 | Fixture matrix (T05–T07)
 

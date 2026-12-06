@@ -1,7 +1,7 @@
 # MONO-D01-05 | Task queue
 
 - **Base:** `586d07efc8428a6e0b58a1b0799eb0fd2e11bc00`. Recheck the latest target before T01. Predecessors are joined. A difference already recorded in SOURCE-MAP is not a stop.
-- **State:** COMMISSIONED, 2026-12-07. T02 may run `pnpm add -w -D -E dependency-cruiser@18.9.0` and nothing else. Recheck the refreshed target before T01.
+- **State:** COMMISSIONED, 2026-12-07. T02 may add the exact manifest pin and run `pnpm install --lockfile-only --ignore-scripts` and nothing else. Recheck the refreshed target before T01.
 - **Contract:** [CHANGE](CHANGE.md); anchors and gaps in [SOURCE-MAP](SOURCE-MAP.md); design [§4](../../../designs/open/monorepo-engineering/WAVE-VII-CANDIDATE.md#4-dependency-rules).
 - **Shared path lock:** the coordinator holds root `package.json`, `pnpm-lock.yaml`, `code.yml` and `root-command-surface.test.mjs` for the whole Change.
 - **Order:** T01 → T02 → T03 → T04 → T05 → T06 → T07 → T08, serial, one coordinator.
@@ -36,13 +36,15 @@ DEPTH=PATCH
 **May write:** root `package.json` (`devDependencies` only), `pnpm-lock.yaml`.
 
 **Steps:**
-1. `pnpm add -w -D -E dependency-cruiser@18.9.0`. No other flag, no `--no-frozen-lockfile` elsewhere, no script enabling.
-2. `git diff --stat`: exactly two files. Check the lock diff with P1: root importer gains the one devDependency; every other importer entry is byte-identical; no existing package or snapshot changes version or peer context; about +27 package records.
+1. Add `"dependency-cruiser": "18.9.0"` to root `devDependencies` (alphabetical position), then `pnpm install --lockfile-only --ignore-scripts`. No `pnpm add`, override, manual lock edit, other flag or script enabling.
+2. `git diff --stat`: exactly two files. Check the lock diff with P1: root importer gains the one devDependency; every other importer entry is byte-identical; no existing package, snapshot or peer-context line changes except the one authorized edge (`@typescript-eslint/eslint-plugin@8.70.0` `ignore` `7.0.9`→`7.0.17`, with removal of the unreferenced `ignore@7.0.9` record); 28 new package records.
 3. `pnpm install --frozen-lockfile` passes, then `pnpm exec depcruise --version` prints `18.9.0`.
+4. Run `pnpm lint` and `pnpm lint:quality` and compare normalized output with the base worktree (the base already fails; the output must be identical), plus `pnpm lint:web:negatives`.
 
 **Stop:**
-- Any existing importer, package, snapshot or peer-context line changes.
-- The record delta is not near +27 (re-measure and report; do not continue on a large closure).
+- Any existing importer, package, snapshot or peer-context line changes beyond the one authorized `ignore` edge.
+- Better Auth, Zod or any production dependency closure changes.
+- The record delta is not near 28 (re-measure and report; do not continue on a large closure).
 - pnpm reports ignored build scripts or asks for an `allowBuilds` entry.
 - The install needs authorization the commission lacks.
 
