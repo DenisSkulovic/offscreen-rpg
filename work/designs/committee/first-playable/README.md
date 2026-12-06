@@ -130,3 +130,7 @@ ChatGPT reviewed `8694e7ba4` read-only and accepted the preparation as the start
 | Four tracks; LWP + DWB one designer | **Adopted** as the recommended organization (§2) |
 | Creative weakness of SCP | **Adopted** as an investigation mandate in [SCP-D01](../../open/starter-content/README.md) |
 | Vertical slices; sequencing | **Recorded** (§7) |
+
+## 9. Central convergence (2026-12-06)
+
+Claude Code (Opus) is the assigned central design coordinator. The authoritative convergence table, shared contracts, proposed WVW packet amendments and batched owner decisions are in [CONVERGENCE](CONVERGENCE.md). Each dossier has an E2 consolidated candidate.

@@ -25,3 +25,5 @@ Illustrative test premises chosen for breadth: the fish have unionized (absurdis
 ## Coordination
 
 STO (profiles, skills, publisher), Stories (configuration capture of template provenance, CF-10), content-packages, FSX (catalogue reads), PLIB (if a starter reference collection is proposed).
+
+**Current candidate (2026-12-06):** [E2 consolidated candidate](E2-CANDIDATE.md), produced by [central Wave VI convergence](../../committee/first-playable/CONVERGENCE.md). Earlier E1 records remain provenance; where they conflict, E2 and the convergence record control. Not ratified or commissioned.

@@ -21,3 +21,5 @@ Canonical [entry-and-onboarding](../../../../docs/product/experience/entry-and-o
 ## Coordination
 
 CAM (Stories/Story Play operations and read surfaces; CF-1, CF-2, CF-7), SCP (catalogue reads), PLIB (reference selection, archive browse), LWP (player progress tier), DUR (quote and consent UX, retry eligibility), UI-D01 (conventions), AUTHZ (dev capability boundary for the hold).
+
+**Current candidate (2026-12-06):** [E2 consolidated candidate](E2-CANDIDATE.md), produced by [central Wave VI convergence](../../committee/first-playable/CONVERGENCE.md). Earlier E1 records remain provenance; where they conflict, E2 and the convergence record control. Not ratified or commissioned.

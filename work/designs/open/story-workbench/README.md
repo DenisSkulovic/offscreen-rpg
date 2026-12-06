@@ -22,3 +22,5 @@ The workbench is how the owner observes the Storyteller's **creative behavior**,
 ## Coordination
 
 LWP (event model, dev-tier previews), CAM/Story Play and working custody (reads, retention), DUR (attempt/step identity, usage), AUTHZ (grant), Usage (cost reads), FSX (shared shell and navigation).
+
+**Current candidate (2026-12-06):** [E2 consolidated candidate](E2-CANDIDATE.md), produced by [central Wave VI convergence](../../committee/first-playable/CONVERGENCE.md). Earlier E1 records remain provenance; where they conflict, E2 and the convergence record control. Not ratified or commissioned.

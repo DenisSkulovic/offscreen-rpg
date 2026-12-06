@@ -19,3 +19,5 @@ Preview is never acceptance; no effect from partial arguments; LLM-PF-H01 single
 ## Custody
 
 This is the active record. The old backlog README retains its historical route and redirects current readers here to avoid breaking central references while concurrent designs work. Central custodian must reconcile shared catalog and Wave VI navigation under its existing coordination lock; no central file is modified by this dedicated handoff. No duplicate active ownership.
+
+**Current candidate (2026-12-06):** [E2 consolidated candidate](E2-CANDIDATE.md), produced by [central Wave VI convergence](../../committee/first-playable/CONVERGENCE.md). Earlier E1 records remain provenance; where they conflict, E2 and the convergence record control. Not ratified or commissioned.
