@@ -672,7 +672,7 @@ The independent review was ChatGPT's read-only review of `a86e04ecc` and its cha
 
 | Issue | Disposition now | Proof / gate |
 | --- | --- | --- |
-| CF-2 | C5 lock-then-read; F4 + tx-scoped create | native duplicate-launch race under finance lock |
+| CF-2 | §16.6: finance lock → built `createStoryInTransaction`; no Stories change | native duplicate-launch race under finance lock |
 | CF-1 production opening | C6 | native funding-hold → Review cost → opening |
 | DUR content boundary, versioning, transfer | C1–C2: **open, DUR-INV-1** | blocks DUR ratification only |
 | Usage composition | C3 | Usage owner review |
@@ -688,7 +688,7 @@ Engineering questions are no longer passed to the owner: codec and content bound
 
 | ID | Decision | Recommendation |
 | --- | --- | --- |
-| OD-W6-1 | How to commission the CF-2 correction (C5: F4 + tx-scoped create) | Successor WVW-04S before WVW-07 dispatch |
+| ~~OD-W6-1~~ | Withdrawn by §16.6: the built WVW-04 API suffices under finance-first T0 | — |
 | OD-W6-2 | Home | Keep the canonical rule; personal last-played only as a later product amendment |
 | OD-W6-3 | Dev inspection | A: non-prod allowlist + audited designation of own test stories, read-only |
 | OD-W6-4 | Draft release keeps text; working files unmounted, revisions kept (changes WSP-E2-D3) | Approve |
@@ -744,3 +744,29 @@ C4(c) adopts the finding that a **lease epoch in SQL** is required in addition t
 - whether the §7.1 step record can rebuild `messages` exactly.
 
 None of this changes owner direction. Any deviation from the DUR E1 §9 selection is presented for approval after the next pass.
+
+### 16.6 WVW-04 construction receipt and the CF-2 consequence (2026-12-06)
+
+**Receipt (construction coordinator, not independently verified here):** `implementation/domain-wave-v` `99bc9b8db`, WVW-04 joined at `566e8972b`.
+
+- `createStoryInTransaction(tx, actor, input)` exists. Refusals after the first write are thrown from a savepoint (`StoryCreationRefused`), so partial writes cannot commit.
+- Ids are deterministic from (actor, key): `storyId` uses label `offscreen.stories.story-id.v1`.
+- The receipt PK is `(actor_user_id, action, key)`. Exact canonical intent equality is authoritative; replay rechecks authority before comparing intent.
+- Order: receipt lookup (no lock) → managed collection (unique serializes) → story/member → profile → sources → configuration → receipt.
+- `direction` is the 24,000-unit lossless encoding (F1 applied). Claim-then-complete was not applied.
+
+**Consequence: C5 needs no Stories change.** The joint launch T0 becomes:
+1. Take the finance lock first (§1.4 lock order).
+2. Call the built `createStoryInTransaction`.
+3. On `created, replayed:false`, reserve initialization and admit; on `replayed:true`, skip the reservation and return the existing launch.
+
+A concurrent duplicate waits on the finance lock until the first transaction commits. Under READ COMMITTED its receipt lookup then sees the receipt and replays, so the reservation happens exactly once. Reserving after the Stories writes is safe: the finance lock is already held, so the lock order is unchanged, and an affordability refusal rolls back the whole transaction. Launch status recovery derives `storyId` from (actor, key) and reads it, so F4 `readStoryCreation` is not needed either.
+
+- **F2 and F4 are therefore withdrawn as Stories amendments.** The obligation moves to the step-5 T0 composition, with native proof 16.4-1.
+- **OD-W6-1 is withdrawn.** No WVW-04 successor is needed for CF-2. Settings and provenance columns (§9/§10) still need a Stories successor when those designs are ratified.
+
+**Routed, not owned here:**
+- no add-member operation yet (Stories backlog);
+- the migration 0004 runtime revoke tail (WVW-04 closure and release review);
+- WVW-02: Mastra 1.82.0 `grep` cannot report incomplete results, and its tool falls back to an unbounded host walk when native grep throws. That is a High candidate for the WSP/FND owners and the WVW-02 coordinator, outside these six dossiers.
+- **Links:** the WVW-03 links in SCP E1 were repointed to the archive on `main`. The WVW-04 links still resolve on `main` and must be repointed when `domain-wave-v` merges.
