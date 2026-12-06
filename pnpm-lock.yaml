@@ -568,10 +568,6 @@ importers:
         version: 5.9.3
 
   packages/foundation/text-versioning:
-    dependencies:
-      '@offscreen/object-storage':
-        specifier: workspace:*
-        version: link:../object-storage
     devDependencies:
       '@offscreen/config':
         specifier: workspace:*
@@ -619,6 +615,9 @@ importers:
       '@offscreen/db':
         specifier: workspace:*
         version: link:../../foundation/db
+      '@offscreen/text-versioning':
+        specifier: workspace:*
+        version: link:../../foundation/text-versioning
       drizzle-orm:
         specifier: 'catalog:'
         version: 0.45.2(patch_hash=134537ae9a6426bdc08ab3d85494aacdf49456215ae06f29337524ef2cb7626e)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.6)(pg@8.23.0)

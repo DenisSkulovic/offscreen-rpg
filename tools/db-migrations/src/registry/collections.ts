@@ -3,8 +3,10 @@ export {
   collectionOperation,
   collectionEdition,
   collectionDocument,
-  documentBody,
-  documentSearchChunk,
+  collectionContent,
+  collectionSearchText,
+  collectionSearchChunk,
+  collectionIndexedEdition,
   collectionDocumentVersion,
   collectionGrant,
 } from '@offscreen/document-collections/db';

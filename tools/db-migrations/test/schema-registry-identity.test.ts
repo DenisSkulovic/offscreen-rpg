@@ -88,21 +88,25 @@ const COLLECTIONS_TABLE_EXPORTS = [
   'collectionOperation',
   'collectionEdition',
   'collectionDocument',
-  'documentBody',
-  'documentSearchChunk',
+  'collectionContent',
+  'collectionSearchText',
+  'collectionSearchChunk',
+  'collectionIndexedEdition',
   'collectionDocumentVersion',
   'collectionGrant',
 ] as const;
 
 const COLLECTIONS_TERMINAL_TABLES = [
+  'public.collection_content',
   'public.collection_document',
   'public.collection_document_version',
   'public.collection_edition',
   'public.collection_grant',
+  'public.collection_indexed_edition',
   'public.collection_operation',
-  'public.document_body',
+  'public.collection_search_chunk',
+  'public.collection_search_text',
   'public.document_collection',
-  'public.document_search_chunk',
 ] as const;
 
 const AUTH_RELATION_EXPORTS = [
