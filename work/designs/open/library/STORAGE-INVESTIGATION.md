@@ -290,12 +290,13 @@ Story Play current text:                       the current working revision's co
 - A missing or erased base, or a digest mismatch, is `corrupt`. Nothing is substituted. By invariant I-1 a live row never has an erased base.
 
 **Erasure of one digest** (Story Play `eraseContent`; Collections only if a lawful-erasure operation is ever added, since Collections retire rather than erase today):
-1. Take the existing domain locks first, in the writers' order.
-2. Take a transaction-scoped advisory lock on the scope (`pg_advisory_xact_lock` keyed by story or collection id).
+1. Take a transaction-scoped advisory lock on the scope (`pg_advisory_xact_lock` keyed by story or collection id).
    - Erasures in one scope run one at a time.
    - Writers never take this lock, so they are not serialized.
    - Only erasure moves a base, so no row's base changes while this erasure runs.
-3. Lock rows ancestor-first:
+   - It comes before every row lock. Two erasures of one scope therefore never hold domain rows while waiting for each other.
+2. Take the domain row locks in the writers' order, before any content row. For Story Play that is the attempt row (`FOR NO KEY UPDATE`, to set `erasure_pending` on a running attempt), then the working set when a working revision is affected.
+3. Lock content rows ancestor-first:
    1. the target's base P, `FOR NO KEY UPDATE`;
    2. the target T, `FOR UPDATE`;
    3. T's live direct dependents, `FOR UPDATE`, in digest order (at most K).
@@ -400,7 +401,7 @@ Story Play current text:                       the current working revision's co
 | Concurrent edits, stale publication | Unchanged. Version CAS and root `FOR UPDATE` decide. A losing writer's encoded row was never inserted. |
 | Concurrent erasure of a base | Base `FOR NO KEY UPDATE` (writer) conflicts with `FOR UPDATE` (erasure). Whichever is second sees the other's result: the writer falls back to a full frame, and erasure re-encodes the new dependent. |
 | Concurrent erasures in one scope | Serialized by the scope advisory lock. An erasure of P and an erasure of P's dependent T cannot interleave. |
-| Deadlock | Writers take domain/finance locks, then one base row. Erasure takes the same domain locks, then the scope advisory lock, then rows ancestor-first: base, target, dependents in digest order. A writer holds at most one content-row lock, and erasures do not overlap within a scope, so no cycle forms. STOR-Q2 tests it. |
+| Deadlock | Writers take domain/finance locks, then one base row. Erasure takes the scope advisory lock, then the same domain rows in the writers' order (attempt, then working set), then content rows ancestor-first: base, target, dependents in digest order. A writer holds at most one content-row lock, and erasures do not overlap within a scope, so no cycle forms. STOR-Q2 tests it. |
 | Worker killed mid-write | The transaction rolls back. No external objects. |
 | Unknown commit outcome | Existing receipts and idempotent replay. Digest conflict rules apply. A different but valid physical encoding of the same digest is never written over an existing row. |
 | Corrupt row or missing base | The FK prevents a missing row. Decode verifies the digest; failure is `corrupt`; dependents of a corrupt base fail; independent chains still read. |
@@ -437,7 +438,7 @@ Story Play current text:                       the current working revision's co
 - CONVERGENCE §3.3 / §4.1 / §4.3: `story_play_content.body text lz4` becomes the shared physical encoding, with parentless content as full zstd frames. Add:
   - the class base rule;
   - the upgrade re-encode, which replaces the packet's "never touches body";
-  - the erasure procedure: scope advisory lock, ancestor-first lock order, dependent re-encoding, tombstone without a base;
+  - the erasure procedure: scope advisory lock, then domain rows in the writers' order, then content rows ancestor-first, dependent re-encoding, tombstone without a base;
   - invariant I-1 and the fork-copy order;
   - optional removal through erasure;
   - the column-level `UPDATE` grants.
@@ -475,5 +476,5 @@ Story Play current text:                       the current working revision's co
   - **High N1:** erasure-versus-erasure deadlock.
   - **Medium:** N2 stale `depth`/`chain_bytes`, N3 parentless Story Play content, N4 privileges, N5 upgrade without text, N6 fork-copy order and tombstones, N7 an overstated sensitivity claim.
   - **Low:** isolation level, tombstones counting toward K, values read under the base lock, lab fidelity, an unarchived codec probe, whole-scope deletion, overlay grep cost.
-- **This revision corrects all of them** in §4–§10 and archives the codec probe. N1 and N2 are added to STOR-Q2.
+- **This revision corrects all of them** in §4–§10 and archives the codec probe. The Wave VI design coordinator then corrected the erasure lock order: the advisory lock comes before the domain rows. N1 and N2 are added to STOR-Q2.
 - **Next:** owner ratification of STOR-D1, STOR-D2 and P-1. The containment stands until then.
