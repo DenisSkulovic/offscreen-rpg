@@ -3,6 +3,8 @@
 // (financial disposition, reservation, authorization, close) arrives through a fixture-supplied
 // port. The module is intentionally not exported from `src/index.ts` (no public entrypoint before C01).
 
+import type { PreviewHandoff } from './preview-handoff.js';
+
 export type HoldReason =
   'overrun' | 'missing-metering' | 'route-anomaly' | 'incompatible';
 export type UnresolvedReason =
@@ -111,7 +113,10 @@ export interface GenerateInput<P> {
   readonly budgetMs: number;
   /** Fixed trusted failure code from the previous settled-invalid attempt, if any. */
   readonly correction?: string;
-  /** Awaited bounded handoff. False means the loop stopped delivery; the attempt should end. */
+  /**
+   * O(1) offer to the preview handoff. True while generation may continue, including after preview
+   * is off; false only for a deadline, a caller abort or a cleanup stop, where the attempt should end.
+   */
   readonly emitPreview: (
     mode: 'append' | 'replace',
     value: P,
@@ -167,8 +172,8 @@ export interface GenerationPorts<T, P> {
   ): Promise<SettlementResult>;
   validateSemantics?(value: T): SemanticVerdict;
   closeTask(reason: string): Promise<'closed' | 'conflict' | 'unknown'>;
-  canDisclose?(): boolean | Promise<boolean>;
-  onPreview?(chunk: PreviewChunk<P>): void | Promise<void>;
+  /** Optional bounded preview handoff. Preview never stops, fails or delays the funded generation (LWP §8). */
+  preview?: PreviewHandoff<PreviewChunk<P>>;
 }
 
 type StopReason = 'denied' | 'failed' | 'cancelled' | 'deadline' | 'limit';
@@ -325,7 +330,6 @@ export async function executeGeneration<T, P>(
   let previewCount = 0;
   let previewBytes = 0;
   let cleanupUnconfirmed = false;
-  const sinks: { settled: boolean; done: Promise<void> }[] = [];
   const counters = { logical: 0, physical: 0, quantity: 0, transients: 0 };
   let lastFinancial: FinancialDisposition = NOT_SENT;
   let currentAttemptId: string | undefined;
@@ -346,70 +350,42 @@ export async function executeGeneration<T, P>(
       ? undefined
       : terminal(stop.reason, stop.code, financial);
 
+  let previewOff = false;
   const emit = async (
     attempt: AttemptRef,
     mode: 'append' | 'replace',
     value: P,
   ): Promise<boolean> => {
-    if (
-      stop !== undefined ||
-      cleanupUnconfirmed ||
-      ports.onPreview === undefined
-    )
-      return false;
-    if (value === '') return true;
+    if (stop !== undefined || cleanupUnconfirmed) return false;
     if (remaining() <= 0) {
       setStop('deadline', 'deadline-exhausted');
       return false;
     }
+    const handoff = ports.preview;
+    if (
+      handoff === undefined ||
+      previewOff ||
+      value === '' ||
+      handoff.state() === 'off'
+    )
+      return true;
     const size = previewSize(value);
     if (
       previewCount + 1 > policy.maxPreviewCount ||
       previewBytes + size > policy.maxPreviewBytes
     ) {
-      setStop('limit', 'preview-cap');
-      return false;
+      previewOff = true;
+      return true;
     }
-    if (ports.canDisclose !== undefined && !(await ports.canDisclose())) {
-      setStop('denied', 'disclosure-denied');
-      return false;
-    }
-    if (stop !== undefined) return false;
-    // Sticky before the sink is invoked; a throwing or stalled sink never clears it.
+    // Sticky on offer: a regenerated step could contradict text a developer already saw.
     previewAttempted = true;
     previewCount += 1;
     previewBytes += size;
-    const record = { settled: false, done: Promise.resolve() };
-    sinks.push(record);
-    const chunk: PreviewChunk<P> = {
-      taskId,
-      logicalAttemptId: attempt.logicalAttemptId,
-      mode,
-      value,
-    };
-    const handoff = (async () => ports.onPreview!(chunk))();
-    record.done = handoff.then(
-      () => {
-        record.settled = true;
-      },
-      () => {
-        record.settled = true;
-      },
+    handoff.offer(
+      { taskId, logicalAttemptId: attempt.logicalAttemptId, mode, value },
+      size,
     );
-    const stall = new AbortController();
-    const verdict = await Promise.race([
-      handoff.then(
-        () => 'ok' as const,
-        () => 'threw' as const,
-      ),
-      clock
-        .sleep(policy.sinkStallMs, stall.signal)
-        .then((fired) => (fired ? ('stall' as const) : NEVER)),
-    ]);
-    stall.abort();
-    if (verdict === 'ok') return stop === undefined;
-    setStop('failed', verdict === 'stall' ? 'sink-stalled' : 'sink-failed');
-    return false;
+    return true;
   };
 
   const gate = (): { reason: TerminalReason; code: string } | undefined => {
@@ -486,21 +462,8 @@ export async function executeGeneration<T, P>(
             }
           : raced;
     }
-    // A sink handoff that already started must settle too; it is never discarded.
-    const pendingSink = sinks.some((record) => !record.settled);
-    if (pendingSink) {
-      const wait = new AbortController();
-      const done = await Promise.race([
-        Promise.all(sinks.map((record) => record.done)).then(
-          () => 'done' as const,
-        ),
-        clock
-          .sleep(policy.cleanupMs, wait.signal)
-          .then((fired) => (fired ? ('cap' as const) : NEVER)),
-      ]);
-      wait.abort();
-      if (done === 'cap') cleanupUnconfirmed = true;
-    }
+    // Bounded publisher drain: the remainder is dropped and never affects cleanup or the outcome.
+    await settled(async () => ports.preview?.drain(), undefined);
     if (result.cleanup === 'unconfirmed') cleanupUnconfirmed = true;
     return result;
   };

@@ -25,5 +25,8 @@ export type {
   ProposalLanePorts,
 } from './execute-generation.js';
 export { costFromMetadata, laneContent, laneToolCalls, quantityFromUsage } from './native-mapping.js';
+export { createPreviewHandoff } from './preview-handoff.js';
+export type { PreviewHandoff, PreviewHandoffOptions } from './preview-handoff.js';
+export type { PreviewChunk } from './execute-generation.js';
 export { createStreamGuard, StreamGuardError } from './stream-guard.js';
 export type { StreamGuard, StreamGuardCaps, StreamGuardReason, StreamGuardState } from './stream-guard.js';

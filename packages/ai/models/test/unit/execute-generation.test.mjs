@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { executeGeneration } from '../../dist/execution/execute-generation.js';
+import { createPreviewHandoff } from '../../dist/execution/preview-handoff.js';
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const NOT_SENT = { kind: 'not-sent', acknowledged: true };
@@ -126,8 +127,7 @@ function makePorts(clock, script = {}) {
       await script.onClose?.();
       return script.close?.[index] ?? 'closed';
     },
-    onPreview: script.onPreview,
-    canDisclose: script.canDisclose,
+    ...(script.preview === undefined ? {} : { preview: script.preview }),
     validateSemantics: script.validate,
   };
   return ports;
@@ -581,20 +581,25 @@ test('denied open reports no-effect only with affirmative evidence and never clo
   assert.deepEqual([...exact.calls, ...vague.calls], ['open', 'open']);
 });
 
-test('no regeneration after any preview handoff attempt, including a throwing or stalled sink', async () => {
+const handoffFor = (clock, publish, extra = {}) =>
+  createPreviewHandoff({
+    maxChunks: 8,
+    maxBytes: 1_024,
+    drainMs: 1_000,
+    sleep: (ms, signal) => clock.sleep(ms, signal),
+    publish,
+    ...extra,
+  });
+
+test('preview offered: no regeneration after a handoff offer, and the publisher never changes the outcome', async () => {
   const stream = (outcomeKind) => async (input) => {
-    await input.emitPreview('append', 'he');
+    assert.equal(await input.emitPreview('append', 'he'), true);
     return outcomeKind === 'invalid'
       ? result('invalid', { code: 'bad' })
       : result('transient');
   };
   const rows = [
-    {
-      name: 'invalid after preview',
-      results: [stream('invalid')],
-      reason: 'rejected',
-      code: 'bad',
-    },
+    { name: 'invalid after preview', results: [stream('invalid')], reason: 'rejected', code: 'bad' },
     {
       name: 'transient after preview',
       results: [stream('transient')],
@@ -616,7 +621,7 @@ test('no regeneration after any preview handoff attempt, including a throwing or
     const ports = makePorts(clock, {
       results: row.results,
       ...(row.settle === undefined ? {} : { settle: row.settle }),
-      onPreview: (chunk) => void chunks.push(chunk),
+      preview: handoffFor(clock, async (chunk) => void chunks.push(chunk)),
     });
     const outcome = await run(clock, ports);
     assert.equal(outcome.reason, row.reason, row.name);
@@ -626,91 +631,124 @@ test('no regeneration after any preview handoff attempt, including a throwing or
     assert.equal(chunks[0].mode, 'append');
     assert.equal(chunks[0].logicalAttemptId, 'task-1#1');
   }
-
-  const clock = makeClock();
-  const throwing = makePorts(clock, {
-    results: [stream('invalid')],
-    onPreview: () => {
-      throw new Error('sink down');
-    },
-  });
-  const failed = await run(clock, throwing);
-  assert.equal(failed.code, 'sink-failed');
-  assert.equal(failed.previewAttempted, true);
-  assert.equal(count(throwing.calls, 'reserve'), 1);
-
-  // stalled sink: sticky stop at the stall bound, no second handoff, late completion changes nothing
-  let releaseSink;
-  const handoffs = [];
-  const stalled = makePorts(clock, {
-    results: [
-      async (input) => {
-        await input.emitPreview('append', 'a');
-        const second = await input.emitPreview('append', 'b');
-        assert.equal(second, false);
-        return candidate();
-      },
-    ],
-    onPreview: (chunk) => {
-      handoffs.push(chunk.value);
-      return new Promise((resolve) => (releaseSink = resolve));
-    },
-  });
-  const pending = run(clock, stalled);
-  await clock.advance(1_000);
-  await clock.advance(0);
-  releaseSink();
-  await clock.advance(10);
-  const stallOutcome = await pending;
-  assert.equal(stallOutcome.kind, 'terminal');
-  assert.equal(stallOutcome.code, 'sink-stalled');
-  assert.deepEqual(handoffs, ['a']);
-  assert.equal(count(stalled.calls, 'reserve'), 1);
 });
 
-test('preview caps and denied disclosure stop delivery without a handoff', async () => {
+test('a throwing, refusing, stalled or capped publisher gives the same outcome as no preview', async () => {
+  const body = async (input) => {
+    const seen = [];
+    for (const piece of ['a', 'b', 'c']) seen.push(await input.emitPreview('append', piece));
+    assert.deepEqual(seen, [true, true, true]);
+    return candidate();
+  };
+  const clock = makeClock();
+  const baseline = await run(clock, makePorts(clock, { results: [body] }));
+  assert.equal(baseline.kind, 'accepted');
+  assert.equal(baseline.previewAttempted, false);
+
   const rows = [
-    {
-      name: 'count',
-      overrides: { maxPreviewCount: 1 },
-      code: 'preview-cap',
-      expected: ['a'],
-    },
-    {
-      name: 'bytes',
-      overrides: { maxPreviewBytes: 1 },
-      code: 'preview-cap',
-      expected: ['a'],
-    },
-    {
-      name: 'disclosure',
-      overrides: {},
-      canDisclose: () => false,
-      code: 'disclosure-denied',
-      expected: [],
-      reason: 'denied',
-    },
+    { name: 'throws', publish: async () => { throw new Error('sink down'); } },
+    { name: 'refuses', publish: async () => false },
+    { name: 'stalls', publish: () => new Promise(() => undefined), extra: { maxChunks: 1 } },
+    { name: 'handoff overflow', publish: () => new Promise(() => undefined), extra: { maxChunks: 1 } },
+  ];
+  for (const row of rows) {
+    const c = makeClock();
+    const preview = handoffFor(c, row.publish, row.extra);
+    const ports = makePorts(c, { results: [body], preview });
+    const pending = run(c, ports);
+    await c.advance(1_000);
+    const outcome = await pending;
+    assert.equal(outcome.kind, baseline.kind, row.name);
+    assert.deepEqual(outcome.candidate, baseline.candidate, row.name);
+    assert.equal(outcome.previewAttempted, true, row.name);
+    assert.equal(count(ports.calls, 'reserve'), 1, row.name);
+    assert.equal(preview.state(), 'off', row.name);
+  }
+});
+
+test('policy preview caps turn preview off, emit keeps returning true, and generation finishes', async () => {
+  const rows = [
+    { name: 'count', overrides: { maxPreviewCount: 1 } },
+    { name: 'bytes', overrides: { maxPreviewBytes: 1 } },
   ];
   for (const row of rows) {
     const clock = makeClock();
     const seen = [];
     const ports = makePorts(clock, {
-      onPreview: (chunk) => void seen.push(chunk.value),
-      canDisclose: row.canDisclose,
+      preview: handoffFor(clock, async (chunk) => void seen.push(chunk.value)),
       results: [
         async (input) => {
-          await input.emitPreview('append', 'a');
-          await input.emitPreview('append', 'b');
+          assert.equal(await input.emitPreview('append', 'a'), true);
+          assert.equal(await input.emitPreview('append', 'b'), true);
           return candidate();
         },
       ],
     });
     const outcome = await run(clock, ports, row.overrides);
-    assert.equal(outcome.code, row.code, row.name);
-    assert.equal(outcome.reason, row.reason ?? 'limit', row.name);
-    assert.deepEqual(seen, row.expected, row.name);
-    assert.equal(outcome.previewAttempted, row.expected.length > 0, row.name);
+    assert.equal(outcome.kind, 'accepted', row.name);
+    assert.deepEqual(seen, ['a'], row.name);
+    assert.equal(outcome.previewAttempted, true, row.name);
   }
+});
+
+test('emit returns true without preview and never sets previewAttempted', async () => {
+  const clock = makeClock();
+  const ports = makePorts(clock, {
+    results: [async (input) => {
+      assert.equal(await input.emitPreview('append', 'a'), true);
+      return candidate();
+    }],
+  });
+  const outcome = await run(clock, ports);
+  assert.equal(outcome.kind, 'accepted');
+  assert.equal(outcome.previewAttempted, false);
+});
+
+test('emit never awaits the publisher: it resolves while the publisher never does', async () => {
+  const clock = makeClock();
+  const ports = makePorts(clock, {
+    preview: handoffFor(clock, () => new Promise(() => undefined)),
+    results: [async (input) => {
+      assert.equal(await input.emitPreview('append', 'a'), true);
+      return candidate();
+    }],
+  });
+  const pending = run(clock, ports);
+  await clock.advance(1_000);
+  assert.equal((await pending).kind, 'accepted');
+});
+
+test('the publisher drain is bounded and excluded from cleanup and the terminal state', async () => {
+  const clock = makeClock();
+  const preview = handoffFor(clock, () => new Promise(() => undefined));
+  const ports = makePorts(clock, {
+    preview,
+    results: [async (input) => {
+      await input.emitPreview('append', 'a');
+      return candidate();
+    }],
+  });
+  const pending = run(clock, ports);
+  await clock.advance(999);
+  await clock.advance(1);
+  const outcome = await pending;
+  assert.equal(outcome.kind, 'accepted');
+  assert.notEqual(outcome.reason, 'cleanup-unconfirmed');
+  assert.deepEqual(clock.sleeps.filter((ms) => ms === 1_000), [1_000]);
+});
+
+test('a deadline stop still returns false from emit', async () => {
+  const clock = makeClock();
+  const ports = makePorts(clock, {
+    preview: handoffFor(clock, async () => undefined),
+    results: [async (input) => {
+      clock.jump(10_000_000);
+      assert.equal(await input.emitPreview('append', 'a'), false);
+      return candidate();
+    }],
+  });
+  const outcome = await run(clock, ports);
+  assert.equal(outcome.kind, 'terminal');
 });
 
 test('unconfirmed cleanup refuses the next attempt and acceptance', async () => {
