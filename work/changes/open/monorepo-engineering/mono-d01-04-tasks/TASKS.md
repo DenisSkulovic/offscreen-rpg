@@ -1,7 +1,7 @@
 # MONO-D01-04 | Task queue
 
 - **Base:** `3a23a33037b8d5906a6ca857305ff316bca10c31`. Recheck the latest target and [drift](SOURCE-MAP.md#incoming-construction-drift) before T01.
-- **State:** READY (readiness review at `e4d959c46`: READY WITH CONDITIONS, M1/M2 corrected), not commissioned. Selected task: none.
+- **State:** COMMISSIONED in Claude Code (2026-12-06); READY (readiness review at `e4d959c46`: READY WITH CONDITIONS, M1/M2 corrected). Web output ordering added to T05 (Next `.next` writers; supervisory correction).
 - **Contract:** [CHANGE](CHANGE.md), with the exact strings in [SOURCE-MAP §Target](SOURCE-MAP.md#target-scripts-and-configs).
 - **Shared path lock:** the coordinator holds root `package.json`, `turbo.json` and `code.yml` for the whole Change, serialized with INFRA B1.
 - **Order:** T01 → T02 → T03 → T04 → T05 → T06 → T07, serial, one coordinator.
@@ -150,7 +150,7 @@ DEPTH=PATCH
 **Read:** the SOURCE-MAP §Graph rows.
 
 **Steps:**
-1. Apply the `turbo.json` row exactly.
+1. Apply the `turbo.json` row exactly, including the `@offscreen/web#typecheck` `dependsOn ["^build", "build"]` ordering edge.
 2. Delete the four `test:fast` scripts.
 3. Replace the two CI steps with one `Unit tests: pnpm test` step, keeping the `if:` expression.
 4. Move `test:fast` from `REQUIRED_ROOT_KEYS` to `FORBIDDEN_ROOT_KEYS`.
@@ -165,6 +165,7 @@ DEPTH=PATCH
 - Web test still schedules `@offscreen/web#build`.
 - P4 fails.
 - A Web task still reports a cache hit.
+- `turbo run build typecheck --filter=@offscreen/web --dry=json` does not show `@offscreen/web#typecheck` depending on `@offscreen/web#build`, or shows `@offscreen/web#build` depending on `typecheck`.
 
 **Receipt:** diff; dry-run excerpts; P3/P4.
 

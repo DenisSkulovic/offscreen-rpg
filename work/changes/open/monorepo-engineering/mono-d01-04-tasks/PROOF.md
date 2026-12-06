@@ -65,10 +65,12 @@ Delete every sentinel before the commit. The `git status` for the task must show
    2. Run `pnpm exec turbo run build --filter=@offscreen/db --dry=json`. The task hash must differ.
    3. Revert the file.
 
-## P4 | Web cache off (T05)
+## P4 | Web cache off and serialized `.next` writers (T05)
+
+0. Run `pnpm exec turbo run build typecheck --filter=@offscreen/web --dry=json`. `@offscreen/web#typecheck` lists `@offscreen/web#build` in its dependencies, `@offscreen/web#build` does not list typecheck, and both report `cache: false`. A single green combined run alone is not the proof: the ordering edge is.
 
 1. Run `pnpm exec turbo run build typecheck --filter=@offscreen/web` twice. Neither `@offscreen/web#build` nor `@offscreen/web#typecheck` reports a cache hit on the second run, which proves `cache: false`.
-2. Run `pnpm exec turbo run build typecheck test --filter=@offscreen/web --force` once. It passes.
+2. Run `pnpm exec turbo run build typecheck test --filter=@offscreen/web --force` once. It passes, and the log order shows the Web typecheck starting after the Web build has finished.
 
 A transient generated-type failure in step 2 is a stop for planner decision. Do not retry until green.
 

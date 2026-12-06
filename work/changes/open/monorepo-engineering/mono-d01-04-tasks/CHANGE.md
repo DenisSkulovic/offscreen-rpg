@@ -23,14 +23,14 @@ The per-workspace technique and the reason for each choice are in [SOURCE-MAP](S
 **Caching** (design §5):
 
 - Caching stays on for `tsc` package builds, other `typecheck` tasks and unit `test` tasks. Every `tsc` package meets the eligibility conditions: a clean compile, no wildcard or directory export, and no code that scans `dist`.
-- `cache: false` is set natively for `@offscreen/web#typecheck` (it writes undeclared `.next/types`) and for `@offscreen/web#build` (disjoint outputs are not proven).
+- `cache: false` is set natively for `@offscreen/web#typecheck` (it writes undeclared `.next/types`) and for `@offscreen/web#build` (`.next` restoration is not proven). `cache: false` is not concurrency protection: `next build` deletes `.next` while `next typegen` and `tsc` use `.next/types`, so `@offscreen/web#typecheck` also `dependsOn` the own-package `build` (native ordering; SOURCE-MAP §Cache). `build` does not depend on `typecheck`, so the release image build is unchanged.
 - After the cure, no test task writes `dist`.
 
 See SOURCE-MAP §Cache. This Change adds no cleanup wrapper, custom cache or scheduler.
 
 ## Scope and exclusions
 
-Only the write paths named in [TASKS](TASKS.md). The following are out of scope:
+**Actual scope (corrected 2026-12-06).** This Change is not source-tests only and does not exclude `apps/`: it edits `apps/{api,worker,web}/package.json` task scripts and `apps/{api,worker}/README.md`; package `package.json`, `tsconfig.json` and new `tsconfig.test.json` files; `tools/api-integration` scripts and tsconfig; root `package.json`, `turbo.json`, `eslint.config.mjs` and `.github/workflows/code.yml`; `scripts/repo-tools` command-surface and affected-selection files and tests; and current instructions. Application runtime behavior is unchanged. Proof is compilation and test-inventory checks, stale-sentinel negatives, cache and graph checks, the assigned Web build/typecheck proof and the assigned concurrent Turbo build/test proof (PROOF P1–P6). Only the write paths named in [TASKS](TASKS.md) change. The following are out of scope:
 
 - runtime source
 - lockfile and dependencies
