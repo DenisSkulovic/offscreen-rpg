@@ -1,0 +1,564 @@
+{
+ "pins": {
+  "nx": "24.1.1",
+  "dependency-cruiser": "18.9.0"
+ },
+ "commands": [
+  {
+   "label": "A-N-resolve",
+   "code": 0,
+   "err": null,
+   "seconds": 32.5,
+   "offline": false
+  },
+  {
+   "label": "A-T-resolve",
+   "code": 0,
+   "err": null,
+   "seconds": 6.2,
+   "offline": false
+  },
+  {
+   "label": "I-T-install",
+   "code": 0,
+   "err": null,
+   "seconds": 44.2,
+   "offline": false
+  },
+  {
+   "label": "I-N-install",
+   "code": 0,
+   "err": null,
+   "seconds": 3.2,
+   "offline": false
+  },
+  {
+   "label": "P-base-api",
+   "code": 0,
+   "err": null,
+   "seconds": 0.3,
+   "offline": true
+  },
+  {
+   "label": "P-base-web",
+   "code": 0,
+   "err": null,
+   "seconds": 0.2,
+   "offline": true
+  },
+  {
+   "label": "P-T-api",
+   "code": 0,
+   "err": null,
+   "seconds": 0.1,
+   "offline": true
+  },
+  {
+   "label": "P-T-web",
+   "code": 0,
+   "err": null,
+   "seconds": 0.1,
+   "offline": true
+  },
+  {
+   "label": "P-N-api",
+   "code": 0,
+   "err": null,
+   "seconds": 0.2,
+   "offline": true
+  },
+  {
+   "label": "P-N-web",
+   "code": 0,
+   "err": null,
+   "seconds": 0.1,
+   "offline": true
+  },
+  {
+   "label": "B-T-cache-s1",
+   "code": 0,
+   "err": null,
+   "seconds": 4.0,
+   "offline": true
+  },
+  {
+   "label": "B-T-cache-s2",
+   "code": 0,
+   "err": null,
+   "seconds": 3.3,
+   "offline": true
+  },
+  {
+   "label": "B-T-cache-s3",
+   "code": 0,
+   "err": null,
+   "seconds": 0.1,
+   "offline": true
+  },
+  {
+   "label": "B-T-cache-s4",
+   "code": 0,
+   "err": null,
+   "seconds": 0.1,
+   "offline": true
+  },
+  {
+   "label": "B-T-nobuildcache-s1",
+   "code": 0,
+   "err": null,
+   "seconds": 3.2,
+   "offline": true
+  },
+  {
+   "label": "B-T-nobuildcache-s2",
+   "code": 0,
+   "err": null,
+   "seconds": 3.2,
+   "offline": true
+  },
+  {
+   "label": "B-T-nobuildcache-s3",
+   "code": 0,
+   "err": null,
+   "seconds": 1.5,
+   "offline": true
+  },
+  {
+   "label": "B-T-nobuildcache-s4",
+   "code": 0,
+   "err": null,
+   "seconds": 1.6,
+   "offline": true
+  },
+  {
+   "label": "B-N-s1",
+   "code": 1,
+   "err": null,
+   "seconds": 0.3,
+   "offline": true
+  },
+  {
+   "label": "B-N-s2",
+   "code": 1,
+   "err": null,
+   "seconds": 0.2,
+   "offline": true
+  },
+  {
+   "label": "B-N-s3",
+   "code": 1,
+   "err": null,
+   "seconds": 0.2,
+   "offline": true
+  },
+  {
+   "label": "B-N-s4",
+   "code": 1,
+   "err": null,
+   "seconds": 0.2,
+   "offline": true
+  },
+  {
+   "label": "C-T-cold",
+   "code": 0,
+   "err": null,
+   "seconds": 3.9,
+   "offline": true
+  },
+  {
+   "label": "C-T-warm",
+   "code": 0,
+   "err": null,
+   "seconds": 0.1,
+   "offline": true
+  },
+  {
+   "label": "C-T-nobuildcache-warm",
+   "code": 0,
+   "err": null,
+   "seconds": 3.4,
+   "offline": true
+  },
+  {
+   "label": "C-N-cold",
+   "code": 1,
+   "err": null,
+   "seconds": 0.2,
+   "offline": true
+  },
+  {
+   "label": "C-N-warm",
+   "code": 1,
+   "err": null,
+   "seconds": 0.2,
+   "offline": true
+  },
+  {
+   "label": "B-N-preflight",
+   "code": 1,
+   "err": null,
+   "seconds": 0.1,
+   "offline": true,
+   "rerun": "nx-socket-fix"
+  },
+  {
+   "label": "B-N-preflight",
+   "code": 0,
+   "err": null,
+   "seconds": 0.4,
+   "offline": true,
+   "rerun": "nx-socket-fix"
+  },
+  {
+   "label": "B-N2-s1",
+   "code": 0,
+   "err": null,
+   "seconds": 4.3,
+   "offline": true,
+   "rerun": "nx-socket-fix"
+  },
+  {
+   "label": "B-N2-s2",
+   "code": 0,
+   "err": null,
+   "seconds": 4.5,
+   "offline": true,
+   "rerun": "nx-socket-fix"
+  },
+  {
+   "label": "B-N2-s3",
+   "code": 0,
+   "err": null,
+   "seconds": 0.3,
+   "offline": true,
+   "rerun": "nx-socket-fix"
+  },
+  {
+   "label": "B-N2-s4",
+   "code": 0,
+   "err": null,
+   "seconds": 0.3,
+   "offline": true,
+   "rerun": "nx-socket-fix"
+  },
+  {
+   "label": "C-N2-cold",
+   "code": 0,
+   "err": null,
+   "seconds": 6.3,
+   "offline": true,
+   "rerun": "nx-socket-fix"
+  },
+  {
+   "label": "C-N2-warm",
+   "code": 0,
+   "err": null,
+   "seconds": 0.5,
+   "offline": true,
+   "rerun": "nx-socket-fix"
+  }
+ ],
+ "obs": {
+  "baseline": {
+   "packages": 1132,
+   "snapshots": 1136
+  },
+  "lock_N": {
+   "packages": 1225,
+   "snapshots": 1230,
+   "added_packages": 94,
+   "removed_packages": [
+    "ignore@7.0.9"
+   ],
+   "existing_importer_changes": [],
+   "production_closure": {
+    "apps/api": {
+     "base": 519,
+     "cand": 519,
+     "added": [],
+     "removed": []
+    },
+    "apps/web": {
+     "base": 97,
+     "cand": 97,
+     "added": [],
+     "removed": []
+    }
+   }
+  },
+  "lock_T": {
+   "packages": 1159,
+   "snapshots": 1164,
+   "added_packages": 28,
+   "removed_packages": [
+    "ignore@7.0.9"
+   ],
+   "existing_importer_changes": [],
+   "production_closure": {
+    "apps/api": {
+     "base": 519,
+     "cand": 519,
+     "added": [],
+     "removed": []
+    },
+    "apps/web": {
+     "base": 97,
+     "cand": 97,
+     "added": [],
+     "removed": []
+    }
+   }
+  },
+  "prune_base_api": {
+   "packages": 818,
+   "importers": [
+    ".",
+    "apps/api",
+    "packages/foundation/config",
+    "packages/foundation/db",
+    "packages/foundation/observability",
+    "packages/platform/authn"
+   ],
+   "root_tools": [
+    "turbo"
+   ],
+   "nx_in_packages": false,
+   "depcruise_in_packages": false
+  },
+  "prune_base_web": {
+   "packages": 771,
+   "importers": [
+    ".",
+    "apps/web",
+    "packages/foundation/config",
+    "packages/foundation/observability",
+    "packages/platform/authn",
+    "packages/web/authn",
+    "packages/web/design-system"
+   ],
+   "root_tools": [
+    "turbo"
+   ],
+   "nx_in_packages": false,
+   "depcruise_in_packages": false
+  },
+  "prune_T_api": {
+   "packages": 849,
+   "importers": [
+    ".",
+    "apps/api",
+    "packages/foundation/config",
+    "packages/foundation/db",
+    "packages/foundation/observability",
+    "packages/platform/authn"
+   ],
+   "root_tools": [
+    "dependency-cruiser",
+    "turbo"
+   ],
+   "nx_in_packages": false,
+   "depcruise_in_packages": true
+  },
+  "prune_T_web": {
+   "packages": 802,
+   "importers": [
+    ".",
+    "apps/web",
+    "packages/foundation/config",
+    "packages/foundation/observability",
+    "packages/platform/authn",
+    "packages/web/authn",
+    "packages/web/design-system"
+   ],
+   "root_tools": [
+    "dependency-cruiser",
+    "turbo"
+   ],
+   "nx_in_packages": false,
+   "depcruise_in_packages": true
+  },
+  "prune_N_api": {
+   "packages": 930,
+   "importers": [
+    ".",
+    "apps/api",
+    "packages/foundation/config",
+    "packages/foundation/db",
+    "packages/foundation/observability",
+    "packages/platform/authn"
+   ],
+   "root_tools": [
+    "dependency-cruiser",
+    "nx",
+    "turbo"
+   ],
+   "nx_in_packages": true,
+   "depcruise_in_packages": true
+  },
+  "prune_N_web": {
+   "packages": 887,
+   "importers": [
+    ".",
+    "apps/web",
+    "packages/foundation/config",
+    "packages/foundation/observability",
+    "packages/platform/authn",
+    "packages/web/authn",
+    "packages/web/design-system"
+   ],
+   "root_tools": [
+    "dependency-cruiser",
+    "nx",
+    "turbo"
+   ],
+   "nx_in_packages": true,
+   "depcruise_in_packages": true
+  },
+  "B_T-cache": [
+   {
+    "step": "s1",
+    "sentinels_present": true,
+    "code": 0,
+    "seconds": 4.0,
+    "sentinel_test_in_output": true,
+    "orphan_dist": [
+     "dist/src/zz-sentinel.d.ts",
+     "dist/src/zz-sentinel.js"
+    ],
+    "cache_hit_markers": 0
+   },
+   {
+    "step": "s2",
+    "sentinels_present": false,
+    "code": 0,
+    "seconds": 3.3,
+    "sentinel_test_in_output": false,
+    "orphan_dist": [],
+    "cache_hit_markers": 0
+   },
+   {
+    "step": "s3",
+    "sentinels_present": true,
+    "code": 0,
+    "seconds": 0.1,
+    "sentinel_test_in_output": true,
+    "orphan_dist": [
+     "dist/src/zz-sentinel.d.ts",
+     "dist/src/zz-sentinel.js"
+    ],
+    "cache_hit_markers": 2
+   },
+   {
+    "step": "s4",
+    "sentinels_present": false,
+    "code": 0,
+    "seconds": 0.1,
+    "sentinel_test_in_output": false,
+    "orphan_dist": [
+     "dist/src/zz-sentinel.d.ts",
+     "dist/src/zz-sentinel.js"
+    ],
+    "cache_hit_markers": 2
+   }
+  ],
+  "B_T-nobuildcache": [
+   {
+    "step": "s1",
+    "sentinels_present": true,
+    "code": 0,
+    "seconds": 3.2,
+    "sentinel_test_in_output": true,
+    "orphan_dist": [
+     "dist/src/zz-sentinel.d.ts",
+     "dist/src/zz-sentinel.js"
+    ],
+    "cache_hit_markers": 0
+   },
+   {
+    "step": "s2",
+    "sentinels_present": false,
+    "code": 0,
+    "seconds": 3.2,
+    "sentinel_test_in_output": false,
+    "orphan_dist": [],
+    "cache_hit_markers": 0
+   },
+   {
+    "step": "s3",
+    "sentinels_present": true,
+    "code": 0,
+    "seconds": 1.5,
+    "sentinel_test_in_output": true,
+    "orphan_dist": [
+     "dist/src/zz-sentinel.d.ts",
+     "dist/src/zz-sentinel.js"
+    ],
+    "cache_hit_markers": 1
+   },
+   {
+    "step": "s4",
+    "sentinels_present": false,
+    "code": 0,
+    "seconds": 1.6,
+    "sentinel_test_in_output": false,
+    "orphan_dist": [],
+    "cache_hit_markers": 1
+   }
+  ],
+  "B_N": [
+   {
+    "step": "s1",
+    "sentinels_present": true,
+    "code": 0,
+    "seconds": 4.3,
+    "sentinel_test_in_output": true,
+    "orphan_dist": [
+     "dist/src/zz-sentinel.d.ts",
+     "dist/src/zz-sentinel.js"
+    ],
+    "cache_hit_markers": 0
+   },
+   {
+    "step": "s2",
+    "sentinels_present": false,
+    "code": 0,
+    "seconds": 4.5,
+    "sentinel_test_in_output": false,
+    "orphan_dist": [],
+    "cache_hit_markers": 0
+   },
+   {
+    "step": "s3",
+    "sentinels_present": true,
+    "code": 0,
+    "seconds": 0.3,
+    "sentinel_test_in_output": true,
+    "orphan_dist": [
+     "dist/src/zz-sentinel.d.ts",
+     "dist/src/zz-sentinel.js"
+    ],
+    "cache_hit_markers": 3
+   },
+   {
+    "step": "s4",
+    "sentinels_present": false,
+    "code": 0,
+    "seconds": 0.3,
+    "sentinel_test_in_output": false,
+    "orphan_dist": [],
+    "cache_hit_markers": 3
+   }
+  ],
+  "nx_authn_targets": [
+   "build",
+   "schema:generate",
+   "test",
+   "typecheck"
+  ]
+ },
+ "notes": [
+  "Nx leg rerun: userns maps real root to 65534, so Nx rejects /tmp ancestry; NX_ALLOW_INSECURE_DIRECTORIES=true set for the offline Nx leg only; real scratch root is mode 700 owned by the runner user. First Nx attempt failed on socket path length (setup, not Nx)."
+ ],
+ "source": "aae1a11f1ecf98fef3aed52f6d7ae1d96f4eff00",
+ "elapsed": 120.0
+}

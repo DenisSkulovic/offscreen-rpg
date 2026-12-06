@@ -1,168 +1,257 @@
-# MONO-D01 | Wave VII engineering renewal candidate
+# MONO-D01 | Wave VII selected design: workspace tooling, dependency rules and output correctness
 
-**Standing:** owner-reactivated investigation, 2026-12-06. Revision-bound checkpoint, NOT frozen or ready for ratification. Repository `DenisSkulovic/offscreen-rpg`, integration `main`, observed source `a86e04ecc7bcbe099cf7f91fdc6540ff403a03f6`. Owner-operated scratch execution received; local worktrees and live resources not independently inspected. Existing A1/A2/B1 source completion and B2 deferral preserved; C/D reopened for investigation only. No construction, release, migration, CI or manifest edit authorized.
+**Standing:** Technology selected by owner (D2, 2026-12-06). **Independently defended:** one fresh-context defense at `fe2c55c88` returned DEFENDED WITH CONDITIONS (Critical 0, High 2: browser roots named nonexistent directories; undeclared workspace-import parity unproven; Mediums M1–M7); corrections applied in place and CONFIRMED by the same reviewer at `2e3082e01`, no new Critical/High. Residual Lows for D01-05–D01-07: `sql-free` target-list overlap with `schemas-pure`/`browser-no-server` (merge or state intentional), tool-to-`db-migrations` edges unchecked (as before), Story Play `./schemas` dist-path fixture when that package lands. Review was source reading only; the §7 incoming manifests were checked by the author with git, not by the reviewer. **Owner-ratified 2026-12-06 against `0b05212e5d1ebff1f022e643f665f74e2ae41801`**, including correctness-gated caching, the enforcement parity gates (27 codes, browser roots, computed-import restrictions, reporter/nonzero exit, protected entrypoints, native affected-selection cases) and the §4.3 conditional fallback: dependency-cruiser alone is not claimed to detect every undeclared workspace dependency; the native pnpm-isolation mechanism must pass the declared/undeclared production and test import fixtures, otherwise the narrowly reduced existing manifest-versus-specifier check stays until equivalent native enforcement is demonstrated. Ratification commissions only MONO-D01-04; the proposed tooling and commands below are not implemented.
 
-Main refresh: `baab6829d29e4b37128cd98f9e402491eed37d2b`; real-source proof at `44ec32954f317e920166e3190ccd0e1a796eb245`. 28 descendants, 75 changed paths, only executable drift four HOR-LEG-01 deletions and root-command-surface negative tests. Manifest/lock/CI/app/package graph unchanged; current 76 root scripts, 22 non-root manifests, 302 tracked scripts/tools files (4,541,763 bytes). Incoming Wave V refreshed to `10aaebc81` (includes WVW-10); not integrated proof. Coordinator refresh at main `6f93fcd1c370791c9b49d3d28f16de1a04d04947`: no manifest, lock, Turbo, CI, app or package graph change since `baab6829d`. Reconcile Worker, INFRA and repo-health ownership before freeze. [Real workspace receipt](WAVE-VII-REAL-PROOF.md) records bounded observed behavior and limitations.
+**Source.** Repository `DenisSkulovic/offscreen-rpg`, integration `main` at `3a23a33037b8d5906a6ca857305ff316bca10c31` (tracked source inspected directly; local dirty state of other worktrees unobserved). Incoming topology read from `origin/implementation/domain-wave-v` `33affa4b5f4d6e023ab9a4e65bd0d906c5ba1eed` and `origin/implementation/wave-vi-first-playable` `84f88fd2eaf1220734f4a86d3ef94405c11b3c86` (its manifests match `664a8b6f9` except the `models` change in §7), plus their open Change packets. A1/A2/B1 remain source-complete under [owner acceptance](OWNER-ACCEPTANCE.md); B2 construction is owned by MONO-D01-04 (§5). No construction, lock, CI, manifest, release or migration edit is authorized by this document.
 
-## 1. Decision recommendation and evidence level
+## 1. Owner decision D2 (2026-12-06)
 
-**Selection is open between two equal-standing candidates.** **N:** pnpm + Nx 24.1.1 core + dependency-cruiser 18.9.0, Turbo prune retained for packaging only if qualified. **T:** pnpm + Turbo 2.10.13 + dependency-cruiser, with corrected clean-output and cache policy. Nx is the leading investigation candidate, not the recommendation: real task sets match in six plans, dependency-cruiser supplies the file-level analysis in both, and the one observed Nx advantage (orphan removal on cache restore) sits on a defect that is largely scheduler-independent (§3). The discriminator in §7 decides the choice; neither candidate is an accepted migration. Preserve pnpm, catalogs, workspace identities, explicit exports, direct package scripts, existing ESLint and native framework/SDK checks. Use only one permanent scheduler. Recommend retaining Turbo prune as a packaging-only utility for the first cutover, subject to owner approval and actual frozen artifact qualification; revisit removal when a native replacement preserves the existing release contract. Do not select Nx plugins/generators/Cloud by default. In particular qualify Nx core plus focused dependency-cruiser before adding Conformance: the observed Conformance dependency chain changes existing peer contexts and increases build lock footprint. Preserve all required project-level checks; omission of Conformance is conditional on equivalent maintained-tool enforcement. Final freeze requires settled lock/packaging route and counterpart/independent review. No bespoke graph engine.
-
-The previous Nx dismissal was reasonable for A/B's narrower task, not binding for C/D. Nx 24.1 moved local Conformance and Owners to MIT; enterprise cloud-wide publication/reporting remains a separate service. Its stronger project/task navigation, project metadata, inferred targets, generators and project boundary policies matter for a growing repository with many contributors/agents. But the new Conformance rule is project-level, not a file-level reachability analyzer. In exact 24.1.1 source it loops local project edges, checks direct target constraints, cycles and app coupling; sourceTag/allSourceTags combine constraints; forbidden tags there are not proof of transitive runtime isolation. ESLint's Nx rule can examine transitive project dependencies but a whole mixed project is still the wrong unit of runtime permission. The API integration test project intentionally imports API public test/composition entrypoints: verify a narrowly scoped exception to Nx's app-import rule rather than rename production apps to libraries or weaken all boundaries. Do not globally require buildable libraries to depend exclusively on buildable libraries: Web source-consumed packages/config are legitimate.
-
-Turbo's exact v2.10.13 boundaries is experimental. It supports package tags, allow/deny dependencies and dependents, package-level exceptions and implicit dependencies. Its package graph constraints do not distinguish `@offscreen/authn/schemas` from `@offscreen/authn` or a safe workflow entrypoint from activities. Keep production ESLint direct restrictions and public export enforcement. Do not make experimental `turbo boundaries` the only admission gate.
-
-Dependency-cruiser 18.9.0 supports resolution, cycles, direct forbidden edges, reachability and path rules. Real Authn client fixture confirms safe schema and erased type-only positives and root/db/barrel/dynamic/require/private/relative-source negatives. Use real exports and realpath resolution (`preserveSymlinks: false`); no TS path aliases that bypass exports. Keep separate source type-contract checks and emitted runtime checks; file rules must distinguish Next client entrypoints from legitimate server composition and Workflow from Activity roots. The probe stopped following external node_modules; third-party closure and conditional export modes need targeted proof. Keep `combinedDependencies: false` absent explicit justified exception; qualify root-hoisted undeclared imports, cycles, computed import refusal and generic family rules. JSON reporter exits 0 even for reported violations; prove error reporter/CI nonzero refusal before enabling admission. Do not assume file rules prove permission, determinism or secrecy.
-
-| Capability | Turbo | Nx | Turbo + dependency-cruiser |
-|---|---|---|---|
-| pnpm workspace/lock/catalog | existing | preserve native | existing |
-| task graph, affected, local cache | native | native | native Turbo |
-| project metadata and ownership | manifest / turbo.json | package.json nx metadata or project.json; local Owners optional | manifests plus rules |
-| inference / generators | limited | Next/Vite plugins and generators, optional | limited |
-| dependency policy | experimental tags, direct and transitive package restrictions | ESLint + project metadata; Conformance optional after necessity/parity proof | established file rules and native tasks |
-| runtime subpath reachability | cannot certify alone | cannot certify alone | real Authn closure proven at bounded scope; native bundle checks retained |
-| packaging | existing prune consumers | retain prune-only candidate; qualify frozen artifacts | existing prune consumers |
-| local licenses | MIT | MIT core/local Conformance | MIT |
-
-Evidence: [synthetic native comparison](WAVE-VII-NATIVE-PROOF.md) and [actual workspace qualification](WAVE-VII-REAL-PROOF.md) both received and adjudicated. Six real executable task sets match. Both restore exact Authn artifact; only Nx removes orphan. Real Next builds accept server root/DB import variants but existing lint rejects; dependency-cruiser detects the exact prohibited paths. Native Temporal bundles existing Workflow and rejects direct/transitive Node negatives. Actual Nx direct project rule works; Turbo additionally exposes 28 legacy tooling diagnostics. Combined candidate installation adds 228 package records and changes seven entries across five existing peer contexts; Nx plus Conformance alone adds 210 records and reproduces all seven changes. The lock resolves Conformance through @nx/js to babel-plugin-macros, which changes Next optional peer contexts and related Better Auth resolutions. Root ESLint peer incompatibilities also reported. [Lock/release receipt](WAVE-VII-LOCK-RELEASE-PROOF.md) records analyzer-only offline metadata failure and four successful structural prunes; all frozen pruned installs timed out on supply-chain registry metadata in the isolated network. No build/runtime or release compatibility PASS. Qualify minimal core plus analyzer, lock reconciliation, full boundary policy and replay at their respective gates. Nx ESLint plugin/Next plugin compatible peer ranges in inspected exact source do not establish installed compatibility; no plugin required for initial package-script scheduler. Upstream references:
-
-- https://nx.dev/changelog ; https://nx.dev/docs/reference/conformance/overview ; https://nx.dev/docs/features/conformance; https://nx.dev/docs/features/enforce-module-boundaries ; https://nx.dev/docs/technologies/eslint/eslint-plugin/guides/enforce-module-boundaries ; https://nx.dev/docs/features/explore-graph ; https://nx.dev/docs/features/run-tasks ; https://nx.dev/docs/features/ci-features/affected ; https://nx.dev/docs/reference/project-configuration
-- https://github.com/nrwl/nx/tree/24.1.1/packages/conformance ; https://github.com/nrwl/nx/blob/24.1.1/packages/conformance/src/rules/enforce-project-boundaries/index.ts ; https://github.com/nrwl/nx/blob/24.1.1/packages/eslint-plugin/src/rules/enforce-module-boundaries.ts ; https://github.com/nrwl/nx/blob/24.1.1/LICENSE
-- https://github.com/vercel/turborepo/blob/v2.10.13/apps/docs/content/docs/reference/boundaries.mdx ; https://github.com/vercel/turborepo/blob/v2.10.13/crates/turborepo-boundaries/src/config.rs ; https://turborepo.dev/docs/reference/prune ; https://github.com/vercel/turborepo/blob/v2.10.13/LICENSE
-- https://github.com/sverweij/dependency-cruiser/blob/v18.9.0/doc/rules-reference.md ; https://github.com/sverweij/dependency-cruiser/blob/v18.9.0/test/extract/__mocks__/reachable/.dependency-cruiser.js ; https://github.com/sverweij/dependency-cruiser/blob/v18.9.0/test/extract/resolve/__mocks__/package-json-with-exports/node_modules/export-testinga/package.json ; https://github.com/sverweij/dependency-cruiser/blob/v18.9.0/package.json
-- https://pnpm.io/catalogs ; https://pnpm.io/filtering ; https://pnpm.io/cli/deploy ; https://nextjs.org/docs/app/api-reference/config/next-config-js/output ; https://docs.temporal.io/develop/typescript/core-application
-
-## 2. Actual workspace graph and proposed policy
-
-22 non-root workspace manifests, 20 declared internal production dependency edges in the inspected dependency fields; this is a manifest graph, NOT an AST/import/runtime graph. `@offscreen/` omitted below. Configuration dev edge is shown separately. No placeholder directories become workspaces.
-
-| Node | Family | Declared runtime workspace targets | Proposed runtime class / noteworthy entrypoints |
-|---|---|---|---|
-| api | app | authn, db, observability | node composition; ./app and ./config test/composition |
-| web | app | authn, authn-web, design-system, observability | mixed Next composition, not all browser |
-| worker | app | none | node host skeleton, not activated |
-| agents | ai | none | mixed/unqualified; ./turn, ./composition; no present workflow export |
-| models | ai | none | node/private; only ./package.json exported, agents dev edge |
-| entitlements | commerce | none | pure candidate; ., ./policy, ./resolution, ./dispatch-authority; prove purity |
-| usage | commerce | db | node SQL; ., ./db |
-| content-packages | domain | none | classify source before runtime allowlist |
-| storyteller | domain | db | node SQL; ., ./db |
-| cache | foundation | none | node infrastructure |
-| config | foundation | none | config-only; ./typescript/base |
-| db | foundation | none | node SQL; ., ./migrate |
-| object-storage | foundation | none | node external I/O; ., ./testing (test-only consumers) |
-| observability | foundation | none | node telemetry; ., ./startup |
-| text-versioning | foundation | object-storage | node storage closure |
-| authn | platform | none | mixed; ./schemas browser-safe, . and ./db server |
-| document-collections | platform | db | node SQL; ., ./db |
-| authn-web | web | authn, design-system | browser-capable source; only authn ./schemas |
-| design-system | web | none | browser/SSR source, . and ./theme.css |
-| api-integration | tool | api, db, authn | node test-only, exceptional app access |
-| db-migrations | tool | authn, document-collections, storyteller, usage | node SQL tooling, schema registry not app runtime |
-| verification | tool | none | node tooling; manifest no tasks |
-
-All workspace config dev dependencies and models -> agents dev edge are separately classified; devDependencies can leak into bundles. Actual manifests are authoritative. No current live Story Play or durable writer workflow package proven by main graph. Incoming Wave V `@offscreen/stories` declares db, document-collections and storyteller edges; migration registry expands under its owner, and Story Play working/publication packages remain gated. Wave VI proposes `@offscreen/usage/composition` restricted to Story Play, native Temporal workflow/activity separation, and new Web features; Worker and Administration proposals add boundary requirements but are not accepted edges. Do not pre-create packages or let tag policy decide unresolved ownership. Reconcile actual branch and counterpart contracts at cutover.
-
-Proposed orthogonal metadata: `kind:app|package|tool|config`, `family:domain|ai|commerce|platform|foundation|web` where relevant; `runtime:node|browser|mixed|neutral|unclassified` (one); capability tags only if useful (`cap:sql`, `cap:provider`, `cap:external-io`, `cap:ui`, `cap:test-only`). Prefer one metadata source (Nx project metadata if Nx chosen, package-local turbo.json if Turbo). Runtime-safe subpaths remain file/export boundaries, not project tags. No global tag allowing all mixed packages to browser or Workflow.
-
-| Source | Proposed direct internal policy (owner decision pending) |
+| Responsibility | Selected |
 |---|---|
-| app api/worker | Explicit accepted capability public entrypoints; no app imports; worker host composition only |
-| app web | Web packages; own safe contract, server-only SSR/session/telemetry at named server entrypoints; no SQL/provider/domain mutation |
-| web design-system | No feature/backend package; pure UI libraries |
-| web feature | Own backend schema/contract subpath + design-system; no peer feature-web imports, no Node/provider/SQL |
-| foundation | Foundation mechanisms only, e.g. text-versioning -> object-storage; no upward product policy |
-| platform | Foundation + named platform services, acyclic, no app/web. No blanket privilege over commerce/domain |
-| domain | Domain public contracts, platform/foundation as specifically justified; commerce/AI only via accepted direction and seam, no app/web or raw provider |
-| ai | Reusable AI contracts/foundation as justified; no domain/application or financial authority imported through a generic agent |
-| commerce | Commerce/foundation and accepted identity/policy contracts only; no creative domain/AI engine/app/UI |
-| tools | Named read/test/schema/recovery surfaces; runtime packages never import tools; only api-integration test composition imports API |
-| config | No executable product dependency |
+| Workspace and dependency management | pnpm (workspaces, catalogs, `allowBuilds`, patches; unchanged) |
+| Task scheduling, caching, affected selection, release pruning | Turborepo 2.10.13 (existing) |
+| Dependency analysis and architectural enforcement | dependency-cruiser 18.9.0 (new, exact pin) |
+| Everything else | Existing native package scripts, TypeScript, ESLint and Prettier conventions |
+| Output and cache rules | Clean compilation and test-output hygiene; caching only where correctness is established (§5) |
 
-Family direction is a proposal, not blanket permission to add new dependency or change accepted rules. Use package graph to disallow upward edges, cycles and app/tool dependencies. Use actual package exports + TS NodeNext/Bundler + real resolver for deep imports/undeclared dependencies. Native ESLint with exact restricted import diagnostics, dynamic/require restrictions and no suppressions for existing defects. File closure for browser and Workflow must follow direct, reexport, literal dynamic import and require where relevant. Source type-only imports resolved and checked as type contracts; emitted runtime graph must not confuse erased type-only edges with executable code. Computed dynamic imports in protected roots forbidden unless explicit owner-approved closed map with proof. Server-only marker/build, browser graph and emitted chunk inspection (not all installed node_modules), Temporal bundle and replay/negative tests remain indispensable. Do not infer sandbox determinism from a dependency graph.
+Nx and Nx Conformance are not adopted. The selection rests on comparative evidence, not on a claim that Nx is obsolete; both are legitimate tools. Turbo fits Offscreen because its responsibility is narrower, its migration burden is lower, it runs native package scripts directly and it already carries the release packaging route. D2 sets the technology direction; it does not ratify this design or commission any Change.
 
-## 3. B2 reassessment: correct outputs before faster tasks
+## 2. Evidence behind D2
 
-Existing proof's buildless config/UI hash propagation passed; named transit unnecessary. Real affected plans agree on UI/config and source rename; tested Turbo root Node pin selects no executable tasks, Nx selects 19. Explicit root inputs remain mandatory. Real Authn `tsc` retains and executes deleted sentinel test; Turbo cache restores exact artifact but keeps orphan; Nx restores exact artifact and removes orphan on candidate lock. Fresh clean compile and exact restore are separate obligations. The defect's root cause is test discovery, not the scheduler: twelve workspace test scripts glob compiled tests from an uncleaned emit directory (for example Authn `tsc && node --test dist/test/*.test.js`), so plain `tsc` executes a deleted test with no scheduler involved. The repository already has both scheduler-independent cures: `packages/foundation/cache` cleans a dedicated test emit directory (`rm -rf build/cache-tests && tsc -p tsconfig.test.json`), and `packages/ai/models` already runs selected `.ts` tests directly on Node 24. With either cure, Nx's restore hygiene only protects stale non-test files under `dist/`, whose consumers (export wildcards, image `COPY`) are unmeasured. B2 remains deferred with actual defect evidence; the cure is required under N and T alike.
+Receipts keep their own provenance and limits: [synthetic native comparison](WAVE-VII-NATIVE-PROOF.md), [real workspace receipt](WAVE-VII-REAL-PROOF.md), [lock/release receipt](WAVE-VII-LOCK-RELEASE-PROOF.md), [N-vs-T discriminator](WAVE-VII-DISCRIMINATOR-PROOF.md), [command inventory](WAVE-VII-INVENTORY.md) and [caller census](CALLER-CENSUS.tsv).
 
-Propose a fixed package-owned clean build output (`dist`, or actual declared output directory) before fresh compile, verified ownership and no concurrent consumer/writer. No arbitrary path or live output deletion; do not assume tsc build-clean removes unknown stale artifacts. Preserve direct self-contained package tests until migration. Nx target defaults: build/typecheck depend on upstream build; compiled tests depend on build; source-consumed Web fast tests depend on upstream build, not Next build; validate per-package actual outputs and inputs. Serialize Next typegen/build or prove disjoint outputs; do not cache overlapping mutable output tasks until proven. Cache deterministic build/unit/type tasks only, never service/provider/migration/dev/ops. Prove real fresh delete/rename cleanup, cold/warm exact outputs and test list, concurrent writer avoidance. For fallback Turbo disable overlay-risk cache until exact safe restoration proof. No B2 commission yet.
+| Question | Observed (N = pnpm + Nx core + dependency-cruiser; T = pnpm + Turbo + dependency-cruiser) |
+|---|---|
+| Lock footprint | N +93 net package records, T +27; 0 existing importer entries changed in both; API/Web production closure unchanged (519/97 snapshots) |
+| Peer drift | Minimal Nx core did not reproduce the seven earlier peer-context changes; the `@nx/conformance` chain did |
+| Release prune | All prunes exit 0. Pruned lock growth API/Web: N 13.7%/15.0%, T 3.8%/4.0%. N keeps Turbo for packaging |
+| Deleted-test execution | The clean-output cure prevents it under both schedulers, with and without cache restore |
+| Restore hygiene | Nx removed stale outputs on restore. Turbo cached restore leaves the sentinel files in local `dist/`. Turbo with build caching disabled removes them |
+| Warm API closure (4 tasks) | Turbo cached 0.1 s, Nx 0.5 s, Turbo uncached 3.4 s. Single workstation samples, not benchmarks |
+| Real task plans | Six executable task sets match (build 18, typecheck 29, test 38, web-fast 3, non-web-test 36, web-build 3) |
+| File-level enforcement | dependency-cruiser identical under both; real Authn closure 10/10 expected diagnostics and allowances |
+| Setup deviations | Nx scratch-path socket length and the insecure-directory override were sandbox setup, not Nx defects |
 
-## 4. CI, release and operational integration
+**What the cache evidence establishes.** The discriminator found no known consumer of the tested Authn sentinel leftovers: no workspace export map uses a wildcard, no runtime code scans `dist/`, and `.dockerignore` (and the development image ignore file) exclude `**/dist` and `**/.turbo`, while CI keeps no Turbo cache. That supports only this bounded conclusion. It does not prove every future stale artifact in every package harmless, and the runner measured sentinel presence and command output, not complete artifact-hash equality across consumers. §5 turns this into an explicit eligibility rule instead of a blanket claim.
 
-Current code.yml has git scope classifier and aggregate gate, frozen install, format, lint:web, lint:web:negatives, typecheck, Web fast tests, non-Web Turbo tests, build, lab manifest checks; separate infrastructure, database (disposable postgres service with explicit admin URL) and provider-free identity jobs. Root global lint and module graph are not the current CI gates. docs.yml and maintenance.yml independent. Preserve required aggregate outcome even when docs-only skips legitimate lanes. Prove affected exact base/head against full baseline on changes to source-consumed UI/config, deletions/renames, new packages, lock/catalog/patch, toolchain/root config and CI/infra/docs, missing refs, shallow checkout, dirty/untracked local files. Invalid refs cannot be treated as no affected work; full fallback explicit and visible. Native affected task selection can replace 726-line wrapper, not all CI policy.
+## 3. Three separate concerns
 
-Actual API/Web Dockerfiles use globally pinned Turbo prune -> out/json frozen install -> out/full build; API production reinstall and migration CLI, Web standalone traced output. Four baseline/combined prune commands succeeded structurally with identical workspace membership. Combined API/Web build locks grew from 818/771 to 1070/1026 package records and include all three experimental tools; installed/runtime closure unmeasured. Frozen installs stopped at registry supply-chain verification timeouts, so no successful artifact build claimed. Keep Node24.19.0/pnpm11.19.0, catalogs, allowBuilds, patches, workspace linking, exact production closure and non-root runtime. Recommend existing Turbo prune as packaging-only utility, native pnpm dependency-ordered build, and unchanged compiled API migration CLI/journal path and Next standalone artifact; verify both actual build contexts and production-only closure. Pinned pnpm deploy requires injected workspace dependencies for shared-lock deployment; legacy mode relaxes frozen locking, so do not adopt it to avoid a second CLI. Candidate lock must preserve existing runtime resolution or receive explicit reviewed compatibility proof. Use normal supply-chain verification with public registry access and scrubbed environment for dependency acquisition, then isolate builds; fail fast on common setup errors. No release/CI edits now.
-
-Current DEV native Compose host shell (`scripts/dev.sh`, `scripts/dev-actions.sh`) has identity/ports and role-separated config; `dev:service` handles explicit Redis/Temporal setup/up/ps/logs/stop/restart; `dev` builds upstream via Turbo and runs API/Web host; object-store evolution held pending feasibility. Preserve safeguards and native commands; do not revive Tilt or shared allocator. INFRA archive accepts native Kind test/Helm/Job, source only; legacy status/stop/release teardown and recovery remain held pending resource observations/owner consent. MONO proposes command interface, DEV/INFRA own semantics. Source retirement investigator owns active references/history/custody. WIKI owns knowledge checks; repo-health owns dead code/quality findings. Coordination offers, not counterpart approval.
-
-## 5. Proposed physical tree and command surface
-
-Prefer existing locations until callers proved. `apps/`, `packages/`, `tools/` pnpm workspaces only where genuine Node package and dependencies/tasks exist. `scripts/` thin repo entrypoints and Git/Python tools; `infra/` deployment/operations native source. No relocation for cosmetics. Candidate after retirement:
-
-```
-apps/{api,web,worker}/
-packages/{domain,ai,commerce,platform,foundation,web}/<capability>/
-tools/api-integration/     # provider-free composition tests
-tools/db-migrations/       # exact schema/ledger/review custody
-tools/verification/        # only real resource fixture adapters if retained
-scripts/dev.sh
-scripts/dev-actions.sh      # DEV owner; keep thin native launcher/refusals
-scripts/check_docs.py
-scripts/repo-tools/
-  chatgpt-handoff.py, chatgpt-snapshot*.mjs, session-notes.py
-  change-branch-guard.mjs, change-lifecycle.mjs, related tests
-  check-commit-message.mjs, install-git-hooks.mjs
-  maintenance*.mjs, work-selection.mjs, retirement-health.mjs
-  repo-observatory/        # optional, read-only analytics
-  wiki-* / wiki-core/      # WIKI owner; consolidate only with parity
-  code-health*            # advisory metrics; simplify overlap with ESLint
-  ci-change-scope.mjs     # residual non-workspace policy if needed
-infra/                    # INFRA owner, explicit scoped native Helm/Compose
-```
-
-Root human commands: `dev`, `dev:setup`, `dev:db`, `dev:service`, `dev:migrate`, `dev:stop`; `build`, `typecheck`, `test`, `lint`, `format`, `format:check`; discoverable `repo:brief`, `repo:graph` (native project graph if selected), `repo:affected` (native thin route only if needed), `repo:maintenance`, `repo:snapshot:chatgpt`, `repo:observatory`, `repo:change-branch`, `repo:change-lifecycle`, `repo:hooks:install`, `repo:retirement`, `repo:code-health`; optional wiki navigation and tooling test grouping after owner agreement. Package-specific integration/DB schema checks via `pnpm --filter ... run ...` or selected orchestrator; root `test:db` and `test:auth` preserved until exact CI/runbook migration. Recovery-only explicitly documented and guarded, not discoverable as routine launch. No numeric maximum. No deletion of actual history or evidence.
-
-## 6. Ordered bounded sequence and acceptance
-
-| Slice | Outcome | Proof/stop |
+| Concern | Owner mechanism | What it must guarantee |
 |---|---|---|
-| Investigation I | Current graph, root commands, path census, upstream research and owner-operated synthetic native comparison | Enumeration and experiment complete; semantic/caller census incomplete; no Ready status |
-| Investigation II | Actual source/task/cache, Authn closure, Next and Temporal bundle, structural prune | Executed at bounded scope; see real workspace receipt; full runtime policy/packaging still gated |
-| Investigation III | Lock/release evidence received; settle minimal Nx core + analyzer versus fallback, exact owner/caller dispositions and cutover configuration | Combined and Nx+Conformance lock delta proven; analyzer-only metadata and frozen release install unqualified. No repetitive matrix; next proof targets the selected minimal lock and actual packaging, stops on first shared setup failure |
-| Decision | Ratify Nx or Turbo+file analysis, B2 output policy, explicit family exceptions and projected command organization | Independent review; owner explicitly selects; no dependency migration before this |
-| Construction 1 | Selected native workspace/task baseline with output/cache correctness, preserve A1/A2/B1 | One exclusive root/lock custodian; compare effective pins; native clean/warm/rename/delete, CI selection and full test parity |
-| Construction 2 | Native project boundary checks + required file/runtime closure | Positive/negative fixture and actual Next/Temporal proof; old graph remains until parity/refusal coverage |
-| Construction 3 | Replace module-graph/affected dispatch, migrate documented callers | Exact invocation and return semantics; no silent skip; stable JSON consumers migrated; no stale legacy executable |
-| Construction 4 | Tooling consolidation / owner-approved retirements | DEV/INFRA/WIKI/repo-health agreement, no live recovery loss; small per-owner changes, never mass rewrite |
+| Task correctness | Package scripts (MONO-D01-04) | A fresh run of any task, with no scheduler, produces exactly the outputs and test set of current source |
+| Cache correctness | `turbo.json` per-task `cache`/`outputs`/`inputs` | A restored task is indistinguishable, for every real consumer, from a fresh run; otherwise `cache: false` |
+| Scheduler selection | Turbo (D2) | Dependency order, filtering, affected selection, pruning. It is not relied on to repair task or cache defects |
 
-Proof discriminator table (each candidate must show actual diagnostic/file or graph edge, not any nonzero exit):
+## 4. Dependency rules
 
-| ID | Positive | Negative | Required evidence |
+### 4.1 Ownership and placement
+
+- **Configuration:** one root file, `.dependency-cruiser.cjs` (the tool's conventional name and location; explicit `.cjs` because the root manifest has no `type`). MONO owns the file, its options and generic rules. Capability owners own the meaning of their protected entrypoints and restricted subpaths and change them in their own Changes; MONO reviews the rule form.
+- **Command:** root script `lint:deps` = `depcruise "apps/*/{app,src,test}" "packages/*/*/{src,test}" "tools/*/{src,test,scripts}" --config .dependency-cruiser.cjs --output-type err-long`. Graph sources are source trees only; `dist/**` is never a source, but edges are still followed into the `dist` files that `exports` resolve to, which then appear as resolved targets. No wrapper script, no custom reporter, no `--cache`. Locally it requires a prior `pnpm build`, which the root script documentation states.
+- **Policy source:** rules encode only accepted law: [architecture boundaries](../../../../.agents/rules/architecture-boundaries.md) rule 2 and the `web` family law, package `exports`, and the specific existing invariants in §6.3. [packages/README](../../../../packages/README.md) states that family directories are navigation, not dependency permissions, so no family-direction matrix is encoded. architecture-boundaries L12 currently says direction is enforced by `pnpm repo:module-graph`; MONO-D01-07 must rewrite that sentence when it retires the tool (§11).
+- **No registry:** rules match path conventions (`packages/<family>/<leaf>/`, `src/schemas`, `src/workflows`, `server/`, `./testing`). A new workspace is covered without editing the config. Named exceptions are the only lists.
+
+### 4.2 Options (fixed)
+
+| Option | Value | Reason |
+|---|---|---|
+| `preserveSymlinks` | `false` | pnpm workspace links resolve to real `packages/...` paths, so path rules see the real file (confirmed in the real Authn probe) |
+| `enhancedResolveOptions.exportsFields` | `["exports"]` | Public surface is each `package.json` `exports`; a non-exported subpath is unresolvable |
+| `enhancedResolveOptions.conditionNames` | `["import", "require", "node", "default"]` | Runtime resolution to emitted JS (`types` is skipped, so edges follow `default` into `dist`) |
+| `tsConfig` | not set | No TS `paths` are honored, so aliases cannot bypass `exports`. `apps/web/tsconfig.json` L13–14 defines Next's `@/*`; no tracked file imports `@/` today. Under this config any `@/` import is unresolvable and fails `no-unresolvable`; a D01-05 fixture proves that. Adopting `@/` in Web later needs an explicit rule change, not a silent alias |
+| `tsPreCompilationDeps` | `false` | Runtime graph; erased `import type` edges are not runtime reachability. Type contracts stay with `tsc` |
+| `combinedDependencies` | `false` | Each file is judged against its nearest `package.json`; root devDependencies never legitimize a package import |
+| `doNotFollow` | `node_modules` | Third-party closure is not certified here (§4.5) |
+| `exclude` | `(^|/)(\.next|\.turbo|coverage|build)/` | Generated trees are neither sources nor followed. `dist` is deliberately not excluded, because edges must resolve into it |
+
+Cross-package edges resolve into the dependency's emitted `dist`, so `lint:deps` requires a completed `pnpm build`. A missing `dist` makes the edge unresolvable and fails the check; it never passes silently. A D01-05 fixture proves both halves: a stale `dist`-only file that no source reaches never appears in the graph, and a source edge into an exported `dist` file is resolved and checked.
+
+### 4.3 Rules
+
+All rules are `forbidden` rules. Paths below use `pkg` for `(apps|tools)/[^/]+|packages/[^/]+/[^/]+`.
+
+| Rule | From | To | Notes |
 |---|---|---|---|
-| C01 | feature -> own schemas + DS, allowed foundation direction | package -> app/tool; forbidden upward/peer web | Single project rule positive and retag negative demonstrated; full family/cycle/declared import rules outstanding |
-| C02 | declared exact exports | missing declaration/export, private deep path, relative cross-package import | Actual Authn private and relative cases detected; root-hoisted/other exports and CI error status outstanding |
-| C03 | browser -> schema only | browser -> root/db; barrel and dynamic/require transitive Node/SQL/provider | Real analyzer 10/10; direct Next build accepts forbidden roots, ESLint rejects; qualify all protected entrypoints, third-party and client chunk policy |
-| C04 | deterministic workflow -> pure helper and Temporal workflow SDK | via helper -> activities, Node builtins/provider/SQL; non-deterministic behavior | Existing workflow bundle and direct/transitive Node negatives pass expectations; Activity/provider closure and replay pending |
-| C05 | source-consumed config/UI change affects dependent | unrelated leaf unaffected, missing ref explicit fallback, deleted workspace | Synthetic and real UI/config/rename parity observed; explicit Node pin gap identified; full global/CI lane and deleted workspace proof pending |
-| B02 | clean compilation and matching warm restored output/test list | orphan test survives delete/rename, shared output race, bad cache hit | Real Authn orphan/cache and deleted-test defects reproduced; demonstrate corrected fresh clean, exact cache and concurrent output policy |
-| P01 | pruned Web/API frozen installs + non-root artifacts incl migrator | missing patch/catalog/config/CLI, unintended deps or secret | All four structural prunes passed; four frozen installs time out on policy metadata. Actual build, selected minimal lock, non-root/migrator closure pending |
-| D01 | existing useful Git/knowledge/recovery commands preserve semantics | wrong target, dirty foreign path, credential exposure, stale recovery route | focused exact owner/refusal tests; no destructive test on live resource |
+| `no-unresolvable` | any | `couldNotResolve` | Catches non-exported subpaths (`@offscreen/authn/src/...`), deleted packages and missing builds |
+| `no-undeclared` | any | dependency types `npm-no-pkg`, `npm-unknown` | Third-party only. With `combinedDependencies: false` this is the root-hoisted undeclared import check (e.g. a package importing root `yaml` or `typescript`). It does not cover workspace packages (see below) |
+| `no-dev-dep-in-production` | `src/` excluding tests | `npm-dev` | Production source imports only `dependencies` |
+| `no-cross-package-relative` | `^(pkg)/` | local path not under `$1/` | Relative or absolute file imports into another workspace; use the package name |
+| `no-cycle` | any | `circular` | Package and file cycles in runtime edges |
+| `no-import-app` | `packages/`, `tools/`, another app | `apps/` | One exception: `tools/api-integration` to `@offscreen/api` exports `./app`, `./config` |
+| `no-import-tool` | `apps/`, `packages/` | `tools/` | Runtime never reaches `tools/db-migrations` or any tool |
+| `browser-no-server` | browser roots (below) | core modules; `drizzle-orm`, `pg`, `postgres`, `better-auth` server root, `@better-auth/drizzle-adapter`, `@nestjs/*`, `@temporalio/{worker,activity,client}`, `server-only`; any non-`web` workspace file outside its `src/schemas` closure; any `/server/` path | Direct edge from every browser root file. Bridges inside web packages are themselves browser roots |
+| `schemas-pure` | `^packages/[^/]+/[^/]+/(dist/)?src/schemas` | reachable: core modules, the external server list above, `@offscreen/db`, any `/db/` path | Makes `./schemas` subpaths (Authn now, Story Play incoming) transitively browser-safe |
+| `web-peer-isolation` | `^packages/web/([^/]+)/` | `^packages/web/` not `$1` and not a shared web leaf | Shared leaves: `design-system`; `document-viewer` joins when its Change creates it |
+| `workflow-deterministic` | `src/workflows/` and `*.workflow.ts` | reachable: core modules, `/activities/`, `@offscreen/db`, `drizzle-orm`, `pg`, provider SDKs, `@temporalio/{activity,client,worker}` | Graph pre-check only; the Temporal bundler and replay tests remain the authority |
+| `testing-subpath-test-only` | non-test files | `./testing` export targets (`object-storage`, incoming `temporal-payloads`) | |
+| `sql-free` | browser roots, `src/schemas` closures, `packages/commerce/entitlements/src` | reachable: `@offscreen/db`, `@offscreen/authn` root and `./db`, any `/db/` path, `drizzle-orm`, `pg`, `postgres`, `@neondatabase/serverless` | Carries `forbidden-sql-free-closure` at file level, including `@offscreen/entitlements` purity |
+| `db-package-leaf` | `packages/foundation/db/src` | any workspace package except `@offscreen/config` | Carries `forbidden-db-workspace-dependency` and `forbidden-db-domain-source-import` |
+| `db-subpaths` | any | `@offscreen/db/*` other than `./migrate` | Carries `forbidden-db-export-subpath` and `forbidden-retired-db-import`; with `exports` limited to `.` and `./migrate`, `no-unresolvable` is the primary guard |
+| `retired-identity` | any | module names of retired workspaces (`@offscreen/{application,contracts,identity-persistence,story-persistence,story-engine,game,workflows,lab-interface,game-authority-protocol}` and retired DB subpaths) | Keeps the deliberate denial of retired names that `module-graph.mjs` carries today |
+| restricted subpaths | per owner | e.g. `@offscreen/usage/composition` only from `story-play` and `usage` (W6-04) | One entry per accepted restriction, written by the owning Change |
 
-[Synthetic specimen and runner](specimens/run-comparison-v2.py), [synthetic proof](WAVE-VII-NATIVE-PROOF.md), [real proof](WAVE-VII-REAL-PROOF.md), [lock/release proof](WAVE-VII-LOCK-RELEASE-PROOF.md), [inventory](WAVE-VII-INVENTORY.md) and [static collector](specimens/static-census-v2.py) preserve evidence and method. Next work is exact caller/owner closure and a minimal candidate decision, not another synthetic graph demonstration or repeated owner proof loop. Use disposable committed source; no service or provider operations. For the selected candidate, resolve core-only tool footprint and existing peer compatibility, then qualify actual frozen release artifacts under ordinary supply-chain verification, with a fail-fast precondition and bounded retries. The failed offline matrix is not a reason to bypass policy. Qualify generic family and protected-entrypoint rules, explicit CI error reporter and native replay at the assigned acceptance boundary. Nx affected local command uses base without head, not base plus uncommitted. Do not delete based on lexical absence or infer PASS from generic exit status.
+**Browser roots.** `apps/web` contains only `app/`, `src/config`, `src/server` and `src/test` today, and the only `'use client'` files are `apps/web/app/error.tsx`, `packages/web/authn/src/components/sign-{in,out}-button.tsx` and `packages/web/design-system/src/components/button.tsx`. The roots are:
 
-## 7. Cost, remaining decisions, risks
-
-Cost estimates, not measured durations: Nx adoption 2–5 engineering days including task and packaging parity versus Turbo+analyzer 1–3; further owner-specific retirement 1–3 days, not necessarily serial. Avoid re-running demonstrated toy/native results without changes. Actual source plan/cache correctness favors Nx; no general speed win established. Measure separate tool footprint, install/runtime lock delta and meaningful task RSS/time only where it changes the choice. No hosted cache or subscription required.
-
-**Selection discriminator (proposed to the central supervisor; not run, needs execution permission).** Only A and B are indispensable before selection. C and E reuse existing evidence. D is qualification after selection.
-
-| Step | Experiment | Decision value |
+| Root shape | Path rule | Coverage |
 |---|---|---|
-| A | Resolve three lockfiles from the same committed source: baseline + `nx` core + `dependency-cruiser` (N), baseline + `dependency-cruiser` (T), and `@nx/conformance` added to N only if C finds a gap. `pnpm install --lockfile-only` with the public registry and normal supply-chain policy, credentials scrubbed, one attempt each, 300 s bound, stop at the first shared failure. Compare added records, changed existing importer entries and peer contexts against baseline 1,132. | Shows whether the seven peer-context changes belong to Nx core or only to Conformance. If N-min reproduces them, the cost counts against N. |
-| B | In a disposable copy of the real Authn reproducer, first apply the in-repo clean test-emit cure (§3). Then repeat delete-test, rename and cold/warm restore under T and N. Assert the exact test list executed and the artifact hashes. Separately list the stale non-test files left under `dist/` after a Turbo restore, and check whether any export map or image `COPY` reaches them. | If T plus the cure gives exact test execution and no stale file reaches a consumer, Nx's only evidenced correctness advantage is gone. Otherwise T needs `outputs` cache-off for overlay-risk tasks, and that cost is measured. |
-| C | Reuse the existing specimens. Rules are identical dependency-cruiser config in N and T. Compare only project-level rules: Nx project rule versus Turbo experimental boundaries versus dependency-cruiser folder rules alone, on packages-to-apps, an undeclared root-hoisted import, a forbidden export subpath, a computed import and nonzero exit through the `err` reporter. | Expected to be non-discriminating. It decides only whether Conformance or Turbo boundaries are needed at all. |
-| D | After selection: one frozen install, build, image content and non-root runtime check through `infra/images/Dockerfile.{api,web}` for the baseline (never qualified) and then the selected candidate, including the migration CLI/journal and Next standalone. | Both candidates keep Turbo prune for packaging, so D cannot separate them. It is a qualification gate. Under N it confirms a second tool in the pruned lock. |
-| E | Tabulate with no new runs: affected selection (parity), project navigation and metadata (Nx; unquantified), cache correctness (from B), lock and packaging cost (from A and D), one tool versus two (N keeps Turbo for prune), and migration effort (author estimates). | Gives the decision briefing. Dependency-cruiser benefits are not attributed to Nx. |
+| Web-family package source | `^packages/web/[^/]+/src/` excluding `/server/` | Direct edges checked per file. Every bridge inside a web package is itself a root, and `schemas-pure` covers the safe subpaths of server packages, so workspace closure is transitive |
+| Next client entrypoints in the app | `'use client'` files under `apps/web/app/**` and `apps/web/src/**` | **Not covered by dependency-cruiser**, which cannot read directives. Their direct imports are covered by ESLint `offscreen-web/no-client-server-reach` and `webBackendPatterns`. Their closure through other `apps/web` modules is **not certified** by any graph rule. It relies on that direct rule, the architecture law that client components live in `packages/web/*`, and the Next build (§4.5) |
 
-Permission boundary: A acquires package metadata from the public registry and B executes installs and builds in a disposable copy. Both need explicit approval of a bounded plan. Nothing touches the real root manifest, lock, CI, Dockerfiles or live resources. If A shows that N-min is lock-clean and B shows that T plus the cure leaves a consumer-visible stale artifact, N is preferred. If A implicates Nx core or B removes the only Nx correctness advantage, T is preferred on simplicity (one tool). Mixed results go to the owner with the table from E. Preserve Git lifecycle/observatory; retire bespoke graph/affected only after equivalent safeguards and caller migration. Remaining freeze blockers: minimally sufficient project policy, lock resolution and packaging route, complete semantic caller dispositions, projected counterpart ownership and independent review. Actual frozen release build and migration artifact proof remains an acceptance gate, not a successful result of the timed-out experiment. Full CI, corrected B2 outputs, all protected roots and replay remain assigned proof, not already passed. Keep the existing scheduler/lock/CI until an approved exclusive cutover; A1/A2/B1 source-complete, B2 deferred, C/D investigation-only. No construction, scope narrowing or retirement authorized.
+D01-05 adds one positive and one negative fixture per root shape: a web package component, a web package bridge reaching a server package root, and an `apps/web/app` `'use client'` file. The last one is asserted against the ESLint rule, not dependency-cruiser. Tests and stories files are excluded from all production rules.
+
+**Undeclared workspace dependencies.** With `preserveSymlinks: false`, a workspace import resolves to a real path outside `node_modules`, so dependency-cruiser types it as a workspace or local edge; `npm-no-pkg` and `npm-unknown` never fire for it. No parity with `module-graph`'s `undeclared-production-import` is claimed from `no-undeclared`. The expected mechanism is pnpm isolation: a workspace package is linked only into the `node_modules` of packages that declare it, and the root manifest declares none, so an undeclared `@offscreen/*` import should be unresolvable and fail `no-unresolvable`. **Hard D01-05 precondition:** a positive fixture (declared workspace import resolves) and a negative fixture (undeclared workspace import from production source and from a test file) must show that refusal on a real pnpm install. If the negative passes resolution, the selected alternative is to retain `module-graph`'s manifest-versus-specifier undeclared check alone, reduced to that one check in its existing script. That retention would be owned by MONO, run in the `lint:deps` CI step, and removed only when a native mechanism passes the same fixtures. No new script and no new dependency would be added for it.
+
+### 4.4 ESLint and `exports` boundaries (no duplicated rules)
+
+| Mechanism | Owns | Does not own |
+|---|---|---|
+| `package.json` `exports` | The public surface; anything not exported is private | Who may import an exported subpath |
+| ESLint (`eslint.config.mjs`) | Editor-time direct-import feedback already ratified in A2 (`webBackendPatterns`, `webClientServerPatterns`, `browserOnlyPaths`, design-system leaf rule, `consistent-type-imports`), React/Next/TanStack rules, the `'use client'` directive rule `offscreen-web/no-client-server-reach` (dependency-cruiser cannot read directives), and **computed import refusal**: `no-restricted-syntax` banning `import()` and `require()` with a non-literal argument in `packages/web/*/src`, in `apps/web/{app,src}` outside `src/server`, in `src/schemas/**` and in workflow roots | Transitive closure, cycles, undeclared dependencies, app/tool isolation |
+| dependency-cruiser | Everything in §4.3 | Directive-level client detection, computed specifiers (it records only literal specifiers), type contracts, bundle contents |
+| `pnpm lint:web:negatives` | Exact diagnostics of the production ESLint rules (A2) | Graph rules |
+
+ESLint blocks whose `files` globs match no current or incoming workspace (`packages/game`, `packages/domain/story-interface`, `campaign-contracts`, `admin-interface`, `packages/lab-interface`, `packages/workflows`) enforce nothing and are removed in MONO-D01-06; retired names inside live patterns stay. ESLint rules that duplicate a dependency-cruiser rule on the same files stay only where they give editor feedback on direct imports; the graph rule is the admission gate.
+
+### 4.5 Limits that stay with native tools
+
+dependency-cruiser stops at external `node_modules`, so third-party browser closure and conditional exports are not certified by it. Next production build and emitted client chunk inspection, the server-only marker in `apps/web/src/server`, Temporal workflow bundling with Node-builtin negatives, Workflow replay (durable owner) and Activity/provider closure remain required where their owners assign them. A graph check proves no permission, determinism or secrecy.
+
+### 4.6 CI admission and nonzero refusal
+
+- Joins `.github/workflows/code.yml` job `code` as step "Dependency rules" running `pnpm lint:deps`, placed after `Build`. The `Build` step (L80) has no `id` today; D01-05 adds `id: build`, and the new step's condition is `${{ !cancelled() && steps.build.outcome == 'success' }}`. Results without `dist` are meaningless, and the build failure is already reported. The existing `ci_gate` covers the step through the `code` job result.
+- `--output-type json` exits 0 even with violations (real receipt), so JSON is never the gate by exit status. The `err-long` reporter exits with the count of `error`-severity violations; the synthetic receipt observed exits 1 and 2 for planted negatives. A process exit code is truncated to 8 bits, so a count that is a multiple of 256 could exit 0. D01-05 proves nonzero refusal at repository scale with one violation and with exactly 256 violations in a disposable copy, before any rule is set to `error`. If the 256 case exits 0, the CI step also writes `--output-type json` to a file and fails on `jq -e '.summary.error == 0'`, which is two lines of workflow shell, not a wrapper script.
+- Rules land as `warn` (reported, exit 0), and each moves to `error` only after its positive and negative fixtures pass and the baseline has no violations or an owner-dated resolution (§6.2).
+- Fixtures run the unchanged production `.dependency-cruiser.cjs` against disposable copies, assert rule name and resolved path, and run under `node --test` in the tooling test group. No planted files in the real source tree, no custom resolver.
+
+## 5. Output and cache policy
+
+**Task correctness (MONO-D01-04 owns construction).** [MONO-D01-04](../../../changes/open/monorepo-engineering/mono-d01-04-tasks/CHANGE.md) is the single owner of clean-output construction and its task list; this design fixes only the policy it implements:
+
+- Production compile cleans the package-owned output directory (`dist`, or the declared directory) before `tsc`, and compiles `src` only.
+- Tests run either from a dedicated, cleaned test emit directory (the existing `packages/foundation/cache` pattern) or as native TypeScript on Node 24 (the existing `packages/ai/models` and incoming `temporal-payloads` pattern). No test glob reads `dist`.
+- A test task no longer recompiles into `dist`. Today 13 workspace `test` scripts rerun `tsc` into `dist` (directly or through `pnpm run build`) while `turbo.json` declares `test` with `outputs: []`, and 8 run tests globbed from compiled `dist/test`. The `test` tasks therefore write undeclared outputs that dependents' builds may read concurrently. The cure removes that writer.
+
+**Cache correctness (selected).**
+
+| Task | Cache | Condition |
+|---|---|---|
+| `tsc` package `build` | on, per eligible package | Per package: clean compile; `exports` with no wildcard or directory export; no in-repo code or test scans its `dist`. A package that fails any condition sets `cache: false` in its package-level `turbo.json` (`extends: ["//"]`) |
+| `@offscreen/web#build` (`.next`) | on only if proven | MONO-D01-04 proof shows outputs disjoint from `typecheck` (or the two serialized) and no local consumer of a restored `.next`; otherwise `cache: false` |
+| `@offscreen/web#typecheck` (`next typegen`) | on only with declared outputs | Must declare `.next/types/**` as outputs (MONO-D01-04 selects this) or use `cache: false`; never cached with undeclared outputs |
+| Other `typecheck`, unit `test` | on | Inputs include sources and tests; `.node-version` is a global dependency |
+| `dev`, DB/identity integration, migrations, schema generation, operations | off / not Turbo-cached | Live or write effects |
+
+**Order.** Build-cache eligibility depends on the task cure. Today the condition "no test scans `dist`" is false for the eight packages whose tests glob `dist/test`, so the current state is already defective: a cached `build` restore can leave a deleted compiled test that a later `test` run executes. The eligibility rule takes effect for a package only when MONO-D01-04 has removed its `dist` test glob and duplicated compile. Until then the existing configuration stays as it is, as known debt owned by D01-04. Tightening caching on the current shape is not an interim fix.
+
+No custom cache engine, cleanup wrapper or bespoke scheduler; no remote cache. Restored stale files outside the export surface are a known, bounded imperfection of Turbo's overlay restore, accepted under the eligibility condition above. The condition is promoted to the [engineering tour](../../../../ENGINEERING.md#selected-monorepo-engineering-direction) at ratification.
+
+**Required proof (MONO-D01-04, repeated in later Changes only where they touch tasks).** Fresh clean build; delete and rename of a source and a test file; cold and warm runs with exact output-file lists and executed test inventories; concurrent build of dependents with no shared writer; a cached restore followed by every real consumer (`exports` resolution, dependents' `tsc`, `lint:deps`); and `cache: false` behavior for each task where it is chosen.
+
+## 6. Existing bespoke callers and cutover
+
+### 6.1 Disposition per tool (anchors at `3a23a3303`)
+
+| Tool | Size | Actual callers | Decision | Retirement trigger |
+|---|---:|---|---|---|
+| `scripts/repo-tools/module-graph.mjs`, `module-graph-core.mjs`, `module-graph.test.mjs` | 1,593 + 194 lines | Root `repo:module-graph(:test)`. Not in any workflow. Docs: architecture-boundaries L12, L136; code-quality L152; REPOSITORY-STRUCTURE L116, L123; `scripts/repo-tools/README.md` L3, L29–31; verification-programmes L100. Open packets: W6-04 T06 (adds `RESTRICTED_SUBPATH_IMPORTERS`), WVW-07 G01, W6-05 proof | **Replace** with dependency-cruiser | Every live invariant (§6.3) has an `error` rule with fixtures; docs and open packet references migrated with their custodians |
+| `scripts/repo-tools/host-domain-imports.mjs` + test | 113 lines | Root aliases; `module-graph.mjs` L20 imports `stripComments` | **Retire** (guards `apps/game-authority/src`, which no longer exists) | Same Change as module-graph |
+| `scripts/repo-tools/affected-check.mjs` + test | 725 lines | Root `repo:affected`. Not in any workflow. Docs: ENGINEERING L96–102, deployment-and-compatibility L55, architecture-boundaries L111, `scripts/repo-tools/README.md` L33. Imports `isDocsPath` from `ci-change-scope.mjs` | **Replace** with native `turbo run <tasks> --affected` (`TURBO_SCM_BASE`/`TURBO_SCM_HEAD`), `--dry=json` and `turbo ls --affected` for plans; no root alias | C05 parity (§6.4); docs migrated. MONO-D01-04 edits it only as far as its task renames require |
+| `scripts/repo-tools/ci-change-scope.mjs` + test | 239 lines | `code.yml` job `scope` | **Keep.** It selects CI lanes (docs-only, code, integration) from non-workspace paths, which Turbo does not model | None; INFRA updates its stale infrastructure prefixes with B1/B2 |
+| `scripts/repo-tools/changed-code-quality.mjs` + test | 93 lines | Root alias only | Out of this cutover (repo-health/code-quality owner) | Owner's own Change |
+| `infra/images/common/workspace-graph.mjs` | 231 lines | Development image sync plan, release-acceptance content bootstrap | Out of scope; INFRA-owned image closure | INFRA retirement of those routes |
+| `change-branch-guard`, `change-lifecycle`, `repo-observatory`, wiki tools | | Git lifecycle, owner analytics, WIKI | **Keep** | No replacement exists |
+
+CI today runs neither `module-graph` nor `affected-check`; the root `lint` is also not a CI gate. The live enforcement in CI is ESLint `lint:web` plus `lint:web:negatives`. `lint:deps` is the first CI graph gate.
+
+### 6.2 Known baseline violations
+
+The Turbo boundaries probe reported 28 diagnostics in `tools/api-integration` (18: relative imports, undeclared `pg`/`playwright`) and `tools/verification` (10). Equivalent dependency-cruiser findings are expected. Resolution belongs to their owners: D08 native scripts are an INFRA retirement candidate, so the outcome may be retirement rather than an exception. A rule with unresolved violations stays `warn`; no blanket exclusion.
+
+### 6.3 `module-graph` parity table (MONO-D01-07)
+
+Every result code in `scripts/repo-tools/module-graph.mjs` at `3a23a3303` has one row. MONO-D01-07 closes only when each "carry" row has a positive and a negative fixture against the production config.
+
+| Code (line) | Live meaning today | Disposition |
+|---|---|---|
+| `undeclared-production-import` (L1059) | Workspace import missing from the importer's manifest | Carry: `no-unresolvable` through pnpm isolation, or the named retained check (§4.3, H2 precondition) |
+| `undeclared-test-import` (L1064, non-failing) | Same, for test files | Carry with the same mechanism; a dependency-cruiser rule on test files is `warn` until the baseline is clean |
+| `unknown-workspace-package` (L960) | `@offscreen/*` specifier that names no workspace | Carry: `no-unresolvable` |
+| `unknown-export-subpath` (L1015) | Subpath not in the target's `exports` | Carry: `no-unresolvable` via `exportsFields` |
+| `unresolved-relative` (L1084) | Relative import that resolves to no file | Carry: `no-unresolvable` |
+| `parse-failed` (L264) | Source the parser could not read | Carry: a dependency-cruiser parse error fails the run; fixture with an unparsable file |
+| `package-dependency-cycle` (L325), `package-source-cycle` (L339) | Manifest and source cycles between packages | Carry: `no-cycle` over runtime edges (manifest-only cycles also surface as `pnpm` cycle warnings) |
+| `package-type-only-cycle` (L368), `domain-type-only-cycle` (L374) | Cycles through `import type` only | Drop. `tsPreCompilationDeps: false` erases type-only edges, and they create no runtime cycle |
+| `domain-runtime-cycle` (L362) | Runtime cycle inside one package | Carry: `no-cycle` |
+| `forbidden-db-workspace-dependency` (L736), `forbidden-db-domain-source-import` (L987) | `@offscreen/db` depends only on `@offscreen/config` | Carry: `db-package-leaf` |
+| `forbidden-db-export-subpath` (L761), `forbidden-retired-db-import` (L969) | DB exports only `.` and `./migrate`; retired DB subpaths denied | Carry: `no-unresolvable` plus `db-subpaths` |
+| `forbidden-migration-tool-runtime-closure` (L892) | No runtime closure reaches `@offscreen/db-migrations` | Carry: `no-import-tool` |
+| `forbidden-sql-free-closure` (L874) | Package-level SQL-free closure from `@offscreen/web`, `@offscreen/workflows` and interface leaves including `@offscreen/entitlements` (L83–95) | Carry at file level: `sql-free`, `browser-no-server`, `schemas-pure`. This removes the package-level false positive `@offscreen/web → @offscreen/authn → drizzle-orm` (verification-programmes L100) |
+| `forbidden-persistence-leaf-dependency` (L785), `forbidden-persistence-leaf-source-import` (L824) | Allowed dependencies of `identity-persistence` and `story-persistence`, which no longer exist | Drop the rule; names carried by `retired-identity` |
+| `forbidden-production-application-import` (L940) | No import of `@offscreen/application` (retired) | `retired-identity` |
+| `forbidden-retired-contracts-dependency` (L244), `forbidden-retired-contracts-import` (L952) | No `@offscreen/contracts` (retired) | `retired-identity` |
+| `forbidden-private-authority-protocol` (L1027) | `@offscreen/game-authority-protocol` only from named hosts (retired) | `retired-identity` |
+| `forbidden-pure-to-application` (L1038) | Interface leaves must not import `story-engine` or `lab-support` (retired) | `retired-identity`; live purity of `@offscreen/entitlements` is carried by `sql-free` |
+| `forbidden-engine-to-lab` (L1052), `forbidden-authority-writer-import` (L1132), `authority-writer-debt` (L1128) | `story-engine` internals (retired) | Drop; `story-engine` named in `retired-identity` |
+
+### 6.4 Affected-selection parity (C05)
+
+Native affected must match or exceed the current conservative behavior: source-consumed UI/config changes select dependents; unrelated leaves stay unselected; deletions and renames, including of a workspace manifest, select the right scope; lockfile and catalog changes select affected packages; `.node-version` and root config are global inputs (`globalDependencies`); a missing ref or shallow history either errors or selects everything, never nothing; uncommitted local changes are included. Observed behavior is recorded per case; any silent empty selection stops the Change.
+
+### 6.5 Shared root command and verification ownership
+
+MONO owns the root command interface and policy: the `scripts` block of root `package.json`, `scripts/repo-tools/root-command-surface.test.mjs` (`REQUIRED_ROOT_KEYS` L16, `FORBIDDEN_ROOT_KEYS` L41), the structure of `code.yml` jobs and `ci-change-scope.mjs`. INFRA and DEV own the semantics of `infra:*`, `stack:*`, `dev:*`, `verify`/`infra:verify`, `workload:check` and the lab-manifest and DXK05 checks. INFRA B1 (planned in `infra-operational-ownership`, ratified D1) removes `infra:up` and `infra:plan` and moves them to `FORBIDDEN_ROOT_KEYS`; INFRA writes the `verify.mjs`, `verify.test.mjs` and `CAPABILITIES.md` selector edits (their semantics are INFRA's); MONO holds shared custody of those files only to serialize them with other root-surface work, as accepted in INFRA E2 §13, and adds no selector of its own. INFRA B1 and MONO-D01-04 both edit `package.json`, the root command test and possibly `code.yml`: they land serially through the one root custodian in either order, the later one refreshing on the landed tip. MONO-D01-05 follows both.
+
+### 6.6 Cutover order and custody
+
+1. One exclusive custodian for root `package.json`, `pnpm-lock.yaml`, `turbo.json`, `.dependency-cruiser.cjs` and `code.yml` at a time.
+2. MONO-D01-05 is the only lock change: `dependency-cruiser@18.9.0` as an exact root devDependency, expected about +27 package records with 0 existing importer entries changed (re-measured on the then-current main). Any change to existing resolution stops the Change.
+3. Rules land `warn`, then `error` only after parity and negative fixtures (§4.6).
+4. `module-graph` and `affected-check` are retired only after parity, in the same Change that migrates their callers. No intermediate parallel lane beyond that window.
+5. **Restricted-subpath entries (W6-04 T06).** Whoever holds root-file custody when W6-04 T06 lands writes its `@offscreen/usage/composition` restriction. If `.dependency-cruiser.cjs` exists by then, the entry goes there. Otherwise the entry stays in `module-graph.mjs` (`RESTRICTED_SUBPATH_IMPORTERS`), and MONO-D01-07 must carry every such entry into the config with a fixture before deleting the script. The D01-07 stop condition is "no restriction present in `module-graph.mjs` is absent from the config".
+6. No other dependency, version, catalog, override or patch change.
+
+## 7. Projected incoming topology
+
+No package is pre-created. Rules classify incoming workspaces by path convention when they land.
+
+| Incoming (source) | Path / exports | How the rules apply |
+|---|---|---|
+| `@offscreen/stories` (Wave V branch) | `packages/domain/stories`; `.`, `./db`; deps db, document-collections, storyteller | Generic rules; `db-migrations` gains it as a dependency (tool, allowed) |
+| Wave V edges | document-collections → text-versioning; text-versioning drops object-storage | Cycle and declared-import rules |
+| `@offscreen/temporal-payloads` (Wave VI branch) | `packages/foundation/temporal-payloads`; `.`, `./testing`; deps object-storage, `@temporalio/{common,proto}`; `test` = `pnpm run build && node --test test/unit/*.test.ts` | `testing-subpath-test-only`. Its tests already run as native TypeScript; its leading `pnpm run build` is the duplicated compile that the D01-04 policy removes when the package lands |
+| `@offscreen/story-play` (WVW-07, W6-03..10 packets) | `packages/domain/story-play`; `./admission`, `./reads`, `./progress`, `./schemas`, `./workflows`, `./worker`, `./inspection` | `schemas-pure` on `./schemas`; `workflow-deterministic` on `src/workflows`; Activities under `src/activities` |
+| `@offscreen/usage/composition` (W6-04) | subpath of usage | Restricted-subpath rule: only story-play and usage. W6-04 writes it to `.dependency-cruiser.cjs` if that file exists when it lands; otherwise MONO-D01-07 migrates its `module-graph` entry |
+| `@offscreen/models/execution` (Wave VI branch tip, W6-05) | `exports` gains `./execution` (`dist/execution`); `ai` and `@openrouter/ai-sdk-provider` move to `dependencies` | Generic rules; `no-dev-dep-in-production` confirms the move |
+| `tools/storyteller-publish` (W6-02) | tool | `no-import-tool` |
+| `stories-web`, `story-play-web`, `library-web`, `story-workbench-web`, `document-viewer` (W6-09, W6-10, W6-10b) | `packages/web/*` | Browser roots; `story-play-web` `server/**` excluded from roots and importable only by `apps/web` server code; `document-viewer` added as a shared web leaf by its Change |
+| `apps/worker` activation, API edges (W6-07, W6-08) | apps | `no-import-app`; may consume exported `./worker` and `./admission` |
+
+## 8. Construction sequence (planned, not commissioned)
+
+| Change | Outcome | Proof / stop |
+|---|---|---|
+| **MONO-D01-04** (first) | Clean outputs and native task normalization per §5 ([packet](../../../changes/open/monorepo-engineering/mono-d01-04-tasks/CHANGE.md)) | §5 required proof; stop on any stale output or test-inventory mismatch |
+| MONO-D01-05 | Add dependency-cruiser, `.dependency-cruiser.cjs` with all §4.3 rules at `warn`, root `lint:deps`, `id: build` and the CI step, fixture tests | Lock delta limited to the tool. Fixture positives and negatives with rule name and resolved path, including one per browser-root shape, the `@/` alias, `dist` source exclusion and the **undeclared workspace dependency precondition** (§4.3). Repository-scale nonzero exit with 1 and with 256 violations in a disposable copy. Stop on any change to existing resolution, or if the undeclared-workspace negative is not refused (then apply the named retained check) |
+| MONO-D01-06 | Resolve baseline violations with owners; ESLint computed-import refusal and dead-glob removal; flip rules to `error` | Zero `error` violations on main; `lint:web:negatives` still exact; CI step refuses a fixture violation; stop if a violation needs an unapproved exception |
+| MONO-D01-07 | Retire `module-graph` family and `host-domain-imports`; migrate docs (including the required architecture-boundaries L12 rewrite) and open packet references | Every carry row of the §6.3 table has fixtures; every restricted-subpath entry is carried (§6.6); no remaining executable caller |
+| MONO-D01-08 | Replace `affected-check` with native Turbo affected; `globalDependencies`; retire it and `repo:affected` | §6.4 cases; docs migrated; stop on any silent empty selection |
+| Later, per owner | Command-surface consolidation from the [inventory](WAVE-VII-INVENTORY.md) (tooling test grouping, wiki aliases, operational aliases) | Each owner's agreement; no recovery loss |
+
+D01-05 and later follow INFRA B1 on the shared root files (§6.5). D01-07 and D01-08 are independent of each other after D01-06.
+
+## 9. Raised, not adopted (simplification authority)
+
+| ID | Issue | Proposal | Benefit | Lost or changed | Affected scope |
+|---|---|---|---|---|---|
+| S1 | `repo:affected` wraps native selection in 725 lines with its own fallback rules | Use Turbo's native `--affected` with no root alias | One mechanism, less code | Fallback semantics become Turbo's (verified by §6.4); one root command disappears | D01-08; ENGINEERING, deployment docs |
+| S2 | `offscreen-web/no-client-server-reach` is local ESLint code | Retire it once all client components live in `packages/web/*` (as the architecture law intends) and the path rules cover them | Removes bespoke lint plugin | Directive-based check for any client module left in `apps/web` | Later, after Web packages absorb client code |
+| S3 | `infra/images/common/workspace-graph.mjs` reimplements workspace closure | INFRA evaluates `turbo prune` / pnpm filtering when it retires the development image and release-acceptance routes | Removes a third graph | None if parity holds | INFRA |
+| S4 | CI runs the full code lane on every code change | Keep full; adopt Turbo affected in CI only if measured CI time warrants it | Simplicity now | None | None now |
+
+## 10. Qualification still outstanding (not PASS)
+
+Frozen pruned API/Web installs with the new lock (earlier attempts stopped at registry supply-chain metadata timeouts); image builds and content checks; non-root runtime; API migration CLI and journal closure; full CI on the changed workflow; actual policy integration of every §4.3 rule on main; third-party browser closure and Next client chunks; Workflow replay and Activity closure under the durable owner. These are acceptance gates of the Changes above, not results of the experiments.
+
+## 11. Durable owners after ratification
+
+The selected direction is promoted to the [engineering tour](../../../../ENGINEERING.md#selected-monorepo-engineering-direction) and the [dependency rule](../../../../.agents/rules/code-quality.md#dependencies). Enforcement references in [architecture boundaries](../../../../.agents/rules/architecture-boundaries.md) (L12, L111, L136), [repository structure](../../../../REPOSITORY-STRUCTURE.md) (L116, L123) and [code quality](../../../../.agents/rules/code-quality.md) (L152) move from `module-graph` to `lint:deps` in MONO-D01-07. Rewriting L12 is a required consequence of the retirement, not an option. L12 says family direction is "owned by packages/README and enforced by lint and `pnpm repo:module-graph`", while packages/README says family directories are not dependency permissions. The rewritten sentence states the laws `lint:deps` actually enforces (§4.3) and encodes no family-direction matrix, because none is accepted. architecture-boundaries L111 already misstates current state ("no `web/*` package exists") and is corrected in the same Change.

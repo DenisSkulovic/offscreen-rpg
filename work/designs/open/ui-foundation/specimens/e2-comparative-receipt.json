@@ -1,0 +1,1585 @@
+{
+  "schema": 1,
+  "date": "2026-12-06",
+  "provenance": "Summary extracted from six owner-executed uploaded ZIP receipts, checked by read-only designer; exact original archives identified by SHA-256. Full archives include environment-specific absolute paths and are not committed. Provide originals F/G/H to independent reviewer for full source, lockfiles, commands and logs. No independent execution claimed.",
+  "reviewed_main": "6ef46a00005a3d047cd739360746444f8af16b38",
+  "experiment_design": "849d139d3b43e024d659c6722a009cd3340ff762",
+  "design_blob": "a8e8b245c4527479e3eca68fa6faa055c01232a0",
+  "authorization": "Owner explicitly approved bounded 30-minute cumulative A/B/C public registry acquisition and isolated build/browser experiment; no technology ratification, construction or live operations.",
+  "archives": {
+    "C": {
+      "filename": "ui-d01-e2-receipt-x6b7428f.zip",
+      "sha256": "6afcf72b12ade616968a250305c240be0abf8b390f40167d2fefd6af1f382652",
+      "wall_s": 0.092,
+      "local_head": "e4d959c46c40eb3725bbfda905693dbda940903d",
+      "runner_revision": null,
+      "results": {
+        "baseline": {
+          "status": "OBSERVED"
+        },
+        "namespace-preflight": {
+          "status": "FAIL",
+          "exit": 2,
+          "elapsed_s": 0.016
+        },
+        "experiment": {
+          "status": "BLOCKED",
+          "reason": "network/PID namespace unavailable; no acquisition attempted"
+        }
+      },
+      "registry_checks": {
+        "PASS": 0,
+        "FAIL": 0
+      }
+    },
+    "D": {
+      "filename": "ui-d01-e2-receipt-bf93q9xb.zip",
+      "sha256": "b015d51aa4c2f26331c59e3f66906dbe58f3e4ada61c0fa02f27b24abc0b647f",
+      "wall_s": 63.826,
+      "local_head": "b00ebb9ed60384ebc2943f3a937bbc36b32b57e2",
+      "runner_revision": "d: namespace-local capability retention then explicit capability drop",
+      "results": {
+        "baseline": {
+          "status": "OBSERVED"
+        },
+        "namespace-preflight": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 0.064
+        },
+        "node-version": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 0.016
+        },
+        "pnpm-version": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 0.415
+        },
+        "B-initial-resolve": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 12.009
+        },
+        "B-initial-lock-audit": {
+          "status": "FAIL",
+          "reason": "non-registry lock resolution:       is-in-ssh: 1.0.0"
+        },
+        "A-initial-resolve": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 13.06
+        },
+        "A-initial-lock-audit": {
+          "status": "FAIL",
+          "reason": "non-registry lock resolution:       is-in-ssh: 1.0.0"
+        },
+        "C-initial-resolve": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 2.823
+        },
+        "C-initial-install": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 3.033
+        },
+        "C-acquisition": {
+          "status": "PASS",
+          "lock_sha256": "88f9f5eb132047b6e7ee285a34e371a8f891208085a9114d7993a5b93400cea3",
+          "added": [],
+          "changed": []
+        },
+        "seam-prefetch-resolve": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 9.697
+        },
+        "seam-prefetch-lock-audit": {
+          "status": "FAIL",
+          "reason": "non-registry lock resolution:       is-in-ssh: 1.0.0"
+        },
+        "C-typecheck": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 1.419
+        },
+        "C-vite-build": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 2.121
+        },
+        "C-bundle": {
+          "status": "MEASURED",
+          ".js": {
+            "raw_bytes": 432713,
+            "gzip_bytes": 133845,
+            "files": 1
+          },
+          ".css": {
+            "raw_bytes": 272860,
+            "gzip_bytes": 39904,
+            "files": 1
+          }
+        },
+        "C-browser": {
+          "status": "FAIL",
+          "exit": 1,
+          "elapsed_s": 16.803
+        },
+        "S2-summary": {
+          "status": "RECORDED",
+          "scope": "Only exact completed fixture checks; not ratification."
+        },
+        "seam": {
+          "status": "NOT RUN",
+          "reason": "no all-check-passing lane, S1 seam prefetch unavailable, cancellation or deadline"
+        }
+      },
+      "registry_checks": {
+        "PASS": 45,
+        "FAIL": 0
+      }
+    },
+    "E": {
+      "filename": "ui-d01-e2-receipt-vs7vfont.zip",
+      "sha256": "04853be72c0aa17368a3088c118be068e732e3899d1634d087ccf7c5130c25da",
+      "wall_s": 80.673,
+      "local_head": "5bf9111b79002357d1065300a83e5a0db499ac20",
+      "runner_revision": "e: semantic lock resolution audit, native Mantine modal stack, stable tree data, contrast and shared scroll accessibility",
+      "results": {
+        "baseline": {
+          "status": "OBSERVED"
+        },
+        "namespace-preflight": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 0.065
+        },
+        "node-version": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 0.016
+        },
+        "pnpm-version": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 0.417
+        },
+        "A-initial-resolve": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 8.143
+        },
+        "B-initial-resolve": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 7.845
+        },
+        "B-initial-install": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 7.457
+        },
+        "A-initial-install": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 8.207
+        },
+        "B-registry-raw": {
+          "status": "PASS"
+        },
+        "A-registry-raw": {
+          "status": "PASS"
+        },
+        "A-cli-preview": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 2.676
+        },
+        "B-cli-preview": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 3.277
+        },
+        "B-cli-add": {
+          "status": "FAIL",
+          "exit": 1,
+          "elapsed_s": 2.676
+        },
+        "A-cli-add": {
+          "status": "FAIL",
+          "exit": 1,
+          "elapsed_s": 3.179
+        },
+        "C-initial-resolve": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 3.028
+        },
+        "C-initial-install": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 2.071
+        },
+        "C-acquisition": {
+          "status": "PASS",
+          "lock_sha256": "88f9f5eb132047b6e7ee285a34e371a8f891208085a9114d7993a5b93400cea3",
+          "added": [],
+          "changed": []
+        },
+        "seam-prefetch-resolve": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 11.173
+        },
+        "seam-prefetch-install": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 7.974
+        },
+        "C-typecheck": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 1.82
+        },
+        "C-vite-build": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 2.02
+        },
+        "C-bundle": {
+          "status": "MEASURED",
+          ".js": {
+            "raw_bytes": 433344,
+            "gzip_bytes": 134052,
+            "files": 1
+          },
+          ".css": {
+            "raw_bytes": 272860,
+            "gzip_bytes": 39904,
+            "files": 1
+          }
+        },
+        "C-browser": {
+          "status": "FAIL",
+          "exit": 1,
+          "elapsed_s": 4.329
+        },
+        "S2-summary": {
+          "status": "RECORDED",
+          "scope": "Only exact completed fixture checks; not ratification."
+        },
+        "seam": {
+          "status": "NOT RUN",
+          "reason": "no all-check-passing lane, S1 seam prefetch unavailable, cancellation or deadline"
+        }
+      },
+      "registry_checks": {
+        "PASS": 75,
+        "FAIL": 0
+      }
+    },
+    "F": {
+      "filename": "ui-d01-e2-receipt-cyv122dz.zip",
+      "sha256": "fab9f25f6d8c324b7e88bd42e68f212bc829d5c80b8fdb2f71dcf0f65d486030",
+      "wall_s": 90.968,
+      "local_head": "6ef46a00005a3d047cd739360746444f8af16b38",
+      "runner_revision": "f: native shared hooks alias, separate acquisition versus E1 preservation, exact raw registry fallback, Mantine focus target",
+      "results": {
+        "baseline": {
+          "status": "OBSERVED"
+        },
+        "namespace-preflight": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 0.065
+        },
+        "node-version": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 0.016
+        },
+        "pnpm-version": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 0.466
+        },
+        "A-initial-resolve": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 9.348
+        },
+        "B-initial-resolve": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 9.307
+        },
+        "B-initial-install": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 6.252
+        },
+        "A-initial-install": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 8.015
+        },
+        "B-registry-raw": {
+          "status": "PASS"
+        },
+        "A-registry-raw": {
+          "status": "PASS"
+        },
+        "B-cli-preview": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 3.275
+        },
+        "A-cli-preview": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 3.176
+        },
+        "B-cli-add": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 3.176
+        },
+        "B-cli-effects": {
+          "status": "RECORDED",
+          "added": [
+            "packages/ui/src/components/button.tsx",
+            "packages/ui/src/components/card.tsx",
+            "packages/ui/src/components/combobox.tsx",
+            "packages/ui/src/components/dialog.tsx",
+            "packages/ui/src/components/field.tsx",
+            "packages/ui/src/components/input-group.tsx",
+            "packages/ui/src/components/input.tsx",
+            "packages/ui/src/components/label.tsx",
+            "packages/ui/src/components/select.tsx",
+            "packages/ui/src/components/separator.tsx",
+            "packages/ui/src/components/table.tsx",
+            "packages/ui/src/components/tabs.tsx",
+            "packages/ui/src/components/textarea.tsx"
+          ],
+          "changed": []
+        },
+        "B-acquisition": {
+          "status": "PASS",
+          "lock_sha256": "e6b95290666a8f8ff74e88b9502ae6ff1d3289f89f17fb6b205ee4d8c80b8f88",
+          "added": [
+            "packages/ui/src/components/button.tsx",
+            "packages/ui/src/components/card.tsx",
+            "packages/ui/src/components/combobox.tsx",
+            "packages/ui/src/components/dialog.tsx",
+            "packages/ui/src/components/field.tsx",
+            "packages/ui/src/components/input-group.tsx",
+            "packages/ui/src/components/input.tsx",
+            "packages/ui/src/components/label.tsx",
+            "packages/ui/src/components/select.tsx",
+            "packages/ui/src/components/separator.tsx",
+            "packages/ui/src/components/table.tsx",
+            "packages/ui/src/components/tabs.tsx",
+            "packages/ui/src/components/textarea.tsx"
+          ],
+          "changed": []
+        },
+        "A-cli-add": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 2.725
+        },
+        "A-cli-effects": {
+          "status": "RECORDED",
+          "added": [],
+          "changed": []
+        },
+        "A-E1-preservation": {
+          "status": "PASS",
+          "overwritten": [],
+          "scope": "native CLI only; any overwritten E1 components restored before comparison"
+        },
+        "A-acquisition": {
+          "status": "BLOCKED",
+          "reason": "CLI did not route input into shared UI package"
+        },
+        "C-initial-resolve": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 3.876
+        },
+        "C-initial-install": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 2.122
+        },
+        "C-acquisition": {
+          "status": "PASS",
+          "lock_sha256": "88f9f5eb132047b6e7ee285a34e371a8f891208085a9114d7993a5b93400cea3",
+          "added": [],
+          "changed": []
+        },
+        "seam-prefetch-resolve": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 7.696
+        },
+        "seam-prefetch-install": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 9.802
+        },
+        "B-typecheck": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 1.821
+        },
+        "B-vite-build": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 2.926
+        },
+        "B-bundle": {
+          "status": "MEASURED",
+          ".js": {
+            "raw_bytes": 608739,
+            "gzip_bytes": 186434,
+            "files": 1
+          },
+          ".css": {
+            "raw_bytes": 62913,
+            "gzip_bytes": 10524,
+            "files": 1
+          }
+        },
+        "B-browser": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 6.438
+        },
+        "C-typecheck": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 1.67
+        },
+        "C-vite-build": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 2.123
+        },
+        "C-bundle": {
+          "status": "MEASURED",
+          ".js": {
+            "raw_bytes": 433364,
+            "gzip_bytes": 134061,
+            "files": 1
+          },
+          ".css": {
+            "raw_bytes": 272860,
+            "gzip_bytes": 39904,
+            "files": 1
+          }
+        },
+        "C-browser": {
+          "status": "FAIL",
+          "exit": 1,
+          "elapsed_s": 3.98
+        },
+        "S2-summary": {
+          "status": "RECORDED",
+          "scope": "Only exact completed fixture checks; not ratification."
+        },
+        "seam-offline-resolve": {
+          "status": "FAIL",
+          "exit": 1,
+          "elapsed_s": 1.921
+        }
+      },
+      "registry_checks": {
+        "PASS": 75,
+        "FAIL": 0
+      }
+    },
+    "G": {
+      "filename": "ui-d01-e2-receipt-ozapw08i.zip",
+      "sha256": "ce4a983d1662c3efd89199ed7cdbc16aae604b2304b4ea4d241ee85c615dd78b",
+      "wall_s": 51.503,
+      "local_head": "6ef46a00005a3d047cd739360746444f8af16b38",
+      "runner_revision": "g: receipt-bound continuation, A raw acquisition with frozen lock, exact B seam graph, bounded C focus retest",
+      "results": {
+        "baseline": {
+          "status": "OBSERVED"
+        },
+        "namespace-preflight": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 0.032
+        },
+        "node-version": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 0.016
+        },
+        "pnpm-version": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 0.466
+        },
+        "prior-F-evidence": {
+          "status": "PASS",
+          "scope": "exact source restored; no prior node_modules or browser binaries reused"
+        },
+        "seam-exact-resolve": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 3.676
+        },
+        "seam-exact-install": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 1.57
+        },
+        "A-manual-offline-install": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 0.969
+        },
+        "A-manual-copy": {
+          "status": "PASS",
+          "scope": "raw expanded Nova JSON, exact UI files, workspace aliases and Lucide substitution only; E1 kept; no claim CLI succeeded"
+        },
+        "A-acquisition": {
+          "status": "PASS",
+          "method": "exact captured raw registry, frozen install; native CLI stopped at overwrite prompt",
+          "lock_sha256": "e1de7e2b474499a7b6006b7330d274db0e02eb5629de5bf4b34e88b7afb8b6db"
+        },
+        "A-typecheck": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 2.022
+        },
+        "A-vite-build": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 2.774
+        },
+        "A-bundle": {
+          "status": "MEASURED",
+          ".js": {
+            "raw_bytes": 464689,
+            "gzip_bytes": 152564,
+            "files": 1
+          },
+          ".css": {
+            "raw_bytes": 62443,
+            "gzip_bytes": 10469,
+            "files": 1
+          }
+        },
+        "A-browser": {
+          "status": "FAIL",
+          "exit": 1,
+          "elapsed_s": 3.125
+        },
+        "C-frozen-reuse-install": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 0.867
+        },
+        "C-typecheck": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 1.469
+        },
+        "C-vite-build": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 2.021
+        },
+        "C-bundle": {
+          "status": "MEASURED",
+          ".js": {
+            "raw_bytes": 433364,
+            "gzip_bytes": 134061,
+            "files": 1
+          },
+          ".css": {
+            "raw_bytes": 272860,
+            "gzip_bytes": 39904,
+            "files": 1
+          }
+        },
+        "C-browser": {
+          "status": "FAIL",
+          "exit": 1,
+          "elapsed_s": 5.332
+        },
+        "S2-summary": {
+          "status": "RECORDED",
+          "scope": "B not rerun in standalone lane; C retested with same focus target and bounded settle; no ratification"
+        },
+        "seam-next-build": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 7.196
+        },
+        "seam-release-css": {
+          "status": "PASS",
+          "css_bytes": 63384,
+          "story_only_width_present": false,
+          "scope": "Next full build only; prune/HMR and actual feature packages NOT RUN"
+        },
+        "seam-next-browser": {
+          "status": "FAIL",
+          "exit": 1,
+          "elapsed_s": 6.387
+        },
+        "seam-storybook-build": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 6.338
+        },
+        "seam-storybook-browser": {
+          "status": "FAIL",
+          "exit": 1,
+          "elapsed_s": 6.438
+        },
+        "seam-theme-portal-parity": {
+          "status": "PASS",
+          "next_theme": {
+            "background": "#fafafa",
+            "foreground": "#171717",
+            "primary": "#262626",
+            "mantinePrimary": ""
+          },
+          "workshop_theme": {
+            "background": "#fafafa",
+            "foreground": "#171717",
+            "primary": "#262626",
+            "mantinePrimary": ""
+          },
+          "next_dialog": {
+            "background": "rgb(255, 255, 255)",
+            "color": "rgb(23, 23, 23)"
+          },
+          "workshop_dialog": {
+            "background": "rgb(255, 255, 255)",
+            "color": "rgb(23, 23, 23)"
+          }
+        },
+        "seam-summary": {
+          "status": "PARTIAL",
+          "lane": "B",
+          "next_build": true,
+          "storybook_build": true,
+          "limitations": "No actual pruned release, HMR or E1 AuthN regression proof in this specimen."
+        }
+      },
+      "registry_checks": {
+        "PASS": 1,
+        "FAIL": 0
+      }
+    },
+    "H": {
+      "filename": "ui-d01-e2-receipt-fmr0g51u.zip",
+      "sha256": "41b4619db470782d4c01a178fe1b682f2069866ac8080023cf917c526e134b59",
+      "wall_s": 56.544,
+      "local_head": "6ef46a00005a3d047cd739360746444f8af16b38",
+      "runner_revision": "h: exact G source/lock restore, named Base trigger, settled popup transition and title correction; no new acquisition",
+      "results": {
+        "baseline": {
+          "status": "OBSERVED"
+        },
+        "namespace-preflight": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 0.114
+        },
+        "node-version": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 0.032
+        },
+        "pnpm-version": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 2.222
+        },
+        "prior-G-evidence": {
+          "status": "PASS",
+          "scope": "source/lockfiles only; prior browser receipts kept separately"
+        },
+        "fixture-corrections": {
+          "status": "PASS",
+          "scope": "A named trigger; Next document title; explicit settled transition check while retaining rapid check; role-aware counts and axe diagnostics"
+        },
+        "A-frozen-install": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 2.282
+        },
+        "A-typecheck": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 3.778
+        },
+        "A-vite-build": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 4.775
+        },
+        "A-bundle": {
+          "status": "MEASURED",
+          ".js": {
+            "raw_bytes": 464719,
+            "gzip_bytes": 152568,
+            "files": 1
+          },
+          ".css": {
+            "raw_bytes": 62443,
+            "gzip_bytes": 10469,
+            "files": 1
+          }
+        },
+        "A-browser": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 4.68
+        },
+        "seam-frozen-install": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 2.748
+        },
+        "seam-next-build": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 10.981
+        },
+        "seam-release-css": {
+          "status": "PASS",
+          "css_bytes": 63384,
+          "story_only_width_present": false,
+          "scope": "Next full build only; prune/HMR and actual feature packages NOT RUN"
+        },
+        "seam-next-browser": {
+          "status": "FAIL",
+          "exit": 1,
+          "elapsed_s": 8.197
+        },
+        "seam-storybook-build": {
+          "status": "PASS",
+          "exit": 0,
+          "elapsed_s": 8.296
+        },
+        "seam-storybook-browser": {
+          "status": "FAIL",
+          "exit": 1,
+          "elapsed_s": 8.192
+        },
+        "seam-theme-portal-parity": {
+          "status": "PASS",
+          "next_theme": {
+            "background": "#fafafa",
+            "foreground": "#171717",
+            "primary": "#262626",
+            "mantinePrimary": ""
+          },
+          "workshop_theme": {
+            "background": "#fafafa",
+            "foreground": "#171717",
+            "primary": "#262626",
+            "mantinePrimary": ""
+          },
+          "next_dialog": {
+            "background": "rgb(255, 255, 255)",
+            "color": "rgb(23, 23, 23)"
+          },
+          "workshop_dialog": {
+            "background": "rgb(255, 255, 255)",
+            "color": "rgb(23, 23, 23)"
+          }
+        },
+        "seam-summary": {
+          "status": "PARTIAL",
+          "lane": "B",
+          "next_build": true,
+          "storybook_build": true,
+          "limitations": "No actual pruned release, HMR or E1 AuthN regression proof in this specimen."
+        }
+      },
+      "registry_checks": {
+        "PASS": 0,
+        "FAIL": 0
+      }
+    }
+  },
+  "recorded_wall_s_total": 343.606,
+  "final_comparison": {
+    "A": {
+      "revision": "H",
+      "path": "A/browser-result.json",
+      "sha256": "5af17c35b5f8128dece32f1f998bcdfdee0bf26d460a8170dd9a9312b2b2f47a",
+      "checks": [
+        {
+          "name": "inert-40000-character-passage",
+          "pass": true,
+          "ms": 6
+        },
+        {
+          "name": "label-and-invalid-feedback",
+          "pass": true,
+          "ms": 71
+        },
+        {
+          "name": "keyboard-select",
+          "pass": true,
+          "ms": 78
+        },
+        {
+          "name": "search-1000-references-and-select",
+          "pass": true,
+          "ms": 58
+        },
+        {
+          "name": "settled-select-to-reference",
+          "pass": true,
+          "ms": 405
+        },
+        {
+          "name": "nested-dialog-escape-focus-return",
+          "pass": true,
+          "ms": 442
+        },
+        {
+          "name": "tabs-keyboard",
+          "pass": true,
+          "ms": 21
+        },
+        {
+          "name": "expand-and-select-document",
+          "pass": true,
+          "ms": 113
+        },
+        {
+          "name": "page-100-of-1000",
+          "pass": true,
+          "ms": 65
+        },
+        {
+          "name": "pending-one-synthetic-command",
+          "pass": true,
+          "ms": 529
+        },
+        {
+          "name": "640-and-320px-reflow",
+          "pass": true,
+          "ms": 32
+        },
+        {
+          "name": "forced-colors-and-reduced-motion",
+          "pass": true,
+          "ms": 90
+        },
+        {
+          "name": "axe-default-state",
+          "pass": true,
+          "ms": 1654
+        },
+        {
+          "name": "no-browser-errors",
+          "pass": true,
+          "ms": 0
+        }
+      ],
+      "observations": {
+        "browser": "153.0.8010.12",
+        "theme": {
+          "background": "#fafafa",
+          "foreground": "#171717",
+          "primary": "#262626",
+          "mantinePrimary": ""
+        },
+        "domNodes": 959,
+        "documentDomNodes": 597,
+        "initialVisibleDocumentItems": 296,
+        "modeOptions": 20,
+        "selectedMode": "Mode 02▼",
+        "fillToVisibleAutomationMs": 27,
+        "dialogStyle": {
+          "background": "rgb(255, 255, 255)",
+          "color": "rgb(23, 23, 23)"
+        },
+        "accessibilityMedia": {
+          "outline": "solid",
+          "width": "2px",
+          "transition": "1e-05s",
+          "animation": "1e-05s"
+        },
+        "axe": {
+          "violations": [],
+          "incomplete": [
+            "aria-prohibited-attr",
+            "color-contrast"
+          ]
+        },
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "source_hashes": {
+        "A/browser-result.json": "5af17c35b5f8128dece32f1f998bcdfdee0bf26d460a8170dd9a9312b2b2f47a",
+        "A/browser.mjs": "6b736dbc08677af673674f40190d3717d7ec6295395482768930656e99c84d25",
+        "A/package.json": "d2fbe609a3e5aa8173548100b185e0328cc6d101669401d737bc5eea4e9123e8",
+        "A/pnpm-lock.yaml": "e1de7e2b474499a7b6006b7330d274db0e02eb5629de5bf4b34e88b7afb8b6db",
+        "A/apps/web/components.json": "6fc73257e3129a3875751361050d959f7cfc24725220c5e4071a615f4ada84bf",
+        "A/apps/web/package.json": "57e5fb056c5e54109d61bed88a772a4af7d051c7d927744230dd78d851895d7a",
+        "A/apps/web/postcss.config.mjs": "cc8f514ba7fda07a2e2828670c99e34275f314b350628d8c2ab39e68e50bf9f8",
+        "A/apps/web/vite.config.ts": "bd1027a805cf50b04e1b3d4782e86a43af774101cd0c53322ed90671e419eb2d",
+        "A/apps/web/src/App.tsx": "767664235c093381b90f0f46f3a22db85d04bb06c0f003502ce1bcc30b36b962",
+        "A/apps/web/src/data.ts": "6b9097dee225b66c9dd7740a85b428caeee1fa79211aa58388b14b8d209b30c4",
+        "A/apps/web/src/main.css": "94354f464ef4d2b96fba3b3bf0ed31ed9641f54ac4ff29bf7e0df7d796f844b5",
+        "A/apps/web/src/main.tsx": "62fa1ab529e48f8f35cb380390b34dc5ac995eb6623a3ce59c122124a59cf7c1",
+        "A/packages/ui/components.json": "aad3d639fd03be792473814eb6525c62b845dcfa1c1d38c0b1e44f0ffa22b85d",
+        "A/packages/ui/package.json": "8b46bb0514f92b72aceb59fac9ec63f4cd56a361516556c63dd3578f6f49ca94",
+        "A/packages/ui/src/components/button.tsx": "6d0581bbc2e4f6e72f868c4f2f95abeffd6660f2d42249d7d86269327e9735a1",
+        "A/packages/ui/src/components/card.tsx": "230be9519da0bb28ece908cca79109a64a42e92e9a97b2cd3d0e9f57c2883cd7",
+        "A/packages/ui/src/components/combobox.tsx": "df8ff17591092d5cf15295589dd286f13865f9ccc501f23dbc8c57dd74a7f2d4",
+        "A/packages/ui/src/components/dialog.tsx": "b28bc6db8181673707ce5d2e99b8355f98d615ee39c861fec8fde33b127042e3",
+        "A/packages/ui/src/components/field.tsx": "e37752c15091503d73a79028c0e77ea50ffac419e563096bd61d46b5b5f02cce",
+        "A/packages/ui/src/components/input-group.tsx": "dffaa0367d00a0c4095a4fdb58fb3638554fa2448ab4c443c47bde7e55ac64d4",
+        "A/packages/ui/src/components/input.tsx": "dab990dfefa0ba78854ab6602ad074270dba9d7d1262184d9bfbb62bd990903b",
+        "A/packages/ui/src/components/label.tsx": "b3b7b21d2877838fc73713df48a47248392de04a3b3fafa8961369f33ab14530",
+        "A/packages/ui/src/components/select.tsx": "9ec6741919f728747dae39adfd0647072152e600be82691ab106cc149563bf43",
+        "A/packages/ui/src/components/separator.tsx": "9a80ff8c110e0c55489509f4f82ebcc929c0174b59544047147b7134f86a54e7",
+        "A/packages/ui/src/components/table.tsx": "749b0501e97591f8d7c9ef81366d636e4b47857a15a28e6cf3b87841232e74bf",
+        "A/packages/ui/src/components/tabs.tsx": "958b817b256cffae986d046168b70dd0153d542b4c521ee8bbdda349010011ef",
+        "A/packages/ui/src/components/textarea.tsx": "82601c91ffc6c727d924162c78d7cb853114bcced4e2eb922a68ca12d4239c0f",
+        "A/packages/ui/src/lib/utils.ts": "f1e0f21aa284bc54ed6070507c4ca2ae5cf4824a35cbe16340f8a83b0a4f389a",
+        "A/packages/ui/src/styles/theme.css": "0356102edcc97c73b962870dd638531568000ffa284c53c8527888c53dfa451c"
+      },
+      "pass": true
+    },
+    "B": {
+      "revision": "F",
+      "path": "B/browser-result.json",
+      "sha256": "80a95f7df3a0f5929042dc88f47882503277fbe3449f62c9c16b74aaabbcda96",
+      "checks": [
+        {
+          "name": "inert-40000-character-passage",
+          "pass": true,
+          "ms": 7
+        },
+        {
+          "name": "label-and-invalid-feedback",
+          "pass": true,
+          "ms": 309
+        },
+        {
+          "name": "keyboard-select",
+          "pass": true,
+          "ms": 158
+        },
+        {
+          "name": "search-1000-references-and-select",
+          "pass": true,
+          "ms": 44
+        },
+        {
+          "name": "nested-dialog-escape-focus-return",
+          "pass": true,
+          "ms": 605
+        },
+        {
+          "name": "tabs-keyboard",
+          "pass": true,
+          "ms": 174
+        },
+        {
+          "name": "expand-and-select-document",
+          "pass": true,
+          "ms": 292
+        },
+        {
+          "name": "page-100-of-1000",
+          "pass": true,
+          "ms": 197
+        },
+        {
+          "name": "pending-one-synthetic-command",
+          "pass": true,
+          "ms": 750
+        },
+        {
+          "name": "640-and-320px-reflow",
+          "pass": true,
+          "ms": 29
+        },
+        {
+          "name": "forced-colors-and-reduced-motion",
+          "pass": true,
+          "ms": 93
+        },
+        {
+          "name": "axe-default-state",
+          "pass": true,
+          "ms": 1794
+        },
+        {
+          "name": "no-browser-errors",
+          "pass": true,
+          "ms": 0
+        }
+      ],
+      "observations": {
+        "browser": "153.0.8010.12",
+        "theme": {
+          "background": "#fafafa",
+          "foreground": "#171717",
+          "primary": "#262626",
+          "mantinePrimary": ""
+        },
+        "domNodes": 1087,
+        "documentDomNodes": 696,
+        "initialVisibleDocumentItems": 100,
+        "modeOptions": 20,
+        "selectedMode": "Mode 02",
+        "fillToVisibleAutomationMs": 25,
+        "dialogStyle": {
+          "background": "rgba(0, 0, 0, 0)",
+          "color": "rgb(23, 23, 23)"
+        },
+        "accessibilityMedia": {
+          "outline": "solid",
+          "width": "2px",
+          "transition": "1e-05s",
+          "animation": "1e-05s"
+        },
+        "axe": {
+          "violations": [],
+          "incomplete": [
+            "aria-prohibited-attr",
+            "color-contrast"
+          ]
+        },
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "source_hashes": {
+        "B/browser-result.json": "80a95f7df3a0f5929042dc88f47882503277fbe3449f62c9c16b74aaabbcda96",
+        "B/browser.mjs": "44ca083a8f129e04b050b7597088d2be88ceeab68f9c2a2b7ca979681ada94e3",
+        "B/package.json": "b923d5d1f245db2445ad851b9ae0d38896b142cf5b3ddc3d45a1a0c17185922a",
+        "B/pnpm-lock.yaml": "e6b95290666a8f8ff74e88b9502ae6ff1d3289f89f17fb6b205ee4d8c80b8f88",
+        "B/apps/web/components.json": "053794a609a94c4420c99057ff8abfb2cfb0a279d8337b6fd9335d877ffc31ad",
+        "B/apps/web/package.json": "eef6debeecf8eadf1707ed52ef0139301d7d330da24259dd692169d80a11e80a",
+        "B/apps/web/postcss.config.mjs": "cc8f514ba7fda07a2e2828670c99e34275f314b350628d8c2ab39e68e50bf9f8",
+        "B/apps/web/vite.config.ts": "bd1027a805cf50b04e1b3d4782e86a43af774101cd0c53322ed90671e419eb2d",
+        "B/apps/web/src/App.tsx": "25e4f6f35cc9e7bac904140c828d2acf01fa7f70b4d3a5d29e3ad878a72162f1",
+        "B/apps/web/src/data.ts": "6b9097dee225b66c9dd7740a85b428caeee1fa79211aa58388b14b8d209b30c4",
+        "B/apps/web/src/main.css": "94354f464ef4d2b96fba3b3bf0ed31ed9641f54ac4ff29bf7e0df7d796f844b5",
+        "B/apps/web/src/main.tsx": "62fa1ab529e48f8f35cb380390b34dc5ac995eb6623a3ce59c122124a59cf7c1",
+        "B/packages/ui/components.json": "2832f147ff53cca5ab1c9706331b871dd8237b68f1d07f5163e453d86db97c5c",
+        "B/packages/ui/package.json": "2017a498622a40ac5cd8e934b909a352c6efa8b1071dc236130c91c44b745f73",
+        "B/packages/ui/src/components/button.tsx": "d08af6cec9b539a0996e84f4555d6b58a711b2963af1e30764a7656a937fa169",
+        "B/packages/ui/src/components/card.tsx": "7620e0f122bb5aa0a422254909bd11d5b088bb368eb60e6ba28010c332163cc0",
+        "B/packages/ui/src/components/combobox.tsx": "bc0d6829d202129f0133eb8d9deaa643deafb4118e388f47d37b35bc7ee11305",
+        "B/packages/ui/src/components/dialog.tsx": "940e50ffa6d3e1fe60df4b323a872428ada27f96651a9a1fbd187b4dabc5ac03",
+        "B/packages/ui/src/components/field.tsx": "76f3f247ba0293ddd30ffe1ff7040b5bbc966c75a42c741688d7f3527e90fb5c",
+        "B/packages/ui/src/components/input-group.tsx": "9cfc83cdb4cbfba0d9f8edab31b0d5455974b512590a3203713d3de2b2fdb2f6",
+        "B/packages/ui/src/components/input.tsx": "2b24feeec03c73edd23f6e154ef792391abcf268b85130b8ee5638a3141aaac6",
+        "B/packages/ui/src/components/label.tsx": "0650d166a0287f009e4b1101cf047a121a876beff2b2d2c4e8481f31e630fc7e",
+        "B/packages/ui/src/components/select.tsx": "3356fd89ff1db59e22aa17f9f51dade6ac1c38b3b959358be2eb878a97b3b7a5",
+        "B/packages/ui/src/components/separator.tsx": "482ee8e50eaf1095fb6874ac18d430704820d2444a3944e1f93f7ab99e39a793",
+        "B/packages/ui/src/components/table.tsx": "a1101179b480ea7fc44b62ed49aa9918fdfd711e1e3945a5a47d59a1a4f22711",
+        "B/packages/ui/src/components/tabs.tsx": "e1ea9745e3039a2f48477cce21c222be4190ef50167e7bfcdbd34373c0d9cdc6",
+        "B/packages/ui/src/components/textarea.tsx": "2536ee5c16c363a1424e482845c900d6387ee2b468c376c823fdb85f07255c60",
+        "B/packages/ui/src/lib/utils.ts": "f1e0f21aa284bc54ed6070507c4ca2ae5cf4824a35cbe16340f8a83b0a4f389a",
+        "B/packages/ui/src/styles/theme.css": "0356102edcc97c73b962870dd638531568000ffa284c53c8527888c53dfa451c"
+      },
+      "pass": true
+    },
+    "C": {
+      "revision": "G",
+      "path": "C/browser-result.json",
+      "sha256": "38f74e60bde18486b8af8d8bcb752e372cd89a8eba376e16a23339064023b4d4",
+      "checks": [
+        {
+          "name": "inert-40000-character-passage",
+          "pass": true,
+          "ms": 7
+        },
+        {
+          "name": "label-and-invalid-feedback",
+          "pass": true,
+          "ms": 85
+        },
+        {
+          "name": "keyboard-select",
+          "pass": true,
+          "ms": 48
+        },
+        {
+          "name": "search-1000-references-and-select",
+          "pass": true,
+          "ms": 78
+        },
+        {
+          "name": "nested-dialog-escape-focus-return",
+          "pass": false,
+          "error": "Error: outer focus not restored",
+          "ms": 2232
+        },
+        {
+          "name": "tabs-keyboard",
+          "pass": true,
+          "ms": 23
+        },
+        {
+          "name": "expand-and-select-document",
+          "pass": true,
+          "ms": 97
+        },
+        {
+          "name": "page-100-of-1000",
+          "pass": true,
+          "ms": 72
+        },
+        {
+          "name": "pending-one-synthetic-command",
+          "pass": true,
+          "ms": 562
+        },
+        {
+          "name": "640-and-320px-reflow",
+          "pass": true,
+          "ms": 21
+        },
+        {
+          "name": "forced-colors-and-reduced-motion",
+          "pass": true,
+          "ms": 25
+        },
+        {
+          "name": "axe-default-state",
+          "pass": true,
+          "ms": 1267
+        },
+        {
+          "name": "no-browser-errors",
+          "pass": true,
+          "ms": 0
+        }
+      ],
+      "observations": {
+        "browser": "153.0.8010.12",
+        "theme": {
+          "background": "",
+          "foreground": "",
+          "primary": "",
+          "mantinePrimary": "#1971c2"
+        },
+        "domNodes": 3033,
+        "documentDomNodes": 597,
+        "initialVisibleDocumentItems": 296,
+        "modeOptions": 20,
+        "selectedMode": "Mode 02",
+        "fillToVisibleAutomationMs": 43,
+        "dialogStyle": {
+          "background": "rgb(255, 255, 255)",
+          "color": "rgb(0, 0, 0)"
+        },
+        "accessibilityMedia": {
+          "outline": "solid",
+          "width": "3px",
+          "transition": "1e-05s",
+          "animation": "1e-05s"
+        },
+        "axe": {
+          "violations": [],
+          "incomplete": [
+            "aria-prohibited-attr",
+            "color-contrast"
+          ]
+        },
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "source_hashes": {
+        "C/browser-result.json": "38f74e60bde18486b8af8d8bcb752e372cd89a8eba376e16a23339064023b4d4",
+        "C/browser.mjs": "0c308aaa27f88bc47cd71f1d09e1fcdc51f2b9af148bf8c36cffa0ad7ce11887",
+        "C/package.json": "2fff6ac9097d1d62517ab59bb9ce34f9bd10eb4b4277060974ac1162d8ee15e7",
+        "C/pnpm-lock.yaml": "88f9f5eb132047b6e7ee285a34e371a8f891208085a9114d7993a5b93400cea3",
+        "C/apps/web/package.json": "28674eba84a5dbf77fd6cf520890145c9c4a657edd3a7717deeea31b0ea17454",
+        "C/apps/web/vite.config.ts": "bd1027a805cf50b04e1b3d4782e86a43af774101cd0c53322ed90671e419eb2d",
+        "C/apps/web/src/App.tsx": "12ba6c5dc015b63573547336c71a0387a04b8026d39cb82ef6e6affc506a1368",
+        "C/apps/web/src/data.ts": "6b9097dee225b66c9dd7740a85b428caeee1fa79211aa58388b14b8d209b30c4",
+        "C/apps/web/src/main.css": "dab4d52e5e1885d191dec7678f63710133ce4cf8c79d1f94c59bf02cd2e8b976",
+        "C/apps/web/src/main.tsx": "62fa1ab529e48f8f35cb380390b34dc5ac995eb6623a3ce59c122124a59cf7c1",
+        "C/packages/ui/package.json": "7e89c78d86547b0bb00d7755e42b647969c9e647e027f211fa643fcf0f9fad64"
+      },
+      "pass": false,
+      "failure_diagnostics": {
+        "nested-dialog-escape-focus-return": {
+          "active": "<body><div id=\"root\"><style data-mantine-styles=\"true\">\n\n\n\n:root[data-mantine-color-scheme=\"light\"], :host([data-mantine-color-scheme=\"light\"]){--mantine-color-anchor: var(--mantine-color-blue-8);--mantine-color-dark-filled: var(--mantine-color-dark-8);--mantine-color-dark-filled-hover: var(--mantine-color-dark-9);--mantine-color-dark-outline: var(--mantine-color-dark-8);--mantine-color-dark-outline-hover: rgba(31, 31, 31, 0.05);--mantine-color-gray-filled: var(--mantine-color-gray-8);--mantine-color-gray-filled-hover: var(--mantine-color-gray-9);--mantine-color-gray-outline: var(--mantine-col",
+          "dialogs": []
+        }
+      }
+    },
+    "B-next": {
+      "revision": "H",
+      "path": "seam/next-browser-result.json",
+      "sha256": "abb24945a1d0a4e9cdb14a7ca506d691f91cd485c12fa1d66f9f244e2d78f557",
+      "checks": [
+        {
+          "name": "server-component-witness",
+          "pass": true,
+          "ms": 19
+        },
+        {
+          "name": "inert-40000-character-passage",
+          "pass": true,
+          "ms": 19
+        },
+        {
+          "name": "label-and-invalid-feedback",
+          "pass": true,
+          "ms": 733
+        },
+        {
+          "name": "keyboard-select",
+          "pass": true,
+          "ms": 221
+        },
+        {
+          "name": "search-1000-references-and-select",
+          "pass": false,
+          "error": "Error: selection did not commit",
+          "ms": 56
+        },
+        {
+          "name": "settled-select-to-reference",
+          "pass": true,
+          "ms": 1125
+        },
+        {
+          "name": "nested-dialog-escape-focus-return",
+          "pass": true,
+          "ms": 633
+        },
+        {
+          "name": "tabs-keyboard",
+          "pass": true,
+          "ms": 171
+        },
+        {
+          "name": "expand-and-select-document",
+          "pass": true,
+          "ms": 398
+        },
+        {
+          "name": "page-100-of-1000",
+          "pass": true,
+          "ms": 183
+        },
+        {
+          "name": "pending-one-synthetic-command",
+          "pass": true,
+          "ms": 793
+        },
+        {
+          "name": "640-and-320px-reflow",
+          "pass": true,
+          "ms": 30
+        },
+        {
+          "name": "forced-colors-and-reduced-motion",
+          "pass": true,
+          "ms": 91
+        },
+        {
+          "name": "axe-default-state",
+          "pass": true,
+          "ms": 2392
+        },
+        {
+          "name": "no-browser-errors",
+          "pass": true,
+          "ms": 0
+        }
+      ],
+      "observations": {
+        "browser": "153.0.8010.12",
+        "theme": {
+          "background": "#fafafa",
+          "foreground": "#171717",
+          "primary": "#262626",
+          "mantinePrimary": ""
+        },
+        "domNodes": 1098,
+        "documentDomNodes": 696,
+        "initialVisibleDocumentItems": 296,
+        "modeOptions": 20,
+        "selectedMode": "Mode 02",
+        "fillToVisibleAutomationMs": 32,
+        "dialogStyle": {
+          "background": "rgb(255, 255, 255)",
+          "color": "rgb(23, 23, 23)"
+        },
+        "accessibilityMedia": {
+          "outline": "solid",
+          "width": "2px",
+          "transition": "1e-05s",
+          "animation": "1e-05s"
+        },
+        "axe": {
+          "violations": [],
+          "incomplete": [
+            "aria-prohibited-attr",
+            "color-contrast"
+          ]
+        },
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "source_hashes": {
+        "seam/browser.mjs": "6b736dbc08677af673674f40190d3717d7ec6295395482768930656e99c84d25",
+        "seam/next-browser-result.json": "abb24945a1d0a4e9cdb14a7ca506d691f91cd485c12fa1d66f9f244e2d78f557",
+        "seam/package.json": "dd23f8fcef1c0a7f45835ee0c715bb93d739e220ce152573289662b633762187",
+        "seam/pnpm-lock.yaml": "f7cb99c2106584aae38943a33440ce18f61d817b8ad79b891c2088a359572c46",
+        "seam/apps/web/components.json": "053794a609a94c4420c99057ff8abfb2cfb0a279d8337b6fd9335d877ffc31ad",
+        "seam/apps/web/next-env.d.ts": "1862ac4bbbc5192d4bf562161df66ea547ed3e67173100656ab606ae9797db2b",
+        "seam/apps/web/next.config.ts": "0790d70fadbcf34e074c61c152b944cc468c00fb211027f90561056badbf7f94",
+        "seam/apps/web/package.json": "effdbf826464f931c1a32f6f0c8245170729fc93237f1476540fd5a25d6a8216",
+        "seam/apps/web/postcss.config.mjs": "cc8f514ba7fda07a2e2828670c99e34275f314b350628d8c2ab39e68e50bf9f8",
+        "seam/apps/web/vite.config.ts": "bd1027a805cf50b04e1b3d4782e86a43af774101cd0c53322ed90671e419eb2d",
+        "seam/apps/web/app/layout.tsx": "9afa8d2daa08ba25cbc354ad851ef000eaf794d2bcf7ad8d0a02b6eed043b41a",
+        "seam/apps/web/app/page.tsx": "5eeafe42b2743080c410870e3699d63a04c87cc6eccfb8fdd5f8bbbdbf58f7c6",
+        "seam/apps/web/src/App.tsx": "25e4f6f35cc9e7bac904140c828d2acf01fa7f70b4d3a5d29e3ad878a72162f1",
+        "seam/apps/web/src/data.ts": "6b9097dee225b66c9dd7740a85b428caeee1fa79211aa58388b14b8d209b30c4",
+        "seam/apps/web/src/main.css": "94354f464ef4d2b96fba3b3bf0ed31ed9641f54ac4ff29bf7e0df7d796f844b5",
+        "seam/apps/web/src/main.tsx": "62fa1ab529e48f8f35cb380390b34dc5ac995eb6623a3ce59c122124a59cf7c1",
+        "seam/packages/ui/components.json": "2832f147ff53cca5ab1c9706331b871dd8237b68f1d07f5163e453d86db97c5c",
+        "seam/packages/ui/package.json": "2017a498622a40ac5cd8e934b909a352c6efa8b1071dc236130c91c44b745f73",
+        "seam/packages/ui/postcss.config.mjs": "cc8f514ba7fda07a2e2828670c99e34275f314b350628d8c2ab39e68e50bf9f8",
+        "seam/packages/ui/.storybook/main.ts": "b9e6b08dfc00c47c9c9836f3f3c1056d342700b2745fa1d624bfeb0a8292f8c8",
+        "seam/packages/ui/.storybook/preview.ts": "0f3f4404ce02ec1ce3e9b30081dd17aecaaeab411d0258c542554c38aadb65ea",
+        "seam/packages/ui/.storybook/workshop.css": "8b23ba102c4aadd2a54570190ad311f44fe1204f17a6239a11a5040252067c42",
+        "seam/packages/ui/src/components/button.tsx": "d08af6cec9b539a0996e84f4555d6b58a711b2963af1e30764a7656a937fa169",
+        "seam/packages/ui/src/components/card.tsx": "7620e0f122bb5aa0a422254909bd11d5b088bb368eb60e6ba28010c332163cc0",
+        "seam/packages/ui/src/components/combobox.tsx": "bc0d6829d202129f0133eb8d9deaa643deafb4118e388f47d37b35bc7ee11305",
+        "seam/packages/ui/src/components/dialog.tsx": "940e50ffa6d3e1fe60df4b323a872428ada27f96651a9a1fbd187b4dabc5ac03",
+        "seam/packages/ui/src/components/field.tsx": "76f3f247ba0293ddd30ffe1ff7040b5bbc966c75a42c741688d7f3527e90fb5c",
+        "seam/packages/ui/src/components/input-group.tsx": "9cfc83cdb4cbfba0d9f8edab31b0d5455974b512590a3203713d3de2b2fdb2f6",
+        "seam/packages/ui/src/components/input.tsx": "2b24feeec03c73edd23f6e154ef792391abcf268b85130b8ee5638a3141aaac6",
+        "seam/packages/ui/src/components/label.tsx": "0650d166a0287f009e4b1101cf047a121a876beff2b2d2c4e8481f31e630fc7e",
+        "seam/packages/ui/src/components/select.tsx": "3356fd89ff1db59e22aa17f9f51dade6ac1c38b3b959358be2eb878a97b3b7a5",
+        "seam/packages/ui/src/components/separator.tsx": "482ee8e50eaf1095fb6874ac18d430704820d2444a3944e1f93f7ab99e39a793",
+        "seam/packages/ui/src/components/table.tsx": "a1101179b480ea7fc44b62ed49aa9918fdfd711e1e3945a5a47d59a1a4f22711",
+        "seam/packages/ui/src/components/tabs.tsx": "e1ea9745e3039a2f48477cce21c222be4190ef50167e7bfcdbd34373c0d9cdc6",
+        "seam/packages/ui/src/components/textarea.tsx": "2536ee5c16c363a1424e482845c900d6387ee2b468c376c823fdb85f07255c60",
+        "seam/packages/ui/src/lib/utils.ts": "f1e0f21aa284bc54ed6070507c4ca2ae5cf4824a35cbe16340f8a83b0a4f389a",
+        "seam/packages/ui/src/styles/theme.css": "0356102edcc97c73b962870dd638531568000ffa284c53c8527888c53dfa451c",
+        "seam/packages/ui/stories/specimen.stories.tsx": "554fb6b3e7c7437636ab3ae989ef08dd9af1b0cf30ecead8657a90c54aad4cc0"
+      },
+      "pass": false,
+      "failure_diagnostics": {
+        "search-1000-references-and-select": {
+          "active": "<input aria-label=\"Reference\" type=\"text\" aria-autocomplete=\"list\" autocomplete=\"off\" placeholder=\"Find reference\" autocorrect=\"off\" spellcheck=\"false\" tabindex=\"0\" id=\"react-aria-_R_18aavbH4_\" role=\"combobox\" aria-expanded=\"false\" data-slot=\"input-group-control\" class=\"h-8 w-full min-w-0 border-input px-2.5 py-1 text-base transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-n",
+          "dialogs": [
+            {
+              "html": "<div data-slot=\"select-content\" dir=\"ltr\" class=\"relative isolate z-50 w-(--trigger-width) min-w-36 origin-(--trigger-anchor-point) overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 data-entering:animate-in data-entering:fade-in-0 data-entering:zoom-in-95 data-exiting:animate-out data-exiting:fade-out-0 data-exiting:zoom-out-95 data-[placement=bottom]:slide-in-from-top-2 data-[placement=left]:slide-in-from-right-2 data-[placement=right]:slide-in-from-left-2 data-[placement=top]:slide-in-from-bottom-2 **:data-[slot$=-item]:data-focused:bg-foreground/10\" data-rac=\"\" aria-labelledby=\"react-aria-_R_16aavbH2_\" data-trigger=\"Select\" style=\"position: absolute; z-index: 100000; max-height: 528px; --trigger-anchor-point: 72px 0px; --trigger-width: 102.421875px; left: 102.922px; top: 260px;\" role=\"dialog\" tabindex=\"-1\" data-placement=\"bottom\" data-exiting=\"true\"><div style=\"border: 0px; clip: rect(0px, 0px, 0px, 0px); clip-path: inset(50%); height: 1px; margin: -1px; overflow: hidden; padding: 0px; position: absolute; width: 1px; white-space: nowrap;\"><button id=\"react-aria9263161896-_r_fo_\" aria-label=\"Dismiss\" tabindex=\"-1\" style=\"width: 1px; height: 1px;\"></button></div><span data-focus-scope-start=\"true\" hidden=\"\"></span><div id=\"react-aria-_R_16aavbH1_\" data-slot=\"select-list\" class=\"group/select-list max-h-[inherit] overflow-x-hidden overflow-y-auto p-0 outline-hidden\" data-rac=\"\" aria-labelledby=\"react-aria-_R_16aavbH2_\" role=\"listbox\" aria-orientation=\"vertical\" tabindex=\"-1\" data-collection=\"react-aria9263161896-_r"
+            }
+          ]
+        }
+      }
+    },
+    "B-storybook": {
+      "revision": "H",
+      "path": "seam/storybook-browser-result.json",
+      "sha256": "bdd39f6a3d7e2b15d1c4cefa4e295eae4b7f4f3989476ea923a7b15ac954809e",
+      "checks": [
+        {
+          "name": "workshop-only-css-present",
+          "pass": true,
+          "ms": 21
+        },
+        {
+          "name": "inert-40000-character-passage",
+          "pass": true,
+          "ms": 9
+        },
+        {
+          "name": "label-and-invalid-feedback",
+          "pass": true,
+          "ms": 321
+        },
+        {
+          "name": "keyboard-select",
+          "pass": true,
+          "ms": 170
+        },
+        {
+          "name": "search-1000-references-and-select",
+          "pass": false,
+          "error": "Error: selection did not commit",
+          "ms": 47
+        },
+        {
+          "name": "settled-select-to-reference",
+          "pass": true,
+          "ms": 984
+        },
+        {
+          "name": "nested-dialog-escape-focus-return",
+          "pass": true,
+          "ms": 824
+        },
+        {
+          "name": "tabs-keyboard",
+          "pass": true,
+          "ms": 118
+        },
+        {
+          "name": "expand-and-select-document",
+          "pass": true,
+          "ms": 379
+        },
+        {
+          "name": "page-100-of-1000",
+          "pass": true,
+          "ms": 170
+        },
+        {
+          "name": "pending-one-synthetic-command",
+          "pass": true,
+          "ms": 790
+        },
+        {
+          "name": "640-and-320px-reflow",
+          "pass": true,
+          "ms": 42
+        },
+        {
+          "name": "forced-colors-and-reduced-motion",
+          "pass": true,
+          "ms": 105
+        },
+        {
+          "name": "axe-default-state",
+          "pass": true,
+          "ms": 2744
+        },
+        {
+          "name": "no-browser-errors",
+          "pass": true,
+          "ms": 0
+        }
+      ],
+      "observations": {
+        "browser": "153.0.8010.12",
+        "theme": {
+          "background": "#fafafa",
+          "foreground": "#171717",
+          "primary": "#262626",
+          "mantinePrimary": ""
+        },
+        "domNodes": 1196,
+        "documentDomNodes": 696,
+        "initialVisibleDocumentItems": 296,
+        "modeOptions": 20,
+        "selectedMode": "Mode 02",
+        "fillToVisibleAutomationMs": 27,
+        "dialogStyle": {
+          "background": "rgb(255, 255, 255)",
+          "color": "rgb(23, 23, 23)"
+        },
+        "accessibilityMedia": {
+          "outline": "solid",
+          "width": "2px",
+          "transition": "1e-05s",
+          "animation": "1e-05s"
+        },
+        "axe": {
+          "violations": [],
+          "incomplete": [
+            "aria-prohibited-attr",
+            "color-contrast"
+          ]
+        },
+        "pageErrors": [],
+        "failedRequests": []
+      },
+      "source_hashes": {
+        "seam/browser.mjs": "6b736dbc08677af673674f40190d3717d7ec6295395482768930656e99c84d25",
+        "seam/package.json": "dd23f8fcef1c0a7f45835ee0c715bb93d739e220ce152573289662b633762187",
+        "seam/pnpm-lock.yaml": "f7cb99c2106584aae38943a33440ce18f61d817b8ad79b891c2088a359572c46",
+        "seam/storybook-browser-result.json": "bdd39f6a3d7e2b15d1c4cefa4e295eae4b7f4f3989476ea923a7b15ac954809e",
+        "seam/apps/web/components.json": "053794a609a94c4420c99057ff8abfb2cfb0a279d8337b6fd9335d877ffc31ad",
+        "seam/apps/web/next-env.d.ts": "1862ac4bbbc5192d4bf562161df66ea547ed3e67173100656ab606ae9797db2b",
+        "seam/apps/web/next.config.ts": "0790d70fadbcf34e074c61c152b944cc468c00fb211027f90561056badbf7f94",
+        "seam/apps/web/package.json": "effdbf826464f931c1a32f6f0c8245170729fc93237f1476540fd5a25d6a8216",
+        "seam/apps/web/postcss.config.mjs": "cc8f514ba7fda07a2e2828670c99e34275f314b350628d8c2ab39e68e50bf9f8",
+        "seam/apps/web/vite.config.ts": "bd1027a805cf50b04e1b3d4782e86a43af774101cd0c53322ed90671e419eb2d",
+        "seam/apps/web/app/layout.tsx": "9afa8d2daa08ba25cbc354ad851ef000eaf794d2bcf7ad8d0a02b6eed043b41a",
+        "seam/apps/web/app/page.tsx": "5eeafe42b2743080c410870e3699d63a04c87cc6eccfb8fdd5f8bbbdbf58f7c6",
+        "seam/apps/web/src/App.tsx": "25e4f6f35cc9e7bac904140c828d2acf01fa7f70b4d3a5d29e3ad878a72162f1",
+        "seam/apps/web/src/data.ts": "6b9097dee225b66c9dd7740a85b428caeee1fa79211aa58388b14b8d209b30c4",
+        "seam/apps/web/src/main.css": "94354f464ef4d2b96fba3b3bf0ed31ed9641f54ac4ff29bf7e0df7d796f844b5",
+        "seam/apps/web/src/main.tsx": "62fa1ab529e48f8f35cb380390b34dc5ac995eb6623a3ce59c122124a59cf7c1",
+        "seam/packages/ui/components.json": "2832f147ff53cca5ab1c9706331b871dd8237b68f1d07f5163e453d86db97c5c",
+        "seam/packages/ui/package.json": "2017a498622a40ac5cd8e934b909a352c6efa8b1071dc236130c91c44b745f73",
+        "seam/packages/ui/postcss.config.mjs": "cc8f514ba7fda07a2e2828670c99e34275f314b350628d8c2ab39e68e50bf9f8",
+        "seam/packages/ui/.storybook/main.ts": "b9e6b08dfc00c47c9c9836f3f3c1056d342700b2745fa1d624bfeb0a8292f8c8",
+        "seam/packages/ui/.storybook/preview.ts": "0f3f4404ce02ec1ce3e9b30081dd17aecaaeab411d0258c542554c38aadb65ea",
+        "seam/packages/ui/.storybook/workshop.css": "8b23ba102c4aadd2a54570190ad311f44fe1204f17a6239a11a5040252067c42",
+        "seam/packages/ui/src/components/button.tsx": "d08af6cec9b539a0996e84f4555d6b58a711b2963af1e30764a7656a937fa169",
+        "seam/packages/ui/src/components/card.tsx": "7620e0f122bb5aa0a422254909bd11d5b088bb368eb60e6ba28010c332163cc0",
+        "seam/packages/ui/src/components/combobox.tsx": "bc0d6829d202129f0133eb8d9deaa643deafb4118e388f47d37b35bc7ee11305",
+        "seam/packages/ui/src/components/dialog.tsx": "940e50ffa6d3e1fe60df4b323a872428ada27f96651a9a1fbd187b4dabc5ac03",
+        "seam/packages/ui/src/components/field.tsx": "76f3f247ba0293ddd30ffe1ff7040b5bbc966c75a42c741688d7f3527e90fb5c",
+        "seam/packages/ui/src/components/input-group.tsx": "9cfc83cdb4cbfba0d9f8edab31b0d5455974b512590a3203713d3de2b2fdb2f6",
+        "seam/packages/ui/src/components/input.tsx": "2b24feeec03c73edd23f6e154ef792391abcf268b85130b8ee5638a3141aaac6",
+        "seam/packages/ui/src/components/label.tsx": "0650d166a0287f009e4b1101cf047a121a876beff2b2d2c4e8481f31e630fc7e",
+        "seam/packages/ui/src/components/select.tsx": "3356fd89ff1db59e22aa17f9f51dade6ac1c38b3b959358be2eb878a97b3b7a5",
+        "seam/packages/ui/src/components/separator.tsx": "482ee8e50eaf1095fb6874ac18d430704820d2444a3944e1f93f7ab99e39a793",
+        "seam/packages/ui/src/components/table.tsx": "a1101179b480ea7fc44b62ed49aa9918fdfd711e1e3945a5a47d59a1a4f22711",
+        "seam/packages/ui/src/components/tabs.tsx": "e1ea9745e3039a2f48477cce21c222be4190ef50167e7bfcdbd34373c0d9cdc6",
+        "seam/packages/ui/src/components/textarea.tsx": "2536ee5c16c363a1424e482845c900d6387ee2b468c376c823fdb85f07255c60",
+        "seam/packages/ui/src/lib/utils.ts": "f1e0f21aa284bc54ed6070507c4ca2ae5cf4824a35cbe16340f8a83b0a4f389a",
+        "seam/packages/ui/src/styles/theme.css": "0356102edcc97c73b962870dd638531568000ffa284c53c8527888c53dfa451c",
+        "seam/packages/ui/stories/specimen.stories.tsx": "554fb6b3e7c7437636ab3ae989ef08dd9af1b0cf30ecead8657a90c54aad4cc0"
+      },
+      "pass": false,
+      "failure_diagnostics": {
+        "search-1000-references-and-select": {
+          "active": "<input aria-label=\"Reference\" aria-autocomplete=\"list\" autocomplete=\"off\" placeholder=\"Find reference\" autocorrect=\"off\" spellcheck=\"false\" tabindex=\"0\" id=\"react-aria8963137979-_r_e_\" role=\"combobox\" aria-expanded=\"true\" data-slot=\"input-group-control\" class=\"h-8 w-full min-w-0 border-input px-2.5 py-1 text-base transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed",
+          "dialogs": [
+            {
+              "html": "<div data-slot=\"select-content\" dir=\"ltr\" class=\"relative isolate z-50 w-(--trigger-width) min-w-36 origin-(--trigger-anchor-point) overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 data-entering:animate-in data-entering:fade-in-0 data-entering:zoom-in-95 data-exiting:animate-out data-exiting:fade-out-0 data-exiting:zoom-out-95 data-[placement=bottom]:slide-in-from-top-2 data-[placement=left]:slide-in-from-right-2 data-[placement=right]:slide-in-from-left-2 data-[placement=top]:slide-in-from-bottom-2 **:data-[slot$=-item]:data-focused:bg-foreground/10\" data-rac=\"\" aria-labelledby=\"react-aria8963137979-_r_2_\" data-trigger=\"Select\" style=\"position: absolute; z-index: 100000; max-height: 540px; --trigger-anchor-point: 72px 0px; --trigger-width: 102.421875px; left: 102.922px; top: 248px;\" role=\"dialog\" tabindex=\"-1\" data-placement=\"bottom\" data-exiting=\"true\"><div style=\"border: 0px; clip: rect(0px, 0px, 0px, 0px); clip-path: inset(50%); height: 1px; margin: -1px; overflow: hidden; padding: 0px; position: absolute; width: 1px; white-space: nowrap;\"><button id=\"react-aria8963137979-_r_25e_\" aria-label=\"Dismiss\" tabindex=\"-1\" style=\"width: 1px; height: 1px;\"></button></div><span data-focus-scope-start=\"true\" hidden=\"\"></span><div id=\"react-aria8963137979-_r_1_\" data-slot=\"select-list\" class=\"group/select-list max-h-[inherit] overflow-x-hidden overflow-y-auto p-0 outline-hidden\" data-rac=\"\" aria-labelledby=\"react-aria8963137979-_r_2_\" role=\"listbox\" aria-orientation=\"vertical\" tabindex=\"-1\" data-collection=\"react-aria896"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "exact_rapid_and_settled_test_source": [
+    " await test('search-1000-references-and-select',async()=>{const input=page.getByRole('combobox',{name:'Reference'});const started=performance.now();await input.fill('0999');await page.getByRole('option',{name:'Reference 0999',exact:true}).waitFor();observations.fillToVisibleAutomationMs=Math.round(performance.now()-started);await input.press('ArrowDown');await input.press('Enter');assert((await input.inputValue())==='Reference 0999','selection did not commit');});",
+    " await test('settled-select-to-reference',async()=>{await reset();const m=page.getByTestId('mode');await m.focus();await page.keyboard.press('ArrowDown');const opt=page.getByRole('option',{name:'Mode 02',exact:true});await opt.waitFor();await page.keyboard.press('ArrowDown');await page.keyboard.press('Enter');await page.locator('[data-slot=select-content]').waitFor({state:'hidden',timeout:1500});const input=page.getByRole('combobox',{name:'Reference'});await input.fill('0999');await page.getByRole('option',{name:'Reference 0999',exact:true}).waitFor();await input.press('ArrowDown');await input.press('Enter');await page.waitForFunction(()=>document.querySelector('input[aria-label=Reference]')?.value==='Reference 0999',undefined,{timeout:1500});assert((await input.inputValue())==='Reference 0999','settled selection did not commit');await page.getByRole('option',{name:'Reference 0999',exact:true}).waitFor({state:'hidden',timeout:1500});});"
+  ],
+  "e1_component_git_blob_match": {
+    "button": "4a7434edddfad4545dd412e6ec1260a4f1e769f2",
+    "card": "0a1d69bd1e72072f2a1ec54fa75c48449dd73aca"
+  },
+  "limits": [
+    "A final Vite fixture only; B-only Next/Storybook seam; A actual root-barrel import, selected A host and Storybook integration, full/pruned release, real E1 AuthN, dark theme and HMR NOT RUN.",
+    "One Chromium engine; incomplete axe rules aria-prohibited-attr and color-contrast remain for manual assessment.",
+    "Tests and workloads changed across revisions; F B visible document count 100 used different counting; H B role-aware count 296; no performance or accessibility certification, no incremental library-size benchmark.",
+    "A fixture uses native disclosure/link-like navigation (buttons in fixture) not ARIA tree, and a flat two-level synthetic tree. No proof of deep tree keyboard navigation or virtualization. No real API or product authority exercised.",
+    "B rapid test has immediate post-Enter assertion; settled test also changes wait after Enter. Cannot attribute failure solely to popup exit.",
+    "A H uses fixture-specific Show references label; production generic wrapper must require consumer label and name clear/icon actions.",
+    "E1 Button/Card byte-identical; specimen does not prove actual existing AuthN screen reflow or asynchronous behavior.",
+    "B workshop story imports synthetic fixture App from fixture web host; selected real neutral workshop must not import actual app or feature.",
+    "No repeat after H; residual qualification assigned to E2 construction/convergence."
+  ]
+}

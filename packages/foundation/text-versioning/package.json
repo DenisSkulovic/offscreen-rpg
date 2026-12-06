@@ -15,10 +15,7 @@
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "test": "pnpm run build && node --test test/unit/*.test.mjs test/integration/*.test.mjs"
-  },
-  "dependencies": {
-    "@offscreen/object-storage": "workspace:*"
+    "test": "pnpm run build && node --test test/unit/*.test.mjs"
   },
   "devDependencies": {
     "@offscreen/config": "workspace:*",

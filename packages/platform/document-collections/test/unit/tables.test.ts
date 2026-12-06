@@ -14,7 +14,7 @@ const shape = Object.fromEntries(
     }),
 );
 
-test('the eight tables and their columns match the literal list', () => {
+test('the ten tables and their columns match the literal list', () => {
   assert.deepEqual(shape, {
     document_collection: [
       'id',
@@ -45,14 +45,26 @@ test('the eight tables and their columns match the literal list', () => {
       'created_at',
     ],
     collection_document: ['id', 'collection_id', 'created_at'],
-    document_body: ['sha256', 'text', 'utf8_bytes'],
-    document_search_chunk: [
-      'body_sha256',
+    collection_content: [
+      'collection_id',
+      'digest',
+      'encoding',
+      'base_digest',
+      'depth',
+      'chain_bytes',
+      'byte_length',
+      'payload',
+    ],
+    collection_search_text: ['collection_id', 'digest', 'text', 'utf8_bytes'],
+    collection_search_chunk: [
+      'collection_id',
+      'digest',
       'chunk_ordinal',
       'start_cp',
       'end_cp',
       'tsv',
     ],
+    collection_indexed_edition: ['collection_id', 'edition', 'mode'],
     collection_document_version: [
       'collection_id',
       'document_id',
@@ -69,14 +81,32 @@ test('the eight tables and their columns match the literal list', () => {
   });
 });
 
-test('every foreign key is RESTRICT and no typed field is jsonb', () => {
+const configOf = (table: unknown) =>
+  getTableConfig(table as Parameters<typeof getTableConfig>[0]);
+const constraintNames = (table: unknown) => {
+  const config = configOf(table);
+  return {
+    checks: config.checks.map((c) => c.name),
+    foreignKeys: config.foreignKeys.map((f) => f.getName()),
+    indexes: config.indexes.map((i) => i.config.name),
+    primaryKeys: config.primaryKeys.map((p) => p.getName()),
+  };
+};
+
+test('every foreign key is RESTRICT, except the base (NO ACTION) and the chunk cascade, and no typed field is jsonb', () => {
+  const allowed: Record<string, string> = {
+    collection_content_base_fkey: 'no action',
+    collection_search_chunk_text_fkey: 'cascade',
+  };
   for (const table of Object.values(tables)) {
     if (typeof table !== 'object' || Array.isArray(table)) continue;
-    const config = getTableConfig(
-      table as Parameters<typeof getTableConfig>[0],
-    );
+    const config = configOf(table);
     for (const foreignKey of config.foreignKeys) {
-      assert.equal(foreignKey.onDelete, 'restrict', foreignKey.getName());
+      assert.equal(
+        foreignKey.onDelete,
+        allowed[foreignKey.getName()] ?? 'restrict',
+        foreignKey.getName(),
+      );
     }
     for (const column of config.columns) {
       assert.notEqual(column.getSQLType(), 'jsonb', column.name);
@@ -84,11 +114,68 @@ test('every foreign key is RESTRICT and no typed field is jsonb', () => {
   }
 });
 
-test('the search chunk and body tables carry their GIN indexes', () => {
-  const names = (table: Parameters<typeof getTableConfig>[0]) =>
-    getTableConfig(table).indexes.map((index) => index.config.name);
+test('collection_content names its constraints and indexes', () => {
+  const names = constraintNames(tables.collectionContent);
+  assert.deepEqual(names.primaryKeys, ['collection_content_pkey']);
+  assert.deepEqual(names.foreignKeys.sort(), [
+    'collection_content_base_fkey',
+    'collection_content_collection_id_fkey',
+  ]);
+  assert.deepEqual(names.indexes, ['collection_content_base_idx']);
+  for (const check of [
+    'digest',
+    'encoding',
+    'delta_base',
+    'root_depth',
+    'depth',
+    'chain_bytes',
+    'byte_length',
+  ]) {
+    assert.ok(
+      names.checks.includes(`collection_content_${check}_check`),
+      check,
+    );
+  }
+});
+
+test('search text, chunk and indexed edition carry their constraints and GIN indexes', () => {
   assert.ok(
-    names(tables.documentSearchChunk).includes('document_search_chunk_tsv_idx'),
+    constraintNames(tables.collectionSearchText).indexes.includes(
+      'collection_search_text_trgm_idx',
+    ),
   );
-  assert.ok(names(tables.documentBody).includes('document_body_text_trgm_idx'));
+  const chunk = constraintNames(tables.collectionSearchChunk);
+  assert.ok(chunk.indexes.includes('collection_search_chunk_tsv_idx'));
+  assert.deepEqual(chunk.foreignKeys, ['collection_search_chunk_text_fkey']);
+  const pin = constraintNames(tables.collectionIndexedEdition);
+  assert.deepEqual(pin.checks, ['collection_indexed_edition_mode_check']);
+  assert.deepEqual(pin.foreignKeys, [
+    'collection_indexed_edition_edition_fkey',
+  ]);
+});
+
+test('the document version body reference is collection-scoped', () => {
+  const version = configOf(tables.collectionDocumentVersion);
+  const body = version.foreignKeys.find(
+    (f) => f.getName() === 'collection_document_version_body_sha256_fkey',
+  );
+  assert.ok(body);
+  const reference = body.reference();
+  assert.deepEqual(
+    reference.columns.map((c) => c.name),
+    ['collection_id', 'body_sha256'],
+  );
+  assert.equal(
+    getTableConfig(reference.foreignTable).name,
+    'collection_content',
+  );
+  assert.deepEqual(
+    reference.foreignColumns.map((c) => c.name),
+    ['collection_id', 'digest'],
+  );
+  assert.ok(
+    constraintNames(tables.collectionDocumentVersion).indexes.includes(
+      'collection_document_version_body_sha256_idx',
+    ),
+  );
 });
