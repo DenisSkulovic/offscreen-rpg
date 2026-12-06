@@ -5,6 +5,7 @@ import {
   lstat,
   mkdir,
   open,
+  readdir,
   stat,
   unlink,
 } from 'node:fs/promises';
@@ -94,6 +95,36 @@ export class LocalObjectStorage implements ObjectStorage {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
       throw new ObjectStorageError('unavailable', { cause: error });
     }
+  }
+
+  /**
+   * Fixture-only emulation of a bucket lifecycle expiry rule: deletes regular files under the key
+   * prefix (a directory) whose mtime is older than `ageMs`. Returns the number deleted.
+   */
+  async sweepOlderThan(prefix: string, ageMs: number): Promise<number> {
+    const directory = this.resolveKey(prefix);
+    const cutoff = Date.now() - ageMs;
+    let deleted = 0;
+    const walk = async (path: string): Promise<void> => {
+      let entries;
+      try {
+        entries = await readdir(path, { withFileTypes: true });
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+        throw new ObjectStorageError('unavailable', { cause: error });
+      }
+      for (const entry of entries) {
+        const child = resolve(path, entry.name);
+        if (entry.isDirectory()) {
+          await walk(child);
+        } else if (entry.isFile() && (await stat(child)).mtimeMs < cutoff) {
+          await unlink(child);
+          deleted += 1;
+        }
+      }
+    };
+    await walk(directory);
+    return deleted;
   }
 
   private resolveKey(key: string) {

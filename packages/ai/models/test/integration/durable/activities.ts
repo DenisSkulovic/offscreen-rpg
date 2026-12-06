@@ -8,10 +8,8 @@ import { publishSkill } from '../../fixtures/skill-workspace.ts';
 import type { PublishedSkill } from '../../fixtures/skill-workspace.ts';
 import type { Info } from '@temporalio/activity';
 import { Context } from '@temporalio/activity';
-import type { LanguageModelV4 } from '@ai-sdk/provider';
-import { createOpenRouter } from '@openrouter/ai-sdk-provider';
 import type { JSONValue, ModelMessage, OutputInterface, ToolSet } from 'ai';
-import { APICallError, generateText, isStepCount, NoObjectGeneratedError, Output } from 'ai';
+import { Output } from 'ai';
 import { z } from 'zod';
 import type {
   AgentBindings,
@@ -30,12 +28,11 @@ import type { AgentManifest, StepObservation, StepRequest, ToolOutcome } from '@
 import type {
   GenerationClock,
   LaneExecutor,
-  LaneNativeRequest,
-  LaneNativeResult,
   ProposalLanePorts,
 } from '../../../dist/execution/execute-generation.js';
 import { stepOperation } from '../../../dist/execution/execute-generation.js';
-import { costFromMetadata, laneContent, laneToolCalls, quantityFromUsage } from '../proposal-lane/native.ts';
+import { createStepInvoker, createTransport } from '../../../dist/execution/index.js';
+import { streamedCompletion } from '../completion-sse.ts';
 import { callFixtureTool, createUsagePorts, defaultPolicy, MODEL } from './fixture-server.ts';
 
 // ---- executor identity (the exact-Run owner) -----------------------------------------------------------------
@@ -284,51 +281,9 @@ const clock: GenerationClock = {
     }),
 };
 const ROUTING = { only: ['openai'], allow_fallbacks: false, require_parameters: true, data_collection: 'deny' as const, zdr: true };
-type LaneNative = LaneNativeResult<ModelMessage, unknown>;
-type NativeRequest = LaneNativeRequest<ModelMessage, ToolSet, OutputInterface>;
 const LabelSchema = z.strictObject({ label: z.string().min(1).max(120) });
 const labelOutput: OutputInterface = Output.object({ schema: LabelSchema });
-
-function nativeFailure(error: unknown): LaneNative {
-  if (NoObjectGeneratedError.isInstance(error) && error.usage !== undefined)
-    return { kind: 'error', transient: false, quantity: quantityFromUsage(error.usage), cost: { state: 'absent' }, cleanup: 'confirmed' };
-  return {
-    kind: 'error',
-    transient: APICallError.isInstance(error) && error.isRetryable,
-    quantity: { state: 'absent' },
-    cost: { state: 'absent' },
-    cleanup: 'confirmed',
-  };
-}
-/** One physical send per logical step (port contract M2): `isStepCount(1)`, `maxRetries: 0`, no executable tool. */
-async function invokeNative(model: LanguageModelV4, request: NativeRequest): Promise<LaneNative> {
-  try {
-    const result = await generateText({
-      model,
-      instructions: request.instructions,
-      messages: [...request.messages],
-      ...(request.tools === undefined ? {} : { tools: request.tools }),
-      toolChoice: request.toolChoice,
-      ...(request.output === undefined ? {} : { output: request.output }),
-      stopWhen: isStepCount(1),
-      maxRetries: 0,
-      abortSignal: request.abortSignal,
-    });
-    return {
-      kind: 'ok',
-      finishReason: result.finishReason,
-      toolCalls: laneToolCalls(result.toolCalls),
-      content: laneContent(result.content),
-      responseMessages: result.responseMessages,
-      ...(request.output !== undefined && result.finishReason === 'stop' ? { object: result.output } : {}),
-      quantity: quantityFromUsage(result.usage),
-      cost: costFromMetadata(result.providerMetadata),
-      cleanup: 'confirmed',
-    };
-  } catch (error) {
-    return nativeFailure(error);
-  }
-}
+const STEP_CAPS = { events: 8192, textUnits: 16384, metadataBytes: 512 * 1024, rawBytes: 2 * 1024 * 1024 };
 
 const HEARTBEAT_MS = 500;
 /** Heartbeats while `body` runs so a cancellation request reaches `signal` (and a dead Worker is detected). */
@@ -382,8 +337,27 @@ export function createActivities(config: ActivityConfig) {
       if (refusedPlant(input.executor, executor)) return { kind: 'refused', code: 'executor-mismatch' };
       const agent = await agentFor(input.agent, input.taskId, input.request.operationRef, executor);
       return heartbeating(async (signal) => {
-        const provider = createOpenRouter({ apiKey: 'fixture-only-not-a-real-key', baseURL, compatibility: 'strict' });
-        const model = provider.chat(MODEL, { provider: ROUTING, usage: { include: true } });
+        // The scripted transport forwards the exact permitted bytes to the loopback fixture server and re-frames its
+        // JSON completion as the SSE stream the production step path requests.
+        const transport = await createTransport({
+          kind: 'scripted',
+          baseURL,
+          endpointPath: '/chat/completions',
+          maxRequestBytes: 256 * 1024,
+          maxResponseBytes: 2 * 1024 * 1024,
+          effectIdHeaders: [],
+          script: async (wire) =>
+            streamedCompletion(
+              await fetch(`${baseURL}/chat/completions`, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: wire as Uint8Array<ArrayBuffer>,
+                redirect: 'error',
+                signal,
+              }),
+            ),
+        });
+        const invoker = createStepInvoker({ transport, model: MODEL, routing: ROUTING, caps: STEP_CAPS });
         const ports: ProposalLanePorts<ModelMessage, ToolSet, OutputInterface, unknown> = {
           ...createUsagePorts(config.fixtureUrl, input.taskId, executor),
           clock,
@@ -395,7 +369,7 @@ export function createActivities(config: ActivityConfig) {
               return undefined;
             }
           },
-          invokeNative: (request) => invokeNative(model, request),
+          invokeNative: (request) => invoker.invokeNative(request, { consume: () => true, onEffectId: () => undefined }),
         };
         const observed = await stepOperation(input.operationId, executor, input.request, defaultPolicy(), ports, signal);
         return observed as unknown as StepObservation;

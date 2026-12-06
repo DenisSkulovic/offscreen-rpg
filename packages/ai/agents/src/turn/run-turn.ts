@@ -220,13 +220,19 @@ export async function runTurn(
     // 4. Serial execution; stop at the first non-continuable outcome. A submission call mixed with
     // any other call is refused as a whole before any effect (every call gets its own result).
     const settled: ToolOutcome[] = [];
+    const keyOf = (ordinal: number): string => `${admitted.turnId}:e${ordinal}`;
+    const skipFrom = (index: number): void => { for (let k = index; k < calls.length; k++) recorder.notInvoked(keyOf(first + k)); };
     const mixed = submission !== undefined && calls.length > 1 && calls.some((call) => call.toolName === submission);
+    if (mixed) skipFrom(0);
     if (mixed) settled.push(...calls.map((): ToolOutcome => ({ kind: 'recoverable', code: 'submission-not-alone' })));
     for (let i = 0; i < (mixed ? 0 : calls.length); i++) {
-      if (halted()) return recorder.finish();
+      if (halted()) {
+        skipFrom(i);
+        return recorder.finish();
+      }
       const call = calls[i] as Call;
       const ordinal = first + i;
-      const effectKey = `${admitted.turnId}:e${ordinal}`;
+      const effectKey = keyOf(ordinal);
       let outcome: ToolOutcome;
       try {
         outcome = await ports.invokeTool({ ordinal, effectKey, toolName: call.toolName, toolCallId: call.toolCallId, input: call.input });
@@ -236,6 +242,7 @@ export async function runTurn(
       const fault = classify(outcome, call, effectKey);
       if (fault !== undefined) {
         recorder.stop(fault);
+        skipFrom(i + 1);
         return recorder.finish();
       }
       settled.push(outcome);

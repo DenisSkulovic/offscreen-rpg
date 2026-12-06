@@ -23,6 +23,8 @@ const interfaceLeafBackendPatterns = banGroups([
       '@offscreen/admin/*',
       '@offscreen/object-storage',
       '@offscreen/object-storage/*',
+      '@offscreen/temporal-payloads',
+      '@offscreen/temporal-payloads/*',
       '@offscreen/application',
       '@offscreen/application/*',
       '@offscreen/story-engine',
@@ -87,7 +89,7 @@ const SERVER_ONLY_SPECIFIERS = [
   /^@\/src\/server(\/|$)/,
   /(^|\/)src\/server(\/|$)/,
   /^(\.\.?\/)+(.*\/)?server(\/|$)/,
-  /^@offscreen\/(db|admin|application|storyteller|workflows|worker|game-authority-protocol|object-storage|story-engine|cache|text-versioning|models|agents|document-collections|stories|story-play)(\/|$)/,
+  /^@offscreen\/(db|admin|application|storyteller|workflows|worker|game-authority-protocol|object-storage|story-engine|cache|text-versioning|models|agents|document-collections|stories|story-play|temporal-payloads)(\/|$)/,
   /^@offscreen\/authn(\/db)?$/,
   /^node:/,
 ];

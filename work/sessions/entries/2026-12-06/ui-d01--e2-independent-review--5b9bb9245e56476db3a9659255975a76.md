@@ -1,0 +1,6 @@
+# UI-D01 E2 independent review (2026-12-06)
+
+- Candidate and integration main: `29ec12ebd5d82a199870d99d0bfce8a495a2cd68`. Independent pass 02: `work/designs/open/ui-foundation/committee/pass-02.md`.
+- Verdict: REVISE AND RE-DEFEND; 0 Critical, 1 High, 5 Medium, 1 Low. Supports A (Base UI + source-owned shadcn + Tailwind, package-local Storybook). All six original archive digests and 145 final-lane source/result hash entries match committed receipt. Browser arrays match. Independent inspection, not re-execution. Actual A host/workshop/prune and P1–P4 remain unexecuted.
+- H01: explicitly retain mandatory product expressive-world same-source/semantic invariance and fallback proof across P3 neutral synthetic witness and P5 actual feature/PX ownership. Correct in place, focused independent confirmation only. No broad repeat of A/B/C. Nonblocking findings assigned to DS/Web/MONO/feature/docs owners in verdict.
+- E1 unchanged; E2 unratified and uncommissioned, no G06 waiver or activation. Existing construction continues. No repository mutation by reviewer, live/paid operations, implementation or architecture ratification. Read-only receipt supplied for custodian persistence. Later source-grounded convergence independently commissioned after actual source lands.

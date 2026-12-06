@@ -1,7 +1,7 @@
 # W6-10b | Task queue
 
-- **Base:** `implementation/wave-vi-first-playable` with Wave V on main (WVW-01, WVW-08 including T05a) and W6-08 joined. Record the SHA at dispatch.
-- **State:** PLANNED — not commissioned. **Selected task:** none.
+- **Base:** `implementation/wave-vi-first-playable` containing main `c7ed34cd214d9c27a627269547825330f7cf24da` (WVW-08 T05a included). T03 also waits for W6-08 to create the refusal table.
+- **State:** T01 and T02 released. T03 waits for T01 and for `apps/api/src/http/refusal-codes.ts`. **Selected task:** none.
 - **Contract owners:** [PLIB](../../../../designs/open/product-library/E2-CANDIDATE.md) and [CHANGE](CHANGE.md).
 - **Shared locks:** `apps/api/src/{app.module.ts,config/env.schema.ts}`, `apps/web/next.config.ts`, the package exports and the lockfile (custodian).
 - **DAG:** T01 ∥ T02 → T03 → T04 → T05.

@@ -2,7 +2,7 @@
 
 **Standing:** current central candidate, 2026-12-06. Owned by the Wave VI central design coordinator (Claude Code) under the owner assignment of 2026-12-06.
 
-- **Basis:** source facts inspected at `main` `678d3a522` and `implementation/domain-wave-v` `99bc9b8db` (WVW-04 Stories joined at `566e8972b`). Body storage follows the owner-ratified [STOR-INV-1](../../open/library/STORAGE-INVESTIGATION.md) and the commissioned [WVW-10](../../../changes/open/wave-v-writer/wvw-10-text-storage/CHANGE.md) packet (`4c9a4235d`).
+- **Basis:** source facts inspected at `main` `678d3a522` and `implementation/domain-wave-v` `99bc9b8db` (WVW-04 Stories joined at `566e8972b`). Body storage follows the owner-ratified [STOR-INV-1](../../open/library/STORAGE-INVESTIGATION.md) and the commissioned [WVW-10](../../../changes/archive/2026-12/other/2026-12-06--wvw-10-text-storage/CHANGE.md) packet (`4c9a4235d`, joined `10aaebc81`).
 - **Scope:** the contracts that span the six Wave VI dossiers. Each dossier's own contract lives in its current candidate (§9).
 - **Status:** independently defended and ratified by the owner 2026-12-06 at `7aa286d42` (scope: design and canon promotion and construction planning). Not commissioned, not run.
 - **Reviews:** verdicts are evidence bound to the revisions they reviewed, kept in the [review record](reviews/2026-12-06-independent-review.md). Changes after those revisions are covered by the focused reviews listed there.
@@ -330,7 +330,7 @@ The provider-free part of §1–§4 is planned in the amended [WVW-07/08/09 pack
 - WVW-08 owns publication, the admission-to-publication FKs, drafts, at-hand and archive.
 - WVW-09 is the native joint proof.
 
-**Text storage (owner ratification 2026-12-06):** [STOR-INV-1](../../open/library/STORAGE-INVESTIGATION.md) selects the physical encoding above (§3.3, §4.1, §4.3). WVW-07/08 body work depends on [WVW-10](../../../changes/open/wave-v-writer/wvw-10-text-storage/CHANGE.md) (shared codec and Collections storage) joining first; it stays held until then and until the amended packets pass their focused review. Grep safety (WVW-07 T05 executor and tool) and the WVW-07 relations, fence and effect records (T01, T02 fence, T04) do not depend on it; admission (T02) stores free-text intent fields as content and therefore does.
+**Text storage (owner ratification 2026-12-06):** [STOR-INV-1](../../open/library/STORAGE-INVESTIGATION.md) selects the physical encoding above (§3.3, §4.1, §4.3). WVW-07/08 body work depends on [WVW-10](../../../changes/archive/2026-12/other/2026-12-06--wvw-10-text-storage/CHANGE.md) (shared codec and Collections storage) joining first; it stays held until then and until the amended packets pass their focused review. Grep safety (WVW-07 T05 executor and tool) and the WVW-07 relations, fence and effect records (T01, T02 fence, T04) do not depend on it; admission (T02) stores free-text intent fields as content and therefore does.
 
 The packets own the task-level detail. Their release does not wait for ratification of the other Wave VI designs. **WVW-04 needs no amendment** (§2.2). The settings and provenance columns go to a Stories successor after ratification (§5, [SCP](../../open/starter-content/E2-CANDIDATE.md)).
 

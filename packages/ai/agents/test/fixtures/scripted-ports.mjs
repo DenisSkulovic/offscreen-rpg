@@ -105,6 +105,7 @@ export const RESEARCH_SCENARIO = Object.freeze({
     answer: 'A says alpha; B says beta.',
     steps: 2,
     toolAttempts: 2,
+    notInvoked: [],
     effects: { knownEffectIds: [], unresolvedEffectRefs: [] },
     cleanup: 'settled',
   }),
