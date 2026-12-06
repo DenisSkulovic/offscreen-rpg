@@ -11,7 +11,7 @@
 | Path                        | Responsibility |
 | --------------------------- | -------------- |
 | `src/execution/execute-generation.ts` | Private owner loop (LLM-D01-01) and the AGF-01 private proposal lane (`openProposalLane`, `stepOperation`; see [CONTRACT](CONTRACT.md#private-proposal-lane-agf-01-source-scope)). Unexported, exercised only by tests. |
-| `src/execution/stream-guard.ts` | Linear stream guard; admits text and tool-call parts under its caps and refuses every other part. |
+| `src/execution/stream-guard.ts` | Linear stream guard; admits text, tool-call and reasoning parts under its caps and refuses every other part. |
 | `src/execution/native-mapping.ts` | Pure usage, cost, tool-call and content mapping helpers for `invokeNative` compositions. |
 | `src/execution/transport.ts`, `transport-scripted.ts` | Closed `createTransport({kind: 'live' \| 'scripted'})`: permit-first guarded `fetch` (fixed URL and method, bounded request and response, `redirect: 'error'`, off-path effect id, wire capture). The scripted module loads only on the scripted branch. |
 | `src/execution/step-invoker.ts` | `createStepInvoker` (`prepareWire`, `invokeNative`) over the single-consumer AI SDK stream; `invokeStepOnModel` runs the same path on an injected model. |

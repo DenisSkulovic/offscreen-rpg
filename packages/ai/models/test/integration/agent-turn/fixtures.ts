@@ -302,6 +302,9 @@ export function v4Model(steps: readonly V4Step[]) {
         if (part.type === 'text') {
           const id = `t${index}`;
           parts.push({ type: 'text-start', id }, { type: 'text-delta', id, delta: part.text }, { type: 'text-end', id });
+        } else if (part.type === 'reasoning') {
+          const id = `r${index}`;
+          parts.push({ type: 'reasoning-start', id }, { type: 'reasoning-delta', id, delta: part.text }, { type: 'reasoning-end', id });
         } else parts.push(part as LanguageModelV4StreamPart);
       });
       parts.push({ type: 'finish', finishReason: { unified: finish, raw: finish }, usage: v4Usage(7) });

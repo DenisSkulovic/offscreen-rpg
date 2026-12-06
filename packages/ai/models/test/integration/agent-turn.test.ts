@@ -544,6 +544,11 @@ describe('7 native provider continuation (AGF-05-R01)', () => {
       ['unauthorized provider configuration', { openrouter: { reasoning_details: [], provider: { order: ['x'] } } }],
       ['nonempty reasoning_details', { openrouter: { reasoning_details: [{ type: 'reasoning.text', text: 'secret' }] } }],
       ['unknown metadata key', { openrouter: { reasoning_details: [], cache: true } }],
+      [
+        'reasoning part in the response',
+        { openrouter: { reasoning_details: [] } },
+        [{ type: 'reasoning', text: 'thinking' }] as V4Content,
+      ],
     ];
     for (const [name, metadata, extra] of scenarios) {
       it(name, async () => {
@@ -566,18 +571,6 @@ describe('7 native provider continuation (AGF-05-R01)', () => {
         assert.equal(run.counters.network, 0);
       });
     }
-    it('a reasoning part is refused by the stream guard (fail closed, unsupported-part), not mapped', async () => {
-      const agent = await buildAgent({ kind: 'research' });
-      const reasoning = [{ type: 'reasoning', text: 'thinking' }] as V4Content;
-      const v4 = v4Model([v4CallWithMetadata({ openrouter: { reasoning_details: [] } }, 'c1', 'read_record_v1', readArgs, reasoning), v4Text('never')]);
-      const run = await runOne({ agent, model: v4.model });
-      assert.equal(run.outcome?.code, 'generation-unresolved', JSON.stringify(run.outcome));
-      assert.equal(agent.research?.counters.reads, 0);
-      assert.equal(v4.counts.doStream, 1);
-      assert.equal(run.record.log.invokes, 1);
-      assert.equal(run.record.state.closed, true);
-      assert.equal(run.counters.network, 0);
-    });
   });
 });
 

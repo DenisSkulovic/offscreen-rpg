@@ -133,7 +133,7 @@
       - The first `response-metadata.id` goes to `ctx.onEffectId`.
     - Result: then await `result.response`, `usage`, `providerMetadata`, `toolCalls`, `content` and `output`, and map them through `native-mapping`, as the specimen does.
     - Errors use the specimen's `nativeFailure`.
-  - **Guard.** Extend `ALLOWED_PARTS` with `tool-input-start`, `tool-input-delta`, `tool-input-end` and `tool-call`, each counted against `metadataBytes`. All other parts stay refused.
+  - **Guard.** Extend `ALLOWED_PARTS` with `tool-input-start`, `tool-input-delta`, `tool-input-end`, `tool-call` and the reasoning parts `reasoning-start`, `reasoning-delta` and `reasoning-end`, each counted against `metadataBytes` (reasoning is admitted only so the step settles with its measured usage, as the old `generateText` path did; the lane then refuses the continuation state, and reasoning bytes never reach the preview sink or any player event). All other parts stay refused.
 - **Test:** the existing offline suites pass on the invoker (G01). `wire.sha256` from `prepareWire` equals the sha256 of the bytes the fixture received for the same request. **`streamText` equivalence:** the former `generateText` specimen fixtures run through the new invoker give the same mapped result and the same error paths: `NoObjectGeneratedError` for an invalid object, and `APICallError` arriving as a stream `error` part maps to the same `nativeFailure` classification.
 - **Stop:**
   - Two serializations of the same request differ. That makes it a C01 issue: return it, never relax the check.

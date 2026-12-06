@@ -204,6 +204,21 @@ test('doStream is called at most once; a second invocation is denied without tou
   assert.equal(guard.state().doStreamCalls, 1);
 });
 
+test('reasoning parts pass the guard under the metadata cap and an over-cap reasoning stream is refused', async () => {
+  const reasoning = [
+    { type: 'reasoning-start', id: 'r' },
+    { type: 'reasoning-delta', id: 'r', delta: 'thinking hard about it' },
+    { type: 'reasoning-end', id: 'r' },
+  ];
+  const guard = createStreamGuard(small({ metadataBytes: 1000 }));
+  const ok = await run(guard, reasoning);
+  assert.equal(ok.error, undefined);
+  assert.deepEqual(ok.seen.map((part) => part.type), reasoning.map((part) => part.type));
+  assert.ok(guard.state().metadataBytes > 30, 'reasoning bytes count toward the metadata cap');
+  const tight = createStreamGuard(small({ metadataBytes: 60 }));
+  assert.equal((await run(tight, reasoning)).error.code, 'metadata-limit');
+});
+
 test('tool-call step parts pass the guard and count against the metadata cap', async () => {
   const toolParts = [
     { type: 'tool-input-start', id: 't', toolName: 'n' },
@@ -222,8 +237,7 @@ test('tool-call step parts pass the guard and count against the metadata cap', a
 
 test('unsupported parts are refused, including reasoning, one-over reasoning case and multi-ID text', async () => {
   const kinds = [
-    { type: 'reasoning-start', id: 'r' },
-    { type: 'reasoning-delta', id: 'r', delta: 'x' },
+    { type: 'reasoning-file', mediaType: 'x/y', data: 'AA==' },
     { type: 'tool-result', toolCallId: 't', toolName: 'n', result: {} },
     { type: 'tool-input-error', id: 't', toolName: 'n' },
     { type: 'file', mediaType: 'x/y', data: 'AA==' },
@@ -245,10 +259,10 @@ test('unsupported parts are refused, including reasoning, one-over reasoning cas
     await guard.sourceCancellation();
     assert.equal(log.cancels, 1);
   }
-  // a valid stream with exactly one extra reasoning part
+  // a valid stream with exactly one extra unsupported part
   const guard = createStreamGuard(small({ metadataBytes: 1000 }));
   const parts = text(...deltas(1));
-  parts.splice(2, 0, { type: 'reasoning-delta', id: 'r', delta: '' });
+  parts.splice(2, 0, { type: 'source', sourceType: 'url', id: 's', url: 'https://x.invalid' });
   assert.equal((await run(guard, parts)).error.code, 'unsupported-part');
   // multi-ID text
   const multi = createStreamGuard(small({ metadataBytes: 1000 }));

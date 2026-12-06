@@ -390,16 +390,41 @@ test('a tool-call step passes the guard; a part outside the allowed set is refus
   assert.equal(passed.kind, 'ok');
   if (passed.kind === 'ok') assert.deepEqual(passed.toolCalls.map((call) => call.toolName), ['read_record']);
 
-  const reasoning = v4([
+  const unsupported = v4([
     { type: 'stream-start', warnings: [] },
-    { type: 'reasoning-start', id: 'r' },
-    { type: 'reasoning-delta', id: 'r', delta: 'x' },
-    { type: 'reasoning-end', id: 'r' },
+    { type: 'source', sourceType: 'url', id: 's', url: 'https://x.invalid' },
     finish(),
   ]);
-  const refused = await invokeStepOnModel(reasoning.model, CAPS, request(), ctx());
+  const refused = await invokeStepOnModel(unsupported.model, CAPS, request(), ctx());
   assert.equal(refused.kind, 'error');
-  assert.equal(reasoning.counts.doStream, 1);
+  assert.equal(unsupported.counts.doStream, 1);
+});
+
+test('reasoning bytes settle with the measured usage, are never offered to the preview sink, and an over-cap stream is refused', async () => {
+  const parts = (delta: string): LanguageModelV4StreamPart[] => [
+    { type: 'stream-start', warnings: [] },
+    { type: 'reasoning-start', id: 'r' },
+    { type: 'reasoning-delta', id: 'r', delta },
+    { type: 'reasoning-end', id: 'r' },
+    { type: 'text-start', id: 't' },
+    { type: 'text-delta', id: 't', delta: 'answer' },
+    { type: 'text-end', id: 't' },
+    finish(),
+  ];
+  const offered: string[] = [];
+  const preview = createPreviewHandoff<string>({ maxChunks: 8, maxBytes: 1024, drainMs: 50, publish: async (chunk) => void offered.push(chunk) });
+  const ok = await invokeStepOnModel(v4(parts('SECRET-REASONING')).model, CAPS, request(), ctx({ preview }));
+  await preview.drain();
+  assert.equal(ok.kind, 'ok');
+  if (ok.kind === 'ok') {
+    assert.deepEqual(ok.quantity, { state: 'known', value: 2 });
+    assert.ok(ok.content.some((part) => part.type === 'reasoning'));
+  }
+  assert.equal(offered.join(''), 'answer');
+  assert.ok(!offered.join('').includes('SECRET'));
+
+  const over = await invokeStepOnModel(v4(parts('x'.repeat(4000))).model, { events: 100, textUnits: 100, metadataBytes: 1024, rawBytes: 4096 }, request(), ctx());
+  assert.equal(over.kind, 'error');
 });
 
 // ---- preview -------------------------------------------------------------------------------------------------------------

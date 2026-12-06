@@ -633,8 +633,7 @@ describe('D2 equivalence', () => {
     const { started, result } = await runTurnWorkflow(await turnInput(RESEARCH_SPEC, ids), taskQueue);
     const history = await fetchHistory(started.handle);
     const [observation] = activityResults(history, 'generateAgentStep') as StepObservation[];
-    // W6-05 T05: the streaming guard refuses reasoning parts before the terminal, so the step is held, not mapped.
-    assert.deepEqual(observation, { kind: 'failed', code: 'settled-held' });
+    assert.deepEqual(observation, { kind: 'failed', code: 'unsupported-continuation-state' });
     assert.equal(result.outcome?.code, 'generation-failed');
     assert.equal(result.outcome?.toolAttempts, 0);
     assert.equal(activityInputs(history, 'executeAgentTool').length, 0, 'no tool Activity scheduled');
@@ -645,6 +644,7 @@ describe('D2 equivalence', () => {
     assert.equal(result.outcome?.steps, 1);
     assert.equal(fixture.operation(ids.taskId)!.logical, 1);
     assert.equal(fixture.counters.settles, 1);
+    assert.equal(fixture.operation(ids.taskId)!.quantity, USAGE.total_tokens, 'settled with known quantity');
     assert.deepEqual(result.outcome?.effects, { knownEffectIds: [], unresolvedEffectRefs: [] });
     assert.equal(fixture.operation(ids.taskId)!.closed, true);
     await worker.shutdown();
