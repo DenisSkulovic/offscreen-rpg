@@ -32,7 +32,7 @@ Use Node **24.19.0** (also recorded in `.node-version`) and pnpm **11.19.0**. Th
 
 **For a full isolated development session**, follow [development.md](development.md) and its stated native-proof limits before running `pnpm dev`. Do not copy release-lab Secrets into a development environment.
 
-**For explicitly authorized release-lab work only**, the older `pnpm stack:up` / `stack:status`, pinned release images, `infra/environments/release/install.sh` and `pnpm stack:acceptance` remain separate procedures. The lab's historical local OAuth callback used `http://127.0.0.1:3000/api/auth/callback/github`, credentials in an ignored root `.env`, and a release Secret `game-runtime`. Those values must **never** be transplanted to another agent's dev slot. Use [release/restore readiness](release-restore-readiness.md) and the [Kubernetes lab runbook](kubernetes-lab.md) for that purpose. Neither `pnpm stack:up` nor `pnpm db:migrate` should be casually combined with `pnpm dev` as one universal bootstrap sequence.
+**For recovery on an existing legacy release cluster only**, the kind release lab is retired. Use [deployment testing](deployment-testing.md) for the native acceptance path and [Recovery-only navigation](../../infra/README.md#recovery-only-navigation) for read-only status and owned allowlist down. `pnpm stack:acceptance` remains a read-only gate on an existing cluster. The lab's historical local OAuth callback used `http://127.0.0.1:3000/api/auth/callback/github`, credentials in an ignored root `.env`, and a release Secret `game-runtime`. Those values must **never** be transplanted to another agent's dev slot. Neither release-lab recovery nor `pnpm db:migrate` should be casually combined with `pnpm dev` as one universal bootstrap sequence.
 
 Repeated release-lab image builds have a separate documented [warm path](../../infra/images/release/FAST-PATH.md); it is not the accepted dev-slot image-generation mechanism.
 
@@ -73,12 +73,7 @@ Keep pnpm's store and warm `.turbo`, `.next/dev`, `dist` and TypeScript incremen
 
 ## Local dependencies
 
-With Docker installed for the kind lab:
-
-```sh
-pnpm stack:up
-pnpm stack:down
-```
+The kind release lab is retired. For deployment testing, see [deployment-testing.md](deployment-testing.md). For recovery on an existing legacy cluster, see [Recovery-only navigation](../../infra/README.md#recovery-only-navigation) (`pnpm stack:status`, `pnpm stack:down` / `pnpm offscreen release down`).
 
 Docker Desktop with its WSL 2 backend is the verified Windows path. A previous
 startup failure was not a broken WSL installation or container data: stale
@@ -97,13 +92,13 @@ kernel, DNS and outbound HTTPS are healthy. Docker Engine may also be installed
 directly in `Ubuntu-24.04` as a recovery option. Docker Desktop remains the
 normal development runtime for the kind lab.
 
-`pnpm stack:up` installs the lab release on `kind-offscreen-release`. Loopback port-forwards expose application PostgreSQL on localhost:5432, Temporal on localhost:7233, and optional Redis on localhost:6379 when the release provides them. `stack:down` removes app workloads while keeping cluster data policies described in [deployment and compatibility](../technical/platform/deployment-and-compatibility.md#local-development). The PostgreSQL database/user are `offscreen`; the checked-in password `local-development-only` is only for this loopback-bound development service. The API admits requests in PostgreSQL; the application worker relays their outbox notices and executes scripted preview workflows in Temporal. `REDIS_URL` enables version-addressed public snapshot caching; omitting it keeps the same application behavior without a cache.
+On a legacy release cluster that still exists, loopback port-forwards may expose application PostgreSQL on localhost:5432, Temporal on localhost:7233, and optional Redis on localhost:6379 when the release provides them. `stack:down` removes app workloads while keeping cluster data policies described in [deployment and compatibility](../technical/platform/deployment-and-compatibility.md#local-development). The PostgreSQL database/user are `offscreen`; the checked-in password `local-development-only` is only for this loopback-bound development service. The API admits requests in PostgreSQL; the application worker relays their outbox notices and executes scripted preview workflows in Temporal. `REDIS_URL` enables version-addressed public snapshot caching; omitting it keeps the same application behavior without a cache.
 
-Neither a lab boot with `pnpm stack:up` nor an independently owned development session via `pnpm dev` is a restore rehearsal; they are distinct workflows. The untested checklist is [Release and restore readiness](release-restore-readiness.md). CI uses a GitHub-hosted Postgres service and does not require a local cluster. Local startup is verified on Windows through Docker Desktop's WSL 2 backend. After installing Docker, reopen terminals so the CLI and credential helper are available on PATH. The scripted opening integration suite exercises saved-request processing and duplicate delivery after worker restart.
+Neither release-lab recovery nor an independently owned development session via `pnpm dev` is a restore rehearsal; they are distinct workflows. The untested checklist is [Release and restore readiness](release-restore-readiness.md). CI uses a GitHub-hosted Postgres service and does not require a local cluster. Local startup is verified on Windows through Docker Desktop's WSL 2 backend. After installing Docker, reopen terminals so the CLI and credential helper are available on PATH. The scripted opening integration suite exercises saved-request processing and duplicate delivery after worker restart.
 
 Repository launchers also resolve Docker Desktop's standard Windows CLI path directly when their inherited process PATH is stale. CLI discovery uses `docker --version` and does not contact the daemon; a stopped backend, inaccessible named pipe or Docker configuration permission error is therefore reported as that actual runtime failure rather than “Docker CLI was not found.”
 
-The old focused integration reset route is retired; do not invoke its executable or use a published development/release database port for disposable tests. See [Disposable database checks](local-integration-tests.md#disposable-database-checks). Historical infrastructure lifecycle commands were `pnpm stack:preflight`, `pnpm stack:up`, `pnpm stack:status`, `pnpm stack:down`, and `pnpm stack:reset`.
+The old focused integration reset route is retired; do not invoke its executable or use a published development/release database port for disposable tests. See [Disposable database checks](local-integration-tests.md#disposable-database-checks). Historical infrastructure lifecycle commands included `pnpm stack:preflight`, retired `pnpm stack:up` / `pnpm stack:reset`, and recovery `pnpm stack:status` / `pnpm stack:down`.
 
 ## Game Authority seam
 

@@ -88,9 +88,14 @@ test('dev routes: up has no positional, instance passes, exit code propagates', 
   assert.equal(cli(h, ['dev', 'stop']).exitCode, 1);
 });
 
+test('release up is refused before delegation', () => {
+  const h = harness();
+  assert.equal(cli(h, ['release', 'up']).exitCode, 2);
+  none(h);
+});
+
 test('other delegated routes pass through unchanged', () => {
   const cases = [
-    [['release', 'up'], [ENTRYPOINTS.stack, 'up']],
     [['release', 'down'], [ENTRYPOINTS.stack, 'down']],
     [['release', 'status', '--json'], [ENTRYPOINTS.stack, 'status']],
     [['postgres', 'status', '--env', 'dev', '--json'], [ENTRYPOINTS.postgres, 'status', '--env', 'dev', '--json']],
