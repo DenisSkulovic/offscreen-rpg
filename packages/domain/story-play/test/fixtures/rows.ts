@@ -610,3 +610,202 @@ export async function i1Violations(
   );
   return rows.map((r) => r.v as string);
 }
+
+// ---------------------------------------------------------------------------------------
+// WVW-07 group-acceptance helpers (grep bounds, read/lock concurrency, effect records).
+// ---------------------------------------------------------------------------------------
+import { overlayGrep, type GrepOutput } from '../../src/working/grep.js';
+import type { Database } from '@offscreen/db';
+
+export function identityOf(h: WorkingHarness): FenceIdentity {
+  return {
+    storyId: h.storyId,
+    userId: h.owner.userId,
+    attemptId: h.attemptId,
+    executorRef: h.executorRef,
+  };
+}
+
+export function grepInvocation(): Invocation {
+  const effectKey = key();
+  return {
+    effectKey,
+    intentSha256: sha256(`grep:${effectKey}`),
+    toolName: 'grep',
+    toolVersion: '1',
+    observe: () => undefined,
+  };
+}
+
+/** One overlay grep over the harness's set; identity and options may be overridden. */
+export function runGrep(
+  h: WorkingHarness,
+  o: {
+    pattern: string;
+    path?: string;
+    deadlineMs?: number;
+    signal?: AbortSignal;
+    area?: WorkingArea;
+    identity?: Partial<FenceIdentity>;
+    invocation?: Invocation;
+    maxResults?: number;
+    db?: Database['db'];
+  },
+): Promise<GrepOutput> {
+  const id = { ...identityOf(h), ...o.identity };
+  return overlayGrep(
+    {
+      db: o.db ?? h.fx.runtime,
+      storyId: id.storyId,
+      userId: id.userId,
+      attemptId: id.attemptId,
+      executorRef: id.executorRef,
+      setId: h.setId,
+      area: o.area ?? 'candidate',
+      fence: createFence(id),
+      invocation: o.invocation ?? grepInvocation(),
+      signal: o.signal ?? new AbortController().signal,
+      ...(o.deadlineMs !== undefined && { deadlineMs: o.deadlineMs }),
+    },
+    {
+      pattern: o.pattern,
+      path: o.path ?? '',
+      caseSensitive: true,
+      contextLines: 0,
+      maxResults: o.maxResults ?? 100,
+    },
+  );
+}
+
+/** A filesystem provider with explicit database, identity and deadline (the harness mount fixes them). */
+export function directMount(
+  h: WorkingHarness,
+  o: {
+    db?: Database['db'];
+    deadlineMs?: number;
+    area?: WorkingArea;
+    identity?: Partial<FenceIdentity>;
+    effectKey?: string;
+    intent?: string;
+  } = {},
+): Mount {
+  const id = { ...identityOf(h), ...o.identity };
+  effects += 1;
+  const effectKey = o.effectKey ?? `direct-${effects}-${Math.random()}`;
+  const observed: Observation[] = [];
+  const invocation: Invocation = {
+    effectKey,
+    intentSha256: sha256(o.intent ?? `intent:${effectKey}`),
+    toolName: 'write_file',
+    toolVersion: '1',
+    observe: (x) => observed.push(x),
+  };
+  const area = o.area ?? 'candidate';
+  const db = o.db ?? h.fx.runtime;
+  const fence = createFence(id);
+  return {
+    invocation,
+    observed,
+    discard: (selection) =>
+      discardChange(
+        { db, storyId: id.storyId, setId: h.setId, area, fence, invocation },
+        selection,
+      ),
+    fs: workingFilesystem({
+      db,
+      storyId: id.storyId,
+      setId: h.setId,
+      area,
+      fence,
+      readFence: createReadFence(id),
+      invocation,
+      ...(o.deadlineMs !== undefined && { deadlineMs: o.deadlineMs }),
+    }),
+  };
+}
+
+/** A superuser transaction holding `LOCK TABLE ... IN <mode> MODE` until released. */
+export async function holdTableLock(
+  fx: StoryPlayFixture,
+  table: string,
+  mode = 'ACCESS EXCLUSIVE',
+): Promise<{ release(): Promise<void> }> {
+  const admin = new URL(process.env.DB_TEST_ADMIN_URL!);
+  admin.pathname = new URL(fx.migratorUrl).pathname;
+  const client = new Client({ connectionString: admin.toString() });
+  await client.connect();
+  await client.query('begin');
+  await client.query(`lock table ${table} in ${mode} mode`);
+  let done = false;
+  return {
+    async release() {
+      if (done) return;
+      done = true;
+      try {
+        await client.query('commit');
+      } finally {
+        await client.end();
+      }
+    },
+  };
+}
+
+/** Runtime-role backends of the fixture database, as a superuser observer sees them. */
+export async function runtimeBackends(
+  fx: StoryPlayFixture,
+  where = 'true',
+): Promise<
+  {
+    pid: number;
+    state: string;
+    wait_event_type: string | null;
+    idle_ms: number;
+    has_xmin: boolean;
+    query: string;
+  }[]
+> {
+  return withSuperuser(fx, async (c) =>
+    (
+      await c.query(
+        `select pid, state, wait_event_type, backend_xmin is not null as has_xmin, query,
+                (extract(epoch from (clock_timestamp() - state_change)) * 1000)::int as idle_ms
+         from pg_stat_activity
+         where datname = current_database() and usename = 'game_runtime' and pid <> pg_backend_pid() and ${where}`,
+      )
+    ).rows,
+  );
+}
+
+/** Polls until a runtime backend is idle in a transaction for `minMs` (the worker is matching). */
+export async function waitForMatching(
+  fx: StoryPlayFixture,
+  minMs = 400,
+  timeoutMs = 20000,
+): Promise<{ pid: number; has_xmin: boolean }> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const found = (
+      await runtimeBackends(fx, `state = 'idle in transaction'`)
+    ).find((b) => b.idle_ms >= minMs);
+    if (found) return found;
+    if (Date.now() > deadline) throw new Error('no backend is matching');
+    await new Promise((r) => setTimeout(r, 25));
+  }
+}
+
+export async function effectRows(
+  fx: StoryPlayFixture,
+  attemptId: string,
+): Promise<{ effect_key: string; ordinal: number; status: string }[]> {
+  return withMigrator(
+    fx,
+    async (c) =>
+      (
+        await c.query(
+          `select effect_key, ordinal::int as ordinal, status from story_play_tool_effect
+           where attempt_id = $1 order by ordinal`,
+          [attemptId],
+        )
+      ).rows,
+  );
+}
