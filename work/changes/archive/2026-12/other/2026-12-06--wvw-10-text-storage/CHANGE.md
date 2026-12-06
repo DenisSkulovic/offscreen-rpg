@@ -1,7 +1,7 @@
 # WVW-10 | Text storage correction (STOR-INV-1)
 
-**State: IMPLEMENTED — independently reviewed and corrections confirmed; awaiting guarded join authorization (2026-12-06).** Candidate `change/wvw-10-text-storage` at `a8fe20dd0`; receipt in [PROOF](PROOF.md#construction-receipt-2026-12-06). Commissioned 2026-12-06: the owner accepted packet `4c9a4235d`, approved OD-W10-1 and commissioned construction against `implementation/domain-wave-v`, using disposable PostgreSQL only. The candidate and proof receipt return for independent review and guarded join authorization. No paid inference, production migrations, deployment or integration into main.
-- [Group](../README.md). Branch `change/wvw-10-text-storage`, from `implementation/domain-wave-v`.
+**State: DONE at source scope (2026-12-06).** Joined on `implementation/domain-wave-v` from `change/wvw-10-text-storage` (reviewed candidate `97a375efd`), with owner join authorization. Receipt in [PROOF](PROOF.md#construction-receipt-2026-12-06). Commissioned 2026-12-06 with OD-W10-1; no paid inference, production migrations, deployment or integration into main. Remaining joint obligations, transferred to [STOR-INV-1 §10](../../../../designs/open/library/STORAGE-INVESTIGATION.md#10-decisions-and-remaining-evidence) and not passed: G03/STOR-Q1 and G04/STOR-Q4 (acceptance lead), STOR-Q2 (WVW-07/09), STOR-Q5 (retained).
+- [Group](../../../../changes/open/wave-v-writer/README.md). Branch `change/wvw-10-text-storage`, from `implementation/domain-wave-v`.
 - **Kind:** implementation.
 - **Authority:** owner ratification of STOR-D1, STOR-D2, P-1 and synchronous erasure (2026-12-06, against `baab6829d`); owner construction commission and OD-W10-1 approval (2026-12-06, against `4c9a4235d`).
 
@@ -66,6 +66,13 @@ The same edition and interval semantics hold, as do version CAS, root `FOR UPDAT
 | Code | changed: `packages/foundation/text-versioning/src/index.ts`, `packages/platform/document-collections/src/db/tables.ts`, `packages/platform/document-collections/src/documents/edit.ts`, and the further Collections search, grep and content files listed in SOURCE-MAP (present on `implementation/domain-wave-v`), plus one new migration under `packages/foundation/db/migrations`; negative: an ill-formed, oversize or corrupt frame is refused; a non-indexed edition never reads indexed rows | [SOURCE-MAP](SOURCE-MAP.md) | [PROOF](PROOF.md) |
 | Related | changed: `work/changes/open/wave-v-writer/README.md` register; `work/designs/open/library/STORAGE-INVESTIGATION.md` §9 status at closure | WVW-07/08/09 packets (Wave VI coordinator) | link health |
 
-## Reconciliation ledger (required before Done)
+## Reconciliation ledger
 
-To be completed at closure. Planned rows: Technical (persistence-and-caching, verification-programmes), LIB/RET/DOM E2 status (`planned` → `implemented at source scope`), and STOR-INV-1 §9.
+| Plane | Owner | Reconciled |
+| --- | --- | --- |
+| Technical | `docs/technical/platform/persistence-and-caching.md` (Text Versioning row and paragraph) | Codec, no object storage; consumers own content tables |
+| Technical | `docs/technical/platform/verification-programmes.md` (OBJ G02–G04) | Text Versioning removed from the object-storage proof |
+| Design | LIB E2 (Document bodies, LIB-E2-D2, LIB-E2-Q3), RET E2 (Search projection), DOM E2 (text-versioning row) | Implemented at source scope; measured storage recorded |
+| Design | STOR-INV-1 status, containment, §9, §10 proof owners | Realized at source scope; storage hold released; open proof transferred |
+| Code | `packages/platform/document-collections/README.md`, `packages/foundation/text-versioning/{README,CONTRACT}.md` | Current state; deferred review findings with owners |
+| Related | `work/changes/open/wave-v-writer/README.md` register | WVW-10 row and status |
