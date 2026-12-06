@@ -236,4 +236,8 @@ Four fresh-context reviewers, read-only, each acting for the named owners agains
   - Medium 1, the `recover-step` treatment of a `dispatched` row, is applied.
   - Low 2: the Campaign design (`campaign/E2-CONSOLIDATED.md` L116, `game-domain-decomposition/E1-REVISED.md` L290) still proposes caller-side `lockFinance` seams. This is outside Wave VI; it is recorded for the Campaign owner to reconcile with `financeTransaction` at its next revision.
   - The canon items the reviewer could not reach went to a separate canon pass (below).
+- **Canon pass of `21aa2f37a`: no Critical or High finding.** The four canon files match source and the candidates.
+  - Mediums applied: the FSX §6 and DWB §4/CONVERGENCE §3.3 line citations now use anchors.
+  - Low applied: FSX §6 gains the malformed or duplicate owner header → 400 case that the canon states.
+  - Lows 4 and 5 were confirmed by the coordinator against source: `auth-http.ts` mounts exactly three Better Auth routes, and `identity.controller.ts` and `auth-me-http.test.mjs` exist.
 
