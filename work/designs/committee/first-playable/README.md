@@ -25,9 +25,9 @@
 | --- | --- | --- | --- |
 | FSX-D01 | First Story Experience | [candidate](../../open/first-story-experience/E2-CANDIDATE.md) | CF-8 canon reconciliation; browser proof |
 | SCP-D01 | Starter Content and Profiles | [candidate](../../open/starter-content/E2-CANDIDATE.md) · [catalogue](../../open/starter-content/CATALOGUE.md) | name-collision search |
-| DUR-D01 | Durable Writer and Funded Execution | [candidate](../../open/durable-agent-execution/E2-CANDIDATE.md) | Usage canon edits; lane concurrency before multi-user funded activation |
+| DUR-D01 | Durable Writer and Funded Execution | [candidate](../../open/durable-agent-execution/E2-CANDIDATE.md) | lane concurrency and operator runbook before funded activation |
 | LWP-D01 | Live Writer Progress | [candidate](../../open/agent-streaming/E2-CANDIDATE.md) | exact-pin AI SDK proof before paid streaming |
-| DWB-D01 | Developer Story Workbench | [candidate](../../open/story-workbench/E2-CANDIDATE.md) | security-canon exception edit |
+| DWB-D01 | Developer Story Workbench | [candidate](../../open/story-workbench/E2-CANDIDATE.md) | browser and native proof |
 | PLIB-D01 | Product Library (first-story slice) | [candidate](../../open/product-library/E2-CANDIDATE.md) | Collections exact read pair (WVW-08 T05a); native proof |
 
 Merges considered and rejected:
