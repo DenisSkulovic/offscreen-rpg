@@ -9,7 +9,9 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "storybook": "storybook dev --disable-telemetry --host 127.0.0.1 --port 6006 --exact-port --no-open",
+    "storybook:build": "storybook build --disable-telemetry --output-dir storybook-static"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",

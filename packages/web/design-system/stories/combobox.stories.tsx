@@ -73,7 +73,7 @@ function ColorChips() {
         <ComboboxValue>
           {(value: string[]) =>
             value.map((item) => (
-              <ComboboxChip key={item} value={item} removeLabel="Remove color">
+              <ComboboxChip key={item} removeLabel="Remove color">
                 {item === 'red'
                   ? 'Red'
                   : item === 'blue'
