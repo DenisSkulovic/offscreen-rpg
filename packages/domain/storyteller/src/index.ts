@@ -30,10 +30,17 @@ export {
   setProfileMember,
 } from './profiles/operations.js';
 export {
+  defaultProfile,
   getProfile,
   getProfileRevision,
   listProfileHistory,
   listProfiles,
+  listSelectableProfiles,
+} from './profiles/reads.js';
+export type {
+  DefaultProfileResult,
+  SelectableProfileListItem,
+  SelectableProfilePage,
 } from './profiles/reads.js';
 export type { MutationResult, Refusal } from './profiles/results.js';
 export { PROFILE_LIMITS } from './profiles/schemas.js';
