@@ -125,7 +125,7 @@ dependency-cruiser stops at external `node_modules`, so third-party browser clos
 
 ## 5. Output and cache policy
 
-**Task correctness (MONO-D01-04 owns construction).** [MONO-D01-04](../../../changes/open/monorepo-engineering/mono-d01-04-tasks/CHANGE.md) is the single owner of clean-output construction and its task list; this design fixes only the policy it implements:
+**Task correctness (MONO-D01-04 owns construction).** [MONO-D01-04](../../../changes/archive/2026-12/other/2026-12-06--mono-d01-04-tasks/CHANGE.md) is the single owner of clean-output construction and its task list; this design fixes only the policy it implements:
 
 - Production compile cleans the package-owned output directory (`dist`, or the declared directory) before `tsc`, and compiles `src` only.
 - Tests run either from a dedicated, cleaned test emit directory (the existing `packages/foundation/cache` pattern) or as native TypeScript on Node 24 (the existing `packages/ai/models` and incoming `temporal-payloads` pattern). No test glob reads `dist`.
@@ -230,7 +230,7 @@ No package is pre-created. Rules classify incoming workspaces by path convention
 
 | Change | Outcome | Proof / stop |
 |---|---|---|
-| **MONO-D01-04** (first) | Clean outputs and native task normalization per §5 ([packet](../../../changes/open/monorepo-engineering/mono-d01-04-tasks/CHANGE.md)) | §5 required proof; stop on any stale output or test-inventory mismatch |
+| **MONO-D01-04** (first) | Clean outputs and native task normalization per §5 ([packet](../../../changes/archive/2026-12/other/2026-12-06--mono-d01-04-tasks/CHANGE.md)) | §5 required proof; stop on any stale output or test-inventory mismatch |
 | MONO-D01-05 | Add dependency-cruiser, `.dependency-cruiser.cjs` with all §4.3 rules at `warn`, root `lint:deps`, `id: build` and the CI step, fixture tests | Lock delta limited to the tool. Fixture positives and negatives with rule name and resolved path, including one per browser-root shape, the `@/` alias, `dist` source exclusion and the **undeclared workspace dependency precondition** (§4.3). Repository-scale nonzero exit with 1 and with 256 violations in a disposable copy. Stop on any change to existing resolution, or if the undeclared-workspace negative is not refused (then apply the named retained check) |
 | MONO-D01-06 | Resolve baseline violations with owners; ESLint computed-import refusal and dead-glob removal; flip rules to `error` | Zero `error` violations on main; `lint:web:negatives` still exact; CI step refuses a fixture violation; stop if a violation needs an unapproved exception |
 | MONO-D01-07 | Retire `module-graph` family and `host-domain-imports`; migrate docs (including the required architecture-boundaries L12 rewrite) and open packet references | Every carry row of the §6.3 table has fixtures; every restricted-subpath entry is carried (§6.6); no remaining executable caller |

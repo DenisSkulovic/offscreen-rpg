@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import { writeFileSync, mkdirSync } from 'node:fs';
@@ -24,14 +25,6 @@ import {
   summarizeResourceSamples,
 } from '../resources.mjs';
 import {
-  buildExpectedLokiInstallArgv,
-  maybeInjectQuotaForLokiInstall,
-  quotaHardPopulated,
-  resolvePartialInstallPlans,
-  runIsolatedPartialInstallProof,
-  runPartialInstallProof,
-} from '../partial-install.mjs';
-import {
   CANONICAL_DEV_CONTEXT,
   assessDatasourceHealth,
   assessHealthStructuralObservation,
@@ -47,9 +40,11 @@ import {
   decideProofAdmission,
   deriveStableSpec,
   runProofOperationSession,
-  sourceEnablesE2,
   stableIdentitiesCompatible,
 } from '../proof-host.mjs';
+
+const MODULE_ROOT = dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = join(MODULE_ROOT, '../../../..');
 
 const AUTH_ENV = { OFFSCREEN_OBSERVABILITY_PROOF: 'authorized' };
 const DISRUPTION_ENV = {
@@ -59,12 +54,15 @@ const DISRUPTION_ENV = {
 const NS_UID_A = '11111111-1111-1111-1111-111111111111';
 const NS_UID_B = '22222222-2222-2222-2222-222222222222';
 const CLUSTER_UID = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
-const ISOLATED_ENV = {
-  ...DISRUPTION_ENV,
-  OFFSCREEN_OBSERVABILITY_ISOLATED_PROOF: 'authorized',
-  OFFSCREEN_OBSERVABILITY_EXPECTED_CLUSTER_UID: CLUSTER_UID,
-};
 const SOURCE_SHA = 'abc123deadbeef';
+
+function observabilityEvidenceDirs() {
+  const base = join(REPO_ROOT, '.offscreen/verification');
+  if (!existsSync(base)) {
+    return [];
+  }
+  return readdirSync(base).filter((name) => name.startsWith('observability-'));
+}
 
 const FIXTURE_ROLES = {
   collector: ['obs-collector', ['Deployment/obs-collector']],
@@ -559,58 +557,6 @@ function createFakeIdentity(namespaceUid = NS_UID_A) {
   };
 }
 
-function fakePartialInstallPlans(identity) {
-  const prometheus = {
-    name: 'obs-prometheus',
-    role: 'prometheus',
-    chartPath: '/charts/prometheus-31.0.0.tgz',
-    chartName: 'prometheus',
-    chartVersion: '31.0.0',
-    appVersion: 'v3.16.0',
-    valuesPaths: ['/values/prometheus.yaml'],
-    sha256: '26d67031afc5585c7e54edf6601a67f38ad515e75fdcd35be86a636690ec62bc',
-    helmValueArgs: [
-      '--set-string',
-      'server.persistentVolume.storageClass=standard',
-    ],
-  };
-  const loki = {
-    name: 'obs-loki',
-    role: 'loki',
-    chartPath: '/charts/loki-21.6.0.tgz',
-    chartName: 'loki',
-    chartVersion: '21.6.0',
-    appVersion: '3.7.10',
-    valuesPaths: ['/values/loki.yaml'],
-    sha256: 'ae5aa1c2039636e94f89b6149c3cd2f5a2f9e1749d9600de51f94da3160ee6b2',
-    helmValueArgs: [
-      '--set-string',
-      'singleBinary.persistence.storageClass=standard',
-    ],
-  };
-  return {
-    artifacts: { profile: { storageClass: 'standard' } },
-    prometheus,
-    loki,
-    exactLokiArgv: buildExpectedLokiInstallArgv(identity, loki),
-  };
-}
-
-function partialEnsureWorkerReceipt() {
-  return {
-    exitCode: 1,
-    timedOut: false,
-    receipt: {
-      ok: false,
-      state: 'partial',
-      reasonCode: 'phase-failed',
-      pending: true,
-      mutation: 'confirmed',
-      completedPhases: ['namespace', 'secret', 'obs-prometheus', 'obs-loki'],
-    },
-  };
-}
-
 function createMemoryIo() {
   /** @type {Map<string, string>} */
   const store = new Map();
@@ -797,7 +743,7 @@ test('health proof passes through the default datasource adapter', async () => {
 test('unimplemented gate is recognized without live session', () => {
   assert.equal(gateImplemented('signals'), true);
   assert.equal(gateImplemented('persistence'), true);
-  assert.equal(gateImplemented('partial-install'), true);
+  assert.equal(gateImplemented('partial-install'), false);
   assert.equal(gateImplemented('health'), true);
   assert.equal(gateImplemented('resources'), true);
   assert.equal(gateImplemented('outage'), true);
@@ -1752,157 +1698,6 @@ test('phase start refuses when remaining work budget is insufficient', () => {
   assert.equal(persisted.ok, true);
 });
 
-test('wrong Loki argv creates no quota', async () => {
-  const identity = createFakeIdentity(null);
-  const plans = fakePartialInstallPlans(identity);
-  let quotaWrites = 0;
-  const session = {
-    profile: 'dev',
-    identity,
-    env: ISOLATED_ENV,
-    clock: { now: () => 0 },
-    remainingWorkMs: () => 3_600_000,
-    evidenceDir: mkdtempSync(join(tmpdir(), 'obs-partial-wrong-')),
-  };
-  const wrongArgv = [...plans.exactLokiArgv];
-  wrongArgv[2] = '/charts/wrong-loki.tgz';
-  const outcome = await maybeInjectQuotaForLokiInstall(session, wrongArgv, {
-    plans,
-    createQuota: async () => {
-      quotaWrites += 1;
-      return { ok: true };
-    },
-    waitQuotaHard: async () => ({ ok: true }),
-    chartSha256: plans.loki.sha256,
-  });
-  assert.equal(outcome.ok, false);
-  assert.equal(outcome.quotaCreated, false);
-  assert.equal(quotaWrites, 0);
-});
-
-test('quota status.hard missing fails the receipt', async () => {
-  const identity = createFakeIdentity(null);
-  const plans = fakePartialInstallPlans(identity);
-  const session = {
-    profile: 'dev',
-    identity,
-    env: ISOLATED_ENV,
-    clock: { now: () => 0 },
-    remainingWorkMs: () => 3_600_000,
-    evidenceDir: mkdtempSync(join(tmpdir(), 'obs-partial-quota-')),
-  };
-  const injected = await maybeInjectQuotaForLokiInstall(
-    session,
-    plans.exactLokiArgv,
-    {
-      plans,
-      recheck: () => ({ ok: true }),
-      createQuota: async () => ({ ok: true }),
-      waitQuotaHard: async () => ({
-        ok: false,
-        reasonCode: 'quota-hard-missing',
-      }),
-      chartSha256: plans.loki.sha256,
-    },
-  );
-  assert.equal(injected.ok, false);
-  assert.equal(injected.reasonCode, 'quota-hard-missing');
-  assert.equal(quotaHardPopulated({ status: { hard: {} } }), false);
-  assert.equal(
-    quotaHardPopulated({
-      status: { hard: { 'count/statefulsets.apps': '0' } },
-    }),
-    true,
-  );
-
-  const { dir, receiptPath } = sessionDirs();
-  let partialCalled = false;
-  const persisted = await runProofOperationSession({
-    gate: 'partial-install',
-    profile: 'dev',
-    context: CANONICAL_DEV_CONTEXT,
-    env: ISOLATED_ENV,
-    evidenceDir: dir,
-    receiptPath,
-    io: defaultReceiptIo(dir),
-    clock: { now: () => 0 },
-    readSourceSha: () => SOURCE_SHA,
-    captureIdentity: () => createFakeIdentity(null),
-    recheckIdentity: () => ({ ok: true }),
-    e2Enabled: false,
-    runPartialInstall: async () => {
-      partialCalled = true;
-      return { ok: true };
-    },
-  });
-  assert.equal(persisted.ok, true);
-  assert.equal(partialCalled, true);
-  assert.equal(persisted.cleanup, false);
-});
-
-test('missing isolated authorization refuses first', async () => {
-  const identity = createFakeIdentity(null);
-  let wrapperWritten = false;
-  const session = {
-    profile: 'dev',
-    identity,
-    env: DISRUPTION_ENV,
-    clock: { now: () => 0 },
-    remainingWorkMs: () => 3_600_000,
-    evidenceDir: mkdtempSync(join(tmpdir(), 'obs-partial-auth-')),
-  };
-  const result = await runPartialInstallProof(session, {
-    e2Enabled: false,
-    writeWrapper: () => {
-      wrapperWritten = true;
-      return join(session.evidenceDir, 'helm-wrapper');
-    },
-    createQuota: async () => {
-      throw new Error('quota-should-not-run');
-    },
-  });
-  assert.equal(result.ok, false);
-  assert.equal(result.reasonCode, 'isolated-unauthorized');
-  assert.equal(wrapperWritten, false);
-
-  const code = await main(
-    ['node', 'proof.mjs', 'partial-install', 'dev', CANONICAL_DEV_CONTEXT],
-    DISRUPTION_ENV,
-  );
-  assert.equal(code, 1);
-});
-
-test('repeat ensure issues no write', async () => {
-  const identity = createFakeIdentity(null);
-  const plans = fakePartialInstallPlans(identity);
-  const session = {
-    profile: 'dev',
-    identity,
-    env: ISOLATED_ENV,
-    clock: { now: () => 0 },
-    remainingWorkMs: () => 3_600_000,
-    evidenceDir: mkdtempSync(join(tmpdir(), 'obs-partial-repeat-')),
-  };
-  const result = await runPartialInstallProof(session, {
-    e2Enabled: false,
-    resolvePlans: () => plans,
-    verifyNamespaceAbsent: async () => ({ ok: true }),
-    recheck: () => ({ ok: true }),
-    resolveRealHelm: () => ({ ok: true, path: '/usr/bin/helm' }),
-    runWrappedEnsure: async () => ({
-      ok: true,
-      workerReceipt: partialEnsureWorkerReceipt(),
-    }),
-    runRepeatEnsure: async () => ({
-      refused: false,
-      writes: 1,
-      mutation: 'none',
-      ok: true,
-    }),
-  });
-  assert.equal(result.ok, false);
-  assert.equal(result.reasonCode, 'repeat-ensure-wrote');
-});
 
 test('developer gate refuses a missing proof lock before forwards', async () => {
   const { runDeveloperProof } = await import('../developer.mjs');
@@ -2006,201 +1801,123 @@ test('developer session accepts an injected runner', async () => {
   assert.equal(result.phase, 'developer-complete');
 });
 
-const A9_POLICY = {
-  apiVersion: 'admissionregistration.k8s.io/v1',
-  kind: 'ValidatingAdmissionPolicy',
-  metadata: { name: 'offscreen-a9-isolated-loki', uid: 'policy-uid' },
-  spec: {
-    validations: [{ message: 'OFFSCREEN_A9_ISOLATED_LOKI_DENIAL' }],
-  },
-};
-const A9_BINDING = {
-  apiVersion: 'admissionregistration.k8s.io/v1',
-  kind: 'ValidatingAdmissionPolicyBinding',
-  metadata: { name: 'offscreen-a9-isolated-loki', uid: 'binding-uid' },
-};
+// ---- INFRA-E2-B1a T01 | partial-install retirement negatives ----
 
-test('D11 predicates accept the frozen denial and reject a changed fixture', async () => {
-  const {
-    assessAdmissionPolicy,
-    assessA9Pending,
-    assessLokiFailureHistory,
-    assessRetainedPartialSnapshot,
-  } = await import('../partial-install.mjs');
-  assert.equal(assessAdmissionPolicy(A9_POLICY, A9_BINDING).ok, true);
-  const renamed = structuredClone(A9_POLICY);
-  renamed.metadata.uid = '';
-  assert.equal(assessAdmissionPolicy(renamed, A9_BINDING).ok, false);
-  const history = [
-    {
-      revision: 1,
-      status: 'failed',
-      description:
-        'obs-loki OFFSCREEN_A9_ISOLATED_LOKI_DENIAL offscreen-a9-isolated-loki',
-    },
-  ];
-  assert.equal(assessLokiFailureHistory(history).ok, true);
-  assert.equal(
-    assessLokiFailureHistory([{ ...history[0], description: 'failed without marker' }]).reasonCode,
-    'loki-denial-marker-missing',
-  );
-  assert.equal(
-    assessLokiFailureHistory([
-      history[0],
-      { revision: 2, status: 'failed', description: history[0].description },
-    ]).reasonCode,
-    'loki-history-shape',
-  );
-  const snapshot = {
-    prometheusReady: true,
-    lokiStatefulSet: null,
-    releases: [
-      { name: 'obs-prometheus', revision: 1, status: 'deployed' },
-      { name: 'obs-loki', revision: 1, status: 'failed' },
-    ],
-  };
-  assert.equal(assessRetainedPartialSnapshot(snapshot).ok, true);
-  assert.equal(
-    assessRetainedPartialSnapshot({
-      ...snapshot,
-      releases: [
-        ...snapshot.releases,
-        { name: 'obs-tempo', revision: 1, status: 'deployed' },
-      ],
-    }).reasonCode,
-    'later-release',
-  );
-  const pending = {
-    schema: 2,
-    operation: 'ensure',
-    phase: 'obs-loki',
-    tuple: { targetNamespaceUid: 'ns-uid', kubeSystemUid: 'kube-system-uid' },
-  };
-  assert.equal(
-    assessA9Pending(pending, {
-      namespaceUid: 'ns-uid',
-      kubeSystemUid: 'kube-system-uid',
-    }).ok,
-    true,
-  );
-  assert.equal(
-    assessA9Pending(pending, {
-      namespaceUid: 'other',
-      kubeSystemUid: 'kube-system-uid',
-    }).reasonCode,
-    'namespace-uid-mismatch',
-  );
+const PARTIAL_INSTALL_ARGV = [
+  'node',
+  'proof.mjs',
+  'partial-install',
+  'dev',
+  CANONICAL_DEV_CONTEXT,
+];
+
+test('INFRA-E2-B1a T01 parseProofCli rejects partial-install as unknown-gate', () => {
+  const parsed = parseProofCli(PARTIAL_INSTALL_ARGV);
+  assert.equal(parsed.ok, false);
+  assert.equal(parsed.reason, 'unknown-gate');
 });
 
-test('D11 public repeat refuses without a second mutation', async () => {
-  const { runIsolatedPartialInstallProof } = await import('../partial-install.mjs');
-  const identity = createFakeIdentity(null);
-  const retained = {
-    prometheusReady: true,
-    lokiStatefulSet: null,
-    releases: [
-      { name: 'obs-prometheus', revision: 1, status: 'deployed' },
-      { name: 'obs-loki', revision: 1, status: 'failed' },
-    ],
+test('INFRA-E2-B1a T01 main rejects partial-install before evidence work', async () => {
+  const before = observabilityEvidenceDirs().length;
+  const code = await main(PARTIAL_INSTALL_ARGV, {
+    ...AUTH_ENV,
+    ...DISRUPTION_ENV,
+    OFFSCREEN_OBSERVABILITY_ISOLATED_PROOF: 'authorized',
+  });
+  assert.equal(code, 2);
+  assert.equal(observabilityEvidenceDirs().length, before);
+});
+
+test('INFRA-E2-B1a T01 runLiveProof treats partial-install as not implemented', async () => {
+  const counters = { captureIdentity: 0, observe: 0, classifyAdmission: 0, custody: 0 };
+  const result = await runLiveProof(
+    { gate: 'partial-install', profile: 'dev', context: CANONICAL_DEV_CONTEXT },
+    {
+      env: AUTH_ENV,
+      captureIdentity: () => {
+        counters.captureIdentity += 1;
+        return createFakeIdentity();
+      },
+      observe: async () => {
+        counters.observe += 1;
+        return readyObservation();
+      },
+      classifyAdmission: async () => {
+        counters.classifyAdmission += 1;
+        return classification('e2');
+      },
+      custody: {
+        begin: () => {
+          counters.custody += 1;
+        },
+      },
+    },
+  );
+  assert.equal(result.reasonCode, 'gate-not-implemented');
+  assert.equal(counters.captureIdentity, 0);
+  assert.equal(counters.observe, 0);
+  assert.equal(counters.classifyAdmission, 0);
+  assert.equal(counters.custody, 0);
+});
+
+test('INFRA-E2-B1a T01 runProofOperationSession refuses partial-install without side effects', async () => {
+  const { dir, receiptPath } = sessionDirs();
+  const counters = {
+    captureIdentity: 0,
+    observe: 0,
+    classifyAdmission: 0,
+    lock: 0,
+    wrapper: 0,
+    quota: 0,
+    pendingWrite: 0,
+    spawn: 0,
   };
-  let ensures = 0;
-  const session = {
+  const result = await runProofOperationSession({
+    gate: 'partial-install',
     profile: 'dev',
-    identity,
-    env: ISOLATED_ENV,
-    clock: { now: () => 0 },
-    remainingWorkMs: () => 9_000_000,
-  };
-  const result = await runIsolatedPartialInstallProof(session, {
-    e2Enabled: false,
-    readPolicy: async () => ({ policy: A9_POLICY, binding: A9_BINDING }),
-    readHistory: async () => [
-      {
-        revision: 1,
-        status: 'failed',
-        description:
-          'obs-loki OFFSCREEN_A9_ISOLATED_LOKI_DENIAL offscreen-a9-isolated-loki',
+    context: CANONICAL_DEV_CONTEXT,
+    env: DISRUPTION_ENV,
+    evidenceDir: dir,
+    receiptPath,
+    io: defaultReceiptIo(dir),
+    captureIdentity: () => {
+      counters.captureIdentity += 1;
+      return createFakeIdentity();
+    },
+    observe: async () => {
+      counters.observe += 1;
+      return readyObservation();
+    },
+    classifyAdmission: async () => {
+      counters.classifyAdmission += 1;
+      return classification('e2');
+    },
+    custody: {
+      begin: () => {
+        counters.lock += 1;
       },
-    ],
-    readRetained: async () => structuredClone(retained),
-    inspectPending: async () => ({
-      outcome: 'record',
-      record: {
-        schema: 2,
-        operation: 'ensure',
-        phase: 'obs-loki',
-        tuple: {
-          targetNamespaceUid: 'ns-from-ensure',
-          kubeSystemUid: CLUSTER_UID,
-        },
-      },
-    }),
-    runPublicCli: async (_session, call) => {
-      ensures += 1;
-      if (call.attempt === 'repeat') {
-        return { code: 1, mutation: 'none', completedPhases: [], reason: 'pending-refused' };
-      }
-      return {
-        code: 1,
-        workerState: 'partial',
-        reason: 'phase-failed',
-        pending: true,
-        mutation: 'confirmed',
-        completedPhases: ['namespace', 'secret', 'obs-prometheus'],
-        namespaceUid: 'ns-from-ensure',
-      };
     },
   });
-  assert.equal(result.ok, true);
-  assert.equal(ensures, 2);
-  assert.equal(result.intentionalRetainedPlatform, true);
-  let retainedReads = 0;
-  const changed = await runIsolatedPartialInstallProof(session, {
-    e2Enabled: false,
-    readPolicy: async () => ({ policy: A9_POLICY, binding: A9_BINDING }),
-    readHistory: async () => [
-      {
-        revision: 1,
-        status: 'failed',
-        description:
-          'obs-loki OFFSCREEN_A9_ISOLATED_LOKI_DENIAL offscreen-a9-isolated-loki',
-      },
-    ],
-    readRetained: async () => {
-      retainedReads += 1;
-      const copy = structuredClone(retained);
-      if (retainedReads > 1) copy.releases[1].revision = 2;
-      return copy;
-    },
-    inspectPending: async () => ({
-      outcome: 'record',
-      record: {
-        schema: 2,
-        operation: 'ensure',
-        phase: 'obs-loki',
-        tuple: {
-          targetNamespaceUid: 'ns-from-ensure',
-          kubeSystemUid: CLUSTER_UID,
-        },
-      },
-    }),
-    runPublicCli: async (_session, call) => {
-      ensures += 1;
-      if (call.attempt === 'repeat') {
-        return { code: 1, mutation: 'none', completedPhases: [], reason: 'pending-refused' };
-      }
-      return {
-        code: 1,
-        workerState: 'partial',
-        reason: 'phase-failed',
-        pending: true,
-        mutation: 'confirmed',
-        completedPhases: ['namespace', 'secret', 'obs-prometheus'],
-        namespaceUid: 'ns-from-ensure',
-      };
-    },
+  assert.equal(result.reasonCode, 'gate-not-implemented');
+  for (const value of Object.values(counters)) {
+    assert.equal(value, 0);
+  }
+  assert.equal(existsSync(receiptPath), false);
+});
+
+test('INFRA-E2-B1a T01 refuseProofInvocation reports unknown-gate for partial-install', () => {
+  const refusal = refuseProofInvocation({
+    gate: 'partial-install',
+    profile: 'dev',
+    context: CANONICAL_DEV_CONTEXT,
+    env: AUTH_ENV,
   });
-  assert.equal(changed.reasonCode, 'retained-state-changed');
+  assert.equal(refusal.refused, true);
+  assert.equal(refusal.reasonCode, 'unknown-gate');
+});
+
+test('INFRA-E2-B1a T01 partial-install module is deleted', () => {
+  assert.equal(existsSync(join(MODULE_ROOT, '../partial-install.mjs')), false);
 });
 
 // ---- OBS-E2-12 T01 | proof admission and unsupported-evolution gates ----
@@ -2289,7 +2006,6 @@ function admissionSession(gate, extra = {}) {
       writes.runner += 1;
       return { ok: true, cleanup: true };
     },
-    runPartialInstall: count('runner'),
     deleteProofResources: count('clusterMutations'),
     custody: mutationDeps(writes).custody,
     ...extra,
@@ -2466,31 +2182,6 @@ for (const gate of ['health', 'signals', 'developer']) {
   });
 }
 
-test('T01 partial-install refuses E2-enabled source before cluster work', async () => {
-  assert.equal(sourceEnablesE2('dev'), true);
-  assert.equal(sourceEnablesE2('release'), false);
-  let identityCaptured = false;
-  const { input, writes } = admissionSession('partial-install', {
-    env: ISOLATED_ENV,
-    captureIdentity: () => {
-      identityCaptured = true;
-      return createFakeIdentity(null);
-    },
-  });
-  const result = await runProofOperationSession(input);
-  assert.equal(result.reasonCode, 'unsupported-evolution');
-  assert.equal(identityCaptured, false);
-  assert.equal(writes.runner, 0);
-  assert.equal(writes.pendingWrites, 0);
-  assert.equal(existsSync(input.receiptPath), false);
-  const live = await runLiveProof(
-    { gate: 'partial-install', profile: 'dev', context: CANONICAL_DEV_CONTEXT },
-    { env: ISOLATED_ENV, captureIdentity: () => { identityCaptured = true; } },
-  );
-  assert.equal(live.reasonCode, 'unsupported-evolution');
-  assert.equal(identityCaptured, false);
-});
-
 test('T01 decideProofAdmission never uses desired convergence for the E1 predecessor', () => {
   const decision = decideProofAdmission(
     'persistence',
@@ -2650,39 +2341,6 @@ test('T02 E2 session through the dispatcher reaches no real runner mutation', as
     assert.equal(result.reasonCode, 'unsupported-evolution');
     zeroCounters(writes);
   }
-});
-
-test('T02 legacy partial-install refused at direct entries and resolver on E2-enabled tree', async () => {
-  const writes = { clusterMutations: 0, pendingWrites: 0, scaleRollout: 0, probes: 0 };
-  const session = {
-    ...directSession('partial-install', {}),
-    env: ISOLATED_ENV,
-    identity: createFakeIdentity(null),
-  };
-  const deps = {
-    run: spyRun(writes),
-    readPolicy: async () => {
-      writes.probes += 1;
-      return {};
-    },
-    runPublicCli: async () => {
-      writes.clusterMutations += 1;
-      return { ok: true };
-    },
-  };
-  for (const entry of [runPartialInstallProof, runIsolatedPartialInstallProof]) {
-    const result = await entry(session, deps);
-    assert.equal(result.ok, false);
-    assert.equal(result.reasonCode, 'unsupported-evolution');
-  }
-  assert.throws(() => resolvePartialInstallPlans('dev', deps), /unsupported-evolution/);
-  zeroCounters(writes);
-  // Authorization still comes first.
-  const unauthorized = await runPartialInstallProof(
-    { ...session, env: AUTH_ENV },
-    deps,
-  );
-  assert.equal(unauthorized.reasonCode, 'disruption-unauthorized');
 });
 
 // ---- OBS-E2-12 T03 | matched identity for nondisruptive proofs ----

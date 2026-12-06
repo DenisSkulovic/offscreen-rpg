@@ -6,7 +6,7 @@ A future real workload (for example a native Temporal Worker, or a queue consume
 
 ```bash
 pnpm --filter @offscreen/worker typecheck
-pnpm --filter @offscreen/worker test   # builds, then runs the offline refusal test
+pnpm exec turbo run test --filter=@offscreen/worker   # builds, then runs the offline refusal test
 ```
 
 No Worker image, Deployment or health listener exists until a real workload is selected.

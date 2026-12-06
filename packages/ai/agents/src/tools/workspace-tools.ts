@@ -99,6 +99,17 @@ function refusalOf(error: unknown): LocalToolRefusal | undefined {
     return new LocalToolRefusal('denied', 'authority-denied');
   }
   if (name === 'PermissionError') return new LocalToolRefusal('failed', 'permission-error'); // never `denied`
+  // Domain filesystem refusals cross this boundary by name. Only the three MoveRefusal
+  // codes are recoverable, and only after the provider has reported no effect.
+  if (name === 'MoveRefusal') {
+    const code = (error as { code?: unknown }).code;
+    if (
+      code === 'cross-area-move' ||
+      code === 'unknown-mount' ||
+      code === 'published-passage'
+    )
+      return new LocalToolRefusal('recoverable', code);
+  }
   const code = typeof name === 'string' ? MASTRA_REFUSALS[name] : undefined;
   return code === undefined ? undefined : new LocalToolRefusal('recoverable', code);
 }

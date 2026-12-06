@@ -19,7 +19,7 @@ The rewritten ENGINEERING and deployment paragraphs name only commands that exis
 
 ## P4 | Join gate (coordinator)
 
-`pnpm format:check`; `pnpm lint:deps`; `pnpm lint:deps:test`; `pnpm typecheck`; `pnpm test` with D01-04 counts; `node --test scripts/repo-tools/ci-change-scope.test.mjs scripts/repo-tools/root-command-surface.test.mjs`; `pnpm exec turbo run build --dry=json` parses.
+`pnpm format:check`; `pnpm lint:deps`; `pnpm lint:deps:test`; `pnpm typecheck`; `pnpm test` with no new failure against the counts recorded on the dispatch tip before the Change; `node --test scripts/repo-tools/ci-change-scope.test.mjs scripts/repo-tools/root-command-surface.test.mjs`; `pnpm exec turbo run build --dry=json` parses.
 
 ## Receipt shape
 

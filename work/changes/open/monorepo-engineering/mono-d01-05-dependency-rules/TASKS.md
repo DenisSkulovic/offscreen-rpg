@@ -1,7 +1,7 @@
 # MONO-D01-05 | Task queue
 
-- **Base:** `5bf9111b79002357d1065300a83e5a0db499ac20`. Recheck the latest target and the predecessors before T01.
-- **State:** PLANNED, not commissioned. Dispatchable only after owner commission that authorizes T02's registry install.
+- **Base:** `586d07efc8428a6e0b58a1b0799eb0fd2e11bc00`. Recheck the latest target before T01. Predecessors are joined. A difference already recorded in SOURCE-MAP is not a stop.
+- **State:** COMMISSIONED, 2026-12-07. T02 may run `pnpm add -w -D -E dependency-cruiser@18.9.0` and nothing else. Recheck the refreshed target before T01.
 - **Contract:** [CHANGE](CHANGE.md); anchors and gaps in [SOURCE-MAP](SOURCE-MAP.md); design [§4](../../../designs/open/monorepo-engineering/WAVE-VII-CANDIDATE.md#4-dependency-rules).
 - **Shared path lock:** the coordinator holds root `package.json`, `pnpm-lock.yaml`, `code.yml` and `root-command-surface.test.mjs` for the whole Change.
 - **Order:** T01 → T02 → T03 → T04 → T05 → T06 → T07 → T08, serial, one coordinator.
@@ -24,7 +24,7 @@ DEPTH=PATCH (no writes)
 3. P0: list every workspace directory (`pnpm -r ls --depth -1 --json`) against the corrected source-tree command; record any workspace whose tree no glob names.
 4. P0: capture `node scripts/repo-tools/module-graph.mjs --json` summary counts by code as the existing-enforcement reference (it exits 1 on main today; record, do not fix).
 
-**Stop:** a workspace tree is uncovered other than `tools/dev-environments` (not a workspace); the SOURCE-MAP glob correction is not confirmed by the coordinator; D01-04 or B1 not joined.
+**Stop:** a workspace tree is uncovered other than `tools/dev-environments` and, when present, the named `tools/storyteller-publish` extension; D01-04 or INFRA B1a/B1b is no longer in the target.
 
 **Receipt:** P0 tables.
 

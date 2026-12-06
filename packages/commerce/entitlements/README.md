@@ -26,7 +26,7 @@ src/
 | `@offscreen/entitlements/resolution` | `resolution.ts` | Intersect platform, entitlement and restrictions into `EffectiveUsagePolicy` |
 | `@offscreen/entitlements/dispatch-authority` | `dispatch-authority.ts` | Dispatch route registry validation and storyteller authority capture |
 
-Compiled emit paths remain `dist/src/<module>.js` for the four public entrypoints and `dist/test/unit/*.test.js` for offline tests.
+Compiled emit paths remain `dist/src/<module>.js` for the four public entrypoints and `build/test/unit/*.test.js` for offline tests (tests are not part of `dist`).
 
 ## Entitlement intersection
 
@@ -42,4 +42,4 @@ pnpm run typecheck
 pnpm test
 ```
 
-`pnpm test` runs `build` then `node --test dist/test/unit/*.test.js`.
+`pnpm test` compiles `src` and `test` into `build/` and runs `node --test build/test/unit/*.test.js`.

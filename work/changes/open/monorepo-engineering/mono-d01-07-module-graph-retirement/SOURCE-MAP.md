@@ -1,6 +1,6 @@
 # MONO-D01-07 | Source map
 
-Verified at `main` `5bf9111b79002357d1065300a83e5a0db499ac20` (clean). `module-graph.mjs` 1,593 lines, `module-graph-core.mjs` 194, `module-graph.test.mjs` 1,247, `host-domain-imports.mjs` 113 (+ test 61).
+Verified at `main` `586d07efc8428a6e0b58a1b0799eb0fd2e11bc00` (clean). `module-graph.mjs` is unchanged since `5bf9111b7` (1,593 lines), as are `module-graph-core.mjs` (194), `module-graph.test.mjs` (1,247) and `host-domain-imports.mjs` (113, test 61). The §6.3 line numbers below still match.
 
 ## Parity ledger
 
@@ -31,7 +31,7 @@ Also compare the constants that feed these codes (`FORBIDDEN_SQL_CLOSURE_PACKAGE
 
 | Path | Line | Fact | Disposition |
 |---|---|---|---|
-| `package.json` | 36-39 | four `repo:module-graph*`/`repo:host-domain-imports*` scripts | remove; add to `FORBIDDEN_ROOT_KEYS` (`root-command-surface.test.mjs`) |
+| `package.json` | 35-38 | four `repo:module-graph*`/`repo:host-domain-imports*` scripts | remove; add to `FORBIDDEN_ROOT_KEYS` (`root-command-surface.test.mjs`, now line 38) |
 | `scripts/repo-tools/module-graph.mjs` | 20, 587 | imports `stripComments` from `host-domain-imports.mjs`, used by `collectRequireSpecifiers` | Branch B moves the helper (10 lines) into the reduced script |
 | `.agents/rules/architecture-boundaries.md` | 12 | direction "enforced by lint and `pnpm repo:module-graph`" | rewrite to the laws `lint:deps` enforces |
 | same | 111 | "activation work (not yet done, because no `web/*` package exists)" | stale; replace with the current web-family state |
@@ -42,8 +42,8 @@ Also compare the constants that feed these codes (`FORBIDDEN_SQL_CLOSURE_PACKAGE
 | `scripts/repo-tools/README.md` | 3, 29, 31 | `module-graph.mjs` description; AC08 and AC-M01 receipts | rewrite L3; delete the two obsolete receipts (history is in Git) |
 | `ENGINEERING.md` | 92 | "dependency-cruiser becomes ... current commands below remain source-present" | rewrite to the landed state |
 
-Open packets naming the tool as proof at planning (census only, not edited here): `work/changes/open/wave-v-writer/` (README L64, 79, 105, 200, 460; wvw-02, wvw-04, wvw-07, wvw-08 PROOF G01), `work/changes/open/wave-vi-first-playable/` (README L79; w6-04 CHANGE, TASKS T06, PROOF, SOURCE-MAP; w6-05 PROOF, TASKS). Historical records (archive, ledger, sessions, committee and archived design files) stay as they are.
+Open packets that name the tool as required proof, re-grepped 2026-12-07 (census only, not edited here): `work/changes/open/wave-vi-first-playable/w6-04-usage-composition/PROOF.md` and `w6-05-models-agents-execution/PROOF.md` (`pnpm repo:module-graph:test`), and `work/changes/open/administration-a/PROOF.md` (G1, ADM not commissioned). The Wave V writer packets that used to name it are archived. T05 re-greps `work/changes/open` at dispatch. Historical records stay as they are.
 
 ## Restricted subpaths
 
-At the base `module-graph.mjs` has no `RESTRICTED_SUBPATH_IMPORTERS` (W6-04 T06 adds `@offscreen/usage/composition` for `story-play` and `usage`). T03 re-greps at dispatch.
+On this main `module-graph.mjs` has no `RESTRICTED_SUBPATH_IMPORTERS`. `change/w6-04-usage-composition` `2c324854f` adds `forbidden-restricted-subpath` for `@offscreen/usage/composition`, allowed only to `@offscreen/story-play` and `@offscreen/usage`. That commit is not on main and not on `implementation/wave-vi-first-playable` `b39e9b6fa`. If it is an ancestor at dispatch, it is a carry row with a fixture. T03 re-greps.

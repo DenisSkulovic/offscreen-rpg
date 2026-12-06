@@ -103,6 +103,11 @@ const errors = [
   ['StaleFileError', () => new StaleFileError('p', new Date(1), new Date(2)), { kind: 'recoverable', code: 'stale-file' }],
   ['WorkspaceReadOnlyError', () => new WorkspaceReadOnlyError('write_file'), { kind: 'recoverable', code: 'read-only' }],
   ['PermissionError (never denied)', () => new PermissionError('p', 'write'), { kind: 'failed', code: 'permission-error', effect: 'none' }],
+  ['MoveRefusal cross-area-move', () => Object.assign(new Error('cross-area-move'), { name: 'MoveRefusal', code: 'cross-area-move' }), { kind: 'recoverable', code: 'cross-area-move' }],
+  ['MoveRefusal unknown-mount', () => Object.assign(new Error('unknown-mount'), { name: 'MoveRefusal', code: 'unknown-mount' }), { kind: 'recoverable', code: 'unknown-mount' }],
+  ['MoveRefusal published-passage', () => Object.assign(new Error('published-passage'), { name: 'MoveRefusal', code: 'published-passage' }), { kind: 'recoverable', code: 'published-passage' }],
+  ['MoveRefusal unknown code', () => Object.assign(new Error('x'), { name: 'MoveRefusal', code: 'not-a-refusal' }), { kind: 'failed', code: 'operation-error', effect: 'none' }, 'operation-error'],
+  ['MoveRefusal without a code', () => Object.assign(new Error('x'), { name: 'MoveRefusal' }), { kind: 'failed', code: 'operation-error', effect: 'none' }, 'operation-error'],
   ['AuthorityDenied with marker', () => Object.assign(new Error('x'), { name: 'AuthorityDenied', [AUTHORITY_DENIED_MARKER]: true }), { kind: 'denied', code: 'authority-denied', effect: 'none' }],
   ['AuthorityDenied lookalike without marker', () => Object.assign(new Error('x'), { name: 'AuthorityDenied' }), { kind: 'failed', code: 'operation-error', effect: 'none' }, 'operation-error'],
 ];

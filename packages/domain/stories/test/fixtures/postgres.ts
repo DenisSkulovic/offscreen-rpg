@@ -14,7 +14,7 @@ import {
 } from '@offscreen/db';
 import { applyMigrations, type MigrationTarget } from '@offscreen/db/migrate';
 
-// dist/test/fixtures -> test -> dist -> stories -> domain -> packages -> repository root.
+// build/test/fixtures -> test -> build -> stories -> domain -> packages -> repository root.
 const REPO_ROOT = resolve(__dirname, '../../../../../..');
 const REAL_HISTORY = resolve(REPO_ROOT, 'packages/foundation/db/migrations');
 

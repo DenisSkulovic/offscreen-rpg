@@ -1,8 +1,8 @@
 # MONO-D01-06 | Baseline resolution, computed-import refusal, dead globs and `error` severity
 
-**State: PLANNED, not commissioned.** Only MONO-D01-04 is commissioned. Dispatchable only after an owner commission and after MONO-D01-05 has joined. Planning base `main` `5bf9111b79002357d1065300a83e5a0db499ac20`. The baseline cannot be known until D01-05 runs `pnpm lint:deps`; the per-rule outcome below is therefore decided by the T01 census, not assumed. Not Done; no source changed. [Group](../README.md) · [Tasks](TASKS.md) · [Proof](PROOF.md).
+**State: COMMISSIONED (dependency-gated), 2026-12-07.** Independent readiness review 2026-12-07 against main `586d07efc`: no Critical or High. The owner commissioned this Change in the same batch as MONO-D01-05 through -08. Dispatch only after MONO-D01-05 has joined. No further owner commission is required. The baseline cannot be known until D01-05 runs `pnpm lint:deps`; the per-rule outcome below is decided by the T01 census on the dispatch tip, not by the 28 diagnostics observed at `5bf9111b7`. Not Done; no source changed. [Group](../README.md) · [Tasks](TASKS.md) · [Proof](PROOF.md).
 
-**Predecessors:** [MONO-D01-05](../mono-d01-05-dependency-rules/CHANGE.md) joined (config, fixtures, CI step, recorded G-ISO result), which in turn follows D01-04 and INFRA B1a/B1b. Refresh on any Wave V/VI workspace, ESLint or `module-graph` edit that landed after the base.
+**Predecessors:** [MONO-D01-05](../mono-d01-05-dependency-rules/CHANGE.md) joined (config, fixtures, CI step, recorded G-ISO result). D01-04 and INFRA B1a/B1b are already on main. Re-census if a Wave VI workspace, ESLint block or `module-graph` restriction has landed on the tip. The six dead globs named below are still unmatched on this main. The D01-04 `**/build/**` ESLint ignore stays.
 
 ## Authority
 
@@ -10,7 +10,7 @@
 
 ## Outcome
 
-1. **Truthful baseline.** Every finding of `pnpm lint:deps` is classified by rule, owner path and resolution (fix now, retire by its owner, or unresolved). The known set is 28 diagnostics: `tools/api-integration` (18: relative imports, undeclared `pg`/`playwright`, in the `d08-native*` scripts that INFRA may retire) and `tools/verification` (10). These classes are not assumed complete.
+1. **Truthful baseline.** Every finding of `pnpm lint:deps` on the dispatch tip is classified by rule, owner path and resolution (fix now, retire by its owner, or unresolved). At `5bf9111b7` the census was 28 diagnostics: `tools/api-integration` (18) and `tools/verification` (10). That set is not closed. `stories` and `story-play` are now on main, and Wave VI packages may join before dispatch.
 2. **Mechanical fixes only.** A finding is fixed here only when the correction is an ordinary import (a relative cross-package import replaced by a declared package's public export). A fix that needs a new dependency, a lockfile change, a new export or an exception is not made: the finding stays, with its owner and removal trigger. `tools/verification` `pg` stays DB-owner conditional ([group README](../README.md)); no speculative install; no D08 resurrection.
 3. **Computed-import refusal.** ESLint `no-restricted-syntax` bans `import()` and `require()` with a non-literal argument in `packages/web/*/src`, in `apps/web/{app,src}` outside `src/server`, in `src/schemas` closures and in workflow roots. Literal dynamic imports stay allowed (dependency-cruiser sees them).
 4. **Dead globs removed.** ESLint blocks whose `files` match no current workspace are deleted: `packages/game`, `packages/domain/story-interface`, `packages/domain/campaign-contracts`, `packages/domain/admin-interface`, `packages/lab-interface`, `packages/workflows` (all verified absent at the base). Retired names inside live patterns stay.
@@ -27,7 +27,7 @@
 ## Custody and dependencies
 
 - **Root files.** `package.json` (only the `lint:web` glob edit, T04), `.dependency-cruiser.cjs` and `code.yml` (no edit expected) are held by this Change alone; INFRA, DEV and capability Changes serialize through the one root custodian.
-- **`eslint.config.mjs` is shared** with W6-04 T06, WVW-03 and W6-07 ([Wave VI group](../../wave-vi-first-playable/README.md), [Wave V](../../wave-v-writer/README.md)): edit on the landed tip, never overwrite a peer's entry.
+- **`eslint.config.mjs` is shared** with unjoined W6-04 (its branch already adds the Usage composition restriction and `@offscreen/temporal-payloads` server-only patterns) and with W6-07 when that Change is commissioned ([Wave VI group](../../wave-vi-first-playable/README.md)). WVW-03 is archived. Edit on the landed tip; never overwrite a peer's entry. The `**/build/**` ignore stays.
 - **Owner paths.** Fixes in a package are limited to the named finding lines; capability owners keep their package contracts.
 
 ## Execution
