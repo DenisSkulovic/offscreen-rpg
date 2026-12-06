@@ -1,5 +1,7 @@
-@import "tailwindcss" source(none);
-@import "@offscreen/design-system/theme.css";
+@import 'tailwindcss' source(none);
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+@import '@offscreen/design-system/theme.css';
 @source "./";
 @source "../src";
 @source "../../../packages/web/authn/src";
