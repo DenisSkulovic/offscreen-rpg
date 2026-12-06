@@ -15,7 +15,7 @@
 | --- | --- |
 | Authority | Shared contracts in [CONVERGENCE](../../../designs/committee/first-playable/CONVERGENCE.md). Design candidates: [FSX](../../../designs/open/first-story-experience/E2-CANDIDATE.md), [SCP](../../../designs/open/starter-content/E2-CANDIDATE.md), [DUR](../../../designs/open/durable-agent-execution/E2-CANDIDATE.md), [LWP](../../../designs/open/agent-streaming/E2-CANDIDATE.md), [DWB](../../../designs/open/story-workbench/E2-CANDIDATE.md), [PLIB](../../../designs/open/product-library/E2-CANDIDATE.md). Canon: [spending and entitlements](../../../../docs/technical/platform/spending-and-entitlements.md), [HTTP contracts](../../../../docs/technical/platform/http-api-and-client-contracts.md), [identities](../../../../docs/technical/platform/identities-and-access.md), [security](../../../../docs/technical/platform/security-and-trust-boundaries.md). |
 | Planning base | Main `9ec1a05f4` (packages unchanged on main `6f93fcd1c`). Source anchors for Stories, Storyteller, Collections and Story Play were taken from the Wave V target `implementation/domain-wave-v`, now at `10aaebc81` (WVW-10 joined, migration 0005; Stories and Storyteller unchanged since `26a3e2d2f`, Collections line numbers shifted). Story Play anchors are the planned WVW-07/08 outputs; all anchors are rechecked at dispatch. |
-| Wave V dependency | [Wave V writer group](../wave-v-writer/README.md): WVW-07, WVW-08 (including T05a) and WVW-10 are in the 2026-12-06 main source checkpoint, source `56c5a11a493253d9ca7e032528f8783afa67d10c`. That is source integration, not acceptance. Consumers dispatch from `implementation/wave-vi-first-playable` after it merges this main. W6-11 still requires WVW-09. |
+| Wave V dependency | [Wave V writer group](../wave-v-writer/README.md): WVW-07, WVW-08 (including T05a) and WVW-10 are in main `c7ed34cd214d9c27a627269547825330f7cf24da`, source `56c5a11a493253d9ca7e032528f8783afa67d10c`. That is source integration, not acceptance. This target contains that main. W6-11 still requires WVW-09. |
 | Route | Material multi-task delegation. Each Change has CHANGE, TASKS, SOURCE-MAP and PROOF. Dispatch requires one readiness review and an owner commission. |
 | Branches | Integration target `implementation/wave-vi-first-playable`, created from main after the commission. Each Change uses `change/w6-NN-<slug>` from that target and joins it, never main. |
 
@@ -39,35 +39,34 @@
 
 **Critical path:** Wave V (WVW-07 → WVW-08, including T05a) on main → W6-02 → W6-01 → W6-06 → W6-07 → W6-08 T02–T07 → W6-09, W6-10 and W6-10b → W6-11.
 
-## Construction state and resume schedule (checkpoint 2026-12-06)
+## Construction state and resume schedule (2026-12-06)
 
-**Suspended:** Wave VI construction is paused until WVW-07 and WVW-08 are joined and merged to main. Nothing else in the early-start set remains. No new early-start scope is added.
+**Released:** main `c7ed34cd214d9c27a627269547825330f7cf24da` is merged into this target. The early-start set is already joined or preserved. The next eligible tasks under the existing commission are W6-02 T01, W6-04 T07, and W6-10b T01 and T02. No new scope is added.
 
 | Change | State | Branch and worktree (preserved) |
 | --- | --- | --- |
 | W6-07b | DONE at source scope, joined `664a8b6f9` | Retired |
 | W6-05 | DONE at source scope, joined `84f88fd2e` | Retired |
-| W6-04 | T01–T06 accepted (`43748d3b1`); T07 waits for the target to carry WVW-07/08 | `change/w6-04-usage-composition`, `../offscreen-rpg-w6-04-usage-composition` |
-| W6-03 | T01–T03 accepted (`ff51e3a23`); T04 waits for W6-02 T06; T05 waits for WVW-07/08 and the W6-02 join | `change/w6-03-starter-content`, `../offscreen-rpg-w6-03-starter-content` |
-| W6-08 | T01 accepted (`228a6f4d6`); T02–T07 wait for W6-06/07 | `change/w6-08-http-surface`, `../offscreen-rpg-w6-08-http-surface` |
-| W6-01, 02, 06, 07, 09, 10, 10b, 11 | Not started (W6-11 planned at this checkpoint) | None yet |
+| W6-04 | T01–T06 accepted (`43748d3b1`). T07 is released; it takes the migration stream only while that stream is free | `change/w6-04-usage-composition`, `../offscreen-rpg-w6-04-usage-composition` |
+| W6-03 | T01–T03 accepted (`ff51e3a23`). T04 waits for W6-02 T06. T05 waits for the W6-02 join | `change/w6-03-starter-content`, `../offscreen-rpg-w6-03-starter-content` |
+| W6-08 | T01 accepted (`228a6f4d6`). T02–T07 wait for W6-06/07 | `change/w6-08-http-surface`, `../offscreen-rpg-w6-08-http-surface` |
+| W6-02 | T01 released. Later tasks follow its DAG | None yet |
+| W6-10b | T01 and T02 released. T03 waits for T01 and for W6-08 to create `refusal-codes.ts` | None yet |
+| W6-01, 06, 07, 09, 10, 11 | Not started. W6-11 also waits for WVW-09 | None yet |
 
-**Resume procedure:**
-1. When WVW-07 and WVW-08 are on main, merge main into `implementation/wave-vi-first-playable`. Then merge the target into each preserved Change branch.
-2. Refresh the source anchors of every not-yet-dispatched card against the joined Story Play, Stories, Storyteller and Collections source. Story Play anchors were written against the planned WVW-07/08 outputs. This is a refresh, not a new review: a card goes back to planning only if an anchor contradicts its algorithm.
-3. Dispatch by the dependency graph. These steps are ordered by their source predecessors; tasks not ordered against each other may run in parallel up to the agent limit:
-   1. W6-02 T01 (the shared settings schema).
-   2. In parallel: the rest of W6-02, W6-04 T07, and W6-10b T01–T03.
-   3. W6-01 (needs W6-02 T01); W6-03 T04 (needs W6-02 T06).
-   4. W6-03 T05 (needs the W6-02 join).
-   5. W6-06 (needs W6-01, W6-03 and W6-04).
-   6. W6-07 (needs W6-06; W6-05 and W6-07b are joined).
-   7. W6-08 T02–T07.
-   8. W6-09, W6-10 and the rest of W6-10b.
-   9. W6-11, after WVW-09 also joins.
-4. Each Change keeps its own independent diff review, then a guarded join into this target. Implementation source never goes to main.
+**Dispatch order.** Tasks not ordered against each other may run in parallel. Each Change keeps its own review, then a guarded join into this target. Implementation source does not go to main.
 
-**Migration numbers (expected, not reserved):** main carries 0000–0003. Wave V carries 0004, 0005 (WVW-10), 0006 (WVW-07) and 0007 (WVW-08). Wave VI migrations follow in join order: W6-02, W6-01, W6-04 T07, W6-06, W6-07, then W6-10, which is expected as 0008–0013. Each migration is generated last from the current joined target, never numbered by hand. A different join order changes the numbers, not the content. W6-03, W6-05, W6-07b, W6-08, W6-09, W6-10b and W6-11 add no migration.
+1. W6-02 T01. Its Storyteller anchors were rechecked at source `56c5a11a4`: the named symbols are present, and `isIdentical` is at `profiles/operations.ts:392`.
+2. The rest of W6-02, by its DAG. In parallel with work that does not share its files: W6-04 T07, and W6-10b T01 and T02.
+3. W6-01 after W6-02 T01. W6-03 T04 after W6-02 T06. W6-10b T03 after T01 and after W6-08 creates the refusal table.
+4. W6-03 T05 after the W6-02 join.
+5. W6-06 after W6-01, W6-03 and W6-04.
+6. W6-07 after W6-06. W6-05 and W6-07b are joined.
+7. W6-08 T02–T07.
+8. W6-09, W6-10 and the rest of W6-10b.
+9. W6-11 after WVW-09 and every other predecessor. Candidate `5516cdda0` is 128 PASS / 17 FAIL and is not a pass.
+
+**Migration numbers (expected, not reserved):** main carries 0000–0007 (0004 Stories, 0005 WVW-10, 0006 WVW-07, 0007 WVW-08). Wave VI migrations follow in join order: W6-02, W6-01, W6-04 T07, W6-06, W6-07, then W6-10. Each migration is generated last from the current joined target, never numbered by hand. A different join order changes the numbers, not the content. W6-03, W6-05, W6-07b, W6-08, W6-09, W6-10b and W6-11 add no migration.
 
 **UI-D01 coordination:**
 - UI-D01 E2 (the design-system evolution) is an open, unratified investigation. It is comparing Base UI, React Aria and Mantine in [UI-D01 E2](https://github.com/DenisSkulovic/offscreen-rpg/blob/e8281de08d5fe78fbd9302224d785d2d3ad7711a/work/designs/open/ui-foundation/E2-INVESTIGATION.md).
