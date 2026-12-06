@@ -18,4 +18,4 @@
 
 ## Next milestone
 
-Resolve owner decisions D02/D03 (educational exception and isolation), counterpart boundaries and exact SDK discriminators; advance through the existing design defense/ratification route. No production activation, paid calls, service provisioning or construction authorized. Native proofs NOT RUN. The design is not an implementation packet.
+Resolve owner direction D02/D03 (educational exception and separate lab build with app-local fixtures), counterpart boundaries and exact SDK discriminators; advance through the existing independent design defense/ratification route. The focused convergence refresh at `d0055c6ca` identifies native Kafka retry-on-throw behavior and proposes explicit commits with a role-local stop latch; install/rebalance/failed-offset proof remains open. No production activation, paid calls, service provisioning or construction authorized. Native proofs NOT RUN. The design is not an implementation packet.

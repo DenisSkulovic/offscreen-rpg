@@ -2,7 +2,7 @@
 
 **Status:** open design investigation / candidate, not ratified, not construction-ready.  
 **Scope:** secondary Wave VII; generic execution hosting, native transport engineering and isolated reference workloads.  
-**Repository:** `DenisSkulovic/offscreen-rpg`, `main`, inspected `69133af48da127172d9d618db491411dfdee315f`, 2026-12-06.  
+**Repository:** `DenisSkulovic/offscreen-rpg`, `main`, original investigation `69133af48da127172d9d618db491411dfdee315f`; focused convergence refresh `d0055c6ca4e96463e6469f0d0cda419aac79662d`, 2026-12-06. Both are published source snapshots; no native proof.  
 **Predecessor:** archived WRK-D01 E1 (`work/designs/archive/worker-pod/README.md`); archived TMP-D01 remains retired.  
 **Authority:** owner explicitly requested this investigation; no production implementation, service provisioning, paid calls, deployment, or change to binding architecture laws authorized. All code below is illustrative composition, not executed or compiled proof.
 
@@ -14,7 +14,7 @@ One generic application, explicitly compiled roles, ordinarily one role per proc
 | --- | --- | --- |
 | WRK-E2-D01 | Preserve native SDK semantics and thin composition; no shared transport interface | Existing law; retain |
 | WRK-E2-D02 | Educational exception to real-product-consumer prerequisite, scoped to five named specimens | Owner decision required; exact amendment below |
-| WRK-E2-D03 | Separate lab entrypoint/build; one role per process; fixtures outside product authority | Proposed; owner ratification required |
+| WRK-E2-D03 | Separate lab entrypoint/build; one role per process; app-local test-only fixtures, no app-to-tools edge or product authority | Proposed; owner ratification required |
 | WRK-E2-D04 | Choose amqplib, BullMQ Redis, Confluent JS conditional on install proof, existing pg, existing Temporal pin | Proposed pins, no installation authorized |
 | WRK-E2-D05 | DUR owns first actual Temporal host construction; WRK specifies hosting contracts, not Story Play semantics | Preserve ownership; DUR reconciliation required |
 | WRK-E2-D06 | Fixed conservative initial concurrency; native SDK recovery or small direct role-local lifecycle | Proposed; tune only from evidence |
@@ -140,22 +140,18 @@ apps/worker/
       bullmq.ts                     # native Worker + events
       kafka.ts                      # native consumer + group lifecycle
       postgres-notify.ts            # native Client + coalesced reconciliation
+    fixtures/                      # non-product test-only inputs and effects
+      temporal/{workflows,activities,producer}.ts
+      rabbitmq/{handler,producer}.ts
+      bullmq/{processor,producer}.ts
+      kafka/{handler,producer}.ts
+      postgres-notify/{state,producer}.ts
   test/lab/                         # process-level proof, no default native runs
     admission.test.mjs
     ...                             # add focused transport test as each is implemented
-
-tools/worker-lab/                    # proposed non-product workspace, only real fixture code
-  package.json
-  tsconfig.json
-  src/temporal/{workflows,activities,producer}.ts
-  src/rabbitmq/{handler,producer}.ts
-  src/bullmq/{processor,producer}.ts
-  src/kafka/{handler,producer}.ts
-  src/postgres-notify/{state,producer}.ts
-  README.md                         # exercise/run/cleanup instructions and receipts
 ```
 
-`tools/worker-lab` owns demonstration handlers, producers, fixture data and schemas. It imports no business packages. Product app imports only actual product owning packages. Lab may import the fixture workspace through explicit dev-only exports, never vice versa; prove the product dependency/build closure excludes fixture code. If existing workspace rules disallow app-to-tools dev edges, place fixture modules under app test-only `lab/fixtures` instead after owner clarification, not a new foundation package. No production bundle contains lab main, fixture workflow, producer or lab credentials. Lab is a distinct executable under the same Worker application, not an always-on auxiliary service. No generic `Transport`, `WorkerAdapter`, `Job`, `Ack`, `RetryStrategy`, `register()` or `startAll()` type. No import-all transport side effects before role selection. Fixed literal `switch` and fixed module paths; an explicit lazy import of a compiled known module is fine, dynamic name-to-module lookup is not.
+The recommended D03 layout keeps synthetic fixture modules under the separate app-local `lab/fixtures` tree. It replaces the earlier optional `tools/worker-lab` workspace proposal before acceptance. The actual `pnpm-workspace.yaml` includes `tools/*`, but that does not authorize an `apps -> tools` dependency: the binding architecture law specifies `apps -> packages`, and the renewed monorepo candidate's project-level graph cannot alone prove emitted artifact isolation. Avoid the unnecessary reverse-zone edge and a new fixture workspace. These are non-product test specimens, not business logic or a new foundation package. No product `src/` import may reach them; prove compilation, runtime dependencies, image and environment isolation, not merely a devDependency label. If external orchestration is later needed, an authorized tool may drive the executable as a process without creating an app-to-tools import. Existing application README owns exercise commands and receipts; no new workspace is required. This is a recommended layout within the unratified educational exception, not an adopted architecture-law change. No capability or native exercise is removed. No production bundle contains lab main, fixture workflow, producer or lab credentials. Lab is a distinct executable under the same Worker application, not an always-on auxiliary service. No generic `Transport`, `WorkerAdapter`, `Job`, `Ack`, `RetryStrategy`, `register()` or `startAll()` type. No import-all transport side effects before role selection. Fixed literal `switch` and fixed module paths; an explicit lazy import of a compiled known module is fine, dynamic name-to-module lookup is not.
 
 ### Package / owner boundaries
 
@@ -167,7 +163,7 @@ tools/worker-lab/                    # proposed non-product workspace, only real
 | Domain / Usage / Models / DB | Durable business state, idempotency, SQL, paid-effect custody and authorization | Generic worker tables or scheduler |
 | INFRA / DEV | Images, isolated service endpoints, resource budgets, deployment, security and optional local services | Business retries and workload implementation |
 | OBS | Shared Pino/OTel policy, collection and privacy | Additional product telemetry stack |
-| Lab fixture package | Synthetic handler/producer data and isolated exercises | All product execution, payment and external providers |
+| Lab fixture modules | Synthetic handler/producer data and isolated exercises; test-only build | All product execution, payment and external providers |
 
 ### DUR coordination
 
@@ -311,7 +307,11 @@ Proof: delayed start not before native delay; retryable first failure retries wi
 
 ### 8.4 Kafka: ordered per-partition event stream
 
-Prefer Confluent's maintained promise API if the compatibility gate passes. The essential sketch below assumes the pinned API's post-success offset tracking and automatic commits; inspect installed pinned source and prove actual error and revoke behavior before freezing implementation. Do not mechanically port KafkaJS options.
+Prefer Confluent's maintained promise API if the compatibility gate passes. The exact v1.11.1 `lib/kafkajs/_consumer.js` source (blob `ce009f2ce418001a3dd7d7148d255beb198a5986`) materially narrows the earlier uncertainty: lines 720–733 set native offset auto-store false internally and reject a caller override; 1642–1690 catch handler failures and seek back, storing offset + 1 only after successful return; 2108–2165 log seek failure and may commit seeks with auto-commit on; 2020–2045 implement explicit `commitOffsets` using native `commitCb`; 2464–2473 expressly forbid calling `disconnect` from within a message/batch callback. `run` starts the consumer loop; its resolution is not completion. Cache invalidation and batch offset handling include newer tracking changes (366–397, 961–975, 1781–1799); do not infer native proof from source or adopt a batch/pause design from KafkaJS examples. Official [version 1.11 consumer documentation](https://docs.confluent.io/kafka-clients/javascript/1.11/overview.html) supports the basic success/failure distinction. The selected educational invariant is stronger than ordinary retry-on-throw.
+
+Recommended first Kafka specimen: explicit per-message commit after successful effect, with automatic commits disabled, no offset auto-store override, one handler per partition and up to two partitions active. This trades throughput for clear inspection of the acknowledged offset boundary. Native handler exceptions are not a process-stop mechanism. A role-local failure latch closes admission synchronously on first handler/commit failure, resolves a stop request for the outer lifecycle, and rethrows. Later callbacks must not run effects or commit. A concurrently admitted callback on another partition may settle its effect; after stop it should not start a new commit (replay is permitted). A previously submitted commit may settle and is not assumed retractable. Do not retry uncertain commits or effects blindly. The outer lifecycle alone initiates bounded disconnect, never the handler itself. Normal signal stop closes admission and drains admitted effects under the external deadline. Failed or uncertain effects/commits are not a clean drain. No common supervisor abstraction or independent queue.
+
+Illustrative role-local composition, not compiled or native proof:
 
 ```ts
 import { KafkaJS } from '@confluentinc/kafka-javascript';
@@ -320,7 +320,7 @@ const kafka = new KafkaJS.Kafka();
 const consumer = kafka.consumer({
     'bootstrap.servers': config.brokers,
     'group.id': config.group,
-    'enable.auto.commit': true,
+    'enable.auto.commit': false,
     'allow.auto.create.topics': false,
 });
 await consumer.connect();
@@ -328,20 +328,31 @@ await consumer.subscribe({ topics: [config.topic] });
 await consumer.run({
     partitionsConsumedConcurrently: 2,
     eachMessage: async ({ topic, partition, message }) => {
-        // Resolve only after the fixture's effect succeeds.
-        await handleFixtureRecord(topic, partition, message);
+        if (stopping) throw stopReason;
+        try {
+            await handleFixtureRecord(topic, partition, message);
+            if (stopping) throw stopReason;
+            await consumer.commitOffsets([{
+                topic,
+                partition,
+                offset: (BigInt(message.offset) + 1n).toString(),
+            }]);
+        } catch (error) {
+            requestStop(error); // closes admission synchronously; does not await disconnect
+            throw error;
+        }
     },
 });
-// Keep process alive, observe fatal errors; signal path calls disconnect().
+// Outer signal/failure lifecycle owns disconnect and bounded process exit.
 ```
 
-Important: `run()` has client-specific lifetime semantics, not the same promise contract as Temporal. Do not treat return as group drain or successful record processing. Pinned Confluent source/installed type review must establish the exact success-store, handler failure rewind, periodic commit, revoke/disconnect behavior and error notification mechanism. The proof below discriminates those behaviors. If auto-commit can advance past a failed record in selected API/configuration, reject this variant and use the exact native manual/explicit-offset mechanism with appropriate rebalance handling. No general Kafka adapter. Manual demonstration uses the next offset (current offset + 1 via BigInt string arithmetic, not Number), only contiguous processed prefix per partition; commit nothing beyond failure, respect revoked partitions and group generation. Do not combine incompatible auto/manual commit modes. The first simple lab uses a two-partition topic, fixture producer with keys and explicit topic creation, per-key order, one stable group and second group for replay. Use unique run ID and explicit starting-offset policy for a new group. A failure is not an ack: stop/replay from committed offset after controlled failure; no built-in per-record retry/DLQ promise. For poison event, stop affected intake and surface failure to operator; product policy for quarantine/offset advance after durable custody must be workload-owned. Bounded automatic retry only when native behavior and owner policy are clear; no endless reprocess loop.
+Use the explicit singleton partition offset, never no-argument `commitOffsets()`, which can commit SDK-stored offsets unrelated to the intended success boundary. The installed SDK's offset conversion, assignment and rebalance/commit callback behavior must still be inspected and proven: use low, representable offsets in the bounded fixture, do not claim arbitrary 64-bit offset fidelity merely because the application uses BigInt. Broker rejects stale ownership or the specimen must demonstrate safe handling with the pinned native rebalance callback; no local ownership check alone can fence a broker race. A failed or ambiguous commit stops the process; on restart read committed group state. No commit beyond the contiguous successfully processed prefix of a partition. The first lab uses two partitions, keyed fixture sequences, explicitly created topic, one stable group and a second group for replay; explicit starting-offset policy for a new group. No built-in per-record retry/DLQ promise, endless reprocess loop, or offset advance for quarantine without durable workload-owned custody. If the native proof contradicts the selected semantics, keep Kafka held and return exact evidence to the planner. A later throughput-oriented automatic-commit example is a possible distinct contrast only after the primary invariant is proven; not another implementation requirement.
 
 Native librdkafka maintains connections, group heartbeats, assignment and rebalance; configure bounded fetch size/buffering (`queued.max.messages.kbytes`, related fetch limits) and partition concurrency <= 2 for lab. Record memory bound as a budget not exact bytes, since oversized first batches can exceed fetch targets. Max poll interval must exceed expected handler duration while preserving responsiveness; establish actual selected API poll/rebalance behavior. Backpressure uses native pause/resume when justified, no unbounded in-process message queue. Same partition processing stays sequential; parallel across partitions. Mark readiness on successfully connected/subscribed/running consumer; group assignment can be empty in a healthy excess replica; log assigned partitions as separate metric. Observe fatal errors and reconnect; native retries do not prove application effect. Drain via native disconnect and documented group leave/commit behavior, bound external deadline; do not close domain dependencies before handler settlement. On failure classify uncertain commit, replay safe by owner idempotency.
 
 Security TLS + SASL/mTLS as supported, explicit brokers, ACL topic read/group authorization, separate producer ACL, no topic auto-create, no payload headers or secrets in logs. Metrics group lag, offset advancement, rebalance, assignment, processing latency, fatal/retriable errors, fetch buffers. Optional scale by lag up to partition count with KEDA; more consumers than partitions do not increase useful parallelism. Kafka is event log, not general delayed job queue; avoid custom timers and universal redelivery interface.
 
-Proof: fixture producer sends keyed sequences to two partitions, observe per-partition order and <=2 concurrent partition handlers; new group replays retained records; crash after processing before commit yields replay (use controlled offset-store/commit window), restart same group from committed position; handler failure must never advance committed offset past failed record; group rebalance during processing cannot commit unrelated/revoked work or skip failure; temporary broker loss/reconnect; SIGTERM stops intake and leaves group within budget, forced timeout correctly classified. Inspect actual group offsets via native admin tooling. Native binding proof precedes any code commission for Kafka. If native compatibility is blocked, report evidence and owner alternative decision, do not silently substitute KafkaJS.
+Proof: fixture producer sends keyed sequences to two partitions, observe per-partition order and <=2 concurrent partition handlers; new group replays retained records; crash after processing before explicit commit yields replay, restart same group from committed position; handler failure closes admission immediately and must never advance committed offset past failed record even if native seek fails or callbacks are already queued; commit rejection or lost commit response stops the role and is reported as uncertain until broker inspection; assert no subsequent effect or commit starts after failure latch, including another partition; group rebalance during processing cannot commit unrelated/revoked work or skip failure; temporary broker loss/reconnect; SIGTERM stops intake and leaves group within budget, forced timeout correctly classified. Inspect actual group offsets via native admin tooling. Native binding proof precedes any code commission for Kafka. If native compatibility is blocked, report evidence and owner alternative decision, do not silently substitute KafkaJS.
 
 ### 8.5 PostgreSQL LISTEN/NOTIFY: transient state-change signal
 
@@ -423,6 +434,6 @@ Exact test runner command names are proposed `build:lab` and `test:lab:<role>` (
 
 ## 11. Owner decision and handoff status
 
-Requested next decision: ratify or revise D02 educational exception and D03 non-production role/build separation. D04 pins remain conditional on identified technical gates; no request to blanket-approve dependencies. DUR and INFRA counterparts must confirm ownership and environment before any related slice enters construction. Approval of design does not commission code, activate brokers or change production authority. Exact law edit follows explicit ratification, not this publication. Preserve E1 archive and all TMP retirement decisions.
+Requested next decision: accept or revise the direction of D02 educational exception and D03 non-production role/build separation with app-local synthetic fixtures. This is bounded direction approval, not full architecture ratification; independent defense and indispensable proof still precede ratification/commission. D04 pins remain conditional on identified technical gates; no request to blanket-approve dependencies. DUR and INFRA counterparts must confirm ownership and environment before any related slice enters construction. Approval of design does not commission code, activate brokers or change production authority. Exact law edit follows explicit ratification, not this publication. Preserve E1 archive and all TMP retirement decisions.
 
 This publication proposes a successor open dossier `work/designs/open/worker-native-transports/` with WRK-D01 E2 label, retaining archived `worker-pod` unchanged. The shared design catalog is centrally owned; the dossier README offers a row to its custodian rather than editing it unilaterally. Handoff is documentation-only. No application, package manifest, lockfile, architecture law, infra definition, branch construction work, or service state modified by this investigation. The owner's local application/publication of the handoff will create the candidate record, not certify native proof. All statuses: proposal, source inspected, native proofs NOT RUN.
