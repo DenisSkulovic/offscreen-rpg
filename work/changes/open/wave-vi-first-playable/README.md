@@ -38,6 +38,31 @@
 
 **Early-start set:** W6-04 (T01–T06), W6-05, W6-07b, W6-03 T01–T03 and W6-08 T01 touch only packages that are identical on main and the Wave V target. If commissioned, they can run now on `implementation/wave-vi-first-playable` cut from main.
 
+## Readiness (2026-12-06)
+
+**How the packets were reviewed:**
+1. One independent readiness review in three cluster passes, at `a50c726e8`.
+2. One correction, at `a4881fcbb`.
+3. A focused independent confirmation of that correction. It confirmed every prior High and found three new card-level Highs (N1–N3).
+4. The coordinator corrected N1–N3 at `49b8d4b07`. Each was a one-line card fix verified directly against Usage source (`db/tables.ts:41–56`, `settlement.ts:906–910`, `dispatch.ts:577–598`), so no further review pass was run. Each executor re-checks these anchors at dispatch.
+
+**Verdicts:**
+
+| Change | Verdict |
+| --- | --- |
+| W6-03, W6-05, W6-07b | READY |
+| W6-04 | READY WITH EXPLICIT LIMITS: T07 waits for the target, and the native suites use a disposable fixture role |
+| W6-01, W6-02, W6-06, W6-07, W6-08 (T01 READY now), W6-09, W6-10, W6-10b | READY (dependency-gated) |
+
+**First eligible dispatch set**, after a commission, on `implementation/wave-vi-first-playable` cut from main:
+- W6-04 T01 → T02 → T03 → T04, with T05 in parallel and T06 after T01;
+- W6-05;
+- W6-07b;
+- W6-03 T01–T03;
+- W6-08 T01.
+
+**Deferred** (recorded, not blocking): log or count concealed `corrupt` library reads; name the reader outcome that maps to 503; W6-10b T02 could also start early.
+
 ## Collisions (serialize; not dependencies)
 
 - **Migration stream.** Generate each migration from the joined target in join order, last, and never renumber by hand. The order is Wave V (0004, WVW-10 as 0005, then WVW-07 and WVW-08), then W6-02, W6-01, W6-04 T07, W6-06, W6-07 and W6-10.
