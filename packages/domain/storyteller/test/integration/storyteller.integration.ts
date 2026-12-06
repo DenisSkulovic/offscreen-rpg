@@ -1,6 +1,7 @@
 // STO-Q1 and STO-Q2 native suite. Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import { Client } from 'pg';
 import { eq, sql } from 'drizzle-orm';
 import {
   cloneProfile,
@@ -33,12 +34,20 @@ import { memorySource, skillMd } from '../fixtures/skills/memory-source.js';
 
 let fx: StorytellerFixture;
 let db: StorytellerFixture['runtime'];
+let adminDbUrl: string;
 let counter = 0;
 const key = () => `k-${++counter}`;
+
+function adminUrlForMigrator(migratorUrl: string): string {
+  const admin = new URL(process.env.DB_TEST_ADMIN_URL!);
+  admin.pathname = new URL(migratorUrl).pathname;
+  return admin.toString();
+}
 
 before(async () => {
   fx = await provision();
   db = fx.runtime;
+  adminDbUrl = adminUrlForMigrator(fx.migratorUrl);
 });
 after(async () => {
   await fx?.cleanup();
@@ -703,6 +712,56 @@ test('R01 two selected skill versions sharing one name are refused before any re
       content: content('y', [first]),
     }),
   );
+});
+
+test('T03: an intact republish reuses the version with created false', async () => {
+  const files = {
+    'verify/SKILL.md': skillMd('verify'),
+    'verify/references/note.md': '# Note\nunchanged.\n',
+  };
+  const first = await publishSkill(db, memorySource(files), 'verify');
+  assert.ok(first.status === 'published' && first.created);
+  const second = await publishSkill(db, memorySource(files), 'verify');
+  assert.ok(
+    second.status === 'published' &&
+      second.created === false &&
+      second.skillVersionId === first.skillVersionId,
+  );
+});
+
+test('T03: admin-tampered blob bytes are refused on reuse and stay unrewritten', async () => {
+  const files = {
+    'seal/SKILL.md': skillMd('seal'),
+    'seal/references/note.md': '# Seal\noriginal.\n',
+  };
+  const prepared = await prepareSkill(memorySource(files), 'seal');
+  assert.equal(prepared.status, 'prepared');
+  if (prepared.status !== 'prepared') return;
+  const first = await publishSkill(db, memorySource(files), 'seal');
+  assert.ok(first.status === 'published' && first.created);
+  const blobHash = Object.values(prepared.skill.tree.entries)[0]!.blobHash;
+  const corrupt = 'admin-tampered-bytes\n';
+  const admin = new Client({ connectionString: adminDbUrl });
+  await admin.connect();
+  try {
+    await admin.query(`update skill_blob set content = $1 where hash = $2`, [
+      corrupt,
+      blobHash,
+    ]);
+  } finally {
+    await admin.end();
+  }
+  const reuse = await publishSkill(db, memorySource(files), 'seal');
+  assert.deepEqual(reuse, { status: 'refused', code: 'integrity-mismatch' });
+  const blobs = await db.execute<{ content: string }>(
+    sql`select content from skill_blob where hash = ${blobHash}`,
+  );
+  assert.equal(blobs.rows[0]?.content, corrupt);
+  const versions = await db
+    .select()
+    .from(skillVersion)
+    .where(eq(skillVersion.digest, prepared.skill.digest));
+  assert.equal(versions.length, 1);
 });
 
 test('R01 a membership removal in flight serializes with every profile read', async () => {
