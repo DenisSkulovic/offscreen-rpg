@@ -1,8 +1,11 @@
 # Wave VI first playable | construction group
 
-**Standing (2026-12-06):** every Change here is **PLANNED — not commissioned**.
+**Standing (2026-12-06):** the **early-start set is COMMISSIONED** by the owner on 2026-12-06, through direct approval of the [commission briefing](https://claude.ai/artifact/RyHQQoAYR7rA2yq5j3vYLs), from packets `3faa22cc4`:
+- W6-04 T01–T06, W6-05, W6-07b, W6-03 T01–T03 and W6-08 T01;
+- later W6 tasks are released as their recorded predecessors join, with no repeated routine approvals;
+- target `implementation/wave-vi-first-playable`, cut from main;
+- resources: disposable PostgreSQL 18 and a local Temporal dev server only.
 - The six Wave VI designs and their [shared contracts](../../../designs/committee/first-playable/CONVERGENCE.md) were owner-ratified on 2026-12-06 at `7aa286d42`. The ratification covered design and canon promotion and construction planning. It is recorded in the [committee README](../../../designs/committee/first-playable/README.md).
-- Construction dispatch needs a separate owner commission.
 - Not authorized: integration of implementation source into main, paid calls, funded activation, Worker activation in shared environments, deployment, Usage lane concurrency, OD-W6-10, fork, and Collections withdrawal.
 - Every proof is NOT RUN.
 
