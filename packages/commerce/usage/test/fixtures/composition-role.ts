@@ -4,8 +4,8 @@
 // finance transactions need. Never granted to `game_runtime`.
 import { randomBytes } from 'node:crypto';
 import type { Client } from 'pg';
+import { AUTH } from './authority.js';
 import {
-  MIGRATOR,
   RUNTIME,
   USAGE_TABLES,
   urlFor,
@@ -46,7 +46,11 @@ export async function createCompositionRole(
 ): Promise<CompositionRole> {
   const password = randomBytes(12).toString('hex');
   const tableList = STORY_PLAY_TABLES as unknown as string[];
-  await withClient(profile.urlOf(MIGRATOR), async (c) => {
+  // game_migrate is NOCREATEROLE. The owned postgres superuser creates this
+  // disposable role; game_runtime never receives it.
+  await withClient(
+    urlFor(profile.admin, 'postgres', profile.admin.password, profile.db),
+    async (c) => {
     await c.query(
       `CREATE ROLE ${COMPOSITION_RUNTIME} LOGIN ${ORDINARY} PASSWORD '${password}'`,
     );
@@ -112,6 +116,12 @@ export async function createCompositionRole(
     }
 
     const ro = COMPOSITION_RUNTIME;
+    // The synthetic authority roots the composed transactions lock (same grants as FX_RUNTIME).
+    await c.query(`GRANT USAGE ON SCHEMA ${AUTH} TO ${ro}`);
+    await c.query(`GRANT SELECT ON ALL TABLES IN SCHEMA ${AUTH} TO ${ro}`);
+    await c.query(
+      `GRANT UPDATE (lock_marker) ON ${AUTH}.actor_root, ${AUTH}.payer_root, ${AUTH}.resource_root, ${AUTH}.ent_root TO ${ro}`,
+    );
     await c.query(`GRANT SELECT ON ${USAGE_TABLES.join(', ')} TO ${ro}`);
     await c.query(
       `GRANT INSERT ON usage_operation, usage_attempt, usage_observation TO ${ro}`,

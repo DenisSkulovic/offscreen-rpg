@@ -167,6 +167,7 @@ const cmd = (c: Record<string, unknown>) => ({
   operatorId: 'operator-1',
   reason: 'fixture',
   evidenceDigest: sha(`cmd:${randomUUID()}`),
+  commandId: randomUUID(),
   ...c,
 });
 
@@ -181,6 +182,67 @@ async function attemptRow(p: Profile, id: string) {
       [id],
     )
   )[0]!;
+}
+
+/**
+ * The lane is single-flight: an attempt left `dispatch_committed` blocks the next open.
+ * Close each such operation and observe a small final charge through the composed
+ * evidence path (the same calls the clearance case proves), so every case starts from a
+ * settled lane without touching a guard or an assertion.
+ */
+async function settleLane(p: Profile, db: D): Promise<number> {
+  const open = await rows<{
+    id: string;
+    operation_id: string;
+    physical_dispatch_key: string;
+    logical_attempt_id: string;
+    binding: { executionInvocationId: string };
+    route_id: string;
+    issuer: string;
+    billing_namespace: string;
+  }>(
+    p,
+    `SELECT a.id, o.id AS operation_id, a.physical_dispatch_key, a.logical_attempt_id,
+            o.execution_binding AS binding, o.route_id, l.issuer, l.billing_namespace
+       FROM usage_attempt a
+       JOIN usage_operation o ON o.id = a.operation_id
+       JOIN usage_lane l ON l.id = a.lane_id
+      WHERE a.state IN ('dispatch_committed', 'uncertain')`,
+  );
+  for (const r of open) {
+    const binding = {
+      operationId: r.operation_id,
+      physicalDispatchKey: r.physical_dispatch_key,
+      logicalAttemptId: r.logical_attempt_id,
+      execution: r.binding,
+      routeId: r.route_id,
+      issuer: r.issuer,
+      billingNamespace: r.billing_namespace,
+    } as unknown as AttemptBinding;
+    const trust = {
+      executionInvocationId: r.binding.executionInvocationId,
+      expectedBindingDigest: canonicalDigest(r.binding),
+    };
+    await financeTransaction(db, (tx, fin) =>
+      closeOperation(tx, fin, trust, r.operation_id, 'fixture settle'),
+    );
+    const done = await financeTransaction(db, (tx, fin) =>
+      observeAttempt(
+        tx,
+        fin,
+        evidenceSource,
+        RUN,
+        r.id,
+        correlationOf(binding),
+        observationFor(binding, {
+          amount: '0.000010',
+          effectId: `eff-settle-${r.id}`,
+        }),
+      ),
+    );
+    assert.equal(done.status, 'committed', JSON.stringify(done));
+  }
+  return open.length;
 }
 
 async function usageCounts(p: Profile) {
@@ -376,6 +438,7 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
     });
 
     await t.test('Handle and boundary: forged or misuse refuses with no row changes', async () => {
+      await settleLane(p, env.comp);
       w = await refresh(p, w);
       const before = await usageCounts(p);
       const adm = admissionFor(w, 'hdl-1', '100000');
@@ -383,10 +446,10 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
       try {
         await financeTransaction(env.comp, async (tx, fin) => {
           assertActive(fin, tx);
-          await financeTransaction(env.comp, async (tx2, fin2) => {
+          // A second transaction on the same role: a nested finance transaction would
+          // wait on the outer finance lock instead of reaching the handle check.
+          await env.comp.transaction(async (tx2) => {
             assertActive(fin, tx2);
-            void fin2;
-            return 0;
           });
           return 0;
         });
@@ -404,41 +467,31 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
         caught = (e as Error).message;
       }
       assert.equal(caught, 'FINANCE_HANDLE_REFUSED');
-      let afterCommitUse = '';
-      const once = await financeTransaction(env.comp, async (tx, fin) => 1);
+      let kept: FinanceLock | undefined;
+      const once = await financeTransaction(env.comp, async (_tx, fin) => {
+        kept = fin;
+        return 1;
+      });
       assert.equal(once.status, 'committed');
       try {
-        await financeTransaction(env.comp, async (tx, fin) => {
-          void fin;
+        await financeTransaction(env.comp, async (tx) => {
+          assertActive(kept, tx);
           return 0;
         });
-      } catch {
-        afterCommitUse = 'skip';
+      } catch (e) {
+        caught = (e as Error).message;
       }
-      void afterCommitUse;
-      const openTry = await composedOpen(env.comp, env.auth, adm);
-      if (openTry.status === 'committed') {
-        try {
-          await financeTransaction(env.comp, async (tx, fin) => {
-            await openOperation(tx, fin, env.auth, adm);
-            return 0;
-          });
-        } catch (e) {
-          afterCommitUse = (e as Error).message;
-        }
-      }
-      assert.ok(
-        afterCommitUse === 'FINANCE_HANDLE_REFUSED' || afterCommitUse === 'skip',
-      );
+      assert.equal(caught, 'FINANCE_HANDLE_REFUSED');
       const after = await usageCounts(p);
       assert.deepEqual(after, before);
     });
 
     await t.test('Ambiguous commit: commitUnknown, not_committed claim, readback', async () => {
+      await settleLane(p, env.comp);
       w = await refresh(p, w);
       const adm = admissionFor(w, 'amb-1', '500000');
       const opened = await composedOpen(env.comp, env.auth, adm);
-      assert.equal(opened.status, 'committed');
+      assert.equal(opened.status, "committed", JSON.stringify(opened));
       const opId = field(committed(opened) as object, 'operationId');
       await financeTransaction(env.comp, (tx, fin) =>
         bindRun(tx, fin, opId, RUN),
@@ -458,8 +511,8 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
 
       faults.arm('after-server');
       let pending: PendingPermit | undefined;
-      const lost = await financeTransaction(proxyRt.db, async (tx, fin) =>
-        authorizeDispatch(
+      const lost = await financeTransaction(proxyRt.db, async (tx, fin) => {
+        const result = await authorizeDispatch(
           tx,
           fin,
           env.auth,
@@ -467,14 +520,13 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
           attemptId,
           ri.binding,
           ri.deadline,
-        ),
-      );
-      assert.equal(lost.status, 'committed');
-      assert.equal(
-        (lost.value as { status: string }).status,
-        'dispatchCommitted',
-      );
-      pending = (lost.value as { pending: PendingPermit }).pending;
+        );
+        if (result.status === 'dispatchCommitted') pending = result.pending;
+        return result;
+      });
+      // The commit is acknowledged lost: the caller learns nothing, the permit stays unclaimable.
+      assert.equal(lost.status, 'commitUnknown');
+      assert.ok(pending, 'body produced a pending permit');
       assert.deepEqual(claimPermit(pending!, signal), {
         status: 'denied',
         reason: 'not_committed',
@@ -501,8 +553,12 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
         value: { status: 'denied', reason: 'not_reserved' },
       });
 
+      await settleLane(p, env.comp);
+      assert.equal((await attemptRow(p, attemptId)).state, 'settled');
       const adm2 = admissionFor(w, 'amb-2', '500000');
       const o2 = await composedOpen(env.comp, env.auth, adm2);
+      assert.equal(o2.status, 'committed', JSON.stringify(o2));
+      assert.equal((o2 as any).value.status, 'opened', JSON.stringify(o2));
       const op2 = field(committed(o2) as object, 'operationId');
       await financeTransaction(env.comp, (tx, fin) =>
         bindRun(tx, fin, op2, RUN),
@@ -530,9 +586,11 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
       );
       assert.equal(lostBefore.status, 'commitUnknown');
       assert.equal((await attemptRow(p, a2)).state, 'reserved');
+      await settleLane(p, env.comp);
     });
 
     await t.test('T2 permit: one dispatchCommitted and one claimable permit under race', async () => {
+      await settleLane(p, env.comp);
       w = await refresh(p, w);
       const adm = admissionFor(w, 't2-race', '500000');
       const op = await composedOpen(env.comp, env.auth, adm);
@@ -597,6 +655,7 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
     });
 
     await t.test('Fresh dispatch authority: revoked, drift and disabled lane', async () => {
+      await settleLane(p, env.comp);
       w = await refresh(p, w);
       const mk = async (task: string) => {
         const adm = admissionFor(w, task, '500000');
@@ -653,6 +712,7 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
           rules: [LIFETIME('a-life', '1')],
         }),
       );
+      await settleLane(p, env.comp);
       w = await refresh(p, w);
       const drift = await composedAuthorize(
         env.comp,
@@ -690,6 +750,7 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
     });
 
     await t.test('Caller rollback in T2 leaves reserved; releaseReserved recovers', async () => {
+      await settleLane(p, env.comp);
       w = await refresh(p, w);
       const adm = admissionFor(w, 'roll-1', '500000');
       const op = await composedOpen(env.comp, env.auth, adm);
@@ -735,6 +796,7 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
     });
 
     await t.test('Reserved-step recovery and run binding', async () => {
+      await settleLane(p, env.comp);
       w = await refresh(p, w);
       const adm = admissionFor(w, 'run-1', '500000');
       const op = await composedOpen(env.comp, env.auth, adm);
@@ -826,6 +888,7 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
     });
 
     await t.test('Lock order: finance lock timeout refuses with no writes', async () => {
+      await settleLane(p, env.comp);
       w = await refresh(p, w);
       const before = await usageCounts(p);
       await withClient(mig(p), async (holder) => {
@@ -850,6 +913,7 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
     });
 
     await t.test('Clearance blocks and clears with inspectOperation agreement', async () => {
+      await settleLane(p, env.comp);
       w = await refresh(p, w);
       const adm = admissionFor(w, 'clr-1', '500000');
       const op = await composedOpen(env.comp, env.auth, adm);
@@ -927,10 +991,13 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
     });
 
     await t.test('Sponsored lifetime allowance and combined affordability', async () => {
-      w = await setupWorld(p, env.op, {
-        platformLifetime: '10000000',
-        accountLifetime: '5000000',
-      });
+      await settleLane(p, env.comp);
+      w = await setupWorld(
+        p,
+        env.op,
+        { platformLifetime: '10000000', accountLifetime: '5000000' },
+        { laneId: w.laneId },
+      );
       await executeAdminCommand(
         env.op,
         operatorAuthority,
@@ -943,6 +1010,7 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
           rules: [LIFETIME('sponsored-lifetime', '2000000')],
         }),
       );
+      await settleLane(p, env.comp);
       w = await refresh(p, w);
       const ok = await composedOpen(
         env.comp,
@@ -988,7 +1056,8 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
     await t.test(
       'Lock order: caller row lock vs standalone open, both orders',
       async () => {
-        w = await refresh(p, w);
+        await settleLane(p, env.comp);
+      w = await refresh(p, w);
         const composedBody = () => {
           const adm = admissionFor(w, `ord-c-${randomUUID().slice(0, 8)}`, '300000');
           return financeTransaction(env.comp, async (tx, fin) => {
@@ -1025,7 +1094,8 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
     await t.test(
       'observeAttempt races closeOperation: one charge; amount_conflict is not a second charge',
       async () => {
-        w = await refresh(p, w);
+        await settleLane(p, env.comp);
+      w = await refresh(p, w);
         const runRace = async (observeFirst: boolean) => {
           const { adm, opId, ri, attemptId } = await toDispatchCommitted(
             env,
@@ -1118,7 +1188,8 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
     await t.test(
       'publicationClearance blocks: in-flight states, holds, pending',
       async () => {
-        w = await refresh(p, w);
+        await settleLane(p, env.comp);
+      w = await refresh(p, w);
         const block = async (opId: string, reason: string) => {
           const r = await financeTransaction(env.comp, (tx, fin) =>
             publicationClearance(tx, fin, opId),
@@ -1224,10 +1295,13 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
     );
 
     await t.test('Sponsored lowering and held-unknown allowance', async () => {
-      w = await setupWorld(p, env.op, {
-        platformLifetime: '20000000',
-        accountLifetime: '15000000',
-      });
+      await settleLane(p, env.comp);
+      w = await setupWorld(
+        p,
+        env.op,
+        { platformLifetime: '20000000', accountLifetime: '15000000' },
+        { laneId: w.laneId },
+      );
       await executeAdminCommand(
         env.op,
         operatorAuthority,
@@ -1240,6 +1314,7 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
           rules: [LIFETIME('sponsored-lifetime', '3000000')],
         }),
       );
+      await settleLane(p, env.comp);
       w = await refresh(p, w);
       const settled = await toDispatchCommitted(env, w, 'sp-settle');
       const settledUsd = (
@@ -1282,6 +1357,7 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
           rules: [LIFETIME('sponsored-lifetime', '500000')],
         }),
       );
+      await settleLane(p, env.comp);
       w = await refresh(p, w);
       const refused = await prepBoundOp(env, w, 'sp-after-lower');
       const riN = attemptInputs(refused.adm, refused.opId, 1, '100000');
@@ -1344,7 +1420,8 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
     await t.test(
       'lockActorAndPayer serializes concurrent bodies on the actor advisory key',
       async () => {
-        w = await refresh(p, w);
+        await settleLane(p, env.comp);
+      w = await refresh(p, w);
         let firstInside: (() => void) | undefined;
         const firstEntered = new Promise<void>((r) => (firstInside = r));
         let releaseFirst: (() => void) | undefined;
@@ -1358,24 +1435,37 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
           order.push('a-end');
           return r;
         });
-        const two = financeTransaction(env.comp, async (tx, fin) => {
+        // A second finance transaction cannot sit on the actor key: it would
+        // first take the same exclusive finance lock and deadlock. An authority
+        // writer takes only the actor key, which is the serialization this proves.
+        const waiter = new URL(compositionRole!.url);
+        waiter.searchParams.set('application_name', 'actor-waiter');
+        const two = (async () => {
           await firstEntered;
-          const r = await lockActorAndPayer(tx, fin, w.actorId);
-          order.push('b');
-          return r;
-        });
-        const race = Promise.all([one, two]);
+          await withClient(waiter.toString(), async (c) => {
+            await c.query('BEGIN');
+            order.push('b-wait');
+            await c.query(
+              'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+              [`actor:${w.actorId}`],
+            );
+            order.push('b');
+            await c.query('COMMIT');
+          });
+        })();
         await firstEntered;
+        await waitBlocked(admin, 'actor-waiter');
         releaseFirst?.();
-        await race;
-        assert.deepEqual(order, ['a-start', 'a-end', 'b']);
+        await Promise.all([one, two]);
+        assert.deepEqual(order, ['a-start', 'b-wait', 'a-end', 'b']);
       },
     );
 
     await t.test(
       'releaseReserved refused from dispatch_committed and uncertain; foreign Run',
       async () => {
-        w = await refresh(p, w);
+        await settleLane(p, env.comp);
+      w = await refresh(p, w);
         const dc = await toDispatchCommitted(env, w, 'rel-dc');
         const beforeDc = await attemptRow(p, dc.attemptId);
         assert.deepEqual(
@@ -1447,7 +1537,8 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
     await t.test(
       'lockActorAndPayer refuses zero, duplicate, and disabled payer accounts',
       async () => {
-        w = await refresh(p, w);
+        await settleLane(p, env.comp);
+      w = await refresh(p, w);
         const denied = { status: 'denied', reason: 'account_unavailable' } as const;
         assert.deepEqual(
           await financeTransaction(env.comp, (tx, fin) =>
@@ -1514,6 +1605,7 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
     );
 
     await t.test('T2 claim refused after transaction rollback', async () => {
+      await settleLane(p, env.comp);
       w = await refresh(p, w);
       const { adm, opId } = await prepBoundOp(env, w, 'claim-rb');
       const ri = attemptInputs(adm, opId, 1, '100000');
@@ -1559,7 +1651,8 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
     await t.test(
       'authorizeDispatch and observeAttempt refuse unbound and mismatched Run',
       async () => {
-        w = await refresh(p, w);
+        await settleLane(p, env.comp);
+      w = await refresh(p, w);
         const adm = admissionFor(w, 'run-auth-observe', '500000');
         const opened = await standaloneOpen(env.standaloneRt, env.auth, adm);
         assert.equal(opened.status, 'opened');
@@ -1704,7 +1797,8 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
     await t.test(
       'publicationClearance cleared after close, settlement, acknowledgement, and lane resume',
       async () => {
-        w = await refresh(p, w);
+        await settleLane(p, env.comp);
+      w = await refresh(p, w);
         const { adm, opId, ri, attemptId } = await toDispatchCommitted(
           env,
           w,
