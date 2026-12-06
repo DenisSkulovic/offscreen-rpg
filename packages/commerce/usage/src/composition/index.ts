@@ -18,6 +18,17 @@ export {
   releaseReserved,
   reserveAttempt,
 } from './operations.js';
+export {
+  checkCombinedAffordability,
+  lockActorAndPayer,
+  type AffordabilityResult,
+  type PayerResult,
+} from './admission.js';
+export {
+  publicationClearance,
+  type ClearanceBlock,
+  type ClearanceResult,
+} from './clearance.js';
 export { bindRun, type BindRunResult, type RunRef } from './run.js';
 export { claimPermit, consumePermit } from '../dispatch.js';
 export type {

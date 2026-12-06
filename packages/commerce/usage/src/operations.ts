@@ -29,6 +29,7 @@ import {
   sampleNow,
   type AttemptRow,
   type Db,
+  type IncidentRow,
   type LaneRow,
   type OperationRow,
   type Tx,
@@ -367,23 +368,26 @@ async function loadSnapshot(
   return { rules: stored };
 }
 
+/** The admission facts every rule check selects on. */
+export interface RuleFacts {
+  readonly accountId: string;
+  readonly storyId: string | null;
+  readonly capability: string;
+  readonly routeId: string;
+  readonly providerId: string;
+  readonly modelId: string;
+  readonly purpose: string;
+  readonly scopeRevisions: readonly ScopeRevision[];
+}
+
 /**
  * Project every applicable rule of every required scope with the same sampled
  * `now` and check each independently. `needed` is the new cap at open; at reserve
  * it is 0 because the operation's own hold is already counted.
  */
-async function checkRules(
+export async function checkRules(
   tx: Tx,
-  facts: {
-    readonly accountId: string;
-    readonly storyId: string | null;
-    readonly capability: string;
-    readonly routeId: string;
-    readonly providerId: string;
-    readonly modelId: string;
-    readonly purpose: string;
-    readonly scopeRevisions: readonly ScopeRevision[];
-  },
+  facts: RuleFacts,
   needed: bigint,
   now: string,
 ): Promise<DenyReason | undefined> {
@@ -1042,6 +1046,17 @@ export function parseInspect(
   if (!where.success || !bound.success) return null;
   return { where: where.data, bound: bound.data };
 }
+
+/**
+ * An incident is resolved only when acknowledged and the lane has resumed past
+ * its hold revision. Inspection and publication clearance share this predicate.
+ */
+export const incidentUnresolved = (
+  incident: Pick<IncidentRow, 'acknowledged' | 'holdLaneRevision'>,
+  lane: Pick<LaneRow, 'lastResumeRevision'>,
+): boolean =>
+  !incident.acknowledged ||
+  lane.lastResumeRevision <= incident.holdLaneRevision;
 
 /** Transaction-scoped read-only inspection. */
 export async function inspectIn(
