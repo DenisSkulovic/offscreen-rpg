@@ -2,6 +2,8 @@
 // provisional performance targets of RET-Q1/Q3 (5,000 documents plus one 8 MiB body:
 // search p95 <= 300 ms, grep p95 <= 1 s). Q2 always runs; the 5k corpus runs when RET_PERF=1.
 // Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only). Not a production guarantee.
+// RET_PERF=1 also needs RET_PG_CONTAINER=<docker container name> for the post-restart cold
+// first-touch pass (docker restart of that disposable container); without it that pass is NOT RUN.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { cpus, totalmem } from 'node:os';
@@ -110,8 +112,43 @@ perf('RET-Q1/Q3 performance: 5,000 documents plus one 8 MiB body', async () => {
   const corpusBytes = docs.reduce((n, d) => n + Buffer.byteLength(d.body), 0) + Buffer.byteLength(big);
   assert.equal(ids.size, 5000);
 
-  const searches = ['rareterm17', 'rareterm17 rareterm17', `${VOCAB[5]}`, `${VOCAB[40]} ${VOCAB[41]}`, `${VOCAB[7]} OR rareterm3`, '"ancient citadel"', `${VOCAB[9]} -${VOCAB[10]}`, `${VOCAB[1200]} ${VOCAB[1201]}`];
-  const greps = ['rareterm17 ', `rareterm1[0-9]`, `${VOCAB[5]}`, '^Record 42', 'ancient citadel', '(ancient|rareterm4)', 'zzzznomatch', `${VOCAB[2000]}`, '^.ecord 9'];
+  // Statistics must be current before anything is measured (autovacuum has not run yet).
+  const analyze = new Client({ connectionString: fx.migratorUrl });
+  await analyze.connect();
+  try {
+    await analyze.query('VACUUM ANALYZE document_body, document_search_chunk, collection_document_version');
+  } finally {
+    await analyze.end();
+  }
+
+  // Distinct query strings per kind: set 0 is the first touch right after load + analyze,
+  // set 1 the first touch after a PostgreSQL restart (empty shared_buffers, plan and
+  // catalog caches). 6 shapes x 6 each = 36 distinct queries per kind and per set.
+  const word = (set: number, k: number, base: number) => VOCAB[base + set * 211 + k * 17] as string;
+  const searchSet = (set: number): string[] =>
+    Array.from({ length: 6 }, (_, k) => [
+      `rareterm${set * 250 + k * 31 + 3}`, // rare term
+      word(set, k, 5), // common term
+      `${word(set, k, 40)} ${word(set, k, 41)}`, // AND
+      `${word(set, k, 7)} OR rareterm${set * 250 + k * 13 + 1}`, // OR
+      k % 2 === 0 ? `"Record ${(set * 250 + k * 31 + 3) * 7 % 5000} rareterm${((set * 250 + k * 31 + 3) * 7 % 5000) % 500}"` : `"${word(set, k, 60)} ${word(set, k, 61)}"`, // phrase
+      `${word(set, k, 9)} -${word(set, k, 10)}`, // -term
+    ]).flat();
+  const grepSet = (set: number): string[] =>
+    Array.from({ length: 6 }, (_, k) => [
+      `rareterm${set * 250 + k * 29 + 2} `, // literal
+      `rareterm${set}${k}[0-9]`, // class
+      `(${word(set, k, 300)}|rareterm${set * 250 + k * 11 + 4} )`, // alternation
+      `^Record ${set * 1000 + k * 100 + 42}`, // anchored
+      `^.ecord ${set * 1000 + k * 100 + 9}`, // un-narrowable (.)
+      `zzzznomatch${set}${k}`, // no match
+    ]).flat();
+  const sets = [0, 1].map((set) => ({ searches: searchSet(set), greps: grepSet(set) }));
+  for (const set of sets) {
+    assert.ok(new Set(set.searches).size >= 30 && new Set(set.greps).size >= 30, 'at least 30 distinct first-touch queries per kind');
+  }
+  assert.equal(new Set([...sets[0]!.searches, ...sets[1]!.searches]).size, sets[0]!.searches.length + sets[1]!.searches.length, 'the two first-touch sets are disjoint');
+
   const run = async (kind: 'search' | 'grep', q: string) => {
     const t = process.hrtime.bigint();
     if (kind === 'search') {
@@ -124,15 +161,40 @@ perf('RET-Q1/Q3 performance: 5,000 documents plus one 8 MiB body', async () => {
     return Number(process.hrtime.bigint() - t) / 1e6;
   };
   const stats = (xs: number[]) => ({ n: xs.length, p50: ms(percentile(xs, 0.5)), p95: ms(percentile(xs, 0.95)), max: ms(Math.max(...xs)) });
-  const first: Record<string, number[]> = { search: [], grep: [] };
   const per: Record<string, number> = {};
-  // first-touch pass: each distinct query once, in this process right after load
-  for (const q of searches) { const d = await run('search', q); first.search!.push(d); per[`search:${q}`] = ms(d); }
-  for (const q of greps) { const d = await run('grep', q); first.grep!.push(d); per[`grep:${q}`] = ms(d); }
+  const touch = async (tag: string, set: { searches: string[]; greps: string[] }) => {
+    const out: Record<string, number[]> = { search: [], grep: [] };
+    for (const q of set.searches) { const d = await run('search', q); out.search!.push(d); per[`${tag} search:${q}`] = ms(d); }
+    for (const q of set.greps) { const d = await run('grep', q); out.grep!.push(d); per[`${tag} grep:${q}`] = ms(d); }
+    return { search: stats(out.search!), grep: stats(out.grep!) };
+  };
+  // 1) first touch right after load + analyze, in this process
+  const firstTouch = await touch('first', sets[0]!);
+  // 2) first touch after `docker restart` of the PostgreSQL container (RET_PG_CONTAINER);
+  //    NOT RUN without it. The pool reconnects; shared_buffers and caches start empty.
+  let postRestart: typeof firstTouch | string = 'NOT RUN (RET_PG_CONTAINER unset or restart failed)';
+  const container = process.env.RET_PG_CONTAINER;
+  if (container !== undefined && container !== '') {
+    try {
+      execFileSync('docker', ['restart', container], { stdio: 'ignore' });
+      for (let attempt = 0; ; attempt++) {
+        try { await db.execute(sql`select 1`); break; } catch (error) {
+          if (attempt > 60) throw error;
+          await new Promise((r) => setTimeout(r, 1000));
+        }
+      }
+      postRestart = await touch('post-restart', sets[1]!);
+    } catch (error) {
+      postRestart = `NOT RUN (restart failed: ${String(error).slice(0, 120)})`;
+    }
+  }
+  // 3) warm: 20 passes over every query of both sets
   const warm: Record<string, number[]> = { search: [], grep: [] };
   for (let pass = 0; pass < 20; pass++) {
-    for (const q of searches) warm.search!.push(await run('search', q));
-    for (const q of greps) warm.grep!.push(await run('grep', q));
+    for (const set of sets) {
+      for (const q of set.searches) warm.search!.push(await run('search', q));
+      for (const q of set.greps) warm.grep!.push(await run('grep', q));
+    }
   }
   const setting = async (name: string) => (await db.execute<{ s: string }>(sql`select current_setting(${name}) as s`)).rows[0]?.s;
   let docker = '';
@@ -141,14 +203,18 @@ perf('RET-Q1/Q3 performance: 5,000 documents plus one 8 MiB body', async () => {
     corpus: { documents: 5001, bytes: corpusBytes, bigBodyBytes: Buffer.byteLength(big), loadSeconds },
     hardware: { nproc: cpus().length, hostMemMiB: Math.round(totalmem() / 2 ** 20), dockerMemNanoCpus: docker },
     postgres: { version: await setting('server_version'), shared_buffers: await setting('shared_buffers'), work_mem: await setting('work_mem'), max_parallel_workers_per_gather: await setting('max_parallel_workers_per_gather'), jit: await setting('jit'), effective_cache_size: await setting('effective_cache_size'), statement_timeout: 'per query' },
-    firstTouch: { search: stats(first.search!), grep: stats(first.grep!) },
+    firstTouchAfterLoadAnalyze: firstTouch,
+    firstTouchAfterDockerRestart: postRestart,
     warm: { search: stats(warm.search!), grep: stats(warm.grep!) },
     perQueryFirstTouchMs: per,
-    distribution: { searches, greps },
+    queries: sets,
   };
   console.log(`MEASURE RET-PERF ${JSON.stringify(out)}`);
+  const cold = typeof postRestart === 'string' ? [] : [postRestart];
+  for (const t of [firstTouch, ...cold]) {
+    assert.ok(t.search.p95 <= 300, `search first-touch p95 ${t.search.p95} ms > 300`);
+    assert.ok(t.grep.p95 <= 1000, `grep first-touch p95 ${t.grep.p95} ms > 1000`);
+  }
   assert.ok(out.warm.search.p95 <= 300, `search warm p95 ${out.warm.search.p95} ms > 300`);
-  assert.ok(out.firstTouch.search.p95 <= 300, `search first-touch p95 ${out.firstTouch.search.p95} ms > 300`);
   assert.ok(out.warm.grep.p95 <= 1000, `grep warm p95 ${out.warm.grep.p95} ms > 1000`);
-  assert.ok(out.firstTouch.grep.p95 <= 1000, `grep first-touch p95 ${out.firstTouch.grep.p95} ms > 1000`);
 });

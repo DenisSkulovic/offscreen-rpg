@@ -13,7 +13,10 @@ import { extractLines } from '../../search/lines.js';
 /** Mastra's own host-side grep refuses longer patterns; the provider agrees. */
 export const MAX_GREP_PATTERN_LENGTH = 1000;
 export const DEFAULT_MAX_SCAN_BYTES = 64 * 1024 * 1024;
-export const DEFAULT_PAGE_SIZE = 25;
+/** Large pages in rows (one statement execution per page), bounded in bytes below. */
+export const DEFAULT_PAGE_SIZE = 500;
+/** UTF-8 bytes of bodies one page may carry (at least its first row, whatever its size). */
+export const DEFAULT_PAGE_MAX_BYTES = 32 * 1024 * 1024;
 /** PostgreSQL `query_canceled`, raised by `statement_timeout`. */
 const QUERY_CANCELED = '57014';
 
@@ -41,6 +44,7 @@ export interface GrepEditionOptions {
   readonly maskedDocumentIds?: ReadonlySet<string>;
   readonly limits?: GrepLimits;
   readonly pageSize?: number;
+  readonly pageMaxBytes?: number;
 }
 
 export interface GrepEditionResult {
@@ -133,6 +137,8 @@ export interface CandidateRow {
   readonly path: string;
   readonly text: string;
   readonly utf8Bytes: number;
+  /** Set on a page's last row when the page byte cap (not the row limit) dropped later rows. */
+  readonly byteCut?: boolean;
 }
 
 export interface PageCursor {
@@ -140,41 +146,82 @@ export interface PageCursor {
   readonly documentId: string;
 }
 
-/** Fetches the next page after `after`, ordered by path (`C`) then document id. */
+/**
+ * Fetches the next page after `after`, ordered by path (`C`) then document id: at most
+ * `size` rows whose running body-byte total stays within `maxBytes`, but always at least
+ * the first row. When the byte cap stops a page, its last row has `byteCut`.
+ */
 export type PageFetcher = (
   after: PageCursor | undefined,
   size: number,
+  maxBytes: number,
 ) => Promise<readonly CandidateRow[]>;
 
-function pgFetcher(tx: Tx, where: SQL | undefined): PageFetcher {
+/**
+ * The page statement: the keyset-ordered `size` rows (masking and scope already in
+ * `where`) with a running byte total over that order; rows are kept while the total is
+ * within the budget, plus always the first. The cap is applied to the already-limited
+ * prefix, so the window never runs over the whole candidate set.
+ */
+export function buildPageQuery(
+  page: Tx,
+  where: SQL | undefined,
+  after: PageCursor | undefined,
+  size: number,
+  maxBytes: number,
+) {
   const path = sql`${collectionDocumentVersion.path} collate "C"`;
+  const ordered = page
+    .select({
+      documentId: collectionDocumentVersion.documentId,
+      path: collectionDocumentVersion.path,
+      text: documentBody.text,
+      utf8Bytes: documentBody.utf8Bytes,
+    })
+    .from(collectionDocumentVersion)
+    .innerJoin(documentBody, eq(documentBody.sha256, collectionDocumentVersion.bodySha256))
+    .where(
+      and(
+        where,
+        after === undefined
+          ? undefined
+          : sql`(${path}, ${collectionDocumentVersion.documentId}) > (${after.path}, ${after.documentId}::uuid)`,
+      ),
+    )
+    .orderBy(asc(path), asc(collectionDocumentVersion.documentId))
+    .limit(size)
+    .as('page_rows');
+  const win = sql`order by ${ordered.path} collate "C", ${ordered.documentId} rows between unbounded preceding and current row`;
+  const counted = page
+    .select({
+      documentId: ordered.documentId,
+      path: ordered.path,
+      text: ordered.text,
+      utf8Bytes: ordered.utf8Bytes,
+      running: sql<number>`sum(${ordered.utf8Bytes}) over (${win})`.as('running'),
+      ordinal: sql<number>`row_number() over (${win})`.as('ordinal'),
+      nextBytes: sql<number | null>`lead(${ordered.utf8Bytes}) over (${win})`.as('next_bytes'),
+    })
+    .from(ordered)
+    .as('page_running');
+  return page
+    .select({
+      documentId: counted.documentId,
+      path: counted.path,
+      text: counted.text,
+      utf8Bytes: counted.utf8Bytes,
+      byteCut: sql<boolean>`coalesce(${counted.running} + ${counted.nextBytes} > ${maxBytes}::bigint, false)`,
+    })
+    .from(counted)
+    .where(sql`(${counted.running} <= ${maxBytes}::bigint or ${counted.ordinal} = 1)`)
+    .orderBy(asc(sql`${counted.path} collate "C"`), asc(counted.documentId));
+}
+
+function pgFetcher(tx: Tx, where: SQL | undefined): PageFetcher {
   // A savepoint per page: a statement timeout aborts only the page, so the enclosing
   // transaction stays usable and commits (the abort would otherwise surface as a rollback).
-  return async (after, size) =>
-    tx.transaction((page) =>
-      page
-      .select({
-        documentId: collectionDocumentVersion.documentId,
-        path: collectionDocumentVersion.path,
-        text: documentBody.text,
-        utf8Bytes: documentBody.utf8Bytes,
-      })
-      .from(collectionDocumentVersion)
-      .innerJoin(
-        documentBody,
-        eq(documentBody.sha256, collectionDocumentVersion.bodySha256),
-      )
-      .where(
-        and(
-          where,
-          after === undefined
-            ? undefined
-            : sql`(${path}, ${collectionDocumentVersion.documentId}) > (${after.path}, ${after.documentId}::uuid)`,
-        ),
-      )
-      .orderBy(asc(path), asc(collectionDocumentVersion.documentId))
-      .limit(size),
-    );
+  return async (after, size, maxBytes) =>
+    tx.transaction((page) => buildPageQuery(page, where, after, size, maxBytes));
 }
 
 const isStatementTimeout = (error: unknown): boolean => {
@@ -200,6 +247,7 @@ export interface ScanOptions {
   readonly contextLines?: number | undefined;
   readonly maxScanBytes: number;
   readonly pageSize: number;
+  readonly pageMaxBytes?: number;
 }
 
 /**
@@ -219,7 +267,7 @@ export async function scanPages(
   for (;;) {
     let page: readonly CandidateRow[];
     try {
-      page = await fetchPage(after, scan.pageSize);
+      page = await fetchPage(after, scan.pageSize, scan.pageMaxBytes ?? DEFAULT_PAGE_MAX_BYTES);
     } catch (error) {
       if (isStatementTimeout(error)) return { results, incomplete: 'statement-timeout' };
       throw error;
@@ -244,7 +292,7 @@ export async function scanPages(
       }
     }
     const last = page[page.length - 1];
-    if (page.length < scan.pageSize || last === undefined) {
+    if ((page.length < scan.pageSize && last?.byteCut !== true) || last === undefined) {
       return { results, incomplete: undefined };
     }
     after = { path: last.path, documentId: last.documentId };
@@ -294,5 +342,6 @@ export async function grepEdition(
     contextLines: options.contextLines,
     maxScanBytes: limits?.maxScanBytes ?? DEFAULT_MAX_SCAN_BYTES,
     pageSize: options.pageSize ?? DEFAULT_PAGE_SIZE,
+    pageMaxBytes: options.pageMaxBytes ?? DEFAULT_PAGE_MAX_BYTES,
   });
 }

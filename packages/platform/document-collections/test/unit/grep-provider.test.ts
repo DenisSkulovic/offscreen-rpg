@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FileNotFoundError, UnsupportedGrepPatternError } from '@mastra/core/workspace';
+import { drizzle } from 'drizzle-orm/node-postgres';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { editionFilesystem } from '../../src/adapters/mastra-filesystem/edition-filesystem.js';
 import {
   GrepIncompleteError,
   buildCandidateWhere,
+  buildPageQuery,
   grepEdition,
   isPgNarrowable,
   relativeTo,
@@ -30,10 +32,23 @@ function stubFetcher(rows: CandidateRow[]) {
     a.path === b.path ? a.documentId.localeCompare(b.documentId) : a.path < b.path ? -1 : 1,
   );
   const calls: Array<{ after: unknown; size: number }> = [];
-  const fetch: PageFetcher = async (after, size) => {
+  const fetch: PageFetcher = async (after, size, maxBytes = Infinity) => {
     calls.push({ after, size });
     const start = after === undefined ? 0 : sorted.findIndex((r) => r.path === after.path && r.documentId === after.documentId) + 1;
-    return sorted.slice(start, start + size);
+    // Same page rule as the SQL: rows while the running total fits, always the first.
+    const window = sorted.slice(start, start + size);
+    let running = 0;
+    const kept: CandidateRow[] = [];
+    for (const r of window) {
+      running += r.utf8Bytes;
+      if (kept.length > 0 && running > maxBytes) break;
+      kept.push(r);
+    }
+    const next = window[kept.length];
+    const last = kept[kept.length - 1];
+    return next !== undefined && last !== undefined
+      ? [...kept.slice(0, -1), { ...last, byteCut: true }]
+      : kept;
   };
   return { fetch, calls };
 }
@@ -78,6 +93,48 @@ test('the scan-byte bound reports incomplete with the deterministic prefix', asy
   assert.equal(first.incomplete, 'scan-bytes');
   assert.deepEqual(first.results.map((r) => r.path), ['a', 'b']);
   assert.deepEqual(second, first);
+});
+
+test('page byte cap: a single 8 MiB document still yields its row, pages stay bounded', async () => {
+  const big = 'foo' + 'x'.repeat(8 * 1024 * 1024);
+  const rows = [row('a', 'foo'), row('b', big), row('c', 'foo')];
+  const { fetch, calls } = stubFetcher(rows);
+  const page = await fetch(undefined, 500, 1024);
+  assert.deepEqual(page.map((r) => r.path), ['a']);
+  assert.equal(page[0]?.byteCut, true);
+  const second = await fetch({ path: 'a', documentId: 'a' }, 500, 1024);
+  assert.deepEqual(second.map((r) => r.path), ['b']); // over budget alone, but the first row
+  const out = await scanPages(fetch, scan({ pageSize: 500, pageMaxBytes: 1024, maxScanBytes: 100_000_000 }));
+  assert.deepEqual(out.results.map((r) => r.path), ['a', 'b', 'c']);
+  assert.equal(out.incomplete, undefined);
+  assert.equal(calls.length, 5, 'a short but byte-cut page does not end the scan');
+});
+
+test('the same call yields the same prefix whatever the page size or page byte budget', async () => {
+  const rows = Array.from({ length: 23 }, (_, i) => row(`d/${String(i).padStart(2, '0')}`, `foo ${'y'.repeat(i * 3)}`));
+  const reference = await scanPages(stubFetcher(rows).fetch, scan({ pageSize: 500, maxScanBytes: 150 }));
+  assert.equal(reference.incomplete, 'scan-bytes');
+  for (const pageSize of [1, 2, 7, 500]) {
+    for (const pageMaxBytes of [1, 40, 1000, 32 * 1024 * 1024]) {
+      assert.deepEqual(
+        await scanPages(stubFetcher(rows).fetch, scan({ pageSize, pageMaxBytes, maxScanBytes: 150 })),
+        reference,
+        `pageSize ${pageSize} budget ${pageMaxBytes}`,
+      );
+    }
+  }
+});
+
+test('page statement: keyset order, window byte cap, first row always kept', () => {
+  const q = new PgDialect().sqlToQuery(
+    buildPageQuery(drizzle.mock() as unknown as Tx, undefined, { path: 'a', documentId: '00000000-0000-4000-8000-000000000009' }, 500, 1234).getSQL(),
+  );
+  assert.match(q.sql, /sum\([^)]*\) over \(order by [^)]*collate "C"[^)]*rows between unbounded preceding and current row\)/);
+  assert.match(q.sql, /row_number\(\) over/);
+  assert.match(q.sql, /"running" <= \$\d+::bigint or "ordinal" = 1/);
+  assert.match(q.sql, /collate "C" asc, "page_running"."document_id" asc/);
+  assert.match(q.sql, /limit \$\d+/);
+  assert.ok(q.params.includes(500) && q.params.includes(1234));
 });
 
 test('a statement timeout (57014, also wrapped as a cause) is incomplete, keeping earlier results', async () => {
