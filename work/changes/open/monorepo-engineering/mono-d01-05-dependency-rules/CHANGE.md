@@ -2,7 +2,7 @@
 
 **State: PLANNED, not commissioned.** Only MONO-D01-04 is commissioned. This packet is dispatchable only after an explicit owner commission that also authorizes the registry install in T02. Planning base `main` `5bf9111b79002357d1065300a83e5a0db499ac20`; design anchors verified against it. Not Done; no source changed. [Group](../README.md) · [Tasks](TASKS.md) · [Source map](SOURCE-MAP.md) · [Proof](PROOF.md).
 
-**Predecessors (all must be joined on the target before T01):** [MONO-D01-04](../mono-d01-04-tasks/CHANGE.md) (joins `turbo.json`, `package.json`, `code.yml` and `affected-check` edits, and removes `dist/test` writers that the dependency graph would otherwise traverse) and INFRA-E2-B1a/B1b ([group](../../infra-operational-ownership/README.md); removes root `infra:up`/`infra:plan`). D01-04 and B1 may join in either order; this Change rebases onto both and overwrites neither.
+**Predecessors (all must be joined on the target before T01):** [MONO-D01-04](../../../archive/2026-12/other/2026-12-06--mono-d01-04-tasks/CHANGE.md) (joins `turbo.json`, `package.json`, `code.yml` and `affected-check` edits, and removes `dist/test` writers that the dependency graph would otherwise traverse) and INFRA-E2-B1a/B1b ([group](../../infra-operational-ownership/README.md); removes root `infra:up`/`infra:plan`). D01-04 and B1 may join in either order; this Change rebases onto both and overwrites neither.
 
 ## Authority
 

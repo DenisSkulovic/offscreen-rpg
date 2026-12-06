@@ -41,7 +41,7 @@ No new runtime module, dependency, wrapper, alias or authorization env marker.
 
 Predecessor: INFRA-E2-A joined. T07 edits the recovery bullet that A writes.
 
-- MONO custodies `package.json`, `root-command-surface.test.mjs`, `verify.mjs`, `verify.test.mjs` and `CAPABILITIES.md`. Serialize with [MONO-D01-04](../../monorepo-engineering/mono-d01-04-tasks/CHANGE.md), which also writes `package.json` and the surface test. The second to join refreshes and keeps both deltas.
+- MONO custodies `package.json`, `root-command-surface.test.mjs`, `verify.mjs`, `verify.test.mjs` and `CAPABILITIES.md`. Serialize with [MONO-D01-04](../../../archive/2026-12/other/2026-12-06--mono-d01-04-tasks/CHANGE.md), which also writes `package.json` and the surface test. The second to join refreshes and keeps both deltas.
 - Ownership collision with B1b on `scripts/repo-tools/offscreen.mjs` and `offscreen.test.mjs` (disjoint `cluster`/`platform` vs `release` hunks) and on the A recovery bullets. Serialize.
 - B2 inherits these facts: the planner no longer imports `loadVerifiedPins`; `infra-cli.mjs` still imports the seaweedfs and gateway status exports.
 

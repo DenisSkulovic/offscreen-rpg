@@ -1,8 +1,8 @@
 # MONO-D01-04 | Task queue
 
-- **Base:** `3a23a33037b8d5906a6ca857305ff316bca10c31`. Recheck the latest target and [drift](SOURCE-MAP.md#incoming-construction-drift) before T01.
+- **Base:** `3a23a33037b8d5906a6ca857305ff316bca10c31`. Recheck the latest target and [drift](../../../../archive/2026-12/other/2026-12-06--mono-d01-04-tasks/SOURCE-MAP.md#incoming-construction-drift) before T01.
 - **State:** COMMISSIONED in Claude Code (2026-12-06); READY (readiness review at `e4d959c46`: READY WITH CONDITIONS, M1/M2 corrected). Web output ordering added to T05 (Next `.next` writers; supervisory correction).
-- **Contract:** [CHANGE](CHANGE.md), with the exact strings in [SOURCE-MAP §Target](SOURCE-MAP.md#target-scripts-and-configs).
+- **Contract:** [CHANGE](../../../../archive/2026-12/other/2026-12-06--mono-d01-04-tasks/CHANGE.md), with the exact strings in [SOURCE-MAP §Target](../../../../archive/2026-12/other/2026-12-06--mono-d01-04-tasks/SOURCE-MAP.md#target-scripts-and-configs).
 - **Shared path lock:** the coordinator holds root `package.json`, `turbo.json` and `code.yml` for the whole Change, serialized with INFRA B1.
 - **Order:** T01 → T02 → T03 → T04 → T05 → T06 → T07, serial, one coordinator.
 
@@ -12,7 +12,7 @@
 - `rm -rf` may target only the named package's `dist/` or `build/`.
 - No dependency or lockfile change.
 - Never change a test glob's selected file set.
-- Proof IDs refer to [PROOF](PROOF.md).
+- Proof IDs refer to [PROOF](../../../../archive/2026-12/other/2026-12-06--mono-d01-04-tasks/PROOF.md).
 - Stop when a script, tsconfig or anchor differs from SOURCE-MAP.
 
 ## T01 | Family A cure: db, authn, entitlements, db-migrations | PLANNER-READY (commission-gated)
