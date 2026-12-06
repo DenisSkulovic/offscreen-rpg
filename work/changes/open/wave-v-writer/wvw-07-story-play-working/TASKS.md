@@ -90,7 +90,7 @@
 - **Algorithm:**
   - `move_file` (refused across areas), `list_changes`, `discard_change` (with `path_occupied`) and `captureSelected` (R1-1).
   - Overlay search: masked base results plus `rankWorkingBodies`, merged before `limit`.
-  - Overlay grep through the bounded executor and the tool surface defined in README "Grep safety": per-page read transactions under `statement_timeout` = remaining deadline, query cancellation on abort, matching between pages, one effect transaction at the end.
+  - Overlay grep through the bounded executor and the tool surface defined in README "Grep safety": one `REPEATABLE READ` read transaction (opened explicitly; `grepEdition` throws otherwise) with lock-free snapshot fence checks, every page statement under `statement_timeout` = remaining deadline, query cancellation on abort, matching between pages, one retry on 40001 in the opening checks, then one locking effect transaction at the end.
   - Worker loading: `new Worker(new URL('./match-worker.js', import.meta.url))` from the compiled module; the Collections `tsc` build emits it beside `bounded-match.js`. A build-then-load smoke test asserts the file exists in `dist` and answers one match.
 - **Test:** unit tests, including the grep bounds: deadline, abort and the incomplete shape.
 - **Stop.**
