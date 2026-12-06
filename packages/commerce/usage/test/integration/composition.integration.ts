@@ -10,7 +10,11 @@ import {
   type Database,
 } from '@offscreen/db';
 import { executeAdminCommand } from '../../src/admin.js';
-import { openOperation as standaloneOpen } from '../../src/operations.js';
+import {
+  openOperation as standaloneOpen,
+  reserveAttempt as standaloneReserve,
+} from '../../src/operations.js';
+import { authorizeDispatch as standaloneAuthorize } from '../../src/dispatch.js';
 import {
   claimPermit,
   type DispatchPermit,
@@ -1437,6 +1441,367 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
           },
         );
         assert.equal((await attemptRow(p, reservedId)).state, 'reserved');
+      },
+    );
+
+    await t.test(
+      'lockActorAndPayer refuses zero, duplicate, and disabled payer accounts',
+      async () => {
+        w = await refresh(p, w);
+        const denied = { status: 'denied', reason: 'account_unavailable' } as const;
+        assert.deepEqual(
+          await financeTransaction(env.comp, (tx, fin) =>
+            lockActorAndPayer(tx, fin, 'actor-with-no-usage-account'),
+          ),
+          { status: 'committed', value: denied },
+        );
+        const owner = (
+          await rows<{ o: string }>(
+            p,
+            `SELECT owner_user_id AS o FROM usage_account WHERE id = $1`,
+            [w.accountId],
+          )
+        )[0]!.o;
+        const dupId = randomUUID();
+        await withClient(mig(p), async (c) => {
+          await c.query(
+            `INSERT INTO usage_account (id, account_key, owner_user_id, enabled, revision, created_at)
+             VALUES ($1, $2, $3, true, 1, now())`,
+            [dupId, `dup-${dupId.slice(0, 8)}`, owner],
+          );
+        });
+        try {
+          assert.deepEqual(
+            await financeTransaction(env.comp, (tx, fin) =>
+              lockActorAndPayer(tx, fin, owner),
+            ),
+            { status: 'committed', value: denied },
+          );
+        } finally {
+          await withClient(mig(p), async (c) => {
+            await c.query(`DELETE FROM usage_account WHERE id = $1`, [dupId]);
+          });
+        }
+        await executeAdminCommand(
+          env.op,
+          operatorAuthority,
+          cmd({
+            kind: 'control_account',
+            accountId: w.accountId,
+            laneId: w.laneId,
+            expectedRevision: '1',
+            enabled: false,
+          }),
+        );
+        assert.deepEqual(
+          await financeTransaction(env.comp, (tx, fin) =>
+            lockActorAndPayer(tx, fin, owner),
+          ),
+          { status: 'committed', value: denied },
+        );
+        await executeAdminCommand(
+          env.op,
+          operatorAuthority,
+          cmd({
+            kind: 'control_account',
+            accountId: w.accountId,
+            laneId: w.laneId,
+            expectedRevision: '2',
+            enabled: true,
+          }),
+        );
+      },
+    );
+
+    await t.test('T2 claim refused after transaction rollback', async () => {
+      w = await refresh(p, w);
+      const { adm, opId } = await prepBoundOp(env, w, 'claim-rb');
+      const ri = attemptInputs(adm, opId, 1, '100000');
+      const attemptId = field(
+        committed(
+          await composedReserve(
+            env.comp,
+            env.auth,
+            opId,
+            ri.binding,
+            ri.quote,
+          ),
+        ) as object,
+        'attemptId',
+      );
+      const signal = new AbortController().signal;
+      let pending: PendingPermit | undefined;
+      try {
+        await financeTransaction(env.comp, async (tx, fin) => {
+          const a = await authorizeDispatch(
+            tx,
+            fin,
+            env.auth,
+            RUN,
+            attemptId,
+            ri.binding,
+            ri.deadline,
+          );
+          if (a.status === 'dispatchCommitted') pending = a.pending;
+          throw new Error('caller-rollback');
+        });
+        assert.fail('expected rollback');
+      } catch (e) {
+        assert.equal((e as Error).message, 'caller-rollback');
+      }
+      assert.equal((await attemptRow(p, attemptId)).state, 'reserved');
+      assert.deepEqual(claimPermit(pending!, signal), {
+        status: 'denied',
+        reason: 'not_committed',
+      });
+    });
+
+    await t.test(
+      'authorizeDispatch and observeAttempt refuse unbound and mismatched Run',
+      async () => {
+        w = await refresh(p, w);
+        const adm = admissionFor(w, 'run-auth-observe', '500000');
+        const opened = await standaloneOpen(env.standaloneRt, env.auth, adm);
+        assert.equal(opened.status, 'opened');
+        const opId = field(opened as object, 'operationId');
+        const ri = attemptInputs(adm, opId, 1, '100000');
+        const reserved = await standaloneReserve(
+          env.standaloneRt,
+          env.auth,
+          opId,
+          ri.binding,
+          ri.quote,
+        );
+        assert.equal(reserved.status, 'reserved');
+        const attemptId = field(reserved as object, 'attemptId');
+        assert.deepEqual(
+          await financeTransaction(env.comp, (tx, fin) =>
+            authorizeDispatch(
+              tx,
+              fin,
+              env.auth,
+              RUN,
+              attemptId,
+              ri.binding,
+              ri.deadline,
+            ),
+          ),
+          {
+            status: 'committed',
+            value: { status: 'denied', reason: 'run_unbound' },
+          },
+        );
+
+        const bound = await prepBoundOp(env, w, 'run-mismatch-auth');
+        const riB = attemptInputs(bound.adm, bound.opId, 1, '100000');
+        const attB = field(
+          committed(
+            await composedReserve(
+              env.comp,
+              env.auth,
+              bound.opId,
+              riB.binding,
+              riB.quote,
+            ),
+          ) as object,
+          'attemptId',
+        );
+        assert.deepEqual(
+          await financeTransaction(env.comp, (tx, fin) =>
+            authorizeDispatch(
+              tx,
+              fin,
+              env.auth,
+              OTHER_RUN,
+              attB,
+              riB.binding,
+              riB.deadline,
+            ),
+          ),
+          {
+            status: 'committed',
+            value: { status: 'denied', reason: 'run_mismatch' },
+          },
+        );
+
+        const opened2 = await standaloneOpen(
+          env.standaloneRt,
+          env.auth,
+          admissionFor(w, 'run-obs-unbound', '500000'),
+        );
+        const opId2 = field(opened2 as object, 'operationId');
+        const adm2 = admissionFor(w, 'run-obs-unbound', '500000');
+        const ri2 = attemptInputs(adm2, opId2, 1, '100000');
+        const res2 = await standaloneReserve(
+          env.standaloneRt,
+          env.auth,
+          opId2,
+          ri2.binding,
+          ri2.quote,
+        );
+        const att2 = field(res2 as object, 'attemptId');
+        const signal = new AbortController().signal;
+        const auth2 = await standaloneAuthorize(
+          env.standaloneRt,
+          env.auth,
+          att2,
+          ri2.binding,
+          signal,
+          new Date(Date.now() + 60_000).toISOString(),
+        );
+        assert.equal(auth2.status, 'authorized');
+        env.sender.send(
+          (auth2 as { permit: DispatchPermit }).permit,
+          ri2.binding,
+          signal,
+          ri2.wire,
+        );
+        assert.deepEqual(
+          await financeTransaction(env.comp, (tx, fin) =>
+            observeAttempt(
+              tx,
+              fin,
+              evidenceSource,
+              RUN,
+              att2,
+              correlationOf(ri2.binding),
+              observationFor(ri2.binding, {
+                amount: '0.000010',
+                effectId: 'eff-unbound',
+              }),
+            ),
+          ),
+          {
+            status: 'committed',
+            value: { status: 'denied', reason: 'run_unbound' },
+          },
+        );
+
+        const dc = await toDispatchCommitted(env, w, 'run-obs-mismatch');
+        assert.deepEqual(
+          await financeTransaction(env.comp, (tx, fin) =>
+            observeAttempt(
+              tx,
+              fin,
+              evidenceSource,
+              OTHER_RUN,
+              dc.attemptId,
+              correlationOf(dc.ri.binding),
+              observationFor(dc.ri.binding, {
+                amount: '0.000010',
+                effectId: 'eff-mismatch',
+              }),
+            ),
+          ),
+          {
+            status: 'committed',
+            value: { status: 'denied', reason: 'run_mismatch' },
+          },
+        );
+      },
+    );
+
+    await t.test(
+      'publicationClearance cleared after close, settlement, acknowledgement, and lane resume',
+      async () => {
+        w = await refresh(p, w);
+        const { adm, opId, ri, attemptId } = await toDispatchCommitted(
+          env,
+          w,
+          'clr-held',
+        );
+        await financeTransaction(env.comp, (tx, fin) =>
+          observeAttempt(
+            tx,
+            fin,
+            evidenceSource,
+            RUN,
+            attemptId,
+            correlationOf(ri.binding),
+            observationFor(ri.binding, {
+              amount: '0.5',
+              effectId: `eff-${ri.binding.physicalDispatchKey}`,
+            }),
+          ),
+        );
+        assert.equal((await attemptRow(p, attemptId)).state, 'settled');
+        await financeTransaction(env.comp, (tx, fin) =>
+          closeOperation(tx, fin, trustedClose(adm), opId, 'clr-held close'),
+        );
+        assert.deepEqual(
+          await financeTransaction(env.comp, (tx, fin) =>
+            publicationClearance(tx, fin, opId),
+          ),
+          {
+            status: 'committed',
+            value: { status: 'blocked', reason: 'open_incident' },
+          },
+        );
+        const lane0 = await laneRevision(p, w.laneId);
+        const incident = (
+          await rows<{ id: string }>(
+            p,
+            `SELECT o.id FROM usage_observation o WHERE o.attempt_id = $1 AND o.requires_hold ORDER BY o.observed_at DESC LIMIT 1`,
+            [attemptId],
+          )
+        )[0]!;
+        assert.equal(
+          (
+            await executeAdminCommand(
+              env.op,
+              operatorAuthority,
+              cmd({
+                kind: 'acknowledge_incident',
+                laneId: w.laneId,
+                attemptId,
+                incidentId: incident.id,
+                expectedRevision: lane0.revision,
+              }),
+            )
+          ).status,
+          'applied',
+        );
+        assert.deepEqual(
+          await financeTransaction(env.comp, (tx, fin) =>
+            publicationClearance(tx, fin, opId),
+          ),
+          {
+            status: 'committed',
+            value: { status: 'blocked', reason: 'open_incident' },
+          },
+        );
+        assert.equal(
+          (
+            await executeAdminCommand(
+              env.op,
+              operatorAuthority,
+              cmd({
+                kind: 'resume_lane',
+                laneId: w.laneId,
+                expectedRevision: lane0.revision,
+              }),
+            )
+          ).status,
+          'applied',
+        );
+        assert.deepEqual(
+          await financeTransaction(env.comp, (tx, fin) =>
+            publicationClearance(tx, fin, opId),
+          ),
+          {
+            status: 'committed',
+            value: { status: 'cleared' },
+          },
+        );
+        const inspect = await financeTransaction(env.comp, (tx, fin) =>
+          inspectOperation(tx, fin, { by: 'id', operationId: opId }, {
+            actorId: w.actorId,
+            accountId: w.accountId,
+            purpose: 'fixture-purpose',
+          }),
+        );
+        assert.equal(inspect.status, 'committed');
+        assert.equal(inspect.value?.held, false);
       },
     );
 
