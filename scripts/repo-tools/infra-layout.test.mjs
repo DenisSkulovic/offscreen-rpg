@@ -30,7 +30,6 @@ export const ALLOWED_DESTINATION_ROOTS = [
   'infra/workloads/release/',
   'infra/workloads/chart/',
   'infra/workloads/profiles/',
-  'infra/environments/dev/',
   'infra/environments/release/',
   'infra/images/common/',
   'infra/images/distribution/',

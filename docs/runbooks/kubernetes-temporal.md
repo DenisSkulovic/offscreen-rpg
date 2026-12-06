@@ -13,21 +13,14 @@ From the repository root in supported Linux/WSL environment: installed workspace
 
 Development procedure below is live-observed on an existing cluster. Release uses the same commands with release profile/context/namespace, but release isolation and installation remain unproven. In particular, current source refuses unrelated PUBLIC CONNECT grants; do not bypass that check or change unrelated grants without an approved PostgreSQL operation.
 
-## Plan, render, install and repeat
+## Status, render, and installer (not ordinary operations)
 
 ```bash
-pnpm infra:plan --env dev --services temporal
-pnpm infra:render temporal dev > /tmp/temporal-dev.yaml
 pnpm infra:status --env dev --services temporal
+pnpm infra:render temporal dev > /tmp/temporal-dev.yaml
 ```
 
-Plan/status are read-only; render downloads and verifies the pinned chart but does not contact the cluster. If PostgreSQL is absent, provision it through the normal explicit platform path first (separate authorization). On a fresh authorized target:
-
-```bash
-pnpm infra:up --env dev --services temporal
-```
-
-This prepares the two databases/role in CNPG, creates the projected credential and namespace, and installs the upstream Helm release. First observed run succeeded in 66 seconds after correcting CNPG normalization handling. Repeating on matching healthy state took 2 seconds; no automatic upgrade or schema replay. Do not run legacy install.sh, release-install.mjs or deleted smoke scripts.
+`infra:status` is read-only legacy recovery status. `infra:render` downloads and verifies the pinned chart without contacting the cluster. The generic `pnpm infra:plan` / `pnpm infra:up` route is retired ([historical procedure](https://github.com/DenisSkulovic/offscreen-rpg/blob/3a23a33037b8d5906a6ca857305ff316bca10c31/docs/runbooks/kubernetes-temporal.md)). Fresh authorized installation uses `node infra/platform/temporal/install.mjs` directly; that installer is exposed but not an ordinary operation until its B2 group. It prepares the two databases/role in CNPG, creates the projected credential and namespace, and installs the upstream Helm release. A first observed development run succeeded in 66 seconds after correcting CNPG normalization handling; repeating on matching healthy state took 2 seconds (observations only; no automatic upgrade or schema replay). Do not run legacy install.sh, release-install.mjs or deleted smoke scripts.
 
 ## Inspect the runtime
 

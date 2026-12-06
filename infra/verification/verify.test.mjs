@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -15,6 +16,7 @@ import {
   runSourceVerification,
   runVerifyCli,
   SCENARIO_TIER_MAP,
+  SCENARIO_SOURCE_SUITE_MAP,
   SOURCE_SUITE_DEFINITIONS,
   MON_FIXTURE_EVIDENCE,
   DIAGNOSTIC_CHECK_CAPABILITY_LINKS,
@@ -305,6 +307,29 @@ test('catalog lists every stable ID; tier only on explicit map; live NOT-RUN', (
     } else {
       assert.equal(row.tier, undefined);
       assert.equal(row.sourceCoverage, undefined);
+    }
+  }
+});
+
+test('retired generic ensure rows stay untiered while PL-03 maps to platform-plan', () => {
+  const report = runSourceVerification({
+    run: mockRunBySuite({}),
+    assertHelmAvailable: () => 'v3.14.0',
+  });
+  for (const id of ['CL-03', 'PL-01', 'PL-02']) {
+    const row = report.scenarios.find((entry) => entry.id === id);
+    assert.equal(row?.tier, undefined);
+    assert.equal(row?.sourceCoverage, undefined);
+  }
+  const pl03 = report.scenarios.find((entry) => entry.id === 'PL-03');
+  assert.equal(pl03?.tier, 'SOURCE');
+  assert.equal(SCENARIO_SOURCE_SUITE_MAP['PL-03'].join(','), 'platform-plan');
+});
+
+test('every sourced suite file exists on disk', () => {
+  for (const definition of SOURCE_SUITE_DEFINITIONS) {
+    for (const file of definition.files) {
+      assert.equal(existsSync(file), true, file);
     }
   }
 });

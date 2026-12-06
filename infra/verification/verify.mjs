@@ -189,9 +189,6 @@ export const CATALOG_SCENARIO_IDS = Object.freeze([
 /** Explicit static tier mapping from the capability catalog baseline text. */
 export const SCENARIO_TIER_MAP = Object.freeze({
   'HOST-01': 'SOURCE',
-  'CL-03': 'SOURCE',
-  'PL-01': 'SOURCE',
-  'PL-02': 'SOURCE',
   'PL-03': 'SOURCE',
   'DEV-01': 'SOURCE',
   'DEV-11': 'SOURCE',
@@ -213,9 +210,6 @@ export const SCENARIO_TIER_MAP = Object.freeze({
 /** Explicit static source-suite ownership for tiered scenarios only. */
 export const SCENARIO_SOURCE_SUITE_MAP = Object.freeze({
   'HOST-01': Object.freeze(['dev-environments']),
-  'CL-03': Object.freeze(['platform-plan']),
-  'PL-01': Object.freeze(['platform-plan']),
-  'PL-02': Object.freeze(['platform-plan']),
   'PL-03': Object.freeze(['platform-plan']),
   'DEV-01': Object.freeze(['dev-environments']),
   'DEV-11': Object.freeze(['dev-environments']),

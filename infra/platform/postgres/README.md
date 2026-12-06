@@ -10,7 +10,6 @@ Navigation and operator entrypoints for local CloudNativePG installation, baseli
 | `install.sh` | Release baseline: native create-only installation or compatible reuse; preserves the live instance count |
 | `release-install.mjs` | Programmatic release CNPG install path used by environment assembly |
 | `dev-bootstrap.mjs` | Dev CNPG plan/status/ensure exports (`bootstrap/dev-*.mjs`) |
-| `infra/environments/{dev,release}/platform.mjs` | Environment-level platform ensure ordering (postgres among other backing services) |
 
 ## Chart, pin, and config
 
@@ -76,5 +75,4 @@ Profiles: **dev** → context `kind-offscreen-dev`, baseline `dev-pg`; **release
 ```bash
 node --test infra/platform/postgres/tests/*.test.mjs
 node --test tools/dev-environments/test/dev-cnpg-bootstrap.test.mjs
-node --test infra/environments/platform-plan.test.mjs
 ```

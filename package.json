@@ -54,8 +54,6 @@
     "stack:down": "node scripts/repo-tools/stack.mjs down",
     "stack:acceptance": "node scripts/repo-tools/stack-acceptance.mjs",
     "stack:acceptance:test": "node --test scripts/repo-tools/stack-acceptance.test.mjs",
-    "infra:plan": "node infra/environments/infra-cli.mjs plan",
-    "infra:up": "node infra/environments/infra-cli.mjs up",
     "infra:status": "node infra/environments/infra-cli.mjs status",
     "infra:postgres": "node infra/platform/postgres/topology-cli.mjs",
     "infra:repair": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/repo-tools/repair-docker-desktop.ps1",

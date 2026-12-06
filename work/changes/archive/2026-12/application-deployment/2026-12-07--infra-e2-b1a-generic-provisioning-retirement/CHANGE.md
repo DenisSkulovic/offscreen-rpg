@@ -1,6 +1,6 @@
 # INFRA-E2-B1a | Retire generic legacy provisioning
 
-**State: COMMISSIONED in Claude Code (owner, 2026-12-06, against `0b05212e5`); READY (readiness review at `e4d959c46`, see [group](../README.md)).** Implementation kind; CONTRACT + PROOF lenses. Planning base `main` `3a23a33037b8d5906a6ca857305ff316bca10c31`. [Group](../README.md) · [Tasks](TASKS.md) · [Source map](SOURCE-MAP.md) · [Proof](PROOF.md).
+**State: Done at source scope, 2026-12-07.** Commissioned in Claude Code and constructed in Cursor. Source `fac3e31aa` on the refreshed target `05d35ba74`. Independent diff review PASS. Source tests: proof 95/0/0, diagnostic and adapter 18/0/0, infra CLI and presentation 104/0/0, planner and selectors 48 pass with the 3 baseline layout failures, surface and offscreen 10/0/0. Native, cluster, Docker and Helm checks remain NOT RUN. Not final operational acceptance. Planning base `main` `3a23a33037b8d5906a6ca857305ff316bca10c31`. [Group](../../../../open/infra-operational-ownership/README.md) · [Tasks](TASKS.md) · [Source map](SOURCE-MAP.md) · [Proof](PROOF.md).
 
 ## Outcome
 
@@ -16,8 +16,8 @@ This is closure of the generic route only. Direct `node infra/platform/*/install
 
 ## Authority
 
-- Design: [E2 §9 B1 table and "B1 outcome, bounded"](../../../../designs/open/application-deployment/E2-OPERATIONAL-OWNERSHIP.md#ratified-ab1-scope-owner-d1-at-5c717fa72), [§4 closure](../../../../designs/open/application-deployment/E2-OPERATIONAL-OWNERSHIP.md#reverse-caller-evidence-and-exact-closure-scope).
-- Counterparts: [§13](../../../../designs/open/application-deployment/E2-OPERATIONAL-OWNERSHIP.md#13-decisions-review-record-and-next-gate). MONO accepted the root alias and selector edits. OBS accepted retirement of `partial-install`, the exact line list, and parser rejection before `createEvidenceDirectory`. DEV requires `dev-tilt.mjs` and `dev:legacy:*` to stay intact.
+- Design: [E2 §9 B1 table and "B1 outcome, bounded"](../../../../../designs/open/application-deployment/E2-OPERATIONAL-OWNERSHIP.md#ratified-ab1-scope-owner-d1-at-5c717fa72), [§4 closure](../../../../../designs/open/application-deployment/E2-OPERATIONAL-OWNERSHIP.md#reverse-caller-evidence-and-exact-closure-scope).
+- Counterparts: [§13](../../../../../designs/open/application-deployment/E2-OPERATIONAL-OWNERSHIP.md#13-decisions-review-record-and-next-gate). MONO accepted the root alias and selector edits. OBS accepted retirement of `partial-install`, the exact line list, and parser rejection before `createEvidenceDirectory`. DEV requires `dev-tilt.mjs` and `dev:legacy:*` to stay intact.
 - Owner ratification: `5c717fa722b0f1c2d85061176409fb16c293b104`.
 
 ## Ordering inside the Change (binding)
@@ -41,7 +41,7 @@ No new runtime module, dependency, wrapper, alias or authorization env marker.
 
 Predecessor: INFRA-E2-A joined. T07 edits the recovery bullet that A writes.
 
-- MONO custodies `package.json`, `root-command-surface.test.mjs`, `verify.mjs`, `verify.test.mjs` and `CAPABILITIES.md`. Serialize with [MONO-D01-04](../../../archive/2026-12/other/2026-12-06--mono-d01-04-tasks/CHANGE.md), which also writes `package.json` and the surface test. The second to join refreshes and keeps both deltas.
+- MONO custodies `package.json`, `root-command-surface.test.mjs`, `verify.mjs`, `verify.test.mjs` and `CAPABILITIES.md`. Serialize with [MONO-D01-04](../../other/2026-12-06--mono-d01-04-tasks/CHANGE.md), which also writes `package.json` and the surface test. The second to join refreshes and keeps both deltas.
 - Ownership collision with B1b on `scripts/repo-tools/offscreen.mjs` and `offscreen.test.mjs` (disjoint `cluster`/`platform` vs `release` hunks) and on the A recovery bullets. Serialize.
 - B2 inherits these facts: the planner no longer imports `loadVerifiedPins`; `infra-cli.mjs` still imports the seaweedfs and gateway status exports.
 
