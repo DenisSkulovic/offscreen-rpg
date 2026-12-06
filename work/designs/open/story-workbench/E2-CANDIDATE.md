@@ -74,15 +74,15 @@ Where the facts come from (a missing fact is shown by its coverage label, never 
 | Child research | the child step and effect rows. An unknown child state is shown as unknown |
 | Expense and allowance | authorized Usage and admission projections, with no financial authority |
 
-## 4. Authority (OD-W6-3, recommendation A)
+## 4. Authority (owner direction OD-W6-3)
 
 Context: existing `AuthGuard` only authenticates. Canonical [security and trust boundaries](../../../../docs/technical/platform/security-and-trust-boundaries.md) require current per-resource authorization, concealed 404 and no ordinary owner bypass. The admin product doc distinguishes aggregate, summary, sensitive (narrowly audited) and excluded-secret data ([AI engineering and investigation](../../../../docs/product/admin/ai-engineering-and-investigation.md)).
 
 | Option | Grant | Covers |
 | --- | --- | --- |
-| **A (recommended)** | Non-production only. Server config `DEV_INSPECTORS` (verified user ids, fail-closed when unset, never browser-supplied). Plus a per-story row `story_diagnostic_designation(story_id, user_id, granted_by, purpose, created_at, expires_at NULL, revoked_at)`, created automatically at launch when an allowlisted creator opts into inspection. The designation is required, **together with the current `can_read`**, for every dev read and every sensitive SSE batch | The POC loop: a developer inspects stories they create. Simple, auditable, no IAM platform |
-| B | A, plus explicit designation of an existing story by an allowlisted operator with the owner's consent | Inspecting other people's test stories |
-| C | A persisted AUTHZ role | Not needed for the POC |
+| **A (selected)** | Non-production only. Server config `DEV_INSPECTORS` (verified user ids, fail-closed when unset, never browser-supplied). Plus a per-story row `story_diagnostic_designation(story_id, user_id, granted_by, purpose, created_at, expires_at NULL, revoked_at)`, created automatically at launch when an allowlisted creator opts into inspection. The designation is required, **together with the current `can_read`**, for every dev read and every sensitive SSE batch | The POC loop: a developer inspects stories they create. Simple, auditable, no IAM platform |
+| B (not selected) | A, plus explicit designation of an existing story by an allowlisted operator with the owner's consent | Inspecting other people's test stories |
+| C (not selected) | A persisted AUTHZ role | Not needed for the POC; future production administration stays with its own owner |
 
 - **Denied:** an ordinary owner or collaborator, a same-name account, a public link, another developer's story and a stale or revoked designation. Probes receive a concealed 404 where appropriate, and denials are audited as safe metadata.
 - **Grants:** a designation confers **no spend, Start, retry, publication, mutation, recovery or cancellation authority**. Dev Start needs the designation, `can_play` and its own consent.
@@ -152,6 +152,6 @@ It uses existing UI foundation primitives and adds no generic debugger package, 
 
 ## 11. Open gates
 
-OD-W6-3 (authority option). Owner UX refinement before freeze. Counterpart agreement (DUR record placement, AUTHZ designation and audit placement, PLIB viewer contract). Measured volumes before any limit. A production investigator capability, if ever wanted, is a separate design.
+Owner UX refinement before freeze. Counterpart agreement (DUR record placement, AUTHZ designation and audit placement, PLIB viewer contract). Measured volumes before any limit. A production investigator capability, if ever wanted, is a separate design.
 
 Provenance: E1 [workbench draft](https://github.com/DenisSkulovic/offscreen-rpg/blob/a86e04ecc7bcbe099cf7f91fdc6540ff403a03f6/work/designs/open/story-workbench/E1-DRAFT.md) and [evidence convergence round 2](https://github.com/DenisSkulovic/offscreen-rpg/blob/a86e04ecc7bcbe099cf7f91fdc6540ff403a03f6/work/designs/open/story-workbench/E1-EVIDENCE-CONVERGENCE.md) (peer-revision anchors, the checkpoint gap analysis and the capture table).

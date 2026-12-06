@@ -20,7 +20,7 @@ The authenticated player journey for the first story: Home, creation, launch sta
 
 ## Open gates
 
-OD-W6-8a (default invention preset); Usage review of the launch composition; browser proof; UI-D01 G06 guarded-route activation; CF-8 canon reconciliation. Details in the candidate §8.
+Usage review of the launch composition; browser proof; UI-D01 G06 guarded-route activation; CF-8 canon reconciliation. Details in the candidate §8.
 
 ## Provenance
 

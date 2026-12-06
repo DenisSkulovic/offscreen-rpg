@@ -1,6 +1,6 @@
 # SCP-D01 | Starter Content and Profiles — current candidate
 
-**Standing:** candidate for independent review and owner decision OD-W6-9 (approve the [catalogue](CATALOGUE.md) for independent editorial review and include the prepared experience in the first release). Basis: `main` `a86e04ecc`. Not ratified, commissioned, published or qualified. No content publication, seeding or production source change is authorized. Shared contracts are owned by [central convergence](../../committee/first-playable/CONVERGENCE.md): lifecycle and `publishPreparedOpening` (§1, §3.1), creative settings (§5), POC spoiler deferral (§6), packet amendments (§7), decisions (§8).
+**Standing:** candidate; the owner approved independent editorial review of the catalogue including the prepared experience (owner direction OD-W6-9). Basis: `main` `a86e04ecc`. Not ratified, commissioned, published or qualified. No content publication, seeding or production source change is authorized. Shared contracts are owned by [central convergence](../../committee/first-playable/CONVERGENCE.md): lifecycle and `publishPreparedOpening` (§1, §3.1), creative settings (§5), POC spoiler deferral (§6), packet amendments (§7), decisions (§8).
 
 ## 1. Target and creative thesis
 
@@ -57,23 +57,29 @@ Profiles and skills are database-owned by Storyteller and published by an operat
 - **Authoring:** reviewed files in Git (a manifest per release, bounded valid UTF-8 bytes). Never read mutable Git at runtime and never seeded at API start, migration or story creation.
 - **Operator command:** `tools/storyteller-publish`, under existing tools custody, calling a small Storyteller `src/builtins/` module. Authority is the operator's runtime credential outside the user API; no manifest flag, caller-supplied identity or fake user member. No remote operator endpoint or startup job.
 - **Immutable release record:** `storyteller_builtin_release(profile_id, source_sequence, manifest_digest, revision_id, operator, created_at)`, primary key `(profile_id, source_sequence)`, positive bounded sequence, 64-hex digest, exact `(profile_id, revision_id)` pair enforced by FK or unique pair (no cross-profile graft). The operator is audit, not the replay key. There is no current-release pointer: the largest recorded sequence under the root lock is current. Rows are kept even when a new sequence has identical content and points at the same revision.
-- **Identity:** built-in root id is `uuidV5(PROFILE_ROOT_NAMESPACE, canonicalJson(['builtin', key]))`, domain-separated from the custom four-element tuple, with unique non-null `builtin_key` (already present in the source schema; native proof pending). The release digest is `canonicalDigest` over the fixed ordered tuple `['offscreen-builtin-profile-v1', key, sequence, name, description, portraitIdentityOrNull, profileByteLength, profileBodySha256, sortedSkillPairs]`, each skill pair `[name, sourceVersion, treeDigest]`, UTF-8 without normalization, lowercase hex. Skill `sourceVersion` is a human maintainer label; the native tree digest is skill identity; the runtime `skill_version.version` ordinal is allocated by publish and is never assumed equal to `sourceVersion`. Source commit or artifact digest is recorded for audit, not semantic identity.
+- **Identity:** built-in root id is `uuidV5(PROFILE_ROOT_NAMESPACE, canonicalJson(['builtin', key]))`, domain-separated from the custom four-element tuple, with unique non-null `builtin_key` (already present in the source schema; native proof pending). The release digest is `canonicalDigest` over the fixed ordered tuple `['offscreen-builtin-profile-v1', key, sequence, name, description, portraitIdentityOrNull, profileByteLength, profileBodySha256, creativeDefaultsSha256OrNull, sortedSkillPairs]` (the defaults hash is over their canonical JSON)``, each skill pair `[name, sourceVersion, treeDigest]`, UTF-8 without normalization, lowercase hex. Skill `sourceVersion` is a human maintainer label; the native tree digest is skill identity; the runtime `skill_version.version` ordinal is allocated by publish and is never assumed equal to `sourceVersion`. Source commit or artifact digest is recorded for audit, not semantic identity.
 - **Default:** the active head of `novelist`. If it is absent, archived or corrupt the result is "unavailable", never a silent fallback, a first-list pick or a background seed; existing stories stay playable. An explicitly selected, otherwise eligible profile is still selectable when the default is unavailable. Changing the default key is a product decision plus a reviewed server change.
 - **Copies:** built-ins follow existing copy-first; user copies are independent resources, never modified by a publication.
 
 ### 3.1 Publication algorithm
 
-1. **Prepare outside the DB lock.** Verify operator capability. Validate the strict manifest, key, positive sequence, name, description, presentation, exact body SHA and skill `{name, sourceVersion, treeDigest}` set. Run `prepareSkill` once; compare actual name with manifest key and directory and the canonical tree digest with the reviewed digest. Refuse mismatched source, duplicate mounted skill names (two versions of one name), malformed text including NUL for these bodies, and unsupported media or metadata. Do not re-read mutable source between validation and storage.
+1. **Prepare outside the DB lock.** Verify operator capability. Validate the strict manifest, key, positive sequence, name, description, presentation, exact body SHA, `creativeDefaults` against the shared `WriterFacingSettingsV1` schema (closed, NUL-free, bounded), and skill `{name, sourceVersion, treeDigest}` set. Run `prepareSkill` once; compare actual name with manifest key and directory and the canonical tree digest with the reviewed digest. Refuse mismatched source, duplicate mounted skill names (two versions of one name), malformed text including NUL for these bodies, and unsupported media or metadata. Do not re-read mutable source between validation and storage.
 2. **Publish skills.** Factor persistence of an already validated `PreparedSkill` out of `src/skills/publish.ts` behind its ordinary wrapper and publish each required skill under its existing per-name transaction lock. When reusing an immutable version, verify stored tree and every blob's content, hash and size (a conflict or no-op is not integrity proof); a mismatch is an operator-visible refusal, never a rewrite. Skill transactions finish before profile exposure. A skill left by a failed profile publication is inert and reusable; there is no batch-wide atomicity and no cleanup deletion. No network or asset fetch under locks.
 3. **Root.** Insert the built-in root `ON CONFLICT DO NOTHING`, then lock it `FOR UPDATE`; verify kind, key and id (a unique-key conflict with another id is an integrity refusal). Initial root, revision and release row commit together. Content uses `profileContentSchema` and `insertRevision`; the presentation map is empty until a supported portrait exists (no arbitrary URL, no null stored in the map). Activation is separate from content: the first release is active; later publishes preserve archive status.
-4. **Release check before head freshness.** Same sequence, same digest: return the original release and revision. Same sequence, different digest: conflict. Sequence at or below the maximum with no record: stale refusal. Higher sequence: append an immutable revision only if name, description, body, presentation or exact skill set changed; otherwise point the new release row at the existing head. Revision, skill links and release row commit atomically. No operator reactivation and no implicit retirement on manifest omission. After an unknown commit acknowledgement, resolve by primary read of exact key, sequence and digest; absence during uncertainty is not evidence of no effect. Report per profile `published`, `replayed`, `refused` or `unknown`; one failed item never becomes a default fallback.
+4. **Release check before head freshness.** Same sequence, same digest: return the original release and revision. Same sequence, different digest: conflict. Sequence at or below the maximum with no record: stale refusal. Higher sequence: append an immutable revision only if name, description, body, presentation, canonical `creativeDefaults` or exact skill set changed; otherwise point the new release row at the existing head. Revision, skill links and release row commit atomically. No operator reactivation and no implicit retirement on manifest omission. After an unknown commit acknowledgement, resolve by primary read of exact key, sequence and digest; absence during uncertainty is not evidence of no effect. Report per profile `published`, `replayed`, `refused` or `unknown`; one failed item never becomes a default fallback.
 5. **Retirement and reads.** Archive or re-enable only changes root availability under the same lock; selected stories keep exact immutable profile and skills; new acquisition rejects an archived root; no hard delete. A newer revision may omit or replace a skill, and old digests and blobs stay available. `resolveBuiltinRelease(key, sourceSequence, digest)` gives the trusted exact mapping used by prepared sources (current eligibility is validated at new acquisition, not at ordinary captured use). The selectable list predicate is `active AND (builtin OR member.role = 'OWNER')`, applied before pagination, returning the exact head revision id and presentation (no N+1) with a separate page-independent default result; existing `listProfiles` stays general browse.
 
 A partial initial catalogue is not ready for creation until the default and its skills exist; API liveness is not catalogue readiness.
 
 ### 3.2 Profile creative defaults
 
-Each built-in `profile.json` may carry typed `creativeDefaults`, the writer-facing fields of CONVERGENCE §5.1 (tone, activity emphasis, dramatic rhythm, narrative initiative, surprise character). Their values are authored creative content and are part of the independent editorial review; this candidate invents none. They are profile defaults, below player overrides and campaign permissions in the §5 precedence; nothing is inferred from profile Markdown. This requires a profile revision field in Storyteller, an amendment for STO review (CONVERGENCE §5.1, §7).
+Each built-in `profile.json` carries typed `creativeDefaults`: the writer-facing fields of [shared contracts §5](../../committee/first-playable/CONVERGENCE.md#5-creative-settings). Candidate values are in the [catalogue](CATALOGUE.md#typed-creative-defaults-profilejson-creativedefaults-candidate) and are part of the editorial review. They take part in identity everywhere the profile body does:
+
+- **Release digest:** the `manifest_digest` covers the canonical JSON of `creativeDefaults` (sorted keys, no insignificant whitespace) as well as the body and skill set. Changing the defaults changes the digest.
+- **Revision:** a Storyteller profile revision gains `creative_defaults jsonb NULL`, an amendment for STO review. Revision equality (step 4) compares the canonical form.
+- **Copy-first:** copies the defaults with the body. A custom profile's owner edits both through the same revision save.
+- **Validation:** uses the shared schema, both at publication and at custom save.
+- **Precedence:** the defaults sit below player overrides and campaign permissions. Nothing is inferred from profile Markdown.
 
 ### 3.3 Source facts (relative to `packages/domain/storyteller/` on `implementation/domain-wave-v` at `cd5921334`, an integration target and not `main`)
 
@@ -130,7 +136,7 @@ Both are reviewed Git files bundled into the API build, not database rows. Rejec
 ## 7. Creative authority carried by this content
 
 - The application supplies no taste defaults. The catalogue never narrows the 24,000 UTF-16 unit prompt, which includes NUL; transport and storage (route-bounded HTTP, escaped canonical text, not raw PG text or lossy JSONB) are owned by Stories and First Story Experience (a 64 KiB default parser cannot carry 144,000 escaped bytes). Writer-context proof must include the maximum profile, premise, a skill catalog of eight links, tools and policy.
-- Explicit original-world invention policy (default preset OD-W6-8a) is CONVERGENCE §5. Profiles and templates never silently invent typed permissions.
+- Explicit original-world invention policy (default `open-world`, owner direction OD-W6-8a) is CONVERGENCE §5. Profiles and templates never silently invent typed permissions.
 
 ## 8. Counterpart obligations
 
@@ -144,15 +150,15 @@ Both are reviewed Git files bundled into the API build, not database rows. Rejec
 | Workbench and streaming | authored launches show actual publication and origin and "not applicable" for execution evidence, with no invented attempt timeline or counters |
 | `content-packages` | the pure `narrative-start` validator and static template reader (no DB or Next dependency) |
 
-## 9. Owner choices
+## 9. Decisions and selected choices
 
-| Choice | Recommendation | Alternative |
-| --- | --- | --- |
-| OD-W6-9 catalogue and prepared | independent editorial review; include the prepared experience | templates first, prepared later (explicit owner approval; delays required prepared play) |
-| D-6 profile selection | optional selector with server `novelist` default and exact pin at quote | require an available default for all creation, or fall back to the first profile (not recommended; changes creative consent) |
-| Template and prepared publication | reviewed static release data | DB-backed catalogue if an instant global cutoff is required |
-| Platform publisher | dedicated immutable release record and operator command | actor-scoped generic receipt; startup seeding |
-| First presentation | text-only, no portraits | portraits after the media path exists |
+| Choice | State |
+| --- | --- |
+| Catalogue and prepared experience | owner direction OD-W6-9: independent editorial review, prepared experience included |
+| Profile selection | owner direction D-6: optional selector, server `novelist` default, exact pin at quote; no fallback to another profile |
+| Template and prepared publication | selected: reviewed static release data. A DB-backed catalogue is reconsidered only if an instant global cutoff becomes a requirement |
+| Built-in publisher | selected: dedicated immutable release record and operator command. Rejected: an actor-scoped generic receipt, and startup seeding |
+| First presentation | selected: text only. Portraits follow once a media path exists; they stay required scope |
 
 ## 10. Editorial review obligations
 
@@ -167,6 +173,7 @@ An independent editorial reviewer (not the author) checks: voice distinctness ac
 | Higher sequence with identical content, then a real change; old replay | same revision for no-op, one new revision for a change, old release exact, no reactivation | Storyteller native |
 | Source changed between prepare and store, tree digest mismatch, colliding names, corrupt reused blob | refused before profile exposure; no rewrite; no duplicate mount | Storyteller native |
 | Archive vs selection (two connections), missing default vs eligible explicit profile, older exact pin after head advance | root lock orders acquisition; no fallback; filter before pagination; no latest substitution | Storyteller, Stories |
+| `creativeDefaults` changed alone; invalid or NUL-bearing defaults; copy-first of a profile with defaults | new digest and new revision; refused at publish and at custom save; the copy carries identical canonical defaults | Storyteller native |
 | Unknown commit acknowledgement; failed skill or profile write; replay by another operator | no partial root or duplicate revision; exact readback; no destructive cleanup | Storyteller native |
 | Edited, stale or cleared template; replay after release change | original premise persisted; attribution exact or absent; no second story | FSX, Stories |
 | Prepared launch repeated, concurrent or independent | one story, corpus, publication and decision per launch; exact opening and three intentions; no provider call or money record; a client-supplied authored body is refused; a generated seal cannot enter the authored branch | Stories, DUR, Library, FSX |

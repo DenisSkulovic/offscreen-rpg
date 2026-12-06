@@ -188,7 +188,13 @@ Core `failed`, or a locally `settled` cleanup, is **never** financial or effect 
 ## 10. Funding and the scripted environment
 
 - **Product path (D-3):** each user's own Usage account with verified `owner_user_id`. The payer is never inferred from story ownership. Supplier expense, customer money and product allowance remain distinct, and there are no invented credits.
-- **POC product-path funding (owner decision OD-W6-6):** use the Entitlements `fundingMode: sponsored` as a real, labelled product allowance on the user's account ("sponsored usage, up to $X"). The ENT/Usage/Billing accounting and payer semantics must be designed before activation. A supplier-expense-only measure is not a substitute for product funding (owner D-3 consequence).
+- **Sponsored product allowance (owner direction OD-W6-6).** Canon keeps payments, future service credits and supplier expense separate, and places all money, allowance and settlement in Usage ([spending and entitlements](../../../../docs/technical/platform/spending-and-entitlements.md) L15, L27). With no credits implemented, and none to be invented, the allowance is defined as follows:
+  - **Grant:** an operator command through the existing Usage admin path creates an immutable **account cap rule revision** on the user's own Usage account. It is a non-renewing lifetime cap in supplier-expense micro-USD, tagged `funding_source = sponsored` with the granting operator and a reason. Entitlements records `fundingMode: sponsored` for the account and interprets it as an admission predicate only. It holds no money.
+  - **Enforcement:** unchanged T1. Every reservation must fit the sponsored account cap and the platform lifetime and daily caps together.
+  - **Settlement:** actual supplier expense is settled against that account, exactly as for any operation. There are no customer-money, payment or billing entries, and no conversion into credits.
+  - **Presentation:** "Sponsored usage: up to $X of model cost", with the remaining amount from Usage inspection. It is never called credits, balance or price.
+  - **Exhaustion:** the account cap refuses new reservations. The player sees an honest funding refusal; for an opening, that is the `opening_block` recovery.
+  - **Future:** real service credits or payments, when designed, become a different `funding_source` and rule. This allowance never silently converts into one.
 - **Internal diagnostic budget:** a separate account (`internal-diagnostic:<environment>`) with its own lane and policy. It never debits a user's allowance.
 - **Scripted transport (D-4):** a non-production setting `MODELS_TRANSPORT=scripted`, refused at startup in production, with `synthetic_only` lanes and synthetic accounts. Authentication, admission, Workflow, Activities, T1/T2, settlement and publication are all real. The script consumes the exact wire bytes after `consumePermit`. Nothing proven with the script carries over to live supplier behavior or creative quality.
 - **First activation:** scripted environment only. Real provider calls need a separate owner permission.
@@ -203,6 +209,7 @@ Core `failed`, or a locally `settled` cleanup, is **never** financial or effect 
 | Agents | bounded batch/control fact for refused batches (§7.3); no other core change |
 | FND | generic Worker host; FND-Q3/Q5; codec and key custody (§9) |
 | DEL | research child within the same Run and envelope only (DEL-Q1) |
+| WRK-D01 (Wave VII Worker hosting) | builds on this first Temporal host as its predecessor; DUR owns the Story Play composition and its pins, and WRK reuses its lifecycle, configuration and probes. No parallel implementation |
 | Story Play (WVW-07/08) | attempt execution columns, step and effect records (shared contracts §4), publication predicates |
 
 ## 12. Proof (all NOT RUN)

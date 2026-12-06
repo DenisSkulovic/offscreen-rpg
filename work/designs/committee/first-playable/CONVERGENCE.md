@@ -98,7 +98,9 @@ One native `db.transaction` at READ COMMITTED. The order follows the canonical f
      present → requireCurrentParticipant(read) or 404; exact intent equal → replay 202; else 409 operation-conflict
 4  verify quote token (HMAC, bound to actor, launchId, selection digest, phase caps, expiry)
 5  Stories.createStoryInTransaction(tx, actor, storyInput, key = launchId)
-     created & !replayed → continue; replayed → 409 (story exists without a launch: unreachable by product routes)
+     created & !replayed → continue
+     replayed → the winner has committed (Stories serialized on its unique key): re-read story_play_command(actor, launchId);
+                present and intent equal → replay its 202; present and different → 409; absent → 409 (Stories creation without a launch)
      every refusal throws StoryCreationRefused from a savepoint → whole transaction rolls back
 6  Usage: combined affordability (initialization + opening caps), open operation, reserve initialization   grant/policy class
 7  Story Play: initialization admission, attempt (start pending), command receipt
@@ -109,7 +111,7 @@ One native `db.transaction` at READ COMMITTED. The order follows the canonical f
 - **Lock order:** the Stories writes in step 5 create new rows; the only existing roots locked are the profile and the source collections, which are resources. Reserving in step 6 then reads grant and policy last, as canon requires.
 - **Owner review:** steps 1, 2 and 6 need the Usage-owned transaction-scoped composition defined in [DUR](../../open/durable-agent-execution/E2-CANDIDATE.md#5-usage-composition), which Usage must review. This is the part the independent review flagged; native proof is in §10.
 - **Status recovery:** `GET /api/stories/launches/:launchId` reads `story_play_command` by `(actor, launchId)`, then runs `requireCurrentParticipant(read)` on its story, then reports the admission and attempt state. A missing or foreign launch gets an identical 404. No Stories export is needed.
-- **Without a provider** (WVW-07 until step 5), the transaction has steps 3, 5 and 7, and database uniqueness alone guarantees one story.
+- **Without a provider** (WVW-07 until step 5), the transaction has steps 3, 5 and 7, and there is no finance lock. Two identical concurrent launches both miss at step 3. Stories serializes them on its own unique key and returns `replayed` to the loser after the winner commits. The loser then re-reads the command receipt and replays the same 202, so identical commands recover the same completed launch and never conflict. Database uniqueness alone guarantees one story and one admission.
 
 ### 2.3 Other commands
 
@@ -180,7 +182,7 @@ For generated work, a finance-first clearance read precedes step 1 (DUR). Public
 | Retained private drafts after *p* | `story_retained_draft(id, story_id, path, body, body_sha256, created_at_sequence, released_at_sequence NULL, erased_at NULL)`. A draft belongs to *p* when created ≤ *p* < released |
 | Intermediate working revisions | `story_play_working_revision(working_file_id, revision_seq, state, body, body_sha256)`, append-only and written in the same transaction as each working mutation. `working_file` points at its current revision |
 
-### 3.3 Drafts, working files and fork (owner decision OD-W6-4)
+### 3.3 Drafts, working files and fork (owner direction OD-W6-4)
 
 - **Release** unmounts a draft from future missions; its bytes stay, for history and fork.
 - **Erase** (lawful or security withdrawal) is a separate owner operation. It nulls `body`, sets `erased_at` and leaves an honest gap: reads and fork report "erased" and never substitute anything.
@@ -224,7 +226,7 @@ Paid-result recovery needs a durable per-step result and a per-effect receipt an
 | Class | Store | Lifetime |
 | --- | --- | --- |
 | 1 Historical story checkpoints | §3 | story lifetime |
-| 2 Meaningful execution evidence | §4.1 and working revisions | story lifetime in principle (OD-W6-5); numbers only after measurement |
+| 2 Meaningful execution evidence | §4.1 and working revisions | story lifetime (owner direction OD-W6-5); optional-evidence limits only after measurement |
 | 3 Operational telemetry | OTel, logs, Temporal history (encrypted payloads, DUR) | operational policy; Temporal namespace retention; never product evidence |
 | 4 Delivery replay | none of its own: SSE replays class 2 rows by ordinal | while class 2 rows exist |
 | 5 Ephemeral preview | in-process handoff and Redis Pub/Sub | none |
@@ -236,7 +238,7 @@ Paid-result recovery needs a durable per-step result and a per-effect receipt an
 
 Object storage would also work in principle, since S3 supports delete and lifecycle expiry. But our `ObjectStorage` abstraction has only `putIfAbsent`/`get`, and it cannot join the settlement transaction. If measured bodies turn out large, object storage becomes the route, with delete added to the abstraction.
 
-### 4.4 Retention (owner decision OD-W6-5)
+### 4.4 Retention (owner direction OD-W6-5)
 
 - **Principle:** meaningful evidence is kept for the story's lifetime, in development and production. It is erased with the story or by lawful erasure.
 - **No numerical limit is proposed yet.** Volumes are measured at the first scripted qualification (per step, attempt and story) before any capacity limit is set. A limit may apply only to optional diagnostic content and must record a truncation marker.
@@ -287,8 +289,8 @@ type CampaignPermissionsV1 = {
 - **Writer context:**
   - The writer instruction includes a labelled `creative-settings` data block holding the effective values.
   - Invention permission is enforced by instruction, not by an automated validator, in v1. The workbench makes adherence inspectable.
-- **Mechanics-dependent controls:** surprise frequency, risk permissions and pace keep their canonical semantics and are reserved for a later schema version (OD-W6-8b). They are not shown as working controls.
-- **Custom world default invention preset:** OD-W6-8a.
+- **Mechanics-dependent controls:** surprise frequency, risk permissions and pace keep their canonical semantics and are reserved for a later schema version (owner direction OD-W6-8b). They are not shown as working controls.
+- **Custom world default invention preset:** `open-world`, visible and preselected in Customize; explicit reference, prepared-release and owner limits prevail (owner direction OD-W6-8a).
 - **Owner amendments:** Stories adds the settings and provenance columns (§7); Storyteller adds the profile revision field.
 
 ## 6. Developer POC scope: spoiler deferral
@@ -323,17 +325,21 @@ WVW-07/08/09 are uncommissioned, so nothing in flight changes. These amendments 
 
 ## 8. Owner decisions
 
-The Home screen follows its existing product contract and needs no decision: Continue when exactly one story exists, otherwise My Stories ([entry and onboarding](../../../../docs/product/experience/entry-and-onboarding.md) L20). Engineering questions stay with design and review: the Temporal content boundary, Usage composition, receipts and audit granularity.
+The owner approved these directions on 2026-12-06. They are direction approvals, not architecture ratification or construction authorization. Each is applied in its owning text.
 
-| ID | Decision | Recommendation | Main alternative |
-| --- | --- | --- | --- |
-| OD-W6-3 | Developer inspection authority | Non-production allowlist plus an audited per-story designation for the developer's own test stories; read-only ([DWB](../../open/story-workbench/E2-CANDIDATE.md)) | Also allow designating others' test stories with consent |
-| OD-W6-4 | Release keeps draft text and erase is separate; settlement unmounts working files and keeps revisions (changes WSP-E2-D3) | Approve | Keep D3 deletion: intermediate revisions and released drafts are lost |
-| OD-W6-5 | Evidence retention | Story-lifetime principle; capacity limits only for optional evidence, set after measurement | A fixed age limit |
-| OD-W6-6 | POC product-path funding | Operator-sponsored supplier-expense cap on each user's own Usage account, labelled as sponsored. The Usage/Entitlements composition contract follows as design work ([DUR](../../open/durable-agent-execution/E2-CANDIDATE.md)) | Diagnostic budget only until a billing product exists |
-| OD-W6-8a | Default invention for a custom original world | Open world, visible and preselected. Explicit reference and prepared limits prevail | Grounded expansion; canon-bound |
-| OD-W6-8b | Surprise frequency, risk permissions, pace | Reserved for a later schema version, with canonical semantics intact | Expose now as guidance text |
-| OD-W6-9 | First starter catalogue | Proceed to independent editorial review (not construction) | Templates first, prepared experience later |
+| ID | Direction | Owning text |
+| --- | --- | --- |
+| OD-W6-3 | Restricted, audited, read-only developer inspection of designated own test stories, in non-production only. Future production administration stays separately owned | [DWB](../../open/story-workbench/E2-CANDIDATE.md) |
+| OD-W6-4 | Retain released drafts and intermediate working revisions. Unmounting and releasing never erase historical content | §3.3 |
+| OD-W6-5 | Retain meaningful execution evidence for the story's lifetime. Optional-evidence capacity limits come from measurement | §4.4 |
+| OD-W6-6 | Genuine, labelled, operator-sponsored product allowances on individual users' Usage accounts, separate from internal diagnostic budgets. The accounting and entitlement contracts are design work | [DUR §10](../../open/durable-agent-execution/E2-CANDIDATE.md#10-funding-and-the-scripted-environment) |
+| OD-W6-8a | Open-world invention is the visible default for original custom worlds, subject to explicit constraints | §5 |
+| OD-W6-8b | Surprise frequency, risk permissions and pace are deferred, with their intended semantics preserved | §5 |
+| OD-W6-9 | The starter catalogue, including the prepared experience, proceeds to independent editorial review | [SCP](../../open/starter-content/E2-CANDIDATE.md) |
+
+- Home follows its existing product contract: Continue when exactly one story exists, otherwise My Stories ([entry and onboarding](../../../../docs/product/experience/entry-and-onboarding.md) L20).
+- Temporal follows the owner's standard-first direction: established Temporal practice for production agents, not physical exclusion of narrative payloads as a product requirement ([DUR §9](../../open/durable-agent-execution/E2-CANDIDATE.md)).
+- No product decision is open. Engineering questions stay with design and review.
 
 ## 9. Convergence status
 
@@ -341,14 +347,14 @@ The Home screen follows its existing product contract and needs no decision: Con
 | --- | --- | --- | --- |
 | Lifecycle and opening recovery | this record §1 | candidate | review; native proof 10.2 |
 | Launch identity and T0 | this record §2; Usage composition in DUR | candidate | Usage review; native proof 10.1 |
-| Historical checkpoint | this record §3 | candidate | OD-W6-4; native proof 10.6 |
-| Evidence and retention | this record §4 | candidate | OD-W6-5; measurement 10.7 |
-| Creative settings | this record §5 | candidate | STO and Stories review; OD-W6-8 |
+| Historical checkpoint | this record §3 | candidate | native proof 10.6 |
+| Evidence and retention | this record §4 | candidate | measurement 10.7 |
+| Creative settings | this record §5 | candidate | STO and Stories review |
 | Durable execution, funding, Temporal content boundary | [DUR candidate](../../open/durable-agent-execution/E2-CANDIDATE.md) | **investigation open (DUR-INV-1)** | blocks DUR ratification only |
 | Live progress | [LWP candidate](../../open/agent-streaming/E2-CANDIDATE.md) | candidate | Models preview-sink amendment; native proof |
-| Developer workbench and authority | [DWB candidate](../../open/story-workbench/E2-CANDIDATE.md) | candidate | OD-W6-3 |
+| Developer workbench and authority | [DWB candidate](../../open/story-workbench/E2-CANDIDATE.md) | candidate | review C |
 | Browser journey, HTTP, session tag | [FSX candidate](../../open/first-story-experience/E2-CANDIDATE.md) | candidate | browser proof |
-| Starter content and profiles | [SCP candidate](../../open/starter-content/E2-CANDIDATE.md) | candidate | OD-W6-9; editorial review |
+| Starter content and profiles | [SCP candidate](../../open/starter-content/E2-CANDIDATE.md) | candidate | review D (editorial) |
 | Reference picker and archive | [PLIB candidate](../../open/product-library/E2-CANDIDATE.md) | candidate | native proof |
 | Wave V packet amendments | §7 | proposed | re-review before WVW-07 migration generation |
 

@@ -8,6 +8,6 @@
 
 **Standing:** owner-launched 2026-12-05 as Wave VI Track 4; separately owned from [LWP-D01](../agent-streaming/README.md). Candidate only: not ratified, frozen, commissioned or implemented. No source construction, provider call, grant or migration is authorized.
 
-**Open gates:** OD-W6-3 authority option; owner UX refinement; counterpart agreement (DUR, AUTHZ, PLIB); measured volumes before any retention limit.
+**Open gates:** owner UX refinement; counterpart agreement (DUR, AUTHZ, PLIB); measured volumes before any retention limit.
 
 **Provenance:** the E1 draft and the evidence-convergence round are in Git ([E1 draft](https://github.com/DenisSkulovic/offscreen-rpg/blob/a86e04ecc7bcbe099cf7f91fdc6540ff403a03f6/work/designs/open/story-workbench/E1-DRAFT.md), [evidence convergence](https://github.com/DenisSkulovic/offscreen-rpg/blob/a86e04ecc7bcbe099cf7f91fdc6540ff403a03f6/work/designs/open/story-workbench/E1-EVIDENCE-CONVERGENCE.md)).

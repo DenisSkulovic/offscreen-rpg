@@ -34,7 +34,7 @@ The title is Stories-owned. When none exists the server derives "Untitled story"
 
 - **Customize** shows the effective settings exactly as [creative settings](../../committee/first-playable/CONVERGENCE.md#5-creative-settings) defines them: profile defaults, explicit overrides and campaign permissions together. Switching profile replaces the profile defaults and shows the new result before saving. The surprise-frequency, risk-permission and pace controls are reserved and are not shown as working controls. The default invention preset for a custom original world is owner decision OD-W6-8a.
 - **Prepared experiences** use only the customization the server supports; unsupported customization is refused, never stripped.
-- **Quote:** shows the total and the initialization/opening split, with an accurate note that opening funding is checked after preparation. The figures are supplier-expense caps, not customer prices or credits. Editing any input invalidates the quote; a consent click is never carried to a new quote.
+- **Quote:** shows the total and the initialization/opening split, with an accurate note that opening funding is checked after preparation. The figures are the maximum the launch may draw from the player's sponsored usage allowance, measured in model cost ([DUR §10](../durable-agent-execution/E2-CANDIDATE.md#10-funding-and-the-scripted-environment)), with the remaining allowance shown; never credits, balance or price. Editing any input invalidates the quote; a consent click is never carried to a new quote.
 - **Developer-only controls** are visible only when the server reports the capability; visibility never grants authority.
 - **Creative specimen (illustrative, no generation):** Home → New story → `The fish in my lagoon have unionized. I am a tired fisherman. Keep it funny but earnest.` Initialization reads "Establishing the story's foundations". In a dev hold: "Foundations ready. Opening has not started." In production it continues automatically. The first passage shows "Your story is ready / Open first scene". The offered intentions are entirely writer output; the UI renders every actual offered intention (1–4) and sets no universal count. The same UI serves a story with no player character.
 
@@ -200,7 +200,7 @@ The two web packages track backend capability ownership, do not import each othe
 
 - **Home** follows the canonical rule and needs no decision. FSX's earlier proposal of a member-owned `last_played_at` (set on an explicit enter-play or an accepted choice, Continue ordered by it) is recorded **only as a possible later product amendment that has not been selected**; selecting it would amend the canonical Home rule and add a Stories column and command.
 - **D-6:** profile selection is optional. **Spoilers:** no UI in the POC.
-- **Pending:** OD-W6-8a (default invention preset for a custom world). Others in [CONVERGENCE §8](../../committee/first-playable/CONVERGENCE.md#8-owner-decisions).
+- **Invention default:** `open-world` for original custom worlds, visible and preselected (owner direction OD-W6-8a).
 - **Gates:** browser proof (§10); Usage review of the T0 composition; the guarded-route activation (G06).
 
 ## 9. Rejected alternatives and lasting lessons

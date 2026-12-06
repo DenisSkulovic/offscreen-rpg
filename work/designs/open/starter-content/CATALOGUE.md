@@ -60,6 +60,19 @@ Distinguish documented fact, a participant's account, a disputed tradition and a
 Find meaningful moments for participation. The player might act within the fiction or direct attention toward an available development, as the admitted experience permits. Offer precise intentions without pretending they guarantee an outcome. Preserve the consequences of previous choices and leave room for the story to develop away from the original focus. A quiet, local event may carry as much historical weight as a public crisis.
 ```
 
+### Typed creative defaults (`profile.json` `creativeDefaults`, candidate)
+
+These are the profile defaults of the [shared settings contract](../../committee/first-playable/CONVERGENCE.md#5-creative-settings). Each value follows the profile's own text above. Fields left unset give no direction, and player overrides replace any of them. None of them grants invention, risk, pace or funding.
+
+| Profile | `tone.tags` | `dramaticRhythm.policy` | `narrativeInitiative.policy` | `surpriseCharacter.guidance` |
+| --- | --- | --- | --- | --- |
+| `novelist` | unset | `balanced` | `cultivate` | "Surprise grows from established circumstances." |
+| `earnest-absurdist` | `earnest`, `comic`, `specific` | `balanced` | `cultivate` | "Strangeness is welcome when it follows the world's own logic." |
+| `observer` | `quiet`, `attentive` | `quiet` | `respond` | "Small, proportional shifts rather than incidents." |
+| `chronicler` | `panoramic`, `causal` | `balanced` | `cultivate` | "Developments arise from institutions, records and accumulated consequence." |
+
+`activityEmphasis` is unset for every profile, so that the catalogue stays world-neutral.
+
 ## Craft skills (native Agent Skills-format candidate files)
 
 Each block is proposed `content/skills/<name>/SKILL.md`. No scripts/resources required for initial catalogue. Discovery descriptions are intentionally selective. Native Mastra activation and exact digest proof NOT RUN; structural draft checks only. The instructions are creative guidance under the admitted host/tool/financial/publication contract, not authority to execute prohibited effects.
