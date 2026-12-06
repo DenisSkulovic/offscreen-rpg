@@ -272,7 +272,7 @@ test('Scenario A / opening-start admits the opening; passage ordinal 1 publishes
       proposals(
         submit('o2', {
           passage: { kind: 'selected-file', path: '/story/passages/p1.md' },
-          changes: [{ path: '/story/passages/p1.md' }],
+          changes: [],
           offeredIntentions: THREE_INTENTIONS.map((i) => ({ ...i })),
           privateRetain: [],
           releaseDrafts: [],
@@ -314,7 +314,7 @@ test('Scenario A / continuation 1: CAS retry after a concurrent write, rename ke
       () => proposals(call('k2', 'edit_file', { path: '/story/characters/a.md', old_string: 'ferrywoman', new_string: 'ferry-keeper' })),
       () => proposals(call('k3', 'read_file', { path: '/story/characters/a.md' })),
       (prior) => {
-        // the scripted branch: the first edit was stale (recoverable), so the retry edits what was re-read
+        // the scripted branch: the first edit was refused before the write, so the retry edits what was re-read
         assert.equal(prior.find((r) => r.name === 'edit_file')?.outcome.kind, 'recoverable');
         return proposals(call('k4', 'edit_file', { path: '/story/characters/a.md', old_string: 'ferrywoman', new_string: 'ferry-keeper' }));
       },
@@ -325,7 +325,7 @@ test('Scenario A / continuation 1: CAS retry after a concurrent write, rename ke
       () => proposals(
         submit('k7', {
           passage: { kind: 'selected-file', path: '/story/passages/p2.md' },
-          changes: [{ path: '/story/characters/a.md' }, { path: '/story/places/landing.md' }, { path: '/story/passages/p2.md' }, { removed: '/places/b.md' }],
+          changes: [{ path: '/story/characters/a.md' }, { path: '/story/places/landing.md' }],
           offeredIntentions: THREE_INTENTIONS.map((i) => ({ ...i })),
           privateRetain: [],
           releaseDrafts: [],
@@ -424,7 +424,7 @@ test('Scenario A / continuation 3: remove and recreate a path, discard, lost sea
     () =>
       proposals(
         submit('r6', {
-          ...opening('The ferry leaves.', { changes: [{ removed: '/plans/c.md' }, { path: '/story/plans/c.md' }] }),
+          ...opening('The ferry leaves.', { changes: [{ removed: '/story/plans/c.md' }, { path: '/story/plans/c.md' }] }),
         }),
       ),
   ]);
@@ -440,6 +440,14 @@ test('Scenario A / continuation 3: remove and recreate a path, discard, lost sea
     intentSha256: receipt.intent_sha256,
   });
   assert.equal(resolved.kind, 'stored');
+  const probe = new Client({ connectionString: fx.runtimeUrl });
+  await probe.connect();
+  const seen = await probe.query(
+    `select status, sealed_digest from story_play_attempt where id = $1`,
+    [started.attemptId],
+  );
+  console.error('NODE_PG', started.attemptId, seen.rows[0]);
+  await probe.end();
   const first = await publishSealed(fx.runtime, started);
   await competingEdition(fx.runtime, started, (await pubs(A.storyId)).at(-1)!.collection_edition);
   const replay = await publishSealed(fx.runtime, started);

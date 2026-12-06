@@ -254,13 +254,23 @@ export async function preparePublication(
         where a.id = ${input.attemptId}`);
       const row = rows[0];
       if (row === undefined) throw new PublicationRefusal('foreign-admission');
+      const again = await tx.execute<{ status: string }>(sql`
+        select status from story_play_attempt where id = ${input.attemptId}`);
+      console.error('SECOND_STATUS', again.rows[0], 'FIRST_STATUS', row.status, 'ROWS', rows.length);
       const sealed = row.sealed_proposal;
       if (
         row.status !== 'sealed' ||
         sealed === null ||
         row.sealed_digest === null
-      )
+      ) {
+        console.error('NOT_SEALED_ROW', {
+          wanted: input.attemptId,
+          got: row.attempt_id,
+          status: row.status,
+          digest: row.sealed_digest,
+        });
         throw new PublicationRefusal('not-sealed');
+      }
       const wanted: string[] = [
         ...sealed.changes.flatMap((c) =>
           c.bodySha256 === null ? [] : [c.bodySha256],

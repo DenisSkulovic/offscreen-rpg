@@ -7,7 +7,7 @@
 //
 // Publication and archive reads are imported here and only here. The scenario file reaches
 // them through this module, not through a package export.
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import type { SkillSource } from '@mastra/core/workspace';
 import type {
@@ -350,13 +350,19 @@ export async function publishSealed(db: Db, started: StartedAttempt) {
 export type { LaunchedStory };
 
 // ---- concurrent-write injection ----------------------------------------------------------
-/** A competing write to the same working set through another connection path (forces a stale CAS). */
+/**
+ * A competing write to the candidate mount through another filesystem (forces a stale CAS).
+ * `path` is the tool path (`/story/...`); this filesystem is already the `/story` mount.
+ */
 export async function injectWrite(
   db: Db,
   started: StartedAttempt,
   path: string,
   text: string,
 ): Promise<void> {
+  const logical = path.startsWith('/story/')
+    ? path.slice('/story/'.length)
+    : path.replace(/^\/+/, '');
   const identity = {
     storyId: started.storyId,
     userId: started.userId,
@@ -364,6 +370,7 @@ export async function injectWrite(
     executorRef: started.executorRef,
   };
   const effectKey = `inject-${randomUUID()}`;
+  const intentSha256 = createHash('sha256').update(effectKey).digest('hex');
   const fs = workingFilesystem({
     db,
     storyId: started.storyId,
@@ -373,14 +380,14 @@ export async function injectWrite(
     readFence: createReadFence(identity),
     invocation: {
       effectKey,
-      intentSha256: effectKey.padEnd(64, '0').slice(0, 64),
+      intentSha256,
       toolName: 'write_file',
       toolVersion: '1',
       observe: () => undefined,
     },
     readBase: (tx, digest) => readBaseByDigest(tx, started, digest),
   });
-  await fs.writeFile(path, text);
+  await fs.writeFile(logical, text);
 }
 
 /** A competing managed edition on the story's collection (a fixture edition outside any publication). */

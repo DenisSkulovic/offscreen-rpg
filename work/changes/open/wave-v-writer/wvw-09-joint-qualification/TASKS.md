@@ -2,7 +2,7 @@
 
 **Writes:** only `packages/domain/story-play/test/{integration/writer-joint.integration.ts,fixtures/**}` and the package's `test:integration` script line. The script is a `scripts` edit, not a dependency edit.
 
-## T01 | Scripted scenarios | source aligned; joint native FAIL (write_file file-not-found)
+## T01 | Scripted scenarios | initialization and opening-start pass; continuation 1 stops on unknown-effect
 
 - **DEPTH:** high: joint evidence.
 - **Requires:** WVW-08 joined.
@@ -21,7 +21,7 @@
 - **Stop:** a case needs a production publish or admission entry (PD-2).
 - **Receipt:** the case list.
 
-## T02 | Run and receipt | FAIL (145 tests, 128 pass, 17 fail on 5516cdda0; corrected admission and publication pass; joint write_file still fails)
+## T02 | Run and receipt | NOT PASSED (joint file 10 pass / 5 fail; write create and multi-page grep corrected; continuation 1 is unknown-effect)
 
 - **Requires:** T01.
 - **May write:** `package.json` (the `test:integration` script only); the PROOF receipt section.

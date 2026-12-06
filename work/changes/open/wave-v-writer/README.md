@@ -203,7 +203,7 @@ WVW-07/08/09 implement the provider-free part of the [first-playable shared cont
 | WVW-06 | agents and models tests, `test:agent-turn` | Models durable specimen rerun (owner of AGF-06 proof) |
 | WVW-07 | build, unit | admission and replay, WSP-Q1, working revisions and content, effect records, FND-Q1, FND-Q2/WSP-Q2, FND-Q5 (in-process part), AUTHZ-Q1, grep bounds |
 | WVW-08 | G01 PASS: build, typecheck, unit 96/96, collections unit 172/172, no new module-graph violation, private publication bodies unreachable | NOT RUN, carried by WVW-09: relation integrity, CAM-Q5, publication atomicity, storage, prepared opening, archive and drafts, revocation serialization |
-| WVW-09 | Fixture corrections compiled. Admission and publication integration PASS. Joint native FAIL: `write_file` returns `file-not-found` for a new file | FAIL, not waived: `5516cdda0` was 145 tests, 128 pass, 17 fail. The corrected joint file still fails. WVW-10 G03/STOR-Q1 and G04/STOR-Q4 remain NOT RUN |
+| WVW-09 | New-file `write_file` and the multi-page base snapshot are corrected. Joint file 10 pass / 5 fail: continuation 1 is `unknown-effect` | NOT PASSED, not waived. WVW-10 G03/STOR-Q1 and G04/STOR-Q4 remain NOT RUN. No activation |
 
 - **Native suites run serially.** Migration `0001` asserts the cluster-global roles `game_migrate` and `game_runtime`, so parallel suites would collide on one cluster.
 - **Held downstream owners:**

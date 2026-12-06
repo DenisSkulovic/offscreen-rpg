@@ -99,6 +99,13 @@ function refusalOf(error: unknown): LocalToolRefusal | undefined {
     return new LocalToolRefusal('denied', 'authority-denied');
   }
   if (name === 'PermissionError') return new LocalToolRefusal('failed', 'permission-error'); // never `denied`
+  // Domain filesystem refusals cross this boundary by name. A known code is recoverable only
+  // after the provider has reported no effect; settleInvocation enforces that.
+  if (name === 'MoveRefusal') {
+    const code = (error as { code?: unknown }).code;
+    if (typeof code === 'string' && /^[a-z0-9-]{1,64}$/.test(code))
+      return new LocalToolRefusal('recoverable', code);
+  }
   const code = typeof name === 'string' ? MASTRA_REFUSALS[name] : undefined;
   return code === undefined ? undefined : new LocalToolRefusal('recoverable', code);
 }

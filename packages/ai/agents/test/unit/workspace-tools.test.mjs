@@ -103,6 +103,8 @@ const errors = [
   ['StaleFileError', () => new StaleFileError('p', new Date(1), new Date(2)), { kind: 'recoverable', code: 'stale-file' }],
   ['WorkspaceReadOnlyError', () => new WorkspaceReadOnlyError('write_file'), { kind: 'recoverable', code: 'read-only' }],
   ['PermissionError (never denied)', () => new PermissionError('p', 'write'), { kind: 'failed', code: 'permission-error', effect: 'none' }],
+  ['MoveRefusal published-passage', () => Object.assign(new Error('published-passage'), { name: 'MoveRefusal', code: 'published-passage' }), { kind: 'recoverable', code: 'published-passage' }],
+  ['MoveRefusal without a code', () => Object.assign(new Error('x'), { name: 'MoveRefusal' }), { kind: 'failed', code: 'operation-error', effect: 'none' }, 'operation-error'],
   ['AuthorityDenied with marker', () => Object.assign(new Error('x'), { name: 'AuthorityDenied', [AUTHORITY_DENIED_MARKER]: true }), { kind: 'denied', code: 'authority-denied', effect: 'none' }],
   ['AuthorityDenied lookalike without marker', () => Object.assign(new Error('x'), { name: 'AuthorityDenied' }), { kind: 'failed', code: 'operation-error', effect: 'none' }, 'operation-error'],
 ];
