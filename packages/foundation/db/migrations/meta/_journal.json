@@ -43,6 +43,13 @@
       "when": 1796578299025,
       "tag": "0005_text_storage_delta_chains",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796584846466,
+      "tag": "0006_story_play_relations",
+      "breakpoints": true
     }
   ]
 }
