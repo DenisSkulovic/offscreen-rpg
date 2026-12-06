@@ -35,11 +35,46 @@
 | [W6-09](w6-09-first-story-web/CHANGE.md) | First-story web journey | W6-08; reference picker needs W6-10b T03 | No |
 | [W6-10](w6-10-workbench/CHANGE.md) | Developer workbench, designation and hold providers, `/api/dev/capabilities`, dev progress stream, preview publisher | W6-06, W6-07, W6-08, W6-10b T02 (viewer) and T03 (`offscreenDeploymentSchema`) | No |
 | [W6-10b](w6-10b-library/CHANGE.md) | Product Library first-story slice: reference catalogue, story archive, shared viewer, the one deployment enum | Wave V including WVW-08 T05a; W6-08; T04 also needs W6-09 T01 | No |
-| W6-11 | Joint provider-free qualification of the first-story journey (FSX, LWP, DWB real-browser proofs; T0 lock-hold p99) | All of the above | Not yet planned. Harness settled (gap 23): Playwright, no owner decision needed |
+| [W6-11](w6-11-joint-qualification/CHANGE.md) | Joint provider-free qualification: Playwright first-story journey, live progress and accessibility, workbench and library, process faults, T0 lock-hold and evidence measurements, and a combined receipt | All W6-01..10b joined, plus WVW-09 | No |
 
-**Critical path:** Wave V (WVW-10 → 07 → 08) → W6-02 → W6-01 → W6-06 → W6-07 → W6-08 → W6-09/W6-10 → W6-11.
+**Critical path:** Wave V (WVW-07 → WVW-08, including T05a) on main → W6-02 → W6-01 → W6-06 → W6-07 → W6-08 T02–T07 → W6-09, W6-10 and W6-10b → W6-11.
 
-**Early-start set:** W6-04 (T01–T06), W6-05, W6-07b, W6-03 T01–T03 and W6-08 T01 touch only packages that are identical on main and the Wave V target. If commissioned, they can run now on `implementation/wave-vi-first-playable` cut from main.
+## Construction state and resume schedule (checkpoint 2026-12-06)
+
+**Suspended:** Wave VI construction is paused until WVW-07 and WVW-08 are joined and merged to main. Nothing else in the early-start set remains. No new early-start scope is added.
+
+| Change | State | Branch and worktree (preserved) |
+| --- | --- | --- |
+| W6-07b | DONE at source scope, joined `664a8b6f9` | Retired |
+| W6-05 | DONE at source scope, joined `84f88fd2e` | Retired |
+| W6-04 | T01–T06 accepted (`43748d3b1`); T07 waits for the target to carry WVW-07/08 | `change/w6-04-usage-composition`, `../offscreen-rpg-w6-04-usage-composition` |
+| W6-03 | T01–T03 accepted (`ff51e3a23`); T04 waits for W6-02 T06; T05 waits for WVW-07/08 and the W6-02 join | `change/w6-03-starter-content`, `../offscreen-rpg-w6-03-starter-content` |
+| W6-08 | T01 accepted (`228a6f4d6`); T02–T07 wait for W6-06/07 | `change/w6-08-http-surface`, `../offscreen-rpg-w6-08-http-surface` |
+| W6-01, 02, 06, 07, 09, 10, 10b, 11 | Not started (W6-11 planned at this checkpoint) | None yet |
+
+**Resume procedure:**
+1. When WVW-07 and WVW-08 are on main, merge main into `implementation/wave-vi-first-playable`. Then merge the target into each preserved Change branch.
+2. Refresh the source anchors of every not-yet-dispatched card against the joined Story Play, Stories, Storyteller and Collections source. Story Play anchors were written against the planned WVW-07/08 outputs. This is a refresh, not a new review: a card goes back to planning only if an anchor contradicts its algorithm.
+3. Dispatch by the dependency graph. These steps are ordered by their source predecessors; tasks not ordered against each other may run in parallel up to the agent limit:
+   1. W6-02 T01 (the shared settings schema).
+   2. In parallel: the rest of W6-02, W6-04 T07, and W6-10b T01–T03.
+   3. W6-01 (needs W6-02 T01); W6-03 T04 (needs W6-02 T06).
+   4. W6-03 T05 (needs the W6-02 join).
+   5. W6-06 (needs W6-01, W6-03 and W6-04).
+   6. W6-07 (needs W6-06; W6-05 and W6-07b are joined).
+   7. W6-08 T02–T07.
+   8. W6-09, W6-10 and the rest of W6-10b.
+   9. W6-11, after WVW-09 also joins.
+4. Each Change keeps its own independent diff review, then a guarded join into this target. Implementation source never goes to main.
+
+**Migration numbers (expected, not reserved):** main carries 0000–0003. Wave V carries 0004, 0005 (WVW-10), 0006 (WVW-07) and 0007 (WVW-08). Wave VI migrations follow in join order: W6-02, W6-01, W6-04 T07, W6-06, W6-07, then W6-10, which is expected as 0008–0013. Each migration is generated last from the current joined target, never numbered by hand. A different join order changes the numbers, not the content. W6-03, W6-05, W6-07b, W6-08, W6-09, W6-10b and W6-11 add no migration.
+
+**UI-D01 coordination:**
+- UI-D01 E2 (the design-system evolution) is an open, unratified investigation. It is comparing Base UI, React Aria and Mantine in [UI-D01 E2](../../../designs/open/ui-foundation/E2-INVESTIGATION.md).
+- Wave VI does not adopt any E2 candidate and adds no shared primitive to `packages/web/design-system`. W6-09, W6-10 and W6-10b consume the ratified E1 `@offscreen/design-system` as it stands. Their screen-specific components stay inside their own feature packages (`stories-web`, `story-play-web`, `story-workbench`, `library`, `document-viewer`).
+- **If UI-D01 E2 is ratified before W6-09 dispatches:** those coordinators consume its ratified primitives, which is a successor-owned adaptation.
+- **If it is ratified later:** UI-D01's construction owns migrating these screens.
+- UI-D01's convergence reads these packets as consumer evidence (FSX, DWB and PLIB inputs). No Wave VI task waits on UI-D01.
 
 ## Readiness (2026-12-06)
 
@@ -68,7 +103,7 @@
 
 ## Collisions (serialize; not dependencies)
 
-- **Migration stream.** Generate each migration from the joined target in join order, last, and never renumber by hand. The order is Wave V (0004, WVW-10 as 0005, then WVW-07 and WVW-08), then W6-02, W6-01, W6-04 T07, W6-06, W6-07 and W6-10.
+- **Migration stream.** Generate each migration from the joined target in join order, last, and never renumber by hand. The order is Wave V (0004, WVW-10 as 0005, then WVW-07 and WVW-08), then W6-02, W6-01, W6-04 T07, W6-06, W6-07 and W6-10 (expected 0008–0013; see the resume schedule).
 - **Lockfile and manifests** belong to the custodian. New dependencies:
   - `ai` and the provider SDK, promoted to Models in W6-05;
   - the `@temporalio` catalog move in W6-07;
