@@ -15,6 +15,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Determinate: Story = {
+  args: { value: 45 },
   render: () => (
     <Progress value={45} className="w-full max-w-xs">
       <ProgressLabel>Upload</ProgressLabel>
@@ -24,6 +25,7 @@ export const Determinate: Story = {
 };
 
 export const Indeterminate: Story = {
+  args: { value: null },
   render: () => (
     <Progress value={null} className="w-full max-w-xs">
       <ProgressLabel>Loading</ProgressLabel>

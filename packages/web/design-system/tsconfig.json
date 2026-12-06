@@ -8,5 +8,5 @@
     "isolatedModules": true,
     "jsx": "react-jsx"
   },
-  "include": ["src", "test"]
+  "include": ["src", "test", "stories", ".storybook"]
 }
