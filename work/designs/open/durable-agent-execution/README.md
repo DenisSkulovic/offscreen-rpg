@@ -2,7 +2,7 @@
 
 **Current candidate:** [E2-CANDIDATE](E2-CANDIDATE.md), 2026-12-06, central Wave VI design coordinator.
 - Not ratified, commissioned, qualified or activated. No paid call, namespace or Worker activation.
-- Ratification waits on investigation DUR-INV-1 (candidate §9) and an independent review.
+- DUR-INV-1 is concluded in candidate §9; ratification waits on independent review B and counterpart reviews.
 - Shared Wave VI contracts: [first-playable shared contracts](../../committee/first-playable/CONVERGENCE.md).
 - Governed by [work authority](../../../../.agents/rules/work-authority.md) and the [design method](../../../../.agents/rules/target-driven-renewal.md).
 

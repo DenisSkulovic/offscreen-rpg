@@ -3,7 +3,7 @@
 **Standing:** current candidate, 2026-12-06, central Wave VI design coordinator. Basis `main` `678d3a522`.
 
 - **Not** frozen, defended, ratified, commissioned or activated. No paid call, namespace or Worker activation.
-- **Not ratifiable yet:** the Temporal content boundary and payload handling (§9) remain under investigation **DUR-INV-1**.
+- **DUR-INV-1 concluded** (§9) with native provider-free evidence. The candidate is ready for counterpart reviews and independent review B.
 - **Owner direction** (D-1, D-1b, H-DUR-04, D-3, D-4, D-7) and inherited constraints are in the [README](README.md).
 - **Shared contracts** live in [Wave VI shared contracts](../../committee/first-playable/CONVERGENCE.md): lifecycle §1, commands and launch T0 §2, publication §3, evidence records §4.
 - **Prior drafts** are kept in Git for provenance: [E1](https://github.com/DenisSkulovic/offscreen-rpg/blob/a86e04ecc7bcbe099cf7f91fdc6540ff403a03f6/work/designs/open/durable-agent-execution/E1-DRAFT.md), [round 1](https://github.com/DenisSkulovic/offscreen-rpg/blob/a86e04ecc7bcbe099cf7f91fdc6540ff403a03f6/work/designs/open/durable-agent-execution/E1-CONVERGENCE.md) and [round 2](https://github.com/DenisSkulovic/offscreen-rpg/blob/a86e04ecc7bcbe099cf7f91fdc6540ff403a03f6/work/designs/open/durable-agent-execution/E1-EVIDENCE.md).
@@ -29,7 +29,7 @@ Inspected on `main` `678d3a522` unless noted.
 | `packages/ai/agents/src/turn/ports.ts`, `run-turn.ts` ~:148–256 | `runTurn` builds `StepRequest{instructions, messages}` itself. It inspects answer text and structured output, validates complete tool proposals, sizes tool results, accumulates the message window and resends it on every step | The ratified core **consumes content**. A Workflow running it must receive content |
 | `packages/ai/models/test/integration/durable/agent-turn.workflow.ts`, `activities.ts`, `worker.ts` | The tested specimen runs `runTurn` in the Workflow. Generation and tools are Activities with `maximumAttempts: 1` and `WAIT_CANCELLATION_COMPLETED`. Each Activity derives the exact Run from `Context.current().info`. A step is refused above an admitted history budget (default 1 MiB). There is no codec, no Worker Versioning and no plugin | The proven execution shape; content currently travels in plain history |
 | `node_modules/@temporalio/common@1.24.0/lib/internal-non-workflow/codec-helpers.js:155–160` | `encodeFailure` passes `encodedAttributes` through the payload codecs | `encodeCommonAttributes` plus a codec encrypts failure message and stack. Failure `type` and the `cause` chain stay visible |
-| `…/converter/extstore.js:21–22`; `data-converter.d.ts` | `externalStorage` is `@experimental`; default threshold 256 KiB; the retrieve context has no workflow identity | Native offload is not yet a stable dependency |
+| `…/converter/extstore.js:21–22`; `data-converter.d.ts` | `externalStorage` is `@experimental`; default threshold 256 KiB; the retrieve context has no workflow identity; the claim is stored unencrypted (E3) | Not selected; codec claim check instead (§9) |
 | `packages/commerce/usage/src/index.ts` | The root exports only `inspectOperation`. "Trusted mutation, permits and operator commands stay package-local" | Composition needs a Usage-owned trusted boundary (§5) |
 | `usage/src/operations.ts`, `dispatch.ts`, `settlement.ts`, `db/queries.ts` | Every operation opens its own transaction. The first statement is the global advisory lock `714092631` (1 s lock timeout). The permit is in-process, minted only after an acknowledged COMMIT. Lanes are `synthetic_only`. The admission binds an HTTP execution invocation, not a Temporal Run | Tx-scoped cores and a Run binding are additions |
 | `packages/ai/models/src/execution/*` | `stepOperation` (bind → reserve → authorize → one `invokeNative` → settle) exists but is not exported | A production step adapter is a Models addition |
@@ -164,26 +164,24 @@ Core `failed`, or a locally `settled` cleanup, is **never** financial or effect 
 - Proposed text for `spending-and-entitlements.md`, which needs Usage review: *"A funded task is one explicitly consented creative execution attempt within an immutable business admission; Temporal retries, replays, steps, Runs and physical sends never create a task."*
 - Within a task, no new envelope is ever created. Historical expense stays counted.
 
-## 9. Temporal history content, versioning and run transfer (DUR-INV-1)
+## 9. Temporal history content, payloads, versioning and run transfer (DUR-INV-1, concluded)
 
-**Selected so far:**
-- Content crosses the Activity boundary, so history carries private content. It is protected as follows:
-  - an authenticated-encryption **PayloadCodec** (AES-256-GCM, key id and version, rotation with old keys kept for authorized replay) on Client and Worker;
-  - a failure converter with `encodeCommonAttributes: true`;
-  - **fixed, sanitized** `ApplicationFailure` types;
-  - no content in failure type or cause, heartbeat details, memo, search attributes, workflow ids or logs;
-  - no secrets or permits even in encrypted payloads.
-- Decoding is internal only. There is no public codec server and no development role that implies raw history access; production raw history access is not authorized.
+**Basis.** Established practice for production AI agents on Temporal, read 2026-12-06: the [platform-hub AI reference architecture](https://github.com/temporalio/platform-hub/blob/main/docs/ai-engineering/reference-architecture.md), the [AI cookbook](https://docs.temporal.io/ai/cookbook) and its [claim-check recipe](https://docs.temporal.io/ai/cookbook/claim-check-pattern-python), [worker best practices](https://docs.temporal.io/best-practices/worker), and the data-encryption, external-storage, versioning, continue-as-new and retention documentation. The [Grid Dynamics case](https://temporal.io/blog/prototype-to-prod-ready-agentic-ai-grid-dynamics) is the only documented production deployment found, and it does not cover encryption, history size, versioning or continue-as-new. The reference architecture and documentation are official recommendations. The cookbook recipes and samples are examples. Every selection below was checked against the pinned SDK 1.24.0 and the server bundled in Temporal CLI 1.10.1 (server 1.32.2) by provider-free, network-isolated native experiments E1–E6 (§12).
 
-**Open, to resolve before ratification:**
+**Agreement with practice.** The agent loop runs in the Workflow, and every model call and tool call is an Activity with its own timeout. Content crosses the Activity boundary as ordinary payloads. Physically excluding narrative from Temporal is not a requirement; confidentiality, lifecycle and size are, and they are met as follows.
 
-| Question | Options and evidence needed |
-| --- | --- |
-| Payloads above the size threshold | (a) native `externalStorage` (experimental in 1.24.0; retrieve lacks workflow identity); (b) codec-level claim-check into object storage. Either needs delete and lifecycle in the object-storage abstraction, tied to namespace retention. Measure actual payload sizes first |
-| History growth | The core resends the whole message window each step. Measure events and bytes for representative turns against the admitted history budget and server limits before choosing caps |
-| Erasure of content in history | Content persists until namespace retention after close. Evaluate per-story data keys (key destruction on story erasure) against retention alone |
-| Versioning | Compare native Worker Versioning (server compatibility and the TS 1.24.0 API) with `patched()`. Replay recorded histories before promotion; keep compatible workers until drained; no reset on deploy |
-| Continue-as-new, reset, replacement Run (H-DUR-03) | Only through the **Usage-owned two-stage transfer**: the old exact Run freezes dispatch and records successor intent, checkpoint, counters, deadline and manifest; Usage transfers the binding only on authenticated server evidence of the exact successor; no overlap and no transfer over unresolved effects. Reset and terminate-restart need an authorized operator and a verified checkpoint, and never rewind a committed effect into regeneration. Until transfer is proven, reset, CAN and replacement stay denied for real operations. Attempts are bounded by admitted steps and the history budget, so the first activation does not need CAN to operate |
+| Concern | Selection | Native evidence |
+| --- | --- | --- |
+| Confidentiality | AES-256-GCM `PayloadCodec` on Client and Worker, with key id and version in payload metadata. Old keys are kept for authorized replay. A failure converter with `encodeCommonAttributes: true` is supplied through **`failureConverterPath`** on both the Worker data converter and `bundleWorkflowCode`. In 1.24.0 a failure converter passed as an object is silently ignored. Failure types are fixed sanitized codes. There is no public codec server, and production raw history access is not authorized | E1: zero canary hits in raw history, CLI `show` and `describe`, including the pending heartbeat. Visible metadata: failure type, `nonRetryable`, activity and workflow type names, ids, worker identity and cause depth. The control without the codec leaked in seven events |
+| Large payloads | A **codec-level claim check**, chained as `[encrypt, claim]`. Payloads over **128 KiB** after encryption are written to object storage under `temporal/<namespace>/<storyId>/<sha256>` and replaced by a reference of about 90 bytes (`{sha256, size}`, no content); loads verify the hash. This is the documented route and uses only the stable `PayloadCodec` interface. SDK `externalStorage` is `@experimental` in 1.24.0, and its claim is stored unencrypted, so it is reconsidered when it is stable | E3: native external storage works, but is experimental. E4: round trip, Worker restart and `runReplayHistory` pass; blobs encrypted; history holds only references |
+| Payload ceiling | The SDK core warns at 512 KiB and refuses above 2 MiB. An oversized Activity **input** makes the Workflow task fail and retry until the run timeout (the attempt is stuck). The claim check keeps every payload far below this. The Workflow also sizes each step input before scheduling, and above the admitted route's input budget ends the attempt `failed_known` (`context_over_budget`) without a send | E2: 2.5 MiB and 5 MiB inputs fail with `PAYLOADS_TOO_LARGE` and retry; oversized results fail the Activity |
+| History growth | The core resends the whole message window each step, so inline history grows quadratically: 10 steps of 30 KiB reached 3.4 MB. The reference architecture trims to a rolling window. Here the window is bounded by the admitted route's input budget and CTX policy (not changed by this design), and the claim check moves large inputs out of history. Each attempt is bounded by its admitted step cap. The targets are under 2,000 events and 10 MB, with Temporal's 10,240 events and 10 MB as warning lines. If `continueAsNewSuggested` or the attempt's own byte budget is reached, the attempt stops at the next step boundary as `failed_known` (`history_budget`), offering the ordinary retry; continue-as-new is not used in v1 | E2 measurements; `continueAsNewSuggested` first turned true at 4.2 MB and 249 events |
+| Versioning | **Worker Deployments** with `PINNED` as the default behavior. Each attempt finishes on the build that started it, and old builds drain before they are retired. `patched()` is used only if an auto-upgrade Workflow is ever introduced. CI replays recorded histories against the new bundle before promotion | E5: deployment, current-version switch and pinning on the bundled server; the old build drains; a `patched()` replay passes and an unpatched change fails with `DeterminismViolationError` |
+| Retention and erasure | Temporal history is operational only. Permanent state is in PostgreSQL (§7, shared contracts §4). Namespace retention is short (7 days, configurable). On story erasure the Story Play owner terminates any open attempt Workflow, then calls `DeleteWorkflowExecution` for each execution recorded on the story's attempts and deletes the story's claim-check prefix. This needs `delete` on the `ObjectStorage` abstraction (an amendment; S3 supports it natively). The claim-check lifecycle rule exceeds the maximum run timeout plus retention. Per-story encryption keys are not selected; they go beyond documented practice and deletion already covers erasure | Documentation; deletion proof pending (§12 proof 13) |
+| Retries | Paid generation and mutating Activities have `maximumAttempts: 1`, because Usage custody owns ambiguous provider effects (§7). This deliberately deviates from the documented bounded retry with `nextRetryDelay`; the provider SDK's own retries are also off, as practice requires. Read-only readback and control Activities use bounded Temporal retry, with non-retryable sanitized types for 4xx and policy refusals | Specimen `maximumAttempts: 1` |
+| Continue-as-new, reset, replacement Run (H-DUR-03) | Not used in v1: attempts are bounded. The **Usage-owned two-stage transfer** remains the only future route. The old exact Run freezes dispatch and records successor intent, checkpoint, counters, deadline and manifest. Usage transfers the binding only on authenticated server evidence of the exact successor, with no overlap and no transfer over unresolved effects. Until it is proven, reset, continue-as-new and replacement stay denied for real operations | E6: continue-as-new keeps the workflow id, changes the run id, and carries counters; `firstExecutionRunId` links the chain. This confirms that chain identity is not Run identity |
+
+**Deviations from practice, stated:** single-attempt paid Activities, and the full window resent each step (bounded by budget and the claim check rather than trimmed). The sanctioned TS AI integration (`@temporalio/vercel-ai-sdk`) is not used, for the custody reasons in §3.
 
 ## 10. Funding and the scripted environment
 
@@ -209,24 +207,35 @@ Core `failed`, or a locally `settled` cleanup, is **never** financial or effect 
 | Agents | bounded batch/control fact for refused batches (§7.3); no other core change |
 | FND | generic Worker host; FND-Q3/Q5; codec and key custody (§9) |
 | DEL | research child within the same Run and envelope only (DEL-Q1) |
+| `packages/foundation/object-storage` | add `delete(key)` and prefix deletion for claim-check erasure (§9); S3 and local adapters |
 | WRK-D01 (Wave VII Worker hosting) | builds on this first Temporal host as its predecessor; DUR owns the Story Play composition and its pins, and WRK reuses its lifecycle, configuration and probes. No parallel implementation |
 | Story Play (WVW-07/08) | attempt execution columns, step and effect records (shared contracts §4), publication predicates |
 
-## 12. Proof (all NOT RUN)
+## 12. Proof
 
+**Run 2026-12-06 (provider-free, `unshare --net`, CLI 1.10.1 with server 1.32.2 and digest verified, SDK 1.24.0, Node 24.19.0).** These are scratch design experiments outside the repository, not construction tests. Scripts and raw outputs are kept with the coordinator's session; construction re-creates them as repository tests.
+- E1 encryption canary: PASS (results in §9).
+- E2 history growth and payload ceilings: PASS (measured).
+- E3 SDK external storage: works, experimental, claim unencrypted.
+- E4 codec claim check: PASS, including restart and replay.
+- E5 Worker Deployments pinning and `patched()` replay: PASS.
+- E6 continue-as-new Run identity: PASS.
+
+**Construction and qualification (NOT RUN):**
 1. ACK loss after transaction B: recovery returns the stored step with zero additional sends.
 2. Kill after the provider response and before transaction B: liability stays held unknown, no resend, attempt `held`.
 3. Timeout with the original still running in the same Run: the fence epoch stops recovery from releasing or resending, and the late original commit is accepted.
-4. Raw-history canary grep for planted strings across Activity inputs, results, failure messages, causes and heartbeats: no plaintext.
-5. Codec round trip across key rotation and replay; failure `type` and `cause.type` sanitized.
-6. History event and byte count for a 10-step turn with 30 KiB messages, against the budget.
+4. Repository canary test (E1) with the production converter module, including key rotation and replay.
+5. Claim check (E4) against the real `ObjectStorage` adapter, including deletion and the lifecycle rule.
+6. A step input over the route budget ends `context_over_budget` with no send; a history-budget stop ends `history_budget` at a step boundary.
 7. H-DUR-05 matrix: generation unknown with locally settled cleanup; settled-held incident; valid seal versus `failed_known`; publication ACK loss.
 8. CAM-Q6 and seam C lock races in both orders; lock-timeout rollback.
 9. Run binding: same Run idempotent; replacement, reset or standalone refused; wrong namespace or manifest refused before dispatch.
 10. Start reconciliation: crash between commit and start, duplicate start, a blocked foundation never auto-admitted.
 11. Scripted environment: production startup refuses the script; synthetic lanes only.
-12. Replay of recorded histories after a code change (versioning choice).
+12. Pinned deployment rollout and CI replay of recorded histories against a new bundle.
+13. Story erasure: open attempt terminated, executions deleted, claim prefix deleted, PostgreSQL erasure unaffected.
 
 ## 13. Next milestone
 
-Finish DUR-INV-1 (§9) with the measurements in proof 4–6 designed provider-free. Then get Usage and Agents counterpart reviews of §5 and §7.3. Then submit this candidate for independent review.
+Independent review B of this candidate and the shared execution contracts. Counterpart reviews by Usage (§5, §10 sponsored allowance), Agents (§7.3) and the object-storage owner (`delete`). Then defense and owner ratification.

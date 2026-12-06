@@ -351,7 +351,7 @@ The owner approved these directions on 2026-12-06. They are direction approvals,
 | Historical checkpoint | this record §3 | candidate | native proof 10.6 |
 | Evidence and retention | this record §4 | candidate | measurement 10.7 |
 | Creative settings | this record §5 | candidate | STO and Stories review |
-| Durable execution, funding, Temporal content boundary | [DUR candidate](../../open/durable-agent-execution/E2-CANDIDATE.md) | **investigation open (DUR-INV-1)** | blocks DUR ratification only |
+| Durable execution, funding, Temporal content boundary | [DUR candidate](../../open/durable-agent-execution/E2-CANDIDATE.md) | candidate; DUR-INV-1 concluded with native evidence | review B; Usage, Agents and object-storage counterpart reviews |
 | Live progress | [LWP candidate](../../open/agent-streaming/E2-CANDIDATE.md) | candidate | Models preview-sink amendment; native proof |
 | Developer workbench and authority | [DWB candidate](../../open/story-workbench/E2-CANDIDATE.md) | candidate | review C |
 | Browser journey, HTTP, session tag | [FSX candidate](../../open/first-story-experience/E2-CANDIDATE.md) | candidate | browser proof |
@@ -359,7 +359,7 @@ The owner approved these directions on 2026-12-06. They are direction approvals,
 | Reference picker and archive | [PLIB candidate](../../open/product-library/E2-CANDIDATE.md) | candidate | native proof |
 | Wave V packet amendments | §7 | proposed | re-review before WVW-07 migration generation |
 
-Ratification is held until DUR-INV-1 concludes and the revised set receives an independent review. Already authorized Wave V construction is unaffected.
+Ratification is held until the revised set completes independent reviews A–D and their defense. Already authorized Wave V construction is unaffected.
 
 ## 10. Proof obligations (all NOT RUN)
 
@@ -384,4 +384,4 @@ Performed so far: read-only source inspection of the revisions named in the head
 - *Weakest points:*
   - the single global finance advisory lock is a capacity limit, to measure before multi-tenant scale;
   - invention is enforced by instruction only;
-  - the DUR content boundary is not yet concluded.
+  - payloads cross Temporal encrypted, with deliberate deviations from practice recorded in DUR §9.
