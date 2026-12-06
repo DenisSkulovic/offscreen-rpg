@@ -48,7 +48,7 @@ These come from the product contract `docs/product/storyteller/library-and-workb
 | `collection_grant` | Unchanged |
 | `collection_operation` | Unchanged |
 | `collection_content` | **New** (replaces the constructed global `document_body`, STOR-D2). PK `(collection_id, digest)`: `encoding`, `base_digest` (same-collection FK), `depth`, `chain_bytes`, `byte_length`, `payload`. Written once with `ON CONFLICT DO NOTHING`. **Committed content only:** private working and draft bodies live in Story Play and enter here only at publication (WSP E2 §3). |
-| `collection_search_text`, `collection_search_chunk`, `collection_indexed_edition` | **New** derived indexed-text projection (replaces the per-body `document_search_chunk`). It covers digests of open versions and of adopted editions; maintained in the edit and adoption transactions (STOR-INV-1 §7.1 Search). |
+| `collection_search_text`, `collection_search_chunk`, `collection_indexed_edition` | **New** derived indexed-text projection (replaces the per-body `document_search_chunk`). It covers digests of open versions and of adopted editions (an adoption with more than 64 MiB or 500 bodies of unindexed text is recorded `on-demand` instead, OD-W10-1); maintained in the edit and adoption transactions (STOR-INV-1 §7.1 Search). |
 
 ## 3. Representative implementation shape
 

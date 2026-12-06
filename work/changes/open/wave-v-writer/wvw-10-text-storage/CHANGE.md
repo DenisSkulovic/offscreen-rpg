@@ -1,9 +1,9 @@
 # WVW-10 | Text storage correction (STOR-INV-1)
 
-**State: PLANNED (READY WITH CORRECTIONS, corrections applied, 2026-12-06).** Not commissioned. The independent readiness review found no Critical or High issue after its corrections. Commission requires the owner's answer to OD-W10-1.
+**State: COMMISSIONED (2026-12-06).** The owner accepted packet `4c9a4235d`, approved OD-W10-1 and commissioned construction against `implementation/domain-wave-v`, using disposable PostgreSQL only. The candidate and proof receipt return for independent review and guarded join authorization. No paid inference, production migrations, deployment or integration into main.
 - [Group](../README.md). Branch `change/wvw-10-text-storage`, from `implementation/domain-wave-v`.
 - **Kind:** implementation.
-- **Authority:** owner ratification of STOR-D1, STOR-D2, P-1 and synchronous erasure (2026-12-06, against `baab6829d`). That ratification authorizes planning only. Construction, production migrations and integration each need a separate commission.
+- **Authority:** owner ratification of STOR-D1, STOR-D2, P-1 and synchronous erasure (2026-12-06, against `baab6829d`); owner construction commission and OD-W10-1 approval (2026-12-06, against `4c9a4235d`).
 
 **Outcome.** Collections stores document history as collection-scoped, write-once zstd delta chains instead of global full bodies, and indexes only current and adopted text. `@offscreen/text-versioning` becomes the shared pure codec, which WVW-07/08 consume for Story Play. Every Collections operation keeps its meaning, receipts, authorization and atomicity.
 
@@ -34,15 +34,9 @@
   - `foundation/object-storage`, which is kept for media.
   - Any production database, deployment or paid call.
 
-## Owner decision required at commission
+## Owner decision OD-W10-1 (approved 2026-12-06)
 
-**OD-W10-1 (proposed, not adopted).** It concerns adopting a historical edition whose not-yet-indexed text exceeds 64 MiB (or 500 bodies).
-
-- **Behaviour:** the adoption succeeds, and the edition is searched on demand (explicit `incomplete` beyond the bounds) instead of being indexed eagerly.
-- **Reason:** eager indexing runs under the source collection's root lock inside the adopter's transaction, so unbounded indexing would block every editor of that collection. Adopting the head edition, the common case, is unaffected.
-- **Trade-off:** P-1's eager search of adopted editions is narrowed for these large historical adoptions only, as a latency change; no capability is removed.
-- **Alternative:** background indexing of pending pins. It keeps P-1 exact, but adds a driver and a pending state.
-- **Packet state:** T04, T06 and PROOF are written for the proposal. If the owner rejects it, the planner replaces those lines with the alternative before commission; nothing else in the packet changes.
+An adopted historical edition whose not-yet-indexed text exceeds 64 MiB or 500 bodies is adopted immediately, recorded `on-demand`, and searched on demand within the explicit bounds (`incomplete` beyond them). Eager indexing would otherwise run under the source collection's root lock inside the adopter's transaction. Complete historical content and authorization guarantees are preserved. No background indexing subsystem is built. Adopting the head edition is unaffected.
 
 ## Preserve
 

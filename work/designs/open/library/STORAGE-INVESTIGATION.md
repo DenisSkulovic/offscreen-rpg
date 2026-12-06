@@ -460,7 +460,7 @@ Story Play current text:                       the current working revision's co
 - WVW-02's tools and locator contract.
 - All evidence and branches.
 
-**Corrected by [WVW-10](../../../changes/open/wave-v-writer/wvw-10-text-storage/CHANGE.md) (planned):**
+**Corrected by [WVW-10](../../../changes/open/wave-v-writer/wvw-10-text-storage/CHANGE.md) (commissioned 2026-12-06):**
 - **Schema:** a new migration on top of 0003, which is not edited, because migration history is preserved:
   - `document_body` → collection-scoped `collection_content`.
   - `document_search_chunk` → `collection_search_text` and `collection_search_chunk` (indexed text only), plus `collection_indexed_edition`.
@@ -489,7 +489,7 @@ Story Play current text:                       the current working revision's co
 | --- | --- |
 | STOR-D1 | **Ratified (owner, 2026-12-06):** §7 architecture |
 | STOR-D2 | **Ratified (owner, 2026-12-06):** collection bodies scoped per collection, ending global cross-collection deduplication |
-| P-1 | **Ratified (owner, 2026-12-06):** eager ranked search covers current corpora and adopted editions. Historical editions get on-demand grep and ranked search within the existing bounds and deadlines, with the explicit `incomplete` result beyond them (§7.1 Search). No capability is removed. |
+| P-1 | **Ratified (owner, 2026-12-06):** eager ranked search covers current corpora and adopted editions. Historical editions get on-demand grep and ranked search within the existing bounds and deadlines, with the explicit `incomplete` result beyond them (§7.1 Search). No capability is removed. An adopted historical edition whose not-yet-indexed text exceeds 64 MiB or 500 bodies is recorded `on-demand` and searched on demand instead (OD-W10-1, owner-approved 2026-12-06). |
 | Erasure | **Ratified (owner, 2026-12-06):** synchronous, single-transaction erasure under the §7.1 procedure |
 | STOR-Q1 | Codec module qualification: parentless full-frame capture cost on the paid-result path, Story Play overlay grep cost, async decode, peak RSS at 8 MiB, 8–64 concurrent readers and writers, admission bound, event-loop latency, on-demand historical search latency at the 64 MiB bound, `EXPLAIN (ANALYZE, BUFFERS)` of the chain CTE and current searches at realistic volume; maintained native binding as a fallback |
 | STOR-Q2 | Erasure with dependents: re-encode, tombstone, projection removal, concurrent writers and readers, two concurrent erasures of a base and its dependent (no deadlock), a multi-row writer racing an erasure of one of its bases, a two-story withdrawal fan-out racing another, stored `depth`/`chain_bytes` stay upper bounds, measured work bound |
