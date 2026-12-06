@@ -1,12 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, isNull, max, sql } from 'drizzle-orm';
-import { chunkBounds, chunkTexts, type PreparedBody } from '../bodies.js';
+import type { PreparedBody } from '../bodies.js';
+import { writeContents } from '../content/content.js';
 import {
   collectionDocument,
   collectionDocumentVersion,
   collectionEdition,
-  documentBody,
-  documentSearchChunk,
 } from '../db/tables.js';
 import {
   FORBIDDEN,
@@ -32,6 +31,7 @@ import {
   type PreparedBatch,
   type PreparedChange,
 } from './changes.js';
+import { ensureIndexed, pruneIndexed } from '../search/indexed-text.js';
 import { pathSetCollision, type PathCollision } from './path.js';
 
 export interface ChangedVersion {
@@ -120,13 +120,19 @@ interface NewVersion {
   bodySha256: string;
 }
 
+/** A body to store, with the digest of the version it replaces (its delta base) when it has one. */
+interface PlannedBody {
+  body: PreparedBody;
+  baseDigest?: string;
+}
+
 type Plan =
   | {
       kind: 'plan';
       closes: OpenVersion[];
       opens: NewVersion[];
       creates: string[];
-      bodies: PreparedBody[];
+      bodies: PlannedBody[];
     }
   | Extract<EditResult, { kind: 'conflict' }>;
 
@@ -227,8 +233,16 @@ export async function commitEdit(
   const collision = pathSetCollision(finalPaths);
   if (collision !== undefined) return { kind: 'path-conflict', collision };
 
-  // 7. Bodies are immutable and deduplicated; chunk only newly inserted ones.
-  await insertBodies(tx, plan.bodies);
+  // 7. Contents are immutable and deduplicated; an edit's body may delta against its predecessor.
+  await writeContents(
+    tx,
+    collectionId,
+    plan.bodies.map(({ body, baseDigest }) => ({
+      digest: body.sha256,
+      text: body.text,
+      ...(baseDigest === undefined ? {} : { baseDigest }),
+    })),
+  );
 
   // 8. Receipt, edition, close the old intervals, then open the new ones.
   const edition = headEdition + 1;
@@ -266,6 +280,18 @@ export async function commitEdit(
       })),
     );
   }
+  // 9. Search text follows the open versions: index what opened, prune what closed.
+  const texts = new Map<string, string | undefined>();
+  for (const { body } of plan.bodies) texts.set(body.sha256, body.text);
+  const opened = new Map<string, string | undefined>(
+    plan.opens.map((v) => [v.bodySha256, texts.get(v.bodySha256)]),
+  );
+  await ensureIndexed(tx, collectionId, opened);
+  await pruneIndexed(
+    tx,
+    collectionId,
+    [...new Set(plan.closes.map((v) => v.bodySha256))],
+  );
   return readCommitted(tx, collectionId, edition, false);
 }
 
@@ -318,7 +344,7 @@ async function planChanges(
         labels: change.labels,
         bodySha256: change.body.sha256,
       });
-      plan.bodies.push(change.body);
+      plan.bodies.push({ body: change.body });
       continue;
     }
     const current = open.get(change.documentId);
@@ -365,7 +391,13 @@ async function planChanges(
     if (sameVersion(current, next)) continue;
     plan.closes.push(current);
     plan.opens.push(next);
-    if (change.body !== undefined) plan.bodies.push(change.body);
+    if (change.body !== undefined) {
+      plan.bodies.push(
+        current.bodySha256 === change.body.sha256
+          ? { body: change.body }
+          : { body: change.body, baseDigest: current.bodySha256 },
+      );
+    }
   }
   return plan;
 }
@@ -410,74 +442,6 @@ async function readRetainedVersion(
     .orderBy(sql`${collectionDocumentVersion.fromEdition} desc`)
     .limit(1);
   return row;
-}
-
-/**
- * Inserts bodies idempotently. Only a newly inserted body gets chunk rows, built from
- * the stored text in SQL (`substr` by code point), so a body is never refused for search.
- */
-async function insertBodies(
-  tx: Tx,
-  bodies: readonly PreparedBody[],
-): Promise<void> {
-  const distinct = [
-    ...new Map(bodies.map((body) => [body.sha256, body])).values(),
-  ];
-  if (distinct.length === 0) return;
-  const inserted = await tx
-    .insert(documentBody)
-    .values(
-      distinct.map((b) => ({
-        sha256: b.sha256,
-        text: b.text,
-        utf8Bytes: b.utf8Bytes,
-      })),
-    )
-    .onConflictDoNothing()
-    .returning({ sha256: documentBody.sha256 });
-  const fresh = new Set(inserted.map((row) => row.sha256));
-  for (const body of distinct) {
-    if (fresh.has(body.sha256)) await insertChunks(tx, body);
-  }
-}
-
-/** Chunk rows are written in bounded statements so each stays inside the statement timeout. */
-const CHUNK_INSERT_BATCH = 128;
-
-async function insertChunks(tx: Tx, body: PreparedBody): Promise<void> {
-  const bounds = chunkBounds(body.text);
-  const texts = chunkTexts(body.text, bounds);
-  for (let from = 0; from < bounds.length; from += CHUNK_INSERT_BATCH) {
-    const rows = bounds
-      .slice(from, from + CHUNK_INSERT_BATCH)
-      .map((bound, offset) => ({
-        ordinal: from + offset,
-        startCp: bound.startCp,
-        endCp: bound.endCp,
-        text: texts[from + offset] ?? '',
-      }));
-    await tx.execute(sql`
-      insert into ${documentSearchChunk} (body_sha256, chunk_ordinal, start_cp, end_cp, tsv)
-      select ${body.sha256}, c.ordinal, c.start_cp, c.end_cp, to_tsvector('simple', c.chunk)
-      from unnest(
-        array[${sql.join(
-          rows.map((r) => sql`${r.ordinal}`),
-          sql`, `,
-        )}]::integer[],
-        array[${sql.join(
-          rows.map((r) => sql`${r.startCp}`),
-          sql`, `,
-        )}]::integer[],
-        array[${sql.join(
-          rows.map((r) => sql`${r.endCp}`),
-          sql`, `,
-        )}]::integer[],
-        array[${sql.join(
-          rows.map((r) => sql`${r.text}`),
-          sql`, `,
-        )}]::text[]
-      ) as c(ordinal, start_cp, end_cp, chunk)`);
-  }
 }
 
 async function readEditionTitle(

@@ -8,6 +8,7 @@ import {
   GrepIncompleteError,
   GrepMaskError,
   buildCandidateWhere,
+  buildOnDemandPageQuery,
   buildPageQuery,
   grepEdition,
   isPgNarrowable,
@@ -138,10 +139,10 @@ test('page statement: keyset order, window byte cap, first row always kept', () 
   assert.match(q.sql, /collate "C" asc, "page_running"."document_id" asc/);
   assert.match(q.sql, /limit \$\d+/);
   // the body text is joined after the limit and the window, never carried through them
-  assert.equal(q.sql.split('"document_body"."text"').length - 1, 1, 'text appears once, in the outer select');
+  assert.equal(q.sql.split('"collection_search_text"."text"').length - 1, 1, 'text appears once, in the outer select');
   const lastFrom = q.sql.lastIndexOf(' from ');
-  assert.match(q.sql.slice(0, lastFrom), /^select "page_running"."document_id", "page_running"."path", "document_body"."text"/);
-  assert.match(q.sql.slice(lastFrom), /inner join "document_body" on "document_body"."sha256" = "page_running"."body_sha256"/);
+  assert.match(q.sql.slice(0, lastFrom), /^select "page_running"."document_id", "page_running"."path", "collection_search_text"."text"/);
+  assert.match(q.sql.slice(lastFrom), /inner join "collection_search_text" on \("collection_search_text"."collection_id" = "page_running"."collection_id" and "collection_search_text"."digest" = "page_running"."body_sha256"\)/);
   assert.ok(q.params.includes(500) && q.params.includes(1234));
 });
 
@@ -194,8 +195,69 @@ test('candidate where: regex predicate only when narrowing, masking and scope bo
   assert.ok(full.params.includes('dir/'));
 });
 
+/** Transaction double answering the isolation and indexed-edition checks of `grepEdition`. */
+function snapshotTx(level = 'repeatable read', indexed = true): Tx {
+  return {
+    execute: async (query: Parameters<PgDialect['sqlToQuery']>[0]) => {
+      const text = new PgDialect().sqlToQuery(query).sql;
+      if (text.includes('transaction_isolation')) return { rows: [{ level }] };
+      if (text.includes('collection_indexed_edition')) return { rows: [{ indexed }] };
+      return { rows: [] };
+    },
+  } as unknown as Tx;
+}
+
+test('on-demand page query: sizes from collection_content, no text and no collection_search_*', () => {
+  const q = new PgDialect().sqlToQuery(
+    buildOnDemandPageQuery(drizzle.mock() as unknown as Tx, undefined, undefined, 500, 1234).getSQL(),
+  );
+  assert.match(q.sql, /"collection_content"\."byte_length"/);
+  assert.match(q.sql, /"collection_content"\."collection_id" = "collection_document_version"\."collection_id"/);
+  assert.match(q.sql, /"collection_content"\."digest" = "collection_document_version"\."body_sha256"/);
+  assert.doesNotMatch(q.sql, /collection_search_/);
+  assert.doesNotMatch(q.sql, /"text"/);
+  assert.match(q.sql, /select "document_id", "path", "body_sha256", "byte_length", /);
+});
+
+test('grepEdition: a non-REPEATABLE READ transaction throws before any data query', async () => {
+  let fetcherBuilt = false;
+  for (const level of ['read committed', 'serializable']) {
+    await assert.rejects(
+      grepEdition(
+        snapshotTx(level),
+        ref,
+        { pattern: 'foo', path: '', caseSensitive: true },
+        () => {
+          fetcherBuilt = true;
+          return stubFetcher([]).fetch;
+        },
+      ),
+      /REPEATABLE READ/,
+    );
+  }
+  assert.equal(fetcherBuilt, false);
+});
+
+test('grepEdition: an on-demand edition is never narrowed and never reads collection_search_*', async () => {
+  let seen: { sql: string; params: unknown[] } | undefined;
+  let source: string | undefined;
+  await grepEdition(
+    snapshotTx('repeatable read', false),
+    ref,
+    { pattern: '^foo', path: '', caseSensitive: false },
+    (_tx, where, pageSource) => {
+      seen = new PgDialect().sqlToQuery(where as never);
+      source = pageSource;
+      return stubFetcher([]).fetch;
+    },
+  );
+  assert.equal(source, 'on-demand');
+  assert.doesNotMatch(seen?.sql ?? '', / ~\*? |collection_search_/);
+  assert.ok(!seen?.params.includes('(?n)^foo'));
+});
+
 test('grepEdition: over-long pattern is unsupported; masked ids and scope reach the query', async () => {
-  const tx = {} as Tx;
+  const tx = snapshotTx();
   await assert.rejects(
     grepEdition(tx, ref, { pattern: 'a'.repeat(1001), path: '', caseSensitive: true }),
     UnsupportedGrepPatternError,
@@ -216,7 +278,7 @@ test('grepEdition: over-long pattern is unsupported; masked ids and scope reach 
 });
 
 test('grepEdition: NUL pattern, non-UUID mask and over-cap mask are explicit refusals, not driver errors', async () => {
-  const tx = {} as Tx;
+  const tx = snapshotTx();
   await assert.rejects(grepEdition(tx, ref, { pattern: 'a\0b', path: '', caseSensitive: true }), UnsupportedGrepPatternError);
   for (const [ids, reason] of [
     [new Set(['not-a-uuid']), 'invalid-masked-id'],
@@ -232,7 +294,7 @@ test('grepEdition: NUL pattern, non-UUID mask and over-cap mask are explicit ref
 test('grepEdition: a narrowable pattern is passed to PostgreSQL with the (?n) source', async () => {
   let seen: { sql: string; params: unknown[] } | undefined;
   await grepEdition(
-    {} as Tx,
+    snapshotTx(),
     ref,
     { pattern: '^foo', path: '', caseSensitive: false },
     (_tx, where) => {
@@ -245,7 +307,7 @@ test('grepEdition: a narrowable pattern is passed to PostgreSQL with the (?n) so
 });
 
 /** Transaction double: records the order of authorize and queries; queued rows per query. */
-function fakeDb(queue: unknown[][]) {
+function fakeDb(queue: unknown[]) {
   const log: string[] = [];
   const tx = new Proxy({} as object, {
     get(_t, method: string) {
@@ -271,9 +333,10 @@ function fakeDb(queue: unknown[][]) {
 }
 
 const EXISTS = [{ edition: 3 }];
+const SNAPSHOT = [{ rows: [{ level: 'repeatable read' }] }, { rows: [{ indexed: true }] }];
 
 test('provider grep: authorize runs before any query; results are root-relative', async () => {
-  const { db, log } = fakeDb([EXISTS, [], [{ documentId: 'd', path: 'dir/a.md', text: 'foo', utf8Bytes: 3 }]]);
+  const { db, log } = fakeDb([EXISTS, ...SNAPSHOT, [], [{ documentId: 'd', path: 'dir/a.md', text: 'foo', utf8Bytes: 3 }]]);
   const fs = editionFilesystem({ db, edition: ref, authorize: async () => void log.push('authorize') });
   const out = await fs.grep?.({ pattern: 'foo', path: '/dir', caseSensitive: true, includeHidden: true });
   assert.deepEqual(log.slice(0, 3), ['begin', 'authorize', 'query:select']);
@@ -299,7 +362,7 @@ test('provider grep: traversal path searches nothing (no document query after th
 });
 
 test('provider grep: a scan bound raises GrepIncompleteError, never a silent prefix', async () => {
-  const { db } = fakeDb([EXISTS, [], [
+  const { db } = fakeDb([EXISTS, ...SNAPSHOT, [], [
     { documentId: 'a', path: 'a', text: 'foo', utf8Bytes: 3 },
     { documentId: 'b', path: 'b', text: 'foo', utf8Bytes: 3 },
   ]]);

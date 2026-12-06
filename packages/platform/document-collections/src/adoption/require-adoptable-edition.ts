@@ -1,5 +1,5 @@
-import { and, eq } from 'drizzle-orm';
-import { collectionEdition } from '../db/tables.js';
+import { and, eq, sql } from 'drizzle-orm';
+import { collectionEdition, collectionIndexedEdition } from '../db/tables.js';
 import {
   NOT_AVAILABLE,
   lockRoot,
@@ -8,6 +8,8 @@ import {
   type NotAvailable,
   type Tx,
 } from '../operations.js';
+import { ensureIndexed } from '../search/indexed-text.js';
+import { MAX_WORKING_BODIES, MAX_WORKING_TOTAL_BYTES } from '../search/search.js';
 
 /** The exact immutable source a consumer may persist (scoped FK to `collection_edition`). */
 export interface AdoptableEdition {
@@ -20,7 +22,10 @@ export interface AdoptableEdition {
  * source root (so retirement or revocation either precedes this check or follows the
  * consumer's commit), then checks that the source is an active ordinary collection, the
  * actor currently has named access, and the exact edition exists. Never upgrades to the
- * latest edition and does no object work. The consumer persists the pin itself; adopted
+ * latest edition. Records the pin and indexes it: an edition whose not-yet-indexed text fits
+ * the working bound (64 MiB, 500 bodies) is pinned `eager` and indexed here, under the root
+ * lock; a larger one is pinned `on-demand` and nothing is indexed (OD-W10-1). Codec and
+ * statement errors are thrown so the caller's transaction rolls back. The consumer persists the pin itself; adopted
  * reads afterwards never consult this collection's grants.
  */
 export async function requireAdoptableEdition(
@@ -45,8 +50,43 @@ export async function requireAdoptableEdition(
       ),
     );
   if (edition === undefined) return NOT_AVAILABLE;
+  await pinEdition(tx, pin);
   return {
     kind: 'ok',
     pin: { collectionId: pin.collectionId, edition: pin.edition },
   };
+}
+
+/** Records the pin; indexes the edition's missing texts when they fit the working bound. */
+async function pinEdition(tx: Tx, pin: AdoptableEdition): Promise<void> {
+  const { rows } = await tx.execute<{ digest: string; byte_length: number }>(sql`
+    select distinct c.digest, c.byte_length
+    from collection_document_version v
+    join collection_content c
+      on c.collection_id = v.collection_id and c.digest = v.body_sha256
+    where v.collection_id = ${pin.collectionId}
+      and v.from_edition <= ${pin.edition}
+      and (v.to_edition is null or v.to_edition > ${pin.edition})
+      and not exists (
+        select 1 from collection_search_text t
+        where t.collection_id = c.collection_id and t.digest = c.digest)`);
+  const bytes = rows.reduce((sum, row) => sum + Number(row.byte_length), 0);
+  const eager =
+    bytes <= MAX_WORKING_TOTAL_BYTES && rows.length <= MAX_WORKING_BODIES;
+  const inserted = await tx
+    .insert(collectionIndexedEdition)
+    .values({
+      collectionId: pin.collectionId,
+      edition: pin.edition,
+      mode: eager ? 'eager' : 'on-demand',
+    })
+    .onConflictDoNothing()
+    .returning({ edition: collectionIndexedEdition.edition });
+  if (eager && inserted.length > 0) {
+    await ensureIndexed(
+      tx,
+      pin.collectionId,
+      new Map(rows.map((row) => [row.digest, undefined])),
+    );
+  }
 }

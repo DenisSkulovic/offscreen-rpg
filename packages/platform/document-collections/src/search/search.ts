@@ -1,10 +1,14 @@
 import { createHash } from 'node:crypto';
 import { sql, type SQL } from 'drizzle-orm';
 import { chunkBounds, chunkTexts } from '../bodies.js';
+import { readTexts } from '../content/content.js';
 import {
+  collectionContent,
   collectionDocumentVersion,
-  documentBody,
-  documentSearchChunk,
+  collectionEdition,
+  collectionIndexedEdition,
+  collectionSearchChunk,
+  collectionSearchText,
   MAX_BODY_BYTES,
 } from '../db/tables.js';
 import {
@@ -13,7 +17,13 @@ import {
   MAX_PAGE,
   type EditionRef,
 } from '../editions/read.js';
-import { NOT_AVAILABLE, type Db, type NotAvailable, type Tx } from '../operations.js';
+import {
+  NOT_AVAILABLE,
+  retryOnSerializationFailure,
+  type Db,
+  type NotAvailable,
+  type Tx,
+} from '../operations.js';
 import { extractLines } from './lines.js';
 import { MAX_MASKED_DOCUMENTS, maskedOut, normalizeMaskedIds } from './mask.js';
 
@@ -59,7 +69,10 @@ export type SearchResult =
       readonly kind: 'ok';
       readonly items: readonly SearchItem[];
       readonly nextCursor?: string;
-      /** Set when the statement timeout stopped the search; never a silent miss. */
+      /**
+       * Set when the statement timeout, the wall-clock deadline or the on-demand body bound
+       * (500 bodies, 64 MiB) stopped the search; never a silent miss.
+       */
       readonly incomplete?: true;
     }
   | NotAvailable
@@ -73,7 +86,11 @@ export interface SearchInput {
   readonly cursor?: string | undefined;
   /** Documents excluded before ranking, limits and exposure (Story Play overlay). */
   readonly maskedDocumentIds?: ReadonlySet<string> | undefined;
-  /** Runs first in the search's own transaction; a throw refuses the read. */
+  /**
+   * Runs first in the search's own repeatable-read transaction; a throw refuses the read.
+   * It may take only `FOR SHARE` or `FOR KEY SHARE` row locks, never `lockRoot` or
+   * `FOR UPDATE`: the transaction is retried once on a serialization failure.
+   */
   readonly authorize: (tx: Tx) => Promise<void>;
   readonly statementTimeoutMs?: number | undefined;
 }
@@ -226,7 +243,8 @@ function where(parts: (SQL | undefined)[]): SQL {
 }
 
 /**
- * One native statement: scope members joined to their chunks by body hash, matched with
+ * Indexed editions only. One native statement: scope members joined to their chunks by
+ * (collection, body hash), matched with
  * PostgreSQL's own query parser per chunk, masked documents excluded before ranking,
  * best chunk per document (max `ts_rank`), keyset over (score desc, path C, document id),
  * and only for the returned page the best chunk text and the newlines before it.
@@ -248,14 +266,14 @@ export function buildContentStatement(
       select distinct on (${cdv.documentId})
         ${cdv.documentId} as document_id, ${cdv.versionId} as version_id,
         ${cdv.path} as path, ${cdv.bodySha256} as body_sha256,
-        ${documentSearchChunk.startCp} as start_cp, ${documentSearchChunk.endCp} as end_cp,
-        ts_rank(${documentSearchChunk.tsv}, q.tsq) as score
+        ${collectionSearchChunk.startCp} as start_cp, ${collectionSearchChunk.endCp} as end_cp,
+        ts_rank(${collectionSearchChunk.tsv}, q.tsq) as score
       from ${cdv}
-      join ${documentSearchChunk} on ${documentSearchChunk.bodySha256} = ${cdv.bodySha256}
+      join ${collectionSearchChunk} on ${collectionSearchChunk.collectionId} = ${cdv.collectionId} and ${collectionSearchChunk.digest} = ${cdv.bodySha256}
       cross join q
       where ${where([liveAt(ref), maskPredicate(masked)])}
-        and ${documentSearchChunk.tsv} @@ q.tsq
-      order by ${cdv.documentId}, score desc, ${documentSearchChunk.chunkOrdinal}
+        and ${collectionSearchChunk.tsv} @@ q.tsq
+      order by ${cdv.documentId}, score desc, ${collectionSearchChunk.chunkOrdinal}
     ),
     page as (
       select * from h where ${keyset}
@@ -263,12 +281,60 @@ export function buildContentStatement(
       limit ${fetch}
     )
     select page.document_id, page.version_id, page.path, page.score::text as score,
-      substr(${documentBody.text}, page.start_cp + 1, page.end_cp - page.start_cp) as chunk_text,
+      substr(${collectionSearchText.text}, page.start_cp + 1, page.end_cp - page.start_cp) as chunk_text,
       length(pre.t) - length(replace(pre.t, E'\n', '')) as lines_before
     from page
-    join ${documentBody} on ${documentBody.sha256} = page.body_sha256
-    cross join lateral (select left(${documentBody.text}, page.start_cp) as t) pre
+    join ${collectionSearchText}
+      on ${collectionSearchText.collectionId} = ${ref.collectionId}::uuid
+      and ${collectionSearchText.digest} = page.body_sha256
+    cross join lateral (select left(${collectionSearchText.text}, page.start_cp) as t) pre
     order by page.score desc, page.path collate "C", page.document_id`;
+}
+
+/**
+ * Whether the edition's text is searchable from the derived projection: the head edition
+ * (its bodies are open versions, hence indexed) or an edition adopted `eager`.
+ */
+export async function isIndexedEdition(
+  tx: Tx,
+  ref: EditionRef,
+): Promise<boolean> {
+  const { rows } = await tx.execute<{ indexed: boolean }>(sql`
+    select (
+      ${ref.edition}::int = (
+        select max(${collectionEdition.edition}) from ${collectionEdition}
+        where ${collectionEdition.collectionId} = ${ref.collectionId}::uuid
+      )
+      or exists (
+        select 1 from ${collectionIndexedEdition}
+        where ${collectionIndexedEdition.collectionId} = ${ref.collectionId}::uuid
+          and ${collectionIndexedEdition.edition} = ${ref.edition}::int
+          and ${collectionIndexedEdition.mode} = 'eager'
+      )
+    ) as indexed`);
+  return rows[0]?.indexed === true;
+}
+
+/**
+ * On-demand ranked search, step 1: the in-scope versions in the deterministic order
+ * (path `C`, document id) with their stored body size. The projection is never read.
+ */
+export function buildOnDemandSelection(
+  ref: EditionRef,
+  masked: ReadonlySet<string>,
+  fetch: number,
+): SQL {
+  return sql`
+    select ${cdv.documentId} as document_id, ${cdv.versionId} as version_id,
+      ${cdv.path} as path, ${cdv.bodySha256} as digest,
+      ${collectionContent.byteLength} as byte_length
+    from ${cdv}
+    join ${collectionContent}
+      on ${collectionContent.collectionId} = ${cdv.collectionId}
+      and ${collectionContent.digest} = ${cdv.bodySha256}
+    where ${where([liveAt(ref), maskPredicate(masked)])}
+    order by ${cdv.path} collate "C", ${cdv.documentId}
+    limit ${fetch}`;
 }
 
 /** Case-sensitive escaped LIKE over versioned path, title and any label. */
@@ -337,6 +403,131 @@ export function localizeLine(
   return found === undefined ? null : linesBefore + found.line;
 }
 
+/** UTF-8 byte order, PostgreSQL's `C` collation for the text this package stores. */
+const compareC = (a: string, b: string): number =>
+  Buffer.compare(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8'));
+
+/** Decode batch of on-demand ranked search: the deadline is checked between batches. */
+const DECODE_BATCH_BODIES = 50;
+const DECODE_BATCH_BYTES = 8 * 1024 * 1024;
+
+interface OnDemandOutcome {
+  readonly items: SearchItem[];
+  readonly keys: CursorKey[];
+  readonly incomplete: boolean;
+}
+
+const setStatementTimeout = (tx: Tx, ms: number) =>
+  tx.execute(
+    sql`select set_config('statement_timeout', ${String(Math.max(1, Math.floor(ms)))}, true)`,
+  );
+
+/**
+ * Ranked content search over an edition whose text is not indexed (STOR-INV-1 §7.1). The
+ * in-scope bodies, taken as the deterministic path-ordered prefix within the 500-body and
+ * 64 MiB working bounds, are decoded and ranked with the per-chunk expression of
+ * `searchDocuments`; nothing is persisted. Any truncation, and the wall-clock deadline
+ * (`deadline`, an absolute `performance.now()` instant), set `incomplete`. Every page
+ * ranks the same prefix, so `incomplete` repeats on every page.
+ */
+async function searchOnDemand(
+  tx: Tx,
+  scope: EditionRef,
+  input: SearchInput,
+  masked: ReadonlySet<string>,
+  after: CursorKey | undefined,
+  fetch: number,
+  deadline: number,
+): Promise<OnDemandOutcome> {
+  const none: OnDemandOutcome = { items: [], keys: [], incomplete: true };
+  const { rows } = await tx.execute<{
+    document_id: string;
+    version_id: string;
+    path: string;
+    digest: string;
+    byte_length: number | string;
+  }>(buildOnDemandSelection(scope, masked, MAX_WORKING_BODIES + 1));
+  let incomplete = rows.length > MAX_WORKING_BODIES;
+  const prefix: typeof rows = [];
+  let total = 0;
+  for (const row of rows.slice(0, MAX_WORKING_BODIES)) {
+    const bytes = Number(row.byte_length);
+    if (total + bytes > MAX_WORKING_TOTAL_BYTES) {
+      incomplete = true;
+      break;
+    }
+    total += bytes;
+    prefix.push(row);
+  }
+
+  const texts = new Map<string, string>();
+  for (let from = 0; from < prefix.length; ) {
+    if (performance.now() >= deadline) return none;
+    const digests: string[] = [];
+    let bytes = 0;
+    for (; from < prefix.length && digests.length < DECODE_BATCH_BODIES; from += 1) {
+      const row = prefix[from]!;
+      const size = Number(row.byte_length);
+      if (digests.length > 0 && bytes + size > DECODE_BATCH_BYTES) break;
+      digests.push(row.digest);
+      bytes += size;
+    }
+    for (const [digest, text] of await readTexts(tx, scope.collectionId, digests))
+      texts.set(digest, text);
+  }
+  const remaining = deadline - performance.now();
+  if (remaining <= 0) return none;
+  await setStatementTimeout(tx, remaining);
+
+  const bodies = prefix.map((row) => ({ id: row.document_id, text: texts.get(row.digest) ?? '' }));
+  const ranked = await rankWorkingBodies(tx, bodies, input.query);
+  if (ranked.kind !== 'ok') throw new Error(`on-demand ranking refused: ${ranked.kind}`);
+  const byId = new Map(prefix.map((row) => [row.document_id, row]));
+  const afterScore = after?.score === undefined ? undefined : Number(after.score);
+  const ordered = ranked.ranked
+    .flatMap((hit) => {
+      const row = byId.get(hit.id);
+      return row === undefined ? [] : [{ hit, row }];
+    })
+    .sort(
+      (a, b) =>
+        b.hit.score - a.hit.score ||
+        compareC(a.row.path, b.row.path) ||
+        compareC(a.row.document_id, b.row.document_id),
+    )
+    .filter(
+      ({ hit, row }) =>
+        after === undefined ||
+        afterScore === undefined ||
+        hit.score < afterScore ||
+        (hit.score === afterScore &&
+          (compareC(row.path, after.path) || compareC(row.document_id, after.documentId)) > 0),
+    )
+    .slice(0, fetch);
+
+  return {
+    items: ordered.map(({ hit, row }) => {
+      const text = texts.get(row.digest) ?? '';
+      const chunks = chunkTexts(text, chunkBounds(text));
+      const linesBefore = chunks
+        .slice(0, hit.bestChunk)
+        .reduce((count, chunk) => count + chunk.split('\n').length - 1, 0);
+      return {
+        documentId: row.document_id,
+        versionId: row.version_id,
+        path: row.path,
+        line: localizeLine(input.query, chunks[hit.bestChunk] ?? null, linesBefore),
+      };
+    }),
+    keys: ordered.map(({ hit, row }) => ({
+      score: String(hit.score),
+      path: row.path,
+      documentId: row.document_id,
+    })),
+    incomplete,
+  };
+}
+
 export async function searchDocuments(
   db: Db,
   scope: EditionRef,
@@ -359,60 +550,76 @@ export async function searchDocuments(
     Math.floor(input.statementTimeoutMs ?? DEFAULT_SEARCH_TIMEOUT_MS),
   );
 
-  return db.transaction(async (tx): Promise<SearchResult> => {
-    await input.authorize(tx);
-    if (!(await editionExists(tx, scope))) return NOT_AVAILABLE;
-    await tx.execute(
-      sql`select set_config('statement_timeout', ${String(timeoutMs)}, true)`,
+  const startedAt = performance.now();
+  const run = (): Promise<SearchResult> =>
+    db.transaction(
+      async (tx): Promise<SearchResult> => {
+        await input.authorize(tx);
+        if (!(await editionExists(tx, scope))) return NOT_AVAILABLE;
+        const indexed =
+          input.mode === 'metadata' || (await isIndexedEdition(tx, scope));
+        await setStatementTimeout(tx, timeoutMs);
+        const fetch = limit + 1;
+        let items: SearchItem[];
+        let keys: CursorKey[];
+        let incomplete = false;
+        try {
+          if (input.mode === 'content' && !indexed) {
+            // A savepoint: a statement timeout aborts only the savepoint, so the
+            // enclosing transaction still commits and the timeout is `incomplete`.
+            const outcome = await tx.transaction((sp) =>
+              searchOnDemand(sp, scope, input, masked, after, fetch, startedAt + timeoutMs),
+            );
+            ({ items, keys, incomplete } = outcome);
+          } else if (input.mode === 'content') {
+            const { rows } = await tx.transaction((sp) =>
+              sp.execute<ContentRow>(
+                buildContentStatement(scope, input.query, masked, after, fetch),
+              ),
+            );
+            items = rows.map((row) => ({
+              documentId: row.document_id,
+              versionId: row.version_id,
+              path: row.path,
+              line: localizeLine(input.query, row.chunk_text, Number(row.lines_before ?? 0)),
+            }));
+            keys = rows.map((row) => ({
+              score: row.score,
+              path: row.path,
+              documentId: row.document_id,
+            }));
+          } else {
+            const { rows } = await tx.transaction((sp) =>
+              sp.execute<MetadataRow>(
+                buildMetadataStatement(scope, input.query, masked, after, fetch),
+              ),
+            );
+            items = rows.map((row) => ({
+              documentId: row.document_id,
+              versionId: row.version_id,
+              path: row.path,
+              line: null,
+            }));
+            keys = rows.map((row) => ({ path: row.path, documentId: row.document_id }));
+          }
+        } catch (error) {
+          if (isStatementTimeout(error))
+            return { kind: 'ok', items: [], incomplete: true };
+          throw error;
+        }
+        const page = items.slice(0, limit);
+        const lastKey = keys[limit - 1];
+        const more = items.length > limit && lastKey !== undefined;
+        return {
+          kind: 'ok',
+          items: page,
+          ...(more ? { nextCursor: encodeCursor(binding, lastKey) } : {}),
+          ...(incomplete ? { incomplete: true as const } : {}),
+        };
+      },
+      { isolationLevel: 'repeatable read' },
     );
-    const fetch = limit + 1;
-    let items: SearchItem[];
-    let keys: CursorKey[];
-    try {
-      if (input.mode === 'content') {
-        // A savepoint: a statement timeout aborts only the statement, so the enclosing
-        // transaction still commits and the timeout is reported as `incomplete`.
-        const { rows } = await tx.transaction((sp) =>
-          sp.execute<ContentRow>(
-            buildContentStatement(scope, input.query, masked, after, fetch),
-          ),
-        );
-        items = rows.map((row) => ({
-          documentId: row.document_id,
-          versionId: row.version_id,
-          path: row.path,
-          line: localizeLine(input.query, row.chunk_text, Number(row.lines_before ?? 0)),
-        }));
-        keys = rows.map((row) => ({
-          score: row.score,
-          path: row.path,
-          documentId: row.document_id,
-        }));
-      } else {
-        const { rows } = await tx.transaction((sp) =>
-          sp.execute<MetadataRow>(
-            buildMetadataStatement(scope, input.query, masked, after, fetch),
-          ),
-        );
-        items = rows.map((row) => ({
-          documentId: row.document_id,
-          versionId: row.version_id,
-          path: row.path,
-          line: null,
-        }));
-        keys = rows.map((row) => ({ path: row.path, documentId: row.document_id }));
-      }
-    } catch (error) {
-      if (isStatementTimeout(error))
-        return { kind: 'ok', items: [], incomplete: true };
-      throw error;
-    }
-    const page = items.slice(0, limit);
-    const lastKey = keys[limit - 1];
-    return items.length > limit && lastKey !== undefined
-      ? { kind: 'ok', items: page, nextCursor: encodeCursor(binding, lastKey) }
-      : { kind: 'ok', items: page };
-  });
+  return retryOnSerializationFailure(run);
 }
 
 // ---------------------------------------------------------------------------

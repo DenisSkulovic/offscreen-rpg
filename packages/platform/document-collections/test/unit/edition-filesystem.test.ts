@@ -8,7 +8,7 @@ import {
 import type { Db, Tx } from '../../src/operations.js';
 
 /** A transaction double: every query chain is recorded and resolves to canned rows. */
-function fakeDb(rows: unknown[][] = []) {
+function fakeDb(rows: unknown[] = []) {
   const log: string[] = [];
   const txs: unknown[] = [];
   let queue = [...rows];
@@ -39,7 +39,7 @@ function fakeDb(rows: unknown[][] = []) {
     log,
     txs,
     tx,
-    reset: (next: unknown[][]) => (queue = [...next]),
+    reset: (next: unknown[]) => (queue = [...next]),
   };
 }
 
@@ -76,7 +76,8 @@ test('a throwing authorize refuses every read with no data query', async () => {
 test('authorize receives the same transaction as the data read, first', async () => {
   const fake = fakeDb([
     [{ edition: 2 }],
-    [{ text: 'hello', utf8Bytes: 5, modifiedAt: '2026-01-01T00:00:00Z' }],
+    [{ digest: 'd1', utf8Bytes: 5, modifiedAt: '2026-01-01T00:00:00Z' }],
+    { rows: [{ digest: 'd1', text: 'hello' }] },
   ]);
   const seen: unknown[] = [];
   const fs = editionFilesystem({
