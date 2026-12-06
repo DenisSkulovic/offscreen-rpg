@@ -639,6 +639,26 @@ describe('metadata mode over path, title and labels', () => {
 
 // ======================================================================= authorize, editions, history
 
+describe('masked ids are case-insensitive UUIDs', () => {
+  test('an upper-case masked UUID is excluded from search and history; a non-UUID id is refused', async () => {
+    const ref = refOf(W, 2);
+    const id = idOfKey.get('m') as string;
+    const all = await items(ref, 'Mara');
+    assert.ok(all.some((i) => i.documentId === id));
+    for (const mode of ['content', 'metadata'] as const) {
+      const query = mode === 'content' ? 'Mara' : (all.find((i) => i.documentId === id) as SearchItem).path;
+      const r = await search(ref, query, { mode, masked: new Set([id.toUpperCase()]) });
+      assert.equal(r.kind, 'ok');
+      if (r.kind === 'ok') assert.equal(r.items.some((i) => i.documentId === id), false, mode);
+    }
+    assert.deepEqual(await search(ref, 'Mara', { masked: new Set(['nope']) }), { kind: 'invalid-query', reason: 'invalid-masked-id' });
+    assert.deepEqual(
+      await documentHistory(db, ref, id, { authorize: ok, maskedDocumentIds: new Set([id.toUpperCase()]) }),
+      { kind: 'not-available' },
+    );
+  });
+});
+
 describe('authorize first, nonexistent and future editions', () => {
   test('search and history run authorize once, in their own transaction, and refuse on throw', async () => {
     const probe = authorizeProbe();

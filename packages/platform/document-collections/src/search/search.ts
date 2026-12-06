@@ -15,12 +15,13 @@ import {
 } from '../editions/read.js';
 import { NOT_AVAILABLE, type Db, type NotAvailable, type Tx } from '../operations.js';
 import { extractLines } from './lines.js';
+import { MAX_MASKED_DOCUMENTS, maskedOut, normalizeMaskedIds } from './mask.js';
 
 /** PostgreSQL `query_canceled`, raised by `statement_timeout`. */
 const QUERY_CANCELED = '57014';
 
 export const MAX_QUERY_LENGTH = 1000;
-export const MAX_MASKED_DOCUMENTS = 5000;
+export { MAX_MASKED_DOCUMENTS };
 export const MAX_CURSOR_LENGTH = 4096;
 export const DEFAULT_SEARCH_TIMEOUT_MS = 10_000;
 /** Bounds of `rankWorkingBodies`: one body is at most the stored-body ceiling. */
@@ -36,7 +37,8 @@ export type InvalidQueryReason =
   | 'too-long'
   | 'nul'
   | 'no-positive-terms'
-  | 'too-many-masked';
+  | 'too-many-masked'
+  | 'invalid-masked-id';
 
 export type InvalidQuery = {
   readonly kind: 'invalid-query';
@@ -213,11 +215,7 @@ export function decodeCursor(
 const cdv = collectionDocumentVersion;
 
 function maskPredicate(masked: ReadonlySet<string>): SQL | undefined {
-  if (masked.size === 0) return undefined;
-  return sql`${cdv.documentId}::text not in (${sql.join(
-    [...masked].map((id) => sql`${id}`),
-    sql`, `,
-  )})`;
+  return maskedOut(cdv.documentId, masked);
 }
 
 function where(parts: (SQL | undefined)[]): SQL {
@@ -346,9 +344,9 @@ export async function searchDocuments(
 ): Promise<SearchResult> {
   const invalid = validateQuery(input.query, input.mode);
   if (invalid !== undefined) return invalid;
-  const masked = input.maskedDocumentIds ?? new Set<string>();
-  if (masked.size > MAX_MASKED_DOCUMENTS)
-    return { kind: 'invalid-query', reason: 'too-many-masked' };
+  const normalized = normalizeMaskedIds(input.maskedDocumentIds);
+  if (!normalized.ok) return { kind: 'invalid-query', reason: normalized.reason };
+  const masked = normalized.ids;
   const limit = Math.min(Math.max(Math.floor(input.limit) || 1, 1), MAX_PAGE);
   const binding = cursorBinding(scope, input.mode, input.query);
   let after: CursorKey | undefined;

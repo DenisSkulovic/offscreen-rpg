@@ -6,6 +6,7 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import { editionFilesystem } from '../../src/adapters/mastra-filesystem/edition-filesystem.js';
 import {
   GrepIncompleteError,
+  GrepMaskError,
   buildCandidateWhere,
   buildPageQuery,
   grepEdition,
@@ -16,8 +17,10 @@ import {
   type PageFetcher,
   type ScanOptions,
 } from '../../src/adapters/mastra-filesystem/grep.js';
+import { normalizeMaskedIds } from '../../src/search/mask.js';
 import type { Db, Tx } from '../../src/operations.js';
 
+const MID = 'aaaaaaaa-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 const ref = { collectionId: '00000000-0000-4000-8000-000000000001', edition: 3 };
 const row = (path: string, text: string, id = path): CandidateRow => ({
   documentId: id,
@@ -134,6 +137,11 @@ test('page statement: keyset order, window byte cap, first row always kept', () 
   assert.match(q.sql, /"running" <= \$\d+::bigint or "ordinal" = 1/);
   assert.match(q.sql, /collate "C" asc, "page_running"."document_id" asc/);
   assert.match(q.sql, /limit \$\d+/);
+  // the body text is joined after the limit and the window, never carried through them
+  assert.equal(q.sql.split('"document_body"."text"').length - 1, 1, 'text appears once, in the outer select');
+  const lastFrom = q.sql.lastIndexOf(' from ');
+  assert.match(q.sql.slice(0, lastFrom), /^select "page_running"."document_id", "page_running"."path", "document_body"."text"/);
+  assert.match(q.sql.slice(lastFrom), /inner join "document_body" on "document_body"."sha256" = "page_running"."body_sha256"/);
   assert.ok(q.params.includes(500) && q.params.includes(1234));
 });
 
@@ -174,15 +182,15 @@ test('candidate where: regex predicate only when narrowing, masking and scope bo
   const render = (where: ReturnType<typeof buildCandidateWhere>) => dialect.sqlToQuery(where as never);
   const plain = render(buildCandidateWhere(ref, '', new Set(), undefined));
   assert.doesNotMatch(plain.sql, / ~\*? /);
-  assert.doesNotMatch(plain.sql, /starts_with|not in/i);
+  assert.doesNotMatch(plain.sql, /starts_with|<> all/i);
   const full = render(
-    buildCandidateWhere(ref, 'dir', new Set(['id-1']), { source: '(?n)foo', operator: '~*' }),
+    buildCandidateWhere(ref, 'dir', (normalizeMaskedIds(new Set([MID.toUpperCase()])) as { ids: ReadonlySet<string> }).ids, { source: '(?n)foo', operator: '~*' }),
   );
   assert.match(full.sql, /"text" ~\* \$/);
   assert.match(full.sql, /starts_with/);
-  assert.match(full.sql, /not in/i);
+  assert.match(full.sql, /<> all\(array\[\$\d+\]::uuid\[\]\)/);
   assert.ok(full.params.includes('(?n)foo'));
-  assert.ok(full.params.includes('id-1'));
+  assert.ok(full.params.includes(MID) && !full.params.includes(MID.toUpperCase()));
   assert.ok(full.params.includes('dir/'));
 });
 
@@ -196,15 +204,29 @@ test('grepEdition: over-long pattern is unsupported; masked ids and scope reach 
   const out = await grepEdition(
     tx,
     ref,
-    { pattern: 'a.b', path: 'dir', caseSensitive: true, maskedDocumentIds: new Set(['m']) },
+    { pattern: 'a.b', path: 'dir', caseSensitive: true, maskedDocumentIds: new Set([MID]) },
     (_tx, where) => {
       seen = new PgDialect().sqlToQuery(where as never).sql;
       return stubFetcher([row('dir/x', 'a-b')]).fetch;
     },
   );
-  assert.match(seen, /not in/i);
+  assert.match(seen, /<> all/i);
   assert.doesNotMatch(seen, / ~\*? /, '`.` is not narrowed (astral gap)');
   assert.deepEqual(out.results.map((r) => r.path), ['x']);
+});
+
+test('grepEdition: NUL pattern, non-UUID mask and over-cap mask are explicit refusals, not driver errors', async () => {
+  const tx = {} as Tx;
+  await assert.rejects(grepEdition(tx, ref, { pattern: 'a\0b', path: '', caseSensitive: true }), UnsupportedGrepPatternError);
+  for (const [ids, reason] of [
+    [new Set(['not-a-uuid']), 'invalid-masked-id'],
+    [new Set(Array.from({ length: 5001 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`)), 'too-many-masked'],
+  ] as const) {
+    await assert.rejects(
+      grepEdition(tx, ref, { pattern: 'a', path: '', caseSensitive: true, maskedDocumentIds: ids }),
+      (e: unknown) => e instanceof GrepMaskError && e.reason === reason,
+    );
+  }
 });
 
 test('grepEdition: a narrowable pattern is passed to PostgreSQL with the (?n) source', async () => {

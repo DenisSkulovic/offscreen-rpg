@@ -3,12 +3,13 @@ import {
   UnsupportedGrepPatternError,
   type FilesystemGrepResult,
 } from '@mastra/core/workspace';
-import { and, asc, eq, notInArray, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
 import { collectionDocumentVersion, documentBody } from '../../db/tables.js';
 import { liveAt, type EditionRef } from '../../editions/read.js';
 import type { Tx } from '../../operations.js';
 import { toCandidateSql } from '../../search/dialect.js';
 import { extractLines } from '../../search/lines.js';
+import { maskedOut, normalizeMaskedIds } from '../../search/mask.js';
 
 /** Mastra's own host-side grep refuses longer patterns; the provider agrees. */
 export const MAX_GREP_PATTERN_LENGTH = 1000;
@@ -77,6 +78,21 @@ export class GrepIncompleteError extends FilesystemError {
 }
 
 /**
+ * Thrown before any query when `maskedDocumentIds` is over the cap or holds a non-UUID id:
+ * search and history return the same reasons as an `invalid-query` refusal, grep has no
+ * refusal channel, so it throws. A mask is never dropped or half applied.
+ */
+export class GrepMaskError extends FilesystemError {
+  constructor(
+    readonly reason: 'too-many-masked' | 'invalid-masked-id',
+    path: string,
+  ) {
+    super(`grep refused: ${reason} in maskedDocumentIds`, 'GREP_INVALID_MASK', path);
+    this.name = 'GrepMaskError';
+  }
+}
+
+/**
  * Whether the PostgreSQL regex may be used as a candidate filter. It must never be
  * NARROWER than the JavaScript matcher, and two engine differences can make it so:
  * - PostgreSQL counts an astral character as one character, JavaScript without the `u`
@@ -123,9 +139,7 @@ export function buildCandidateWhere(
     scope === ''
       ? undefined
       : sql`(${path} = ${scope} or starts_with(${path}, ${`${scope}/`}))`,
-    maskedDocumentIds.size === 0
-      ? undefined
-      : notInArray(collectionDocumentVersion.documentId, [...maskedDocumentIds]),
+    maskedOut(collectionDocumentVersion.documentId, maskedDocumentIds),
     narrowing === undefined
       ? undefined
       : sql`${documentBody.text} ${sql.raw(narrowing.operator)} ${narrowing.source}`,
@@ -160,8 +174,10 @@ export type PageFetcher = (
 /**
  * The page statement: the keyset-ordered `size` rows (masking and scope already in
  * `where`) with a running byte total over that order; rows are kept while the total is
- * within the budget, plus always the first. The cap is applied to the already-limited
- * prefix, so the window never runs over the whole candidate set.
+ * within the budget, plus always the first. Only ids, path, size and the body hash travel
+ * through the limit and the window; the body text is joined for the kept rows alone, so
+ * a page never sorts or windows megabytes of text. The cap is applied to the
+ * already-limited prefix, so the window never runs over the whole candidate set.
  */
 export function buildPageQuery(
   page: Tx,
@@ -175,7 +191,7 @@ export function buildPageQuery(
     .select({
       documentId: collectionDocumentVersion.documentId,
       path: collectionDocumentVersion.path,
-      text: documentBody.text,
+      bodySha256: collectionDocumentVersion.bodySha256,
       utf8Bytes: documentBody.utf8Bytes,
     })
     .from(collectionDocumentVersion)
@@ -196,7 +212,7 @@ export function buildPageQuery(
     .select({
       documentId: ordered.documentId,
       path: ordered.path,
-      text: ordered.text,
+      bodySha256: ordered.bodySha256,
       utf8Bytes: ordered.utf8Bytes,
       running: sql<number>`sum(${ordered.utf8Bytes}) over (${win})`.as('running'),
       ordinal: sql<number>`row_number() over (${win})`.as('ordinal'),
@@ -208,11 +224,12 @@ export function buildPageQuery(
     .select({
       documentId: counted.documentId,
       path: counted.path,
-      text: counted.text,
+      text: documentBody.text,
       utf8Bytes: counted.utf8Bytes,
       byteCut: sql<boolean>`coalesce(${counted.running} + ${counted.nextBytes} > ${maxBytes}::bigint, false)`,
     })
     .from(counted)
+    .innerJoin(documentBody, eq(documentBody.sha256, counted.bodySha256))
     .where(sql`(${counted.running} <= ${maxBytes}::bigint or ${counted.ordinal} = 1)`)
     .orderBy(asc(sql`${counted.path} collate "C"`), asc(counted.documentId));
 }
@@ -318,6 +335,8 @@ export async function grepEdition(
   }
   const predicate = toCandidateSql(options.pattern, options.caseSensitive);
   const scope = options.path;
+  const masked = normalizeMaskedIds(options.maskedDocumentIds);
+  if (!masked.ok) throw new GrepMaskError(masked.reason, scope);
 
   const narrowing = isPgNarrowable(options.pattern, options.caseSensitive)
     ? predicate
@@ -325,7 +344,7 @@ export async function grepEdition(
   const where = buildCandidateWhere(
     ref,
     scope,
-    options.maskedDocumentIds ?? new Set(),
+    masked.ids,
     narrowing,
   );
   const limits = options.limits;

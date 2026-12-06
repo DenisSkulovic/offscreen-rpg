@@ -297,6 +297,21 @@ test('RET-Q1 masked documents are absent from results and counts', async () => {
   }
 });
 
+test('RET-Q1 an upper-case masked UUID is excluded from grep; a non-UUID mask is an explicit error', async () => {
+  const ref = refOf(collectionId, edition);
+  const id = ids.get('a/one.md') as string;
+  const base = { pattern: 'foo', path: '', caseSensitive: true } as const;
+  const all = await runGrep(db, ref, base);
+  assert.ok(all.results.some((r) => r.path === 'a/one.md'));
+  for (const variant of [id.toUpperCase(), id]) {
+    const out = await runGrep(db, ref, { ...base, maskedDocumentIds: new Set([variant]) });
+    assert.equal(out.results.some((r) => r.path === 'a/one.md'), false, variant);
+    assert.equal(out.results.length, all.results.length - 1);
+  }
+  await assert.rejects(runGrep(db, ref, { ...base, maskedDocumentIds: new Set(['nope']) }), /invalid-masked-id/);
+  await assert.rejects(runGrep(db, ref, { pattern: 'a\0b', path: '', caseSensitive: true }), /NUL|unsupported|pattern/i);
+});
+
 test('RET-Q1 authorize(tx) runs once, first, before any data read; a refusal yields and counts nothing', async () => {
   const ref = refOf(collectionId, edition);
   const probe = authorizeProbe();

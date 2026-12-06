@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PgDialect } from 'drizzle-orm/pg-core';
+import { MAX_MASKED_DOCUMENTS, normalizeMaskedIds } from '../../src/search/mask.js';
 import { documentHistory } from '../../src/search/history.js';
 import {
   MAX_QUERY_LENGTH,
@@ -23,6 +24,8 @@ import type { Db, Tx } from '../../src/operations.js';
 
 const ref = { collectionId: '00000000-0000-4000-8000-000000000001', edition: 3 };
 const ID = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
+const M1 = 'aaaaaaaa-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
+const M2 = 'bbbbbbbb-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 const dialect = new PgDialect();
 const render = (query: Parameters<PgDialect['sqlToQuery']>[0]) => dialect.sqlToQuery(query);
 
@@ -85,7 +88,7 @@ test('cursors round-trip and every malformed form is rejected', () => {
 });
 
 test('content statement is scoped, masked before ranking, per chunk and keyset ordered', () => {
-  const masked = new Set(['m1', 'm2']);
+  const masked = (normalizeMaskedIds(new Set([M1.toUpperCase(), M2.toUpperCase()])) as { ids: ReadonlySet<string> }).ids;
   const { sql: text, params } = render(
     buildContentStatement(ref, 'dragon', masked, { score: '0.5', path: 'a', documentId: ID }, 11),
   );
@@ -94,11 +97,11 @@ test('content statement is scoped, masked before ranking, per chunk and keyset o
   assert.match(text, /ts_rank\("document_search_chunk"\."tsv", q\.tsq\)/);
   assert.match(text, /distinct on/);
   assert.match(text, /"from_edition" < \$\d+/);
-  assert.match(text, /"document_id"::text not in \(/);
-  assert.ok(text.indexOf('not in') < text.indexOf('limit'), 'mask precedes limit');
+  assert.match(text, /"document_id" <> all\(array\[/);
+  assert.ok(text.indexOf('<> all(') < text.indexOf('limit'), 'mask precedes limit');
   assert.ok(text.indexOf('"to_edition" is null') >= 0);
   assert.match(text, /order by page\.score desc, page\.path collate "C", page\.document_id/);
-  assert.ok(params.includes('dragon') && params.includes('m1') && params.includes('m2'));
+  assert.ok(params.includes('dragon') && params.includes(M1) && params.includes(M2) && !params.includes(M1.toUpperCase()));
   assert.ok(params.includes(11) && params.includes('0.5'));
   // body text is only touched for the page, never inside the per-chunk scan
   assert.ok(text.indexOf('"document_body"') > text.indexOf('page as ('));

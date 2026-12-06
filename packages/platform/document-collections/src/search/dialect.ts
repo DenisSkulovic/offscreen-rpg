@@ -26,10 +26,22 @@ const MAX_REPEAT = 255;
  * patterns counting code units over astral text (`^..$` on one emoji)
  * match in JS but not in PostgreSQL. The packet's superset claim does not
  * hold for those; the owner of the provider must decide (see receipt).
+ *
+ * Shrink of the dialect (nothing is widened): JavaScript runs the exact matcher over
+ * bodies up to 8 MiB with a backtracking engine, so a group that is itself repeated more
+ * than once AND whose body holds `*`, `+`, `{m,}` or `|` (`(a+)+b`, `(a*)*`, `(a|aa)+`)
+ * is refused; it can take exponential time. A NUL in the pattern is refused too, since
+ * PostgreSQL cannot bind it.
  */
 export function toCandidateSql(pattern: string, caseSensitive: boolean): CandidatePredicate {
   const refuse = (reason: string): never => {
     throw new UnsupportedGrepPatternError(pattern, reason);
+  };
+  if (pattern.includes('\0')) refuse('NUL character');
+  // Per open group: does its body hold an unbounded quantifier or an alternation?
+  const risky: boolean[] = [];
+  const markRisky = (): void => {
+    if (risky.length > 0) risky[risky.length - 1] = true;
   };
   let depth = 0;
   for (let i = 0; i < pattern.length; i++) {
@@ -43,8 +55,16 @@ export function toCandidateSql(pattern: string, caseSensitive: boolean): Candida
     } else if (c === '(') {
       if (pattern[i + 1] === '?') refuse('group modifier or lookaround');
       depth++;
+      risky.push(false);
     } else if (c === ')') {
       if (--depth < 0) refuse('unbalanced parenthesis');
+      const bodyRisky = risky.pop() === true;
+      if (bodyRisky) {
+        if (isRepeatedMoreThanOnce(pattern.slice(i + 1))) refuse('nested quantifiers (quantified group containing *, +, {m,} or |)');
+        markRisky();
+      }
+    } else if (c === '|') {
+      markRisky();
     } else if (c === '{') {
       const quant = /^\{(\d{1,3})(?:,(\d{0,3}))?\}/.exec(pattern.slice(i));
       if (!quant) refuse('literal brace');
@@ -52,8 +72,10 @@ export function toCandidateSql(pattern: string, caseSensitive: boolean): Candida
       if (Number(min) > MAX_REPEAT || Number(max) > MAX_REPEAT) refuse('repeat count');
       i += text.length - 1;
       if (pattern[i + 1] === '?') refuse('lazy quantifier');
-    } else if ((c === '*' || c === '+' || c === '?') && pattern[i + 1] === '?') {
-      refuse('lazy quantifier');
+      if (text.includes(',') && max === '') markRisky();
+    } else if (c === '*' || c === '+' || c === '?') {
+      if (pattern[i + 1] === '?') refuse('lazy quantifier');
+      if (c !== '?') markRisky();
     } else if (c === '}') {
       refuse('literal brace');
     }
@@ -66,6 +88,19 @@ export function toCandidateSql(pattern: string, caseSensitive: boolean): Candida
     return refuse(error instanceof Error ? error.message : 'invalid regular expression');
   }
   return { source: `(?n)${pattern}`, operator: caseSensitive ? '~' : '~*', regex };
+}
+
+/**
+ * Whether the quantifier at the start of `rest` (just after a `)`) repeats the group more
+ * than once: `*`, `+`, `{m,}` or `{m,n}` with n > 1. `?`, `{0,1}` and `{1}` do not.
+ */
+function isRepeatedMoreThanOnce(rest: string): boolean {
+  const first = rest[0];
+  if (first === '*' || first === '+') return true;
+  const quant = /^\{(\d{1,3})(?:(,)(\d{0,3}))?\}/.exec(rest);
+  if (!quant) return false;
+  const [, min = '', comma, max = ''] = quant;
+  return comma === undefined ? Number(min) > 1 : max === '' || Number(max) > 1;
 }
 
 /** Returns the index of the closing `]`; refuses anything JS and ARE disagree on. */

@@ -2,6 +2,7 @@ import { and, desc, eq, lt } from 'drizzle-orm';
 import { collectionDocumentVersion } from '../db/tables.js';
 import { editionExists, MAX_PAGE, type EditionRef } from '../editions/read.js';
 import { NOT_AVAILABLE, type Db, type NotAvailable, type Tx } from '../operations.js';
+import { normalizeMaskedIds, type MaskRefusal } from './mask.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -21,7 +22,8 @@ export type DocumentHistoryResult =
       readonly nextBeforeEdition?: number;
     }
   | NotAvailable
-  | { readonly kind: 'invalid-cursor' };
+  | { readonly kind: 'invalid-cursor' }
+  | { readonly kind: 'invalid-query'; readonly reason: MaskRefusal };
 
 /**
  * Versions of one document that began at or before `scope.edition`, newest first, keyset
@@ -36,6 +38,8 @@ export async function documentHistory(
     readonly authorize: (tx: Tx) => Promise<void>;
     readonly beforeEdition?: number | undefined;
     readonly limit?: number | undefined;
+    /** A masked document is not available, exactly like a missing one (Story Play overlay). */
+    readonly maskedDocumentIds?: ReadonlySet<string> | undefined;
   },
 ): Promise<DocumentHistoryResult> {
   const { beforeEdition } = options;
@@ -44,11 +48,13 @@ export async function documentHistory(
     (!Number.isInteger(beforeEdition) || beforeEdition < 1)
   )
     return { kind: 'invalid-cursor' };
+  const masked = normalizeMaskedIds(options.maskedDocumentIds);
+  if (!masked.ok) return { kind: 'invalid-query', reason: masked.reason };
   const limit = Math.min(Math.max(Math.floor(options.limit ?? MAX_PAGE) || 1, 1), MAX_PAGE);
   return db.transaction(async (tx): Promise<DocumentHistoryResult> => {
     await options.authorize(tx);
     if (!(await editionExists(tx, scope))) return NOT_AVAILABLE;
-    if (!UUID.test(documentId)) return NOT_AVAILABLE;
+    if (!UUID.test(documentId) || masked.ids.has(documentId.toLowerCase())) return NOT_AVAILABLE;
     const rows = await tx
       .select({
         versionId: collectionDocumentVersion.versionId,
