@@ -182,6 +182,143 @@ test('working file has no body column and a live-only partial unique path', () =
   assert.ok(idx?.config.where);
 });
 
+test('publication relations, constraints and FKs', () => {
+  assert.deepEqual(
+    [
+      tables.storyPublication,
+      tables.storyPublicationDocument,
+      tables.storyPublicationAtHand,
+      tables.storyRetainedDraft,
+    ].map((t) => cfg(t).name),
+    [
+      'story_publication',
+      'story_publication_document',
+      'story_publication_at_hand',
+      'story_retained_draft',
+    ],
+  );
+  const fkShape = (table: PgTable, name: string) => {
+    const fk = cfg(table).foreignKeys.find((f) => f.getName() === name);
+    assert.ok(fk, name);
+    const r = fk.reference();
+    return {
+      from: r.columns.map((c) => c.name),
+      to: r.foreignColumns.map((c) => c.name),
+      table: getTableConfig(r.foreignTable).name,
+      onDelete: fk.onDelete,
+    };
+  };
+  assert.deepEqual(
+    fkShape(tables.storyPublication, 'story_publication_admission_slot_fkey'),
+    {
+      from: ['admission_id', 'story_id', 'sequence', 'kind', 'provenance'],
+      to: [
+        'id',
+        'story_id',
+        'publication_sequence',
+        'publication_kind',
+        'publication_provenance',
+      ],
+      table: 'story_play_admission',
+      onDelete: 'restrict',
+    },
+  );
+  assert.deepEqual(
+    fkShape(tables.storyPublication, 'story_publication_attempt_fkey'),
+    {
+      from: ['attempt_id', 'admission_id'],
+      to: ['id', 'admission_id'],
+      table: 'story_play_attempt',
+      onDelete: 'restrict',
+    },
+  );
+  // The admission base FK targets exactly the publication's UNIQUE(story_id, sequence, kind).
+  assert.deepEqual(
+    fkShape(tables.storyPlayAdmission, 'story_play_admission_base_fkey'),
+    {
+      from: ['story_id', 'base_sequence', 'base_kind'],
+      to: ['story_id', 'sequence', 'kind'],
+      table: 'story_publication',
+      onDelete: 'restrict',
+    },
+  );
+  const keys = cfg(tables.storyPublication).uniqueConstraints.map((u) => [
+    u.name,
+    u.columns.map((c) => c.name),
+  ]);
+  assert.deepEqual(keys, [
+    ['story_publication_story_id_sequence_key', ['story_id', 'sequence']],
+    ['story_publication_admission_id_key', ['admission_id']],
+    [
+      'story_publication_story_id_passage_ordinal_key',
+      ['story_id', 'passage_ordinal'],
+    ],
+    [
+      'story_publication_story_id_sequence_kind_key',
+      ['story_id', 'sequence', 'kind'],
+    ],
+  ]);
+  const expected: [PgTable, string[]][] = [
+    [
+      tables.storyPublication,
+      [
+        'story_publication_story_id_fkey',
+        'story_publication_prior_fkey',
+        'story_publication_kind_check',
+        'story_publication_provenance_check',
+        'story_publication_attempt_provenance_check',
+        'story_publication_foundation_passage_check',
+        'story_publication_passage_columns_check',
+        'story_publication_prepared_release_check',
+      ],
+    ],
+    [
+      tables.storyPublicationDocument,
+      [
+        'story_publication_document_pkey',
+        'story_publication_document_publication_id_fkey',
+        'story_publication_document_role_check',
+      ],
+    ],
+    [
+      tables.storyPublicationAtHand,
+      [
+        'story_publication_at_hand_pkey',
+        'story_publication_at_hand_publication_id_fkey',
+        'story_publication_at_hand_ordinal_check',
+      ],
+    ],
+    [
+      tables.storyRetainedDraft,
+      [
+        'story_retained_draft_story_id_fkey',
+        'story_retained_draft_content_fkey',
+        'story_retained_draft_active_idx',
+      ],
+    ],
+  ];
+  for (const [table, names] of expected) {
+    const present = constraintNames(table);
+    for (const name of names) assert.ok(present.has(name), name);
+  }
+  // The at-hand and document relations carry no disclosure column (shared contracts §6).
+  for (const t of [
+    tables.storyPublicationDocument,
+    tables.storyPublicationAtHand,
+  ])
+    assert.ok(!cfg(t).columns.some((c) => c.name === 'disclosure'));
+  // kind and provenance are text, the type of the admission's generated columns.
+  const p = tables.storyPublication;
+  assert.equal(
+    p.kind.dataType,
+    tables.storyPlayAdmission.publicationKind.dataType,
+  );
+  assert.equal(
+    p.provenance.dataType,
+    tables.storyPlayAdmission.publicationProvenance.dataType,
+  );
+});
+
 test('package root exports no operations yet', () => {
   assert.deepEqual(Object.keys(pkg), []);
 });
