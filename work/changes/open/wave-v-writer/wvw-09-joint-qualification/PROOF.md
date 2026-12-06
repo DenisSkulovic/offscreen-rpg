@@ -1,6 +1,14 @@
 # WVW-09 | Proof
 
-All NOT RUN at planning.
+**Qualification boundary (2026-12-06).** T01 source is aligned to the joined writer APIs (`preparePublication`, `submitProposalOperation`, `readArchiveEntry`) and `pnpm --filter @offscreen/story-play typecheck` PASS. The joint native suite, including the WVW-08 T06b publication integration, is NOT RUN. It is this Change's acceptance proof. No required case is waived and the suite is not passed.
+
+The unexecuted command, on Node 24.19.0, serial, loopback disposable PostgreSQL only, no egress, with WVW-08 parent `56c5a11a4`:
+
+```bash
+pnpm --filter @offscreen/story-play build && DB_TEST_ADMIN_URL=<verified disposable superuser> pnpm --filter @offscreen/story-play test:integration
+```
+
+Owner: the acceptance lead. Expected result: the WVW-09 scenarios plus the WVW-08 native rows (relation integrity, CAM-Q5, publication atomicity including the decision race, both erasure cases and their race, storage, prepared opening, archive and drafts, revocation serialization). The seal regression already PASSed 13/13 on WVW-08; this command would run it again inside the integration glob.
 
 | Gate | Before | Content |
 | --- | --- | --- |

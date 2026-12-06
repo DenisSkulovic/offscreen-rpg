@@ -1,8 +1,8 @@
-# WVW-09 | Tasks (PLANNED)
+# WVW-09 | Tasks
 
 **Writes:** only `packages/domain/story-play/test/{integration/writer-joint.integration.ts,fixtures/**}` and the package's `test:integration` script line. The script is a `scripts` edit, not a dependency edit.
 
-## T01 | Scripted scenarios | PLANNER-READY
+## T01 | Scripted scenarios | source aligned, typecheck PASS, native NOT RUN
 
 - **DEPTH:** high: joint evidence.
 - **Requires:** WVW-08 joined.
@@ -21,7 +21,7 @@
 - **Stop:** a case needs a production publish or admission entry (PD-2).
 - **Receipt:** the case list.
 
-## T02 | Run and receipt | PLANNER-READY
+## T02 | Run and receipt | NOT RUN
 
 - **Requires:** T01.
 - **May write:** `package.json` (the `test:integration` script only); the PROOF receipt section.

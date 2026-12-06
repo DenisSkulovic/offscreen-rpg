@@ -203,7 +203,7 @@ WVW-07/08/09 implement the provider-free part of the [first-playable shared cont
 | WVW-06 | agents and models tests, `test:agent-turn` | Models durable specimen rerun (owner of AGF-06 proof) |
 | WVW-07 | build, unit | admission and replay, WSP-Q1, working revisions and content, effect records, FND-Q1, FND-Q2/WSP-Q2, FND-Q5 (in-process part), AUTHZ-Q1, grep bounds |
 | WVW-08 | G01 PASS: build, typecheck, unit 96/96, collections unit 172/172, no new module-graph violation, private publication bodies unreachable | NOT RUN, carried by WVW-09: relation integrity, CAM-Q5, publication atomicity, storage, prepared opening, archive and drafts, revocation serialization |
-| WVW-09 | the scripted joint suite | the complete boundary (lifecycle, commands, CAM-Q1, CAM-Q4, CAM-Q5, AUTHZ-Q3, evidence and erasure, grep safety, export safety) on one disposable cluster |
+| WVW-09 | T01 source aligned and typecheck PASS; the native suite is NOT RUN | NOT RUN: the complete boundary (lifecycle, commands, CAM-Q1, CAM-Q4, CAM-Q5, AUTHZ-Q3, evidence and erasure, grep safety, export safety) plus the carried WVW-08 publication rows, on one disposable cluster |
 
 - **Native suites run serially.** Migration `0001` asserts the cluster-global roles `game_migrate` and `game_runtime`, so parallel suites would collide on one cluster.
 - **Held downstream owners:**

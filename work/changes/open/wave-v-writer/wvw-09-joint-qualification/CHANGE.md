@@ -1,6 +1,6 @@
 # WVW-09 | Joint provider-free qualification with a scripted model
 
-**State: PLANNED, amended 2026-12-06 to the [Wave VI shared contracts](../../../../designs/committee/first-playable/CONVERGENCE.md). Not commissioned; the focused readiness review against `10aaebc81` (2026-12-06) is applied, and its focused confirmation is pending. See [commission readiness](../README.md#commission-readiness-wvw-070809-2026-12-06).** [Group](../README.md). Branch `change/wvw-09-joint-qualification`. Depends on WVW-08. Candidate §5 item 5.
+**State: OPEN (2026-12-06).** Commissioned with the Wave V writer batch. Parent WVW-08 is joined at `56c5a11a4`. T01 source is aligned to the landed writer APIs and typechecks. The joint native suite is NOT RUN and is this Change's qualification boundary. Not joined. [Group](../README.md). Branch `change/wvw-09-joint-qualification`. Depends on WVW-08. Candidate §5 item 5.
 
 **Outcome.** One native integration suite, `packages/domain/story-play/test/integration/writer-joint.integration.ts`, proves the complete WVW-07/08 boundary on one disposable PostgreSQL cluster, with no egress.
 - All migrations are applied through `applyMigrations`.

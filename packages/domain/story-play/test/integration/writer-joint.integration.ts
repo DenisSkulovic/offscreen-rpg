@@ -30,7 +30,8 @@ import {
   readArchive,
   readArchiveDocument,
   readDocumentHistory,
-  readPublication,
+  readArchiveEntry,
+  storyCollectionId,
   removeFetchGuard,
   runScripted,
   startAttempt,
@@ -470,8 +471,15 @@ test('Scenario B: authored prepared opening publishes ordinal 1 at sequence 1, t
   );
   assert.equal(launched.attemptId, null);
   const release = preparedRelease();
+  const collectionId = await storyCollectionId(fx, launched.storyId);
   await fx.runtime.transaction((tx) =>
-    publishPreparedOpening(tx, { storyId: launched.storyId, admissionId: launched.admissionId, release }),
+    publishPreparedOpening(tx, {
+      storyId: launched.storyId,
+      userId: alice.userId,
+      admissionId: launched.admissionId,
+      collectionId,
+      release,
+    }),
   );
   const [p] = await pubs(launched.storyId);
   assert.deepEqual(
@@ -510,9 +518,16 @@ test('Lifecycle refusals: shapes, intentions, opening slot, opening policy, comp
   assert.equal(await statusOf(started.attemptId), 'running');
   // an authored release without intentions is refused before anything is written
   const pre = await admitted(fx.runtime, launchCommand(alice, pin, { purpose: 'prepared-opening', openingPolicy: undefined }));
+  const preCollectionId = await storyCollectionId(fx, pre.storyId);
   await assert.rejects(
     fx.runtime.transaction((tx) =>
-      publishPreparedOpening(tx, { storyId: pre.storyId, admissionId: pre.admissionId, release: preparedRelease({ offeredIntentions: [] }) }),
+      publishPreparedOpening(tx, {
+        storyId: pre.storyId,
+        userId: alice.userId,
+        admissionId: pre.admissionId,
+        collectionId: preCollectionId,
+        release: preparedRelease({ offeredIntentions: [] }),
+      }),
     ),
   );
   assert.equal((await pubs(pre.storyId)).length, 0);
@@ -559,18 +574,27 @@ test('CAM-Q4 / AUTHZ-Q3: archive reads exact versions; can_read without can_play
   const archive = await readArchive(fx.runtime, bob, { storyId: A.storyId });
   assert.ok(archive, 'a reader without can_play is allowed (R1-5)');
   const all = await pubs(A.storyId);
-  const foundation = await readPublication(fx.runtime, bob, { storyId: A.storyId, sequence: 1 });
+  const foundation = await readArchiveEntry(fx.runtime, bob, { storyId: A.storyId, sequence: 1 });
   assert.match(JSON.stringify(foundation), /foundation/);
   assert.match(JSON.stringify(foundation), /generated/);
   // history keeps each version of the edited document
   const docA = (await q(`select d.document_id, d.version_id from story_publication_document pd join collection_document_version d on d.version_id = pd.version_id where pd.publication_id = $1 and d.path like '%characters/a.md'`, [all[2].id]))[0];
-  const exact = await readArchiveDocument(fx.runtime, bob, { publicationId: all[2].id, documentId: docA.document_id, versionId: docA.version_id });
+  const exact = await readArchiveDocument(fx.runtime, bob, {
+    storyId: A.storyId,
+    publicationId: all[2].id,
+    documentId: docA.document_id,
+    versionId: docA.version_id,
+  });
   assert.match(JSON.stringify(exact), /ferry-keeper/);
-  const history = await readDocumentHistory(fx.runtime, bob, { publicationId: all[2].id, documentId: docA.document_id });
+  const history = await readDocumentHistory(fx.runtime, bob, {
+    storyId: A.storyId,
+    publicationId: all[2].id,
+    documentId: docA.document_id,
+  });
   assert.ok(JSON.stringify(history).length > 0);
   for (const actor of [carol, { userId: 'dave' }]) {
     await assert.rejects(readArchive(fx.runtime, actor, { storyId: A.storyId }), AuthorityDenied);
-    await assert.rejects(readPublication(fx.runtime, actor, { storyId: A.storyId, sequence: 1 }), AuthorityDenied);
+    await assert.rejects(readArchiveEntry(fx.runtime, actor, { storyId: A.storyId, sequence: 1 }), AuthorityDenied);
   }
   // no working, scratch, draft, receipt or adopted-source content is reachable: the archive text never contains them
   const everything = JSON.stringify(archive);
@@ -662,7 +686,7 @@ test('Grep safety: a polynomial pattern over /story returns incomplete deadline 
   const elapsed = performance.now() - t0;
   clearInterval(timer);
   assert.equal(r.outcome.kind, 'ok');
-  const out = (r.outcome as { output: { incomplete: string | null } }).output;
+  const out = (r.outcome as unknown as { output: { incomplete: string | null } }).output;
   // either the engine is linear (complete) or the deadline fires; never a hang
   assert.ok(out.incomplete === 'deadline' || out.incomplete === null);
   assert.ok(elapsed < 5000 + 2500, `grep took ${elapsed}ms`);

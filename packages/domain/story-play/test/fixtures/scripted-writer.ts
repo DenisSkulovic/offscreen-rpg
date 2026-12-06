@@ -5,8 +5,8 @@
 // working set, which no source operation performs yet), concurrent-write injection and the
 // deliberate constraint-violation helpers.
 //
-// Every WVW-08 export that does not exist at the stacking baseline is imported here and only here,
-// each marked `pending WVW-08 T0x`; the scenario file imports them through this module.
+// Publication and archive reads are imported here and only here. The scenario file reaches
+// them through this module, not through a package export.
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import type { SkillSource } from '@mastra/core/workspace';
@@ -20,7 +20,6 @@ import { createProfile } from '@offscreen/storyteller';
 import {
   composeWriterMission,
   runWriterTurn,
-  type SealOperation,
   type WriterAttemptIdentity,
   type WriterContext,
   type WriterMission,
@@ -36,27 +35,23 @@ import { workingFilesystem } from '../../src/working/filesystem.js';
 import type { StoryPlayFixture } from './postgres.js';
 import { withMigrator, type LaunchedStory } from './rows.js';
 
-// ---- pending WVW-08 exports (the suite compiles once these land) ------------------------
-// pending WVW-08 T03: `sealProposal` in src/writer/seal.ts (the `submit_proposal` operation).
-import { sealProposal } from '../../src/writer/seal.js';
-// pending WVW-08 T04: src/publication/{prepare,generated,prepared-opening}.ts.
-import { prepareGeneratedPublication } from '../../src/publication/prepare.js';
+import { submitProposalOperation } from '../../src/writer/submit-tool.js';
+import { preparePublication } from '../../src/publication/prepare.js';
 import { publishGenerated } from '../../src/publication/generated.js';
 import { publishPreparedOpening } from '../../src/publication/prepared-opening.js';
-// pending WVW-08 T05: src/archive/index.ts.
 import {
   readArchive,
   readArchiveDocument,
+  readArchiveEntry,
   readDocumentHistory,
-  readPublication,
-} from '../../src/archive/index.js';
+} from '../../src/archive/read.js';
 
 export {
   publishPreparedOpening,
   readArchive,
   readArchiveDocument,
+  readArchiveEntry,
   readDocumentHistory,
-  readPublication,
 };
 export { runWriterTurn };
 
@@ -173,11 +168,9 @@ export async function profileWithSkills(
       skillVersionIds: [...skillVersionIds],
     },
   });
-  if (r.status !== 'applied' && r.status !== 'replayed')
+  if (r.status !== 'applied' || r.revisionId === null)
     throw new Error(`profile refused: ${JSON.stringify(r)}`);
-  const revisionId = (r as unknown as { revisionId: string }).revisionId;
-  const profileId = (r as unknown as { profileId: string }).profileId;
-  return { profileId, revisionId };
+  return { profileId: r.profileId, revisionId: r.revisionId };
 }
 
 export interface StartedAttempt {
@@ -241,25 +234,25 @@ export interface MissionOptions {
 }
 
 /** The `submit_proposal` operation over the real seal, bound to one attempt identity. */
-const sealFor =
-  (db: Db, started: StartedAttempt, purpose: WriterAttemptIdentity['purpose']): SealOperation =>
-  // pending WVW-08 T03: the exact `sealProposal` parameter list
-  (proposal, signal, observe, effectKey) =>
-    sealProposal(
-      db,
-      {
-        attemptId: started.attemptId,
-        executorRef: started.executorRef,
-        userId: started.userId,
-        storyId: started.storyId,
-        setId: started.setId,
-        purpose,
-      },
-      proposal,
-      signal,
-      observe,
-      effectKey,
-    );
+const sealFor = (
+  db: Db,
+  started: StartedAttempt,
+  purpose: WriterAttemptIdentity['purpose'],
+) =>
+  submitProposalOperation({
+    db,
+    storyId: started.storyId,
+    attemptId: started.attemptId,
+    setId: started.setId,
+    purpose,
+    baseEdition: started.baseEdition,
+    fence: createFence({
+      storyId: started.storyId,
+      userId: started.userId,
+      attemptId: started.attemptId,
+      executorRef: started.executorRef,
+    }),
+  });
 
 export async function composeFor(
   db: Db,
@@ -322,11 +315,28 @@ async function readBaseByDigest(
 }
 
 // ---- publication -------------------------------------------------------------------------
+/** The story's managed collection, which `publishPreparedOpening` checks against the story root. */
+export async function storyCollectionId(
+  fx: StoryPlayFixture,
+  storyId: string,
+): Promise<string> {
+  return withMigrator(fx, async (c) => {
+    const result = await c.query(
+      'select managed_collection_id as id from story where id = $1',
+      [storyId],
+    );
+    const id = result.rows[0]?.id;
+    if (typeof id !== 'string') throw new Error(`no managed collection for ${storyId}`);
+    return id;
+  });
+}
+
 /** The Step 5 caller's order: prepare outside the transaction from the sealed rows, then `publishGenerated` in one. */
 export async function publishSealed(db: Db, started: StartedAttempt) {
   // pending WVW-08 T04: the exact `prepare` entry and its result shape
-  const prepared = await prepareGeneratedPublication(db, {
+  const prepared = await preparePublication(db, {
     attemptId: started.attemptId,
+    userId: started.userId,
   });
   return db.transaction((tx) =>
     publishGenerated(tx, {
