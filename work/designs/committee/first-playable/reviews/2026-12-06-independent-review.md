@@ -184,3 +184,16 @@ Dispositions at the next revision:
     - open attempts are not terminated mid-effect;
     - the invoking authority is named.
   - N3–N7: boot refusal for `DEV_INSPECTORS`; a 2 s publish-time window accepted for non-production; the route list aligned to §3; the security-canon exception and reactivation dependency recorded; stale Start text removed.
+
+## Final re-defences at `c3889fa9d`
+
+- **Review B: DEFENDED.** No Critical or High finding.
+  - Confirmed against source: the state machine, effect-id recording through the existing `uncertain` observation (no Usage change), the `failed_known` gate, the OD-W6-10 framing, and the lifecycle bounds.
+  - Mediums applied: where the effect id is available is now a construction proof (headers or first chunk); the lane effect is stated (no pause, resume blocked only).
+  - Lows applied: wording; the `abandoned_held` state for option B.
+- **Review C: DEFENDED.** No Critical or High finding. The reviewer reported reading part of the text from the primary checkout, which was behind; a bound verification at the next revision follows. Mediums applied:
+  - the `previewAttempted` flag is set on offer, and the text now says so;
+  - the handoff's removed stop paths and cleanup bound are stated;
+  - erasure wins over `class`, and settlement never depends on bytes;
+  - the security-canon edit is a gate before any dev route ships.
+  Low applied: the API writes preview-batch audit rows.
