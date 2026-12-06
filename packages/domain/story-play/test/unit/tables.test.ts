@@ -319,6 +319,11 @@ test('publication relations, constraints and FKs', () => {
   );
 });
 
-test('package root exports no operations yet', () => {
-  assert.deepEqual(Object.keys(pkg), []);
+test('package root exports the member-facing archive reads only', () => {
+  assert.deepEqual(Object.keys(pkg).sort(), [
+    'readArchive',
+    'readArchiveDocument',
+    'readArchiveEntry',
+    'readDocumentHistory',
+  ]);
 });
