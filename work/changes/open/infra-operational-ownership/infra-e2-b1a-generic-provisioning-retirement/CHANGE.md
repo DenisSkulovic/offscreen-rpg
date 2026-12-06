@@ -1,6 +1,6 @@
 # INFRA-E2-B1a | Retire generic legacy provisioning
 
-**State: planned, not commissioned.** Implementation kind; CONTRACT + PROOF lenses. Planning base `main` `3a23a33037b8d5906a6ca857305ff316bca10c31`. [Group](../README.md) · [Tasks](TASKS.md) · [Source map](SOURCE-MAP.md) · [Proof](PROOF.md).
+**State: READY (readiness review at `e4d959c46`, see [group](../README.md)), not commissioned.** Implementation kind; CONTRACT + PROOF lenses. Planning base `main` `3a23a33037b8d5906a6ca857305ff316bca10c31`. [Group](../README.md) · [Tasks](TASKS.md) · [Source map](SOURCE-MAP.md) · [Proof](PROOF.md).
 
 ## Outcome
 
@@ -24,7 +24,7 @@ This is closure of the generic route only. Direct `node infra/platform/*/install
 
 Sequence: T01 (OBS proof) → T02 (provisioning) → T03 (`infra-cli` up/plan) → T04 (planner, selectors) → T05 (root aliases, `offscreen`) → T06/T07 (docs).
 
-The two dependent proofs invoke `infra:up` or `infra-cli up` only after effects of their own: an evidence directory, an identity, a lock or a quota for `partial-install`; cluster observation and a report directory for `provisioning`. Both are therefore deleted before the CLI verb disappears. The root alias goes last. No intermediate commit leaves a selectable route that performs effects and then calls a missing command.
+The two dependent proofs invoke `infra:up` or `infra-cli up` only after effects of their own: an evidence directory, an identity, a lock or a quota for `partial-install`; cluster observation and a report directory for `provisioning`. Both are therefore deleted before the CLI verb disappears. The root alias goes last. No intermediate commit leaves a selectable route that performs mutating or evidence effects and then calls a missing command. Between T03 and T05, `offscreen cluster start` and `platform up` still run read-only `observeAll` probes and then fail closed (exit 2) on the removed verb; that interim state is accepted inside this Change and closed by T05.
 
 ## Scope and exclusions
 

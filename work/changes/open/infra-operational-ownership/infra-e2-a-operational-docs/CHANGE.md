@@ -1,6 +1,6 @@
 # INFRA-E2-A | Truthful operational entrance pages
 
-**State: planned, not commissioned.** Documentation kind, DOC profile. Planning base `main` `3a23a33037b8d5906a6ca857305ff316bca10c31`. [Group](../README.md) · [Tasks](TASKS.md).
+**State: READY (readiness review at `e4d959c46`, see [group](../README.md)), not commissioned.** Documentation kind, DOC profile. Planning base `main` `3a23a33037b8d5906a6ca857305ff316bca10c31`. [Group](../README.md) · [Tasks](TASKS.md).
 
 ## Outcome
 

@@ -1,7 +1,7 @@
 # MONO-D01-04 | Task queue
 
 - **Base:** `3a23a33037b8d5906a6ca857305ff316bca10c31`. Recheck the latest target and [drift](SOURCE-MAP.md#incoming-construction-drift) before T01.
-- **State:** planned, refreshed, not commissioned. Selected task: none.
+- **State:** READY (readiness review at `e4d959c46`: READY WITH CONDITIONS, M1/M2 corrected), not commissioned. Selected task: none.
 - **Contract:** [CHANGE](CHANGE.md), with the exact strings in [SOURCE-MAP §Target](SOURCE-MAP.md#target-scripts-and-configs).
 - **Shared path lock:** the coordinator holds root `package.json`, `turbo.json` and `code.yml` for the whole Change, serialized with INFRA B1.
 - **Order:** T01 → T02 → T03 → T04 → T05 → T06 → T07, serial, one coordinator.
@@ -24,6 +24,7 @@ DEPTH=PATCH
 - `package.json`: the `build`, `typecheck`, `test` and `test:integration` values only
 - `tsconfig.json`: `include` only
 - a new `tsconfig.test.json`
+- root `eslint.config.mjs`: add `'**/build/**'` next to `'**/dist/**'` in the global `ignores` (root `eslint .` does not read `.gitignore`; Prettier 3 does, so `.prettierignore` stays). `.dockerignore` is INFRA-owned: report, do not edit.
 
 **Read:**
 - the SOURCE-MAP rows and the Family A target table

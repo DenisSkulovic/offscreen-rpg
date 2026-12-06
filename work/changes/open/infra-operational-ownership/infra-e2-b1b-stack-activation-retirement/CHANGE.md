@@ -1,6 +1,6 @@
 # INFRA-E2-B1b | Close legacy stack activation at the CLI
 
-**State: planned, not commissioned.** Implementation kind; CONTRACT + PROOF lenses. Planning base `main` `3a23a33037b8d5906a6ca857305ff316bca10c31`. [Group](../README.md) · [Tasks](TASKS.md) · [Proof](PROOF.md).
+**State: READY (readiness review at `e4d959c46`, see [group](../README.md)), not commissioned.** Implementation kind; CONTRACT + PROOF lenses. Planning base `main` `3a23a33037b8d5906a6ca857305ff316bca10c31`. [Group](../README.md) · [Tasks](TASKS.md) · [Proof](PROOF.md).
 
 ## Outcome
 

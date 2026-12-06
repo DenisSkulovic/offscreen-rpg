@@ -1,6 +1,6 @@
 # MONO-D01-04 | Native tasks with clean compiled-test outputs
 
-**State: planned, refreshed, not commissioned.** Not Ready until an independent readiness review of this exact revision; not Done; no source changed. Planning base `main` `3a23a33037b8d5906a6ca857305ff316bca10c31`. [Group](../README.md).
+**State: READY, not commissioned.** One independent readiness review at `e4d959c46`: READY WITH CONDITIONS (no Critical/High); M1 (P5 grep false hits) and M2 (`build/` lint ignore) corrected in PROOF P5 and T01. Lows recorded for the executor: rebind the base at dispatch (scripts matched HEAD); optional s5 observing the accepted residual; package-level vs root `pkg#task` `cache:false` is equivalent; T07 confirms long-line callers. Not Done; no source changed. Planning base `main` `3a23a33037b8d5906a6ca857305ff316bca10c31`. [Group](../README.md).
 
 ## Authority
 

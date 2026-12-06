@@ -105,7 +105,7 @@ Steps:
    - assert that `buildPlatformPlan`, `runPlatformPlan`, `corePhases`, `defaultPlatformRunner` and `runEnsurePreflight` are not exported.
 3. `verify.mjs`:
    - Keep the `platform-plan` suite file list unchanged.
-   - Remove CL-03, PL-01 and PL-02 from `SCENARIO_TIER_MAP` and `SCENARIO_SOURCE_SUITE_MAP`. They stay in `CATALOG_SCENARIO_IDS` as untiered NOT-RUN. Their source evidence was the deleted generic ensure planning.
+   - Remove CL-03, PL-01 and PL-02 from `SCENARIO_TIER_MAP` and `SCENARIO_SOURCE_SUITE_MAP`. They stay in `CATALOG_SCENARIO_IDS` as untiered NOT-RUN. Their source evidence was the deleted generic ensure planning. Intended consequence: `diagnostic.mjs` L145–147 maps services to PL-01/PL-02/PL-03, and `tools/verification/suites/infra/adapter.mjs` L150–160 then reports PL-01/PL-02 as NOT-RUN `live-not-authorized` instead of fixture-backed. Stop if `diagnostic.test.mjs` or `adapter.test.mjs` asserts the old status.
    - Keep PL-03 → `platform-plan`. Justification: the suite keeps `infra/platform/temporal/tests/{readiness,install,namespaces}.test.mjs` and the PostgreSQL temporal-persistence test, which are exactly the row's "native Helm installer/readiness" sources. This keeps the original sources, not a substitute.
 4. `verify.test.mjs`:
    - assert CL-03, PL-01 and PL-02 rows have neither `tier` nor `sourceCoverage`;

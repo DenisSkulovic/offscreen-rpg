@@ -84,7 +84,7 @@ A transient generated-type failure in step 2 is a stop for planner decision. Do 
 
 ## P5 | Instruction greps (T07)
 
-Run `git grep -n -E 'test:fast|dist/test' -- ':!work/**' ':!**/archive/**' ':!scripts/repo-tools/wiki-core/**'`. The only allowed hit is `tools/api-integration/scripts/d08-native*` ([gap](SOURCE-MAP.md#gaps)).
+Run `git grep -n -E 'test:fast|dist/test/' -- ':!work/**' ':!**/archive/**' ':!scripts/repo-tools/wiki-core/**'` (the trailing slash keeps the legitimate `./dist/testing.js` export of `object-storage` out). Allowed hits: `tools/api-integration/scripts/d08-native*` ([gap](SOURCE-MAP.md#gaps)); `test:fast` in `scripts/repo-tools/root-command-surface.test.mjs` (`FORBIDDEN_ROOT_KEYS`, T05), `scripts/repo-tools/affected-check.test.mjs` (rejection case) and the `affected-check.mjs` guidance text (T06). Any other hit stops T07.
 
 ## P6 | Join gate (coordinator, after T07)
 
