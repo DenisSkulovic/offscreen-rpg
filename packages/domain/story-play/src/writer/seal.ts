@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/document-collections';
 import { AuthorityDenied } from '@offscreen/stories';
 import { LocalToolRefusal } from '@offscreen/agents/composition';
@@ -12,7 +12,7 @@ import {
   putContent,
   type PreparedContent,
 } from '../content/content.js';
-import { storyPlayAttempt } from '../db/tables.js';
+import { storyPlayAttempt, storyRetainedDraft } from '../db/tables.js';
 import {
   checkDraftCapacity,
   loadActiveDrafts,
@@ -29,6 +29,7 @@ import { publishedPassageIds, splitMountPath } from '../working/move.js';
 import {
   EffectHeldError,
   insertReceipt,
+  isRolledBackConflict,
   lookupReceipt,
 } from '../working/receipts.js';
 import { refusalOf } from '../working/tools.js';
@@ -52,6 +53,9 @@ export type SealRefusalCode =
   | 'duplicate-retain'
   | 'duplicate-release'
   | 'unknown-draft'
+  | 'draft-path-active'
+  | 'purpose-mismatch'
+  | 'base-edition-mismatch'
   | 'draft-count'
   | 'draft-bytes';
 
@@ -163,6 +167,33 @@ export function validateDraftCapacity(
   if (violation !== undefined) throw new SealRefusal(violation);
 }
 
+/**
+ * Pure: a retained path may not equal an active draft's path unless this proposal releases
+ * that draft (the /drafts mount would otherwise hold two bodies at one path).
+ */
+export function validateDraftPaths(
+  active: readonly { readonly id: string; readonly path: string }[],
+  retainPaths: readonly string[],
+  release: readonly string[],
+): void {
+  const released = new Set(release);
+  const held = new Set(
+    active.filter((d) => !released.has(d.id)).map((d) => d.path),
+  );
+  if (retainPaths.some((p) => held.has(p)))
+    throw new SealRefusal('draft-path-active');
+}
+
+/** Pure: the locked rows must agree with the context the seal was composed for. */
+export function validateSealContext(
+  ctx: { readonly purpose: string; readonly baseEdition: number },
+  locked: { readonly purpose: string; readonly baseEdition: number },
+): void {
+  if (ctx.purpose !== locked.purpose) throw new SealRefusal('purpose-mismatch');
+  if (ctx.baseEdition !== locked.baseEdition)
+    throw new SealRefusal('base-edition-mismatch');
+}
+
 export interface SealedPassage {
   readonly kind: 'direct' | 'selected-file';
   /** Direct: the story content digest. Selected file: the live body's digest. */
@@ -249,9 +280,14 @@ export async function sealProposal(
         attempt_id: string;
         status: string;
         revision_seq: string | number;
+        base_edition: number;
+        purpose: string;
       }>(sql`
-        select attempt_id, status, revision_seq from working_set
-        where id = ${ctx.setId} for update`);
+        select ws.attempt_id, ws.status, ws.revision_seq, ws.base_edition, ad.purpose
+        from working_set ws
+        join story_play_attempt at on at.id = ws.attempt_id
+        join story_play_admission ad on ad.id = at.admission_id
+        where ws.id = ${ctx.setId} for update of ws`);
       const set = rows[0];
       if (
         set === undefined ||
@@ -268,6 +304,10 @@ export async function sealProposal(
       if (replay.kind === 'different')
         throw new EffectHeldError(invocation.effectKey);
       if (replay.kind === 'same') return replay.result.digest ?? '';
+      validateSealContext(ctx, {
+        purpose: set.purpose,
+        baseEdition: Number(set.base_edition),
+      });
 
       const captured = await captureSelected(tx, ctx.setId, selections);
       const changes = passageSelected ? captured.slice(0, -1) : captured;
@@ -284,6 +324,16 @@ export async function sealProposal(
       const retainIn = proposal.privateRetain;
       validateDraftLists(retainIn, proposal.releaseDrafts);
       const retained = await resolveRetained(tx, ctx.setId, retainIn);
+      const activePaths = await tx
+        .select({ id: storyRetainedDraft.id, path: storyRetainedDraft.path })
+        .from(storyRetainedDraft)
+        .where(
+          and(
+            eq(storyRetainedDraft.storyId, ctx.storyId),
+            isNull(storyRetainedDraft.releasedAtSequence),
+          ),
+        );
+      validateDraftPaths(activePaths, retainIn, proposal.releaseDrafts);
       validateDraftCapacity(
         await loadActiveDrafts(tx, ctx.storyId),
         proposal.releaseDrafts,
@@ -365,12 +415,16 @@ async function resolveRetained(
   paths: readonly string[],
 ): Promise<SealedProposal['privateRetain']> {
   const out: { path: string; digest: string; byteLength: number }[] = [];
+  const seen = new Set<string>();
   for (const path of paths) {
     const mount = splitMountPath(path);
     if (mount === undefined) throw new SealRefusal('unknown-mount');
     const logical = toWorkingPath(mount.rest);
     if (logical === undefined || logical === '')
       throw new SealRefusal('invalid-path');
+    const key = `${mount.area}:${logical}`;
+    if (seen.has(key)) throw new SealRefusal('duplicate-retain');
+    seen.add(key);
     const [doc] = await effectiveDocuments(tx, setId, mount.area, {
       path: logical,
     });
@@ -399,6 +453,9 @@ async function refuse(
     refusal = new LocalToolRefusal('recoverable', 'content-erased');
   else if (contentFailureClass(error) === 'corrupt')
     refusal = new LocalToolRefusal('failed', 'corrupt');
+  else if (isRolledBackConflict(error))
+    // Deadlock or serialization failure: the server rolled the transaction back, nothing applied.
+    refusal = new LocalToolRefusal('recoverable', 'busy');
   else refusal = refusalOf(error);
   if (refusal === undefined) return error;
   invocation.observe({ kind: 'known-no-effect', reason: refusal.code });

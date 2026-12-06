@@ -31,7 +31,7 @@ import { z } from 'zod';
 import { createFence, type Fence } from '../attempts/fence.js';
 import { createReadFence, type ReadFence } from '../effects/read-fence.js';
 import type { Invocation } from '../effects/effects.js';
-import { readContentTexts } from '../content/content.js';
+import { ContentErasedError, readContentTexts } from '../content/content.js';
 import {
   storyPlayAdmission,
   storyPlayAttempt,
@@ -407,6 +407,12 @@ export async function composeWriterMission(
     edition: identity.baseEdition,
   };
 
+  /**
+   * The active drafts, ordered by path then id. An erased draft is gone by design (as in the
+   * WVW-07 overlay): it is omitted from listings and matches nothing; so is a body that is
+   * missing. `story_retained_draft` has no timestamp (only a sequence), so `createdAt` is the
+   * fixed epoch; the drafts mount reports no meaningful creation time.
+   */
   const activeDrafts = (): Promise<
     { path: string; text: string; createdAt: Date }[]
   > =>
@@ -414,6 +420,7 @@ export async function composeWriterMission(
       await readFence(tx);
       const rows = await tx
         .select({
+          id: storyRetainedDraft.id,
           path: storyRetainedDraft.path,
           digest: storyRetainedDraft.contentDigest,
         })
@@ -424,16 +431,41 @@ export async function composeWriterMission(
             isNull(storyRetainedDraft.releasedAtSequence),
           ),
         );
-      const texts = await readContentTexts(
-        tx,
-        identity.storyId,
-        rows.map((r) => r.digest),
+      const digests = [...new Set(rows.map((r) => r.digest))];
+      const texts = await readContentTexts(tx, identity.storyId, digests).catch(
+        async (error: unknown) => {
+          if (!(error instanceof ContentErasedError)) throw error;
+          const each = new Map<string, string>();
+          for (const d of digests) {
+            try {
+              for (const [k, t] of await readContentTexts(
+                tx,
+                identity.storyId,
+                [d],
+              ))
+                each.set(k, t);
+            } catch (inner) {
+              if (!(inner instanceof ContentErasedError)) throw inner;
+            }
+          }
+          return each;
+        },
       );
-      return rows.map((r) => ({
-        path: r.path,
-        text: texts.get(r.digest) ?? '',
-        createdAt: new Date(0),
-      }));
+      return rows
+        .flatMap((r) => {
+          const text = texts.get(r.digest);
+          return text === undefined ? [] : [{ id: r.id, path: r.path, text }];
+        })
+        .sort(
+          (a, b) =>
+            Buffer.compare(Buffer.from(a.path), Buffer.from(b.path)) ||
+            Buffer.compare(Buffer.from(a.id), Buffer.from(b.id)),
+        )
+        .map((r) => ({
+          path: r.path,
+          text: r.text,
+          createdAt: new Date(0),
+        }));
     });
 
   const referenceMounts = Object.fromEntries(

@@ -32,8 +32,8 @@ const compareC = (a: string, b: string): number =>
 /**
  * Merges the masked base page with the ranked working documents under
  * (score desc, path C, document id) before `limit` (WVW-07 overlay search). Pure. A result the
- * merge cuts from the first page cannot be resumed from the base cursor, so a cut is reported
- * as `incomplete`, never silently dropped.
+ * merge cuts from the first page (base or working) cannot be resumed from the base cursor
+ * (cursor pages are base only), so any cut is reported as `incomplete`, never silently dropped.
  */
 export function mergeOverlaySearch(
   base: Extract<SearchResult, { kind: 'ok' }>,
@@ -52,7 +52,6 @@ export function mergeOverlaySearch(
   );
   const page = all.slice(0, limit);
   const cut = all.length > limit;
-  const baseCut = cut && all.slice(limit).some((x) => scored.includes(x));
   return {
     kind: 'ok',
     items: page.map(({ item }) => ({
@@ -61,9 +60,9 @@ export function mergeOverlaySearch(
       path: item.path,
       line: item.line,
     })),
-    // A cut base item is past the base cursor; the base cursor stays valid for later base pages.
+    // The base cursor stays valid for later base pages; a cut working item is never on one.
     ...(base.nextCursor === undefined ? {} : { nextCursor: base.nextCursor }),
-    ...(base.incomplete === true || working.incomplete || (cut && baseCut)
+    ...(base.incomplete === true || working.incomplete || cut
       ? { incomplete: true as const }
       : {}),
   };

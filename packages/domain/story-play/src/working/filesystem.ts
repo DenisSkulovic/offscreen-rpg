@@ -34,6 +34,7 @@ import type { ReadFence } from '../effects/read-fence.js';
 import {
   EffectHeldError,
   insertReceipt,
+  isRolledBackConflict,
   lookupReceipt,
   type WorkingResult,
 } from './receipts.js';
@@ -142,7 +143,11 @@ const refusalFor = (error: unknown, path: string): Refusal | undefined => {
     case 'corrupt':
       return new ContentCorruptRefusal(path);
     default:
-      return isRefusal(error) ? error : undefined;
+      if (isRefusal(error)) return error;
+      // A deadlock or serialization failure rolled the transaction back: known-no-effect, retryable.
+      return isRolledBackConflict(error)
+        ? new ContentBusyRefusal(path)
+        : undefined;
   }
 };
 

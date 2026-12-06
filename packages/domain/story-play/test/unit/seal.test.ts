@@ -10,10 +10,13 @@ import {
   sealedDigestOf,
   validateDraftCapacity,
   validateDraftLists,
+  validateDraftPaths,
+  validateSealContext,
   validateShape,
 } from '../../src/writer/seal.js';
 import { CaptureRefusal, selectChanges } from '../../src/working/capture.js';
 import type { Change } from '../../src/working/changes.js';
+import { isRolledBackConflict } from '../../src/working/receipts.js';
 import {
   MoveRefusal,
   refuseIfPublishedPassage,
@@ -237,4 +240,49 @@ test('the sealed digest is deterministic and binds every sealed field', () => {
   assert.equal(sealedDigestOf(id, { ...sealed }), digest);
   assert.notEqual(sealedDigestOf(id, { ...sealed, baseEdition: 4 }), digest);
   assert.notEqual(sealedDigestOf({ ...id, attemptId: 'b' }, sealed), digest);
+});
+
+test('retaining an active draft path is refused unless the proposal releases it', () => {
+  const active = [{ id: 'd1', path: '/candidate/a.md' }];
+  assert.equal(
+    code(() => validateDraftPaths(active, ['/candidate/a.md'], [])),
+    'draft-path-active',
+  );
+  assert.equal(
+    code(() => validateDraftPaths(active, ['/candidate/a.md'], ['d1'])),
+    undefined,
+  );
+  assert.equal(
+    code(() => validateDraftPaths(active, ['/candidate/b.md'], [])),
+    undefined,
+  );
+});
+
+test('a seal context that disagrees with the locked rows is refused', () => {
+  const locked = { purpose: 'opening', baseEdition: 3 };
+  assert.equal(
+    code(() =>
+      validateSealContext({ purpose: 'opening', baseEdition: 3 }, locked),
+    ),
+    undefined,
+  );
+  assert.equal(
+    code(() =>
+      validateSealContext({ purpose: 'continuation', baseEdition: 3 }, locked),
+    ),
+    'purpose-mismatch',
+  );
+  assert.equal(
+    code(() =>
+      validateSealContext({ purpose: 'opening', baseEdition: 4 }, locked),
+    ),
+    'base-edition-mismatch',
+  );
+});
+
+test('deadlock and serialization failures are known rolled-back conflicts', () => {
+  assert.equal(isRolledBackConflict({ code: '40P01' }), true);
+  assert.equal(isRolledBackConflict({ cause: { code: '40001' } }), true);
+  assert.equal(isRolledBackConflict({ code: '23505' }), false);
+  assert.equal(isRolledBackConflict(new Error('x')), false);
 });

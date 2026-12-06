@@ -43,7 +43,7 @@ test('merge orders by score then path before the limit and strips scores', () =>
   );
 });
 
-test('merge keeps the base cursor and is complete when nothing base is cut', () => {
+test('merge keeps the base cursor and reports a cut working item as incomplete', () => {
   const r = mergeOverlaySearch(
     ok([item('a.md', 0.9)], { nextCursor: 'c1' }),
     rank([item('w.md', 0.1)]),
@@ -53,9 +53,19 @@ test('merge keeps the base cursor and is complete when nothing base is cut', () 
   assert.equal(r.kind === 'ok' && r.nextCursor, 'c1');
   assert.equal(
     r.kind === 'ok' && r.incomplete,
-    undefined,
-    'a cut working item is not a base gap',
+    true,
+    'a cut working item is not on any cursor page, so it is incomplete',
   );
+});
+
+test('merge is complete when nothing is cut', () => {
+  const r = mergeOverlaySearch(
+    ok([item('a.md', 0.9)]),
+    rank([item('w.md', 0.1)]),
+    2,
+  );
+  assert.deepEqual(paths(r), ['a.md', 'w.md']);
+  assert.equal(r.kind === 'ok' && r.incomplete, undefined);
 });
 
 test('working incompleteness and base incompleteness both surface', () => {
