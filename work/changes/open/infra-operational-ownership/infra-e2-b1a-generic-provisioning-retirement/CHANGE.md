@@ -1,6 +1,6 @@
 # INFRA-E2-B1a | Retire generic legacy provisioning
 
-**State: READY (readiness review at `e4d959c46`, see [group](../README.md)), not commissioned.** Implementation kind; CONTRACT + PROOF lenses. Planning base `main` `3a23a33037b8d5906a6ca857305ff316bca10c31`. [Group](../README.md) · [Tasks](TASKS.md) · [Source map](SOURCE-MAP.md) · [Proof](PROOF.md).
+**State: COMMISSIONED in Claude Code (owner, 2026-12-06, against `0b05212e5`); READY (readiness review at `e4d959c46`, see [group](../README.md)).** Implementation kind; CONTRACT + PROOF lenses. Planning base `main` `3a23a33037b8d5906a6ca857305ff316bca10c31`. [Group](../README.md) · [Tasks](TASKS.md) · [Source map](SOURCE-MAP.md) · [Proof](PROOF.md).
 
 ## Outcome
 
