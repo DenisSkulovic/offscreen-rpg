@@ -285,6 +285,11 @@ Story Play current text:                       the current working revision's co
   - Erasure and content writers of one scope never overlap. An erasure waits for in-flight writer transactions to commit, and new writers wait for at most one bounded erasure (§ work bound).
   - Erasures of one scope run one at a time.
   - Only erasure moves a base, so no base changes under a writer.
+- **Which transactions are writers.** Any transaction that writes a content row takes the shared lock. That includes a Story Play effect transaction recording a tool result. A read-only transaction takes no scope lock.
+- **Several scopes.**
+  - A writer may hold shared locks of more than one scope. Publication holds the story's, then the collection's, in that fixed order and before the collection root.
+  - Erasure and fan-out transactions hold exactly one scope lock, and they take it first. So no erasure waits on another scope's lock, and no cycle can form through scope locks.
+  - Collections has no erasure operation today, so nothing takes its exclusive form. WVW-10 therefore takes no collection scope lock. A future lawful-erasure Change adds the shared form to `commitEdit`, after any story scope lock and before the collection root.
 - **Multi-row writes.** A writer that locks more than one content row (bases and existing upsert targets) locks them in one statement, in ascending digest order. Writers of one scope therefore cannot deadlock with each other on content rows.
 
 **Write.**
@@ -309,7 +314,11 @@ Story Play current text:                       the current working revision's co
 
 **Erasure of one digest** (Story Play `eraseContent`; Collections only if a lawful-erasure operation is ever added, since Collections retire rather than erase today):
 1. Begin a new transaction. `eraseContent` is never called inside a transaction that already holds domain or content locks; the reconciler's `erasure_pending` bookkeeping follows the same rule. Take the **exclusive** content scope lock as its first statement.
-2. Take the domain row locks in the writers' order, before any content row. For Story Play that is the attempt row (`FOR NO KEY UPDATE`, to set `erasure_pending` on a running attempt), then the working set when a working revision is affected.
+2. Take the domain row locks in the writers' order, before any content row. For Story Play:
+   - every affected attempt row (`FOR NO KEY UPDATE`, to set `erasure_pending` on a running attempt), in id order;
+   - then every affected working set, in id order.
+
+   Writers are already excluded by the scope lock. This order is only against transactions that never write content, such as fences and reads.
 3. Lock content rows ancestor-first:
    1. the target's base P, `FOR NO KEY UPDATE`;
    2. the target T, `FOR UPDATE`;
@@ -321,7 +330,7 @@ Story Play current text:                       the current working revision's co
    - A tombstone has no base, so it neither counts toward a base's K nor blocks a later erasure of that base.
 - **Work bound (derived from the measurements, not measured):** one base decode plus K re-encodes. That is about 0.1 s plus 16 × 40 ms for 8 MiB documents, and under 50 ms for ordinary documents.
 - Synchronous single-transaction erasure therefore stays feasible, and its semantics ("honest gap") are unchanged. STOR-Q2 measures it.
-- **Fan-out across scopes** (LIB withdrawal into every consuming story) runs **one transaction per scope**, in ascending scope id. No transaction holds two scope locks.
+- **Fan-out across scopes** (LIB withdrawal into every consuming story) runs **one transaction per scope**, in ascending scope id. No erasure transaction holds two scope locks.
   - Each `eraseContent` is idempotent: an already-erased digest is a no-op.
   - The withdrawal operation's durable record drives resumption after a crash.
 
@@ -426,7 +435,7 @@ Story Play current text:                       the current working revision's co
 | Concurrent edits, stale publication | Unchanged. Version CAS and root `FOR UPDATE` decide. A losing writer's encoded row was never inserted. |
 | Concurrent erasure of a base | Base `FOR NO KEY UPDATE` (writer) conflicts with `FOR UPDATE` (erasure). Whichever is second sees the other's result: the writer falls back to a full frame, and erasure re-encodes the new dependent. |
 | Concurrent erasures in one scope | Serialized by the exclusive content scope lock. An erasure of P and an erasure of P's dependent T cannot interleave. |
-| Cross-scope erasure fan-out | One transaction per scope, in ascending scope id, idempotent and resumable. No transaction holds two scope locks. |
+| Cross-scope erasure fan-out | One transaction per scope, in ascending scope id, idempotent and resumable. No erasure or fan-out transaction holds two scope locks. Writers may hold several shared locks, in story-then-collection order (§7.1). |
 | Deadlock | Writers take finance, actor and command locks, then the shared content scope lock, then domain rows, then content rows in digest order. Erasure takes the exclusive content scope lock first, in its own transaction, then domain rows in the writers' order (attempt, then working set), then content rows ancestor-first. Erasure never coexists with a writer of its scope, and writers lock content rows in one global order, so no cycle forms. STOR-Q2 tests it. |
 | Worker killed mid-write | The transaction rolls back. No external objects. |
 | Unknown commit outcome | Existing receipts and idempotent replay. Digest conflict rules apply. A different but valid physical encoding of the same digest is never written over an existing row. |
