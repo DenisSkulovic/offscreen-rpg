@@ -13,7 +13,12 @@ import {
 import { liveAt, type EditionRef } from '../../editions/read.js';
 import type { Tx } from '../../operations.js';
 import { toCandidateSql } from '../../search/dialect.js';
-import { extractLines } from '../../search/lines.js';
+import { BoundedMatchStopped } from '../../search/bounded-match.js';
+import {
+  extractLines,
+  type ExtractedLines,
+  type LineBounds,
+} from '../../search/lines.js';
 import { maskedOut, normalizeMaskedIds } from '../../search/mask.js';
 import { isIndexedEdition } from '../../search/search.js';
 
@@ -28,7 +33,17 @@ export const DEFAULT_PAGE_MAX_BYTES = 32 * 1024 * 1024;
 const QUERY_CANCELED = '57014';
 
 /** Why a scan stopped before the whole scope was examined. */
-export type IncompleteReason = 'scan-bytes' | 'statement-timeout';
+export type IncompleteReason =
+  'scan-bytes' | 'statement-timeout' | 'aborted' | 'resource';
+
+/**
+ * Matches one body. The default is the synchronous `extractLines`; a bounded caller passes
+ * the `matchBody` of a `boundedMatch` worker, which rejects with `BoundedMatchStopped`.
+ */
+export type BodyMatcher = (
+  text: string,
+  bounds: LineBounds,
+) => Promise<ExtractedLines>;
 
 export interface GrepLimits {
   /** UTF-8 bytes of candidate bodies examined in JavaScript. Default 64 MiB. */
@@ -52,6 +67,12 @@ export interface GrepEditionOptions {
   readonly limits?: GrepLimits;
   readonly pageSize?: number;
   readonly pageMaxBytes?: number;
+  /** Absolute `performance.now()` end of the operation: each page runs under the remaining time. */
+  readonly deadlineAt?: number;
+  /** Abort ends the scan as `aborted` (a canceled in-flight query is reported the same way). */
+  readonly signal?: AbortSignal;
+  /** Bounded worker matching; its regex must be the pattern's (`g`, or `gi` when case-insensitive). */
+  readonly matcher?: BodyMatcher;
 }
 
 export interface GrepEditionResult {
@@ -75,7 +96,9 @@ export class GrepIncompleteError extends FilesystemError {
     super(
       reason === 'scan-bytes'
         ? 'grep stopped: the scan-byte bound was reached before the whole scope was searched; narrow the path or pattern'
-        : 'grep stopped: the statement timeout was reached before the whole scope was searched; narrow the path or pattern',
+        : reason === 'statement-timeout'
+          ? 'grep stopped: the statement timeout was reached before the whole scope was searched; narrow the path or pattern'
+          : `grep stopped: ${reason} before the whole scope was searched; narrow the path or pattern`,
       'GREP_INCOMPLETE',
       path,
     );
@@ -341,7 +364,7 @@ const DECODE_BATCH_BYTES = 8 * 1024 * 1024;
 class DecodeDeadlineError extends Error {
   readonly code = QUERY_CANCELED;
   constructor() {
-    super('on-demand decode exceeded the grep time budget');
+    super('on-demand decode stopped by the grep time budget or an abort');
     this.name = 'DecodeDeadlineError';
   }
 }
@@ -352,16 +375,30 @@ function pgFetcher(
   source: PageSource,
   collectionId: string,
   deadlineAt?: number,
+  signal?: AbortSignal,
 ): PageFetcher {
+  // Each page statement runs under the time that remains (the transaction-wide value is only
+  // the starting budget); an exhausted budget or an abort stops before the query.
+  const budget = async (page: Tx): Promise<void> => {
+    if (signal?.aborted === true) throw new DecodeDeadlineError();
+    if (deadlineAt === undefined) return;
+    const remaining = deadlineAt - performance.now();
+    if (remaining <= 0) throw new DecodeDeadlineError();
+    await page.execute(
+      sql`select set_config('statement_timeout', ${String(Math.max(1, Math.floor(remaining)))}, true)`,
+    );
+  };
   // A savepoint per page: a statement timeout aborts only the page, so the enclosing
   // transaction stays usable and commits (the abort would otherwise surface as a rollback).
   if (source === 'indexed')
     return async (after, size, maxBytes) =>
-      tx.transaction((page) =>
-        buildPageQuery(page, where, after, size, maxBytes),
-      );
+      tx.transaction(async (page) => {
+        await budget(page);
+        return buildPageQuery(page, where, after, size, maxBytes);
+      });
   return async (after, size, maxBytes) =>
     tx.transaction(async (page) => {
+      await budget(page);
       const rows = await buildOnDemandPageQuery(
         page,
         where,
@@ -371,7 +408,10 @@ function pgFetcher(
       );
       const texts = new Map<string, string>();
       for (const batch of decodeBatches(rows)) {
-        if (deadlineAt !== undefined && performance.now() > deadlineAt)
+        if (
+          (deadlineAt !== undefined && performance.now() > deadlineAt) ||
+          signal?.aborted === true
+        )
           throw new DecodeDeadlineError();
         for (const [digest, text] of await readTexts(page, collectionId, batch))
           texts.set(digest, text);
@@ -404,6 +444,10 @@ export function decodeBatches(
   return batches;
 }
 
+/** A function, so a signal that aborts during an await is not narrowed to `false`. */
+const isAborted = (signal: AbortSignal | undefined): boolean =>
+  signal?.aborted === true;
+
 const isStatementTimeout = (error: unknown): boolean => {
   for (
     let e = error as { code?: unknown; cause?: unknown } | undefined, d = 0;
@@ -433,6 +477,9 @@ export interface ScanOptions {
   readonly maxScanBytes: number;
   readonly pageSize: number;
   readonly pageMaxBytes?: number;
+  readonly matcher?: BodyMatcher;
+  readonly deadlineAt?: number;
+  readonly signal?: AbortSignal;
 }
 
 /**
@@ -449,7 +496,13 @@ export async function scanPages(
   let remaining = scan.maxTotalMatches ?? Infinity;
   let after: PageCursor | undefined;
   if (remaining <= 0) return { results, incomplete: undefined };
+  const match: BodyMatcher =
+    scan.matcher ??
+    (async (text, bounds) => extractLines(text, scan.regex, bounds));
   for (;;) {
+    if (isAborted(scan.signal)) return { results, incomplete: 'aborted' };
+    if (scan.deadlineAt !== undefined && performance.now() >= scan.deadlineAt)
+      return { results, incomplete: 'statement-timeout' };
     let page: readonly CandidateRow[];
     try {
       page = await fetchPage(
@@ -459,7 +512,10 @@ export async function scanPages(
       );
     } catch (error) {
       if (isStatementTimeout(error))
-        return { results, incomplete: 'statement-timeout' };
+        return {
+          results,
+          incomplete: isAborted(scan.signal) ? 'aborted' : 'statement-timeout',
+        };
       throw error;
     }
     for (const row of page) {
@@ -467,15 +523,27 @@ export async function scanPages(
         return { results, incomplete: 'scan-bytes' };
       }
       scanned += row.utf8Bytes;
-      const { matches, truncatedBy } = extractLines(row.text, scan.regex, {
-        ...(scan.maxCountPerFile === undefined
-          ? {}
-          : { maxCountPerFile: scan.maxCountPerFile }),
-        ...(Number.isFinite(remaining) ? { maxTotalMatches: remaining } : {}),
-        ...(scan.contextLines === undefined
-          ? {}
-          : { contextLines: scan.contextLines }),
-      });
+      let extracted: ExtractedLines;
+      try {
+        extracted = await match(row.text, {
+          ...(scan.maxCountPerFile === undefined
+            ? {}
+            : { maxCountPerFile: scan.maxCountPerFile }),
+          ...(Number.isFinite(remaining) ? { maxTotalMatches: remaining } : {}),
+          ...(scan.contextLines === undefined
+            ? {}
+            : { contextLines: scan.contextLines }),
+        });
+      } catch (error) {
+        if (error instanceof BoundedMatchStopped)
+          return {
+            results,
+            incomplete:
+              error.reason === 'deadline' ? 'statement-timeout' : error.reason,
+          };
+        throw error;
+      }
+      const { matches, truncatedBy } = extracted;
       if (matches.length > 0) {
         results.push({ path: relativeTo(scan.scope, row.path), matches });
         remaining -= matches.length;
@@ -514,6 +582,7 @@ export async function grepEdition(
     source: PageSource,
     collectionId: string,
     deadlineAt?: number,
+    signal?: AbortSignal,
   ) => PageFetcher = pgFetcher,
 ): Promise<GrepEditionResult> {
   const startedAt = performance.now();
@@ -552,9 +621,10 @@ export async function grepEdition(
     );
   }
   const deadlineAt =
-    limits === undefined ? undefined : startedAt + limits.statementTimeoutMs;
+    options.deadlineAt ??
+    (limits === undefined ? undefined : startedAt + limits.statementTimeoutMs);
   return scanPages(
-    fetcherFor(tx, where, source, ref.collectionId, deadlineAt),
+    fetcherFor(tx, where, source, ref.collectionId, deadlineAt, options.signal),
     {
       regex: predicate.regex,
       scope,
@@ -564,6 +634,9 @@ export async function grepEdition(
       maxScanBytes: limits?.maxScanBytes ?? DEFAULT_MAX_SCAN_BYTES,
       pageSize: options.pageSize ?? DEFAULT_PAGE_SIZE,
       pageMaxBytes: options.pageMaxBytes ?? DEFAULT_PAGE_MAX_BYTES,
+      ...(options.matcher === undefined ? {} : { matcher: options.matcher }),
+      ...(deadlineAt === undefined ? {} : { deadlineAt }),
+      ...(options.signal === undefined ? {} : { signal: options.signal }),
     },
   );
 }

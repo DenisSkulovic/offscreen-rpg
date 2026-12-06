@@ -66,3 +66,10 @@ export type {
   DocumentHistoryResult,
   DocumentHistoryVersion,
 } from './search/history.js';
+export { boundedMatch } from './search/bounded-match.js';
+export type {
+  BoundedMatcher,
+  BoundedMatchOptions,
+  BoundedMatchStop,
+  BoundedMatchStopped,
+} from './search/bounded-match.js';
