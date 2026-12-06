@@ -235,3 +235,14 @@ test('requireCurrentParticipant validates its input before any query', async () 
     }),
   );
 });
+
+test('operation key and actor id refuse NUL and lone surrogates', async () => {
+  const { keySchema, actorSchema } = await import(
+    '../../src/stories/schemas.js'
+  );
+  assert.equal(keySchema.safeParse('k\0').success, false);
+  assert.equal(keySchema.safeParse('k\ud800').success, false);
+  assert.equal(keySchema.safeParse('ok-key').success, true);
+  assert.equal(actorSchema.safeParse({ userId: 'u\0' }).success, false);
+  assert.equal(actorSchema.safeParse({ userId: 'u\udc00' }).success, false);
+});

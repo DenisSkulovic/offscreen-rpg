@@ -15,7 +15,11 @@ const wellFormedScalar = (value: string): boolean =>
 const wellFormed = (value: string): boolean =>
   wellFormedScalar(value) && !value.includes('\0');
 
-export const keySchema = z.string().min(1).max(STORY_LIMITS.keyChars);
+export const keySchema = z
+  .string()
+  .min(1)
+  .max(STORY_LIMITS.keyChars)
+  .refine(wellFormed, { message: 'key must be well formed, without NUL' });
 
 export const titleSchema = z.string().refine(
   (title) => {
@@ -71,7 +75,11 @@ export const saveConfigurationSchema = z.strictObject({
 });
 
 export const actorSchema = z.strictObject({
-  userId: z.string().min(1).max(256),
+  userId: z
+    .string()
+    .min(1)
+    .max(256)
+    .refine(wellFormed, { message: 'userId must be well formed, without NUL' }),
 });
 
 export function issuesOf(error: z.ZodError): string[] {
