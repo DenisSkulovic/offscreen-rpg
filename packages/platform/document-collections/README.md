@@ -1,18 +1,52 @@
 # @offscreen/document-collections
 
-Collaborative document collections on ordinary PostgreSQL: ordinary collections with named grants, immutable deduplicated bodies, batch edits that each produce one edition, and exact-edition reads. Selected by [WVW-01](../../../work/changes/open/wave-v-writer/wvw-01-document-collections/CHANGE.md); contract in [LIB E1 §2–§4](../../../work/designs/open/library/E1-CANDIDATE.md) and [LIB E2](../../../work/designs/open/library/E2-CONSOLIDATED.md).
+Collaborative document collections on ordinary PostgreSQL. Collections have named grants, write batch edits that each produce one edition, and support exact-edition reads, ranked search, grep, history, managed publication and frozen adoption.
 
-**Status: source only, in construction.** Private workspace, unconsumed by any app. No migration yet (WVW-01 T06). Trusted managed/adoption operations and the read-only Mastra provider arrive in later tasks. Held: copy, public visibility, retire/restore, managed access classes, search queries.
+Contracts:
+- [LIB E2](../../../work/designs/open/library/E2-CONSOLIDATED.md) and [RET E2](../../../work/designs/open/retrieval/E2-CONSOLIDATED.md);
+- storage and search projection: [STOR-INV-1 §7](../../../work/designs/open/library/STORAGE-INVESTIGATION.md) and OD-W10-1.
+
+Built by WVW-01, WVW-02, WVW-R01 and [WVW-10](../../../work/changes/open/wave-v-writer/wvw-10-text-storage/CHANGE.md) on `implementation/domain-wave-v`. Private workspace; there is no app consumer yet.
 
 ## Layout
 
-| Path                | Content                                                                         |
-| ------------------- | ------------------------------------------------------------------------------- |
-| `src/db/tables.ts`  | Eight Drizzle tables (`./db` export, for `tools/db-migrations`)                 |
-| `src/operations.ts` | Executor types, canonical digest, operation receipts, root lock, shared results |
-| `src/collections/`  | `createCollection`, `setGrantRole`, `revokeGrant`                               |
-| `src/documents/`    | Path envelope, batch/single edits, `chunkBounds`                                |
-| `src/editions/`     | Reads at an exact `EditionRef`, history, current edition                        |
-| `src/bodies.ts`     | Body validation and hashing (outside the transaction)                           |
+| Path | Content |
+| --- | --- |
+| `src/db/tables.ts` | Drizzle tables (`./db` export, for `tools/db-migrations`) |
+| `src/operations.ts` | Executor types, canonical digest, operation receipts, root lock, serialization retry, shared results |
+| `src/collections/` | `createCollection`, `setGrantRole`, `revokeGrant` |
+| `src/documents/` | Path envelope, batch and single edits (`commitEdit`) |
+| `src/content/content.ts` | Content store: `writeContents` (delta or full frame by chain policy), `readTexts` (one recursive chain read, decode and verify) |
+| `src/search/` | Indexed-text maintenance, ranked search (indexed and on demand), history, grep dialect, masks |
+| `src/editions/` | Reads at an exact `EditionRef` |
+| `src/managed/`, `src/adoption/` | Managed prepare and commit; adoption admission and pinning |
+| `src/adapters/mastra-filesystem/` | Read-only edition filesystem and bounded grep provider |
+| `src/bodies.ts` | Body validation, hashing and chunking (outside the transaction) |
 
-Every write locks the collection root `FOR UPDATE`, checks a fresh grant, and writes an operation receipt. No network or hashing runs inside a transaction.
+## Storage and search
+
+**Edits.** Every write locks the collection root `FOR UPDATE`, checks a fresh grant and writes an operation receipt.
+
+**Bodies.** Bodies live in `collection_content`. Each row is write-once, collection-scoped and keyed by the SHA-256 of the text. A row holds a `raw`, `zstd` or `zstd-delta` frame produced by `@offscreen/text-versioning`. An edited body is stored as a delta against the version it replaced whenever the chain policy accepts it; otherwise it is a full frame. Reads decode the chain and verify every digest.
+
+**Search index.** Search text and chunks (`collection_search_text` and `collection_search_chunk`) exist only for digests of open versions and of editions adopted `eager`. Edits index new digests and prune superseded ones. Adoption pins an edition `eager` when its unindexed text is at most 64 MiB and 500 bodies, and `on-demand` otherwise (OD-W10-1).
+
+**Historical editions.** Editions that are not indexed are searched on demand by decoding, within the existing bounds (64 MiB and 500 bodies, the grep scan bound, the deadlines). Beyond those bounds the result is an explicit `incomplete`, never a silent miss.
+
+**Read transactions.** Search, grep and filesystem reads run in one REPEATABLE READ transaction, retried once on a serialization failure. `authorize` may take only `FOR SHARE` or `FOR KEY SHARE` row locks.
+
+**Privileges.** The runtime role cannot UPDATE or DELETE `collection_content`. Collections therefore takes no row lock on content rows: the root lock serializes writers.
+
+## Known limitations and deferred proof
+
+- **Acceptance-lead gates, NOT RUN.** STOR-Q1 (codec load, peak memory and event-loop delay; on-demand latency at its bound; adoption lock hold) and STOR-Q4 (dump and restore, logical replication) are owned by the acceptance lead ([PROOF](../../../work/changes/open/wave-v-writer/wvw-10-text-storage/PROOF.md) G03 and G04). STOR-Q5 (real-agent workload calibration) is retained.
+- **Decode admission.** Admission weighs a decode by its payload and dictionary size. A small root frame that expands to its 8 MiB output cap is not metered by size.
+- **Snapshot proof granularity.** The native snapshot-consistency case holds the reader open before its first page, not between pages. The page fetcher is internal.
+- **Eager adoption stall** (review M2). Eager adoption indexes up to 64 MiB / 500 bodies while holding the source root `FOR UPDATE`. Decoding cost scales with chain depth, not only with bytes. The time the lock is held is a recorded G03 measurement; a miss returns to the planner, which may add a decode-cost estimate to the eager threshold.
+- **Adoption isolation** (review M3). `requireAdoptableEdition` refuses any isolation other than READ COMMITTED. Its "not yet indexed" read must see prunes committed before the root lock.
+- **On-demand memory** (review M4). One on-demand ranked search may hold up to 64 MiB of decoded text, plus its chunk copies, with no cross-request cap. This is the same envelope as `rankWorkingBodies`. Capacity is measured at G03.
+- **Trusted `byte_length`** (review L6). The selection and scan budgets trust `byte_length`, which only `writeContents` sets (from the text whose digest is verified), and the runtime role cannot update it. It is not re-checked at decode.
+- **Thread pool** (review L7). zstd work runs on libuv's pool (default 4 threads), shared with fs and DNS. Large jobs take one of 4 permits; small jobs are not counted. Size `UV_THREADPOOL_SIZE` for production at G03.
+- **Migration 0005** (review L8). It requires PostgreSQL built with lz4 (`SET COMPRESSION lz4` fails fast otherwise). Old bodies always had chunk rows, because the retired write path inserted both together.
+- **Cursor across modes** (review L9). An on-demand ranked-search cursor carries the same `float4` score text as the indexed path. A cursor is bound to its edition, and the switch of an edition from indexed to on-demand mid-pagination is untested.
+- **Copy and erasure.** `copyCollection` and Collections erasure are not constructed. A future lawful-erasure Change adds the STOR-INV-1 §7.1 procedure and the scope lock.

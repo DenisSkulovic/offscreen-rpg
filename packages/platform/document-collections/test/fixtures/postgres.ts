@@ -61,11 +61,29 @@ function truncatedHistory(tag: string): { folder: string; remove(): void } {
   cpSync(join(REAL_HISTORY, 'meta'), join(root, 'meta'), { recursive: true });
   for (const entry of journal.entries) {
     const keep = kept.includes(entry);
-    if (keep) cpSync(join(REAL_HISTORY, `${entry.tag}.sql`), join(root, `${entry.tag}.sql`));
-    else rmSync(join(root, 'meta', `${String(entry.idx).padStart(4, '0')}_snapshot.json`), { force: true });
+    if (keep)
+      cpSync(
+        join(REAL_HISTORY, `${entry.tag}.sql`),
+        join(root, `${entry.tag}.sql`),
+      );
+    else
+      rmSync(
+        join(
+          root,
+          'meta',
+          `${String(entry.idx).padStart(4, '0')}_snapshot.json`,
+        ),
+        { force: true },
+      );
   }
-  writeFileSync(join(root, 'meta/_journal.json'), JSON.stringify({ ...journal, entries: kept }, null, 2));
-  return { folder: root, remove: () => rmSync(root, { recursive: true, force: true }) };
+  writeFileSync(
+    join(root, 'meta/_journal.json'),
+    JSON.stringify({ ...journal, entries: kept }, null, 2),
+  );
+  return {
+    folder: root,
+    remove: () => rmSync(root, { recursive: true, force: true }),
+  };
 }
 
 function urlFor(admin: URL, user: string, password: string, database: string) {

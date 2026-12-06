@@ -172,7 +172,10 @@ export function listDocuments(
       .innerJoin(
         collectionContent,
         and(
-          eq(collectionContent.collectionId, collectionDocumentVersion.collectionId),
+          eq(
+            collectionContent.collectionId,
+            collectionDocumentVersion.collectionId,
+          ),
           eq(collectionContent.digest, collectionDocumentVersion.bodySha256),
         ),
       )
@@ -234,7 +237,10 @@ export function readDocument(
       .innerJoin(
         collectionContent,
         and(
-          eq(collectionContent.collectionId, collectionDocumentVersion.collectionId),
+          eq(
+            collectionContent.collectionId,
+            collectionDocumentVersion.collectionId,
+          ),
           eq(collectionContent.digest, collectionDocumentVersion.bodySha256),
         ),
       )

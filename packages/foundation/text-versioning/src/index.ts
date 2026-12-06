@@ -79,9 +79,13 @@ export async function encodeFull(text: string): Promise<Frame> {
 
 /**
  * Compresses the text against `baseText` as a zstd dictionary. The window must cover base plus
- * target: at default parameters zstd's hash table cannot index a multi-MB dictionary and the
- * delta degenerates to a near-full frame.
+ * target, and the match tables must be large enough to index a multi-MB dictionary: at level 9
+ * defaults a high-entropy 8 MiB base degenerates to a near-full frame (2.25 MB measured for one
+ * small edit), while hash and chain logs of 22 give about 2 KB for about 25 MB of encoder state.
  */
+/** Hash and chain table size cap for deltas (2^22 entries each, about 25 MB of encoder state). */
+const MAX_MATCH_TABLE_LOG = 22;
+
 export async function encodeDelta(text: string, baseText: string): Promise<Frame> {
   const bytes = utf8(text);
   const base = utf8(baseText);
@@ -89,7 +93,12 @@ export async function encodeDelta(text: string, baseText: string): Promise<Frame
   const payload = await admission.run(Math.max(bytes.length, base.length), () =>
     compress(bytes, {
       dictionary: base,
-      params: { [Z.ZSTD_c_compressionLevel]: DELTA_LEVEL, [Z.ZSTD_c_windowLog]: windowLog },
+      params: {
+        [Z.ZSTD_c_compressionLevel]: DELTA_LEVEL,
+        [Z.ZSTD_c_windowLog]: windowLog,
+        [Z.ZSTD_c_hashLog]: Math.min(windowLog, MAX_MATCH_TABLE_LOG),
+        [Z.ZSTD_c_chainLog]: Math.min(windowLog, MAX_MATCH_TABLE_LOG),
+      },
     }),
   );
   return { encoding: 'zstd-delta', payload };

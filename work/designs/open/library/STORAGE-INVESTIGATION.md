@@ -117,7 +117,7 @@ An extensive rewrite replaces 30–60% of paragraphs in documents of up to 400 p
 - **Native PostgreSQL 18.7:** disposable container, created and removed. Measured: heap, TOAST, indexes, WAL deltas, per-write latency, recursive-CTE reads, and 8 concurrent readers.
 - The **constructed** variant reproduces migration 0003's `document_body` and `document_search_chunk` DDL and the source's chunking logic. It is a lab copy; the exact equivalence is to be confirmed in re-review against `implementation/domain-wave-v`.
 - The **proposed** variant uses the proposed scoped DDL (§7.1): digest PK, base FK, base index, base lock and dependent count, under the §7.1 policy.
-- **zstd parameters:** deltas use level 9 with the window sized to base + target. Full frames use level 3. Text Versioning keeps its own codec and parameters.
+- **zstd parameters:** deltas use level 9 with the window sized to base + target, and hash and chain logs `min(windowLog, 22)`. Without the larger tables a high-entropy 8 MiB base gave a 2.25 MB delta for one small edit; with them, about 2 KB, for about 25 MB of encoder state (WVW-10 construction measurement). Full frames use level 3. Text Versioning keeps its own codec and parameters.
 
 **Not run:**
 - Real agent edit traces.

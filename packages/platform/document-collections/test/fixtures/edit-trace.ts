@@ -29,7 +29,10 @@ export interface TraceRevision {
 }
 
 /** Edit mix of the lab H1 history, in percent. */
-export const EDIT_MIX: readonly (readonly [Exclude<TraceOperation, 'initial'>, number])[] = [
+export const EDIT_MIX: readonly (readonly [
+  Exclude<TraceOperation, 'initial'>,
+  number,
+])[] = [
   ['small', 35],
   ['append', 25],
   ['insertNearStart', 10],
@@ -60,9 +63,12 @@ export function* editTrace(
 ): Generator<TraceRevision, void, undefined> {
   const rnd = mulberry32(TRACE_SEED);
   const ri = (a: number, b: number) => a + Math.floor(rnd() * (b - a + 1));
-  const pick = <T>(items: readonly T[]): T => items[Math.floor(rnd() * items.length)] as T;
+  const pick = <T>(items: readonly T[]): T =>
+    items[Math.floor(rnd() * items.length)] as T;
 
-  const syllables = [...CONSONANTS].flatMap((c) => [...VOWELS].map((v) => c + v));
+  const syllables = [...CONSONANTS].flatMap((c) =>
+    [...VOWELS].map((v) => c + v),
+  );
   const vocabulary: string[] = [];
   const seenWords = new Set<string>();
   while (vocabulary.length < VOCABULARY_SIZE) {
@@ -94,7 +100,7 @@ export function* editTrace(
   };
 
   const paragraphs: string[] = [];
-  for (let bytes = 0; bytes < TRACE_START_BYTES; ) {
+  for (let bytes = 0; bytes < TRACE_START_BYTES;) {
     const paragraph = fresh();
     paragraphs.push(paragraph);
     bytes += paragraph.length + 2;
@@ -138,7 +144,8 @@ export function* editTrace(
       paragraphs.splice(ri(0, paragraphs.length), 0, ...section);
     },
     deleteSection: () => {
-      if (paragraphs.length > 6) paragraphs.splice(ri(0, paragraphs.length - 3), ri(1, 3));
+      if (paragraphs.length > 6)
+        paragraphs.splice(ri(0, paragraphs.length - 3), ri(1, 3));
     },
   };
   const mixTotal = EDIT_MIX.reduce((sum, [, weight]) => sum + weight, 0);
@@ -155,7 +162,10 @@ export function* editTrace(
   for (let rev = 1; rev < revisions; rev += 1) {
     let op = chooseOperation();
     const size = paragraphs.reduce((sum, p) => sum + p.length + 2, 0);
-    if (size > TRACE_MAX_BYTES && (op === 'append' || op === 'insertNearStart')) {
+    if (
+      size > TRACE_MAX_BYTES &&
+      (op === 'append' || op === 'insertNearStart')
+    ) {
       op = 'deleteSection';
     }
     operations[op]();

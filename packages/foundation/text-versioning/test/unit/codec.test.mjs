@@ -3,15 +3,29 @@ import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { setImmediate } from 'node:timers';
 import { createRequire } from 'node:module';
+import { randomBytes } from 'node:crypto';
 import {
-  CHAIN_POLICY, CodecBusyError, CorruptContentError, MAX_TEXT_BYTES,
-  acceptDelta, decodeChain, decodeFrom, deltaAllowed, digestOf, encodeDelta, encodeFull,
+  CHAIN_POLICY,
+  CodecBusyError,
+  CorruptContentError,
+  MAX_TEXT_BYTES,
+  acceptDelta,
+  decodeChain,
+  decodeFrom,
+  deltaAllowed,
+  digestOf,
+  encodeDelta,
+  encodeFull,
 } from '../../dist/index.js';
 import { Admission } from '../../dist/admission.js';
 
 const prose = (n, seed = 1) => {
-  let s = seed, out = '';
-  while (out.length < n) { s = (s * 1103515245 + 12345) & 0x7fffffff; out += `word${s % 5000} `; }
+  let s = seed,
+    out = '';
+  while (out.length < n) {
+    s = (s * 1103515245 + 12345) & 0x7fffffff;
+    out += `word${s % 5000} `;
+  }
   return out.slice(0, n);
 };
 const corrupt = (e) => e instanceof CorruptContentError;
@@ -41,17 +55,31 @@ test('round trip raw, zstd and a 3-step chain, plus decodeFrom', async () => {
 
 test('8 MiB text with a 200-character edit gives a delta under 4 KiB', async () => {
   const base = prose(MAX_TEXT_BYTES);
-  const text = base.slice(0, 4_000_000) + 'E'.repeat(200) + base.slice(4_000_200);
+  const text =
+    base.slice(0, 4_000_000) + 'E'.repeat(200) + base.slice(4_000_200);
   assert.equal(Buffer.byteLength(text), MAX_TEXT_BYTES);
   const delta = await encodeDelta(text, base);
   assert.ok(delta.payload.length < 4096, `delta ${delta.payload.length}`);
   assert.equal(await decodeFrom(base, [delta], digestOf(text)), text);
 });
 
+test('8 MiB high-entropy text with a small edit still gives a small delta', async () => {
+  // Random base64url tokens: the match tables must index the whole dictionary.
+  const tokens = [];
+  for (let i = 0; i < 1_100_000; i++)
+    tokens.push(randomBytes(6).toString('base64url').slice(0, 7));
+  const base = tokens.join(' ').slice(0, MAX_TEXT_BYTES - 16);
+  const text = base.slice(0, 4_000_000) + ' EDITED ' + base.slice(4_000_000);
+  const delta = await encodeDelta(text, base);
+  assert.ok(delta.payload.length < 65536, `delta ${delta.payload.length}`);
+  assert.equal(await decodeFrom(base, [delta], digestOf(text)), text);
+});
+
 test('CommonJS require() of the built entry round-trips a delta chain', async () => {
   const require = createRequire(import.meta.url);
   const cjs = require('../../dist/index.js');
-  const t0 = prose(20_000), t1 = `${t0} more`;
+  const t0 = prose(20_000),
+    t1 = `${t0} more`;
   const root = await cjs.encodeFull(t0);
   const delta = await cjs.encodeDelta(t1, t0);
   assert.equal(await cjs.decodeChain([root, delta], cjs.digestOf(t1)), t1);
@@ -68,7 +96,10 @@ test('deltaAllowed boundary table', () => {
   assert.equal(deltaAllowed(b({ depth: 3 }), lim / 5 + 1), false);
   assert.equal(deltaAllowed(b({ depth: 14 }), MAX_TEXT_BYTES), true);
   assert.equal(deltaAllowed(b({ depth: 15 }), MAX_TEXT_BYTES), false);
-  assert.equal(deltaAllowed(b(), 100, { ...CHAIN_POLICY, maxDependents: 0 }), false);
+  assert.equal(
+    deltaAllowed(b(), 100, { ...CHAIN_POLICY, maxDependents: 0 }),
+    false,
+  );
 });
 
 test('acceptDelta boundary table', () => {
@@ -83,17 +114,30 @@ test('acceptDelta boundary table', () => {
 });
 
 test('negatives: flipped byte, wrong digest, delta-first, lone surrogate, bad payload', async () => {
-  const t0 = prose(20_000), t1 = `${t0}!`;
+  const t0 = prose(20_000),
+    t1 = `${t0}!`;
   const root = await encodeFull(t0);
   const delta = await encodeDelta(t1, t0);
   const flipped = Buffer.from(root.payload);
   flipped[flipped.length >> 1] ^= 0xff;
-  await assert.rejects(decodeChain([{ encoding: 'zstd', payload: flipped }], digestOf(t0)), corrupt);
+  await assert.rejects(
+    decodeChain([{ encoding: 'zstd', payload: flipped }], digestOf(t0)),
+    corrupt,
+  );
   await assert.rejects(decodeChain([root], digestOf(t1)), corrupt);
   await assert.rejects(decodeChain([delta, root], digestOf(t0)), corrupt);
-  await assert.rejects(decodeChain([{ encoding: 'zstd', payload: Buffer.alloc(0) }], digestOf(t0)), corrupt);
+  await assert.rejects(
+    decodeChain([{ encoding: 'zstd', payload: Buffer.alloc(0) }], digestOf(t0)),
+    corrupt,
+  );
   await assert.rejects(decodeChain([], digestOf(t0)), corrupt);
-  await assert.rejects(decodeChain([root, { encoding: 'zstd-delta', payload: Buffer.from('junk') }], digestOf(t1)), corrupt);
+  await assert.rejects(
+    decodeChain(
+      [root, { encoding: 'zstd-delta', payload: Buffer.from('junk') }],
+      digestOf(t1),
+    ),
+    corrupt,
+  );
   assert.throws(() => digestOf('a\ud800b'), RangeError);
   await assert.rejects(encodeFull('a\ud800b'), RangeError);
   await assert.rejects(encodeDelta('ok', 'a\ud800b'), RangeError);
@@ -104,11 +148,18 @@ test('admission: the 65th waiter gets CodecBusyError and permits recycle', async
   const gate = Admission;
   const adm = new gate({ thresholdBytes: 10, permits: 4, maxWaiters: 64 });
   let open;
-  const hold = new Promise((r) => { open = r; });
-  const jobs = Array.from({ length: 68 }, () => adm.run(11, () => hold.then(() => 'ok')));
+  const hold = new Promise((r) => {
+    open = r;
+  });
+  const jobs = Array.from({ length: 68 }, () =>
+    adm.run(11, () => hold.then(() => 'ok')),
+  );
   await new Promise((r) => setImmediate(r));
   assert.equal(adm.waiting, 64);
-  await assert.rejects(adm.run(11, async () => 'x'), (e) => e instanceof CodecBusyError);
+  await assert.rejects(
+    adm.run(11, async () => 'x'),
+    (e) => e instanceof CodecBusyError,
+  );
   assert.equal(await adm.run(10, async () => 'small'), 'small'); // under threshold never queues
   open();
   assert.deepEqual(new Set(await Promise.all(jobs)), new Set(['ok']));

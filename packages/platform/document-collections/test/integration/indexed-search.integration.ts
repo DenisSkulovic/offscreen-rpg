@@ -5,7 +5,11 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { after, test } from 'node:test';
 import { sql } from 'drizzle-orm';
 import { Client } from 'pg';
-import { CodecBusyError, digestOf, encodeFull } from '@offscreen/text-versioning';
+import {
+  CodecBusyError,
+  digestOf,
+  encodeFull,
+} from '@offscreen/text-versioning';
 import {
   readDocument,
   requireAdoptableEdition,
@@ -42,11 +46,13 @@ after(async () => {
 });
 
 const allow = async (): Promise<void> => undefined;
-const sha = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
+const sha = (text: string) =>
+  createHash('sha256').update(text, 'utf8').digest('hex');
 const op = () => randomUUID();
 
-const rowsOf = async <T extends Record<string, unknown>>(query: ReturnType<typeof sql>) =>
-  (await db.execute<T>(query)).rows;
+const rowsOf = async <T extends Record<string, unknown>>(
+  query: ReturnType<typeof sql>,
+) => (await db.execute<T>(query)).rows;
 const count = async (query: ReturnType<typeof sql>) =>
   Number((await rowsOf<{ n: string }>(query))[0]?.n);
 const indexedDigests = async (collectionId: string) =>
@@ -64,9 +70,17 @@ const indexedMode = async (collectionId: string, edition: number) =>
     )
   )[0]?.mode;
 const adopt = (collectionId: string, edition: number) =>
-  db.transaction((tx) => requireAdoptableEdition(tx, alice, { collectionId, edition }));
-const paths = (items: readonly SearchItem[]) => items.map((item) => item.path).sort();
-const search = (collectionId: string, edition: number, query: string, extra = {}) =>
+  db.transaction((tx) =>
+    requireAdoptableEdition(tx, alice, { collectionId, edition }),
+  );
+const paths = (items: readonly SearchItem[]) =>
+  items.map((item) => item.path).sort();
+const search = (
+  collectionId: string,
+  edition: number,
+  query: string,
+  extra = {},
+) =>
   searchDocuments(db, refOf(collectionId, edition), {
     query,
     mode: 'content',
@@ -89,7 +103,13 @@ test('MIG 0005 migrates bodies, pins, shared bodies and chunks of a populated 00
   try {
     const A = randomUUID();
     const C = randomUUID();
-    const docs = { a1: randomUUID(), a2: randomUUID(), a3: randomUUID(), a4: randomUUID(), c1: randomUUID() };
+    const docs = {
+      a1: randomUUID(),
+      a2: randomUUID(),
+      a3: randomUUID(),
+      a4: randomUUID(),
+      c1: randomUUID(),
+    };
     const bodies = {
       b1: 'legacyterm alpha one',
       b2: 'currentterm alpha two',
@@ -107,7 +127,10 @@ test('MIG 0005 migrates bodies, pins, shared bodies and chunks of a populated 00
     };
     await seed.connect();
     await seed.query("set session_replication_role = 'replica'");
-    for (const [id, name] of [[A, 'A'], [C, 'C']] as const) {
+    for (const [id, name] of [
+      [A, 'A'],
+      [C, 'C'],
+    ] as const) {
       await seed.query(
         `insert into document_collection (id, creator_user_id, creation_operation_id, creation_digest, mode)
          values ($1, 'alice', $2, repeat('0', 64), 'ordinary')`,
@@ -124,14 +147,22 @@ test('MIG 0005 migrates bodies, pins, shared bodies and chunks of a populated 00
           [id, edition, name, edition === 0 ? null : randomUUID()],
         );
     }
-    for (const [id, collectionId] of [[docs.a1, A], [docs.a2, A], [docs.a3, A], [docs.a4, A], [docs.c1, C]] as const)
-      await seed.query(`insert into collection_document (id, collection_id) values ($1, $2)`, [id, collectionId]);
+    for (const [id, collectionId] of [
+      [docs.a1, A],
+      [docs.a2, A],
+      [docs.a3, A],
+      [docs.a4, A],
+      [docs.c1, C],
+    ] as const)
+      await seed.query(
+        `insert into collection_document (id, collection_id) values ($1, $2)`,
+        [id, collectionId],
+      );
     for (const text of Object.values(bodies)) {
-      await seed.query(`insert into document_body (sha256, text, utf8_bytes) values ($1, $2, $3)`, [
-        sha(text),
-        text,
-        Buffer.byteLength(text),
-      ]);
+      await seed.query(
+        `insert into document_body (sha256, text, utf8_bytes) values ($1, $2, $3)`,
+        [sha(text), text, Buffer.byteLength(text)],
+      );
       await seed.query(
         `insert into document_search_chunk (body_sha256, chunk_ordinal, start_cp, end_cp, tsv)
          values ($1, 0, 0, $2, to_tsvector('simple', $3))`,
@@ -171,7 +202,9 @@ test('MIG 0005 migrates bodies, pins, shared bodies and chunks of a populated 00
     db = old.runtime;
 
     assert.deepEqual(
-      await rowsOf(sql`select collection_id, edition, mode from collection_indexed_edition order by 1, 2`),
+      await rowsOf(
+        sql`select collection_id, edition, mode from collection_indexed_edition order by 1, 2`,
+      ),
       [{ collection_id: A, edition: 1, mode: 'eager' }],
     );
     assert.deepEqual(
@@ -181,12 +214,16 @@ test('MIG 0005 migrates bodies, pins, shared bodies and chunks of a populated 00
     );
     assert.deepEqual([...(await indexedDigests(C))], [sha(bodies.bs)]);
     assert.equal(
-      await count(sql`select count(*) n from collection_search_chunk where collection_id = ${A}`),
+      await count(
+        sql`select count(*) n from collection_search_chunk where collection_id = ${A}`,
+      ),
       4,
       'chunks follow the indexed texts',
     );
     assert.equal(
-      await count(sql`select count(*) n from collection_content where digest = ${sha(bodies.bs)}`),
+      await count(
+        sql`select count(*) n from collection_content where digest = ${sha(bodies.bs)}`,
+      ),
       2,
     );
     for (const id of [A, C])
@@ -216,7 +253,10 @@ test('MIG 0005 migrates bodies, pins, shared bodies and chunks of a populated 00
       [C, 1, docs.c1, bodies.bs],
     ];
     for (const [collectionId, edition, documentId, text] of expected) {
-      const read = await readDocument(db, alice, { ref: refOf(collectionId, edition), documentId });
+      const read = await readDocument(db, alice, {
+        ref: refOf(collectionId, edition),
+        documentId,
+      });
       assert.ok(read.kind === 'ok', JSON.stringify(read));
       assert.equal(read.text, text);
     }
@@ -229,7 +269,11 @@ test('MIG 0005 migrates bodies, pins, shared bodies and chunks of a populated 00
     assert.deepEqual(paths(pinned.items), ['one.md']);
     const orphan = await search(A, 2, 'orphanterm');
     assert.ok(orphan.kind === 'ok');
-    assert.deepEqual(paths(orphan.items), ['gone.md'], 'an unindexed historical edition searches on demand');
+    assert.deepEqual(
+      paths(orphan.items),
+      ['gone.md'],
+      'an unindexed historical edition searches on demand',
+    );
     const shared = await search(C, 1, 'sharedterm');
     assert.ok(shared.kind === 'ok');
     assert.deepEqual(paths(shared.items), ['shared.md']);
@@ -245,10 +289,16 @@ test('IDX an edit indexes the new digest and prunes the old one', async () => {
   await main();
   const id = await newCollection(db, 'idx-edit');
   const first = await commit(db, id, [create('a.md', 'edit one text')]);
-  assert.deepEqual([...(await indexedDigests(id))], [digestOf('edit one text')]);
+  assert.deepEqual(
+    [...(await indexedDigests(id))],
+    [digestOf('edit one text')],
+  );
   const { documentId, versionId } = first.changed[0]!;
   await commit(db, id, [update(versionId, documentId, 'edit two text')]);
-  assert.deepEqual([...(await indexedDigests(id))], [digestOf('edit two text')]);
+  assert.deepEqual(
+    [...(await indexedDigests(id))],
+    [digestOf('edit two text')],
+  );
   assert.equal(
     await count(
       sql`select count(*) n from collection_content where collection_id = ${id} and digest = ${digestOf('edit one text')}`,
@@ -263,13 +313,23 @@ test('IDX adopting an older edition indexes its digests and a later edit does no
   const id = await newCollection(db, 'idx-adopt');
   const first = await commit(db, id, [create('a.md', 'adopt one text')]);
   const second = await commit(db, id, [
-    update(first.changed[0]!.versionId, first.changed[0]!.documentId, 'adopt two text'),
+    update(
+      first.changed[0]!.versionId,
+      first.changed[0]!.documentId,
+      'adopt two text',
+    ),
   ]);
   assert.equal(await indexedMode(id, 1), undefined);
-  assert.deepEqual([...(await indexedDigests(id))], [digestOf('adopt two text')]);
+  assert.deepEqual(
+    [...(await indexedDigests(id))],
+    [digestOf('adopt two text')],
+  );
 
   const adopted = await adopt(id, 1);
-  assert.deepEqual(adopted, { kind: 'ok', pin: { collectionId: id, edition: 1 } });
+  assert.deepEqual(adopted, {
+    kind: 'ok',
+    pin: { collectionId: id, edition: 1 },
+  });
   assert.equal(await indexedMode(id, 1), 'eager');
   assert.deepEqual(
     [...(await indexedDigests(id))].sort(),
@@ -277,7 +337,11 @@ test('IDX adopting an older edition indexes its digests and a later edit does no
   );
 
   await commit(db, id, [
-    update(second.changed[0]!.versionId, second.changed[0]!.documentId, 'adopt three text'),
+    update(
+      second.changed[0]!.versionId,
+      second.changed[0]!.documentId,
+      'adopt three text',
+    ),
   ]);
   assert.deepEqual(
     [...(await indexedDigests(id))].sort(),
@@ -287,9 +351,34 @@ test('IDX adopting an older edition indexes its digests and a later edit does no
 
   const before = await indexedDigests(id);
   assert.equal((await adopt(id, 3)).kind, 'ok');
-  assert.deepEqual(await indexedDigests(id), before, 'adopting the head edition inserts no search text');
-  assert.equal(await adopt(id, 1).then((r) => r.kind), 'ok', 'a repeated adoption is idempotent');
+  assert.deepEqual(
+    await indexedDigests(id),
+    before,
+    'adopting the head edition inserts no search text',
+  );
+  assert.equal(
+    await adopt(id, 1).then((r) => r.kind),
+    'ok',
+    'a repeated adoption is idempotent',
+  );
   assert.deepEqual(await indexedDigests(id), before);
+
+  // A REPEATABLE READ snapshot could predate a concurrent prune and pin `eager` falsely.
+  await assert.rejects(
+    db.transaction(
+      (tx) =>
+        requireAdoptableEdition(tx, alice, { collectionId: id, edition: 2 }),
+      {
+        isolationLevel: 'repeatable read',
+      },
+    ),
+    /READ COMMITTED/,
+  );
+  assert.equal(
+    await indexedMode(id, 2),
+    undefined,
+    'the refused adoption pins nothing',
+  );
 });
 
 test('IDX restoring an unindexed version indexes it', async () => {
@@ -297,10 +386,15 @@ test('IDX restoring an unindexed version indexes it', async () => {
   const id = await newCollection(db, 'idx-restore');
   const made = await commit(db, id, [create('r.md', 'restore me text')]);
   const { documentId, versionId } = made.changed[0]!;
-  await commit(db, id, [{ kind: 'remove', documentId, expectedVersionId: versionId }]);
+  await commit(db, id, [
+    { kind: 'remove', documentId, expectedVersionId: versionId },
+  ]);
   assert.equal((await indexedDigests(id)).size, 0, 'removal prunes the text');
   await commit(db, id, [{ kind: 'restore', documentId }]);
-  assert.deepEqual([...(await indexedDigests(id))], [digestOf('restore me text')]);
+  assert.deepEqual(
+    [...(await indexedDigests(id))],
+    [digestOf('restore me text')],
+  );
   const found = await search(id, 3, 'restore');
   assert.ok(found.kind === 'ok');
   assert.deepEqual(paths(found.items), ['r.md']);
@@ -345,14 +439,23 @@ test('IDX a CodecBusyError while indexing an adopted edition rolls back the call
   const id = await newCollection(db, 'idx-busy');
   const big = randomText(2 * 1024 * 1024);
   const made = await commit(db, id, [create('big.md', big)]);
-  await commit(db, id, [update(made.changed[0]!.versionId, made.changed[0]!.documentId, 'tiny head')]);
+  await commit(db, id, [
+    update(
+      made.changed[0]!.versionId,
+      made.changed[0]!.documentId,
+      'tiny head',
+    ),
+  ]);
   const frame = (
     await rowsOf<{ encoding: string; payload_bytes: number }>(
       sql`select encoding, octet_length(payload) payload_bytes from collection_content where collection_id = ${id} and digest = ${digestOf(big)}`,
     )
   )[0]!;
   assert.equal(frame.encoding, 'zstd');
-  assert.ok(Number(frame.payload_bytes) > 1_048_576, 'the decode of the historical body needs a codec permit');
+  assert.ok(
+    Number(frame.payload_bytes) > 1_048_576,
+    'the decode of the historical body needs a codec permit',
+  );
   assert.equal((await indexedDigests(id)).has(digestOf(big)), false);
 
   const marker = `marker-${randomUUID()}`;
@@ -364,16 +467,24 @@ test('IDX a CodecBusyError while indexing an adopted edition rolls back the call
       await tx.execute(
         sql`insert into collection_grant (collection_id, user_id, role) values (${id}, ${marker}, 'reader')`,
       );
-      await requireAdoptableEdition(tx, alice, { collectionId: id, edition: 1 });
+      await requireAdoptableEdition(tx, alice, {
+        collectionId: id,
+        edition: 1,
+      });
     });
   } catch (error) {
     failure = error;
   } finally {
     await stopSaturating();
   }
-  assert.ok(failure instanceof CodecBusyError, `expected CodecBusyError, got ${String(failure)}`);
+  assert.ok(
+    failure instanceof CodecBusyError,
+    `expected CodecBusyError, got ${String(failure)}`,
+  );
   assert.equal(
-    await count(sql`select count(*) n from collection_grant where collection_id = ${id} and user_id = ${marker}`),
+    await count(
+      sql`select count(*) n from collection_grant where collection_id = ${id} and user_id = ${marker}`,
+    ),
     0,
     'nothing the caller wrote earlier in the transaction persists',
   );
@@ -390,7 +501,9 @@ const MIB = 1024 * 1024;
 /** A compressible body of exactly `bytes` ASCII bytes, unique per `seed`. */
 const bulkBody = (seed: string, bytes: number, tail = '') => {
   const unit = `seed ${seed} the quick brown fox jumps over the lazy dog 0123456789\n`;
-  const head = unit.repeat(Math.ceil(bytes / unit.length)).slice(0, bytes - tail.length);
+  const head = unit
+    .repeat(Math.ceil(bytes / unit.length))
+    .slice(0, bytes - tail.length);
   return head + tail;
 };
 
@@ -400,9 +513,15 @@ test('IDX an edition over 64 MiB of unindexed text is pinned on-demand, indexes 
   const bodies: string[] = [];
   const created: { documentId: string; versionId: string }[] = [];
   for (let i = 1; i <= 9; i += 1) {
-    const body = bulkBody(`doc${i}`, 7.5 * MIB, i === 1 ? '\nzyxhistorical\n' : '');
+    const body = bulkBody(
+      `doc${i}`,
+      7.5 * MIB,
+      i === 1 ? '\nzyxhistorical\n' : '',
+    );
     bodies.push(body);
-    created.push((await commit(db, id, [create(`d${i}.md`, body)])).changed[0]!);
+    created.push(
+      (await commit(db, id, [create(`d${i}.md`, body)])).changed[0]!,
+    );
   }
   assert.equal(created.length, 9);
   await commit(
@@ -416,17 +535,29 @@ test('IDX an edition over 64 MiB of unindexed text is pinned on-demand, indexes 
   const adopted = await adopt(id, 9);
   assert.equal(adopted.kind, 'ok');
   assert.equal(await indexedMode(id, 9), 'on-demand');
-  assert.deepEqual(await indexedDigests(id), before, 'adoption of an on-demand edition indexes nothing');
+  assert.deepEqual(
+    await indexedDigests(id),
+    before,
+    'adoption of an on-demand edition indexes nothing',
+  );
   assert.equal(
-    await count(sql`select count(*) n from collection_search_text where collection_id = ${id} and text like '%zyxhistorical%'`),
+    await count(
+      sql`select count(*) n from collection_search_text where collection_id = ${id} and text like '%zyxhistorical%'`,
+    ),
     0,
   );
 
   // The historical-only term is still found through the on-demand paths (path d1.md is in the 64 MiB prefix).
-  const ranked = await search(id, 9, 'zyxhistorical', { statementTimeoutMs: 120_000 });
+  const ranked = await search(id, 9, 'zyxhistorical', {
+    statementTimeoutMs: 120_000,
+  });
   assert.ok(ranked.kind === 'ok');
   assert.deepEqual(paths(ranked.items), ['d1.md']);
-  assert.equal(ranked.incomplete, true, '9 x 7.5 MiB exceeds the 64 MiB working bound');
+  assert.equal(
+    ranked.incomplete,
+    true,
+    '9 x 7.5 MiB exceeds the 64 MiB working bound',
+  );
   const grep = await runGrep(db, refOf(id, 9), {
     pattern: 'zyxhistorical',
     path: '',
@@ -446,17 +577,28 @@ test('RETRY a grant revoked between the snapshot and the grant FOR SHARE fails 4
   await main();
   const id = await newCollection(db, 'retry');
   await commit(db, id, [create('a.md', 'retry body text')]);
-  const added = await setGrantRole(db, alice, { collectionId: id, operationId: op(), userId: 'bob', role: 'reader' });
+  const added = await setGrantRole(db, alice, {
+    collectionId: id,
+    operationId: op(),
+    userId: 'bob',
+    role: 'reader',
+  });
   assert.equal(added.kind, 'grant-added');
 
   class Refused extends Error {}
   const attempts: (string | undefined)[] = [];
-  const authorizeBob = async (tx: Parameters<Parameters<Db["transaction"]>[0]>[0]) => {
+  const authorizeBob = async (
+    tx: Parameters<Parameters<Db['transaction']>[0]>[0],
+  ) => {
     await tx.execute(sql`select 1`); // takes the snapshot
     const attempt = attempts.length;
     attempts.push(undefined);
     if (attempt === 0) {
-      const revoked = await revokeGrant(db, alice, { collectionId: id, operationId: op(), userId: 'bob' });
+      const revoked = await revokeGrant(db, alice, {
+        collectionId: id,
+        operationId: op(),
+        userId: 'bob',
+      });
       assert.equal(revoked.kind, 'grant-revoked');
     }
     try {
@@ -465,17 +607,36 @@ test('RETRY a grant revoked between the snapshot and the grant FOR SHARE fails 4
       );
       if (rows.length === 0) throw new Refused('not available');
     } catch (error) {
-      attempts[attempt] = ((error as { cause?: { code?: string } }).cause ?? (error as { code?: string })).code;
+      attempts[attempt] = (
+        (error as { cause?: { code?: string } }).cause ??
+        (error as { code?: string })
+      ).code;
       throw error;
     }
   };
-  await assert.rejects(search(id, 1, 'retry', { authorize: authorizeBob }), Refused);
-  assert.deepEqual(attempts, ['40001', undefined], 'first attempt 40001, retry reaches the refusal');
+  await assert.rejects(
+    search(id, 1, 'retry', { authorize: authorizeBob }),
+    Refused,
+  );
+  assert.deepEqual(
+    attempts,
+    ['40001', undefined],
+    'first attempt 40001, retry reaches the refusal',
+  );
 
   // The same rule holds for the provider's read transactions.
-  await setGrantRole(db, alice, { collectionId: id, operationId: op(), userId: 'bob', role: 'reader' });
+  await setGrantRole(db, alice, {
+    collectionId: id,
+    operationId: op(),
+    userId: 'bob',
+    role: 'reader',
+  });
   attempts.length = 0;
-  const fs = editionFilesystem({ db, edition: refOf(id, 1), authorize: authorizeBob });
+  const fs = editionFilesystem({
+    db,
+    edition: refOf(id, 1),
+    authorize: authorizeBob,
+  });
   await assert.rejects(fs.readFile('/a.md'), Refused);
   assert.deepEqual(attempts, ['40001', undefined]);
 });
@@ -486,16 +647,22 @@ test('CONSIST a concurrent edit that commits and prunes does not change the old 
   const made = await commit(
     db,
     id,
-    [1, 2, 3, 4, 5].map((i) => create(`c${i}.md`, `oldmatch line ${i}\nfiller ${i}\n`)),
+    [1, 2, 3, 4, 5].map((i) =>
+      create(`c${i}.md`, `oldmatch line ${i}\nfiller ${i}\n`),
+    ),
   );
   const head = made.edition;
-  const oldDigests = [1, 2, 3, 4, 5].map((i) => digestOf(`oldmatch line ${i}\nfiller ${i}\n`));
+  const oldDigests = [1, 2, 3, 4, 5].map((i) =>
+    digestOf(`oldmatch line ${i}\nfiller ${i}\n`),
+  );
   const expectedPaths = [1, 2, 3, 4, 5].map((i) => `c${i}.md`);
 
   let release!: () => void;
   const gate = new Promise<void>((resolve) => (release = resolve));
   let entered = 0;
-  const authorizeThenWait = async (tx: Parameters<Parameters<Db['transaction']>[0]>[0]) => {
+  const authorizeThenWait = async (
+    tx: Parameters<Parameters<Db['transaction']>[0]>[0],
+  ) => {
     await tx.execute(sql`select 1`); // snapshot of the old head
     entered += 1;
     await gate;
@@ -512,11 +679,14 @@ test('CONSIST a concurrent edit that commits and prunes does not change the old 
   const next = await commit(
     db,
     id,
-    made.changed.map((c, i) => update(c.versionId, c.documentId, `newmatch line ${i + 1}\n`)),
+    made.changed.map((c, i) =>
+      update(c.versionId, c.documentId, `newmatch line ${i + 1}\n`),
+    ),
   );
   assert.equal(next.edition, head + 1);
   const live = await indexedDigests(id);
-  for (const digest of oldDigests) assert.equal(live.has(digest), false, 'the old head text was pruned');
+  for (const digest of oldDigests)
+    assert.equal(live.has(digest), false, 'the old head text was pruned');
   release();
 
   const [rankedResult, grepResult] = await Promise.all([ranked, grep]);
@@ -536,7 +706,14 @@ test('OND grep and ranked search over a non-indexed historical edition find a hi
     db,
     id,
     [1, 2, 3, 4, 5, 6].map((i) =>
-      create(`p${i}.md`, bulkBody(`p${i}`, 400_000, i === 1 || i === 5 ? '\nhistonlyterm\n' : '')),
+      create(
+        `p${i}.md`,
+        bulkBody(
+          `p${i}`,
+          400_000,
+          i === 1 || i === 5 ? '\nhistonlyterm\n' : '',
+        ),
+      ),
     ),
   );
   await commit(
@@ -546,7 +723,9 @@ test('OND grep and ranked search over a non-indexed historical edition find a hi
   );
   assert.equal(await indexedMode(id, 1), undefined);
   assert.equal(
-    await count(sql`select count(*) n from collection_search_text where collection_id = ${id} and text like '%histonlyterm%'`),
+    await count(
+      sql`select count(*) n from collection_search_text where collection_id = ${id} and text like '%histonlyterm%'`,
+    ),
     0,
     'negative: the historical term is not in the index',
   );
@@ -556,7 +735,11 @@ test('OND grep and ranked search over a non-indexed historical edition find a hi
   assert.deepEqual(paths(ranked.items), ['p1.md', 'p5.md']);
   assert.equal(ranked.incomplete, undefined);
 
-  const grep = await runGrep(db, refOf(id, 1), { pattern: 'histonlyterm', path: '', caseSensitive: true });
+  const grep = await runGrep(db, refOf(id, 1), {
+    pattern: 'histonlyterm',
+    path: '',
+    caseSensitive: true,
+  });
   assert.deepEqual(grep.results.map((r) => r.path).sort(), ['p1.md', 'p5.md']);
   assert.equal(grep.incomplete, undefined);
 
@@ -573,7 +756,9 @@ test('OND grep and ranked search over a non-indexed historical edition find a hi
     'two 400,000-byte bodies fit in 1 MiB; the third and p5 are never reached',
   );
   assert.equal(
-    await count(sql`select count(*) n from collection_search_text where collection_id = ${id} and text like '%histonlyterm%'`),
+    await count(
+      sql`select count(*) n from collection_search_text where collection_id = ${id} and text like '%histonlyterm%'`,
+    ),
     0,
     'the searches wrote no index',
   );
@@ -587,7 +772,11 @@ test('OND ranked search over a historical edition of more than 500 documents is 
     body: `needleword document ${i}`,
   }));
   await commitMany(db, id, docsOf);
-  const edition = (await rowsOf<{ n: number }>(sql`select max(edition) n from collection_edition where collection_id = ${id}`))[0]!.n;
+  const edition = (
+    await rowsOf<{ n: number }>(
+      sql`select max(edition) n from collection_edition where collection_id = ${id}`,
+    )
+  )[0]!.n;
   await commit(db, id, [create('later.md', 'moves the head')]);
   assert.equal(await indexedMode(id, edition), undefined);
   const result = await search(id, edition, 'needleword', { limit: 100 });
@@ -600,7 +789,10 @@ test('OND ranked search over a historical edition of more than 500 documents is 
     'the first page is the path-ordered prefix; every page repeats incomplete',
   );
   assert.ok(result.nextCursor !== undefined);
-  const next = await search(id, edition, 'needleword', { limit: 100, cursor: result.nextCursor });
+  const next = await search(id, edition, 'needleword', {
+    limit: 100,
+    cursor: result.nextCursor,
+  });
   assert.ok(next.kind === 'ok');
   assert.equal(next.incomplete, true);
 });

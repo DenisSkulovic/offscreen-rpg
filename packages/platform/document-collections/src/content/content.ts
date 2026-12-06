@@ -127,7 +127,8 @@ function groupChains(
     if (!chain || chain[chain.length - 1]?.digest !== target) {
       throw new CorruptContentError('content row is missing');
     }
-    if (chain.length > MAX_CHAIN_ROWS) throw new CorruptContentError('chain is too long');
+    if (chain.length > MAX_CHAIN_ROWS)
+      throw new CorruptContentError('chain is too long');
     if (chain[0]?.baseDigest !== null) {
       throw new CorruptContentError('chain does not end in a full frame');
     }
@@ -139,7 +140,10 @@ function groupChains(
  * Decodes one chain root first. Every step is digest-verified and memoized, so a later chain
  * that shares an ancestor starts from the deepest memoized text instead of the root frame.
  */
-async function decodeTarget(chain: readonly ChainRow[], memo: TextMemo): Promise<string> {
+async function decodeTarget(
+  chain: readonly ChainRow[],
+  memo: TextMemo,
+): Promise<string> {
   let from = chain.length - 1;
   while (from >= 0 && memo.get(chain[from]!.digest) === undefined) from -= 1;
   let text: string;
@@ -178,7 +182,9 @@ export async function readTexts(
 
   const chains = groupChains(await chainRows(tx, collectionId, misses), misses);
   // Short chains first: a longer chain then finds its ancestors already in the memo.
-  const ordered = misses.toSorted((a, b) => chains.get(a)!.length - chains.get(b)!.length);
+  const ordered = misses.toSorted(
+    (a, b) => chains.get(a)!.length - chains.get(b)!.length,
+  );
   const memo = new TextMemo();
   for (const digest of ordered) {
     texts.set(digest, await decodeTarget(chains.get(digest)!, memo));
@@ -216,7 +222,11 @@ async function readBases(
   digests: readonly string[],
 ): Promise<Map<string, DeltaBase>> {
   if (digests.length === 0) return new Map();
-  const { rows } = await tx.execute<{ digest: string; depth: number; chain_bytes: number }>(sql`
+  const { rows } = await tx.execute<{
+    digest: string;
+    depth: number;
+    chain_bytes: number;
+  }>(sql`
     select digest, depth, chain_bytes from collection_content
     where collection_id = ${collectionId} and digest = any(${textArray(digests)})`);
   const dependents = await dependentCounts(tx, collectionId, digests);
@@ -237,7 +247,10 @@ async function dependentCounts(
   collectionId: string,
   bases: readonly string[],
 ): Promise<Map<string, number>> {
-  const { rows } = await tx.execute<{ base_digest: string; n: string | number }>(sql`
+  const { rows } = await tx.execute<{
+    base_digest: string;
+    n: string | number;
+  }>(sql`
     select base_digest, count(*) as n from collection_content
     where collection_id = ${collectionId} and base_digest = any(${textArray(bases)})
     group by base_digest`);
@@ -267,7 +280,13 @@ async function chooseFrame(
     if (!accepted && deltaBytes * 4 >= textBytes) {
       // Not a clear win: compare with the full frame, which the fallback reuses.
       full = await encodeFull(item.text);
-      accepted = acceptDelta(base, textBytes, deltaBytes, full.payload.length, policy);
+      accepted = acceptDelta(
+        base,
+        textBytes,
+        deltaBytes,
+        full.payload.length,
+        policy,
+      );
     }
     if (accepted) {
       return {
@@ -278,13 +297,19 @@ async function chooseFrame(
       };
     }
   }
-  return { frame: full ?? (await encodeFull(item.text)), baseDigest: null, depth: 0, chainBytes: 0 };
+  return {
+    frame: full ?? (await encodeFull(item.text)),
+    baseDigest: null,
+    depth: 0,
+    chainBytes: 0,
+  };
 }
 
 /**
  * Stores the contents idempotently. The caller holds the collection root FOR UPDATE, which
- * serializes every writer of the collection; the base row lock additionally fixes the
- * dependents counted here until commit. Rows are inserted in digest order.
+ * serializes every writer of the collection, so the base metadata and dependents counted
+ * here stay fixed until commit (no content row lock; see `readBases`). Rows are inserted in
+ * digest order.
  */
 export async function writeContents(
   tx: Tx,
@@ -292,15 +317,23 @@ export async function writeContents(
   items: readonly ContentItem[],
   policy: ChainPolicy = CHAIN_POLICY,
 ): Promise<void> {
-  const distinct = [...new Map(items.map((item) => [item.digest, item])).values()];
+  const distinct = [
+    ...new Map(items.map((item) => [item.digest, item])).values(),
+  ];
   if (distinct.length === 0) return;
-  const present = await presentDigests(tx, collectionId, distinct.map((i) => i.digest));
+  const present = await presentDigests(
+    tx,
+    collectionId,
+    distinct.map((i) => i.digest),
+  );
   const fresh = distinct
     .filter((item) => !present.has(item.digest))
     .sort((a, b) => (a.digest < b.digest ? -1 : a.digest > b.digest ? 1 : 0));
   if (fresh.length === 0) return;
 
-  const baseDigests = [...new Set(fresh.flatMap((i) => (i.baseDigest ? [i.baseDigest] : [])))].sort();
+  const baseDigests = [
+    ...new Set(fresh.flatMap((i) => (i.baseDigest ? [i.baseDigest] : []))),
+  ].sort();
   const bases = await readBases(tx, collectionId, baseDigests);
   const baseTexts = await readTexts(tx, collectionId, [...bases.keys()]);
 
@@ -315,7 +348,10 @@ export async function writeContents(
     );
     if (chosen.baseDigest && base) {
       // Dependents created by this batch count against the same base.
-      bases.set(chosen.baseDigest, { ...base, liveDependents: base.liveDependents + 1 });
+      bases.set(chosen.baseDigest, {
+        ...base,
+        liveDependents: base.liveDependents + 1,
+      });
     }
     rows.push({
       collectionId,

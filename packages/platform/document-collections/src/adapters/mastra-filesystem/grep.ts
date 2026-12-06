@@ -229,7 +229,9 @@ function pageWindow(
       indexed ? collectionSearchText : collectionContent,
       and(
         eq(
-          indexed ? collectionSearchText.collectionId : collectionContent.collectionId,
+          indexed
+            ? collectionSearchText.collectionId
+            : collectionContent.collectionId,
           collectionDocumentVersion.collectionId,
         ),
         eq(
@@ -328,11 +330,28 @@ export function buildOnDemandPageQuery(
     .orderBy(...pageOrder(counted));
 }
 
+/** Decoded text per batch on the on-demand path, so the deadline is checked between batches. */
+const DECODE_BATCH_BYTES = 8 * 1024 * 1024;
+
+/**
+ * The time budget ran out while decoding on demand. It carries the statement-timeout code so
+ * the page loop reports it on the existing `statement-timeout` channel: `statement_timeout`
+ * bounds SQL only, and chain decoding runs in this process.
+ */
+class DecodeDeadlineError extends Error {
+  readonly code = QUERY_CANCELED;
+  constructor() {
+    super('on-demand decode exceeded the grep time budget');
+    this.name = 'DecodeDeadlineError';
+  }
+}
+
 function pgFetcher(
   tx: Tx,
   where: SQL | undefined,
   source: PageSource,
   collectionId: string,
+  deadlineAt?: number,
 ): PageFetcher {
   // A savepoint per page: a statement timeout aborts only the page, so the enclosing
   // transaction stays usable and commits (the abort would otherwise surface as a rollback).
@@ -343,18 +362,46 @@ function pgFetcher(
       );
   return async (after, size, maxBytes) =>
     tx.transaction(async (page) => {
-      const rows = await buildOnDemandPageQuery(page, where, after, size, maxBytes);
-      const texts = await readTexts(
+      const rows = await buildOnDemandPageQuery(
         page,
-        collectionId,
-        rows.map((row) => row.digest),
+        where,
+        after,
+        size,
+        maxBytes,
       );
+      const texts = new Map<string, string>();
+      for (const batch of decodeBatches(rows)) {
+        if (deadlineAt !== undefined && performance.now() > deadlineAt)
+          throw new DecodeDeadlineError();
+        for (const [digest, text] of await readTexts(page, collectionId, batch))
+          texts.set(digest, text);
+      }
       return rows.map(({ digest, ...row }): CandidateRow => {
         const text = texts.get(digest);
         if (text === undefined) throw new Error('document text is missing');
         return { ...row, text };
       });
     });
+}
+
+/** Page digests in path order, grouped into batches of at most `DECODE_BATCH_BYTES` (at least one each). */
+export function decodeBatches(
+  rows: readonly { digest: string; utf8Bytes: number }[],
+): string[][] {
+  const batches: string[][] = [];
+  let current: string[] = [];
+  let bytes = 0;
+  for (const row of rows) {
+    if (current.length > 0 && bytes + row.utf8Bytes > DECODE_BATCH_BYTES) {
+      batches.push(current);
+      current = [];
+      bytes = 0;
+    }
+    current.push(row.digest);
+    bytes += row.utf8Bytes;
+  }
+  if (current.length > 0) batches.push(current);
+  return batches;
 }
 
 const isStatementTimeout = (error: unknown): boolean => {
@@ -466,8 +513,10 @@ export async function grepEdition(
     where: SQL | undefined,
     source: PageSource,
     collectionId: string,
+    deadlineAt?: number,
   ) => PageFetcher = pgFetcher,
 ): Promise<GrepEditionResult> {
+  const startedAt = performance.now();
   if (options.pattern.length > MAX_GREP_PATTERN_LENGTH) {
     throw new UnsupportedGrepPatternError(
       options.pattern,
@@ -491,7 +540,8 @@ export async function grepEdition(
     ? 'indexed'
     : 'on-demand';
   const narrowing =
-    source === 'indexed' && isPgNarrowable(options.pattern, options.caseSensitive)
+    source === 'indexed' &&
+    isPgNarrowable(options.pattern, options.caseSensitive)
       ? predicate
       : undefined;
   const where = buildCandidateWhere(ref, scope, masked.ids, narrowing);
@@ -501,14 +551,19 @@ export async function grepEdition(
       sql`select set_config('statement_timeout', ${String(Math.max(1, Math.floor(limits.statementTimeoutMs)))}, true)`,
     );
   }
-  return scanPages(fetcherFor(tx, where, source, ref.collectionId), {
-    regex: predicate.regex,
-    scope,
-    maxCountPerFile: options.maxCountPerFile,
-    maxTotalMatches: options.maxTotalMatches,
-    contextLines: options.contextLines,
-    maxScanBytes: limits?.maxScanBytes ?? DEFAULT_MAX_SCAN_BYTES,
-    pageSize: options.pageSize ?? DEFAULT_PAGE_SIZE,
-    pageMaxBytes: options.pageMaxBytes ?? DEFAULT_PAGE_MAX_BYTES,
-  });
+  const deadlineAt =
+    limits === undefined ? undefined : startedAt + limits.statementTimeoutMs;
+  return scanPages(
+    fetcherFor(tx, where, source, ref.collectionId, deadlineAt),
+    {
+      regex: predicate.regex,
+      scope,
+      maxCountPerFile: options.maxCountPerFile,
+      maxTotalMatches: options.maxTotalMatches,
+      contextLines: options.contextLines,
+      maxScanBytes: limits?.maxScanBytes ?? DEFAULT_MAX_SCAN_BYTES,
+      pageSize: options.pageSize ?? DEFAULT_PAGE_SIZE,
+      pageMaxBytes: options.pageMaxBytes ?? DEFAULT_PAGE_MAX_BYTES,
+    },
+  );
 }

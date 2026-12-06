@@ -13,10 +13,11 @@ metadata and decide when to use a delta.
 | --- | --- |
 | `raw` | The UTF-8 bytes. Used when zstd does not make them smaller. May be empty (the empty text). |
 | `zstd` | A zstd frame of the text, level 3. Never empty. |
-| `zstd-delta` | A zstd frame of the text with the base text as dictionary, level 9, window log `max(17, ceil(log2(baseBytes + textBytes + 1)))`. Never empty. |
+| `zstd-delta` | A zstd frame of the text with the base text as dictionary, level 9, window log `max(17, ceil(log2(baseBytes + textBytes + 1)))`, hash and chain logs `min(windowLog, 22)`. Never empty. |
 
-The delta window must cover base plus target; at default parameters zstd cannot index a
-multi-MB dictionary. Frames decode with `ZSTD_d_windowLogMax = 27` (128 MiB) and are
+The delta window must cover base plus target, and the hash and chain tables must be sized to
+index a multi-MB dictionary; at level 9 defaults a high-entropy base degenerates to a near-full
+frame. Frames decode with `ZSTD_d_windowLogMax = 27` (128 MiB) and are
 interoperable with the reference `zstd --long=27 --patch-from` tool.
 
 ## Exports

@@ -9,7 +9,10 @@ import {
   type Tx,
 } from '../operations.js';
 import { ensureIndexed } from '../search/indexed-text.js';
-import { MAX_WORKING_BODIES, MAX_WORKING_TOTAL_BYTES } from '../search/search.js';
+import {
+  MAX_WORKING_BODIES,
+  MAX_WORKING_TOTAL_BYTES,
+} from '../search/search.js';
 
 /** The exact immutable source a consumer may persist (scoped FK to `collection_edition`). */
 export interface AdoptableEdition {
@@ -57,9 +60,25 @@ export async function requireAdoptableEdition(
   };
 }
 
-/** Records the pin; indexes the edition's missing texts when they fit the working bound. */
+/**
+ * Records the pin; indexes the edition's missing texts when they fit the working bound.
+ * Requires READ COMMITTED: the "not yet indexed" read must see edits committed before the
+ * root lock was granted. A REPEATABLE READ snapshot could predate a concurrent prune and pin
+ * `eager` without indexing, and an `eager` pin is never rewritten.
+ */
 async function pinEdition(tx: Tx, pin: AdoptableEdition): Promise<void> {
-  const { rows } = await tx.execute<{ digest: string; byte_length: number }>(sql`
+  const { rows: level } = await tx.execute<{ level: string }>(
+    sql`select current_setting('transaction_isolation') as level`,
+  );
+  if (level[0]?.level !== 'read committed') {
+    throw new Error(
+      `requireAdoptableEdition requires a READ COMMITTED transaction, found ${level[0]?.level ?? 'unknown'}`,
+    );
+  }
+  const { rows } = await tx.execute<{
+    digest: string;
+    byte_length: number;
+  }>(sql`
     select distinct c.digest, c.byte_length
     from collection_document_version v
     join collection_content c

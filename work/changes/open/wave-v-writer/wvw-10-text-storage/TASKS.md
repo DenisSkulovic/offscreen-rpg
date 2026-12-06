@@ -22,6 +22,7 @@
   - `digestOf(text)`: the SHA-256 hex of the UTF-8 bytes. It throws `RangeError` when `!text.isWellFormed()` or the text is over the byte cap.
   - `encodeFull(text)`: async `zstdCompress` at level 3. Returns `raw` (the UTF-8 bytes) when the zstd frame is not smaller.
   - `encodeDelta(text, baseText)`: async `zstdCompress` at level 9, with `dictionary: base` and `ZSTD_c_windowLog = max(17, ceil(log2(baseBytes + textBytes + 1)))`.
+    - Also set `ZSTD_c_hashLog` and `ZSTD_c_chainLog` to `min(windowLog, 22)`, so a high-entropy multi-MB base is indexed.
   - `deltaAllowed(base: {depth, chainBytes, liveDependents}, textBytes, policy = CHAIN_POLICY)`:
     - `liveDependents < maxDependents`;
     - `depth + 1 ≤ maxDepth`;

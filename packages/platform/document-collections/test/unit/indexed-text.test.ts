@@ -49,7 +49,10 @@ test('ensureIndexed writes the text row and chunks for a missing digest only', a
 test('ensureIndexed with every digest present writes nothing', async () => {
   const { tx, statements } = fakeTx(['a']);
   await ensureIndexed(tx, COLLECTION, new Map([['a', 'x']]));
-  assert.equal(statements.filter((s) => s.startsWith('\n    insert')).length, 0);
+  assert.equal(
+    statements.filter((s) => s.startsWith('\n    insert')).length,
+    0,
+  );
   assert.ok(!statements.some((s) => s.includes('insert into')));
 });
 

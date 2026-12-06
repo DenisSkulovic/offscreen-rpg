@@ -287,11 +287,9 @@ export async function commitEdit(
     plan.opens.map((v) => [v.bodySha256, texts.get(v.bodySha256)]),
   );
   await ensureIndexed(tx, collectionId, opened);
-  await pruneIndexed(
-    tx,
-    collectionId,
-    [...new Set(plan.closes.map((v) => v.bodySha256))],
-  );
+  await pruneIndexed(tx, collectionId, [
+    ...new Set(plan.closes.map((v) => v.bodySha256)),
+  ]);
   return readCommitted(tx, collectionId, edition, false);
 }
 
