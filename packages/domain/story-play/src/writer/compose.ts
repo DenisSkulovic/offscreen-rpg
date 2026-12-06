@@ -462,8 +462,8 @@ export async function composeWriterMission(
             Buffer.compare(Buffer.from(a.id), Buffer.from(b.id)),
         )
         .map((r) => ({
-          // The mount name is the draft id. The stored path stays the retained scratch path.
-          path: `${r.id}.md`,
+          // The mount is addressed by the retained path, relative to /drafts.
+          path: r.path.replace(/^\/+/, ''),
           text: r.text,
           createdAt: new Date(0),
         }));

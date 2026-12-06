@@ -19,12 +19,12 @@
   The seal ends the turn. `publishGenerated` then creates the **foundation at sequence 1** (no ordinal, no intentions).
 - **Opening** (base 1, `foundation` base). After the foundation, an `opening-start` command admits the opening through `admitInTransaction` (the WVW-08 T04b branch). The model writes a passage file and submits `{passage, changes, offeredIntentions}`. This publishes **passage ordinal 1 at sequence 2**.
 - **Continuation 1** (base 2, choosing option 1):
-  - reads `a.md` and edits it with CAS;
-  - a concurrent fixture write forces a `StaleFileError`, so the model re-reads and edits;
+  - reads `a.md` and edits it;
+  - a concurrent fixture write is refused as `read-required` (stale-read protection at the bound-tool boundary), so the model re-reads and edits. Provider-level CAS stays in the native working tests;
   - renames `b.md`;
   - publishes at sequence 3, ordinal 2.
 - **Continuation 2.** All of these happen before any successful submission:
-  1. reads the retained draft at `/drafts/<id>.md` and writes its text into `/story/…`;
+  1. reads the retained draft at `/drafts/scratch/idea.md` (the original scratch path; the draft UUID is used only by `releaseDrafts`) and writes its text into `/story/…`;
   2. tries to edit an earlier passage document and gets the `published-passage` refusal;
   3. submits with a scratch path and gets a recoverable refusal;
   4. sends a mixed `submit_proposal` + `write_file` batch, which is `submission-not-alone`, and nothing executes;

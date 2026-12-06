@@ -21,7 +21,7 @@
 - **Stop:** a case needs a production publish or admission entry (PD-2).
 - **Receipt:** the case list.
 
-## T02 | Run and receipt | NOT PASSED (joint file 10 pass / 5 fail; write create and multi-page grep corrected; continuation 1 is unknown-effect)
+## T02 | Run and receipt | PASSED natively (complete story-play integration glob: 147 tests, 147 pass, 0 fail, 0 skipped)
 
 - **Requires:** T01.
 - **May write:** `package.json` (the `test:integration` script only); the PROOF receipt section.

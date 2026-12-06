@@ -36,7 +36,10 @@ import type { StoryPlayFixture } from './postgres.js';
 import { withMigrator, type LaunchedStory } from './rows.js';
 
 import { submitProposalOperation } from '../../src/writer/submit-tool.js';
-import { preparePublication } from '../../src/publication/prepare.js';
+import {
+  preparePublication,
+  type PreparedPublication,
+} from '../../src/publication/prepare.js';
 import { publishGenerated } from '../../src/publication/generated.js';
 import { publishPreparedOpening } from '../../src/publication/prepared-opening.js';
 import {
@@ -47,6 +50,7 @@ import {
 } from '../../src/archive/read.js';
 
 export {
+  preparePublication,
   publishPreparedOpening,
   readArchive,
   readArchiveDocument,
@@ -332,17 +336,22 @@ export async function storyCollectionId(
 }
 
 /** The Step 5 caller's order: prepare outside the transaction from the sealed rows, then `publishGenerated` in one. */
-export async function publishSealed(db: Db, started: StartedAttempt) {
-  // pending WVW-08 T04: the exact `prepare` entry and its result shape
-  const prepared = await preparePublication(db, {
-    attemptId: started.attemptId,
-    userId: started.userId,
-  });
+export async function publishSealed(
+  db: Db,
+  started: StartedAttempt,
+  prepared?: PreparedPublication,
+) {
+  const value =
+    prepared ??
+    (await preparePublication(db, {
+      attemptId: started.attemptId,
+      userId: started.userId,
+    }));
   return db.transaction((tx) =>
     publishGenerated(tx, {
       attemptId: started.attemptId,
       executorRef: started.executorRef,
-      prepared,
+      prepared: value,
     }),
   );
 }

@@ -10,6 +10,8 @@ The multi-page base edition is head edition 3, 520 visible documents, not eager,
 
 The joint file is still not passed. Scenario A initialization and opening-start pass. Continuation 1 stops at step 2 with `unknown-effect` and unresolved effect `e1` (the first `edit_file` after the injected concurrent write); the turn is quarantined. Continuations 2 and 3, CAM-Q4, and the evidence receipt check then fail because that publication was not created. Grep safety and export safety in the same file pass. The complete integration glob was not re-run. WVW-10 G03/STOR-Q1 and G04/STOR-Q4 remain NOT RUN. Nothing is activated.
 
+**Final native run (2026-12-07, uncommitted corrections on `361c95bb7`).** Node 24.19.0, serial, disposable PostgreSQL 18.7 (`postgres:18.7-bookworm`, `127.0.0.1:55690`): `pnpm --filter @offscreen/story-play test:integration` exit 0, 147 tests, 147 pass, 0 fail, 0 skipped. Joint file passes in full. Corrections since the run above: the bound-tool boundary admits only the three `MoveRefusal` codes as recoverable; the injected concurrent write in continuation 1 is refused as `read-required` before `writeFile` (provider CAS stays in the native working tests); `/drafts` is addressed by the retained path (`/drafts/scratch/idea.md`), normalized without its leading slash; publication fixtures prepare once and reuse the result; temporary diagnostics removed from `prepare.ts`. `@offscreen/agents` unit 125/125, story-play unit 96/96. Lint: two errors remain in files this change does not touch. Independent source review and WVW-10 G03/G04 remain NOT RUN.
+
 ```bash
 pnpm --filter @offscreen/story-play build && DB_TEST_ADMIN_URL=<verified disposable superuser> pnpm --filter @offscreen/story-play test:integration
 ```

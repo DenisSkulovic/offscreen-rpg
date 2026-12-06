@@ -23,6 +23,7 @@ import {
   injectWrite,
   installFetchGuard,
   lastOutcome,
+  preparePublication,
   profileWithSkills,
   proposals,
   publishPreparedOpening,
@@ -290,8 +291,15 @@ test('Scenario A / opening-start admits the opening; passage ordinal 1 publishes
   A.passageIds = [p.id];
 });
 
-test('Scenario A / continuation 1: CAS retry after a concurrent write, rename keeps the document id; sequence 3, ordinal 2', async () => {
-  const before = (await q(`select d.document_id from story_publication_document pd join collection_document_version d on d.version_id = pd.version_id where d.path like '%/places/b.md' limit 1`))[0]?.document_id;
+test('Scenario A / continuation 1: stale-read protection after a concurrent write, rename keeps the document id; sequence 3, ordinal 2', async () => {
+  const beforeRows = await q(
+    `select d.document_id from story_publication_document pd join collection_document_version d on d.version_id = pd.version_id where pd.publication_id = $1 and d.path = 'places/b.md'`,
+    [A.foundationId],
+  );
+  assert.equal(beforeRows.length, 1);
+  const before = beforeRows[0].document_id;
+  assert.equal(typeof before, 'string');
+  assert.ok(before.length > 0);
   const chosen = await admitted(fx.runtime, {
     kind: 'decision',
     actor: alice,
@@ -314,8 +322,11 @@ test('Scenario A / continuation 1: CAS retry after a concurrent write, rename ke
       () => proposals(call('k2', 'edit_file', { path: '/story/characters/a.md', old_string: 'ferrywoman', new_string: 'ferry-keeper' })),
       () => proposals(call('k3', 'read_file', { path: '/story/characters/a.md' })),
       (prior) => {
-        // the scripted branch: the first edit was refused before the write, so the retry edits what was re-read
-        assert.equal(prior.find((r) => r.name === 'edit_file')?.outcome.kind, 'recoverable');
+        // Stale-read protection at the bound-tool boundary: the injected write is refused
+        // before writeFile, as read-required. The retry edits the re-read text.
+        const refused = prior.find((r) => r.name === 'edit_file')?.outcome;
+        assert.equal(refused?.kind, 'recoverable');
+        assert.equal((refused as { code?: string }).code, 'read-required');
         return proposals(call('k4', 'edit_file', { path: '/story/characters/a.md', old_string: 'ferrywoman', new_string: 'ferry-keeper' }));
       },
       () => proposals(
@@ -342,13 +353,28 @@ test('Scenario A / continuation 1: CAS retry after a concurrent write, rename ke
     },
   );
   assert.equal(run.outcome.status, 'completed', sealedSummary(run));
-  assert.equal(run.results.filter((r) => r.name === 'edit_file').length, 2);
+  const edits = run.results.filter((r) => r.name === 'edit_file');
+  assert.equal(edits.length, 2);
+  assert.equal(edits[0]!.outcome.kind, 'recoverable');
+  assert.equal((edits[0]!.outcome as { code?: string }).code, 'read-required');
+  const reread = run.results.filter(
+    (r) => r.name === 'read_file' && (r.input as { path?: string }).path === '/story/characters/a.md',
+  );
+  assert.equal(reread[1]?.outcome.kind, 'ok', 'the refused edit is followed by a successful reread');
+  assert.equal(edits[1]!.outcome.kind, 'ok', 'the edit after the reread is applied');
   await publishSealed(fx.runtime, started);
   const all = await pubs(A.storyId);
   const p = all[2];
   assert.deepEqual([p.sequence, p.passage_ordinal], [3, 2]);
   A.passageIds.push(p.id);
-  const after = (await q(`select d.document_id from story_publication_document pd join collection_document_version d on d.version_id = pd.version_id where pd.publication_id = $1 and d.path like '%/places/landing.md'`, [p.id]))[0]?.document_id;
+  const afterRows = await q(
+    `select d.document_id from story_publication_document pd join collection_document_version d on d.version_id = pd.version_id where pd.publication_id = $1 and d.path = 'places/landing.md'`,
+    [p.id],
+  );
+  assert.equal(afterRows.length, 1);
+  const after = afterRows[0].document_id;
+  assert.equal(typeof after, 'string');
+  assert.ok(after.length > 0);
   assert.equal(after, before, 'a rename keeps the document id');
 });
 
@@ -365,12 +391,13 @@ test('Scenario A / continuation 2: draft read, published-passage refusal, recove
   const started = await startAttempt(fx, chosen);
   A.attempts.push(started);
   const mission = await composeFor(fx.runtime, started);
-  const draftPath = `/drafts/${A.draftId}.md`;
+  const draftPath = '/drafts/scratch/idea.md';
   const run = await runScripted(mission, [
     () => proposals(call('d1', 'read_file', { path: draftPath }), call('d2', 'read_file', { path: '/story/passages/p1.md' })),
     (prior) => {
-      const text = JSON.stringify(prior[0]?.outcome);
-      assert.match(text, /flood/);
+      const read = prior[0]?.outcome;
+      assert.equal(read?.kind, 'ok');
+      assert.match(JSON.stringify(read), /Maybe the flood comes early\./);
       return proposals(
         call('d3', 'write_file', { path: '/story/plans/flood.md', content: 'Maybe the flood comes early.\n' }),
         call('d4', 'edit_file', { path: '/story/passages/p1.md', old_string: 'Dawn', new_string: 'Dusk' }),
@@ -440,17 +467,13 @@ test('Scenario A / continuation 3: remove and recreate a path, discard, lost sea
     intentSha256: receipt.intent_sha256,
   });
   assert.equal(resolved.kind, 'stored');
-  const probe = new Client({ connectionString: fx.runtimeUrl });
-  await probe.connect();
-  const seen = await probe.query(
-    `select status, sealed_digest from story_play_attempt where id = $1`,
-    [started.attemptId],
-  );
-  console.error('NODE_PG', started.attemptId, seen.rows[0]);
-  await probe.end();
-  const first = await publishSealed(fx.runtime, started);
+  const prepared = await preparePublication(fx.runtime, {
+    attemptId: started.attemptId,
+    userId: started.userId,
+  });
+  const first = await publishSealed(fx.runtime, started, prepared);
   await competingEdition(fx.runtime, started, (await pubs(A.storyId)).at(-1)!.collection_edition);
-  const replay = await publishSealed(fx.runtime, started);
+  const replay = await publishSealed(fx.runtime, started, prepared);
   assert.equal(replay.publicationId, first.publicationId);
   assert.equal(replay.sequence, first.sequence);
   assert.equal(first.replayed, false);
@@ -459,10 +482,23 @@ test('Scenario A / continuation 3: remove and recreate a path, discard, lost sea
   assert.equal(all.length, 5);
   assert.deepEqual([all[4].sequence, all[4].passage_ordinal], [5, 4]);
   A.passageIds.push(all[4].id);
-  // the recreated path is a new document identity
-  const ids = await q(`select d.document_id, d.path from story_publication_document pd join collection_document_version d on d.version_id = pd.version_id where pd.publication_id = $1 and d.path like '%plans/c.md'`, [all[4].id]);
-  const old = await q(`select d.document_id from story_publication_document pd join collection_document_version d on d.version_id = pd.version_id where pd.publication_id = $1 and d.path like '%plans/c.md'`, [all[0].id]);
-  assert.notEqual(ids[0]?.document_id, old[0]?.document_id);
+  const created = await q(
+    `select d.document_id from story_publication_document pd join collection_document_version d on d.version_id = pd.version_id where pd.publication_id = $1 and d.path = 'plans/c.md'`,
+    [all[4].id],
+  );
+  const original = await q(
+    `select d.document_id from story_publication_document pd join collection_document_version d on d.version_id = pd.version_id where pd.publication_id = $1 and d.path = 'plans/c.md'`,
+    [all[0].id],
+  );
+  assert.equal(original.length, 1);
+  const originalId = original[0].document_id;
+  assert.equal(typeof originalId, 'string');
+  assert.ok(originalId.length > 0);
+  assert.ok(created.length > 0);
+  assert.ok(created.every((row) => typeof row.document_id === 'string' && row.document_id.length > 0));
+  const recreated = created.find((row) => row.document_id !== originalId);
+  assert.ok(recreated, 'the recreated path is a new document');
+  assert.notEqual(recreated.document_id, originalId);
 });
 
 test('Failure identity: failed_known then retry gives a new attempt on the same admission; a held attempt blocks the retry', async () => {
@@ -640,7 +676,14 @@ test('Concurrency: two concurrent publications of one admission return one publi
     () => proposals(submit('x2', { changes: [{ path: '/story/characters/z.md' }], privateRetain: [], releaseDrafts: [] })),
   ]);
   assert.equal(run.outcome.status, 'completed', sealedSummary(run));
-  const [one, two] = await Promise.all([publishSealed(fx.runtime, started), publishSealed(fx.runtime, started)]);
+  const prepared = await preparePublication(fx.runtime, {
+    attemptId: started.attemptId,
+    userId: started.userId,
+  });
+  const [one, two] = await Promise.all([
+    publishSealed(fx.runtime, started, prepared),
+    publishSealed(fx.runtime, started, prepared),
+  ]);
   assert.equal(one.publicationId, two.publicationId);
   assert.equal(one.sequence, two.sequence);
   assert.equal((await pubs(l.storyId)).length, 1);
