@@ -1,7 +1,7 @@
 # MONO-D01-07 | Task queue
 
-- **Base:** `5bf9111b79002357d1065300a83e5a0db499ac20`. Recheck the target, the selected branch (G-ISO) and `module-graph.mjs` for new restricted-subpath entries before T01.
-- **State:** PLANNED, not commissioned.
+- **Base:** `586d07efc8428a6e0b58a1b0799eb0fd2e11bc00`. Recheck the target, the selected branch (G-ISO) and `module-graph.mjs` for new restricted-subpath entries before T01. The §6.3 lines and the four script keys at `package.json` 35-38 already match this base.
+- **State:** COMMISSIONED (dependency-gated), 2026-12-07. Dispatch only after MONO-D01-06 has joined. T06 still waits while a commissioned consumer requires `repo:module-graph`.
 - **Contract:** [CHANGE](CHANGE.md); ledger and anchors in [SOURCE-MAP](SOURCE-MAP.md).
 - **Order:** T01 → T02 → T03 → T04 → T05 → T06, serial, one coordinator. Nothing is deleted before T06.
 

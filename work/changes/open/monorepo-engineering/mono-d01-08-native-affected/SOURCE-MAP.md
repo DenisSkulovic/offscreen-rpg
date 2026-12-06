@@ -1,19 +1,19 @@
 # MONO-D01-08 | Source map
 
-Verified at `main` `5bf9111b79002357d1065300a83e5a0db499ac20` (clean). Turbo 2.10.13. `affected-check.mjs` 725 lines, test 499, `ci-change-scope.mjs` 239.
+Verified at `main` `586d07efc8428a6e0b58a1b0799eb0fd2e11bc00` (clean). Turbo 2.10.13. `affected-check.mjs` grew by the D01-04 edit and no longer lists `test:fast`. Function starts are unchanged: `isRootGlobalInput` line 27, `classifyChangedPath` line 60, `decideAffectedScope` line 80. Re-read the function bodies at dispatch; do not treat an old end line as a stop. `ci-change-scope.mjs` was not in the diff from `5bf9111b7`.
 
 ## Oracle: the retired tool's global and fallback behavior
 
 | Anchor | Fact |
 |---|---|
-| `affected-check.mjs:11-12` | tasks `build`, `typecheck`, `test`, `test:fast`; default without `test:fast`. After D01-04 `test:fast` is already removed |
+| `affected-check.mjs:11-12` | tasks `build`, `typecheck`, `test` only. `test:fast` is already removed |
 | `:14-21`, `:27-37` (`ROOT_GLOBAL_EXACT`, `isRootGlobalInput`) | root-global exact: `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `turbo.json`, `.node-version`, `.npmrc`; patterns `tsconfig*.json`, `eslint*.mjs`, `packages/foundation/config/**`, `.github/workflows/**`, non-docs `scripts/repo-tools/**` |
 | `:60-78`, `:80-150` (`classifyChangedPath`, `decideAffectedScope`) | classes `docs` (via `isDocsPath`), `root-global`, `workspace` (under `apps/`, `packages/` or `tools/`), `unknown` (everything else). Fallback to **full**: missing ref, dirty or untracked tree, base not an ancestor, deleted or renamed workspace manifest, any root-global change, any unknown non-docs path. Docs-only: zero code tasks. Clean diff: empty |
 | `affected-check.test.mjs` | existing fixtures for each class above; the new D01-04 malformed-dry-run cases |
 | `ci-change-scope.mjs:81-104` | `isDocsPath`: docs root files, prefixes, `.md`/`.mdc` under maintenance prefixes and any `README.md`, `docs/`, `.agents/`, `.claude/`, `.cursor/` markdown |
-| `turbo.json` (after D01-04) | `globalDependencies: [".node-version"]` only |
+| `turbo.json` (this main) | `globalDependencies: [".node-version"]` only. The Wave VI target's `turbo.json` has no `globalDependencies`; do not copy it |
 
-Top-level tracked directories that are neither workspaces nor docs (candidates the retired tool treated as `unknown` and therefore full): `infra/` (526 files), `content/` (18), `patches/` (2), `scripts/` outside `repo-tools`, `.githooks`, `compose*.yaml`, `Tiltfile`, `.prettierrc.json`, `.prettierignore`, `.gitattributes`, `.editorconfig`, `.env.example`. T03 re-derives this list from `git ls-files` at dispatch.
+Top-level tracked paths that are neither workspaces nor docs (the retired tool treats them as `unknown` and therefore full): `infra/`, `content/`, `patches/`, `scripts/` outside `repo-tools`, `.githooks`, `compose*.yaml`, `Tiltfile`, `.prettierrc.json`, `.prettierignore`, `.gitattributes`, `.editorconfig`, `.env.example`. File counts from the earlier base are not anchors. T03 re-derives the list from `git ls-files` at dispatch.
 
 ## Parity cases (design §6.4)
 
@@ -42,9 +42,9 @@ Per case record: command, exit code, selected packages and tasks, and the class 
 
 | Path | Line | Fact | Disposition |
 |---|---|---|---|
-| `package.json` | 83 | `repo:affected` | remove; forbid in `root-command-surface.test.mjs` |
+| `package.json` | 80 | `repo:affected` | remove; forbid in `root-command-surface.test.mjs` |
 | `ENGINEERING.md` | 95-102 | command, `--tasks` list, fallback description | rewrite to the native commands and observed fallback behavior |
-| `docs/technical/platform/deployment-and-compatibility.md` | 55 | "affected-check route (`pnpm repo:affected`)" | rewrite to native plans |
+| `docs/technical/platform/deployment-and-compatibility.md` | 56 | "affected-check route (`pnpm repo:affected`)" | rewrite to native plans |
 | `.agents/rules/architecture-boundaries.md` | 111 | stale activation bullet naming `affected-check.mjs` | only if still present at join (D01-07 rewrites it): drop the clause |
 | `scripts/repo-tools/README.md` | 33 | grouped-manifest receipt of the retired tool | delete |
 | `scripts/repo-tools/affected-check.mjs` | 9 | imports `isDocsPath` from `ci-change-scope.mjs` | file deleted; `ci-change-scope` unchanged |
