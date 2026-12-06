@@ -101,9 +101,17 @@
   - keyset cursors use an immutable tie-breaker.
 - **Stop.**
 
-## T06 | Migration and native suite | PLANNER-READY
+## T06a | Migration | PLANNER-READY
 
-- **Requires:** T01–T05 (including T04b and T05a), and a merge of the target head.
-- **May write:** migration stream, `test/integration/**`.
-- **Algorithm:** the PROOF cases. Migration stream entries per WVW-07 T06 (R1-13).
+- **Requires:** T01 and a merge of the target head. A later task that changes `src/db/tables.ts` regenerates 0007 before the join (not yet joined, so no new number).
+- **May write:** migration stream (generated `0007`, journal, snapshot, schema baseline, registry identity test), `tools/db-migrations/src/registry/story-play.ts`.
+- **Algorithm:** per WVW-07 T06 (R1-13): generate; add `story_play_admission_base_fkey` by `ALTER TABLE` after `story_publication` exists; hand-append the least-privilege `game_runtime` REVOKEs in the 0006 pattern.
+- **Gate:** G01 (join).
+
+## T06b | Native suite | PLANNER-READY
+
+- **Requires:** T01 for fixtures; each case's source task for execution. Authored alongside T02–T05 against the settled contract.
+- **May write:** `test/integration/**`, `test/fixtures/**`.
+- **Algorithm:** the PROOF native cases, run against an exact committed revision on a disposable instance.
+- **Gate:** group acceptance (PROOF). Not a join gate; cases not run at the join transfer to the WVW-09 window, not waived.
 - **Stop.**

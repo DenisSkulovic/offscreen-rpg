@@ -18,6 +18,8 @@ export {
   readDocument,
 } from './editions/read.js';
 export type { DocumentSummary, EditionRef } from './editions/read.js';
+export { listDocumentsAt, readDocumentAt } from './editions/read.js';
+export type { ExactAuthorize } from './editions/read.js';
 export type { Actor, Db, GrantRole } from './operations.js';
 export { requireAdoptableEdition } from './adoption/require-adoptable-edition.js';
 export type { AdoptableEdition } from './adoption/require-adoptable-edition.js';
@@ -49,7 +51,13 @@ export type {
   GrepLineMatch,
   LineBounds,
 } from './search/lines.js';
-export { rankWorkingBodies, searchDocuments } from './search/search.js';
+export {
+  localizeLine,
+  MAX_WORKING_BODIES,
+  MAX_WORKING_TOTAL_BYTES,
+  rankWorkingBodies,
+  searchDocuments,
+} from './search/search.js';
 export type {
   RankedWorkingBody,
   RankWorkingResult,

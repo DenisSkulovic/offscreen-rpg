@@ -50,6 +50,13 @@
       "when": 1796585260618,
       "tag": "0006_story_play_relations",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796587266688,
+      "tag": "0007_story_publication",
+      "breakpoints": true
     }
   ]
 }

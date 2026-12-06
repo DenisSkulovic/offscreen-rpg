@@ -8,4 +8,8 @@ export {
   workingReceipt,
   storyPlayWorkingRevision,
   storyPlayToolEffect,
+  storyPublication,
+  storyPublicationDocument,
+  storyPublicationAtHand,
+  storyRetainedDraft,
 } from '@offscreen/story-play/db';

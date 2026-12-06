@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Tx } from '@offscreen/document-collections';
 import { admitInTransaction } from '../../src/admission/admit.js';
-import { admissionShape } from '../../src/admission/command.js';
+import {
+  admissionShape,
+  type AdmitCommand,
+} from '../../src/admission/command.js';
+import { checkDecision, checkOpeningStart } from '../../src/admission/head.js';
 import { createFence } from '../../src/attempts/fence.js';
 
 // No database: every case below returns or throws before the first statement.
@@ -123,12 +127,113 @@ test('an unknown purpose and a non-zero base for base-0 purposes are refused', (
   );
 });
 
-test('opening-start and decision are a typed refusal, not a stub', async () => {
-  for (const kind of ['opening-start', 'decision'] as const)
-    assert.deepEqual(await admitInTransaction(noTx, { kind }), {
-      kind: 'unsupported-command',
-      command: kind,
-    });
+test('a malformed opening-start or decision is invalid-input before any statement', async () => {
+  for (const kind of ['opening-start', 'decision'] as const) {
+    // Deliberately malformed: only the kind is present.
+    const r = await admitInTransaction(noTx, {
+      kind,
+    } as unknown as AdmitCommand);
+    assert.equal(r.kind, 'invalid-input');
+  }
+  const negative = await admitInTransaction(noTx, {
+    kind: 'decision',
+    actor: { userId: 'u1' },
+    commandKey: 'k',
+    storyId: '00000000-0000-4000-8000-000000000001',
+    expectedPublicationId: '00000000-0000-4000-8000-000000000002',
+    optionOrdinal: -1,
+    terms: {},
+  } as never);
+  assert.equal(negative.kind, 'invalid-input');
+});
+
+test('opening-start: foundation head, hold or block, free slot', () => {
+  const foundation = {
+    id: 'f',
+    sequence: 1,
+    kind: 'foundation',
+    offeredIntentions: null,
+  };
+  const ok = {
+    head: foundation,
+    slotTaken: false,
+    policy: 'hold',
+    block: null,
+  };
+  assert.equal(checkOpeningStart(ok), undefined);
+  assert.equal(
+    checkOpeningStart({
+      ...ok,
+      policy: 'continue',
+      block: 'funding_unavailable',
+    }),
+    undefined,
+  );
+  assert.deepEqual(checkOpeningStart({ ...ok, policy: 'continue' }), {
+    kind: 'refused',
+    reason: 'opening-not-held',
+  });
+  assert.deepEqual(checkOpeningStart({ ...ok, slotTaken: true }), {
+    kind: 'refused',
+    reason: 'slot-taken',
+  });
+  assert.deepEqual(checkOpeningStart({ ...ok, head: undefined }), {
+    kind: 'refused',
+    reason: 'wrong-head',
+  });
+  assert.deepEqual(
+    checkOpeningStart({
+      ...ok,
+      head: { id: 'p', sequence: 2, kind: 'passage', offeredIntentions: [] },
+    }),
+    { kind: 'refused', reason: 'wrong-head' },
+  );
+});
+
+test('decision: playable head, offered option, free slot', () => {
+  const head = {
+    id: 'p2',
+    sequence: 3,
+    kind: 'passage',
+    offeredIntentions: [
+      { label: 'a', intent: 'a' },
+      { label: 'b', intent: 'b' },
+    ],
+  };
+  const ok = {
+    head,
+    expectedPublicationId: 'p2',
+    optionOrdinal: 1,
+    slotTaken: false,
+  };
+  assert.equal(checkDecision(ok), undefined);
+  assert.deepEqual(checkDecision({ ...ok, expectedPublicationId: 'p1' }), {
+    kind: 'refused',
+    reason: 'stale-head',
+  });
+  assert.deepEqual(checkDecision({ ...ok, head: undefined }), {
+    kind: 'refused',
+    reason: 'stale-head',
+  });
+  assert.deepEqual(checkDecision({ ...ok, optionOrdinal: 2 }), {
+    kind: 'refused',
+    reason: 'option-not-offered',
+  });
+  assert.deepEqual(
+    checkDecision({ ...ok, head: { ...head, offeredIntentions: null } }),
+    { kind: 'refused', reason: 'option-not-offered' },
+  );
+  assert.deepEqual(checkDecision({ ...ok, slotTaken: true }), {
+    kind: 'refused',
+    reason: 'slot-taken',
+  });
+  assert.deepEqual(
+    checkDecision({
+      ...ok,
+      head: { ...head, kind: 'foundation', offeredIntentions: null },
+    }),
+    { kind: 'refused', reason: 'wrong-head' },
+  );
 });
 
 test('a malformed launch is refused before any statement', async () => {

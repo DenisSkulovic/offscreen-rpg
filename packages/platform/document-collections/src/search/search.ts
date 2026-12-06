@@ -62,6 +62,8 @@ export interface SearchItem {
   readonly path: string;
   /** 1-based line of the first positive term in the best chunk; null for a document lead. */
   readonly line: number | null;
+  /** Content-mode rank score; absent for metadata mode. Lets Story Play merge working text before `limit`. */
+  readonly score?: number;
 }
 
 export type SearchResult =
@@ -517,6 +519,7 @@ async function searchOnDemand(
         versionId: row.version_id,
         path: row.path,
         line: localizeLine(input.query, chunks[hit.bestChunk] ?? null, linesBefore),
+        score: hit.score,
       };
     }),
     keys: ordered.map(({ hit, row }) => ({
@@ -582,6 +585,7 @@ export async function searchDocuments(
               versionId: row.version_id,
               path: row.path,
               line: localizeLine(input.query, row.chunk_text, Number(row.lines_before ?? 0)),
+              score: Number(row.score),
             }));
             keys = rows.map((row) => ({
               score: row.score,

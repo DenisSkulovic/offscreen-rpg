@@ -1,6 +1,11 @@
 import { and, eq, sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/document-collections';
 import { z } from 'zod';
+import type {
+  DecisionCommand,
+  OpeningStartCommand,
+  PlayRefusal,
+} from './head.js';
 import {
   ADMISSION_PURPOSES,
   OPENING_BLOCKS,
@@ -251,11 +256,8 @@ export const retrySchema = z.strictObject({
 
 export type LaunchCommand = z.input<typeof launchSchema>;
 export type RetryCommand = z.input<typeof retrySchema>;
-/** Opening-start and decision read `story_play_publication` and are added by WVW-08 T04b. */
-export interface DeferredCommand {
-  readonly kind: 'opening-start' | 'decision';
-}
-export type AdmitCommand = LaunchCommand | RetryCommand | DeferredCommand;
+export type AdmitCommand =
+  LaunchCommand | RetryCommand | OpeningStartCommand | DecisionCommand;
 
 export type AdmitResult =
   | {
@@ -276,7 +278,4 @@ export type AdmitResult =
   | { readonly kind: 'operation-conflict' }
   | { readonly kind: 'not-retryable' }
   | { readonly kind: 'invalid-input'; readonly issues: readonly string[] }
-  | {
-      readonly kind: 'unsupported-command';
-      readonly command: 'opening-start' | 'decision';
-    };
+  | PlayRefusal;

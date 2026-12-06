@@ -12,7 +12,7 @@
 | `packages/platform/document-collections/src/editions/read.ts` | (target `10aaebc81`) `authorizeRead` returns false unless the root is `ordinary` (L55); `readDocument` takes no `versionId` and resolves by `liveAt` (L102–110, L225–252); no managed exact-edition read exists | T05a adds `listDocumentsAt`/`readDocumentAt` beside the unchanged ordinary pair, on the post-WVW-10 content store |
 | `packages/platform/document-collections/src/search/history.ts` (target `10aaebc81`) | `documentHistory(db, scope, documentId, {authorize, beforeEdition?, limit?, maskedDocumentIds?})` is mode-agnostic; the ordinary `listDocumentHistory` refuses managed roots | Consumed by T05 history |
 | Stories (WVW-07 T02) | `lockStoryRoot`, `readCurrentParticipant` | Consumed by T04 and T04b |
-| [CONVERGENCE §3.1](../../../../designs/committee/first-playable/CONVERGENCE.md#31-terminal-proposal-and-publication) | Names the generated predicate `publishAttempt` | Same function as this packet's `publishGenerated`; the packets use `publishGenerated` |
+| [CONVERGENCE §3.1](../../../../../designs/committee/first-playable/CONVERGENCE.md#31-terminal-proposal-and-publication) | Names the generated predicate `publishAttempt` | Same function as this packet's `publishGenerated`; the packets use `publishGenerated` |
 | WVW-03 | `skillSourceFor`, `readProfileRevision` | Consumed |
 | WVW-07 | Admission and attempt relations, content store, working provider, bounded `grep` tool, `captureSelected`, fence, observation tracker | Consumed; admission altered by the base FK |
-| [SCP E2](../../../../designs/open/starter-content/E2-CANDIDATE.md) "Publication" | Authored opening contract | `publishPreparedOpening` body; production byte verification belongs to SCP construction |
+| [SCP E2](../../../../../designs/open/starter-content/E2-CANDIDATE.md) "Publication" | Authored opening contract | `publishPreparedOpening` body; production byte verification belongs to SCP construction |

@@ -1,12 +1,28 @@
 import { sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/document-collections';
 
-/** The stored result of one applied working mutation. */
+/** The stored result of one applied working mutation, or of the seal (`digest` is the sealed digest). */
 export interface WorkingResult {
-  readonly kind: 'write' | 'move' | 'delete';
+  readonly kind: 'write' | 'move' | 'delete' | 'seal';
   readonly path: string;
   readonly revision: number;
   readonly digest: string | null;
+}
+
+/**
+ * True for a PostgreSQL deadlock (40P01) or serialization failure (40001) at any cause depth:
+ * the server has rolled the transaction back, so the write is known-no-effect and retryable.
+ */
+export function isRolledBackConflict(error: unknown): boolean {
+  for (
+    let e = error as { code?: unknown; cause?: unknown } | undefined, d = 0;
+    e && d < 5;
+    d++
+  ) {
+    if (e.code === '40P01' || e.code === '40001') return true;
+    e = e.cause as typeof e;
+  }
+  return false;
 }
 
 /** The same effect key with a different intent: held, never re-applied. */
