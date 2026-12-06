@@ -20,7 +20,6 @@
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "test:fast": "turbo run test:fast --filter=@offscreen/web",
     "test:db": "pnpm --filter @offscreen/db test:integration",
     "test:auth": "turbo run build --filter=@offscreen/api-integration^... && pnpm --filter @offscreen/api-integration test:integration",
     "repo:brief": "node scripts/repo-tools/brief.mjs",

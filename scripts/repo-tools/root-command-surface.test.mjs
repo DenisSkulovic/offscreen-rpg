@@ -23,7 +23,6 @@ const REQUIRED_ROOT_KEYS = [
   'build',
   'typecheck',
   'lint',
-  'test:fast',
   'repo:brief',
   'wiki:find',
   'wiki:read',
@@ -39,6 +38,7 @@ const REQUIRED_ROOT_KEYS = [
 ];
 
 const FORBIDDEN_ROOT_KEYS = [
+  'test:fast',
   'dev:host',
   'infra',
   'infra:down',

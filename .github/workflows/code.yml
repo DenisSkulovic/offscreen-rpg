@@ -71,12 +71,9 @@ jobs:
       - name: Typecheck
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: pnpm typecheck
-      - name: Web fast unit tests
+      - name: Unit tests
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
-        run: pnpm test:fast
-      - name: Non-web unit tests
-        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
-        run: pnpm exec turbo run test --filter=!@offscreen/web
+        run: pnpm test
       - name: Build
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: pnpm build
