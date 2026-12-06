@@ -33,7 +33,7 @@ const zc = (b, level, dict, long) => zlib.zstdCompressSync(b, zOpts(level, dict,
 const zd = (b, dict, wl) => zlib.zstdDecompressSync(b, dOpts(dict, wl));
 
 
-// Proposed STOR-INV-1 chain policy (single definition used by every lab path).
+// Proposed STOR-INV-1 chain policy. The same definition is copied into strategies.mjs, pg.mjs and pgread.mjs.
 const MAX_DEPTH = 32, MAX_RECON = 128 * 1024 * 1024, DELTA2TEXT = 2, MAX_DEPENDENTS = 16;
 function chooseDelta(rec, p, len, encodeDelta) {
   // rec[p]: { depth, chainBytes, dependents, erased }; returns delta payload or null (snapshot)

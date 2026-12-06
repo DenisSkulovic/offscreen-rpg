@@ -29,7 +29,7 @@ These come from the product contract `docs/product/storyteller/library-and-workb
 
 | Mechanism | E1 | E2 | Reason |
 | --- | --- | --- | --- |
-| Document bodies | `TextRevisionRef` via `@offscreen/text-versioning` (delta reconstruction, **512 KiB cap**) and Object Storage | **Reopened ([STOR-INV-1](STORAGE-INVESTIGATION.md)).** Constructed: immutable full bodies `document_body(sha256 PK, text, utf8_bytes)` with a per-body search projection. **Proposed correction:** collection-scoped, insert-only zstd delta chains in PostgreSQL, plus a derived current-text projection that alone carries the eager search index. Logical identity stays the SHA-256 digest. | Measured on identical traces: the constructed design stores 2.8–4.8× the logical bytes and writes 6.5–10.6× logical to WAL. Bounded chains under the proposed policy store 4.0–73× below logical. The earlier E3b and Q3 evidence compared against whole-collection snapshots. |
+| Document bodies | `TextRevisionRef` via `@offscreen/text-versioning` (delta reconstruction, **512 KiB cap**) and Object Storage | **Reopened ([STOR-INV-1](STORAGE-INVESTIGATION.md)).** Constructed: immutable full bodies `document_body(sha256 PK, text, utf8_bytes)` with a per-body search projection. **Proposed correction:** collection-scoped, write-once zstd delta chains (rewritten only by erasure) in PostgreSQL, plus a derived current-text projection that alone carries the eager search index. Logical identity stays the SHA-256 digest. | Measured on identical traces: the constructed design stores 2.8–4.8× the logical bytes and writes 6.5–10.6× logical to WAL. Bounded chains under the proposed policy store 4.0–73× below logical. The earlier E3b and Q3 evidence compared against whole-collection snapshots. |
 | Membership history | Half-open `[from, to)` version intervals | **Kept** | This is the standard temporal-row pattern (one row per document version). It avoids 701,000 snapshot rows at about 1,700 intervals (E1 §1). Simple relational history. |
 | Identity | Server UUID `documentId`; path is a label | **Kept.** Front matter may *display* an id but is never trusted. | Evidence: Git and path rename inference failed both identity cases (workspace-reuse E3) |
 | Receipts and idempotency | `collection_operation` | Kept | Required guarantee |
@@ -47,7 +47,7 @@ These come from the product contract `docs/product/storyteller/library-and-workb
 | `collection_document_version` | Replaces `native revision generation/hash` with `body_sha256 → document_body` |
 | `collection_grant` | Unchanged |
 | `collection_operation` | Unchanged |
-| `document_body` | **New, constructed; physical form reopened** (STOR-INV-1 proposes `collection_content(collection_id, digest)` with `encoding`, `base_digest`, `depth`, `payload`). Insert-only, `ON CONFLICT DO NOTHING`. **Committed content only:** private working and draft bodies live in Story Play and enter here only at publication (WSP E2 §3). |
+| `document_body` | **New, constructed; physical form reopened** (STOR-INV-1 proposes `collection_content(collection_id, digest)` with `encoding`, `base_digest`, `depth`, `payload`). Insert-only today, `ON CONFLICT DO NOTHING`; the proposal adds the erasure re-encode as the only rewrite. **Committed content only:** private working and draft bodies live in Story Play and enter here only at publication (WSP E2 §3). |
 
 ## 3. Representative implementation shape
 

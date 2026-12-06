@@ -6,7 +6,7 @@
 - **Not a construction commission.**
 - **Construction branch:** `implementation/domain-wave-v` `26a3e2d2f`.
 - **Lab:** [specimens/storage-lab](specimens/storage-lab/), with scripts and raw results.
-- **Review:** the first independent review returned DEFENDED WITH CHANGES. This revision corrects every finding (§11).
+- **Review:** two independent reviews, both DEFENDED WITH CHANGES. This revision corrects every finding from both (§11).
 
 ## Containment (in force)
 
@@ -24,7 +24,7 @@ The owner's assessment is correct, and the gap is larger than suspected.
 - Full bodies without that index still only compress 1.06–1.56×. PostgreSQL TOAST compresses each value alone and shares nothing between similar revisions.
 
 **Recommendation (E, a PostgreSQL hybrid):**
-- **History:** keep exact history in PostgreSQL as **insert-only, scope-local, bounded zstd delta chains**. This is the revlog / Git-pack technique, using a maintained codec.
+- **History:** keep exact history in PostgreSQL as **scope-local, bounded zstd delta chains**, written once and rewritten only by erasure or class upgrade. This is the revlog / Git-pack technique, using a maintained codec.
 - **Collections current text:** hold it in a **derived current-text projection**. That projection is the eager search index.
 - **History search:** serve it on demand, within stated bounds.
 
@@ -126,6 +126,7 @@ An extensive rewrite replaces 30–60% of paragraphs in documents of up to 400 p
 - Erasure re-encode timing.
 - On-demand historical search.
 - Production-sized fleets (projected only, §6).
+- Concurrency in the chain write path: the lab is single-connection and encodes inside the transaction, so no lock contention, concurrent K-cap, erasure or class upgrade is exercised (see the [lab fidelity limits](specimens/storage-lab/README.md)).
 
 ## 5. Measured results
 
@@ -185,10 +186,12 @@ An extensive rewrite replaces 30–60% of paragraphs in documents of up to 400 p
 
 ### 5.4 Codec findings
 
-- **zstd's default level-3 hash table cannot index a multi-MB dictionary.** An 8 MiB small edit produced a 2.7 MB "delta".
-  - With the window sized to base + target (the `--patch-from` rule) at level 9, the same delta is **877 bytes in 31 ms**: 315 B in 14 ms at 2.6 MB, 73 B in 1 ms at 150 KiB.
+Archived probe: `codec-probe.mjs` → `results/codec-probe.jsonl`, the first edit of each history.
+
+- **zstd's default level-3 hash table cannot index a multi-MB dictionary.** On an 8 MiB small edit, defaults produce a 3.2 MB "delta"; on 2.6 MB, 832 KB.
+  - With the window sized to base + target (the `--patch-from` rule) at level 9, the same deltas are **822 bytes in 46 ms** (8 MiB) and 276 B in 22 ms (2.6 MB). A 21 KiB notes edit gives 353 B in 1.7 ms.
   - This parameterization is part of the proposal. A default-parameter zstd delta would have looked worse than B on large documents.
-- **Format portability, measured.** Deltas written by Node 24.19.0 decode byte-exactly with the reference **zstd 1.5.4 CLI** (`--patch-from` and `-D`). The persisted format does not depend on Node's experimental API surface.
+- **Format portability, measured.** All three probe deltas, written by Node 24.19.0, decode byte-exactly with the reference **zstd 1.5.4 CLI** (`zstd -d --long=27 --patch-from=base`). The persisted format does not depend on Node's experimental API surface.
 
 ## 6. Projection (assumptions explicit)
 
@@ -216,7 +219,9 @@ An extensive rewrite replaces 30–60% of paragraphs in documents of up to 400 p
 | 10,000 stories | **133** | 32.6 | 6.1 | **1.85** | **2.19** | 2.39 |
 
 **Sensitivity (measured classes, assumed weights).**
-- The selection between A, A′, B and D does not flip in any measured class. Even a rewrite-heavy history (H5) gives chains 6.5× against 1.35× for lz4.
+- The fleet ranking does not flip under any measured class weighting that stays within these profiles. Even a rewrite-heavy history (H5) gives chains 6.5× against 1.35× for lz4.
+- One class does flip at the document level. At 8 MiB (H4), anchored single-hop deltas (60.4×) and lifted Text Versioning (57.8×) beat the proposed chain (31.0× payload, 29.6× in PostgreSQL), because the 128 MiB reconstruction cap forces a snapshot every 15 revisions. A fleet dominated by 8 MiB documents would favour anchoring or intermediate snapshots (STOR-Q5).
+- **Excluded:** Story Play bodies that have no earlier version (model inputs and outputs, tool results, evidence, sealed passages) are not in these profiles. Every option stores them as full compressed bodies, so ranking is unaffected, but the absolute totals exclude them. On full-body compression alone, measured full zstd-3 runs 1.9–2.8× against 1.06–1.56× for lz4 TOAST.
 - The weights are assumptions, and the per-class ratios depend on edit size relative to document size. A workload dominated by regenerating whole documents, which these traces do not contain, would narrow every delta strategy's advantage; chains never exceed snapshots, because the policy falls back to a snapshot.
 - Git's lead over D is driven by large and append-mostly documents (§5.1).
 - Adoption and cross-story forks duplicate content into each scope. Copy-heavy workflows, such as one published edition adopted by many stories, are not modelled.
@@ -227,12 +232,13 @@ An extensive rewrite replaces 30–60% of paragraphs in documents of up to 400 p
 
 ```
 logical (unchanged)                           physical (proposed)
-collection_document_version.body_sha256   ->  collection_content(collection_id, digest)    insert-only, scope-local
+collection_document_version.body_sha256   ->  collection_content(collection_id, digest)    write-once (erasure re-encode only), scope-local
 story_play_working_revision.content_digest ->  story_play_content(story_id, digest)        same codec and policy, story scope
                                               encoding 'zstd' | 'zstd-delta', base_digest (same scope, FK), depth, chain_bytes,
                                               byte_length, payload bytea STORAGE EXTERNAL (NULL once erased), erased_at, [class: Story Play]
-                                              index (scope, base_digest)
-Collections current text + search (derived):   collection_current(collection_id, document_id, digest, text lz4) + current chunks / tsvector / trigram
+                                              index (scope, base_digest); base FK is NO ACTION (whole-scope deletion checks at statement end)
+Collections current text + search (derived):   collection_current(collection_id, document_id, digest, text lz4), index (collection_id, digest)
+                                              + current chunks / tsvector / trigram
 Story Play current text:                       the current working revision's content row (no second copy); decoded per activity execution
 ```
 
@@ -243,25 +249,33 @@ Story Play current text:                       the current working revision's co
 
 **Physical rows.** A content row holds either a full zstd frame or a zstd frame encoded against the raw text of one base digest **in the same scope**.
 - The base is the logical parent: the previous version of the same document, the previous working revision of the same file, or, for a fork, its checkpoint version.
+- Content with no logical parent is always a full zstd frame at level 3. This covers Story Play model inputs and outputs, tool results, evidence and sealed passages, and replaces lz4 TOAST. Measured in-process encode cost is 0.05–2.2 ms up to 1 MiB, 13 ms at 2.6 MB and 39 ms at 8 MiB (§5).
 
 **Chain policy (engineering policy, tunable without a format change).** A delta is used only if all of these hold; otherwise the row is a full frame.
 - The base is live (`erased_at IS NULL`, payload present).
-- The base has fewer than **K = 16** direct dependents.
+- The base has fewer than **K = 16** direct live dependents. Erased rows do not count.
 - Depth stays ≤ 32.
 - Reconstruction output stays ≤ 128 MiB, which caps 8 MiB documents at depth 15.
-- The chain payload stays ≤ 2× the text.
+- The chain's delta bytes stay ≤ 2× the text. The root snapshot is not counted, which is looser than Mercurial's distance rule; STOR-Q5 tunes it.
 - The delta is smaller than a full frame.
+
+`depth` and `chain_bytes` are stored per row and treated as **upper bounds**. Erasure re-encoding only shortens chains or falls back to a full frame (below), so stored values never under-count.
 
 **Class rule (Story Play).**
 - A delta's base must be at least as strong as the row: an authoritative row deltas only against an authoritative base, while an optional row may delta against either.
-- Upgrade follows the single reviewed WVW-07 rule, `ON CONFLICT … DO UPDATE SET class = 'authoritative'`, upgrade-only. In the same transaction, an upgraded row that is a delta on an optional base is re-encoded as a full frame; the writer holds the text.
+- Upgrade follows the single reviewed WVW-07 rule, `ON CONFLICT … DO UPDATE SET class = 'authoritative'`, upgrade-only, and any authoritative reference by digest alone also triggers it.
+  - In the same transaction, an upgraded row that is a delta on an optional base is re-encoded as a full frame.
+  - The text comes from the writer when it holds it. Otherwise the row's own chain is decoded under the row lock; the chain is live by I-1, and its digest is verified.
+  - Cost is one bounded reconstruction. This changes the WVW-07 packet's "the upsert never touches body" wording (§9).
 - Any capacity-driven removal of optional bytes uses the erasure procedure below, never a plain null.
+
+**Isolation.** These rules assume READ COMMITTED, which Story Play already uses (CONVERGENCE §3). Under a stricter level, a writer that waits on an erasure gets a serialization failure instead of a full-frame fallback, and retries.
 
 **Write.**
 1. Outside the transaction: encode against the captured base text (the version the writer edited), and verify that decoding reproduces the digest.
 2. Inside the existing transaction, after its existing domain and finance locks:
    1. `SELECT … FOR NO KEY UPDATE` on the base row.
-   2. Require it live, and count its dependents (a hard bound under concurrency).
+   2. Under that lock, read the base's liveness, `depth` and `chain_bytes`, and count its live dependents (a hard bound under concurrency). Re-apply the whole chain policy to those values, not to the values seen at encode time.
    3. If any check fails, insert a full frame instead, encoding it in the transaction if not prepared.
    4. Insert with the existing conflict rule (Story Play upsert as above; Collections `DO NOTHING`).
 - Capture can never fail for physical reasons, and paid-result capture at Usage settlement keeps its guarantee.
@@ -270,15 +284,26 @@ Story Play current text:                       the current working revision's co
 
 **Read.**
 - Collections current text comes from the projection.
-- A historical or Story Play revision takes one recursive-CTE round trip (≤ 32 rows), then asynchronous zstd decode and digest verification.
+- A historical or Story Play revision takes one recursive-CTE round trip, then asynchronous zstd decode and digest verification.
+  - The CTE carries its recursion level, stops at 33 levels and is applied in recursion order. It never orders by stored `depth`.
+  - A chain longer than the bound is `corrupt`.
 - A missing or erased base, or a digest mismatch, is `corrupt`. Nothing is substituted. By invariant I-1 a live row never has an erased base.
 
 **Erasure of one digest** (Story Play `eraseContent`; Collections only if a lawful-erasure operation is ever added, since Collections retire rather than erase today):
 1. Take the existing domain locks first, in the writers' order.
-2. Lock the target row `FOR UPDATE`.
-3. Lock its direct dependents `FOR UPDATE`, in digest order. There are at most K.
-4. Re-encode each dependent against the target's own base, or as a full frame when that base is at its dependent cap or the class rule forbids it.
-5. Null the target's payload, set `erased_at`, and delete its Collections projection and search rows in the same transaction.
+2. Take a transaction-scoped advisory lock on the scope (`pg_advisory_xact_lock` keyed by story or collection id).
+   - Erasures in one scope run one at a time.
+   - Writers never take this lock, so they are not serialized.
+   - Only erasure moves a base, so no row's base changes while this erasure runs.
+3. Lock rows ancestor-first:
+   1. the target's base P, `FOR NO KEY UPDATE`;
+   2. the target T, `FOR UPDATE`;
+   3. T's live direct dependents, `FOR UPDATE`, in digest order (at most K).
+4. Re-encode each dependent D against P.
+   - Use a full frame instead when P is erased or absent, P is at its dependent cap, the class rule forbids it, or the new `chain_bytes` would exceed D's stored value.
+   - The last condition keeps the stored values of D's descendants valid upper bounds.
+5. Null T's payload and `base_digest`, set `erased_at`, and delete its Collections projection and search rows (index `(collection_id, digest)`), all in the same transaction.
+   - A tombstone has no base, so it neither counts toward a base's K nor blocks a later erasure of that base.
 - **Work bound (derived from the measurements, not measured):** one base decode plus K re-encodes. That is about 0.1 s plus 16 × 40 ms for 8 MiB documents, and under 50 ms for ordinary documents.
 - Synchronous single-transaction erasure therefore stays feasible, and its semantics ("honest gap") are unchanged. STOR-Q2 measures it.
 
@@ -288,12 +313,24 @@ Story Play current text:                       the current working revision's co
 - optional removal via the same procedure;
 - fork copy, which copies whole chains of live rows only.
 
+**Fork copy (cross-scope).**
+- Copy the checkpoint's closure: every referenced digest and its base ancestry. Bases move only to ancestors, so the closure stays inside the checkpoint's history.
+- Insert in recursion order, bases first.
+- Erased digests are copied as tombstones (no payload, no base), so the honest gap is preserved and nothing is substituted.
+
+**Privileges.**
+- `collection_content` keeps 0003's immutability: the runtime role has `INSERT` and `SELECT` and no `DELETE`. `UPDATE` covers only the encoding columns, `payload` and `erased_at`, for the erasure procedure.
+- `story_play_content` grants the same columns plus `class`, for the upgrade.
+- `collection_current` and its search rows are a derived projection with `INSERT`, `UPDATE` and `DELETE`.
+- Content rows are otherwise insert-only. The only physical rewrites are the erasure re-encode and the class-upgrade re-encode.
+
 **Search.**
 - Eager indexing covers only Collections current projections and editions pinned by live adoptions.
 - **P-1 bound.** Historical edition `grep` and ranked search reconstruct at most 64 MiB of text per request, with a 10 s statement budget.
   - Ranked search computes `to_tsvector` transiently and persists nothing.
   - Above the bound, the tool returns an explicit `scope-too-large` result with the edition size and asks the writer to narrow by path. There is never silent truncation.
   - Latency is NOT RUN (STOR-Q1).
+- **Story Play working overlay.** `grep` over working files decodes each live file's chain on every call. The cost is bounded by WVW-07's 8 MiB candidate-area quota and is part of STOR-Q1.
 
 **Placement.**
 - One shared pure codec and chain-policy module: encode, decode, verify, and choose a full frame or a delta.
@@ -362,15 +399,17 @@ Story Play current text:                       the current working revision's co
 | --- | --- |
 | Concurrent edits, stale publication | Unchanged. Version CAS and root `FOR UPDATE` decide. A losing writer's encoded row was never inserted. |
 | Concurrent erasure of a base | Base `FOR NO KEY UPDATE` (writer) conflicts with `FOR UPDATE` (erasure). Whichever is second sees the other's result: the writer falls back to a full frame, and erasure re-encodes the new dependent. |
-| Deadlock | Writers take domain/finance locks, then one base row. Erasure takes the same domain locks first, then the target, then dependents in digest order. No cycle. |
+| Concurrent erasures in one scope | Serialized by the scope advisory lock. An erasure of P and an erasure of P's dependent T cannot interleave. |
+| Deadlock | Writers take domain/finance locks, then one base row. Erasure takes the same domain locks, then the scope advisory lock, then rows ancestor-first: base, target, dependents in digest order. A writer holds at most one content-row lock, and erasures do not overlap within a scope, so no cycle forms. STOR-Q2 tests it. |
 | Worker killed mid-write | The transaction rolls back. No external objects. |
 | Unknown commit outcome | Existing receipts and idempotent replay. Digest conflict rules apply. A different but valid physical encoding of the same digest is never written over an existing row. |
 | Corrupt row or missing base | The FK prevents a missing row. Decode verifies the digest; failure is `corrupt`; dependents of a corrupt base fail; independent chains still read. |
 | Pathological chain | Bounded by depth, chain bytes, reconstruction output and dependent count (§7.1) |
-| Compaction / garbage collection | None. Insert-only. Erasure is the only physical rewrite. |
+| Compaction / garbage collection | None. The only physical rewrites are the erasure re-encode and the class-upgrade re-encode. |
 | Backup / restore / replication | Ordinary `bytea`. Physical replication and PITR ship 0.014–0.27× logical WAL. A partial restore loses whole transactions only. Restore round trip NOT RUN (STOR-Q4). |
 | Multi-host | Any host with database access reads and writes. No shared filesystem or repository locks. |
-| Forks | Within a scope, a fork's bases point into its checkpoint's history. A cross-story fork copies whole live chains (I-1) into the new scope. |
+| Forks | Within a scope, a fork's bases point into its checkpoint's history. A cross-story fork copies the checkpoint closure bases-first, including tombstones (§7.1). |
+| Whole-scope deletion | The base FK is `NO ACTION`, so a single statement that deletes a whole scope checks at statement end and succeeds. |
 | Tenant isolation | Scope is part of the key and of the base FK, so no row can delta against another tenant's text. |
 | Class and eviction | Authoritative rows never depend on optional bases; optional removal uses the erasure procedure |
 | Access revocation | Unchanged. Authorization is decided above storage. |
@@ -395,7 +434,13 @@ Story Play current text:                       the current working revision's co
 - **LIB-Q3 test:** replaced with a realistic per-representation storage test from this lab.
 
 **Requires Wave VI reconciliation** (Wave VI design coordinator, after ratification):
-- CONVERGENCE §3.3 / §4.1 / §4.3: `story_play_content.body text lz4` becomes the shared physical encoding. Add the class base rule, the upgrade re-encode, the erasure procedure with dependent re-encoding and lock order, invariant I-1 for fork copy, and optional removal through erasure.
+- CONVERGENCE §3.3 / §4.1 / §4.3: `story_play_content.body text lz4` becomes the shared physical encoding, with parentless content as full zstd frames. Add:
+  - the class base rule;
+  - the upgrade re-encode, which replaces the packet's "never touches body";
+  - the erasure procedure: scope advisory lock, ancestor-first lock order, dependent re-encoding, tombstone without a base;
+  - invariant I-1 and the fork-copy order;
+  - optional removal through erasure;
+  - the column-level `UPDATE` grants.
 - Digest references, PK, story-scoped erasure, `class` and same-transaction capture are unchanged.
 - WVW-07/08 schema tasks and WVW-09 proofs.
 
@@ -408,8 +453,8 @@ Story Play current text:                       the current working revision's co
 | STOR-D1 | **Proposed:** §7 architecture (owner ratification after independent re-review) |
 | STOR-D2 | **Proposed:** collection bodies scoped per collection, ending global cross-collection deduplication |
 | P-1 | **Product confirmation (owner):** eager ranked search covers current corpora and adopted editions. Historical editions get on-demand grep and ranked search within the stated bound, with an explicit `scope-too-large` result beyond it. No capability is removed; latency and scope bounds change. |
-| STOR-Q1 | Codec module qualification: async decode, peak RSS at 8 MiB, 8–64 concurrent readers and writers, admission bound, event-loop latency, on-demand historical search latency at the 64 MiB bound, `EXPLAIN (ANALYZE, BUFFERS)` of the chain CTE and current searches at realistic volume; maintained native binding as a fallback |
-| STOR-Q2 | Erasure with dependents: re-encode, tombstone, projection removal, concurrent writers and readers, measured work bound |
+| STOR-Q1 | Codec module qualification: parentless full-frame capture cost on the paid-result path, Story Play overlay grep cost, async decode, peak RSS at 8 MiB, 8–64 concurrent readers and writers, admission bound, event-loop latency, on-demand historical search latency at the 64 MiB bound, `EXPLAIN (ANALYZE, BUFFERS)` of the chain CTE and current searches at realistic volume; maintained native binding as a fallback |
+| STOR-Q2 | Erasure with dependents: re-encode, tombstone, projection removal, concurrent writers and readers, two concurrent erasures of a base and its dependent (no deadlock), stored `depth`/`chain_bytes` stay upper bounds, measured work bound |
 | STOR-Q3 | Corruption and missing-base detection; conflict and upgrade rules; idempotent replay |
 | STOR-Q4 | Backup/restore round trip and logical replication of content rows |
 | STOR-Q5 | Re-measure on recorded real agent edit traces; tune chain bounds and evaluate intermediate snapshots |
@@ -424,5 +469,11 @@ Story Play current text:                       the current working revision's co
   - M1–M7: lab policy and DDL differing from the proposal, parameter disclosure, class and tombstone rules, fork invariant, P-1 bound, fixture realism, projection framing.
   - L1–L4.
 - The Wave VI design coordinator raised the same contract points independently.
-- **This revision corrects all of them.** The lab was re-run end to end with no paragraph reuse, the proposed DDL and policy, and like-for-like projection.
-- **Next:** a focused re-review of §5–§8 and the lab. Then owner ratification with P-1. The containment stands until then.
+- Corrected at `80369bed7`. The lab was re-run end to end with no paragraph reuse, the proposed DDL and policy, and like-for-like projection.
+- **Review 2** (focused fresh-context re-review, against `80369bed7`): DEFENDED WITH CHANGES.
+  - It confirmed every §5–§6 figure against the raw results, and H1, H2, H4, M1, M5, M6 and M7 closed.
+  - **High N1:** erasure-versus-erasure deadlock.
+  - **Medium:** N2 stale `depth`/`chain_bytes`, N3 parentless Story Play content, N4 privileges, N5 upgrade without text, N6 fork-copy order and tombstones, N7 an overstated sensitivity claim.
+  - **Low:** isolation level, tombstones counting toward K, values read under the base lock, lab fidelity, an unarchived codec probe, whole-scope deletion, overlay grep cost.
+- **This revision corrects all of them** in §4–§10 and archives the codec probe. N1 and N2 are added to STOR-Q2.
+- **Next:** owner ratification of STOR-D1, STOR-D2 and P-1. The containment stands until then.
