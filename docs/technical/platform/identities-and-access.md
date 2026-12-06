@@ -44,6 +44,12 @@ Preserve a safe internal return destination through sign-in, such as a pending i
 
 An expired session during a choice sends the user through sign-in and back to the current scene. The old choice is never submitted automatically. Clearing an expired session is different from leaving a shared story.
 
+### Intended capabilities without current source
+
+The HOR demolition removed the source of two implemented capabilities. Their product intent stays; their next contracts belong to the named owners and are not selected here.
+- **Staff step-up:** staff console entry is a separate, recent-authentication step-up on the player's session, never a staff credential by itself, with denial audited before any staff principal is selected (previous contract: [`2a13b78ba`](https://github.com/DenisSkulovic/offscreen-rpg/blob/2a13b78ba36a2c2b4fecd8199fced50f109b0595/docs/technical/platform/identities-and-access.md#staff-step-up-implemented)). Owner: [Administration](../../../work/designs/open/administration/README.md).
+- **Terminal pairing:** the terminal is a second presentation over the same authority ([play and decisions](../../product/experience/play-and-decisions.md#terminal-access-is-a-second-presentation-not-a-second-authority)). Its credential is a distinct, browser-approved, revocable, single-scope bearer from a short one-time pairing, stored only as hashes, never accepted as a staff credential or in a query string (previous contract: [`2a13b78ba`](https://github.com/DenisSkulovic/offscreen-rpg/blob/2a13b78ba36a2c2b4fecd8199fced50f109b0595/docs/technical/platform/identities-and-access.md#terminal-pairing-authorization-boundary)). Owner: the future terminal client design; the [FSX](../../../work/designs/open/first-story-experience/E2-CANDIDATE.md) web routes neither accept nor exclude it.
+
 ### Rate limits and funding
 
 Better Auth rate-limits its own routes in the database (60 requests per 60 s window). Account and IP limits also apply to story creation and expensive commands, with stronger per-story and funding limits before inference. Submitted text and payload sizes are bounded. OAuth proves a provider identity; it does not make unlimited free generation safe to fund. Membership checks on this page are not a privacy export and not a right to another person's data.
