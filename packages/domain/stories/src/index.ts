@@ -6,9 +6,13 @@ export { removeMember, setCapabilities } from './members.js';
 export type { MemberResult } from './members.js';
 export { AuthorityDenied, requireCurrentParticipant } from './participant.js';
 export type { CurrentParticipant } from './participant.js';
-export { createStory } from './stories/create-story.js';
+export {
+  createStory,
+  createStoryInTransaction,
+} from './stories/create-story.js';
 export type {
   CreateStoryResult,
   SaveConfigurationResult,
 } from './stories/results.js';
 export { STORY_LIMITS } from './stories/schemas.js';
+export { StoryCreationRefused } from './stories/results.js';

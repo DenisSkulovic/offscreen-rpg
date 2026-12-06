@@ -1,6 +1,7 @@
 import { and, asc, eq } from 'drizzle-orm';
 import type { Tx } from '@offscreen/document-collections';
 import { readProfileRevision } from '@offscreen/storyteller';
+import { decodeDirection } from './write-configuration.js';
 import {
   story,
   storyConfiguration,
@@ -77,7 +78,7 @@ export async function readCaptureForAdmission(
   return {
     storyId,
     configurationRevision: root.revision,
-    direction: config.direction,
+    direction: decodeDirection(config.direction),
     profile: {
       profileId: profile.profileId,
       revisionId: profile.revisionId,

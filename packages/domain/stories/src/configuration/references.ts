@@ -38,7 +38,11 @@ export async function resolveReferences(
   }
 
   const sorted = [...fresh].sort((a, b) =>
-    a.collectionId < b.collectionId ? -1 : a.collectionId > b.collectionId ? 1 : 0,
+    a.collectionId < b.collectionId
+      ? -1
+      : a.collectionId > b.collectionId
+        ? 1
+        : 0,
   );
   const titles = new Map<string, string>();
   for (const ref of sorted) {
@@ -67,7 +71,11 @@ export async function resolveReferences(
     }
     const alias = deriveAlias(titles.get(ref.collectionId) as string, taken);
     taken.add(alias);
-    resolved.push({ collectionId: ref.collectionId, edition: ref.edition, alias });
+    resolved.push({
+      collectionId: ref.collectionId,
+      edition: ref.edition,
+      alias,
+    });
   }
   return resolved;
 }

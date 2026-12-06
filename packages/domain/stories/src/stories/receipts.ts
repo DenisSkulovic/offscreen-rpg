@@ -2,10 +2,20 @@ import { and, eq } from 'drizzle-orm';
 import type { Actor, Tx } from '@offscreen/document-collections';
 import { storyReceipt, type ReceiptAction } from '../db/tables.js';
 
-export async function findReceipt(tx: Tx, actor: Actor, key: string) {
+export interface ReceiptIntent {
+  readonly intent: string;
+  readonly digest: string;
+}
+
+export async function findReceipt(
+  tx: Tx,
+  actor: Actor,
+  action: ReceiptAction,
+  key: string,
+) {
   const [row] = await tx
     .select({
-      action: storyReceipt.action,
+      intent: storyReceipt.intent,
       digest: storyReceipt.digest,
       storyId: storyReceipt.storyId,
       resultConfigurationRevision: storyReceipt.resultConfigurationRevision,
@@ -14,19 +24,27 @@ export async function findReceipt(tx: Tx, actor: Actor, key: string) {
     .where(
       and(
         eq(storyReceipt.actorUserId, actor.userId),
+        eq(storyReceipt.action, action),
         eq(storyReceipt.key, key),
       ),
     );
   return row;
 }
 
-/** True when written; false when another receipt owns (actor, key). */
+/** Same operation: the digest is a fast path, exact intent equality decides. */
+export const sameIntent = (
+  receipt: { intent: string; digest: string },
+  request: ReceiptIntent,
+): boolean =>
+  receipt.digest === request.digest && receipt.intent === request.intent;
+
+/** True when written; false when another receipt owns (actor, action, key). */
 export async function insertReceipt(
   tx: Tx,
   actor: Actor,
   key: string,
   action: ReceiptAction,
-  digest: string,
+  request: ReceiptIntent,
   storyId: string,
   configurationRevision: number,
 ): Promise<boolean> {
@@ -36,7 +54,8 @@ export async function insertReceipt(
       actorUserId: actor.userId,
       key,
       action,
-      digest,
+      intent: request.intent,
+      digest: request.digest,
       storyId,
       resultConfigurationRevision: configurationRevision,
     })

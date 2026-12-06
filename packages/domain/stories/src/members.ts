@@ -20,11 +20,13 @@ const targetSchema = z.strictObject({
   storyId: z.uuid(),
   userId: z.string().min(1).max(256),
 });
-const capabilitiesSchema = targetSchema.extend({
-  canAdmin: z.boolean(),
-  canRead: z.boolean(),
-  canPlay: z.boolean(),
-}).strict();
+const capabilitiesSchema = targetSchema
+  .extend({
+    canAdmin: z.boolean(),
+    canRead: z.boolean(),
+    canPlay: z.boolean(),
+  })
+  .strict();
 
 /**
  * Shared prefix: story root FOR UPDATE, then the actor's member row (current
@@ -75,7 +77,10 @@ export async function removeMember(
   const trusted = actorSchema.safeParse(actor);
   const parsed = targetSchema.safeParse(input);
   if (!trusted.success || !parsed.success)
-    return { kind: 'invalid-input', issues: issuesOf((trusted.error ?? parsed.error) as never) };
+    return {
+      kind: 'invalid-input',
+      issues: issuesOf((trusted.error ?? parsed.error) as never),
+    };
   const { storyId, userId } = parsed.data;
   return withAdmin(db, actor, storyId, userId, async (tx, target) => {
     if (target.canAdmin && (await otherAdmins(tx, storyId)) < 1)
@@ -94,14 +99,13 @@ export async function setCapabilities(
   const trusted = actorSchema.safeParse(actor);
   const parsed = capabilitiesSchema.safeParse(input);
   if (!trusted.success || !parsed.success)
-    return { kind: 'invalid-input', issues: issuesOf((trusted.error ?? parsed.error) as never) };
+    return {
+      kind: 'invalid-input',
+      issues: issuesOf((trusted.error ?? parsed.error) as never),
+    };
   const { storyId, userId, canAdmin, canRead, canPlay } = parsed.data;
   return withAdmin(db, actor, storyId, userId, async (tx, target) => {
-    if (
-      target.canAdmin &&
-      !canAdmin &&
-      (await otherAdmins(tx, storyId)) < 1
-    )
+    if (target.canAdmin && !canAdmin && (await otherAdmins(tx, storyId)) < 1)
       return { kind: 'last-admin' };
     await tx
       .update(storyMember)
@@ -110,4 +114,3 @@ export async function setCapabilities(
     return { kind: 'updated' };
   });
 }
-

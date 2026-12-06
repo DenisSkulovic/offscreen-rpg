@@ -800,6 +800,9 @@ importers:
       '@offscreen/document-collections':
         specifier: workspace:*
         version: link:../../packages/platform/document-collections
+      '@offscreen/stories':
+        specifier: workspace:*
+        version: link:../../packages/domain/stories
       '@offscreen/storyteller':
         specifier: workspace:*
         version: link:../../packages/domain/storyteller

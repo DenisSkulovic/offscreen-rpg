@@ -15,6 +15,7 @@
     "@offscreen/authn": "workspace:*",
     "@offscreen/document-collections": "workspace:*",
     "@offscreen/storyteller": "workspace:*",
+    "@offscreen/stories": "workspace:*",
     "@offscreen/usage": "workspace:*",
     "drizzle-orm": "catalog:"
   },

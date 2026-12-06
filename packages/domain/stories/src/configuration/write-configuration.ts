@@ -5,6 +5,17 @@ import {
 } from '../db/tables.js';
 import type { ResolvedReference } from './references.js';
 
+/** Direction is stored as a JSON string literal: TEXT cannot hold NUL, JSON escapes it exactly. */
+export const encodeDirection = (direction: string): string =>
+  JSON.stringify(direction);
+
+export function decodeDirection(stored: string): string {
+  const value: unknown = JSON.parse(stored);
+  if (typeof value !== 'string')
+    throw new Error('stored direction is not a JSON string');
+  return value;
+}
+
 /** Inserts one immutable configuration revision with its reference rows. */
 export async function writeConfiguration(
   tx: Tx,
@@ -22,7 +33,7 @@ export async function writeConfiguration(
     revision: input.revision,
     profileId: input.profileId,
     profileRevisionId: input.profileRevisionId,
-    direction: input.direction,
+    direction: encodeDirection(input.direction),
   });
   if (input.references.length === 0) return;
   await tx.insert(storyConfigurationReference).values(

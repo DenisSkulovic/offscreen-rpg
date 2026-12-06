@@ -110,7 +110,10 @@ test('composite keys and restrict-only foreign keys', () => {
 
 test('story has no foreign key from current_configuration_revision', () => {
   const fks = cfg(tables.story).foreignKeys.map((f) =>
-    f.reference().columns.map((c) => c.name).join(),
+    f
+      .reference()
+      .columns.map((c) => c.name)
+      .join(),
   );
   assert.deepEqual(fks, ['managed_collection_id']);
 });

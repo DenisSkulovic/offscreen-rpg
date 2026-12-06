@@ -12,14 +12,21 @@ import {
   deriveId,
   deriveManagedCollectionOperationId,
   deriveStoryId,
+  intentDigest,
   requestDigest,
+  requestIntent,
 } from '../../src/stories/identity.js';
+import {
+  decodeDirection,
+  encodeDirection,
+} from '../../src/configuration/write-configuration.js';
 import {
   createStorySchema,
   saveConfigurationSchema,
 } from '../../src/stories/schemas.js';
 
-const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const uuid = (n: number) =>
+  `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const pin = { profileId: uuid(1), revisionId: uuid(2) };
 const ref = (n: number) => ({ collectionId: uuid(10 + n), edition: 0 });
 const base = {
@@ -45,16 +52,16 @@ test('duplicate collection in references is rejected', () => {
   );
 });
 
-test('direction bound is exactly 4000 UTF-16 units', () => {
+test('direction bound is exactly 24000 UTF-16 units', () => {
   const ok = (direction: string) =>
     createStorySchema.safeParse({ ...base, direction }).success;
-  assert.equal(ok('a'.repeat(4000)), true);
-  assert.equal(ok('a'.repeat(4001)), false);
-  // 2000 astral code points are 4000 units; 2001 are 4002.
-  assert.equal(ok('\u{1F600}'.repeat(2000)), true);
-  assert.equal(ok('\u{1F600}'.repeat(2001)), false);
+  assert.equal(ok('a'.repeat(24000)), true);
+  assert.equal(ok('a'.repeat(24001)), false);
+  // 12000 astral code points are 24000 units; 12001 are 24002.
+  assert.equal(ok('\u{1F600}'.repeat(12000)), true);
+  assert.equal(ok('\u{1F600}'.repeat(12001)), false);
   assert.equal(ok('\ud800'), false, 'lone surrogate');
-  assert.equal(ok('a\0b'), false, 'NUL');
+  assert.equal(ok('a\0b'), true, 'NUL is valid scalar text');
 });
 
 test('strict schemas reject client alias and alreadyAdopted', () => {
@@ -141,7 +148,10 @@ test('derived ids are deterministic, valid UUIDs, and domain-separated', () => {
   assert.notEqual(story, op);
   assert.notEqual(story, deriveStoryId({ userId: 'u2' }, 'k'));
   assert.notEqual(story, deriveStoryId(actor, 'k2'));
-  assert.match(story, /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.match(
+    story,
+    /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+  );
   assert.notEqual(
     deriveId(STORY_ID_LABEL, actor, 'k'),
     deriveId(MANAGED_COLLECTION_OPERATION_LABEL, actor, 'k'),
@@ -151,10 +161,7 @@ test('derived ids are deterministic, valid UUIDs, and domain-separated', () => {
     deriveId('l', { userId: 'ab' }, 'c'),
     deriveId('l', { userId: 'a' }, 'bc'),
   );
-  assert.equal(
-    createStorySchema.shape.operationId.safeParse(op).success,
-    true,
-  );
+  assert.equal(createStorySchema.shape.operationId.safeParse(op).success, true);
 });
 
 test('request digest is deterministic, order-insensitive for keys, and action-scoped', () => {
@@ -162,9 +169,47 @@ test('request digest is deterministic, order-insensitive for keys, and action-sc
   const d1 = requestDigest('create-story', actor, { a: 1, b: [1, 2] });
   assert.equal(d1, requestDigest('create-story', actor, { b: [1, 2], a: 1 }));
   assert.match(d1, /^[0-9a-f]{64}$/);
-  assert.notEqual(d1, requestDigest('save-configuration', actor, { a: 1, b: [1, 2] }));
-  assert.notEqual(d1, requestDigest('create-story', { userId: 'u2' }, { a: 1, b: [1, 2] }));
-  assert.notEqual(d1, requestDigest('create-story', actor, { a: 1, b: [2, 1] }));
+  assert.notEqual(
+    d1,
+    requestDigest('save-configuration', actor, { a: 1, b: [1, 2] }),
+  );
+  assert.notEqual(
+    d1,
+    requestDigest('create-story', { userId: 'u2' }, { a: 1, b: [1, 2] }),
+  );
+  assert.notEqual(
+    d1,
+    requestDigest('create-story', actor, { a: 1, b: [2, 1] }),
+  );
+});
+
+test('intent is canonical JSON and its digest is the sha256 of it', () => {
+  const actor = { userId: 'u1' };
+  const i1 = requestIntent('create-story', actor, { b: 1, a: 'x\0' });
+  assert.equal(i1, requestIntent('create-story', actor, { a: 'x\0', b: 1 }));
+  assert.equal(
+    intentDigest(i1),
+    requestDigest('create-story', actor, { a: 'x\0', b: 1 }),
+  );
+  assert.ok(i1.includes('\\u0000'));
+  assert.notEqual(
+    i1,
+    requestIntent('save-configuration', actor, { b: 1, a: 'x\0' }),
+  );
+});
+
+test('direction encoding round-trips exactly', () => {
+  for (const d of [
+    '',
+    'a"b\\c\n\t\u2028',
+    'x\0y',
+    '\u{1F600}',
+    '\0'.repeat(24000),
+  ]) {
+    assert.equal(decodeDirection(encodeDirection(d)), d);
+  }
+  assert.equal(encodeDirection('\0'.repeat(24000)).length, 144002);
+  assert.throws(() => decodeDirection('7'));
 });
 
 test('AuthorityDenied shape', () => {

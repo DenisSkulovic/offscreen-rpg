@@ -3,15 +3,17 @@ import { z } from 'zod';
 
 export const STORY_LIMITS = {
   /** Operation bound in UTF-16 code units; the table bounds code points (stricter here, never looser). */
-  directionUnits: 4000,
+  directionUnits: 24000,
   titleCodePoints: 200,
   keyChars: 128,
   maxReferences: 4,
 } as const;
 
 const LONE_SURROGATE = /\p{Cs}/u;
+const wellFormedScalar = (value: string): boolean =>
+  !LONE_SURROGATE.test(value);
 const wellFormed = (value: string): boolean =>
-  !LONE_SURROGATE.test(value) && !value.includes('\0');
+  wellFormedScalar(value) && !value.includes('\0');
 
 export const keySchema = z.string().min(1).max(STORY_LIMITS.keyChars);
 
@@ -29,9 +31,10 @@ export const directionSchema = z
   .string()
   .refine(
     (value) =>
-      value.length <= STORY_LIMITS.directionUnits && wellFormed(value),
+      value.length <= STORY_LIMITS.directionUnits && wellFormedScalar(value),
     {
-      message: 'direction must be at most 4000 UTF-16 units, well formed, without NUL',
+      message:
+        'direction must be at most 24000 UTF-16 units of well-formed scalar text',
     },
   );
 

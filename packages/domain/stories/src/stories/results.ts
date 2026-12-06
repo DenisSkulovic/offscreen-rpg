@@ -40,10 +40,13 @@ export type SaveConfigurationResult =
   | StaleRevision
   | InvalidInput;
 
-/** Thrown inside a transaction to roll everything back with a business outcome. */
-export class Rollback extends Error {
+/**
+ * Thrown by `createStoryInTransaction` for every refusal after a provisional write,
+ * so a caller-owned transaction aborts completely. `createStory` converts it to a value.
+ */
+export class StoryCreationRefused extends Error {
   constructor(readonly outcome: Refusal) {
     super(outcome.kind);
-    this.name = 'Rollback';
+    this.name = 'StoryCreationRefused';
   }
 }

@@ -6,9 +6,9 @@ import {
   storyConfiguration,
   storyConfigurationReference,
 } from '../db/tables.js';
-import { requestDigest } from '../stories/identity.js';
+import { intentDigest, requestIntent } from '../stories/identity.js';
 import { lockMember, lockStory } from '../stories/locks.js';
-import { findReceipt, insertReceipt } from '../stories/receipts.js';
+import { findReceipt, insertReceipt, sameIntent } from '../stories/receipts.js';
 import {
   COPY_FIRST,
   NOT_AVAILABLE,
@@ -47,13 +47,14 @@ export async function saveConfiguration(
     };
   const { storyId, expectedRevision, key, profilePin, direction, references } =
     parsed.data;
-  const digest = requestDigest('save-configuration', actor, {
+  const intent = requestIntent('save-configuration', actor, {
     storyId,
     expectedRevision,
     profilePin: profilePin ?? null,
     direction,
     references,
   });
+  const request = { intent, digest: intentDigest(intent) };
 
   return db.transaction(async (tx): Promise<SaveConfigurationResult> => {
     const root = await lockStory(tx, storyId, 'update');
@@ -61,11 +62,10 @@ export async function saveConfiguration(
     const member = await lockMember(tx, storyId, actor.userId, 'share');
     if (!member || !member.canAdmin) return NOT_AVAILABLE;
 
-    const receipt = await findReceipt(tx, actor, key);
+    const receipt = await findReceipt(tx, actor, 'save-configuration', key);
     if (receipt) {
       if (
-        receipt.action !== 'save-configuration' ||
-        receipt.digest !== digest ||
+        !sameIntent(receipt, request) ||
         receipt.storyId !== storyId ||
         receipt.resultConfigurationRevision === null
       )
@@ -96,7 +96,10 @@ export async function saveConfiguration(
       );
     if (!config) throw new Error('story has no current configuration');
 
-    let pin = { profileId: config.profileId, revisionId: config.profileRevisionId };
+    let pin = {
+      profileId: config.profileId,
+      revisionId: config.profileRevisionId,
+    };
     if (
       profilePin !== undefined &&
       (profilePin.profileId !== pin.profileId ||
@@ -134,11 +137,24 @@ export async function saveConfiguration(
       .set({ currentConfigurationRevision: next })
       .where(eq(story.id, storyId));
     if (
-      !(await insertReceipt(tx, actor, key, 'save-configuration', digest, storyId, next))
+      !(await insertReceipt(
+        tx,
+        actor,
+        key,
+        'save-configuration',
+        request,
+        storyId,
+        next,
+      ))
     )
       // The story-root lock makes a racing receipt impossible; roll back if it happens.
       throw new Error('save-configuration receipt lost its key');
-    return { kind: 'saved', storyId, configurationRevision: next, replayed: false };
+    return {
+      kind: 'saved',
+      storyId,
+      configurationRevision: next,
+      replayed: false,
+    };
   });
 }
 

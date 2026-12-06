@@ -29,7 +29,8 @@ import { storytellerProfileRevision } from '@offscreen/storyteller/db';
  * the story root lock; the owning operation keeps it pointing at an existing
  * revision. The maximum of four references per configuration is enforced by the
  * operation, not the database. `direction` is bounded here in code points
- * (4000); the operation enforces the exact UTF-16 bound.
+ * as a loose backstop on the JSON-encoded text; the operation enforces the exact
+ * 24000 UTF-16-unit bound on the original text.
  */
 
 const ts = (name: string) =>
@@ -40,7 +41,14 @@ const inList = (column: string, values: readonly string[]) =>
 
 export const STORY_LIFECYCLES = ['active', 'archived', 'finished'] as const;
 export const RECEIPT_ACTIONS = ['create-story', 'save-configuration'] as const;
-export const MAX_DIRECTION_CHARS = 4000;
+export const MAX_DIRECTION_UNITS = 24000;
+/**
+ * `story_configuration.direction` stores `JSON.stringify(direction)` (a JSON string
+ * literal in TEXT) because PostgreSQL TEXT cannot hold U+0000 and the contract allows it.
+ * Worst case is 24000 control characters at 6 characters each (`\u0000`) plus two quotes:
+ * 144002. Astral characters and lone-surrogate-free text never encode longer than 6 per unit.
+ */
+export const MAX_ENCODED_DIRECTION_CHARS = MAX_DIRECTION_UNITS * 6 + 2;
 export type StoryLifecycle = (typeof STORY_LIFECYCLES)[number];
 export type ReceiptAction = (typeof RECEIPT_ACTIONS)[number];
 
@@ -141,7 +149,7 @@ export const storyConfiguration = pgTable(
     check('story_configuration_revision_check', sql`revision >= 1`),
     check(
       'story_configuration_direction_check',
-      sql`char_length(direction) <= ${sql.raw(String(MAX_DIRECTION_CHARS))}`,
+      sql`char_length(direction) between 2 and ${sql.raw(String(MAX_ENCODED_DIRECTION_CHARS))} and left(direction, 1) = '"' and right(direction, 1) = '"'`,
     ),
   ],
 );
@@ -196,8 +204,9 @@ export const storyConfigurationReference = pgTable(
 );
 
 /**
- * Idempotency receipt scoped by actor and client key. A replay with the same
- * digest returns the stored result; a different digest is an operation conflict.
+ * Idempotency receipt scoped by actor, action and client key (the same key under
+ * another action is an independent operation). A replay with an identical intent
+ * returns the stored result; a different intent is an operation conflict.
  * `story_id` is the result reference: required for save-configuration and
  * nullable otherwise at the schema level (a create receipt is written in the
  * same transaction as the story).
@@ -208,6 +217,9 @@ export const storyReceipt = pgTable(
     actorUserId: text('actor_user_id').notNull(),
     key: text('key').notNull(),
     action: text('action').$type<ReceiptAction>().notNull(),
+    /** Canonical JSON of the request intent: the authoritative replay comparison (exact equality). */
+    intent: text('intent').notNull(),
+    /** SHA-256 hex of `intent`: the accelerating fast path only. */
     digest: text('digest').notNull(),
     storyId: uuid('story_id'),
     resultConfigurationRevision: integer('result_configuration_revision'),
@@ -216,7 +228,7 @@ export const storyReceipt = pgTable(
   (t) => [
     primaryKey({
       name: 'story_receipt_pkey',
-      columns: [t.actorUserId, t.key],
+      columns: [t.actorUserId, t.action, t.key],
     }),
     foreignKey({
       name: 'story_receipt_story_id_fkey',
@@ -228,6 +240,7 @@ export const storyReceipt = pgTable(
     index('story_receipt_story_id_idx').on(t.storyId),
     check('story_receipt_action_check', inList('action', RECEIPT_ACTIONS)),
     check('story_receipt_digest_check', hex64('digest')),
+    check('story_receipt_intent_check', sql`char_length(intent) >= 1`),
     check(
       'story_receipt_actor_user_id_check',
       sql`char_length(actor_user_id) between 1 and 256`,

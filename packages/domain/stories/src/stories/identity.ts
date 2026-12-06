@@ -13,14 +13,13 @@ export const MANAGED_COLLECTION_OPERATION_LABEL =
   'offscreen.stories.managed-collection-operation.v1';
 
 /** UUIDv5-style: SHA-256 over label, actor and client key (length-prefixed), truncated. */
-export function deriveId(
-  label: string,
-  actor: Actor,
-  key: string,
-): string {
+export function deriveId(label: string, actor: Actor, key: string): string {
   const hash = createHash('sha256');
   for (const part of [label, actor.userId, key]) {
-    hash.update(String(Buffer.byteLength(part))).update(':').update(part, 'utf8');
+    hash
+      .update(String(Buffer.byteLength(part)))
+      .update(':')
+      .update(part, 'utf8');
   }
   const bytes = hash.digest().subarray(0, 16);
   bytes[6] = ((bytes[6] as number) & 0x0f) | 0x50;
@@ -46,13 +45,21 @@ function canonicalJson(value: unknown): string {
   return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(',')}}`;
 }
 
-/** Digest of an operation's meaning (sorted keys), scoped by action and actor. */
-export function requestDigest(
+/** Canonical intent text of an operation (sorted keys), scoped by action and actor. */
+export function requestIntent(
   action: 'create-story' | 'save-configuration',
   actor: Actor,
   input: unknown,
 ): string {
-  return createHash('sha256')
-    .update(canonicalJson({ v: 1, action, actor: actor.userId, input }))
-    .digest('hex');
+  return canonicalJson({ v: 1, action, actor: actor.userId, input });
 }
+
+export const intentDigest = (intent: string): string =>
+  createHash('sha256').update(intent, 'utf8').digest('hex');
+
+/** Digest of the canonical intent: the replay fast path; intent equality is authoritative. */
+export const requestDigest = (
+  action: 'create-story' | 'save-configuration',
+  actor: Actor,
+  input: unknown,
+): string => intentDigest(requestIntent(action, actor, input));
