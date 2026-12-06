@@ -41,6 +41,9 @@ All NOT RUN at planning.
 - No DTO field outside FSX §4 (schema round trip).
 - `Cache-Control: no-store` on every GET.
 - The Journal excludes the foundation.
+- An erased or corrupt head body gives 503 `content_unavailable`; a `busy` body gives 503 with `Retry-After`.
+- Every refusal code the packages export maps to a non-500 status (type-level `satisfies` plus a table test).
+- A launch whose start fails still answers 202, and the reconciler starts the pending attempt.
 
 **Stream:**
 - `ready` comes first.

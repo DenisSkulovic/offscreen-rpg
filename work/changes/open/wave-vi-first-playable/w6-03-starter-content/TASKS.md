@@ -127,14 +127,14 @@
   - Wave V on main (WVW-07/08 joined);
   - W6-01 T01 and W6-02 joined;
   - the custodian has added `@offscreen/content-packages` to the `story-play` manifest and the lockfile.
-- **May write:** `packages/domain/story-play/src/prepared/verify.ts` (new), `packages/domain/story-play/src/publication/prepared-opening.ts` (export only), `packages/domain/story-play/src/index.ts`, `packages/domain/story-play/test/**` (new cases only).
+- **May write:** `packages/domain/story-play/src/prepared/verify.ts` (new), `packages/domain/story-play/src/publication/prepared-opening.ts` (the export, and renaming WVW-08's private body to `commitPreparedOpening` so the exported `publishPreparedOpening` can own the name; no change to the body), `packages/domain/story-play/src/index.ts`, `packages/domain/story-play/test/**` (new cases only).
 - **Read:** the WVW-08 [CHANGE](../../wave-v-writer/wvw-08-writer-publication/CHANGE.md) item 3 "Two predicates" and the joined `prepared-opening.ts`; CONVERGENCE §3.1–3.2; SCP §5 "Publication".
 - **Algorithm:**
   - **`verifyPreparedRelease(release: StarterRelease, pin)`:**
     - `resolveExperience(pin)`, where `stale` returns `{status: 'selection-stale'}`;
     - recompute `narrativeStartDigest` from the held bytes and require equality, where a difference is an integrity error, thrown;
-    - map to WVW-08's `release` value: `{key, version, digest, passage: opening.passage, offeredIntentions, documents: [{path, title, text}]}`, and `start` (START.md).
-  - **`publishPreparedOpening(tx, {storyId, admissionId, pin, release})`** is the exported production entry. It verifies, then calls WVW-08's private body with the verified value. No caller can pass bytes, an `authored` flag or a pre-built release value.
+    - map to WVW-08's `release` value: `{key, version, digest, passage: opening.passage, offeredIntentions: [{label, intent}], documents: [{path, title, text}]}` (the field shape WVW-08 names; the experience `text` maps to `intent`), and `start` (START.md, which W6-06 T0 writes as the story's Stories `direction`).
+  - **`publishPreparedOpening(tx, {storyId, admissionId, pin, release})`** is the exported production entry. It verifies, then calls WVW-08's private body (`commitPreparedOpening`) with the verified value. No caller can pass bytes, an `authored` flag or a pre-built release value.
   - Export `publishPreparedOpening` and `verifyPreparedRelease` from the `story-play` index.
 - **Test:** `story-play` unit tests:
   - `INVENTION_DOMAINS` and `INVENTION_LEVELS` from `content-packages` equal the Stories ones;
@@ -149,4 +149,4 @@
   - WVW-08's joined `release` value has no field for offered intentions;
   - the joined body needs a caller-supplied `authored` flag.
 
-  Return either one to the planner; do not change WVW-08's body here.
+  Return either one to the planner; do not change WVW-08's body here. The required WVW-08 correction (`release` carries `offeredIntentions: [{label, intent}]`, with a unit test that the non-null passage-intentions CHECK is met) is recorded as a Wave V packet dependency in the [group README](../README.md#open-gaps-carried-to-readiness).

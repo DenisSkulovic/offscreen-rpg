@@ -47,3 +47,4 @@ All NOT RUN at planning. Native gates use a disposable PostgreSQL 18 (`DB_TEST_A
 - An inspection opt-in outside `development-poc` is refused with no rows.
 - A replayed launch makes no second designation.
 - `hold` is refused for a non-inspector.
+- `GET /api/dev/capabilities` answers `{inspect, hold}` for an allowlisted developer in `development-poc`, `{false, false}` for others there, and 404 in any other deployment; `/me` is byte-identical to W6-08's.

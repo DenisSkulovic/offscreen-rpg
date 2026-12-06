@@ -4,7 +4,7 @@ All NOT RUN at planning. Native gates run on a disposable PostgreSQL 18.7 behind
 
 | Gate | Before | Content |
 | --- | --- | --- |
-| G01 source | Join | Build, typecheck and unit tests for `@offscreen/stories`; `tools/db-migrations` tests; module graph; lint |
+| G01 source | Join | Build, typecheck and unit tests for `@offscreen/stories` and `@offscreen/story-play` (the integration target must still build after the schema change); `tools/db-migrations` tests; module graph; lint |
 | G02 native (worker, T05) | Join | The existing Stories suites pass with `creativeSettings`, plus the cases below |
 | G03 Stories acceptance (acceptance lead, with W6-06) | Group acceptance | SCP §11 Stories rows through the launch route |
 

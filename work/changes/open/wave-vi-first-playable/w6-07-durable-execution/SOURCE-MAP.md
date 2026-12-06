@@ -22,9 +22,10 @@ Verified 2026-12-06 on `main` `9ec1a05f4`, Node v24.19.0, `@temporalio/*` 1.24.0
 | `packages/foundation/object-storage/src/object-storage.ts:25` | `putIfAbsent` and `get` only | Used by W6-07b, not here |
 | WVW-07 `eraseContent` (planned) | Locks affected attempts `FOR NO KEY UPDATE` in id order inside its own transaction | T05 adds `erasure_pending_at` there |
 
-## Gaps
+## Planning questions (resolved at readiness)
 
-- **G1 (T2 scope lock).** [DUR §7.1 step 2](../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#71-generation-step) lists T2's locks as finance lock then attempt row. The owner's ratification requires input erasure between T1 and T2 to be covered. T02 adds the shared story content scope lock to T2, at its canonical [§4.1](../../../../designs/committee/first-playable/CONVERGENCE.md#41-records-story-play) position (after finance, before attempt), and re-checks input liveness under it. This adds no lock class and no new state; it is recorded for the readiness review as the packet's realization, not a design change.
-- **G2 (who releases a reserved try).** DUR §7.2 says `recover-step` never writes and also that a never-committed T2 is released. T02 keeps `recoverStep` read-only and gives the release to a separate `releaseUnsentStep` transaction; `closeOperation` also releases remaining reserved tries. Recorded for review.
-- **G3 (W6-04 subpath completeness).** DUR §5's list omits tx-scoped `authorizeDispatch`, single-attempt `releaseReserved`, `closeOperation` and `bindRun`, which DUR §6–§8 imply. The W6-04 packet includes all four (its TASKS and PROOF "Caller rollback in T2" and "Reserved-step recovery"); re-verify at dispatch. T02 releases an erased-input try inside T2 itself; W6-04's rollback-then-release path is the equivalent two-transaction form and either satisfies its proof.
-- **G4 (step reason vocabulary).** `reason` values `content-erased` and `released_unsent` are planner-chosen strings inside the ratified status enum; LWP and DWB display them as recorded.
+- **G1 T2 scope lock — confirmed.** T2 takes the shared story content scope lock at its canonical position (finance → scope → attempt) and re-checks input liveness under it. No new lock class or state.
+- **G2 reserved release — confirmed.** `recoverStep` stays read-only; a separate `release-step` Activity calls `releaseUnsentStep`; Usage's conditional update on `reserved` is the fence. `closeOperation` also releases remaining reserved tries.
+- **G3 W6-04 subpath — confirmed.** W6-04 includes tx-scoped `authorizeDispatch`, single-attempt `releaseReserved`, `closeOperation`, `bindRun`, and re-exports `consumePermit`, `DispatchPermit` and the caller input types.
+- **G4 step reason vocabulary.** `content-erased`, `wire-unstable`, `released_unsent` and the Usage refusal codes are the `reason` values inside the ratified status enum; LWP and DWB display them as recorded.
+- **G5 wire digest — resolved.** `prepareWire` twice before T1, identical bytes required (T02 "Wire stability").

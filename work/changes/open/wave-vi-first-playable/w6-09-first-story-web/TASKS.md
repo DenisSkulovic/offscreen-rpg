@@ -8,7 +8,7 @@
 - **Every package:**
   - It follows [stack web, web package shape](../../../../../.agents/rules/stack-web.md#web-package-shape): JIT exports, `screens/`, `components/` and `queries.ts`, with React, Next and React DOM as peers.
   - Server loaders sit in `./server` with `import 'server-only'`.
-  - The client calls `/api/*` with `X-Offscreen-Owner` from `OwnerScope`, and parses every response with the owner's `./schemas`.
+  - Pages receive `ownerTag` as a prop from the app route. Each capability package sets `X-Offscreen-Owner` in its **own** `queries.ts` fetchers and uses the standard `useQueryClient()`; it never imports another capability `-web` package or `OwnerScope`. It parses every response with the owning package's `./schemas`.
   - Tests use Vitest, Testing Library, `user-event` and MSW.
 
 ## T01 | Owner scope, session and sign-in return | PLANNER-READY
@@ -25,13 +25,14 @@
   - `sign-in-button.tsx:69`.
 - **Algorithm:**
   - `requireUser` returns `{…user, ownerTag}` from `/me`, still request-cached.
-  - `OwnerScope({ownerTag, children})` is a client component rendered under `key={ownerTag}`. It owns one `QueryClient` and an `ownerFetch(path, init)` that sets the header.
-    - On a 409 `web_owner_changed` or a 401, it cancels queries, clears the cache, records the refusal watermark and routes to a re-bootstrap.
-    - It never replays the click.
+  - `OwnerScope({ownerTag, children})` is a client component in `@offscreen/authn-web`, mounted **only** by `apps/web/app/(authenticated)/layout.tsx` under `key={ownerTag}`. It owns the one `QueryClient` and provides it with `QueryClientProvider`.
+    - It handles 401 and 409 `web_owner_changed` centrally in the `QueryCache` and `MutationCache` `onError`, by matching the Problem Details `status` and `code`: it cancels queries, clears the cache, records the refusal watermark and routes to a re-bootstrap.
+    - It never replays the click. It exports no fetch helper; capability packages do not import it.
   - Sign-in `callbackURL` = `/home`. A `returnTo` value passes only if it matches the allowlist `^/(home|stories(/new|/launches/<uuid>|/<uuid>(/history(/\d+)?)?)?)$`. Otherwise it is dropped.
-  - **Placement:** `OwnerScope` lives in `@offscreen/authn-web` (session-scoped), which both capability packages import ([SOURCE-MAP gap G1](SOURCE-MAP.md#gaps)).
+  - **Placement:** `OwnerScope` lives in `@offscreen/authn-web` and is imported only by the app layout, so no capability package imports another ([architecture boundaries](../../../../../.agents/rules/architecture-boundaries.md#the-web-family--browser-side-packages-owner-decision-2026-12-03)).
 - **Test:**
   - A tag change remounts the scope and the old cache is gone.
+  - A 409 `web_owner_changed` from any query or mutation reaches the central handler once.
   - The allowlist refuses `//evil`, `/\evil`, `%2F%2Fevil` and `javascript:`.
 - **Stop:** `/me` lacks `ownerTag`.
 
@@ -42,7 +43,7 @@
 - **May write:** `packages/web/stories/src/{screens/{home,my-stories}-screen.tsx,components/**,queries.ts,server/**}`, `test/**`.
 - **Read:** [FSX §2](../../../../designs/open/first-story-experience/E2-CANDIDATE.md#2-journey-and-screens) rows `/home` and `/stories`.
 - **Algorithm:**
-  - Server loaders call `GET /api/stories/home` and `/api/stories?cursor=` with the forwarded cookie and the tag, `no-store`, with a 10 s timeout.
+  - Server loaders call `GET /api/stories/home` and `/api/stories?cursor=` with the forwarded cookie and the tag, `no-store`, with a 10 s timeout. Client fetchers in `queries.ts` set the header from the `ownerTag` prop.
   - Home renders `continue`, `my-stories` or `begin`, plus the projected launch rows.
   - My Stories pages with Query `useInfiniteQuery`, a key that includes the tag, `staleTime` 30 s, and at most one transient retry on a safe GET.
   - Verified empty, no matches and unavailable are three distinct states. A skeleton is never shown as empty.
@@ -65,7 +66,8 @@
   - The premise counter uses `.length`, limit 24,000, and typing is never blocked.
   - A template copies its text into the textarea. The profile preselects the server default.
   - Customize shows the effective settings from `/creative-settings/options` plus the profile `creativeDefaults`. Reserved controls are not shown as working controls.
-  - The picker opens on request. It lists from `/api/collections?usableAsStoryReference=true` and holds up to 4 exact `{collectionId, edition}` pins. A failed list never blocks a zero-reference launch.
+  - **Hold after initialization** and **Inspect** render only when `GET /api/dev/capabilities` (W6-10) answers `{hold, inspect}` with that capability true; a 404 means no capabilities and the controls are absent.
+  - The picker opens on request. It lists from `/api/collections?usableAsStoryReference=true` (W6-10b T03) and holds up to 4 exact `{collectionId, edition}` pins. A failed list never blocks a zero-reference launch.
   - Prepared experiences send only the customization the server supports.
   - **Quote:** any edit invalidates it. A new quote request is keyed by the exact current selection, and stale responses are ignored.
   - **Begin, with a synchronous in-flight ref:**
@@ -109,14 +111,14 @@
 
 - **Depth:** high: snapshot ordering and refusal watermark.
 - **Requires:** T01.
-- **May write:** `packages/web/story-play/**` (`@offscreen/story-play-web`): `screens/{now,journal,publication}-screen.tsx`, `components/{passage,choice-list,opening-cost-review,retry-panel}.tsx`, `queries.ts`, `use-command.ts`, `server/**`, `test/**`.
+- **May write:** `packages/web/story-play/**` (`@offscreen/story-play-web`): `screens/{now,journal,publication}-screen.tsx`, `components/{passage,choice-list,opening-cost-review,retry-panel}.tsx`, `queries.ts` (sets `X-Offscreen-Owner` from the `ownerTag` prop), `use-command.ts`, `server/**`, `test/**`.
 - **Read:**
   - [FSX §2 rows Now and Journal, §2.2, §4 "Consent at a choice", §5, §5.2](../../../../designs/open/first-story-experience/E2-CANDIDATE.md#22-reader-and-accessibility).
 - **Algorithm:**
   - **Passage:** paragraphs render as escaped text.
   - **Choices:** each offered intention appears once, with its cap. A click is the consent: it gets a fresh quote for `{purpose:'continuation'}`, mints `crypto.randomUUID()`, persists the command pointer before fetch, then sends `PUT /decisions/:operationId`.
   - **Opening and retry:** opening-start and retry follow the same pattern and appear only when `actions` offers them.
-  - **Snapshots:** an older snapshot `version` never replaces a newer one.
+  - **Snapshots:** ordering is by request issue order, not by `version`. Each story-view fetch takes a monotonic request sequence; a response is applied only if its sequence is greater than the last applied one, together with Query's `cancelRefetch` and the refusal watermark. `version` is an opaque equality token: equal versions suppress re-render and focus moves only.
   - **Refusals:** a 404 records the refusal watermark and clears the prose.
   - **Journal:** newest-first pages with **Load older**. Historical options are inert.
   - **Announcements and focus:** a once-only **Read new passage** moves focus to the heading. The live region announces only meaningful transitions.
@@ -124,6 +126,8 @@
   - Two choices at the same boundary: the loser keeps the old passage readable.
   - A stale choice refreshes the snapshot and never executes.
   - A late pre-watermark response is dropped.
+  - A slower earlier request resolving after a later one is not applied.
+  - An equal `version` causes no re-render and no focus move.
   - Focus does not move on polling.
 - **Stop:** none.
 
@@ -136,7 +140,7 @@
   - [FSX §5.2](../../../../designs/open/first-story-experience/E2-CANDIDATE.md#52-mainstream-ui-integration) last bullet;
   - [LWP §4–§5](../../../../designs/open/agent-streaming/E2-CANDIDATE.md#4-ordering-and-reconcile).
 - **Algorithm:**
-  - **Stream:** one `EventSource('/api/stories/:id/events?owner=<tag>')` per viewed story. Nothing is accepted until `ready` matches the protocol, tag, tier and story. On a mismatch, close and fall back to a guarded GET.
+  - **Stream:** one `EventSource('/api/stories/:id/events?owner=<tag>')` per viewed story, with the tag from the page prop. Nothing is accepted until `ready` matches the protocol, tag, tier and story. On a mismatch, close and fall back to a guarded GET.
   - **Events:** a phase event invalidates the story query.
   - **Errors:** a transport `error` marks the connection unavailable and triggers one revalidation GET. The last prose stays, with progress marked stale.
   - **Polling fallback:** 2 s polling runs only for acknowledged admitted work, in a visible tab, with backoff 2 → 5 → 10 s, and stops when the state is terminal or the tab is hidden, offline or denied.

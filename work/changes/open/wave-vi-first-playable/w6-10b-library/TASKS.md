@@ -59,23 +59,28 @@
   - `apps/api/src/modules/collections/{collections.module.ts,collections.controller.ts}`;
   - `apps/api/src/modules/story-archive/{story-archive.module.ts,story-archive.controller.ts}`;
   - `apps/api/src/{app.module.ts,config/env.schema.ts}`;
+  - `apps/api/src/http/refusal-codes.ts` (adds this Change's codes to the typed table);
+  - `packages/domain/story-play/src/deployment.ts` and its export, with a unit test;
   - `apps/api/test/{collections,story-archive}.test.mjs`.
 - **Read:**
   - [PLIB §2.2 "Enforcement", §3](../../../../designs/open/product-library/E2-CANDIDATE.md#3-api-seams-candidate-not-frozen);
   - WVW-08 CHANGE item 5.
 - **Algorithm:**
-  - `OFFSCREEN_STORY_ARCHIVE`: a closed enum (`unfiltered-poc`). A `superRefine` accepts it only with `OFFSCREEN_DEPLOYMENT=development-poc`. The schema is composed with W6-10's `inspectionConfigSchema` deployment field, so there is one deployment enum ([SOURCE-MAP G1](SOURCE-MAP.md#gaps)).
+  - `offscreenDeploymentSchema` in `packages/domain/story-play/src/deployment.ts`: a Zod closed enum for `OFFSCREEN_DEPLOYMENT` (`development-poc` and the other named deployments; unset allowed), the single owner of that key. W6-10 T01 extends it with `DEV_INSPECTORS`.
+  - `OFFSCREEN_STORY_ARCHIVE`: a closed enum (`unfiltered-poc`). A `superRefine` accepts it only with `OFFSCREEN_DEPLOYMENT=development-poc`, composed over `offscreenDeploymentSchema`.
   - `CollectionsModule` (always registered) serves:
     - the catalogue;
     - the edition preview: `listDocuments` and `readDocument` with ranges of at most 32 Ki UTF-16 units or 128 KiB.
   - `StoryArchiveModule` is registered only when the archive is enabled. It serves the three archive routes over the WVW-08 reads.
-  - **Concealment:** an erased or corrupt body maps to a 404 `not_available` with the generic body. An integrity failure maps to a sanitized 503.
+  - **Concealment:** an erased or corrupt body maps to a 404 `not_available` with the generic body ([PLIB](../../../../designs/open/product-library/E2-CANDIDATE.md) fail-closed). An integrity failure maps to a sanitized 503. A `busy` body maps to 503 `content_busy` with `Retry-After: 1`.
   - **Headers:** `Cache-Control: private, no-store`. Both modules run under `AuthGuard` and `OwnerTagGuard`.
 - **Test:**
   - The boot refusal matrix.
   - The archive returns 404 when unset.
   - Range bounds.
   - The concealed-body equality.
+  - A `busy` body gives 503 with `Retry-After`.
+  - Every code this Change exports maps through the typed refusal table.
 - **Stop:** the WVW-08 archive reads lack exact range parameters.
 
 ## T04 | Archive web package and route | PLANNER-READY
@@ -90,6 +95,7 @@
   - The reader uses the viewer. Version history is paged.
   - The URL holds the publication, document and version.
   - Bodies are not prefetched and not persisted.
+  - The page receives `ownerTag` as a prop; `queries.ts` sets `X-Offscreen-Owner` itself and uses `useQueryClient()` (no import of `OwnerScope` or another capability `-web` package).
   - The query key includes the tag, story, publication, edition, version and range.
   - Response handling:
     - 404 clears the display and shows a generic unavailable;

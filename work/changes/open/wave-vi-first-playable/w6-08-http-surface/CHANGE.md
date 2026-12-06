@@ -38,13 +38,13 @@
 | WVW-08 | `readPublication` (Journal detail) |
 | W6-02 | Storyteller selectable profile list and the default resolver (profiles route) |
 | W6-03 | `readStarterRelease(dir)` (templates and experiences routes; this Change wires the directory at boot) |
-| W6-06 | `@offscreen/story-play/admission`: `quoteLaunch`, `quoteCommand`, the launch, decision, opening-start and retry composers, the launch and operation status reads, `commitUnknown` |
-| W6-07 | `startAttempt(client, db, attemptId)` after an admitted receipt (the reconciler covers a lost start) |
+| W6-06 | `@offscreen/story-play/admission`: `quoteLaunch`, `quoteCommand`, the launch, decision, opening-start and retry composers (each accepting `hints`), the launch and operation status reads, `commitUnknown` |
+| W6-07 | `startAdmitted(receipt, {startAttempt, log})` and `startAttempt(client, db, attemptId)` from `./admission` (the post-admission start rule is the package's; the reconciler covers a lost start); `createActivities(deps)` accepting `hints` |
 
 ## Scope
 
 - **Owned files:**
-  - `packages/platform/authn/src/{owner-tag.ts,session.ts,schemas.ts}`;
+  - `packages/platform/authn/src/{owner-tag.ts,session.ts,schemas.ts,config.ts}`;
   - `packages/domain/stories/src/stories/list.ts`;
   - `packages/domain/story-play/src/{reads,progress}/**` and its `./schemas` browser-safe export;
   - `packages/foundation/cache/src/subscriber.ts`;
@@ -61,13 +61,14 @@
   - the collections catalogue and archive routes (W6-10b);
   - web screens (W6-09);
   - Redis ACL user provisioning in shared environments (held; until proven, only the player hint channel runs, because it carries no content);
-  - UI-D01 G06 activation (held).
+  - UI-D01 G06 activation (held);
+  - route rate limits beyond the LWP stream caps. Not a blocker for the development POC (the stream caps and Usage affordability bound paid work). **Required before external onboarding:** `@nestjs/throttler` with Redis storage keyed by actor, at least on the two 256 KiB launch routes and the mutation routes, with limits from validated configuration whose values need an owner decision.
 
 ## Collisions
 
 - `apps/api/src/app.module.ts` and `config/env.schema.ts`: W6-10 and W6-10b each register one module and add config keys. Serialize their joins after this one.
 - `packages/domain/story-play/package.json` exports and the lockfile belong to the custodian. This Change adds `@offscreen/cache` to story-play's dependencies and `@offscreen/story-play`, `@offscreen/stories`, `@offscreen/storyteller`, `@offscreen/content-packages` and `@temporalio/client` to `apps/api`.
-- **Composer amendments:** wiring the hint publisher into the W6-06 composers and the W6-07 activities touches their files ([SOURCE-MAP gaps](SOURCE-MAP.md#gaps)). It is serial after both join.
+- **Hints:** W6-06 composers and W6-07 `createActivities` already declare `hints?: {storyChanged(storyId)}` with a no-op default; this Change only passes the publisher from the composition root. No edit to their files.
 - `packages/platform/authn/src/session.ts`: no other Wave VI writer.
 
 ## Route

@@ -30,13 +30,14 @@
 | --- | --- |
 | W6-08 | `ownerTag` on `/me`; every FSX §4 player route; the `./schemas` browser-safe exports of `@offscreen/story-play` and `@offscreen/stories`; the player SSE `ready` handshake |
 | W6-10b | `GET /api/collections?usableAsStoryReference=true` (the picker list). Only T03's picker sub-step needs it, and the rest of the form proceeds without it |
+| W6-10 | `GET /api/dev/capabilities` → `{inspect, hold}` (404 outside the development POC). Only the developer controls need it; absent means no controls |
 
 ## Scope
 
 - **Owned:**
   - `packages/web/stories/**` (`@offscreen/stories-web`): Home, My Stories, New story with the picker, and launch status;
   - `packages/web/story-play/**` (`@offscreen/story-play-web`): Now, choice, opening cost review, retry, Journal and live progress;
-  - `packages/web/authn/src/{components/sign-in-button.tsx,owner-scope.tsx}` (callback `/home`, the return-path allowlist and the tag-scoped `QueryClient`);
+  - `packages/web/authn/src/{components/sign-in-button.tsx,owner-scope.tsx}` (callback `/home`, the return-path allowlist and the tag-scoped `QueryClient`, mounted only by the app layout; capability packages never import it);
   - `apps/web/src/server/session.ts` (`requireUser` returns the tag);
   - `apps/web/app/(authenticated)/{layout.tsx,home/**,stories/**}` excluding `stories/[storyId]/archive/**`;
   - `apps/web/next.config.ts` `transpilePackages`;
@@ -44,9 +45,9 @@
 - **Excluded:**
   - the archive route and viewer (W6-10b);
   - the dev workbench route (W6-10);
-  - the developer controls on New story (**Hold after initialization**, **Inspect**). These render only when the server reports the capability, which [W6-10](../w6-10-workbench/CHANGE.md) supplies. This Change renders the controls behind that capability flag and does not invent it;
+  - the developer controls on New story (**Hold after initialization**, **Inspect**). They render only when `GET /api/dev/capabilities` from [W6-10](../w6-10-workbench/CHANGE.md) reports the capability; this Change renders them behind that answer;
   - spoiler UI (none in the POC);
-  - Playwright installation ([SOURCE-MAP gaps](SOURCE-MAP.md#gaps)).
+  - Playwright installation (W6-11; [SOURCE-MAP](SOURCE-MAP.md#gaps)).
 
 ## Collisions
 

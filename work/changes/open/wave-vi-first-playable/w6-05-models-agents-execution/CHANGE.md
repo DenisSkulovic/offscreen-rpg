@@ -6,7 +6,7 @@
 
 **Outcome.** Models provides a production step adapter that Story Play activities (W6-07) can call. It makes exactly one guarded physical send per authorized step, through either a live or a scripted transport. It reports the provider effect id as early as the stream allows, without blocking. It streams preview text to an optional bounded handoff that can never stop or fail a funded step. Agents reports the tool ordinals that were reserved but never invoked.
 
-**Measurable postconditions** (what W6-07 and W6-08 consume):
+**Measurable postconditions** (what W6-07 and W6-10 consume):
 - **`@offscreen/models/execution`** exports:
   - the existing `stepOperation`, `GenerationPolicy`, the lane types and `createStreamGuard`;
   - `createTransport({kind: 'live', …} | {kind: 'scripted', script})`;
@@ -55,7 +55,7 @@
   The tests import the promoted source instead.
 - **Excluded:**
   - Story Play activities and the Usage ports (W6-07). `consume` and `onEffectId` are ports here.
-  - The Redis publisher and `canDisclose` evaluation (W6-08). The handoff takes a publisher port.
+  - The Redis publisher and `canDisclose` evaluation (W6-10, which owns the designation they read). The handoff takes a publisher port.
   - Startup refusal of `MODELS_TRANSPORT=scripted` in production. This belongs to the composition root (W6-07, `apps/worker`); Models receives an already validated value.
   - Exact-pin wire proofs C01, H01 and H02, and header effect-id availability. These are **HELD** and need separate paid-call permission ([PROOF](PROOF.md)).
 
@@ -69,7 +69,7 @@
 
 - **Tasks:** [TASKS](TASKS.md), T01–T06.
 - **Proof:** [PROOF](PROOF.md).
-- **Downstream:** W6-07 composes `stepOperation` and the invoker with Usage ports. W6-08 installs the preview publisher.
+- **Downstream:** W6-07 composes `stepOperation` and the invoker with Usage ports. W6-10 installs the preview publisher.
 
 ## Planned specification and implementation delta | planned-impact.v1
 

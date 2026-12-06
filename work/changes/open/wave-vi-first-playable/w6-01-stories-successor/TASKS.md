@@ -121,7 +121,8 @@
   - `tools/db-migrations/test/fixtures/schema-baseline.json`;
   - `tools/db-migrations/scripts/rolling-guards.test.mjs`;
   - `packages/foundation/db/test/unit/migration-journal.test.ts`;
-  - `test/integration/stories.integration.ts`.
+  - `test/integration/stories.integration.ts`;
+  - the WVW-07 launch call of `createStoryInTransaction` in `packages/domain/story-play/src/admission/**` and the story-creating fixtures under `packages/domain/story-play/test/**` (the call sites only: pass explicit `creativeSettings`).
 - **Read:** the WVW-10 T07 recipe; `0004_stories.sql:85–86` (REVOKE pattern; the new columns inherit the table grants); [PROOF](PROOF.md).
 - **Algorithm:**
   1. Run `drizzle-kit generate`. Edit the generated SQL so that it:
@@ -130,7 +131,7 @@
 
      The trios are nullable, with no backfill.
   2. Update the baseline, the journal test and the rolling guards.
-  3. Port the existing integration suites to pass `creativeSettings`.
+  3. Port the existing integration suites, and the story-play call sites and fixtures above, to pass `creativeSettings` (`open-world`, explicit ceiling). Change nothing else in story-play.
   4. Add the PROOF G02 cases.
 - **Test:** PROOF G01 and G02.
 - **Stop:**

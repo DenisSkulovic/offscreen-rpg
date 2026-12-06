@@ -11,7 +11,7 @@
 | Item | Value |
 | --- | --- |
 | Authority | Shared contracts in [CONVERGENCE](../../../designs/committee/first-playable/CONVERGENCE.md). Design candidates: [FSX](../../../designs/open/first-story-experience/E2-CANDIDATE.md), [SCP](../../../designs/open/starter-content/E2-CANDIDATE.md), [DUR](../../../designs/open/durable-agent-execution/E2-CANDIDATE.md), [LWP](../../../designs/open/agent-streaming/E2-CANDIDATE.md), [DWB](../../../designs/open/story-workbench/E2-CANDIDATE.md), [PLIB](../../../designs/open/product-library/E2-CANDIDATE.md). Canon: [spending and entitlements](../../../../docs/technical/platform/spending-and-entitlements.md), [HTTP contracts](../../../../docs/technical/platform/http-api-and-client-contracts.md), [identities](../../../../docs/technical/platform/identities-and-access.md), [security](../../../../docs/technical/platform/security-and-trust-boundaries.md). |
-| Planning base | Main `9ec1a05f4`. Source anchors for Stories, Storyteller, Collections and Story Play were taken from the Wave V target `implementation/domain-wave-v` (`26a3e2d2f`). Story Play anchors are the planned WVW-07/08 outputs and are rechecked at dispatch. |
+| Planning base | Main `9ec1a05f4` (packages unchanged on main `6f93fcd1c`). Source anchors for Stories, Storyteller, Collections and Story Play were taken from the Wave V target `implementation/domain-wave-v`, now at `10aaebc81` (WVW-10 joined, migration 0005; Stories and Storyteller unchanged since `26a3e2d2f`, Collections line numbers shifted). Story Play anchors are the planned WVW-07/08 outputs; all anchors are rechecked at dispatch. |
 | Wave V dependency | [Wave V writer group](../wave-v-writer/README.md): WVW-07, WVW-08 (including T05a exact edition reads) and WVW-10 must be joined and merged to main before any Change that consumes them is dispatched. |
 | Route | Material multi-task delegation. Each Change has CHANGE, TASKS, SOURCE-MAP and PROOF. Dispatch requires one readiness review and an owner commission. |
 | Branches | Integration target `implementation/wave-vi-first-playable`, created from main after the commission. Each Change uses `change/w6-NN-<slug>` from that target and joins it, never main. |
@@ -30,9 +30,9 @@
 | [W6-07](w6-07-durable-execution/CHANGE.md) | Durable steps, custody, Workflow, generic Worker host | WVW-07/08, W6-04, W6-05, W6-06, W6-07b | No |
 | [W6-08](w6-08-http-surface/CHANGE.md) | Player HTTP, session incarnation tag, player progress stream | W6-01/02/03/06/07, Wave V | **T01 (tag and guard) yes** |
 | [W6-09](w6-09-first-story-web/CHANGE.md) | First-story web journey | W6-08; reference picker needs W6-10b T03 | No |
-| [W6-10](w6-10-workbench/CHANGE.md) | Developer workbench, designation, dev progress stream, preview publisher | W6-06, W6-07, W6-08, W6-10b T02 | No |
-| [W6-10b](w6-10b-library/CHANGE.md) | Product Library first-story slice: reference catalogue, story archive, shared viewer | Wave V including WVW-08 T05a; W6-08 | No |
-| W6-11 | Joint provider-free qualification of the first-story journey (FSX, LWP, DWB real-browser proofs) | All of the above | Not yet planned. Planned after readiness, once the browser-harness decision (gap 23) is made |
+| [W6-10](w6-10-workbench/CHANGE.md) | Developer workbench, designation and hold providers, `/api/dev/capabilities`, dev progress stream, preview publisher | W6-06, W6-07, W6-08, W6-10b T02 (viewer) and T03 (`offscreenDeploymentSchema`) | No |
+| [W6-10b](w6-10b-library/CHANGE.md) | Product Library first-story slice: reference catalogue, story archive, shared viewer, the one deployment enum | Wave V including WVW-08 T05a; W6-08 | No |
+| W6-11 | Joint provider-free qualification of the first-story journey (FSX, LWP, DWB real-browser proofs; T0 lock-hold p99) | All of the above | Not yet planned. Harness settled (gap 23): Playwright, no owner decision needed |
 
 **Critical path:** Wave V (WVW-10 → 07 → 08) → W6-02 → W6-01 → W6-06 → W6-07 → W6-08 → W6-09/W6-10 → W6-11.
 
@@ -40,7 +40,7 @@
 
 ## Collisions (serialize; not dependencies)
 
-- **Migration stream.** Generate each migration from the joined target in join order, last, and never renumber by hand. The order is Wave V (0004, WVW-10, WVW-07, WVW-08), then W6-02, W6-01, W6-04 T07, W6-06, W6-07 and W6-10.
+- **Migration stream.** Generate each migration from the joined target in join order, last, and never renumber by hand. The order is Wave V (0004, WVW-10 as 0005, then WVW-07 and WVW-08), then W6-02, W6-01, W6-04 T07, W6-06, W6-07 and W6-10.
 - **Lockfile and manifests** belong to the custodian. New dependencies:
   - `ai` and the provider SDK, promoted to Models in W6-05;
   - the `@temporalio` catalog move in W6-07;
@@ -54,54 +54,57 @@
   - `apps/web` `next.config.ts`: W6-09, W6-10 and W6-10b;
   - `apps/worker`: W6-07, then W6-10.
 - **Cross-Change files:**
-  - W6-10 T02 edits W6-06's `launch.ts` after W6-06 joins;
-  - W6-08 adds hint wiring into W6-06 and W6-07 files after they join;
+  - W6-06 and W6-07 declare the `designate`, `holdPermitted` and `hints` dependencies with defaults; W6-08 and W6-10 only supply providers, so no Change edits another's composer files;
+  - `apps/api/src/http/refusal-codes.ts` (typed `satisfies Record<RefusalCode, number>`): created by W6-08, extended by W6-10 and W6-10b;
+  - `packages/domain/story-play/src/deployment.ts`: created by W6-10b T03, extended by W6-10 T01;
+  - the WVW-07 launch call site and story-play fixtures are updated by W6-01 T05 for the required `creativeSettings`;
   - the Collections `index.ts` is written by WVW-08 T05a first, then W6-10b.
 
-## Storage facts consumed from WVW-10 (candidate `56adf07df`, not yet joined)
+## Storage facts consumed from WVW-10 (joined into `implementation/domain-wave-v` at `10aaebc81`)
 
 - The delta encoder sets `hashLog` and `chainLog`; no packet restates codec parameters.
-- Every content row lock needs a column `UPDATE` grant. STOR-INV-1 §7.1 grants the erasure columns plus `class` on `story_play_content` to the runtime role. W6-07 transaction B relies on this; the native proof runs as `game_runtime`.
+- Every content row lock needs a column `UPDATE` grant. STOR-INV-1 §7.1 grants the erasure columns plus `class` on `story_play_content` to the runtime role, and W6-07 transaction B relies on this. Transactions that also write Usage tables (T0, T1, T2, B, publish) cannot run as `game_runtime`: migration `0001` revokes every Usage privilege from it. Their native suites (W6-04 T07, W6-06 T07, W6-07 T07) run under a disposable composition fixture role granted exactly the Story Play runtime grants plus the narrow Usage custody grants (W6-04 T07); production provisioning is a held funded-activation gate below.
 - Edition adoption requires READ COMMITTED. No Wave VI Change adopts an edition.
 - The grep decode deadline maps to `deadline`.
 
 ## Open gaps carried to readiness
 
-Gaps found during planning. None reopens a ratified design. Each item names the owner or blocker that resolves it.
+Gaps found during planning and closed by the readiness reviews of `a50c726e8`. None reopens a ratified design.
 
 | # | Gap | Destination |
 | --- | --- | --- |
-| 1 | The WVW-08 prepared `release` value lacks `offered_intentions`, but passage publication requires it | WVW-08 packet (Wave V). W6-03 T05 stops if it is missing |
-| 2 | Placement of the prepared experience's `START.md` (story direction, corpus document or presentation) | Design coordinator, at readiness. Blocks W6-06 prepared launch |
-| 3 | Prepared-release lock vocabulary; the packet accepts only `invention.<domain>` and refuses anything else | Readiness confirms the fail-closed default |
-| 4 | Expiry of the Begin consent for automatic advance to the opening (`consent_expired`) | Design coordinator. Blocks W6-06 T05 |
+| 1 | The WVW-08 prepared `release` value lacks `offered_intentions`, but passage publication requires it | **Resolved in Wave V packets:** WVW-08 CHANGE item 3 and T04 carry `offeredIntentions: [{label, intent}]` (1..4) at `723453ad5` (branch `docs/wvw-07-09-readiness`, focused confirmation pending). The W6-03 T05 stop remains as a backstop |
+| 2 | Placement of the prepared experience's `START.md` | Resolved: it becomes the prepared story's Stories `direction`, written in T0 from `verifyPreparedRelease().start`; title and summary come from `experience.json` (W6-06 T04) |
+| 3 | Prepared-release lock vocabulary | Resolved: fail-closed `invention.<domain>` is the complete v1 vocabulary (W6-03 T01) |
+| 4 | Expiry of the Begin consent for automatic advance | Resolved: valid iff signed `priceDigest` and route match current, opening cap ≤ consented cap, actor still a participant, initialization deadline not passed; else `consent_expired` (W6-06 T05) |
 | 5 | Phase cap amounts are not ratified; the packet takes them as validated configuration | **Owner**, before funded activation (not a construction blocker) |
-| 6 | Zero-cost authored admission for a prepared launch and its entitlement policy | DUR/SCP confirmation, at readiness |
-| 7 | The quote needs a read of the route's current price digest, which W6-04 lacks | W6-04 task addition, at readiness |
-| 8 | T2 takes the shared content scope lock, to cover input erasure between T1 and T2 | Readiness confirms; it matches the DUR §7.1 lock order |
-| 9 | Releasing a reserved try is its own transaction; `recover-step` stays read-only | Readiness confirms |
-| 10 | Codec home is a new `@offscreen/temporal-payloads` package | Architecture-boundary check at readiness |
-| 11 | The actor (AuthN user) row lock is not Usage's, so the actor-before-payer order is unresolved | Readiness. W6-06 composes it |
-| 12 | Whether publication clearance treats an acknowledged hold on a settled or released attempt as resolved | Usage counterpart confirmation |
-| 13 | Where the request-bytes digest comes from before the send (serialize once, then require identical bytes) | Readiness. Any difference is a stop |
-| 14 | W6-05 switches the production step to `streamText` and lets tool-call parts through the guard | Readiness. This changes the proven path |
-| 15 | Name of the effect-id header | Configuration; proof held with the paid-call gates |
-| 16 | Inspection designation at launch; readiness should decide between an injected `designate` dependency in W6-06 T04 and a W6-10 edit | Readiness |
-| 17 | Progress hint port added by W6-08 after W6-06 and W6-07 join | Readiness. The 15 s heartbeat keeps the stream correct without hints |
-| 18 | `StoryView.version` and `status_ordinal` are derived from the projection, with no new column | Readiness |
-| 19 | FSX lists 429 but no rate limits; only the LWP stream caps are planned | Readiness |
-| 20 | Preview publisher moved from W6-08 to W6-10, because `canDisclose` reads the designation | Readiness |
-| 21 | Owner of the `OFFSCREEN_DEPLOYMENT` setting: `@offscreen/story-play/inspection` | Readiness |
-| 22 | `devCapabilities` on `/me` for the Hold and Inspect controls | Readiness |
-| 23 | No Playwright or browser harness exists in the repository | W6-11 planning; harness decision |
-| 24 | Shared `OwnerScope` placed in `@offscreen/authn-web` | Architecture-boundary check at readiness |
-| 25 | `diff` (jsdiff) for the workbench; the shared viewer at `packages/web/document-viewer` | Architecture-boundary check at readiness |
+| 6 | Zero-cost authored admission for a prepared launch | Resolved: no Usage operation and no `financeTransaction`; authority is Stories creation plus the launch rate limit; a non-financial creation quota is an owner/Entitlements follow-up (W6-06 T04) |
+| 7 | The quote needs the route's price digest | Resolved: `priceDigest = sha256(canonical{route, version, provider, model, priceVersion, unit prices})` from validated configuration, used in quote, `Admission`, step quote and trusted context (W6-06 T02) |
+| 8 | T2 takes the shared content scope lock | Resolved: confirmed at canonical position finance → scope → attempt (W6-07 T02) |
+| 9 | Releasing a reserved try | Resolved: separate `release-step` Activity calls `releaseUnsentStep`; `recover-step` stays read-only (W6-07 T02, T04) |
+| 10 | Codec home | Resolved: `@offscreen/temporal-payloads` accepted as a foundation package (W6-07b T01) |
+| 11 | Actor-before-payer order | Resolved: `lockActorAndPayer` takes `pg_advisory_xact_lock(hashtextextended('actor:'||id, 0))` before the payer `FOR SHARE`; future AuthN authority writers take the same key (W6-04 T04) |
+| 12 | Publication clearance on acknowledged holds | Resolved: reuses `inspectOperation`'s unresolved predicate exactly (W6-04 T04) |
+| 13 | Request-bytes digest source | Resolved: `prepareWire` twice before T1, identical bytes required, else no reservation; sha256 and size bind `wireDigest`, `bytesDigest`, `input_manifest` (W6-07 T02) |
+| 14 | `streamText` for the production step | Resolved: accepted with an equivalence test of the former `generateText` fixtures (W6-05 T05) |
+| 15 | Name of the effect-id header | **Open:** configuration; proof held with the paid-call gates |
+| 16 | Inspection designation at launch | Resolved: W6-06 owns `inspect` and calls an injected `designate` with a refusing default; W6-10 supplies the provider (W6-06 T04, W6-10 T02) |
+| 17 | Progress hint port | Resolved: `hints?: {storyChanged}` with a no-op default declared in W6-06 and W6-07; W6-08 supplies it (W6-06 T04, W6-07 T04) |
+| 18 | `StoryView.version` and `status_ordinal` | Resolved: derived, no column; `version` is an opaque equality token, ordering by client request sequence; `status_ordinal` is a projected-phase comparison (W6-08 T03, W6-09 T05) |
+| 19 | Route rate limits | Resolved for the POC: not a blocker; before external onboarding `@nestjs/throttler` with Redis storage keyed by actor on the launch and mutation routes, values from validated config needing an owner value (W6-08 CHANGE) |
+| 20 | Preview publisher owner | Resolved: W6-10; W6-05 reconciled (W6-10 T04) |
+| 21 | Owner of `OFFSCREEN_DEPLOYMENT` | Resolved: `offscreenDeploymentSchema` in `packages/domain/story-play/src/deployment.ts`, landed by W6-10b T03, extended by W6-10 T01 |
+| 22 | Developer capabilities for the Hold and Inspect controls | Resolved: `GET /api/dev/capabilities` in `DevStoriesModule`, 404 outside the POC; `/me` unchanged (W6-10 T05) |
+| 23 | Browser harness | Resolved: Playwright per stack web; W6-11 installs `@playwright/test` at `apps/web/playwright.config.ts` with `apps/web/e2e/`, a `webServer` over disposable PostgreSQL, Redis and Temporal, Chromium, no provider (W6-11) |
+| 24 | Shared `OwnerScope` | Resolved: stays in `@offscreen/authn-web`, mounted only by the app layout; capability packages take `ownerTag` as a prop and set the header themselves (W6-09 T01) |
+| 25 | `diff` and `packages/web/document-viewer` | Resolved: confirmed (W6-10 T03, W6-10b T02) |
 
 ## Funded activation (outside construction)
 
-Funded multi-user activation stays held until three things are in place:
+Funded multi-user activation stays held until four things are in place:
 - the Usage lane-concurrency selection, a successor to be commissioned (see [DUR §7.2](../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#72-failure-windows-and-the-usage-attempt-as-the-fence));
 - a named operator runbook for lanes blocked by id-less attempts;
-- the phase cap amounts (gap 5).
+- the phase cap amounts (gap 5);
+- production database role provisioning for the composed transactions: a per-column grant census for the runtime role over the Usage tables, chosen by the Usage owner with a security review. Migration `0001`, its ACL assertion and canon L43 stay unchanged until then; construction proofs use the disposable fixture role.
 
 The paid-call wire proofs (C01, H01, H02) and the effect-id availability proof also need separate permission.

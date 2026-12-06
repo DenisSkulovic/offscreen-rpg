@@ -56,8 +56,10 @@ Nothing here has been run yet; this is the plan. Native gates run on a disposabl
 - Late transaction B (`observeAttempt`) racing `closeOperation` in both orders gives one booked charge. A conflicting second observation appends `amount_conflict`, not a charge.
 
 **Clearance:**
-- **Blocks:** `publicationClearance` blocks for an open operation, a `reserved`, `dispatch_committed` or `uncertain` attempt, an unacknowledged hold, and nonzero pending.
-- **Clears:** after `closeOperation`, settlement and acknowledgement it answers `cleared`.
+- **Blocks:** `publicationClearance` blocks for an open operation, a `reserved`, `dispatch_committed` or `uncertain` attempt, an unacknowledged hold, an acknowledged hold whose lane has not resumed past its hold revision, and nonzero pending.
+- **Clears:** after `closeOperation`, settlement, acknowledgement and lane resume it answers `cleared`; on the same rows `inspectOperation` reports no unresolved incident.
+
+**Role:** every composed case runs as the disposable composition fixture role (T07 step 3). As `game_runtime` the composed transactions are refused, which confirms migration `0001` is unchanged.
 
 **Sponsored allowance** (fixture: `create_account`, then `publish_policy` with `sponsored-lifetime` $X):
 - Reservations within $X succeed. A reservation exceeding the remaining amount is refused `rule_headroom`.
@@ -65,7 +67,7 @@ Nothing here has been run yet; this is the plan. Native gates run on a disposabl
 - A held-unknown attempt keeps consuming the allowance.
 
 **Payer and affordability:**
-- `lockActorAndPayer` refuses zero, two and disabled accounts.
+- `lockActorAndPayer` refuses zero, two and disabled accounts. Two concurrent bodies for one actor serialize on the actor advisory key before the payer row.
 - `checkCombinedAffordability` refuses when the sum of the initialization and opening caps exceeds headroom, even though each fits alone.
 
 **T0 lock-hold harness:**

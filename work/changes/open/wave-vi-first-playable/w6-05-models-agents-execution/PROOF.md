@@ -23,6 +23,8 @@ Nothing here has been run yet. Every gate is provider-free: a dummy key, synthet
 **Wire identity:**
 - The sha256 from `prepareWire` equals the sha256 of the bytes the fixture received, for text, tool and object steps.
 - Two `prepareWire` calls give identical bytes.
+
+**`streamText` equivalence:** the former `generateText` fixtures through the new invoker give equal mapped results and equal error classification (`NoObjectGeneratedError`; `APICallError` as a stream `error` part).
 - Capture makes zero requests.
 
 **Effect id:**
@@ -53,4 +55,4 @@ Nothing here has been run yet. Every gate is provider-free: a dummy key, synthet
 These are owned elsewhere:
 - **W6-07 composition root:** the production startup refusal of `MODELS_TRANSPORT=scripted`.
 - **W6-07:** the Usage `consumePermit` port and the effect-id observation write.
-- **W6-08:** the Redis publisher and designation-aware `canDisclose`.
+- **W6-10:** the Redis preview publisher and designation-aware `canDisclose` (they read the inspection designation W6-10 owns).

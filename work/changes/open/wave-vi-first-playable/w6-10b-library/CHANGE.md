@@ -26,7 +26,7 @@
 | WVW-01 (on main via Wave V) | `requireAdoptableEdition`, `listDocuments`, `readDocument`, `listDocumentHistory`, `authorizeRead` |
 | WVW-08 T05a, T05 | Collections `listDocumentsAt` and `readDocumentAt`; Story Play `readArchive`, `readArchiveDocument`, `readDocumentHistory`, `readPublication` |
 | W6-08 | `OwnerTagGuard`, Problem Details filter, the `/publications` read, `app.module.ts` registration |
-| W6-09 | the `(authenticated)` layout and `OwnerScope`. The picker UI is W6-09's and consumes T01's route |
+| W6-09 | the `(authenticated)` layout, which mounts `OwnerScope`; `@offscreen/library-web` takes `ownerTag` as a page prop, sets the header in its own `queries.ts` and never imports another capability `-web` package. The picker UI is W6-09's and consumes T03's route |
 
 ## Scope
 
@@ -35,6 +35,7 @@
   - `packages/web/document-viewer/**` (`@offscreen/document-viewer`);
   - `packages/web/library/**` (`@offscreen/library-web`): the archive screens;
   - `apps/api/src/modules/{collections,story-archive}/**`;
+  - `packages/domain/story-play/src/deployment.ts` (`offscreenDeploymentSchema`, the one closed `OFFSCREEN_DEPLOYMENT` enum, exported for W6-10 and the composition roots; distinct from the free-text telemetry label `DEPLOYMENT_ENVIRONMENT`);
   - `apps/web/app/(authenticated)/stories/[storyId]/archive/page.tsx`.
 - **No migration.** No new table.
 - **Excluded:**
@@ -56,7 +57,7 @@
 - **Tasks:** [TASKS](TASKS.md), T01–T05.
 - **Proof:** [PROOF](PROOF.md).
 - **Split:** see the [W6-10 split note](../w6-10-workbench/CHANGE.md#route).
-- **Dependents:** W6-10 T06 consumes T02 (the viewer), and W6-09 T03 consumes T03's catalogue route, so T01–T03 can join early.
+- **Dependents:** W6-10 consumes T02 (the viewer) and T03 (`offscreenDeploymentSchema`), and W6-09 T03 consumes T03's catalogue route, so T01–T03 can join early.
 
 ## Design-level acceptance left open
 

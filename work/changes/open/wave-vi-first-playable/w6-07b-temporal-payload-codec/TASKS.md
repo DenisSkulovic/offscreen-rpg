@@ -9,7 +9,7 @@
 ## T01 | Encryption codec, key ring and failure converter | PLANNER-READY
 
 - **Depth:** PATCH (cryptography).
-- **May write:** `packages/foundation/temporal-payloads/{src/{codec,key-ring,failure-converter,data-converter,index}.ts,test/unit/codec.test.ts,package.json scripts,README.md,tsconfig.json}`.
+- **May write:** `packages/foundation/temporal-payloads/{src/{codec,key-ring,failure-converter,data-converter,index}.ts,test/unit/codec.test.ts,package.json scripts,README.md,tsconfig.json}`; `eslint.config.mjs:90` (add `temporal-payloads` to the server-only specifier list and the backend ban list; one-token edit, serialized with W6-04 T06 and W6-07).
 - **Read:** `node_modules/@temporalio/common` 1.24.0 `lib/internal-non-workflow/codec-helpers.js:23–40` (encode first-to-last, decode last-to-first) and `:155–160` (`encodeFailure` passes encoded attributes through the codecs); DUR §9 "Confidentiality".
 - **Algorithm:**
   - `KeyRing = {current: {id, key: Buffer(32)}, previous: {id, key}[]}`; constructor refuses a wrong key length or a duplicate id.

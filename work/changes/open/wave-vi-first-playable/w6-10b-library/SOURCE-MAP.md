@@ -19,5 +19,5 @@ Story Play archive reads and Collections `listDocumentsAt`/`readDocumentAt` are 
 
 Flagged for readiness review.
 
-- **G1 One deployment enum.** PLIB (`OFFSCREEN_STORY_ARCHIVE`) and DWB (`DEV_INSPECTORS`) each require an `OFFSCREEN_DEPLOYMENT` allowlist, and no design names a single owner of that key. W6-10 T01 defines it in `@offscreen/story-play/inspection`, and T03 composes it. If the deployment identity belongs to platform configuration, the readiness reviewer names that owner.
-- **G2 Viewer placement.** PLIB allows the design system "only if it remains product-neutral" or a lower-level package after architecture review. This packet follows the PLIB footprint (`packages/web/document-viewer`). The architecture review at readiness confirms it.
+- **G1 One deployment enum — resolved.** `offscreenDeploymentSchema` is owned by `packages/domain/story-play/src/deployment.ts` and landed by T03 (`@offscreen/config` holds TypeScript configuration only). W6-10 T01 extends it with `DEV_INSPECTORS`; it is separate from `DEPLOYMENT_ENVIRONMENT`.
+- **G2 Viewer placement — confirmed.** `packages/web/document-viewer` is the lower-level package both web packages legitimately depend on (architecture boundaries, web family); it is not product-neutral enough for the design system.

@@ -40,9 +40,13 @@ All NOT RUN at planning. Native gates use a disposable PostgreSQL 18 behind `DB_
 - Opening start without `hold` and without `opening_block`: refused. With the block set: admitted, the block row is unchanged.
 - `admitOpeningInTransaction` with an unaffordable opening: `opening_block = funding_unavailable` committed, no admission, no Usage operation.
 - Retry: `held` predecessor → `retry_not_eligible`; `failed_known` with an uncertain physical attempt → refused; cleared predecessor → a new attempt on the same admission with a new Usage task.
-- `opening_policy = hold` with the default refusing predicate: `hold_not_permitted`.
+- `opening_policy = hold` with the default refusing predicate: `hold_not_permitted`. A launch requesting `inspect` with the default `designate`: `inspection_not_permitted`, no rows.
+- `admitOpeningInTransaction` sets `consent_expired` once per validity condition: changed `priceDigest`, a raised opening cap, a revoked participant, a passed initialization deadline.
+- The trusted context re-reads under the held locks: revoking the participant between quote and T0 refuses with no Usage row.
 
-**Prepared launch:** one story, prepared-opening admission, publication sequence 1 `authored`, no attempt and no Usage row; a client-supplied body is refused.
+**Prepared launch:** one story whose `direction` equals the release `START.md`, prepared-opening admission, publication sequence 1 `authored`, no attempt and no Usage row; a client-supplied body is refused.
+
+**Role:** every G02 case runs as the disposable composition fixture role (W6-04 T07).
 
 **Lock order:** a decision racing `commitPublication` for the same story and a T0 racing a Usage settlement: no deadlock in either order.
 

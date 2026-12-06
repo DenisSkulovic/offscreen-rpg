@@ -26,11 +26,13 @@ All NOT RUN at planning. Provider-free; MSW stands in for the API in component t
   - `launch_not_admitted` clears the pointer.
 - **Owner scope:**
   - re-login, then a soft navigation remounts the scope, and an MSW spy records no request with the old tag;
-  - 409 `web_owner_changed` clears the cache and never replays.
+  - 409 `web_owner_changed` clears the cache and never replays;
+  - no capability `-web` package imports another capability `-web` package or `OwnerScope` (lint).
 - **Now:**
   - a two-tab race gives the loser 409, and the old passage stays;
   - a stale choice refreshes;
   - a 404 watermark drops a late response;
+  - an earlier request resolving after a later one is not applied (request sequence), and an equal `version` causes no re-render;
   - Retry is shown only when offered;
   - **Read new passage** moves focus once.
 - **Live:**

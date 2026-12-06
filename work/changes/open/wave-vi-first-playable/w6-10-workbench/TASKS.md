@@ -1,6 +1,6 @@
 # W6-10 | Task queue
 
-- **Base:** `implementation/wave-vi-first-playable` with W6-06, W6-07, W6-08 and W6-10b T02 joined. Record the SHA at dispatch.
+- **Base:** `implementation/wave-vi-first-playable` with W6-06, W6-07, W6-08, W6-10b T02 and W6-10b T03 joined. Record the SHA at dispatch.
 - **State:** PLANNED — not commissioned. **Selected task:** none.
 - **Contract owners:** [DWB](../../../../designs/open/story-workbench/E2-CANDIDATE.md) and [CHANGE](CHANGE.md).
 - **Shared locks:**
@@ -27,10 +27,10 @@
   - [DWB §4–§4.1](../../../../designs/open/story-workbench/E2-CANDIDATE.md#4-authority-owner-direction-od-w6-3);
   - [PLIB §2.2](../../../../designs/open/product-library/E2-CANDIDATE.md#22-story-archive-secondary-to-play) "Enforcement" (the same allowlist shape).
 - **Algorithm:**
-  - `inspectionConfigSchema`: a Zod schema over `OFFSCREEN_DEPLOYMENT` (closed enum, unset allowed) and `DEV_INSPECTORS` (comma-separated canonical UUIDs).
+  - `inspectionConfigSchema`: extends W6-10b's `offscreenDeploymentSchema` (`packages/domain/story-play/src/deployment.ts`, closed `OFFSCREEN_DEPLOYMENT` enum, unset allowed; distinct from the free-text telemetry label `DEPLOYMENT_ENVIRONMENT`) with `DEV_INSPECTORS` (comma-separated canonical UUIDs). It does not redeclare the enum.
     - A `superRefine` refuses `DEV_INSPECTORS` unless the deployment is `development-poc`.
     - It is exported for both the API and the Worker composition roots, so both validate identically.
-  - `designateInTransaction(tx, cfg, actor, storyId)`:
+  - `designateInTransaction(tx, cfg, actor, storyId)` (the real provider for W6-06's `designate` dependency):
     - refuses `inspection_not_permitted` unless the deployment is `development-poc` and the actor is in `DEV_INSPECTORS`;
     - otherwise inserts the designation for the creator, with `granted_by = user_id`.
   - `holdPermitted(tx, actor)` = `development-poc` ∧ actor ∈ `DEV_INSPECTORS`.
@@ -43,29 +43,25 @@
   - A revoked or expired designation, or a non-member, is refused.
 - **Stop:** the creator identity is not available inside T0 without another read.
 
-## T02 | T0 opt-in and composition wiring | PLANNER-READY
+## T02 | Designation and hold providers | PLANNER-READY
 
-- **Depth:** PATCH (lock order unchanged).
+- **Depth:** PATCH (no lock order change; no W6-06 file edit).
 - **Requires:** T01, W6-06 joined.
 - **May write:**
-  - `packages/domain/story-play/src/admission/launch.ts` (one call);
-  - `src/schemas/**` (`inspect?: boolean` on the custom selection);
-  - `apps/api/src/modules/story-play/story-play.module.ts` (`holdPermitted` provider);
-  - `apps/api/src/modules/auth/identity.controller.ts` (`devCapabilities`);
-  - their tests.
+  - `apps/api/src/modules/story-play/story-play.module.ts` (the `holdPermitted` and `designate` providers, bound to T01 with the parsed inspection config);
+  - `apps/api/test/story-play-providers.test.mjs`.
 - **Read:**
   - W6-06 [T04](../w6-06-launch-admission/TASKS.md#t04--launch-transaction-t0--planner-ready);
   - [shared contracts §2.2](../../../../designs/committee/first-playable/CONVERGENCE.md#22-launch-transaction-t0).
 - **Algorithm:**
-  - After Stories creates the story (step 5), and only when `inspect` is true, call `designateInTransaction`. It touches no lock beyond the new row.
-  - `inspect` is part of the selection digest, so a quote without it cannot launch with it.
-  - Replace the refusing `holdPermitted` default with T01's.
+  - Provide `designate = (tx, actor, storyId) => designateInTransaction(tx, cfg, actor, storyId)` and `holdPermitted = (tx, actor) => holdPermitted(cfg, actor)` to the W6-06 composers. W6-06 T04 already calls `deps.designate` after Stories creates the story (step 5) when `inspect` is true, and `inspect` is already in its selection digest.
+  - Outside `development-poc` the refusing defaults stay bound.
 - **Test:**
   - An inspect launch outside `development-poc` is refused, with no rows.
   - Inside, there is one designation.
   - Replaying the launch creates no second designation.
   - `hold` is refused for a non-inspector.
-- **Stop:** W6-06's T0 cannot take the call without changing its lock order.
+- **Stop:** W6-06 lacks the `designate` dependency at dispatch.
 
 ## T03 | Inspection reads and diff | PLANNER-READY
 
@@ -128,15 +124,17 @@
 
 - **Depth:** PATCH.
 - **Requires:** T03, T04.
-- **May write:** `apps/api/src/modules/dev-stories/{dev-stories.module.ts,workbench.controller.ts,dev-events.controller.ts}`, `apps/api/src/{app.module.ts,config/env.schema.ts}`, `apps/api/test/dev-stories.test.mjs`.
+- **May write:** `apps/api/src/modules/dev-stories/{dev-stories.module.ts,workbench.controller.ts,dev-events.controller.ts,capabilities.controller.ts}`, `apps/api/src/{app.module.ts,config/env.schema.ts}`, `apps/api/src/http/refusal-codes.ts` (adds `inspection_not_permitted`, `hold_not_permitted` and `audit_unavailable` to the typed table), `apps/api/test/dev-stories.test.mjs`.
 - **Read:** [DWB §3](../../../../designs/open/story-workbench/E2-CANDIDATE.md#3-reads) route table.
 - **Algorithm:**
   - `env.schema.ts` composes `inspectionConfigSchema`.
   - `buildAppModule` imports `DevStoriesModule` only when the deployment is `development-poc`.
   - The six DWB routes run under `AuthGuard` and `OwnerTagGuard`. The dev SSE is an `@Sse()` route over `openDevStream`.
+  - `GET /api/dev/capabilities` returns `devCapabilities(cfg, actor)` = `{inspect, hold}`. It exists only when the module is registered; elsewhere the client receives 404 and treats it as no capabilities.
   - Responses carry `Cache-Control: private, no-store`.
 - **Test:**
-  - Routes are 404 when unregistered.
+  - Routes, including `/api/dev/capabilities`, are 404 when unregistered.
+  - The three inspection refusal codes map to their statuses, not 500.
   - The boot refusal.
   - The concealed 404 is identical for a non-designated owner and a missing story.
 - **Stop:** none.
@@ -158,6 +156,8 @@
   - **Diff:** rendered from the server result.
   - **Preview pane:** labelled provisional and cleared on a gap.
   - **Query keys:** separate from the player keys (tier `dev`). The cache is cleared on a change of identity, designation or attempt.
+  - **Owner tag:** the page receives `ownerTag` as a prop; `queries.ts` sets `X-Offscreen-Owner` itself and uses `useQueryClient()`; no import of `OwnerScope` or another capability `-web` package.
+  - A 404 from the API makes the page call `notFound()`.
   - **Read-only:** no controls. A link to Now covers a held opening.
 - **Test:**
   - Coverage labels.

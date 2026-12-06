@@ -51,7 +51,7 @@
 ## Collisions
 
 - **Migration stream:** serialized after Wave V and W6-02.
-- **Stories exports:** the `createStoryInTransaction` signature and `ConfigurationCapture` change. Their only consumers are Wave V WVW-07 (`createStoryInTransaction`, `readCaptureForAdmission`) and W6-06. The extra argument is optional and the capture only gains fields, so WVW-07 stays source-compatible. W6-06 is planned against this Change.
+- **Stories exports:** the `createStoryInTransaction` signature and `ConfigurationCapture` change. Their only consumers are Wave V WVW-07 (`createStoryInTransaction`, `readCaptureForAdmission`) and W6-06. The `origin` argument is optional and the capture only gains fields, but `createStorySchema` gains the required `creativeSettings`, so WVW-07's launch call and the story-play and WVW-09 fixtures that create stories must pass explicit settings. T05 updates those call sites to the OD-W6-8a custom-world default (`open-world` with an explicit ceiling) so the integration target keeps building; W6-06 later replaces the launch call with its own composer.
 - **`docs/product/storyteller/profiles-and-settings.md`:** read only.
 - No other Change writes `packages/domain/stories/**` in Wave VI.
 

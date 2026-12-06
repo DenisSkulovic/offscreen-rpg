@@ -23,17 +23,19 @@
 | --- | --- |
 | WVW-07 | `fence`, read fence, `story_play_tool_effect`, `resolveWorkingEffect`, `putContent`, content reads (`content-erased`, `corrupt`, `busy`), `eraseContent` |
 | WVW-08 | `composeWriterMission`, `runWriterTurn`, `sealProposal`, `publishGenerated` |
-| W6-04 Usage | `financeTransaction`; tx-scoped `reserveAttempt`, `authorizeDispatch` (permit returned only after acknowledged COMMIT, none on `commitUnknown`), `releaseReserved` for one attempt, `observeAttempt` (step module only), `closeOperation`, `inspectOperation`, `publicationClearance`; write-once Run binding (`bindRun`) |
+| W6-04 Usage | `financeTransaction`; the caller input types (`Quote`, `AttemptBinding`, `Observation`, `TrustedEvidenceSource`, `TrustedClose`) and `consumePermit`/`DispatchPermit`; tx-scoped `reserveAttempt`, `authorizeDispatch` (permit returned only after acknowledged COMMIT, none on `commitUnknown`), `releaseReserved` for one attempt, `observeAttempt` (step module only), `closeOperation`, `inspectOperation`, `publicationClearance`; write-once Run binding (`bindRun`) |
 | W6-05 Models and Agents | production step adapter that consumes a permit on the exact wire bytes; `createTransport({kind})`; effect-id port; preview sink; Agents `notInvoked: effectKey[]` |
-| W6-06 | `admitOpeningInTransaction`; attempt `start_state`, `usage_operation_id`; admission `composition_digest`; `WRITER_POLICY`, `compositionDigest` |
+| W6-06 | `admitOpeningInTransaction`; attempt `start_state`, `usage_operation_id`; admission `composition_digest`; `WRITER_POLICY`, `priceDigest`, `compositionDigest`; `storyPlayTrustedContext` (`execution/usage-binding.ts`) |
 | W6-07b | `@offscreen/temporal-payloads`: codec chain `[encrypt, claim]`, `failureConverterPath`, key ring |
 
 ## Scope
 
-- **Owned:** `packages/domain/story-play/src/{steps,attempts,reconcile,workflows,activities}/**`, `src/execution/start.ts`, `src/worker.ts`; `apps/worker/src/**`, `apps/worker/package.json`; one migration.
+- **Owned:** `packages/domain/story-play/src/{steps,attempts,reconcile,workflows,activities}/**` (including `src/steps/binding.ts`, the only place Story Play builds step-level Usage inputs, and `src/steps/settle.ts`, the only Story Play module allowed to import `observeAttempt`), `src/execution/start.ts`, `src/worker.ts`; `apps/worker/src/**`, `apps/worker/package.json`; one migration.
 - **Migration:** `story_play_step` exactly as [§4.1](../../../../designs/committee/first-playable/CONVERGENCE.md#41-records-story-play), plus `story_id`, `reason`, `physical_dispatch_key` (UNIQUE) and `usage_attempt_id` (UNIQUE); attempt columns `held_reason`, `failure_code`, `erasure_pending_at`, `deadline`.
-- **Exports:** `./workflows` (bundle entry) and `./worker` (`workflowsPath`, `createActivities(deps)`, `ensureReconcileSchedule`); `./admission` gains `startAttempt(client, db, attemptId)` for W6-08.
+- **Exports:** `./workflows` (bundle entry) and `./worker` (`workflowsPath`, `createActivities(deps)`, `ensureReconcileSchedule`); `./admission` gains `startAttempt(client, db, attemptId)` and `startAdmitted(receipt, {startAttempt, log})`, the one call W6-08's command controllers make after an admission (the post-admission start rule lives in the package, never in `apps/api`).
+- **Injected `hints?: {storyChanged(storyId)}`** with a no-op default on `createActivities(deps)`; called after publish, seal, close and opening admission commit. W6-08 supplies the implementation.
 - **WVW-07 amendment:** `eraseContent` sets `erasure_pending_at` on each running attempt it locks; its other behavior is unchanged.
+- **Native role:** the native suite runs under the disposable composition fixture role from W6-04 T07. Production grants for the composed transactions (T1, T2, B, publish) are a HELD funded-activation gate ([group README](../README.md#funded-activation-outside-construction)).
 - **Excluded:** HTTP and SSE (W6-08); payload codec and claim check (W6-07b); live provider calls, funded lanes, Usage lane concurrency, OD-W6-10, continue-as-new and Run transfer (DUR §9 denies them); research child (DEL, not in Wave VI); shared namespaces, buckets and lifecycle rules (deployment, held).
 
 ## Collisions

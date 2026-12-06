@@ -24,15 +24,20 @@
 | WVW-07 | `admitInTransaction` (provider-free T0 body), `story_play_command`, `story_play_admission`, `story_play_attempt`, `putContent`, the command-key and content-scope lock classes, `fence` |
 | WVW-08 | admission base FK; `publishPreparedOpening(tx, …)` body |
 | W6-01 Stories successor | `creative_settings` and provenance trios on `createStoryInTransaction` input; versioned launch intent label |
-| W6-03 Starter content | trusted release resolver: `resolvePreparedRelease(pin)` and `resolveTemplate(pin)` returning verified bytes or `selection_stale` |
-| W6-04 Usage composition | `@offscreen/usage/composition`: `financeTransaction`, `lockActorAndPayer`, `checkCombinedAffordability`, tx-scoped `openOperation`, `inspectOperation`, and a read of the route's current `priceDigest` |
+| W6-03 Starter content | trusted release resolvers `verifyPreparedRelease(pin)` (verified bytes and `start`) and the `StarterRelease` reader's `resolveExperience(pin)` and `resolveTemplate(pin)`, returning verified content or `selection_stale` |
+| W6-04 Usage composition | `@offscreen/usage/composition`: `financeTransaction`, `lockActorAndPayer`, `checkCombinedAffordability`, tx-scoped `openOperation`, `inspectOperation`, and the `Admission` and `TrustedContext` types. Usage holds no price: the `priceDigest` is computed here from validated configuration (T02) |
 
 ## Scope
 
-- **Owned files:** `packages/domain/story-play/src/execution/{quote-token,composition-digest,writer-policy}.ts`, `src/admission/{quote,launch,decision,opening-start,retry,opening,status}.ts`, their tests, and one migration (expected next free number).
+- **Owned files:** `packages/domain/story-play/src/execution/{quote-token,composition-digest,writer-policy,usage-binding}.ts`, `src/admission/{quote,launch,decision,opening-start,retry,opening,status}.ts`, their tests, and one migration (expected next free number).
 - **Migration:** `story_play_admission.composition_digest` (hex64; NULL exactly for `prepared-opening`); `story_play_attempt.usage_operation_id` (uuid, UNIQUE, nullable for Wave V fixture rows), `start_state` (`pending | started`, default `pending`), `start_requested_at`.
 - **Exports:** `./admission` subpath (composers and status reads), consumed only by W6-08 and W6-07. `commitPublication` and `publishGenerated` stay unexported.
-- **Injected predicate:** `holdPermitted(tx, actorId)` is a composer dependency. Until W6-10 supplies the developer-designation read, the composition root passes a refusing default, so `opening_policy = hold` is refused `hold_not_permitted`. Nothing is narrowed: W6-10 wires the real predicate.
+- **Injected dependencies** (each with a default; W6-10 and W6-08 supply the real providers without editing these files):
+  - `holdPermitted(tx, actorId)`: refusing default, so `opening_policy = hold` is refused `hold_not_permitted`.
+  - `designate(tx, actor, storyId)`: refusing default returning `inspection_not_permitted`. T04 owns `inspect` in the launch selection schema and in the selection digest ([FSX §4.2](../../../../designs/open/first-story-experience/E2-CANDIDATE.md#4-http-contract) already counts the inspection request in the body bound) and calls `deps.designate` inside T0 when `inspect` is requested.
+  - `hints?: {storyChanged(storyId)}`: no-op default, called after a committed admission; W6-08 supplies the implementation.
+- **Prepared launch:** no Usage operation and no `financeTransaction`. There is no provider expense (SCP §5 and §8 forbid synthetic Usage records); authority is Stories creation plus the launch route rate limit. A non-financial creation quota is an owner/Entitlements follow-up, not part of this Change. The prepared `START.md` becomes the story's Stories `direction`, written in T0 from `verifyPreparedRelease(pin).start`; the title and summary shown to the player come from `experience.json`.
+- **Native role:** the native suite runs under the disposable composition fixture role from W6-04 T07; production grants for the composed transactions are a HELD funded-activation gate ([group README](../README.md#funded-activation-outside-construction)).
 - **Excluded:** HTTP controllers, the 256 KiB route parser and the owner-tag guard (W6-08); Workflow start, `admitOpening` Activity and reconciler (W6-07); Home projection (W6-08/W6-09); quote HMAC key provisioning in shared environments (held).
 
 ## Collisions
@@ -50,7 +55,6 @@
 
 - T0 lock-hold p99 under queueing (DUR §5 capacity gate) is measured at W6-11, not here.
 - Database operating preconditions of conclusive absence (single fenced primary, synchronous commit, slewed clock) are DB-owner obligations, recorded, not proven here.
-- Consent validity for production auto-advance: see [SOURCE-MAP gaps](SOURCE-MAP.md#gaps).
 
 ## Planned specification and implementation delta | planned-impact.v1
 

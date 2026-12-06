@@ -17,9 +17,9 @@ Verified 2026-12-06 on `main` `9ec1a05f4` (Usage, Models, apps) and `implementat
 | WVW-08 (planned) `publishPreparedOpening(tx, {storyId, admissionId, release})` | Requires a base-0 prepared admission with no attempt; tests pass a fixture release | Called by the prepared branch with W6-03 verified bytes |
 | `apps/api/src/config/` | Zod env schema in the composition root | W6-08 adds `STORY_QUOTE_TTL` and the quote key ring; values reach T02/T03 as parameters |
 
-## Gaps
+## Planning questions
 
-- **G1 (design, consent validity).** [§1.3](../../../../designs/committee/first-playable/CONVERGENCE.md#13-advancing-from-foundation-to-opening) requires the Begin opening consent to "still be valid" for auto-advance and defines `opening_block = consent_expired`, but no design states when that consent expires. T05 builds everything else; the predicate returns to the Wave VI design coordinator before T05 completes. It is not chosen here.
-- **G2 (owner, money values).** No ratified numeric phase caps exist. T02 takes `capMicrousd` per purpose as validated configuration, so the scripted environment can run and funded activation sets values by owner decision without a code change. The caps are inside the composition digest, so `bind` detects a changed value.
-- **G3 (counterpart, prepared launch).** SCP's counterpart table asks DUR to confirm a zero-expense authored admission and its entitlement policy. T04's prepared branch takes no Usage step and requires only actor authority; this confirmation is recorded for the independent readiness review.
-- **G4 (Usage subpath completeness).** [DUR §5](../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#5-usage-composition) lists the composed functions; this Change also needs a read of the route's current `priceDigest` for quotes. W6-04 must expose it or the quote returns to planner.
+- **G1 consent validity — resolved.** The Begin consent is valid iff the signed `priceDigest` and route match current, the opening cap is ≤ the consented cap, the actor is still a participant, and the initialization attempt deadline has not passed (T05).
+- **G2 money values — owner.** No ratified numeric phase caps exist. T02 takes `capMicrousd` per purpose and the route price as validated configuration, so the scripted environment runs and funded activation sets values by owner decision without a code change. The caps are inside the composition digest, so `bind` detects a changed value.
+- **G3 prepared launch — resolved.** No Usage operation and no `financeTransaction`; authority is Stories creation plus the launch rate limit; a non-financial creation quota is an owner/Entitlements follow-up.
+- **G4 price digest — resolved.** Usage holds no price; T02 computes `priceDigest` from validated configuration and uses it in the quote, `Admission`, step quote and trusted context.

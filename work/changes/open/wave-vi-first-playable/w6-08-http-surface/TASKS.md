@@ -15,7 +15,7 @@
 
 - **Depth:** PATCH (cryptographic comparison).
 - **May write:**
-  - `packages/platform/authn/src/{owner-tag.ts,session.ts,schemas.ts,index.ts}` and `test/unit/owner-tag.test.*`;
+  - `packages/platform/authn/src/{owner-tag.ts,session.ts,schemas.ts,config.ts,index.ts}` and `test/unit/owner-tag.test.*`;
   - `apps/api/src/modules/auth/{owner-tag.guard.ts,auth.module.ts}`;
   - `apps/api/test/owner-tag.test.mjs`.
 - **Read:**
@@ -57,8 +57,9 @@
   - **Config:** `STORY_QUOTE_TTL` (seconds, at most 600), `STORY_QUOTE_KEYS` (the key ring as JSON `{current:{kid,key}, previous:[…]}`, no default), `REDIS_URL` for the subscriber, `STARTER_CONTENT_DIR`, and the Temporal client address, namespace and task queue. Report names only on failure.
   - **Body parser:** a cookie precheck answers 401 when no session cookie is present on the two launch routes. Then `express.json({limit:'256kb', strict:true, inflate:false, type:'application/json'})` mounts on exactly `POST /api/stories/launch-quotes` and `PUT /api/stories/launches/:launchId`, before the global 64 KiB parser. A wrong media type answers 415 and an oversize body 413.
   - **Filter:** one global Problem Details filter.
-    - It maps a package refusal `{code}` through one closed `refusal-codes.ts` table of code → status, covering exactly the [FSX §4.1](../../../../designs/open/first-story-experience/E2-CANDIDATE.md#41-status-and-errors) codes.
+    - It maps a package refusal `{code}` through one closed `refusal-codes.ts` table typed `satisfies Record<RefusalCode, number>` over the refusal-code union the packages export, so an unmapped code is a type error, not a 500. This Change fills the [FSX §4.1](../../../../designs/open/first-story-experience/E2-CANDIDATE.md#41-status-and-errors) codes; W6-10 and W6-10b add their own codes to the union and the table.
     - `commitUnknown` maps to 503 `outcome_unknown`.
+    - Content read outcomes: `erased` and `corrupt` map to a sanitized 503 `content_unavailable`; `busy` maps to 503 `content_busy` with `Retry-After: 1`.
     - An unmapped error maps to a sanitized 500.
     - The body is `application/problem+json` with `type`, `title`, `status` and `code`. It never carries SDK, SQL, input or private text.
   - **Concealment:** `AuthorityDenied` and a missing resource produce an identical 404 `not_available` body.
@@ -95,7 +96,8 @@
     - the active operation;
     - the actions derived from current eligibility (W6-06 retry clearance and opening-block state);
     - the safe progress phase;
-    - `version` = SHA-256 of the canonical projection, so the same publication with changed actions is a new version ([gap G2](SOURCE-MAP.md#gaps)).
+    - `version` = SHA-256 of the canonical projection, documented in the schema as an **opaque equality token**: it is never ordered or compared for recency. The same publication with changed actions is a new version. Ordering is the client's request sequence (W6-09 T05).
+    - A paragraph or publication body that reads `erased` or `corrupt` throws the content outcome (mapped to 503 `content_unavailable`); `busy` throws `content_busy` (503, `Retry-After`).
   - **`listPublications`:** newest-first keyset by sequence; the foundation is excluded.
   - **Schemas:** strict Zod request and response schemas for every FSX route, exported browser-safe from `./schemas` with no server import. The DTOs carry exactly the FSX fields.
 - **Test:**
@@ -104,6 +106,7 @@
   - The foundation never appears in the list.
   - A schema test rejects every field outside the FSX DTOs.
 - **Stop:** a W6-06 status read does not expose the retry or opening-block eligibility.
+- **Test (additional):** an erased head paragraph gives 503 `content_unavailable`, a `busy` body gives 503 with `Retry-After`.
 
 ## T04 | Player progress stream | PLANNER-READY
 
@@ -149,11 +152,10 @@
 - **Read:**
   - FSX §4 route table rows for `launch-quotes`, `launches`, `quotes`, `decisions`, `opening-start` and `retries`;
   - W6-06 CHANGE outcome;
-  - W6-07 `startAttempt`.
+  - W6-07 `startAdmitted`.
 - **Algorithm:**
-  - Providers come from factories over the existing database token, the quote key ring, the Temporal client (`Connection.connect` at module init, closed in `beforeApplicationShutdown`) and the hint publisher.
-  - Each route is one composer call.
-  - On `admitted` or `replayed`, call `startAttempt` best-effort with no await on its failure path. A failed start is logged and left to the W6-07 reconciler; it never changes the 202 response.
+  - Providers come from factories over the existing database token, the quote key ring, the Temporal client (`Connection.connect` at module init, closed in `beforeApplicationShutdown`) and the hint publisher (passed to the composers as `hints`).
+  - Each route is one composer call, then exactly one `startAdmitted(receipt, {startAttempt, log})` call. The controller contains no lifecycle rule of its own; `startAdmitted` swallows and logs a failed start, and it never changes the 202 response.
   - Responses:
     - a launch → `202 {launchId, storyId, statusUrl}`;
     - a command → `202 {operationId, admissionId, attemptId}`;
@@ -161,7 +163,7 @@
   - The `:launchId` and `:operationId` path parameters are canonical lowercase UUIDs.
 - **Test:**
   - Each route parses, delegates and maps, tested with fake composers.
-  - The start failure path.
+  - `startAdmitted` is called exactly once per command response (spy).
   - `commitUnknown` → 503.
 - **Stop:** the W6-06 composers require the HTTP layer to verify the quote.
 

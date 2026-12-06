@@ -10,10 +10,11 @@
 - **`@offscreen/usage/composition`** exports:
   - `financeTransaction(db, body)`: Usage opens the transaction, takes the finance lock (`714092631`) with `lock_timeout = 1s`, and runs the body with a `FinanceLock` handle. Only Usage can create a handle. Each handle belongs to one transaction and stops working once the body returns or throws. A failure after the body returns is reported as `commitUnknown`.
   - Transaction-scoped forms that take `(tx, fin, …)`: `openOperation`, `reserveAttempt`, `authorizeDispatch` plus `claimPermit`, `observeAttempt`, `inspectOperation`, `releaseReserved`, `closeOperation` and `bindRun`.
+  - The existing permit boundary, re-exported unchanged: `consumePermit` and the `DispatchPermit` type (`dispatch.ts:70, 222`), plus the input types the caller builds (`Admission`, `Quote`, `AttemptBinding`, `Observation`, `TrustedContext`, `TrustedEvidenceSource`). The caller-side builders of those inputs belong to W6-06 (`usage-binding.ts`) and W6-07 (`steps/binding.ts`).
   - New functions: `lockActorAndPayer`, `checkCombinedAffordability` and `publicationClearance`.
 - **Permit:** `claimPermit` mints the permit only after the T2 transaction that made the dispatch commit has itself committed, and that commit was acknowledged. It returns nothing after a rollback or a `commitUnknown`, and it refuses a second claim.
 - **Run binding:** `usage_operation` gains a nullable, write-once Run binding, and the admission digest does not change. Binding the same Run again is idempotent. A different Run is refused. Reserve, dispatch, observe and release are refused for an unbound or different Run.
-- **Import boundary:** only `@offscreen/story-play` may import the subpath, and inside it only `src/activities/generate-step.ts` may import `observeAttempt`. Lint and the module graph enforce both.
+- **Import boundary:** only `@offscreen/story-play` may import the subpath, and inside it only `src/steps/settle.ts` (transaction B and the effect-id write, W6-07 T02) may import `observeAttempt`. Lint and the module graph enforce both.
 - **Entitlements:** a pure `admitSponsoredFunding` predicate. The sponsored allowance is an ordinary account-scope lifetime rule named `sponsored-lifetime`, published through `publish_policy`. There is no schema change for it.
 
 ## Authority and baseline
@@ -46,6 +47,7 @@
   - The two-stage Run transfer (DUR §9; v1 has none).
   - Admin commands, which stay unchanged.
   - Any production database, deployment, paid call or funded activation.
+  - Production role provisioning for the composed transactions. Migration `0001` revokes every Usage privilege from `game_runtime` and asserts it, and canon L43 selects no real role. The native suites here run under a **disposable fixture role** (the existing pattern in `test/fixtures/postgres.ts`, canon L43 "separately authorized disposable fixture roles") granted exactly the Story Play runtime grants plus the narrow Usage custody grants. The production per-column grant census for the runtime role is chosen by the Usage owner with a security review and is a **HELD funded-activation gate** ([group README](../README.md#funded-activation-outside-construction)).
 
 ## Collisions and order
 

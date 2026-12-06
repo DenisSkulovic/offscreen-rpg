@@ -14,10 +14,10 @@ Verified 2026-12-06 on `main` `9ec1a05f4` and `implementation/domain-wave-v` `26
 | `docs/technical/platform/security-and-trust-boundaries.md` | The OD-W6-3 paragraph records the bounded non-production exception | Closure note only |
 | `packages/web/` | `authn`, `design-system` | Adds `story-workbench` |
 
-## Gaps
+## Planning questions (resolved at readiness)
 
-Flagged for readiness review.
-
-- **G1 T0 designation hook.** DWB requires the designation to be created "only at launch, in the T0 transaction". The W6-06 packet has a `holdPermitted` dependency but no inspection opt-in step and no `inspect` field. T02 amends `launch.ts` after W6-06 joins. The readiness reviewer may instead move the call into W6-06 T04 as an injected `designate` dependency, which is cleaner and removes the collision.
-- **G2 Preview publisher ownership.** The W6-05 packet names W6-08 for the Redis publisher and `canDisclose`. That publisher sits here, because `canDisclose` is a designation read ([W6-08 SOURCE-MAP G4](../w6-08-http-surface/SOURCE-MAP.md#gaps)).
-- **G3 Diff dependency.** DWB requires "an ordinary maintained diff library" without naming one. T03 selects `diff` (jsdiff), which is mainstream and MIT-licensed. Its pin is chosen by the custodian.
+- **G1 T0 designation hook — resolved.** W6-06 T04 owns `inspect` in the selection schema and digest and calls an injected `designate(tx, actor, storyId)` with a refusing default; this Change only supplies providers (T02). No `launch.ts` edit.
+- **G2 Preview publisher ownership — resolved.** The Redis preview publisher and `canDisclose` are here, because `canDisclose` reads the designation ([W6-08 SOURCE-MAP G4](../w6-08-http-surface/SOURCE-MAP.md#planning-questions-resolved-at-readiness)); the W6-05 packet is reconciled.
+- **G3 Diff dependency — resolved.** `diff` (jsdiff): mainstream, MIT, ships types, server-side only. The custodian pins it.
+- **G4 Capabilities read — resolved.** `GET /api/dev/capabilities` in `DevStoriesModule`; `/me` is unchanged.
+- **G5 Deployment enum — resolved.** `offscreenDeploymentSchema` lives in `packages/domain/story-play/src/deployment.ts`, landed by W6-10b T03; T01 extends it.

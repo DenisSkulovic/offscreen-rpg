@@ -14,7 +14,8 @@
   - no preview text reaches Redis.
 - An ordinary owner without a designation gets the same 404 as a missing story on every dev route.
 - An audit failure blocks the disclosure; the writer step is unaffected.
-- `holdPermitted(tx, actor)` replaces W6-06's refusing default, so `opening_policy = hold` works only for a designated developer in `development-poc`.
+- The `holdPermitted` and `designate` providers replace W6-06's refusing defaults, so `opening_policy = hold` and a launch with `inspect` work only for an allowlisted developer in `development-poc`.
+- `GET /api/dev/capabilities` answers `{inspect, hold}` in `development-poc` and is absent (404) elsewhere; `/me` and AuthN are unchanged.
 
 ## Authority and baseline
 
@@ -31,10 +32,10 @@
 | --- | --- |
 | WVW-07 | `story_play_working_revision`, `served_observations`, `story_play_tool_effect`, content decoder outcomes (`content`, `erased`, `corrupt`, `busy`), `requireCurrentParticipant(read)` |
 | W6-05 | `createPreviewHandoff({publish})` with an injected publisher port |
-| W6-06 | the `holdPermitted` composer dependency; `launch.ts` T0 body (amended here, see Scope) |
+| W6-06 | the `holdPermitted` and `designate(tx, actor, storyId)` composer dependencies with refusing defaults; `inspect` already in the launch selection schema and digest (W6-06 T04). No W6-06 file is edited here |
 | W6-07 | `story_play_step` (status `reserved` through `cancelled`, `input_manifest`); `createActivities(deps)` |
 | W6-08 | `OwnerTagGuard`, Problem Details filter, `createSubscriber`, `openPlayerStream` pattern, `app.module.ts` registration point |
-| W6-10b | `@offscreen/document-viewer` (the shared pure viewer) |
+| W6-10b | `@offscreen/document-viewer` (the shared pure viewer) from T02; `offscreenDeploymentSchema` in `packages/domain/story-play/src/deployment.ts` from T03 |
 
 ## Scope
 
@@ -48,10 +49,10 @@
 - **Migration:**
   - `story_diagnostic_designation(story_id, user_id, granted_by, purpose, created_at, expires_at NULL, revoked_at NULL)`, with CHECKs `user_id = granted_by` and creator equality enforced at insert;
   - `story_diagnostic_access(actor, story_id, attempt_id NULL, object, action, purpose, outcome, at, correlation)`, with no body column ([DWB §4.1](../../../../designs/open/story-workbench/E2-CANDIDATE.md#41-audit-granularity)).
-- **Amendments** (serial after their owners join):
-  - the W6-06 `src/admission/launch.ts`: a `selection.inspect` opt-in calls `designateInTransaction` inside T0, and is refused outside `development-poc`;
+- **Providers and amendments** (serial after their owners join):
+  - supplies the W6-06 `holdPermitted` and `designate` providers from the API composition root; no W6-06 file changes;
   - the W6-07 Worker composition: installs the preview publisher only under `development-poc`;
-  - the W6-08 `/me`: adds `devCapabilities`.
+  - `GET /api/dev/capabilities` in `DevStoriesModule`; `/me` and `@offscreen/authn` are untouched.
 - **Excluded:**
   - any control or mutation in the workbench;
   - option B or C designations;
@@ -65,7 +66,6 @@
 - **Shared files:**
   - `apps/api/src/app.module.ts` and `env.schema.ts` (W6-08, W6-10b);
   - `apps/worker/src/**` (W6-07);
-  - `launch.ts` (W6-06);
   - `apps/web/next.config.ts` (W6-09, W6-10b);
   - the lockfile: this Change adds the maintained `diff` package to story-play (custodian).
 
@@ -108,4 +108,4 @@ At closure:
 - the group README register;
 - the CONVERGENCE §9 row for the workbench;
 - the DWB §11 counterpart rows (AUTHZ designation and audit placement, PLIB viewer contract) marked consumed;
-- the W6-05 packet's "W6-08 installs the preview publisher" line reconciled to this Change.
+- the W6-05 packet's preview-publisher ownership line (already pointing at this Change) rechecked.

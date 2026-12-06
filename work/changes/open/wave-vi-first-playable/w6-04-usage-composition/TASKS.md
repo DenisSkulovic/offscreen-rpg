@@ -79,7 +79,7 @@
   - `settlement.ts:892–935` (`observeAttempt`).
 - **Algorithm:**
   - **Split each operation.** Each exported operation becomes a parse step, then a core `(tx, fin, …)` that starts with `assertActive`, `sampleNow` and the current body unchanged. The standalone export is then `financeTransaction(db, (tx, fin) => core(tx, fin, …))`, mapped to its current union.
-  - **Composition exports:** `openOperation`, `reserveAttempt`, `authorizeDispatch`, `observeAttempt`, `inspectOperation`, `closeOperation` and `releaseReserved`. `releaseReserved` locks the attempt row, requires `state = 'reserved'`, and calls the existing `releaseReservedAttempt`.
+  - **Composition exports:** `openOperation`, `reserveAttempt`, `authorizeDispatch`, `observeAttempt`, `inspectOperation`, `closeOperation` and `releaseReserved`; re-export unchanged `consumePermit` and the `DispatchPermit` type (`dispatch.ts:70, 222`) and the input types `Admission`, `Quote`, `AttemptBinding`, `Observation`, `TrustedContext`, `TrustedEvidenceSource`, under the same importer restriction (T06). No new permit behavior. `releaseReserved` locks the attempt row, requires `state = 'reserved'`, and calls the existing `releaseReservedAttempt`.
   - **Run argument.** `reserveAttempt`, `authorizeDispatch`, `observeAttempt` and `releaseReserved` take `run` and call `requireRun` after loading the operation. Standalone calls pass no `run` and keep today's behavior.
   - **Fresh dispatch authority.** Composed `authorizeDispatch` keeps every current check, in order, under the caller's `tx`:
     - `freshAuthority` through the caller's `TrustedContext`;
@@ -113,19 +113,20 @@
   - [DUR §8](../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#8-outcomes-clearance-publication-and-retry), "Clearance".
 - **Algorithm:**
   - **`lockActorAndPayer(tx, fin, actorId)`:**
-    - `SELECT … FROM usage_account WHERE owner_user_id = $1 FOR SHARE`;
+    - first the actor root: `SELECT pg_advisory_xact_lock(hashtextextended('actor:' || $1, 0))`, the key already used by the Usage authority fixture (`test/fixtures/authority.ts:180–200`). Usage cannot row-lock the AuthN user; any future AuthN authority writer must take the same advisory key (recorded in the Usage README at closure);
+    - then the payer: `SELECT … FROM usage_account WHERE owner_user_id = $1 FOR SHARE`;
     - exactly one row that is `enabled` gives `{accountId, revision}`;
     - none, several or disabled gives `denied('account_unavailable')`.
   - **`checkCombinedAffordability(tx, fin, facts, capsMicrousd[])`:** `checkRules(tx, facts, sum(caps), now)`. It writes nothing.
   - **`publicationClearance(tx, fin, operationId)`** returns `cleared` or `blocked(reason)`. Reasons, in order:
     - `operation_open` (`closed_to_new_at` is null);
     - any attempt in `reserved`, `dispatch_committed` or `uncertain`;
-    - `open_incident`: a `listIncidents` row (`queries.ts:441`) that is unacknowledged, or whose attempt is not `settled` or `released`;
+    - `open_incident`: a `listIncidents` row (`queries.ts:441`) that is unresolved by **exactly** `inspectOperation`'s predicate (`operations.ts:940–946`): unresolved when `!acknowledged || lane.lastResumeRevision <= holdLaneRevision`. Extract that predicate into one shared function used by both; do not restate it;
     - `pendingMicrousd ≠ 0` from `readTotals`.
 
     `disposition === 'settled'` alone is never used.
-- **Test:** a unit table over clearance facts, one blocked case per reason plus `cleared`. An acknowledged hold on a settled attempt is cleared.
-- **Stop:** the Usage owner rejects the reading that "an acknowledged hold on a settled attempt is resolved". This is flagged for readiness (SOURCE-MAP, Gaps).
+- **Test:** a unit table over clearance facts, one blocked case per reason plus `cleared`. An acknowledged incident whose lane has not resumed past its hold revision stays `open_incident`; after the lane resumes it clears. `inspectOperation` and `publicationClearance` agree on every row of the table.
+- **Stop:** none expected.
 
 ## T05 | Entitlements sponsored predicate | PLANNER-READY
 
@@ -152,7 +153,7 @@
 - **Algorithm:**
   - **ESLint:**
     - every `**/*.ts` outside `packages/domain/story-play/**` restricts `@offscreen/usage/composition`;
-    - `packages/domain/story-play/src/**` except `src/activities/generate-step.ts` restricts `importNames: ['observeAttempt']`.
+    - `packages/domain/story-play/src/**` except `src/steps/settle.ts` restricts `importNames: ['observeAttempt']`.
   - **Module graph:** `RESTRICTED_SUBPATH_IMPORTERS = { '@offscreen/usage/composition': new Set(['@offscreen/story-play', '@offscreen/usage']) }`. Any other owner raises `forbidden-restricted-subpath`.
   - **Tests:** a module-graph fixture case per rule (allowed importer and refused importer).
 - **Stop:** the module graph cannot attribute a test-only import. Allow Usage's own tests explicitly; never widen to all packages.
@@ -177,6 +178,7 @@
 - **Algorithm:**
   1. Merge the integration head.
   2. Run `pnpm --filter @offscreen/db-migrations generate`. The result adds only the T02 columns and CHECK.
-  3. Write the G02 cases.
+  3. Add a disposable composition fixture role in `test/fixtures/**` following the existing fixture-role pattern (`postgres.ts:78–120`): exactly the Story Play runtime grants plus the narrow Usage custody grants the composed transactions need. Migration `0001`, its ACL assertion and canon L43 stay unchanged.
+  4. Write the G02 cases, run as that role.
 - **Test:** `USAGE_TEST_DISPOSABLE=1 USAGE_TEST_PG_MAJOR=18 USAGE_TEST_ADMIN_URL=… pnpm --filter @offscreen/usage test:integration`.
 - **Stop:** the generated SQL contains anything beyond the T02 delta.

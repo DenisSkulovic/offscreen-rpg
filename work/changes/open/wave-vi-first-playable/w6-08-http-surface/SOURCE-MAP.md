@@ -23,11 +23,9 @@ Story Play, Storyteller built-ins and starter content are planned postconditions
 | `packages/foundation/cache/src/client.ts:30–40` | Command timeout 100 ms, socket timeout 30 s | Subscriber uses `duplicate()` with long-lived options (T04) |
 | `packages/domain/stories/src/index.ts` (target) | No member-scoped list read | `listMemberStories` (T03) |
 
-## Gaps
+## Planning questions (resolved at readiness)
 
-Flagged for readiness review. They are not redesigned here.
-
-- **G1 Hint emission points.** LWP requires a hint on each durable change. The W6-06 composers and the W6-07 `createActivities(deps)` declare no hint port. This Change adds a `hints?: HintPublisher` dependency to both after they join, as a serial amendment. The 15 s heartbeat re-read keeps the stream correct without hints.
-- **G2 `version` and `status_ordinal`.** FSX `StoryView.version` and LWP's heartbeat `status_ordinal` are named but have no record or column in [shared contracts §4.1](../../../../designs/committee/first-playable/CONVERGENCE.md#41-records-story-play). T03 derives `version` as a digest of the projection, and T04 compares the projected phase. Neither adds a column. A readiness reviewer confirms this suffices.
-- **G3 Route rate limits.** FSX §4.1 lists 429 for "bounded read or admission overload" but selects no limits. Only the LWP stream caps are planned. Better Auth's limit covers the auth routes only.
-- **G4 Preview publisher ownership.** The W6-05 packet names W6-08 for "the Redis publisher and designation-aware `canDisclose`". Here the player hint publisher is W6-08's, and the dev-channel preview publisher and `canDisclose` move to [W6-10](../w6-10-workbench/CHANGE.md), which owns the designation they depend on.
+- **G1 Hint emission points — resolved.** W6-06 composers and W6-07 `createActivities` declare `hints?: {storyChanged(storyId)}` with a no-op default; this Change supplies the implementation from the composition root. No serial amendment.
+- **G2 `version` and `status_ordinal` — resolved.** Derived, no column. `version` is an opaque equality token (W6-08 T03); W6-09 orders by request sequence. `status_ordinal` is a comparison of the projected phase (T04).
+- **G3 Route rate limits — deferred with a trigger.** Not a blocker for the development POC. Before external onboarding: `@nestjs/throttler` with Redis storage keyed by actor on the launch and mutation routes, values from validated configuration (owner value).
+- **G4 Preview publisher ownership — resolved.** W6-08 owns the player hint publisher; the dev-channel preview publisher and `canDisclose` belong to [W6-10](../w6-10-workbench/CHANGE.md), which owns the designation.

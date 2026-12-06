@@ -22,8 +22,8 @@ Verified on `main` `9ec1a05f4` (2026-12-06). `git diff main implementation/domai
 | `agents/test/unit/turn-core.test.mjs:159` | `deepEqual` on the whole outcome | Gains `notInvoked: []` |
 | [inference.md](../../../../../docs/technical/platform/inference.md) L17–19, "Dispatch and recovery guarantees" | C01, H01 and H02 hold every funded binding; no automatic retry; no invented id or zero | Kept. The wire proofs stay HELD |
 
-## Gaps (flagged, not redesigned)
+## Planning questions
 
-1. **Wire digest source.** Usage binds `execution.bytesDigest` and `quote.wireDigest` at T1, and `consumePermit` compares the sha256 of the sent bytes with them (`usage/src/dispatch.ts:208`, `:222`). DUR does not say how the exact bytes are known before the send. T05 serializes once through a capturing `fetch` (`prepareWire`) and relies on deterministic SDK serialization. A difference is a C01 stop, never a relaxed check. Readiness should confirm this mechanism.
-2. **Streaming a tool step.** LWP §8 assumes the agent step streams, and DUR §7.2 reads the effect id from the first streamed chunk. Today the guard refuses tool-input parts, and the specimen uses `generateText`. T05 switches the single production path to `streamText` and extends the guard under the existing caps. This is within the ratified outcome, but it changes the proven specimen path, so readiness should confirm it.
-3. **Effect-id header name.** Whether the pinned route sends an id header is unknown from source (DUR §7.2). The header list is configuration, and the proof is HELD.
+1. **Wire digest source — resolved.** W6-07 calls `prepareWire` twice before T1 and requires identical bytes; their sha256 and size bind `quote.wireDigest`, `execution.bytesDigest` and the step `input_manifest`. A mismatch at send time is the consume refusal (C01 stop).
+2. **Streaming a tool step — accepted.** Preview and first-chunk effect-id capture need `streamText`; T05 switches the single production path and lets tool-call parts through the guard under its caps, with an equivalence test over the former `generateText` fixtures. The C01 streaming proof stays HELD.
+3. **Effect-id header name — open (HELD).** Configuration; its proof is held with the paid-call gates.
