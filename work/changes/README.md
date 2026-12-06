@@ -16,7 +16,7 @@ Compact index after HOR-ROOT-01 (2026-12-03). Historical archive bodies were rem
 
 [ENT-D01-01](archive/2026-12/other/2026-12-04--ent-d01-01-pure-eligibility/CHANGE.md): pure eligibility Done at source scope on `implementation/entitlements`. AUTHZ has no runtime Change.
 
-[UI-D01 group](open/ui-foundation/README.md): E1 source on main, bounded G04/G05 recorded; E2 owner-ratified, 02–06 planned and uncommissioned, P1–P4 actual proof pending, P5 separate successor; G06 held.
+[UI-D01 group](open/ui-foundation/README.md): E1 source on main, bounded G04/G05 recorded; E2 owner-ratified, 02–05 commissioned in Cursor, 06 proof maintenance/repairs assigned, P1–P4 actual proof pending, P5 separate successor; G06 held.
 
 [MONO-D01 group](open/monorepo-engineering/README.md): A1/A2/B1 and B2 ([MONO-D01-04](archive/2026-12/other/2026-12-06--mono-d01-04-tasks/CHANGE.md)) Done at source scope; heavy qualification open; C/D held.
 
