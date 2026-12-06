@@ -15,7 +15,7 @@ Evolve the small E1 foundation into a powerful, conventional, professional desig
 
 ## Current milestone
 
-Initial source-grounded E2 launch. Next: complete consumer and version-matched upstream comparison and obtain indispensable bounded evidence; establish a coherent selected architecture and exact candidate, then applicable independent review and owner decision. E1 source and bounded browser proof recorded; no new E2 runtime proof or construction. The default queue is unchanged.
+E2 professional baseline and comparison established at `3a23a33037b8d5906a6ca857305ff316bca10c31`: exact source/lockfile evidence, active A (Base UI), B (React Aria) and C (Mantine), workshop peer incompatibility and bounded experiment proposal in [current E2 investigation](E2-INVESTIGATION.md#5-evidence-lifecycle-and-convergence). Next: obtain applicable isolated acquisition/build/browser permission and discriminating specimen evidence, settle one selected architecture and exact candidate, then independent review and owner ratification. No E2 source/runtime proof or construction; E1 evidence and G06 hold remain. The default queue is unchanged.
 
 ## Working method and authority
 
