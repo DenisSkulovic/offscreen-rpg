@@ -8,7 +8,7 @@ Source baseline: `06686dbc667791b76fd0b542a3730759048764f4` (2026-12-03). This p
 | --- | --- | --- |
 | Relational state | [Database](database-infrastructure.md) | PostgreSQL transactions; domain owns meaning and authorization |
 | Physical objects | [Object Storage](../../../packages/foundation/object-storage/README.md) | Bounded byte I/O and write-once conditional puts |
-| Immutable revisions | [Text Versioning](../../../packages/foundation/text-versioning/CONTRACT.md) | Exact text revision identity, validation, encoding and reconstruction |
+| Text encoding | [Text Versioning](../../../packages/foundation/text-versioning/CONTRACT.md) | Pure zstd codec: digest, full and delta frames, chain policy, verified decoding, decode admission |
 | Optional acceleration | [Cache](../../../packages/foundation/cache/README.md) | Native Redis config, client and caller deadline |
 | Durable execution history | [Temporal Runtime](../../../packages/foundation/temporal-runtime/README.md) | Generic client/Worker custody; Temporal history is execution evidence, not domain truth |
 
@@ -20,7 +20,7 @@ A successful byte upload or workflow completion is not by itself a committed bus
 
 **Current source (OBJ-D01-01):** the accepted renewal is implemented as source and unit-proven provider-free; it is not native-qualified. The runtime export is the two-operation port, `S3ObjectStorage` over a caller-owned SDK client, `ObjectStorageError` and the byte ceiling. The filesystem adapter is a testing-only subpath fixture that trusts its root and is not a hostile-filesystem sandbox. An existing key does not prove equal content or authorized access. Native S3 behavior, actual provider proof and infrastructure (G02, G03, DOC-H02) are NOT RUN. See [infrastructure](object-storage-infrastructure.md).
 
-Text Versioning verifies exact immutable logical text records, not just physical object hashes. Its package contract owns the encoding/decoding and I/O bounds. It has no authorization, domain head, Library membership or SQL table. A consumer must independently authorize references and decide what revision is visible. Text IDs are opaque lowercase UUID v4 or v5-shaped strings, so Content Packages IDs are lexically accepted; BOM-preserving ingress stays with the adopting owner. v2 is constructed and offline-tested; native object-storage qualification (DOC-H02) is NOT RUN, and the retired E1 DV-A1–A7 proof is historical, not a current app integration or scale claim. No automatic deletion or erasure policy follows.
+Text Versioning is a pure codec. It computes the SHA-256 digest of well-formed UTF-8 text, encodes `raw`, `zstd` or `zstd-delta` frames, applies the chain policy and decodes chains with digest verification and bounded concurrent admission. It owns no storage, authorization, SQL table or I/O. Consumers own their content tables: Document Collections stores collection-scoped, write-once delta chains in PostgreSQL ([STOR-INV-1](../../../work/designs/open/library/STORAGE-INVESTIGATION.md), WVW-10, source-scope on `implementation/domain-wave-v`). Load and recovery qualification (STOR-Q1, STOR-Q4) is NOT RUN. No automatic deletion or erasure policy follows from the codec.
 
 ## Redis boundary
 

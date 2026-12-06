@@ -33,13 +33,15 @@ The census lists every workspace whose test runs compiled output from a director
 | `packages/foundation/db` | CJS; one `tsconfig.json`, rootDir `.`, includes src+test → `dist/src`, `dist/test` | A | Clean emit into `build/`. Native is unsuitable: CJS extensionless relative imports (`'../../src/config'`) do not resolve to `.ts`, and `src/migrations/errors.ts` uses parameter properties, which cannot be erased. |
 | `packages/commerce/usage` | CJS; same shape | A | Clean emit. Parameter properties in `src/dispatch.ts`, `operations.ts` and `settlement.ts`. |
 | `packages/domain/storyteller` | CJS; same shape | A | Clean emit. Parameter properties in `src/profiles/results.ts` and `skills/blob-store.ts`. |
-| `packages/platform/document-collections` | CJS; same shape, lib ES2024 | A | Clean emit. CJS `.js` specifiers do not map to `.ts` under type stripping. |
+| `packages/domain/stories` | CJS; same shape. Landed with Wave V on main `c7ed34cd2` | A | Clean emit. `.js` specifiers and parameter properties in `src/stories/results.ts`. Depth-sensitive fixture comment uses `build/test/fixtures`. |
+| `packages/domain/story-play` | CJS; same shape. Landed with Wave V on main `c7ed34cd2` | A | Clean emit. `.js` specifiers and parameter properties in admission, content, publication, working and writer sources. Depth-sensitive fixture comment uses `build/test/fixtures`. |
+| `packages/platform/document-collections` | CJS; same shape, lib ES2024 | A | Clean emit. CJS `.js` specifiers do not map to `.ts` under type stripping. Wave V added unit and integration tests; the same `build/test` globs cover them. |
 | `packages/commerce/entitlements` | CJS; same shape | A | Clean emit, for the same reason. |
 | `packages/platform/authn` | ESM; includes src+test+scripts | A | Clean emit. Native execution would need every relative `src` specifier rewritten to `.ts`. |
 | `tools/db-migrations` | CJS; src+test; `scripts/check-schema.mjs:54` imports `../dist/src/canonical-snapshot.js` | A+B | Clean emit for `test/*.ts`. `rolling-guards.test.mjs` keeps using its own `dist` through the Turbo build edge. |
 | `tools/api-integration` | ESM; tests only (`test/**/*.ts`), no src; tests import only workspace packages and builtins | A | **Native TS** (models pattern). There is nothing to compile, no relative imports and no decorators. Its `build` output, `dist`, is retired. |
 | `apps/api` | ESM; src → `dist/src`; `experimentalDecorators` + `emitDecoratorMetadata` (Nest) | B | Clean `dist` build only. Its tests stay `.mjs`. Native execution is excluded because decorator metadata needs an emit. |
-| `apps/worker`, `domain/content-packages`, `foundation/object-storage`, `foundation/observability`, `foundation/text-versioning` | src → `dist` | B | Clean `dist` build; remove `pnpm run build &&`. |
+| `apps/worker`, `domain/content-packages`, `foundation/object-storage`, `foundation/observability`, `foundation/text-versioning` | src → `dist` | B | Clean `dist` build; remove `pnpm run build &&`. Wave V replaced text-versioning: the object-storage dependency and the integration suite are gone, and `test` runs `test/unit/*.test.mjs` only. |
 | `foundation/cache` | as above | B | Clean `dist` build; remove the leading `tsc &&` from `test` and `test:integration` (its integration test does not import `dist`). |
 | `ai/agents`, `ai/models` | src → `dist`; tests already have no build prefix | B | Clean `dist` build only. |
 
@@ -47,7 +49,7 @@ The source-to-test mapping relies on two facts:
 
 - Every Family A source test is under `test/` at depth 1 or 2.
 - The `dist/test/fixtures` depth arithmetic is preserved by `outDir build` with `rootDir "."`. The depth-sensitive anchors are:
-  - `usage`, `storyteller` and `document-collections` `test/fixtures/postgres.ts` (`'../../../../../..'`)
+  - `usage`, `storyteller`, `document-collections`, `stories` and `story-play` `test/fixtures/postgres.ts` (`'../../../../../..'`)
   - `db` `test/integration/db.integration.ts:26-27` and `test/unit/migration-journal.test.ts:342`
   - `usage` `test/unit/permit.test.ts:309`, which reads `src/dispatch.js` next to the test emit
 
@@ -119,16 +121,16 @@ These rules apply [design §5](../../../../designs/open/monorepo-engineering/WAV
 | `tsc` package `build` | Cache stays on. All 16 (API integration loses its build) meet the eligibility conditions: a clean compile, no wildcard or directory export (verified at base), and no code that scans `dist`. Family B tests and `db-migrations/scripts/check-schema.mjs` import explicit `dist` paths; they do not scan it. The measured residual is an orphan file in local `dist` after a Turbo restore ([discriminator §B](../../../../designs/open/monorepo-engineering/WAVE-VII-DISCRIMINATOR-PROOF.md#b-output-correctness-same-cure-in-both)). `.dockerignore` excludes `**/dist`, and CI keeps no cache. |
 | Web `typecheck` and `build` | `cache: false` for both, because restoring `.next` is not proven. **Output ownership (Next 16.3.5, read from `node_modules/next/dist`):** `next build` starts by recursively deleting `distDir` (`.next`) except `cache`, `dev`, `lock` and `trace` (`build/index.js`, `cleanDistDir`), then writes `.next/types`, `standalone`, `static` and the server output. `next typegen` writes `.next/types/{routes.d.ts,validator.ts,cache-life.d.ts,root-params.d.ts}` (`cli/next-typegen.js`), and `apps/web/tsconfig.json` `include` makes `tsc --noEmit` read `.next/types/**`. The two tasks therefore share `.next/types`, and `next build` deletes it. Two Turbo tasks in one invocation (`turbo run build typecheck`) run concurrently by default, so `cache: false` is not protection. **Resolution:** native ordering `@offscreen/web#typecheck` `dependsOn ["^build", "build"]`. Typecheck then always runs after the Web build and never overlaps it; `next typegen` regenerates an existing `.next/types` idempotently. The reverse edge (build after typecheck) is not used because `infra/images/Dockerfile.web` runs `turbo run build --filter=@offscreen/web`, which would pull typecheck into the INFRA-owned release image build; with the chosen edge the Docker release contract is unchanged. Cost: `turbo run typecheck --filter=@offscreen/web` now runs the Web production build first. `next dev` writes `.next/dev` (persistent, uncached) and is not scheduled with these tasks. |
 
-## Incoming construction drift
+## Refresh against main `c7ed34cd2`
 
-Neither branch is on `main`; both diverge from merge base `0ab0ed888`.
+Wave V is on main. This Change was refreshed onto that revision before the join. The census rows above include the landed task-script changes:
 
-| Ref (inspected) | Workspace delta | Refresh at dispatch |
-|---|---|---|
-| `origin/implementation/domain-wave-v` `33affa4b5` | New `packages/domain/stories`: CJS, src+test into `dist`, `tsc && node --test dist/test/unit/*.test.js` plus `test:integration`, depth-sensitive fixture. `text-versioning` `test` drops `test/integration/*.test.mjs`. `document-collections` and `db-migrations` get dependency-only manifest edits. | Add `stories` as Family A. Retake the `text-versioning` baseline. |
-| `origin/implementation/wave-vi-first-playable` `664a8b6f9` | New `packages/foundation/temporal-payloads`: `build: tsc` to `dist`, `test: pnpm run build && node --test test/unit/*.test.ts` (native `.ts` tests importing `../../dist`), plus `tsconfig.native-test.json`. | Add it as Family B. |
+- `packages/domain/stories` and `packages/domain/story-play` use the Family A cure. Both compiled `dist/test` at landing and have parameter properties, so native TypeScript execution does not apply.
+- `text-versioning` keeps the Family B clean build. Its test command is the Wave V unit glob with the leading `pnpm run build &&` removed. The object-storage dependency stays removed.
+- `document-collections` keeps the Family A cure and the new `@offscreen/text-versioning` dependency. New unit tests run from `build/test/unit`. Integration files compile with `tsconfig.test.json` and are not executed here.
+- `db-migrations` keeps the Family A cure and the new `@offscreen/stories` and `@offscreen/story-play` dependencies.
 
-**Stop at dispatch** if `main` differs from this census in any `build`, `typecheck` or `test*` script, or in any Family A or B `tsconfig`. The planner refreshes these rows. Workers do not.
+`packages/foundation/temporal-payloads` is not on this main. Wave VI still owns it. This Change does not add that workspace.
 
 ## Gaps
 

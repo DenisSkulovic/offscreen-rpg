@@ -21,6 +21,7 @@
   "dependencies": {
     "@mastra/core": "catalog:",
     "@offscreen/db": "workspace:*",
+    "@offscreen/text-versioning": "workspace:*",
     "drizzle-orm": "catalog:",
     "zod": "4.6.7"
   },
