@@ -391,6 +391,86 @@ importers:
         specifier: 'catalog:'
         version: 5.9.3
 
+  packages/domain/stories:
+    dependencies:
+      '@offscreen/db':
+        specifier: workspace:*
+        version: link:../../foundation/db
+      '@offscreen/document-collections':
+        specifier: workspace:*
+        version: link:../../platform/document-collections
+      '@offscreen/storyteller':
+        specifier: workspace:*
+        version: link:../storyteller
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 0.45.2(patch_hash=134537ae9a6426bdc08ab3d85494aacdf49456215ae06f29337524ef2cb7626e)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.6)(pg@8.23.0)
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@offscreen/config':
+        specifier: workspace:*
+        version: link:../../foundation/config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 22.20.3
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+      pg:
+        specifier: 8.23.0
+        version: 8.23.0
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+
+  packages/domain/story-play:
+    dependencies:
+      '@mastra/core':
+        specifier: 'catalog:'
+        version: 1.82.0(@grpc/grpc-js@1.14.4)(@opentelemetry/api@1.10.0)(ai@7.0.183(zod@4.6.7))(express@5.2.1(supports-color@8.1.1))(rxjs@7.8.2)(supports-color@8.1.1)(zod@4.6.7)
+      '@offscreen/agents':
+        specifier: workspace:*
+        version: link:../../ai/agents
+      '@offscreen/db':
+        specifier: workspace:*
+        version: link:../../foundation/db
+      '@offscreen/document-collections':
+        specifier: workspace:*
+        version: link:../../platform/document-collections
+      '@offscreen/stories':
+        specifier: workspace:*
+        version: link:../stories
+      '@offscreen/storyteller':
+        specifier: workspace:*
+        version: link:../storyteller
+      '@offscreen/text-versioning':
+        specifier: workspace:*
+        version: link:../../foundation/text-versioning
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 0.45.2(patch_hash=134537ae9a6426bdc08ab3d85494aacdf49456215ae06f29337524ef2cb7626e)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.6)(pg@8.23.0)
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@offscreen/config':
+        specifier: workspace:*
+        version: link:../../foundation/config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 22.20.3
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+      pg:
+        specifier: 8.23.0
+        version: 8.23.0
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+
   packages/domain/storyteller:
     dependencies:
       '@mastra/core':
@@ -571,10 +651,6 @@ importers:
         version: 5.9.3
 
   packages/foundation/text-versioning:
-    dependencies:
-      '@offscreen/object-storage':
-        specifier: workspace:*
-        version: link:../object-storage
     devDependencies:
       '@offscreen/config':
         specifier: workspace:*
@@ -622,6 +698,9 @@ importers:
       '@offscreen/db':
         specifier: workspace:*
         version: link:../../foundation/db
+      '@offscreen/text-versioning':
+        specifier: workspace:*
+        version: link:../../foundation/text-versioning
       drizzle-orm:
         specifier: 'catalog:'
         version: 0.45.2(patch_hash=134537ae9a6426bdc08ab3d85494aacdf49456215ae06f29337524ef2cb7626e)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.6)(pg@8.23.0)
@@ -803,6 +882,12 @@ importers:
       '@offscreen/document-collections':
         specifier: workspace:*
         version: link:../../packages/platform/document-collections
+      '@offscreen/stories':
+        specifier: workspace:*
+        version: link:../../packages/domain/stories
+      '@offscreen/story-play':
+        specifier: workspace:*
+        version: link:../../packages/domain/story-play
       '@offscreen/storyteller':
         specifier: workspace:*
         version: link:../../packages/domain/storyteller

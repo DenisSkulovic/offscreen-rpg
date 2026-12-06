@@ -29,6 +29,34 @@
       "when": 1796504350389,
       "tag": "0003_document_collections",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796563745913,
+      "tag": "0004_stories",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796578299025,
+      "tag": "0005_text_storage_delta_chains",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796585260618,
+      "tag": "0006_story_play_relations",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796587266688,
+      "tag": "0007_story_publication",
+      "breakpoints": true
     }
   ]
 }

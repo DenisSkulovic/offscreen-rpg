@@ -1,5 +1,5 @@
-// WVW-01 native gate N01: LIB-Q1 (invariants), LIB-Q2 (provider and reads), LIB-Q3 (bytes per
-// edition) and chunk storage. Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
+// WVW-01 native gate N01: LIB-Q1 (invariants), LIB-Q2 (provider and reads) and chunk storage; the
+// LIB-Q3 storage case is replaced by storage.integration.ts. Requires DB_TEST_ADMIN_URL (disposable PostgreSQL only).
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
@@ -386,12 +386,18 @@ test('Q1 version ABA: A to B to A makes a new version and the old CAS fails; sam
   const head = await getCurrentEdition(db, alice, id);
   assert.ok(head.kind === 'ok');
   assert.equal(head.edition, 3);
-  // One body row per distinct content: A and B only.
+  // One content row per distinct body: A and B only; the three versions reference them.
   assert.equal(
     await count(
-      sql`select count(*) n from collection_document_version v join document_body b on b.sha256 = v.body_sha256 where v.collection_id = ${id}`,
+      sql`select count(*) n from collection_document_version v join collection_content c on c.collection_id = v.collection_id and c.digest = v.body_sha256 where v.collection_id = ${id}`,
     ),
     3,
+  );
+  assert.equal(
+    await count(
+      sql`select count(*) n from collection_content where collection_id = ${id}`,
+    ),
+    2,
   );
 });
 
@@ -504,13 +510,13 @@ test('Q1 managed publication: exact base, scope, ordinary refusal and rollback l
   );
   assert.equal(
     await count(
-      sql`select count(*) n from document_body where text like ${'rollback-marker-%'}`,
+      sql`select count(*) n from collection_search_text where text like ${'rollback-marker-%'}`,
     ),
     0,
   );
   assert.equal(
     await count(
-      sql`select count(*) n from document_search_chunk c join document_body b on b.sha256 = c.body_sha256 where b.text like ${'rollback-marker-%'}`,
+      sql`select count(*) n from collection_search_chunk c join collection_search_text t on t.collection_id = c.collection_id and t.digest = c.digest where t.text like ${'rollback-marker-%'}`,
     ),
     0,
   );
@@ -590,10 +596,12 @@ test('Q1 the runtime role cannot rewrite immutable rows', async () => {
   const made = committed(await batch(id, [create('i.md', 'immutable')]))
     .changed[0]!;
   const denied = [
-    sql`update document_body set text = 'x'`,
-    sql`delete from document_body`,
-    sql`update document_search_chunk set start_cp = 1`,
-    sql`delete from document_search_chunk`,
+    sql`update collection_content set depth = 1`,
+    sql`delete from collection_content`,
+    sql`update collection_indexed_edition set mode = 'on-demand'`,
+    sql`delete from collection_indexed_edition`,
+    sql`update collection_search_text set text = 'x'`,
+    sql`update collection_search_chunk set start_cp = 1`,
     sql`update collection_edition set title = 'x'`,
     sql`delete from collection_edition`,
     sql`update collection_operation set digest = 'x'`,
@@ -683,7 +691,7 @@ test('Q2 exact edition reads, history and a UTF-16 range over a 2.6 MB body', as
   );
 });
 
-test('Q2 the edition provider reads through its own read-committed transaction after authorize', async () => {
+test('Q2 the edition provider reads through its own repeatable-read transaction after authorize', async () => {
   const id = await newCollection();
   committed(
     await batch(id, [
@@ -735,7 +743,7 @@ test('Q2 the edition provider reads through its own read-committed transaction a
     ['dir', 'dir/a.md', 'dir/sub', 'top.md'],
   );
   assert.ok(
-    seen.length >= 6 && seen.every((entry) => entry === 'off/read committed'),
+    seen.length >= 6 && seen.every((entry) => entry === 'off/repeatable read'),
     seen.join(),
   );
   await assert.rejects(
@@ -883,73 +891,7 @@ test('R01 an ordinary read racing a revocation never returns content committed a
   assert.deepEqual(await read, NOT_AVAILABLE_RESULT);
 });
 
-// ---------------------------------------------------------------- LIB-Q3
-
-test('Q3 bytes per edition on an edit-heavy synthetic story, with deduplication observed', async () => {
-  const id = await newCollection();
-  const docs = 60;
-  const paragraph = (seed: number) =>
-    `Scene ${seed}: ${'The ledger recorded another quiet evening in the harbour town. '.repeat(180)}`;
-  const made = committed(
-    await batch(
-      id,
-      Array.from({ length: docs }, (_, i) =>
-        create(`ch/${String(i).padStart(3, '0')}.md`, paragraph(i)),
-      ),
-    ),
-  );
-  const versions = made.changed.map((c) => ({ ...c }));
-  const total = async () =>
-    count(
-      sql`select pg_total_relation_size('document_body') + pg_total_relation_size('document_search_chunk') + pg_total_relation_size('collection_document_version') + pg_total_relation_size('collection_edition') + pg_total_relation_size('collection_operation') n`,
-    );
-  const baseline = await total();
-  const editions = 40;
-  for (let round = 0; round < editions; round += 1) {
-    const targets = [round % docs, (round * 7 + 3) % docs].filter(
-      (v, i, a) => a.indexOf(v) === i,
-    );
-    const result = committed(
-      await applyBatch(db, alice, {
-        collectionId: id,
-        operationId: op(),
-        changes: targets.map((index) => ({
-          kind: 'update',
-          documentId: versions[index]!.documentId,
-          expectedVersionId: versions[index]!.versionId,
-          body: `${paragraph(index)} revision ${round}`,
-        })),
-      }),
-    );
-    for (const change of result.changed)
-      versions[versions.findIndex((v) => v.documentId === change.documentId)] =
-        { ...change };
-  }
-  const grown = (await total()) - baseline;
-  const naiveSnapshot = editions * docs * Buffer.byteLength(paragraph(0));
-  const perEdition = Math.round(grown / editions);
-  console.log(
-    `Q3: ${editions} editions, ${docs} docs: ${grown} bytes total, ${perEdition} bytes/edition; naive full snapshots would be ${naiveSnapshot} bytes`,
-  );
-  assert.ok(
-    grown < naiveSnapshot / 10,
-    'storage must be proportional to changed documents, not whole collections',
-  );
-  // Re-saving an earlier body adds no body row.
-  const bodies = await count(sql`select count(*) n from document_body`);
-  const first = versions[0]!;
-  const old = paragraph(0);
-  committed(
-    await editDocument(db, alice, {
-      collectionId: id,
-      operationId: op(),
-      documentId: first.documentId,
-      expectedVersionId: first.versionId,
-      body: old,
-    }),
-  );
-  assert.equal(await count(sql`select count(*) n from document_body`), bodies);
-});
+// Storage (the former LIB-Q3 case) is qualified by test/integration/storage.integration.ts.
 
 // ---------------------------------------------------------------- chunk storage
 
@@ -973,7 +915,7 @@ async function chunkCase(label: string, text: string) {
       end_cp: number;
       has_tsv: boolean;
     }>(
-      sql`select chunk_ordinal, start_cp, end_cp, tsv is not null as has_tsv from document_search_chunk where body_sha256 = ${sha} order by chunk_ordinal`,
+      sql`select chunk_ordinal, start_cp, end_cp, tsv is not null as has_tsv from collection_search_chunk where collection_id = ${id} and digest = ${sha} order by chunk_ordinal`,
     )
   ).rows;
   assert.equal(stored.length, bounds.length, label);
@@ -1005,16 +947,16 @@ test('chunk storage: an 8 MiB body of unique tokens is stored, every chunk prese
     bytes += 9;
   }
   const text = tokens.join(' ') + ' ';
-  const { sha } = await chunkCase('unique tokens', text);
+  const { id, sha } = await chunkCase('unique tokens', text);
   const distinct = await count(
-    sql`select count(*) n from (select unnest(tsvector_to_array(tsv)) from document_search_chunk where body_sha256 = ${sha}) x`,
+    sql`select count(*) n from (select unnest(tsvector_to_array(tsv)) from collection_search_chunk where collection_id = ${id} and digest = ${sha}) x`,
   );
   assert.equal(distinct, tokens.length);
   // Boundary spot checks plus a phrase inside one chunk.
   for (const probe of [tokens[0]!, tokens[4095]!, tokens[tokens.length - 1]!]) {
     assert.equal(
       await count(
-        sql`select count(*) n from document_search_chunk where body_sha256 = ${sha} and tsv @@ to_tsquery('simple', ${probe})`,
+        sql`select count(*) n from collection_search_chunk where collection_id = ${id} and digest = ${sha} and tsv @@ to_tsquery('simple', ${probe})`,
       ),
       1,
       probe,
@@ -1022,14 +964,14 @@ test('chunk storage: an 8 MiB body of unique tokens is stored, every chunk prese
   }
   assert.equal(
     await count(
-      sql`select count(*) n from document_search_chunk where body_sha256 = ${sha} and tsv @@ phraseto_tsquery('simple', ${`${tokens[10]} ${tokens[11]}`})`,
+      sql`select count(*) n from collection_search_chunk where collection_id = ${id} and digest = ${sha} and tsv @@ phraseto_tsquery('simple', ${`${tokens[10]} ${tokens[11]}`})`,
     ),
     1,
   );
   // The trigram index serves substring search on the body text.
   assert.equal(
     await count(
-      sql`select count(*) n from document_body where sha256 = ${sha} and text like ${`%${tokens[500_000]}%`}`,
+      sql`select count(*) n from collection_search_text where collection_id = ${id} and digest = ${sha} and text like ${`%${tokens[500_000]}%`}`,
     ),
     1,
   );
@@ -1042,12 +984,12 @@ test('chunk storage: one repeated token and one very long line are stored with n
     max_per_lexeme: number;
   }>(sql`
     select max(p) as max_pos, max(array_length(u.positions, 1)) as max_per_lexeme
-    from document_search_chunk c, unnest(c.tsv) u, unnest(u.positions) p where c.body_sha256 = ${repeated.sha}`);
+    from collection_search_chunk c, unnest(c.tsv) u, unnest(u.positions) p where c.collection_id = ${repeated.id} and c.digest = ${repeated.sha}`);
   assert.ok(Number(overflow.rows[0]!.max_pos) <= 16_383);
   assert.ok(Number(overflow.rows[0]!.max_per_lexeme) <= 256);
   assert.equal(
     (await count(
-      sql`select count(*) n from document_search_chunk where body_sha256 = ${repeated.sha} and tsv @@ phraseto_tsquery('simple', 'foo foo')`,
+      sql`select count(*) n from collection_search_chunk where collection_id = ${repeated.id} and digest = ${repeated.sha} and tsv @@ phraseto_tsquery('simple', 'foo foo')`,
     )) > 0,
     true,
   );
@@ -1063,7 +1005,7 @@ test('chunk storage: the extension and the GIN indexes exist', async () => {
   );
   assert.equal(
     await count(
-      sql`select count(*) n from pg_indexes where indexname in ('document_search_chunk_tsv_idx', 'document_body_text_trgm_idx')`,
+      sql`select count(*) n from pg_indexes where indexname in ('collection_search_chunk_tsv_idx', 'collection_search_text_trgm_idx')`,
     ),
     2,
   );

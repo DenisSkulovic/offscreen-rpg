@@ -1,0 +1,195 @@
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { test } from 'node:test';
+import { boundedMatch } from '../../src/search/bounded-match.js';
+import {
+  scanPages,
+  type CandidateRow,
+} from '../../src/adapters/mastra-filesystem/grep.js';
+
+const soon = (ms: number): number => performance.now() + ms;
+
+test('smoke: the emitted worker file exists beside bounded-match.js and answers one match', async () => {
+  const dist = path.join(__dirname, '../../src/search');
+  assert.ok(existsSync(path.join(dist, 'match-worker.js')));
+  assert.ok(existsSync(path.join(dist, 'bounded-match.js')));
+  const matcher = await boundedMatch({
+    source: 'b+',
+    flags: 'g',
+    deadlineAt: soon(5000),
+  });
+  try {
+    const out = await matcher.matchBody('a\nabb\nc', { contextLines: 1 });
+    assert.deepEqual(out.matches, [
+      { line: 2, column: 1, text: 'abb', before: ['a'], after: ['c'] },
+    ]);
+  } finally {
+    await matcher.close();
+  }
+});
+
+test('a lone surrogate matches as on the main thread', async () => {
+  const matcher = await boundedMatch({
+    source: '^.$',
+    flags: 'g',
+    deadlineAt: soon(5000),
+  });
+  try {
+    const body = 'x\n\ud800\nyy';
+    const out = await matcher.matchBody(body);
+    assert.deepEqual(
+      out.matches.map((m) => m.line),
+      [1, 2],
+    );
+  } finally {
+    await matcher.close();
+  }
+});
+
+test('a catastrophic pattern ends as deadline without blocking the event loop', async () => {
+  const matcher = await boundedMatch({
+    source: 'a*a*a*a*b',
+    flags: 'g',
+    deadlineAt: soon(300),
+  });
+  let maxGap = 0;
+  let last = performance.now();
+  const tick = setInterval(() => {
+    const now = performance.now();
+    maxGap = Math.max(maxGap, now - last);
+    last = now;
+  }, 10);
+  const started = performance.now();
+  try {
+    await assert.rejects(matcher.matchBody('a'.repeat(50_000)), {
+      reason: 'deadline',
+    });
+  } finally {
+    clearInterval(tick);
+    await matcher.close();
+  }
+  assert.ok(
+    performance.now() - started < 300 + 100 + 200,
+    'ended near the deadline',
+  );
+  assert.ok(maxGap < 150, `event loop stayed responsive (gap ${maxGap})`);
+});
+
+test('abort terminates the worker and later bodies are refused with the same reason', async () => {
+  const controller = new AbortController();
+  const matcher = await boundedMatch({
+    source: '(a|b)*c$',
+    flags: 'g',
+    deadlineAt: soon(5000),
+    signal: controller.signal,
+  });
+  try {
+    const pending = matcher.matchBody('ab'.repeat(40_000) + 'd');
+    setTimeout(() => controller.abort(), 20);
+    await assert.rejects(pending, { reason: 'aborted' });
+    await assert.rejects(matcher.matchBody('x'), { reason: 'aborted' });
+  } finally {
+    await matcher.close();
+  }
+});
+
+test('a third operation waits for a permit and the wait counts against its deadline', async () => {
+  const a = await boundedMatch({
+    source: 'x',
+    flags: 'g',
+    deadlineAt: soon(5000),
+  });
+  const b = await boundedMatch({
+    source: 'x',
+    flags: 'g',
+    deadlineAt: soon(5000),
+  });
+  try {
+    await assert.rejects(
+      boundedMatch({ source: 'x', flags: 'g', deadlineAt: soon(100) }),
+      {
+        reason: 'deadline',
+      },
+    );
+    const waiting = boundedMatch({
+      source: 'x',
+      flags: 'g',
+      deadlineAt: soon(5000),
+    });
+    await a.close();
+    const c = await waiting;
+    await c.close();
+  } finally {
+    await a.close();
+    await b.close();
+  }
+});
+
+test('scanPages keeps collected matches and reports the incomplete shape: deadline, abort, resource', async () => {
+  const rows: CandidateRow[] = [
+    { documentId: 'd1', path: 'a.md', text: 'hit', utf8Bytes: 3 },
+    {
+      documentId: 'd2',
+      path: 'b.md',
+      text: 'x'.repeat(50_000),
+      utf8Bytes: 50_000,
+    },
+  ];
+  const fetch = async (after: unknown) => (after === undefined ? rows : []);
+  for (const [stop, expected] of [
+    ['deadline', 'statement-timeout'],
+    ['aborted', 'aborted'],
+    ['resource', 'resource'],
+  ] as const) {
+    const matcher = await boundedMatch({
+      source: 'hit',
+      flags: 'g',
+      deadlineAt: soon(5000),
+    });
+    try {
+      let calls = 0;
+      const out = await scanPages(fetch, {
+        regex: /hit/g,
+        scope: '',
+        maxScanBytes: 1e9,
+        pageSize: 10,
+        matcher: async (text, bounds) => {
+          calls += 1;
+          if (calls === 1) return matcher.matchBody(text, bounds);
+          const { BoundedMatchStopped } =
+            await import('../../src/search/bounded-match.js');
+          throw new BoundedMatchStopped(stop);
+        },
+      });
+      assert.equal(out.incomplete, expected);
+      assert.deepEqual(
+        out.results.map((r) => r.path),
+        ['a.md'],
+      );
+    } finally {
+      await matcher.close();
+    }
+  }
+});
+
+test('an aborted signal stops the page loop before any page', async () => {
+  const controller = new AbortController();
+  controller.abort();
+  let fetched = false;
+  const out = await scanPages(
+    async () => {
+      fetched = true;
+      return [];
+    },
+    {
+      regex: /a/g,
+      scope: '',
+      maxScanBytes: 1,
+      pageSize: 1,
+      signal: controller.signal,
+    },
+  );
+  assert.equal(out.incomplete, 'aborted');
+  assert.equal(fetched, false);
+});
