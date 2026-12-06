@@ -1,7 +1,7 @@
 # Wave VI | First playable development experience
 
 **Current standing (2026-12-06):** six design dossiers, each with one current candidate, coordinated centrally by Claude Code under the owner assignment of 2026-12-06.
-- All six candidates and the shared contracts are independently defended; one product decision (OD-W6-10) and scope-bound owner ratification remain.
+- All six candidates and the shared contracts are independently defended, and the counterpart reviews (Usage, Entitlements, Models, Agents, Storyteller, Stories, Collections) accepted them with conditions applied in place. Scope-bound owner ratification remains; OD-W6-10 is deferred to the Usage lane-concurrency selection.
 - Nothing here is ratified or commissioned.
 - No production code, provider call, Worker activation, deployment, queue change or construction dispatch is authorized.
 - Shared cross-dossier contracts, owner decisions, convergence status and proof live in [CONVERGENCE](CONVERGENCE.md).
@@ -24,11 +24,11 @@
 | ID | Design | Current candidate | Main open gate |
 | --- | --- | --- | --- |
 | FSX-D01 | First Story Experience | [candidate](../../open/first-story-experience/E2-CANDIDATE.md) | CF-8 canon reconciliation; browser proof |
-| SCP-D01 | Starter Content and Profiles | [candidate](../../open/starter-content/E2-CANDIDATE.md) · [catalogue](../../open/starter-content/CATALOGUE.md) | Storyteller and Stories counterpart review |
-| DUR-D01 | Durable Writer and Funded Execution | [candidate](../../open/durable-agent-execution/E2-CANDIDATE.md) | OD-W6-10; Usage, Agents and Models counterpart review |
-| LWP-D01 | Live Writer Progress | [candidate](../../open/agent-streaming/E2-CANDIDATE.md) | Models acceptance of the preview-sink amendment |
+| SCP-D01 | Starter Content and Profiles | [candidate](../../open/starter-content/E2-CANDIDATE.md) · [catalogue](../../open/starter-content/CATALOGUE.md) | name-collision search |
+| DUR-D01 | Durable Writer and Funded Execution | [candidate](../../open/durable-agent-execution/E2-CANDIDATE.md) | Usage canon edits; lane concurrency before multi-user funded activation |
+| LWP-D01 | Live Writer Progress | [candidate](../../open/agent-streaming/E2-CANDIDATE.md) | exact-pin AI SDK proof before paid streaming |
 | DWB-D01 | Developer Story Workbench | [candidate](../../open/story-workbench/E2-CANDIDATE.md) | security-canon exception edit |
-| PLIB-D01 | Product Library (first-story slice) | [candidate](../../open/product-library/E2-CANDIDATE.md) | CAM/LIB binding (PLIB-H1); native proof |
+| PLIB-D01 | Product Library (first-story slice) | [candidate](../../open/product-library/E2-CANDIDATE.md) | Collections exact read pair (WVW-08 T05a); native proof |
 
 Merges considered and rejected:
 - FSX + DWB: different audiences and authority; the dev surface must not leak into player routes.
