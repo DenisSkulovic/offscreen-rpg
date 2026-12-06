@@ -25,7 +25,12 @@ function cleanScope(overrides = {}) {
 }
 
 function turboJson(tasks) {
-  return `• turbo 2.10.13\n${JSON.stringify({ tasks })}`;
+  const withCommand = tasks.map((task) => ({ command: 'tsc', ...task }));
+  return `• turbo 2.10.13\n${JSON.stringify({ tasks: withCommand })}`;
+}
+
+function rawTurboJson(body) {
+  return `• turbo 2.10.13\n${JSON.stringify(body)}`;
 }
 
 function isTurboExecution(args) {
@@ -498,3 +503,107 @@ function gitInvoker(config) {
     return { ok: true, stdout: '', status: 0 };
   };
 }
+test('--tasks test:fast is rejected with the Web test guidance', () => {
+  const cli = runAffectedCheckCli({
+    argv: ['--base', 'abc1234', '--tasks', 'test:fast'],
+    invoke: combinedInvoker({ base: 'abc1234', head: 'def5678', changed: [] }),
+  });
+  assert.notEqual(cli.exitCode, 0);
+  assert.match(cli.stderr, /invalid --tasks/);
+  assert.match(
+    cli.stderr,
+    /for the Web suite use pnpm exec turbo run test --filter=@offscreen\/web/,
+  );
+});
+
+test('parseTurboDryRunJson omits <NONEXISTENT> placeholder entries', () => {
+  const parsed = parseTurboDryRunJson(
+    turboJson([
+      { taskId: '@offscreen/web#build', package: '@offscreen/web' },
+      {
+        taskId: '@offscreen/design-system#build',
+        package: '@offscreen/design-system',
+        command: '<NONEXISTENT>',
+      },
+    ]),
+  );
+  assert.equal(parsed.ok, true);
+  assert.deepEqual(parsed.taskIds, ['@offscreen/web#build']);
+  assert.deepEqual(parsed.packages, ['@offscreen/web']);
+});
+
+test('parseTurboDryRunJson fails closed on missing tasks or incomplete entries', () => {
+  assert.equal(parseTurboDryRunJson(rawTurboJson({})).ok, false);
+  assert.equal(parseTurboDryRunJson(rawTurboJson({ tasks: {} })).ok, false);
+  assert.equal(
+    parseTurboDryRunJson(
+      rawTurboJson({
+        tasks: [{ taskId: '@offscreen/web#build', package: '@offscreen/web' }],
+      }),
+    ).ok,
+    false,
+  );
+  assert.equal(
+    parseTurboDryRunJson(
+      rawTurboJson({ tasks: [{ package: '@offscreen/web', command: 'x' }] }),
+    ).ok,
+    false,
+  );
+});
+
+test('a placeholder-only affected plan has zero tasks and falls back to full', () => {
+  const placeholder = {
+    taskId: '@offscreen/design-system#build',
+    package: '@offscreen/design-system',
+    command: '<NONEXISTENT>',
+  };
+  const cli = runAffectedCheckCli({
+    argv: ['--base', 'abc1234', '--tasks', 'build'],
+    invoke: combinedInvoker({
+      base: 'abc1234',
+      head: 'def5678',
+      changed: ['packages/story-engine/src/planner.ts'],
+      affectedTurboStdout: turboJson([placeholder]),
+      fullTurboStdout: turboJson([
+        { taskId: '@offscreen/web#build', package: '@offscreen/web' },
+      ]),
+    }),
+  });
+  const plan = JSON.parse(cli.stdout);
+  assert.equal(plan.turboMode, 'full');
+  assert.match(plan.reason, /zero affected tasks; fell back to full/);
+  assert.deepEqual(plan.selectedTaskIds, ['@offscreen/web#build']);
+});
+
+test('negative: malformed affected plans fall back to full before --run executes', () => {
+  const fullTurboStdout = turboJson([
+    { taskId: '@offscreen/web#build', package: '@offscreen/web' },
+  ]);
+  for (const affectedTurboStdout of [
+    rawTurboJson({}),
+    rawTurboJson({
+      tasks: [{ taskId: '@offscreen/web#build', package: '@offscreen/web' }],
+    }),
+  ]) {
+    const executions = [];
+    const cli = runAffectedCheckCli({
+      argv: ['--base', 'abc1234', '--tasks', 'build', '--run'],
+      invoke: combinedInvoker({
+        base: 'abc1234',
+        head: 'def5678',
+        changed: ['packages/story-engine/src/planner.ts'],
+        affectedTurboStdout,
+        fullTurboStdout,
+      }),
+      executeTurbo: (options) => {
+        executions.push(options.turboMode);
+        return 0;
+      },
+    });
+    const plan = JSON.parse(cli.stdout);
+    assert.equal(plan.mode, 'full');
+    assert.match(plan.reason, /fell back to full/);
+    assert.deepEqual(plan.selectedTaskIds, ['@offscreen/web#build']);
+    assert.deepEqual(executions, ['full']);
+  }
+});
