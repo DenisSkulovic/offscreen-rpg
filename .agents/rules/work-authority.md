@@ -46,7 +46,7 @@ An unambiguous named commission authorizes the full routine lifecycle of that Ch
 
 ### What is *not* a legitimate reason to linger or stop
 
-A completed child, clean intermediate commit, passing focused test, finished source diff, optional future improvement, different global selector after explicit commission, ordinary docs/Git/cheap-test work, or desire for another planner opinion is not a blocker. Pending design-level acceptance is not a blocker when the Design already permits the isolated source join. Close through that join and the clean retirement when the Change-level evidence exists. Separately owned joint proof stays recorded on the implementation branch. Do not relabel a required Change-level gate as optional or inflate scope.
+A completed child, clean intermediate commit, passing focused test, finished source diff, optional future improvement, different global selector after explicit commission, ordinary docs/Git/cheap-test work, or desire for another planner opinion is not a blocker. Pending design-level acceptance is not a blocker when the Design permits the source join or authorized main source checkpoint under the applicable evidence criteria. Close the Change through its own join and clean retirement when the Change-level evidence exists. Keep separately owned joint proof open and recorded on the implementation branch and, after a checkpoint, on main; release only the eligible consumer edges. Main checkpoint authority belongs to the Design custodian under [Git lifecycle](git-lifecycle.md#change-level-closure-and-design-integration). Do not relabel a required Change-level gate as optional or inflate scope.
 
 ### Genuine early-stop conditions
 

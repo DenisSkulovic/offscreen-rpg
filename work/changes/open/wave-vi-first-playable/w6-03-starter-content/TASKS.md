@@ -128,7 +128,7 @@
   - W6-01 T01 and W6-02 joined;
   - the custodian has added `@offscreen/content-packages` to the `story-play` manifest and the lockfile.
 - **May write:** `packages/domain/story-play/src/prepared/verify.ts` (new), `packages/domain/story-play/src/publication/prepared-opening.ts` (the export, and renaming WVW-08's private body to `commitPreparedOpening` so the exported `publishPreparedOpening` can own the name; no change to the body), `packages/domain/story-play/src/index.ts`, `packages/domain/story-play/test/**` (new cases only).
-- **Read:** the WVW-08 [CHANGE](../../wave-v-writer/wvw-08-writer-publication/CHANGE.md) item 3 "Two predicates" and the joined `prepared-opening.ts`; CONVERGENCE §3.1–3.2; SCP §5 "Publication".
+- **Read:** the WVW-08 [CHANGE](../../../archive/2026-12/other/2026-12-06--wvw-08-writer-publication/CHANGE.md) item 3 "Two predicates" and the joined `prepared-opening.ts`; CONVERGENCE §3.1–3.2; SCP §5 "Publication".
 - **Algorithm:**
   - **`verifyPreparedRelease(release: StarterRelease, pin)`:**
     - `resolveExperience(pin)`, where `stale` returns `{status: 'selection-stale'}`;

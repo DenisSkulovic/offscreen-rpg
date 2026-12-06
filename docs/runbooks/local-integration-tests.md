@@ -8,13 +8,13 @@ Only an explicitly assigned isolated disposable PostgreSQL instance with separat
 
 ## PostgreSQL component
 
-`pnpm --filter @offscreen/db test` builds and runs offline unit tests. Root `pnpm test:db` builds the DB package and invokes its integration script against an isolated instance given by `DB_TEST_ADMIN_URL` (superuser `postgres`). The fixture creates and drops randomized databases and roles it recorded itself, and runs serially (concurrency 1). Read the exact fixture and [DB package README](../../packages/foundation/db/README.md) before execution. No non-disposable target, no replay after unknown commit.
+`pnpm --filter @offscreen/db test` compiles the tests into `build/` and runs the offline unit tests. Root `pnpm test:db` invokes the DB integration script (which compiles into `build/` itself) against an isolated instance given by `DB_TEST_ADMIN_URL` (superuser `postgres`). The fixture creates and drops randomized databases and roles it recorded itself, and runs serially (concurrency 1). Read the exact fixture and [DB package README](../../packages/foundation/db/README.md) before execution. No non-disposable target, no replay after unknown commit.
 
 The [verification runner](../technical/platform/verification-programmes.md) has separately authorized owned resource programmes. Do not point them at an existing tenant or infer native PASS from unit tests.
 
 ## Identity checks
 
-The current `@offscreen/api-integration` package script `test:integration` selects compiled `auth-options`, `auth-config`, `auth-email-disabled` and `bootstrap` tests; root `pnpm test:auth` builds that workspace closure first. These are not the old connected story/browser suites. Inspect actual fixtures before execution; no real OAuth exchange is demonstrated merely by passing them.
+The current `@offscreen/api-integration` package script `test:integration` runs the `auth-options`, `auth-config`, `auth-email-disabled` and `bootstrap` `.ts` tests natively on Node 24; root `pnpm test:auth` builds that workspace closure first. These are not the old connected story/browser suites. Inspect actual fixtures before execution; no real OAuth exchange is demonstrated merely by passing them.
 
 The API package has its own focused HTTP/auth and startup tests. The Web package has local Vitest tests. The Worker README distinguishes offline unit tests from its disposable native Temporal test. Use those narrower suites when sufficient.
 

@@ -76,6 +76,12 @@ export const storytellerProfileRevision = pgTable(
       t.profileId,
       t.revision,
     ),
+    // Target of Stories' composite FK (profile_id, profile_revision_id), so a
+    // configuration can only pin a revision of the profile it names.
+    unique('storyteller_profile_revision_profile_id_id_key').on(
+      t.profileId,
+      t.id,
+    ),
     foreignKey({
       name: 'storyteller_profile_revision_profile_id_fkey',
       columns: [t.profileId],

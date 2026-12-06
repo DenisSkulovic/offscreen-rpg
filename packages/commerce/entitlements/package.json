@@ -21,9 +21,9 @@
     }
   },
   "scripts": {
-    "build": "tsc",
-    "typecheck": "tsc --noEmit",
-    "test": "pnpm run build && node --test dist/test/unit/*.test.js"
+    "build": "rm -rf dist && tsc",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
+    "test": "rm -rf build && tsc -p tsconfig.test.json && node --test build/test/unit/*.test.js"
   },
   "dependencies": {
     "zod": "4.6.5"

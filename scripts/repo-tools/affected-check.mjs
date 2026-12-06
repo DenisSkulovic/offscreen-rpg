@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { isDocsPath } from './ci-change-scope.mjs';
 
-const ALLOWED_TASKS = ['build', 'typecheck', 'test', 'test:fast'];
+const ALLOWED_TASKS = ['build', 'typecheck', 'test'];
 const DEFAULT_TASKS = ['build', 'typecheck', 'test'];
 
 const ROOT_GLOBAL_EXACT = new Set([
@@ -182,11 +182,29 @@ export function parseTurboDryRunJson(stdout) {
   }
   try {
     const data = JSON.parse(trimmed.slice(jsonStart));
-    const graphTasks = Array.isArray(data.tasks) ? data.tasks : [];
-    const taskIds = graphTasks.map((task) => task.taskId).filter(Boolean);
-    const packages = [
-      ...new Set(graphTasks.map((task) => task.package).filter(Boolean)),
-    ].sort();
+    if (!Array.isArray(data.tasks)) {
+      return { ok: false, error: 'turbo dry-run json missing tasks array' };
+    }
+    const isNonEmpty = (value) => typeof value === 'string' && value !== '';
+    // Turbo lists a task a package does not define with command <NONEXISTENT>.
+    const graphTasks = data.tasks.filter(
+      (task) => task?.command !== '<NONEXISTENT>',
+    );
+    if (
+      !graphTasks.every(
+        (task) =>
+          isNonEmpty(task?.taskId) &&
+          isNonEmpty(task?.package) &&
+          isNonEmpty(task?.command),
+      )
+    ) {
+      return {
+        ok: false,
+        error: 'turbo dry-run task entry missing taskId, package or command',
+      };
+    }
+    const taskIds = graphTasks.map((task) => task.taskId);
+    const packages = [...new Set(graphTasks.map((task) => task.package))].sort();
     const selectedTaskIds = [...taskIds].sort();
     return {
       ok: true,
@@ -431,7 +449,7 @@ export function parseAffectedCliArgs(argv) {
     if (tasks.length === 0 || invalid.length > 0) {
       return {
         ok: false,
-        error: `invalid --tasks; allowed: ${ALLOWED_TASKS.join(', ')}`,
+        error: `invalid --tasks; allowed: ${ALLOWED_TASKS.join(', ')}; for the Web suite use pnpm exec turbo run test --filter=@offscreen/web`,
       };
     }
   }

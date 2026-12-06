@@ -89,7 +89,7 @@ Provider-free `test/unit/*.test.mjs` files against compiled `dist/` with actual 
 
 ```bash
 pnpm --filter @offscreen/object-storage typecheck
-pnpm --filter @offscreen/object-storage test
+pnpm exec turbo run test --filter=@offscreen/object-storage
 ```
 
 (`test` runs `tsc` then `node --test test/unit/*.test.mjs`.) Native S3, IAM, retry/backoff settlement and DOC-H02 proof are **NOT RUN**. Historical archive paths under `packages/object-storage/` are revision-bound evidence, not current navigation.
