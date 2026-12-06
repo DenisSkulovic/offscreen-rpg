@@ -1,8 +1,8 @@
 # Wave VI | First playable development experience
 
 **Current standing (2026-12-06):** six design dossiers, each with one current candidate, coordinated centrally by Claude Code under the owner assignment of 2026-12-06.
-- All six candidates and the shared contracts are independently defended, and the counterpart reviews (Usage, Entitlements, Models, Agents, Storyteller, Stories, Collections) accepted them with conditions applied in place. Scope-bound owner ratification remains; OD-W6-10 is deferred to the Usage lane-concurrency selection.
-- Nothing here is ratified or commissioned.
+- All six candidates and the shared contracts are independently defended, counterpart-accepted and ratified by the owner 2026-12-06 at `7aa286d42` (scope: design and canon promotion and construction planning).
+- Nothing here is commissioned.
 - No production code, provider call, Worker activation, deployment, queue change or construction dispatch is authorized.
 - Shared cross-dossier contracts, owner decisions, convergence status and proof live in [CONVERGENCE](CONVERGENCE.md).
 - Independent reviews are kept as evidence in [reviews](reviews/2026-12-06-independent-review.md).

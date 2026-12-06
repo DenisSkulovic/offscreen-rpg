@@ -2,7 +2,7 @@
 
 **Standing:** current candidate, 2026-12-06, central Wave VI design coordinator. Source facts inspected at `main` `678d3a522`.
 
-- Independently defended (review B, [record](../../committee/first-playable/reviews/2026-12-06-independent-review.md)). Counterpart reviews by Usage, Models and Agents accepted it with conditions applied here (2026-12-06). Awaiting scope-bound owner ratification; OD-W6-10 is deferred to the Usage lane-concurrency selection (§7.2). **Not** ratified, commissioned or activated. No paid call, namespace or Worker activation.
+- Independently defended (review B, [record](../../committee/first-playable/reviews/2026-12-06-independent-review.md)). Counterpart reviews by Usage, Models and Agents accepted it with conditions applied here (2026-12-06). Ratified by the owner 2026-12-06 at `7aa286d42` (scope: design and canon promotion and construction planning). OD-W6-10 is deferred to the Usage lane-concurrency selection (§7.2). **Not** commissioned or activated. No paid call, namespace or Worker activation.
 - **DUR-INV-1 concluded** (§9) with native provider-free evidence.
 - **Owner direction** (D-1, D-1b, H-DUR-04, D-3, D-4, D-7) and inherited constraints are in the [README](README.md).
 - **Shared contracts** live in [Wave VI shared contracts](../../committee/first-playable/CONVERGENCE.md): lifecycle §1, commands and launch T0 §2, publication §3, evidence records §4.
@@ -82,7 +82,7 @@ The T0 composers (shared contracts §2) and the step Activities need Usage opera
 - **Permits:** stay process-local inside the Models/Usage step path and are never returned, logged or placed in history.
 - **Unchanged:** the standalone self-transacting operations keep their current behavior as thin wrappers.
 
-Usage counterpart review (2026-12-06) accepted this boundary with the `financeTransaction` correction above. Canon describes T0/T1/T2 as Usage-owned transactions; the composed form is therefore a canon amendment to [spending and entitlements](../../../../docs/technical/platform/spending-and-entitlements.md#selected-authority-and-dispatch-boundary), included in this candidate and effective on ratification.
+Usage counterpart review (2026-12-06) accepted this boundary with the `financeTransaction` correction above. Canon describes T0/T1/T2 as Usage-owned transactions; the composed form is therefore a canon amendment to [spending and entitlements](../../../../docs/technical/platform/spending-and-entitlements.md#selected-authority-and-dispatch-boundary), ratified with this design.
 
 **Capacity (estimates, not measurements).** Finance-lock hold per transaction is expected to be about 30–80 ms for the composed T0 (20–40 statements including Stories and Story Play writes) and about 10–20 ms each for T1, T2, transaction B and settlement: about 30–50 ms per generation step, so the global lock alone allows roughly 20–30 steps per second platform-wide. It is not the binding limit today (see the lane rule in §7.2). The real risk is T0 latency under queueing, because `lock_timeout = 1s` refuses a T0 that waits. T0 lock-hold p99 is a construction measurement gate, alongside the canon's aggregate-performance obligation (M02). The growth route, if measurement demands it, is a Usage selection to shard the finance lock by payer.
 
@@ -271,4 +271,4 @@ Core `failed`, or a locally `settled` cleanup, is **never** financial or effect 
 
 ## 13. Next milestone
 
-Scope-bound owner ratification, then dependency-gated construction planning. The Usage lane-concurrency selection, with OD-W6-10, precedes multi-user funded activation.
+Dependency-gated construction planning (W6 packets). The Usage lane-concurrency selection, with OD-W6-10, precedes multi-user funded activation.

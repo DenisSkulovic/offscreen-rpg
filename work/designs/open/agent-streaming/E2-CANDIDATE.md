@@ -1,6 +1,6 @@
 # LWP-D01 | Live Writer Progress: current candidate
 
-**Standing:** current candidate, 2026-12-06, independently defended (review C, [record](../../committee/first-playable/reviews/2026-12-06-independent-review.md)); awaiting scope-bound owner ratification. Source facts inspected at `main` `678d3a522`. Not ratified, commissioned or implemented. No source change, deployment or provider call is authorized by this file.
+**Standing:** current candidate, 2026-12-06, independently defended (review C, [record](../../committee/first-playable/reviews/2026-12-06-independent-review.md)); ratified by the owner 2026-12-06 at `7aa286d42` (scope: design and canon promotion and construction planning). Source facts inspected at `main` `678d3a522`. Not commissioned or implemented. No source change, deployment or provider call is authorized by this file.
 
 **Shared contracts (linked, not restated):** the [central convergence](../../committee/first-playable/CONVERGENCE.md) owns lifecycle (§1), commands (§2), working revisions and the historical checkpoint (§3), the evidence records, capture points, data classes, storage and retention (§4), the POC spoiler deferral (§6), decisions (§8) and proof (§10). The developer inspection surface and its authority are in the [DWB candidate](../story-workbench/E2-CANDIDATE.md).
 

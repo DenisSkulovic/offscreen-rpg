@@ -4,7 +4,7 @@
 
 - **Basis:** source facts inspected at `main` `678d3a522` and `implementation/domain-wave-v` `99bc9b8db` (WVW-04 Stories joined at `566e8972b`). Body storage follows the owner-ratified [STOR-INV-1](../../open/library/STORAGE-INVESTIGATION.md) and the commissioned [WVW-10](../../../changes/open/wave-v-writer/wvw-10-text-storage/CHANGE.md) packet (`4c9a4235d`).
 - **Scope:** the contracts that span the six Wave VI dossiers. Each dossier's own contract lives in its current candidate (§9).
-- **Status:** independently defended, not ratified, not commissioned, not run, except rows that cite owner direction.
+- **Status:** independently defended and ratified by the owner 2026-12-06 at `7aa286d42` (scope: design and canon promotion and construction planning). Not commissioned, not run.
 - **Reviews:** verdicts are evidence bound to the revisions they reviewed, kept in the [review record](reviews/2026-12-06-independent-review.md). Changes after those revisions are covered by the focused reviews listed there.
 
 Owner direction applied here, not re-asked:
@@ -359,7 +359,7 @@ The owner approved these directions on 2026-12-06. They are direction approvals,
 
 ## 9. Convergence status
 
-All six candidates and these shared contracts have independent review verdicts of DEFENDED ([review record](reviews/2026-12-06-independent-review.md)): A (FSX, PLIB), B (DUR and shared execution), C (DWB, LWP, evidence) and D (SCP catalogue). The storage reconciliation passed a focused review. Counterpart reviews by Usage/Entitlements, Models/Agents and Storyteller/Stories/Collections, and a storage and security impact review, accepted with conditions on 2026-12-06; their corrections are applied in place at this revision. Defended is not ratified.
+All six candidates and these shared contracts have independent review verdicts of DEFENDED ([review record](reviews/2026-12-06-independent-review.md)): A (FSX, PLIB), B (DUR and shared execution), C (DWB, LWP, evidence) and D (SCP catalogue). The storage reconciliation passed a focused review. Counterpart reviews by Usage/Entitlements, Models/Agents and Storyteller/Stories/Collections, and a storage and security impact review, accepted with conditions on 2026-12-06; their corrections are applied in place at this revision. The owner ratified the set on 2026-12-06 at `7aa286d42` for design and canon promotion and construction planning; construction dispatch, implementation integration, paid calls, funded activation, Usage lane concurrency, OD-W6-10, fork and Collections withdrawal are outside that ratification.
 
 | Topic | Owner | Review | Remaining gates |
 | --- | --- | --- | --- |
@@ -375,7 +375,7 @@ All six candidates and these shared contracts have independent review verdicts o
 | Reference picker and archive | [PLIB](../../open/product-library/E2-CANDIDATE.md) | A, Collections counterpart | Collections exact read pair (WVW-08 T05a) and `listCollections`; native proof |
 | Wave V provider-free boundary | §7 | focused packet review | T05a focused review; owner acceptance and commission after WVW-10 joins |
 
-Next: scope-bound owner ratification of the defended set, then construction planning. OD-W6-10 is deferred to the Usage lane-concurrency selection. No construction is commissioned. Already authorized Wave V construction is unaffected.
+Next: construction planning (W6 packets), dependency-gated on Wave V. OD-W6-10 is deferred to the Usage lane-concurrency selection. No construction is commissioned. Already authorized Wave V construction is unaffected.
 
 ## 10. Proof obligations (all NOT RUN)
 

@@ -1,6 +1,6 @@
 # DWB-D01 | Developer Story Workbench: current candidate
 
-**Standing:** current candidate, 2026-12-06, independently defended (review C, [record](../../committee/first-playable/reviews/2026-12-06-independent-review.md)); awaiting scope-bound owner ratification. Source facts inspected at `main` `678d3a522`. Not ratified, commissioned or implemented. The authority model (§4) applies owner direction OD-W6-3 (option A). This is an inspection surface, not a gameplay or operation authority.
+**Standing:** current candidate, 2026-12-06, independently defended (review C, [record](../../committee/first-playable/reviews/2026-12-06-independent-review.md)); ratified by the owner 2026-12-06 at `7aa286d42` (scope: design and canon promotion and construction planning). Source facts inspected at `main` `678d3a522`. Not commissioned or implemented. The authority model (§4) applies owner direction OD-W6-3 (option A). This is an inspection surface, not a gameplay or operation authority.
 
 **Shared contracts (linked, not restated):** [CONVERGENCE](../../committee/first-playable/CONVERGENCE.md) owns the working revisions and the historical checkpoint (§3), the evidence records, capture, data classes, storage and retention (§4), the POC spoiler deferral (§6), decisions (§8) and proof (§10). Live delivery is the separate [LWP candidate](../agent-streaming/E2-CANDIDATE.md). The owner's [historical retention direction](HISTORY-RETENTION-DIRECTION.md) is binding input.
 

@@ -6,7 +6,7 @@
 
 **Owner direction:** [historical retention direction](HISTORY-RETENTION-DIRECTION.md) (complete story history, meaningful intermediate evidence kept in production, and no dev-only capture). It is a record and is unchanged.
 
-**Standing:** owner-launched 2026-12-05 as Wave VI Track 4; separately owned from [LWP-D01](../agent-streaming/README.md). Independently defended (review C); awaiting owner ratification. Not ratified, commissioned or implemented. No source construction, provider call, grant or migration is authorized.
+**Standing:** owner-launched 2026-12-05 as Wave VI Track 4; separately owned from [LWP-D01](../agent-streaming/README.md). Independently defended (review C) and ratified by the owner 2026-12-06 at `7aa286d42` (scope: design and canon promotion and construction planning). Not commissioned or implemented. No source construction, provider call, grant or migration is authorized.
 
 **Open gates:** owner UX refinement; counterpart agreement (DUR, AUTHZ, PLIB); measured volumes before any retention limit.
 
