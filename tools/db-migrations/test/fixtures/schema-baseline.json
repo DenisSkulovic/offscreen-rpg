@@ -1,6 +1,6 @@
 {
-  "id": "91ecdd20-9df5-4f13-b458-fb8d8e550d5e",
-  "prevId": "ad59bf30-f528-4287-ac94-6e4c3677f407",
+  "id": "47dd4c14-b76d-4480-8c38-d25eb7877d80",
+  "prevId": "91ecdd20-9df5-4f13-b458-fb8d8e550d5e",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -131,8 +131,12 @@
           "name": "account_user_id_user_id_fk",
           "tableFrom": "account",
           "tableTo": "user",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -179,7 +183,9 @@
         "rate_limit_key_unique": {
           "name": "rate_limit_key_unique",
           "nullsNotDistinct": false,
-          "columns": ["key"]
+          "columns": [
+            "key"
+          ]
         }
       },
       "policies": {},
@@ -262,8 +268,12 @@
           "name": "session_user_id_user_id_fk",
           "tableFrom": "session",
           "tableTo": "user",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -273,7 +283,9 @@
         "session_token_unique": {
           "name": "session_token_unique",
           "nullsNotDistinct": false,
-          "columns": ["token"]
+          "columns": [
+            "token"
+          ]
         }
       },
       "policies": {},
@@ -337,7 +349,9 @@
         "user_email_unique": {
           "name": "user_email_unique",
           "nullsNotDistinct": false,
-          "columns": ["email"]
+          "columns": [
+            "email"
+          ]
         }
       },
       "policies": {},
@@ -459,7 +473,9 @@
         "usage_account_account_key_unique": {
           "name": "usage_account_account_key_unique",
           "nullsNotDistinct": false,
-          "columns": ["account_key"]
+          "columns": [
+            "account_key"
+          ]
         }
       },
       "policies": {},
@@ -603,8 +619,12 @@
           "name": "usage_admin_action_lane_fk",
           "tableFrom": "usage_admin_action",
           "tableTo": "usage_lane",
-          "columnsFrom": ["lane_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "lane_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "restrict"
         },
@@ -612,8 +632,12 @@
           "name": "usage_admin_action_account_fk",
           "tableFrom": "usage_admin_action",
           "tableTo": "usage_account",
-          "columnsFrom": ["account_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "restrict"
         },
@@ -621,8 +645,12 @@
           "name": "usage_admin_action_attempt_fk",
           "tableFrom": "usage_admin_action",
           "tableTo": "usage_attempt",
-          "columnsFrom": ["attempt_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "attempt_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "restrict"
         },
@@ -630,8 +658,14 @@
           "name": "usage_admin_action_incident_fk",
           "tableFrom": "usage_admin_action",
           "tableTo": "usage_observation",
-          "columnsFrom": ["attempt_id", "incident_id"],
-          "columnsTo": ["attempt_id", "id"],
+          "columnsFrom": [
+            "attempt_id",
+            "incident_id"
+          ],
+          "columnsTo": [
+            "attempt_id",
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "restrict"
         },
@@ -639,8 +673,16 @@
           "name": "usage_admin_action_policy_fk",
           "tableFrom": "usage_admin_action",
           "tableTo": "usage_policy_revision",
-          "columnsFrom": ["scope_kind", "scope_key", "result_revision"],
-          "columnsTo": ["scope_kind", "scope_key", "revision"],
+          "columnsFrom": [
+            "scope_kind",
+            "scope_key",
+            "result_revision"
+          ],
+          "columnsTo": [
+            "scope_kind",
+            "scope_key",
+            "revision"
+          ],
           "onDelete": "restrict",
           "onUpdate": "restrict"
         }
@@ -937,8 +979,14 @@
           "name": "usage_attempt_operation_lane_fk",
           "tableFrom": "usage_attempt",
           "tableTo": "usage_operation",
-          "columnsFrom": ["operation_id", "lane_id"],
-          "columnsTo": ["id", "lane_id"],
+          "columnsFrom": [
+            "operation_id",
+            "lane_id"
+          ],
+          "columnsTo": [
+            "id",
+            "lane_id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "restrict"
         },
@@ -946,8 +994,14 @@
           "name": "usage_attempt_final_observation_fk",
           "tableFrom": "usage_attempt",
           "tableTo": "usage_observation",
-          "columnsFrom": ["id", "final_observation_id"],
-          "columnsTo": ["attempt_id", "id"],
+          "columnsFrom": [
+            "id",
+            "final_observation_id"
+          ],
+          "columnsTo": [
+            "attempt_id",
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "restrict"
         },
@@ -955,8 +1009,14 @@
           "name": "usage_attempt_release_observation_fk",
           "tableFrom": "usage_attempt",
           "tableTo": "usage_observation",
-          "columnsFrom": ["id", "release_observation_id"],
-          "columnsTo": ["attempt_id", "id"],
+          "columnsFrom": [
+            "id",
+            "release_observation_id"
+          ],
+          "columnsTo": [
+            "attempt_id",
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "restrict"
         }
@@ -966,12 +1026,18 @@
         "usage_attempt_operation_ordinal_unique": {
           "name": "usage_attempt_operation_ordinal_unique",
           "nullsNotDistinct": false,
-          "columns": ["operation_id", "ordinal"]
+          "columns": [
+            "operation_id",
+            "ordinal"
+          ]
         },
         "usage_attempt_operation_physical_key_unique": {
           "name": "usage_attempt_operation_physical_key_unique",
           "nullsNotDistinct": false,
-          "columns": ["operation_id", "physical_dispatch_key"]
+          "columns": [
+            "operation_id",
+            "physical_dispatch_key"
+          ]
         }
       },
       "policies": {},
@@ -1083,7 +1149,10 @@
         "usage_lane_issuer_namespace_unique": {
           "name": "usage_lane_issuer_namespace_unique",
           "nullsNotDistinct": false,
-          "columns": ["issuer", "billing_namespace"]
+          "columns": [
+            "issuer",
+            "billing_namespace"
+          ]
         }
       },
       "policies": {},
@@ -1182,8 +1251,12 @@
           "name": "usage_observation_attempt_fk",
           "tableFrom": "usage_observation",
           "tableTo": "usage_attempt",
-          "columnsFrom": ["attempt_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "attempt_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "restrict"
         }
@@ -1193,12 +1266,18 @@
         "usage_observation_attempt_digest_unique": {
           "name": "usage_observation_attempt_digest_unique",
           "nullsNotDistinct": false,
-          "columns": ["attempt_id", "digest"]
+          "columns": [
+            "attempt_id",
+            "digest"
+          ]
         },
         "usage_observation_attempt_id_unique": {
           "name": "usage_observation_attempt_id_unique",
           "nullsNotDistinct": false,
-          "columns": ["attempt_id", "id"]
+          "columns": [
+            "attempt_id",
+            "id"
+          ]
         }
       },
       "policies": {},
@@ -1421,8 +1500,12 @@
           "name": "usage_operation_account_fk",
           "tableFrom": "usage_operation",
           "tableTo": "usage_account",
-          "columnsFrom": ["account_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "restrict"
         },
@@ -1430,8 +1513,12 @@
           "name": "usage_operation_lane_fk",
           "tableFrom": "usage_operation",
           "tableTo": "usage_lane",
-          "columnsFrom": ["lane_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "lane_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "restrict"
         }
@@ -1441,12 +1528,18 @@
         "usage_operation_task_unique": {
           "name": "usage_operation_task_unique",
           "nullsNotDistinct": false,
-          "columns": ["task_namespace", "task_id"]
+          "columns": [
+            "task_namespace",
+            "task_id"
+          ]
         },
         "usage_operation_id_lane_unique": {
           "name": "usage_operation_id_lane_unique",
           "nullsNotDistinct": false,
-          "columns": ["id", "lane_id"]
+          "columns": [
+            "id",
+            "lane_id"
+          ]
         }
       },
       "policies": {},
@@ -1588,7 +1681,11 @@
       "compositePrimaryKeys": {
         "usage_policy_revision_pk": {
           "name": "usage_policy_revision_pk",
-          "columns": ["scope_kind", "scope_key", "revision"]
+          "columns": [
+            "scope_kind",
+            "scope_key",
+            "revision"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -1731,12 +1828,17 @@
         "skill_version_digest_key": {
           "name": "skill_version_digest_key",
           "nullsNotDistinct": false,
-          "columns": ["digest"]
+          "columns": [
+            "digest"
+          ]
         },
         "skill_version_name_version_key": {
           "name": "skill_version_name_version_key",
           "nullsNotDistinct": false,
-          "columns": ["name", "version"]
+          "columns": [
+            "name",
+            "version"
+          ]
         }
       },
       "policies": {},
@@ -1807,7 +1909,9 @@
         "storyteller_profile_builtin_key_key": {
           "name": "storyteller_profile_builtin_key_key",
           "nullsNotDistinct": false,
-          "columns": ["builtin_key"]
+          "columns": [
+            "builtin_key"
+          ]
         }
       },
       "policies": {},
@@ -1875,8 +1979,12 @@
           "name": "storyteller_profile_member_profile_id_fkey",
           "tableFrom": "storyteller_profile_member",
           "tableTo": "storyteller_profile",
-          "columnsFrom": ["profile_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "profile_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "restrict"
         }
@@ -1884,7 +1992,10 @@
       "compositePrimaryKeys": {
         "storyteller_profile_member_pkey": {
           "name": "storyteller_profile_member_pkey",
-          "columns": ["profile_id", "user_id"]
+          "columns": [
+            "profile_id",
+            "user_id"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -2030,8 +2141,12 @@
           "name": "storyteller_profile_receipt_profile_id_fkey",
           "tableFrom": "storyteller_profile_receipt",
           "tableTo": "storyteller_profile",
-          "columnsFrom": ["profile_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "profile_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "restrict"
         },
@@ -2039,8 +2154,12 @@
           "name": "storyteller_profile_receipt_result_profile_id_fkey",
           "tableFrom": "storyteller_profile_receipt",
           "tableTo": "storyteller_profile",
-          "columnsFrom": ["result_profile_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "result_profile_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "restrict"
         },
@@ -2048,8 +2167,12 @@
           "name": "storyteller_profile_receipt_result_revision_id_fkey",
           "tableFrom": "storyteller_profile_receipt",
           "tableTo": "storyteller_profile_revision",
-          "columnsFrom": ["result_revision_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "result_revision_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "restrict"
         }
@@ -2146,8 +2269,12 @@
           "name": "storyteller_profile_revision_profile_id_fkey",
           "tableFrom": "storyteller_profile_revision",
           "tableTo": "storyteller_profile",
-          "columnsFrom": ["profile_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "profile_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "restrict"
         }
@@ -2157,12 +2284,18 @@
         "storyteller_profile_revision_profile_id_revision_key": {
           "name": "storyteller_profile_revision_profile_id_revision_key",
           "nullsNotDistinct": false,
-          "columns": ["profile_id", "revision"]
+          "columns": [
+            "profile_id",
+            "revision"
+          ]
         },
         "storyteller_profile_revision_profile_id_id_key": {
           "name": "storyteller_profile_revision_profile_id_id_key",
           "nullsNotDistinct": false,
-          "columns": ["profile_id", "id"]
+          "columns": [
+            "profile_id",
+            "id"
+          ]
         }
       },
       "policies": {},
@@ -2233,8 +2366,12 @@
           "name": "storyteller_profile_revision_skill_profile_revision_id_fkey",
           "tableFrom": "storyteller_profile_revision_skill",
           "tableTo": "storyteller_profile_revision",
-          "columnsFrom": ["profile_revision_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "profile_revision_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "restrict"
         },
@@ -2242,8 +2379,12 @@
           "name": "storyteller_profile_revision_skill_skill_version_id_fkey",
           "tableFrom": "storyteller_profile_revision_skill",
           "tableTo": "skill_version",
-          "columnsFrom": ["skill_version_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "skill_version_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "restrict"
         }
@@ -2251,7 +2392,10 @@
       "compositePrimaryKeys": {
         "storyteller_profile_revision_skill_pkey": {
           "name": "storyteller_profile_revision_skill_pkey",
-          "columns": ["profile_revision_id", "skill_version_id"]
+          "columns": [
+            "profile_revision_id",
+            "skill_version_id"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -2341,8 +2485,12 @@
           "name": "collection_content_collection_id_fkey",
           "tableFrom": "collection_content",
           "tableTo": "document_collection",
-          "columnsFrom": ["collection_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "collection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2350,8 +2498,14 @@
           "name": "collection_content_base_fkey",
           "tableFrom": "collection_content",
           "tableTo": "collection_content",
-          "columnsFrom": ["collection_id", "base_digest"],
-          "columnsTo": ["collection_id", "digest"],
+          "columnsFrom": [
+            "collection_id",
+            "base_digest"
+          ],
+          "columnsTo": [
+            "collection_id",
+            "digest"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2359,7 +2513,10 @@
       "compositePrimaryKeys": {
         "collection_content_pkey": {
           "name": "collection_content_pkey",
-          "columns": ["collection_id", "digest"]
+          "columns": [
+            "collection_id",
+            "digest"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -2430,8 +2587,12 @@
           "name": "collection_document_collection_id_fkey",
           "tableFrom": "collection_document",
           "tableTo": "document_collection",
-          "columnsFrom": ["collection_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "collection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -2441,7 +2602,10 @@
         "collection_document_collection_id_id_key": {
           "name": "collection_document_collection_id_id_key",
           "nullsNotDistinct": false,
-          "columns": ["collection_id", "id"]
+          "columns": [
+            "collection_id",
+            "id"
+          ]
         }
       },
       "policies": {},
@@ -2613,8 +2777,14 @@
           "name": "collection_document_version_document_fkey",
           "tableFrom": "collection_document_version",
           "tableTo": "collection_document",
-          "columnsFrom": ["collection_id", "document_id"],
-          "columnsTo": ["collection_id", "id"],
+          "columnsFrom": [
+            "collection_id",
+            "document_id"
+          ],
+          "columnsTo": [
+            "collection_id",
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2622,8 +2792,14 @@
           "name": "collection_document_version_from_edition_fkey",
           "tableFrom": "collection_document_version",
           "tableTo": "collection_edition",
-          "columnsFrom": ["collection_id", "from_edition"],
-          "columnsTo": ["collection_id", "edition"],
+          "columnsFrom": [
+            "collection_id",
+            "from_edition"
+          ],
+          "columnsTo": [
+            "collection_id",
+            "edition"
+          ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2631,8 +2807,14 @@
           "name": "collection_document_version_to_edition_fkey",
           "tableFrom": "collection_document_version",
           "tableTo": "collection_edition",
-          "columnsFrom": ["collection_id", "to_edition"],
-          "columnsTo": ["collection_id", "edition"],
+          "columnsFrom": [
+            "collection_id",
+            "to_edition"
+          ],
+          "columnsTo": [
+            "collection_id",
+            "edition"
+          ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2640,8 +2822,14 @@
           "name": "collection_document_version_body_sha256_fkey",
           "tableFrom": "collection_document_version",
           "tableTo": "collection_content",
-          "columnsFrom": ["collection_id", "body_sha256"],
-          "columnsTo": ["collection_id", "digest"],
+          "columnsFrom": [
+            "collection_id",
+            "body_sha256"
+          ],
+          "columnsTo": [
+            "collection_id",
+            "digest"
+          ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -2649,14 +2837,20 @@
       "compositePrimaryKeys": {
         "collection_document_version_pkey": {
           "name": "collection_document_version_pkey",
-          "columns": ["collection_id", "document_id", "from_edition"]
+          "columns": [
+            "collection_id",
+            "document_id",
+            "from_edition"
+          ]
         }
       },
       "uniqueConstraints": {
         "collection_document_version_version_id_key": {
           "name": "collection_document_version_version_id_key",
           "nullsNotDistinct": false,
-          "columns": ["version_id"]
+          "columns": [
+            "version_id"
+          ]
         }
       },
       "policies": {},
@@ -2722,8 +2916,12 @@
           "name": "collection_edition_collection_id_fkey",
           "tableFrom": "collection_edition",
           "tableTo": "document_collection",
-          "columnsFrom": ["collection_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "collection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -2731,8 +2929,14 @@
           "name": "collection_edition_operation_fkey",
           "tableFrom": "collection_edition",
           "tableTo": "collection_operation",
-          "columnsFrom": ["collection_id", "operation_id"],
-          "columnsTo": ["collection_id", "operation_id"],
+          "columnsFrom": [
+            "collection_id",
+            "operation_id"
+          ],
+          "columnsTo": [
+            "collection_id",
+            "operation_id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -2740,14 +2944,20 @@
       "compositePrimaryKeys": {
         "collection_edition_pkey": {
           "name": "collection_edition_pkey",
-          "columns": ["collection_id", "edition"]
+          "columns": [
+            "collection_id",
+            "edition"
+          ]
         }
       },
       "uniqueConstraints": {
         "collection_edition_operation_key": {
           "name": "collection_edition_operation_key",
           "nullsNotDistinct": false,
-          "columns": ["collection_id", "operation_id"]
+          "columns": [
+            "collection_id",
+            "operation_id"
+          ]
         }
       },
       "policies": {},
@@ -2825,8 +3035,12 @@
           "name": "collection_grant_collection_id_fkey",
           "tableFrom": "collection_grant",
           "tableTo": "document_collection",
-          "columnsFrom": ["collection_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "collection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -2834,7 +3048,10 @@
       "compositePrimaryKeys": {
         "collection_grant_pkey": {
           "name": "collection_grant_pkey",
-          "columns": ["collection_id", "user_id"]
+          "columns": [
+            "collection_id",
+            "user_id"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -2880,8 +3097,14 @@
           "name": "collection_indexed_edition_edition_fkey",
           "tableFrom": "collection_indexed_edition",
           "tableTo": "collection_edition",
-          "columnsFrom": ["collection_id", "edition"],
-          "columnsTo": ["collection_id", "edition"],
+          "columnsFrom": [
+            "collection_id",
+            "edition"
+          ],
+          "columnsTo": [
+            "collection_id",
+            "edition"
+          ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -2889,7 +3112,10 @@
       "compositePrimaryKeys": {
         "collection_indexed_edition_pkey": {
           "name": "collection_indexed_edition_pkey",
-          "columns": ["collection_id", "edition"]
+          "columns": [
+            "collection_id",
+            "edition"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -2962,8 +3188,12 @@
           "name": "collection_operation_collection_id_fkey",
           "tableFrom": "collection_operation",
           "tableTo": "document_collection",
-          "columnsFrom": ["collection_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "collection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -2971,7 +3201,10 @@
       "compositePrimaryKeys": {
         "collection_operation_pkey": {
           "name": "collection_operation_pkey",
-          "columns": ["collection_id", "operation_id"]
+          "columns": [
+            "collection_id",
+            "operation_id"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -3059,8 +3292,14 @@
           "name": "collection_search_chunk_text_fkey",
           "tableFrom": "collection_search_chunk",
           "tableTo": "collection_search_text",
-          "columnsFrom": ["collection_id", "digest"],
-          "columnsTo": ["collection_id", "digest"],
+          "columnsFrom": [
+            "collection_id",
+            "digest"
+          ],
+          "columnsTo": [
+            "collection_id",
+            "digest"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3068,7 +3307,11 @@
       "compositePrimaryKeys": {
         "collection_search_chunk_pkey": {
           "name": "collection_search_chunk_pkey",
-          "columns": ["collection_id", "digest", "chunk_ordinal"]
+          "columns": [
+            "collection_id",
+            "digest",
+            "chunk_ordinal"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -3133,8 +3376,14 @@
           "name": "collection_search_text_content_fkey",
           "tableFrom": "collection_search_text",
           "tableTo": "collection_content",
-          "columnsFrom": ["collection_id", "digest"],
-          "columnsTo": ["collection_id", "digest"],
+          "columnsFrom": [
+            "collection_id",
+            "digest"
+          ],
+          "columnsTo": [
+            "collection_id",
+            "digest"
+          ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -3142,7 +3391,10 @@
       "compositePrimaryKeys": {
         "collection_search_text_pkey": {
           "name": "collection_search_text_pkey",
-          "columns": ["collection_id", "digest"]
+          "columns": [
+            "collection_id",
+            "digest"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -3223,7 +3475,10 @@
         "document_collection_creator_operation_key": {
           "name": "document_collection_creator_operation_key",
           "nullsNotDistinct": false,
-          "columns": ["creator_user_id", "creation_operation_id"]
+          "columns": [
+            "creator_user_id",
+            "creation_operation_id"
+          ]
         }
       },
       "policies": {},
@@ -3295,8 +3550,12 @@
           "name": "story_managed_collection_id_fkey",
           "tableFrom": "story",
           "tableTo": "document_collection",
-          "columnsFrom": ["managed_collection_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "managed_collection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "restrict"
         }
@@ -3306,7 +3565,9 @@
         "story_managed_collection_id_key": {
           "name": "story_managed_collection_id_key",
           "nullsNotDistinct": false,
-          "columns": ["managed_collection_id"]
+          "columns": [
+            "managed_collection_id"
+          ]
         }
       },
       "policies": {},
@@ -3396,8 +3657,12 @@
           "name": "story_configuration_story_id_fkey",
           "tableFrom": "story_configuration",
           "tableTo": "story",
-          "columnsFrom": ["story_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "story_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "restrict"
         },
@@ -3405,8 +3670,14 @@
           "name": "story_configuration_profile_revision_fkey",
           "tableFrom": "story_configuration",
           "tableTo": "storyteller_profile_revision",
-          "columnsFrom": ["profile_id", "profile_revision_id"],
-          "columnsTo": ["profile_id", "id"],
+          "columnsFrom": [
+            "profile_id",
+            "profile_revision_id"
+          ],
+          "columnsTo": [
+            "profile_id",
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "restrict"
         }
@@ -3414,7 +3685,10 @@
       "compositePrimaryKeys": {
         "story_configuration_pkey": {
           "name": "story_configuration_pkey",
-          "columns": ["story_id", "revision"]
+          "columns": [
+            "story_id",
+            "revision"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -3501,8 +3775,14 @@
           "name": "story_configuration_reference_configuration_fkey",
           "tableFrom": "story_configuration_reference",
           "tableTo": "story_configuration",
-          "columnsFrom": ["story_id", "configuration_revision"],
-          "columnsTo": ["story_id", "revision"],
+          "columnsFrom": [
+            "story_id",
+            "configuration_revision"
+          ],
+          "columnsTo": [
+            "story_id",
+            "revision"
+          ],
           "onDelete": "restrict",
           "onUpdate": "restrict"
         },
@@ -3510,8 +3790,14 @@
           "name": "story_configuration_reference_edition_fkey",
           "tableFrom": "story_configuration_reference",
           "tableTo": "collection_edition",
-          "columnsFrom": ["collection_id", "edition"],
-          "columnsTo": ["collection_id", "edition"],
+          "columnsFrom": [
+            "collection_id",
+            "edition"
+          ],
+          "columnsTo": [
+            "collection_id",
+            "edition"
+          ],
           "onDelete": "restrict",
           "onUpdate": "restrict"
         }
@@ -3519,14 +3805,22 @@
       "compositePrimaryKeys": {
         "story_configuration_reference_pkey": {
           "name": "story_configuration_reference_pkey",
-          "columns": ["story_id", "configuration_revision", "collection_id"]
+          "columns": [
+            "story_id",
+            "configuration_revision",
+            "collection_id"
+          ]
         }
       },
       "uniqueConstraints": {
         "story_configuration_reference_alias_key": {
           "name": "story_configuration_reference_alias_key",
           "nullsNotDistinct": false,
-          "columns": ["story_id", "configuration_revision", "alias"]
+          "columns": [
+            "story_id",
+            "configuration_revision",
+            "alias"
+          ]
         }
       },
       "policies": {},
@@ -3618,8 +3912,12 @@
           "name": "story_member_story_id_fkey",
           "tableFrom": "story_member",
           "tableTo": "story",
-          "columnsFrom": ["story_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "story_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "restrict"
         }
@@ -3629,7 +3927,10 @@
         "story_member_story_id_user_id_key": {
           "name": "story_member_story_id_user_id_key",
           "nullsNotDistinct": false,
-          "columns": ["story_id", "user_id"]
+          "columns": [
+            "story_id",
+            "user_id"
+          ]
         }
       },
       "policies": {},
@@ -3717,8 +4018,12 @@
           "name": "story_receipt_story_id_fkey",
           "tableFrom": "story_receipt",
           "tableTo": "story",
-          "columnsFrom": ["story_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "story_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "restrict"
         }
@@ -3726,7 +4031,11 @@
       "compositePrimaryKeys": {
         "story_receipt_pkey": {
           "name": "story_receipt_pkey",
-          "columns": ["actor_user_id", "action", "key"]
+          "columns": [
+            "actor_user_id",
+            "action",
+            "key"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -3873,8 +4182,12 @@
           "name": "story_play_admission_story_id_fkey",
           "tableFrom": "story_play_admission",
           "tableTo": "story",
-          "columnsFrom": ["story_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "story_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -3882,8 +4195,31 @@
           "name": "story_play_admission_configuration_fkey",
           "tableFrom": "story_play_admission",
           "tableTo": "story_configuration",
-          "columnsFrom": ["story_id", "configuration_revision"],
-          "columnsTo": ["story_id", "revision"],
+          "columnsFrom": [
+            "story_id",
+            "configuration_revision"
+          ],
+          "columnsTo": [
+            "story_id",
+            "revision"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "story_play_admission_base_fkey": {
+          "name": "story_play_admission_base_fkey",
+          "tableFrom": "story_play_admission",
+          "tableTo": "story_publication",
+          "columnsFrom": [
+            "story_id",
+            "base_sequence",
+            "base_kind"
+          ],
+          "columnsTo": [
+            "story_id",
+            "sequence",
+            "kind"
+          ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -3893,7 +4229,10 @@
         "story_play_admission_story_id_base_sequence_key": {
           "name": "story_play_admission_story_id_base_sequence_key",
           "nullsNotDistinct": false,
-          "columns": ["story_id", "base_sequence"]
+          "columns": [
+            "story_id",
+            "base_sequence"
+          ]
         },
         "story_play_admission_publication_key": {
           "name": "story_play_admission_publication_key",
@@ -4040,8 +4379,12 @@
           "name": "story_play_attempt_admission_id_fkey",
           "tableFrom": "story_play_attempt",
           "tableTo": "story_play_admission",
-          "columnsFrom": ["admission_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "admission_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -4051,12 +4394,18 @@
         "story_play_attempt_admission_id_ordinal_key": {
           "name": "story_play_attempt_admission_id_ordinal_key",
           "nullsNotDistinct": false,
-          "columns": ["admission_id", "ordinal"]
+          "columns": [
+            "admission_id",
+            "ordinal"
+          ]
         },
         "story_play_attempt_id_admission_id_key": {
           "name": "story_play_attempt_id_admission_id_key",
           "nullsNotDistinct": false,
-          "columns": ["id", "admission_id"]
+          "columns": [
+            "id",
+            "admission_id"
+          ]
         }
       },
       "policies": {},
@@ -4177,8 +4526,12 @@
           "name": "story_play_command_story_id_fkey",
           "tableFrom": "story_play_command",
           "tableTo": "story",
-          "columnsFrom": ["story_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "story_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -4186,8 +4539,12 @@
           "name": "story_play_command_admission_id_fkey",
           "tableFrom": "story_play_command",
           "tableTo": "story_play_admission",
-          "columnsFrom": ["admission_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "admission_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -4195,8 +4552,12 @@
           "name": "story_play_command_attempt_id_fkey",
           "tableFrom": "story_play_command",
           "tableTo": "story_play_attempt",
-          "columnsFrom": ["attempt_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "attempt_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -4204,7 +4565,10 @@
       "compositePrimaryKeys": {
         "story_play_command_pkey": {
           "name": "story_play_command_pkey",
-          "columns": ["actor_user_id", "command_key"]
+          "columns": [
+            "actor_user_id",
+            "command_key"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -4328,8 +4692,12 @@
           "name": "story_play_content_story_id_fkey",
           "tableFrom": "story_play_content",
           "tableTo": "story",
-          "columnsFrom": ["story_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "story_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -4337,8 +4705,14 @@
           "name": "story_play_content_base_fkey",
           "tableFrom": "story_play_content",
           "tableTo": "story_play_content",
-          "columnsFrom": ["story_id", "base_digest"],
-          "columnsTo": ["story_id", "digest"],
+          "columnsFrom": [
+            "story_id",
+            "base_digest"
+          ],
+          "columnsTo": [
+            "story_id",
+            "digest"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4346,7 +4720,10 @@
       "compositePrimaryKeys": {
         "story_play_content_pkey": {
           "name": "story_play_content_pkey",
-          "columns": ["story_id", "digest"]
+          "columns": [
+            "story_id",
+            "digest"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -4486,8 +4863,12 @@
           "name": "story_play_tool_effect_attempt_id_fkey",
           "tableFrom": "story_play_tool_effect",
           "tableTo": "story_play_attempt",
-          "columnsFrom": ["attempt_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "attempt_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -4495,14 +4876,20 @@
       "compositePrimaryKeys": {
         "story_play_tool_effect_pkey": {
           "name": "story_play_tool_effect_pkey",
-          "columns": ["attempt_id", "effect_key"]
+          "columns": [
+            "attempt_id",
+            "effect_key"
+          ]
         }
       },
       "uniqueConstraints": {
         "story_play_tool_effect_attempt_id_ordinal_key": {
           "name": "story_play_tool_effect_attempt_id_ordinal_key",
           "nullsNotDistinct": false,
-          "columns": ["attempt_id", "ordinal"]
+          "columns": [
+            "attempt_id",
+            "ordinal"
+          ]
         }
       },
       "policies": {},
@@ -4606,8 +4993,14 @@
           "name": "story_play_working_revision_file_fkey",
           "tableFrom": "story_play_working_revision",
           "tableTo": "working_file",
-          "columnsFrom": ["working_set_id", "document_id"],
-          "columnsTo": ["working_set_id", "document_id"],
+          "columnsFrom": [
+            "working_set_id",
+            "document_id"
+          ],
+          "columnsTo": [
+            "working_set_id",
+            "document_id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -4615,8 +5008,14 @@
           "name": "story_play_working_revision_content_fkey",
           "tableFrom": "story_play_working_revision",
           "tableTo": "story_play_content",
-          "columnsFrom": ["story_id", "content_digest"],
-          "columnsTo": ["story_id", "digest"],
+          "columnsFrom": [
+            "story_id",
+            "content_digest"
+          ],
+          "columnsTo": [
+            "story_id",
+            "digest"
+          ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -4624,7 +5023,11 @@
       "compositePrimaryKeys": {
         "story_play_working_revision_pkey": {
           "name": "story_play_working_revision_pkey",
-          "columns": ["working_set_id", "document_id", "revision_seq"]
+          "columns": [
+            "working_set_id",
+            "document_id",
+            "revision_seq"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -4641,6 +5044,520 @@
         "story_play_working_revision_seq_check": {
           "name": "story_play_working_revision_seq_check",
           "value": "revision_seq >= 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.story_publication": {
+      "name": "story_publication",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "story_id": {
+          "name": "story_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sequence": {
+          "name": "sequence",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "admission_id": {
+          "name": "admission_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attempt_id": {
+          "name": "attempt_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provenance": {
+          "name": "provenance",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "passage_ordinal": {
+          "name": "passage_ordinal",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "prior_publication_id": {
+          "name": "prior_publication_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "collection_edition": {
+          "name": "collection_edition",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "passage_document_id": {
+          "name": "passage_document_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "passage_version_id": {
+          "name": "passage_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "offered_intentions": {
+          "name": "offered_intentions",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "effective_configuration_revision": {
+          "name": "effective_configuration_revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "prepared_release_key": {
+          "name": "prepared_release_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "prepared_release_version": {
+          "name": "prepared_release_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "prepared_release_digest": {
+          "name": "prepared_release_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "story_publication_story_id_fkey": {
+          "name": "story_publication_story_id_fkey",
+          "tableFrom": "story_publication",
+          "tableTo": "story",
+          "columnsFrom": [
+            "story_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "story_publication_admission_slot_fkey": {
+          "name": "story_publication_admission_slot_fkey",
+          "tableFrom": "story_publication",
+          "tableTo": "story_play_admission",
+          "columnsFrom": [
+            "admission_id",
+            "story_id",
+            "sequence",
+            "kind",
+            "provenance"
+          ],
+          "columnsTo": [
+            "id",
+            "story_id",
+            "publication_sequence",
+            "publication_kind",
+            "publication_provenance"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "story_publication_attempt_fkey": {
+          "name": "story_publication_attempt_fkey",
+          "tableFrom": "story_publication",
+          "tableTo": "story_play_attempt",
+          "columnsFrom": [
+            "attempt_id",
+            "admission_id"
+          ],
+          "columnsTo": [
+            "id",
+            "admission_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "story_publication_prior_fkey": {
+          "name": "story_publication_prior_fkey",
+          "tableFrom": "story_publication",
+          "tableTo": "story_publication",
+          "columnsFrom": [
+            "prior_publication_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "story_publication_story_id_sequence_key": {
+          "name": "story_publication_story_id_sequence_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "story_id",
+            "sequence"
+          ]
+        },
+        "story_publication_admission_id_key": {
+          "name": "story_publication_admission_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "admission_id"
+          ]
+        },
+        "story_publication_story_id_passage_ordinal_key": {
+          "name": "story_publication_story_id_passage_ordinal_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "story_id",
+            "passage_ordinal"
+          ]
+        },
+        "story_publication_story_id_sequence_kind_key": {
+          "name": "story_publication_story_id_sequence_kind_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "story_id",
+            "sequence",
+            "kind"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "story_publication_kind_check": {
+          "name": "story_publication_kind_check",
+          "value": "kind in ('foundation', 'passage')"
+        },
+        "story_publication_provenance_check": {
+          "name": "story_publication_provenance_check",
+          "value": "provenance in ('generated', 'authored')"
+        },
+        "story_publication_sequence_check": {
+          "name": "story_publication_sequence_check",
+          "value": "sequence >= 1"
+        },
+        "story_publication_attempt_provenance_check": {
+          "name": "story_publication_attempt_provenance_check",
+          "value": "(provenance = 'generated') = (attempt_id is not null)"
+        },
+        "story_publication_foundation_passage_check": {
+          "name": "story_publication_foundation_passage_check",
+          "value": "(kind = 'foundation') = (passage_ordinal is null and passage_document_id is null and passage_version_id is null and offered_intentions is null)"
+        },
+        "story_publication_passage_columns_check": {
+          "name": "story_publication_passage_columns_check",
+          "value": "kind = 'foundation' or (passage_ordinal >= 1 and passage_document_id is not null and passage_version_id is not null and offered_intentions is not null)"
+        },
+        "story_publication_prepared_release_check": {
+          "name": "story_publication_prepared_release_check",
+          "value": "(provenance = 'authored') = (prepared_release_key is not null and prepared_release_version is not null and prepared_release_digest is not null) and (provenance = 'authored' or (prepared_release_key is null and prepared_release_version is null and prepared_release_digest is null))"
+        },
+        "story_publication_prior_check": {
+          "name": "story_publication_prior_check",
+          "value": "(sequence = 1) = (prior_publication_id is null)"
+        },
+        "story_publication_configuration_revision_check": {
+          "name": "story_publication_configuration_revision_check",
+          "value": "effective_configuration_revision >= 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.story_publication_at_hand": {
+      "name": "story_publication_at_hand",
+      "schema": "",
+      "columns": {
+        "publication_id": {
+          "name": "publication_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ordinal": {
+          "name": "ordinal",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "document_id": {
+          "name": "document_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version_id": {
+          "name": "version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "story_publication_at_hand_publication_id_fkey": {
+          "name": "story_publication_at_hand_publication_id_fkey",
+          "tableFrom": "story_publication_at_hand",
+          "tableTo": "story_publication",
+          "columnsFrom": [
+            "publication_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "story_publication_at_hand_pkey": {
+          "name": "story_publication_at_hand_pkey",
+          "columns": [
+            "publication_id",
+            "ordinal"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "story_publication_at_hand_ordinal_check": {
+          "name": "story_publication_at_hand_ordinal_check",
+          "value": "ordinal >= 0 and ordinal < 20"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.story_publication_document": {
+      "name": "story_publication_document",
+      "schema": "",
+      "columns": {
+        "publication_id": {
+          "name": "publication_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "document_id": {
+          "name": "document_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version_id": {
+          "name": "version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "story_publication_document_publication_id_fkey": {
+          "name": "story_publication_document_publication_id_fkey",
+          "tableFrom": "story_publication_document",
+          "tableTo": "story_publication",
+          "columnsFrom": [
+            "publication_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "story_publication_document_pkey": {
+          "name": "story_publication_document_pkey",
+          "columns": [
+            "publication_id",
+            "document_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "story_publication_document_role_check": {
+          "name": "story_publication_document_role_check",
+          "value": "role in ('passage', 'supporting')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.story_retained_draft": {
+      "name": "story_retained_draft",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "story_id": {
+          "name": "story_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "path": {
+          "name": "path",
+          "type": "text COLLATE \"C\"",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content_digest": {
+          "name": "content_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at_sequence": {
+          "name": "created_at_sequence",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "released_at_sequence": {
+          "name": "released_at_sequence",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "story_retained_draft_content_idx": {
+          "name": "story_retained_draft_content_idx",
+          "columns": [
+            {
+              "expression": "story_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "content_digest",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "story_retained_draft_active_idx": {
+          "name": "story_retained_draft_active_idx",
+          "columns": [
+            {
+              "expression": "story_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "released_at_sequence is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "story_retained_draft_story_id_fkey": {
+          "name": "story_retained_draft_story_id_fkey",
+          "tableFrom": "story_retained_draft",
+          "tableTo": "story",
+          "columnsFrom": [
+            "story_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "story_retained_draft_content_fkey": {
+          "name": "story_retained_draft_content_fkey",
+          "tableFrom": "story_retained_draft",
+          "tableTo": "story_play_content",
+          "columnsFrom": [
+            "story_id",
+            "content_digest"
+          ],
+          "columnsTo": [
+            "story_id",
+            "digest"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "story_retained_draft_created_check": {
+          "name": "story_retained_draft_created_check",
+          "value": "created_at_sequence >= 0"
+        },
+        "story_retained_draft_released_check": {
+          "name": "story_retained_draft_released_check",
+          "value": "released_at_sequence is null or released_at_sequence >= created_at_sequence"
         }
       },
       "isRLSEnabled": false
@@ -4740,8 +5657,12 @@
           "name": "working_file_working_set_id_fkey",
           "tableFrom": "working_file",
           "tableTo": "working_set",
-          "columnsFrom": ["working_set_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "working_set_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -4749,7 +5670,10 @@
       "compositePrimaryKeys": {
         "working_file_pkey": {
           "name": "working_file_pkey",
-          "columns": ["working_set_id", "document_id"]
+          "columns": [
+            "working_set_id",
+            "document_id"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -4820,8 +5744,12 @@
           "name": "working_receipt_working_set_id_fkey",
           "tableFrom": "working_receipt",
           "tableTo": "working_set",
-          "columnsFrom": ["working_set_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "working_set_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -4829,7 +5757,10 @@
       "compositePrimaryKeys": {
         "working_receipt_pkey": {
           "name": "working_receipt_pkey",
-          "columns": ["working_set_id", "effect_key"]
+          "columns": [
+            "working_set_id",
+            "effect_key"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -4904,8 +5835,12 @@
           "name": "working_set_attempt_id_fkey",
           "tableFrom": "working_set",
           "tableTo": "story_play_attempt",
-          "columnsFrom": ["attempt_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "attempt_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -4913,8 +5848,14 @@
           "name": "working_set_base_edition_fkey",
           "tableFrom": "working_set",
           "tableTo": "collection_edition",
-          "columnsFrom": ["collection_id", "base_edition"],
-          "columnsTo": ["collection_id", "edition"],
+          "columnsFrom": [
+            "collection_id",
+            "base_edition"
+          ],
+          "columnsTo": [
+            "collection_id",
+            "edition"
+          ],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -4924,7 +5865,9 @@
         "working_set_attempt_id_key": {
           "name": "working_set_attempt_id_key",
           "nullsNotDistinct": false,
-          "columns": ["attempt_id"]
+          "columns": [
+            "attempt_id"
+          ]
         }
       },
       "policies": {},

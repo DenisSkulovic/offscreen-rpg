@@ -117,7 +117,7 @@ const AUTH_RELATION_EXPORTS = [
   'accountRelations',
 ] as const;
 
-const MIGRATION_TERMINAL_TAG = '0006_story_play_relations';
+const MIGRATION_TERMINAL_TAG = '0007_story_publication';
 
 const STORIES_TABLE_EXPORTS = [
   'story',
@@ -145,6 +145,10 @@ const STORY_PLAY_TABLE_EXPORTS = [
   'workingReceipt',
   'storyPlayWorkingRevision',
   'storyPlayToolEffect',
+  'storyPublication',
+  'storyPublicationDocument',
+  'storyPublicationAtHand',
+  'storyRetainedDraft',
 ] as const;
 
 const STORY_PLAY_TERMINAL_TABLES = [
@@ -154,13 +158,17 @@ const STORY_PLAY_TERMINAL_TABLES = [
   'public.story_play_content',
   'public.story_play_tool_effect',
   'public.story_play_working_revision',
+  'public.story_publication',
+  'public.story_publication_at_hand',
+  'public.story_publication_document',
+  'public.story_retained_draft',
   'public.working_file',
   'public.working_receipt',
   'public.working_set',
 ] as const;
 
 const MIGRATION_JOURNAL_DIGEST =
-  '5e46b287d22c70939dd52aee8d95cd98faec380334cc1031be88fd90e3f8c27d';
+  'eb509116901d4330c0eecf6da6b2f6ef57d58fd65d41f676162a8fea46a96f55';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 
@@ -410,7 +418,7 @@ test('stories registry partition exposes exactly the five story tables by object
   assert.deepEqual([...qualified].sort(), [...STORIES_TERMINAL_TABLES].sort());
 });
 
-test('story-play registry partition exposes exactly the nine story-play tables by object identity', () => {
+test('story-play registry partition exposes exactly the thirteen story-play tables by object identity', () => {
   const partitionTables = collectTables(storyPlay);
   assert.deepEqual(
     [...partitionTables.keys()].sort(),
@@ -446,7 +454,7 @@ test('migration journal on this branch is unchanged', () => {
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
   const journal = JSON.parse(journalText) as { entries: { tag: string }[] };
-  assert.equal(journal.entries.length, 7);
+  assert.equal(journal.entries.length, 8);
   assert.equal(journal.entries.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 
