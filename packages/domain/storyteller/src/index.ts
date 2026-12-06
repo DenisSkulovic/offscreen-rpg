@@ -17,6 +17,8 @@ export { setBuiltinAvailability } from './builtins/availability.js';
 export type { SetBuiltinAvailabilityResult } from './builtins/availability.js';
 export { resolveBuiltinRelease } from './builtins/resolve.js';
 export type { BuiltinReleasePin } from './builtins/resolve.js';
+export { prepareSkill } from './skills/publish.js';
+export type { PreparedSkill, SkillRefusal } from './skills/publish.js';
 export { cloneProfile } from './clone-profile.js';
 export type { CloneProfileInput } from './clone-profile.js';
 export {
