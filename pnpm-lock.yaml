@@ -848,6 +848,9 @@ importers:
       '@offscreen/stories':
         specifier: workspace:*
         version: link:../../packages/domain/stories
+      '@offscreen/story-play':
+        specifier: workspace:*
+        version: link:../../packages/domain/story-play
       '@offscreen/storyteller':
         specifier: workspace:*
         version: link:../../packages/domain/storyteller
