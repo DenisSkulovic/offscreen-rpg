@@ -60,6 +60,8 @@ export const ADMISSION_PURPOSES = [
 export const PUBLICATION_KINDS = ['foundation', 'passage'] as const;
 export const PUBLICATION_PROVENANCES = ['generated', 'authored'] as const;
 export const PUBLICATION_DOCUMENT_ROLES = ['passage', 'supporting'] as const;
+/** At most this many immutable at-hand rows per publication (CHANGE Relations). */
+export const MAX_AT_HAND = 20;
 export const OPENING_POLICIES = ['continue', 'hold'] as const;
 export const OPENING_BLOCKS = [
   'funding_unavailable',
@@ -727,7 +729,10 @@ export const storyPublicationAtHand = pgTable(
       columns: [t.publicationId],
       foreignColumns: [storyPublication.id],
     }).onDelete('restrict'),
-    check('story_publication_at_hand_ordinal_check', sql`ordinal >= 0`),
+    check(
+      'story_publication_at_hand_ordinal_check',
+      sql`ordinal >= 0 and ordinal < ${sql.raw(String(MAX_AT_HAND))}`,
+    ),
   ],
 );
 
