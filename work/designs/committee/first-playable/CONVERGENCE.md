@@ -110,7 +110,8 @@ One native `db.transaction` at READ COMMITTED. The order follows the canonical f
 - **Duplicates:** a concurrent duplicate waits at step 1. Once it gets the lock, its next statement sees the committed receipt at step 3 and replays, so exactly one reservation exists.
 - **Lock order:** the Stories writes in step 5 create new rows; the only existing roots locked are the profile and the source collections, which are resources. Reserving in step 6 then reads grant and policy last, as canon requires.
 - **Owner review:** steps 1, 2 and 6 need the Usage-owned transaction-scoped composition defined in [DUR](../../open/durable-agent-execution/E2-CANDIDATE.md#5-usage-composition), which Usage must review. This is the part the independent review flagged; native proof is in §10.
-- **Status recovery:** `GET /api/stories/launches/:launchId` reads `story_play_command` by `(actor, launchId)`, then runs `requireCurrentParticipant(read)` on its story, then reports the admission and attempt state. A missing or foreign launch gets an identical 404. No Stories export is needed.
+- **Status recovery:** `GET /api/stories/launches/:launchId` reads `story_play_command` by `(actor, launchId)`, then runs `requireCurrentParticipant(read)` on its story, then reports the admission and attempt state (200). A missing or foreign launch gets an identical 404. No Stories export is needed.
+- **Conclusive absence:** T0 runs under `SET LOCAL transaction_timeout = '15s'` (PostgreSQL 17+), and step 4 checks the quote's `expiresAt` against the database clock. A launch therefore cannot commit later than `expiresAt + 15 s`. The status GET may carry the original quote token in `X-Offscreen-Quote`; the server verifies its HMAC, actor and `commandKey = launchId`. If no receipt exists and the database clock is past that bound, it answers 404 `launch_not_admitted`, which is the only 404 that proves non-admission. Before the bound it answers 404 `launch_unknown` with the bound as `certainAfter`. Quotes live at most 10 minutes.
 - **Without a provider** (WVW-07 until step 5), the transaction has steps 3, 5 and 7, and there is no finance lock. Two identical concurrent launches both miss at step 3. Stories serializes them on its own unique key and returns `replayed` to the loser after the winner commits. The loser then re-reads the command receipt and replays the same 202, so identical commands recover the same completed launch and never conflict. Database uniqueness alone guarantees one story and one admission.
 
 ### 2.3 Other commands
@@ -266,7 +267,7 @@ Product canon: [profiles and settings](../../../../docs/product/storyteller/prof
 ```ts
 type WriterFacingSettingsV1 = {           // profile defaults and player overrides share this shape; every field optional
   tone?:                { tags: string[/*≤8, ≤40 units*/]; guidance?: string /*≤1000*/ };
-  activityEmphasis?:    { ordered: string[/*≤6 free tags*/]; guidance?: string /*≤500*/ };
+  activityEmphasis?:    { ordered: string[/*≤6 free tags, ≤40 units*/]; guidance?: string /*≤500*/ };
   dramaticRhythm?:      { policy: 'quiet' | 'balanced' | 'eventful'; guidance?: string /*≤500*/ };
   narrativeInitiative?: { policy: 'respond' | 'cultivate' | 'directed' | 'none'; guidance?: string /*≤500*/ };
   surpriseCharacter?:   { guidance?: string /*≤500*/ };
@@ -275,7 +276,7 @@ type CampaignPermissionsV1 = {
   invention: Record<'characters'|'places'|'groups'|'worldElements'|'history', 'reference-only' | 'compatible-additions' | 'broad'>;
   inventionCeiling: same shape;           // custom world: explicit at creation; prepared start: the release maximum
   inventionPreset: 'canon-bound' | 'grounded-expansion' | 'open-world' | 'custom';
-  locks: string[];                        // prepared releases only
+  locks: string[/*≤16, ≤64 ASCII*/];      // prepared release metadata only; never in a client body
 };
 ```
 
@@ -303,7 +304,7 @@ type CampaignPermissionsV1 = {
 | SCP | the `develop-corpus` spoiler-marking sentence | the rest of the skill |
 | CAM canon | records that CAM E2 §1b disclosure is deferred for the POC | its rule text as future intent |
 
-The unfiltered archive is restricted to the development POC deployment. Before any production archive activation, a later evolution adds a nullable class column and decides how unclassified POC history is treated.
+The unfiltered archive is restricted to the development POC deployment and enforced by configuration that cannot be enabled in production ([PLIB §2.2](../../open/product-library/E2-CANDIDATE.md#22-story-archive-secondary-to-play)). Before any production archive activation, a later evolution adds a nullable class column and decides how unclassified POC history is treated.
 
 ## 7. Proposed Wave V packet amendments (not applied)
 

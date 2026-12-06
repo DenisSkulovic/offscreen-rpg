@@ -81,3 +81,27 @@
 | 10–12 | Low | Prepared experience has a human caretaker; name collisions unsearched; release machinery weight | accepted: templates carry non-human subjects; no clearance is claimed (SCP §6); machinery is engineering scope for review B/C |
 
 Re-defence is due on the revised catalogue.
+
+**Re-defence at [`92553581a`](https://github.com/DenisSkulovic/offscreen-rpg/tree/92553581a/work/designs/open/starter-content):** DEFENDED (fresh-context design-challenger, read-only; hashes not verified by the reviewer, recomputed by the coordinator when the discriminator was written). All twelve original findings closed. New: N1 Medium (the Novelist/Observer contrast was asserted beyond the prose) and N2 Medium (Chronicler `cultivate` was not traceable), both resolved by aligning the sheet to the prose and naming `cultivate` an editorial choice; N3 Absurdist initiative left unset; N4 ledger entries classified as history and `inventionPreset: custom`; N6 the second ring is stated as deliberate. N5 (the discriminator does not cover the metadata tables) is accepted: the release identity tuple covers them at publication.
+
+## Review A: first story experience and product library, 2026-12-06
+
+- **Reviewed:** `main` `18005f5e3`, the FSX and PLIB candidates and shared contracts §1–3, §5, §6, against source (read, not run).
+- **Reviewer:** fresh-context design-challenger agent, read-only.
+- **Verdict:** REVISE AND RE-DEFEND. Two High, eight Medium. The body arithmetic (168,962) and the source anchors were confirmed.
+
+| Finding | Severity | Summary | Current disposition |
+| --- | --- | --- | --- |
+| 1 | High | The POC-only unfiltered archive had no enforcement mechanism | PLIB §2.2: routes exist only with `OFFSCREEN_STORY_ARCHIVE=unfiltered-poc`; boot refused with it in production; proof row added |
+| 2 | High | A lost PUT left a permanent unknown that blocked Begin | shared contracts §2.2: T0 `transaction_timeout` plus a quote expiry checked on the database clock make absence conclusive after a bound; `launch_not_admitted` is the only proving 404; FSX §5.1 one pointer per tab, Begin disabled only until `certainAfter` |
+| 3 | Medium | ownerTag could split across a persisted layout and a fresh page | FSX §6: `OwnerScope` keyed by the page's tag; proof row |
+| 4 | Medium | The 256 KiB parse ran before authentication | FSX §4.2: cookie precheck first; 413-before-full-auth recorded as an accepted deviation |
+| 5 | Medium | Unbounded schema strings and unclear request content | shared contracts §5.1 bounds; FSX §4.2 overrides only, never `locks` |
+| 6 | Medium | Home's count included a preparing story | FSX §2: it counts; Continue lands on Now with progress |
+| 7 | Medium | `sessionStorage` vs a 24-hour retention claim | FSX §5.1: Home's server projection is the durable recovery; the pointer covers only the bounded unknown window |
+| 8 | Medium | The picker passed callbacks across the server/client boundary through an app leaf | PLIB §2.1: stories-web owns a creation-specific picker over the PLIB read contract |
+| 9 | Medium | GET status code, server-only exports, historical publication route | FSX §4: 200; `./server` subpath; `/stories/[storyId]/history/[sequence]` |
+| 10 | Medium | Profile-required wording; per-choice consent | FSX §2 wording; choosing is the consent, with the cap on the control |
+| Advice | — | Simplification candidates: SSE now vs polling first; markdown mode; catalogue tabs | not adopted; listed for the owner in the final report |
+
+Re-defence is due on findings 1 and 2.

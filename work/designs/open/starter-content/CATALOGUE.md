@@ -64,12 +64,12 @@ Find meaningful moments for participation. The player might act within the ficti
 
 These are the profile defaults of the [shared settings contract](../../committee/first-playable/CONVERGENCE.md#5-creative-settings). Each value is quoted from, or paraphrases, a sentence in its profile above, and a field the profile text does not settle is left unset ("no direction"). Player overrides replace any field. Campaign direction, including an explicit "no grand narrative", overrides the initiative default. Profiles grant no invention, risk, pace, funding or tools.
 
-`narrativeInitiative` is the one permission-like field: `cultivate` permits the writer to cultivate occasional larger developments. Only the Chronicler sets it, because its text is about developments beyond a single life. The other three `respond`, and the Novelist's guidance keeps its conditional offer.
+`narrativeInitiative` is the one permission-like field: `cultivate` permits the writer to cultivate occasional larger developments. The Novelist's `respond` with guidance quotes its own conditional sentence, and the Observer's `respond` follows "you need not invent a protagonist, adversary or dramatic objective". The Chronicler's `cultivate` is an **editorial choice**, not a quotation: its text is about arrangements changing over time and leaving room for the story to develop away from its focus, which needs the writer to move developments forward. The Absurdist text does not settle initiative, so it is unset.
 
 | Profile | `tone.tags` | `dramaticRhythm.policy` | `narrativeInitiative` | `surpriseCharacter.guidance` |
 | --- | --- | --- | --- | --- |
 | `novelist` | unset | unset (follows the tempo the player wants) | `respond`; guidance: "When the player welcomes a larger development, cultivate its causes; never force one." | "Surprise grows from established circumstances, not a shock at every ending." |
-| `earnest-absurdist` | `earnest`, `specific` | unset | `respond` | "Strange developments follow the world's established logic; no random escalation." |
+| `earnest-absurdist` | `earnest`, `specific` | unset | unset | "Strange developments follow the world's established logic; no random escalation." |
 | `observer` | `quiet`, `attentive` | `quiet` | `respond` | "Small, proportional shifts rather than incidents." |
 | `chronicler` | `causal` | unset | `cultivate`; guidance: "Let developments arise from institutions, records and accumulated consequence; a local event may carry as much weight as a public one." | unset |
 
@@ -79,7 +79,7 @@ These are the profile defaults of the [shared settings contract](../../committee
 
 | Profile | Owes | Against the closest neighbour |
 | --- | --- | --- |
-| `novelist` | interior and relational meaning: what the subject feels, withholds or changes | vs Observer: the Novelist enters attitudes and stakes; the Observer stays with what is perceptible |
+| `novelist` | earned development: relationships and voices revealed through what is said, withheld, repeated or acted on, so that an important event carries the weight of its causes | vs Observer: the Novelist builds toward consequence through dialogue and relationship; the Observer adds nothing it has not first noticed |
 | `earnest-absurdist` | the world's own strange logic followed with a straight face to precise consequence | vs Novelist: comedy of procedure and mismatch, never a winking narrator |
 | `observer` | proportion: noticing before adding, with no manufactured incident | vs Novelist: a passage may consist entirely of attention; the only profile with a `quiet` rhythm default |
 | `chronicler` | scale and causation across time, institutions and records | vs Novelist: tracks how arrangements change beyond one life; the only profile that cultivates by default |
@@ -244,7 +244,7 @@ Exact test input: `BAH` (no newline as input). Treat as underdetermined creative
 | worldElements | `compatible-additions` | `reference-only` |
 | history | `broad` | `compatible-additions` |
 
-`locks`: none. Narrative-only play is a property of the composition (no rules package, sheet or clock is included), not a settings lock, so the player may tighten any domain.
+A ledger entry is a record of past events, so new entries fall under **history**. `inventionPreset` is `custom`, because the table matches no named preset. `locks`: none. Narrative-only play is a property of the composition (no rules package, sheet or clock is included), not a settings lock, so the player may tighten any domain.
 
 ### Presentation and orientation (`START.md`, draft)
 
@@ -310,4 +310,4 @@ Proposed offered intentions at the authored opening (not executable until Story 
 | Look for the ledger | Turn toward the harbor office and its old ledger. |
 | Stay with the town's morning | Stay with the ordinary morning near the office and see how people go on with it. |
 
-The passage establishes sound and observed circumstances; no source invents an explanation or hidden mechanical trigger. The opening is intentionally location-centered, not a compulsory character. Later writer work may develop meaningful new records under the selected authority; no per-turn quota. Two stories must start from exact reviewed content and remain independently editable only through their own admitted continuation/corpus. Final prepared source contract, import, profile and reference identity, constraints, actual initial publication, funding/consent and permission are held; this is editorial evidence, not an alternative implementation.
+The bell sounding twice when the custom is a single ring is deliberate: it is part of the unexplained event. The passage establishes sound and observed circumstances; no source invents an explanation or hidden mechanical trigger. The opening is intentionally location-centered, not a compulsory character. Later writer work may develop meaningful new records under the selected authority; no per-turn quota. Two stories must start from exact reviewed content and remain independently editable only through their own admitted continuation/corpus. Final prepared source contract, import, profile and reference identity, constraints, actual initial publication, funding/consent and permission are held; this is editorial evidence, not an alternative implementation.
