@@ -42,8 +42,8 @@ export async function streamedCompletion(response: Response): Promise<Response> 
       })}\n\n`,
     );
   frames.push('data: [DONE]\n\n');
-  return new Response(encoder.encode(frames.join('')), {
-    status: 200,
-    headers: { 'content-type': 'text/event-stream' },
-  });
+  const headers = new Headers(response.headers);
+  headers.set('content-type', 'text/event-stream');
+  headers.delete('content-length');
+  return new Response(encoder.encode(frames.join('')), { status: 200, headers });
 }
