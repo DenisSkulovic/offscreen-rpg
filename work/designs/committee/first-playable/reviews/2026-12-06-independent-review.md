@@ -216,3 +216,10 @@ Four fresh-context reviewers, read-only, each acting for the named owners agains
 | Storyteller, Stories, Collections | ACCEPT WITH CONDITIONS | F1: Collections has no exact read for managed roots: WVW-08 T05a adds `listDocumentsAt`/`readDocumentAt`. F8: fork copy of managed documents has no owner: fork is out of Wave V/VI scope, and the copy is owned by the future fork Change (§3.3) | STO `creative_defaults` conditions; Stories successor (CHECKs, versioned intent label, `publishPreparedOpening`); `listCollections` parity; Collections withdrawal owned by a future Change |
 | Storage and security impact, with review C bound verification | REVISE (narrow, no High) | none | DWB storage text, decoder outcomes (`erased`, `corrupt`, `busy`) and diff bound; LWP gap display; PLIB unavailable on erased or corrupt. Review C dispositions confirmed present in DWB and CONVERGENCE; LWP lines confirmed by the Models counterpart. Drafted security-canon (OD-W6-3) and CF-8 edits, held for ratification |
 
+## Focused verification of the correction delta `185d238ce..9b77a939d`, 2026-12-06
+
+- **Verdict: REVISE** (no Critical). Confirmed against source: the lane unique index, canon L31, `reconcile_attempt` accepting an operator observation with a found effect id, DUR and CONVERGENCE agreeing on OD-W6-10, and the WVW-08 T05a write scope.
+- High 1: the reframe overstated operator resolution; with no unique provider record or affirmative nonexecution proof, canon L47 leaves the lane held indefinitely. Applied: DUR §7.2 and §8 state it and require a named operator runbook before funded activation.
+- High 2: the retry follows operator resolution only with incident acknowledgement, and B is moot only while lanes are single-flight. Applied in §8.
+- Medium 3: the early-id resolvability is conditioned on the wire proof (applied). Medium 4: LWP already states that an erased row keeps its ordinal. Low 5: DUR README corrected; the provenance clause moved out of §8.
+
