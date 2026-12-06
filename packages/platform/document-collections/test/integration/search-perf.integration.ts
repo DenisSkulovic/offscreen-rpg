@@ -74,8 +74,8 @@ test('RET-Q2 pg_trgm GIN size and write cost on a 2.6 MB body', async () => {
     const t = process.hrtime.bigint();
     const e = (await commit(db, id, [create('q2.md', body)])).edition;
     const product = Number(process.hrtime.bigint() - t) / 1e6;
-    const idx = (await db.execute<{ s: string }>(sql`select pg_relation_size('document_body_text_trgm_idx') as s`)).rows[0]?.s;
-    const chunkIdx = (await db.execute<{ s: string }>(sql`select pg_relation_size('document_search_chunk_tsv_idx') as s`)).rows[0]?.s;
+    const idx = (await db.execute<{ s: string }>(sql`select pg_relation_size('collection_search_text_trgm_idx') as s`)).rows[0]?.s;
+    const chunkIdx = (await db.execute<{ s: string }>(sql`select pg_relation_size('collection_search_chunk_tsv_idx') as s`)).rows[0]?.s;
     console.log(`MEASURE RET-Q2 ${JSON.stringify({ bodyBytes: bytes, trgmIndexBytes: size, indexOverBody: ms(size / bytes), heapBytes: heap, insertNoIndexMs: ms(plain), insertWithTrgmIndexMs: ms(trgm), productCommitMs: ms(product), productTrgmIndexBytes: Number(idx), productChunkGinBytes: Number(chunkIdx) })}`);
     assert.ok(size > 0 && e === 1);
     // the index is exercised: the literal is found
@@ -116,7 +116,7 @@ perf('RET-Q1/Q3 performance: 5,000 documents plus one 8 MiB body', async () => {
   const analyze = new Client({ connectionString: fx.migratorUrl });
   await analyze.connect();
   try {
-    await analyze.query('VACUUM ANALYZE document_body, document_search_chunk, collection_document_version');
+    await analyze.query('VACUUM ANALYZE collection_content, collection_search_text, collection_search_chunk, collection_document_version');
   } finally {
     await analyze.end();
   }
@@ -197,7 +197,7 @@ perf('RET-Q1/Q3 performance: 5,000 documents plus one 8 MiB body', async () => {
     }
   }
   const setting = async (name: string) => (await db.execute<{ s: string }>(sql`select current_setting(${name}) as s`)).rows[0]?.s;
-  let docker = '';
+  let docker: string;
   try { docker = execFileSync('docker', ['inspect', '--format', '{{.HostConfig.Memory}} {{.HostConfig.NanoCpus}}', process.env.RET_PG_CONTAINER ?? ''], { encoding: 'utf8' }).trim(); } catch { docker = 'unavailable'; }
   const out = {
     corpus: { documents: 5001, bytes: corpusBytes, bigBodyBytes: Buffer.byteLength(big), loadSeconds },

@@ -11,7 +11,6 @@ import {
   Workspace,
   createWorkspaceTools,
 } from '@mastra/core/workspace';
-import { sql } from 'drizzle-orm';
 import {
   applyBatch,
   createCollection,
@@ -112,7 +111,7 @@ export const byPathC = (a: string, b: string): number =>
 export function authorizeProbe() {
   const probe = {
     calls: 0,
-    authorize: async (_tx: Tx) => {
+    authorize: async () => {
       probe.calls += 1;
     },
   };
@@ -123,17 +122,20 @@ export const refusingAuthorize = async (): Promise<void> => {
   throw new Error('not authorized');
 };
 
-/** grepEdition in its own transaction, authorize first (as the provider does). */
+/** grepEdition in its own REPEATABLE READ transaction, authorize first (as the provider does). */
 export function runGrep(
   db: Db,
   ref: EditionRef,
   options: GrepEditionOptions,
   authorize: (tx: Tx) => Promise<void> = async () => undefined,
 ): Promise<GrepEditionResult> {
-  return db.transaction(async (tx) => {
-    await authorize(tx);
-    return grepEdition(tx, ref, options);
-  });
+  return db.transaction(
+    async (tx) => {
+      await authorize(tx);
+      return grepEdition(tx, ref, options);
+    },
+    { isolationLevel: 'repeatable read' },
+  );
 }
 
 export const providerFs = (

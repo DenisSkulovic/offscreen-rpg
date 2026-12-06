@@ -88,21 +88,25 @@ const COLLECTIONS_TABLE_EXPORTS = [
   'collectionOperation',
   'collectionEdition',
   'collectionDocument',
-  'documentBody',
-  'documentSearchChunk',
+  'collectionContent',
+  'collectionSearchText',
+  'collectionSearchChunk',
+  'collectionIndexedEdition',
   'collectionDocumentVersion',
   'collectionGrant',
 ] as const;
 
 const COLLECTIONS_TERMINAL_TABLES = [
+  'public.collection_content',
   'public.collection_document',
   'public.collection_document_version',
   'public.collection_edition',
   'public.collection_grant',
+  'public.collection_indexed_edition',
   'public.collection_operation',
-  'public.document_body',
+  'public.collection_search_chunk',
+  'public.collection_search_text',
   'public.document_collection',
-  'public.document_search_chunk',
 ] as const;
 
 const AUTH_RELATION_EXPORTS = [
@@ -111,7 +115,7 @@ const AUTH_RELATION_EXPORTS = [
   'accountRelations',
 ] as const;
 
-const MIGRATION_TERMINAL_TAG = '0004_stories';
+const MIGRATION_TERMINAL_TAG = '0005_text_storage_delta_chains';
 
 const STORIES_TABLE_EXPORTS = [
   'story',
@@ -130,7 +134,7 @@ const STORIES_TERMINAL_TABLES = [
 ] as const;
 
 const MIGRATION_JOURNAL_DIGEST =
-  '3cbfc344e586931b3c75ce4d1bd47ac04e14d3429f10f152c3e201fa581a29b5';
+  '2d6bfbf33d573f683c4525a3a394cf4ab8928c2886e8e7f12de2c6689cc9a084';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 
@@ -388,7 +392,7 @@ test('migration journal on this branch is unchanged', () => {
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
   const journal = JSON.parse(journalText) as { entries: { tag: string }[] };
-  assert.equal(journal.entries.length, 5);
+  assert.equal(journal.entries.length, 6);
   assert.equal(journal.entries.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 

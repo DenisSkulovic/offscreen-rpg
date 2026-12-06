@@ -330,7 +330,7 @@ test('RET-Q1 authorize(tx) runs once, first, before any data read; a refusal yie
     await new Promise((r) => setTimeout(r, 200));
     const { rows } = await db.execute<{ n: string }>(
       sql`select coalesce(sum(coalesce(seq_scan,0) + coalesce(idx_scan,0)),0) as n from pg_stat_user_tables
-          where relname in ('collection_document_version','document_body','document_search_chunk','collection_edition')`,
+          where relname in ('collection_document_version','collection_content','collection_search_text','collection_search_chunk','collection_edition')`,
     );
     return Number(rows[0]?.n);
   };

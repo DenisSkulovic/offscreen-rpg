@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PgDialect } from 'drizzle-orm/pg-core';
-import { MAX_MASKED_DOCUMENTS, normalizeMaskedIds } from '../../src/search/mask.js';
+import { normalizeMaskedIds } from '../../src/search/mask.js';
 import { documentHistory } from '../../src/search/history.js';
 import {
   MAX_QUERY_LENGTH,
   MAX_WORKING_BODIES,
   buildContentStatement,
+  buildOnDemandSelection,
   buildMetadataStatement,
   buildWorkingStatement,
   cursorBinding,
@@ -20,7 +21,7 @@ import {
   validateQuery,
   workingChunkRows,
 } from '../../src/search/search.js';
-import type { Db, Tx } from '../../src/operations.js';
+import { retryOnSerializationFailure, type Db, type Tx } from '../../src/operations.js';
 
 const ref = { collectionId: '00000000-0000-4000-8000-000000000001', edition: 3 };
 const ID = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
@@ -93,8 +94,8 @@ test('content statement is scoped, masked before ranking, per chunk and keyset o
     buildContentStatement(ref, 'dragon', masked, { score: '0.5', path: 'a', documentId: ID }, 11),
   );
   assert.match(text, /websearch_to_tsquery\('simple', \$\d+\)/);
-  assert.match(text, /"document_search_chunk"\."tsv" @@ q\.tsq/);
-  assert.match(text, /ts_rank\("document_search_chunk"\."tsv", q\.tsq\)/);
+  assert.match(text, /"collection_search_chunk"\."tsv" @@ q\.tsq/);
+  assert.match(text, /ts_rank\("collection_search_chunk"\."tsv", q\.tsq\)/);
   assert.match(text, /distinct on/);
   assert.match(text, /"from_edition" < \$\d+/);
   assert.match(text, /"document_id" <> all\(array\[/);
@@ -104,7 +105,8 @@ test('content statement is scoped, masked before ranking, per chunk and keyset o
   assert.ok(params.includes('dragon') && params.includes(M1) && params.includes(M2) && !params.includes(M1.toUpperCase()));
   assert.ok(params.includes(11) && params.includes('0.5'));
   // body text is only touched for the page, never inside the per-chunk scan
-  assert.ok(text.indexOf('"document_body"') > text.indexOf('page as ('));
+  assert.ok(text.indexOf('"collection_search_text"') > text.indexOf('page as ('));
+  assert.match(text, /"collection_search_chunk"\."collection_id" = "collection_document_version"\."collection_id" and "collection_search_chunk"\."digest" = "collection_document_version"\."body_sha256"/);
 });
 
 test('metadata statement escapes, covers path title and labels, and orders by path then id', () => {
@@ -216,7 +218,7 @@ test('a page gets a next cursor from the limit-th row; limit clamps to 100', asy
   const rows = [1, 2, 3].map((n) => ({
     document_id: ID, version_id: ID, path: `p${n}`, score: '0.1', chunk_text: 'a dragon', lines_before: '4',
   }));
-  const fake = fakeDb([{ edition: 3 }], [[], rows]);
+  const fake = fakeDb([{ edition: 3 }], [[{ indexed: true }], [], rows]);
   const result = await searchDocuments(fake.db, ref, {
     query: 'dragon', mode: 'content', limit: 2, authorize: authorizeOk,
   });
@@ -286,4 +288,161 @@ test('documentHistory authorizes first, validates the edition and the cursor', a
   assert.equal(page.versions.length, 2);
   assert.equal(page.nextBeforeEdition, 2);
   assert.deepEqual(await documentHistory(paged.db, ref, 'not-a-uuid', { authorize: authorizeOk }), { kind: 'not-available' });
+});
+
+// ---------------------------------------------------------------------------
+// On-demand ranked search, snapshot and retry
+// ---------------------------------------------------------------------------
+
+const DOC = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+
+/** Transaction double for a non-indexed edition; answers each statement by its SQL text. */
+function onDemandDb(opts: {
+  versions: { id: number; path: string; bytes: number; text: string }[];
+  scores: Record<string, number>;
+  decodeDelayMs?: number;
+}) {
+  const statements: string[] = [];
+  const digest = (id: number) => `d${id}`;
+  const chain: Record<string, unknown> = {
+    then: (resolve: (v: unknown) => void) => resolve([{ edition: 3 }]),
+  };
+  for (const method of ['from', 'where']) chain[method] = () => chain;
+  const tx: Record<string, unknown> = {
+    select: () => chain,
+    transaction: async (fn: (sp: unknown) => Promise<unknown>) => fn(tx),
+    execute: async (query: Parameters<PgDialect['sqlToQuery']>[0]) => {
+      const text = render(query).sql;
+      statements.push(text);
+      if (text.includes('collection_indexed_edition')) return { rows: [{ indexed: false }] };
+      if (text.includes('as byte_length'))
+        return {
+          rows: opts.versions.map((v) => ({
+            document_id: DOC(v.id), version_id: DOC(v.id), path: v.path, digest: digest(v.id), byte_length: v.bytes,
+          })),
+        };
+      if (text.includes('from collection_search_text')) {
+        await new Promise((r) => setTimeout(r, opts.decodeDelayMs ?? 0));
+        return { rows: opts.versions.map((v) => ({ digest: digest(v.id), text: v.text })) };
+      }
+      if (text.includes('jsonb_to_recordset'))
+        return {
+          rows: Object.entries(opts.scores).map(([id, score]) => ({ id: DOC(Number(id)), score: String(score), best_chunk: 0 })),
+        };
+      return { rows: [] };
+    },
+  };
+  let isolation: unknown;
+  const db = {
+    transaction: async (fn: (t: Tx) => Promise<unknown>, config?: unknown) => {
+      isolation = config;
+      return fn(tx as unknown as Tx);
+    },
+  } as unknown as Db;
+  return { db, statements, isolation: () => isolation };
+}
+
+const onDemandVersions = [
+  { id: 1, path: 'a', bytes: 20, text: 'intro\nthe dragon sleeps' },
+  { id: 2, path: 'b', bytes: 20, text: 'dragon first' },
+  { id: 3, path: 'c', bytes: 20, text: 'one\ntwo\ndragon' },
+  { id: 4, path: 'd', bytes: 65 * 1024 * 1024, text: 'dragon beyond the byte bound' },
+];
+
+test('on-demand ranked search: localized line, score/path/id order, cursor and incomplete on every page', async () => {
+  const fake = onDemandDb({ versions: onDemandVersions, scores: { 1: 0.5, 2: 0.5, 3: 0.9 } });
+  const input = { query: 'dragon', mode: 'content' as const, limit: 2, authorize: authorizeOk };
+  const first = await searchDocuments(fake.db, ref, input);
+  assert.ok(first.kind === 'ok');
+  assert.deepEqual(first.items.map((i) => i.path), ['c', 'a'], 'score desc, then path C');
+  assert.deepEqual(first.items.map((i) => i.line), [3, 2], 'line of the term, document-relative');
+  assert.equal(first.incomplete, true, 'the 65 MiB body is beyond the prefix bound');
+  assert.ok(first.nextCursor !== undefined);
+  const second = await searchDocuments(fake.db, ref, { ...input, cursor: first.nextCursor });
+  assert.ok(second.kind === 'ok');
+  assert.deepEqual(second.items.map((i) => i.path), ['b']);
+  assert.equal(second.items[0]?.line, 1);
+  assert.equal(second.nextCursor, undefined);
+  assert.equal(second.incomplete, true, 'incomplete repeats on every page');
+  assert.deepEqual(fake.isolation(), { isolationLevel: 'repeatable read' });
+  // the text of the on-demand bodies is never ranked past the bound
+  assert.ok(!fake.statements.some((s) => s.includes('d4')));
+});
+
+test('on-demand ranked search: a lone full prefix is not incomplete', async () => {
+  const fake = onDemandDb({ versions: onDemandVersions.slice(0, 3), scores: { 1: 0.5, 2: 0.5, 3: 0.9 } });
+  const result = await searchDocuments(fake.db, ref, { query: 'dragon', mode: 'content', limit: 10, authorize: authorizeOk });
+  assert.ok(result.kind === 'ok');
+  assert.equal(result.items.length, 3);
+  assert.equal('incomplete' in result, false);
+});
+
+test('on-demand ranked search: the wall-clock deadline returns incomplete instead of ranking', async () => {
+  const fake = onDemandDb({
+    versions: onDemandVersions.slice(0, 3), scores: { 1: 0.5 }, decodeDelayMs: 25,
+  });
+  const result = await searchDocuments(fake.db, ref, {
+    query: 'dragon', mode: 'content', limit: 10, authorize: authorizeOk, statementTimeoutMs: 5,
+  });
+  assert.deepEqual(result, { kind: 'ok', items: [], incomplete: true });
+  assert.ok(!fake.statements.some((s) => s.includes('jsonb_to_recordset')), 'nothing ranked after the deadline');
+});
+
+test('negative: the on-demand selection never references collection_search_*', () => {
+  const { sql: text } = render(buildOnDemandSelection(ref, new Set([M1]), 501));
+  assert.doesNotMatch(text, /collection_search_/);
+  assert.match(text, /"collection_content"\."byte_length"/);
+  assert.match(text, /order by "collection_document_version"\."path" collate "C", /);
+});
+
+test('a serialization failure (40001, also wrapped as a cause) retries the whole transaction once, then throws', async () => {
+  const wrapped = () => Object.assign(new Error('Failed query'), { cause: { code: '40001' } });
+  let calls = 0;
+  assert.equal(
+    await retryOnSerializationFailure(async () => {
+      if (++calls === 1) throw wrapped();
+      return 'ok';
+    }),
+    'ok',
+  );
+  assert.equal(calls, 2);
+  calls = 0;
+  await assert.rejects(
+    retryOnSerializationFailure(async () => {
+      calls += 1;
+      throw wrapped();
+    }),
+    /Failed query/,
+  );
+  assert.equal(calls, 2, 'a second failure is thrown');
+  calls = 0;
+  await assert.rejects(
+    retryOnSerializationFailure(async () => {
+      calls += 1;
+      throw Object.assign(new Error('other'), { code: '23505' });
+    }),
+    /other/,
+  );
+  assert.equal(calls, 1, 'other errors are not retried');
+  calls = 0;
+  await retryOnSerializationFailure(async () => {
+    if (++calls === 1) throw Object.assign(new Error('direct'), { code: '40001' });
+  });
+  assert.equal(calls, 2);
+});
+
+test('searchDocuments retries its whole transaction, authorize included, once on 40001', async () => {
+  let transactions = 0;
+  let authorizations = 0;
+  const db = {
+    transaction: async () => {
+      transactions += 1;
+      throw Object.assign(new Error('Failed query'), { cause: { code: '40001' } });
+    },
+  } as unknown as Db;
+  await assert.rejects(
+    searchDocuments(db, ref, { query: 'x', mode: 'metadata', limit: 5, authorize: async () => void (authorizations += 1) }),
+    /Failed query/,
+  );
+  assert.equal(transactions, 2);
 });

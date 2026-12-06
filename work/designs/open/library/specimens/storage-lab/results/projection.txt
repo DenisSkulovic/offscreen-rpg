@@ -1,0 +1,19 @@
+Current term per byte of current corpus: text 0.95 + search index 3.89 (measured)
+
+option                                                    small   ordinary      heavy      worst   (GB per story: history | +current)
+A  constructed (bodies + per-body search, measured)  0.769|0.77 13.875|13.88 83.992|83.99 110.277|110.28
+A' lz4 full bodies + current-only search             0.182|0.21 3.295|3.37 20.153|20.48 27.206|27.71
+B  Text Versioning v2, caps lifted                   0.037|0.06 0.549|0.63 3.542|3.87 3.720|4.23
+C  Git aggressive pack                               0.009|0.03 0.114|0.19 0.729|1.06 0.769|1.28
+D  anchored zstd single hop                          0.037|0.06 0.555|0.63 3.596|3.93 3.764|4.27
+D  chained zstd, proposed policy (PostgreSQL)        0.011|0.03 0.149|0.23 0.930|1.26 1.132|1.64
+E  segments 16 MiB + hot tail                        0.009|0.03 0.154|0.23 1.016|1.35 2.334|2.84
+
+logical history per story (GB): {'small': 0.27, 'ordinary': 5.01, 'heavy': 30.34, 'worst': 39.92}
+
+Fleet totals (TB), mix {'small': 0.6, 'ordinary': 0.3, 'heavy': 0.09, 'worst': 0.01}
+   100: pg-constructed=1.329  pg-lz4-plain=0.326  tv-lifted=0.061  git-aggressive=0.019  anchor-zstd=0.062  pg-chain-bytea=0.022  segment-zstd-16m=0.024
+  1000: pg-constructed=13.286  pg-lz4-plain=3.256  tv-lifted=0.615  git-aggressive=0.185  anchor-zstd=0.622  pg-chain-bytea=0.219  segment-zstd-16m=0.239
+ 10000: pg-constructed=132.862  pg-lz4-plain=32.556  tv-lifted=6.149  git-aggressive=1.853  anchor-zstd=6.222  pg-chain-bytea=2.187  segment-zstd-16m=2.389
+
+WAL / logical: {'passage': (10.63, 0.273), 'notes': (7.49, 0.033), 'fork': (7.47, 0.033), 'append': (7.54, 0.014), 'rewrite': (6.52, 0.149), 'large': (8.05, 0.015), 'max8': (7.35, 0.035)}

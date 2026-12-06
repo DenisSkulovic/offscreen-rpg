@@ -116,17 +116,17 @@ const generated = (n: number) =>
   }));
 
 let W: string, B: string, H: string;
-let keyOfId = new Map<string, string>(); // documentId -> key
-let idOfKey = new Map<string, string>();
-let keyOfPath = new Map<string, string>();
+const keyOfId = new Map<string, string>(); // documentId -> key
+const idOfKey = new Map<string, string>();
+const keyOfPath = new Map<string, string>();
 const refs: Record<string, EditionRef[]> = {};
-let writerBodies: { key: string; coll: string; edition: number; body: string; path: string; documentId: string }[] = [];
+const writerBodies: { key: string; coll: string; edition: number; body: string; path: string; documentId: string }[] = [];
 
 async function setupLexical() {
   W = await newCollection(db, 'lex-W');
   B = await newCollection(db, 'lex-B');
   H = await newCollection(db, 'lex-H');
-  const reg = (coll: string, edition: number, r: { changed: readonly { documentId: string; path: string }[] }, specs: Spec[] | Record<string, unknown>) => {
+  const reg = (coll: string, edition: number, r: { changed: readonly { documentId: string; path: string }[] }) => {
     for (const c of r.changed) {
       const spec = Object.values(SPEC).find((s) => s.path === c.path);
       if (spec) {
@@ -139,7 +139,7 @@ async function setupLexical() {
   };
   // Edition 1 of W: the old Mara and a document removed at edition 2.
   const w1 = await commit(db, W, [create(SPEC.w1.path, SPEC.w1.body), create(SPEC.removed.path, SPEC.removed.body)]);
-  reg('W', 1, w1, []);
+  reg('W', 1, w1);
   const mara = w1.changed.find((c) => c.path === SPEC.w1.path)!;
   const removed = w1.changed.find((c) => c.path === SPEC.removed.path)!;
   const w2 = await commit(db, W, [
@@ -147,17 +147,17 @@ async function setupLexical() {
     { kind: 'remove', documentId: removed.documentId, expectedVersionId: removed.versionId },
     ...[SPEC.plan, SPEC.distant, SPEC.unicode, SPEC.traitor, SPEC.multi, SPEC.sister, SPEC.captain, SPEC.renamed, SPEC.deleted].map((s) => create(s.path, s.body)),
   ]);
-  reg('W', 2, w2, []);
+  reg('W', 2, w2);
   assert.equal(w2.edition, 2);
   await commitMany(db, W, generated(600));
   // B: edition 1 holds the old chart and the long book; edition 2 the changed chart.
   const b1 = await commit(db, B, [create(SPEC.chart1.path, SPEC.chart1.body), create(SPEC.long.path, SPEC.long.body)]);
-  reg('B', 1, b1, []);
+  reg('B', 1, b1);
   const chart = b1.changed.find((c) => c.path === SPEC.chart1.path)!;
   const b2 = await commit(db, B, [{ kind: 'update', documentId: chart.documentId, expectedVersionId: chart.versionId, path: SPEC.chart2.path, body: SPEC.chart2.body }]);
-  reg('B', 2, b2, []);
+  reg('B', 2, b2);
   const h1 = await commit(db, H, [create(SPEC.hidden.path, SPEC.hidden.body)]);
-  reg('H', 1, h1, []);
+  reg('H', 1, h1);
   // W has later generated editions; the specimen's writer scope is W@2 (generated docs are
   // created after edition 2 and are filtered by scope ref below through W3).
   refs.writer = [refOf(W, 2), refOf(B, 1)];
@@ -241,7 +241,7 @@ describe('46-case port', () => {
     await commit(db, id, [{ kind: 'rename', documentId: v.documentId, expectedVersionId: v.versionId, path: 's/two.md' }]);
     const shared = await db.execute<{ n: string }>(sql`select count(*) as n from collection_document_version where collection_id = ${id}::uuid and body_sha256 = ${createHash('sha256').update('shared body text').digest('hex')}`);
     assert.equal(Number(shared.rows[0]?.n), 2);
-    const bodies = await db.execute<{ n: string }>(sql`select count(*) as n from document_body where sha256 = ${createHash('sha256').update('shared body text').digest('hex')}`);
+    const bodies = await db.execute<{ n: string }>(sql`select count(*) as n from collection_content where collection_id = ${id}::uuid and digest = ${createHash('sha256').update('shared body text').digest('hex')}`);
     assert.equal(Number(bodies.rows[0]?.n), 1);
   });
   port(++n, 'distant AND within one body: found when in one chunk, documented miss across chunks (passage level)', async () => {
@@ -268,19 +268,20 @@ describe('46-case port', () => {
     assert.deepEqual(await grepKeys('writer', 'tailclue covenant'), ['long']);
     assert.deepEqual(keysOf(await items(refOf(B, 1), '"tailclue covenant"')), ['long']);
   });
-  const coverage = async (ref: EditionRef) => {
+  // Derived search text exists for the open versions (and for eager indexed editions); older
+  // editions are searched on demand, so coverage is asserted over the head only.
+  const coverage = async (collectionId: string) => {
     const { rows } = await db.execute<{ n: string }>(sql`
       select count(*) as n from collection_document_version v
-      left join document_search_chunk c on c.body_sha256 = v.body_sha256
-      where v.collection_id = ${ref.collectionId}::uuid and v.from_edition <= ${ref.edition}
-        and (v.to_edition is null or v.to_edition > ${ref.edition}) and c.body_sha256 is null`);
+      left join collection_search_chunk c on c.collection_id = v.collection_id and c.digest = v.body_sha256
+      where v.collection_id = ${collectionId}::uuid and v.to_edition is null and c.digest is null`);
     return Number(rows[0]?.n);
   };
   port(++n, 'initial eligible coverage complete', async () => {
-    for (const r of [refOf(W, 2), refOf(B, 1), refOf(B, 2), refOf(H, 1)]) assert.equal(await coverage(r), 0);
+    for (const id of [W, B, H]) assert.equal(await coverage(id), 0);
   });
   port(++n, 'a failed edit (rollback) leaves bodies and chunks unchanged', async () => {
-    const count = async () => Number((await db.execute<{ n: string }>(sql`select (select count(*) from document_body) + (select count(*) from document_search_chunk) as n`)).rows[0]?.n);
+    const count = async () => Number((await db.execute<{ n: string }>(sql`select (select count(*) from collection_content) + (select count(*) from collection_search_chunk) as n`)).rows[0]?.n);
     const before = await count();
     const stale = await applyBatch(db, alice, {
       collectionId: W, operationId: randomUUID(),
@@ -288,7 +289,7 @@ describe('46-case port', () => {
     });
     assert.notEqual(stale.kind, 'committed');
     assert.equal(await count(), before);
-    assert.equal(await coverage(refOf(W, 2)), 0);
+    assert.equal(await coverage(W), 0);
   });
   port(++n, 'missing derived coverage is distinguishable from no matches', async () => {
     const client = new Client({ connectionString: fx.migratorUrl });
@@ -296,17 +297,17 @@ describe('46-case port', () => {
     try {
       await client.query('BEGIN');
       const sha = createHash('sha256').update(SPEC.w1b.body).digest('hex');
-      await client.query('DELETE FROM document_search_chunk WHERE body_sha256 = $1', [sha]);
+      await client.query('DELETE FROM collection_search_chunk WHERE collection_id = $1 AND digest = $2', [W, sha]);
       const { rows } = await client.query(`
         select count(*)::int as n from collection_document_version v
-        left join document_search_chunk c on c.body_sha256 = v.body_sha256
-        where v.collection_id = $1 and v.from_edition <= 2 and (v.to_edition is null or v.to_edition > 2) and c.body_sha256 is null`, [W]);
+        left join collection_search_chunk c on c.collection_id = v.collection_id and c.digest = v.body_sha256
+        where v.collection_id = $1 and v.to_edition is null and c.digest is null`, [W]);
       await client.query('ROLLBACK');
       assert.equal(rows[0].n, 1);
     } finally {
       await client.end();
     }
-    assert.equal(await coverage(refOf(W, 2)), 0);
+    assert.equal(await coverage(W), 0);
   });
   port(++n, 'overlay: masked bases leave results, working text ranks, an unrelated attempt is not an input', async () => {
     const captain = idOfKey.get('captain') as string;
@@ -329,7 +330,7 @@ describe('46-case port', () => {
     assert.deepEqual(await grepKeys('writer', 'The existing file will be deleted.', new Set([idOfKey.get('deleted') as string])), []);
   });
   port(++n, 'a failed publication leaves no prepared body behind (before indexes)', async () => {
-    const rolled = await db.execute<{ n: string }>(sql`select count(*) as n from document_body where text like 'rollback-marker%'`);
+    const rolled = await db.execute<{ n: string }>(sql`select count(*) as n from collection_search_text where text like 'rollback-marker%'`);
     assert.equal(Number(rolled.rows[0]?.n), 0);
   });
   const trigram: [string, string][] = [['rare', 'amber compass'], ['common', 'harbor'], ['short', 'a']];
@@ -347,7 +348,7 @@ describe('46-case port', () => {
       assert.ok(name === 'rare' ? expected.length === 0 : expected.length > 100);
     });
   port(++n, 'a failed publication leaves no prepared body behind (after indexes)', async () => {
-    const rolled = await db.execute<{ n: string }>(sql`select count(*) as n from document_body where text like 'rollback-marker%'`);
+    const rolled = await db.execute<{ n: string }>(sql`select count(*) as n from collection_search_text where text like 'rollback-marker%'`);
     assert.equal(Number(rolled.rows[0]?.n), 0);
   });
   port(++n, 'foreign higher-score addition cannot alter visible ranked results', async () => {
@@ -357,7 +358,7 @@ describe('46-case port', () => {
     assert.deepEqual(keysOf(await items(refOf(H, 1), 'Mara lighthouse')), ['hidden']);
   });
   port(++n, 'foreign insert cannot alter writer coverage', async () => {
-    assert.equal(await coverage(refOf(W, 2)), 0);
+    assert.equal(await coverage(W), 0);
   });
   test('RET-Q3 the port holds exactly 46 cases', () => {
     assert.equal(n, 46);
@@ -465,10 +466,10 @@ describe('websearch semantics on a small body and an 8 MiB multi-chunk body', ()
     for (const query of ['dragon', 'dragon castle', 'dragon -castle', 'dragon OR castle', '"ancient citadel"', '"frosted harbors"', 'amber -lantern']) {
       const stored = await db.execute<{ score: string; ord: number }>(sql`
         with q as (select websearch_to_tsquery('simple', ${query}) as tsq)
-        select distinct on (c.body_sha256) ts_rank(c.tsv, q.tsq)::text as score, c.chunk_ordinal as ord
-        from document_search_chunk c cross join q
-        where c.body_sha256 = ${sha} and c.tsv @@ q.tsq
-        order by c.body_sha256, ts_rank(c.tsv, q.tsq) desc, c.chunk_ordinal`);
+        select distinct on (c.digest) ts_rank(c.tsv, q.tsq)::text as score, c.chunk_ordinal as ord
+        from collection_search_chunk c cross join q
+        where c.collection_id = ${big.ref.collectionId}::uuid and c.digest = ${sha} and c.tsv @@ q.tsq
+        order by c.digest, ts_rank(c.tsv, q.tsq) desc, c.chunk_ordinal`);
       const working = await db.transaction((tx) => rankWorkingBodies(tx, [{ id: 'b', text: big.text }], query));
       assert.ok(working.kind === 'ok');
       assert.deepEqual(
@@ -485,7 +486,7 @@ describe('websearch semantics on a small body and an 8 MiB multi-chunk body', ()
       assert.ok(working.kind === 'ok');
       const stored = await db.execute<{ id: string; score: string }>(sql`
         select v.path as id, max(ts_rank(c.tsv, websearch_to_tsquery('simple', ${query})))::text as score
-        from collection_document_version v join document_search_chunk c on c.body_sha256 = v.body_sha256
+        from collection_document_version v join collection_search_chunk c on c.collection_id = v.collection_id and c.digest = v.body_sha256
         where v.collection_id = ${S}::uuid and v.path like 's/_.md' and v.to_edition is null
           and c.tsv @@ websearch_to_tsquery('simple', ${query}) group by v.path`);
       const byText = new Map(stored.rows.map((r) => [r.id, Number(r.score)]));
@@ -523,7 +524,7 @@ describe('ranking order and keyset cursor', () => {
   async function expectedOrder(query: string) {
     const { rows } = await db.execute<{ document_id: string; path: string; score: string }>(sql`
       select v.document_id::text, v.path, max(ts_rank(c.tsv, websearch_to_tsquery('simple', ${query})))::text as score
-      from collection_document_version v join document_search_chunk c on c.body_sha256 = v.body_sha256
+      from collection_document_version v join collection_search_chunk c on c.collection_id = v.collection_id and c.digest = v.body_sha256
       where v.collection_id = ${R}::uuid and v.to_edition is null
         and c.tsv @@ websearch_to_tsquery('simple', ${query}) group by v.document_id, v.path`);
     return rows

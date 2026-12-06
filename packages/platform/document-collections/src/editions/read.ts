@@ -3,7 +3,7 @@ import {
   collectionDocumentVersion,
   collectionEdition,
   collectionGrant,
-  documentBody,
+  collectionContent,
   documentCollection,
 } from '../db/tables.js';
 import {
@@ -14,6 +14,7 @@ import {
   type NotAvailable,
   type Tx,
 } from '../operations.js';
+import { readTexts } from '../content/content.js';
 import { sliceUtf16 } from './range.js';
 
 /** The exact immutable pair every ordinary read selects. */
@@ -165,12 +166,18 @@ export function listDocuments(
         title: collectionDocumentVersion.title,
         mediaType: collectionDocumentVersion.mediaType,
         labels: collectionDocumentVersion.labels,
-        utf8Bytes: documentBody.utf8Bytes,
+        utf8Bytes: collectionContent.byteLength,
       })
       .from(collectionDocumentVersion)
       .innerJoin(
-        documentBody,
-        eq(documentBody.sha256, collectionDocumentVersion.bodySha256),
+        collectionContent,
+        and(
+          eq(
+            collectionContent.collectionId,
+            collectionDocumentVersion.collectionId,
+          ),
+          eq(collectionContent.digest, collectionDocumentVersion.bodySha256),
+        ),
       )
       .where(
         and(
@@ -223,13 +230,19 @@ export function readDocument(
         title: collectionDocumentVersion.title,
         mediaType: collectionDocumentVersion.mediaType,
         labels: collectionDocumentVersion.labels,
-        utf8Bytes: documentBody.utf8Bytes,
-        text: documentBody.text,
+        utf8Bytes: collectionContent.byteLength,
+        digest: collectionDocumentVersion.bodySha256,
       })
       .from(collectionDocumentVersion)
       .innerJoin(
-        documentBody,
-        eq(documentBody.sha256, collectionDocumentVersion.bodySha256),
+        collectionContent,
+        and(
+          eq(
+            collectionContent.collectionId,
+            collectionDocumentVersion.collectionId,
+          ),
+          eq(collectionContent.digest, collectionDocumentVersion.bodySha256),
+        ),
       )
       .where(
         and(
@@ -239,11 +252,15 @@ export function readDocument(
       );
     if (row === undefined) return NOT_AVAILABLE;
 
-    const utf16Length = row.text.length;
+    const text = (await readTexts(tx, ref.collectionId, [row.digest])).get(
+      row.digest,
+    );
+    if (text === undefined) throw new Error('document text is missing');
+    const utf16Length = text.length;
     const slice =
       input.range === undefined
-        ? ({ kind: 'ok', text: row.text } as const)
-        : sliceUtf16(row.text, input.range.start, input.range.end);
+        ? ({ kind: 'ok', text } as const)
+        : sliceUtf16(text, input.range.start, input.range.end);
     if (slice.kind === 'invalid-range') return slice;
     const { documentId, versionId, path, title, mediaType, labels, utf8Bytes } =
       row;

@@ -27,7 +27,7 @@
 | `[retrieval]` | — | undecided | **not proposed.** `document-collections/src/search/`. |
 | `ai/agents` | yes | retain | retain. `src/skills/` replaced by Mastra; turn, context and manifest remain **simplification candidates** (FND E2 §5a). |
 | `ai/models`, `commerce/*` | yes | retain | retain, unchanged |
-| `foundation/text-versioning` | yes, **no consumer** | used by LIB and STO | **no consumer in E2.** Retirement is a separate owner decision. |
+| `foundation/text-versioning` | yes, **no consumer** | used by LIB and STO | **retained and renewed** as the shared zstd codec for Collections and Story Play (DOM-E2-D3, STOR-INV-1; WVW-10) |
 | `foundation/object-storage` | yes | under Text Versioning | no document or profile body consumer. Kept for other media, such as portraits (STO E1 §3). |
 
 ## 2. Dependency direction (caller → capability)
@@ -88,5 +88,5 @@ flowchart TD
 | --- | --- |
 | DOM-E2-D1 | **Selected:** direct pinned `@mastra/core` dependencies in packages that genuinely consume its APIs (`ai/agents`, `story-play`, `storyteller`, and `document-collections` for the provider interface). No adapter package or plain-interface abstraction just to reduce importers. |
 | DOM-E2-D2 | **Selected (= WSP-E2-D4):** working-file custody inside Story Play |
-| DOM-E2-D3 | **Selected direction, conditional:** retire `foundation/text-versioning` after an actual consumer, dependency and stored-data census. No deletion or data migration now. **Retain** `foundation/object-storage` for media and other legitimate consumers. |
+| DOM-E2-D3 | **Selected (owner ratification 2026-12-06, [STOR-INV-1](../library/STORAGE-INVESTIGATION.md)).** `foundation/text-versioning` is **retained and renewed** as the shared pure zstd codec and chain policy for Collections and Story Play. Its object-storage path, COPY/ADD codec and 512 KiB cap were retired by [WVW-10](../../../changes/archive/2026-12/other/2026-12-06--wvw-10-text-storage/CHANGE.md). It owns no tables. **Retain** `foundation/object-storage` for media and other legitimate consumers. |
 | DOM-E2-D4 | **Preserved, qualification-dependent:** the finance-first and domain lock order (E1 §10.4), subject to the actual owner interfaces, roles and native concurrency proof |

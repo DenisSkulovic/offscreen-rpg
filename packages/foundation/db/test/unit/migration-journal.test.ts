@@ -341,11 +341,11 @@ test('rejects journal duplicate idx, noncontiguous idx, and unsafe tags', async 
 test('validates the repository migration journal without a database', () => {
   const migrationsFolder = resolve(__dirname, '../../../migrations');
   const loaded = validateMigrationJournal(migrationsFolder);
-  assert.equal(loaded.length, 5);
+  assert.equal(loaded.length, 6);
   const newest = loaded[loaded.length - 1];
   if (newest === undefined) {
     throw new Error('repository journal was empty');
   }
-  assert.equal(newest.folderMillis, 1796563745913);
+  assert.equal(newest.folderMillis, 1796578299025);
   assert.match(newest.hash, /^[0-9a-f]{64}$/);
 });

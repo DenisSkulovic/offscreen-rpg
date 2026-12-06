@@ -1,0 +1,267 @@
+# DUR-D01 | Durable writer and funded execution: current candidate
+
+**Standing:** current candidate, 2026-12-06, central Wave VI design coordinator. Basis `main` `678d3a522`.
+
+- **Not** frozen, defended, ratified, commissioned or activated. No paid call, namespace or Worker activation.
+- **DUR-INV-1 concluded** (§9) with native provider-free evidence. The candidate is ready for counterpart reviews and independent review B.
+- **Owner direction** (D-1, D-1b, H-DUR-04, D-3, D-4, D-7) and inherited constraints are in the [README](README.md).
+- **Shared contracts** live in [Wave VI shared contracts](../../committee/first-playable/CONVERGENCE.md): lifecycle §1, commands and launch T0 §2, publication §3, evidence records §4.
+- **Prior drafts** are kept in Git for provenance: [E1](https://github.com/DenisSkulovic/offscreen-rpg/blob/a86e04ecc7bcbe099cf7f91fdc6540ff403a03f6/work/designs/open/durable-agent-execution/E1-DRAFT.md), [round 1](https://github.com/DenisSkulovic/offscreen-rpg/blob/a86e04ecc7bcbe099cf7f91fdc6540ff403a03f6/work/designs/open/durable-agent-execution/E1-CONVERGENCE.md) and [round 2](https://github.com/DenisSkulovic/offscreen-rpg/blob/a86e04ecc7bcbe099cf7f91fdc6540ff403a03f6/work/designs/open/durable-agent-execution/E1-EVIDENCE.md).
+
+## 1. What this design delivers
+
+Story Play writer missions (initialization, opening, continuation) run as durable, restart-safe executions:
+- One Begin drives initialization and then the opening automatically.
+- Each later choice drives a continuation.
+- Every model call is funded through Usage's existing custody (T0 admission, T1 reservation, T2 one-use dispatch permit, settlement).
+- A paid result or committed tool effect is never repeated.
+- An unknown outcome holds the attempt; it is never treated as failure or success.
+- Recovery never regenerates a sealed result.
+
+The development hold, the scripted transport (D-4) and the explicit retry after a known failure (H-DUR-04) are part of the same design.
+
+## 2. Source facts
+
+Inspected on `main` `678d3a522` unless noted.
+
+| Anchor | Fact | Consequence |
+| --- | --- | --- |
+| `packages/ai/agents/src/turn/ports.ts`, `run-turn.ts` ~:148–256 | `runTurn` builds `StepRequest{instructions, messages}` itself. It inspects answer text and structured output, validates complete tool proposals, sizes tool results, accumulates the message window and resends it on every step | The ratified core **consumes content**. A Workflow running it must receive content |
+| `packages/ai/models/test/integration/durable/agent-turn.workflow.ts`, `activities.ts`, `worker.ts` | The tested specimen runs `runTurn` in the Workflow. Generation and tools are Activities with `maximumAttempts: 1` and `WAIT_CANCELLATION_COMPLETED`. Each Activity derives the exact Run from `Context.current().info`. A step is refused above an admitted history budget (default 1 MiB). There is no codec, no Worker Versioning and no plugin | The proven execution shape; content currently travels in plain history |
+| `node_modules/@temporalio/common@1.24.0/lib/internal-non-workflow/codec-helpers.js:155–160` | `encodeFailure` passes `encodedAttributes` through the payload codecs | `encodeCommonAttributes` plus a codec encrypts failure message and stack. Failure `type` and the `cause` chain stay visible |
+| `…/converter/extstore.js:21–22`; `data-converter.d.ts` | `externalStorage` is `@experimental`; default threshold 256 KiB; the retrieve context has no workflow identity; the claim is stored unencrypted (E3) | Not selected; codec claim check instead (§9) |
+| `packages/commerce/usage/src/index.ts` | The root exports only `inspectOperation`. "Trusted mutation, permits and operator commands stay package-local" | Composition needs a Usage-owned trusted boundary (§5) |
+| `usage/src/operations.ts`, `dispatch.ts`, `settlement.ts`, `db/queries.ts` | Every operation opens its own transaction. The first statement is the global advisory lock `714092631` (1 s lock timeout). The permit is in-process, minted only after an acknowledged COMMIT. Lanes are `synthetic_only`. The admission binds an HTTP execution invocation, not a Temporal Run | Tx-scoped cores and a Run binding are additions |
+| `packages/ai/models/src/execution/*` | `stepOperation` (bind → reserve → authorize → one `invokeNative` → settle) exists but is not exported | A production step adapter is a Models addition |
+| `packages/commerce/entitlements` | `fundingMode: sponsored \| prepaid \| on-demand`; pure eligibility; no real account association | D-3 funding needs ENT composition (§10) |
+| `apps/worker/src/main.ts` | Exits 1 | The generic host is new composition |
+| `packages/foundation/object-storage/src/object-storage.ts` | `putIfAbsent`/`get` only | Any object-storage use for private payloads needs delete and lifecycle added |
+
+## 3. Selected shape and alternatives
+
+**Selected:** a native Temporal Workflow per Story Play attempt runs the ratified `runTurn`. Generation steps, tool calls and control operations are ordinary Activities. This is the specimen shape promoted to source, matching FND-E2-D3.
+
+| Alternative | Why not selected |
+| --- | --- |
+| Long Nest request | Does not survive restart |
+| Database-polled whole-mission job | Reimplements durable continuation, timers and step history |
+| Whole `runTurn` inside one long Activity, resumed from PostgreSQL | Weaker per-step durability and cancellation. A Temporal retry is indistinguishable by Run identity alone. Rebuilds what Temporal already provides |
+| Reference-based ports, or one Activity per step that rebuilds context from PostgreSQL with only ids in history | Incompatible with the unchanged ratified core, which consumes content (§2). It needs a resumable-core redesign and Agents re-ratification for no proven gain over encrypted payloads |
+| `@temporalio/vercel-ai-sdk` model Activity | Bypasses LLM/Usage custody; unlimited default retries; ambient downloader |
+| SDK-owned multi-step loop | Does not expose the per-effect admission and physical-send custody |
+
+## 4. Placement
+
+```text
+packages/domain/story-play/src/
+  workflows/attempt.workflow.ts        deterministic host over runTurn (./workflows bundle)
+  activities/{bind,generate-step,invoke-tool,seal,publish,admit-opening,close-finance,recover-step,reconcile}.ts
+  admission/{launch,decision,opening-start,retry}.ts    T0 composers (shared contracts §2)
+  execution/{composition-digest,quote-token}.ts
+  worker.ts                            exports { workflowsPath, createActivities(deps) }
+apps/worker/src/main.ts                generic host: NativeConnection + Worker.create(story-play worker); configuration only
+packages/commerce/usage/src/composition/**   trusted tx-scoped composition (§5); standalone operations unchanged
+packages/ai/models/src/execution/**    production step adapter over stepOperation; scripted transport (§10); preview sink (LWP)
+```
+
+- `@temporalio/*` moves into the pnpm catalog at the specimen-proven 1.24.0.
+- Namespace, task queue and concurrency are deployment configuration proposals; nothing is provisioned here.
+- `maximumAttempts: 1` for paid or mutating Activities. Bounded native retry only for read-only receipt readback.
+- No lock is ever held across external I/O.
+
+## 5. Usage composition
+
+The T0 composers (shared contracts §2) and the step Activities need Usage operations inside a caller transaction. Usage keeps its trust boundary as follows:
+
+- **Subpath:** a Usage-owned subpath `@offscreen/usage/composition`, not root exports.
+- **Lock handle:** every function takes a `FinanceLock` handle that only `lockFinance(tx)` can mint (a module-private class checked by `instanceof`). Nothing can run outside a finance-locked transaction.
+- **Functions:** `lockActorAndPayer`, `checkCombinedAffordability`, `openOperation`, `reserveAttempt`, `observeAttempt`, `inspectOperation` and `publicationClearance`, each in its transaction-scoped form.
+- **Importers:** a lint dependency rule allows only `@offscreen/story-play` to import the subpath, and within it only the step module may import `observeAttempt`. An import-boundary test enforces both. The handle is checked by a module-private brand; a duplicate module copy fails closed (refusal, not bypass).
+- **Lock timeout:** `lockFinance` sets `lock_timeout = 1s` for the rest of the composed transaction, deliberately. Every later lock in a composed transaction is a short row or advisory lock, and a timeout rolls back before commit with no effect.
+- **Alternative for Usage review:** coarse Usage service calls (`admitAndReserve`, `reserveStep`, `settleStep`, `closeAndClear`) instead of a handle-plus-functions subpath. This is not selected because T0 must run Stories and Story Play writes between Usage steps in one transaction, and the Usage design forbids arbitrary caller callbacks inside Usage. Usage decides at its review.
+- **Permits:** stay process-local inside the Models/Usage step path and are never returned, logged or placed in history.
+- **Unchanged:** the standalone self-transacting operations keep their current behavior as thin wrappers.
+
+This needs Usage owner review. It is the "trusted composition, not arbitrary caller callback" boundary the Usage design requires. **Finding (Medium):** the single global advisory lock serializes all financial work platform-wide. Measure contention before multi-tenant scale.
+
+## 6. Start, reconciliation and Run binding
+
+**Start:**
+- SQL cannot commit atomically with a Temporal start. The committed attempt row (`start_state = pending`) is the start intent.
+- After commit the API calls `client.workflow.start`:
+  - with workflow id `story-play-attempt-<attemptId>`, which carries no narrative;
+  - with no Workflow retry and duplicate rejection;
+  - treating "already started" as success after verifying the existing execution against the database intent.
+- A Temporal Schedule invokes the Story Play `reconcile` function every 60 s, batching at most 50 rows each of:
+  - attempts that are pending for more than 30 s;
+  - foundations with `opening_policy = continue`, no opening admission and no `opening_block`.
+- Deterministic identity plus the atomic bind make competing reconcilers safe.
+- An unbound attempt past its start deadline may be terminalized only under a protected fence with no-effect proof. An unknown start never releases money.
+
+**Binding (M05, M06, WIV-H01):**
+- The `bind` Activity reads `{namespace, workflowId, runId}` from `Context.current().info`. There is no input fallback and chain identities are never used.
+- Under the finance lock and the attempt lock, binding records the exact Run in **Usage**: a new versioned nullable Run binding on the operation, with the admission digest unchanged. It records the same Run in the Story Play attempt `executor_ref` atomically.
+- The same Run binding again is idempotent (M05). A different Run is refused.
+- Every later Activity has Usage verify the exact Run against its recorded binding, and Story Play verify the attempt.
+- **Manifest integrity (M06):** the admission stores `sha256(canonical{profileRevisionId, skillVersionIds, toolBindingVersion, writerPolicyVersion, routeId, routeVersion, caps})`. `bind` recomputes it from the captured configuration and code constants and refuses any mismatch before dispatch.
+
+## 7. Steps, paid-result custody and fencing
+
+### 7.1 Generation step
+
+1. **Transaction A:** finance lock → Run binding check → `reserveAttempt` (T1) for a physical-try key derived from the logical step. Then `authorizeDispatch` (T2) mints the one-use permit, which is consumed on the actual bytes by exactly one send outside SQL.
+2. **Physical path (Models-owned):**
+   - fixed endpoint, method and route;
+   - SDK `maxRetries: 0`; no implicit downloads; `redirect: 'error'`;
+   - strict provider allowlist with fallback disabled; zero data retention and data-collection deny;
+   - bounded body, response, deadline and cancellation;
+   - every unexpected redirect, retry, fallback, model, price or missing usage is refused.
+   - These are pin behaviors to prove (C01, H01, H02).
+3. **Content first:** the result and input bodies are inserted into `story_play_content` (digest-deduplicated per story) in their own short transaction **without** the finance lock. They have no financial meaning on their own. If transaction B never commits, they remain unreferenced rows of class `optional`; whole-story erasure deletes by `story_id`, so they never outlive the story.
+4. **Transaction B:** finance lock → `observeAttempt` with the final charge, **and** insert the small `story_play_step` row referencing those digests (the foreign key guarantees the referenced content exists) **in the same transaction**. Only then does the Activity return. Megabyte bodies never run under the platform-wide lock.
+5. Known expense is recorded even when the output is invalid. Nothing is ever recorded as zero or as an invented generation id.
+
+### 7.2 Failure windows and the Usage attempt as the fence
+
+The fence is **Usage's own physical-attempt state machine** (`packages/commerce/usage/src/settlement.ts`), not a separate epoch:
+- `reserved` → `dispatch_committed` at T2.
+- An observation from `dispatch_committed` or `uncertain` (settlement.ts:855) either books the charge (`settled`) or, for retained non-final or id-less final evidence (settlement.ts:827), moves the attempt to `uncertain`. Conflicting evidence leaves the state unchanged and appends a hold.
+- Only a `reserved` attempt can be released (`release_reserved`, settlement.ts:723); that is the `definitelyUnsent` case (L05). After T2, non-execution closes only through an operator zero-charge with a `verified_pre_send_abort` and the operation closed to new effects.
+- A repeated equal observation on a `settled` attempt is idempotent. A different amount or effect id appends a sticky hold (`amount_conflict`, `effect_conflict`). Booked money is therefore settled exactly once, and conflicting evidence becomes an incident, never a second charge.
+- Canon ([spending and entitlements](../../../../docs/technical/platform/spending-and-entitlements.md) L47): an unknown effect, id, cost or finality holds the original reservation; there is no automatic release, no expiry-as-zero and no replacement permit.
+
+`recover-step` and `close-finance` **never write an observation**: they only read. Only transaction B, a late compatible observation, or an operator `reconcile_attempt` changes a physical attempt.
+
+| Window | Behavior |
+| --- | --- |
+| Transaction B committed, Activity acknowledgement lost | `recover-step` reads the `story_play_step` row and returns it. No provider call |
+| Activity timed out while the original still runs, same Run | `recover-step` reads only and classifies the step `unknown`. The mission attempt becomes `held` and the Workflow completes. A late transaction B from the original is accepted whenever the physical attempt is `dispatch_committed` or `uncertain`: it books the expense and records the step. The result is not resumed into a finished Workflow |
+| Provider answered, worker died before transaction B (bytes lost) | The physical attempt stays `dispatch_committed` (or `uncertain`) with the original reservation held, never released as zero. The mission attempt becomes `held` |
+| T2 never committed | `release_reserved` from `reserved`. A new physical try needs a new key under the remaining cap, deadline and authority |
+
+**Provider effect id as early as possible (Models amendment; no Usage change).** The physical path records the provider's generation id the moment it is available: from the response headers where the pinned route provides it, otherwise from the first streamed chunk. It is recorded as an `uncertain` observation with the effect id in a small finance-locked transaction (`planNonFinal`, settlement.ts:282, assigns the id once and appends no hold). Where the id is available is a construction proof against the pinned route in streaming and non-streaming modes; if it arrives only with the full body, the id-less window is wider. After a crash, an operator can then settle the exact charge from the provider's usage record through the existing `reconcile_attempt` admin command (admin.ts:647). Lost bytes with a recorded id are therefore resolvable.
+
+**Resolving `held`.** `held` is a database state with a reconciler, not a resident Workflow, so pinned builds still drain. The Story Play reconciler moves a `held` attempt to `failed_known` only when every one of its physical attempts is `settled` or `released`, the Usage operation has no open incident (`inspectOperation`), and all tool effects are resolved. Only then is the ordinary retry offered.
+- **With an effect id:** a late transaction B, or operator settlement from the provider record, resolves it.
+- **Without an effect id** (the crash came before the headers): under canon the reservation stays held indefinitely. The mission attempt stays `held`, the reservation keeps counting against the account and sponsored allowance, A plain `uncertain` observation appends no hold, so the lane keeps serving other users; the attempt only counts as lane exposure, which blocks a later `resume_lane` after some other hold until an operator resolves it (admin.ts:237, :287). Whether the player may start a fresh funded attempt while that reservation stays held is owner decision **OD-W6-10** (shared contracts §8). Until it is decided, the owner's H-DUR-04 direction stands: a fresh attempt only after a conclusively resolved failure.
+
+**Shutdown.** The Worker's `shutdownGraceTime` exceeds the provider deadline, so a deploy drain or SIGTERM lets an in-flight send reach transaction B. Only a crash or a forced kill produces lost bytes. This is coordinated with WRK-D01's lifecycle.
+
+### 7.3 Tool effects
+
+- An `invoke-tool` Activity commits the working-provider receipt and the `story_play_tool_effect` row in one transaction.
+- An unknown mutation is resolved by fenced owner readback (WVW-07 `resolveWorkingEffect`). A missing receipt while the attempt is running is **not** proof of non-execution.
+- A refused mixed batch must be observable as `not_invoked`. This needs a small deterministic batch/control fact from the Agents core in the existing Activity result, which is an Agents review item.
+- Read observations `{scope, document_id, revision, range}` travel with the tool result (FND-Q5).
+
+### 7.4 Cancellation
+
+- Cancellation is checked before every step, tool call and T2.
+- On cancellation: stop new sends, drain within a bound, settle late evidence even after revocation, then close.
+- Cancellation never means zero expense, and it never discards the working set before settlement.
+
+## 8. Outcomes, clearance, publication and retry
+
+Core `failed`, or a locally `settled` cleanup, is **never** financial or effect clearance (H-DUR-05). At `run-turn.ts:154–172` both thrown and unknown generation map to `failed`, and `cleanup` can be `settled` with financial effects unresolved.
+
+| Fact | Classification | Allowed |
+| --- | --- | --- |
+| Activity ACK lost, throw, timeout, malformed or unknown settlement | reconcile exact physical key and step custody | hold; no blind retry, new cap or replacement Run |
+| Stored valid result, ACK lost | recover the identical result | continue only under a live fence and deadline |
+| Known expense, result lost or rejected | record full expense; `failed_known` only when every physical attempt is `settled` or `released`, the operation has no open incident, and all effects are resolved (§7.2) | explicit retry only (shared contracts §2.3) |
+| Seal exists, publication ACK lost | seal is the recovery candidate | publication readback or publication only; never regenerate |
+| Cancelled, deadline or limit | sticky stop | settle old effects; no automatic retry |
+| Turn complete with a valid seal | not yet published | clearance, then publication |
+
+**Clearance and publication (CAM-Q6, seam C):**
+1. `close-finance` closes the Usage operation to new effects.
+2. `publish` takes the finance lock and runs `publicationClearance` over the exact operation: closed to new; no unresolved incident or hold; nothing pending, uncertain or conflicting; every physical outcome settled-compatible or `definitelyUnsent`; `pendingMicrousd = 0`. `disposition === 'settled'` alone never suffices.
+3. Then the publication body (shared contracts §3.2). Publication makes no financial write.
+4. A valid seal survives blocked finance.
+
+**Retry (H-DUR-04):**
+- **Financial task identity is the attempt:** `task_namespace = 'story-play'`, `task_id = attemptId`. A retry is a new attempt, so it is a new Usage task with its own envelope: its own phase cap, reserved under its own new consent and quote (H-DUR-04). It stays within the account and platform caps. The earlier attempt's expense stays settled and counted against those caps and the sponsored allowance; it is never refunded or moved.
+- Proposed text for `spending-and-entitlements.md`, which needs Usage review: *"A funded task is one explicitly consented creative execution attempt within an immutable business admission; Temporal retries, replays, steps, Runs and physical sends never create a task."*
+- Within a task, no new envelope is ever created.
+- A `history_budget` or `context_over_budget` stop is a known failure: the retry costs again, and the retry quote says so.
+
+## 9. Temporal history content, payloads, versioning and run transfer (DUR-INV-1, concluded)
+
+**Basis.** Established practice for production AI agents on Temporal, read 2026-12-06: the [platform-hub AI reference architecture](https://github.com/temporalio/platform-hub/blob/main/docs/ai-engineering/reference-architecture.md), the [AI cookbook](https://docs.temporal.io/ai/cookbook) and its [claim-check recipe](https://docs.temporal.io/ai/cookbook/claim-check-pattern-python), [worker best practices](https://docs.temporal.io/best-practices/worker), and the data-encryption, external-storage, versioning, continue-as-new and retention documentation. The [Grid Dynamics case](https://temporal.io/blog/prototype-to-prod-ready-agentic-ai-grid-dynamics) is the only documented production deployment found, and it does not cover encryption, history size, versioning or continue-as-new. The reference architecture and documentation are official recommendations. The cookbook recipes and samples are examples. Every selection below was checked against the pinned SDK 1.24.0 and the server bundled in Temporal CLI 1.10.1 (server 1.32.2) by provider-free, network-isolated native experiments E1–E6 (§12).
+
+**Agreement with practice.** The agent loop runs in the Workflow, and every model call and tool call is an Activity with its own timeout. Content crosses the Activity boundary as ordinary payloads. Physically excluding narrative from Temporal is not a requirement; confidentiality, lifecycle and size are, and they are met as follows.
+
+| Concern | Selection | Native evidence |
+| --- | --- | --- |
+| Confidentiality | AES-256-GCM `PayloadCodec` on Client and Worker, with key id and version in payload metadata. Old keys are kept for authorized replay. A failure converter with `encodeCommonAttributes: true` is supplied through **`failureConverterPath`** on both the Worker data converter and `bundleWorkflowCode`. In 1.24.0 a failure converter passed as an object is silently ignored. Failure types are fixed sanitized codes. There is no public codec server, and production raw history access is not authorized | E1: zero canary hits in raw history, CLI `show` and `describe`, including the pending heartbeat. Visible metadata: failure type, `nonRetryable`, activity and workflow type names, ids, worker identity and cause depth. The control without the codec leaked in seven events |
+| Large payloads | A **codec-level claim check**, chained as `[encrypt, claim]`. Payloads over **128 KiB** after encryption are written to object storage under `temporal/<namespace>/<sha256>` and replaced by a reference of about 90 bytes (`{sha256, size}`, no content); loads verify the hash. A `PayloadCodec` receives no workflow identity in 1.24.0, so keys carry no story id. Each attempt Workflow has a 24-hour run timeout (`held` is a database state, so no Workflow stays open longer). Blobs expire by a bucket lifecycle rule of 8 days from creation, which exceeds the run timeout plus the 7-day namespace retention, so no open or replayable history can reference an expired blob. The local and test adapters emulate the rule with a sweep. If object storage is unavailable, decoding fails before any Activity code runs, so no reservation or send happens; Workflow tasks retry until storage recovers. This is the documented route and uses only the stable `PayloadCodec` interface. SDK `externalStorage` is `@experimental` in 1.24.0, and its claim is stored unencrypted, so it is reconsidered when it is stable | E3: native external storage works, but is experimental. E4: round trip, Worker restart and `runReplayHistory` pass; blobs encrypted; history holds only references |
+| Payload ceiling | The SDK core warns at 512 KiB and refuses above 2 MiB. An oversized Activity **input** makes the Workflow task fail and retry until the run timeout (the attempt is stuck). The claim check keeps every payload far below this. The Workflow also sizes each step input before scheduling, and above the admitted route's input budget ends the attempt `failed_known` (`context_over_budget`) without a send | E2: 2.5 MiB and 5 MiB inputs fail with `PAYLOADS_TOO_LARGE` and retry; oversized results fail the Activity |
+| History growth | The core resends the whole message window each step, so inline history grows quadratically: 10 steps of 30 KiB reached 3.4 MB. The reference architecture trims to a rolling window. Here the window is bounded by the admitted route's input budget and CTX policy (not changed by this design), and the claim check moves large inputs out of history. Each attempt is bounded by its admitted step cap. The targets are under 2,000 events and 10 MB, with Temporal's 10,240 events and 10 MB as warning lines. If `continueAsNewSuggested` or the attempt's own byte budget is reached, the attempt stops at the next step boundary as `failed_known` (`history_budget`), offering the ordinary retry; continue-as-new is not used in v1 | E2 measurements; `continueAsNewSuggested` first turned true at 4.2 MB and 249 events |
+| Versioning | **Worker Deployments** with `PINNED` as the default behavior. Each attempt finishes on the build that started it, and old builds drain before they are retired. `patched()` is used only if an auto-upgrade Workflow is ever introduced. CI replays recorded histories against the new bundle before promotion | E5: deployment, current-version switch and pinning on the bundled server; the old build drains; a `patched()` replay passes and an unpatched change fails with `DeterminismViolationError` |
+| Retention and erasure | Temporal history is operational only. Permanent state is in PostgreSQL (§7, shared contracts §4). Namespace retention is short (7 days, configurable). On story erasure, or on partial erasure of content in that story (shared contracts §3.3), the Story Play owner calls `DeleteWorkflowExecution` for each closed execution recorded on the story's attempts. An open attempt is not terminated while a paid effect may be in flight: it is marked `erasure_pending`, cancellation is requested, and its execution is deleted once it closes or becomes `held` (shared contracts §3.3). History then holds no reference to the story's encrypted claim blobs. They become unreadable and unreferenced at once, and are physically removed by the lifecycle rule within 8 days: a bounded residual of encrypted, unreferenced bytes, not instant physical deletion. The `ObjectStorage` abstraction needs only the lifecycle rule, not a new delete operation. Per-story encryption keys are not selected; they go beyond documented practice and deletion already covers erasure | Documentation; lifecycle and deletion proof pending (§12 proof 13) |
+| Retries | Paid generation and mutating Activities have `maximumAttempts: 1`, because Usage custody owns ambiguous provider effects (§7). This deliberately deviates from the documented bounded retry with `nextRetryDelay`; the provider SDK's own retries are also off, as practice requires. Read-only readback and control Activities use bounded Temporal retry, with non-retryable sanitized types for 4xx and policy refusals | Specimen `maximumAttempts: 1` |
+| Continue-as-new, reset, replacement Run (H-DUR-03) | Not used in v1: attempts are bounded. The **Usage-owned two-stage transfer** remains the only future route. The old exact Run freezes dispatch and records successor intent, checkpoint, counters, deadline and manifest. Usage transfers the binding only on authenticated server evidence of the exact successor, with no overlap and no transfer over unresolved effects. Until it is proven, reset, continue-as-new and replacement stay denied for real operations | E6: continue-as-new keeps the workflow id, changes the run id, and carries counters; `firstExecutionRunId` links the chain. This confirms that chain identity is not Run identity |
+
+**Deviations from practice, stated:** single-attempt paid Activities, and the full window resent each step (bounded by budget and the claim check rather than trimmed). The sanctioned TS AI integration (`@temporalio/vercel-ai-sdk`) is not used, for the custody reasons in §3.
+
+## 10. Funding and the scripted environment
+
+- **Product path (D-3):** each user's own Usage account with verified `owner_user_id`. The payer is never inferred from story ownership. Supplier expense, customer money and product allowance remain distinct, and there are no invented credits.
+- **Sponsored product allowance (owner direction OD-W6-6).** Canon keeps payments, future service credits and supplier expense separate, and places all money, allowance and settlement in Usage ([spending and entitlements](../../../../docs/technical/platform/spending-and-entitlements.md) L15, L27). With no credits implemented, and none to be invented, the allowance is defined as follows:
+  - **Grant:** an operator command through the existing Usage admin path creates an immutable **account cap rule revision** on the user's own Usage account. It is a non-renewing lifetime cap in supplier-expense micro-USD, tagged `funding_source = sponsored` with the granting operator and a reason. Entitlements records `fundingMode: sponsored` for the account and interprets it as an admission predicate only. It holds no money.
+  - **Enforcement:** unchanged T1. Every reservation must fit the sponsored account cap and the platform lifetime and daily caps together.
+  - **Settlement:** actual supplier expense is settled against that account, exactly as for any operation. There are no customer-money, payment or billing entries, and no conversion into credits.
+  - **Presentation:** "Sponsored usage: up to $X of model cost", with the remaining amount from Usage inspection. It is never called credits, balance or price.
+  - **Rule semantics (new Usage rule type, for Usage review):** each revision states an absolute lifetime amount, not an increment. A revision below the account's settled plus held expense is refused. Held-unknown reservations consume the allowance until resolved. If Entitlements `sponsored` and the Usage rule disagree, admission refuses. The immutable revisions with operator and reason are the audit trail. Usage confirms the wording: the cap restricts spend, and the sponsorship is the operator's decision to pay up to it; a balance is never permission.
+  - **Exhaustion:** the account cap refuses new reservations. The player sees an honest funding refusal; for an opening, that is the `opening_block` recovery.
+  - **Future:** real service credits or payments, when designed, become a different `funding_source` and rule. This allowance never silently converts into one.
+- **Internal diagnostic budget:** a separate account (`internal-diagnostic:<environment>`) with its own lane and policy. It never debits a user's allowance.
+- **Scripted transport (D-4):** a non-production setting `MODELS_TRANSPORT=scripted`, refused at startup in production, with `synthetic_only` lanes and synthetic accounts. Authentication, admission, Workflow, Activities, T1/T2, settlement and publication are all real. The script consumes the exact wire bytes after `consumePermit`. Nothing proven with the script carries over to live supplier behavior or creative quality.
+- **First activation:** scripted environment only. Real provider calls need a separate owner permission.
+
+## 11. Counterpart obligations
+
+| Owner | Needed |
+| --- | --- |
+| Usage | composition subpath (§5); Run binding field; `publicationClearance`; attempt-granular task wording; two-stage transfer (§9); native lock-order and race proof |
+| Entitlements | trusted current composition for sponsored funding; real account association |
+| Models | exported production step adapter; scripted transport; preview sink (LWP); exact-pin wire proofs C01, H01, H02 |
+| Agents | bounded batch/control fact for refused batches (§7.3); no other core change |
+| FND | generic Worker host; FND-Q3/Q5; codec and key custody (§9) |
+| DEL | research child within the same Run and envelope only (DEL-Q1) |
+| `packages/foundation/object-storage` | claim-check bucket with an 8-day lifecycle rule (§9); no new interface operation |
+| WRK-D01 (Wave VII Worker hosting) | builds on this first Temporal host as its predecessor; DUR owns the Story Play composition and its pins, and WRK reuses its lifecycle, configuration and probes. No parallel implementation |
+| Story Play (WVW-07/08) | attempt execution columns, step and effect records (shared contracts §4), publication predicates |
+
+## 12. Proof
+
+**Run 2026-12-06 (provider-free, `unshare --net`, CLI 1.10.1 with server 1.32.2 and digest verified, SDK 1.24.0, Node 24.19.0).** These are scratch design experiments outside the repository, not construction tests. Scripts and raw outputs are kept with the coordinator's session; construction re-creates them as repository tests.
+- E1 encryption canary: PASS (results in §9).
+- E2 history growth and payload ceilings: PASS (measured).
+- E3 SDK external storage: works, experimental, claim unencrypted.
+- E4 codec claim check: PASS, including restart and replay.
+- E5 Worker Deployments pinning and `patched()` replay: PASS.
+- E6 continue-as-new Run identity: PASS.
+
+**Construction and qualification (NOT RUN):**
+1. ACK loss after transaction B: recovery returns the stored step with zero additional sends.
+2. Kill after the provider response and before transaction B: liability stays held unknown, no resend, attempt `held`.
+3. Timeout with the original still running in the same Run: the Usage attempt state stops recovery from releasing or resending, and the late original commit is accepted.
+4. Repository canary test (E1) with the production converter module, including key rotation and replay.
+5. Claim check (E4) against the real `ObjectStorage` adapter, the lifecycle rule, and an outage (no reservation or send while decode fails).
+6. A step input over the route budget ends `context_over_budget` with no send; a history-budget stop ends `history_budget` at a step boundary.
+7. H-DUR-05 matrix: generation unknown with locally settled cleanup; settled-held incident; valid seal versus `failed_known`; publication ACK loss.
+8. CAM-Q6 and seam C lock races in both orders; lock-timeout rollback.
+9. Run binding: same Run idempotent; replacement, reset or standalone refused; wrong namespace or manifest refused before dispatch.
+10. Start reconciliation: crash between commit and start, duplicate start, a blocked foundation never auto-admitted.
+11. Scripted environment: production startup refuses the script; synthetic lanes only.
+12. Pinned deployment rollout and CI replay of recorded histories against a new bundle.
+13. Story and partial erasure: an open attempt is cancelled and deleted only after it closes, closed executions deleted, no history references the story's blobs, PostgreSQL erasure unaffected.
+14. Late transaction B racing `recover-step` and `close-finance` in both orders: one booked charge; a conflicting second observation becomes a sticky incident, not a charge; `failed_known` only after `settled` or `released` with no open incident.
+17. Effect id recorded at the first header or chunk on the pinned route (streaming and non-streaming), before the body is read; a crash afterwards is settled from the provider record by `reconcile_attempt`; a crash before the headers leaves the reservation held.
+15. SIGTERM during a send drains to transaction B; a forced kill leaves `held`, and operator resolution reaches `failed_known` and a retry offer.
+16. `held` attempts do not keep a pinned build alive.
+
+## 13. Next milestone
+
+Independent review B of this candidate and the shared execution contracts. Counterpart reviews by Usage (§5, §10 sponsored allowance), Agents (§7.3) and the object-storage owner (`delete`). Then defense and owner ratification.

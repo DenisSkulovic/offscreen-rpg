@@ -4,12 +4,18 @@ import {
   type FilesystemGrepResult,
 } from '@mastra/core/workspace';
 import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
-import { collectionDocumentVersion, documentBody } from '../../db/tables.js';
+import { readTexts } from '../../content/content.js';
+import {
+  collectionContent,
+  collectionDocumentVersion,
+  collectionSearchText,
+} from '../../db/tables.js';
 import { liveAt, type EditionRef } from '../../editions/read.js';
 import type { Tx } from '../../operations.js';
 import { toCandidateSql } from '../../search/dialect.js';
 import { extractLines } from '../../search/lines.js';
 import { maskedOut, normalizeMaskedIds } from '../../search/mask.js';
+import { isIndexedEdition } from '../../search/search.js';
 
 /** Mastra's own host-side grep refuses longer patterns; the provider agrees. */
 export const MAX_GREP_PATTERN_LENGTH = 1000;
@@ -136,7 +142,8 @@ export function isPgNarrowable(
 
 /**
  * Where-clause of the candidate query: edition scope, optional path scope, masking,
- * and (only when narrowable) the PostgreSQL regex over the whole body.
+ * and (only when narrowable) the PostgreSQL regex over the whole body. Narrowing reads
+ * `collection_search_text`, so it exists only for an indexed edition.
  */
 export function buildCandidateWhere(
   ref: EditionRef,
@@ -153,9 +160,12 @@ export function buildCandidateWhere(
     maskedOut(collectionDocumentVersion.documentId, maskedDocumentIds),
     narrowing === undefined
       ? undefined
-      : sql`${documentBody.text} ${sql.raw(narrowing.operator)} ${narrowing.source}`,
+      : sql`${collectionSearchText.text} ${sql.raw(narrowing.operator)} ${narrowing.source}`,
   );
 }
+
+/** Where a page's text comes from: the search projection, or decoded from content rows. */
+export type PageSource = 'indexed' | 'on-demand';
 
 export interface CandidateRow {
   readonly documentId: string;
@@ -189,26 +199,46 @@ export type PageFetcher = (
  * through the limit and the window; the body text is joined for the kept rows alone, so
  * a page never sorts or windows megabytes of text. The cap is applied to the
  * already-limited prefix, so the window never runs over the whole candidate set.
+ * An `indexed` page reads sizes and text from `collection_search_text`; an `on-demand`
+ * page reads `byte_length` from `collection_content` and selects the body digest, no text
+ * (the fetcher decodes it with `readTexts`).
  */
-export function buildPageQuery(
+function pageWindow(
   page: Tx,
   where: SQL | undefined,
   after: PageCursor | undefined,
   size: number,
   maxBytes: number,
+  source: PageSource,
 ) {
+  const indexed = source === 'indexed';
+  const sizeColumn = indexed
+    ? collectionSearchText.utf8Bytes
+    : collectionContent.byteLength;
   const path = sql`${collectionDocumentVersion.path} collate "C"`;
   const ordered = page
     .select({
+      collectionId: collectionDocumentVersion.collectionId,
       documentId: collectionDocumentVersion.documentId,
       path: collectionDocumentVersion.path,
       bodySha256: collectionDocumentVersion.bodySha256,
-      utf8Bytes: documentBody.utf8Bytes,
+      utf8Bytes: sizeColumn,
     })
     .from(collectionDocumentVersion)
     .innerJoin(
-      documentBody,
-      eq(documentBody.sha256, collectionDocumentVersion.bodySha256),
+      indexed ? collectionSearchText : collectionContent,
+      and(
+        eq(
+          indexed
+            ? collectionSearchText.collectionId
+            : collectionContent.collectionId,
+          collectionDocumentVersion.collectionId,
+        ),
+        eq(
+          indexed ? collectionSearchText.digest : collectionContent.digest,
+          collectionDocumentVersion.bodySha256,
+        ),
+      ),
     )
     .where(
       and(
@@ -224,6 +254,7 @@ export function buildPageQuery(
   const win = sql`order by ${ordered.path} collate "C", ${ordered.documentId} rows between unbounded preceding and current row`;
   const counted = page
     .select({
+      collectionId: ordered.collectionId,
       documentId: ordered.documentId,
       path: ordered.path,
       bodySha256: ordered.bodySha256,
@@ -238,29 +269,139 @@ export function buildPageQuery(
     })
     .from(ordered)
     .as('page_running');
+  return counted;
+}
+
+const keptRows = (counted: ReturnType<typeof pageWindow>, maxBytes: number) =>
+  sql`(${counted.running} <= ${maxBytes}::bigint or ${counted.ordinal} = 1)`;
+const pageOrder = (counted: ReturnType<typeof pageWindow>) =>
+  [asc(sql`${counted.path} collate "C"`), asc(counted.documentId)] as const;
+const byteCutOf = (counted: ReturnType<typeof pageWindow>, maxBytes: number) =>
+  sql<boolean>`coalesce(${counted.running} + ${counted.nextBytes} > ${maxBytes}::bigint, false)`;
+
+/** Indexed page: ids, path, text and size, all from `collection_search_text`. */
+export function buildPageQuery(
+  page: Tx,
+  where: SQL | undefined,
+  after: PageCursor | undefined,
+  size: number,
+  maxBytes: number,
+) {
+  const counted = pageWindow(page, where, after, size, maxBytes, 'indexed');
   return page
     .select({
       documentId: counted.documentId,
       path: counted.path,
-      text: documentBody.text,
+      text: collectionSearchText.text,
       utf8Bytes: counted.utf8Bytes,
-      byteCut: sql<boolean>`coalesce(${counted.running} + ${counted.nextBytes} > ${maxBytes}::bigint, false)`,
+      byteCut: byteCutOf(counted, maxBytes),
     })
     .from(counted)
-    .innerJoin(documentBody, eq(documentBody.sha256, counted.bodySha256))
-    .where(
-      sql`(${counted.running} <= ${maxBytes}::bigint or ${counted.ordinal} = 1)`,
+    .innerJoin(
+      collectionSearchText,
+      and(
+        eq(collectionSearchText.collectionId, counted.collectionId),
+        eq(collectionSearchText.digest, counted.bodySha256),
+      ),
     )
-    .orderBy(asc(sql`${counted.path} collate "C"`), asc(counted.documentId));
+    .where(keptRows(counted, maxBytes))
+    .orderBy(...pageOrder(counted));
 }
 
-function pgFetcher(tx: Tx, where: SQL | undefined): PageFetcher {
+/** On-demand page: sizes from `collection_content.byte_length`, the body digest, no text. */
+export function buildOnDemandPageQuery(
+  page: Tx,
+  where: SQL | undefined,
+  after: PageCursor | undefined,
+  size: number,
+  maxBytes: number,
+) {
+  const counted = pageWindow(page, where, after, size, maxBytes, 'on-demand');
+  return page
+    .select({
+      documentId: counted.documentId,
+      path: counted.path,
+      digest: counted.bodySha256,
+      utf8Bytes: counted.utf8Bytes,
+      byteCut: byteCutOf(counted, maxBytes),
+    })
+    .from(counted)
+    .where(keptRows(counted, maxBytes))
+    .orderBy(...pageOrder(counted));
+}
+
+/** Decoded text per batch on the on-demand path, so the deadline is checked between batches. */
+const DECODE_BATCH_BYTES = 8 * 1024 * 1024;
+
+/**
+ * The time budget ran out while decoding on demand. It carries the statement-timeout code so
+ * the page loop reports it on the existing `statement-timeout` channel: `statement_timeout`
+ * bounds SQL only, and chain decoding runs in this process.
+ */
+class DecodeDeadlineError extends Error {
+  readonly code = QUERY_CANCELED;
+  constructor() {
+    super('on-demand decode exceeded the grep time budget');
+    this.name = 'DecodeDeadlineError';
+  }
+}
+
+function pgFetcher(
+  tx: Tx,
+  where: SQL | undefined,
+  source: PageSource,
+  collectionId: string,
+  deadlineAt?: number,
+): PageFetcher {
   // A savepoint per page: a statement timeout aborts only the page, so the enclosing
   // transaction stays usable and commits (the abort would otherwise surface as a rollback).
+  if (source === 'indexed')
+    return async (after, size, maxBytes) =>
+      tx.transaction((page) =>
+        buildPageQuery(page, where, after, size, maxBytes),
+      );
   return async (after, size, maxBytes) =>
-    tx.transaction((page) =>
-      buildPageQuery(page, where, after, size, maxBytes),
-    );
+    tx.transaction(async (page) => {
+      const rows = await buildOnDemandPageQuery(
+        page,
+        where,
+        after,
+        size,
+        maxBytes,
+      );
+      const texts = new Map<string, string>();
+      for (const batch of decodeBatches(rows)) {
+        if (deadlineAt !== undefined && performance.now() > deadlineAt)
+          throw new DecodeDeadlineError();
+        for (const [digest, text] of await readTexts(page, collectionId, batch))
+          texts.set(digest, text);
+      }
+      return rows.map(({ digest, ...row }): CandidateRow => {
+        const text = texts.get(digest);
+        if (text === undefined) throw new Error('document text is missing');
+        return { ...row, text };
+      });
+    });
+}
+
+/** Page digests in path order, grouped into batches of at most `DECODE_BATCH_BYTES` (at least one each). */
+export function decodeBatches(
+  rows: readonly { digest: string; utf8Bytes: number }[],
+): string[][] {
+  const batches: string[][] = [];
+  let current: string[] = [];
+  let bytes = 0;
+  for (const row of rows) {
+    if (current.length > 0 && bytes + row.utf8Bytes > DECODE_BATCH_BYTES) {
+      batches.push(current);
+      current = [];
+      bytes = 0;
+    }
+    current.push(row.digest);
+    bytes += row.utf8Bytes;
+  }
+  if (current.length > 0) batches.push(current);
+  return batches;
 }
 
 const isStatementTimeout = (error: unknown): boolean => {
@@ -356,16 +497,26 @@ export async function scanPages(
 }
 
 /**
- * Greps one exact edition. The caller must already hold the read transaction in which
- * `authorize(tx)` ran and the edition was verified to exist; this function reads nothing
- * outside the edition scope (and the optional `path` under it).
+ * Greps one exact edition. The caller must already hold the REPEATABLE READ transaction
+ * in which `authorize(tx)` ran and the edition was verified to exist (one snapshot, so a
+ * concurrent edit's prune can never hide an indexed text); any other isolation level is
+ * refused. This function reads nothing outside the edition scope (and the optional `path`
+ * under it). An indexed edition is narrowed and read from `collection_search_text`; any
+ * other edition is decoded page by page with no narrowing.
  */
 export async function grepEdition(
   tx: Tx,
   ref: EditionRef,
   options: GrepEditionOptions,
-  fetcherFor: (tx: Tx, where: SQL | undefined) => PageFetcher = pgFetcher,
+  fetcherFor: (
+    tx: Tx,
+    where: SQL | undefined,
+    source: PageSource,
+    collectionId: string,
+    deadlineAt?: number,
+  ) => PageFetcher = pgFetcher,
 ): Promise<GrepEditionResult> {
+  const startedAt = performance.now();
   if (options.pattern.length > MAX_GREP_PATTERN_LENGTH) {
     throw new UnsupportedGrepPatternError(
       options.pattern,
@@ -377,9 +528,22 @@ export async function grepEdition(
   const masked = normalizeMaskedIds(options.maskedDocumentIds);
   if (!masked.ok) throw new GrepMaskError(masked.reason, scope);
 
-  const narrowing = isPgNarrowable(options.pattern, options.caseSensitive)
-    ? predicate
-    : undefined;
+  const { rows } = await tx.execute<{ level: string }>(
+    sql`select current_setting('transaction_isolation') as level`,
+  );
+  if (rows[0]?.level !== 'repeatable read') {
+    throw new Error(
+      `grepEdition requires a REPEATABLE READ transaction, found ${rows[0]?.level ?? 'unknown'}`,
+    );
+  }
+  const source: PageSource = (await isIndexedEdition(tx, ref))
+    ? 'indexed'
+    : 'on-demand';
+  const narrowing =
+    source === 'indexed' &&
+    isPgNarrowable(options.pattern, options.caseSensitive)
+      ? predicate
+      : undefined;
   const where = buildCandidateWhere(ref, scope, masked.ids, narrowing);
   const limits = options.limits;
   if (limits !== undefined) {
@@ -387,14 +551,19 @@ export async function grepEdition(
       sql`select set_config('statement_timeout', ${String(Math.max(1, Math.floor(limits.statementTimeoutMs)))}, true)`,
     );
   }
-  return scanPages(fetcherFor(tx, where), {
-    regex: predicate.regex,
-    scope,
-    maxCountPerFile: options.maxCountPerFile,
-    maxTotalMatches: options.maxTotalMatches,
-    contextLines: options.contextLines,
-    maxScanBytes: limits?.maxScanBytes ?? DEFAULT_MAX_SCAN_BYTES,
-    pageSize: options.pageSize ?? DEFAULT_PAGE_SIZE,
-    pageMaxBytes: options.pageMaxBytes ?? DEFAULT_PAGE_MAX_BYTES,
-  });
+  const deadlineAt =
+    limits === undefined ? undefined : startedAt + limits.statementTimeoutMs;
+  return scanPages(
+    fetcherFor(tx, where, source, ref.collectionId, deadlineAt),
+    {
+      regex: predicate.regex,
+      scope,
+      maxCountPerFile: options.maxCountPerFile,
+      maxTotalMatches: options.maxTotalMatches,
+      contextLines: options.contextLines,
+      maxScanBytes: limits?.maxScanBytes ?? DEFAULT_MAX_SCAN_BYTES,
+      pageSize: options.pageSize ?? DEFAULT_PAGE_SIZE,
+      pageMaxBytes: options.pageMaxBytes ?? DEFAULT_PAGE_MAX_BYTES,
+    },
+  );
 }

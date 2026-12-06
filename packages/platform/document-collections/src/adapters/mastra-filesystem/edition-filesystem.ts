@@ -16,11 +16,16 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 import {
   collectionDocumentVersion,
   collectionEdition,
-  documentBody,
+  collectionContent,
 } from '../../db/tables.js';
+import { readTexts } from '../../content/content.js';
 import { pathViolation } from '../../documents/path.js';
 import { editionExists, liveAt, type EditionRef } from '../../editions/read.js';
-import type { Db, Tx } from '../../operations.js';
+import {
+  retryOnSerializationFailure,
+  type Db,
+  type Tx,
+} from '../../operations.js';
 import {
   GrepIncompleteError,
   grepEdition,
@@ -32,8 +37,11 @@ export interface EditionFilesystemOptions {
   readonly edition: EditionRef;
   /**
    * The consumer's authorization (its persisted adoption, or current ordinary rights).
-   * Called first in every read's own transaction, before any document data is read. A
-   * mount is never a grant: a throwing `authorize` refuses the read.
+   * Called first in every read's own REPEATABLE READ transaction, before any document
+   * data is read. A mount is never a grant: a throwing `authorize` refuses the read.
+   * It may take only `FOR SHARE` or `FOR KEY SHARE` row locks, never `lockRoot` or
+   * `FOR UPDATE`: the whole transaction, `authorize` included, is retried once on a
+   * serialization failure (SQLSTATE 40001).
    */
   readonly authorize: (tx: Tx) => Promise<void>;
   /** Scan bounds of `grep`; defaults to 64 MiB scanned and a 10 s statement timeout. */
@@ -61,16 +69,22 @@ export function editionFilesystem(
   const ref = edition;
 
   /**
-   * One read = one ordinary read-committed transaction whose first act is `authorize(tx)`
-   * (which may take row locks, so it cannot be read-only). Editions are immutable, so one
-   * snapshot is not needed; the read performs no mutation.
+   * One read = one REPEATABLE READ transaction whose first act is `authorize(tx)` (which
+   * may take share row locks, so it cannot be read-only). One snapshot means the indexed
+   * check and every later grep page agree, so a concurrent edit's prune is never a miss.
+   * The read performs no mutation.
    */
   const inReadTransaction = <T>(read: (tx: Tx) => Promise<T>): Promise<T> =>
-    db.transaction(async (tx) => {
-      await authorize(tx);
-      if (!(await editionExists(tx, ref))) throw new FileNotFoundError('/');
-      return read(tx);
-    });
+    retryOnSerializationFailure(() =>
+      db.transaction(
+        async (tx) => {
+          await authorize(tx);
+          if (!(await editionExists(tx, ref))) throw new FileNotFoundError('/');
+          return read(tx);
+        },
+        { isolationLevel: 'repeatable read' },
+      ),
+    );
 
   const refuse =
     (operation: string) =>
@@ -84,13 +98,16 @@ export function editionFilesystem(
     return tx
       .select({
         path: collectionDocumentVersion.path,
-        utf8Bytes: documentBody.utf8Bytes,
+        utf8Bytes: collectionContent.byteLength,
         modifiedAt: collectionEdition.createdAt,
       })
       .from(collectionDocumentVersion)
       .innerJoin(
-        documentBody,
-        eq(documentBody.sha256, collectionDocumentVersion.bodySha256),
+        collectionContent,
+        and(
+          eq(collectionContent.collectionId, collectionDocumentVersion.collectionId),
+          eq(collectionContent.digest, collectionDocumentVersion.bodySha256),
+        ),
       )
       .innerJoin(
         collectionEdition,
@@ -132,14 +149,17 @@ export function editionFilesystem(
   const findFile = async (tx: Tx, path: string) => {
     const [row] = await tx
       .select({
-        text: documentBody.text,
-        utf8Bytes: documentBody.utf8Bytes,
+        digest: collectionDocumentVersion.bodySha256,
+        utf8Bytes: collectionContent.byteLength,
         modifiedAt: collectionEdition.createdAt,
       })
       .from(collectionDocumentVersion)
       .innerJoin(
-        documentBody,
-        eq(documentBody.sha256, collectionDocumentVersion.bodySha256),
+        collectionContent,
+        and(
+          eq(collectionContent.collectionId, collectionDocumentVersion.collectionId),
+          eq(collectionContent.digest, collectionDocumentVersion.bodySha256),
+        ),
       )
       .innerJoin(
         collectionEdition,
@@ -178,7 +198,13 @@ export function editionFilesystem(
       return inReadTransaction(async (tx) => {
         if (logical === undefined) throw new FileNotFoundError(path);
         const file = logical === '' ? undefined : await findFile(tx, logical);
-        if (file !== undefined) return file.text;
+        if (file !== undefined) {
+          const text = (await readTexts(tx, ref.collectionId, [file.digest])).get(
+            file.digest,
+          );
+          if (text === undefined) throw new Error('document text is missing');
+          return text;
+        }
         if (await isDirectory(tx, logical)) throw new IsDirectoryError(path);
         throw new FileNotFoundError(path);
       });

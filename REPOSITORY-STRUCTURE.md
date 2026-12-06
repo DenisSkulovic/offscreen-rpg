@@ -8,7 +8,7 @@
 
 | Class | Examples | Correct treatment |
 | --- | --- | --- |
-| **Living permanent authority** | `docs/product/`, `docs/technical/`, root agent entrypoints, `.agents/` rules, maintained runbooks | Keep one canonical owner and revise it in place. Check current meaning and dependencies, **not age-based deletion**. Supersede explicitly |
+| **Living permanent authority** | `docs/product/`, `docs/technical/`, root agent entrypoints, `.agents/` rules, maintained runbooks | Keep one canonical owner and revise it in place. Check current meaning and dependencies, **not age-based deletion**. Replace obsolete meaning at its owner; Git retains prior versions, not a chain of override notes |
 | **Durable historical records** | `evidence/`, curated `research/`, decision rationale, work ledgers, immutable Git history | Preserve provenance, conclusions, limitations and recovery routes. Old does **not** mean obsolete. Review rights, sensitivity, duplicates and discoverability |
 | **High-turnover workspaces** | `work/designs/open/`, `work/changes/open/`, `work/tasks/open/`, `work/sessions/`, active Undertaking dossiers, short-term packet archives | Every folder needs a current owner/outcome, a next decision/check, and terminal disposition. Promote **results** to durable homes; retire the temporary scaffolding |
 | **Source-owned or generated output** | `apps/`, `packages/`, `tools/`, `infra/`, `scripts/`, ignored `out/` and caches | Code owners decide internal structure. Local/generated data should normally remain ignored; deliberately preserved, safe results go into evidence |
@@ -144,7 +144,7 @@ Before retiring a temporary Design, Change, Task or Undertaking:
 
 Do **not** place `AUDIT-*.md`, `HANDOFF-*.md`, `ROADMAP-*.md`, `PROGRAM-*.md`, `REVIEW-*.md` or `REMEDIATION-*.md` directly in the roots of `work/changes/`, `work/designs/`, `work/undertakings/` or `work/tasks/`. They have **no individual lifecycle there**. An active cross-Change sequence belongs to its Undertaking; unratified architectural questions belong in a Design; real accepted implementation lives in specific Changes; concluded unique evidence belongs in `evidence/` or `research/`. Otherwise keep exact Git provenance and retire the dated handoff after reviewing backlinks.
 
-**Review clues:** a document claims to be “current” but cites an older branch/SHA; several dated override notes; copied dispatch tables after Changes are Done; a free-floating Markdown in a catalog root; duplicate program documents that conflict with packet status. Inspect owner, current successor, inbound links, unique proof and deletion authorization. The strict maintenance checker now rejects unowned top-level work docs, but cannot prove semantic freshness.
+**Review clues:** a document claims to be “current” but cites an older branch/SHA; dated override notes or parallel drafts required to determine current meaning (consolidate affected current owners under the [binding root rule](AGENTS.md#current-state-editing-and-preproduction-replacement-owner-direction-2026-12-06)); copied dispatch tables after Changes are Done; a free-floating Markdown in a catalog root; duplicate program documents that conflict with packet status. Inspect owner, current successor, inbound links, unique proof and deletion authorization. The strict maintenance checker now rejects unowned top-level work docs, but cannot prove semantic freshness.
 
 ## 7. Anti-drift rules for an unfamiliar agent
 

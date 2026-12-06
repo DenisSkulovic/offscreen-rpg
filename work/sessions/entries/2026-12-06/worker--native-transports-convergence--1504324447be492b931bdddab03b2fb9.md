@@ -1,0 +1,9 @@
+# Worker native transports | focused convergence (2026-12-06)
+
+**Baseline:** published main `d0055c6ca4e96463e6469f0d0cda419aac79662d`, verified E2 candidate and current governing entrypoints, architecture and owner-decision procedure. Owner asked to continue investigation after publishing candidate; not an approval or construction commission. Local/remote runtime and unpushed work unobserved.
+
+**Candidate refinement, not accepted:** [E2 candidate](../../../designs/open/worker-native-transports/E2-CANDIDATE.md) now recommends app-local test-only fixture modules, preserving all five native specimens and avoiding app-to-tools dependency. Pinned Confluent 1.11.1 `lib/kafkajs/_consumer.js` (blob `ce009f2ce418001a3dd7d7148d255beb198a5986`) shows native post-success store, caught handler errors and rewind, logged seek failure, explicit commit callback and disconnect prohibition inside handler. Recommend auto-commit off, explicit next-offset commit after successful effect, first-failure admission latch and outer disconnect; native installation, offset conversion, broker rebalance/failed-offset and commit uncertainty proof remain required. BullMQ 6.7.12 published, actual tarball/tag mismatch unresolved. No changes to binding laws, product source, deployment or workspace dependency graph.
+
+**Counterparts:** DUR E2 still owns first product host and Story Play package. MONO Wave VII proposal preserves pnpm, compares Nx/Turbo and recognizes emitted runtime isolation cannot be proven by project tags alone; no dependence on that tooling selection. INFRA/DEV must still agree disposable environments and limits. No claim of counterpart acceptance. No native tests or installed SDK verification.
+
+**Next:** owner decides D02/D03 direction only, independent defense and technical gates follow. No deployment, resource provisioning, installation, paid calls or implementation authorized.
