@@ -87,7 +87,11 @@ export class GrepMaskError extends FilesystemError {
     readonly reason: 'too-many-masked' | 'invalid-masked-id',
     path: string,
   ) {
-    super(`grep refused: ${reason} in maskedDocumentIds`, 'GREP_INVALID_MASK', path);
+    super(
+      `grep refused: ${reason} in maskedDocumentIds`,
+      'GREP_INVALID_MASK',
+      path,
+    );
     this.name = 'GrepMaskError';
   }
 }
@@ -102,8 +106,15 @@ export class GrepMaskError extends FilesystemError {
  * In those cases every scope member is a candidate (still bounded by the scan limits).
  * Brackets are skipped as units: `.` inside `[...]` is a literal in both engines.
  */
-export function isPgNarrowable(pattern: string, caseSensitive: boolean): boolean {
-  if (!caseSensitive && /[^\u0000-\u007f]/.test(pattern)) return false;
+export function isPgNarrowable(
+  pattern: string,
+  caseSensitive: boolean,
+): boolean {
+  if (
+    !caseSensitive &&
+    [...pattern].some((ch) => (ch.codePointAt(0) ?? 0) > 0x7f)
+  )
+    return false;
   // Without the `u` flag JavaScript sees an astral character as two code units (a bracket
   // `[🚀a]{2}` or `🚀{2}` matches one emoji there), PostgreSQL as one character.
   if (/[\ud800-\udfff]/.test(pattern)) return false;
@@ -195,7 +206,10 @@ export function buildPageQuery(
       utf8Bytes: documentBody.utf8Bytes,
     })
     .from(collectionDocumentVersion)
-    .innerJoin(documentBody, eq(documentBody.sha256, collectionDocumentVersion.bodySha256))
+    .innerJoin(
+      documentBody,
+      eq(documentBody.sha256, collectionDocumentVersion.bodySha256),
+    )
     .where(
       and(
         where,
@@ -214,9 +228,13 @@ export function buildPageQuery(
       path: ordered.path,
       bodySha256: ordered.bodySha256,
       utf8Bytes: ordered.utf8Bytes,
-      running: sql<number>`sum(${ordered.utf8Bytes}) over (${win})`.as('running'),
+      running: sql<number>`sum(${ordered.utf8Bytes}) over (${win})`.as(
+        'running',
+      ),
       ordinal: sql<number>`row_number() over (${win})`.as('ordinal'),
-      nextBytes: sql<number | null>`lead(${ordered.utf8Bytes}) over (${win})`.as('next_bytes'),
+      nextBytes: sql<
+        number | null
+      >`lead(${ordered.utf8Bytes}) over (${win})`.as('next_bytes'),
     })
     .from(ordered)
     .as('page_running');
@@ -230,7 +248,9 @@ export function buildPageQuery(
     })
     .from(counted)
     .innerJoin(documentBody, eq(documentBody.sha256, counted.bodySha256))
-    .where(sql`(${counted.running} <= ${maxBytes}::bigint or ${counted.ordinal} = 1)`)
+    .where(
+      sql`(${counted.running} <= ${maxBytes}::bigint or ${counted.ordinal} = 1)`,
+    )
     .orderBy(asc(sql`${counted.path} collate "C"`), asc(counted.documentId));
 }
 
@@ -238,11 +258,17 @@ function pgFetcher(tx: Tx, where: SQL | undefined): PageFetcher {
   // A savepoint per page: a statement timeout aborts only the page, so the enclosing
   // transaction stays usable and commits (the abort would otherwise surface as a rollback).
   return async (after, size, maxBytes) =>
-    tx.transaction((page) => buildPageQuery(page, where, after, size, maxBytes));
+    tx.transaction((page) =>
+      buildPageQuery(page, where, after, size, maxBytes),
+    );
 }
 
 const isStatementTimeout = (error: unknown): boolean => {
-  for (let e = error as { code?: unknown; cause?: unknown } | undefined, d = 0; e && d < 5; d++) {
+  for (
+    let e = error as { code?: unknown; cause?: unknown } | undefined, d = 0;
+    e && d < 5;
+    d++
+  ) {
     if (e.code === QUERY_CANCELED) return true;
     e = e.cause as typeof e;
   }
@@ -252,7 +278,8 @@ const isStatementTimeout = (error: unknown): boolean => {
 /** Path shown to Mastra: relative to the search root; a file root yields its basename. */
 export function relativeTo(scope: string, documentPath: string): string {
   if (scope === '') return documentPath;
-  if (documentPath === scope) return documentPath.slice(documentPath.lastIndexOf('/') + 1);
+  if (documentPath === scope)
+    return documentPath.slice(documentPath.lastIndexOf('/') + 1);
   return documentPath.slice(scope.length + 1);
 }
 
@@ -284,9 +311,14 @@ export async function scanPages(
   for (;;) {
     let page: readonly CandidateRow[];
     try {
-      page = await fetchPage(after, scan.pageSize, scan.pageMaxBytes ?? DEFAULT_PAGE_MAX_BYTES);
+      page = await fetchPage(
+        after,
+        scan.pageSize,
+        scan.pageMaxBytes ?? DEFAULT_PAGE_MAX_BYTES,
+      );
     } catch (error) {
-      if (isStatementTimeout(error)) return { results, incomplete: 'statement-timeout' };
+      if (isStatementTimeout(error))
+        return { results, incomplete: 'statement-timeout' };
       throw error;
     }
     for (const row of page) {
@@ -295,9 +327,13 @@ export async function scanPages(
       }
       scanned += row.utf8Bytes;
       const { matches, truncatedBy } = extractLines(row.text, scan.regex, {
-        ...(scan.maxCountPerFile === undefined ? {} : { maxCountPerFile: scan.maxCountPerFile }),
+        ...(scan.maxCountPerFile === undefined
+          ? {}
+          : { maxCountPerFile: scan.maxCountPerFile }),
         ...(Number.isFinite(remaining) ? { maxTotalMatches: remaining } : {}),
-        ...(scan.contextLines === undefined ? {} : { contextLines: scan.contextLines }),
+        ...(scan.contextLines === undefined
+          ? {}
+          : { contextLines: scan.contextLines }),
       });
       if (matches.length > 0) {
         results.push({ path: relativeTo(scan.scope, row.path), matches });
@@ -309,7 +345,10 @@ export async function scanPages(
       }
     }
     const last = page[page.length - 1];
-    if ((page.length < scan.pageSize && last?.byteCut !== true) || last === undefined) {
+    if (
+      (page.length < scan.pageSize && last?.byteCut !== true) ||
+      last === undefined
+    ) {
       return { results, incomplete: undefined };
     }
     after = { path: last.path, documentId: last.documentId };
@@ -341,12 +380,7 @@ export async function grepEdition(
   const narrowing = isPgNarrowable(options.pattern, options.caseSensitive)
     ? predicate
     : undefined;
-  const where = buildCandidateWhere(
-    ref,
-    scope,
-    masked.ids,
-    narrowing,
-  );
+  const where = buildCandidateWhere(ref, scope, masked.ids, narrowing);
   const limits = options.limits;
   if (limits !== undefined) {
     await tx.execute(
