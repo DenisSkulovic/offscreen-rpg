@@ -4,10 +4,38 @@ export {
   AlertDescription,
   AlertTitle,
 } from './components/alert';
+export {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogMedia,
+  AlertDialogOverlay,
+  AlertDialogPortal,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from './components/alert-dialog';
 export { Badge } from './components/badge';
+export {
+  Breadcrumb,
+  BreadcrumbEllipsis,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from './components/breadcrumb';
 export { Button } from './components/button';
 export { Card, CardContent, CardHeader } from './components/card';
 export { Checkbox } from './components/checkbox';
+export {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from './components/collapsible';
 export {
   Combobox,
   ComboboxChip,
@@ -26,14 +54,6 @@ export {
   ComboboxValue,
 } from './components/combobox';
 export {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from './components/empty';
-export {
   Dialog,
   DialogClose,
   DialogContent,
@@ -46,6 +66,31 @@ export {
   DialogTrigger,
 } from './components/dialog';
 export {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuPortal,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from './components/dropdown-menu';
+export {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from './components/empty';
+export {
   Field,
   FieldContent,
   FieldDescription,
@@ -57,6 +102,7 @@ export {
   FieldSet,
   FieldTitle,
 } from './components/field';
+export { Input } from './components/input';
 export {
   InputGroup,
   InputGroupAddon,
@@ -65,8 +111,24 @@ export {
   InputGroupText,
   InputGroupTextarea,
 } from './components/input-group';
-export { Input } from './components/input';
 export { Label } from './components/label';
+export {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from './components/pagination';
+export {
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from './components/popover';
 export {
   Progress,
   ProgressIndicator,
@@ -75,6 +137,7 @@ export {
   ProgressValue,
 } from './components/progress';
 export { RadioGroup, RadioGroupItem } from './components/radio-group';
+export { ScrollArea, ScrollBar } from './components/scroll-area';
 export {
   Select,
   SelectContent,
@@ -88,6 +151,16 @@ export {
   SelectValue,
 } from './components/select';
 export { Separator } from './components/separator';
+export {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from './components/sheet';
 export { Skeleton } from './components/skeleton';
 export { Spinner } from './components/spinner';
 export { Switch } from './components/switch';
@@ -103,3 +176,9 @@ export {
 } from './components/table';
 export { Tabs, TabsContent, TabsList, TabsTrigger } from './components/tabs';
 export { Textarea } from './components/textarea';
+export {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from './components/tooltip';
