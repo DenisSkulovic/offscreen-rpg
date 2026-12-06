@@ -99,7 +99,7 @@ For day-to-day code changes, `pnpm build`, `pnpm typecheck`, and `pnpm test` rem
 pnpm repo:affected --base <ancestor-sha> [--head <sha>] [--tasks build,typecheck,test] [--run]
 ```
 
-By default the command prints a deterministic JSON plan only; add `--run` to execute the selected Turbo tasks. `--tasks` is a comma list from `build`, `typecheck`, `test`, and `test:fast` (default: `build,typecheck,test`). The tool compares `base`..`head` (default `HEAD`), uses Turborepo `--affected` when the diff is source-scoped and Git history is trustworthy, and **falls back to the full selected task set** on a dirty or untracked tree, missing or non-ancestor refs, root toolchain or lockfile changes, unknown non-documentation paths, or unreliable Turbo dry-run output. Documentation-only diffs select zero code tasks; docs and maintenance gates still apply separately.
+By default the command prints a deterministic JSON plan only; add `--run` to execute the selected Turbo tasks. `--tasks` is a comma list from `build`, `typecheck` and `test` (default: `build,typecheck,test`). The tool compares `base`..`head` (default `HEAD`), uses Turborepo `--affected` when the diff is source-scoped and Git history is trustworthy, and **falls back to the full selected task set** on a dirty or untracked tree, missing or non-ancestor refs, root toolchain or lockfile changes, unknown non-documentation paths, or unreliable Turbo dry-run output. Documentation-only diffs select zero code tasks; docs and maintenance gates still apply separately.
 
 ## 6. Benchmark fancy tools rather than assuming they help
 

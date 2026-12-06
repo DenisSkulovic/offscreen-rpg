@@ -39,7 +39,7 @@ Missing session → HTTP 401. Known storage failure → sanitized HTTP 503. Unex
 ```bash
 pnpm --filter @offscreen/api build
 pnpm --filter @offscreen/api typecheck
-pnpm --filter @offscreen/api test
+pnpm exec turbo run test --filter=@offscreen/api
 ```
 
 Public exports: `./app`, `./config`.

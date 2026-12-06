@@ -18,8 +18,8 @@ Everything else (`openOperation`, `reserveAttempt`, `authorizeDispatch`, `consum
 | Script | Meaning |
 | --- | --- |
 | `build` / `typecheck` | `tsc` / `tsc --noEmit` |
-| `test` | `tsc` then offline `dist/test/unit/*.test.js`; never imports a native fixture and never needs a database |
-| `test:integration` | `tsc` then `node --test --test-concurrency=1 dist/test/integration/*.integration.js` (G03; native) |
+| `test` | `tsc -p tsconfig.test.json` into `build/`, then offline `build/test/unit/*.test.js`; never imports a native fixture and never needs a database |
+| `test:integration` | `tsc -p tsconfig.test.json` then `node --test --test-concurrency=1 build/test/integration/*.integration.js` (G03; native) |
 
 ## Native custody qualification (G03) — NOT RUN
 
