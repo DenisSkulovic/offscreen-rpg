@@ -1,0 +1,51 @@
+{
+  "format": "offscreen.narrative-start.v1",
+  "key": "bell-beneath-the-tide",
+  "version": 1,
+  "title": "The Bell Beneath the Tide",
+  "summary": "A small original narrative-only composition at a location-centered coastal settlement, with three foundation documents, a verbatim opening, and three offered intentions.",
+  "start": "START.md",
+  "documents": [
+    { "path": "documents/larkwater.md", "title": "Larkwater" },
+    { "path": "documents/the-bell-custom.md", "title": "The bell custom" },
+    { "path": "documents/caretaker.md", "title": "The pier caretaker" }
+  ],
+  "opening": {
+    "file": "opening.md",
+    "offeredIntentions": [
+      {
+        "label": "Attend to Iona at the pier",
+        "text": "Follow the caretaker toward the bell shelter and attend to what she does there."
+      },
+      {
+        "label": "Look for the ledger",
+        "text": "Turn toward the harbor office and its old ledger."
+      },
+      {
+        "label": "Stay with the town's morning",
+        "text": "Stay with the ordinary morning near the office and see how people go on with it."
+      }
+    ]
+  },
+  "inventionMaximum": {
+    "characters": "broad",
+    "places": "compatible-additions",
+    "groups": "compatible-additions",
+    "worldElements": "compatible-additions",
+    "history": "broad"
+  },
+  "recommendedInvention": {
+    "characters": "compatible-additions",
+    "places": "reference-only",
+    "groups": "reference-only",
+    "worldElements": "reference-only",
+    "history": "compatible-additions"
+  },
+  "inventionPreset": "custom",
+  "locks": [],
+  "recommendedProfile": {
+    "key": "novelist",
+    "sourceSequence": 1,
+    "digest": "67a0af4cd46549999f795478b86be93f07823ecdea22258e589103193f060d0e"
+  }
+}
