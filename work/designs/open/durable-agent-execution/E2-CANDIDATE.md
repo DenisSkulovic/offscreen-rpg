@@ -138,8 +138,8 @@ The fence is **Usage's own physical-attempt state machine** (`packages/commerce/
 
 | Window | Behavior |
 | --- | --- |
-| Transaction B committed, Activity acknowledgement lost | `recover-step` reads the `story_play_step` row and returns it. No provider call |
-| Activity timed out while the original still runs, same Run | `recover-step` reads only and classifies the step `unknown`. The mission attempt becomes `held` and the Workflow completes. A late transaction B from the original is accepted whenever the physical attempt is `dispatch_committed` or `uncertain`: it books the expense and records the step. The result is not resumed into a finished Workflow |
+| Transaction B committed, Activity acknowledgement lost | `recover-step` reads the `story_play_step` row. A terminal row (`answer`, `proposals`, `refused`, `failed`, `cancelled`) is returned; a row still `dispatched` is classified `unknown` (next rows). No provider call and no write |
+| Activity timed out while the original still runs, same Run | `recover-step` reads only and classifies the step `unknown`; the step row stays `dispatched`. The mission attempt becomes `held` and the Workflow completes. A late transaction B from the original is accepted whenever the physical attempt is `dispatch_committed` or `uncertain`: it books the expense and records the step. The result is not resumed into a finished Workflow |
 | Provider answered, worker died before transaction B (bytes lost) | The physical attempt stays `dispatch_committed` (or `uncertain`) with the original reservation held, never released as zero. The mission attempt becomes `held` |
 | T2 never committed | `release_reserved` from `reserved`. A new physical try needs a new key under the remaining cap, deadline and authority |
 

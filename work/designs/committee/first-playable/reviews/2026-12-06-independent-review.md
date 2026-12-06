@@ -223,3 +223,17 @@ Four fresh-context reviewers, read-only, each acting for the named owners agains
 - High 2: the retry follows operator resolution only with incident acknowledgement, and B is moot only while lanes are single-flight. Applied in §8.
 - Medium 3: the early-id resolvability is conditioned on the wire proof (applied). Medium 4: LWP already states that an erased row keeps its ordinal. Low 5: DUR README corrected; the provenance clause moved out of §8.
 
+## Owner ratification review of `2a13b78ba` and its verification, 2026-12-06
+
+- **Owner-side review (ChatGPT, relayed by the owner):** favourable to scope-bound ratification after targeted corrections. It accepted the OD-W6-10 reframing (keep A, preserve B for future lane concurrency). Findings:
+  - H1: paid-result custody and the erasure race.
+  - M1: Temporal erasure was overstated.
+  - M2: the T0 pseudocode still used `lockFinance`.
+  - The effect-id window wording.
+  - Exact canon edits were requested in the delta.
+- All were applied at `e36cff07f`, and the CF-8 canon rewrite at `087fbc86e`.
+- **Focused verification of `087fbc86e`: DEFENDED.** No Critical or High finding.
+  - Medium 1, the `recover-step` treatment of a `dispatched` row, is applied.
+  - Low 2: the Campaign design (`campaign/E2-CONSOLIDATED.md` L116, `game-domain-decomposition/E1-REVISED.md` L290) still proposes caller-side `lockFinance` seams. This is outside Wave VI; it is recorded for the Campaign owner to reconcile with `financeTransaction` at its next revision.
+  - The canon items the reviewer could not reach went to a separate canon pass (below).
+
