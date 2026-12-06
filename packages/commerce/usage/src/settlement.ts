@@ -13,14 +13,17 @@ import {
   type Tx,
 } from './db/queries.js';
 import {
+  assertActive,
   committedValue,
   denied,
   financeTransaction,
   Rollback,
+  type FinanceLock,
   type CommitUnknown,
   type Conflict,
   type Refusal,
 } from './composition/finance.js';
+import { requireRun, type RunRef } from './composition/run.js';
 import { usageAttempt, usageObservation } from './db/tables.js';
 import {
   canonicalDecimal,
@@ -65,10 +68,10 @@ export {
  */
 export async function runTransaction<T extends { readonly status: string }>(
   db: Db,
-  work: (tx: Tx) => Promise<T>,
+  work: (tx: Tx, fin: FinanceLock) => Promise<T>,
 ): Promise<T | Refusal | Conflict | CommitUnknown> {
   return committedValue<T, Refusal | Conflict | CommitUnknown>(
-    await financeTransaction(db, (tx) => work(tx)),
+    await financeTransaction(db, work),
   );
 }
 
@@ -866,6 +869,25 @@ export async function observeAttempt(
   exactCorrelation: Correlation,
   observation: Observation,
 ): Promise<ObserveResult> {
+  const parsed = parseObservation(attemptId, exactCorrelation, observation);
+  if ('status' in parsed) return parsed;
+  return runTransaction<ApplyOutcome>(db, (tx, fin) =>
+    observeIn(tx, fin, trusted, parsed, undefined),
+  );
+}
+
+export interface ParsedObservation {
+  readonly attemptId: string;
+  readonly correlation: Correlation;
+  readonly observation: Observation;
+}
+
+/** Validation before any transaction opens; the same parse serves both entry points. */
+export function parseObservation(
+  attemptId: string,
+  exactCorrelation: Correlation,
+  observation: Observation,
+): ParsedObservation | Refusal {
   const id = z.uuid().safeParse(attemptId);
   const correlation = correlationSchema.safeParse(exactCorrelation);
   const parsed = observationSchema.safeParse(observation);
@@ -879,26 +901,48 @@ export async function observeAttempt(
   ) {
     return denied('invalid_input');
   }
-  return runTransaction<ApplyOutcome>(db, async (tx) => {
-    const now = await sampleNow(tx);
-    const context = await loadAttemptContext(tx, id.data);
-    if (context === undefined) return denied('attempt_missing');
-    if (
-      !sameCorrelation(
-        correlation.data,
-        storedCorrelation(context.operation, context.lane, context.attempt),
-      )
-    ) {
-      return denied('correlation_mismatch');
-    }
-    const authenticated = await trusted.authenticate(tx, {
-      source: parsed.data.source,
-      actorId: parsed.data.actorId,
-      attemptId: id.data,
-      correlation: correlation.data,
-      evidenceDigest: parsed.data.evidence.evidenceDigest,
-    });
-    if (!authenticated.ok) return denied('evidence_unauthenticated');
-    return applyObservation(tx, context, parsed.data, now);
+  return {
+    attemptId: id.data,
+    correlation: correlation.data,
+    observation: parsed.data,
+  };
+}
+
+/**
+ * Transaction-scoped observation core. Refusals are returned before the first
+ * write; a conflict throws `Rollback`. `run` is the caller's Durable Run for the
+ * composed form and is absent for the standalone form.
+ */
+export async function observeIn(
+  tx: Tx,
+  fin: FinanceLock,
+  trusted: TrustedEvidenceSource,
+  input: ParsedObservation,
+  run: RunRef | undefined,
+): Promise<ApplyOutcome> {
+  assertActive(fin, tx);
+  const now = await sampleNow(tx);
+  const context = await loadAttemptContext(tx, input.attemptId);
+  if (context === undefined) return denied('attempt_missing');
+  if (run !== undefined) {
+    const mismatch = requireRun(context.operation, run);
+    if (mismatch !== undefined) return denied(mismatch);
+  }
+  if (
+    !sameCorrelation(
+      input.correlation,
+      storedCorrelation(context.operation, context.lane, context.attempt),
+    )
+  ) {
+    return denied('correlation_mismatch');
+  }
+  const authenticated = await trusted.authenticate(tx, {
+    source: input.observation.source,
+    actorId: input.observation.actorId,
+    attemptId: input.attemptId,
+    correlation: input.correlation,
+    evidenceDigest: input.observation.evidence.evidenceDigest,
   });
+  if (!authenticated.ok) return denied('evidence_unauthenticated');
+  return applyObservation(tx, context, input.observation, now);
 }

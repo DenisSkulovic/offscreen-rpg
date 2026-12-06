@@ -28,11 +28,12 @@ import {
   type Tx,
 } from './db/queries.js';
 import {
+  assertActive,
   committedValue,
-  denied,
   financeTransaction,
-  Rollback,
+  FinanceLock,
 } from './composition/finance.js';
+import { requireRun, type RunRef } from './composition/run.js';
 import { usageAttempt } from './db/tables.js';
 import {
   currentAdmissionSchema,
@@ -240,7 +241,9 @@ export type DispatchDenyReason =
   | 'attempt_missing'
   | 'not_reserved'
   | 'aborted'
-  | 'permit_window_closed';
+  | 'permit_window_closed'
+  | 'not_committed'
+  | 'already_claimed';
 
 export type AuthorizeResult =
   | {
@@ -260,17 +263,88 @@ export type AuthorizeResult =
   /** COMMIT outcome unknown: never retry and never mint. */
   | { readonly status: 'commitUnknown' };
 
-interface Committed {
-  readonly status: 'committed';
-  readonly attemptId: string;
-  readonly operationId: string;
-  readonly laneId: string;
-  readonly validityMs: bigint;
-  readonly bytesDigest: string;
+interface ComposedDenied {
+  readonly status: 'denied';
+  readonly reason: DispatchDenyReason;
 }
 
-const refuse = (reason: DispatchDenyReason): Rollback =>
-  new Rollback(denied(reason));
+/**
+ * The T2 transition committed in the caller's transaction but no permit exists
+ * yet. It is module-private state: only `claimPermit` can turn it into a permit,
+ * and only after its transaction has acknowledged.
+ */
+export class PendingPermit {
+  readonly #grant: PermitGrant;
+  readonly #fin: FinanceLock;
+  #claimed = false;
+  private constructor(secret: symbol, grant: PermitGrant, fin: FinanceLock) {
+    if (secret !== PENDING) throw new Error('PENDING_PERMIT_REFUSED');
+    this.#grant = grant;
+    this.#fin = fin;
+  }
+  static create(grant: PermitGrant, fin: FinanceLock): PendingPermit {
+    return new PendingPermit(PENDING, grant, fin);
+  }
+  static claim(pending: unknown, signal: AbortSignal): ClaimResult {
+    if (!(#grant in Object(pending))) {
+      return { status: 'denied', reason: 'not_committed' };
+    }
+    const own = pending as PendingPermit;
+    if (!FinanceLock.isCommitted(own.#fin)) {
+      return { status: 'denied', reason: 'not_committed' };
+    }
+    if (own.#claimed) return { status: 'denied', reason: 'already_claimed' };
+    // Spent whatever the outcome: a committed transition is never reminted.
+    own.#claimed = true;
+    const grant = own.#grant;
+    if (signal.aborted) {
+      return {
+        status: 'committedNoPermit',
+        attemptId: grant.attemptId,
+        reason: 'aborted',
+      };
+    }
+    const permit = productionVault.mint(grant);
+    if (permit === undefined) {
+      return {
+        status: 'committedNoPermit',
+        attemptId: grant.attemptId,
+        reason: 'expired',
+      };
+    }
+    return {
+      status: 'authorized',
+      permit,
+      attemptId: grant.attemptId,
+      operationId: grant.operationId,
+    };
+  }
+}
+const PENDING = Symbol('PendingPermit.create');
+
+export type ClaimResult = Extract<
+  AuthorizeResult,
+  { status: 'authorized' | 'committedNoPermit' | 'denied' }
+>;
+
+/**
+ * Mint the permit of a committed T2 transition: only after the transaction that
+ * made it has itself committed and been acknowledged, once, and not after abort.
+ */
+export const claimPermit = (
+  pending: PendingPermit,
+  signal: AbortSignal,
+): ClaimResult => PendingPermit.claim(pending, signal);
+
+export type ComposedAuthorizeResult =
+  | { readonly status: 'dispatchCommitted'; readonly pending: PendingPermit }
+  | ComposedDenied
+  | { readonly status: 'conflict' };
+
+const refuse = (reason: DispatchDenyReason): ComposedDenied => ({
+  status: 'denied',
+  reason,
+});
 
 const sameDigest = (a: unknown, b: unknown): boolean =>
   canonicalDigest(a) === canonicalDigest(b);
@@ -513,6 +587,36 @@ export async function authorizeDispatch(
   signal: AbortSignal,
   deadline: string,
 ): Promise<AuthorizeResult> {
+  const parsed = parseAuthorize(attemptId, exactBinding, deadline);
+  if ('status' in parsed) return parsed;
+  if (signal.aborted) return { status: 'denied', reason: 'aborted' };
+
+  // Monotonic start precedes the database call; validity is measured from it.
+  const startMs = productionVault.nowMs();
+
+  const outcome = committedValue<ComposedAuthorizeResult, AuthorizeResult>(
+    await financeTransaction(db, (tx, fin) =>
+      authorizeIn(tx, fin, context, parsed, undefined, startMs),
+    ),
+  );
+  if (outcome.status !== 'dispatchCommitted') return outcome;
+  // Committed and acknowledged. Mint only here, never from inside the callback.
+  return claimPermit(outcome.pending, signal);
+}
+
+export interface ParsedAuthorize {
+  readonly attemptId: string;
+  readonly binding: AttemptBinding;
+  readonly bindingDigest: string;
+  readonly callerDeadline: string;
+}
+
+/** Validation before any transaction opens; the same parse serves both entry points. */
+export function parseAuthorize(
+  attemptId: string,
+  exactBinding: AttemptBinding,
+  deadline: string,
+): ParsedAuthorize | ComposedDenied {
   const binding = attemptBindingSchema.safeParse(exactBinding);
   const wanted = z.iso.datetime().safeParse(deadline);
   if (
@@ -523,152 +627,157 @@ export async function authorizeDispatch(
   ) {
     return { status: 'denied', reason: 'invalid_input' };
   }
-  if (signal.aborted) return { status: 'denied', reason: 'aborted' };
-  const callerDeadline = new Date(Date.parse(deadline)).toISOString();
-  const bindingData = binding.data;
-  const bindingDigest = canonicalDigest(bindingData);
+  return {
+    attemptId,
+    binding: binding.data,
+    bindingDigest: canonicalDigest(binding.data),
+    callerDeadline: new Date(Date.parse(deadline)).toISOString(),
+  };
+}
 
-  // Monotonic start precedes the database call; validity is measured from it.
-  const startMs = productionVault.nowMs();
+/**
+ * Transaction-scoped T2. Every refusal is returned before the one write, so the
+ * caller's transaction is unchanged on refusal; a database error propagates and
+ * aborts it, leaving the attempt `reserved`. On `dispatchCommitted` the attempt is
+ * `dispatch_committed` in the caller's transaction and no permit exists: only
+ * `claimPermit`, after that transaction has committed, can mint one.
+ */
+export async function authorizeIn(
+  tx: Tx,
+  fin: FinanceLock,
+  context: TrustedContext,
+  input: ParsedAuthorize,
+  run: RunRef | undefined,
+  startMs: bigint,
+): Promise<ComposedAuthorizeResult> {
+  assertActive(fin, tx);
+  const { attemptId, callerDeadline, bindingDigest } = input;
+  const bindingData = input.binding;
+  const now = await sampleNow(tx);
 
-  const outcome = committedValue<Committed, AuthorizeResult>(
-    await financeTransaction(db, async (tx) => {
-      const now = await sampleNow(tx);
+  const [attempt] = await tx
+    .select()
+    .from(usageAttempt)
+    .where(eq(usageAttempt.id, attemptId));
+  if (attempt === undefined) return refuse('attempt_missing');
+  // Already committed, uncertain, settled or released: never a new permit.
+  if (attempt.state !== 'reserved') return refuse('not_reserved');
+  const operation = await findOperationById(tx, attempt.operationId);
+  if (operation === undefined) return refuse('operation_missing');
+  if (run !== undefined) {
+    const mismatch = requireRun(operation, run);
+    if (mismatch !== undefined) return refuse(mismatch);
+  }
+  const lane = await findLane(tx, operation.laneId);
+  if (lane === undefined) return refuse('lane_missing');
+  const admission = admissionOf(operation);
+  if (admission === undefined) return refuse('operation_integrity');
+  const quote = quoteSchema.safeParse(attempt.quoteEvidence);
+  if (!quote.success) return refuse('operation_integrity');
 
-      const [attempt] = await tx
-        .select()
-        .from(usageAttempt)
-        .where(eq(usageAttempt.id, attemptId));
-      if (attempt === undefined) throw refuse('attempt_missing');
-      // Already committed, uncertain, settled or released: never a new permit.
-      if (attempt.state !== 'reserved') throw refuse('not_reserved');
-      const operation = await findOperationById(tx, attempt.operationId);
-      if (operation === undefined) throw refuse('operation_missing');
-      const lane = await findLane(tx, operation.laneId);
-      if (lane === undefined) throw refuse('lane_missing');
-      const admission = admissionOf(operation);
-      if (admission === undefined) throw refuse('operation_integrity');
-      const quote = quoteSchema.safeParse(attempt.quoteEvidence);
-      if (!quote.success) throw refuse('operation_integrity');
+  const mismatch = bindingRefusal(
+    bindingData,
+    attempt,
+    operation,
+    admission,
+    lane,
+    quote.data,
+  );
+  if (mismatch !== undefined) return refuse(mismatch);
+  if (operation.closedToNewAt !== null) return refuse('operation_closed');
+  if (!(await isAfter(tx, operation.expiresAt, now))) {
+    return refuse('operation_expired');
+  }
+  if (!(await isAfter(tx, quote.data.expiresAt, now))) {
+    return refuse('quote_expired');
+  }
+  if (!(await isAfter(tx, bindingData.deadline, now))) {
+    return refuse('deadline_invalid');
+  }
+  if (!(await isAfter(tx, callerDeadline, now))) {
+    return refuse('deadline_invalid');
+  }
 
-      const mismatch = bindingRefusal(
-        bindingData,
-        attempt,
-        operation,
-        admission,
-        lane,
-        quote.data,
-      );
-      if (mismatch !== undefined) throw refuse(mismatch);
-      if (operation.closedToNewAt !== null) throw refuse('operation_closed');
-      if (!(await isAfter(tx, operation.expiresAt, now))) {
-        throw refuse('operation_expired');
-      }
-      if (!(await isAfter(tx, quote.data.expiresAt, now))) {
-        throw refuse('quote_expired');
-      }
-      if (!(await isAfter(tx, bindingData.deadline, now))) {
-        throw refuse('deadline_invalid');
-      }
-      if (!(await isAfter(tx, callerDeadline, now))) {
-        throw refuse('deadline_invalid');
-      }
+  const authority = await freshAuthority(
+    tx,
+    context,
+    admission,
+    bindingData,
+    now,
+  );
+  if ('refusal' in authority) return refuse(authority.refusal);
 
-      const authority = await freshAuthority(
-        tx,
-        context,
-        admission,
-        bindingData,
-        now,
-      );
-      if ('refusal' in authority) throw refuse(authority.refusal);
+  const account = await findAccount(tx, operation.accountId);
+  if (account === undefined || !account.enabled) {
+    return refuse('account_unavailable');
+  }
+  const gate = await laneEligible(tx, operation.laneId, operation);
+  if (gate !== undefined) return refuse(gate);
+  const rules = await currentRules(tx, admission, now);
+  if ('refusal' in rules) return refuse(rules.refusal);
 
-      const account = await findAccount(tx, operation.accountId);
-      if (account === undefined || !account.enabled) {
-        throw refuse('account_unavailable');
-      }
-      const gate = await laneEligible(tx, operation.laneId, operation);
-      if (gate !== undefined) throw refuse(gate);
-      const rules = await currentRules(tx, admission, now);
-      if ('refusal' in rules) throw refuse(rules.refusal);
-
-      // Permit expiry: the earliest of every bound, in database time.
-      const candidates: SQL[] = [
-        sql`${operation.expiresAt}::timestamptz`,
-        sql`${quote.data.expiresAt}::timestamptz`,
-        sql`${authority.validUntil}::timestamptz`,
-        sql`${callerDeadline}::timestamptz`,
-        sql`${bindingData.deadline}::timestamptz`,
-        sql`${now}::timestamptz + ${PERMIT_CEILING_SECONDS} * interval '1 second'`,
-        ...rules.ends,
-      ];
-      const bound = await tx.execute<{ expiry: string; ms: string }>(sql`
+  // Permit expiry: the earliest of every bound, in database time.
+  const candidates: SQL[] = [
+    sql`${operation.expiresAt}::timestamptz`,
+    sql`${quote.data.expiresAt}::timestamptz`,
+    sql`${authority.validUntil}::timestamptz`,
+    sql`${callerDeadline}::timestamptz`,
+    sql`${bindingData.deadline}::timestamptz`,
+    sql`${now}::timestamptz + ${PERMIT_CEILING_SECONDS} * interval '1 second'`,
+    ...rules.ends,
+  ];
+  const bound = await tx.execute<{ expiry: string; ms: string }>(sql`
       select e::text as expiry,
         floor(extract(epoch from (e - ${now}::timestamptz)) * 1000)::text as ms
       from (select least(${sql.join(candidates, sql`, `)}) as e) s`);
-      const row = bound.rows[0];
-      if (row === undefined || !/^-?[0-9]+$/.test(row.ms)) {
-        throw refuse('permit_window_closed');
-      }
-      const validityMs = BigInt(row.ms);
-      if (validityMs <= 0n) throw refuse('permit_window_closed');
+  const row = bound.rows[0];
+  if (row === undefined || !/^-?[0-9]+$/.test(row.ms)) {
+    return refuse('permit_window_closed');
+  }
+  const validityMs = BigInt(row.ms);
+  if (validityMs <= 0n) return refuse('permit_window_closed');
 
-      const moved = await tx
-        .update(usageAttempt)
-        .set({
-          state: 'dispatch_committed',
-          dispatchCommittedAt: now,
-          permitExpiresAt: row.expiry,
-        })
-        .where(
-          and(
-            eq(usageAttempt.id, attempt.id),
-            eq(usageAttempt.state, 'reserved'),
-          ),
-        )
-        .returning({ id: usageAttempt.id });
-      // Exactly one fresh transition; anything else rolls back and mints nothing.
-      if (moved.length !== 1) throw new Rollback({ status: 'conflict' });
-      return {
-        status: 'committed',
+  const moved = await tx
+    .update(usageAttempt)
+    .set({
+      state: 'dispatch_committed',
+      dispatchCommittedAt: now,
+      permitExpiresAt: row.expiry,
+    })
+    .where(
+      and(eq(usageAttempt.id, attempt.id), eq(usageAttempt.state, 'reserved')),
+    )
+    .returning({ id: usageAttempt.id });
+  // Exactly one fresh transition; anything else returns with nothing written.
+  if (moved.length !== 1) return { status: 'conflict' };
+  return {
+    status: 'dispatchCommitted',
+    pending: PendingPermit.create(
+      {
         attemptId: attempt.id,
         operationId: operation.id,
         laneId: operation.laneId,
-        validityMs,
+        bindingDigest,
         bytesDigest: bindingData.execution.bytesDigest,
-      };
-    }),
-  );
-
-  if (outcome.status !== 'committed') return outcome;
-  // Committed and acknowledged. Mint only here, never from inside the callback.
-  if (signal.aborted) {
-    return {
-      status: 'committedNoPermit',
-      attemptId: outcome.attemptId,
-      reason: 'aborted',
-    };
-  }
-  const permit = productionVault.mint({
-    attemptId: outcome.attemptId,
-    operationId: outcome.operationId,
-    laneId: outcome.laneId,
-    bindingDigest,
-    bytesDigest: outcome.bytesDigest,
-    startMs,
-    validityMs: outcome.validityMs,
-  });
-  if (permit === undefined) {
-    return {
-      status: 'committedNoPermit',
-      attemptId: outcome.attemptId,
-      reason: 'expired',
-    };
-  }
-  return {
-    status: 'authorized',
-    permit,
-    attemptId: outcome.attemptId,
-    operationId: outcome.operationId,
+        startMs,
+        validityMs,
+      },
+      fin,
+    ),
   };
+}
+
+/** Composed T2: parse, then run the core with a monotonic start taken here. */
+export function authorizeDispatchIn(
+  tx: Tx,
+  fin: FinanceLock,
+  context: TrustedContext,
+  run: RunRef,
+  attemptId: string,
+  exactBinding: AttemptBinding,
+  deadline: string,
+): Promise<ComposedAuthorizeResult> {
+  const parsed = parseAuthorize(attemptId, exactBinding, deadline);
+  if ('status' in parsed) return Promise.resolve(parsed);
+  return authorizeIn(tx, fin, context, parsed, run, productionVault.nowMs());
 }
