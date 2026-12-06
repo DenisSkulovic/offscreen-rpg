@@ -25,6 +25,16 @@ import {
   type CommandReceipt,
 } from './command.js';
 import {
+  checkDecision,
+  checkOpeningStart,
+  decisionSchema,
+  openingStartSchema,
+  readHead,
+  readOpeningHold,
+  slotTaken,
+  type PlayRefusal,
+} from './head.js';
+import {
   prepareIntent,
   type JsonValue,
   storeIntentContent,
@@ -76,17 +86,18 @@ const issuesOf = (error: {
  * intent. A Stories refusal after a provisional write throws `StoryCreationRefused`
  * so the caller's transaction rolls back completely.
  *
- * Opening-start and decision read `story_publication` and belong to WVW-08 T04b:
- * they return `unsupported-command` before taking any lock.
+ * Opening-start and decision (WVW-08 T04b) follow the retry order, then check the head and
+ * the slot under the root lock; a failed check is a typed `refused` result with the reason.
  */
 export async function admitInTransaction(
   tx: Tx,
   command: AdmitCommand,
-): Promise<AdmitResult> {
+): Promise<AdmitResult | PlayRefusal> {
   switch (command.kind) {
     case 'opening-start':
+      return openingStart(tx, command);
     case 'decision':
-      return { kind: 'unsupported-command', command: command.kind };
+      return decision(tx, command);
     case 'launch':
       return launch(tx, command);
     case 'retry':
@@ -214,6 +225,189 @@ async function launch(tx: Tx, raw: AdmitCommand): Promise<AdmitResult> {
   return {
     kind: 'admitted',
     storyId,
+    admissionId,
+    attemptId,
+    configurationRevision: capture.configurationRevision,
+  };
+}
+
+async function openingStart(
+  tx: Tx,
+  raw: AdmitCommand,
+): Promise<AdmitResult | PlayRefusal> {
+  const parsed = openingStartSchema.safeParse(raw);
+  if (!parsed.success)
+    return { kind: 'invalid-input', issues: issuesOf(parsed.error) };
+  const command = parsed.data;
+  return admitPlay(tx, {
+    command,
+    purpose: 'opening',
+    chosenOptionOrdinal: null,
+    envelope: {
+      v: 1,
+      kind: 'opening-start',
+      actor: command.actor.userId,
+      storyId: command.storyId,
+      terms: command.terms as JsonValue,
+    },
+    check: async () => {
+      const head = await readHead(tx, command.storyId);
+      const hold = await readOpeningHold(tx, command.storyId);
+      return {
+        head,
+        refusal: checkOpeningStart({
+          head,
+          slotTaken: head
+            ? await slotTaken(tx, command.storyId, head.sequence)
+            : false,
+          policy: hold.policy,
+          block: hold.block,
+        }),
+      };
+    },
+  });
+}
+
+async function decision(
+  tx: Tx,
+  raw: AdmitCommand,
+): Promise<AdmitResult | PlayRefusal> {
+  const parsed = decisionSchema.safeParse(raw);
+  if (!parsed.success)
+    return { kind: 'invalid-input', issues: issuesOf(parsed.error) };
+  const command = parsed.data;
+  return admitPlay(tx, {
+    command,
+    purpose: 'continuation',
+    chosenOptionOrdinal: command.optionOrdinal,
+    envelope: {
+      v: 1,
+      kind: 'decision',
+      actor: command.actor.userId,
+      storyId: command.storyId,
+      expectedPublicationId: command.expectedPublicationId,
+      optionOrdinal: command.optionOrdinal,
+      terms: command.terms as JsonValue,
+    },
+    check: async () => {
+      const head = await readHead(tx, command.storyId);
+      return {
+        head,
+        refusal: checkDecision({
+          head,
+          expectedPublicationId: command.expectedPublicationId,
+          optionOrdinal: command.optionOrdinal,
+          slotTaken: head
+            ? await slotTaken(tx, command.storyId, head.sequence)
+            : false,
+        }),
+      };
+    },
+  });
+}
+
+/**
+ * The shared body of opening-start and decision: command-key lock, root lock and
+ * read authority, receipt replay or conflict, play authority, shared content scope
+ * lock, the head and slot check, then the admission, its first attempt and the receipt.
+ */
+async function admitPlay(
+  tx: Tx,
+  input: {
+    readonly command: {
+      readonly kind: 'opening-start' | 'decision';
+      readonly actor: { readonly userId: string };
+      readonly commandKey: string;
+      readonly storyId: string;
+      readonly texts: Readonly<Record<string, string>>;
+    };
+    readonly purpose: 'opening' | 'continuation';
+    readonly chosenOptionOrdinal: number | null;
+    readonly envelope: { readonly [key: string]: JsonValue | undefined };
+    readonly check: () => Promise<{
+      head: { sequence: number; kind: string } | undefined;
+      refusal: PlayRefusal | undefined;
+    }>;
+  },
+): Promise<AdmitResult | PlayRefusal> {
+  const { command } = input;
+  const userId = command.actor.userId;
+
+  let prepared: PreparedIntent;
+  try {
+    prepared = await prepareIntent({
+      envelope: input.envelope,
+      texts: command.texts,
+    });
+  } catch (error) {
+    if (error instanceof RangeError)
+      return { kind: 'invalid-input', issues: [error.message] };
+    throw error;
+  }
+
+  await requireReadCommitted(tx);
+  await lockCommandKey(tx, userId, command.commandKey);
+  if (!(await currentReader(tx, command.storyId, userId))) return NOT_AVAILABLE;
+  const receipt = await findCommand(tx, userId, command.commandKey);
+  if (receipt)
+    return sameCommandIntent(receipt, prepared)
+      ? replayed(receipt)
+      : OPERATION_CONFLICT;
+
+  let participant;
+  try {
+    participant = await requireCurrentParticipant(tx, {
+      storyId: command.storyId,
+      userId,
+      capability: 'play',
+    });
+  } catch (error) {
+    if (error instanceof AuthorityDenied) return NOT_AVAILABLE;
+    throw error;
+  }
+
+  await lockContentScopeShared(tx, command.storyId);
+  const { head, refusal } = await input.check();
+  if (refusal) return refusal;
+  if (!head) throw new Error('head check passed without a head');
+  const shape = admissionShape({
+    purpose: input.purpose,
+    baseSequence: head.sequence,
+    baseKind: head.kind,
+    chosenOptionOrdinal: input.chosenOptionOrdinal,
+  });
+  if (!shape.ok) return { kind: 'invalid-input', issues: shape.issues };
+
+  await storeIntentContent(tx, command.storyId, prepared.contents);
+  const capture = await readCaptureForAdmission(tx, command.storyId);
+  const admissionId = randomUUID();
+  await tx.insert(storyPlayAdmission).values({
+    id: admissionId,
+    storyId: command.storyId,
+    purpose: shape.shape.purpose,
+    baseSequence: shape.shape.baseSequence,
+    baseKind: shape.shape.baseKind,
+    openingPolicy: null,
+    openingBlock: null,
+    chosenOptionOrdinal: shape.shape.chosenOptionOrdinal,
+    memberId: participant.memberId,
+    configurationRevision: capture.configurationRevision,
+    intent: prepared.intent,
+  });
+  const attemptId = await insertAttempt(tx, admissionId, 1);
+  await insertCommand(tx, {
+    actorUserId: userId,
+    commandKey: command.commandKey,
+    kind: command.kind,
+    intent: prepared.intent,
+    intentDigest: prepared.intentDigest,
+    storyId: command.storyId,
+    admissionId,
+    attemptId,
+  });
+  return {
+    kind: 'admitted',
+    storyId: command.storyId,
     admissionId,
     attemptId,
     configurationRevision: capture.configurationRevision,
