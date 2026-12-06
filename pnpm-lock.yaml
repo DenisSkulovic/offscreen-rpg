@@ -290,6 +290,12 @@ importers:
       '@ai-sdk/provider':
         specifier: 'catalog:'
         version: 4.0.39
+      '@openrouter/ai-sdk-provider':
+        specifier: 3.1.0
+        version: 3.1.0(ai@7.0.183(zod@4.6.7))(zod@4.6.7)
+      ai:
+        specifier: 7.0.183
+        version: 7.0.183(zod@4.6.7)
     devDependencies:
       '@mastra/core':
         specifier: 'catalog:'
@@ -300,9 +306,6 @@ importers:
       '@offscreen/config':
         specifier: workspace:*
         version: link:../../foundation/config
-      '@openrouter/ai-sdk-provider':
-        specifier: 3.1.0
-        version: 3.1.0(ai@7.0.183(zod@4.6.7))(zod@4.6.7)
       '@temporalio/activity':
         specifier: 1.24.0
         version: 1.24.0
@@ -321,9 +324,6 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.3
-      ai:
-        specifier: 7.0.183
-        version: 7.0.183(zod@4.6.7)
       typescript:
         specifier: 'catalog:'
         version: 5.9.3

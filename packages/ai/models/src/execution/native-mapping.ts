@@ -1,6 +1,6 @@
-// AGF-01 T02: the shared native mapping helpers for `invokeNative` compositions (T02 harness, AGF-05 fixtures,
-// AGF-06 activities). Pure and type-only against `ai`: no runtime SDK import, so the offline guard in the
-// importing test still runs before any SDK module loads. Erasable TypeScript only.
+// The shared native mapping helpers for `invokeNative` compositions (step invoker, fixtures, activities).
+// Pure and type-only against `ai`: no runtime SDK import, so the offline guard in an importing test
+// still runs before any SDK module loads.
 import type {
   LanguageModelUsage,
   ProviderMetadata,
@@ -12,7 +12,7 @@ import type {
   LanePart,
   LaneQuantity,
   LaneToolCall,
-} from '../../../dist/execution/execute-generation.js';
+} from './execute-generation.js';
 
 /**
  * The ONE usage to quantity mapping. Only present, finite SDK usage is counted:

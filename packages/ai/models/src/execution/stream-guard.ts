@@ -1,8 +1,7 @@
 // Private linear cap guard for native streamed generation (LLM-D01-01 T02, LLM-PF-H01).
 // A `wrapStream` middleware that calls its supplied `doStream` at most once and checks hard
 // caps before each part is handed to the SDK. No admission formula, slot, quarantine or memory
-// gate. The module is intentionally not exported from `src/index.ts` (no public entrypoint
-// before C01). Type-only SDK import: no runtime dependency on `ai`.
+// gate. Exported through `src/execution/index.ts`. Type-only SDK import: no runtime dependency on `ai`.
 
 import type {
   LanguageModelV4Middleware,

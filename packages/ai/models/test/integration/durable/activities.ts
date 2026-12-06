@@ -35,7 +35,7 @@ import type {
   ProposalLanePorts,
 } from '../../../dist/execution/execute-generation.js';
 import { stepOperation } from '../../../dist/execution/execute-generation.js';
-import { costFromMetadata, laneContent, laneToolCalls, quantityFromUsage } from '../proposal-lane/native.ts';
+import { costFromMetadata, laneContent, laneToolCalls, quantityFromUsage } from '../../../dist/execution/index.js';
 import { callFixtureTool, createUsagePorts, defaultPolicy, MODEL } from './fixture-server.ts';
 
 // ---- executor identity (the exact-Run owner) -----------------------------------------------------------------

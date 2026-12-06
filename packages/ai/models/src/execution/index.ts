@@ -1,0 +1,29 @@
+// Public `@offscreen/models/execution` entry: the guarded generation lane, the stream guard and the native mapping helpers.
+export {
+  openProposalLane,
+  stepOperation,
+} from './execute-generation.js';
+export type {
+  GenerationClock,
+  GenerationPolicy,
+  LaneAttempt,
+  LaneBinding,
+  LaneCost,
+  LaneDenial,
+  LaneExecutor,
+  LaneJson,
+  LaneNativeRequest,
+  LaneNativeResult,
+  LaneObservation,
+  LanePart,
+  LaneProposalCall,
+  LaneQuantity,
+  LaneStepObservation,
+  LaneStepRequest,
+  LaneToolCall,
+  ProposalLaneOpen,
+  ProposalLanePorts,
+} from './execute-generation.js';
+export { costFromMetadata, laneContent, laneToolCalls, quantityFromUsage } from './native-mapping.js';
+export { createStreamGuard, StreamGuardError } from './stream-guard.js';
+export type { StreamGuard, StreamGuardCaps, StreamGuardReason, StreamGuardState } from './stream-guard.js';

@@ -30,7 +30,7 @@ import {
   laneContent,
   laneToolCalls,
   quantityFromUsage,
-} from './proposal-lane/native.ts';
+} from '../../dist/execution/index.js';
 
 // ---- isolation guard: built-ins only, before any SDK import ------------------------------------------------
 function requireOffline(): void {
