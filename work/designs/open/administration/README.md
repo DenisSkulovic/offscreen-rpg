@@ -1,0 +1,13 @@
+# ADM-D01 | Administration and company operations
+
+**Standing (2026-12-06):** explicitly owner-launched Wave VII secondary investigation; candidate E1, not frozen, independently defended, ratified, commissioned or qualified. Repository `DenisSkulovic/offscreen-rpg`, integration `main`, immutable source basis `a86e04ecc7bcbe099cf7f91fdc6540ff403a03f6`. ChatGPT read-only; local dirty/index state unobserved. No source changes, deployment, actual grants, live data or paid calls authorized.
+
+**Identity:** provisional ADM-D01. Current open/backlog/archive design directory inventories contain no dedicated Admin design entry; the pre-reset Admin product/technical owners and AD/ADI/AI/CFG historical Changes are predecessors, not erased obligations. If the central custodian discovers a surviving equivalent design identity, reconcile this dossier into that owner rather than creating a second. Shared catalog reconciliation belongs to central custody; no QUEUE change.
+
+## Target and selected evolution proposal
+
+Offscreen Control is the company's staff product: a coherent logical control plane over domain-owned facts and named permitted operations. Preserve the accepted long-term charter and proposed workflows under [Admin product](../../../../docs/product/admin/README.md). Historical technical architecture is recoverable, not current realization. Do not duplicate DWB, Usage, identity, game history, payment settlement, telemetry or operational tooling.
+
+[E1 candidate and investigation](E1-DRAFT.md) recommends one native Next/Nest read-only console for the isolated development POC: staff shell and independently admitted exact-reference account finder, operation status and scoped financial summary, with authorized links to developer/operational tools. Synthetic/disposable data only, explicit scoped staff designation, durable content-free disclosure audit. No production surface or grant machinery, no payment or state mutation, no raw narrative or context. E1 progresses independently of first playable; missing Story Play/finance integration holds only the affected panel, not the game. E1 is an offer for review, not a decision to narrow previously expressed intent. Later evolutions preserve all staff jobs and proposed capabilities in their existing owners.
+
+**Next milestone:** reconcile AUTHN/AUTHZ, DUR, DWB, Usage and Stories/Story Play scope evidence; inspect the actual integrated consumer before freezing; resolve E1 access/audit and scope decisions; build an isolated provider-free specimen only with applicable authorization; self-defense and independent design review on exact candidate, then separate owner ratification. No automatic successor construction.
