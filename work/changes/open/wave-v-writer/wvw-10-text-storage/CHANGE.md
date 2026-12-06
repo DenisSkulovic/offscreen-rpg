@@ -8,7 +8,7 @@
 **Outcome.** Collections stores document history as collection-scoped, write-once zstd delta chains instead of global full bodies, and indexes only current and adopted text. `@offscreen/text-versioning` becomes the shared pure codec, which WVW-07/08 consume for Story Play. Every Collections operation keeps its meaning, receipts, authorization and atomicity.
 
 **Measurable postconditions:**
-- **Storage:** the per-representation storage test (STOR-Q3 fixture) stores a 1,000-revision notes history at ≥ 20× below logical bytes, against ≤ 1.6× for full bodies. This test replaces LIB-Q3.
+- **Storage:** the per-representation storage test (the seeded edit-trace fixture) stores a 1,000-revision notes history at ≥ 20× below logical bytes, against ≤ 1.6× for full bodies. This test replaces LIB-Q3.
 - **Search:** every existing search, grep, read and history test passes unchanged in meaning.
 - **On-demand search:** a historical non-adopted edition is found by `grep` and ranked search through on-demand decoding. Past the bound it returns `incomplete`, never a silent miss.
 

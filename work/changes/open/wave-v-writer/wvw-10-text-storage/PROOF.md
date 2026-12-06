@@ -12,14 +12,15 @@ All of these are NOT RUN at planning. Native gates run on a disposable PostgreSQ
 ## G02 cases
 
 **Storage and reads:**
-- **Storage (replaces LIB-Q3):** load the STOR-INV-1 H1 notes trace (1,000 revisions) as successive edits of one document.
+- **Storage (replaces LIB-Q3):** load the seeded `test/fixtures/edit-trace.ts` trace (1,000 revisions) as successive edits of one document.
   - `pg_total_relation_size(collection_content)` must be ≤ logical bytes ÷ 20.
   - Every version reads back byte-exact.
-  - **Negative:** forcing full frames (`maxDependents` 0 in a test seam) gives a ratio below 3.
+  - **Negative:** the same trace written with the policy argument `{…CHAIN_POLICY, maxDependents: 0}` (full frames only) is at least 8× larger.
 - **8 MiB:** an 8 MiB document with 20 small edits. Every version reads back byte-exact, and the largest delta row is under 64 KiB.
 
 **Migration:**
-- Apply migrations up to 0004 and insert bodies, chunks and versions, including one body shared by two collections. Then apply the new migration. Afterwards:
+- Apply migrations up to 0004 and insert bodies, chunks, versions and a story configuration reference to a historical edition, including one body shared by two collections. Then apply the new migration. Afterwards:
+  - the referenced historical edition is in `collection_indexed_edition`, and its digests are indexed;
   - every version reads byte-exact;
   - search over the current edition returns the same items as before;
   - the shared body exists once per collection;
@@ -30,6 +31,8 @@ All of these are NOT RUN at planning. Native gates run on a disposable PostgreSQ
 - Adopting an older edition indexes its digests, and a later edit does not prune them.
 - Adopting the current edition inserts no search text.
 - Restoring an unindexed version indexes it.
+- A forced `CodecBusyError` during adoption indexing rolls back the caller's transaction: no reference and no indexed edition row are left.
+- **Consistency:** while an edit of the head edition commits and prunes, a concurrent ranked search and a multi-page grep of the old head, each in its REPEATABLE READ transaction, return exactly the old head's matches, with no miss.
 
 **On-demand search:**
 - `grep` and ranked search over a non-indexed historical edition find the historical-only term.
