@@ -100,7 +100,7 @@ const stopOf = (error: unknown): BoundedMatchStop | undefined =>
     ? (error as { reason: BoundedMatchStop }).reason
     : undefined;
 
-/** Read-only grep of one exact edition mount, bounded like the working overlay. */
+/** Grep of one exact edition mount, bounded like the working overlay. */
 export function editionGrepMount(options: {
   readonly prefix: string;
   readonly db: Db;
@@ -142,7 +142,7 @@ export function editionGrepMount(options: {
               matcher: (text, bounds) => matcher.matchBody(text, bounds),
             });
           },
-          { isolationLevel: 'repeatable read', accessMode: 'read only' },
+          { isolationLevel: 'repeatable read' },
         );
         const stop: Stop | undefined =
           out.incomplete === 'scan-bytes'
