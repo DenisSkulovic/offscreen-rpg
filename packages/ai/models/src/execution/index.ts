@@ -30,3 +30,14 @@ export type { PreviewHandoff, PreviewHandoffOptions } from './preview-handoff.js
 export type { PreviewChunk } from './execute-generation.js';
 export { createStreamGuard, StreamGuardError } from './stream-guard.js';
 export type { StreamGuard, StreamGuardCaps, StreamGuardReason, StreamGuardState } from './stream-guard.js';
+export { createTransport, TransportRefused, WireCaptured } from './transport.js';
+export type {
+  LiveTransportConfig,
+  ScriptedTransportConfig,
+  SendContext,
+  Transport,
+  TransportBounds,
+  TransportConfig,
+  TransportRefusal,
+  WireCapture,
+} from './transport.js';
