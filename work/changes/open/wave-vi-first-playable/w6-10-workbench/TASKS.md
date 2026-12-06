@@ -1,0 +1,175 @@
+# W6-10 | Task queue
+
+- **Base:** `implementation/wave-vi-first-playable` with W6-06, W6-07, W6-08 and W6-10b T02 joined. Record the SHA at dispatch.
+- **State:** PLANNED — not commissioned. **Selected task:** none.
+- **Contract owners:** [DWB](../../../../designs/open/story-workbench/E2-CANDIDATE.md) and [CHANGE](CHANGE.md).
+- **Shared locks:**
+  - the migration stream (T07);
+  - `apps/api/src/{app.module.ts,config/env.schema.ts}`;
+  - `apps/worker/src/**` (W6-07);
+  - package exports and the lockfile (custodian).
+- **DAG:** T01 → T02 → (T03 ∥ T04) → T05 → T06; T07 after T01–T05.
+- **Every dev read:**
+  1. Re-check the deployment, `DEV_INSPECTORS` membership, the live designation and current `can_read`, in one read transaction.
+  2. Write the audit row.
+  3. Disclose.
+
+  Any failure gives a concealed 404, or a close if the stream is open.
+
+## T01 | Inspection configuration, designation and audit | PLANNER-READY
+
+- **Depth:** high (the authority boundary).
+- **May write:**
+  - `packages/domain/story-play/src/inspection/{config,designation,audit}.ts`;
+  - `src/db/tables.ts` (the two tables);
+  - `test/unit/inspection-*`.
+- **Read:**
+  - [DWB §4–§4.1](../../../../designs/open/story-workbench/E2-CANDIDATE.md#4-authority-owner-direction-od-w6-3);
+  - [PLIB §2.2](../../../../designs/open/product-library/E2-CANDIDATE.md#22-story-archive-secondary-to-play) "Enforcement" (the same allowlist shape).
+- **Algorithm:**
+  - `inspectionConfigSchema`: a Zod schema over `OFFSCREEN_DEPLOYMENT` (closed enum, unset allowed) and `DEV_INSPECTORS` (comma-separated canonical UUIDs).
+    - A `superRefine` refuses `DEV_INSPECTORS` unless the deployment is `development-poc`.
+    - It is exported for both the API and the Worker composition roots, so both validate identically.
+  - `designateInTransaction(tx, cfg, actor, storyId)`:
+    - refuses `inspection_not_permitted` unless the deployment is `development-poc` and the actor is in `DEV_INSPECTORS`;
+    - otherwise inserts the designation for the creator, with `granted_by = user_id`.
+  - `holdPermitted(tx, actor)` = `development-poc` ∧ actor ∈ `DEV_INSPECTORS`.
+  - `requireInspector(tx, cfg, actor, storyId)` locks the member row `FOR SHARE` through `requireCurrentParticipant(read)`, then reads the live designation (not revoked, not expired).
+  - `recordAccess(tx, row)`: an insert. A failure throws `audit_unavailable`.
+  - `devCapabilities(cfg, actor)` returns `{inspect, hold}`.
+- **Test:**
+  - The boot refusal matrix.
+  - The designation CHECKs.
+  - A revoked or expired designation, or a non-member, is refused.
+- **Stop:** the creator identity is not available inside T0 without another read.
+
+## T02 | T0 opt-in and composition wiring | PLANNER-READY
+
+- **Depth:** PATCH (lock order unchanged).
+- **Requires:** T01, W6-06 joined.
+- **May write:**
+  - `packages/domain/story-play/src/admission/launch.ts` (one call);
+  - `src/schemas/**` (`inspect?: boolean` on the custom selection);
+  - `apps/api/src/modules/story-play/story-play.module.ts` (`holdPermitted` provider);
+  - `apps/api/src/modules/auth/identity.controller.ts` (`devCapabilities`);
+  - their tests.
+- **Read:**
+  - W6-06 [T04](../w6-06-launch-admission/TASKS.md#t04--launch-transaction-t0--planner-ready);
+  - [shared contracts §2.2](../../../../designs/committee/first-playable/CONVERGENCE.md#22-launch-transaction-t0).
+- **Algorithm:**
+  - After Stories creates the story (step 5), and only when `inspect` is true, call `designateInTransaction`. It touches no lock beyond the new row.
+  - `inspect` is part of the selection digest, so a quote without it cannot launch with it.
+  - Replace the refusing `holdPermitted` default with T01's.
+- **Test:**
+  - An inspect launch outside `development-poc` is refused, with no rows.
+  - Inside, there is one designation.
+  - Replaying the launch creates no second designation.
+  - `hold` is refused for a non-inspector.
+- **Stop:** W6-06's T0 cannot take the call without changing its lock order.
+
+## T03 | Inspection reads and diff | PLANNER-READY
+
+- **Depth:** high.
+- **Requires:** T01.
+- **May write:**
+  - `packages/domain/story-play/src/inspection/{manifest,events,step-detail,revision,diff}.ts`;
+  - `src/schemas/inspection.ts`;
+  - `test/{unit,integration}/inspection-*`;
+  - `package.json` dependency on `diff` (custodian).
+- **Read:**
+  - [DWB §3, §5](../../../../designs/open/story-workbench/E2-CANDIDATE.md#3-reads);
+  - [shared contracts §4.1](../../../../designs/committee/first-playable/CONVERGENCE.md#41-records-story-play);
+  - the WVW-07 decoder.
+- **Algorithm:**
+  - Reads:
+    - `readWorkbench(attemptId?)`: the manifest of phase, visible revision, cursor, coverage and sections;
+    - `listAttemptEvents(after)`: steps and effects ordered by commit ordinal, at most 100 rows or 256 KiB, with an opaque scope-bound cursor;
+    - `readStepDetail`: input and output content through the decoder;
+    - `readRevision(documentId, revision, area)`: validates the document and attempt association server-side, and refuses any hash or key input;
+    - `readDiff(from, to)`: decodes both sides with 1 MiB and 200 ms bounds and diffs them with `diff` (`diffLines`). If either side is `erased`, `corrupt` or `busy`, the result is `diff unavailable: <class>`, and the readable side stays viewable.
+  - Coverage labels: `not recorded | truncated | erased | corrupt | busy | not applicable`. An authored publication shows no trace.
+  - Audit: one row per sensitive detail read, one per manifest request and one per metadata listing.
+- **Test:**
+  - Working revisions A, B and C with discard, move and remove, each read exactly.
+  - An erased side gives a labelled unavailable diff.
+  - A 2 MiB revision gives an unavailable diff, but both sides stay readable.
+  - Probing a foreign story's document id returns 404.
+- **Stop:** `served_observations` cannot identify the exact served revision.
+
+## T04 | Dev stream and preview publisher | PLANNER-READY
+
+- **Depth:** high.
+- **Requires:** T01, W6-07 joined.
+- **May write:**
+  - `packages/domain/story-play/src/progress/{dev-stream,preview-publisher}.ts`;
+  - `apps/worker/src/**` (preview wiring only);
+  - `test/{unit,integration}/dev-stream*`.
+- **Read:**
+  - [LWP §2–§7](../../../../designs/open/agent-streaming/E2-CANDIDATE.md#2-truth-and-the-three-streams);
+  - W6-05 [T03](../w6-05-models-agents-execution/TASKS.md#t03--preview-handoff-and-the-emit-amendment--planner-ready).
+- **Algorithm:**
+  - **`createPreviewPublisher(redis, canDisclose)`** publishes to `story:{id}:dev`. `canDisclose(storyId)` checks the designation, cached for at most 2 s. When the check is absent or fails, nothing is published and the handoff turns off.
+    - The Worker installs it only when the configuration is `development-poc` **and** the preview transport is enabled after ACL proof. Otherwise no preview sink is installed.
+  - **`openDevStream(deps, actor, storyId, lastEventId)`** uses the same connection order as the player stream: subscribe, then an authorized snapshot, then a replay after the cursor (id `<attemptId>:<ordinal>`), then a drain.
+    - Preview events carry no `id` and never advance the cursor.
+    - It re-authorizes every 15 s and before each preview batch.
+    - **Audit:** the API audits each delivered preview batch.
+    - **Bad cursor:** a malformed, foreign or expired `Last-Event-ID` resets to a snapshot.
+    - **Caps:** at most 5 batches/s of 4 KiB; a queue of 64 events or 256 KiB.
+- **Test:**
+  - Revocation during a queued preview closes the stream.
+  - An audit failure suppresses the batch while the step completes.
+  - A replay after reconnect.
+  - Preview never advances the cursor.
+  - In production configuration no publish call occurs (spy).
+- **Stop:** the ACL-isolated Redis user cannot be configured locally.
+
+## T05 | Dev API module | PLANNER-READY
+
+- **Depth:** PATCH.
+- **Requires:** T03, T04.
+- **May write:** `apps/api/src/modules/dev-stories/{dev-stories.module.ts,workbench.controller.ts,dev-events.controller.ts}`, `apps/api/src/{app.module.ts,config/env.schema.ts}`, `apps/api/test/dev-stories.test.mjs`.
+- **Read:** [DWB §3](../../../../designs/open/story-workbench/E2-CANDIDATE.md#3-reads) route table.
+- **Algorithm:**
+  - `env.schema.ts` composes `inspectionConfigSchema`.
+  - `buildAppModule` imports `DevStoriesModule` only when the deployment is `development-poc`.
+  - The six DWB routes run under `AuthGuard` and `OwnerTagGuard`. The dev SSE is an `@Sse()` route over `openDevStream`.
+  - Responses carry `Cache-Control: private, no-store`.
+- **Test:**
+  - Routes are 404 when unregistered.
+  - The boot refusal.
+  - The concealed 404 is identical for a non-designated owner and a missing story.
+- **Stop:** none.
+
+## T06 | Workbench web package and route | PLANNER-READY
+
+- **Depth:** PATCH.
+- **Requires:** T05, W6-10b T02.
+- **May write:**
+  - `packages/web/story-workbench/**` (`screens/workbench-screen.tsx`, `components/{attempt-selector,file-tree,artifact-pane,diff-view,timeline,context-view,usage-view,coverage-label,preview-pane}.tsx`, `queries.ts`, `live/use-dev-events.ts`, `server/**`, `test/**`);
+  - `apps/web/app/(authenticated)/dev/stories/[storyId]/page.tsx`;
+  - `apps/web/next.config.ts`.
+- **Read:**
+  - [DWB §2](../../../../designs/open/story-workbench/E2-CANDIDATE.md#2-experience);
+  - [PLIB §2.3](../../../../designs/open/product-library/E2-CANDIDATE.md#23-shared-document-viewer).
+- **Algorithm:**
+  - **Layout:** a three-pane layout, with tabs under a narrow width. The selection lives in the URL.
+  - **Artifact pane:** shows bodies through `@offscreen/document-viewer` in escaped-text mode.
+  - **Diff:** rendered from the server result.
+  - **Preview pane:** labelled provisional and cleared on a gap.
+  - **Query keys:** separate from the player keys (tier `dev`). The cache is cleared on a change of identity, designation or attempt.
+  - **Read-only:** no controls. A link to Now covers a held opening.
+- **Test:**
+  - Coverage labels.
+  - A diff-unavailable state.
+  - A designation-revoked 404 clears the panes.
+  - Changing tabs sends no mutation request (MSW spy).
+- **Stop:** none.
+
+## T07 | Migration and native suite | PLANNER-READY
+
+- **Depth:** high.
+- **Requires:** T01–T05.
+- **May write:** one generated migration and its journal; `packages/domain/story-play/test/integration/inspection/**`.
+- **Algorithm:** generate the migration last on the stream. Run [PROOF G02](PROOF.md#g02-cases) on a disposable PostgreSQL 18, a disposable Redis and the W6-05 scripted transport.
+- **Stop:** any case needs a live provider or shared Redis.

@@ -94,7 +94,7 @@ Each built-in `profile.json` carries typed `creativeDefaults`: the writer-facing
 | `src/profile-use.ts` | `requireSelectableProfileInTransaction` share-locks the root; built-in or OWNER active; exact revision pair; `readProfileRevision` verifies digest and returns exact skill ids | selection and replay match; an explicit still-eligible older pin may be acquired |
 | `src/profiles/reads.ts`, `src/index.ts` | `listProfiles` lacks the head revision id; `getProfileRevision` is public-head only; no default or release resolver is exported | add the narrow selectable and default read of §3.1 step 5 |
 
-**Seam routed to Storyteller (not changed here):** `allSkillVersionsExist` checks only existence while `skillSourceFor` later refuses duplicate names, so a custom profile can validate yet be unusable. Storyteller should consider rejecting conflicting mount names at ordinary save, copy and restore. No test failure is claimed.
+**Conflicting skill names:** Storyteller already refuses a profile whose skill set has conflicting mount names on create, save and restore (`skillSetRefusal`, `packages/domain/storyteller/src/profiles/operations.ts`, on the Wave V target), so a built-in release relies on that existing refusal.
 
 **Receipt alternatives rejected:** revision-only metadata cannot retain no-op releases or resolve an old manifest; a generic actor receipt keyed by operator lets two operators publish one sequence differently and would need a platform subject and typed sequence rules; startup or migration seeding couples deployment to reviewed content and cannot express independent publication. A small explicit relation is clearer than any of them and duplicates no user idempotency.
 

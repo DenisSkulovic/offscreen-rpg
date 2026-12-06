@@ -1,0 +1,166 @@
+# W6-09 | Task queue
+
+- **Base:** `implementation/wave-vi-first-playable` with W6-08 joined. Record the SHA at dispatch.
+- **State:** PLANNED — not commissioned. **Selected task:** none.
+- **Contract owners:** [FSX](../../../../designs/open/first-story-experience/E2-CANDIDATE.md) and [CHANGE](CHANGE.md).
+- **Shared locks:** `apps/web/next.config.ts`, `pnpm-workspace.yaml` and the lockfile (custodian).
+- **DAG:** T01 → (T02 ∥ T05) → T03 → T04; T05 → T06; all → T07.
+- **Every package:**
+  - It follows [stack web, web package shape](../../../../../.agents/rules/stack-web.md#web-package-shape): JIT exports, `screens/`, `components/` and `queries.ts`, with React, Next and React DOM as peers.
+  - Server loaders sit in `./server` with `import 'server-only'`.
+  - The client calls `/api/*` with `X-Offscreen-Owner` from `OwnerScope`, and parses every response with the owner's `./schemas`.
+  - Tests use Vitest, Testing Library, `user-event` and MSW.
+
+## T01 | Owner scope, session and sign-in return | PLANNER-READY
+
+- **Depth:** PATCH.
+- **May write:**
+  - `apps/web/src/server/session.ts` and its test;
+  - `apps/web/app/(authenticated)/layout.tsx`;
+  - `packages/web/authn/src/{components/sign-in-button.tsx,owner-scope.tsx,index.ts}` and their tests;
+  - `packages/web/authn/package.json` (adds `@tanstack/react-query`; custodian).
+- **Read:**
+  - [FSX §6](../../../../designs/open/first-story-experience/E2-CANDIDATE.md#6-session-incarnation-h3-g06-cf-8) "Web";
+  - `session.ts:26–60`;
+  - `sign-in-button.tsx:69`.
+- **Algorithm:**
+  - `requireUser` returns `{…user, ownerTag}` from `/me`, still request-cached.
+  - `OwnerScope({ownerTag, children})` is a client component rendered under `key={ownerTag}`. It owns one `QueryClient` and an `ownerFetch(path, init)` that sets the header.
+    - On a 409 `web_owner_changed` or a 401, it cancels queries, clears the cache, records the refusal watermark and routes to a re-bootstrap.
+    - It never replays the click.
+  - Sign-in `callbackURL` = `/home`. A `returnTo` value passes only if it matches the allowlist `^/(home|stories(/new|/launches/<uuid>|/<uuid>(/history(/\d+)?)?)?)$`. Otherwise it is dropped.
+  - **Placement:** `OwnerScope` lives in `@offscreen/authn-web` (session-scoped), which both capability packages import ([SOURCE-MAP gap G1](SOURCE-MAP.md#gaps)).
+- **Test:**
+  - A tag change remounts the scope and the old cache is gone.
+  - The allowlist refuses `//evil`, `/\evil`, `%2F%2Fevil` and `javascript:`.
+- **Stop:** `/me` lacks `ownerTag`.
+
+## T02 | Home and My Stories | PLANNER-READY
+
+- **Depth:** PATCH.
+- **Requires:** T01.
+- **May write:** `packages/web/stories/src/{screens/{home,my-stories}-screen.tsx,components/**,queries.ts,server/**}`, `test/**`.
+- **Read:** [FSX §2](../../../../designs/open/first-story-experience/E2-CANDIDATE.md#2-journey-and-screens) rows `/home` and `/stories`.
+- **Algorithm:**
+  - Server loaders call `GET /api/stories/home` and `/api/stories?cursor=` with the forwarded cookie and the tag, `no-store`, with a 10 s timeout.
+  - Home renders `continue`, `my-stories` or `begin`, plus the projected launch rows.
+  - My Stories pages with Query `useInfiniteQuery`, a key that includes the tag, `staleTime` 30 s, and at most one transient retry on a safe GET.
+  - Verified empty, no matches and unavailable are three distinct states. A skeleton is never shown as empty.
+- **Test:**
+  - Each Home projection.
+  - An error is not shown as empty.
+  - Paging.
+- **Stop:** none.
+
+## T03 | New story form | PLANNER-READY
+
+- **Depth:** high: quote freshness and the frozen tuple.
+- **Requires:** T02.
+- **May write:** `packages/web/stories/src/{screens/new-story-screen.tsx,components/{premise-field,template-select,profile-select,customize-panel,reference-picker,prepared-list,quote-panel}.tsx,use-launch.ts}`, `test/**`.
+- **Read:**
+  - [FSX §2 `/stories/new`, §2.1, §4 "Selection", §5](../../../../designs/open/first-story-experience/E2-CANDIDATE.md#21-creation-form);
+  - [PLIB §2.1](../../../../designs/open/product-library/E2-CANDIDATE.md#21-creation-the-exact-reference-picker-composed-by-fsx);
+  - [shared contracts §5](../../../../designs/committee/first-playable/CONVERGENCE.md#5-creative-settings).
+- **Algorithm:**
+  - The premise counter uses `.length`, limit 24,000, and typing is never blocked.
+  - A template copies its text into the textarea. The profile preselects the server default.
+  - Customize shows the effective settings from `/creative-settings/options` plus the profile `creativeDefaults`. Reserved controls are not shown as working controls.
+  - The picker opens on request. It lists from `/api/collections?usableAsStoryReference=true` and holds up to 4 exact `{collectionId, edition}` pins. A failed list never blocks a zero-reference launch.
+  - Prepared experiences send only the customization the server supports.
+  - **Quote:** any edit invalidates it. A new quote request is keyed by the exact current selection, and stale responses are ignored.
+  - **Begin, with a synchronous in-flight ref:**
+    1. Persist the pointer `{kind:'launch', operationId: launchId, initiatingUserId, createdAt, localDraftRef}` together with the frozen selection, consent and quote token in scoped `sessionStorage`. This happens **before** `fetch`. If storage is unavailable, fail closed with an explanation.
+    2. `PUT /api/stories/launches/:launchId`.
+    3. On 202, route to the launch status page.
+    4. On a lost response, timeout or malformed success, perform exactly one status GET, then show **Check status**.
+- **Test:**
+  - A 24,000-unit premise with a non-BMP character counts correctly.
+  - An edit after quoting clears the consent.
+  - A double click sends one PUT.
+  - Storage is written before fetch.
+  - A dropped response leads to one GET and no second PUT.
+  - The default-profile-unavailable message is shown.
+  - A failed reference list still allows Begin with zero references.
+- **Stop:** the W6-10b collections route is absent at dispatch. The picker then ships disabled with its "unavailable" state and the gap is recorded. The rest of the form is unaffected.
+
+## T04 | Launch status and recovery | PLANNER-READY
+
+- **Depth:** high.
+- **Requires:** T03.
+- **May write:** `packages/web/stories/src/{screens/launch-status-screen.tsx,components/launch-*.tsx,use-launch-status.ts}`, `test/**`.
+- **Read:**
+  - [FSX §2](../../../../designs/open/first-story-experience/E2-CANDIDATE.md#2-journey-and-screens) row `/stories/launches/[launchId]`;
+  - [FSX §5.1](../../../../designs/open/first-story-experience/E2-CANDIDATE.md#51-lost-acknowledgement-protocol).
+- **Algorithm:**
+  - **Status read:** `GET /api/stories/launches/:launchId`, sending `X-Offscreen-Quote` when the pointer holds the token.
+  - **`launch_unknown`:** show **Check status** and `certainAfter`. Begin stays disabled.
+  - **`launch_not_admitted`:** clear the pointer and offer a fresh launch.
+  - **The pointer clears only on** a receipt, an owner-guaranteed pre-admission refusal, or `launch_not_admitted`. A new submission never overwrites it.
+  - **Phases:** each phase renders its label. **Open first scene** appears only from `actions.openFirstScene`, and **Review opening cost** from `actions.reviewOpeningCost`.
+  - **Live updates:** progress uses T06's hook.
+- **Test:**
+  - Both 404 codes.
+  - A reload before and after `certainAfter`.
+  - A held launch never auto-starts.
+  - An action is rendered only when the server offers it.
+- **Stop:** none.
+
+## T05 | Now and Journal | PLANNER-READY
+
+- **Depth:** high: snapshot ordering and refusal watermark.
+- **Requires:** T01.
+- **May write:** `packages/web/story-play/**` (`@offscreen/story-play-web`): `screens/{now,journal,publication}-screen.tsx`, `components/{passage,choice-list,opening-cost-review,retry-panel}.tsx`, `queries.ts`, `use-command.ts`, `server/**`, `test/**`.
+- **Read:**
+  - [FSX §2 rows Now and Journal, §2.2, §4 "Consent at a choice", §5, §5.2](../../../../designs/open/first-story-experience/E2-CANDIDATE.md#22-reader-and-accessibility).
+- **Algorithm:**
+  - **Passage:** paragraphs render as escaped text.
+  - **Choices:** each offered intention appears once, with its cap. A click is the consent: it gets a fresh quote for `{purpose:'continuation'}`, mints `crypto.randomUUID()`, persists the command pointer before fetch, then sends `PUT /decisions/:operationId`.
+  - **Opening and retry:** opening-start and retry follow the same pattern and appear only when `actions` offers them.
+  - **Snapshots:** an older snapshot `version` never replaces a newer one.
+  - **Refusals:** a 404 records the refusal watermark and clears the prose.
+  - **Journal:** newest-first pages with **Load older**. Historical options are inert.
+  - **Announcements and focus:** a once-only **Read new passage** moves focus to the heading. The live region announces only meaningful transitions.
+- **Test:**
+  - Two choices at the same boundary: the loser keeps the old passage readable.
+  - A stale choice refreshes the snapshot and never executes.
+  - A late pre-watermark response is dropped.
+  - Focus does not move on polling.
+- **Stop:** none.
+
+## T06 | Live progress client | PLANNER-READY
+
+- **Depth:** PATCH.
+- **Requires:** T05.
+- **May write:** `packages/web/story-play/src/live/{use-story-events.ts,use-progress-fallback.ts}`, `test/**`.
+- **Read:**
+  - [FSX §5.2](../../../../designs/open/first-story-experience/E2-CANDIDATE.md#52-mainstream-ui-integration) last bullet;
+  - [LWP §4–§5](../../../../designs/open/agent-streaming/E2-CANDIDATE.md#4-ordering-and-reconcile).
+- **Algorithm:**
+  - **Stream:** one `EventSource('/api/stories/:id/events?owner=<tag>')` per viewed story. Nothing is accepted until `ready` matches the protocol, tag, tier and story. On a mismatch, close and fall back to a guarded GET.
+  - **Events:** a phase event invalidates the story query.
+  - **Errors:** a transport `error` marks the connection unavailable and triggers one revalidation GET. The last prose stays, with progress marked stale.
+  - **Polling fallback:** 2 s polling runs only for acknowledged admitted work, in a visible tab, with backoff 2 → 5 → 10 s, and stops when the state is terminal or the tab is hidden, offline or denied.
+  - **No preview** in the player.
+- **Test:**
+  - A wrong `ready` closes the stream.
+  - An error is not treated as a 401.
+  - Polling stops at terminal and hidden.
+  - No polling for an unacknowledged command.
+- **Stop:** none.
+
+## T07 | App routes and package activation | PLANNER-READY
+
+- **Depth:** PATCH.
+- **Requires:** T02–T06.
+- **May write:**
+  - `apps/web/app/(authenticated)/{home/{page,loading}.tsx,stories/{page,new/page,launches/[launchId]/page,[storyId]/page,[storyId]/history/page,[storyId]/history/[sequence]/page}.tsx}`;
+  - `apps/web/next.config.ts`;
+  - `apps/web/package.json` dependencies;
+  - `apps/web/eslint` restrictions extended to `packages/web/*` ([architecture boundaries](../../../../../.agents/rules/architecture-boundaries.md#the-web-family--browser-side-packages-owner-decision-2026-12-03) "Activation work").
+- **Algorithm:**
+  - Each page awaits its params, calls `requireUser`, and renders the screen with the props and the tag. It contains no logic.
+  - `loading.tsx` and `error.tsx` exist per segment where FSX names states.
+- **Test:**
+  - `apps/web` typecheck and build.
+  - The lint restriction refuses a server import from a `-web` package.
+- **Stop:** none.
