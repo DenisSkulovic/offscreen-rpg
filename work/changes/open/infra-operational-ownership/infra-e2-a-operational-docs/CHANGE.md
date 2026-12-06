@@ -47,4 +47,17 @@ Known baseline failure: `scripts/repo-tools/infra-layout.test.mjs` "infra owners
 |---|---|---|---|
 | NO-OP | docs/runbooks/development.md | unchanged | DEV-authored host runbook; its stale native-status bullet under "Failure rules" goes to DEV residual C, not to an A edit |
 
-**Reconciliation ledger:** filled at closure with one row per edited page: SHA, delta, negative grep result.
+**Reconciliation ledger** (links to old text use base `3a23a3303`; negative grep = proof item 2, every hit inside a recovery, retired or history note):
+
+| Page | Delta | Negative grep |
+|---|---|---|
+| `infra/README.md` | rewritten to five parts; `## Recovery-only navigation` with four groups | hits only in Refused and Exposed bullets |
+| `docs/runbooks/README.md` | development/deployment-testing rows; legacy pages reworded | none |
+| `docs/runbooks/local-development-platform.md` | legacy recovery reference; `cluster start` trigger removed | `render.mjs` retired note |
+| `docs/runbooks/dev-worktree-stacks.md` | compact legacy-slot recovery page; `agent-*` stated retired (`agent-worker-retired`) | refused-commands section |
+| `docs/runbooks/fresh-clone-bootstrap.md` | §2-§5 replaced by links; legacy bootstrap via SHA link | none |
+| `docs/technical/platform/developer-environments.md` | L54 sentence and owners list only; L5-32 untouched | DEV-owned L80 prose left unedited (DEV residual) |
+| `docs/technical/platform/deployment-and-compatibility.md` | current boundary, environment execution and workloads sections | `render.mjs` retired note |
+| `docs/runbooks/local-development.md` | two inbound links repointed to `development.md` (the removed `dev-worktree-stacks.md` anchor); coordinator correction outside the task list | none |
+
+`pnpm wiki:health` baseline 481 issues; the edited pages add no new broken link or anchor after the repointing. Seven pages edited; `development.md` is the DEV-owned NO-OP.
