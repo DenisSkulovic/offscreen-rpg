@@ -4,7 +4,6 @@ import { z } from 'zod';
 import {
   findLane,
   findOperationById,
-  lockFinance,
   readTotals,
   sampleNow,
   type AttemptRow,
@@ -13,6 +12,15 @@ import {
   type OperationRow,
   type Tx,
 } from './db/queries.js';
+import {
+  committedValue,
+  denied,
+  financeTransaction,
+  Rollback,
+  type CommitUnknown,
+  type Conflict,
+  type Refusal,
+} from './composition/finance.js';
 import { usageAttempt, usageObservation } from './db/tables.js';
 import {
   canonicalDecimal,
@@ -42,64 +50,26 @@ import {
 
 type Evidence = Observation['evidence'];
 
-export interface Refusal {
-  readonly status: 'denied';
-  readonly reason: string;
-}
-export interface Conflict {
-  readonly status: 'conflict';
-}
-/** The body finished but COMMIT did not acknowledge: read back, never guess. */
-export interface CommitUnknown {
-  readonly status: 'commitUnknown';
-}
-
-export const denied = (reason: string): Refusal => ({
-  status: 'denied',
-  reason,
-});
-
-/** Thrown inside a transaction body to roll back all writes with a typed result. */
-export class Rollback extends Error {
-  constructor(readonly outcome: Refusal | Conflict) {
-    super(`transaction refused: ${outcome.status}`);
-    this.name = 'Rollback';
-  }
-}
-
-const hasDatabaseCode = (error: unknown): boolean => {
-  for (let layer: unknown = error, depth = 0; depth < 4; depth += 1) {
-    if (typeof layer !== 'object' || layer === null) return false;
-    const record = layer as { code?: unknown; cause?: unknown };
-    if (typeof record.code === 'string') return true;
-    layer = record.cause;
-  }
-  return false;
-};
+export {
+  denied,
+  Rollback,
+  type CommitUnknown,
+  type Conflict,
+  type Refusal,
+} from './composition/finance.js';
 
 /**
- * One native SQL-only transaction. A rejection after the body finished is an
- * unknown commit outcome; before that a database failure (timeout, serialization,
- * connection loss) denies the safe current transition and anything else is a
- * defect that propagates.
+ * One finance transaction for the runtime observation path and the operator
+ * commands: `financeTransaction` takes the lock first; the typed failures map onto
+ * each caller's result union.
  */
 export async function runTransaction<T extends { readonly status: string }>(
   db: Db,
   work: (tx: Tx) => Promise<T>,
 ): Promise<T | Refusal | Conflict | CommitUnknown> {
-  let finished = false;
-  try {
-    return await db.transaction(async (tx) => {
-      const value = await work(tx);
-      finished = true;
-      return value;
-    });
-  } catch (error) {
-    if (error instanceof Rollback) return error.outcome;
-    if (finished) return { status: 'commitUnknown' };
-    if (hasDatabaseCode(error)) return denied('transaction_failed');
-    throw error;
-  }
+  return committedValue<T, Refusal | Conflict | CommitUnknown>(
+    await financeTransaction(db, (tx) => work(tx)),
+  );
 }
 
 /* ---------- Hold reasons ---------- */
@@ -910,7 +880,6 @@ export async function observeAttempt(
     return denied('invalid_input');
   }
   return runTransaction<ApplyOutcome>(db, async (tx) => {
-    await lockFinance(tx);
     const now = await sampleNow(tx);
     const context = await loadAttemptContext(tx, id.data);
     if (context === undefined) return denied('attempt_missing');

@@ -7,6 +7,10 @@
       "types": "./dist/src/index.d.ts",
       "default": "./dist/src/index.js"
     },
+    "./composition": {
+      "types": "./dist/src/composition/index.d.ts",
+      "default": "./dist/src/composition/index.js"
+    },
     "./db": {
       "types": "./dist/src/db/tables.d.ts",
       "default": "./dist/src/db/tables.js"

@@ -20,7 +20,6 @@ import {
   isAfter,
   laneEligible,
   latestPolicy,
-  lockFinance,
   projectRule,
   sampleNow,
   type AttemptRow,
@@ -28,6 +27,12 @@ import {
   type OperationRow,
   type Tx,
 } from './db/queries.js';
+import {
+  committedValue,
+  denied,
+  financeTransaction,
+  Rollback,
+} from './composition/finance.js';
 import { usageAttempt } from './db/tables.js';
 import {
   currentAdmissionSchema,
@@ -264,48 +269,8 @@ interface Committed {
   readonly bytesDigest: string;
 }
 
-/** Thrown inside the transaction body to roll back with a typed outcome. */
-class Abort extends Error {
-  constructor(readonly outcome: AuthorizeResult) {
-    super('dispatch transition refused');
-    this.name = 'Abort';
-  }
-}
-
-const refuse = (reason: DispatchDenyReason): Abort =>
-  new Abort({ status: 'denied', reason });
-
-const hasDatabaseCode = (error: unknown): boolean => {
-  for (let layer: unknown = error, depth = 0; depth < 4; depth += 1) {
-    if (typeof layer !== 'object' || layer === null) return false;
-    const record = layer as { code?: unknown; cause?: unknown };
-    if (typeof record.code === 'string') return true;
-    layer = record.cause;
-  }
-  return false;
-};
-
-/** A rejection after the body finished is an unknown commit; before, a safe denial. */
-async function runTransition(
-  db: Db,
-  work: (tx: Tx) => Promise<Committed>,
-): Promise<Committed | AuthorizeResult> {
-  let finished = false;
-  try {
-    return await db.transaction(async (tx) => {
-      const value = await work(tx);
-      finished = true;
-      return value;
-    });
-  } catch (error) {
-    if (error instanceof Abort) return error.outcome;
-    if (finished) return { status: 'commitUnknown' };
-    if (hasDatabaseCode(error)) {
-      return { status: 'denied', reason: 'transaction_failed' };
-    }
-    throw error;
-  }
-}
+const refuse = (reason: DispatchDenyReason): Rollback =>
+  new Rollback(denied(reason));
 
 const sameDigest = (a: unknown, b: unknown): boolean =>
   canonicalDigest(a) === canonicalDigest(b);
@@ -566,113 +531,114 @@ export async function authorizeDispatch(
   // Monotonic start precedes the database call; validity is measured from it.
   const startMs = productionVault.nowMs();
 
-  const outcome = await runTransition(db, async (tx) => {
-    await lockFinance(tx);
-    const now = await sampleNow(tx);
+  const outcome = committedValue<Committed, AuthorizeResult>(
+    await financeTransaction(db, async (tx) => {
+      const now = await sampleNow(tx);
 
-    const [attempt] = await tx
-      .select()
-      .from(usageAttempt)
-      .where(eq(usageAttempt.id, attemptId));
-    if (attempt === undefined) throw refuse('attempt_missing');
-    // Already committed, uncertain, settled or released: never a new permit.
-    if (attempt.state !== 'reserved') throw refuse('not_reserved');
-    const operation = await findOperationById(tx, attempt.operationId);
-    if (operation === undefined) throw refuse('operation_missing');
-    const lane = await findLane(tx, operation.laneId);
-    if (lane === undefined) throw refuse('lane_missing');
-    const admission = admissionOf(operation);
-    if (admission === undefined) throw refuse('operation_integrity');
-    const quote = quoteSchema.safeParse(attempt.quoteEvidence);
-    if (!quote.success) throw refuse('operation_integrity');
+      const [attempt] = await tx
+        .select()
+        .from(usageAttempt)
+        .where(eq(usageAttempt.id, attemptId));
+      if (attempt === undefined) throw refuse('attempt_missing');
+      // Already committed, uncertain, settled or released: never a new permit.
+      if (attempt.state !== 'reserved') throw refuse('not_reserved');
+      const operation = await findOperationById(tx, attempt.operationId);
+      if (operation === undefined) throw refuse('operation_missing');
+      const lane = await findLane(tx, operation.laneId);
+      if (lane === undefined) throw refuse('lane_missing');
+      const admission = admissionOf(operation);
+      if (admission === undefined) throw refuse('operation_integrity');
+      const quote = quoteSchema.safeParse(attempt.quoteEvidence);
+      if (!quote.success) throw refuse('operation_integrity');
 
-    const mismatch = bindingRefusal(
-      bindingData,
-      attempt,
-      operation,
-      admission,
-      lane,
-      quote.data,
-    );
-    if (mismatch !== undefined) throw refuse(mismatch);
-    if (operation.closedToNewAt !== null) throw refuse('operation_closed');
-    if (!(await isAfter(tx, operation.expiresAt, now))) {
-      throw refuse('operation_expired');
-    }
-    if (!(await isAfter(tx, quote.data.expiresAt, now))) {
-      throw refuse('quote_expired');
-    }
-    if (!(await isAfter(tx, bindingData.deadline, now))) {
-      throw refuse('deadline_invalid');
-    }
-    if (!(await isAfter(tx, callerDeadline, now))) {
-      throw refuse('deadline_invalid');
-    }
+      const mismatch = bindingRefusal(
+        bindingData,
+        attempt,
+        operation,
+        admission,
+        lane,
+        quote.data,
+      );
+      if (mismatch !== undefined) throw refuse(mismatch);
+      if (operation.closedToNewAt !== null) throw refuse('operation_closed');
+      if (!(await isAfter(tx, operation.expiresAt, now))) {
+        throw refuse('operation_expired');
+      }
+      if (!(await isAfter(tx, quote.data.expiresAt, now))) {
+        throw refuse('quote_expired');
+      }
+      if (!(await isAfter(tx, bindingData.deadline, now))) {
+        throw refuse('deadline_invalid');
+      }
+      if (!(await isAfter(tx, callerDeadline, now))) {
+        throw refuse('deadline_invalid');
+      }
 
-    const authority = await freshAuthority(
-      tx,
-      context,
-      admission,
-      bindingData,
-      now,
-    );
-    if ('refusal' in authority) throw refuse(authority.refusal);
+      const authority = await freshAuthority(
+        tx,
+        context,
+        admission,
+        bindingData,
+        now,
+      );
+      if ('refusal' in authority) throw refuse(authority.refusal);
 
-    const account = await findAccount(tx, operation.accountId);
-    if (account === undefined || !account.enabled) {
-      throw refuse('account_unavailable');
-    }
-    const gate = await laneEligible(tx, operation.laneId, operation);
-    if (gate !== undefined) throw refuse(gate);
-    const rules = await currentRules(tx, admission, now);
-    if ('refusal' in rules) throw refuse(rules.refusal);
+      const account = await findAccount(tx, operation.accountId);
+      if (account === undefined || !account.enabled) {
+        throw refuse('account_unavailable');
+      }
+      const gate = await laneEligible(tx, operation.laneId, operation);
+      if (gate !== undefined) throw refuse(gate);
+      const rules = await currentRules(tx, admission, now);
+      if ('refusal' in rules) throw refuse(rules.refusal);
 
-    // Permit expiry: the earliest of every bound, in database time.
-    const candidates: SQL[] = [
-      sql`${operation.expiresAt}::timestamptz`,
-      sql`${quote.data.expiresAt}::timestamptz`,
-      sql`${authority.validUntil}::timestamptz`,
-      sql`${callerDeadline}::timestamptz`,
-      sql`${bindingData.deadline}::timestamptz`,
-      sql`${now}::timestamptz + ${PERMIT_CEILING_SECONDS} * interval '1 second'`,
-      ...rules.ends,
-    ];
-    const bound = await tx.execute<{ expiry: string; ms: string }>(sql`
+      // Permit expiry: the earliest of every bound, in database time.
+      const candidates: SQL[] = [
+        sql`${operation.expiresAt}::timestamptz`,
+        sql`${quote.data.expiresAt}::timestamptz`,
+        sql`${authority.validUntil}::timestamptz`,
+        sql`${callerDeadline}::timestamptz`,
+        sql`${bindingData.deadline}::timestamptz`,
+        sql`${now}::timestamptz + ${PERMIT_CEILING_SECONDS} * interval '1 second'`,
+        ...rules.ends,
+      ];
+      const bound = await tx.execute<{ expiry: string; ms: string }>(sql`
       select e::text as expiry,
         floor(extract(epoch from (e - ${now}::timestamptz)) * 1000)::text as ms
       from (select least(${sql.join(candidates, sql`, `)}) as e) s`);
-    const row = bound.rows[0];
-    if (row === undefined || !/^-?[0-9]+$/.test(row.ms)) {
-      throw refuse('permit_window_closed');
-    }
-    const validityMs = BigInt(row.ms);
-    if (validityMs <= 0n) throw refuse('permit_window_closed');
+      const row = bound.rows[0];
+      if (row === undefined || !/^-?[0-9]+$/.test(row.ms)) {
+        throw refuse('permit_window_closed');
+      }
+      const validityMs = BigInt(row.ms);
+      if (validityMs <= 0n) throw refuse('permit_window_closed');
 
-    const moved = await tx
-      .update(usageAttempt)
-      .set({
-        state: 'dispatch_committed',
-        dispatchCommittedAt: now,
-        permitExpiresAt: row.expiry,
-      })
-      .where(
-        and(
-          eq(usageAttempt.id, attempt.id),
-          eq(usageAttempt.state, 'reserved'),
-        ),
-      )
-      .returning({ id: usageAttempt.id });
-    // Exactly one fresh transition; anything else rolls back and mints nothing.
-    if (moved.length !== 1) throw new Abort({ status: 'conflict' });
-    return {
-      status: 'committed',
-      attemptId: attempt.id,
-      operationId: operation.id,
-      laneId: operation.laneId,
-      validityMs,
-      bytesDigest: bindingData.execution.bytesDigest,
-    };
-  });
+      const moved = await tx
+        .update(usageAttempt)
+        .set({
+          state: 'dispatch_committed',
+          dispatchCommittedAt: now,
+          permitExpiresAt: row.expiry,
+        })
+        .where(
+          and(
+            eq(usageAttempt.id, attempt.id),
+            eq(usageAttempt.state, 'reserved'),
+          ),
+        )
+        .returning({ id: usageAttempt.id });
+      // Exactly one fresh transition; anything else rolls back and mints nothing.
+      if (moved.length !== 1) throw new Rollback({ status: 'conflict' });
+      return {
+        status: 'committed',
+        attemptId: attempt.id,
+        operationId: operation.id,
+        laneId: operation.laneId,
+        validityMs,
+        bytesDigest: bindingData.execution.bytesDigest,
+      };
+    }),
+  );
 
   if (outcome.status !== 'committed') return outcome;
   // Committed and acknowledged. Mint only here, never from inside the callback.
