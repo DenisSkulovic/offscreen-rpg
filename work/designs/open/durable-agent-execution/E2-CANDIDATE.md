@@ -2,6 +2,8 @@
 
 **Standing:** central convergence 2026-12-06, basis `main` `d55b89ac9`. Supersedes open alternatives in [E1](E1-DRAFT.md), [round 1](E1-CONVERGENCE.md) and [round 2](E1-EVIDENCE.md); the README owner decisions of 2026-12-05 are applied, not re-asked. Not ratified, commissioned, activated; no paid calls. Shared contracts: [central convergence](../../committee/first-playable/CONVERGENCE.md) §6 (execution and finance), §2 (lifecycle), §7 (evidence).
 
+
+> **R1 corrections (2026-12-06, after independent review):** **Not ratifiable as written.** The "history carries ids/digests only; no codec" selection is withdrawn (C1). Transfer, continue-as-new, reset, the Worker Versioning comparison and Usage-owned Run binding are restored (C2). The Usage composition boundary is C3. Custody windows and the lease epoch are C4. The content boundary is open under DUR-INV-1 (§16.5). OD-W6-7 is withdrawn. See [CONVERGENCE §16](../../committee/first-playable/CONVERGENCE.md#16-r1--response-to-the-independent-review-2026-12-06); §16 controls where it differs below.
 ## Selected
 - Native Temporal Workflow per attempt and Activities in `packages/domain/story-play/src/{workflows,activities}`; generic `apps/worker` host; Temporal 1.24.0 moved to catalog.
 - Usage tx-scoped cores (`lockFinance`, `openOperationInTransaction`, `reserveAttemptInTransaction`, `observeAttemptInTransaction`, `inspectOperationInTransaction`, `checkCombinedAffordabilityInTransaction`); existing wrappers kept.

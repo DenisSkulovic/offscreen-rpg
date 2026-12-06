@@ -2,6 +2,8 @@
 
 **Standing:** central convergence 2026-12-06 (Claude Code), basis `main` `d55b89ac9`. Supersedes the open alternatives in [E1](E1-CANDIDATE.md); E1 remains the evidence and provenance record. Author candidate for independent review and owner ratification; not ratified, commissioned or run. Shared contracts live in [central convergence](../../committee/first-playable/CONVERGENCE.md).
 
+
+> **R1 corrections (2026-12-06, after independent review):** Production funding-hold recovery uses `opening-start` (C6). Home follows the canonical rule (C7). Package split `web/{stories,story-play}` and `api/modules/{stories,story-play}` is restored (C14). Body limit 256 KiB (C12). Profiles contribute typed defaults; there are no application taste defaults (C8). See [CONVERGENCE §16](../../committee/first-playable/CONVERGENCE.md#16-r1--response-to-the-independent-review-2026-12-06); §16 controls where it differs below.
 ## Selected
 - **Journey and screens:** E1 §2 as written (Home, New story, launch status, Now, Journal, Archive, Dev link), functional and verbose, world-neutral. Sign-in callback becomes `/home`.
 - **Lifecycle:** one launch, separate initialization and opening missions, automatic advance, durable dev hold, explicit **Open first scene** ([§2](../../committee/first-playable/CONVERGENCE.md)). Funding hold and explicit *Review opening cost* per E1 §3.1.

@@ -28,6 +28,8 @@ Observed in the builder tree (committed `b14689a70` + uncommitted delta), matchi
 
 ### 1.3 Proposed Stories owner interface (amendment WVW-04 R4, for the construction coordinator)
 
+> **Superseded by §16 C5 (R1, 2026-12-06):** the claim-then-complete export is withdrawn; see the lock-then-read composition.
+
 All functions are SQL-only, transaction-scoped and open no transaction of their own, except the standalone wrapper.
 
 ```ts
@@ -169,6 +171,8 @@ README L104 and PD-14 are corrected to this order. Step 5 (generated) prefixes a
 
 ### 2.6 Automatic advance, dev hold and Start
 
+> **Corrected by §16 C6 (R1):** `opening-start` serves development **and** production funding-hold recovery (FSX E1 L102), not development only.
+
 - **Production:** after the foundation publication commits, the initialization Workflow's next Activity `admitOpening` runs a finance-first T0 for the opening (sequential reservation, owner D-1b) under the original still-valid consent. Success → opening admission + attempt + start intent; refusal → `opening_block` set, foundation retained. A bounded reconciler (§6.4) repairs process death between the two. GET/SSE never admit.
 - **Dev hold:** `opening_policy = hold` stops after the foundation; `PUT /api/stories/:id/opening-start/:operationId` with a fresh quote and consent admits the same unique opening slot. Duplicate same key → receipt replay; distinct keys → one wins the slot, loser reads state, never pays.
 - **Authored prepared opening:** no hold (owner D-7: hold applies to creative initialization).
@@ -266,6 +270,8 @@ packages/ai/models/src/               export a production step adapter over step
 
 ### 6.3 Usage tx-scoped cores (CF-11 / H-DUR-01)
 
+> **Corrected by §16 C3 (R1):** these are not root exports; they need a Usage-owned trusted composition boundary.
+
 Extract, keeping the current self-transacting wrappers as thin `runTransaction` callers:
 
 ```ts
@@ -289,10 +295,14 @@ No nested transaction and no root → finance upgrade: every composer calls `loc
 
 ### 6.5 Run binding and manifest integrity (M05, M06)
 
+> **Corrected by §16 C2 (R1):** Usage keeps verifying the exact Run against its own recorded binding; Story Play records it as well.
+
 - `bind` Activity: read `{namespace, workflowId, runId}` from `Context.current().info`, then under attempt `FOR UPDATE`: `workflow_id` must equal the attempt's; executor NULL → set; equal → idempotent (M05, same Run only); different → refuse. Every later Activity re-verifies in its own transaction. This implements Models' `bindStep` port. Executor identity is never accepted from input.
 - **Composition digest:** the admission stores `sha256(canonical{profileRevisionId, skillVersionIds, toolBindingVersion, writerPolicyVersion, routeId, routeVersion, caps})`; `bind` recomputes it from captured configuration and code constants, and refuses a mismatch before any dispatch (M06).
 
 ### 6.6 Step, paid-result custody and recovery (H-DUR-02, H-DUR-05)
+
+> **Made precise by §16 C4 (R1):** three failure windows and same-Run fencing.
 
 1. `generate-step` Activity (`maximumAttempts: 1`): tx A `lockFinance` → attempt fence → `reserveAttemptInTransaction`; `authorizeDispatch` (T2) → one-use permit; `consumePermit` + physical send outside SQL.
 2. On response, tx B: `lockFinance` → fence → `observeAttemptInTransaction(final_charge…)` **and** insert the normalized result into `story_play_step` (§7.1) **in the same transaction**, then return only `{stepId, digest}`. Paid-result custody therefore commits before the Activity can be acknowledged.
@@ -308,6 +318,8 @@ No nested transaction and no root → finance upgrade: every composer calls `loc
 
 ### 6.8 Temporal history, payloads, versioning, continue-as-new
 
+> **Withdrawn by §16 C1–C2 (R1):** the "ids and digests only" claim is not established. The tested specimen passes prompts, model output and tool output through Activities. The DUR E1 §9 direction (codec, external storage, versioning comparison, transfer) is restored pending investigation DUR-INV-1.
+
 - **History carries identifiers and digests only** (attempt, step, effect, content digests). Bodies, prompts, results, secrets and permits never enter it. Consequently **no external payload storage and no payload codec are needed** for this consumer. This narrows the inherited DUR "payload codec encryption" capability → owner decision **OD-W6-7** (recommend: not built now; required before any Workflow carries content).
 - **Versioning:** `patched()` for in-flight changes. Attempts are minutes long; deployments drain. Worker Versioning is not needed at first activation.
 - **Continue-as-new / reset / successor-Run transfer (H-DUR-03):** an attempt has bounded steps and the existing history-size refusal. Continue-as-new is not needed. Reset and transfer stay **explicitly gated, not deleted**: until the Usage-owned transfer exists, operational recovery is "attempt → `held` → resolve → explicit retry".
@@ -322,6 +334,8 @@ No nested transaction and no root → finance upgrade: every composer calls `loc
 ## 7. CF-4 / CF-5 | Evidence, retention and live progress (LWP)
 
 ### 7.1 Durable records: the step record *is* the chronology
+
+> **Corrected by §16 C10 (R1):** content rows are scoped per story, not global.
 
 Paid-result custody (§6.6) and recovery already require a durable per-step result and per-effect receipt. Making those two typed Story Play records complete satisfies CF-4 without a generic observation table or a second ledger:
 
@@ -352,6 +366,8 @@ Paid-result custody (§6.6) and recovery already require a durable per-step resu
 
 ### 7.3 Five classes
 
+> **Corrected by §16 C11 (R1):** the object-storage rationale was misleading; see C11.
+
 | Class | Store | Lifetime |
 | --- | --- | --- |
 | 1 Historical story checkpoints | §3 | story lifetime |
@@ -369,6 +385,8 @@ Paid-result custody (§6.6) and recovery already require a durable per-step resu
 
 ### 7.4 Retention proposal (owner decision OD-W6-5)
 
+> **Withdrawn by §16 C9 (R1):** no numerical cap is proposed before measurement (HISTORY-RETENTION-DIRECTION L35).
+
 The superseded dev-only 7/14-day body proposal is **not** revived.
 
 | Option | Class 2 evidence | Consequence |
@@ -380,6 +398,8 @@ The superseded dev-only 7/14-day body proposal is **not** revived.
 Retention never deletes class 1, unresolved recovery evidence or finance records. Production retention confers no investigator access (§8.4).
 
 ### 7.5 Live delivery (LWP, adopted with exact behavior)
+
+> **Corrected by §16 C13 (R1):** no 2 s per-connection reconcile.
 
 - **Truth:** `GET /api/stories/:id` (player) and `GET /api/dev/stories/:id/workbench` (dev). SSE only hints and carries durable progress (dev) or previews (dev).
 - **Transport:** Nest `@Sse()` + browser `EventSource`; cross-process via Redis Pub/Sub on a dedicated `duplicate()` subscriber connection. That connection must override the cache client's 100 ms command timeout and 30 s socket timeout, which are unsuitable for a long-lived subscriber. Channels `story:{id}:hint` and `story:{id}:dev` under a dedicated Redis ACL user.
@@ -402,6 +422,8 @@ Retention never deletes class 1, unresolved recovery evidence or finance records
 
 ### 8.3 Authorization model (owner decision OD-W6-3)
 
+> **Adjusted by §16 C15 (R1):** audit granularity.
+
 | Option | Grant | Covers |
 | --- | --- | --- |
 | **A (recommended)** | Non-production only. Server config `DEV_INSPECTORS` (verified user ids, fail-closed when unset). Plus a per-story row `story_diagnostic_designation(story_id, user_id, granted_by, purpose, created_at, expires_at NULL, revoked_at)`, created automatically in launch T0 when an allowlisted creator opts into inspection, and required (with current `can_read`) for every dev read and sensitive SSE batch | The POC loop: a developer inspects stories they create. Simple, auditable, no IAM platform |
@@ -417,6 +439,8 @@ Retention never deletes class 1, unresolved recovery evidence or finance records
 Source fact: no typed settings, invention matrix, ceiling or lock is persisted anywhere (main or WVW-04). Product canon: `docs/product/storyteller/profiles-and-settings.md` L21–118.
 
 ### 9.1 Persisted contract (Stories, successor WVW-04S)
+
+> **Corrected by §16 C8 (R1):** profiles contribute typed creative defaults (canon L36–40, L91–98); there are no application taste defaults (canon L7). "Server defaults v1" and "profile selection never changes typed settings" are withdrawn.
 
 `story_configuration` gains `creative_settings jsonb NOT NULL` (closed, NUL-free Zod schema, `settings_schema_version = 1`). It holds **resolved effective values**, plus the recipe labels for display:
 
@@ -475,6 +499,8 @@ The selection is visible and preselected in Customize, never a mandatory wizard 
 
 ### 11.2 HTTP (all under `/api`, Nest controllers in `apps/api` composing package operations)
 
+> **Corrected by §16 C6, C14 (R1).**
+
 | Method path | Owner | Notes |
 | --- | --- | --- |
 | `GET /me` | AuthN | adds `ownerTag` (§11.4) |
@@ -500,6 +526,8 @@ The selection is visible and preselected in Customize, never a mandatory wizard 
 Errors follow FSX §5.2 with the canonical precedence (http contract L301).
 
 ### 11.3 H2 | Derived launch/quote body bound
+
+> **Corrected by §16 C12 (R1):** the arithmetic omitted one 500-unit field; the limit becomes 256 KiB.
 
 Worst case per field, JSON-escaped (any legal JSON encoding is at most 6 bytes per UTF-16 unit, `\uXXXX`; astral pairs 12 bytes per 2 units):
 
@@ -537,6 +565,8 @@ Worst case per field, JSON-escaped (any legal JSON encoding is at most 6 bytes p
 
 ### 11.5 D-5 / CF-7 | Home recency (OD-W6-2)
 
+> **Corrected by §16 C7 (R1):** option B is **not** canon-compliant; the canonical rule needs no recency at all.
+
 | Option | Mechanism | Fit |
 | --- | --- | --- |
 | **B (recommended for the POC)** | Continue = the member's playable story with the most recent **publication or admitted decision** (`max(story_publication.created_at, admission.created_at)` over stories where the user is a member with `can_play`; tie → `story_id`). No new state, no GET writes | Canon-compliant (PX-D01 forbids tracked last-played). For solo narrative stories this equals "last played" except opening without choosing |
@@ -547,6 +577,8 @@ Worst case per field, JSON-escaped (any legal JSON encoding is at most 6 bytes p
 Adopt PLIB E1 §§1, 3–6 (POC scope): reference picker (0–4 exact editions, LIB adoption recheck at T0), archive and document reads in Story Play with `requireCurrentParticipant(read)`, document history (WVW-08 T05 addition), shared presentational viewer (`packages/web/document-viewer`), no spoiler UI, unfiltered archive restricted to the POC deployment.
 
 ## 12. Remaining owner decisions (batched; recommendations first)
+
+> **Superseded by §16.3 (R1).** This table is kept as history; do not decide from it.
 
 Already decided and **not** re-asked: D-1, D-1b/CF-11 sequential funding, H-DUR-04 explicit funded retry, D-3 separate ledgers, D-4 scripted transport, D-7 authored opening without inference, historical retention direction, the spoiler deferral and D-6 optional profile selection (owner request).
 
@@ -564,6 +596,8 @@ Already decided and **not** re-asked: D-1, D-1b/CF-11 sequential funding, H-DUR-
 | OD-W6-9 | First catalogue (D-7 content) | Approve 4 profiles, 5 skills, 5 templates and *The Bell Beneath the Tide* for independent editorial review | Ship templates first, prepared experience later |
 
 ## 13. Convergence table (authoritative)
+
+> **Rows amended by §16.2 (R1):** CF-2, CF-1 opening recovery, H-DUR-02/03, M05/M06, retention, LWP, OD-2 settings, H2, D-5 and payload custody. Where they differ, §16 controls.
 
 | Issue | Owning contract | Disposition | Affects | Remaining approval / proof |
 | --- | --- | --- | --- | --- |
@@ -601,9 +635,112 @@ Already decided and **not** re-asked: D-1, D-1b/CF-11 sequential funding, H-DUR-
 
 ## 15. Author defense (not independent review)
 
+> **Partly withdrawn (R1):** the "no codec" and "canon-compliant recency" defenses were wrong; see §16.
+
 - *Is the typed step/effect record a disguised event store?* No. Both relations are required for recovery anyway (paid-result custody and the effect receipt link). The only addition for chronology is an `ordinal`. Generic `kind`/payload rows are rejected.
 - *Does content-addressing add a framework?* It is one table keyed by SHA-256. Without it, per-step model inputs duplicate the growing conversation, which is the dominant storage term.
 - *Does replacing `story_at_hand` change ratified behavior?* No change in effect: at-hand refreshes only at publication (R1-3). One immutable authority replaces a mutable table plus a missing history.
 - *Is attempt-granular funding a weakening?* Within a task the no-replenishment rule is absolute. A new task exists only after affirmative closure and explicit new consent (owner direction), with historical expense counted.
 - *Is "no codec" a silent narrowing?* It is presented as OD-W6-7. It is safe only while history carries ids and digests, which the design requires.
 - *Weakest points:* the global finance advisory lock (capacity) and instruction-only invention enforcement. Both are stated, not hidden.
+
+## 16. R1 | Response to the independent review (2026-12-06)
+
+The independent review was ChatGPT's read-only review of `a86e04ecc` and its change audit over `5b257e62d..a86e04ecc`, as relayed by the owner. Each finding was checked against source before disposition. **Design ratification stays held.** Unaffected Wave V construction continues. The WVW-07/08 schema generation remains held.
+
+### 16.1 Corrections
+
+| ID | Finding | Verified against | Correction |
+| --- | --- | --- | --- |
+| C1 | **Temporal content boundary (High).** §6.8 claimed history carries only ids and digests while reusing the tested specimen | `packages/ai/agents/src/turn/ports.ts` (`StepRequest.instructions/messages`, `StepObservation.responseMessages`, `ToolOutcome.output`); `packages/ai/models/test/integration/durable/agent-turn.workflow.ts` (runs `runTurn` in the Workflow and passes them to Activities) | **Confirmed. Claim withdrawn.** The current candidate returns to DUR E1 §9: native data converter, authenticated encryption codec, external payload storage evaluation, failure-content control and versioning comparison. Investigation **DUR-INV-1** compares four shapes: specimen + codec; Activity-hosted loop with PostgreSQL recovery; reference-based steps (changes the ratified core); per-step resumable hybrid. Inputs: actual 1.24.0 APIs, failure converter behavior, recovery windows and spending fit. It reports before any DUR ratification. OD-W6-7 is withdrawn because it is an engineering question |
+| C2 | Transfer, continue-as-new, reset, Worker Versioning and Usage-owned binding were narrowed without disclosure | DUR E1 §9 L94–98; DUR README L21 | **Confirmed. Restored** as in-scope DUR obligations. Usage keeps verifying the exact Run against the binding it recorded at open; Story Play's attempt copy is additional. Deferring any of them is a separate simplification proposal for the owner, made only after DUR-INV-1, with the lost capability named. None is proposed now |
+| C3 | Exporting tx-scoped money functions breaks Usage's trusted boundary | `usage/src/index.ts` (root exports `inspectOperation` only: "trusted mutation, permits and operator commands stay package-local") | **Confirmed.** Proposed shape: a Usage-owned `@offscreen/usage/composition` subpath. Each function requires a finance-lock handle that only `lockFinance(tx)` can mint (a module-private class checked by `instanceof`), so it cannot run outside a finance-locked transaction. A lint dependency rule allows only `@offscreen/story-play` to import it. Permits remain in-process and unexported. Standalone wrappers are unchanged. This needs Usage owner review, matching DUR E1 L57 ("trusted composition, not arbitrary caller callback") |
+| C4 | Paid-result custody overstated | spending canon | **Made precise.** (a) *Committed, ack lost:* `recover-step` reads the step row; no new send. (b) *Provider answered, worker died before commit:* bytes are lost; the Usage attempt stays **unknown** with the reserved maximum held; it is never released as zero, and no replacement send happens until Usage affirmatively resolves it. (c) *Timed out while the original still runs (same Run):* the step row carries the Temporal activity attempt and a fencing token claimed at T1. A recovery Activity may only read and mark `unknown`; it never releases liability or authorizes a new physical try while the original try's T2 permit was issued and not settled. A late original commit is still accepted, because it is the only send. Each case needs native proof (§16.4) |
+| C5 | Claim-then-complete exposes a partially completed durable receipt | §1.3 | **Accepted; a simpler interface replaces it.** T0 takes the finance lock first, which already serializes the same actor's payer. Then: `readStoryCreation(tx, actor, key)` → replay (intent compared) or `NotAvailable` → reserve → `createStoryInTransaction(tx, actor, input)` inserts receipt and story atomically. Under READ COMMITTED a waiting duplicate's next statement sees the committed receipt and replays; a unique violation (defense in depth) aborts with 409. No claim object or incomplete receipt is ever exported. Standalone `createStory` is unchanged. Needs only F4 plus a tx-scoped create. The builder tree is local; the reviewer could not see it, and F1/F3 remain as the coordinator reported |
+| C6 | Production opening can strand (High) | FSX E1 L69, L102 ("dev+play") | **Confirmed regression in my consolidation; restored.** `PUT /stories/:id/opening-start/:operationId` serves dev Start **and** production recovery after `opening_block` (funding unavailable or consent expired): *Review opening cost* → fresh quote and consent → the same unique opening slot. The foundation and story are kept; the reconciler never admits blocked foundations, and only this explicit command does. Duplicate and competing semantics as in §2.6 |
+| C7 | Home recency is not canon-compliant (High) | entry-and-onboarding L20 (Continue only when exactly one story; My Stories when several) | **Confirmed; my claim was wrong.** Recommendation: **the canonical rule**, with no recency state and no derived ordering for Continue. FSX's personal last-played remains an explicit product-amendment alternative |
+| C8 | Profiles' typed defaults changed (High) | profiles-and-settings L7, L36–42, L91–98; STO E2 L20 | **Confirmed; reverted to canon.** Precedence: invariants > campaign permissions > mechanical facts > explicit overrides > **profile (preset) defaults**. A profile revision may carry typed `creativeDefaults` for writer-facing controls (built-ins: `profile.json`; this needs a Storyteller revision field, as an amendment for STO review). Switching profile replaces profile defaults and shows the effective result. There are **no application taste defaults**: an unset field means "no direction given". Invention stays a campaign permission with an explicit custom-world ceiling (OD-W6-8a) |
+| C9 | 64 MiB / 90-day numbers chosen without measurement | HISTORY-RETENTION-DIRECTION L35 | **Confirmed; withdrawn.** The principle is story-lifetime retention of meaningful evidence. Volumes are measured at scripted qualification (per step, attempt and story) before any number is proposed. A future cap may apply only to optional diagnostic content; recovery, finance, sealed publication and checkpoint-referenced revisions are never truncated |
+| C10 | Global content-addressed table creates a cross-story lifecycle | §7.1 | **Accepted.** `story_play_content` PK `(story_id, digest)`, erased with the story, with no cross-story references. It deduplicates within a story, where the repeated-conversation volume is |
+| C11 | Object-storage rationale misleading | `foundation/object-storage/src/object-storage.ts` (only `putIfAbsent`/`get`) | **Accepted.** That is a limitation of our abstraction; S3 supports delete and lifecycle. PostgreSQL is preferred because custody must commit with settlement in one transaction and bodies are expected to be small. Object storage, with delete added to the abstraction, remains the route if measurement shows large bodies |
+| C12 | H2 arithmetic omitted a field | §9.1 has 1,000 + 4 × 500 guidance units, not 1,000 + 3 × 500 | **Confirmed.** Free text is 18,000 bytes, so the maximum is about 168,962 bytes. The route limit becomes **256 KiB** (a round value with margin). The maximal-body test is unchanged |
+| C13 | 2 s per-connection reconcile is redundant polling | §7.5 | **Accepted.** Reconcile on (re)connect, on Redis subscriber reconnect (all local streams), and a cheap `status_ordinal` check with the 15 s heartbeat. The 2 s client polling fallback applies only without SSE |
+| C14 | Frontend/API package merge not compared | FSX E1 L201–207 | **Restored:** `packages/web/{stories,story-play}` and `apps/api/src/modules/{stories,story-play}` as in FSX E1. Workbench, library and viewer package cohesion is checked at planning |
+| C15 | Per-preview-batch audit disproportionate | §8.3 | **Accepted.** Audit each stream session open and each sensitive detail read, not each preview batch. Option A otherwise stands |
+
+### 16.2 Convergence table amendments
+
+| Issue | Disposition now | Proof / gate |
+| --- | --- | --- |
+| CF-2 | C5 lock-then-read; F4 + tx-scoped create | native duplicate-launch race under finance lock |
+| CF-1 production opening | C6 | native funding-hold → Review cost → opening |
+| DUR content boundary, versioning, transfer | C1–C2: **open, DUR-INV-1** | blocks DUR ratification only |
+| Usage composition | C3 | Usage owner review |
+| H-DUR-02 | C4 three windows | native ACK-loss, crash-before-commit, late-activity cases |
+| Retention | C9 principle; numbers after measurement | scripted qualification volumes |
+| OD-2 settings | C8 canon precedence; STO revision field | STO review |
+| H2 | 256 KiB | unit test |
+| D-5 | canonical rule | — |
+
+### 16.3 Owner decisions after R1 (replaces §12)
+
+Engineering questions are no longer passed to the owner: codec and content boundary (DUR-INV-1), Usage composition (C3) and the receipt interface (C5).
+
+| ID | Decision | Recommendation |
+| --- | --- | --- |
+| OD-W6-1 | How to commission the CF-2 correction (C5: F4 + tx-scoped create) | Successor WVW-04S before WVW-07 dispatch |
+| OD-W6-2 | Home | Keep the canonical rule; personal last-played only as a later product amendment |
+| OD-W6-3 | Dev inspection | A: non-prod allowlist + audited designation of own test stories, read-only |
+| OD-W6-4 | Draft release keeps text; working files unmounted, revisions kept (changes WSP-E2-D3) | Approve |
+| OD-W6-5 | Evidence retention principle | Story lifetime for meaningful evidence; no number until measured |
+| OD-W6-6 | POC product-path funding | Sponsored cap on users' own Usage accounts, labelled; the Usage/ENT composition contract follows as design work |
+| OD-W6-8a | Default invention for a custom original world | Open world, visible, preselected; explicit reference or prepared limits prevail |
+| OD-W6-8b | Surprise frequency, risk permissions, pace | Reserved for a later schema version with canonical intent intact |
+| OD-W6-9 | Starter catalogue | Proceed to independent editorial review (not construction) |
+
+### 16.4 Proof added (all NOT RUN)
+
+1. Duplicate launches race under the finance lock; one reservation results.
+2. Production funding hold → Review opening cost → a single opening with no new foundation.
+3. Crash after provider response and before commit: liability held unknown, no replacement send.
+4. Late original Activity after timeout in the same Run: the recovery Activity cannot release or resend.
+5. Measured evidence volumes at scripted qualification.
+6. Failure payload content does not reach Temporal history unencrypted (DUR-INV-1 outcome).
+
+### 16.5 DUR-INV-1 | First investigation pass (read-only, delegated; author input, not a selection)
+
+The sources are SDK `.d.ts`/`.js` under `node_modules` at 1.24.0 and the specimen. Nothing was run.
+
+- **Facts:**
+  - `runTurn` accumulates the whole message window itself (`run-turn.ts` ~:254) and sends it on every `generateStep`. History in the specimen shape grows roughly quadratically.
+  - `DataConverter.payloadCodecs` is stable.
+  - `externalStorage` is `@experimental` in 1.24.0, and its retrieve context has no originating workflow identity, which confirms the FND audit.
+  - `DefaultFailureConverter({encodeCommonAttributes:true})` moves message and stack into an encoded payload. Failure `type` and the `cause` chain stay visible, so failure types must be fixed and sanitized.
+
+| Shape | Core reused | History content | Main risk |
+| --- | --- | --- | --- |
+| 1 Specimen + codec (± external storage) | unchanged | all content, encrypted; sizes, timing and types visible | quadratic history; key store becomes a replay dependency; experimental offload |
+| 2 Activity-hosted loop, PostgreSQL resume | unchanged | ids only | one long Activity; weak per-step visibility and cancel; Temporal retries indistinguishable by the Run-only fence → needs a lease epoch |
+| 3 Reference-based ports | **changes the ratified core** | ids and digests | breaks byte-counting context assembly; most work |
+| 4 Workflow loop, one Activity per step loading state from PostgreSQL | unchanged **only if** the Activity can rebuild `messages` from step records; otherwise a small core split into resumable state | ids and digests | the core's `active` accumulator vs the Activity's own view must be reconciled |
+
+**Preliminary direction for the next pass:**
+- Investigate shape 4 first, and settle whether `runTurn` can run unchanged with Activity-side context reconstruction.
+- If it cannot, compare a minimal resumable-core split (needing Agents owner review, since the core is ratified) with shape 2.
+- Keep a codec with `encodeCommonAttributes` and sanitized failure types as defense in depth in every shape.
+- Do not depend on experimental external storage.
+
+C4(c) adopts the finding that a **lease epoch in SQL** is required in addition to the exact Run. Discriminating proofs (NOT RUN):
+- a raw-history canary grep per shape;
+- kill after commit before return;
+- timeout with the original still running;
+- replay after a core change;
+- event and byte count for 10 steps × 30 KiB;
+- codec round trip of a failure with `cause`/`details`.
+
+**Unverified:**
+- that codecs apply to encoded failure attributes on every path;
+- the encoding of heartbeat details;
+- whether the §7.1 step record can rebuild `messages` exactly.
+
+None of this changes owner direction. Any deviation from the DUR E1 §9 selection is presented for approval after the next pass.

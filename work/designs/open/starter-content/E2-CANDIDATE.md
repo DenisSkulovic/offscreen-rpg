@@ -2,6 +2,8 @@
 
 **Standing:** central convergence 2026-12-06, basis `main` `d55b89ac9`. Supersedes open alternatives in [E1](E1-CANDIDATE.md) and [source convergence](E1-SOURCE-CONVERGENCE.md); [catalogue](CATALOGUE-DRAFT.md) is the content source. Not ratified or commissioned. Shared contracts: [central convergence](../../committee/first-playable/CONVERGENCE.md) §10, §9.
 
+
+> **R1 corrections (2026-12-06, after independent review):** Built-in `profile.json` may carry typed `creativeDefaults`; this needs a Storyteller revision-field amendment (C8). See [CONVERGENCE §16](../../committee/first-playable/CONVERGENCE.md#16-r1--response-to-the-independent-review-2026-12-06); §16 controls where it differs below.
 ## Selected
 - Catalogue: Novelist (default), Earnest Absurdist, Observer, Chronicler; skills `interpret-premise`, `develop-corpus`, `reconcile-continuity`, `compose-passage`, `offer-intentions`; templates `lagoon-union`, `apartment-1997`, `last-lighthouse`, `seven-islands`, `microbial-colony`; prepared *The Bell Beneath the Tide*.
 - **Content change:** remove the spoiler-marking sentence from `develop-corpus` (POC spoiler deferral).
