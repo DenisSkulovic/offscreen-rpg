@@ -4,7 +4,7 @@
 
 **Current candidate:** [E2-CANDIDATE.md](E2-CANDIDATE.md): Nest `@Sse` + EventSource, Redis Pub/Sub on a dedicated subscriber, reconcile on (re)connect and heartbeat, 2 s polling fallback, bounded limits, Models preview-sink amendment. Shared contracts are in the [central convergence](../../committee/first-playable/CONVERGENCE.md) (§4 evidence and retention, §10 proof).
 
-**Standing:** owner-launched 2026-12-05 as Wave VI Track 4; separately owned from [DWB-D01](../story-workbench/README.md). Candidate only: not ratified, frozen, commissioned or implemented. No source construction, provider call, deployment or migration is authorized.
+**Standing:** owner-launched 2026-12-05 as Wave VI Track 4; separately owned from [DWB-D01](../story-workbench/README.md). Independently defended (review C); awaiting owner ratification. Not ratified, commissioned or implemented. No source construction, provider call, deployment or migration is authorized.
 
 **Open gates:** Models acceptance and exact-pin proof of the preview sink before paid streaming; Redis ACL isolation proof; counterpart agreement (DUR, FSX, AUTHZ, DWB); measured volumes before any limit. Inherited unchanged: preview is never acceptance, one terminal outcome, single-consumer projection (LLM-PF-H01), [inference](../../../../docs/technical/platform/inference.md) gates, USG monetary custody and AUTHZ G-AUTHZ-01–04.
 

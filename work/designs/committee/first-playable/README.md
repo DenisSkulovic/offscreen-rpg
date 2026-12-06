@@ -1,6 +1,7 @@
 # Wave VI | First playable development experience
 
 **Current standing (2026-12-06):** six design dossiers, each with one current candidate, coordinated centrally by Claude Code under the owner assignment of 2026-12-06.
+- All six candidates and the shared contracts are independently defended; one product decision (OD-W6-10) and scope-bound owner ratification remain.
 - Nothing here is ratified or commissioned.
 - No production code, provider call, Worker activation, deployment, queue change or construction dispatch is authorized.
 - Shared cross-dossier contracts, owner decisions, convergence status and proof live in [CONVERGENCE](CONVERGENCE.md).
@@ -22,12 +23,12 @@
 
 | ID | Design | Current candidate | Main open gate |
 | --- | --- | --- | --- |
-| FSX-D01 | First Story Experience | [candidate](../../open/first-story-experience/E2-CANDIDATE.md) | browser proof |
-| SCP-D01 | Starter Content and Profiles | [candidate](../../open/starter-content/E2-CANDIDATE.md) · [catalogue](../../open/starter-content/CATALOGUE.md) | OD-W6-9, editorial review |
-| DUR-D01 | Durable Writer and Funded Execution | [candidate](../../open/durable-agent-execution/E2-CANDIDATE.md) | DUR-INV-1; Usage and Agents review |
-| LWP-D01 | Live Writer Progress | [candidate](../../open/agent-streaming/E2-CANDIDATE.md) | Models preview-sink amendment |
-| DWB-D01 | Developer Story Workbench | [candidate](../../open/story-workbench/E2-CANDIDATE.md) | OD-W6-3 |
-| PLIB-D01 | Product Library (first-story slice) | [candidate](../../open/product-library/E2-CANDIDATE.md) | native proof |
+| FSX-D01 | First Story Experience | [candidate](../../open/first-story-experience/E2-CANDIDATE.md) | CF-8 canon reconciliation; browser proof |
+| SCP-D01 | Starter Content and Profiles | [candidate](../../open/starter-content/E2-CANDIDATE.md) · [catalogue](../../open/starter-content/CATALOGUE.md) | Storyteller and Stories counterpart review |
+| DUR-D01 | Durable Writer and Funded Execution | [candidate](../../open/durable-agent-execution/E2-CANDIDATE.md) | OD-W6-10; Usage, Agents and Models counterpart review |
+| LWP-D01 | Live Writer Progress | [candidate](../../open/agent-streaming/E2-CANDIDATE.md) | Models acceptance of the preview-sink amendment |
+| DWB-D01 | Developer Story Workbench | [candidate](../../open/story-workbench/E2-CANDIDATE.md) | security-canon exception edit |
+| PLIB-D01 | Product Library (first-story slice) | [candidate](../../open/product-library/E2-CANDIDATE.md) | CAM/LIB binding (PLIB-H1); native proof |
 
 Merges considered and rejected:
 - FSX + DWB: different audiences and authority; the dev surface must not leak into player routes.
@@ -66,18 +67,18 @@ graph TD
 | --- | --- | --- |
 | D-1 | Separate initialization and opening missions; production auto-advances; development can pause | owner direction 2026-12-05 |
 | D-1b | Sequential reservations; combined affordability at Begin; initialization funds released before the opening | owner direction 2026-12-05 |
-| D-2 | Developer inspection authority | open: OD-W6-3 |
+| D-2 | Developer inspection authority | owner direction OD-W6-3, 2026-12-06 |
 | D-3 | Product-path funding separate from diagnostic budgets; no invented credits | owner direction 2026-12-05; POC funding mode OD-W6-6 |
 | D-4 | Scripted transport behind genuine boundaries | owner direction 2026-12-05 |
 | D-5 | Home Continue | canonical product rule kept (CONVERGENCE §8) |
 | D-6 | Optional, preselected profile choice at creation | owner direction |
-| D-7 | Authored opening without AI; the dev hold applies to creative initialization | owner direction 2026-12-05; catalogue OD-W6-9 |
+| D-7 | Authored opening without AI; the dev hold applies to creative initialization | owner direction 2026-12-05; catalogue review OD-W6-9 done (review D) |
 
 The decisions still open are listed in [CONVERGENCE §8](CONVERGENCE.md#8-owner-decisions).
 
 ## 5. Sequencing
 
 - Wave V provider-free construction continues under its own commissions.
-- WVW-07/08/09 schema generation waits for the packet amendments in CONVERGENCE §7 and their re-review.
+- WVW-07/08/09 carry the provider-free part of the shared contracts (CONVERGENCE §7). Their body work waits for WVW-10 (text storage, commissioned 2026-12-06) to join, then for owner acceptance and commission.
 - Real funded execution (Wave V step 5) also waits for DUR ratification and separate Usage, Worker, provider-call and native permissions.
 - Prefer vertical slices once the contracts a slice depends on are settled.
