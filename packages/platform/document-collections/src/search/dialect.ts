@@ -30,8 +30,10 @@ const MAX_REPEAT = 255;
  * Shrink of the dialect (nothing is widened): JavaScript runs the exact matcher over
  * bodies up to 8 MiB with a backtracking engine, so a group that is itself repeated more
  * than once AND whose body holds `*`, `+`, `{m,}` or `|` (`(a+)+b`, `(a*)*`, `(a|aa)+`)
- * is refused; it can take exponential time. A NUL in the pattern is refused too, since
- * PostgreSQL cannot bind it.
+ * is refused: those are the classic exponential shapes. This is a reduction, not a proof:
+ * accepted patterns such as `a*a*a*b` can still take polynomial time in a synchronous
+ * `RegExp.exec`, which no SQL timeout or scan-byte bound interrupts. A NUL in the pattern is
+ * refused too, since PostgreSQL cannot bind it.
  */
 export function toCandidateSql(pattern: string, caseSensitive: boolean): CandidatePredicate {
   const refuse = (reason: string): never => {

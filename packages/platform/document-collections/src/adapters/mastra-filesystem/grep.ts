@@ -58,8 +58,8 @@ export interface GrepEditionResult {
  * Thrown by the Mastra-facing `grep` when a scan bound stopped the search. Mastra 1.82.0's
  * `grep()` return type has no `incomplete` channel, so a silent prefix would look like a
  * complete answer. NOTE: Mastra's tool catches every error from a native `grep` and falls
- * back to its own host-side walk, so the error text is only logged there; the structured
- * flag is available to direct callers of `grepEdition`.
+ * back to its own host-side walk (60 s budget, 1,000-match cap), so the error text is only
+ * logged there; the structured flag is available to direct callers of `grepEdition`.
  */
 export class GrepIncompleteError extends FilesystemError {
   constructor(

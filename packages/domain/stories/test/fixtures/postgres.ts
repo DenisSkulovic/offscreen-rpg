@@ -28,6 +28,8 @@ export interface StoriesFixture {
   readonly runtime: Database['db'];
   /** Migrator-role connection string, for setup that the runtime may not do. */
   readonly migratorUrl: string;
+  /** Runtime-role connection string, for raw privilege probes. */
+  readonly runtimeUrl: string;
   cleanup(): Promise<void>;
 }
 
@@ -126,14 +128,15 @@ export async function provision(): Promise<StoriesFixture> {
     };
     await applyMigrations(target, REAL_HISTORY);
 
+    const runtimeUrl = urlFor(adminUrl, RUNTIME, password, db);
     runtimeDb = createDatabase(
       readDatabaseConfig({
-        DATABASE_URL: urlFor(adminUrl, RUNTIME, password, db),
+        DATABASE_URL: runtimeUrl,
         DB_POOL_MAX: '8',
       }),
       () => undefined,
     );
-    return { runtime: runtimeDb.db, migratorUrl, cleanup };
+    return { runtime: runtimeDb.db, migratorUrl, runtimeUrl, cleanup };
   } catch (error) {
     await cleanup();
     throw error;
