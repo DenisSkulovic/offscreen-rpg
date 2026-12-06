@@ -1,6 +1,6 @@
 # DWB-D01 | Developer Story Workbench: current candidate
 
-**Standing:** current candidate, 2026-12-06. Basis: `main` `678d3a522` (central convergence `a86e04ecc`). Not ratified, frozen, commissioned or implemented. The authority model (§4) is owner decision OD-W6-3, recommendation A, pending. This is an inspection surface, not a gameplay or operation authority.
+**Standing:** current candidate, 2026-12-06, independently defended (review C, [record](../../committee/first-playable/reviews/2026-12-06-independent-review.md)); ratified by the owner 2026-12-06 at `7aa286d42` (scope: design and canon promotion and construction planning). Source facts inspected at `main` `678d3a522`. Not commissioned or implemented. The authority model (§4) applies owner direction OD-W6-3 (option A). This is an inspection surface, not a gameplay or operation authority.
 
 **Shared contracts (linked, not restated):** [CONVERGENCE](../../committee/first-playable/CONVERGENCE.md) owns the working revisions and the historical checkpoint (§3), the evidence records, capture, data classes, storage and retention (§4), the POC spoiler deferral (§6), decisions (§8) and proof (§10). Live delivery is the separate [LWP candidate](../agent-streaming/E2-CANDIDATE.md). The owner's [historical retention direction](HISTORY-RETENTION-DIRECTION.md) is binding input.
 
@@ -35,7 +35,7 @@ Context (normalized input manifest) · usage/expense · selected publication cha
 - **Model context view:** the normalized input manifest, labelled "normalized, not byte-exact wire"; profile revision, skills and artifacts actually present. Token quantities appear only when measured, with unit and source.
 - **Usage and expense:** provider expense, allowance and the internal diagnostic budget stay distinct.
 - **Selected publication changes:** the accepted proposal and publication selection against uncommitted changes.
-- **Coverage labels:** not recorded / truncated / erased / not applicable (authored publications have no writer attempt and show zero external work and no invented trace).
+- **Coverage labels:** not recorded / truncated / erased / corrupt / busy / not applicable (authored publications have no writer attempt and show zero external work and no invented trace).
 - **Live follow** through the dev stream (LWP). The selection stays stable as updates arrive, and auto-follow is optional. A live preview is a separate, explicitly provisional pane, never the committed passage or a final tool result, with its own unavailable state.
 - **Responsive:** tabs for files / artifact / execution on narrow screens, with the same URL selection semantics.
 - **Rendering:** content is untrusted text or Markdown. It is sanitized, with no raw HTML, scripts or automatic external requests.
@@ -86,7 +86,7 @@ Context: existing `AuthGuard` only authenticates. Canonical [security and trust 
 
 - **Denied:** an ordinary owner or collaborator, a same-name account, a public link, another developer's story and a stale or revoked designation. Probes receive a concealed 404 where appropriate, and denials are audited as safe metadata.
 - **Grants:** a designation confers **no spend, Start, retry, publication, mutation, recovery or cancellation authority**.
-- **Canon dependency:** the security canon leaves open who may export, correct or delete stored data classes and requires player-data-lifecycle reactivation before external onboarding or material personal-data processing ([security and trust boundaries](../../../../docs/technical/platform/security-and-trust-boundaries.md) L122). OD-W6-3 is recorded there as a bounded non-production exception beside `requireStaffActor`/`requireCapability` (a canon edit for the security owner), and story-lifetime body capture in production depends on that reactivation gate before any external onboarding.
+- **Canon dependency:** the security canon leaves open who may export, correct or delete stored data classes and requires player-data-lifecycle reactivation before external onboarding or material personal-data processing ([security and trust boundaries](../../../../docs/technical/platform/security-and-trust-boundaries.md#what-this-page-does-not-grant)). OD-W6-3 is recorded there as a bounded non-production exception beside `requireStaffActor`/`requireCapability`, and story-lifetime body capture in production depends on that reactivation gate before any external onboarding.
 - **Production:** no raw diagnostic access. Production retains meaningful evidence (§6), but reading it needs a future production investigator capability that is neither designed nor approved here. No impersonation, secrets or provider credentials.
 - **Adopted references** are read only through the valid consuming story association at the exact pinned edition, plus the designation. There is no unrelated source browsing, and withdrawn or security-held content is not reinstated (Library owns withdrawal semantics).
 - **Timing:** authorize before querying or returning protected bytes. Re-check at least every 15 s on an idle stream and before each sensitive batch. Revocation closes the stream and clears the UI. No SQL-to-network atomicity is claimed.
@@ -98,25 +98,25 @@ Context: existing `AuthGuard` only authenticates. Canonical [security and trust 
 ## 5. Data
 
 - **Intermediate revisions** come from `story_play_working_revision`, written in the same transaction as each working mutation (CONVERGENCE §3.2, §4.2). A discarded or moved scratch file remains visible there. A revision lost before it was captured is shown as not recorded, never recreated.
-- **Content rows** (`story_play_content`) are per story, deduplicated within it and erased with it. There is no cross-story reference.
+- **Content rows** (`story_play_content`) are per story, deduplicated within it and erased with the story, or by `eraseContent` (CONVERGENCE §3.3), which tombstones the digest so every reference reads erased; the diagnostic audit row keeps the digest only. There is no cross-story reference.
 - **Capture is production behavior,** independent of a developer connecting or a story designation. Capture is distinct from audience authorization.
 - A failed optional capture never causes a repeated mutation or provider call. The owner effect result stays authoritative, and the gap is shown.
 - No private bodies in logs, metrics or Redis storage; Temporal payloads are encrypted operational history ([DUR §9](../durable-agent-execution/E2-CANDIDATE.md)). Hidden reasoning is never captured.
-- The server-side diff is bounded: inputs above 1 MiB per revision or 200 ms of diff time return "diff unavailable" with both revisions still readable.
+- Reads and diffs go through the Story Play decoder (CONVERGENCE §4.1). A revision is shown as one of: content; **erased** (tombstone); **corrupt** (missing or erased base, or digest mismatch; never substituted, audited as a safe-metadata outcome); or **busy** (retried through the existing path). A diff needs both sides readable; otherwise it returns "diff unavailable: erased | corrupt | busy" and the readable side stays viewable. Decode plus diff is bounded at 1 MiB per revision and 200 ms; beyond that the diff is unavailable and both revisions stay readable.
 
 ## 6. Retention
 
 Meaningful evidence is kept for the story's lifetime, in development and production, and is erased with the story or by lawful erasure (CONVERGENCE §4.4, OD-W6-5; [owner direction](HISTORY-RETENTION-DIRECTION.md)). No number is set before measurement at the first scripted qualification. E1's 32/128/512 MiB caps and its 7/14-day body and 30/90-day metadata figures are not the policy and are not adopted. Recovery evidence, finance records, sealed publications and checkpoint-referenced revisions are never purged by any limit. Production retention grants no read access.
 
-Capacity limits may later apply only to optional diagnostic content, with a truncation marker and no silent eviction. Illustration, not workload data: 2 MiB of distinct evidence per turn is about 1.95 GiB per 1,000 turns.
+Capacity limits may later apply only to optional diagnostic content, with a truncation marker and no silent eviction. Illustration, not workload data: 2 MiB of distinct logical evidence per turn is about 1.95 GiB per 1,000 turns before encoding. Delta chains shrink working-revision history (STOR-INV-1 measured 4–73×), but model inputs and outputs are full zstd frames and are expected to dominate; qualification records physical bytes by content class.
 
 ## 7. Source facts
 
 - The agents `OutcomeRecorder` is in memory and is not a stored tool trace. `ports.ts` carries the actual `StepRequest` instructions, messages and exposure, and there is no durable observer port. The typed records of CONVERGENCE §4.1 supply the chronology.
-- `packages/foundation/object-storage/src/object-storage.ts` has bounded `putIfAbsent/get` with a 32 MiB object limit and strict opaque keys, and **no delete or list**. It cannot join a Usage settlement transaction. Evidence therefore lives in PostgreSQL (CONVERGENCE §4.3), and object storage is the route only if measured bodies prove large (with delete added). Production external payload storage remains unqualified. S3 versioned delete markers alone do not erase bytes.
+- `packages/foundation/object-storage/src/object-storage.ts` has bounded `putIfAbsent/get` with a 32 MiB object limit and strict opaque keys, and **no delete or list**. It cannot join a Usage settlement transaction. Evidence therefore lives in PostgreSQL (CONVERGENCE §4.3). The ratified growth route moves sealed chains to immutable object-storage segments behind the same reader (STOR-INV-1 §7.2). Production external payload storage remains unqualified. S3 versioned delete markers alone do not erase bytes.
 - A current file plus its receipts cannot reconstruct earlier scratch or discarded bytes, so intermediate bytes are captured at the mutation boundary.
 - Temporal archival is operational backup, not product authorization or a story archive. The browser never decodes History.
-- PostgreSQL TOAST holds the expected kilobyte-to-low-megabyte bodies. Immutable full changed bodies (the Library model) make line deltas and a custom diff engine unnecessary.
+- Bodies are stored per story as bounded zstd delta chains (CONVERGENCE §4.1, STOR-INV-1 §7.1). The workbench reads only through the Story Play decoder and never touches the storage encoding; a diff is computed on decoded text with an ordinary maintained diff library, not a custom engine.
 - The historical checkpoint (what must exist to fork or navigate a past scene) is owned by CONVERGENCE §3. Fork inherits no attempt, grant or executable choice.
 
 ## 8. Rejected alternatives
@@ -148,13 +148,13 @@ It uses existing UI foundation primitives and adds no generic debugger package, 
 - **Authorization:** an ordinary owner cannot inspect their own story without a designation. Two developers cannot inspect each other's non-designated stories. A designation revoked during a queued read or preview closes the stream. Audit unavailable fails closed for disclosure while the writer is unaffected. A stale cookie or tag, a direct detail URL, cross-contamination of caches, reference scope at the exact edition, and no raw reasoning or secret even when a fixture contains them.
 - **Audit:** one row per sensitive detail read and per preview batch, bounded under load.
 - **Revisions:** concurrent working mutations and served-revision capture. Working revisions A/B/C with discard, move and remove and an exact read in between. A failure at the capture boundary, and a crash after commit before optional capture, leave the receipt authoritative, with coverage shown as a gap. The selected publication is independent of scratch.
-- **Retention:** post-settlement unmount with revisions surviving, and recovery data and retained drafts preserved. Measured bytes, rows, latency and TOAST growth before any limit is chosen.
+- **Retention:** post-settlement unmount with revisions surviving, and recovery data and retained drafts preserved. Measured physical bytes by content class, rows, chain depth, decode latency and `busy` rate before any limit is chosen.
 - **Display:** known and unknown expense, child chronology without fake inference, and an authored publication with no invented trace. Switching tabs creates no admission and no provider call.
 - **Live and browser:** reconnect and slow-subscriber proof (LWP). A browser run on the real provider-free story path.
 
 ## 11. Open gates
 
 Owner UX refinement before freeze. Counterpart agreement (DUR record placement, AUTHZ designation and audit placement, PLIB viewer contract). Measured volumes before any limit. A production investigator capability, if ever wanted, is a separate design.
-- The security-canon edit recording the OD-W6-3 exception (§4) lands before any dev route ships; production body capture waits on the player-data-lifecycle reactivation gate before external onboarding.
+- Production body capture waits on the player-data-lifecycle reactivation gate before external onboarding (security canon).
 
 Provenance: E1 [workbench draft](https://github.com/DenisSkulovic/offscreen-rpg/blob/a86e04ecc7bcbe099cf7f91fdc6540ff403a03f6/work/designs/open/story-workbench/E1-DRAFT.md) and [evidence convergence round 2](https://github.com/DenisSkulovic/offscreen-rpg/blob/a86e04ecc7bcbe099cf7f91fdc6540ff403a03f6/work/designs/open/story-workbench/E1-EVIDENCE-CONVERGENCE.md) (peer-revision anchors, the checkpoint gap analysis and the capture table).

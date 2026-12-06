@@ -1,8 +1,9 @@
 # WVW-08 | Tasks (PLANNED)
 
 **Writes:**
-- `packages/domain/story-play/{src/{writer,publication,drafts,at-hand,archive,db}/**,src/index.ts,test/**,README.md}`;
+- `packages/domain/story-play/{src/{writer,publication,drafts,at-hand,archive,db,admission}/**,src/index.ts,test/**,README.md}` (`src/admission/**` for T04b only);
 - `src/working/{filesystem,move}.ts`, for published-passage protection only (T03);
+- `packages/platform/document-collections/{src/editions/**,src/index.ts,test/unit/**}`, for the exact managed-edition read pair only (T05a);
 - the migration stream (T06).
 
 `package.json` `exports` must not gain a publication path.
@@ -65,23 +66,44 @@
 - **Test:** unit tests of the at-hand ordering, the draft intervals and the ordinal allocation.
 - **Negative:**
   - no export path, and no clearance flag or parameter;
-  - `publishPreparedOpening` refuses an admission that has an attempt, or that is not base 0 with purpose `prepared-opening`; the composite FK refuses it again.
+  - `publishPreparedOpening` refuses an admission that has an attempt, or that is not base 0 with purpose `prepared-opening`; the composite FK refuses it again;
+  - an authored release without intentions (or with more than four) is refused before anything is written.
 - **Stop:** publication needs a caller-controlled clearance input (a PD-2 breach).
+
+## T04b | Opening and decision admission | PLANNER-READY
+
+- **DEPTH:** high: head and slot checks under the story root lock.
+- **Requires:** T01 (and WVW-07 T02's `lockStoryRoot`).
+- **May write:** `src/admission/{admit,head}.ts`, `test/unit/**`.
+- **Read:** CHANGE item 3b; shared contracts §2.2–2.3; WVW-07 `admitInTransaction` (launch and retry branches).
+- **Algorithm:** add the opening-start and decision branches to `admitInTransaction` per CONVERGENCE §2.3 under the story root lock: opening-start requires the foundation as head, the policy `hold` or a set `opening_block`, and a free slot; a decision requires `expectedPublicationId` to be the playable head and the chosen option to be offered in its `offered_intentions`.
+- **Test:** unit tests of the head, slot and option checks.
+- **Negative:** opening-start under `continue` with no block → refused; a stale `expectedPublicationId` → refused; an option outside `offered_intentions` → refused.
+- **Stop:** a branch needs a Usage or quote input (step 5 / API layer).
+
+## T05a | Collections exact managed-edition reads | PLANNER-READY
+
+- **Requires:** WVW-10 joined (the reads decode through its content store).
+- **May write:** `packages/platform/document-collections/src/editions/**`, its `src/index.ts`, `test/unit/**`.
+- **Read:** PLIB E2 §4.2; `editions/read.ts` (`authorizeRead`, `liveAt`, `editionExists`).
+- **Algorithm:** add `readDocumentAt(tx, {ref, documentId, versionId?, range?, authorize})` and `listDocumentsAt(tx, {ref, afterPath?, limit?, authorize})`, run in the caller's transaction after `authorize(tx)`, with the same `liveAt` and edition checks as the ordinary pair but mode-agnostic (managed roots allowed), no latest fallback, and not-available when `versionId` is not live at the edition. A body that reads erased or corrupt (`CorruptContentError`) returns not-available (PLIB §4.2). The ordinary pair is unchanged.
+- **Stop.**
 
 ## T05 | Archive reads | PLANNER-READY
 
-- **Requires:** T04.
+- **Requires:** T04, T04b, T05a.
 - **May write:** `src/archive/**`, `src/index.ts`, `test/unit/**`.
 - **Read:** CHANGE item 5; PLIB E2 §2.2 and §4.2; AUTHZ-Q3.
 - **Algorithm:**
-  - as in CHANGE item 5;
+  - as in CHANGE item 5, composing T05a's exact reads after `requireCurrentParticipant(read)`;
+  - history through `documentHistory(db, scope, documentId, {authorize})` (`search/history.ts`), not `listDocumentHistory`;
   - the foundation and an authored opening are labelled by `kind` and `provenance`;
   - keyset cursors use an immutable tie-breaker.
 - **Stop.**
 
 ## T06 | Migration and native suite | PLANNER-READY
 
-- **Requires:** T01–T05, and a merge of the target head.
+- **Requires:** T01–T05 (including T04b and T05a), and a merge of the target head.
 - **May write:** migration stream, `test/integration/**`.
 - **Algorithm:** the PROOF cases. Migration stream entries per WVW-07 T06 (R1-13).
 - **Stop.**

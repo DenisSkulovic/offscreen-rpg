@@ -1,6 +1,6 @@
 # WVW-09 | Joint provider-free qualification with a scripted model
 
-**State: PLANNED, amended 2026-12-06 to the [Wave VI shared contracts](../../../../designs/committee/first-playable/CONVERGENCE.md). Not commissioned; independent re-review pending.** [Group](../README.md). Branch `change/wvw-09-joint-qualification`. Depends on WVW-08. Candidate §5 item 5.
+**State: PLANNED, amended 2026-12-06 to the [Wave VI shared contracts](../../../../designs/committee/first-playable/CONVERGENCE.md). Not commissioned; the focused readiness review against `10aaebc81` (2026-12-06) is applied, and its focused confirmation is pending. See [commission readiness](../README.md#commission-readiness-wvw-070809-2026-12-06).** [Group](../README.md). Branch `change/wvw-09-joint-qualification`. Depends on WVW-08. Candidate §5 item 5.
 
 **Outcome.** One native integration suite, `packages/domain/story-play/test/integration/writer-joint.integration.ts`, proves the complete WVW-07/08 boundary on one disposable PostgreSQL cluster, with no egress.
 - All migrations are applied through `applyMigrations`.
@@ -9,7 +9,7 @@
 
 ## Scenario A: generated lifecycle
 
-- **Fixtures** (real APIs): a reference collection with an edition; a published fixture skill; a profile; a story created by a launch command with `opening_policy = continue`.
+- **Fixtures** (real APIs): a reference collection with an edition; a published fixture skill; a profile; a story created by a launch command with `opening_policy = hold`.
 - **Initialization** (base 0). The scripted model acts only through `runWriterTurn` and the real bindings. It:
   - lists `/reference/lore` and greps it with the Story Play `grep` tool;
   - loads the skill;
@@ -17,7 +17,7 @@
   - calls `submit_proposal` alone with `{changes, privateRetain: ['/scratch/idea.md']}`.
 
   The seal ends the turn. `publishGenerated` then creates the **foundation at sequence 1** (no ordinal, no intentions).
-- **Opening** (base 1, `foundation` base). The model writes a passage file and submits `{passage, changes, offeredIntentions}`. This publishes **passage ordinal 1 at sequence 2**.
+- **Opening** (base 1, `foundation` base). After the foundation, an `opening-start` command admits the opening through `admitInTransaction` (the WVW-08 T04b branch). The model writes a passage file and submits `{passage, changes, offeredIntentions}`. This publishes **passage ordinal 1 at sequence 2**.
 - **Continuation 1** (base 2, choosing option 1):
   - reads `a.md` and edits it with CAS;
   - a concurrent fixture write forces a `StaleFileError`, so the model re-reads and edits;
@@ -43,14 +43,14 @@
 ## Scenario B: authored prepared opening
 
 - A launch of a prepared selection creates a `prepared-opening` admission with no attempt.
-- `publishPreparedOpening` with a fixture release publishes **passage ordinal 1 at sequence 1**: authored, no attempt, no Usage row.
-- A continuation then admits at base 1 over a `passage` base.
+- `publishPreparedOpening` with a fixture release carrying three offered intentions publishes **passage ordinal 1 at sequence 1**: authored, no attempt, no Usage row, with the three intentions stored.
+- A decision command choosing option 1 then admits a continuation at base 1 over a `passage` base.
 
 ## Assertions
 
 | Case | Assertions |
 | --- | --- |
-| Lifecycle | A prepared opening is continued at base 1 over its `passage` base. An initialization admission with a non-NULL `base_kind` is refused. Sequences, kinds, ordinals and provenance as in the scenarios. A foundation proposal containing a passage is refused. An opening proposal without intentions is refused. The opening slot is unique (a second opening command loses and never admits). The composite FKs hold on every row |
+| Lifecycle | A prepared opening is continued at base 1 over its `passage` base. An initialization admission with a non-NULL `base_kind` is refused. Sequences, kinds, ordinals and provenance as in the scenarios. A foundation proposal containing a passage is refused. An opening proposal without intentions is refused. An authored release without intentions is refused. An `opening-start` command on a story launched with `opening_policy = continue` and no `opening_block` is refused. The opening slot is unique (a second opening command loses and never admits). The composite FKs hold on every row |
 | Commands | An identical launch replays one story and one receipt. A different intent under the same key gets `operation-conflict` |
 | CAM-Q1 | Only the selected changes are published. Scratch is refused. Private files are hidden. A retry is fenced (a second executor is denied) |
 | CAM-Q4 / AUTHZ-Q3 | The archive at each publication shows exact versions, and history keeps each version. The foundation and the authored opening are labelled. A reader with `can_read` but not `can_play` is allowed (R1-5). A non-member and a removed member are refused. No working, scratch, draft, receipt or adopted-source content is reachable |

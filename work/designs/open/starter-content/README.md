@@ -1,6 +1,6 @@
 # SCP-D01 | Starter Content and Profiles
 
-**Standing:** current candidate; editorial review approved by the owner (OD-W6-9); not ratified, commissioned or qualified. No content publication, seeding or production source change is authorized. Shared contracts live in [central convergence](../../committee/first-playable/CONVERGENCE.md).
+**Standing:** current candidate; creative and editorial review (OD-W6-9) defended by review D; ratified by the owner 2026-12-06 at `7aa286d42` (scope: design and canon promotion and construction planning); not commissioned or qualified. No content publication, seeding or production source change is authorized. Shared contracts live in [central convergence](../../committee/first-playable/CONVERGENCE.md).
 
 ## Target
 

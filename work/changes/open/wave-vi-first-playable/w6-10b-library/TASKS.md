@@ -1,0 +1,118 @@
+# W6-10b | Task queue
+
+- **Base:** `implementation/wave-vi-first-playable` with Wave V on main (WVW-01, WVW-08 including T05a) and W6-08 joined. Record the SHA at dispatch.
+- **State:** PLANNED — not commissioned. **Selected task:** none.
+- **Contract owners:** [PLIB](../../../../designs/open/product-library/E2-CANDIDATE.md) and [CHANGE](CHANGE.md).
+- **Shared locks:** `apps/api/src/{app.module.ts,config/env.schema.ts}`, `apps/web/next.config.ts`, the package exports and the lockfile (custodian).
+- **DAG:** T01 ∥ T02 → T03 → T04 → T05.
+  - T01 and T02 can start once Wave V is on main.
+  - T02 needs no backend.
+
+## T01 | Collections `listCollections` | PLANNER-READY
+
+- **Depth:** high (eligibility parity).
+- **May write:** `packages/platform/document-collections/src/{collections/list-collections.ts,adoption/eligibility.ts,adoption/require-adoptable-edition.ts,index.ts}`, `test/**`.
+- **Read:**
+  - [PLIB §3 first row, §4.1, PLIB-M1](../../../../designs/open/product-library/E2-CANDIDATE.md#41-new-acquisition);
+  - `require-adoptable-edition.ts:26–60`.
+- **Algorithm:**
+  - Extract the root and grant eligibility predicate from `requireAdoptableEdition` into `adoption/eligibility.ts`: an ordinary mode, not retired, and a current grant for the actor. The predicate is a SQL fragment and a pure check, and it is used by both functions.
+  - `listCollections(db, actor, {scope: 'mine'|'shared', q?, cursor?, limit})`:
+    - default limit 50, maximum 100;
+    - `q` is at most 200 UTF-16 units and matches names only;
+    - keyset over `(title, collection_id)` with an opaque cursor bound to the query and scope;
+    - returns `{collectionId, edition (current), title, summary?}`.
+  - The `public` scope is refused as `not_available` until public visibility activates.
+- **Test:**
+  - Parity: every listed item passes `requireAdoptableEdition` in the same snapshot.
+  - Managed, retired and foreign roots are absent.
+  - A malformed cursor is refused.
+  - `requireAdoptableEdition` behavior is unchanged (its existing suite).
+- **Stop:** extracting the predicate would change `requireAdoptableEdition`'s lock order.
+
+## T02 | Shared document viewer | PLANNER-READY
+
+- **Depth:** PATCH (security of untrusted Markdown).
+- **May write:** `packages/web/document-viewer/**` (`src/{document-viewer.tsx,markdown-mode.tsx,index.ts}`, `test/**`, `package.json`).
+- **Read:** [PLIB §2.3](../../../../designs/open/product-library/E2-CANDIDATE.md#23-shared-document-viewer).
+- **Algorithm:**
+  - Props: `{body, range?: {start, end, nextStart?}, label, mode: 'text'|'markdown', state: 'ready'|'loading'|'error'|'empty'|'unavailable', unavailableReason?}`.
+  - Text mode is escaped React text with optional line numbers.
+  - Markdown mode uses `react-markdown` with no `rehype-raw` and `skipHtml`. URLs pass through a transform that allows only `https:` and in-page `#`, rendered as inert text unless the user clicks. Images become text. `rel="noreferrer noopener"`.
+  - A range shows explicit continuation markers and is never presented as a whole document.
+  - The viewer has no fetch, query, session or role imports, enforced by lint.
+- **Test:** the [PLIB P-08](../../../../designs/open/product-library/E2-CANDIDATE.md#9-proof-cases-all-not-run) payloads:
+  - raw `<script>`;
+  - a `javascript:` link;
+  - a tracking image;
+  - `../` traversal;
+  - a private-link probe.
+
+  Each renders inert, and a `fetch`/`Image` spy records zero requests. The suite also checks the range markers and keyboard focus.
+- **Stop:** none.
+
+## T03 | Catalogue and archive API | PLANNER-READY
+
+- **Depth:** PATCH.
+- **Requires:** T01.
+- **May write:**
+  - `apps/api/src/modules/collections/{collections.module.ts,collections.controller.ts}`;
+  - `apps/api/src/modules/story-archive/{story-archive.module.ts,story-archive.controller.ts}`;
+  - `apps/api/src/{app.module.ts,config/env.schema.ts}`;
+  - `apps/api/src/http/refusal-codes.ts` (adds this Change's codes to the typed table);
+  - `packages/domain/story-play/src/deployment.ts` and its export, with a unit test;
+  - `apps/api/test/{collections,story-archive}.test.mjs`.
+- **Read:**
+  - [PLIB §2.2 "Enforcement", §3](../../../../designs/open/product-library/E2-CANDIDATE.md#3-api-seams-candidate-not-frozen);
+  - WVW-08 CHANGE item 5.
+- **Algorithm:**
+  - `offscreenDeploymentSchema` in `packages/domain/story-play/src/deployment.ts`: a Zod closed enum for `OFFSCREEN_DEPLOYMENT` (`development-poc` and the other named deployments; unset allowed), the single owner of that key. W6-10 T01 extends it with `DEV_INSPECTORS`.
+  - `OFFSCREEN_STORY_ARCHIVE`: a closed enum (`unfiltered-poc`). A `superRefine` accepts it only with `OFFSCREEN_DEPLOYMENT=development-poc`, composed over `offscreenDeploymentSchema`.
+  - `CollectionsModule` (always registered) serves:
+    - the catalogue;
+    - the edition preview: `listDocuments` and `readDocument` with ranges of at most 32 Ki UTF-16 units or 128 KiB.
+  - `StoryArchiveModule` is registered only when the archive is enabled. It serves the three archive routes over the WVW-08 reads.
+  - **Concealment:** an erased or corrupt body maps to a 404 `not_available` with the generic body ([PLIB](../../../../designs/open/product-library/E2-CANDIDATE.md) fail-closed). An integrity failure maps to a sanitized 503. A `busy` body maps to 503 `content_busy` with `Retry-After: 1`.
+  - **Headers:** `Cache-Control: private, no-store`. Both modules run under `AuthGuard` and `OwnerTagGuard`.
+- **Test:**
+  - The boot refusal matrix.
+  - The archive returns 404 when unset.
+  - Range bounds.
+  - The concealed-body equality.
+  - A `busy` body gives 503 with `Retry-After`.
+  - Every code this Change exports maps through the typed refusal table.
+- **Stop:** the WVW-08 archive reads lack exact range parameters.
+
+## T04 | Archive web package and route | PLANNER-READY
+
+- **Depth:** PATCH.
+- **Requires:** T02, T03, and W6-09 T01 joined (`OwnerScope` in the authenticated layout provides the query client).
+- **May write:** `packages/web/library/**` (`screens/archive-screen.tsx`, `components/{publication-select,document-tree,version-history}.tsx`, `queries.ts`, `server/**`, `test/**`); `apps/web/app/(authenticated)/stories/[storyId]/archive/page.tsx`; `apps/web/next.config.ts`.
+- **Read:** [PLIB §2.2, §5](../../../../designs/open/product-library/E2-CANDIDATE.md#5-web-placement-and-state).
+- **Algorithm:**
+  - The publication selector resolves "latest" once, to a concrete publication and edition.
+  - The folder tree is derived from document paths.
+  - The reader uses the viewer. Version history is paged.
+  - The URL holds the publication, document and version.
+  - Bodies are not prefetched and not persisted.
+  - The page receives `ownerTag` as a prop; `queries.ts` sets `X-Offscreen-Owner` itself and uses `useQueryClient()` (no import of `OwnerScope` or another capability `-web` package).
+  - The query key includes the tag, story, publication, edition, version and range.
+  - Response handling:
+    - 404 clears the display and shows a generic unavailable;
+    - 503 offers an explicit retry GET;
+    - a stale response for selection A never replaces selection B.
+  - The foundation and the authored opening are labelled.
+- **Test:**
+  - A historical selection survives a new head.
+  - A deleted document is still reachable at its earlier publication.
+  - A 404 clears the body.
+  - A stale response is dropped.
+- **Stop:** none.
+
+## T05 | Native suite | PLANNER-READY
+
+- **Depth:** high.
+- **Requires:** T01, T03.
+- **May write:** `packages/platform/document-collections/test/integration/list-collections*`, `apps/api/test/integration/library.test.mjs`.
+- **Algorithm:** run [PROOF G02](PROOF.md#g02-cases) on a disposable PostgreSQL 18.
+- **Stop:** none.

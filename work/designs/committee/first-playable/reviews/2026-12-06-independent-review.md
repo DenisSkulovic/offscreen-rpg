@@ -197,3 +197,58 @@ Dispositions at the next revision:
   - erasure wins over `class`, and settlement never depends on bytes;
   - the security-canon edit is a gate before any dev route ships.
   Low applied: the API writes preview-batch audit rows.
+
+## Focused storage review of `3729c7ec8`, 2026-12-06
+
+- **Reviewed:** the reconciliation of CONVERGENCE §3.3, §4.1, §4.3 and §7 and of the WVW-07/08/09 packets to the owner-ratified STOR-INV-1 (`3729c7ec8`, grep snapshot `de4dc6d37`). Fresh-context reviewer, read-only.
+- **Verdict: DEFENDED.** No Critical or High finding.
+- Mediums applied at `52675fc0d`: M1, an erasure committing after `prepareManagedEdition` could leak erased bytes into `collection_content` (now an in-transaction liveness re-check of sealed digests); M2, WSP E2 still defined a `working_file` body (reconciled in place). Lows L3–L5 applied.
+- The six dossier candidates did not change between `cba9fec17` and this review.
+
+## Counterpart and impact reviews of `185d238ce`, 2026-12-06
+
+Four fresh-context reviewers, read-only, each acting for the named owners against source on `implementation/domain-wave-v` `26a3e2d2f` and canon. Corrections are applied in place at the next revision.
+
+| Review | Verdict | High findings and disposition | Mediums applied |
+| --- | --- | --- | --- |
+| Usage and Entitlements | ACCEPT WITH CONDITIONS | (1) DUR claimed the lane keeps serving other users; the lane unique index makes it single-flight, so an id-less attempt blocks the lane: stated in DUR §7.2. (2) OD-W6-10 option B cannot take effect under the single-flight lane: OD-W6-10 reframed and deferred to a Usage lane-concurrency selection (§8). (3) The sponsored allowance needs no new rule type and "refused below spend" contradicted canon L39: now an ordinary `publish_policy` account lifetime rule (DUR §10) | `financeTransaction` mints the handle; new versus existing functions labelled; write-once Run binding column; capacity estimates and T0 lock-hold gate |
+| Models and Agents | ACCEPT WITH CONDITIONS (both) | none for ratification. Models M1/M2 (`emit()` returning `false`, and cleanup at L502, would still stop or quarantine a paid step) are corrected in LWP §8 | revocation lets the funded step finish; early effect id via a fetch wrapper off the consumer path; closed `live \| scripted` transport factory; production step adapter is new; Agents `notInvoked` covers mixed, halted and fault paths |
+| Storyteller, Stories, Collections | ACCEPT WITH CONDITIONS | F1: Collections has no exact read for managed roots: WVW-08 T05a adds `listDocumentsAt`/`readDocumentAt`. F8: fork copy of managed documents has no owner: fork is out of Wave V/VI scope, and the copy is owned by the future fork Change (§3.3) | STO `creative_defaults` conditions; Stories successor (CHECKs, versioned intent label, `publishPreparedOpening`); `listCollections` parity; Collections withdrawal owned by a future Change |
+| Storage and security impact, with review C bound verification | REVISE (narrow, no High) | none | DWB storage text, decoder outcomes (`erased`, `corrupt`, `busy`) and diff bound; LWP gap display; PLIB unavailable on erased or corrupt. Review C dispositions confirmed present in DWB and CONVERGENCE; LWP lines confirmed by the Models counterpart. Drafted security-canon (OD-W6-3) and CF-8 edits, held for ratification |
+
+## Focused verification of the correction delta `185d238ce..9b77a939d`, 2026-12-06
+
+- **Verdict: REVISE** (no Critical). Confirmed against source: the lane unique index, canon L31, `reconcile_attempt` accepting an operator observation with a found effect id, DUR and CONVERGENCE agreeing on OD-W6-10, and the WVW-08 T05a write scope.
+- High 1: the reframe overstated operator resolution; with no unique provider record or affirmative nonexecution proof, canon L47 leaves the lane held indefinitely. Applied: DUR §7.2 and §8 state it and require a named operator runbook before funded activation.
+- High 2: the retry follows operator resolution only with incident acknowledgement, and B is moot only while lanes are single-flight. Applied in §8.
+- Medium 3: the early-id resolvability is conditioned on the wire proof (applied). Medium 4: LWP already states that an erased row keeps its ordinal. Low 5: DUR README corrected; the provenance clause moved out of §8.
+
+## Owner ratification review of `2a13b78ba` and its verification, 2026-12-06
+
+- **Owner-side review (ChatGPT, relayed by the owner):** favourable to scope-bound ratification after targeted corrections. It accepted the OD-W6-10 reframing (keep A, preserve B for future lane concurrency). Findings:
+  - H1: paid-result custody and the erasure race.
+  - M1: Temporal erasure was overstated.
+  - M2: the T0 pseudocode still used `lockFinance`.
+  - The effect-id window wording.
+  - Exact canon edits were requested in the delta.
+- All were applied at `e36cff07f`, and the CF-8 canon rewrite at `087fbc86e`.
+- **Focused verification of `087fbc86e`: DEFENDED.** No Critical or High finding.
+  - Medium 1, the `recover-step` treatment of a `dispatched` row, is applied.
+  - Low 2: the Campaign design (`campaign/E2-CONSOLIDATED.md` L116, `game-domain-decomposition/E1-REVISED.md` L290) still proposes caller-side `lockFinance` seams. This is outside Wave VI; it is recorded for the Campaign owner to reconcile with `financeTransaction` at its next revision.
+  - The canon items the reviewer could not reach went to a separate canon pass (below).
+- **Canon pass of `21aa2f37a`: no Critical or High finding.** The four canon files match source and the candidates.
+  - Mediums applied: the FSX §6 and DWB §4/CONVERGENCE §3.3 line citations now use anchors.
+  - Low applied: FSX §6 gains the malformed or duplicate owner header → 400 case that the canon states.
+  - Lows 4 and 5 were confirmed by the coordinator against source: `auth-http.ts` mounts exactly three Better Auth routes, and `identity.controller.ts` and `auth-me-http.test.mjs` exist.
+
+## Owner-side review of `1fabdb956` and its verification, 2026-12-06
+
+- **Owner-side review (ChatGPT, relayed by the owner):** favourable. The six architectures are accepted in direction, the D08 retirement is accepted, and no further broad review is requested. It asked for five narrow corrections:
+  - launch ids are server-minted;
+  - T2 permit minting happens only after an acknowledged durable commit;
+  - a tombstone met on result insertion never blocks settlement;
+  - automatic retries are distinguished from fresh consented attempts;
+  - staff step-up and terminal pairing intent are kept with their owners.
+- All five were applied at `16d688844`.
+- **Focused verification: DEFENDED,** with no actionable finding. It was checked against Usage `dispatch.ts` (the permit is minted after the `dispatch_committed` update; `not_reserved` guard) and canon L25. The pinned provenance anchors exist at `2a13b78ba` (checked by the coordinator).
+

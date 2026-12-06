@@ -54,6 +54,20 @@ An Undertaking is optional and does not imply a separate integration branch. Set
 | Independent reviewer | [Design committee](.agents/rules/target-driven-renewal.md#mandatory-independent-design-committee) when the depth requires it, or [packet readiness](.agents/references/packet-readiness-review.md); [severity](.agents/rules/review-policy.md#finding-severity-and-blocking); no self-certification |
 | Acceptance lead | Acceptance lead and owner for substantial proof; exact tested revision, actual result and limitations |
 
+### Example: three-lane coordination
+
+One currently used owner workflow (2026-12-06) keeps three screens/lanes active. It is a practical example, not a required UI, client, vendor, model or staffing arrangement. The repository and exact evidence remain the source of truth; [work authority](.agents/rules/work-authority.md) defines roles and permissions.
+
+| Lane | Example arrangement | Accountability |
+| --- | --- | --- |
+| Overall engineering supervision (screen 1) | Owner + ChatGPT supervisor | Product/architecture decisions, portfolio sequencing, cross-lane dependencies, policy and delivery health |
+| Current construction batch (screen 2) | ChatGPT supervisor/planner/reviewer + repository-side Claude Code coordinator | Source-grounded packets, independent reviews where qualified, authorized construction, native checks, receipts, guarded integration and timely release of eligible Changes |
+| Next design batch (screen 3) | ChatGPT architecture supervisor/challenger/reviewer + repository-side Claude Code central design coordinator | Research, experiments, shared-contract convergence, independent defense, scoped ratification and implementation-ready handoff |
+
+Before central design convergence, use separate dedicated design investigation chats (in this example ChatGPT) to establish individual foundations. When independent investigations reach genuine shared-contract boundaries, hand their current dossiers, decisions, evidence and outstanding seams to the central design coordinator for batch reconciliation. The construction lane can execute an earlier authorized batch while the design lane prepares the next one; the overall lane resolves actual conflicts and owner decisions. Do not serialize independent work merely because it belongs to a later batch. Preserve exclusive write ownership, integration ordering and independent review identity: a supervisor who authored a candidate cannot certify its own work, and a repository-side coordinator may obtain independent reviews rather than review its own implementation as if independent. Use a fresh independent context where needed. Choose the execution tools and model routing for the assignment, not from this example.
+
+Every lane and every bounded agent applies [active lifecycle ownership and continuous orientation](.agents/references/planner-investigation-standard.md#active-lifecycle-ownership). The supervisors are expected to identify stalls, diminishing returns, actual blockers and the next useful milestone proactively, not wait for the owner to notice. Repository-side agents maintain the truthful scoped state, consume decisions and receipts, and continue authorized steps; read-only supervisors deliver complete executable handoffs. Transfer actual branch/revision, relevant decisions, proof and limits, current blockers and next authorized action using existing Change/Design records and concise receipts, not duplicated status ledgers. Prefer one substantive review and focused confirmation for each stage, with more only for material reasons under [review policy](.agents/rules/review-policy.md#finding-severity-and-blocking). Escalate genuine owner decisions and permissions, not routine progress. Decision quality comes first; delivery speed comes next.
+
 ## 2. What kind of work is this?
 
 | Desired output | Unit and home | Exit |

@@ -1,6 +1,6 @@
 # SCP-D01 | Starter Content and Profiles — current candidate
 
-**Standing:** candidate; the owner approved independent editorial review of the catalogue including the prepared experience (owner direction OD-W6-9). Basis: `main` `a86e04ecc`. Not ratified, commissioned, published or qualified. No content publication, seeding or production source change is authorized. Shared contracts are owned by [central convergence](../../committee/first-playable/CONVERGENCE.md): lifecycle and `publishPreparedOpening` (§1, §3.1), creative settings (§5), POC spoiler deferral (§6), packet amendments (§7), decisions (§8).
+**Standing (2026-12-06):** independently defended: the catalogue, including the prepared experience, passed the creative and editorial review the owner directed (OD-W6-9; review D at `92553581a`, [record](../../committee/first-playable/reviews/2026-12-06-independent-review.md)). Ratified by the owner 2026-12-06 at `7aa286d42` (scope: design and canon promotion and construction planning). Not commissioned, published or qualified. Source facts as cited in §3.3. No content publication, seeding or production source change is authorized. Shared contracts are owned by [central convergence](../../committee/first-playable/CONVERGENCE.md): lifecycle and `publishPreparedOpening` (§1, §3.1), creative settings (§5), POC spoiler deferral (§6), packet amendments (§7), decisions (§8).
 
 ## 1. Target and creative thesis
 
@@ -94,7 +94,7 @@ Each built-in `profile.json` carries typed `creativeDefaults`: the writer-facing
 | `src/profile-use.ts` | `requireSelectableProfileInTransaction` share-locks the root; built-in or OWNER active; exact revision pair; `readProfileRevision` verifies digest and returns exact skill ids | selection and replay match; an explicit still-eligible older pin may be acquired |
 | `src/profiles/reads.ts`, `src/index.ts` | `listProfiles` lacks the head revision id; `getProfileRevision` is public-head only; no default or release resolver is exported | add the narrow selectable and default read of §3.1 step 5 |
 
-**Seam routed to Storyteller (not changed here):** `allSkillVersionsExist` checks only existence while `skillSourceFor` later refuses duplicate names, so a custom profile can validate yet be unusable. Storyteller should consider rejecting conflicting mount names at ordinary save, copy and restore. No test failure is claimed.
+**Conflicting skill names:** Storyteller already refuses a profile whose skill set has conflicting mount names on create, save and restore (`skillSetRefusal`, `packages/domain/storyteller/src/profiles/operations.ts`, on the Wave V target), so a built-in release relies on that existing refusal.
 
 **Receipt alternatives rejected:** revision-only metadata cannot retain no-op releases or resolve an old manifest; a generic actor receipt keyed by operator lets two operators publish one sequence differently and would need a platform subject and typed sequence rules; startup or migration seeding couples deployment to reviewed content and cannot express independent publication. A small explicit relation is clearer than any of them and duplicates no user idempotency.
 
@@ -142,8 +142,8 @@ Both are reviewed Git files bundled into the API build, not database rows. Rejec
 
 | Owner | Obligation |
 | --- | --- |
-| Storyteller / WVW-03 | verify the unique built-in key and its negative native proof; add the profile revision `creativeDefaults` field; the `src/builtins/` module, release table, selectable and default reads and resolver; the duplicate-mount seam |
-| Stories (Campaign) | provenance columns; template and prepared pin capture in the launch digest; `publishPreparedOpening` with a typed authored provenance and shared write invariants; no weakened generated predicate |
+| Storyteller / WVW-03 | verify the unique built-in key and its negative native proof; add `creative_defaults jsonb NULL` to the profile revision, to the strict `profileContentSchema` and `normalizeContent`, with custom save digests covering it and its bounds enforced in schema parse; publication verifies root id and `builtin_key` after the lock, because an untargeted `ON CONFLICT DO NOTHING` also swallows a key conflict (negative test: same key, different id); `storyteller_builtin_release` has a composite FK `(profile_id, revision_id)` to the revision's existing unique `(profile_id, id)`; a new selectable read beside the unchanged `listProfiles`; the `src/builtins/` module, default read and resolver; the duplicate-mount seam. Counterpart review 2026-12-06: accepted with these conditions |
+| Stories (Campaign) | a Stories successor Change (no WVW-04 amendment): `creative_settings` NOT NULL with a defaulted migration; template and prepared provenance trios with all-or-none CHECKs, and a non-null prepared release on a prepared publication; a versioned launch intent label, because the new fields change the canonical intent; `publishPreparedOpening` verifies release bytes through the built-in release or static reader, then calls `commitPublication` under the same lock order and replay-by-admission rule, never accepting an `authored` flag from a caller (WVW-07 admission must accept the attempt-less authored kind); no weakened generated predicate. Counterpart review 2026-12-06: accepted with these conditions |
 | First Story Experience | adopt the three pin shapes; the missing-default and older-eligible-pin behavior; `409 selection_stale`; no mandatory preview, Start or character; expose the supported invention policy without a wizard |
 | Durable execution and Usage | confirm zero-provider-expense authored admission and entitlement policy; no synthetic Usage record or finance bypass; the development hold applies only to actual creative initialization unless the owner extends it (then a real foundation commit plus a separately authorized zero-generation opening transition, never a fake writer run) |
 | Product Library | optional 0–4 exact reference editions; ordinary archive disclosure of authored corpus; no starter shelf required |
@@ -154,7 +154,7 @@ Both are reviewed Git files bundled into the API build, not database rows. Rejec
 
 | Choice | State |
 | --- | --- |
-| Catalogue and prepared experience | owner direction OD-W6-9: independent editorial review, prepared experience included |
+| Catalogue and prepared experience | owner direction OD-W6-9: independent editorial review, prepared experience included; review D defended it |
 | Profile selection | owner direction D-6: optional selector, server `novelist` default, exact pin at quote; no fallback to another profile |
 | Template and prepared publication | selected: reviewed static release data. A DB-backed catalogue is reconsidered only if an instant global cutoff becomes a requirement |
 | Built-in publisher | selected: dedicated immutable release record and operator command. Rejected: an actor-scoped generic receipt, and startup seeding |
@@ -162,7 +162,7 @@ Both are reviewed Git files bundled into the API build, not database rows. Rejec
 
 ## 10. Editorial review obligations
 
-An independent editorial reviewer (not the author) checks: voice distinctness across the four profiles, that no profile or skill assumes a humanoid, character or fixed form, the template and prepared texts, IP and rights, and the authoring of each profile's typed `creativeDefaults`. The review does not run models.
+Review D performed this review and defended the catalogue at `92553581a`. An independent editorial reviewer (not the author) checks: voice distinctness across the four profiles, that no profile or skill assumes a humanoid, character or fixed form, the template and prepared texts, IP and rights, and the authoring of each profile's typed `creativeDefaults`. The review does not run models.
 
 ## 11. Proof (all NOT RUN)
 
