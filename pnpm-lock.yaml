@@ -911,6 +911,28 @@ importers:
         specifier: 'catalog:'
         version: 5.9.3
 
+  tools/storyteller-publish:
+    dependencies:
+      '@mastra/core':
+        specifier: 'catalog:'
+        version: 1.82.0(@grpc/grpc-js@1.14.4)(@opentelemetry/api@1.10.0)(ai@7.0.183(zod@4.6.7))(express@5.2.1(supports-color@8.1.1))(rxjs@7.8.2)(supports-color@8.1.1)(zod@4.6.7)
+      '@offscreen/db':
+        specifier: workspace:*
+        version: link:../../packages/foundation/db
+      '@offscreen/storyteller':
+        specifier: workspace:*
+        version: link:../../packages/domain/storyteller
+    devDependencies:
+      '@offscreen/config':
+        specifier: workspace:*
+        version: link:../../packages/foundation/config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 22.20.3
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+
   tools/verification: {}
 
 packages:
