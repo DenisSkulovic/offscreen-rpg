@@ -14,9 +14,9 @@
     }
   },
   "scripts": {
-    "build": "tsc",
+    "build": "rm -rf dist && tsc",
     "typecheck": "tsc --noEmit",
-    "test": "pnpm run build && node --test test/unit/*.test.mjs"
+    "test": "node --test test/unit/*.test.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.922.0"
