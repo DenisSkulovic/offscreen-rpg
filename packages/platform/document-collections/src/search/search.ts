@@ -372,8 +372,12 @@ export async function searchDocuments(
     let keys: CursorKey[];
     try {
       if (input.mode === 'content') {
-        const { rows } = await tx.execute<ContentRow>(
-          buildContentStatement(scope, input.query, masked, after, fetch),
+        // A savepoint: a statement timeout aborts only the statement, so the enclosing
+        // transaction still commits and the timeout is reported as `incomplete`.
+        const { rows } = await tx.transaction((sp) =>
+          sp.execute<ContentRow>(
+            buildContentStatement(scope, input.query, masked, after, fetch),
+          ),
         );
         items = rows.map((row) => ({
           documentId: row.document_id,
@@ -387,8 +391,10 @@ export async function searchDocuments(
           documentId: row.document_id,
         }));
       } else {
-        const { rows } = await tx.execute<MetadataRow>(
-          buildMetadataStatement(scope, input.query, masked, after, fetch),
+        const { rows } = await tx.transaction((sp) =>
+          sp.execute<MetadataRow>(
+            buildMetadataStatement(scope, input.query, masked, after, fetch),
+          ),
         );
         items = rows.map((row) => ({
           documentId: row.document_id,

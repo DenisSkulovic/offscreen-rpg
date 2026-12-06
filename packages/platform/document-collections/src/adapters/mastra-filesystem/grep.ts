@@ -84,6 +84,9 @@ export class GrepIncompleteError extends FilesystemError {
  */
 export function isPgNarrowable(pattern: string, caseSensitive: boolean): boolean {
   if (!caseSensitive && /[^\u0000-\u007f]/.test(pattern)) return false;
+  // Without the `u` flag JavaScript sees an astral character as two code units (a bracket
+  // `[🚀a]{2}` or `🚀{2}` matches one emoji there), PostgreSQL as one character.
+  if (/[\ud800-\udfff]/.test(pattern)) return false;
   for (let i = 0; i < pattern.length; i++) {
     const c = pattern[i];
     if (c === '\\') {
@@ -145,8 +148,11 @@ export type PageFetcher = (
 
 function pgFetcher(tx: Tx, where: SQL | undefined): PageFetcher {
   const path = sql`${collectionDocumentVersion.path} collate "C"`;
+  // A savepoint per page: a statement timeout aborts only the page, so the enclosing
+  // transaction stays usable and commits (the abort would otherwise surface as a rollback).
   return async (after, size) =>
-    tx
+    tx.transaction((page) =>
+      page
       .select({
         documentId: collectionDocumentVersion.documentId,
         path: collectionDocumentVersion.path,
@@ -167,7 +173,8 @@ function pgFetcher(tx: Tx, where: SQL | undefined): PageFetcher {
         ),
       )
       .orderBy(asc(path), asc(collectionDocumentVersion.documentId))
-      .limit(size);
+      .limit(size),
+    );
 }
 
 const isStatementTimeout = (error: unknown): boolean => {

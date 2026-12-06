@@ -156,7 +156,9 @@ function fakeDb(editionRows: unknown[], executeRows: unknown[][] = []) {
         ? (resolve: (value: unknown) => void) => resolve(editionRows)
         : () => chain,
   });
-  const tx = {
+  const tx: Record<string, unknown> = {
+    // the savepoint of a statement: same recorder
+    transaction: async (fn: (sp: unknown) => Promise<unknown>) => fn(tx),
     select: () => {
       log.push('select');
       return chain;
@@ -227,15 +229,18 @@ test('a statement timeout is reported as incomplete, not as no matches', async (
   const tx = { select: () => ({ then: (r: (v: unknown) => void) => r([{ edition: 3 }]), from() { return this; }, where() { return this; } }) };
   let calls = 0;
   const db = {
-    transaction: async (fn: (tx: Tx) => Promise<unknown>) =>
-      fn({
+    transaction: async (fn: (tx: Tx) => Promise<unknown>) => {
+      const inner: Record<string, unknown> = {
         ...tx,
+        transaction: async (f: (sp: unknown) => Promise<unknown>) => f(inner),
         execute: async () => {
           calls += 1;
           if (calls === 2) throw Object.assign(new Error('x'), { cause: { code: '57014' } });
           return { rows: [] };
         },
-      } as unknown as Tx),
+      };
+      return fn(inner as unknown as Tx);
+    },
   } as unknown as Db;
   void fake;
   assert.deepEqual(

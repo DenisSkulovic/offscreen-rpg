@@ -108,6 +108,7 @@ test('narrowing decision: astral-sensitive `.`/`[^` and non-ASCII /i fall back t
   for (const p of ['foo', 'a\\.b', '[.]x', '[a-z]+', '^a|b$', 'é']) assert.equal(isPgNarrowable(p, true), true, p);
   for (const p of ['a.b', '[^x]', 'a\\\\.b', '[unterminated']) assert.equal(isPgNarrowable(p, true), false, p);
   assert.equal(isPgNarrowable('é', false), false);
+  assert.equal(isPgNarrowable('[🚀a]{2}', true), false);
   assert.equal(isPgNarrowable('abc', false), true);
 });
 
