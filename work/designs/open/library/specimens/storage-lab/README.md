@@ -4,12 +4,12 @@ This lab supplies the evidence for [STOR-INV-1](../../STORAGE-INVESTIGATION.md).
 
 | Script | Purpose |
 | --- | --- |
-| `gen.mjs <corpusDir> <docsDir> <outDir>` | Deterministic traces H1–H7 from a prose corpus and a Markdown notes corpus. The prose corpus was Project Gutenberg #2701, 1342, 2600, 98, 1400, 84, 345 and 174; the notes corpus was this repository's `docs/`. |
-| `strategies.mjs <historyDir> [names]` | In-process payload replay of full zstd/deflate, anchored zstd, chained zstd and segments. It also replays Text Versioning, which needs two copies of its `dist` beside the script: `tv-asis/`, and `tv-lifted/` with the size caps raised. |
+| `gen.mjs <corpusDir> <notesRoot> <outDir>` | Deterministic traces H1–H7 (seed 20261206). The prose corpus is 28 Project Gutenberg novels; the notes corpus is every Markdown file under this repository's `docs/`, `work/` and `.agents/`. Pools are deduplicated and reset per history, so no history reuses a paragraph (generation fails instead). |
+| `strategies.mjs <historyDir> [names]` | In-process payload replay of full zstd/deflate, anchored zstd, the proposed chain policy and segments. It also replays Text Versioning, which needs two copies of its `dist` beside the script: `tv-asis/`, and `tv-lifted/` with the size caps raised. |
 | `git.mjs <historyDir> <workDir>` | Native Git: `fast-import`, default and aggressive `repack`, and `cat-file --batch` reads |
-| `pg.mjs <historyDir> constructed\|lz4-plain\|chain-bytea [max]` | Native PostgreSQL. The constructed variant uses migration 0003's body and search DDL. |
-| `pgread.mjs <historyDir>` | PostgreSQL read latency, sequential and 8 concurrent, for full bodies vs chains |
-| `project.py` | Fleet projection from `results/*.jsonl` (run from `results/`) |
+| `pg.mjs <historyDir> constructed\|lz4-plain\|chain-bytea [max]` | Native PostgreSQL. `constructed` is migration 0003's body and search DDL with the source chunking. `chain-bytea` is the proposed scoped DDL (digest PK, base FK, base index) and policy, including the base lock and dependent count. |
+| `pgread.mjs <historyDir>` | Read latency for full bodies vs chains, sequential and 8 concurrent |
+| `project.py` | Like-for-like fleet projection; run inside `results/` |
 
 The PostgreSQL scripts need two environment variables:
 - `LAB_DATABASE_URL`: a disposable PostgreSQL 18 database.

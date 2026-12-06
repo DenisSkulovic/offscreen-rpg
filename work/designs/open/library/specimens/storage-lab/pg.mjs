@@ -10,7 +10,22 @@ import { createHash } from 'node:crypto';
 import zlib from 'node:zlib';
 import { performance } from 'node:perf_hooks';
 import { createRequire } from 'node:module';
+
+// Proposed STOR-INV-1 chain policy (single definition used by every lab path).
+const MAX_DEPTH = 32, MAX_RECON = 128 * 1024 * 1024, DELTA2TEXT = 2, MAX_DEPENDENTS = 16;
+function chooseDelta(rec, p, len, encodeDelta) {
+  // rec[p]: { depth, chainBytes, dependents, erased }; returns delta payload or null (snapshot)
+  if (p === null || p === undefined) return null;
+  const b = rec[p];
+  if (!b || b.erased || b.dependents >= MAX_DEPENDENTS) return null;
+  if (b.depth + 1 > MAX_DEPTH || (b.depth + 2) * len > MAX_RECON) return null;
+  const d = encodeDelta();
+  if (b.chainBytes + d.length > DELTA2TEXT * len) return null;
+  return d;
+}
+
 const require = createRequire(process.env.PG_RESOLVE_FROM); // a package.json path whose node_modules contains pg
+//;
 const pg = require('pg');
 
 const [dir, variant, maxArg] = process.argv.slice(2);
@@ -60,7 +75,8 @@ if (variant === 'constructed') {
 } else if (variant === 'lz4-plain') {
   await db.query(`create table lz4_body (story_id uuid not null, digest text not null, body text compression lz4, byte_length integer not null, primary key (story_id, digest))`);
 } else if (variant === 'chain-bytea') {
-  await db.query(`create table chain_body (document_id uuid not null, revision integer not null, kind smallint not null, base_revision integer, payload bytea not null, primary key (document_id, revision))`);
+  await db.query(`create table chain_body (scope_id uuid not null, digest text not null check (digest ~ '^[0-9a-f]{64}$'), encoding smallint not null, base_digest text, depth integer not null, chain_bytes integer not null, byte_length integer not null, erased_at timestamptz, payload bytea, primary key (scope_id, digest), foreign key (scope_id, base_digest) references chain_body (scope_id, digest) on delete restrict)`);
+  await db.query(`create index chain_body_base_idx on chain_body (scope_id, base_digest) where base_digest is not null`);
   await db.query(`alter table chain_body alter column payload set storage external`);
 }
 
@@ -69,7 +85,7 @@ const walSince = async (from) => Number((await db.query('select pg_wal_lsn_diff(
 const startLsn = await lsn();
 const t0 = performance.now();
 const C = zlib.constants;
-const prevTexts = []; const rec = [];
+const prevTexts = []; const rec = []; const sha_ = []; const SCOPE = '00000000-0000-4000-8000-000000000001';
 let logical = 0; const perWriteMs = [];
 for (let i = 0; i < N; i++) {
   const t = text(i); const buf = Buffer.from(t); logical += buf.length;
@@ -93,16 +109,20 @@ for (let i = 0; i < N; i++) {
     const p = manifest[i].parent;
     const WL = 24;
     const z = (b, dict) => zlib.zstdCompressSync(b, { params: dict ? { [C.ZSTD_c_compressionLevel]: 9, [C.ZSTD_c_windowLog]: Math.max(17, Math.ceil(Math.log2(dict.length + b.length + 1))) } : { [C.ZSTD_c_compressionLevel]: 3, [C.ZSTD_c_windowLog]: WL }, ...(dict ? { dictionary: dict } : {}) });
-    let r;
-    if (p !== null && rec[p].depth < 32) {
-      const d = z(buf, prevTexts[p]);
-      const chainBytes = rec[p].chainBytes + d.length;
-      if (chainBytes <= 2 * rec[rec[p].base].len) r = { kind: 1, payload: d, depth: rec[p].depth + 1, chainBytes, base: rec[p].base, ref: p };
+    const d = chooseDelta(rec, p, buf.length, () => z(buf, prevTexts[p]));
+    let r = null;
+    if (d) { const full = d.length * 4 >= buf.length ? z(buf) : null; if (!full || d.length < full.length) r = { encoding: 1, payload: d, depth: rec[p].depth + 1, chainBytes: rec[p].chainBytes + d.length, base: sha_[p] }; else r = { encoding: 0, payload: full, depth: 0, chainBytes: 0, base: null }; }
+    if (!r) r = { encoding: 0, payload: z(buf), depth: 0, chainBytes: 0, base: null };
+    if (r.encoding === 1) {
+      // proposed write path: lock the base, require it live, count dependents under the lock
+      const b = await db.query('select erased_at from chain_body where scope_id = $1 and digest = $2 for no key update', [SCOPE, r.base]);
+      const deps = await db.query('select count(*)::int n from chain_body where scope_id = $1 and base_digest = $2', [SCOPE, r.base]);
+      if (!b.rowCount || b.rows[0].erased_at || deps.rows[0].n >= MAX_DEPENDENTS) r = { encoding: 0, payload: z(buf), depth: 0, chainBytes: 0, base: null };
     }
-    if (!r) { const f = z(buf); r = { kind: 0, payload: f, depth: 0, chainBytes: 0, base: i, ref: null }; }
-    r.len = r.payload.length; rec.push(r); prevTexts[i] = buf;
-    if (p !== null && i > 0) { /* keep parent texts in memory for the replay only */ }
-    await db.query('insert into chain_body values ($1,$2,$3,$4,$5)', ['00000000-0000-4000-8000-000000000001', i, r.kind, r.ref, r.payload]);
+    r.dependents = 0; if (r.encoding === 1) rec[p].dependents++;
+    rec.push(r); prevTexts[i] = buf; sha_[i] = sha;
+    await db.query('insert into chain_body (scope_id, digest, encoding, base_digest, depth, chain_bytes, byte_length, payload) values ($1,$2,$3,$4,$5,$6,$7,$8) on conflict do nothing',
+      [SCOPE, sha, r.encoding, r.base, r.depth, r.chainBytes, buf.length, r.payload]);
   }
   await db.query('commit');
   perWriteMs.push(performance.now() - a);

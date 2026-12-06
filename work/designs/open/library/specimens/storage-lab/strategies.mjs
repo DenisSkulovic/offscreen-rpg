@@ -32,6 +32,20 @@ const dOpts = (dict, wl = 27) => ({ params: { [C.ZSTD_d_windowLogMax]: wl }, ...
 const zc = (b, level, dict, long) => zlib.zstdCompressSync(b, zOpts(level, dict, long));
 const zd = (b, dict, wl) => zlib.zstdDecompressSync(b, dOpts(dict, wl));
 
+
+// Proposed STOR-INV-1 chain policy (single definition used by every lab path).
+const MAX_DEPTH = 32, MAX_RECON = 128 * 1024 * 1024, DELTA2TEXT = 2, MAX_DEPENDENTS = 16;
+function chooseDelta(rec, p, len, encodeDelta) {
+  // rec[p]: { depth, chainBytes, dependents, erased }; returns delta payload or null (snapshot)
+  if (p === null || p === undefined) return null;
+  const b = rec[p];
+  if (!b || b.erased || b.dependents >= MAX_DEPENDENTS) return null;
+  if (b.depth + 1 > MAX_DEPTH || (b.depth + 2) * len > MAX_RECON) return null;
+  const d = encodeDelta();
+  if (b.chainBytes + d.length > DELTA2TEXT * len) return null;
+  return d;
+}
+
 const pct = (arr, p) => { const a = [...arr].sort((x, y) => x - y); return a[Math.min(a.length - 1, Math.floor(p * a.length))]; };
 function report(name, physical, writeMs, readMs, extra = {}) {
   console.log(JSON.stringify({
@@ -83,8 +97,7 @@ const strategies = {
     report('anchor-zstd', rec.reduce((a, b) => a + b.bytes.length, 0), w, r, { snapshots: rec.filter((x) => x.kind === 'snap').length });
   },
   // D: revlog-style chained deltas against the logical parent, bounded chain length and chain bytes
-  'chain-zstd-32'() { chain(32); },
-  'chain-zstd-128'() { chain(128); },
+  'chain-zstd-proposed'() { chain(); },
   // D/E: MediaWiki-style history segments: consecutive revisions of one document compressed together
   'segment-zstd-16m'() { segments(16 << 20); },
   'segment-zstd-64m'() { segments(64 << 20); },
@@ -95,14 +108,14 @@ function chain(maxChain) {
   for (let i = 0; i < N; i++) {
     const a = performance.now();
     const p = manifest[i].parent;
+    const d = chooseDelta(rec, p, texts[i].length, () => zc(texts[i], 9, texts[p]));
     let r;
-    if (p !== null && rec[p].depth < maxChain) {
-      const d = zc(texts[i], 3, texts[p], true);
-      const chainBytes = rec[p].chainBytes + d.length;
-      // Mercurial-like bound: total chain payload must stay below 2x a fresh snapshot estimate
-      if (chainBytes <= 2 * rec[rec[p].base].bytes.length) r = { kind: 'delta', bytes: d, parent: p, depth: rec[p].depth + 1, chainBytes, base: rec[p].base };
+    if (d) {
+      const full = d.length * 4 >= texts[i].length ? zc(texts[i], 3) : null; // delta must beat snapshot
+      if (!full || d.length < full.length) { r = { kind: 'delta', bytes: d, parent: p, depth: rec[p].depth + 1, chainBytes: rec[p].chainBytes + d.length, dependents: 0 }; rec[p].dependents++; }
+      else r = { kind: 'snap', bytes: full, depth: 0, chainBytes: 0, dependents: 0 };
     }
-    if (!r) { const f = zc(texts[i], 3); r = { kind: 'snap', bytes: f, depth: 0, chainBytes: 0, base: i }; }
+    if (!r) r = { kind: 'snap', bytes: zc(texts[i], 3), depth: 0, chainBytes: 0, dependents: 0 };
     rec.push(r); w += performance.now() - a;
   }
   const read = (i) => {
@@ -113,7 +126,7 @@ function chain(maxChain) {
     return buf;
   };
   const r = sample.map((i) => { const a = performance.now(); verify(i, read(i)); return performance.now() - a; });
-  report(`chain-zstd-${maxChain}`, rec.reduce((a, b) => a + b.bytes.length, 0), w, r,
+  report('chain-zstd-proposed', rec.reduce((a, b) => a + b.bytes.length, 0), w, r,
     { snapshots: rec.filter((x) => x.kind === 'snap').length, maxDepth: Math.max(...rec.map((x) => x.depth)) });
 }
 

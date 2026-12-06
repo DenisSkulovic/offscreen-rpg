@@ -44,12 +44,14 @@ function notesParagraphs() {
   return out;
 }
 
-const prose = shuffle(proseParagraphs());
-const notes = shuffle(notesParagraphs());
+// Pools are deduplicated and reset per history; a history never reuses a paragraph (fails instead).
+const prose = shuffle([...new Set(proseParagraphs())]);
+const notes = shuffle([...new Set(notesParagraphs())]);
 let proseAt = 0, notesAt = 0;
+const resetPools = () => { proseAt = 0; notesAt = 0; };
 const fresh = (kind) => {
-  if (kind === 'notes') { const p = notes[notesAt % notes.length]; notesAt++; return p; }
-  const p = prose[proseAt % prose.length]; proseAt++; return p;
+  if (kind === 'notes') { if (notesAt >= notes.length) throw new Error(`notes pool exhausted (${notes.length})`); return notes[notesAt++]; }
+  if (proseAt >= prose.length) throw new Error(`prose pool exhausted (${prose.length})`); return prose[proseAt++];
 };
 const freshSpan = (kind, len) => {
   let s = '';
@@ -75,7 +77,12 @@ const ops = {
   append(ps, kind) { for (let k = ri(1, 3); k > 0; k--) ps.push(fresh(kind)); },
   insertNearStart(ps, kind) { ps.splice(ri(0, Math.min(3, ps.length)), 0, fresh(kind)); },
   scattered(ps, kind) { for (let k = ri(3, 10); k > 0; k--) ops.small(ps, kind); },
-  rewrite(ps, kind) { // replace 30–60% of paragraphs with fresh text
+  rewrite(ps, kind) { // small docs: replace 30–60% of paragraphs; large docs: rewrite one chapter-sized region
+    if (ps.length > 400) {
+      const len = ri(20, 120); const from = ri(0, ps.length - len);
+      for (let i = from; i < from + len; i++) ps[i] = fresh(kind);
+      return;
+    }
     const frac = 0.3 + rnd() * 0.3;
     for (let i = 0; i < ps.length; i++) if (rnd() < frac) ps[i] = fresh(kind);
   },
@@ -107,6 +114,8 @@ function step(ps, kind, mix, maxBytes) {
 }
 
 function writeHistory(name, revs) {
+  console.log(`${name}: drew prose ${proseAt}/${prose.length}, notes ${notesAt}/${notes.length}`);
+  resetPools();
   const dir = join(outDir, name);
   mkdirSync(dir, { recursive: true });
   const manifest = [];

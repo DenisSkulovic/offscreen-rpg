@@ -8,7 +8,22 @@ import { createHash } from 'node:crypto';
 import zlib from 'node:zlib';
 import { performance } from 'node:perf_hooks';
 import { createRequire } from 'node:module';
+
+// Proposed STOR-INV-1 chain policy (single definition used by every lab path).
+const MAX_DEPTH = 32, MAX_RECON = 128 * 1024 * 1024, DELTA2TEXT = 2, MAX_DEPENDENTS = 16;
+function chooseDelta(rec, p, len, encodeDelta) {
+  // rec[p]: { depth, chainBytes, dependents, erased }; returns delta payload or null (snapshot)
+  if (p === null || p === undefined) return null;
+  const b = rec[p];
+  if (!b || b.erased || b.dependents >= MAX_DEPENDENTS) return null;
+  if (b.depth + 1 > MAX_DEPTH || (b.depth + 2) * len > MAX_RECON) return null;
+  const d = encodeDelta();
+  if (b.chainBytes + d.length > DELTA2TEXT * len) return null;
+  return d;
+}
+
 const require = createRequire(process.env.PG_RESOLVE_FROM); // a package.json path whose node_modules contains pg
+//;
 const pg = require('pg');
 
 const [dir] = process.argv.slice(2);
@@ -20,31 +35,31 @@ const C = zlib.constants; const WL = 24;
 const z = (b, dict) => zlib.zstdCompressSync(b, { params: dict ? { [C.ZSTD_c_compressionLevel]: 9, [C.ZSTD_c_windowLog]: Math.max(17, Math.ceil(Math.log2(dict.length + b.length + 1))) } : { [C.ZSTD_c_compressionLevel]: 3, [C.ZSTD_c_windowLog]: WL }, ...(dict ? { dictionary: dict } : {}) });
 const unz = (b, dict) => zlib.zstdDecompressSync(b, { params: { [C.ZSTD_d_windowLogMax]: 27 }, ...(dict ? { dictionary: dict } : {}) });
 
+const SCOPE = '00000000-0000-4000-8000-000000000001';
 const pool = new pg.Pool({ connectionString: process.env.LAB_DATABASE_URL, max: 8 });
 await pool.query('drop table if exists rd_full, rd_chain');
 await pool.query('create table rd_full (digest text primary key, body text compression lz4 not null)');
-await pool.query('create table rd_chain (digest text primary key, base_digest text, depth int not null, payload bytea not null)');
+await pool.query('create table rd_chain (scope_id uuid not null, digest text not null, base_digest text, depth int not null, payload bytea not null, primary key (scope_id, digest), foreign key (scope_id, base_digest) references rd_chain (scope_id, digest))');
+await pool.query('create index on rd_chain (scope_id, base_digest)');
 await pool.query('alter table rd_chain alter column payload set storage external');
 const rec = [];
 for (let i = 0; i < N; i++) {
   await pool.query('insert into rd_full values ($1,$2) on conflict do nothing', [sha[i], texts[i].toString('utf8')]);
   const p = manifest[i].parent; let r;
-  if (p !== null && rec[p].depth < 32) {
-    const d = z(texts[i], texts[p]); const cb = rec[p].cb + d.length;
-    if (cb <= 2 * rec[rec[p].base].len) r = { payload: d, depth: rec[p].depth + 1, cb, base: rec[p].base, baseDigest: sha[p] };
-  }
-  if (!r) { const f = z(texts[i]); r = { payload: f, depth: 0, cb: 0, base: i, baseDigest: null }; }
-  r.len = r.payload.length; rec.push(r);
-  await pool.query('insert into rd_chain values ($1,$2,$3,$4) on conflict do nothing', [sha[i], r.baseDigest, r.depth, r.payload]);
+  const d = chooseDelta(rec, p, texts[i].length, () => z(texts[i], texts[p]));
+  if (d) { r = { payload: d, depth: rec[p].depth + 1, chainBytes: rec[p].chainBytes + d.length, baseDigest: sha[p], dependents: 0 }; rec[p].dependents++; }
+  else r = { payload: z(texts[i]), depth: 0, chainBytes: 0, baseDigest: null, dependents: 0 };
+  rec.push(r);
+  await pool.query('insert into rd_chain values ($1,$2,$3,$4,$5) on conflict do nothing', [SCOPE, sha[i], r.baseDigest, r.depth, r.payload]);
 }
 await pool.query('vacuum analyze rd_full, rd_chain');
 
 const readFull = async (i) => (await pool.query('select body from rd_full where digest=$1', [sha[i]])).rows[0].body;
 const readChain = async (i) => {
   const rows = (await pool.query(`with recursive c(digest, base_digest, depth, payload) as (
-      select digest, base_digest, depth, payload from rd_chain where digest = $1
-      union all select r.digest, r.base_digest, r.depth, r.payload from rd_chain r join c on r.digest = c.base_digest)
-    select payload from c order by depth`, [sha[i]])).rows;
+      select digest, base_digest, depth, payload from rd_chain where scope_id = $2 and digest = $1
+      union all select r.digest, r.base_digest, r.depth, r.payload from rd_chain r join c on r.scope_id = $2 and r.digest = c.base_digest)
+    select payload from c order by depth`, [sha[i], SCOPE])).rows;
   let buf = unz(rows[0].payload);
   for (let k = 1; k < rows.length; k++) buf = unz(rows[k].payload, buf);
   return buf;
