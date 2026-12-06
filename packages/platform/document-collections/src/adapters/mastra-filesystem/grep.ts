@@ -1,0 +1,366 @@
+import {
+  FilesystemError,
+  UnsupportedGrepPatternError,
+  type FilesystemGrepResult,
+} from '@mastra/core/workspace';
+import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
+import { collectionDocumentVersion, documentBody } from '../../db/tables.js';
+import { liveAt, type EditionRef } from '../../editions/read.js';
+import type { Tx } from '../../operations.js';
+import { toCandidateSql } from '../../search/dialect.js';
+import { extractLines } from '../../search/lines.js';
+import { maskedOut, normalizeMaskedIds } from '../../search/mask.js';
+
+/** Mastra's own host-side grep refuses longer patterns; the provider agrees. */
+export const MAX_GREP_PATTERN_LENGTH = 1000;
+export const DEFAULT_MAX_SCAN_BYTES = 64 * 1024 * 1024;
+/** Large pages in rows (one statement execution per page), bounded in bytes below. */
+export const DEFAULT_PAGE_SIZE = 500;
+/** UTF-8 bytes of bodies one page may carry (at least its first row, whatever its size). */
+export const DEFAULT_PAGE_MAX_BYTES = 32 * 1024 * 1024;
+/** PostgreSQL `query_canceled`, raised by `statement_timeout`. */
+const QUERY_CANCELED = '57014';
+
+/** Why a scan stopped before the whole scope was examined. */
+export type IncompleteReason = 'scan-bytes' | 'statement-timeout';
+
+export interface GrepLimits {
+  /** UTF-8 bytes of candidate bodies examined in JavaScript. Default 64 MiB. */
+  readonly maxScanBytes?: number;
+  readonly statementTimeoutMs: number;
+}
+
+export interface GrepEditionOptions {
+  readonly pattern: string;
+  /**
+   * Logical path of the file or directory root ('' = whole edition), as produced by
+   * `toLogicalPath`. A path no document can have is the caller's "no results".
+   */
+  readonly path: string;
+  readonly caseSensitive: boolean;
+  readonly maxCountPerFile?: number | undefined;
+  readonly maxTotalMatches?: number | undefined;
+  readonly contextLines?: number | undefined;
+  /** Documents excluded before ranking, limits and counting (Story Play overlay). */
+  readonly maskedDocumentIds?: ReadonlySet<string>;
+  readonly limits?: GrepLimits;
+  readonly pageSize?: number;
+  readonly pageMaxBytes?: number;
+}
+
+export interface GrepEditionResult {
+  readonly results: FilesystemGrepResult[];
+  /** Set when a scan bound stopped the search. A caller-requested match cap is NOT incomplete. */
+  readonly incomplete: IncompleteReason | undefined;
+}
+
+/**
+ * Thrown by the Mastra-facing `grep` when a scan bound stopped the search. Mastra 1.82.0's
+ * `grep()` return type has no `incomplete` channel, so a silent prefix would look like a
+ * complete answer. NOTE: Mastra's tool catches every error from a native `grep` and falls
+ * back to its own host-side walk, so the error text is only logged there; the structured
+ * flag is available to direct callers of `grepEdition`.
+ */
+export class GrepIncompleteError extends FilesystemError {
+  constructor(
+    readonly reason: IncompleteReason,
+    path: string,
+  ) {
+    super(
+      reason === 'scan-bytes'
+        ? 'grep stopped: the scan-byte bound was reached before the whole scope was searched; narrow the path or pattern'
+        : 'grep stopped: the statement timeout was reached before the whole scope was searched; narrow the path or pattern',
+      'GREP_INCOMPLETE',
+      path,
+    );
+    this.name = 'GrepIncompleteError';
+  }
+}
+
+/**
+ * Thrown before any query when `maskedDocumentIds` is over the cap or holds a non-UUID id:
+ * search and history return the same reasons as an `invalid-query` refusal, grep has no
+ * refusal channel, so it throws. A mask is never dropped or half applied.
+ */
+export class GrepMaskError extends FilesystemError {
+  constructor(
+    readonly reason: 'too-many-masked' | 'invalid-masked-id',
+    path: string,
+  ) {
+    super(`grep refused: ${reason} in maskedDocumentIds`, 'GREP_INVALID_MASK', path);
+    this.name = 'GrepMaskError';
+  }
+}
+
+/**
+ * Whether the PostgreSQL regex may be used as a candidate filter. It must never be
+ * NARROWER than the JavaScript matcher, and two engine differences can make it so:
+ * - PostgreSQL counts an astral character as one character, JavaScript without the `u`
+ *   flag as two code units, so a pattern containing an unescaped `.` or a negated
+ *   bracket (`[^`) can match in JS where PostgreSQL does not;
+ * - case-insensitive matching folds non-ASCII letters differently (`~*` vs `/i`).
+ * In those cases every scope member is a candidate (still bounded by the scan limits).
+ * Brackets are skipped as units: `.` inside `[...]` is a literal in both engines.
+ */
+export function isPgNarrowable(pattern: string, caseSensitive: boolean): boolean {
+  if (!caseSensitive && /[^\u0000-\u007f]/.test(pattern)) return false;
+  // Without the `u` flag JavaScript sees an astral character as two code units (a bracket
+  // `[🚀a]{2}` or `🚀{2}` matches one emoji there), PostgreSQL as one character.
+  if (/[\ud800-\udfff]/.test(pattern)) return false;
+  for (let i = 0; i < pattern.length; i++) {
+    const c = pattern[i];
+    if (c === '\\') {
+      i++;
+    } else if (c === '.') {
+      return false;
+    } else if (c === '[') {
+      if (pattern[i + 1] === '^') return false;
+      const close = pattern.indexOf(']', i + 1);
+      if (close === -1) return false;
+      i = close;
+    }
+  }
+  return true;
+}
+
+/**
+ * Where-clause of the candidate query: edition scope, optional path scope, masking,
+ * and (only when narrowable) the PostgreSQL regex over the whole body.
+ */
+export function buildCandidateWhere(
+  ref: EditionRef,
+  scope: string,
+  maskedDocumentIds: ReadonlySet<string>,
+  narrowing: { source: string; operator: '~' | '~*' } | undefined,
+): SQL | undefined {
+  const path = collectionDocumentVersion.path;
+  return and(
+    liveAt(ref),
+    scope === ''
+      ? undefined
+      : sql`(${path} = ${scope} or starts_with(${path}, ${`${scope}/`}))`,
+    maskedOut(collectionDocumentVersion.documentId, maskedDocumentIds),
+    narrowing === undefined
+      ? undefined
+      : sql`${documentBody.text} ${sql.raw(narrowing.operator)} ${narrowing.source}`,
+  );
+}
+
+export interface CandidateRow {
+  readonly documentId: string;
+  readonly path: string;
+  readonly text: string;
+  readonly utf8Bytes: number;
+  /** Set on a page's last row when the page byte cap (not the row limit) dropped later rows. */
+  readonly byteCut?: boolean;
+}
+
+export interface PageCursor {
+  readonly path: string;
+  readonly documentId: string;
+}
+
+/**
+ * Fetches the next page after `after`, ordered by path (`C`) then document id: at most
+ * `size` rows whose running body-byte total stays within `maxBytes`, but always at least
+ * the first row. When the byte cap stops a page, its last row has `byteCut`.
+ */
+export type PageFetcher = (
+  after: PageCursor | undefined,
+  size: number,
+  maxBytes: number,
+) => Promise<readonly CandidateRow[]>;
+
+/**
+ * The page statement: the keyset-ordered `size` rows (masking and scope already in
+ * `where`) with a running byte total over that order; rows are kept while the total is
+ * within the budget, plus always the first. Only ids, path, size and the body hash travel
+ * through the limit and the window; the body text is joined for the kept rows alone, so
+ * a page never sorts or windows megabytes of text. The cap is applied to the
+ * already-limited prefix, so the window never runs over the whole candidate set.
+ */
+export function buildPageQuery(
+  page: Tx,
+  where: SQL | undefined,
+  after: PageCursor | undefined,
+  size: number,
+  maxBytes: number,
+) {
+  const path = sql`${collectionDocumentVersion.path} collate "C"`;
+  const ordered = page
+    .select({
+      documentId: collectionDocumentVersion.documentId,
+      path: collectionDocumentVersion.path,
+      bodySha256: collectionDocumentVersion.bodySha256,
+      utf8Bytes: documentBody.utf8Bytes,
+    })
+    .from(collectionDocumentVersion)
+    .innerJoin(documentBody, eq(documentBody.sha256, collectionDocumentVersion.bodySha256))
+    .where(
+      and(
+        where,
+        after === undefined
+          ? undefined
+          : sql`(${path}, ${collectionDocumentVersion.documentId}) > (${after.path}, ${after.documentId}::uuid)`,
+      ),
+    )
+    .orderBy(asc(path), asc(collectionDocumentVersion.documentId))
+    .limit(size)
+    .as('page_rows');
+  const win = sql`order by ${ordered.path} collate "C", ${ordered.documentId} rows between unbounded preceding and current row`;
+  const counted = page
+    .select({
+      documentId: ordered.documentId,
+      path: ordered.path,
+      bodySha256: ordered.bodySha256,
+      utf8Bytes: ordered.utf8Bytes,
+      running: sql<number>`sum(${ordered.utf8Bytes}) over (${win})`.as('running'),
+      ordinal: sql<number>`row_number() over (${win})`.as('ordinal'),
+      nextBytes: sql<number | null>`lead(${ordered.utf8Bytes}) over (${win})`.as('next_bytes'),
+    })
+    .from(ordered)
+    .as('page_running');
+  return page
+    .select({
+      documentId: counted.documentId,
+      path: counted.path,
+      text: documentBody.text,
+      utf8Bytes: counted.utf8Bytes,
+      byteCut: sql<boolean>`coalesce(${counted.running} + ${counted.nextBytes} > ${maxBytes}::bigint, false)`,
+    })
+    .from(counted)
+    .innerJoin(documentBody, eq(documentBody.sha256, counted.bodySha256))
+    .where(sql`(${counted.running} <= ${maxBytes}::bigint or ${counted.ordinal} = 1)`)
+    .orderBy(asc(sql`${counted.path} collate "C"`), asc(counted.documentId));
+}
+
+function pgFetcher(tx: Tx, where: SQL | undefined): PageFetcher {
+  // A savepoint per page: a statement timeout aborts only the page, so the enclosing
+  // transaction stays usable and commits (the abort would otherwise surface as a rollback).
+  return async (after, size, maxBytes) =>
+    tx.transaction((page) => buildPageQuery(page, where, after, size, maxBytes));
+}
+
+const isStatementTimeout = (error: unknown): boolean => {
+  for (let e = error as { code?: unknown; cause?: unknown } | undefined, d = 0; e && d < 5; d++) {
+    if (e.code === QUERY_CANCELED) return true;
+    e = e.cause as typeof e;
+  }
+  return false;
+};
+
+/** Path shown to Mastra: relative to the search root; a file root yields its basename. */
+export function relativeTo(scope: string, documentPath: string): string {
+  if (scope === '') return documentPath;
+  if (documentPath === scope) return documentPath.slice(documentPath.lastIndexOf('/') + 1);
+  return documentPath.slice(scope.length + 1);
+}
+
+export interface ScanOptions {
+  readonly regex: RegExp;
+  readonly scope: string;
+  readonly maxCountPerFile?: number | undefined;
+  readonly maxTotalMatches?: number | undefined;
+  readonly contextLines?: number | undefined;
+  readonly maxScanBytes: number;
+  readonly pageSize: number;
+  readonly pageMaxBytes?: number;
+}
+
+/**
+ * The bounded page loop. Order is fixed (path `C`, document id), so one call always
+ * yields the same prefix; the only non-structural bound is the statement timeout,
+ * which surfaces from the fetcher as a 57014 error and is reported, not hidden.
+ */
+export async function scanPages(
+  fetchPage: PageFetcher,
+  scan: ScanOptions,
+): Promise<GrepEditionResult> {
+  const results: FilesystemGrepResult[] = [];
+  let scanned = 0;
+  let remaining = scan.maxTotalMatches ?? Infinity;
+  let after: PageCursor | undefined;
+  if (remaining <= 0) return { results, incomplete: undefined };
+  for (;;) {
+    let page: readonly CandidateRow[];
+    try {
+      page = await fetchPage(after, scan.pageSize, scan.pageMaxBytes ?? DEFAULT_PAGE_MAX_BYTES);
+    } catch (error) {
+      if (isStatementTimeout(error)) return { results, incomplete: 'statement-timeout' };
+      throw error;
+    }
+    for (const row of page) {
+      if (scanned + row.utf8Bytes > scan.maxScanBytes) {
+        return { results, incomplete: 'scan-bytes' };
+      }
+      scanned += row.utf8Bytes;
+      const { matches, truncatedBy } = extractLines(row.text, scan.regex, {
+        ...(scan.maxCountPerFile === undefined ? {} : { maxCountPerFile: scan.maxCountPerFile }),
+        ...(Number.isFinite(remaining) ? { maxTotalMatches: remaining } : {}),
+        ...(scan.contextLines === undefined ? {} : { contextLines: scan.contextLines }),
+      });
+      if (matches.length > 0) {
+        results.push({ path: relativeTo(scan.scope, row.path), matches });
+        remaining -= matches.length;
+      }
+      // The caller's own cap: done, and not incomplete.
+      if (remaining <= 0 || truncatedBy === 'maxTotalMatches') {
+        return { results, incomplete: undefined };
+      }
+    }
+    const last = page[page.length - 1];
+    if ((page.length < scan.pageSize && last?.byteCut !== true) || last === undefined) {
+      return { results, incomplete: undefined };
+    }
+    after = { path: last.path, documentId: last.documentId };
+  }
+}
+
+/**
+ * Greps one exact edition. The caller must already hold the read transaction in which
+ * `authorize(tx)` ran and the edition was verified to exist; this function reads nothing
+ * outside the edition scope (and the optional `path` under it).
+ */
+export async function grepEdition(
+  tx: Tx,
+  ref: EditionRef,
+  options: GrepEditionOptions,
+  fetcherFor: (tx: Tx, where: SQL | undefined) => PageFetcher = pgFetcher,
+): Promise<GrepEditionResult> {
+  if (options.pattern.length > MAX_GREP_PATTERN_LENGTH) {
+    throw new UnsupportedGrepPatternError(
+      options.pattern,
+      `pattern longer than ${MAX_GREP_PATTERN_LENGTH} characters`,
+    );
+  }
+  const predicate = toCandidateSql(options.pattern, options.caseSensitive);
+  const scope = options.path;
+  const masked = normalizeMaskedIds(options.maskedDocumentIds);
+  if (!masked.ok) throw new GrepMaskError(masked.reason, scope);
+
+  const narrowing = isPgNarrowable(options.pattern, options.caseSensitive)
+    ? predicate
+    : undefined;
+  const where = buildCandidateWhere(
+    ref,
+    scope,
+    masked.ids,
+    narrowing,
+  );
+  const limits = options.limits;
+  if (limits !== undefined) {
+    await tx.execute(
+      sql`select set_config('statement_timeout', ${String(Math.max(1, Math.floor(limits.statementTimeoutMs)))}, true)`,
+    );
+  }
+  return scanPages(fetcherFor(tx, where), {
+    regex: predicate.regex,
+    scope,
+    maxCountPerFile: options.maxCountPerFile,
+    maxTotalMatches: options.maxTotalMatches,
+    contextLines: options.contextLines,
+    maxScanBytes: limits?.maxScanBytes ?? DEFAULT_MAX_SCAN_BYTES,
+    pageSize: options.pageSize ?? DEFAULT_PAGE_SIZE,
+    pageMaxBytes: options.pageMaxBytes ?? DEFAULT_PAGE_MAX_BYTES,
+  });
+}

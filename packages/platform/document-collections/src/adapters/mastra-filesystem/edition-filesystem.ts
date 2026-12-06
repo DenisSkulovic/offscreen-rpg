@@ -6,6 +6,8 @@ import {
   PermissionError,
   type FileEntry,
   type FileStat,
+  type FilesystemGrepOptions,
+  type FilesystemGrepResult,
   type FilesystemInfo,
   type ListOptions,
   type WorkspaceFilesystem,
@@ -19,6 +21,11 @@ import {
 import { pathViolation } from '../../documents/path.js';
 import { editionExists, liveAt, type EditionRef } from '../../editions/read.js';
 import type { Db, Tx } from '../../operations.js';
+import {
+  GrepIncompleteError,
+  grepEdition,
+  type GrepLimits,
+} from './grep.js';
 
 export interface EditionFilesystemOptions {
   readonly db: Db;
@@ -29,6 +36,8 @@ export interface EditionFilesystemOptions {
    * mount is never a grant: a throwing `authorize` refuses the read.
    */
   readonly authorize: (tx: Tx) => Promise<void>;
+  /** Scan bounds of `grep`; defaults to 64 MiB scanned and a 10 s statement timeout. */
+  readonly grepLimits?: GrepLimits;
 }
 
 interface Listed {
@@ -39,13 +48,16 @@ interface Listed {
 
 /**
  * Read-only Mastra `WorkspaceFilesystem` over one exact edition (LIB E2 §4). Paths are
- * mount-relative logical paths. There is no `resolveAbsolutePath`, `realpath`, `walk` or
- * `grep` (search arrives with WVW-02), and no host path is ever produced.
+ * mount-relative logical paths. There is no `resolveAbsolutePath`, `realpath` or `walk`,
+ * and no host path is ever produced. `grep` is native (see `grep.ts`): candidates are
+ * narrowed by PostgreSQL, lines are extracted in JavaScript, and a scan bound that stops
+ * the search raises `GrepIncompleteError` rather than returning a silent prefix.
  */
 export function editionFilesystem(
   options: EditionFilesystemOptions,
 ): WorkspaceFilesystem {
   const { db, edition, authorize } = options;
+  const grepLimits = options.grepLimits ?? { statementTimeoutMs: 10_000 };
   const ref = edition;
 
   /**
@@ -234,6 +246,30 @@ export function editionFilesystem(
         if (logical !== '' && rows.length === 0)
           throw new DirectoryNotFoundError(path);
         return entriesOf(rows, logical, listOptions);
+      });
+    },
+
+    /**
+     * `includeHidden` is a no-op: logical paths have no hidden files. Result paths are
+     * relative to the search root, as Mastra's tool joins them back onto it; a file root
+     * yields its basename.
+     */
+    async grep(grepOptions: FilesystemGrepOptions): Promise<FilesystemGrepResult[]> {
+      const logical = toLogicalPath(grepOptions.path);
+      return inReadTransaction(async (tx) => {
+        if (logical === undefined) return [];
+        const { results, incomplete } = await grepEdition(tx, ref, {
+          pattern: grepOptions.pattern,
+          path: logical,
+          caseSensitive: grepOptions.caseSensitive,
+          maxCountPerFile: grepOptions.maxCountPerFile,
+          maxTotalMatches: grepOptions.maxTotalMatches,
+          contextLines: grepOptions.contextLines,
+          limits: grepLimits,
+        });
+        if (incomplete !== undefined)
+          throw new GrepIncompleteError(incomplete, grepOptions.path);
+        return results;
       });
     },
 

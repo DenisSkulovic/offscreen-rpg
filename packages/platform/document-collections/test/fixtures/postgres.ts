@@ -49,17 +49,26 @@ export async function provision(): Promise<CollectionsFixture> {
   );
   const adminPassword = decodeURIComponent(adminUrl.password);
   const admin = new Client({ connectionString: raw });
+  admin.on('error', () => undefined); // a server restart under the test kills this idle connection
   await admin.connect();
 
   const mine = { db: undefined as string | undefined, roles: [] as string[] };
   let runtimeDb: Database | undefined;
   const cleanup = async () => {
     await runtimeDb?.close().catch(() => undefined);
-    if (mine.db)
-      await admin.query(`DROP DATABASE IF EXISTS ${mine.db} WITH (FORCE)`);
-    for (const role of mine.roles.reverse())
-      await admin.query(`DROP ROLE IF EXISTS ${role}`);
-    await admin.end();
+    // The server may have been restarted under the test (RET_PERF cold pass), which kills
+    // this long-lived admin connection; clean up over a fresh one.
+    const live = new Client({ connectionString: raw });
+    await live.connect();
+    try {
+      if (mine.db)
+        await live.query(`DROP DATABASE IF EXISTS ${mine.db} WITH (FORCE)`);
+      for (const role of mine.roles.reverse())
+        await live.query(`DROP ROLE IF EXISTS ${role}`);
+    } finally {
+      await live.end();
+      await admin.end().catch(() => undefined);
+    }
   };
 
   try {
