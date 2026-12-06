@@ -1,0 +1,174 @@
+import { createRef } from 'react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { Alert, AlertDescription, AlertTitle } from '../src/components/alert';
+import { Badge } from '../src/components/badge';
+import { Checkbox } from '../src/components/checkbox';
+import { Label } from '../src/components/label';
+import {
+  Progress,
+  ProgressLabel,
+  ProgressValue,
+} from '../src/components/progress';
+import { RadioGroup, RadioGroupItem } from '../src/components/radio-group';
+import { Switch } from '../src/components/switch';
+
+describe('Checkbox', () => {
+  it('associates a label and reflects checked and unchecked states', async () => {
+    const onCheckedChange = vi.fn();
+    render(
+      <>
+        <Checkbox id="ff-agree" onCheckedChange={onCheckedChange} />
+        <Label htmlFor="ff-agree">Agree</Label>
+      </>,
+    );
+    const control = screen.getByRole('checkbox', { name: 'Agree' });
+    expect(control).toHaveAttribute('data-slot', 'checkbox');
+    expect(control).not.toBeChecked();
+
+    await userEvent.click(control);
+    expect(control).toBeChecked();
+    expect(onCheckedChange).toHaveBeenCalled();
+
+    await userEvent.click(control);
+    expect(control).not.toBeChecked();
+  });
+
+  it('does not toggle when disabled', async () => {
+    const onCheckedChange = vi.fn();
+    render(
+      <>
+        <Checkbox id="ff-locked" disabled onCheckedChange={onCheckedChange} />
+        <Label htmlFor="ff-locked">Locked</Label>
+      </>,
+    );
+    const control = screen.getByRole('checkbox', { name: 'Locked' });
+    expect(control).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(control);
+    await userEvent.click(control);
+    expect(onCheckedChange).not.toHaveBeenCalled();
+    expect(control).not.toBeChecked();
+  });
+});
+
+describe('RadioGroup', () => {
+  it('selects exactly one option by value', async () => {
+    const onValueChange = vi.fn();
+    render(
+      <RadioGroup onValueChange={onValueChange}>
+        <div className="flex items-center gap-2">
+          <RadioGroupItem value="alpha" id="ff-alpha" />
+          <Label htmlFor="ff-alpha">Alpha</Label>
+        </div>
+        <div className="flex items-center gap-2">
+          <RadioGroupItem value="beta" id="ff-beta" />
+          <Label htmlFor="ff-beta">Beta</Label>
+        </div>
+      </RadioGroup>,
+    );
+    await userEvent.click(screen.getByRole('radio', { name: 'Beta' }));
+    expect(
+      onValueChange.mock.calls[onValueChange.mock.calls.length - 1]?.[0],
+    ).toBe('beta');
+    expect(screen.getByRole('radio', { name: 'Beta' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Alpha' })).not.toBeChecked();
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Alpha' }));
+    expect(
+      onValueChange.mock.calls[onValueChange.mock.calls.length - 1]?.[0],
+    ).toBe('alpha');
+    expect(screen.getByRole('radio', { name: 'Alpha' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Beta' })).not.toBeChecked();
+  });
+});
+
+describe('Switch', () => {
+  it('forwards ref and ignores interaction when disabled', async () => {
+    const ref = createRef<HTMLButtonElement>();
+    const onCheckedChange = vi.fn();
+    render(
+      <Switch
+        ref={ref}
+        disabled
+        onCheckedChange={onCheckedChange}
+        aria-label="Feature toggle"
+      />,
+    );
+    const control = screen.getByRole('switch', { name: 'Feature toggle' });
+    expect(ref.current).toBe(control);
+    await userEvent.click(control);
+    expect(onCheckedChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('Progress', () => {
+  it('names determinate progress with label and value parts', () => {
+    render(
+      <Progress value={60}>
+        <ProgressLabel>Export</ProgressLabel>
+        <ProgressValue />
+      </Progress>,
+    );
+    expect(screen.getByText('Export')).toHaveAttribute(
+      'data-slot',
+      'progress-label',
+    );
+    const root = screen.getByRole('progressbar');
+    expect(root).toHaveAttribute('data-slot', 'progress');
+    expect(screen.getByText('60%')).toHaveAttribute(
+      'data-slot',
+      'progress-value',
+    );
+  });
+
+  it('exposes indeterminate progress without a fake percentage', () => {
+    render(
+      <Progress value={null} aria-label="Busy">
+        <ProgressLabel>Busy</ProgressLabel>
+      </Progress>,
+    );
+    const bar = screen.getByRole('progressbar', { name: 'Busy' });
+    expect(bar).toHaveAttribute('data-slot', 'progress');
+    expect(screen.queryByText(/\d+%/)).not.toBeInTheDocument();
+  });
+});
+
+describe('Alert', () => {
+  it('uses caller-provided role and live region text', () => {
+    render(
+      <Alert role="status" aria-live="polite">
+        <AlertTitle>Saved</AlertTitle>
+        <AlertDescription>Your draft was stored.</AlertDescription>
+      </Alert>,
+    );
+    const live = screen.getByRole('status');
+    expect(live).toHaveAttribute('aria-live', 'polite');
+    expect(live).toHaveAttribute('data-slot', 'alert');
+    expect(live).toHaveTextContent('Saved');
+    expect(live).toHaveTextContent('Your draft was stored.');
+  });
+});
+
+describe('Badge', () => {
+  it('carries status text beyond color alone', () => {
+    render(<Badge variant="destructive">Validation failed</Badge>);
+    expect(screen.getByText('Validation failed')).toBeVisible();
+    expect(screen.getByText('Validation failed')).toHaveAttribute(
+      'data-slot',
+      'badge',
+    );
+  });
+});
+
+describe('forms feedback exports', () => {
+  it('exposes named components as functions', () => {
+    expect(typeof Checkbox).toBe('function');
+    expect(typeof RadioGroup).toBe('function');
+    expect(typeof RadioGroupItem).toBe('function');
+    expect(typeof Switch).toBe('function');
+    expect(typeof Badge).toBe('function');
+    expect(typeof Alert).toBe('function');
+    expect(typeof Progress).toBe('function');
+  });
+});
