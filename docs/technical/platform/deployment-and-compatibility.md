@@ -14,34 +14,35 @@ Owner accepted [INFRA-D01 E1](../../../work/designs/archive/application-deployme
 
 ## Current deployment boundary
 
-The intended application set is Web (`apps/web`), API (`apps/api`) and Worker (`apps/worker`). Their deployment integration is transitional. Do not equate the intended set with the current default Helm render.
+The intended application set is Web (`apps/web`), API (`apps/api`) and Worker (`apps/worker`); the deployable chart is narrower. Source and native proof are distinct: the chart is source-checked, and native deployment on the test cluster is NOT RUN.
 
-- Web: Next.js standalone build; local and dev use scoped browser API rewrites; release-edge does not. Keep build/runtime profile agreement and trusted namespace-derived API binding.
-- API: NestJS authentication, identity and health. Current database and authentication configuration are explicit; no legacy gameplay service is implied.
-- Worker: Node process with explicit roles, inactive by default. The independently rendered `game-worker` Deployment supports the provider-free `temporal-probe` role. It has no public Service or ingress. See [Worker README](../../../apps/worker/README.md) for executable, environment, probe, drain, image and native proof details.
-- Old `game-control`, `game-executor` and `game-relay` provisioning was retired. The remaining development chart still renders Web, API and legacy `game-authority`; this is not a complete runnable application stack. Ordinary dev launch and ordinary full release installation are intentionally refused until topology reconciliation. Explicit worker qualification remains available. Historical cleanup allowlists remain necessary for resources already created; removing source is not authorization to delete those resources.
+- The chart in `infra/workloads/chart/` renders Web and API Deployments and Services, one HTTPRoute and the migration Job. It has no Worker and no `game-authority` template.
+- Web: Next.js standalone build; the release edge does not rewrite API paths. Keep build/runtime profile agreement.
+- API: NestJS authentication, identity and health. Database and authentication configuration are explicit; no legacy gameplay service is implied.
+- Worker: dormant. `apps/worker` is a composition root with no workload that fails closed; it has no image or deployment. See [Worker README](../../../apps/worker/README.md).
+- The old `game-control`, `game-executor`, `game-relay`, `game-authority` and `game-worker` workloads and the six-role chart are retired. Historical cleanup allowlists remain necessary for resources already created; removing source is not authorization to delete those resources.
 
 ## Environment execution
 
 | Purpose | Current entry point | Boundary |
 | --- | --- | --- |
-| Source-only work | Package scripts, focused checks | No cluster, slot or credentials needed by default |
-| Developer environments | `pnpm dev:reserve`, `dev:attach`, `dev:status`, `dev:stop` | Owned slots on `kind-offscreen-dev`; normal launch currently refused |
-| Backing platform | `pnpm infra:plan`, `infra:status`, `infra:up` | Explicit dev/release environment and service selection; mutation separately authorized |
-| Release laboratory | `pnpm stack:preflight`, `stack:status`, `stack:up`, `stack:down` | Separate `kind-offscreen-release`; full application install currently refused |
+| Source-only work | Package scripts, focused checks | No cluster or credentials needed by default |
+| Host development | `pnpm dev:setup`, `dev:db`, `dev:migrate`, `dev`, `dev:stop`, `dev:service` ([development.md](../../runbooks/development.md)) | Native host processes and checkout-local Compose services; no Kubernetes |
+| Deployment testing | [deployment-testing.md](../../runbooks/deployment-testing.md), [infra/clusters/README.md](../../../infra/clusters/README.md) | Dedicated `kind-offscreen-test` cluster; separate authority; native NOT RUN |
+| Legacy recovery | [infra/README.md](../../../infra/README.md#recovery-only-navigation) | Read-only inspection and owned stop of retired dev and release estates; no activation |
 | Verification | `pnpm verify`, `pnpm infra:verify` | Selected isolated checks, not default application startup |
 
-See [developer environments](developer-environments.md), [platform runbook](../../runbooks/local-development-platform.md), and [verification](verification-programmes.md). Check current commands and admission before use; these links do not grant permission to provision or reset anything.
+See [developer environments](developer-environments.md) and [verification](verification-programmes.md). Check current commands and admission before use; these links do not grant permission to provision or reset anything.
 
-The platform is independent of application activation. Keep explicit environment profiles and pinned service-specific manifests/Helm configuration. PostgreSQL, object storage, Temporal and gateway compose through the selected environment planner; optional Redis, RabbitMQ and observability must not silently become required dependencies. Temporal Helm owns its own schema lifecycle; application migrations are separate. Reuse compatible owned resources, distinguish absent from unreadable, and refuse incompatible or unknown state. Never automatically adopt, rotate credentials, replay schema hooks or delete storage to repair a failed startup.
+The platform is independent of application activation. Keep explicit environment profiles and pinned service-specific manifests/Helm configuration. PostgreSQL, object storage, Temporal and gateway use pinned service-specific manifests and installers; the generic environment planner is exposed but not supported (see the infra recovery navigation). Optional Redis, RabbitMQ and observability must not silently become required dependencies. Temporal Helm owns its own schema lifecycle; application migrations are separate. Reuse compatible owned resources, distinguish absent from unreadable, and refuse incompatible or unknown state. Never automatically adopt, rotate credentials, replay schema hooks or delete storage to repair a failed startup.
 
 ## Application workloads and images
 
-The local application chart in `infra/workloads/chart/` is the render authority; `infra/workloads/render.mjs` and the selected dev/release operators consume it. Helm rendering is not a second application deployment controller. Keep chart inputs, image references, namespaces, selectors, service accounts, ports, resource limits and migration ordering consistent. No reintroduction of retired app identities as active workloads without an explicit design decision.
+The native chart in `infra/workloads/chart/` is the render authority; the retired `infra/workloads/render.mjs` and six-role profiles no longer exist. Helm rendering is not a second application deployment controller. Keep chart inputs, image references, namespaces, selectors, service accounts, ports, resource limits and migration ordering consistent. No reintroduction of retired app identities as active workloads without an explicit design decision.
 
-Use the pinned workspace toolchain and lockfile, explicit build/runtime dependency closure, and the actual Dockerfile COPY inputs. The developer image preparation produces and loads an artifact; Tilt is the sole active development Pod-template writer after bootstrap handoff. Release installation owns release rollout. Verify the image identity on every required Kind node before use; a matching tag alone is not evidence. Do not silently substitute stale artifacts. Retain the current compile/sync and startup fences until deliberately redesigned. Do not claim a green HTTP probe proves the compiled source generation or every dependency.
+Use the pinned workspace toolchain and lockfile, explicit build/runtime dependency closure, and the actual Dockerfile COPY inputs of `infra/images/Dockerfile.{api,web}`. Verify the image identity on every required Kind node before use; a matching tag alone is not evidence. Do not silently substitute stale artifacts. Do not claim a green HTTP probe proves the compiled source generation or every dependency.
 
-The Worker release target runs `node apps/worker/dist/main.js`, non-root. Its explicit qualification deployment uses a 45-second Kubernetes termination grace period and a 35-second application shutdown budget. Preserve readiness withdrawal and graceful drain; sizing is provisional, not measured production capacity.
+No Worker image, Deployment or health listener exists; `apps/worker/dist/main.js` exits 1 (`apps/worker/README.md`). When a real Worker workload is selected, it must preserve readiness withdrawal and graceful drain; its sizing is not yet measured. The earlier qualification figures remain evidence in the WORKER-07D receipt below.
 
 ## Deployment sequencing and database compatibility
 

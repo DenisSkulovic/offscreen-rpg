@@ -10,7 +10,7 @@ Old-text link form: `https://github.com/DenisSkulovic/offscreen-rpg/blob/<SHA>/<
 
 May write: `infra/README.md`, `docs/runbooks/README.md`.
 
-**infra/README.md**: replace the whole page, keeping its path and H1. Use the five-part [§7 outline](../../../../designs/open/application-deployment/E2-OPERATIONAL-OWNERSHIP.md#7-priority-findings-and-documentation-reconciliation). Target about 4–6 KiB.
+**infra/README.md**: replace the whole page, keeping its path and H1. Use the five-part [§7 outline](../../../../../designs/open/application-deployment/E2-OPERATIONAL-OWNERSHIP.md#7-priority-findings-and-documentation-reconciliation). Target about 4–6 KiB.
 1. *Start here*: host development → `docs/runbooks/development.md`. Dedicated Kind testing → `infra/clusters/README.md`, `docs/runbooks/deployment-testing.md`. Both are native NOT RUN; see the evidence section.
 2. *Read the current source*: one short table: `compose.yaml`, `compose.redis.yaml`, `compose.temporal.yaml`; `scripts/dev.sh` → `scripts/dev-actions.sh`; `infra/development/`; `infra/images/Dockerfile.{api,web}`; `infra/clusters/kind.yaml`; `infra/platform/postgres/{cluster.yaml,test-app-grants.sql,operator.pin}`; `infra/platform/gateway/{gateway.yaml,values.yaml,pins.yaml,vendor/}`; `infra/workloads/chart/` (Web/API Deployments and Services, HTTPRoute, migration Job). Give one consumer per row.
 3. *Optional facilities*: Redis and Temporal dev services are source only (see development.md). S3 is held as DEV-D01-06 (C-G01). There is no Worker image or deployment (`apps/worker/README.md`). OBS export is off.
