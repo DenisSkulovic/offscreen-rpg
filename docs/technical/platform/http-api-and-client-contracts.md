@@ -12,7 +12,7 @@ No story, play, library or developer route exists. A request to a retired protoc
 Five rules hold on every authenticated player route. Each has one heading below, and [error and uncertainty recovery](#error-and-uncertainty-recovery) gives the shared status meanings:
 
 1. The session owner is the only actor scope ([actor](#authenticated-actor-scope)).
-2. A paid or world-changing command is one durable operation. The client supplies its id, the server freezes it, and a retry reuses it ([frozen id](#frozen-operation-identity)).
+2. A paid or world-changing command is one durable operation. Its id is supplied once (by the client for ordinary commands, by the server inside the quote for a story launch), the server freezes it, and a retry reuses it ([frozen id](#frozen-operation-identity)).
 3. A `202` is acceptance, never a committed world ([202 versus commit](#accepted-response-versus-committed-world)).
 4. GET is the only committed truth. An SSE message is a narrow invalidation hint, never full push and never scene content ([GET versus SSE](#get-truth-and-sse-hints)).
 5. A response is a projection for its owner, never a stored row ([projection](#private-dto-projection)).
@@ -41,7 +41,7 @@ The browser must not apply a response, or send a command, under a session incarn
 
 **Reader question:** After a lost response, which request may be sent again?
 
-- The client supplies the operation id (a canonical lowercase UUID). The server stores it with the canonical intent. A later attempt uses the same id and the same body.
+- For ordinary commands (decision, opening start, retry) the client supplies the operation id (a canonical lowercase UUID). A story launch is the exception: the server mints the `launchId` inside the signed launch quote, one id per quote, and the client sends it back unchanged with Begin (selected, not implemented; [first-playable shared contracts §2.2](../../../work/designs/committee/first-playable/CONVERGENCE.md#22-launch-transaction-t0)). Either way the server stores the id with the canonical intent, and a later attempt uses the same id and the same body.
 - The same id with an equal intent replays the stored receipt. The same id with a different intent, including a different version fence, is a 409 and changes nothing.
 - A replay checks authority, the exact intent and the original receipt before any mutable freshness check.
 - A 409, 503 or lost response is never permission to mint a fresh id for the same intent. Every client path, including a second client, has the same rule. A genuinely new attempt (an offered retry) is a new, explicitly consented operation, not a replay.
