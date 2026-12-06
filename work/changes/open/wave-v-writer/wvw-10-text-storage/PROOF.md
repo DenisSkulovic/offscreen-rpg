@@ -29,7 +29,7 @@ Source: `change/wvw-10-text-storage` at `a8fe20dd0` (base `implementation/domain
 - **Existing suites:** N01, RET-Q1–Q3 and R01 pass.
 - **Performance:** search p95 104 ms (first touch), grep p95 103 ms (first touch), up to 160 ms after a restart. Limits: 300 ms and 1 s.
 
-**Review:** one independent diff review, ACCEPT WITH CORRECTIONS with no Critical or High findings. Its corrections are in `a8fe20dd0`; the deferred Medium/Low findings are recorded in the Collections README.
+**Review:** one independent diff review, ACCEPT WITH CORRECTIONS with no Critical or High findings. Its corrections are in `a8fe20dd0`, and a focused confirmation returned CONFIRMED with no new Critical or High issue. The deferred Medium/Low findings are recorded in the Collections README.
 
 **G03 and G04: NOT RUN** (acceptance lead). **STOR-Q2:** WVW-07/09. **STOR-Q5:** retained.
 
