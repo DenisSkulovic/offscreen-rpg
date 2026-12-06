@@ -30,8 +30,8 @@ const HELP = {
 Usage: pnpm offscreen <command> [options]
 
   status                          Overview of local Kind clusters (read-only)
-  cluster list|status|start       Inspect clusters; start ensures a cluster (no services)
-  platform plan|up|status <env>   Platform services (dev|release), human output
+  cluster list|status             Inspect clusters (read-only)
+  platform status <env>           Platform services (dev|release), human output
   dev up|new|reserve|attach|status|stop   Owned dev environment slots
   release up|status|down          Release application lifecycle
   postgres plan|ensure|status     PostgreSQL topology (existing options)
@@ -49,13 +49,8 @@ inventory. Reports container state only, not Kubernetes readiness.
   cluster: `Usage:
   pnpm offscreen cluster list [--json]
   pnpm offscreen cluster status [dev|release] [--json]
-  pnpm offscreen cluster start <dev|release>
-
-start runs the guarded "infra up --services none" route. It never starts, stops
-or deletes Docker nodes: if retained nodes are stopped it prints the native resume
-commands for you to run.
 `,
-  platform: `Usage: pnpm offscreen platform <plan|up|status> <dev|release> [--services SELECTION] [--json]
+  platform: `Usage: pnpm offscreen platform status <dev|release> [--services SELECTION] [--json]
 
 SELECTION is core (default), none, all or a comma-separated service list. Human
 output by default; --json prints the existing machine report. Omitted services are
@@ -221,28 +216,6 @@ function renderInventory(clusters, deps, json) {
   return { exitCode: clusters.some((c) => c.state === 'UNKNOWN' || c.state === 'INCOMPLETE') ? 1 : 0 };
 }
 
-function clusterStart(deps, env) {
-  const [c] = observeAll([env], deps);
-  if (c.state === 'RUNNING' || c.state === 'ABSENT') {
-    return delegate(deps, ENTRYPOINTS.infra, ['up', '--env', env, '--services', 'none', '--human']);
-  }
-  if (c.state === 'STOPPED') {
-    deps.writeError(
-      `Refusing: ${c.clusterName} nodes are stopped. This CLI never starts Docker nodes.\n` +
-        `After checking nothing else depends on them, run yourself:\n` +
-        `  docker start ${c.clusterName}-control-plane ${c.clusterName}-worker\n` +
-        `  kubectl --context ${c.contextName} wait --for=condition=Ready nodes --all --timeout=180s\n` +
-        `then retry: pnpm offscreen cluster start ${env}\n`,
-    );
-    return { exitCode: 1 };
-  }
-  deps.writeError(
-    `Refusing: ${c.clusterName} inventory is ${c.state}. No automatic recovery.\n` +
-      `Inspect read-only: docker ps -a ; kind get clusters ; kubectl config get-contexts\n`,
-  );
-  return { exitCode: 1 };
-}
-
 // ---------------------------------------------------------------- release status
 
 function releaseStatus(deps, json) {
@@ -310,6 +283,9 @@ export function runOffscreenCli(argv, injected = {}) {
     }
     case 'cluster': {
       const [verb, ...more] = rest;
+      if (verb === 'start') {
+        return refuse(deps, 'cluster start is not supported', group);
+      }
       const s = scan(more, [], ['--json']);
       if (s.error) return refuse(deps, s.error, group);
       const json = Boolean(s.options['--json']);
@@ -321,18 +297,17 @@ export function runOffscreenCli(argv, injected = {}) {
         if (env !== undefined && !PROFILES.includes(env)) return refuse(deps, `unknown profile: ${env}`, group);
         return renderInventory(observeAll(env ? [env] : PROFILES, deps), deps, json);
       }
-      if (verb === 'start' && s.positional.length === 1 && !json) {
-        if (!PROFILES.includes(s.positional[0])) return refuse(deps, `unknown profile: ${s.positional[0]}`, group);
-        return clusterStart(deps, s.positional[0]);
-      }
       return refuse(deps, 'invalid cluster command', group);
     }
     case 'platform': {
       const s = scan(rest, ['--services'], ['--json']);
       if (s.error) return refuse(deps, s.error, group);
       const [verb, env] = s.positional;
-      if (!['plan', 'up', 'status'].includes(verb) || s.positional.length !== 2) {
-        return refuse(deps, 'usage: platform <plan|up|status> <env>', group);
+      if (verb === 'plan' || verb === 'up') {
+        return refuse(deps, `platform ${verb} is not supported`, group);
+      }
+      if (verb !== 'status' || s.positional.length !== 2) {
+        return refuse(deps, 'usage: platform status <env>', group);
       }
       if (!PROFILES.includes(env)) return refuse(deps, `unknown profile: ${env}`, group);
       const services = s.options['--services'] ?? 'core';
