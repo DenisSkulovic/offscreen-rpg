@@ -41,32 +41,31 @@
 
 ## Construction state and resume schedule (2026-12-06)
 
-**Released:** main `c7ed34cd214d9c27a627269547825330f7cf24da` is merged into this target. The early-start set is already joined or preserved. The next eligible tasks under the existing commission are W6-02 T01, W6-04 T07, and W6-10b T01 and T02. No new scope is added.
+**Released:** main `c7ed34cd214d9c27a627269547825330f7cf24da` is merged into this target at `72bbf47c0`. No constituent Change from the current construction round is joined yet. Implementation source does not go to main.
 
 | Change | State | Branch and worktree (preserved) |
 | --- | --- | --- |
 | W6-07b | DONE at source scope, joined `664a8b6f9` | Retired |
 | W6-05 | DONE at source scope, joined `84f88fd2e` | Retired |
-| W6-04 | T01–T06 accepted (`43748d3b1`). T07 is released; it takes the migration stream only while that stream is free | `change/w6-04-usage-composition`, `../offscreen-rpg-w6-04-usage-composition` |
-| W6-03 | T01–T03 accepted (`ff51e3a23`). T04 waits for W6-02 T06. T05 waits for the W6-02 join | `change/w6-03-starter-content`, `../offscreen-rpg-w6-03-starter-content` |
-| W6-08 | T01 accepted (`228a6f4d6`). T02–T07 wait for W6-06/07 | `change/w6-08-http-surface`, `../offscreen-rpg-w6-08-http-surface` |
-| W6-02 | T01 released. Later tasks follow its DAG | None yet |
-| W6-10b | T01 and T02 released. T03 waits for T01 and for W6-08 to create `refusal-codes.ts` | None yet |
-| W6-01, 06, 07, 09, 10, 11 | Not started. W6-11 also waits for WVW-09 | None yet |
+| W6-04 | T01–T07 source committed at `2c324854f`, including migration `0008_lying_union_jack.sql`. Native `pnpm --filter @offscreen/usage test:integration` is NOT RUN, so this Change is not joined | `change/w6-04-usage-composition`, `../offscreen-rpg-w6-04-usage-composition` |
+| W6-03 | T01–T04 committed at `6835a6d5a`. T05 waits for W6-01 T01 and the W6-02 join | `change/w6-03-starter-content`, `../offscreen-rpg-w6-03-starter-content` |
+| W6-08 | T01 accepted (`228a6f4d6`). T02–T07 wait for W6-06/07. `refusal-codes.ts` does not exist yet | `change/w6-08-http-surface`, `../offscreen-rpg-w6-08-http-surface` |
+| W6-02 | T01–T06 committed at `c4d9f7593`. T07 is not started: it must generate its migration only after W6-04's `0008` is on this target | `change/w6-02-storyteller-builtins`, `../offscreen-rpg-w6-02-storyteller-builtins` |
+| W6-10b | T01 and T02 committed at `47d41be72`. T03 waits for `apps/api/src/http/refusal-codes.ts` | `change/w6-10b-library`, `../offscreen-rpg-w6-10b-library` |
+| W6-01, 06, 07, 09, 10, 11 | Not started. W6-01 waits until the W6-02 settings schema is on this target. W6-11 also waits for WVW-09 | None yet |
 
-**Dispatch order.** Tasks not ordered against each other may run in parallel. Each Change keeps its own review, then a guarded join into this target. Implementation source does not go to main.
+**Dispatch order.** Completed source stays on its Change branch until a guarded join. Tasks not ordered against each other may run in parallel. Implementation source does not go to main.
 
-1. W6-02 T01. Its Storyteller anchors were rechecked at source `56c5a11a4`: the named symbols are present, and `isIdentical` is at `profiles/operations.ts:392`.
-2. The rest of W6-02, by its DAG. In parallel with work that does not share its files: W6-04 T07, and W6-10b T01 and T02.
-3. W6-01 after W6-02 T01. W6-03 T04 after W6-02 T06. W6-10b T03 after T01 and after W6-08 creates the refusal table.
-4. W6-03 T05 after the W6-02 join.
-5. W6-06 after W6-01, W6-03 and W6-04.
-6. W6-07 after W6-06. W6-05 and W6-07b are joined.
-7. W6-08 T02–T07.
-8. W6-09, W6-10 and the rest of W6-10b.
-9. W6-11 after WVW-09 and every other predecessor. Candidate `5516cdda0` is 128 PASS / 17 FAIL and is not a pass.
+1. W6-02 T01–T06, W6-04 T01–T07 source, W6-03 T01–T04, and W6-10b T01–T02 are committed on their Change branches.
+2. W6-02 T07 after W6-04's `0008` is joined. W6-01 after the W6-02 settings schema is on this target. W6-03 T05 after W6-01 T01 and the W6-02 join.
+3. W6-10b T03 after T01 and after W6-08 creates the refusal table.
+4. W6-06 after W6-01, W6-03 and W6-04.
+5. W6-07 after W6-06. W6-05 and W6-07b are joined.
+6. W6-08 T02–T07.
+7. W6-09, W6-10 and the rest of W6-10b.
+8. W6-11 after WVW-09 and every other predecessor. Candidate `5516cdda0` is 128 PASS / 17 FAIL and is not a pass.
 
-**Migration numbers (expected, not reserved):** main carries 0000–0007 (0004 Stories, 0005 WVW-10, 0006 WVW-07, 0007 WVW-08). Wave VI migrations follow in join order: W6-02, W6-01, W6-04 T07, W6-06, W6-07, then W6-10. Each migration is generated last from the current joined target, never numbered by hand. A different join order changes the numbers, not the content. W6-03, W6-05, W6-07b, W6-08, W6-09, W6-10b and W6-11 add no migration.
+**Migration numbers:** this target carries 0000–0007. W6-04's branch already contains `0008_lying_union_jack.sql` for the Usage run-binding columns. W6-02 T07 generates the next migration only after that file is joined here. Numbers are never assigned by hand. W6-03, W6-05, W6-07b, W6-08, W6-09, W6-10b and W6-11 add no migration.
 
 **UI-D01 coordination:**
 - UI-D01 E2 (the design-system evolution) is an open, unratified investigation. It is comparing Base UI, React Aria and Mantine in [UI-D01 E2](https://github.com/DenisSkulovic/offscreen-rpg/blob/e8281de08d5fe78fbd9302224d785d2d3ad7711a/work/designs/open/ui-foundation/E2-INVESTIGATION.md).
