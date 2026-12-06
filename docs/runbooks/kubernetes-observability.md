@@ -64,7 +64,7 @@ OFFSCREEN_OBSERVABILITY_PROOF=authorized node infra/verification/smoke/observabi
 OFFSCREEN_OBSERVABILITY_PROOF=authorized node infra/verification/smoke/observability/proof.mjs signals dev kind-offscreen-dev
 ```
 
-E2 refuses the historical resources, persistence, outage and legacy partial-install proofs; do not run them on E2. Full developer retained-store proof is NOT RUN (fail-closed placeholder). Separate live proof requires explicit authorization; no automatic proof namespace deletion.
+E2 refuses the historical resources, persistence, and outage proofs; do not run them on E2. Full developer retained-store proof is NOT RUN (fail-closed placeholder). Separate live proof requires explicit authorization; no automatic proof namespace deletion.
 
 Diagnostic source checks register native inventory/install/render tests via `pnpm infra:verify --suite diagnostic --observability --json`. That is workstation source proof only, not live acceptance.
 

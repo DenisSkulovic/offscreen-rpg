@@ -31,7 +31,6 @@ export const PROOF_GATES = Object.freeze([
   'persistence',
   'outage',
   'resources',
-  'partial-install',
   'developer',
 ]);
 
@@ -42,7 +41,6 @@ export const GATE_WORK_MS = Object.freeze({
   signals: 4_510_000,
   persistence: 8_950_000,
   outage: 6_915_000,
-  'partial-install': 8_940_000,
 });
 
 export const GATE_RESERVE_MS = Object.freeze({
@@ -52,7 +50,6 @@ export const GATE_RESERVE_MS = Object.freeze({
   signals: 1_020_000,
   persistence: 1_020_000,
   outage: 2_040_000,
-  'partial-install': 300_000,
 });
 
 export const GATE_BUDGET_MS = Object.freeze(
@@ -69,7 +66,7 @@ export const RESTORATION_RESERVE_MS = 300_000;
 export const DISRUPTION_AUTHORIZATION_ENV =
   'OFFSCREEN_OBSERVABILITY_DISRUPTION';
 
-const DISRUPTION_GATES = new Set(['persistence', 'outage', 'partial-install']);
+const DISRUPTION_GATES = new Set(['persistence', 'outage']);
 export const MAX_RECEIPT_BYTES = 16_384;
 
 export const HEALTH_PHASE_BUDGET_MS = Object.freeze({
@@ -185,16 +182,6 @@ export const ADMISSION_GATES = Object.freeze(
 );
 
 /**
- * True when the frozen source history carries an E2 row for the profile.
- * @param {string} profile
- */
-export function sourceEnablesE2(profile) {
-  return ARTIFACT_HISTORY_ROWS.some(
-    (row) => row.profileId === profile && row.artifactId === E2_ARTIFACT_ID,
-  );
-}
-
-/**
  * Pure eligibility decision from an operational classification
  * (classifyOperationalInventory result). Never uses desired convergence to
  * qualify an installed E1 predecessor. Reads only the matched descriptor
@@ -280,7 +267,6 @@ const IMPLEMENTED_GATES = new Set([
   'resources',
   'persistence',
   'outage',
-  'partial-install',
 ]);
 
 export function gateImplemented(gate) {
@@ -744,18 +730,25 @@ export function buildProofReceipt(input) {
  *   recheckIdentity?: typeof recheckIdentity,
  *   observe?: (session: object) => Promise<object> | object,
  *   classifyAdmission?: (session: object) => Promise<object> | object,
- *   e2Enabled?: boolean | ((profile: string) => boolean),
  *   queryDatasourceHealth?: (session: object) => Promise<Record<string, { ok: boolean, status: string }>> | Record<string, { ok: boolean, status: string }>,
  *   repeatObservation?: (session: object) => Promise<object> | object,
  *   runSignals?: (session: object) => Promise<{ ok: boolean, reasonCode?: string | null }> | { ok: boolean, reasonCode?: string | null },
  *   runPersistence?: (session: object) => Promise<{ ok: boolean, reasonCode?: string | null }> | { ok: boolean, reasonCode?: string | null },
  *   runOutage?: (session: object) => Promise<{ ok: boolean, reasonCode?: string | null }> | { ok: boolean, reasonCode?: string | null },
  *   runResources?: (session: object) => Promise<{ ok: boolean, reasonCode?: string | null }> | { ok: boolean, reasonCode?: string | null },
- *   runPartialInstall?: (session: object) => Promise<{ ok: boolean, reasonCode?: string | null }> | { ok: boolean, reasonCode?: string | null },
  *   deleteProofResources?: (resources: object) => Promise<{ ok: boolean }> | { ok: boolean },
  * }} input
  */
 export async function runProofOperationSession(input) {
+  if (!gateImplemented(input.gate)) {
+    return {
+      ok: false,
+      phase: 'not-implemented',
+      reasonCode: 'gate-not-implemented',
+      completed: false,
+      cleanup: false,
+    };
+  }
   const refusal = refuseProofInvocation({
     gate: input.gate,
     profile: input.profile,
@@ -768,31 +761,6 @@ export async function runProofOperationSession(input) {
       phase: 'refused',
       reasonCode: refusal.reasonCode,
     };
-  }
-  if (!gateImplemented(input.gate)) {
-    return {
-      ok: false,
-      phase: 'not-implemented',
-      reasonCode: 'gate-not-implemented',
-      completed: false,
-      cleanup: false,
-    };
-  }
-
-  if (input.gate === 'partial-install') {
-    const e2 =
-      typeof input.e2Enabled === 'function'
-        ? input.e2Enabled(input.profile)
-        : (input.e2Enabled ?? sourceEnablesE2(input.profile));
-    if (e2) {
-      return {
-        ok: false,
-        phase: 'refused',
-        reasonCode: 'unsupported-evolution',
-        completed: false,
-        cleanup: false,
-      };
-    }
   }
 
   if (input.verifyCleanCheckout) {
@@ -839,8 +807,7 @@ export async function runProofOperationSession(input) {
   let admissionForReceipt = null;
 
   const writeReceipt = (partial) => {
-    const receiptCleanup =
-      input.gate === 'partial-install' ? false : (partial.cleanup ?? cleanupOk);
+    const receiptCleanup = partial.cleanup ?? cleanupOk;
     const receipt = buildProofReceipt({
       gate: input.gate,
       profile: input.profile,
@@ -1049,30 +1016,6 @@ export async function runProofOperationSession(input) {
         ok: true,
         phase: resources.phase ?? 'resources-complete',
         reasonCode: null,
-      };
-    }
-
-    if (input.gate === 'partial-install') {
-      const runPartialInstall =
-        input.runPartialInstall ??
-        (() => {
-          throw new Error('partial-install-runner-required');
-        });
-      const partial = await runPartialInstall(session);
-      if (!partial.ok) {
-        reasonCode = partial.reasonCode ?? 'partial-install-failed';
-        return {
-          ok: false,
-          phase: partial.phase ?? 'partial-install',
-          reasonCode,
-        };
-      }
-      completed = true;
-      return {
-        ok: true,
-        phase: partial.phase ?? 'partial-install-complete',
-        reasonCode: null,
-        cleanup: false,
       };
     }
 
