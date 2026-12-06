@@ -29,6 +29,13 @@
       "when": 1796504350389,
       "tag": "0003_document_collections",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796563745913,
+      "tag": "0004_stories",
+      "breakpoints": true
     }
   ]
 }

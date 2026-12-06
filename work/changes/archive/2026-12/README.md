@@ -69,3 +69,4 @@ Done and Cancelled packets from December 2026. Hot queue: [work/changes/README.m
 - [WVW-01](other/2026-12-05--wvw-01-document-collections/CHANGE.md) — Done on `implementation/domain-wave-v`; Document Collections, editions, managed publication, edition provider, chunked FTS, migration 0003.
 - [WVW-R01](other/2026-12-05--wvw-r01-read-authority/CHANGE.md) — Done on `implementation/domain-wave-v`; read authority corrections and WVW-05 hardening.
 - [WVW-06](other/2026-12-05--wvw-06-agents-skills-retirement/CHANGE.md) — Done on `implementation/domain-wave-v`; skills runtime and discovery retired; terminal submission tool (OD-3).
+- [WVW-04](other/2026-12-06--wvw-04-stories/CHANGE.md) — Done on `implementation/domain-wave-v`; `@offscreen/stories` tables, transaction-composable creation, configuration capture, participant fence, migration 0004, native 19/19.

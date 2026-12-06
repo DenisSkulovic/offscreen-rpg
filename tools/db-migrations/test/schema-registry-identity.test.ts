@@ -17,6 +17,8 @@ import * as storyteller from '../src/registry/storyteller.js';
 import * as storytellerSource from '@offscreen/storyteller/db';
 import * as collections from '../src/registry/collections.js';
 import * as collectionsSource from '@offscreen/document-collections/db';
+import * as stories from '../src/registry/stories.js';
+import * as storiesSource from '@offscreen/stories/db';
 import * as registry from '../src/registry/index.js';
 import {
   accountRelations as sourceAccountRelations,
@@ -109,10 +111,26 @@ const AUTH_RELATION_EXPORTS = [
   'accountRelations',
 ] as const;
 
-const MIGRATION_TERMINAL_TAG = '0003_document_collections';
+const MIGRATION_TERMINAL_TAG = '0004_stories';
+
+const STORIES_TABLE_EXPORTS = [
+  'story',
+  'storyMember',
+  'storyConfiguration',
+  'storyConfigurationReference',
+  'storyReceipt',
+] as const;
+
+const STORIES_TERMINAL_TABLES = [
+  'public.story',
+  'public.story_configuration',
+  'public.story_configuration_reference',
+  'public.story_member',
+  'public.story_receipt',
+] as const;
 
 const MIGRATION_JOURNAL_DIGEST =
-  'e27ba00cf63cfadcf014bf22f62ae2c3d871ab3662d8d1d3b896beede8f6748d';
+  '3cbfc344e586931b3c75ce4d1bd47ac04e14d3429f10f152c3e201fa581a29b5';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 
@@ -185,7 +203,7 @@ function assertRegistry(
   );
 }
 
-const partitions = [auth, usage, storyteller, collections];
+const partitions = [auth, usage, storyteller, collections, stories];
 
 test('actual explicit registry and root exports match rolling terminal identity', () => {
   assertRegistry(partitions, registry, terminalNames());
@@ -207,13 +225,18 @@ test('duplicate, omitted, unexpected and shadowed table exports are refused', ()
   const { user: omittedRoot, ...withoutRootUser } = registry;
   assert.equal(omittedRoot, auth.user);
   assert.throws(
-    () => assertRegistry([withoutUser, usage, storyteller, collections], registry, expected),
+    () =>
+      assertRegistry(
+        [withoutUser, usage, storyteller, collections, stories],
+        registry,
+        expected,
+      ),
     /root\/partition/,
   );
   assert.throws(
     () =>
       assertRegistry(
-        [withoutUser, usage, storyteller, collections],
+        [withoutUser, usage, storyteller, collections, stories],
         withoutRootUser,
         expected,
       ),
@@ -332,6 +355,31 @@ test('collections registry partition exposes exactly the eight collection tables
   );
 });
 
+test('stories registry partition exposes exactly the five story tables by object identity', () => {
+  const partitionTables = collectTables(stories);
+  assert.deepEqual(
+    [...partitionTables.keys()].sort(),
+    [...STORIES_TABLE_EXPORTS].sort(),
+  );
+  for (const name of STORIES_TABLE_EXPORTS) {
+    assert.equal(
+      stories[name],
+      storiesSource[name],
+      `${name} is not the @offscreen/stories/db object`,
+    );
+    assert.equal(
+      registry[name],
+      storiesSource[name],
+      `root ${name} is not the @offscreen/stories/db object`,
+    );
+  }
+  const qualified = [...partitionTables.values()].map((table) => {
+    const cfg = getTableConfig(table);
+    return `${cfg.schema ?? 'public'}.${cfg.name}`;
+  });
+  assert.deepEqual([...qualified].sort(), [...STORIES_TERMINAL_TABLES].sort());
+});
+
 test('migration journal on this branch is unchanged', () => {
   const journalPath = path.resolve(
     '../../packages/foundation/db/migrations/meta/_journal.json',
@@ -340,7 +388,7 @@ test('migration journal on this branch is unchanged', () => {
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
   const journal = JSON.parse(journalText) as { entries: { tag: string }[] };
-  assert.equal(journal.entries.length, 4);
+  assert.equal(journal.entries.length, 5);
   assert.equal(journal.entries.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 
