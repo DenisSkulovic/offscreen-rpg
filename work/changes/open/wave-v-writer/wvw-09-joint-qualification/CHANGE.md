@@ -1,46 +1,66 @@
 # WVW-09 | Joint provider-free qualification with a scripted model
 
-**State: PLANNED, corrected through R3 (2026-12-05). Not commissioned; re-review pending.** [Group](../README.md). Branch `change/wvw-09-joint-qualification`. Depends on WVW-08. This is Candidate §5 item 5.
+**State: PLANNED, amended 2026-12-06 to the [Wave VI shared contracts](../../../../designs/committee/first-playable/CONVERGENCE.md). Not commissioned; independent re-review pending.** [Group](../README.md). Branch `change/wvw-09-joint-qualification`. Depends on WVW-08. Candidate §5 item 5.
 
-**Outcome.** One native integration suite, `packages/domain/story-play/test/integration/writer-joint.integration.ts`, on one disposable PostgreSQL cluster. All migrations are applied through `applyMigrations`. Each run creates its own stories, profiles, skills and reference collections through the real package APIs.
+**Outcome.** One native integration suite, `packages/domain/story-play/test/integration/writer-joint.integration.ts`, proves the complete WVW-07/08 boundary on one disposable PostgreSQL cluster, with no egress.
+- All migrations are applied through `applyMigrations`.
+- Each run creates its own stories, profiles, skills and reference collections through the real package APIs.
+- Admissions go through `admitInTransaction` and publications through the internal bodies, both by relative test import (PD-2). Nothing is activated.
 
-**Scenario:**
+## Scenario A: generated lifecycle
 
-- **Fixtures, all through the real APIs:** an ordinary reference collection with an edition; a published fixture skill; a profile; a story with that profile and reference.
-- **Initialization.** A fixture inserts the admission (purpose `initialization`, base 0) and the attempt (PD-2).
-- **Scripted model.** It acts only through the WVW-08 `runWriterTurn` `generateStep` port and the real bindings:
-  - lists and greps `/reference/lore`;
+- **Fixtures** (real APIs): a reference collection with an edition; a published fixture skill; a profile; a story created by a launch command with `opening_policy = continue`.
+- **Initialization** (base 0). The scripted model acts only through `runWriterTurn` and the real bindings. It:
+  - lists `/reference/lore` and greps it with the Story Play `grep` tool;
   - loads the skill;
-  - creates `/story/characters/a.md`, `/story/places/b.md` and `/story/plans/c.md`;
-  - writes a scratch note;
-  - writes a passage file;
-  - calls `submit_proposal` alone with the passage plus three changes (`c.md` as `spoiler`, the others defaulted) and `privateRetain: ['/scratch/idea.md']`. The turn ends on the successful seal.
-- **Publish.** `prepareManagedEdition` from the sealed rows, then `commitPublication` (relative test import).
-- **Three continuations:**
-  - **1:** reads `a.md` and edits it with CAS. A concurrent fixture write in between forces a `StaleFileError`; the model re-reads and edits. It also renames `b.md` and publishes.
-  - **2**, in this order, all **before** any successful submission:
-    1. reads the retained draft at `/drafts/<id>.md` and writes its text into `/story/…`;
-    2. tries to edit the earlier passage document → `published-passage` refusal;
-    3. calls `submit_proposal` with a scratch path → recoverable refusal, no effect;
-    4. sends a batch of `submit_proposal` plus `write_file` → `submission-not-alone` for both calls, nothing executed;
-    5. calls `submit_proposal` alone with the corrected proposal, including `releaseDrafts: [<id>]` → sealed.
+  - creates `/story/characters/a.md`, `/story/places/b.md` and `/story/plans/c.md`, plus a scratch note;
+  - calls `submit_proposal` alone with `{changes, privateRetain: ['/scratch/idea.md']}`.
 
-    The scripted model then has further steps queued; the test asserts `generateStep` is **not** called again, and that a later direct provider write is fenced. Then publish.
-  - **3:** removes `c.md` and creates a new document at the same path, discards one other change, and submits both (`{removed}` and `{path}`, R1-1). The test then simulates a lost seal acknowledgement and resolves it with `resolveWorkingEffect` on the sealed attempt, and publishes. A fixture then publishes a competing edition, and a replay of `commitPublication` still returns the same publication (replay before stale base).
+  The seal ends the turn. `publishGenerated` then creates the **foundation at sequence 1** (no ordinal, no intentions).
+- **Opening** (base 1, `foundation` base). The model writes a passage file and submits `{passage, changes, offeredIntentions}`. This publishes **passage ordinal 1 at sequence 2**.
+- **Continuation 1** (base 2, choosing option 1):
+  - reads `a.md` and edits it with CAS;
+  - a concurrent fixture write forces a `StaleFileError`, so the model re-reads and edits;
+  - renames `b.md`;
+  - publishes at sequence 3, ordinal 2.
+- **Continuation 2.** All of these happen before any successful submission:
+  1. reads the retained draft at `/drafts/<id>.md` and writes its text into `/story/…`;
+  2. tries to edit an earlier passage document and gets the `published-passage` refusal;
+  3. submits with a scratch path and gets a recoverable refusal;
+  4. sends a mixed `submit_proposal` + `write_file` batch, which is `submission-not-alone`, and nothing executes;
+  5. submits the corrected proposal, including `releaseDrafts`, and it is sealed.
 
-**Assertions:**
+  `generateStep` is not called again, and a later provider write is fenced. The attempt publishes at sequence 4.
+- **Continuation 3:**
+  - removes `c.md` and creates a new document at the same path;
+  - discards one other change;
+  - submits both `{removed}` and `{path}`;
+  - a simulated lost seal acknowledgement is resolved with `resolveWorkingEffect`;
+  - publishes;
+  - after a competing fixture edition, a replay still returns the same publication.
+- **Failure identity:** an attempt marked `failed_known`, then a retry command, gives a new attempt on the same admission. A `held` attempt blocks a retry command.
+
+## Scenario B: authored prepared opening
+
+- A launch of a prepared selection creates a `prepared-opening` admission with no attempt.
+- `publishPreparedOpening` with a fixture release publishes **passage ordinal 1 at sequence 1**: authored, no attempt, no Usage row.
+- A continuation then admits at base 1 over a `passage` base.
+
+## Assertions
 
 | Case | Assertions |
 | --- | --- |
-| CAM-Q1 | Only the selected changes are published; scratch is refused; private files are hidden; a retry is fenced (a second executor is denied) |
-| CAM-Q4 / AUTHZ-Q3 | The archive at each publication; a spoiler is hidden until `showSpoilers`; history keeps each version's class; new documents default to spoiler; a revision inherits; a reader with `can_read` but not `can_play` **is allowed** (R1-5); a non-member and a removed member are refused; no working, scratch, proposal, receipt or adopted-source content is reachable |
-| CAM-Q5 | At-hand after each publication; a scratch read and an unselected new document never appear; an adopted read keeps its `adoption:<collection_id>@<edition>` scope (R1-3, R1-9) |
-| Corpus | The edition after each publication contains the expected documents and identities (a rename keeps the id) |
-| Export safety | `exports` resolution cannot reach `commitPublication`; no `src/index.ts` re-export of `publication/commit`; a repo grep finds no non-test importer of it, and no non-test caller of `commitManagedEdition` outside `story-play/src/publication/` (R1-13) |
-| Termination | No `generateStep` after a successful submission; a mixed batch executes nothing (OD-3) |
+| Lifecycle | Sequences, kinds, ordinals and provenance as in the scenarios. A foundation proposal containing a passage is refused. An opening proposal without intentions is refused. The opening slot is unique (a second opening command loses and never admits). The composite FKs hold on every row |
+| Commands | An identical launch replays one story and one receipt. A different intent under the same key gets `operation-conflict` |
+| CAM-Q1 | Only the selected changes are published. Scratch is refused. Private files are hidden. A retry is fenced (a second executor is denied) |
+| CAM-Q4 / AUTHZ-Q3 | The archive at each publication shows exact versions, and history keeps each version. The foundation and the authored opening are labelled. A reader with `can_read` but not `can_play` is allowed (R1-5). A non-member and a removed member are refused. No working, scratch, draft, receipt or adopted-source content is reachable |
+| CAM-Q5 | The at-hand rows of each publication. A scratch read and an unselected new document never appear. An adopted read keeps its `adoption:<collection_id>@<edition>` scope (R1-3, R1-9) |
+| Evidence and erasure | Every working mutation has a revision and every tool invocation has an effect row, with contiguous ordinals. Revisions survive settlement. `eraseContent` on a draft makes the draft, the revision and the effect read as erased, with no substitution |
+| Corpus | The edition after each publication contains the expected documents and identities; a rename keeps the id |
+| Grep safety | A polynomial pattern over `/story` returns `incomplete: 'deadline'` within the deadline plus the stated slack. The event loop stays responsive. No host walk runs |
+| Export safety | `exports` resolution cannot reach `commitPublication`, `publishGenerated`, `publishPreparedOpening` or `admitInTransaction`. No non-test importer of `publication/` or `admission/`. No non-test caller of `commitManagedEdition` outside `story-play/src/publication/` (R1-13) |
+| Termination | No `generateStep` after a successful submission. A mixed batch executes nothing (OD-3) |
 
-**Not claimed:** creative quality (CAM-Q3), real model behaviour, durable recovery, the financial seam.
-
-
+**Not claimed:** creative quality (CAM-Q3); real model behaviour; durable recovery; the financial seam; Temporal; erasure fan-out from LIB.
 
 [TASKS](TASKS.md) · [SOURCE-MAP](SOURCE-MAP.md) · [PROOF](PROOF.md).

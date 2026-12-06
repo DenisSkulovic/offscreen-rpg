@@ -302,7 +302,7 @@ type CampaignPermissionsV1 = {
   - Invention permission is enforced by instruction, not by an automated validator, in v1. The workbench makes adherence inspectable.
 - **Mechanics-dependent controls:** surprise frequency, risk permissions and pace keep their canonical semantics and are reserved for a later schema version (owner direction OD-W6-8b). They are not shown as working controls.
 - **Custom world default invention preset:** `open-world`, visible and preselected in Customize; explicit reference, prepared-release and owner limits prevail (owner direction OD-W6-8a).
-- **Owner amendments:** Stories adds the settings and provenance columns (§7); Storyteller adds the profile revision field.
+- **Owner amendments:** Stories adds the settings and provenance columns (§5, §7); Storyteller adds the profile revision field.
 
 ## 6. Developer POC scope: spoiler deferral
 
@@ -316,23 +316,14 @@ type CampaignPermissionsV1 = {
 
 The unfiltered archive is restricted to the development POC deployment and enforced by configuration that cannot be enabled in production ([PLIB §2.2](../../open/product-library/E2-CANDIDATE.md#22-story-archive-secondary-to-play)). Before any production archive activation, a later evolution adds a nullable class column and decides how unclassified POC history is treated.
 
-## 7. Proposed Wave V packet amendments (not applied)
+## 7. Wave V provider-free construction boundary
 
-WVW-07/08/09 are uncommissioned, so nothing in flight changes. These amendments need the existing re-review and owner approval before dispatch. **WVW-04 needs no amendment** (§2.2).
+The provider-free part of §1–§4 is planned in the amended [WVW-07/08/09 packets](../../../changes/open/wave-v-writer/README.md#wave-vi-shared-contracts):
+- WVW-07 owns admission, working custody and content.
+- WVW-08 owns publication, the admission-to-publication FKs, drafts, at-hand and archive.
+- WVW-09 is the native joint proof.
 
-| Packet | Task | Amendment |
-| --- | --- | --- |
-| Stories successor (after ratification) | — | `creative_settings` (§5); template and prepared provenance columns ([SCP](../../open/starter-content/E2-CANDIDATE.md)) |
-| WVW-07 | T01 | admission columns (§1.1); attempt columns (§1.2); `story_play_command` (§2.1); `story_play_working_revision` and `working_file.current_revision_seq` (§3.2) |
-| WVW-07 | T03/T04 | each working mutation inserts a revision in the same transaction; no body deletion on settle |
-| WVW-07 | T06 | fixture rows for all four purposes |
-| WVW-08 | T01 | publication columns and CHECKs; composite base FK; `story_publication_at_hand` instead of `story_at_hand`; `story_retained_draft` columns; no `disclosure` |
-| WVW-08 | T02 | purpose-specific terminal schema and mission context (§3.1) |
-| WVW-08 | T03 | seal validates by purpose and stores `sealed_digest` |
-| WVW-08 | T04 | `commitPublication` order (§3.2); at-hand and draft interval writes; remove `disclosure.ts` |
-| WVW-08 | T05 | `readArchive(storyId, publicationId?)` without a spoiler parameter; `readDocumentHistory`; `readPublication(storyId, sequence)` over §3 |
-| WVW-08 | — | unexported `publishPreparedOpening` body and a test-only fixture path |
-| WVW-09 | T01 | scenario: initialization (foundation, seq 1) → opening (ordinal 1, seq 2) → continuations (seq 3–4), keeping every existing continuation assertion. Add: a foundation proposal containing a passage is refused; an opening proposal without intentions is refused; the opening slot is unique; a prepared opening publishes at seq 1 with no attempt; `failed_known` and `held` are distinct; historical `readPublication(p)` returns *p*'s configuration, at-hand set and drafts after later changes. Remove the spoiler rows |
+The packets own the task-level detail. Their release does not wait for ratification of the other Wave VI designs. **WVW-04 needs no amendment** (§2.2). The settings and provenance columns go to a Stories successor after ratification (§5, [SCP](../../open/starter-content/E2-CANDIDATE.md)).
 
 ## 8. Owner decisions
 
@@ -372,7 +363,7 @@ All six candidates and these shared contracts have independent review verdicts o
 | Browser journey, HTTP, session tag | [FSX](../../open/first-story-experience/E2-CANDIDATE.md) | A | CF-8 canon reconciliation; browser proof |
 | Starter content and profiles | [SCP](../../open/starter-content/E2-CANDIDATE.md) | D | STO `creative_defaults` column; name-collision search |
 | Reference picker and archive | [PLIB](../../open/product-library/E2-CANDIDATE.md) | A | CAM/LIB binding (PLIB-H1); native proof |
-| Wave V packet amendments | §7 | — | re-review and owner approval before WVW-07/08/09 dispatch; schema generation stays held |
+| Wave V provider-free boundary | §7 | focused packet review | owner acceptance and commission before WVW-07/08/09 dispatch; migration generation stays held until then |
 
 Next: owner decision OD-W6-10, then owner ratification of the defended set (scope-bound), then counterpart reviews and packet amendments. No construction is commissioned. Already authorized Wave V construction is unaffected.
 
