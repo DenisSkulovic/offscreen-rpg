@@ -2,7 +2,7 @@
 
 **Writes:** only `packages/domain/story-play/test/{integration/writer-joint.integration.ts,fixtures/**}` and the package's `test:integration` script line. The script is a `scripts` edit, not a dependency edit.
 
-## T01 | Scripted scenarios | initialization and opening-start pass; continuation 1 stops on unknown-effect
+## T01 | Scripted scenarios | DONE (all scenarios pass natively)
 
 - **DEPTH:** high: joint evidence.
 - **Requires:** WVW-08 joined.
@@ -26,4 +26,4 @@
 - **Requires:** T01.
 - **May write:** `package.json` (the `test:integration` script only); the PROOF receipt section.
 - **Algorithm:** `pnpm --filter @offscreen/story-play build && DB_TEST_ADMIN_URL=… pnpm --filter @offscreen/story-play test:integration`, run serially after the other native suites, on Node 24.19.0.
-- **Stop:** no disposable cluster is available. Record NOT RUN with the reason.
+- **Stop:** no disposable cluster is available. Record NOT RUN with the reason. (Not triggered: a disposable PostgreSQL 18.7 was available.)

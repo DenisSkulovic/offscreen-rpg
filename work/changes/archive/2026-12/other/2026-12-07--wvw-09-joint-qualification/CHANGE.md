@@ -1,6 +1,6 @@
 # WVW-09 | Joint provider-free qualification with a scripted model
 
-**State: OPEN (2026-12-06).** Commissioned with the Wave V writer batch. Parent WVW-08 is joined at `56c5a11a4`. T01 source is aligned to the landed writer APIs and typechecks. The joint native suite is NOT RUN and is this Change's qualification boundary. Not joined. [Group](../README.md). Branch `change/wvw-09-joint-qualification`. Depends on WVW-08. Candidate §5 item 5.
+**State: DONE at source scope (2026-12-07).** Joint native qualification PASSED at `d26ae73e8`: story-play `test:integration` 147/147 (0 fail, 0 skipped), on Node 24.19.0, serial, disposable PostgreSQL 18.7. Independent source review of the correction scope: ACCEPT, no Critical or High findings. Joined on `implementation/domain-wave-v` (2026-12-07). Not passed and not waived: WVW-10 G03/STOR-Q1 and G04/STOR-Q4 (acceptance lead), group acceptance, activation. Receipt in [PROOF](PROOF.md). [Group](../../../../open/wave-v-writer/README.md). Branch `change/wvw-09-joint-qualification`. Depends on WVW-08. Candidate §5 item 5.
 
 **Outcome.** One native integration suite, `packages/domain/story-play/test/integration/writer-joint.integration.ts`, proves the complete WVW-07/08 boundary on one disposable PostgreSQL cluster, with no egress.
 - All migrations are applied through `applyMigrations`.
