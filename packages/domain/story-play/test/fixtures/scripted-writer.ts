@@ -1,0 +1,402 @@
+// WVW-09 T01: the scripted writer model, the no-egress guard and the attempt/publication harness.
+//
+// The model acts only through `runWriterTurn` and the real bindings; it never touches the
+// database. Database access in this file is limited to fixtures (starting an attempt: executor and
+// working set, which no source operation performs yet), concurrent-write injection and the
+// deliberate constraint-violation helpers.
+//
+// Every WVW-08 export that does not exist at the stacking baseline is imported here and only here,
+// each marked `pending WVW-08 T0x`; the scenario file imports them through this module.
+import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
+import type { SkillSource } from '@mastra/core/workspace';
+import type {
+  StepObservation,
+  TurnPorts,
+  ToolOutcome,
+} from '@offscreen/agents/turn';
+import { readDocumentAt, type Db, type Tx } from '@offscreen/document-collections';
+import { createProfile } from '@offscreen/storyteller';
+import {
+  composeWriterMission,
+  runWriterTurn,
+  type SealOperation,
+  type WriterAttemptIdentity,
+  type WriterContext,
+  type WriterMission,
+} from '../../src/writer/compose.js';
+import type { AtHandEntry } from '../../src/writer/compose.js';
+import {
+  commitManagedEdition,
+  prepareManagedEdition,
+} from '@offscreen/document-collections';
+import { createFence } from '../../src/attempts/fence.js';
+import { createReadFence } from '../../src/effects/read-fence.js';
+import { workingFilesystem } from '../../src/working/filesystem.js';
+import type { StoryPlayFixture } from './postgres.js';
+import { withMigrator, type LaunchedStory } from './rows.js';
+
+// ---- pending WVW-08 exports (the suite compiles once these land) ------------------------
+// pending WVW-08 T03: `sealProposal` in src/writer/seal.ts (the `submit_proposal` operation).
+import { sealProposal } from '../../src/writer/seal.js';
+// pending WVW-08 T04: src/publication/{prepare,generated,prepared-opening}.ts.
+import { prepareGeneratedPublication } from '../../src/publication/prepare.js';
+import { publishGenerated } from '../../src/publication/generated.js';
+import { publishPreparedOpening } from '../../src/publication/prepared-opening.js';
+// pending WVW-08 T05: src/archive/index.ts.
+import {
+  readArchive,
+  readArchiveDocument,
+  readDocumentHistory,
+  readPublication,
+} from '../../src/archive/index.js';
+
+export {
+  publishPreparedOpening,
+  readArchive,
+  readArchiveDocument,
+  readDocumentHistory,
+  readPublication,
+};
+export { runWriterTurn };
+
+// ---- no egress ---------------------------------------------------------------------------
+let fetchCalls: string[] = [];
+const realFetch = globalThis.fetch;
+
+/** Any provider or network call from a step trips this guard; assert `egressCalls()` is empty in `afterEach`. */
+export function installFetchGuard(): void {
+  fetchCalls = [];
+  globalThis.fetch = ((input: unknown) => {
+    fetchCalls.push(String(input));
+    throw new Error(`egress attempted: ${String(input)}`);
+  }) as unknown as typeof fetch;
+}
+export function removeFetchGuard(): void {
+  globalThis.fetch = realFetch;
+}
+export const egressCalls = (): readonly string[] => fetchCalls;
+
+// ---- scripted model ----------------------------------------------------------------------
+export interface ToolResult {
+  readonly name: string;
+  readonly effectKey: string;
+  readonly input: unknown;
+  readonly outcome: ToolOutcome;
+}
+export type Step = (prior: readonly ToolResult[]) => StepObservation;
+
+export const call = (id: string, toolName: string, input: unknown = {}) => ({
+  toolCallId: id,
+  toolName,
+  input: input as never,
+});
+export const proposals = (...calls: ReturnType<typeof call>[]) =>
+  ({
+    kind: 'proposals' as const,
+    calls,
+    responseMessages: [
+      {
+        role: 'assistant' as const,
+        content: calls.map((c) => ({
+          type: 'tool-call' as const,
+          toolCallId: c.toolCallId,
+          toolName: c.toolName,
+          input: c.input,
+        })),
+      },
+    ],
+  }) as StepObservation;
+
+export interface ScriptRun {
+  readonly outcome: Awaited<ReturnType<typeof runWriterTurn>>;
+  readonly results: readonly ToolResult[];
+  /** The number of `generateStep` calls (the termination case). */
+  readonly generateCalls: number;
+}
+
+/** `generateStep` returns the next fixed batch; it reads earlier results only to pick the scripted branch. */
+export async function runScripted(
+  mission: WriterMission,
+  steps: readonly Step[],
+  hooks: { beforeInvoke?: (name: string, ordinal: number) => Promise<void> } = {},
+): Promise<ScriptRun> {
+  const results: ToolResult[] = [];
+  let generateCalls = 0;
+  const ports: TurnPorts = {
+    async generateStep() {
+      const step = steps[generateCalls++];
+      if (step === undefined) throw new Error('unscripted generateStep');
+      return step(results);
+    },
+    async invokeTool(c) {
+      await hooks.beforeInvoke?.(c.toolName, c.ordinal);
+      const r = await mission.bindings.invoke(c.toolName, c.input, {
+        effectKey: c.effectKey,
+        signal: new AbortController().signal,
+      });
+      results.push({ name: c.toolName, effectKey: c.effectKey, input: c.input, outcome: r.outcome });
+      return r.outcome;
+    },
+    now: () => Date.now(),
+    isCancelled: () => false,
+  };
+  const outcome = await runWriterTurn(ports, mission, {
+    taskId: `t-${randomUUID()}`,
+    runId: `r-${randomUUID()}`,
+    turnId: `u-${randomUUID()}`,
+    deadlineAt: Date.now() + 120_000,
+  });
+  return { outcome, results, generateCalls };
+}
+
+export const lastOutcome = (
+  results: readonly ToolResult[],
+  name: string,
+): ToolOutcome | undefined => results.findLast((r) => r.name === name)?.outcome;
+
+// ---- fixtures: profile with a skill, attempt start ---------------------------------------
+export async function profileWithSkills(
+  db: Db,
+  owner: string,
+  skillVersionIds: readonly string[],
+  key: string,
+): Promise<{ profileId: string; revisionId: string }> {
+  const r = await createProfile(db, {
+    actorId: owner,
+    requestKey: key,
+    content: {
+      name: 'Dry wit',
+      description: 'Joint qualification profile',
+      body: 'Narrate plainly.',
+      presentation: {},
+      skillVersionIds: [...skillVersionIds],
+    },
+  });
+  if (r.status !== 'applied' && r.status !== 'replayed')
+    throw new Error(`profile refused: ${JSON.stringify(r)}`);
+  const revisionId = (r as unknown as { revisionId: string }).revisionId;
+  const profileId = (r as unknown as { profileId: string }).profileId;
+  return { profileId, revisionId };
+}
+
+export interface StartedAttempt {
+  readonly attemptId: string;
+  readonly executorRef: string;
+  readonly storyId: string;
+  readonly userId: string;
+  readonly setId: string;
+  readonly collectionId: string;
+  readonly baseEdition: number;
+}
+
+/**
+ * No source operation starts an attempt yet (a later Change owns start): the migrator records the
+ * executor and opens one working set over the story's managed collection at its latest edition.
+ */
+export async function startAttempt(
+  fx: StoryPlayFixture,
+  launched: { storyId: string; attemptId: string | null; owner?: { userId: string } },
+  userId = launched.owner?.userId ?? 'alice',
+): Promise<StartedAttempt> {
+  if (launched.attemptId === null) throw new Error('no attempt to start');
+  const attemptId = launched.attemptId;
+  const executorRef = `exec-${randomUUID()}`;
+  const setId = randomUUID();
+  const base = await withMigrator(fx, async (c) => {
+    const row = (
+      await c.query(
+        `select s.managed_collection_id as cid,
+                (select max(edition) from collection_edition e where e.collection_id = s.managed_collection_id)::int as edition
+           from story s where s.id = $1`,
+        [launched.storyId],
+      )
+    ).rows[0] as { cid: string; edition: number };
+    await c.query(
+      'update story_play_attempt set executor_ref = $2 where id = $1',
+      [attemptId, executorRef],
+    );
+    await c.query(
+      'insert into working_set (id, attempt_id, collection_id, base_edition) values ($1, $2, $3, $4)',
+      [setId, attemptId, row.cid, row.edition],
+    );
+    return row;
+  });
+  return {
+    attemptId,
+    executorRef,
+    storyId: launched.storyId,
+    userId,
+    setId,
+    collectionId: base.cid,
+    baseEdition: base.edition,
+  };
+}
+
+export interface MissionOptions {
+  readonly references?: WriterContext['references'];
+  readonly skillSource?: SkillSource;
+  readonly atHand?: readonly AtHandEntry[];
+  readonly missionContext?: string;
+}
+
+/** The `submit_proposal` operation over the real seal, bound to one attempt identity. */
+const sealFor =
+  (db: Db, started: StartedAttempt, purpose: WriterAttemptIdentity['purpose']): SealOperation =>
+  // pending WVW-08 T03: the exact `sealProposal` parameter list
+  (proposal, signal, observe, effectKey) =>
+    sealProposal(
+      db,
+      {
+        attemptId: started.attemptId,
+        executorRef: started.executorRef,
+        userId: started.userId,
+        storyId: started.storyId,
+        setId: started.setId,
+        purpose,
+      },
+      proposal,
+      signal,
+      observe,
+      effectKey,
+    );
+
+export async function composeFor(
+  db: Db,
+  started: StartedAttempt,
+  options: MissionOptions = {},
+): Promise<WriterMission> {
+  return composeWriterMission(
+    db,
+    { attemptId: started.attemptId, executorRef: started.executorRef },
+    {
+      loadContext: async (_db, identity) => ({
+        userId: started.userId,
+        profileBody: 'Narrate plainly.',
+        missionContext: options.missionContext ?? `The ${identity.purpose} mission.`,
+        direction: 'Begin at dawn.',
+        atHand: options.atHand ?? [],
+        references: options.references ?? [],
+        ...(options.skillSource === undefined
+          ? {}
+          : { skillSource: options.skillSource }),
+      }),
+      readBase: (tx, digest) => readBaseByDigest(tx, started, digest),
+      seal: sealFor(db, started, await purposeOf(db, started.attemptId)),
+    },
+  );
+}
+
+async function purposeOf(
+  db: Db,
+  attemptId: string,
+): Promise<WriterAttemptIdentity['purpose']> {
+  const { rows } = await db.execute<{ purpose: WriterAttemptIdentity['purpose'] }>(
+    sql`select ad.purpose from story_play_admission ad
+          join story_play_attempt a on a.admission_id = ad.id where a.id = ${attemptId}`,
+  );
+  return rows[0]!.purpose;
+}
+
+/** A base document's body by body digest in the story's managed collection (the exact-version read). */
+async function readBaseByDigest(
+  tx: Tx,
+  started: StartedAttempt,
+  digest: string,
+): Promise<string> {
+  const { rows } = await tx.execute<{ document_id: string; version_id: string }>(
+    sql`select document_id, version_id from collection_document_version
+         where collection_id = ${started.collectionId} and body_sha256 = ${digest} limit 1`,
+  );
+  const row = rows[0];
+  if (row === undefined) throw new Error(`no base document ${digest}`);
+  const r = await readDocumentAt(tx, {
+    ref: { collectionId: started.collectionId, edition: started.baseEdition },
+    documentId: row.document_id,
+    versionId: row.version_id,
+    authorize: async () => undefined,
+  } as never);
+  if ((r as { kind: string }).kind !== 'ok')
+    throw new Error(`base read: ${(r as { kind: string }).kind}`);
+  return (r as unknown as { text: string }).text;
+}
+
+// ---- publication -------------------------------------------------------------------------
+/** The Step 5 caller's order: prepare outside the transaction from the sealed rows, then `publishGenerated` in one. */
+export async function publishSealed(db: Db, started: StartedAttempt) {
+  // pending WVW-08 T04: the exact `prepare` entry and its result shape
+  const prepared = await prepareGeneratedPublication(db, {
+    attemptId: started.attemptId,
+  });
+  return db.transaction((tx) =>
+    publishGenerated(tx, {
+      attemptId: started.attemptId,
+      executorRef: started.executorRef,
+      prepared,
+    }),
+  );
+}
+
+export type { LaunchedStory };
+
+// ---- concurrent-write injection ----------------------------------------------------------
+/** A competing write to the same working set through another connection path (forces a stale CAS). */
+export async function injectWrite(
+  db: Db,
+  started: StartedAttempt,
+  path: string,
+  text: string,
+): Promise<void> {
+  const identity = {
+    storyId: started.storyId,
+    userId: started.userId,
+    attemptId: started.attemptId,
+    executorRef: started.executorRef,
+  };
+  const effectKey = `inject-${randomUUID()}`;
+  const fs = workingFilesystem({
+    db,
+    storyId: started.storyId,
+    setId: started.setId,
+    area: 'candidate',
+    fence: createFence(identity),
+    readFence: createReadFence(identity),
+    invocation: {
+      effectKey,
+      intentSha256: effectKey.padEnd(64, '0').slice(0, 64),
+      toolName: 'write_file',
+      toolVersion: '1',
+      observe: () => undefined,
+    },
+    readBase: (tx, digest) => readBaseByDigest(tx, started, digest),
+  });
+  await fs.writeFile(path, text);
+}
+
+/** A competing managed edition on the story's collection (a fixture edition outside any publication). */
+export async function competingEdition(
+  db: Db,
+  started: StartedAttempt,
+  baseEdition: number,
+): Promise<void> {
+  const manager = { scopeId: `story:${started.storyId}`, actorId: started.userId };
+  const prepared = prepareManagedEdition(manager, {
+    operationId: randomUUID(),
+    baseEdition,
+    changes: [
+      {
+        kind: 'create',
+        path: `/competing/${randomUUID()}.md`,
+        title: 'Competing',
+        mediaType: 'text/markdown',
+        body: 'fixture edition',
+      },
+    ],
+  });
+  if (prepared.kind !== 'ok') throw new Error('competing edition invalid');
+  await db.transaction(async (tx) => {
+    const r = await commitManagedEdition(tx, manager, prepared.prepared);
+    if ((r as { kind: string }).kind !== 'committed')
+      throw new Error(`competing edition: ${JSON.stringify(r)}`);
+  });
+}
