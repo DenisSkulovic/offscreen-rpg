@@ -6,7 +6,7 @@ Contracts:
 - [LIB E2](../../../work/designs/open/library/E2-CONSOLIDATED.md) and [RET E2](../../../work/designs/open/retrieval/E2-CONSOLIDATED.md);
 - storage and search projection: [STOR-INV-1 §7](../../../work/designs/open/library/STORAGE-INVESTIGATION.md) and OD-W10-1.
 
-Built by WVW-01, WVW-02, WVW-R01 and [WVW-10](../../../work/changes/open/wave-v-writer/wvw-10-text-storage/CHANGE.md) on `implementation/domain-wave-v`. Private workspace; there is no app consumer yet.
+Built by WVW-01, WVW-02, WVW-R01 and [WVW-10](../../../work/changes/archive/2026-12/other/2026-12-06--wvw-10-text-storage/CHANGE.md) on `implementation/domain-wave-v`. Private workspace; there is no app consumer yet.
 
 ## Layout
 
@@ -39,7 +39,7 @@ Built by WVW-01, WVW-02, WVW-R01 and [WVW-10](../../../work/changes/open/wave-v-
 
 ## Known limitations and deferred proof
 
-- **Acceptance-lead gates, NOT RUN.** STOR-Q1 (codec load, peak memory and event-loop delay; on-demand latency at its bound; adoption lock hold) and STOR-Q4 (dump and restore, logical replication) are owned by the acceptance lead ([PROOF](../../../work/changes/open/wave-v-writer/wvw-10-text-storage/PROOF.md) G03 and G04). STOR-Q5 (real-agent workload calibration) is retained.
+- **Acceptance-lead gates, NOT RUN.** STOR-Q1 (codec load, peak memory and event-loop delay; on-demand latency at its bound; adoption lock hold) and STOR-Q4 (dump and restore, logical replication) are owned by the acceptance lead ([PROOF](../../../work/changes/archive/2026-12/other/2026-12-06--wvw-10-text-storage/PROOF.md) G03 and G04). STOR-Q5 (real-agent workload calibration) is retained.
 - **Decode admission.** Admission weighs a decode by its payload and dictionary size. A small root frame that expands to its 8 MiB output cap is not metered by size.
 - **Snapshot proof granularity.** The native snapshot-consistency case holds the reader open before its first page, not between pages. The page fetcher is internal.
 - **Eager adoption stall** (review M2). Eager adoption indexes up to 64 MiB / 500 bodies while holding the source root `FOR UPDATE`. Decoding cost scales with chain depth, not only with bytes. The time the lock is held is a recorded G03 measurement; a miss returns to the planner, which may add a decode-cost estimate to the eager threshold.
