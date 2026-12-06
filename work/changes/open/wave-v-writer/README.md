@@ -1,6 +1,6 @@
 # Wave V writer | E2 provider-free construction group (steps 1–4)
 
-**Hold (owner, 2026-12-06):** the owner reopened the text-storage architecture (LIB-E2-D2, DOM-E2-D3; [STOR-INV-1](../../../designs/open/library/STORAGE-INVESTIGATION.md)). WVW-07/08/09 work that depends on body storage is held: `story_play_content`, working revisions, retained-draft bodies, publication bodies and `document_body` writes, and their schema generation. Joined WVW-01..06 and R01 source, migrations 0003/0004, tests, branches and evidence are preserved unchanged. `@offscreen/text-versioning` is retained. Resuming needs independent review and owner ratification.
+**Text storage (owner ratification 2026-12-06):** [STOR-INV-1](../../../designs/open/library/STORAGE-INVESTIGATION.md) is ratified: STOR-D1, STOR-D2, P-1 and synchronous erasure. [WVW-10](wvw-10-text-storage/CHANGE.md) is the planned storage correction; it is not commissioned. WVW-07/08/09 work that creates or writes bodies (`story_play_content`, working revisions, retained-draft and publication bodies, Collections content writes) and its schema generation stays **held** until WVW-10 joins and the Wave VI amendments to WVW-07/08/09 are reviewed. Joined WVW-01..06 and R01 source, migrations 0000–0004, tests, branches and evidence are preserved. The ratification authorizes planning only, not construction, production migrations or integration.
 
 **Status (checkpoint 2026-12-05, merged to main at the owner's direction):** WVW-01, 03, 05, 06 and R01 are DONE at source scope and joined on `implementation/domain-wave-v` (`b87da163c`), which was merged to main as a checkpoint. **The group stays open.** WVW-02, 04, 07, 08 and 09 are PLANNED and not commissioned; WVW-02 and WVW-04 are released for commission now that R01 has joined. Joint proof (WVW-09), `test:agent-durable` (Temporal) and group acceptance are NOT RUN. Construction continues on `implementation/domain-wave-v`. Earlier status: WVW-01, WVW-03 and WVW-05 COMMISSIONED by the owner on 2026-12-05. WVW-02, 04, 06, 07, 08 and 09 are PLANNED and not commissioned.**
 
@@ -36,6 +36,7 @@
 | [WVW-07](wvw-07-story-play-working/CHANGE.md) | `@offscreen/story-play` admission and working custody: admission, attempt and command-receipt relations, the provider-free admission body, the story content store with erasure, working revisions and effect records, the overlay provider, local tools, the bounded `grep` tool, fence, read observations | WVW-02, WVW-04, WVW-05 | 3 |
 | [WVW-08](wvw-08-writer-publication/CHANGE.md) | Purpose-specific writer composition and sealing; publication relations with the admission-to-publication composite FKs; the internal `commitPublication` body with its generated and prepared-opening predicates; retained drafts; immutable at-hand rows; archive and history reads | WVW-03, WVW-06, WVW-07 | 4 |
 | [WVW-09](wvw-09-joint-qualification/CHANGE.md) | Joint provider-free qualification of the whole boundary: foundation, opening and three continuations over a scripted model, plus an authored prepared opening | WVW-08 | 4 (proof) |
+| [WVW-10](wvw-10-text-storage/CHANGE.md) | Text storage correction (STOR-INV-1): Text Versioning renewed as the shared zstd codec; Collections content as collection-scoped delta chains with an indexed-text projection; on-demand historical search; one migration with backfill | WVW-02, WVW-04 (joined) | 3, before WVW-07 |
 
 ```mermaid
 graph LR
@@ -46,7 +47,10 @@ graph LR
   W01 --> W04[WVW-04 Stories]
   W03 --> W04
   W05 --> W06[WVW-06 Skills, discovery, terminal tool]
-  W02 --> W07[WVW-07 Working custody]
+  W02 --> W10[WVW-10 Text storage]
+  W04 --> W10
+  W10 --> W07[WVW-07 Working custody]
+  W02 --> W07
   W04 --> W07
   W05 --> W07
   W03 --> W08[WVW-08 Writer + publication]
@@ -70,7 +74,7 @@ graph LR
   - **OD-1:** the `@mastra/core` devDependency of `@offscreen/models` comes before WVW-06 T02.
   - A worker never edits a manifest dependency block.
 - **Migration stream:** `packages/foundation/db/migrations/**`, `tools/db-migrations/src/registry/index.ts`, `tools/db-migrations/test/fixtures/schema-baseline.json`, `packages/foundation/db/test/unit/migration-journal.test.ts` and `tools/db-migrations/scripts/rolling-guards.test.mjs` (as in commit `f602aae0c`).
-  - Five migrations land, in join order: WVW-01, WVW-03, WVW-04, WVW-07 and WVW-08.
+  - Six migrations land, in join order: WVW-01, WVW-03, WVW-04, WVW-10, WVW-07 and WVW-08.
   - **Generate the migration last, after merging the current integration head.** If another migration joined in the meantime, delete and regenerate it. Never renumber by hand.
 - **`eslint.config.mjs` and `scripts/repo-tools/module-graph.mjs`:** WVW-03 only.
 - **`packages/ai/agents/src/composition/index.ts` and its README:** WVW-05, then WVW-06.

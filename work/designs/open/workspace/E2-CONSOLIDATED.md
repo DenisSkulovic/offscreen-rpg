@@ -63,8 +63,8 @@
 
 | Option | Consequence |
 | --- | --- |
-| Earlier proposal: working writes insert into the shared insert-only `document_body` | Every brainstorming paragraph and discarded draft stays in permanent content-addressed storage. Deleting working metadata would not delete content, so a garbage collector would have to be invented. |
-| **Selected:** ordinary `text` columns for working and retained-draft bodies | Working content lives and dies with its working set (or retained draft). Selected bodies are inserted into Document Collections' immutable `document_body` **only at publication**, inside the publication transaction, from the exact captured `body_sha256`. No scratch archive and no garbage-collection subsystem. Exact selection and recovery are unchanged: receipts and `captureSelected` carry the hash, and the working row cannot change after sealing because the set is fenced. |
+| Earlier proposal: working writes insert into the shared insert-only Collections body store | Every brainstorming paragraph and discarded draft stays in permanent content-addressed storage. Deleting working metadata would not delete content, so a garbage collector would have to be invented. |
+| **Selected:** ordinary `text` columns for working and retained-draft bodies | Working content lives and dies with its working set (or retained draft). Selected bodies are inserted into Document Collections' write-once `collection_content` (STOR-INV-1) **only at publication**, inside the publication transaction, from the exact captured `body_sha256`. No scratch archive and no garbage-collection subsystem. Exact selection and recovery are unchanged: receipts and `captureSelected` carry the hash, and the working row cannot change after sealing because the set is fenced. |
 
 ### 3a. Effective views (one per area; single definition each)
 
@@ -101,7 +101,7 @@ The two views have **separate path namespaces**: path uniqueness is per area, an
 | `searchDocuments` | Mastra `grep` (RET-D01 E2) |
 | `listChanges` | Model-facing `list_changes` → `working.listChanges(db, setId)` over `effective_documents` vs base: added, modified, moved, removed, scratch |
 | `discardChange` | Model-facing `discard_change(path)` → `working.discard(db, fence, setId, area, path)`. **The row is kept:** `state = discarded`, with a new revision from `revision_seq`. Effects:<ul><li>a **new** document disappears and its path is freed;</li><li>a changed, moved or removed **base** document shows its base version at its **base path** again;</li><li>scratch rows are simply discarded.</li></ul>**Safe refusal:** if restoring a base document would put it at a base path now occupied by another live candidate document, discard is refused with `recoverable` `path_occupied` and nothing changes. The writer moves or discards the occupant first. Discard never deletes content another row depends on and never reuses a revision token. |
-| `captureSelectedChanges` | `working.captureSelected(db, setId, paths)` returns exact `{document_id, base_version_id, path, body_sha256}` from the **candidate view only**. Scratch paths are refused. The publication transaction inserts those bodies into `document_body` from the sealed working rows. |
+| `captureSelectedChanges` | `working.captureSelected(db, setId, paths)` returns exact `{document_id, base_version_id, path, body_sha256}` from the **candidate view only**. Scratch paths are refused. The publication transaction inserts those bodies into `collection_content` from the sealed working rows. |
 | `publishSealed` | `commitManagedEdition(tx, …)` (LIB) in the Story Play transaction |
 
 **Provider (`story-play/src/working/filesystem.ts`):**

@@ -2,16 +2,17 @@
 
 **Standing:** owner-commissioned architecture investigation, 2026-12-06. Reopens [LIB-E2-D2](E2-CONSOLIDATED.md#6-remaining-decisions-and-qualification) and [DOM-E2-D3](../game-domain-decomposition/E2-CONSOLIDATED.md#5-remaining-decisions), and affects the Story Play body store ([Wave VI CONVERGENCE](../../committee/first-playable/CONVERGENCE.md) §3.3, §4).
 
-- **Recommendation status:** proposed. It needs independent re-review and explicit owner ratification before adoption, schema generation or resumed construction.
-- **Not a construction commission.**
+- **Status: RATIFIED by the owner on 2026-12-06** against `baab6829d`: STOR-D1, STOR-D2, P-1 and synchronous transactional erasure. The focused confirmation corrections (§11) followed.
+- **Authorizes** design closure and implementation planning: the [WVW-10 storage correction](../../../changes/open/wave-v-writer/wvw-10-text-storage/CHANGE.md) and the Wave VI amendments.
+- **Does not authorize** construction, production migrations or integration.
 - **Construction branch:** `implementation/domain-wave-v` `26a3e2d2f`.
 - **Lab:** [specimens/storage-lab](specimens/storage-lab/), with scripts and raw results.
 - **Review:** two independent reviews, both DEFENDED WITH CHANGES. This revision corrects every finding from both (§11).
 
-## Containment (in force)
+## Containment (in force until WVW-10 is commissioned and joined)
 
-- WVW-07/08/09 work that depends on body storage is held ([group index](../../../changes/open/wave-v-writer/README.md)).
-- `@offscreen/text-versioning` is retained.
+- WVW-07/08/09 work that depends on body storage stays held until WVW-10 joins and the Wave VI amendments are reviewed ([group index](../../../changes/open/wave-v-writer/README.md)).
+- `@offscreen/text-versioning` is retained and becomes the shared codec in WVW-10.
 - Completed Wave V source, migrations 0003/0004, tests, branches and evidence are preserved.
 - Unrelated work continues.
 
@@ -23,7 +24,7 @@ The owner's assessment is correct, and the gap is larger than suspected.
 - The main cause is not full bodies. It is that every distinct historical body is full-text indexed twice: a tsvector chunk table plus a trigram GIN, about 3.9 index bytes per text byte.
 - Full bodies without that index still only compress 1.06–1.56×. PostgreSQL TOAST compresses each value alone and shares nothing between similar revisions.
 
-**Recommendation (E, a PostgreSQL hybrid):**
+**Selected architecture (E, a PostgreSQL hybrid; ratified):**
 - **History:** keep exact history in PostgreSQL as **scope-local, bounded zstd delta chains**, written once and rewritten only by erasure or class upgrade. This is the revlog / Git-pack technique, using a maintained codec.
 - **Collections current text:** hold it in a **derived current-text projection**. That projection is the eager search index.
 - **History search:** serve it on demand, within stated bounds.
@@ -226,7 +227,7 @@ Archived probe: `codec-probe.mjs` → `results/codec-probe.jsonl`, the first edi
 - Git's lead over D is driven by large and append-mostly documents (§5.1).
 - Adoption and cross-story forks duplicate content into each scope. Copy-heavy workflows, such as one published edition adopted by many stories, are not modelled.
 
-## 7. Recommended architecture (E: PostgreSQL delta history + current projection)
+## 7. Selected architecture (E: PostgreSQL delta history + indexed-text projection)
 
 ### 7.1 Shape and rules
 
@@ -234,11 +235,12 @@ Archived probe: `codec-probe.mjs` → `results/codec-probe.jsonl`, the first edi
 logical (unchanged)                           physical (proposed)
 collection_document_version.body_sha256   ->  collection_content(collection_id, digest)    write-once (erasure re-encode only), scope-local
 story_play_working_revision.content_digest ->  story_play_content(story_id, digest)        same codec and policy, story scope
-                                              encoding 'zstd' | 'zstd-delta', base_digest (same scope, FK), depth, chain_bytes,
+                                              encoding 'raw' | 'zstd' | 'zstd-delta', base_digest (same scope, FK), depth, chain_bytes,
                                               byte_length, payload bytea STORAGE EXTERNAL (NULL once erased), erased_at, [class: Story Play]
                                               index (scope, base_digest); base FK is NO ACTION (whole-scope deletion checks at statement end)
-Collections current text + search (derived):   collection_current(collection_id, document_id, digest, text lz4), index (collection_id, digest)
-                                              + current chunks / tsvector / trigram
+Collections indexed text + search (derived):   collection_search_text(collection_id, digest, text lz4, utf8_bytes) + trigram
+                                              collection_search_chunk(collection_id, digest, ordinal, start_cp, end_cp, tsv) + GIN
+                                              collection_indexed_edition(collection_id, edition)   editions pinned by adoption
 Story Play current text:                       the current working revision's content row (no second copy); decoded per activity execution
 ```
 
@@ -247,7 +249,8 @@ Story Play current text:                       the current working revision's co
 - Every edition, interval, receipt, adoption, at-hand row and working revision keeps referencing digests.
 - `working_file` keeps pointing at its current revision, as in the reviewed WVW-07 packet. It holds no text.
 
-**Physical rows.** A content row holds either a full zstd frame or a zstd frame encoded against the raw text of one base digest **in the same scope**.
+**Physical rows.** A content row holds a full zstd frame, a raw UTF-8 frame (`raw`), or a zstd frame encoded against the raw text of one base digest **in the same scope**.
+- `raw` is chosen when a zstd frame would not be smaller, and is what the migration backfill writes for pre-existing bodies.
 - The base is the logical parent: the previous version of the same document, the previous working revision of the same file, or, for a fork, its checkpoint version.
 - Content with no logical parent is always a full zstd frame at level 3. This covers Story Play model inputs and outputs, tool results, evidence and sealed passages, and replaces lz4 TOAST. Measured in-process encode cost is 0.05–2.2 ms up to 1 MiB, 13 ms at 2.6 MB and 39 ms at 8 MiB (§5).
 
@@ -271,10 +274,25 @@ Story Play current text:                       the current working revision's co
 
 **Isolation.** These rules assume READ COMMITTED, which Story Play already uses (CONVERGENCE §3). Under a stricter level, a writer that waits on an erasure gets a serialization failure instead of a full-frame fallback, and retries.
 
+**Content scope lock.** A transaction-scoped advisory lock per scope, in the two-integer form `(CONTENT_SCOPE_LOCK_CLASS, hashtext(scope_id))`.
+- Its class constant is distinct from the finance lock (714092631) and `STORY_COMMAND_LOCK_CLASS`. The correcting Change assigns the value.
+- **Writers** (any transaction that inserts, upserts, upgrades or copies content rows of the scope) take the **shared** form, `pg_advisory_xact_lock_shared`.
+  - They take it after the finance, actor/payer and command-key locks, which erasure never takes.
+  - They take it before their first Story Play or Collections domain row lock.
+  - Shared holders never wait for each other.
+- **Erasure** takes the **exclusive** form as the first statement of its own transaction.
+- **Consequences:**
+  - Erasure and content writers of one scope never overlap. An erasure waits for in-flight writer transactions to commit, and new writers wait for at most one bounded erasure (§ work bound).
+  - Erasures of one scope run one at a time.
+  - Only erasure moves a base, so no base changes under a writer.
+- **Multi-row writes.** A writer that locks more than one content row (bases and existing upsert targets) locks them in one statement, in ascending digest order. Writers of one scope therefore cannot deadlock with each other on content rows.
+
 **Write.**
-1. Outside the transaction: encode against the captured base text (the version the writer edited), and verify that decoding reproduces the digest.
-2. Inside the existing transaction, after its existing domain and finance locks:
-   1. `SELECT … FOR NO KEY UPDATE` on the base row.
+1. Encode against the base text and verify that decoding reproduces the digest.
+   - Story Play encodes outside the transaction against the captured base text (the version the writer edited).
+   - Collections encodes inside the edit transaction, after the root lock and version compare-and-swap identify the base. A batch is at most 8 MiB, so this costs one base reconstruction plus one encode (about 0.1 s at 8 MiB, measured components).
+2. Inside the existing transaction, holding the shared content scope lock and its existing domain locks:
+   1. `SELECT … FOR NO KEY UPDATE` on the base row, together with any other content rows the transaction locks, in digest order.
    2. Under that lock, read the base's liveness, `depth` and `chain_bytes`, and count its live dependents (a hard bound under concurrency). Re-apply the whole chain policy to those values, not to the values seen at encode time.
    3. If any check fails, insert a full frame instead, encoding it in the transaction if not prepared.
    4. Insert with the existing conflict rule (Story Play upsert as above; Collections `DO NOTHING`).
@@ -290,11 +308,7 @@ Story Play current text:                       the current working revision's co
 - A missing or erased base, or a digest mismatch, is `corrupt`. Nothing is substituted. By invariant I-1 a live row never has an erased base.
 
 **Erasure of one digest** (Story Play `eraseContent`; Collections only if a lawful-erasure operation is ever added, since Collections retire rather than erase today):
-1. Take a transaction-scoped advisory lock on the scope (`pg_advisory_xact_lock` keyed by story or collection id).
-   - Erasures in one scope run one at a time.
-   - Writers never take this lock, so they are not serialized.
-   - Only erasure moves a base, so no row's base changes while this erasure runs.
-   - It comes before every row lock. Two erasures of one scope therefore never hold domain rows while waiting for each other.
+1. Begin a new transaction. `eraseContent` is never called inside a transaction that already holds domain or content locks; the reconciler's `erasure_pending` bookkeeping follows the same rule. Take the **exclusive** content scope lock as its first statement.
 2. Take the domain row locks in the writers' order, before any content row. For Story Play that is the attempt row (`FOR NO KEY UPDATE`, to set `erasure_pending` on a running attempt), then the working set when a working revision is affected.
 3. Lock content rows ancestor-first:
    1. the target's base P, `FOR NO KEY UPDATE`;
@@ -307,6 +321,9 @@ Story Play current text:                       the current working revision's co
    - A tombstone has no base, so it neither counts toward a base's K nor blocks a later erasure of that base.
 - **Work bound (derived from the measurements, not measured):** one base decode plus K re-encodes. That is about 0.1 s plus 16 × 40 ms for 8 MiB documents, and under 50 ms for ordinary documents.
 - Synchronous single-transaction erasure therefore stays feasible, and its semantics ("honest gap") are unchanged. STOR-Q2 measures it.
+- **Fan-out across scopes** (LIB withdrawal into every consuming story) runs **one transaction per scope**, in ascending scope id. No transaction holds two scope locks.
+  - Each `eraseContent` is idempotent: an already-erased digest is a no-op.
+  - The withdrawal operation's durable record drives resumption after a crash.
 
 **Invariant I-1: no row with live bytes has an erased base.** It is guaranteed by:
 - the base lock and liveness check at insert;
@@ -325,11 +342,19 @@ Story Play current text:                       the current working revision's co
 - `collection_current` and its search rows are a derived projection with `INSERT`, `UPDATE` and `DELETE`.
 - Content rows are otherwise insert-only. The only physical rewrites are the erasure re-encode and the class-upgrade re-encode.
 
-**Search.**
-- Eager indexing covers only Collections current projections and editions pinned by live adoptions.
-- **P-1 bound.** Historical edition `grep` and ranked search reconstruct at most 64 MiB of text per request, with a 10 s statement budget.
-  - Ranked search computes `to_tsvector` transiently and persists nothing.
-  - Above the bound, the tool returns an explicit `scope-too-large` result with the edition size and asks the writer to narrow by path. There is never silent truncation.
+**Search (P-1, ratified).**
+- **Indexed text.** A digest has `collection_search_text` and chunk rows exactly while it is the body of an open version, or of a version in an edition recorded in `collection_indexed_edition`.
+  - Adoption admission (`requireAdoptableEdition`, already under the root lock) records the pinned edition and indexes that edition's missing digests. Adopting the current edition indexes nothing new.
+  - An edit inserts rows for newly current digests and deletes rows for superseded digests that no indexed edition still needs, in the same transaction.
+  - Current and adopted reads also serve their text from this projection without decoding.
+- **Indexed editions** (the current edition, or one in `collection_indexed_edition`) search exactly as today: chunked `websearch_to_tsquery` and trigram-narrowed `grep`.
+- **Other historical editions** are searched on demand.
+  - Ranked search decodes the in-scope bodies and ranks them with the existing `rankWorkingBodies` expression, persisting nothing.
+  - `grep` decodes candidate bodies page by page in its existing deterministic order, with no trigram narrowing.
+- **Budgets: the existing ones, with no second budget.**
+  - Decoded bytes count against the existing 64 MiB scan bound (`grep`) and the 64 MiB / 500-body bound of `rankWorkingBodies` (ranked search).
+  - Time counts against the selected aggregate grep deadline, `GREP_DEADLINE_MS = 5,000` (decode, SQL pages and matching), and against the existing 10 s ranked-search statement budget.
+  - Reaching a bound returns the existing explicit `incomplete` result with the prefix found so far: `scan-limit` / `deadline` at the Story Play tool, and `scan-bytes` / `statement-timeout` / `incomplete: true` in Collections. There is never a silent miss, so P-1's "explicit result beyond the bound" is this channel; no new result code is added.
   - Latency is NOT RUN (STOR-Q1).
 - **Story Play working overlay.** `grep` over working files decodes each live file's chain on every call. The cost is bounded by WVW-07's 8 MiB candidate-area quota and is part of STOR-Q1.
 
@@ -400,8 +425,9 @@ Story Play current text:                       the current working revision's co
 | --- | --- |
 | Concurrent edits, stale publication | Unchanged. Version CAS and root `FOR UPDATE` decide. A losing writer's encoded row was never inserted. |
 | Concurrent erasure of a base | Base `FOR NO KEY UPDATE` (writer) conflicts with `FOR UPDATE` (erasure). Whichever is second sees the other's result: the writer falls back to a full frame, and erasure re-encodes the new dependent. |
-| Concurrent erasures in one scope | Serialized by the scope advisory lock. An erasure of P and an erasure of P's dependent T cannot interleave. |
-| Deadlock | Writers take domain/finance locks, then one base row. Erasure takes the scope advisory lock, then the same domain rows in the writers' order (attempt, then working set), then content rows ancestor-first: base, target, dependents in digest order. A writer holds at most one content-row lock, and erasures do not overlap within a scope, so no cycle forms. STOR-Q2 tests it. |
+| Concurrent erasures in one scope | Serialized by the exclusive content scope lock. An erasure of P and an erasure of P's dependent T cannot interleave. |
+| Cross-scope erasure fan-out | One transaction per scope, in ascending scope id, idempotent and resumable. No transaction holds two scope locks. |
+| Deadlock | Writers take finance, actor and command locks, then the shared content scope lock, then domain rows, then content rows in digest order. Erasure takes the exclusive content scope lock first, in its own transaction, then domain rows in the writers' order (attempt, then working set), then content rows ancestor-first. Erasure never coexists with a writer of its scope, and writers lock content rows in one global order, so no cycle forms. STOR-Q2 tests it. |
 | Worker killed mid-write | The transaction rolls back. No external objects. |
 | Unknown commit outcome | Existing receipts and idempotent replay. Digest conflict rules apply. A different but valid physical encoding of the same digest is never written over an existing row. |
 | Corrupt row or missing base | The FK prevents a missing row. Decode verifies the digest; failure is `corrupt`; dependents of a corrupt base fail; independent chains still read. |
@@ -425,16 +451,17 @@ Story Play current text:                       the current working revision's co
 - WVW-02's tools and locator contract.
 - All evidence and branches.
 
-**Requires correction (one future Change, after ratification):**
+**Corrected by [WVW-10](../../../changes/open/wave-v-writer/wvw-10-text-storage/CHANGE.md) (planned):**
 - **Schema:** a new migration on top of 0003, which is not edited, because migration history is preserved:
   - `document_body` → collection-scoped `collection_content`.
-  - `document_search_chunk` → current-projection chunks.
-  - Trigram index on current text only.
+  - `document_search_chunk` → `collection_search_text` and `collection_search_chunk` (indexed text only), plus `collection_indexed_edition`.
+  - Trigram index on indexed text only.
+  - Existing bodies are backfilled as `raw` rows; obsolete tables are retired in the same migration.
   - Code paths in `src/bodies.ts`, `src/documents/edit.ts`, `src/editions/read.ts`, `src/managed/managed.ts`, `src/search/search.ts` and `src/adapters/mastra-filesystem/{edition-filesystem,grep}.ts`.
 - **Codec placement:** `@offscreen/text-versioning` is repurposed as the shared codec. Its object-storage path and COPY/ADD codec are retired in the same Change (preproduction replacement rule).
 - **LIB-Q3 test:** replaced with a realistic per-representation storage test from this lab.
 
-**Requires Wave VI reconciliation** (Wave VI design coordinator, after ratification):
+**Requires Wave VI reconciliation** (Wave VI design coordinator; owner-ratified, coordination in progress):
 - CONVERGENCE §3.3 / §4.1 / §4.3: `story_play_content.body text lz4` becomes the shared physical encoding, with parentless content as full zstd frames. Add:
   - the class base rule;
   - the upgrade re-encode, which replaces the packet's "never touches body";
@@ -447,18 +474,24 @@ Story Play current text:                       the current working revision's co
 
 **May continue independently:** grep safety (worker-thread executor, `bindLocalTool`), and WVW-07 parts that do not create or write bodies (admission, attempts, command receipts, fence, effects), if commissioned.
 
-## 10. Decisions and evidence before acceptance
+## 10. Decisions and remaining evidence
 
 | ID | Item |
 | --- | --- |
-| STOR-D1 | **Proposed:** §7 architecture (owner ratification after independent re-review) |
-| STOR-D2 | **Proposed:** collection bodies scoped per collection, ending global cross-collection deduplication |
-| P-1 | **Product confirmation (owner):** eager ranked search covers current corpora and adopted editions. Historical editions get on-demand grep and ranked search within the stated bound, with an explicit `scope-too-large` result beyond it. No capability is removed; latency and scope bounds change. |
+| STOR-D1 | **Ratified (owner, 2026-12-06):** §7 architecture |
+| STOR-D2 | **Ratified (owner, 2026-12-06):** collection bodies scoped per collection, ending global cross-collection deduplication |
+| P-1 | **Ratified (owner, 2026-12-06):** eager ranked search covers current corpora and adopted editions. Historical editions get on-demand grep and ranked search within the existing bounds and deadlines, with the explicit `incomplete` result beyond them (§7.1 Search). No capability is removed. |
+| Erasure | **Ratified (owner, 2026-12-06):** synchronous, single-transaction erasure under the §7.1 procedure |
 | STOR-Q1 | Codec module qualification: parentless full-frame capture cost on the paid-result path, Story Play overlay grep cost, async decode, peak RSS at 8 MiB, 8–64 concurrent readers and writers, admission bound, event-loop latency, on-demand historical search latency at the 64 MiB bound, `EXPLAIN (ANALYZE, BUFFERS)` of the chain CTE and current searches at realistic volume; maintained native binding as a fallback |
-| STOR-Q2 | Erasure with dependents: re-encode, tombstone, projection removal, concurrent writers and readers, two concurrent erasures of a base and its dependent (no deadlock), stored `depth`/`chain_bytes` stay upper bounds, measured work bound |
+| STOR-Q2 | Erasure with dependents: re-encode, tombstone, projection removal, concurrent writers and readers, two concurrent erasures of a base and its dependent (no deadlock), a multi-row writer racing an erasure of one of its bases, a two-story withdrawal fan-out racing another, stored `depth`/`chain_bytes` stay upper bounds, measured work bound |
 | STOR-Q3 | Corruption and missing-base detection; conflict and upgrade rules; idempotent replay |
+
+**Proof owners.**
+- [WVW-10 PROOF](../../../changes/open/wave-v-writer/wvw-10-text-storage/PROOF.md) owns STOR-Q1, STOR-Q3 and STOR-Q4 for the codec and Collections.
+- STOR-Q2 (erasure), and the Story Play parts of Q1 and Q3, belong to the Story Play erasure and content Changes (WVW-07, proven jointly in WVW-09), because Collections has no erasure operation.
+- STOR-Q5 is retained for real-agent workload calibration after first playable.
 | STOR-Q4 | Backup/restore round trip and logical replication of content rows |
-| STOR-Q5 | Re-measure on recorded real agent edit traces; tune chain bounds and evaluate intermediate snapshots |
+| STOR-Q5 | **Retained (owner):** re-measure on recorded real agent edit traces; tune chain bounds and evaluate intermediate snapshots |
 
 ## 11. Review record
 
@@ -477,4 +510,9 @@ Story Play current text:                       the current working revision's co
   - **Medium:** N2 stale `depth`/`chain_bytes`, N3 parentless Story Play content, N4 privileges, N5 upgrade without text, N6 fork-copy order and tombstones, N7 an overstated sensitivity claim.
   - **Low:** isolation level, tombstones counting toward K, values read under the base lock, lab fidelity, an unarchived codec probe, whole-scope deletion, overlay grep cost.
 - **This revision corrects all of them** in §4–§10 and archives the codec probe. The Wave VI design coordinator then corrected the erasure lock order: the advisory lock comes before the domain rows. N1 and N2 are added to STOR-Q2.
-- **Next:** owner ratification of STOR-D1, STOR-D2 and P-1. The containment stands until then.
+- **Owner ratification (2026-12-06), against `baab6829d`:** STOR-D1, STOR-D2, P-1 and synchronous transactional erasure. Every existing product, historical-fidelity, authorization, transactional-publication, financial-custody and erasure guarantee is preserved. This authorizes design closure and implementation planning, not construction, production migrations or integration.
+- **Review 3** (focused confirmation, against `baab6829d`): CONFIRMED WITH CHANGES. No Critical or High findings.
+  - Medium: the deadlock argument assumed a writer holds one content-row lock.
+  - Medium: cross-scope erasure order was undefined.
+  - Low: erasure must not run inside a transaction that already holds domain locks.
+  - All three are corrected here: the shared/exclusive content scope lock, digest-ordered multi-row writer locks, one transaction per scope in fan-out, and `eraseContent` always in its own transaction.
