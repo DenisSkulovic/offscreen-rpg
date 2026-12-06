@@ -114,6 +114,15 @@ export function createWorkspace(
         stdout: r.stdout,
         stderr: r.stderr,
         modules: report ? report.modules.map((m) => m.source) : [],
+        // source -> resolved targets, for assertions about edges depcruise did or did not record
+        deps: report
+          ? Object.fromEntries(
+              report.modules.map((m) => [
+                m.source,
+                m.dependencies.map((d) => d.resolved),
+              ]),
+            )
+          : {},
         violations: report
           ? report.summary.violations.map((v) => ({
               rule: v.rule.name,
@@ -336,8 +345,8 @@ function tosFor(result, rule, from) {
  * group: { name, files, options, cases: [{ id, rule, from, to: [] (expected resolved paths),
  * drop?: rules removed for the control (defaults to [rule]) }] }. `to: []` is a positive case.
  */
-function defineGroup(group) {
-  test(`T06 ${group.name}`, () => {
+function defineGroup(group, label = 'T06') {
+  test(`${label} ${group.name}`, () => {
     const ws = createWorkspace(group.files, {
       globs: globsFor(group.files),
       ...group.options,
@@ -355,6 +364,7 @@ function defineGroup(group) {
         0,
         `warn-only config must exit 0:\n${base.stderr}`,
       );
+      group.check?.(base, ws);
       for (const c of group.cases) {
         const observed = tosFor(base, c.rule, c.from);
         if (process.env.DEP_RULES_DUMP)
@@ -1095,4 +1105,876 @@ test('T06 parse failure and fail-closed operational cases', () => {
   } finally {
     ws.cleanup();
   }
+});
+
+// ---------------------------------------------------------------------------------------------
+// T07 rule fixtures: browser roots, schemas purity, peer isolation, workflow determinism,
+// protected entrypoints, sql-free, db leaf and subpaths, computed specifiers, test exclusion.
+// Same harness as T06: exact `to` paths per rule and source file, plus a drop-the-rule control for
+// every negative. Server stand-ins resolve through real pnpm layouts so the node_modules path
+// patterns of the production config are exercised, not bypassed.
+// ---------------------------------------------------------------------------------------------
+
+const T07 = (group) => defineGroup(group, 'T07');
+const EXTP = (name, dir = name) =>
+  `node_modules/.pnpm/${name.replace('/', '+')}@file+fixtures+stubs+${dir}/node_modules/${name}/index.js`;
+const DRIZZLE = EXTP('drizzle-orm');
+const SERVER_ONLY = EXTP('server-only');
+const T_ACTIVITY = EXTP('@temporalio/activity', 'temporalio-activity');
+// `better-auth` is generated into each temp workspace: its server root must resolve to
+// `node_modules/better-auth/dist/index.js`, and `dist/` is gitignored so it cannot be a tracked stub.
+const BETTER_AUTH_ROOT =
+  'node_modules/.pnpm/better-auth@file+fixtures+stubs+better-auth/node_modules/better-auth/dist/index.js';
+const BETTER_AUTH_REACT =
+  'node_modules/.pnpm/better-auth@file+fixtures+stubs+better-auth/node_modules/better-auth/dist/client/react.js';
+const BETTER_AUTH_STUB = {
+  'fixtures/stubs/better-auth/package.json': {
+    name: 'better-auth',
+    version: '1.0.0',
+    exports: { '.': './dist/index.js', './react': './dist/client/react.js' },
+  },
+  'fixtures/stubs/better-auth/dist/index.js': 'module.exports = {};\n',
+  'fixtures/stubs/better-auth/dist/client/react.js': 'module.exports = {};\n',
+};
+const DEP3 = {
+  'drizzle-orm': stub('drizzle-orm', 3),
+  'server-only': stub('server-only', 3),
+  'better-auth': stub('better-auth', 3),
+  '@temporalio/activity': stub('temporalio-activity', 3),
+  '@temporalio/workflow': stub('temporalio-workflow', 3),
+};
+const dep = (...names) =>
+  Object.fromEntries(
+    names.map((n) => [
+      n,
+      n.startsWith('@offscreen/') ? 'workspace:*' : DEP3[n],
+    ]),
+  );
+const webPkg = (n, deps = {}) => ({
+  ...{
+    [`packages/web/${n}/package.json`]: pkgJson(
+      `@offscreen/web-${n}`,
+      { '.': './src/index.ts' },
+      { dependencies: deps },
+    ),
+  },
+  [`packages/web/${n}/src/index.ts`]: 'export const w = 1;\n',
+});
+const SRV = built(
+  'packages/platform/srv',
+  '@offscreen/srv',
+  { '.': './dist/src/index.js', './schemas': './dist/src/schemas.js' },
+  {
+    'dist/src/index.js': 'export const srv = 1;\n',
+    'dist/src/schemas.js': 'export const s = 1;\n',
+  },
+);
+const DB_EXPORTS = {
+  '.': './dist/src/index.js',
+  './migrate': './dist/src/migrations/migrate.js',
+  './extra': './dist/src/extra.js',
+};
+const DB_PKG = built('packages/foundation/db', '@offscreen/db', DB_EXPORTS, {
+  'dist/src/index.js': 'export const db = 1;\n',
+  'dist/src/migrations/migrate.js': 'export const migrate = 1;\n',
+  'dist/src/extra.js': 'export const extra = 1;\n',
+});
+const CONFIG_PKG = built('packages/foundation/config', '@offscreen/config', {
+  '.': './dist/src/index.js',
+});
+const DB_INDEX = 'packages/foundation/db/dist/src/index.js';
+const SRV_INDEX = 'packages/platform/srv/dist/src/index.js';
+
+// --- browser roots, web peer isolation, test/stories exclusion ---------------------------------
+const W1 = 'packages/web/w1';
+T07({
+  name: 'browser roots: web package component and bridge',
+  options: {},
+  files: {
+    ...SRV,
+    ...BETTER_AUTH_STUB,
+    ...webPkg('w2'),
+    ...webPkg('design-system'),
+    ...webPkg('w1', {
+      ...dep(
+        '@offscreen/srv',
+        '@offscreen/web-w2',
+        '@offscreen/web-design-system',
+        'server-only',
+        'better-auth',
+      ),
+    }),
+    [`${W1}/src/components/ok.ts`]: IMPORT('@offscreen/srv/schemas'),
+    [`${W1}/src/components/ok-auth-client.ts`]: IMPORT('better-auth/react'),
+    [`${W1}/src/components/bad-root.ts`]: IMPORT('@offscreen/srv'),
+    [`${W1}/src/components/bad-server-only.ts`]: IMPORT('server-only'),
+    [`${W1}/src/components/bad-auth-server.ts`]: IMPORT('better-auth'),
+    [`${W1}/src/components/bad-core.ts`]: IMPORT('node:fs'),
+    [`${W1}/src/components/bad-server-path.ts`]: IMPORT('../server/reader'),
+    // The bridge is itself a root: its helper file is under src/ and is checked on its own edge.
+    [`${W1}/src/bridge.ts`]: "import './lib/mid';\nexport const bridge = 1;\n",
+    [`${W1}/src/lib/mid.ts`]: IMPORT('@offscreen/srv'),
+    // Server-only folder inside a web package is not a browser root.
+    [`${W1}/src/server/reader.ts`]: IMPORT('@offscreen/srv'),
+    // Peer isolation.
+    [`${W1}/src/peer.ts`]: IMPORT('@offscreen/web-w2'),
+    [`${W1}/src/ds.ts`]: IMPORT('@offscreen/web-design-system'),
+    // Tests and stories are excluded from every production rule.
+    [`${W1}/src/components/x.test.ts`]:
+      "import '@offscreen/srv';\nimport '@offscreen/web-w2';\nimport 'server-only';\n",
+    [`${W1}/src/components/x.stories.tsx`]:
+      "import '@offscreen/srv';\nimport '@offscreen/web-w2';\nimport 'server-only';\n",
+    [`${W1}/src/__tests__/tests/y.ts`]:
+      "import '@offscreen/srv';\nimport '@offscreen/web-w2';\n",
+    [`${W1}/test/z.ts`]:
+      "import '@offscreen/srv';\nimport '@offscreen/web-w2';\n",
+  },
+  cases: [
+    {
+      id: 'BR-P1 ./schemas subpath allowed',
+      rule: 'browser-no-server',
+      from: `${W1}/src/components/ok.ts`,
+      to: [],
+    },
+    {
+      id: 'BR-P2 better-auth client subpath allowed',
+      rule: 'browser-no-server',
+      from: `${W1}/src/components/ok-auth-client.ts`,
+      to: [],
+    },
+    {
+      id: 'BR-N1 server package root',
+      rule: 'browser-no-server',
+      from: `${W1}/src/components/bad-root.ts`,
+      to: [SRV_INDEX],
+    },
+    {
+      id: 'BR-N2 server-only',
+      rule: 'browser-no-server',
+      from: `${W1}/src/components/bad-server-only.ts`,
+      to: [SERVER_ONLY],
+    },
+    {
+      id: 'BR-N3 better-auth server root (non-vacuous node_modules/better-auth/dist/index path)',
+      rule: 'browser-no-server',
+      from: `${W1}/src/components/bad-auth-server.ts`,
+      to: [BETTER_AUTH_ROOT],
+    },
+    {
+      id: 'BR-N4 node core module',
+      rule: 'browser-no-server',
+      from: `${W1}/src/components/bad-core.ts`,
+      to: ['fs'],
+    },
+    {
+      id: 'BR-N5 /server/ path in the same package',
+      rule: 'browser-no-server',
+      from: `${W1}/src/components/bad-server-path.ts`,
+      to: [`${W1}/src/server/reader.ts`],
+    },
+    {
+      id: 'BR-N6 bridge reaches server root through intermediate file',
+      rule: 'browser-no-server',
+      from: `${W1}/src/lib/mid.ts`,
+      to: [SRV_INDEX],
+    },
+    {
+      id: 'BR-P3 bridge file itself clean (its edge is local)',
+      rule: 'browser-no-server',
+      from: `${W1}/src/bridge.ts`,
+      to: [],
+    },
+    {
+      id: 'BR-P4 src/server folder is not a root',
+      rule: 'browser-no-server',
+      from: `${W1}/src/server/reader.ts`,
+      to: [],
+    },
+    {
+      id: 'WP-P1 shared leaf design-system allowed',
+      rule: 'web-peer-isolation',
+      from: `${W1}/src/ds.ts`,
+      to: [],
+    },
+    {
+      id: 'WP-N1 other web package refused',
+      rule: 'web-peer-isolation',
+      from: `${W1}/src/peer.ts`,
+      to: ['packages/web/w2/src/index.ts'],
+    },
+    {
+      id: 'EX-P1 test file excluded (browser-no-server)',
+      rule: 'browser-no-server',
+      from: `${W1}/src/components/x.test.ts`,
+      to: [],
+    },
+    {
+      id: 'EX-P2 stories file excluded (browser-no-server)',
+      rule: 'browser-no-server',
+      from: `${W1}/src/components/x.stories.tsx`,
+      to: [],
+    },
+    {
+      id: 'EX-P3 tests/ directory excluded (browser-no-server)',
+      rule: 'browser-no-server',
+      from: `${W1}/src/__tests__/tests/y.ts`,
+      to: [],
+    },
+    {
+      id: 'EX-P4 test/ tree is not a root (browser-no-server)',
+      rule: 'browser-no-server',
+      from: `${W1}/test/z.ts`,
+      to: [],
+    },
+    {
+      id: 'EX-P5 test file excluded (web-peer-isolation)',
+      rule: 'web-peer-isolation',
+      from: `${W1}/src/components/x.test.ts`,
+      to: [],
+    },
+    {
+      id: 'EX-P6 stories file excluded (web-peer-isolation)',
+      rule: 'web-peer-isolation',
+      from: `${W1}/src/components/x.stories.tsx`,
+      to: [],
+    },
+  ],
+});
+
+// --- schemas-pure and sql-free (schema closure), both emitted shapes ---------------------------
+const AUTHN = built(
+  'packages/platform/authn',
+  '@offscreen/authn',
+  {
+    '.': './dist/src/index.js',
+    './schemas': './dist/src/schemas.js',
+    './db': './dist/src/db/tables.js',
+  },
+  {
+    'dist/src/index.js': 'export const authn = 1;\n',
+    'dist/src/schemas.js': 'export const s = 1;\n',
+    'dist/src/db/tables.js': 'export const t = 1;\n',
+  },
+);
+const schemaPkg = (name, exportsMap, dist, deps = {}, extra = {}) => ({
+  ...built(
+    `packages/platform/${name}`,
+    `@offscreen/${name}`,
+    exportsMap,
+    dist,
+    {
+      dependencies: deps,
+    },
+  ),
+  ...extra,
+});
+const SP = (n) => `packages/platform/${n}`;
+T07({
+  name: 'schemas-pure and sql-free: file and directory emitted shapes',
+  options: {},
+  files: {
+    ...DB_PKG,
+    ...BETTER_AUTH_STUB,
+    ...AUTHN,
+    ...webPkg(
+      'w1',
+      dep(
+        '@offscreen/sp1',
+        '@offscreen/sp2',
+        '@offscreen/sp3',
+        '@offscreen/sp4',
+        '@offscreen/sp5',
+        '@offscreen/db',
+        'drizzle-orm',
+        '@offscreen/authn',
+      ),
+    ),
+    // sp1: file shape (`dist/src/schemas.js`), safe, with a pure sibling.
+    ...schemaPkg(
+      'sp1',
+      { './schemas': './dist/src/schemas.js' },
+      {
+        'dist/src/schemas.js': "import './pure.js';\nexport const s = 1;\n",
+        'dist/src/pure.js': 'export const p = 1;\n',
+      },
+    ),
+    // sp2: directory shape (`dist/src/schemas/index.js`), safe.
+    ...schemaPkg(
+      'sp2',
+      { './schemas': './dist/src/schemas/index.js' },
+      {
+        'dist/src/schemas/index.js':
+          "import './part.js';\nexport const s = 1;\n",
+        'dist/src/schemas/part.js': 'export const p = 1;\n',
+      },
+    ),
+    // sp3: file shape, impure: db root, drizzle, node core, better-auth server root; client subpath allowed.
+    ...schemaPkg(
+      'sp3',
+      { './schemas': './dist/src/schemas.js' },
+      {
+        'dist/src/schemas.js':
+          "import '@offscreen/db';\nimport 'drizzle-orm';\nimport 'node:fs';\nimport 'better-auth';\nimport 'better-auth/react';\n",
+      },
+      dep('@offscreen/db', 'drizzle-orm', 'better-auth'),
+      {
+        // source shape of the same closure
+        'packages/platform/sp3/src/schemas.ts':
+          "import '@offscreen/db';\nimport 'drizzle-orm';\n",
+      },
+    ),
+    // sp4: directory shape, impure.
+    ...schemaPkg(
+      'sp4',
+      { './schemas': './dist/src/schemas/index.js' },
+      {
+        'dist/src/schemas/index.js':
+          "import '@offscreen/db';\nimport 'drizzle-orm';\n",
+      },
+      dep('@offscreen/db', 'drizzle-orm'),
+    ),
+    // sp5: schemas closure leaves the schemas path through a helper that reaches db.
+    ...schemaPkg(
+      'sp5',
+      { './schemas': './dist/src/schemas.js' },
+      {
+        'dist/src/schemas.js': "import './shared.js';\n",
+        'dist/src/shared.js': "import '@offscreen/db';\n",
+      },
+      dep('@offscreen/db'),
+    ),
+    // Browser root reaching db access directly.
+    'packages/web/w1/src/uses-schemas.ts':
+      "import '@offscreen/sp1/schemas';\nimport '@offscreen/sp2/schemas';\nimport '@offscreen/sp3/schemas';\nimport '@offscreen/sp4/schemas';\nimport '@offscreen/sp5/schemas';\nimport '@offscreen/authn/schemas';\n",
+    'packages/web/w1/src/bad-db.ts': IMPORT('@offscreen/db'),
+    'packages/web/w1/src/bad-drizzle.ts': IMPORT('drizzle-orm'),
+    'packages/web/w1/src/bad-authn-root.ts': IMPORT('@offscreen/authn'),
+    'packages/web/w1/src/bad-authn-db.ts': IMPORT('@offscreen/authn/db'),
+    'packages/web/w1/src/server/ok.ts': IMPORT('@offscreen/db'),
+    'packages/web/w1/src/x.test.ts': IMPORT('@offscreen/db'),
+    'packages/web/w1/src/x.stories.tsx': IMPORT('@offscreen/db'),
+    // packages/commerce/entitlements/src is sql-free but not a browser root nor a schemas closure.
+    ...built(
+      'packages/commerce/entitlements',
+      '@offscreen/entitlements',
+      null,
+      {},
+      {
+        dependencies: dep('@offscreen/db', 'drizzle-orm', '@offscreen/config'),
+      },
+    ),
+    ...CONFIG_PKG,
+    'packages/commerce/entitlements/src/ok.ts': IMPORT('@offscreen/config'),
+    'packages/commerce/entitlements/src/bad-db.ts': IMPORT('@offscreen/db'),
+    'packages/commerce/entitlements/src/bad-drizzle.ts': IMPORT('drizzle-orm'),
+    'packages/commerce/entitlements/src/server/ok.ts': IMPORT('@offscreen/db'),
+    'packages/commerce/entitlements/src/x.test.ts': IMPORT('@offscreen/db'),
+    'packages/commerce/entitlements/src/x.stories.tsx': IMPORT('@offscreen/db'),
+  },
+  cases: [
+    // schemas-pure
+    {
+      id: 'SP-P1 schemas file shape, safe',
+      rule: 'schemas-pure',
+      from: `${SP('sp1')}/dist/src/schemas.js`,
+      to: [],
+    },
+    {
+      id: 'SP-P2 schemas directory shape, safe',
+      rule: 'schemas-pure',
+      from: `${SP('sp2')}/dist/src/schemas/index.js`,
+      to: [],
+    },
+    {
+      id: 'SP-N1 file shape reaches db, drizzle, core, better-auth server root',
+      rule: 'schemas-pure',
+      from: `${SP('sp3')}/dist/src/schemas.js`,
+      to: [DB_INDEX, DRIZZLE, 'fs', BETTER_AUTH_ROOT],
+    },
+    {
+      id: 'SP-N2 directory shape reaches db and drizzle',
+      rule: 'schemas-pure',
+      from: `${SP('sp4')}/dist/src/schemas/index.js`,
+      to: [DB_INDEX, DRIZZLE],
+    },
+    {
+      id: 'SP-N3 source shape (src/schemas.ts)',
+      rule: 'schemas-pure',
+      from: `${SP('sp3')}/src/schemas.ts`,
+      to: [DB_INDEX, DRIZZLE],
+    },
+    // NAMED EXPECTED GAP: the closure is the `src/schemas` path prefix only; a helper outside that
+    // prefix (dist/src/shared.js) reaching db is not a schemas-pure violation.
+    {
+      id: 'SP-G EXPECTED GAP helper outside the schemas path reaches db',
+      rule: 'schemas-pure',
+      from: `${SP('sp5')}/dist/src/shared.js`,
+      to: [],
+    },
+    {
+      id: 'SP-P3 browser component importing ./schemas stays allowed',
+      rule: 'browser-no-server',
+      from: 'packages/web/w1/src/uses-schemas.ts',
+      to: [],
+    },
+    // sql-free: schema closure (asserted independently of schemas-pure above)
+    {
+      id: 'SF-N1 schema closure file shape',
+      rule: 'sql-free',
+      from: `${SP('sp3')}/dist/src/schemas.js`,
+      to: [DB_INDEX, DRIZZLE],
+    },
+    {
+      id: 'SF-N2 schema closure directory shape',
+      rule: 'sql-free',
+      from: `${SP('sp4')}/dist/src/schemas/index.js`,
+      to: [DB_INDEX, DRIZZLE],
+    },
+    {
+      id: 'SF-P1 schema closure safe',
+      rule: 'sql-free',
+      from: `${SP('sp1')}/dist/src/schemas.js`,
+      to: [],
+    },
+    // sql-free: browser root, overlap with browser-no-server asserted per rule name
+    {
+      id: 'SF-N3 browser root, db package',
+      rule: 'sql-free',
+      from: 'packages/web/w1/src/bad-db.ts',
+      to: [DB_INDEX],
+    },
+    {
+      id: 'SF-N3b overlap: same edge under browser-no-server',
+      rule: 'browser-no-server',
+      from: 'packages/web/w1/src/bad-db.ts',
+      to: [DB_INDEX],
+    },
+    {
+      id: 'SF-N4 browser root, drizzle-orm',
+      rule: 'sql-free',
+      from: 'packages/web/w1/src/bad-drizzle.ts',
+      to: [DRIZZLE],
+    },
+    {
+      id: 'SF-N4b overlap: same edge under browser-no-server',
+      rule: 'browser-no-server',
+      from: 'packages/web/w1/src/bad-drizzle.ts',
+      to: [DRIZZLE],
+    },
+    {
+      id: 'SF-N5 browser root, authn server root',
+      rule: 'sql-free',
+      from: 'packages/web/w1/src/bad-authn-root.ts',
+      to: ['packages/platform/authn/dist/src/index.js'],
+    },
+    {
+      id: 'SF-N6 browser root, authn ./db (/db/ path)',
+      rule: 'sql-free',
+      from: 'packages/web/w1/src/bad-authn-db.ts',
+      to: ['packages/platform/authn/dist/src/db/tables.js'],
+    },
+    {
+      id: 'SF-P2 browser server folder excluded',
+      rule: 'sql-free',
+      from: 'packages/web/w1/src/server/ok.ts',
+      to: [],
+    },
+    {
+      id: 'EX-P7 test file excluded (sql-free)',
+      rule: 'sql-free',
+      from: 'packages/web/w1/src/x.test.ts',
+      to: [],
+    },
+    {
+      id: 'EX-P8 stories file excluded (sql-free)',
+      rule: 'sql-free',
+      from: 'packages/web/w1/src/x.stories.tsx',
+      to: [],
+    },
+    // sql-free: entitlements (only sql-free applies)
+    {
+      id: 'SF-P3 entitlements clean import',
+      rule: 'sql-free',
+      from: 'packages/commerce/entitlements/src/ok.ts',
+      to: [],
+    },
+    {
+      id: 'SF-N7 entitlements db package',
+      rule: 'sql-free',
+      from: 'packages/commerce/entitlements/src/bad-db.ts',
+      to: [DB_INDEX],
+    },
+    {
+      id: 'SF-N8 entitlements drizzle-orm',
+      rule: 'sql-free',
+      from: 'packages/commerce/entitlements/src/bad-drizzle.ts',
+      to: [DRIZZLE],
+    },
+    {
+      id: 'SF-N7b entitlements is not a browser root (no browser-no-server)',
+      rule: 'browser-no-server',
+      from: 'packages/commerce/entitlements/src/bad-db.ts',
+      to: [],
+    },
+    {
+      id: 'SF-P4 entitlements server folder excluded',
+      rule: 'sql-free',
+      from: 'packages/commerce/entitlements/src/server/ok.ts',
+      to: [],
+    },
+    {
+      id: 'EX-P9 entitlements test excluded (sql-free)',
+      rule: 'sql-free',
+      from: 'packages/commerce/entitlements/src/x.test.ts',
+      to: [],
+    },
+    {
+      id: 'EX-P10 entitlements stories excluded (sql-free)',
+      rule: 'sql-free',
+      from: 'packages/commerce/entitlements/src/x.stories.tsx',
+      to: [],
+    },
+  ],
+});
+
+// --- workflow-deterministic -------------------------------------------------------------------
+const WF = 'packages/domain/wf';
+T07({
+  name: 'workflow-deterministic',
+  options: {},
+  files: {
+    ...DB_PKG,
+    ...built(
+      WF,
+      '@offscreen/wf',
+      null,
+      {},
+      {
+        dependencies: dep(
+          '@offscreen/db',
+          'drizzle-orm',
+          '@temporalio/activity',
+          '@temporalio/workflow',
+        ),
+      },
+    ),
+    [`${WF}/src/workflows/ok.ts`]:
+      "import '@temporalio/workflow';\nimport './helper';\n",
+    [`${WF}/src/workflows/helper.ts`]: 'export const h = 1;\n',
+    [`${WF}/src/workflows/bad-core.ts`]: IMPORT('node:fs'),
+    [`${WF}/src/workflows/bad-activity-dir.ts`]: IMPORT('../activities/act'),
+    [`${WF}/src/workflows/bad-db.ts`]: IMPORT('@offscreen/db'),
+    [`${WF}/src/workflows/bad-drizzle.ts`]: IMPORT('drizzle-orm'),
+    [`${WF}/src/workflows/bad-temporal-activity.ts`]: IMPORT(
+      '@temporalio/activity',
+    ),
+    [`${WF}/src/flow.workflow.ts`]:
+      "import '@offscreen/db';\nimport 'node:fs';\n",
+    [`${WF}/src/workflows/x.test.ts`]:
+      "import 'node:fs';\nimport '@offscreen/db';\n",
+    [`${WF}/src/workflows/x.stories.tsx`]:
+      "import 'node:fs';\nimport '@offscreen/db';\n",
+    [`${WF}/src/activities/act.ts`]:
+      "import 'node:fs';\nimport '@offscreen/db';\n",
+    // Documented limit: the rule is a graph pre-check on workflow files only.
+    [`${WF}/src/workflows/via-helper.ts`]: IMPORT('../lib/impure'),
+    [`${WF}/src/lib/impure.ts`]: IMPORT('node:fs'),
+  },
+  cases: [
+    {
+      id: 'WD-P1 workflow imports workflow SDK and local helper',
+      rule: 'workflow-deterministic',
+      from: `${WF}/src/workflows/ok.ts`,
+      to: [],
+    },
+    {
+      id: 'WD-N1 node core module',
+      rule: 'workflow-deterministic',
+      from: `${WF}/src/workflows/bad-core.ts`,
+      to: ['fs'],
+    },
+    {
+      id: 'WD-N2 activities directory',
+      rule: 'workflow-deterministic',
+      from: `${WF}/src/workflows/bad-activity-dir.ts`,
+      to: [`${WF}/src/activities/act.ts`],
+    },
+    {
+      id: 'WD-N3 db package',
+      rule: 'workflow-deterministic',
+      from: `${WF}/src/workflows/bad-db.ts`,
+      to: [DB_INDEX],
+    },
+    {
+      id: 'WD-N4 drizzle-orm',
+      rule: 'workflow-deterministic',
+      from: `${WF}/src/workflows/bad-drizzle.ts`,
+      to: [DRIZZLE],
+    },
+    {
+      id: 'WD-N5 @temporalio/activity',
+      rule: 'workflow-deterministic',
+      from: `${WF}/src/workflows/bad-temporal-activity.ts`,
+      to: [T_ACTIVITY],
+    },
+    {
+      id: 'WD-N6 *.workflow.ts file shape',
+      rule: 'workflow-deterministic',
+      from: `${WF}/src/flow.workflow.ts`,
+      to: [DB_INDEX, 'fs'],
+    },
+    {
+      id: 'WD-P2 activity file is not a workflow file',
+      rule: 'workflow-deterministic',
+      from: `${WF}/src/activities/act.ts`,
+      to: [],
+    },
+    {
+      id: 'EX-P11 workflow test excluded',
+      rule: 'workflow-deterministic',
+      from: `${WF}/src/workflows/x.test.ts`,
+      to: [],
+    },
+    {
+      id: 'EX-P12 workflow stories excluded',
+      rule: 'workflow-deterministic',
+      from: `${WF}/src/workflows/x.stories.tsx`,
+      to: [],
+    },
+    // NAMED EXPECTED GAP: a workflow importing a non-workflow helper that reaches node core is not
+    // seen; the Temporal bundler and replay tests own transitive determinism.
+    {
+      id: 'WD-G EXPECTED GAP transitive helper outside workflow files',
+      rule: 'workflow-deterministic',
+      from: `${WF}/src/lib/impure.ts`,
+      to: [],
+    },
+  ],
+});
+
+// --- testing-subpath-test-only, db-package-leaf, db-subpaths ----------------------------------
+const C1 = 'packages/domain/c1';
+T07({
+  name: 'protected entrypoints: testing subpath, db leaf, db subpaths',
+  options: {},
+  files: {
+    ...X,
+    ...DB_PKG,
+    ...CONFIG_PKG,
+    ...built(
+      'packages/foundation/object-storage',
+      '@offscreen/object-storage',
+      {
+        '.': './dist/src/index.js',
+        './testing': './dist/testing.js',
+      },
+      {
+        'dist/src/index.js': 'export const o = 1;\n',
+        'dist/testing.js': 'export const t = 1;\n',
+      },
+    ),
+    'packages/foundation/db/package.json': pkgJson(
+      '@offscreen/db',
+      DB_EXPORTS,
+      {
+        dependencies: dep('@offscreen/config', '@offscreen/x'),
+      },
+    ),
+    [`packages/foundation/db/src/ok.ts`]:
+      "import '@offscreen/config';\nimport './own';\nimport '../../config/dist/src/index.js';\n",
+    [`packages/foundation/db/src/own.ts`]: 'export const o = 1;\n',
+    [`packages/foundation/db/src/bad.ts`]: IMPORT('@offscreen/x'),
+    [`packages/foundation/db/src/leaf.test.ts`]: IMPORT('@offscreen/x'),
+    [`${C1}/package.json`]: pkgJson('@offscreen/c1', null, {
+      dependencies: dep('@offscreen/db', '@offscreen/object-storage'),
+    }),
+    [`${C1}/src/prod.ts`]: IMPORT('@offscreen/object-storage/testing'),
+    [`${C1}/src/root.ts`]: IMPORT('@offscreen/object-storage'),
+    [`${C1}/src/x.test.ts`]: IMPORT('@offscreen/object-storage/testing'),
+    [`${C1}/src/x.stories.tsx`]: IMPORT('@offscreen/object-storage/testing'),
+    [`${C1}/test/helper.ts`]: IMPORT('@offscreen/object-storage/testing'),
+    [`${C1}/src/db-ok.ts`]:
+      "import '@offscreen/db';\nimport '@offscreen/db/migrate';\n",
+    [`${C1}/src/db-extra.ts`]: IMPORT('@offscreen/db/extra'),
+    [`${C1}/src/db-unexported.ts`]: IMPORT('@offscreen/db/schema'),
+    [`${C1}/src/db-rel.ts`]: IMPORT('../../../foundation/db/dist/src/extra.js'),
+  },
+  cases: [
+    {
+      id: 'TS-P1 root import',
+      rule: 'testing-subpath-test-only',
+      from: `${C1}/src/root.ts`,
+      to: [],
+    },
+    {
+      id: 'TS-N1 production imports ./testing',
+      rule: 'testing-subpath-test-only',
+      from: `${C1}/src/prod.ts`,
+      to: ['packages/foundation/object-storage/dist/testing.js'],
+    },
+    {
+      id: 'TS-P2 *.test.ts may import ./testing',
+      rule: 'testing-subpath-test-only',
+      from: `${C1}/src/x.test.ts`,
+      to: [],
+    },
+    {
+      id: 'TS-P3 stories may import ./testing',
+      rule: 'testing-subpath-test-only',
+      from: `${C1}/src/x.stories.tsx`,
+      to: [],
+    },
+    {
+      id: 'TS-P4 test/ tree may import ./testing',
+      rule: 'testing-subpath-test-only',
+      from: `${C1}/test/helper.ts`,
+      to: [],
+    },
+    {
+      id: 'DL-P1 db src imports config and itself',
+      rule: 'db-package-leaf',
+      from: 'packages/foundation/db/src/ok.ts',
+      to: [],
+    },
+    {
+      id: 'DL-N1 db src imports another workspace',
+      rule: 'db-package-leaf',
+      from: 'packages/foundation/db/src/bad.ts',
+      to: ['packages/domain/x/dist/src/index.js'],
+    },
+    // NAMED EXPECTED GAP: db-package-leaf has no test/stories exclusion; a test file inside db/src is refused.
+    {
+      id: 'DL-G EXPECTED GAP test file inside db/src is not excluded',
+      rule: 'db-package-leaf',
+      from: 'packages/foundation/db/src/leaf.test.ts',
+      to: ['packages/domain/x/dist/src/index.js'],
+    },
+    {
+      id: 'DS-P1 exported . and ./migrate',
+      rule: 'db-subpaths',
+      from: `${C1}/src/db-ok.ts`,
+      to: [],
+    },
+    {
+      id: 'DS-N1 exported extra subpath',
+      rule: 'db-subpaths',
+      from: `${C1}/src/db-extra.ts`,
+      to: ['packages/foundation/db/dist/src/extra.js'],
+    },
+    {
+      id: 'DS-N2 relative import of a db dist file',
+      rule: 'db-subpaths',
+      from: `${C1}/src/db-rel.ts`,
+      to: ['packages/foundation/db/dist/src/extra.js'],
+    },
+    // A non-exported subpath is the no-unresolvable path, not db-subpaths.
+    {
+      id: 'DS-P2 non-exported subpath is not a db-subpaths hit',
+      rule: 'db-subpaths',
+      from: `${C1}/src/db-unexported.ts`,
+      to: [],
+    },
+    {
+      id: 'DS-N3 non-exported subpath is refused by no-unresolvable',
+      rule: 'no-unresolvable',
+      from: `${C1}/src/db-unexported.ts`,
+      to: ['@offscreen/db/schema'],
+    },
+  ],
+});
+
+// --- computed vs literal specifiers -----------------------------------------------------------
+const CS = 'packages/domain/cs';
+T07({
+  name: 'computed specifiers are not seen; literal dynamic import and require are followed',
+  options: {},
+  files: {
+    ...built(
+      'packages/domain/nodist2',
+      '@offscreen/nodist2',
+      { '.': './dist/src/index.js' },
+      {},
+    ),
+    [`${CS}/package.json`]: pkgJson('@offscreen/cs', null, {
+      devDependencies: { 'ext-dev': stub('ext-dev', 3) },
+    }),
+    [`${CS}/src/lit-import.ts`]:
+      "export const load = () => import('missing-literal-import');\n",
+    [`${CS}/src/lit-require.ts`]:
+      "const m = require('ext-dev');\nexport default m;\n",
+    [`${CS}/src/lit-require.cjs`]:
+      "module.exports = require('missing-literal-require-cjs');\n",
+    [`${CS}/src/computed-import.ts`]:
+      "const spec = 'missing-computed-import';\nexport const load = () => import(spec);\n",
+    [`${CS}/src/computed-template.ts`]:
+      "const n = 'x';\nexport const load = () => import(`missing-${n}`);\n",
+    [`${CS}/src/computed-require.ts`]:
+      "const spec = 'ext-dev';\nconst m = require(spec);\nexport default m;\n",
+    [`${CS}/src/computed-require.cjs`]:
+      "const spec = 'missing-computed-require-cjs';\nmodule.exports = require(spec);\n",
+  },
+  check(base) {
+    for (const f of [
+      'computed-import.ts',
+      'computed-template.ts',
+      'computed-require.ts',
+      'computed-require.cjs',
+    ])
+      assert.deepEqual(
+        base.deps[`${CS}/src/${f}`],
+        [],
+        `${f}: computed specifier records no edge (documented miss)`,
+      );
+    for (const f of ['lit-import.ts', 'lit-require.ts', 'lit-require.cjs'])
+      assert.ok(
+        base.deps[`${CS}/src/${f}`]?.length === 1,
+        `${f}: literal specifier is recorded as an edge`,
+      );
+  },
+  cases: [
+    {
+      id: 'CS-N1 literal import() is followed',
+      rule: 'no-unresolvable',
+      from: `${CS}/src/lit-import.ts`,
+      to: ['missing-literal-import'],
+    },
+    {
+      id: 'CS-N2 literal require() in .ts is followed',
+      rule: 'no-dev-dep-in-production',
+      from: `${CS}/src/lit-require.ts`,
+      to: [EXT('ext-dev')],
+    },
+    {
+      id: 'CS-N3 literal require() in .cjs is followed',
+      rule: 'no-unresolvable',
+      from: `${CS}/src/lit-require.cjs`,
+      to: ['missing-literal-require-cjs'],
+    },
+    // NAMED EXPECTED GAPS: dependency-cruiser records literal specifiers only; D01-06's ESLint rule
+    // refuses computed import(x) and require(x).
+    {
+      id: 'CS-G1 EXPECTED GAP computed import(x)',
+      rule: 'no-unresolvable',
+      from: `${CS}/src/computed-import.ts`,
+      to: [],
+    },
+    {
+      id: 'CS-G2 EXPECTED GAP computed template import()',
+      rule: 'no-unresolvable',
+      from: `${CS}/src/computed-template.ts`,
+      to: [],
+    },
+    {
+      id: 'CS-G3 EXPECTED GAP computed require(x) in .ts',
+      rule: 'no-dev-dep-in-production',
+      from: `${CS}/src/computed-require.ts`,
+      to: [],
+    },
+    {
+      id: 'CS-G4 EXPECTED GAP computed require(x) in .cjs',
+      rule: 'no-unresolvable',
+      from: `${CS}/src/computed-require.cjs`,
+      to: [],
+    },
+  ],
 });

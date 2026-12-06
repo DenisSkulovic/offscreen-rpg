@@ -4,7 +4,7 @@
 - **State:** COMMISSIONED, 2026-12-07. T02 may add the exact manifest pin and run `pnpm install --lockfile-only --ignore-scripts` and nothing else. Recheck the refreshed target before T01.
 - **Contract:** [CHANGE](CHANGE.md); anchors and gaps in [SOURCE-MAP](SOURCE-MAP.md); design [§4](../../../designs/open/monorepo-engineering/WAVE-VII-CANDIDATE.md#4-dependency-rules).
 - **Shared path lock:** the coordinator holds root `package.json`, `pnpm-lock.yaml`, `code.yml` and `root-command-surface.test.mjs` for the whole Change.
-- **Order:** T01 → T02 → T03 → T04 → T05 → T06 → T07 → T08, serial, one coordinator.
+- **Order:** T01 → T02 → T03 → T04 → T05 → T06 → T07 → T07a → T08, serial, one coordinator.
 
 **Common rules for every card:**
 
@@ -166,6 +166,23 @@ DEPTH=PATCH
 **Stop:** an ESLint case needs a rule change (that is D01-06, not this card).
 
 **Receipt:** case table; `lint:web:negatives` case count before and after.
+
+## T07a | Coverage assertion and retired-identity correction | PLANNED
+DEPTH=PATCH
+
+**Requires:** T07.
+
+**May write:** `.dependency-cruiser.cjs` (`retired-identity` only), `scripts/repo-tools/dependency-rules.test.mjs`, fixtures directory.
+
+**Steps:**
+1. `retired-identity`: add the resolved-directory alternative `^packages/[^/]+/(<retired workspace names>)/` to the rule's `path` (verified to refuse a returned workspace whose directory name matches). Flip the T06 `RI-G` expected-gap fixture to a refusal asserting the rule name and resolved path; keep the specifier and retired-db-subpath cases.
+2. Coverage assertion in `dependency-rules.test.mjs` (owner-approved residual): take the authoritative workspace list from `pnpm -r ls --depth -1 --json`, take the analysis inputs from the `lint:deps` command's globs, and fail when a workspace that contains tracked `.ts/.tsx/.js/.mjs/.cjs` production or test source is not matched by any glob. A legitimate source-free workspace (config only, no tracked source) passes. No workspace registry file, no duplicated path catalogue. Prove with fixtures: an omitted source workspace fails; a source-free workspace passes; the real repository passes.
+
+**Test:** `pnpm lint:deps:test`; `pnpm lint:deps` still exits 0.
+
+**Stop:** the assertion needs a hand-maintained list of workspaces.
+
+**Receipt:** diff; fixture results; real-repo coverage result.
 
 ## T08 | CI admission, repository-scale refusal and instructions | PLANNED
 DEPTH=PATCH

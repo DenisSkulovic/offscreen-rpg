@@ -44,3 +44,27 @@ In a disposable copy with `error` severity: exit status for 1 violation and for 
 ## Receipt shape
 
 Per task: commit, diff paths, each assigned command with exit code, the P0–P3 tables, G-ISO result with the branch it selects for D01-07 (A: native passes, B: reduced check retained), and every item recorded NOT RUN.
+
+## P4 | Native-gap discrimination and D01-07 parity obligations (2026-12-07)
+
+The T05/T06 fixtures found guarantees that `module-graph.mjs` states but dependency-cruiser does not enforce. An expected-gap fixture passing does **not** mean the capability passes. One bounded discrimination pass (installed dependency-cruiser 18.9.0, existing fixtures, no new dependency) established the following. D01-07 retires `module-graph` only after each row is closed; none of these rows authorizes permanent retention of the legacy graph.
+
+| Existing guarantee | Native observed behavior | Simplest sufficient replacement | Residual code | Evidence |
+|---|---|---|---|---|
+| Undeclared workspace import refused (`undeclared-production-import`) | N1/N2 refused (`no-unresolvable`); N3 (workspace only in `devDependencies`/`optionalDependencies`) resolved, not refused: G-ISO FAIL | Ratified D01-07 Branch B for this row only | Existing production-dependency-field check, scoped to this row | T05 G-ISO table |
+| Package source cycle (`package-source-cycle`) | The T06 fixture was unrepresentative (pa's dist root is never reached). `--collapse '^packages/[^/]+/[^/]+'` produces the correct graph (pa->pb, pb->pa), but rules are validated before collapse, so no native rule fires on it. A source import between packages requires a declared dependency (N1 refuses undeclared), and Turbo rejects a manifest cycle: `turbo run build --dry` exits 1 listing the cycle edges; `pnpm install` is silent | Owner disposition: no artificial `build` scripts; keep the existing `package-dependency-cycle` and `package-source-cycle` checks (strongly connected components) in the reduced D01-07 Branch B script | Reduced `module-graph.mjs` cycle checks reusing the existing SCC and runtime-edge logic; D01-07 fixtures prove both | scratch run 2026-12-07 |
+| `parse-failed` | The incumbent does **not** reject syntax errors: `collectSpecifiers` returns specifiers from `const = = ;` and `export {{{{` without throwing (`createSourceFile` recovers; `parseDiagnostics` is never read), so its `parse-failed` code fires only on thrown exceptions. dependency-cruiser also recovers (exit 0) | Owner disposition: accepted; `tsc` (the Turbo `build`/`typecheck` tasks) and ESLint own syntax validity (TS1134, exit 2); analyzer execution failure stays fail-closed | None | node/tsc runs 2026-12-07; T06 parse-failure fixture |
+| `manifest-unreadable` | dependency-cruiser exits 0 | Owner disposition: accepted; `pnpm install --frozen-lockfile` exits 1 and `turbo run build` exits 1 on a malformed workspace manifest; the reduced residual manifest reader must still fail closed | Fail-closed manifest reading in the reduced script | scratch run 2026-12-07 |
+| `source-list-unavailable` | A glob under a missing parent tree or a missing literal directory exits 1; a glob matching nothing under an existing tree exits 0 | A persistent coverage census: every `pnpm -r ls` workspace must be matched by a `lint:deps` glob (the T01 census as a test) | Owner-approved: one assertion in `dependency-rules.test.mjs` (T07a), over real source coverage; source-free workspaces pass | T01 census; T06 fail-closed fixtures |
+| Retired identity | The rule matches the specifier or a `node_modules` path, so a retired-named workspace that resolves to a real directory is not caught | Add the resolved-directory alternative `^packages/[^/]+/(<retired names>)/` to the rule's `path`: a returned workspace is refused (verified in a scratch config). Owner disposition: apply (T07a). Manifest-level denial of the retired contracts dependency stays in the reduced D01-07 script unless an equivalent native enforcement is demonstrated | Retired-contracts manifest denial | scratch run 2026-12-07; T06 RI-G fixture |
+
+### P4a | Rule-shape gaps pinned by T07 (open parity obligations for D01-06/D01-07)
+
+Each is a named expected-gap fixture, not a passing guarantee. D01-06/D01-07 compare each against the incumbent's actual behavior and then fix the rule or record the accepted difference.
+
+| Rule | Observed gap | Disposition |
+|---|---|---|
+| `schemas-pure` | Path-prefix match on `src/schemas`; a helper outside that prefix reaching `@offscreen/db` is not flagged | Compare with incumbent `schema-closure` semantics (D01-07 ledger) |
+| `workflow-deterministic` | Checks workflow files only; a workflow importing a non-workflow helper that imports `node:fs` is not seen | Same comparison |
+| `db-package-leaf` / `db-subpaths` | No test/stories exclusion: a `*.test.ts` inside `packages/foundation/db/src` importing another workspace is refused (`db-subpaths` unfixtured) | Decide with D01-06: add the test exclusion or accept |
+| Computed `import(x)` / `require(x)` | Not seen by dependency-cruiser | Owned by D01-06's ESLint rule |
