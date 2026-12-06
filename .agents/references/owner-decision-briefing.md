@@ -4,6 +4,8 @@
 
 ## Which decision is being requested?
 
+Before creating an owner question, apply [engineering judgment and owner authority](../rules/work-authority.md#informed-owner-decisions) and the [standard-first procedure](../rules/architecture-boundaries.md#standard-first-procedure-before-writing-any-new-structure). The briefing must distinguish a researched engineering recommendation requiring approval from an actual owner-dependent choice. For a technical recommendation, state the conventional approach, relevant alternatives investigated, decisive evidence and remaining limits; for a genuine trade-off explain precisely which owner priority would change the recommendation. Do not offer a menu of uninvestigated technologies, ask the owner to settle factual uncertainty, or present missing indispensable evidence as a preference. For product choices, include relevant industry/user-workflow evidence and challenge the initial assumption while respecting owner authority. Do not manufacture a separate approval for routine details.
+
 | Existing decision boundary | Meaning of an explicit yes | Not authorized or established by that yes |
 | --- | --- | --- |
 | Design ratification | Accept the exact defended selected architecture/evolution and its deliberate trade-offs; permit its canonical promotion and implementation planning within that scope. | Construction commission, unreviewed composition, deferred features, live activation or proof of working source. |
