@@ -1,54 +1,49 @@
 # Infrastructure ownership and navigation
 
-**Ratified new target (2026-12-03, candidate `65840316a57b62be671e83af1ce99b8863bfae2c`):** [Compose and host development](../docs/technical/platform/developer-environments.md#ratified-dev-d01-development-target-2026-12-03) and [dedicated native Kind/Helm testing](../docs/technical/platform/deployment-and-compatibility.md#ratified-infra-d01-deployment-target-2026-12-03). PostgreSQL, Redis and Temporal remain selected foundations; native Temporal activation follows the first real workflow. The existing source and operational paths below are legacy/current realization, not the selected new architecture. Do not use this target as a runnable-command claim or permission to bypass current recovery fences, mutate resources or delete data.
+Two supported routes exist. Neither is a runnable-command claim beyond what its own page records, and neither authorizes mutation, deletion or provider spend by being listed here.
 
-**Operate by environment and permission, not by historical folder name.** [Ordinary platform use](../docs/runbooks/local-development-platform.md), [owned development slots](../docs/runbooks/dev-worktree-stacks.md), [bootstrap](../docs/runbooks/fresh-clone-bootstrap.md) and the [capability catalog](verification/CAPABILITIES.md) are the current operating routes. Development and release contexts are distinct local purposes. Native qualification and exceptional recovery remain separate authorized procedures. For actual bounded native and source-only results use [STATUS](../STATUS.md); the staged INF records below remain historical layout rationale, not a fresh install or release verdict.
+## Start here
 
-**Workstation observability:** [measurement contract](../docs/technical/platform/workstation-observability.md) · [operator runbook](../docs/runbooks/workstation-observability.md). Separate from release OTel debug collector; INF44–47 planned implementation, not installed.
+| Purpose | Read | Status |
+| --- | --- | --- |
+| Host development (Compose PostgreSQL, host API and Web) | [development.md](../docs/runbooks/development.md); target contract in [developer environments](../docs/technical/platform/developer-environments.md#ratified-dev-d01-e2-development-target-2026-12-04) | Source-checked; native matrix partial (see Evidence) |
+| Deployment testing on the dedicated Kind cluster (native Helm chart, explicit migration Job) | [infra/clusters/README.md](clusters/README.md), [deployment-testing.md](../docs/runbooks/deployment-testing.md); target contract in [deployment and compatibility](../docs/technical/platform/deployment-and-compatibility.md#ratified-infra-d01-deployment-target-2026-12-03) | Source-only; native NOT RUN; separately authorized |
 
-**Developer platform:** [selected direction](../docs/technical/platform/local-developer-platform.md), [operator quick reference](../docs/runbooks/local-development-platform.md), [permanent capability acceptance catalog](verification/CAPABILITIES.md). INF01–INF28 and INF30–INF36 source Done; live integrated proof outstanding. The historical sections below describe staged implementation, not all current paths.
+Fresh workstation preparation: [fresh-clone-bootstrap.md](../docs/runbooks/fresh-clone-bootstrap.md).
 
-Selected source layout, 2026-11-24. Implementation is staged by INF01–INF05; paths in the target tree become real only as their changes integrate. The existing release environment is a local production-style acceptance environment, not a deployed production service. Use **release** and **development** for source ownership and human-facing terms. Do not introduce a catch-all lab directory or new lab-prefixed source names. Historical proof names and existing runtime identity strings remain compatibility contracts, not naming precedent.
+## Read the current source
 
-**Operator experience:** [CLI and inspection standard](../docs/technical/platform/infrastructure-operator-experience.md) (selected target; incremental migration, not current command behavior).
+| Path | Consumer |
+| --- | --- |
+| `compose.yaml`, `compose.redis.yaml`, `compose.temporal.yaml` | `scripts/dev.sh` (PostgreSQL by default; Redis and Temporal dev server on request) |
+| `scripts/dev.sh` → `scripts/dev-actions.sh` | root `pnpm dev:setup`, `dev:db`, `dev:migrate`, `dev`, `dev:stop`, `dev:service` |
+| `infra/development/` | host identity, Docker identity, configuration and PostgreSQL init used by the launcher ([README](development/README.md)) |
+| `infra/images/Dockerfile.{api,web}` | immutable API and Web images for deployment testing |
+| `infra/clusters/kind.yaml` | the dedicated test cluster topology |
+| `infra/platform/postgres/{cluster.yaml,test-app-grants.sql,operator.pin}` | CloudNativePG cluster, application grants and operator pin for the test cluster |
+| `infra/platform/gateway/{gateway.yaml,values.yaml,pins.yaml,vendor/}` | Gateway API edge for the test cluster |
+| `infra/workloads/chart/` | Web and API Deployments and Services, one HTTPRoute and the migration Job; checked by `pnpm workload:check` |
 
-## Selected layout
+## Optional facilities
 
-- clusters/kind/{dev,release}: cluster topology/bootstrap and context fences.
-- platform/{postgres,temporal,object-storage,gateway,observability,redis,rabbitmq}: reusable installed backing infrastructure, vendor assets and service configuration. PostgreSQL layout and CLI: [platform/postgres/README.md](platform/postgres/README.md).
-- workloads/{dev,release}: existing static YAML, grouped by environment for now; dynamic slot renderer remains in tools/dev-environments. No forced YAML deduplication.
-- environments/{dev,release}: assembly/install entrypoints, content bootstrap, release Tilt graph and environment binding.
-- images/{common,distribution,development,release}: shared toolchain, Docker recipes, pins, build/load scripts, verified Kind distribution and artifact verification.
-- dev/: Tilt dev graph, source sync and compilation receipts.
-- verification/: smoke, fixtures, release-acceptance, chaos, faults and source tests.
-- ../tools/dev-environments/: CLI, application orchestration, domain identity/leases, adapters, rendering, image-cache and tests. Existing file/function semantics preserved. Node ESM scripts remain scripts, not a new pnpm workspace package in this pass.
+- Redis and the Temporal dev server are Compose services, source only; commands are in [development.md](../docs/runbooks/development.md).
+- Object storage (S3) is held as DEV-D01-06 (C-G01).
+- There is no Worker image or deployment: [apps/worker](../apps/worker/README.md) is a dormant composition root.
+- Observability export is off.
 
-## Entry points
+## Recovery-only navigation
 
-Root pnpm dev, dev:new, dev:reserve, dev:attach, dev:status, dev:stop remain unchanged in behavior; root Tiltfile selects the existing dev graph. Root pnpm stack:up/status/down/reset/acceptance remain unchanged in behavior. The release stack currently uses context kind-offscreen-release, dev kind-offscreen-dev. The strings lab-*, offscreen-release, lab-pg, namespace labels, DNS names, PVCs, image tags, secrets, database/bucket names and registry/receipt identities MUST remain unchanged for existing resources in this source relocation. No cluster recreation or rename. Future explicit identity migration can remove old runtime terminology only with data preservation and recovery evidence. No new Helm/Kustomize/GitOps, HA/sharding or controller redesign in this batch. Existing Traefik chart values remain.
+The retired Tilt development slots and the legacy release estate may still exist on a workstation. These commands stay reachable only to inspect or stop what already exists. Retained access grants no permission to mutate; nothing here deletes clusters, volumes, images or data.
 
-## Read the code
+- **Read-only:** `pnpm offscreen status`, `pnpm offscreen cluster list|status`, `pnpm offscreen platform status <env>`, `pnpm infra:status --env <env>`, `pnpm offscreen release status`, `pnpm stack:status`, `pnpm dev:legacy:status`, `pnpm infra:verify --suite source|diagnostic`, `pnpm infra:render`.
+- **Owned stop, existing allowlists only:** `pnpm stack:down` (the same as `pnpm offscreen release down`; removes the owned application allowlist, never cluster nodes) and `pnpm dev:legacy:stop` (parks an existing legacy slot). Nothing deletes clusters, volumes, images or data.
+- **Refused:** `node scripts/repo-tools/stack.mjs up|reset` are rejected before any observation (exit 2); `pnpm offscreen release up` is no longer a route; `pnpm offscreen dev up|new|reserve|attach` and `tilt up` are refused. The root scripts `dev:new`, `dev:reserve`, `dev:attach`, `stack:up` and `stack:reset` no longer exist.
+- **Exposed but not supported:** component installers remain exposed but are not ordinary operations until their B2 groups: `pnpm infra:postgres ensure` and `pnpm offscreen postgres ensure`, `node infra/platform/<service>/install.mjs`, `infra/platform/*/install.sh`, `infra/clusters/kind/release/up.sh`, `tools/dev-environments/src/adapters/dev-{cluster,cnpg}-bootstrap-cli.mjs` and `pnpm infra:repair`.
 
-Dev: root package.json → dev-tilt.mjs::runDevTiltLaunch → dev-slot-startup.mjs::reconcileOwnedDevSlot (read-only verifySharedCoreReadiness on shared CNPG, object store, and Temporal before per-slot SQL/S3/Temporal mutations) → backing adapters and dev-slot-app-graph.mjs::renderDevSlotAppGraph → Tilt → compile/process receipts. Explicit dev platform ensure: `node infra/environments/dev/platform.mjs plan|ensure <context-confirmation>` (CNPG → S3 → Temporal; optional redis/rabbitmq/otel excluded). RabbitMQ native install is opt-in via `install.mjs` or `pnpm infra:provision … --rabbitmq`; source tests exist; live install/proof **NOT-RUN**. Release: package.json → scripts/repo-tools/stack.mjs → stack-lifecycle.mjs::buildStackPlan — cold `stack:up` runs cluster `up.sh`, then `node infra/environments/release/platform.mjs ensure kind-offscreen-release` (postgres → object-storage → Temporal → gateway; RabbitMQ not in default ensure), then `infra/environments/release/install.sh`; warm `stack:up` skips cluster bootstrap and runs platform ensure plus install only. Verification is separate from provisioning, although some current installers call smoke fixtures; preserve those calls. DXK09 cold worktree proof e3fa10b7 accepted start/status/stop, not full capacity or completed story. Live platform/stack proof remains NOT-RUN.
+The former navigation page, with the November slot and release-lab layout, is at [the planning-base revision](https://github.com/DenisSkulovic/offscreen-rpg/blob/3a23a33037b8d5906a6ca857305ff316bca10c31/infra/README.md).
 
-Exact baseline move inventory and gates: work/undertakings/storyteller-workshop/INF-PARALLEL.md and INF-MOVE-MAP.json. Baseline b01a68b4e91fbbb68f4e67c91427db7435e44738. 257 tracked files assigned (INF02 76, INF03 19, INF04 44, INF05 118). This is a path map, not evidence of runtime equivalence.
+## Evidence
 
-## Cluster foundation (INF06)
-
-`infra/clusters/kind/{dev,release}/kind.yaml` are the topology sources. `infra/clusters/kind/manager/` owns profile parsing, host probes, and the only `kind create cluster` primitive. `infra/clusters/kind/common/local-path-storage.yaml` is the release storage manifest. `infra/environments/release/owned-app-resources.json` belongs to the release environment. Lab fixture namespaces live at `infra/verification/fixtures/probes/namespaces.yaml` and are applied by verification and optional platform installers, not by cluster create. `infra/clusters/kind/release/up.sh` creates through the manager CLI, then applies release storage. `destroy.sh` deletes the release cluster only with confirmation `kind-offscreen-release`. `stack:down` still removes only the owned app allowlist. Live cluster behavior was not re-proven.
-
-## Image architecture (INF07, selected 2026-11-24)
-
-Common image toolchain pins and package-manager config, shared workspace graph (runtime and build modes), one development union image, four release artifacts from a multi-target Node services recipe and separate Next standalone recipe. Docker-to-Kind distribution is shared and verifies every authorized node using INF06 cluster profiles; no Deployment writes in loader. Slot aliases and Tilt receipt/activation remain development orchestration. Existing release tags and legacy explicit direct Tilt profile preserved; no implicit cross-profile fallback. Immutable release manifests, registry and runtime dependency slimming deferred. Source implementation is Done in [INF07](../work/changes/archive/2026-11/platform-operations/2026-11-24--inf07-image-architecture-normalization/CHANGE.md); live Docker/Kind/Tilt proof remains NOT-RUN.
-
-## Application workloads (INF08 selected)
-
-One local Helm chart under workloads/chart with development and release values; only slot dev and stable release supported. Helm renders manifests, no app Helm release state yet. Slot manager owns tenant/namespace projection and cold start, Tilt owns existing dev Deployment selection, release installer owns migration and rollout; release Tilt remains explicit alternate full-build graph, not concurrent with installer. Common role/security/credential contracts; dev adds requests, non-root/seccomp/capability guards and HTTP TCP probes, no hard memory limits pending measurement. Existing runtime identities and release resource values preserved. Legacy direct dev on release cluster retired in source, no live cleanup. [INF08](../work/changes/archive/2026-11/platform-operations/2026-11-24--inf08-helm-workload-normalization/CHANGE.md) Done and archived after INF07; no live proof.
-
-## Platform architecture (INF09–INF15 selected)
-
-Service-specific pinned vendor assets or local Helm declarations; Temporal and observability use native upstream Helm (five vendored archives plus maintained observability values, locks and expected inventory), not the retired single-chart layouts. See [Temporal platform](platform/temporal/README.md), [native observability contract](../docs/technical/platform/observability-native-infrastructure.md), and INF15 successor mapping in `scripts/repo-tools/infra-layout.test.mjs::effectiveMoveDestination` for postgres, object-storage, redis, rabbitmq, and gateway (gateway platform manifest is `gateway.yaml`; synthetic HTTPRoute stays under `infra/verification/smoke/gateway/`). Historical INF-MOVE-MAP observability chart destinations are retired; current platform artifacts live under `infra/platform/observability/{values,locks,vendor,expected-inventory.json,*.mjs}`. Object storage workloads render from `infra/platform/object-storage/chart/` via `install.sh` and `release-install.mjs`. Common profile/target/pin/read/render primitives distinguish confirmed absence from unknown; explicit guarded create-once/reuse/verify, no automatic credential rotation or schema replay. Environment assembly entrypoints: `infra/environments/{dev,release}/platform.mjs` backed by `infra/environments/platform-plan.mjs`. Separate installation, verification fixtures and slot tenancy. Core dev PostgreSQL/Temporal/S3; release plus Gateway. Optional Redis/RabbitMQ/observability not automatically activated. [Platform program](../work/undertakings/archive/storyteller-workshop/PLATFORM-PARALLEL.md). Temporal development component install and repeat ensure observed; observability live acceptance remains NOT RUN.
-
-## Environment normalization (INF16–INF19 selected)
-
-One root Tiltfile for development only, explicit release build/install authority, no warm release build fallback. Application source sync; compiled workspace dependencies rebuild development artifact. Shared compiler supervisor and truthful generation receipts in tools/dev-environments/runtime; infra/dev is removed. Environment composition is small, verification fixtures explicit, persistent identities and narrow release teardown allowlist preserved. [Program](../work/undertakings/archive/storyteller-workshop/ENVIRONMENT-PARALLEL.md). Source-only; live proof deferred.
+- DEV-D01-08 desktop bind identity: partial native receipt in [its Change](../work/changes/archive/2026-12/other/2026-12-05--dev-d01-08-desktop-bind-identity/CHANGE.md); the Redis stop exited 1 and watcher and credential-rewrite proof are incomplete.
+- INFRA-D01 E1: source-only register in [REGISTER.md](../work/changes/archive/2026-12/application-deployment/REGISTER.md); native test-cluster, image, migration and rollout proof is NOT RUN.
+- Actual coverage: [STATUS](../STATUS.md). No page here is a qualification claim.

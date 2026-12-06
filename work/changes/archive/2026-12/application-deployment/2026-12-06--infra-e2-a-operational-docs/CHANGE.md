@@ -1,14 +1,14 @@
 # INFRA-E2-A | Truthful operational entrance pages
 
-**State: COMMISSIONED in Claude Code (owner, 2026-12-06, against `0b05212e5`); READY (readiness review at `e4d959c46`, see [group](../README.md)).** Documentation kind, DOC profile. Planning base `main` `3a23a33037b8d5906a6ca857305ff316bca10c31`. [Group](../README.md) · [Tasks](TASKS.md).
+**State:** Done at source scope (documentation only), 2026-12-06. Commissioned in Claude Code (owner, against `0b05212e5`); built on `implementation/application-deployment` from `b00ebb9ed`; independent diff review found one High (Worker paragraph), corrected with the Mediums and Lows in `5f6210895`; native proof NOT RUN and not assigned. Documentation kind, DOC profile. Planning base `main` `3a23a33037b8d5906a6ca857305ff316bca10c31`. [Group](../../../../open/infra-operational-ownership/README.md) · [Tasks](TASKS.md).
 
 ## Outcome
 
-A reader who opens any entrance page learns the current routes: host development through [development.md](../../../../../docs/runbooks/development.md), and dedicated Kind deployment testing through [infra/clusters/README.md](../../../../../infra/clusters/README.md) and [deployment-testing.md](../../../../../docs/runbooks/deployment-testing.md). Legacy dev/release Kind material appears only as recovery navigation. Each recovery section sorts commands into four groups: read-only, owned stop, refused, and exposed but not supported. Old procedures stay reachable through SHA-bound GitHub links, not live text.
+A reader who opens any entrance page learns the current routes: host development through [development.md](../../../../../../docs/runbooks/development.md), and dedicated Kind deployment testing through [infra/clusters/README.md](../../../../../../infra/clusters/README.md) and [deployment-testing.md](../../../../../../docs/runbooks/deployment-testing.md). Legacy dev/release Kind material appears only as recovery navigation. Each recovery section sorts commands into four groups: read-only, owned stop, refused, and exposed but not supported. Old procedures stay reachable through SHA-bound GitHub links, not live text.
 
 ## Authority
 
-[E2 §9 A paragraph](../../../../designs/open/application-deployment/E2-OPERATIONAL-OWNERSHIP.md#ratified-ab1-scope-owner-d1-at-5c717fa72) (page list, DEV conditions), [§7 outline and table](../../../../designs/open/application-deployment/E2-OPERATIONAL-OWNERSHIP.md#7-priority-findings-and-documentation-reconciliation), owner ratification at `5c717fa722b0f1c2d85061176409fb16c293b104`. A changes navigation and status claims only. It changes no accepted guarantee or intended capability.
+[E2 §9 A paragraph](../../../../../designs/open/application-deployment/E2-OPERATIONAL-OWNERSHIP.md#ratified-ab1-scope-owner-d1-at-5c717fa72) (page list, DEV conditions), [§7 outline and table](../../../../../designs/open/application-deployment/E2-OPERATIONAL-OWNERSHIP.md#7-priority-findings-and-documentation-reconciliation), owner ratification at `5c717fa722b0f1c2d85061176409fb16c293b104`. A changes navigation and status claims only. It changes no accepted guarantee or intended capability.
 
 ## Scope
 
@@ -47,4 +47,17 @@ Known baseline failure: `scripts/repo-tools/infra-layout.test.mjs` "infra owners
 |---|---|---|---|
 | NO-OP | docs/runbooks/development.md | unchanged | DEV-authored host runbook; its stale native-status bullet under "Failure rules" goes to DEV residual C, not to an A edit |
 
-**Reconciliation ledger:** filled at closure with one row per edited page: SHA, delta, negative grep result.
+**Reconciliation ledger** (links to old text use base `3a23a3303`; negative grep = proof item 2, every hit inside a recovery, retired or history note):
+
+| Page | Delta | Negative grep |
+|---|---|---|
+| `infra/README.md` | rewritten to five parts; `## Recovery-only navigation` with four groups | hits only in Refused and Exposed bullets |
+| `docs/runbooks/README.md` | development/deployment-testing rows; legacy pages reworded | none |
+| `docs/runbooks/local-development-platform.md` | legacy recovery reference; `cluster start` trigger removed | `render.mjs` retired note |
+| `docs/runbooks/dev-worktree-stacks.md` | compact legacy-slot recovery page; `agent-*` stated retired (`agent-worker-retired`) | refused-commands section |
+| `docs/runbooks/fresh-clone-bootstrap.md` | §2-§5 replaced by links; legacy bootstrap via SHA link | none |
+| `docs/technical/platform/developer-environments.md` | L54 sentence and owners list only; L5-32 untouched | DEV-owned L80 prose left unedited (DEV residual) |
+| `docs/technical/platform/deployment-and-compatibility.md` | current boundary, environment execution and workloads sections | `render.mjs` retired note |
+| `docs/runbooks/local-development.md` | two inbound links repointed to `development.md` (the removed `dev-worktree-stacks.md` anchor); coordinator correction outside the task list | none |
+
+`pnpm wiki:health` baseline 481 issues; the edited pages add no new broken link or anchor after the repointing. Eight pages edited (the seven in TASKS plus `local-development.md`, whose prose was reconciled with the repointed links: L5, L7, L33); `development.md` is the DEV-owned NO-OP. Review corrections: `deployment-and-compatibility.md` Worker paragraph and planner sentence.

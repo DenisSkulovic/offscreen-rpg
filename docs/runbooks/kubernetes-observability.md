@@ -8,15 +8,13 @@ The workstation Python observer in `infra/monitoring/` is separate. [Workstation
 
 Five pinned Helm releases (`obs-prometheus`, `obs-loki`, `obs-tempo`, `obs-collector`, `obs-grafana`), dev namespace `offscreen-dev-observability`, release `offscreen-observability`. Dev desired `dev-e2` includes KSM, authenticated kubelet resources, bounded fixed service metrics and eight provisioned dashboards; release remains E1. Exact E1 developer remains connectable but requires explicit upgrade for desired convergence. Ordinary ensure installs only on clean absence or no-ops exact current; it does not upgrade or repair. The occupied dev E2 transition and repeat passed at `9526c86bdc9df044f5e2c0ce29da0b66dfd50aee`; fresh/alternate histories remain NOT RUN. See canonical contract for qualification limits.
 
-## Plan, ensure, and read-only status
+## Read-only status and offline render
 
 ```bash
-pnpm infra:plan --env dev --services observability --json
-pnpm infra:up --env dev --services observability --json
 pnpm infra:status --env dev --services observability --json
 ```
 
-Release profile substitutes `release` for `dev`. Dev is the primary target for optional structural support; release live mutation remains separately gated. Render offline manifests:
+Release profile substitutes `release` for `dev`. The generic `pnpm infra:plan` / `pnpm infra:up` route is retired ([historical procedure](https://github.com/DenisSkulovic/offscreen-rpg/blob/3a23a33037b8d5906a6ca857305ff316bca10c31/docs/runbooks/kubernetes-observability.md)); direct `node infra/platform/observability/install.mjs` remains exposed but is not an ordinary operation until its B2 group. Dev is the primary target for optional structural support; release live mutation remains separately gated. Render offline manifests:
 
 ```bash
 node infra/platform/common/cli.mjs render observability dev all --format yaml
@@ -64,7 +62,7 @@ OFFSCREEN_OBSERVABILITY_PROOF=authorized node infra/verification/smoke/observabi
 OFFSCREEN_OBSERVABILITY_PROOF=authorized node infra/verification/smoke/observability/proof.mjs signals dev kind-offscreen-dev
 ```
 
-E2 refuses the historical resources, persistence, outage and legacy partial-install proofs; do not run them on E2. Full developer retained-store proof is NOT RUN (fail-closed placeholder). Separate live proof requires explicit authorization; no automatic proof namespace deletion.
+E2 refuses the historical resources, persistence, and outage proofs; do not run them on E2. Full developer retained-store proof is NOT RUN (fail-closed placeholder). Separate live proof requires explicit authorization; no automatic proof namespace deletion.
 
 Diagnostic source checks register native inventory/install/render tests via `pnpm infra:verify --suite diagnostic --observability --json`. That is workstation source proof only, not live acceptance.
 
