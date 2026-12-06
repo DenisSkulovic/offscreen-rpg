@@ -1,10 +1,5 @@
-import type {
-  CanActivate,
-  ExecutionContext} from '@nestjs/common';
-import {
-  HttpException,
-  Injectable,
-} from '@nestjs/common';
+import type { CanActivate, ExecutionContext } from '@nestjs/common';
+import { HttpException, Injectable } from '@nestjs/common';
 import type { Request } from 'express';
 import {
   OWNER_TAG_HEADER,
