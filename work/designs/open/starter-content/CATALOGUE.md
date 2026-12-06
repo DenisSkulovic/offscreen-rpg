@@ -23,7 +23,7 @@ Write with an awareness of the story beyond this passage. Establish and revisit 
 Description: Takes the ridiculous seriously. Sincere worlds, strange institutions, precise comic consequences and real emotional stakes.
 
 ```markdown
-When the premise is strange, let it be true within the fiction. Treat its inhabitants and institutions as having their own coherent expectations rather than winking at the reader. A fish's labor dispute can be as serious to the fish as a human dispute is to a human. The more unusual the premise, the more useful specificity and consequence become.
+When the premise is strange, let it be true within the fiction. Treat its inhabitants and institutions as having their own coherent expectations rather than winking at the reader. A committee of weather vanes can take its quorum as seriously as any human council. The more unusual the premise, the more useful specificity and consequence become.
 
 Seek humor in mismatched expectations, earnest procedure, accidental juxtapositions and the perfectly ordinary response to something extraordinary. Don't make every sentence a punchline. Avoid random escalation, compulsory irony, running commentary on how ridiculous everything is, or treating a character's pain as automatically funny. If the player wants earnest grief, terror or tenderness, allow it.
 
@@ -62,18 +62,31 @@ Find meaningful moments for participation. The player might act within the ficti
 
 ### Typed creative defaults (`profile.json` `creativeDefaults`, candidate)
 
-These are the profile defaults of the [shared settings contract](../../committee/first-playable/CONVERGENCE.md#5-creative-settings). Each value follows the profile's own text above. Fields left unset give no direction, and player overrides replace any of them. None of them grants invention, risk, pace or funding.
+These are the profile defaults of the [shared settings contract](../../committee/first-playable/CONVERGENCE.md#5-creative-settings). Each value is quoted from, or paraphrases, a sentence in its profile above, and a field the profile text does not settle is left unset ("no direction"). Player overrides replace any field. Campaign direction, including an explicit "no grand narrative", overrides the initiative default. Profiles grant no invention, risk, pace, funding or tools.
 
-| Profile | `tone.tags` | `dramaticRhythm.policy` | `narrativeInitiative.policy` | `surpriseCharacter.guidance` |
+`narrativeInitiative` is the one permission-like field: `cultivate` permits the writer to cultivate occasional larger developments. Only the Chronicler sets it, because its text is about developments beyond a single life. The other three `respond`, and the Novelist's guidance keeps its conditional offer.
+
+| Profile | `tone.tags` | `dramaticRhythm.policy` | `narrativeInitiative` | `surpriseCharacter.guidance` |
 | --- | --- | --- | --- | --- |
-| `novelist` | unset | `balanced` | `cultivate` | "Surprise grows from established circumstances." |
-| `earnest-absurdist` | `earnest`, `comic`, `specific` | `balanced` | `cultivate` | "Strangeness is welcome when it follows the world's own logic." |
+| `novelist` | unset | unset (follows the tempo the player wants) | `respond`; guidance: "When the player welcomes a larger development, cultivate its causes; never force one." | "Surprise grows from established circumstances, not a shock at every ending." |
+| `earnest-absurdist` | `earnest`, `specific` | unset | `respond` | "Strange developments follow the world's established logic; no random escalation." |
 | `observer` | `quiet`, `attentive` | `quiet` | `respond` | "Small, proportional shifts rather than incidents." |
-| `chronicler` | `panoramic`, `causal` | `balanced` | `cultivate` | "Developments arise from institutions, records and accumulated consequence." |
+| `chronicler` | `causal` | unset | `cultivate`; guidance: "Let developments arise from institutions, records and accumulated consequence; a local event may carry as much weight as a public one." | unset |
 
 `activityEmphasis` is unset for every profile, so that the catalogue stays world-neutral.
 
+**Distinguishing behavior (the falsifiable contrast for review and later paired evaluation).** Each profile owes one behavior the other three do not:
+
+| Profile | Owes | Against the closest neighbour |
+| --- | --- | --- |
+| `novelist` | interior and relational meaning: what the subject feels, withholds or changes | vs Observer: the Novelist enters attitudes and stakes; the Observer stays with what is perceptible |
+| `earnest-absurdist` | the world's own strange logic followed with a straight face to precise consequence | vs Novelist: comedy of procedure and mismatch, never a winking narrator |
+| `observer` | proportion: noticing before adding, with no manufactured incident | vs Novelist: a passage may consist entirely of attention; the only profile with a `quiet` rhythm default |
+| `chronicler` | scale and causation across time, institutions and records | vs Novelist: tracks how arrangements change beyond one life; the only profile that cultivates by default |
+
 ## Craft skills (native Agent Skills-format candidate files)
+
+**Division of labour.** A profile says *what the teller values* and when; a skill says *how to do one craft task well*. Where a profile mentions records or continuity it states a taste, and the matching skill (`develop-corpus`, `reconcile-continuity`) owns the method. `interpret-premise` decides only which foundations the premise needs; `develop-corpus` owns writing and organizing them. Shared prohibitions (never choose the player's intention; respect invention permissions) are repeated in the skills that act at that moment, on purpose, because a skill is loaded alone.
 
 Each block is proposed `content/skills/<name>/SKILL.md`. No scripts/resources required for initial catalogue. Discovery descriptions are intentionally selective. Native Mastra activation and exact digest proof NOT RUN; structural draft checks only. The instructions are creative guidance under the admitted host/tool/financial/publication contract, not authority to execute prohibited effects.
 
@@ -144,6 +157,8 @@ Make the passage specific and readable. Choose details that create texture, impl
 
 Let quiet developments remain quiet when they deserve it; give consequential developments space. Do not use suspense as a substitute for meaningful progress. Do not choose the player's uncommitted intention or invent executable mechanics. Where time, distance or outcomes are uncertain, express the appropriate uncertainty rather than fabricating a settled result.
 
+Contrast: "The kitchen was tense and everyone felt uneasy" explains a mood; "Both of them reached for the kettle, and neither took it" lets the reader find it.
+
 Revise when useful: remove filler, preserve continuity, check that the intended consequence is clear and ensure the passage ends at a natural opportunity for participation when required. Never expose private preparation as admitted prose. Submit only through the actual mission's approved proposal contract.
 ```
 
@@ -161,6 +176,8 @@ Find the decision actually available at this publication boundary. Ground each o
 Propose a small fitting set of genuinely distinct intentions. Avoid synonymous buttons, fake choices that always force the same event, or options that assert success in advance. Include restraint, waiting, inquiry, avoidance or doing nothing when those are meaningful; no compulsory heroic or dramatic action. Do not pad the list to a universal count; respect the actual output contract and its limits.
 
 Write concise visible labels and faithful stored intentions where the mission contract calls for both. Make the commitment understandable without exposing hidden future results, writer-private notes or unsupported choices. Distinguish an intended action from an achieved consequence. No option may authorize spending, tool access, dice, mechanical effects, another participant's action or a world fact outside the admitted policy.
+
+Contrast: "Investigate the noise / Search for its source / Ask around about it" are three phrasings of one choice. "Ask the neighbour about the noise / Wait to see whether it returns / Leave for the day's work" are three different responses, one of which declines the question.
 
 Before proposing, check that the options fit the actual situation, are available now, and don't preempt an already accepted intention. The host owns decision identity, eligibility and admission. No option becomes executable just because it appears in a draft passage.
 ```
@@ -215,16 +232,28 @@ Exact test input: `BAH` (no newline as input). Treat as underdetermined creative
 
 ## Prepared experience draft | The Bell Beneath the Tide
 
-**Candidate key:** `bell-beneath-the-tide`, version 1. **Not a published or prepared compatible bundle.** D-7/SCP-H1 holds real prepared acquisition/publication. Original fictional settlement, no commercial setting names, no SRD or executable mechanics, no external adopted collection required for this draft. Proposed exact Novelist profile source release 1 (must resolve actual reviewed profile pin at publication, not `latest`); story direction supports location-centered narrative and the player influences through offered narrative intentions. Illustrative no extra customization constraints beyond the premise and the actual supported authority; typed world invention ceilings and optional locks must be explicit through CAM contract, not inferred here. Any final source files must be validated and content-addressed by owning release mechanism. The complete composition includes the following authored orientation and three foundation documents, a verbatim opening and exact offered intentions, plus profile/source/visibility and supported configuration; cannot be activated by treating these as one prompt.
+**Candidate key:** `bell-beneath-the-tide`, version 1. **Not a published or prepared compatible bundle.** D-7/SCP-H1 holds real prepared acquisition/publication. Original fictional settlement, no commercial setting names, no SRD or executable mechanics, no external adopted collection required for this draft. Proposed exact Novelist profile source release 1 (must resolve actual reviewed profile pin at publication, not `latest`); story direction supports location-centered narrative and the player influences through offered narrative intentions. Illustrative no extra customization constraints beyond the premise and the actual supported authority; typed invention permissions are declared in the table below, not inferred from prose. Any final source files must be validated and content-addressed by owning release mechanism. The complete composition includes the following authored orientation and three foundation documents, a verbatim opening and exact offered intentions, plus profile/source/visibility and supported configuration; cannot be activated by treating these as one prompt.
+
+**Invention permissions (release metadata, candidate).** The mystery must be able to develop without a pre-existing hidden answer, so history and characters may be invented broadly. The town's established places, groups and the bell itself only take compatible additions, which keeps "preserve the town's established facts" true. The recommendation sits one step below the ceiling in every domain, so the player opts into the broadest setting explicitly.
+
+| Domain | `inventionCeiling` | Recommended `invention` |
+| --- | --- | --- |
+| characters | `broad` | `compatible-additions` |
+| places | `compatible-additions` | `reference-only` |
+| groups | `compatible-additions` | `reference-only` |
+| worldElements | `compatible-additions` | `reference-only` |
+| history | `broad` | `compatible-additions` |
+
+`locks`: none. Narrative-only play is a property of the composition (no rules package, sheet or clock is included), not a settings lock, so the player may tighten any domain.
 
 ### Presentation and orientation (`START.md`, draft)
 
 ```markdown
 # The Bell Beneath the Tide
 
-On the coast of the fictional town of Larkwater, an old bell has marked the morning tide for longer than anyone living can remember. Its sound travels from a stone pier rather than a church tower. The town's former harbor clerk kept a ledger of every occasion when the bell failed. Last winter the clerk died; the ledger remained in the harbor office.
+On the coast at Larkwater, an old bell has marked the morning tide for longer than anyone living can remember. Its sound travels from a stone pier rather than a church tower. The town's former harbor clerk kept a ledger of every occasion when the bell failed. Last winter the clerk died; the ledger remained in the harbor office.
 
-The experience follows Larkwater rather than requiring a permanent protagonist. Begin with the morning when the bell sounds while the tide is still out. The teller may attend to the caretaker, townspeople, records or the place itself within the admitted narrative perspective and participation. The player chooses among actual offered intentions. Nothing about the bell's origin or the meaning of the unexpected sound is predetermined by the opening. The tone should be attentive, intimate and gently uncanny; do not require a grand quest or a supernatural explanation.
+The experience follows Larkwater rather than requiring a permanent protagonist. Begin with the morning when the bell sounds early, while the tide is still out, before the rising tide it is meant to mark. The teller may attend to the caretaker, townspeople, records or the place itself within the admitted narrative perspective and participation. The player chooses among actual offered intentions. Nothing about the bell's origin or the meaning of the unexpected sound is predetermined by the opening. The tone should be attentive, intimate and gently uncanny; do not require a grand quest or a supernatural explanation.
 
 The world is narrative-only for this composition. No character sheet, inventory mechanics, game-time schedule, rules package or autonomous world simulation. Preserve the town's established facts and conflicting accounts. The story may develop ordinary consequences, explore mystery, or remain a study of the place according to the choices and effective direction.
 ```
@@ -273,12 +302,12 @@ Iona Vale came down the road with the key in her coat pocket. At the second soun
 Across the road, in the darkened harbor office, the old ledger was still on the shelf where the clerk had left it. It was not unusual for the people of Larkwater to disagree about the bell. It was unusual for them to fall silent at the same time.
 ```
 
-Proposed offered intentions at the authored opening (not executable until Story Play publishes its actual decision and addresses the human member):
+Proposed offered intentions at the authored opening (not executable until Story Play publishes its actual decision and addresses the human member). Stored text is the player's commitment only; limits on control, cause and access come from the writer's instructions and the admitted authority, not from the intention. The third option does not lead toward the mystery at all:
 
 | Visible label | Stored intention text |
 | --- | --- |
-| Attend to Iona at the pier | Follow the caretaker toward the bell shelter and attend to what she does and what can be learned there. Do not assume control of her actions or the cause of the sound. |
-| Look for the ledger | Focus the story on an opportunity to consult the harbor office's old record, subject to access and what is actually there. |
-| Stay with the town's morning | Remain with the ordinary activity near the office and observe how people respond before moving toward the mystery. |
+| Attend to Iona at the pier | Follow the caretaker toward the bell shelter and attend to what she does there. |
+| Look for the ledger | Turn toward the harbor office and its old ledger. |
+| Stay with the town's morning | Stay with the ordinary morning near the office and see how people go on with it. |
 
 The passage establishes sound and observed circumstances; no source invents an explanation or hidden mechanical trigger. The opening is intentionally location-centered, not a compulsory character. Later writer work may develop meaningful new records under the selected authority; no per-turn quota. Two stories must start from exact reviewed content and remain independently editable only through their own admitted continuation/corpus. Final prepared source contract, import, profile and reference identity, constraints, actual initial publication, funding/consent and permission are held; this is editorial evidence, not an alternative implementation.

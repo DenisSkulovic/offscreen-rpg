@@ -113,7 +113,7 @@ Both are reviewed Git files bundled into the API build, not database rows. Rejec
 
 **Schema.** A `narrative-start` kind in the pure `content-packages` validator, beside (not loosening) the strict v1 start schema, which requires a rules reference, up to eight world mounts and legacy world-root hashes and so cannot certify narrative eligibility. A narrative-start package has: `START.md`, ordered supporting documents, `opening {passage, offeredIntentions 1..4}` (visible label and stored intention text), `inventionMaximum`, `locks` and `recommendedProfileKey`. It needs no rules or world-package root, no dummy rules pin and no mutable world root, and fails closed on unsupported required policy or mechanics. The recommended profile resolves through `resolveBuiltinRelease` to an exact source sequence and digest, never latest.
 
-**Settings mapping.** The prepared `inventionMaximum` and `locks` are the CONVERGENCE §5.1 `inventionCeiling` and `locks`, validated as `invention[d] ≤ inventionCeiling[d]`; a locked field equals the release value; a missing required ceiling or unsupported lock is a pre-admission refusal. Reference adoption alone never infers a ceiling. For this experience the candidate declares broad campaign-local invention in all five domains (characters, places, groups, world elements, history) as maximum and recommended policy, so a mystery can develop without a pre-existing hidden answer. That is candidate metadata, not a global default; the owner may choose stricter values, with no mechanic, clock, rules or permanent subject.
+**Settings mapping.** The prepared `inventionMaximum` and `locks` are the CONVERGENCE §5.1 `inventionCeiling` and `locks`, validated as `invention[d] ≤ inventionCeiling[d]`; a locked field equals the release value; a missing required ceiling or unsupported lock is a pre-admission refusal. Reference adoption alone never infers a ceiling. For this experience the [catalogue](CATALOGUE.md#prepared-experience-draft--the-bell-beneath-the-tide) declares the ceiling and the recommendation per domain: `broad` only for characters and history, so a mystery can develop without a pre-existing hidden answer; the recommendation is one step below the ceiling everywhere; no locks. That is release metadata, not a global default.
 
 **Publication.** Published through CONVERGENCE §3.1 `publishPreparedOpening` with zero inference (decision D-7): server-verified release bytes, the base-0 slot, no attempt, no Usage operation, and no fabricated Run, seal, attempt or settlement; sequence 1 with provenance `authored`. The generated predicate is never weakened and there is no general raw publish operation or developer trust flag. Concurrent identical launches yield one root, config and publication; two separate launches yield independent corpora, members and decisions with no cross-story mutation. Funding and entitlement for a zero-provider-expense authored admission stay with Stories and Usage. `START.md` mixes orientation and direction; direction about focus or agency is never admitted world fact, and attributed uncertainty in supporting records stays uncertainty (a rumor is not a settled fact). Optional reference editions (0–4, Product Library) are allowed, and none is required here.
 
@@ -121,13 +121,13 @@ Both are reviewed Git files bundled into the API build, not database rows. Rejec
 
 | Component | Bytes | SHA-256 |
 | --- | ---: | --- |
-| START.md | 1317 | `5494eac2575a9fa4b5b40181dee7d20fded7363f4286a0f52712f2b8161979ea` |
+| START.md | 1346 | `d8b176b73c18bfc17ce55776961097aeb9328603de9df8c843a2b3b7cc446c4d` |
 | larkwater.md | 514 | `e92b5a12f77ebbbf46dcbcfb02f451271032dd3e42ac4d9491c1214140aa95a9` |
 | the-bell-custom.md | 624 | `8809e2ed3caf72d0f6900512141ae638106954b2f63e68fe6a77e85c68bad8f8` |
 | caretaker.md | 535 | `519cd9d7984107f992a73851d3efa766c884127150d224749b447bc677574739` |
 | opening | 788 | `521e871a2bcac1b8e95806710a9d1a283b2e0150d758cc1850d9be3ea60bb30b` |
 
-3,778 bytes plus the three intention pairs.
+3,807 bytes plus the three intention pairs.
 
 ## 6. Engineering fixtures and licensing
 

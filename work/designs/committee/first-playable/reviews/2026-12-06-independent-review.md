@@ -60,3 +60,24 @@
 | Audit granularity | Per-preview-batch audit was reduced to per stream session without approval | DWB candidate: per-batch audit restored |
 | Correction layering | Corrections sat in an override section | Consolidated in place (this revision) |
 | Direction-level views on decisions | Home: keep the contract. Accept: restricted dev inspection, draft retention, story-lifetime principle with measured limits for optional evidence, sponsored funding direction (financial design still needed), open-world default for original worlds, temporary deferral of the three mechanics controls with semantics intact, and editorial review of the catalogue | reflected in CONVERGENCE §8 recommendations |
+
+## Review D: starter catalogue, creative and editorial, 2026-12-06
+
+- **Reviewed:** `main` [`18005f5e3`](https://github.com/DenisSkulovic/offscreen-rpg/tree/18005f5e3/work/designs/open/starter-content), `CATALOGUE.md` and the SCP candidate.
+- **Reviewer:** a fresh-context design-challenger agent with no authoring context, launched by the coordinator. It is independent of the author's context, not an independent human or a different model vendor.
+- **Verdict:** REVISE AND RE-DEFEND. Two High, five Medium, five Low. Nothing was run; every quality claim is editorial judgement.
+
+| Finding | Severity | Summary | Current disposition |
+| --- | --- | --- | --- |
+| 1 | High | Three profiles had identical typed defaults; the Novelist and Observer were barely separable | catalogue: values derived from each profile's own sentences, unset where the text does not settle them; a distinguishing-behavior sheet names what each profile owes against its closest neighbour |
+| 2 | High | `cultivate` silently granted initiative to three profiles, while the text said none granted anything | catalogue: only the Chronicler cultivates; the Novelist keeps its conditional offer as guidance under `respond`; the preamble names initiative as a permission and states that campaign direction overrides it |
+| 3 | Medium | `balanced`, `comic`, `panoramic` not grounded in the prose | removed or replaced by values traceable to the text |
+| 4 | Medium | Prepared invention recommended at the maximum in all five domains; no locks stated | catalogue: per-domain ceiling and recommendation table, `broad` only for characters and history, recommendation one step below; no locks, with the reason |
+| 5 | Medium | The Absurdist profile embedded the `lagoon-union` premise | example replaced |
+| 6 | Medium | Profile and skill duties overlap; skills lack examples | division of labour stated; one neutral contrast example in `compose-passage` and `offer-intentions` |
+| 7 | Medium | Stored intentions mixed writer instructions into player commitments | intentions normalized to commitments only |
+| 8 | Low | START.md meta slip; tide timing | fixed; discriminator recomputed |
+| 9 | Low | Intentions all lean toward the mystery | the third option explicitly declines it |
+| 10–12 | Low | Prepared experience has a human caretaker; name collisions unsearched; release machinery weight | accepted: templates carry non-human subjects; no clearance is claimed (SCP §6); machinery is engineering scope for review B/C |
+
+Re-defence is due on the revised catalogue.
