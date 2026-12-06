@@ -17,7 +17,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { collectionEdition } from '@offscreen/document-collections/db';
-import { story, storyConfiguration, storyMember } from '@offscreen/stories/db';
+import { story, storyConfiguration } from '@offscreen/stories/db';
 
 /*
  * Story Play persistence (WVW-07 CHANGE "Relations", shared contracts
@@ -128,6 +128,7 @@ export const storyPlayAdmission = pgTable(
     openingPolicy: text('opening_policy'),
     openingBlock: text('opening_block'),
     chosenOptionOrdinal: integer('chosen_option_ordinal'),
+    // Historical identifier, deliberately without an FK: admissions outlive member removal.
     memberId: uuid('member_id').notNull(),
     configurationRevision: integer('configuration_revision').notNull(),
     intent: text('intent').notNull(),
@@ -138,11 +139,6 @@ export const storyPlayAdmission = pgTable(
       name: 'story_play_admission_story_id_fkey',
       columns: [t.storyId],
       foreignColumns: [story.id],
-    }).onDelete('restrict'),
-    foreignKey({
-      name: 'story_play_admission_member_id_fkey',
-      columns: [t.memberId],
-      foreignColumns: [storyMember.id],
     }).onDelete('restrict'),
     foreignKey({
       name: 'story_play_admission_configuration_fkey',

@@ -168,7 +168,6 @@ CREATE TABLE "working_set" (
 );
 --> statement-breakpoint
 ALTER TABLE "story_play_admission" ADD CONSTRAINT "story_play_admission_story_id_fkey" FOREIGN KEY ("story_id") REFERENCES "public"."story"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "story_play_admission" ADD CONSTRAINT "story_play_admission_member_id_fkey" FOREIGN KEY ("member_id") REFERENCES "public"."story_member"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "story_play_admission" ADD CONSTRAINT "story_play_admission_configuration_fkey" FOREIGN KEY ("story_id","configuration_revision") REFERENCES "public"."story_configuration"("story_id","revision") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "story_play_attempt" ADD CONSTRAINT "story_play_attempt_admission_id_fkey" FOREIGN KEY ("admission_id") REFERENCES "public"."story_play_admission"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "story_play_command" ADD CONSTRAINT "story_play_command_story_id_fkey" FOREIGN KEY ("story_id") REFERENCES "public"."story"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint

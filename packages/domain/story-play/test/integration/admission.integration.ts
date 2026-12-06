@@ -6,7 +6,10 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { Client } from 'pg';
 import { removeMember, setCapabilities } from '@offscreen/stories';
-import { admitInTransaction } from '../../src/admission/admit.js';
+import {
+  admitInTransaction,
+  IsolationLevelRefused,
+} from '../../src/admission/admit.js';
 import { createFence } from '../../src/attempts/fence.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import {
@@ -19,11 +22,9 @@ import {
   launchCommand,
   launchStory,
   newProfile,
-  newSource,
   recordExecutor,
   retryCommand,
   setAttemptStatus,
-  storyInput,
 } from '../fixtures/rows.js';
 
 let fx: StoryPlayFixture;
@@ -274,7 +275,6 @@ test('a removed participant replaying is refused before the receipt intent is re
   const cmd = launchCommand(alice, pin);
   const l = await admitted(fx.runtime, cmd);
   await addMember(fx, l.storyId, 'bob', [true, true, true]);
-  // removeMember cannot be used: story_play_admission.member_id RESTRICTs it (reported).
   assert.deepEqual(
     await setCapabilities(fx.runtime, bob, {
       storyId: l.storyId,
@@ -299,19 +299,17 @@ test('a removed participant replaying is refused before the receipt intent is re
   });
 });
 
-test('a call under REPEATABLE READ is refused and writes nothing', async () => {
-  // The isolation guard is requireAdoptableEdition, reached when the story adopts a source.
+test('a reference-free launch under REPEATABLE READ is refused and writes nothing', async () => {
   const pin = await newProfile(fx.runtime, 'alice');
-  const source = await newSource(fx.runtime, 'alice');
-  const cmd = launchCommand(alice, pin, {
-    story: { ...storyInput(pin), references: [source] },
-  });
+  const cmd = launchCommand(alice, pin);
   const before = await count('story');
   await assert.rejects(
     fx.runtime.transaction((tx) => admitInTransaction(tx, cmd), {
       isolationLevel: 'repeatable read',
     }),
-    /isolation|repeatable/i,
+    (error: unknown) =>
+      error instanceof IsolationLevelRefused &&
+      error.found === 'repeatable read',
   );
   assert.equal(await count('story'), before);
   assert.equal(
@@ -320,6 +318,28 @@ test('a call under REPEATABLE READ is refused and writes nothing', async () => {
   );
   // Control: the same command is admitted at READ COMMITTED.
   assert.equal((await admit(fx.runtime, cmd)).kind, 'admitted');
+});
+
+test('Stories removeMember of a member who admitted succeeds and the admission remains', async () => {
+  const l = await launchStory(fx);
+  await addMember(fx, l.storyId, 'bob', [true, true, true]);
+  // Alice admitted the launch; Bob (an admin) removes her.
+  const removed = await removeMember(fx.runtime, bob, {
+    storyId: l.storyId,
+    userId: 'alice',
+  });
+  assert.equal((removed as { kind: string }).kind, 'removed');
+  assert.equal(
+    await count('story_play_admission', 'id = $1', [l.admissionId]),
+    1,
+  );
+  assert.equal(
+    await count('story_member', 'story_id = $1 and user_id = $2', [
+      l.storyId,
+      'alice',
+    ]),
+    0,
+  );
 });
 
 test('retry concurrent with Stories removeMember or setCapabilities completes or refuses without deadlock', async () => {

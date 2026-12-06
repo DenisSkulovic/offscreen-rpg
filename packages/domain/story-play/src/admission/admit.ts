@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/document-collections';
 import {
   AuthorityDenied,
@@ -31,6 +31,24 @@ import {
   type PreparedIntent,
 } from './intent.js';
 
+/** Thrown, so the caller's transaction rolls back, when admission is not run at READ COMMITTED. */
+export class IsolationLevelRefused extends Error {
+  constructor(readonly found: string) {
+    super(
+      `admitInTransaction requires a READ COMMITTED transaction, found ${found}`,
+    );
+    this.name = 'IsolationLevelRefused';
+  }
+}
+
+async function requireReadCommitted(tx: Tx): Promise<void> {
+  const { rows } = await tx.execute<{ level: string }>(
+    sql`select current_setting('transaction_isolation') as level`,
+  );
+  const level = rows[0]?.level ?? 'unknown';
+  if (level !== 'read committed') throw new IsolationLevelRefused(level);
+}
+
 const NOT_AVAILABLE: AdmitResult = { kind: 'not-available' };
 const OPERATION_CONFLICT: AdmitResult = { kind: 'operation-conflict' };
 
@@ -43,9 +61,9 @@ const issuesOf = (error: {
  * shared contracts section 2.2 steps 2b, 3, 4, 5 and 7). Not exported from the
  * package: the API layer's finance transaction composes it at step 5.
  *
- * The caller owns a READ COMMITTED transaction. A launch calls
- * `createStoryInTransaction`, whose `requireAdoptableEdition` refuses any other
- * isolation. Lock order:
+ * The caller owns a READ COMMITTED transaction; any other isolation is refused with
+ * `IsolationLevelRefused` after input validation and before any lock or read (the locks and the receipt replay
+ * rely on seeing rows committed before the lock was granted). Lock order:
  *   1. the command-key advisory lock;
  *   2. for an existing story, the root `FOR NO KEY UPDATE`, then
  *      `requireCurrentParticipant(read)`; a removed or foreign actor gets
@@ -116,6 +134,7 @@ async function launch(tx: Tx, raw: AdmitCommand): Promise<AdmitResult> {
     throw error;
   }
 
+  await requireReadCommitted(tx);
   await lockCommandKey(tx, userId, command.commandKey);
 
   const existingStoryId = await findCommandStory(
@@ -227,6 +246,7 @@ async function retry(tx: Tx, raw: AdmitCommand): Promise<AdmitResult> {
     throw error;
   }
 
+  await requireReadCommitted(tx);
   await lockCommandKey(tx, userId, command.commandKey);
   if (!(await currentReader(tx, command.storyId, userId))) return NOT_AVAILABLE;
   const receipt = await findCommand(tx, userId, command.commandKey);

@@ -1,5 +1,5 @@
 {
-  "id": "44570487-1b93-4222-a87c-e253f7b12d65",
+  "id": "91ecdd20-9df5-4f13-b458-fb8d8e550d5e",
   "prevId": "ad59bf30-f528-4287-ac94-6e4c3677f407",
   "version": "7",
   "dialect": "postgresql",
@@ -4184,19 +4184,6 @@
           "tableTo": "story",
           "columnsFrom": [
             "story_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "story_play_admission_member_id_fkey": {
-          "name": "story_play_admission_member_id_fkey",
-          "tableFrom": "story_play_admission",
-          "tableTo": "story_member",
-          "columnsFrom": [
-            "member_id"
           ],
           "columnsTo": [
             "id"
