@@ -88,5 +88,5 @@ flowchart TD
 | --- | --- |
 | DOM-E2-D1 | **Selected:** direct pinned `@mastra/core` dependencies in packages that genuinely consume its APIs (`ai/agents`, `story-play`, `storyteller`, and `document-collections` for the provider interface). No adapter package or plain-interface abstraction just to reduce importers. |
 | DOM-E2-D2 | **Selected (= WSP-E2-D4):** working-file custody inside Story Play |
-| DOM-E2-D3 | **Reopened by the owner (2026-12-06), [STOR-INV-1](../library/STORAGE-INVESTIGATION.md).** `foundation/text-versioning` is **retained** while text storage is investigated; it is not retired or deleted. **Retain** `foundation/object-storage` for media and other legitimate consumers. |
+| DOM-E2-D3 | **Reopened by the owner (2026-12-06), [STOR-INV-1](../library/STORAGE-INVESTIGATION.md).** `foundation/text-versioning` is **retained** and is not retired or deleted. STOR-INV-1 proposes repurposing it as the shared zstd delta-chain codec for Collections and Story Play; its object-storage path and COPY/ADD codec would be replaced. Awaiting review and ratification. **Retain** `foundation/object-storage` for media and other legitimate consumers. |
 | DOM-E2-D4 | **Preserved, qualification-dependent:** the finance-first and domain lock order (E1 §10.4), subject to the actual owner interfaces, roles and native concurrency proof |

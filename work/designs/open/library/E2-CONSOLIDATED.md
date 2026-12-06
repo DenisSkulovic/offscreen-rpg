@@ -29,7 +29,7 @@ These come from the product contract `docs/product/storyteller/library-and-workb
 
 | Mechanism | E1 | E2 | Reason |
 | --- | --- | --- | --- |
-| Document bodies | `TextRevisionRef` via `@offscreen/text-versioning` (delta reconstruction, **512 KiB cap**) and Object Storage | **Immutable full bodies in PostgreSQL:** `document_body(sha256 PK, text, utf8_bytes)`, content-addressed and deduplicated | Owner direction: "start with ordinary immutable document bodies". Removes the 512 KiB cap (DW:78; walkthrough 04 needs a 50k-line, about 2.6 MB document) and the reconstruction engine. Storage cost is evidenced, not guessed: the Git E3b comparison shows full snapshots of *whole collections* are wasteful (11.6 MB vs 34 KB), but this design stores one body per *changed document version* and deduplicates by hash. |
+| Document bodies | `TextRevisionRef` via `@offscreen/text-versioning` (delta reconstruction, **512 KiB cap**) and Object Storage | **Reopened ([STOR-INV-1](STORAGE-INVESTIGATION.md)).** Constructed: immutable full bodies `document_body(sha256 PK, text, utf8_bytes)` with a per-body search projection. **Proposed correction:** collection-scoped, insert-only zstd delta chains in PostgreSQL, plus a derived current-text projection that alone carries the eager search index. Logical identity stays the SHA-256 digest. | Measured on identical traces: the constructed design stores 2.6–4.8× the logical bytes and writes 7–10.5× logical to WAL. Bounded chains store 5.6–74× below logical. The earlier E3b and Q3 evidence compared against whole-collection snapshots. |
 | Membership history | Half-open `[from, to)` version intervals | **Kept** | This is the standard temporal-row pattern (one row per document version). It avoids 701,000 snapshot rows at about 1,700 intervals (E1 §1). Simple relational history. |
 | Identity | Server UUID `documentId`; path is a label | **Kept.** Front matter may *display* an id but is never trusted. | Evidence: Git and path rename inference failed both identity cases (workspace-reuse E3) |
 | Receipts and idempotency | `collection_operation` | Kept | Required guarantee |
@@ -47,7 +47,7 @@ These come from the product contract `docs/product/storyteller/library-and-workb
 | `collection_document_version` | Replaces `native revision generation/hash` with `body_sha256 → document_body` |
 | `collection_grant` | Unchanged |
 | `collection_operation` | Unchanged |
-| `document_body` | **New.** `sha256 text PK` (64 hex), `text text NOT NULL`, `utf8_bytes int CHECK (≤ cap)`. Insert-only, `ON CONFLICT DO NOTHING`. No deletion path in this evolution. **Committed content only:** private working and draft bodies live in Story Play `text` columns and enter here only at publication (WSP E2 §3). |
+| `document_body` | **New, constructed; physical form reopened** (STOR-INV-1 proposes `collection_content(collection_id, digest)` with `encoding`, `base_digest`, `depth`, `payload`). Insert-only, `ON CONFLICT DO NOTHING`. **Committed content only:** private working and draft bodies live in Story Play and enter here only at publication (WSP E2 §3). |
 
 ## 3. Representative implementation shape
 
@@ -106,8 +106,8 @@ It is mounted by the consumer (Story Play) as `/reference/<alias>` or `/story` (
 | ID | Item |
 | --- | --- |
 | LIB-E2-D1 | **Selected:** 8 MiB UTF-8 initial per-document body ceiling. Publication batches, collection capacity, reads and model-facing outputs have their own separate bounds. All numbers are adjustable engineering policy. Removing the 512 KiB limit never means unlimited sizes. |
-| LIB-E2-D2 | **Reopened by the owner (2026-12-06), [STOR-INV-1](STORAGE-INVESTIGATION.md).** The physical body representation is under investigation: today one immutable full PostgreSQL body per changed document version, plus per-body search indexes. Relational edition history (intervals), stable server-assigned identity, atomic managed publication, frozen adoption and exact history remain required outcomes. Construction that writes bodies is held until review and owner ratification. |
+| LIB-E2-D2 | **Reopened by the owner (2026-12-06), [STOR-INV-1](STORAGE-INVESTIGATION.md); correction proposed (STOR-D1, STOR-D2), awaiting independent review and owner ratification.** Constructed today: one immutable full PostgreSQL body per changed document version, plus per-body search indexes. Relational edition history (intervals), stable server-assigned identity, atomic managed publication, frozen adoption and exact history remain required outcomes. Construction that writes bodies is held until review and owner ratification. |
 | LIB-E2-D3 | **Binding (already selected):** current named collaborators read retained content history ([AUTHZ-D02 policy A](../collaborative-access/E1-SELECTED-POLICY.md)). Not reopened. |
 | LIB-E2-Q1 | Native PostgreSQL: interval invariants, rename swap, last-owner race, version ABA, lost COMMIT, managed publication rollback. NOT RUN (E1 §7, carried). |
 | LIB-E2-Q2 | Provider: exact edition reads, range reads over a 2.6 MB body, no absolute path, writes refused, authorization resolved before mount |
-| LIB-E2-Q3 | Storage growth of identical changed-document histories under each competing physical representation, on realistic text and edit traces ([STOR-INV-1](STORAGE-INVESTIGATION.md)). The constructed N01 Q3 test compares against whole-collection snapshots on repeated text; it does not answer this question. |
+| LIB-E2-Q3 | Storage growth of identical changed-document histories under each competing physical representation, on realistic text and edit traces. **Measured** in [STOR-INV-1](STORAGE-INVESTIGATION.md) §5. The constructed N01 Q3 test compares against whole-collection snapshots on repeated text; the correcting Change replaces it. |

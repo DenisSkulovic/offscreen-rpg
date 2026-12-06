@@ -33,7 +33,7 @@
 | Metadata search | Same tool, `mode: 'metadata'` (path, title, labels) | RET E1 |
 | History | One Offscreen tool, `document_history(path)`: versions of the server `document_id` at authorized editions. A historical read mounts that edition read-only, or reads it by version. | LIB intervals |
 | Mastra BM25 (`search` tool, `bm25: true`) | **Not adopted** | Mislabelled ranges (E1) and stale index after delete or rename (FINDINGS §2) |
-| Search projection | Index **per body**, not per version: `document_search_body(body_sha256 PK, tsv)` plus a trigram index on `document_body.text`, written synchronously in the transaction that inserts the body. A deduplicated body is indexed once. | Immutable bodies (LIB E2) make the projection content-addressed. There is no reindex for lifecycle. |
+| Search projection | **Reopened ([STOR-INV-1](../library/STORAGE-INVESTIGATION.md)).** Constructed: index **per body** (`document_search_chunk` tsvector rows plus a trigram index on `document_body.text`), so every historical body is indexed. Measured at 2.6–4.8× the logical bytes with storage. **Proposed:** eager index on the current-text projection and on adopted editions only; historical editions searched on demand (STOR-INV-1 P-1). | Production search systems index current or head content (GitHub code search, Zoekt, CirrusSearch). |
 | Overlay masking | SQL: working-set rows `UNION` base-edition intervals `WHERE NOT EXISTS` a working row for the same `document_id` (including tombstones) | Ordinary query |
 
 **Placement:** `@offscreen/document-collections/src/search/`. That covers the queries, the provider `grep` implementation and the two tool bindings. **No retrieval package.**

@@ -33,7 +33,7 @@ Apps stay thin, and the ownership graph is acyclic: Play → Stories → {Storyt
 | ID | Standing | Decision |
 | --- | --- | --- |
 | LIB-E2-D1 | S | 8 MiB initial body ceiling; separate bounds for batches, collection, reads and outputs; numbers are adjustable policy |
-| LIB-E2-D2 | **Reopened** (owner, 2026-12-06) | Physical body representation under [STOR-INV-1](../../open/library/STORAGE-INVESTIGATION.md); relational history, server identity and atomic managed publication remain required |
+| LIB-E2-D2 | **Reopened** (owner, 2026-12-06); correction proposed | [STOR-INV-1](../../open/library/STORAGE-INVESTIGATION.md): PostgreSQL zstd delta chains plus a current-text projection; relational history, server identity and atomic managed publication unchanged |
 | LIB-E2-D3 | B | Collaborators read retained history (AUTHZ policy A) |
 | WSP-E2-D4 = DOM-E2-D2 | S | Working-file custody in Story Play |
 | WSP-E2-D2 | S | Mastra file tools plus `move_file`, `list_changes`, `discard_change`; `apply_patch` off |
