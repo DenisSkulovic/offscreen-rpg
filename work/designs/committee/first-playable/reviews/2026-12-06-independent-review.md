@@ -116,3 +116,49 @@ Dispositions at the next revision:
 - Quote TTL config, key rotation, header redaction and the lost-token consequence are stated.
 - The "one-use" wording was corrected.
 - Mediums 5, 6, 8 and 10 were not independently verified by this pass.
+
+**Second re-defence of review A** at `c0c204db6`: REVISE AND RE-DEFEND. Archive gate CLOSED. Mediums 5, 6, 8 and 10 CLOSED. Launch absence still OPEN: a second quote for the same client-chosen launch id could carry a later expiry (F1, High).
+Dispositions at the next revision:
+- The launch id is minted by the server inside the quote, one quote per id.
+- The GET runs READ COMMITTED on the primary, with separate statements and a 2 s `lock_timeout`.
+- Two-int advisory key; every command takes the command-key lock.
+- FSX one-use wording and 404 wording fixed; the archive variable is a closed enum.
+
+## Review B: durable execution and shared execution contracts, 2026-12-06
+
+- **Reviewed:** `main` `c0c204db6`, DUR candidate and shared contracts §1, §2, §4, against Usage, Agents, the specimen and object-storage source. The Temporal URLs were not fetched by the reviewer, and the scratch experiments were not re-run.
+- **Reviewer:** fresh-context design-challenger agent, read-only.
+- **Verdict:** REVISE AND RE-DEFEND. Five High or Medium-High findings, five Medium, two Low.
+
+| Finding | Severity | Summary | Current disposition |
+| --- | --- | --- | --- |
+| 1 | High | Late transaction B accepted versus "old owner permanently fenced": contradictory | DUR §7.2: the Usage physical-attempt state is the fence; late B is accepted while `dispatch_committed`; `failed_known` only when all physical attempts are terminal; race proof 14 |
+| 2 | High | `held` with lost bytes had no exit | DUR §7.2: operator resolution of the Usage incident (provider-reported charge, or the reserved maximum with a reason), reconciler to `failed_known`, effect on slot and allowance stated; shutdown grace exceeds the provider deadline; proof 15 |
+| 3 | High | Content bodies inserted under the global finance lock | DUR §7.1: content committed first without the lock, the step row references it in transaction B; `lock_timeout` scope stated in §5 |
+| 4 | High | The claim-check key needed a story id that a codec cannot know | DUR §9: story-free keys, 8-day lifecycle expiry, erasure by deleting executions; outage behavior stated |
+| 5 | Medium-High | Retry task identity contradictory | DUR §8 and shared contracts §2.3: a retry is a new Usage task with its own envelope under new consent |
+| 6 | Medium | The Usage subpath leaks trusted mutation | DUR §5: import-boundary test, `observeAttempt` restricted to the step module, brand fails closed; the coarse-service alternative recorded for Usage review |
+| 7 | Medium | The fence epoch was redundant | removed (finding 1) |
+| 8 | Medium | Pinned builds and `held` | `held` is a database state, not a resident Workflow; proof 16. Worker Deployment maturity on the production server is a qualification item |
+| 9 | Medium | Sponsored allowance underspecified | DUR §10 rule semantics; Usage confirms the wording |
+| 10 | Medium | Command-key lock gaps | GET lock timeout, two-int key, all commands take it |
+| 11–12 | Low | Retry cost after a budget stop; two-stage transfer kept | retry quote states the cost; the transfer stays because it is listed in the dossier's intended capability, specified but not activated |
+
+## Review C: developer workbench, live progress and evidence, 2026-12-06
+
+- **Reviewed:** `main` `c0c204db6`, DWB and LWP candidates and shared contracts §3, §4, §8, against `execute-generation.ts` and the Administration E1 draft.
+- **Reviewer:** fresh-context design-challenger agent, read-only. It did not read the security and HTTP canon or the auth guard.
+- **Verdict:** REVISE AND RE-DEFEND. Three High, four Medium, six advice items.
+
+| Finding | Severity | Summary | Current disposition |
+| --- | --- | --- | --- |
+| B1 | High | Today's preview stop conditions (cap, `canDisclose`, stall, failure) abort paid generation | LWP §8: every condition becomes preview off with generation continuing; the Models caps are preview caps; Models-owner test |
+| B2 | High | Non-production was not enforced; the Worker could publish previews in production | DWB §4 and LWP §3: dev routes, the channel and the preview sink exist only under `OFFSCREEN_DEPLOYMENT=development-poc`; publish-time designation check |
+| B3 | High | Partial erasure left copies in revisions, evidence and Temporal | shared contracts §3.3 and §4.1: one per-story body store referenced by digest, `eraseContent` tombstone, Temporal executions deleted (DUR §9) |
+| M1 | Medium | Audit granularity unreconciled with ADM; sensitive reads undefined | DWB §4.1: routes enumerated, single DWB store, per-batch kept with its reason, ADM question answered |
+| M2 | Medium | A read-only workbench carried Start | DWB: Start moved to the ordinary Now page |
+| M3 | Medium | Optional versus authoritative content unclassified; bodies stored three ways | shared contracts §4.1 `class`; single body store |
+| M4 | Medium | Ordinal allocation versus visibility | shared contracts §4.1: lock held to commit |
+| A1–A4 | Advice | Designation constraint; Redis wording; merged reads; diff bound | applied |
+| A2, A6 | Advice | Simplification: PostgreSQL-polled SSE first, Redis only for preview | not adopted; listed for the owner |
+| A5 | Advice | Retention needs measurement before storage sign-off | already gated (shared contracts §4.4) |

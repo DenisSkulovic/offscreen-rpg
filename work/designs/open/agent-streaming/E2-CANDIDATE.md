@@ -35,7 +35,8 @@ Preview rules:
 - **Cross-process fanout: Redis Pub/Sub** on a **dedicated `duplicate()` subscriber connection**.
   - It overrides the cache client's 100 ms command timeout and 30 s socket timeout, which are unsuitable for a long-lived subscriber.
   - It uses a **dedicated ACL user** (environment-isolated publisher and subscriber).
-  - Channels are `story:{id}:hint` (opaque dirty hints, no story content) and `story:{id}:dev` (authorized dev previews and timeline hints).
+  - Channels are `story:{id}:hint` (opaque dirty hints, no story content) and `story:{id}:dev` (dev previews and timeline hints).
+  - **Publish-time authorization:** the preview sink is installed only when `OFFSCREEN_DEPLOYMENT=development-poc` and the story has a live designation ([DWB §4](../story-workbench/E2-CANDIDATE.md#4-authority-owner-direction-od-w6-3)). The Worker checks the designation at stream start and every 15 s, and publishes nothing when it is absent. In production no preview text ever reaches Redis. Read-time authorization in the API still applies.
   - Existing cache credentials are not reused to carry private content. If ACL isolation is not proven, preview transport is disabled and reported unavailable.
 - **Heartbeat:** 15 s. Traefik's idle timeout is 180 s and its write timeout 0.
 - At-most-once delivery with no broker replay is acceptable because every durable fact is recovered from PostgreSQL by cursor.
@@ -71,7 +72,7 @@ Initial values, to be validated by proof:
 | Streams per API replica | 20 |
 | Replay page | 100 rows and 256 KiB, whichever first |
 | Queue per connection | 64 events or 256 KiB; a slow client is closed or reset, with no unbounded RxJS buffer or per-subscriber queue |
-| Preview batch | at most 5/s and 4 KiB each, bounded also by the Models caps (the stricter prevails) |
+| Preview batch | at most 5/s and 4 KiB each. The Models caps are preview caps: reaching them turns preview off, never generation (§8) |
 | Heartbeat | 15 s |
 
 No browser listener or broker failure may launch, retry, settle or cancel paid work.
@@ -86,7 +87,8 @@ No browser listener or broker failure may launch, retry, settle or cancel paid w
 
 The single native stream consumer offers deltas to a **non-blocking, bounded local handoff**.
 - A full buffer, broker failure or downstream loss drops the preview and marks it interrupted. It **never stops or retries generation**.
-- Only revoked disclosure stops preview capture.
+- Every preview stop condition in today's `execute-generation.ts` `emit()` becomes **preview off, generation continues**: the cumulative `maxPreviewCount`/`maxPreviewBytes` cap (`limit`), `canDisclose` false (`denied`, including a designation revoked mid-step), and `sink-stalled`/`sink-failed`. `previewAttempted` stays sticky, and the handoff never applies backpressure to the native consumer. The settlement is identical with or without preview.
+- A Models-owner-accepted test covers preview denied, capped, stalled and failed, each completing generation with the same settlement.
 - No second native consumer, tee, SDK tool execution or SDK retries. `streamText` runs with `maxRetries: 0` under the exact admitted invocation.
 - Today the proposal lane returns complete native results and exposes no sink, and its existing sink stall/failure/cap semantics stop the lane. The amendment needs Models owner acceptance and **exact-pin proof (AI SDK `7.0.183`) before any paid streaming is enabled**.
 - Raw preview text appears in no OTel span, HTTP access log or Temporal history, and is discarded on exit.
@@ -134,7 +136,7 @@ packages/foundation/cache/src/subscriber.ts                 NEW duplicate() subs
 packages/web/story-play/src/live/**                         NEW EventSource hook and 2 s fallback
 ```
 
-No generic debugger or event package, no new service, queue, database or Redis activation.
+No generic debugger or event package, no new service, queue or database. Redis is already running; this design adds Pub/Sub use with a dedicated ACL user and a subscriber connection, and the dev preview only in the development POC deployment. The heartbeat's `status_ordinal` check and the 15 s reauthorization are one query per stream.
 
 ## 13. Proof (all NOT RUN, provider-free)
 

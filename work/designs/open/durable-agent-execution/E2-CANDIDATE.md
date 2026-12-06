@@ -76,7 +76,9 @@ The T0 composers (shared contracts §2) and the step Activities need Usage opera
 - **Subpath:** a Usage-owned subpath `@offscreen/usage/composition`, not root exports.
 - **Lock handle:** every function takes a `FinanceLock` handle that only `lockFinance(tx)` can mint (a module-private class checked by `instanceof`). Nothing can run outside a finance-locked transaction.
 - **Functions:** `lockActorAndPayer`, `checkCombinedAffordability`, `openOperation`, `reserveAttempt`, `observeAttempt`, `inspectOperation` and `publicationClearance`, each in its transaction-scoped form.
-- **Importers:** a lint dependency rule allows only `@offscreen/story-play` to import the subpath.
+- **Importers:** a lint dependency rule allows only `@offscreen/story-play` to import the subpath, and within it only the step module may import `observeAttempt`. An import-boundary test enforces both. The handle is checked by a module-private brand; a duplicate module copy fails closed (refusal, not bypass).
+- **Lock timeout:** `lockFinance` sets `lock_timeout = 1s` for the rest of the composed transaction, deliberately. Every later lock in a composed transaction is a short row or advisory lock, and a timeout rolls back before commit with no effect.
+- **Alternative for Usage review:** coarse Usage service calls (`admitAndReserve`, `reserveStep`, `settleStep`, `closeAndClear`) instead of a handle-plus-functions subpath. This is not selected because T0 must run Stories and Story Play writes between Usage steps in one transaction, and the Usage design forbids arbitrary caller callbacks inside Usage. Usage decides at its review.
 - **Permits:** stay process-local inside the Models/Usage step path and are never returned, logged or placed in history.
 - **Unchanged:** the standalone self-transacting operations keep their current behavior as thin wrappers.
 
@@ -107,7 +109,7 @@ This needs Usage owner review. It is the "trusted composition, not arbitrary cal
 
 ### 7.1 Generation step
 
-1. **Transaction A:** finance lock → Run and fence check → `reserveAttempt` (T1) for a physical-try key derived from the logical step. Then `authorizeDispatch` (T2) mints the one-use permit, which is consumed on the actual bytes by exactly one send outside SQL.
+1. **Transaction A:** finance lock → Run binding check → `reserveAttempt` (T1) for a physical-try key derived from the logical step. Then `authorizeDispatch` (T2) mints the one-use permit, which is consumed on the actual bytes by exactly one send outside SQL.
 2. **Physical path (Models-owned):**
    - fixed endpoint, method and route;
    - SDK `maxRetries: 0`; no implicit downloads; `redirect: 'error'`;
@@ -115,17 +117,28 @@ This needs Usage owner review. It is the "trusted composition, not arbitrary cal
    - bounded body, response, deadline and cancellation;
    - every unexpected redirect, retry, fallback, model, price or missing usage is refused.
    - These are pin behaviors to prove (C01, H01, H02).
-3. **Transaction B:** finance lock → fence → `observeAttempt` with the final charge, **and** insert the normalized result and content into `story_play_step` / `story_play_content` (shared contracts §4) **in the same transaction**. Only then does the Activity return.
-4. Known expense is recorded even when the output is invalid. Nothing is ever recorded as zero or as an invented generation id.
+3. **Content first:** the result and input bodies are inserted into `story_play_content` (digest-deduplicated per story) in their own short transaction **without** the finance lock. They have no financial meaning on their own.
+4. **Transaction B:** finance lock → `observeAttempt` with the final charge, **and** insert the small `story_play_step` row referencing those digests (a foreign key proves they are committed) **in the same transaction**. Only then does the Activity return. Megabyte bodies never run under the platform-wide lock.
+5. Known expense is recorded even when the output is invalid. Nothing is ever recorded as zero or as an invented generation id.
 
-### 7.2 Failure windows
+### 7.2 Failure windows and the Usage attempt as the fence
+
+The fence is **Usage's own physical-attempt state**, not a separate epoch. A physical attempt is `dispatch_committed` from T2 until exactly one terminal transition: `settled` (by transaction B or by resolution) or `definitelyUnsent`. `observeAttempt` succeeds only from `dispatch_committed`, so a second settlement is impossible.
 
 | Window | Behavior |
 | --- | --- |
 | Transaction B committed, Activity acknowledgement lost | `recover-step` reads the `story_play_step` row and returns it. No provider call |
-| Provider answered, worker died before transaction B | The bytes are lost. The Usage physical attempt stays `dispatch_committed`/unknown with the reserved maximum **held**. It is never released as zero, and nothing is resent until Usage affirmatively resolves the attempt. The mission attempt becomes `held` |
-| Activity timed out while the original still runs, in the same Run | Run identity alone cannot tell the two apart, so the step row carries a **fence epoch** claimed at T1. `recover-step` may only read and classify `unknown`. It cannot release liability or authorize a new physical try while a T2-permitted try is unsettled. A late original commit of transaction B is accepted, because it is the only send |
-| T2 never committed (Usage proves `definitelyUnsent`, L05) | Fenced release of the reservation. A new physical try needs a new key under the remaining cap, deadline and authority |
+| Activity timed out while the original still runs, same Run | `recover-step` only reads. While the physical attempt is `dispatch_committed` it classifies the step `unknown`, cannot release liability and cannot authorize a new physical try. The attempt becomes `held` and the Workflow completes. A late transaction B from the original is **accepted** whenever the physical attempt is still `dispatch_committed`, whatever the mission attempt state: it settles the expense and records the step. The result is not resumed into a finished Workflow |
+| Provider answered, worker died before transaction B (bytes lost) | The physical attempt stays `dispatch_committed` with the reserved maximum held; it is never released as zero. The mission attempt becomes `held` |
+| T2 never committed (Usage proves `definitelyUnsent`, L05) | Release of the reservation. A new physical try needs a new key under the remaining cap, deadline and authority |
+
+**Resolving `held`.** `held` is a database state with a reconciler, not a resident Workflow, so pinned builds still drain. It ends in one of two ways:
+- A late transaction B settles the physical attempt.
+- An operator resolves the Usage incident through the existing Usage admin path, recording a reason: at the provider-reported charge where the provider's usage record shows the request, or otherwise at the reserved maximum.
+
+When every physical attempt of the mission attempt is terminal and its tool effects are resolved, the Story Play reconciler moves it to `failed_known`, which offers the ordinary retry with new consent. Until then the player's slot shows "held", and the reservation keeps counting against the sponsored allowance.
+
+**Shutdown.** The Worker's `shutdownGraceTime` exceeds the provider deadline, so a deploy drain or SIGTERM lets an in-flight send reach transaction B. Only a crash or a forced kill produces lost bytes. This is coordinated with WRK-D01's lifecycle.
 
 ### 7.3 Tool effects
 
@@ -148,7 +161,7 @@ Core `failed`, or a locally `settled` cleanup, is **never** financial or effect 
 | --- | --- | --- |
 | Activity ACK lost, throw, timeout, malformed or unknown settlement | reconcile exact physical key and step custody | hold; no blind retry, new cap or replacement Run |
 | Stored valid result, ACK lost | recover the identical result | continue only under a live fence and deadline |
-| Known expense, result lost or rejected | record full expense; `failed_known` only after Usage closure, all effects resolved and the old owner permanently fenced | explicit retry only (shared contracts §2.3) |
+| Known expense, result lost or rejected | record full expense; `failed_known` only when every physical attempt is terminal in Usage (settled or `definitelyUnsent`) and all effects are resolved | explicit retry only (shared contracts §2.3) |
 | Seal exists, publication ACK lost | seal is the recovery candidate | publication readback or publication only; never regenerate |
 | Cancelled, deadline or limit | sticky stop | settle old effects; no automatic retry |
 | Turn complete with a valid seal | not yet published | clearance, then publication |
@@ -160,9 +173,10 @@ Core `failed`, or a locally `settled` cleanup, is **never** financial or effect 
 4. A valid seal survives blocked finance.
 
 **Retry (H-DUR-04):**
-- **Financial task identity is the attempt:** `task_namespace = 'story-play'`, `task_id = attemptId`.
+- **Financial task identity is the attempt:** `task_namespace = 'story-play'`, `task_id = attemptId`. A retry is a new attempt, so it is a new Usage task with its own envelope: its own phase cap, reserved under its own new consent and quote (H-DUR-04). It stays within the account and platform caps. The earlier attempt's expense stays settled and counted against those caps and the sponsored allowance; it is never refunded or moved.
 - Proposed text for `spending-and-entitlements.md`, which needs Usage review: *"A funded task is one explicitly consented creative execution attempt within an immutable business admission; Temporal retries, replays, steps, Runs and physical sends never create a task."*
-- Within a task, no new envelope is ever created. Historical expense stays counted.
+- Within a task, no new envelope is ever created.
+- A `history_budget` or `context_over_budget` stop is a known failure: the retry costs again, and the retry quote says so.
 
 ## 9. Temporal history content, payloads, versioning and run transfer (DUR-INV-1, concluded)
 
@@ -173,11 +187,11 @@ Core `failed`, or a locally `settled` cleanup, is **never** financial or effect 
 | Concern | Selection | Native evidence |
 | --- | --- | --- |
 | Confidentiality | AES-256-GCM `PayloadCodec` on Client and Worker, with key id and version in payload metadata. Old keys are kept for authorized replay. A failure converter with `encodeCommonAttributes: true` is supplied through **`failureConverterPath`** on both the Worker data converter and `bundleWorkflowCode`. In 1.24.0 a failure converter passed as an object is silently ignored. Failure types are fixed sanitized codes. There is no public codec server, and production raw history access is not authorized | E1: zero canary hits in raw history, CLI `show` and `describe`, including the pending heartbeat. Visible metadata: failure type, `nonRetryable`, activity and workflow type names, ids, worker identity and cause depth. The control without the codec leaked in seven events |
-| Large payloads | A **codec-level claim check**, chained as `[encrypt, claim]`. Payloads over **128 KiB** after encryption are written to object storage under `temporal/<namespace>/<storyId>/<sha256>` and replaced by a reference of about 90 bytes (`{sha256, size}`, no content); loads verify the hash. This is the documented route and uses only the stable `PayloadCodec` interface. SDK `externalStorage` is `@experimental` in 1.24.0, and its claim is stored unencrypted, so it is reconsidered when it is stable | E3: native external storage works, but is experimental. E4: round trip, Worker restart and `runReplayHistory` pass; blobs encrypted; history holds only references |
+| Large payloads | A **codec-level claim check**, chained as `[encrypt, claim]`. Payloads over **128 KiB** after encryption are written to object storage under `temporal/<namespace>/<sha256>` and replaced by a reference of about 90 bytes (`{sha256, size}`, no content); loads verify the hash. A `PayloadCodec` receives no workflow identity in 1.24.0, so keys carry no story id. Blobs expire by a bucket lifecycle rule (maximum run timeout plus namespace retention, 8 days). If object storage is unavailable, decoding fails before any Activity code runs, so no reservation or send happens; Workflow tasks retry until storage recovers. This is the documented route and uses only the stable `PayloadCodec` interface. SDK `externalStorage` is `@experimental` in 1.24.0, and its claim is stored unencrypted, so it is reconsidered when it is stable | E3: native external storage works, but is experimental. E4: round trip, Worker restart and `runReplayHistory` pass; blobs encrypted; history holds only references |
 | Payload ceiling | The SDK core warns at 512 KiB and refuses above 2 MiB. An oversized Activity **input** makes the Workflow task fail and retry until the run timeout (the attempt is stuck). The claim check keeps every payload far below this. The Workflow also sizes each step input before scheduling, and above the admitted route's input budget ends the attempt `failed_known` (`context_over_budget`) without a send | E2: 2.5 MiB and 5 MiB inputs fail with `PAYLOADS_TOO_LARGE` and retry; oversized results fail the Activity |
 | History growth | The core resends the whole message window each step, so inline history grows quadratically: 10 steps of 30 KiB reached 3.4 MB. The reference architecture trims to a rolling window. Here the window is bounded by the admitted route's input budget and CTX policy (not changed by this design), and the claim check moves large inputs out of history. Each attempt is bounded by its admitted step cap. The targets are under 2,000 events and 10 MB, with Temporal's 10,240 events and 10 MB as warning lines. If `continueAsNewSuggested` or the attempt's own byte budget is reached, the attempt stops at the next step boundary as `failed_known` (`history_budget`), offering the ordinary retry; continue-as-new is not used in v1 | E2 measurements; `continueAsNewSuggested` first turned true at 4.2 MB and 249 events |
 | Versioning | **Worker Deployments** with `PINNED` as the default behavior. Each attempt finishes on the build that started it, and old builds drain before they are retired. `patched()` is used only if an auto-upgrade Workflow is ever introduced. CI replays recorded histories against the new bundle before promotion | E5: deployment, current-version switch and pinning on the bundled server; the old build drains; a `patched()` replay passes and an unpatched change fails with `DeterminismViolationError` |
-| Retention and erasure | Temporal history is operational only. Permanent state is in PostgreSQL (§7, shared contracts §4). Namespace retention is short (7 days, configurable). On story erasure the Story Play owner terminates any open attempt Workflow, then calls `DeleteWorkflowExecution` for each execution recorded on the story's attempts and deletes the story's claim-check prefix. This needs `delete` on the `ObjectStorage` abstraction (an amendment; S3 supports it natively). The claim-check lifecycle rule exceeds the maximum run timeout plus retention. Per-story encryption keys are not selected; they go beyond documented practice and deletion already covers erasure | Documentation; deletion proof pending (§12 proof 13) |
+| Retention and erasure | Temporal history is operational only. Permanent state is in PostgreSQL (§7, shared contracts §4). Namespace retention is short (7 days, configurable). On story erasure, or on partial erasure of content in that story (shared contracts §3.3), the Story Play owner terminates any open attempt Workflow and calls `DeleteWorkflowExecution` for each execution recorded on the story's attempts. History then holds no reference to the story's encrypted claim blobs, which expire by the lifecycle rule within 8 days; erasure from Temporal is therefore complete within that bound, and nothing readable remains reachable before it. The `ObjectStorage` abstraction needs only the lifecycle rule, not a new delete operation. Per-story encryption keys are not selected; they go beyond documented practice and deletion already covers erasure | Documentation; lifecycle and deletion proof pending (§12 proof 13) |
 | Retries | Paid generation and mutating Activities have `maximumAttempts: 1`, because Usage custody owns ambiguous provider effects (§7). This deliberately deviates from the documented bounded retry with `nextRetryDelay`; the provider SDK's own retries are also off, as practice requires. Read-only readback and control Activities use bounded Temporal retry, with non-retryable sanitized types for 4xx and policy refusals | Specimen `maximumAttempts: 1` |
 | Continue-as-new, reset, replacement Run (H-DUR-03) | Not used in v1: attempts are bounded. The **Usage-owned two-stage transfer** remains the only future route. The old exact Run freezes dispatch and records successor intent, checkpoint, counters, deadline and manifest. Usage transfers the binding only on authenticated server evidence of the exact successor, with no overlap and no transfer over unresolved effects. Until it is proven, reset, continue-as-new and replacement stay denied for real operations | E6: continue-as-new keeps the workflow id, changes the run id, and carries counters; `firstExecutionRunId` links the chain. This confirms that chain identity is not Run identity |
 
@@ -191,6 +205,7 @@ Core `failed`, or a locally `settled` cleanup, is **never** financial or effect 
   - **Enforcement:** unchanged T1. Every reservation must fit the sponsored account cap and the platform lifetime and daily caps together.
   - **Settlement:** actual supplier expense is settled against that account, exactly as for any operation. There are no customer-money, payment or billing entries, and no conversion into credits.
   - **Presentation:** "Sponsored usage: up to $X of model cost", with the remaining amount from Usage inspection. It is never called credits, balance or price.
+  - **Rule semantics (new Usage rule type, for Usage review):** each revision states an absolute lifetime amount, not an increment. A revision below the account's settled plus held expense is refused. Held-unknown reservations consume the allowance until resolved. If Entitlements `sponsored` and the Usage rule disagree, admission refuses. The immutable revisions with operator and reason are the audit trail. Usage confirms the wording: the cap restricts spend, and the sponsorship is the operator's decision to pay up to it; a balance is never permission.
   - **Exhaustion:** the account cap refuses new reservations. The player sees an honest funding refusal; for an opening, that is the `opening_block` recovery.
   - **Future:** real service credits or payments, when designed, become a different `funding_source` and rule. This allowance never silently converts into one.
 - **Internal diagnostic budget:** a separate account (`internal-diagnostic:<environment>`) with its own lane and policy. It never debits a user's allowance.
@@ -207,7 +222,7 @@ Core `failed`, or a locally `settled` cleanup, is **never** financial or effect 
 | Agents | bounded batch/control fact for refused batches (§7.3); no other core change |
 | FND | generic Worker host; FND-Q3/Q5; codec and key custody (§9) |
 | DEL | research child within the same Run and envelope only (DEL-Q1) |
-| `packages/foundation/object-storage` | add `delete(key)` and prefix deletion for claim-check erasure (§9); S3 and local adapters |
+| `packages/foundation/object-storage` | claim-check bucket with an 8-day lifecycle rule (§9); no new interface operation |
 | WRK-D01 (Wave VII Worker hosting) | builds on this first Temporal host as its predecessor; DUR owns the Story Play composition and its pins, and WRK reuses its lifecycle, configuration and probes. No parallel implementation |
 | Story Play (WVW-07/08) | attempt execution columns, step and effect records (shared contracts §4), publication predicates |
 
@@ -224,9 +239,9 @@ Core `failed`, or a locally `settled` cleanup, is **never** financial or effect 
 **Construction and qualification (NOT RUN):**
 1. ACK loss after transaction B: recovery returns the stored step with zero additional sends.
 2. Kill after the provider response and before transaction B: liability stays held unknown, no resend, attempt `held`.
-3. Timeout with the original still running in the same Run: the fence epoch stops recovery from releasing or resending, and the late original commit is accepted.
+3. Timeout with the original still running in the same Run: the Usage attempt state stops recovery from releasing or resending, and the late original commit is accepted.
 4. Repository canary test (E1) with the production converter module, including key rotation and replay.
-5. Claim check (E4) against the real `ObjectStorage` adapter, including deletion and the lifecycle rule.
+5. Claim check (E4) against the real `ObjectStorage` adapter, the lifecycle rule, and an outage (no reservation or send while decode fails).
 6. A step input over the route budget ends `context_over_budget` with no send; a history-budget stop ends `history_budget` at a step boundary.
 7. H-DUR-05 matrix: generation unknown with locally settled cleanup; settled-held incident; valid seal versus `failed_known`; publication ACK loss.
 8. CAM-Q6 and seam C lock races in both orders; lock-timeout rollback.
@@ -234,7 +249,10 @@ Core `failed`, or a locally `settled` cleanup, is **never** financial or effect 
 10. Start reconciliation: crash between commit and start, duplicate start, a blocked foundation never auto-admitted.
 11. Scripted environment: production startup refuses the script; synthetic lanes only.
 12. Pinned deployment rollout and CI replay of recorded histories against a new bundle.
-13. Story erasure: open attempt terminated, executions deleted, claim prefix deleted, PostgreSQL erasure unaffected.
+13. Story and partial erasure: open attempt terminated, executions deleted, no history references the story's blobs, PostgreSQL erasure unaffected.
+14. Late transaction B racing `recover-step` and `close-finance` in both orders: exactly one settlement; `failed_known` only after it.
+15. SIGTERM during a send drains to transaction B; a forced kill leaves `held`, and operator resolution reaches `failed_known` and a retry offer.
+16. `held` attempts do not keep a pinned build alive.
 
 ## 13. Next milestone
 

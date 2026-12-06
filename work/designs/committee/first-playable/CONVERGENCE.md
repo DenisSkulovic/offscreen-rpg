@@ -94,9 +94,9 @@ One native `db.transaction` at READ COMMITTED. The order follows the canonical f
 ```text
 1  Usage.lockFinance(tx)                                    advisory lock 714092631
 2  Usage.lockActorAndPayer(tx, actor)                       actor/delegation, payer association; current reads
+2b pg_advisory_xact_lock(STORY_COMMAND_LOCK_CLASS, hashtext(actor || launchId))   command-key serialization (two-int form)
 3  Story Play: story_play_command(actor, launchId)?
      present → requireCurrentParticipant(read) or 404; exact intent equal → replay 202; else 409 operation-conflict
-2b pg_advisory_xact_lock(launchKeyHash(actor, launchId))           command-key serialization
 4  verify quote token (HMAC, bound to actor, launchId, selection digest, phase caps); expiresAt > clock_timestamp()
 5  Stories.createStoryInTransaction(tx, actor, storyInput, key = launchId)
      created & !replayed → continue
@@ -112,21 +112,21 @@ One native `db.transaction` at READ COMMITTED. The order follows the canonical f
 - **Lock order:** the Stories writes in step 5 create new rows; the only existing roots locked are the profile and the source collections, which are resources. Reserving in step 6 then reads grant and policy last, as canon requires.
 - **Owner review:** steps 1, 2 and 6 need the Usage-owned transaction-scoped composition defined in [DUR](../../open/durable-agent-execution/E2-CANDIDATE.md#5-usage-composition), which Usage must review. This is the part the independent review flagged; native proof is in §10.
 - **Status recovery:** `GET /api/stories/launches/:launchId` reads `story_play_command` by `(actor, launchId)`, then runs `requireCurrentParticipant(read)` on its story, then reports the admission and attempt state (200). A missing or foreign launch gets an identical 404. No Stories export is needed.
-- **Conclusive absence** is proven by a lock, not a timer. After step 2, T0 takes `pg_advisory_xact_lock(launchKeyHash(actor, launchId))` and only then checks the quote's `expiresAt` against `clock_timestamp()` on the primary (step 4); an expired quote refuses. The status GET may carry the original quote token in `X-Offscreen-Quote`. If no receipt exists, the GET verifies the token (HMAC, actor, `commandKey = launchId`), takes the same advisory lock in its own primary transaction, requires `clock_timestamp() > expiresAt`, and re-reads the receipt. Every T0 for that key then either still holds the lock (the GET waits until it commits or rolls back, including a slow commit), has already finished (its receipt is visible or it rolled back), or takes the lock later and refuses at its expiry check. Absence under those conditions answers 404 `launch_not_admitted`, the only 404 that proves non-admission. Otherwise the answer is 404 `launch_unknown` with `certainAfter = expiresAt`. The lock key is only a serialization point: a hash collision only adds waiting. The advisory lock sits after actor and payer and before resources in the canonical class order, and the GET holds nothing else, so no cycle is possible. `transaction_timeout` stays an operational guard, not part of the proof; its FATAL disconnect is reported to the client as unknown.
+- **Conclusive absence** is proven by a lock, not a timer. After step 2, T0 takes the step 2b command-key lock and only then checks the quote's `expiresAt` against `clock_timestamp()` on the primary (step 4); an expired quote refuses. The status GET may carry the original quote token in `X-Offscreen-Quote`. If no receipt exists, the GET verifies the token (HMAC, actor, `commandKey = launchId`), then, in its own READ COMMITTED transaction on the current primary, takes the same advisory lock with `lock_timeout = 2s` (a timeout answers `launch_unknown`), requires `clock_timestamp() > expiresAt` in a later statement, and re-reads the receipt in a separate statement after the lock is held. **Each launch id has exactly one quote:** `POST /stories/launch-quotes` mints the `launchId` server-side inside the token, and a re-quote mints a new id. No second token with a later expiry can exist for the same key. Every T0 for that key then either still holds the lock (the GET waits until it commits or rolls back, including a slow commit), has already finished (its receipt is visible or it rolled back), or takes the lock later and refuses at its expiry check. Absence under those conditions answers 404 `launch_not_admitted`, the only 404 that proves non-admission. Otherwise the answer is 404 `launch_unknown` with `certainAfter = expiresAt`. The lock key is only a serialization point: the two-int form cannot meet the finance key, and a hash collision only adds waiting. The advisory lock sits after actor and payer and before resources in the canonical class order, and the GET holds nothing else, so no cycle is possible. `transaction_timeout` stays an operational guard, not part of the proof; its FATAL disconnect is reported to the client as unknown.
 - **Quote token handling:** the quote lifetime is the config value `STORY_QUOTE_TTL` (default and maximum 10 minutes). The HMAC key rotates with the previous key kept for at least one quote lifetime. `X-Offscreen-Quote` is redacted from logs, traces and APM, and the response is `no-store`. A GET without the token can never prove absence: after a lost tab or session, the player relies on Home's server projection, which lists every committed launch.
 - **Without a provider** (WVW-07 until step 5), the transaction has steps 2b, 3, 4, 5 and 7, and there is no finance lock. Two identical concurrent launches serialize at step 2b, so the second sees the committed receipt at step 3 and replays the same 202. If the command-key lock is ever absent (for example, a test calling Stories directly), Stories still serializes on its own unique key and returns `replayed`, and the loser re-reads the command receipt and replays. Either way, identical commands recover the same completed launch and never conflict. Database uniqueness alone guarantees one story and one admission.
 
 ### 2.3 Other commands
 
-Each command runs the same steps 1–2, then its receipt lookup, then the authority check, then its specific checks, then reservation, then its admission or attempt, then the receipt:
+Each command runs the same steps 1–2 and the command-key lock (2b) on its operation id, then its receipt lookup, then the authority check, then its specific checks, then reservation, then its admission or attempt, then the receipt:
 
 | Command | Route | Specific checks |
 | --- | --- | --- |
 | Decision | `PUT /api/stories/:id/decisions/:operationId` | `requireCurrentParticipant(play)`; `expectedPublicationId` is the playable head; `optionOrdinal` is one of its offered intentions; the base slot is free |
 | Opening start | `PUT /api/stories/:id/opening-start/:operationId` | the foundation is the head; the policy is `hold` or `opening_block` is set; the opening slot is free |
-| Retry | `PUT /api/stories/:id/retries/:operationId` | the predecessor is `failed_known`, with every DUR clearance predicate re-verified under lock. The new attempt goes on the same admission with the same capture; earlier expense stays counted. Never automatic; `held` never qualifies |
+| Retry | `PUT /api/stories/:id/retries/:operationId` | the predecessor is `failed_known`, with every DUR clearance predicate re-verified under lock. The new attempt goes on the same admission with the same capture, as a new Usage task with its own envelope under the new consent ([DUR §8](../../open/durable-agent-execution/E2-CANDIDATE.md#8-outcomes-clearance-publication-and-retry)); earlier expense stays settled and counted against the account and platform caps. Never automatic; `held` never qualifies |
 
-Quotes come from `POST /api/stories/launch-quotes` (launch) and `POST /api/stories/:id/quotes {purpose}` (decision, opening start, retry). The quote token is a server HMAC-signed `{v, actorId, commandKey, purpose, selectionDigest, phaseCaps, priceDigest, route, expiresAt}`. It is bound to one command key; idempotency comes from the command receipt, not from the token, and no quote table is needed. It is distinct from Usage's physical wire quote.
+Quotes come from `POST /api/stories/launch-quotes` (launch; it also mints the `launchId`) and `POST /api/stories/:id/quotes {purpose}` (decision, opening start, retry). The quote token is a server HMAC-signed `{v, actorId, commandKey, purpose, selectionDigest, phaseCaps, priceDigest, route, expiresAt}`. It is bound to one command key; idempotency comes from the command receipt, not from the token, and no quote table is needed. It is distinct from Usage's physical wire quote.
 
 ## 3. Publication and the historical checkpoint
 
@@ -182,13 +182,16 @@ For generated work, a finance-first clearance read precedes step 1 (DUR). Public
 | Configuration that created *p* | admission `configuration_revision`. This is an immutable Stories revision, which in turn pins the profile revision, skill versions and reference editions |
 | Effective configuration at the boundary | `story_publication.effective_configuration_revision` (step 3) |
 | Documents at hand after *p* | `story_publication_at_hand(publication_id, ordinal, scope, document_id, version_id)`: at most 20 immutable rows. The latest publication's rows are the current set, and there is no mutable at-hand table |
-| Retained private drafts after *p* | `story_retained_draft(id, story_id, path, body, body_sha256, created_at_sequence, released_at_sequence NULL, erased_at NULL)`. A draft belongs to *p* when created ≤ *p* < released |
-| Intermediate working revisions | `story_play_working_revision(working_file_id, revision_seq, state, body, body_sha256)`, append-only and written in the same transaction as each working mutation. `working_file` points at its current revision |
+| Retained private drafts after *p* | `story_retained_draft(id, story_id, path, content_digest, created_at_sequence, released_at_sequence NULL)`, the body held once in `story_play_content`. A draft belongs to *p* when created ≤ *p* < released |
+| Intermediate working revisions | `story_play_working_revision(working_file_id, revision_seq, state, content_digest)`, the body held once in `story_play_content`, append-only and written in the same transaction as each working mutation. `working_file` points at its current revision |
 
 ### 3.3 Drafts, working files and fork (owner direction OD-W6-4)
 
 - **Release** unmounts a draft from future missions; its bytes stay, for history and fork.
-- **Erase** (lawful or security withdrawal) is a separate owner operation. It nulls `body`, sets `erased_at` and leaves an honest gap: reads and fork report "erased" and never substitute anything.
+- **Erase** (lawful or security withdrawal) is a separate Story Play owner operation, `eraseContent(storyId, digest)`, and the single fan-out:
+  - Every body in a story lives once in `story_play_content(story_id, digest)`: drafts, working revisions, tool inputs and results, model inputs and outputs, and copies of adopted-reference text. Erasing nulls that row's `body` and sets `erased_at`, a story-scoped tombstone. Every referencing row keeps its digest and reads as an honest gap ("erased"); nothing is substituted, including in fork.
+  - Temporal: the owner deletes the story's executions, as [DUR §9](../../open/durable-agent-execution/E2-CANDIDATE.md#9-temporal-history-content-payloads-versioning-and-run-transfer-dur-inv-1-concluded) defines. Claim blobs expire within its lifecycle bound.
+  - Published passages and supporting documents live in LIB editions and follow LIB's withdrawal semantics; this operation does not rewrite publications.
 - The draft capacity of 32 drafts / 8 MiB counts active drafts only.
 - **After settlement** the working set is unmounted: no further reads or writes. Receipts and revisions stay. This replaces WSP-E2-D3's "remove working bodies after settlement".
 - **Fork** takes `(story_id, sequence)`. It creates a new story, member, collection and receipts, re-acquires references under current authority, and inherits no reservation, attempt, grant or executable choice. Historical navigation never admits anything.
@@ -203,7 +206,7 @@ Paid-result recovery needs a durable per-step result and a per-effect receipt an
 | --- | --- | --- |
 | `story_play_step` | PK `(attempt_id, step_id, logical_attempt_id)`; `ordinal` from `attempt.next_event_ordinal` under the attempt lock; `turn_id`; `parent_effect_key` for research children | `status (answer \| proposals \| refused \| failed \| unknown \| cancelled)`, `usage_attempt_id`, `input_manifest`, `result_digest`, token and expense summary copied from Usage observation ids, timestamps. `input_manifest` holds the ordered content digests of instructions, messages and exposed tools, plus route and options, labelled "normalized, not byte-exact wire" |
 | `story_play_tool_effect` | PK `(attempt_id, effect_key)`; `ordinal` | `tool_name`, `tool_version`, `input_digest`, `effective_input_digest`, `status`, `receipt_ref`, `served_observations` (`{scope, document_id, revision, range}`), `result_digest`, timestamps. `status` is one of `reserved \| not_invoked \| invoked \| ok \| recoverable \| denied \| failed \| unknown \| cancelled` |
-| `story_play_content` | PK `(story_id, digest)` | `media_type`, `byte_length`, `body` (TOAST, `lz4`). Deduplicated within a story, erased with the story, never referenced across stories |
+| `story_play_content` | PK `(story_id, digest)` | `media_type`, `byte_length`, `body` (TOAST, `lz4`, NULL once erased), `erased_at`, `class (authoritative \| optional)`. The story's single body store, shared by drafts, working revisions and evidence; deduplicated within a story, erased with the story, never referenced across stories |
 
 - The following are distinct recorded values, never inferred from one another:
   - reserved vs invoked;
@@ -213,6 +216,8 @@ Paid-result recovery needs a durable per-step result and a per-effect receipt an
 - A refused mixed batch records each effect as `not_invoked`.
 - A missing row is shown as **not recorded**, never as "no effect".
 - Explicit plans and scratch are working revisions. Hidden reasoning is never captured.
+- **Ordinals:** the attempt row lock that allocates `ordinal` is held until the writing transaction commits, so allocation order equals visibility order and replay by `after=<ordinal>` never skips a lower ordinal written concurrently. Working revisions allocate `revision_seq` the same way.
+- **Content class:** model outputs, tool results, working-revision and draft bodies are `authoritative`. Model inputs (`input_manifest` bodies) are `optional`. Only `optional` bodies may ever fall under a measured capacity limit (§4.4).
 
 ### 4.2 Capture points
 
@@ -244,7 +249,7 @@ Object storage would also work in principle, since S3 supports delete and lifecy
 ### 4.4 Retention (owner direction OD-W6-5)
 
 - **Principle:** meaningful evidence is kept for the story's lifetime, in development and production. It is erased with the story or by lawful erasure.
-- **No numerical limit is proposed yet.** Volumes are measured at the first scripted qualification (per step, attempt and story) before any capacity limit is set. A limit may apply only to optional diagnostic content and must record a truncation marker.
+- **No numerical limit is proposed yet.** Volumes are measured at the first scripted qualification (per step, attempt and story) before any capacity limit is set. A limit may apply only to `optional` content (§4.1) and must record a truncation marker.
 - **Never truncated or purged by any limit:**
   - recovery evidence;
   - finance records;

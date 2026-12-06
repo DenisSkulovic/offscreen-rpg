@@ -39,7 +39,7 @@ Context (normalized input manifest) · usage/expense · selected publication cha
 - **Live follow** through the dev stream (LWP). The selection stays stable as updates arrive, and auto-follow is optional. A live preview is a separate, explicitly provisional pane, never the committed passage or a final tool result, with its own unavailable state.
 - **Responsive:** tabs for files / artifact / execution on narrow screens, with the same URL selection semantics.
 - **Rendering:** content is untrusted text or Markdown. It is sanitized, with no raw HTML, scripts or automatic external requests.
-- **Controls:** no editor, content mutation, override, force-retry or provider replay. The one control is the held development opening's Start, which invokes exactly the DUR/FSX admitted Start command (quote, operation id, consent, current dev and play authority). It is not a diagnostic endpoint. An unacknowledged Start follows one status GET and then an explicit Check status.
+- **Controls:** none. The workbench is read-only (OD-W6-3): no editor, content mutation, override, Start, retry or provider replay. A held development opening is started from the ordinary Now page through the FSX `opening-start` command under play authority; the workbench links there. An unacknowledged Start follows one status GET and then an explicit Check status.
 - **No generic log search or raw provider access.**
 
 The read-only document viewer is the shared presentational component of [PLIB](../product-library/E2-CANDIDATE.md). It receives an already-authorized body or range plus display metadata and owns no API, session, storage, role, cache or diff. DWB keeps authorization, audit, revision identity, range limits, working and private labels and diffs. PLIB and DWB do not import each other's feature packages, share no player/dev query cache and perform no automatic spoiler reveal (spoiler features are deferred for the POC, CONVERGENCE §6).
@@ -80,19 +80,19 @@ Context: existing `AuthGuard` only authenticates. Canonical [security and trust 
 
 | Option | Grant | Covers |
 | --- | --- | --- |
-| **A (selected)** | Non-production only. Server config `DEV_INSPECTORS` (verified user ids, fail-closed when unset, never browser-supplied). Plus a per-story row `story_diagnostic_designation(story_id, user_id, granted_by, purpose, created_at, expires_at NULL, revoked_at)`, created automatically at launch when an allowlisted creator opts into inspection. The designation is required, **together with the current `can_read`**, for every dev read and every sensitive SSE batch | The POC loop: a developer inspects stories they create. Simple, auditable, no IAM platform |
+| **A (selected)** | Non-production only: the dev routes, the `story:{id}:dev` channel and the preview sink exist only when `OFFSCREEN_DEPLOYMENT=development-poc` (the same allowlist as [PLIB §2.2](../product-library/E2-CANDIDATE.md#22-story-archive-secondary-to-play)); any other value or none leaves them unregistered and uninstalled. Server config `DEV_INSPECTORS` (verified user ids, fail-closed when unset, never browser-supplied). Plus a per-story row `story_diagnostic_designation(story_id, user_id, granted_by, purpose, created_at, expires_at NULL, revoked_at)`, created only at launch, in the T0 transaction, for the creator, when an allowlisted creator opts into inspection (a constraint enforces `user_id` = the story creator and `granted_by` = that user; there is no later creation path). It expires with the story unless revoked. The designation, **the current `DEV_INSPECTORS` membership and the current `can_read`** are all re-checked on every dev read and every sensitive SSE batch | The POC loop: a developer inspects stories they create. Simple, auditable, no IAM platform |
 | B (not selected) | A, plus explicit designation of an existing story by an allowlisted operator with the owner's consent | Inspecting other people's test stories |
 | C (not selected) | A persisted AUTHZ role | Not needed for the POC; future production administration stays with its own owner |
 
 - **Denied:** an ordinary owner or collaborator, a same-name account, a public link, another developer's story and a stale or revoked designation. Probes receive a concealed 404 where appropriate, and denials are audited as safe metadata.
-- **Grants:** a designation confers **no spend, Start, retry, publication, mutation, recovery or cancellation authority**. Dev Start needs the designation, `can_play` and its own consent.
+- **Grants:** a designation confers **no spend, Start, retry, publication, mutation, recovery or cancellation authority**.
 - **Production:** no raw diagnostic access. Production retains meaningful evidence (§6), but reading it needs a future production investigator capability that is neither designed nor approved here. No impersonation, secrets or provider credentials.
 - **Adopted references** are read only through the valid consuming story association at the exact pinned edition, plus the designation. There is no unrelated source browsing, and withdrawn or security-held content is not reinstated (Library owns withdrawal semantics).
 - **Timing:** authorize before querying or returning protected bytes. Re-check at least every 15 s on an idle stream and before each sensitive batch. Revocation closes the stream and clears the UI. No SQL-to-network atomicity is claimed.
 
 ### 4.1 Audit granularity
 
-`story_diagnostic_access` (actor, story, attempt, object, action, purpose, outcome, timestamp, request correlation; no body, file names or secrets) records **a row for each sensitive detail read and for each preview batch**, with bounded rows and rate (preview batches are already capped at 5/s). The write precedes a successful disclosure. **Audit failure closes disclosure; it never fails the writer.** The audit is deliberately not reduced to a per-stream-session record.
+`story_diagnostic_access` (actor, story, attempt, object, action, purpose, outcome, timestamp, request correlation; no body, file names or secrets) is the single audit store for development inspection. It records **a row for each sensitive detail read and for each preview batch**. Sensitive detail reads are every dev route that returns a body: `GET /dev/stories/:id/steps/:stepId`, `…/tool-effects/:effectKey`, `…/content/:digest`, `…/working/:fileId/revisions/:seq`, `…/diff`, `…/documents/:documentId`, `…/manifest` and each `…/events?after=` page that carries bodies. Metadata-only listings are audited per request. The store is DWB-owned; production administration audit stays with [ADM](../administration/README.md), with bounded rows and rate (preview batches are already capped at 5/s). The write precedes a successful disclosure. **Audit failure closes disclosure; it never fails the writer.** The audit is deliberately not reduced to a per-stream-session record: the independent review of 2026-12-06 found that reduction unauthorized, and the owner's per-batch granularity stands. This answers the question the Administration E1 draft (L211) raises against the earlier stream-session decision. The cost is at most 5 small inserts per second per developer stream in a non-production deployment.
 
 ## 5. Data
 
@@ -100,7 +100,8 @@ Context: existing `AuthGuard` only authenticates. Canonical [security and trust 
 - **Content rows** (`story_play_content`) are per story, deduplicated within it and erased with it. There is no cross-story reference.
 - **Capture is production behavior,** independent of a developer connecting or a story designation. Capture is distinct from audience authorization.
 - A failed optional capture never causes a repeated mutation or provider call. The owner effect result stays authoritative, and the gap is shown.
-- No private bodies in Temporal history, logs, metrics or Redis storage. Hidden reasoning is never captured.
+- No private bodies in logs, metrics or Redis storage; Temporal payloads are encrypted operational history ([DUR §9](../durable-agent-execution/E2-CANDIDATE.md)). Hidden reasoning is never captured.
+- The server-side diff is bounded: inputs above 1 MiB per revision or 200 ms of diff time return "diff unavailable" with both revisions still readable.
 
 ## 6. Retention
 
