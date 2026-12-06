@@ -34,7 +34,7 @@ The intended application set is Web (`apps/web`), API (`apps/api`) and Worker (`
 
 See [developer environments](developer-environments.md) and [verification](verification-programmes.md). Check current commands and admission before use; these links do not grant permission to provision or reset anything.
 
-The platform is independent of application activation. Keep explicit environment profiles and pinned service-specific manifests/Helm configuration. PostgreSQL, object storage, Temporal and gateway compose through the selected environment planner; optional Redis, RabbitMQ and observability must not silently become required dependencies. Temporal Helm owns its own schema lifecycle; application migrations are separate. Reuse compatible owned resources, distinguish absent from unreadable, and refuse incompatible or unknown state. Never automatically adopt, rotate credentials, replay schema hooks or delete storage to repair a failed startup.
+The platform is independent of application activation. Keep explicit environment profiles and pinned service-specific manifests/Helm configuration. PostgreSQL, object storage, Temporal and gateway use pinned service-specific manifests and installers; the generic environment planner is exposed but not supported (see the infra recovery navigation). Optional Redis, RabbitMQ and observability must not silently become required dependencies. Temporal Helm owns its own schema lifecycle; application migrations are separate. Reuse compatible owned resources, distinguish absent from unreadable, and refuse incompatible or unknown state. Never automatically adopt, rotate credentials, replay schema hooks or delete storage to repair a failed startup.
 
 ## Application workloads and images
 
@@ -42,7 +42,7 @@ The native chart in `infra/workloads/chart/` is the render authority; the retire
 
 Use the pinned workspace toolchain and lockfile, explicit build/runtime dependency closure, and the actual Dockerfile COPY inputs of `infra/images/Dockerfile.{api,web}`. Verify the image identity on every required Kind node before use; a matching tag alone is not evidence. Do not silently substitute stale artifacts. Do not claim a green HTTP probe proves the compiled source generation or every dependency.
 
-The Worker release target runs `node apps/worker/dist/main.js`, non-root. Its explicit qualification deployment uses a 45-second Kubernetes termination grace period and a 35-second application shutdown budget. Preserve readiness withdrawal and graceful drain; sizing is provisional, not measured production capacity.
+No Worker image, Deployment or health listener exists; `apps/worker/dist/main.js` exits 1 (`apps/worker/README.md`). When a real Worker workload is selected, it must preserve readiness withdrawal and graceful drain; its sizing is not yet measured. The earlier qualification figures remain evidence in the WORKER-07D receipt below.
 
 ## Deployment sequencing and database compatibility
 

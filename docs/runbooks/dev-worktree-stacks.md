@@ -15,9 +15,9 @@ Nothing deletes legacy clusters, namespaces, tenants, volumes, images or registr
 
 ## Refused
 
-- `dev-tilt.mjs up|new|reserve|attach`, and the root and `pnpm offscreen dev up|new|reserve|attach` routes that dispatch to it, exit 2 with a pointer to development.md.
+- `dev-tilt.mjs up|new|reserve|attach`, and the `pnpm offscreen dev up|new|reserve|attach` routes that dispatch to it, exit 2 with a pointer to development.md.
 - `tilt up` fails by design (`Tiltfile`).
-- `dev-tilt.mjs agent-submit|agent-reconcile|agent-get` are retired. `parseDevCliArgs` rejects each with `agent-worker-retired` before reading any slot; they never reach a pod. The earlier "source-gated, not live-available" description of these commands was incorrect.
+- `dev-tilt.mjs agent-submit|agent-reconcile|agent-get` are retired. `parseDevCliArgs` rejects each with `agent-worker-retired` before reading any slot; they never reach a pod.
 - The root scripts `dev:new`, `dev:reserve` and `dev:attach` no longer exist.
 
 Other refused and exposed-but-unsupported routes are grouped in [infra/README.md](../../infra/README.md#recovery-only-navigation).

@@ -60,4 +60,4 @@ Known baseline failure: `scripts/repo-tools/infra-layout.test.mjs` "infra owners
 | `docs/technical/platform/deployment-and-compatibility.md` | current boundary, environment execution and workloads sections | `render.mjs` retired note |
 | `docs/runbooks/local-development.md` | two inbound links repointed to `development.md` (the removed `dev-worktree-stacks.md` anchor); coordinator correction outside the task list | none |
 
-`pnpm wiki:health` baseline 481 issues; the edited pages add no new broken link or anchor after the repointing. Seven pages edited; `development.md` is the DEV-owned NO-OP.
+`pnpm wiki:health` baseline 481 issues; the edited pages add no new broken link or anchor after the repointing. Eight pages edited (the seven in TASKS plus `local-development.md`, whose prose was reconciled with the repointed links: L5, L7, L33); `development.md` is the DEV-owned NO-OP. Review corrections: `deployment-and-compatibility.md` Worker paragraph and planner sentence.
