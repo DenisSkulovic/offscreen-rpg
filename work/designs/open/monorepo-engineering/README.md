@@ -41,7 +41,7 @@ Source census is bound to `3f3b228d05951c823bab6bc1f717b13518e069b3`; at that ch
 
 ## Wave VII reactivation (2026-12-06)
 
-Owner explicitly reactivated C/D investigation and B2 reassessment. [Current Wave VII candidate](WAVE-VII-CANDIDATE.md) owns the proposed direction and remaining proof; [refreshed inventory](WAVE-VII-INVENTORY.md) records command/tool dispositions. The [native comparison receipt](WAVE-VII-NATIVE-PROOF.md) records successful owner-operated synthetic execution and diagnostic adjudication; actual Offscreen qualification and selection remain pending. A1/A2/B1 remain source-complete, B2 deferred, C/D investigation-only. No new ratification or commission.
+Owner explicitly reactivated C/D investigation and B2 reassessment. [Current Wave VII candidate](WAVE-VII-CANDIDATE.md) owns the proposed direction and remaining proof; [refreshed inventory](WAVE-VII-INVENTORY.md) records command/tool dispositions. The [synthetic receipt](WAVE-VII-NATIVE-PROOF.md) and [real workspace receipt](WAVE-VII-REAL-PROOF.md) record owner-operated task/cache, Next/Temporal bundle and actual Authn closure evidence. Nx + focused dependency-cruiser is recommended, not selected; lock/release compatibility, caller closure and independent review remain pending. A1/A2/B1 remain source-complete, B2 deferred, C/D investigation-only. No new ratification or commission.
 
 ## Working method and authority
 
