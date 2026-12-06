@@ -57,7 +57,8 @@ export {
   preparedStartStructuredEntrySchema,
   startPackageDocumentKindSchema,
 } from './start/schema.js';
-export type { PreparedStartPackage } from './start/schema.js';export {
+export type { PreparedStartPackage } from './start/schema.js';
+export {
   INVENTION_DOMAINS,
   INVENTION_LEVELS,
   experienceDescriptorSchema,
