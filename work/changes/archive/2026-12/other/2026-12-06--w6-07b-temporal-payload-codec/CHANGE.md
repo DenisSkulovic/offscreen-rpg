@@ -1,6 +1,6 @@
 # W6-07b | Temporal payload confidentiality and claim check
 
-**State: PLANNED — not commissioned.** [Group](../README.md). Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-07b-temporal-payload-codec`. No bucket, lifecycle rule, key or namespace is provisioned in any shared environment.
+**State: DONE at source scope (2026-12-06).** Joined on `implementation/wave-vi-first-playable` from `change/w6-07b-temporal-payload-codec` (reviewed candidate `98588afad`); independent diff review ACCEPT WITH DEFERRED (no Critical/High). Receipt in [PROOF](PROOF.md#construction-receipt-2026-12-06). Production bucket lifecycle (10-day expiry) and key provisioning belong to deployment ownership and stay outside this Change; no shared bucket, key or namespace was provisioned.
 - **Kind:** implementation.
 - **Authority:** owner ratification of the Wave VI designs at `7aa286d42` (2026-12-06), scope: design, canon promotion and construction planning.
 
@@ -13,7 +13,7 @@
 
 ## Authority and baseline
 
-- **Design:** [DUR §9 table](../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#9-temporal-history-content-payloads-versioning-and-run-transfer-dur-inv-1-concluded) (confidentiality, large payloads, payload ceiling, retention and erasure) and [§11 FND and object-storage rows](../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#11-counterpart-obligations); [§12 E1, E4](../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#12-proof).
+- **Design:** [DUR §9 table](../../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#9-temporal-history-content-payloads-versioning-and-run-transfer-dur-inv-1-concluded) (confidentiality, large payloads, payload ceiling, retention and erasure) and [§11 FND and object-storage rows](../../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#11-counterpart-obligations); [§12 E1, E4](../../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#12-proof).
 - **Baseline:** `main` `9ec1a05f4` or later. No Wave V or W6 predecessor: this Change is eligible to start now, in parallel with W6-04 and W6-05.
 
 ## Scope

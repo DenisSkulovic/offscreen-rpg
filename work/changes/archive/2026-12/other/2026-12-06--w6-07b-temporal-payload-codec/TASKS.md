@@ -2,7 +2,7 @@
 
 - **Base:** `main` `9ec1a05f4` or later; record the SHA at dispatch.
 - **State:** PLANNED — not commissioned. **Selected task:** none.
-- **Contract owner:** [DUR §9](../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#9-temporal-history-content-payloads-versioning-and-run-transfer-dur-inv-1-concluded) and [CHANGE](CHANGE.md).
+- **Contract owner:** [DUR §9](../../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#9-temporal-history-content-payloads-versioning-and-run-transfer-dur-inv-1-concluded) and [CHANGE](CHANGE.md).
 - **Shared locks:** the new package's `package.json`, the catalog and the lockfile belong to the custodian.
 - **DAG:** T01 → T02 → T03, serial (one package `dist/`). T02's object-storage edit is a different package but its test consumes T01.
 
@@ -14,7 +14,7 @@
 - **Algorithm:**
   - `KeyRing = {current: {id, key: Buffer(32)}, previous: {id, key}[]}`; constructor refuses a wrong key length or a duplicate id.
   - `EncryptionCodec implements PayloadCodec`: encode each payload by serializing it (`Payload.encode`) and sealing it with AES-256-GCM, 12-byte random IV, the key id as associated data; output metadata `encoding = binary/encrypted`, `encryption-key-id`; data `iv ‖ ciphertext ‖ tag`. Decode passes through payloads without that encoding, looks the key up in current then previous, and throws a non-retryable `PayloadDecodeError` (sanitized message) for an unknown id or a failed tag.
-  - `failure-converter.ts` default-exports `new DefaultFailureConverter({encodeCommonAttributes: true})`; `failureConverterPath` is its resolved file path (exported constant).
+  - `failure-converter.ts` exports the named `failureConverter` (the SDK reads that name) `= new DefaultFailureConverter({encodeCommonAttributes: true})`; `failureConverterPath` is its resolved file path (exported constant).
   - `createDataConverter({keyRing, claimCheck?})` returns `{payloadCodecs: [encryption, claimCheck?], failureConverterPath}`.
 - **Test:** round trip; decoding with a previous key; rotation (encode with B, decode with ring {B, A}); a flipped byte and an unknown id fail; failure message and stack encrypted after `encodeFailure`.
 - **Stop:** 1.24.0 lacks `failureConverterPath` on the Client or bundle options.

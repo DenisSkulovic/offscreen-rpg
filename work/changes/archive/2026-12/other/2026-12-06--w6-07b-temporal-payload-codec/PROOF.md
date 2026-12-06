@@ -20,3 +20,12 @@ All NOT RUN at planning. Native gates use the pinned `TEMPORAL_CLI` (CLI 1.10.1,
 
 - Worker and Client wiring, pinned deployments and the CI replay of Story Play histories (DUR §12 case 12): W6-07.
 - Erasure-driven execution deletion (case 13): W6-07.
+
+## Construction receipt (2026-12-06)
+
+Source: `change/w6-07b-temporal-payload-codec` at `98588afad` (base `implementation/wave-vi-first-playable` `0ab0ed888`). Local disposable resources only.
+- **G01: PASS.** `@offscreen/temporal-payloads` unit 11/11; `@offscreen/object-storage` unit 24/24 (with `sweepOlderThan`); `typecheck:native` PASS; workflow bundle with `failureConverterPath` builds; eslint clean on the new package and `eslint.config.mjs`; `repo:module-graph:test` 38/38. `repo:module-graph` reports pre-existing `unresolved-relative` entries in `scripts/repo-tools`, none for this package.
+- **G02: PASS.** `TEMPORAL_CLI=<temporal-cli 1.10.1> pnpm --filter @offscreen/temporal-payloads test:native`: 2/2 (E1 canary with negative control; E4 claim check: 600 KiB round trip, worker restart and replay, outage fails closed, swept blob breaks replay).
+- **Independent diff review:** ACCEPT WITH DEFERRED. Deferred Low: the unit test imports an SDK-internal `codec-helpers` path (re-verify on Temporal upgrades); `@temporalio/*` pinned in the package, not the catalog (move when a second package adopts Temporal); AAD binds the key id only, as DUR §9 states.
+- **Deviation recorded:** `failure-converter.ts` exports the named `failureConverter`, which the SDK reads.
+
