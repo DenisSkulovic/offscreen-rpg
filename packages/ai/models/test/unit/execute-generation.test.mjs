@@ -71,7 +71,6 @@ function policyFor(clock, overrides = {}) {
     backoffBaseMs: 100,
     backoffMaxMs: 1_000,
     maxRetryAfterMs: 60_000,
-    sinkStallMs: 1_000,
     cleanupMs: 2_000,
     maxPreviewCount: 10,
     maxPreviewBytes: 1_024,
@@ -773,7 +772,7 @@ test('refuses an invalid policy before any port call', async () => {
   for (const overrides of [
     { maxLogicalAttempts: 0 },
     { quantityPerAttempt: 101 },
-    { sinkStallMs: Infinity },
+    { cleanupMs: Infinity },
   ]) {
     const ports = makePorts(clock);
     await assert.rejects(run(clock, ports, overrides), RangeError);

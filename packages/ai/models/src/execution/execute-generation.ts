@@ -85,7 +85,6 @@ export interface GenerationPolicy {
   readonly backoffBaseMs: number;
   readonly backoffMaxMs: number;
   readonly maxRetryAfterMs: number;
-  readonly sinkStallMs: number;
   readonly cleanupMs: number;
   readonly maxPreviewCount: number;
   readonly maxPreviewBytes: number;
@@ -223,7 +222,6 @@ function assertPolicy(policy: GenerationPolicy): void {
     policy.backoffBaseMs,
     policy.backoffMaxMs,
     policy.maxRetryAfterMs,
-    policy.sinkStallMs,
     policy.cleanupMs,
   ];
   const valid =

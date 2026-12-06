@@ -129,7 +129,6 @@ export function policy(over: Partial<GenerationPolicy> = {}): GenerationPolicy {
     backoffBaseMs: 5,
     backoffMaxMs: 20,
     maxRetryAfterMs: 50,
-    sinkStallMs: 1000,
     cleanupMs: 1000,
     maxPreviewCount: 1,
     maxPreviewBytes: 1,

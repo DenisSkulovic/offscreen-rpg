@@ -22,6 +22,8 @@ export async function streamedCompletion(response: Response): Promise<Response> 
   const choice = (completion['choices'] as Json[])[0] ?? {};
   const message = (choice['message'] ?? {}) as Json;
   const frames: string[] = [frame(completion, { role: 'assistant', content: '' }, null)];
+  if (Array.isArray(message['reasoning_details']) && message['reasoning_details'].length > 0)
+    frames.push(frame(completion, { reasoning_details: message['reasoning_details'] }, null));
   if (typeof message['content'] === 'string' && message['content'] !== '')
     frames.push(frame(completion, { content: message['content'] }, null));
   const calls = (message['tool_calls'] ?? []) as Json[];

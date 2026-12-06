@@ -114,7 +114,7 @@ const RESTRICTIVE_PROFILE: StreamGuardCaps = {
 };
 const CAPS = SELECTED_PROFILE;
 const CLEANUP_MS = 2000;
-const SINK_STALL_MS = 1000;
+const DRAIN_MS = 1000;
 const CHUNK_MS = 1000;
 const TOTAL_MS = 10_000;
 
@@ -181,7 +181,6 @@ function policy(over: Partial<GenerationPolicy> = {}): GenerationPolicy {
     backoffBaseMs: 5,
     backoffMaxMs: 20,
     maxRetryAfterMs: 50,
-    sinkStallMs: SINK_STALL_MS,
     cleanupMs: CLEANUP_MS,
     maxPreviewCount: CAPS.events,
     maxPreviewBytes: 256 * 1024,
@@ -1951,7 +1950,7 @@ test('sink: a stalled publisher never stops, fails or quarantines the step; the 
   t.diagnostic(`info-only: stalled publisher, step returned after ${elapsed.toFixed(0)} ms`);
   assert.equal(outcome.kind, 'accepted');
   if (outcome.kind === 'accepted') assert.equal(outcome.previewAttempted, true);
-  assert.ok(elapsed < SINK_STALL_MS + 500, `drain bounded: ${elapsed} ms`);
+  assert.ok(elapsed < DRAIN_MS + 500, `drain bounded: ${elapsed} ms`);
   release.resolve();
   await sleep(50);
   assert.equal(calls, 1, 'the stalled publisher saw exactly the first chunk');
