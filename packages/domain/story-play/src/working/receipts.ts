@@ -1,9 +1,9 @@
 import { sql } from 'drizzle-orm';
 import type { Tx } from '@offscreen/document-collections';
 
-/** The stored result of one applied working mutation. */
+/** The stored result of one applied working mutation, or of the seal (`digest` is the sealed digest). */
 export interface WorkingResult {
-  readonly kind: 'write' | 'move' | 'delete';
+  readonly kind: 'write' | 'move' | 'delete' | 'seal';
   readonly path: string;
   readonly revision: number;
   readonly digest: string | null;
