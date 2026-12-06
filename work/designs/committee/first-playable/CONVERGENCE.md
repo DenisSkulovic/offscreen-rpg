@@ -91,11 +91,12 @@ Every Story Play command (launch, decision, opening start, retry) has one receip
 
 ### 2.2 Launch transaction (T0)
 
-One native `db.transaction` at READ COMMITTED. The order follows the canonical financial lock classes in [spending and entitlements](../../../../docs/technical/platform/spending-and-entitlements.md): finance lock, then actor and payer, then resources, then grant and policy, with Story Play rows last.
+One native transaction at READ COMMITTED, opened by Usage's `financeTransaction` ([DUR §5](../../open/durable-agent-execution/E2-CANDIDATE.md#5-usage-composition)), which takes the finance lock and passes the composed body a handle valid only inside that transaction. The order follows the canonical financial lock classes in [spending and entitlements](../../../../docs/technical/platform/spending-and-entitlements.md): finance lock, then actor and payer, then resources, then grant and policy, with Story Play rows last.
 
 ```text
-1  Usage.lockFinance(tx)                                    advisory lock 714092631
-2  Usage.lockActorAndPayer(tx, actor)                       actor/delegation, payer association; current reads
+Usage.financeTransaction(db, async (tx, fin) => {          Usage-owned: READ COMMITTED, finance lock 714092631, lock_timeout 1s
+1  (lock taken by financeTransaction before the body)
+2  Usage.lockActorAndPayer(tx, fin, actor)                  actor/delegation, payer association; current reads
 2b pg_advisory_xact_lock(STORY_COMMAND_LOCK_CLASS, hashtext(actor || launchId))   command-key serialization (two-int form)
 3  Story Play: story_play_command(actor, launchId)?
      present → requireCurrentParticipant(read) or 404; exact intent equal → replay 202; else 409 operation-conflict
@@ -105,14 +106,16 @@ One native `db.transaction` at READ COMMITTED. The order follows the canonical f
      replayed → the winner has committed (Stories serialized on its unique key): re-read story_play_command(actor, launchId);
                 present and intent equal → replay its 202; present and different → 409; absent → 409 (Stories creation without a launch)
      every refusal throws StoryCreationRefused from a savepoint → whole transaction rolls back
-6  Usage: combined affordability (initialization + opening caps), open operation, reserve initialization   grant/policy class
+5b shared story content scope lock for the new story; premise and other free-text intent bodies inserted as content
+6  Usage (fin): combined affordability (initialization + opening caps), open operation, reserve initialization   grant/policy class
 7  Story Play: initialization admission, attempt (start pending), command receipt
+})                                                          fin is invalid after the body; a failure after it is commitUnknown
 8  commit → 202 {launchId, storyId, statusUrl}; Workflow start after commit (DUR)
 ```
 
 - **Duplicates:** a concurrent duplicate waits at the command-key lock (2b). Once it gets it, the receipt lookup at step 3 sees the committed receipt and replays, so exactly one reservation exists.
 - **Lock order:** the Stories writes in step 5 create new rows; the only existing roots locked are the profile and the source collections, which are resources. Reserving in step 6 then reads grant and policy last, as canon requires.
-- **Owner review:** steps 1, 2 and 6 need the Usage-owned transaction-scoped composition defined in [DUR](../../open/durable-agent-execution/E2-CANDIDATE.md#5-usage-composition), which Usage must review. This is the part the independent review flagged; native proof is in §10.
+- **Usage composition:** steps 1, 2 and 6 use the Usage-owned `financeTransaction` and its transaction-scoped functions ([DUR §5](../../open/durable-agent-execution/E2-CANDIDATE.md#5-usage-composition)), accepted by the Usage counterpart review; native proof is in §10.
 - **Status recovery:** `GET /api/stories/launches/:launchId` reads `story_play_command` by `(actor, launchId)`, then runs `requireCurrentParticipant(read)` on its story, then reports the admission and attempt state (200). A missing or foreign launch gets an identical 404. No Stories export is needed.
 - **Conclusive absence** is proven by a lock, not a timer. After step 2, T0 takes the step 2b command-key lock and only then checks the quote's `expiresAt` against `clock_timestamp()` on the primary (step 4); an expired quote refuses. The status GET may carry the original quote token in `X-Offscreen-Quote`. If no receipt exists, the GET verifies the token (HMAC, actor, `commandKey = launchId`), then, in its own READ COMMITTED transaction on the current primary, takes the same advisory lock with `lock_timeout = 2s` (a timeout answers `launch_unknown`), requires `clock_timestamp() > expiresAt` in a later statement, and re-reads the receipt in a separate statement after the lock is held. **Each launch id has exactly one quote:** `POST /stories/launch-quotes` mints the `launchId` server-side inside the token, and a re-quote mints a new id. No second token with a later expiry can exist for the same key. Every T0 for that key then either still holds the lock (the GET waits until it commits or rolls back, including a slow commit), has already finished (its receipt is visible or it rolled back), or takes the lock later and refuses at its expiry check. Absence under those conditions answers 404 `launch_not_admitted`, the only 404 that proves non-admission. Otherwise the answer is 404 `launch_unknown` with `certainAfter = expiresAt`; an invalid token, or one signed by a key that has rotated out, also answers `launch_unknown`. The GET checks `expiresAt` before taking the lock and skips the lock while the quote is unexpired, so it never delays a T0; the route is rate-limited. **Preconditions:** a single writable primary with fenced demotion and synchronous commit for these transactions, and a slewed (never stepped back) clock on the primary; these are database operating requirements for the DB owner. The lock key is only a serialization point: the two-int form cannot meet the finance key, and a hash collision only adds waiting. The advisory lock sits after actor and payer and before resources in the canonical class order, and the GET holds nothing else, so no cycle is possible. `transaction_timeout` stays an operational guard, not part of the proof; its FATAL disconnect is reported to the client as unknown.
 - **Quote token handling:** the quote lifetime is the config value `STORY_QUOTE_TTL` (default and maximum 10 minutes). The HMAC key rotates with the previous key kept for at least one quote lifetime. `X-Offscreen-Quote` is redacted from logs, traces and APM, and the response is `no-store`. A GET without the token can never prove absence: after a lost tab or session, the player relies on Home's server projection, which lists every committed launch.
@@ -209,7 +212,7 @@ Paid-result recovery needs a durable per-step result and a per-effect receipt an
 
 | Relation | Key / order | Content |
 | --- | --- | --- |
-| `story_play_step` | PK `(attempt_id, step_id, logical_attempt_id)`; `ordinal` from `attempt.next_event_ordinal` under the attempt lock; `turn_id`; `parent_effect_key` for research children | `status (answer \| proposals \| refused \| failed \| unknown \| cancelled)`, `usage_attempt_id`, `input_manifest`, `result_digest`, token and expense summary copied from Usage observation ids, timestamps. `input_manifest` holds the ordered content digests of instructions, messages and exposed tools, plus route and options, labelled "normalized, not byte-exact wire" |
+| `story_play_step` | PK `(attempt_id, step_id, logical_attempt_id)`; `ordinal` from `attempt.next_event_ordinal` under the attempt lock; `turn_id`; `parent_effect_key` for research children | `status (dispatched \| answer \| proposals \| refused \| failed \| unknown \| cancelled)`, where `dispatched` is written in transaction A before the send and replaced in transaction B, `usage_attempt_id`, `input_manifest`, `result_digest`, token and expense summary copied from Usage observation ids, timestamps. `input_manifest` holds the ordered content digests of instructions, messages and exposed tools, plus route and options, labelled "normalized, not byte-exact wire" |
 | `story_play_tool_effect` | PK `(attempt_id, effect_key)`; `ordinal` | `tool_name`, `tool_version`, `input_digest`, `effective_input_digest`, `status`, `receipt_ref`, `served_observations` (`{scope, document_id, revision, range}`), `result_digest`, timestamps. `status` is one of `reserved \| not_invoked \| invoked \| ok \| recoverable \| denied \| failed \| unknown \| cancelled` |
 | `story_play_content` | PK `(story_id, digest)`; index `(story_id, base_digest)` | `media_type`, `byte_length`, `encoding (raw \| zstd \| zstd-delta)`, `base_digest` (same-story FK, NO ACTION; NULL for a full frame and for a tombstone), `depth`, `chain_bytes` (both upper bounds), `payload bytea` (NULL once erased), `erased_at`, `class (authoritative \| optional)`, where any authoritative reference sets `authoritative` (upgrade-only) and it is never downgraded. Physical encoding, chain policy and codec are [STOR-INV-1 §7.1](../../open/library/STORAGE-INVESTIGATION.md#71-shape-and-rules) with `@offscreen/text-versioning`: a delta's base is the previous working revision of the same file; content with no logical parent (model inputs and outputs, tool results, evidence, sealed passages) is a full zstd frame. A delta's base is at least as strong as the row (authoritative only on authoritative); an upgrade that leaves a delta on an optional base re-encodes the row as a full frame in the same transaction. Runtime `UPDATE` is granted only on the encoding columns, `payload`, `erased_at` and `class`; rows are otherwise insert-only. The story's single body store, shared by drafts, working revisions and evidence; deduplicated within a story, erased with the story, never referenced across stories |
 
@@ -230,8 +233,8 @@ Paid-result recovery needs a durable per-step result and a per-effect receipt an
 
 | Fact | Captured by | When |
 | --- | --- | --- |
-| Model input supplied | generation step | before the send: content rows and `input_manifest` |
-| Model output, usage | generation step | in the same transaction as Usage settlement (DUR paid-result custody) |
+| Model input supplied | generation step | before the send: optional content rows, then the `dispatched` step row with `input_manifest` in transaction A ([DUR §7.1](../../open/durable-agent-execution/E2-CANDIDATE.md#71-generation-step)) |
+| Model output, usage | generation step | result bytes as an optional row first; promotion to authoritative, the step's `result_digest` and Usage settlement in one transaction B, with liveness checked under the shared scope lock (DUR §7.1) |
 | Tool input, result, served versions | tool step | in the same transaction as the working receipt |
 | Intermediate file revisions | working mutation | each committed mutation (§3.2) |
 | Seal, publication, selected changes | existing transactions | attempt `sealed_digest`, publication rows |
@@ -364,9 +367,9 @@ All six candidates and these shared contracts have independent review verdicts o
 | Historical checkpoint, body store, erasure | this record §3 | C, focused storage, impact | native proof 10.6; player-data-lifecycle authority for erasure; Collections withdrawal and fork copy owned by future Changes (§3.3) |
 | Evidence and retention | this record §4 | C, impact | measurement 10.7 (physical bytes by content class) |
 | Creative settings | this record §5 | A, D, Stories counterpart | Stories successor Change (SCP §8) |
-| Durable execution, funding, Temporal | [DUR](../../open/durable-agent-execution/E2-CANDIDATE.md) | B, Usage, Models, Agents counterparts | Usage canon edits (composed transactions, single-flight lane, task wording) at ratification; **Usage lane concurrency** before multi-user funded activation, with OD-W6-10; effect-id wire proof; construction proof |
+| Durable execution, funding, Temporal | [DUR](../../open/durable-agent-execution/E2-CANDIDATE.md) | B, Usage, Models, Agents counterparts | **Usage lane concurrency** before multi-user funded activation, with OD-W6-10; effect-id wire proof; construction proof |
 | Live progress | [LWP](../../open/agent-streaming/E2-CANDIDATE.md) | C, Models counterpart, impact | exact-pin AI SDK proof before paid streaming; Redis ACL proof |
-| Developer workbench | [DWB](../../open/story-workbench/E2-CANDIDATE.md) | C, impact | security-canon exception edit at ratification |
+| Developer workbench | [DWB](../../open/story-workbench/E2-CANDIDATE.md) | C, impact | none beyond proof (the security-canon exception is in this candidate) |
 | Browser journey, HTTP, session tag | [FSX](../../open/first-story-experience/E2-CANDIDATE.md) | A, impact | CF-8 canon reconciliation at ratification; browser proof |
 | Starter content and profiles | [SCP](../../open/starter-content/E2-CANDIDATE.md) | D, Storyteller counterpart | name-collision search; Storyteller conditions (SCP §8) |
 | Reference picker and archive | [PLIB](../../open/product-library/E2-CANDIDATE.md) | A, Collections counterpart | Collections exact read pair (WVW-08 T05a) and `listCollections`; native proof |
