@@ -1,6 +1,6 @@
 // Public root. Trusted composition operations (adoption, managed publication, provider)
 // are added by later WVW-01 tasks.
-export { chunkBounds, CHUNK_MAX_CP, prepareBody } from './bodies.js';
+export { chunkBounds, chunkTexts, CHUNK_MAX_CP, prepareBody } from './bodies.js';
 export type { ChunkBound, PreparedBody } from './bodies.js';
 export { createCollection } from './collections/create-collection.js';
 export { revokeGrant, setGrantRole } from './collections/grants.js';
@@ -28,3 +28,34 @@ export type {
 export { editionFilesystem } from './adapters/mastra-filesystem/edition-filesystem.js';
 export type { EditionFilesystemOptions } from './adapters/mastra-filesystem/edition-filesystem.js';
 export type { Tx } from './operations.js';
+export {
+  GrepIncompleteError,
+  grepEdition,
+} from './adapters/mastra-filesystem/grep.js';
+export type {
+  GrepEditionOptions,
+  GrepEditionResult,
+  GrepLimits,
+  IncompleteReason,
+} from './adapters/mastra-filesystem/grep.js';
+export { extractLines } from './search/lines.js';
+export type {
+  ExtractedLines,
+  GrepLineMatch,
+  LineBounds,
+} from './search/lines.js';
+export { rankWorkingBodies, searchDocuments } from './search/search.js';
+export type {
+  RankedWorkingBody,
+  RankWorkingResult,
+  SearchInput,
+  SearchItem,
+  SearchMode,
+  SearchResult,
+  WorkingBody,
+} from './search/search.js';
+export { documentHistory } from './search/history.js';
+export type {
+  DocumentHistoryResult,
+  DocumentHistoryVersion,
+} from './search/history.js';
