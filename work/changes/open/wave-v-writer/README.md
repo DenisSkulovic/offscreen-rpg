@@ -128,7 +128,7 @@ There is no `packages/platform/workspace`, no `document-workbench`, no `retrieva
 - **Readiness:** a focused independent review of main `6f93fcd1c` against `implementation/domain-wave-v` `10aaebc81` found five blocking findings and five Mediums. Those findings are applied in the packets. The packets are READY (dependency-gated) subject to the focused confirmation of those corrections.
 - **Execution order for one commission:**
   - WVW-07: T01 → T02 → T03 → {T04, T05} → T06;
-  - WVW-08: T01 → {T02, T05a} → T03 → T04 → T04b → T05 → T06;
+  - WVW-08: T05a (needs only WVW-10) and T01 → {T02, T04b, T06a migration} → T03 → T04 → T05; T06b native suite authored alongside and run at group acceptance;
   - WVW-09: T01 → T02.
 - **Collisions** (serialized by the Change order):
   - `document-collections/src/index.ts`: WVW-07 T05, then WVW-08 T05a;
