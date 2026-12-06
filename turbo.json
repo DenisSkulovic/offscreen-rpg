@@ -8,6 +8,7 @@
     "typecheck": { "dependsOn": ["^build"], "outputs": [] },
     "test": { "dependsOn": ["build"], "outputs": [] },
     "test:fast": { "dependsOn": ["^build"], "outputs": [] },
+    "@offscreen/api-integration#test": { "dependsOn": ["^build"], "outputs": [] },
     "dev": {
       "dependsOn": ["^build"],
       "cache": false,
