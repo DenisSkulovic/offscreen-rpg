@@ -33,7 +33,7 @@
   - `designateInTransaction(tx, cfg, actor, storyId)` (the real provider for W6-06's `designate` dependency):
     - refuses `inspection_not_permitted` unless the deployment is `development-poc` and the actor is in `DEV_INSPECTORS`;
     - otherwise inserts the designation for the creator, with `granted_by = user_id`.
-  - `holdPermitted(tx, actor)` = `development-poc` ∧ actor ∈ `DEV_INSPECTORS`.
+  - `holdPermitted(cfg, actor)` = `development-poc` ∧ actor ∈ `DEV_INSPECTORS`.
   - `requireInspector(tx, cfg, actor, storyId)` locks the member row `FOR SHARE` through `requireCurrentParticipant(read)`, then reads the live designation (not revoked, not expired).
   - `recordAccess(tx, row)`: an insert. A failure throws `audit_unavailable`.
   - `devCapabilities(cfg, actor)` returns `{inspect, hold}`.

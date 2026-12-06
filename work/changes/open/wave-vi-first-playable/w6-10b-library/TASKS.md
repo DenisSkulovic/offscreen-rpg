@@ -86,7 +86,7 @@
 ## T04 | Archive web package and route | PLANNER-READY
 
 - **Depth:** PATCH.
-- **Requires:** T02, T03.
+- **Requires:** T02, T03, and W6-09 T01 joined (`OwnerScope` in the authenticated layout provides the query client).
 - **May write:** `packages/web/library/**` (`screens/archive-screen.tsx`, `components/{publication-select,document-tree,version-history}.tsx`, `queries.ts`, `server/**`, `test/**`); `apps/web/app/(authenticated)/stories/[storyId]/archive/page.tsx`; `apps/web/next.config.ts`.
 - **Read:** [PLIB §2.2, §5](../../../../designs/open/product-library/E2-CANDIDATE.md#5-web-placement-and-state).
 - **Algorithm:**

@@ -31,7 +31,7 @@
 | [W6-08](w6-08-http-surface/CHANGE.md) | Player HTTP, session incarnation tag, player progress stream | W6-01/02/03/06/07, Wave V | **T01 (tag and guard) yes** |
 | [W6-09](w6-09-first-story-web/CHANGE.md) | First-story web journey | W6-08; reference picker needs W6-10b T03 | No |
 | [W6-10](w6-10-workbench/CHANGE.md) | Developer workbench, designation and hold providers, `/api/dev/capabilities`, dev progress stream, preview publisher | W6-06, W6-07, W6-08, W6-10b T02 (viewer) and T03 (`offscreenDeploymentSchema`) | No |
-| [W6-10b](w6-10b-library/CHANGE.md) | Product Library first-story slice: reference catalogue, story archive, shared viewer, the one deployment enum | Wave V including WVW-08 T05a; W6-08 | No |
+| [W6-10b](w6-10b-library/CHANGE.md) | Product Library first-story slice: reference catalogue, story archive, shared viewer, the one deployment enum | Wave V including WVW-08 T05a; W6-08; T04 also needs W6-09 T01 | No |
 | W6-11 | Joint provider-free qualification of the first-story journey (FSX, LWP, DWB real-browser proofs; T0 lock-hold p99) | All of the above | Not yet planned. Harness settled (gap 23): Playwright, no owner decision needed |
 
 **Critical path:** Wave V (WVW-10 → 07 → 08) → W6-02 → W6-01 → W6-06 → W6-07 → W6-08 → W6-09/W6-10 → W6-11.
