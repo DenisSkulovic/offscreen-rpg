@@ -18,6 +18,8 @@ import * as storytellerSource from '@offscreen/storyteller/db';
 import * as collections from '../src/registry/collections.js';
 import * as collectionsSource from '@offscreen/document-collections/db';
 import * as stories from '../src/registry/stories.js';
+import * as storyPlay from '../src/registry/story-play.js';
+import * as storyPlaySource from '@offscreen/story-play/db';
 import * as storiesSource from '@offscreen/stories/db';
 import * as registry from '../src/registry/index.js';
 import {
@@ -115,7 +117,7 @@ const AUTH_RELATION_EXPORTS = [
   'accountRelations',
 ] as const;
 
-const MIGRATION_TERMINAL_TAG = '0005_text_storage_delta_chains';
+const MIGRATION_TERMINAL_TAG = '0006_story_play_relations';
 
 const STORIES_TABLE_EXPORTS = [
   'story',
@@ -133,8 +135,32 @@ const STORIES_TERMINAL_TABLES = [
   'public.story_receipt',
 ] as const;
 
+const STORY_PLAY_TABLE_EXPORTS = [
+  'storyPlayAdmission',
+  'storyPlayAttempt',
+  'storyPlayCommand',
+  'storyPlayContent',
+  'workingSet',
+  'workingFile',
+  'workingReceipt',
+  'storyPlayWorkingRevision',
+  'storyPlayToolEffect',
+] as const;
+
+const STORY_PLAY_TERMINAL_TABLES = [
+  'public.story_play_admission',
+  'public.story_play_attempt',
+  'public.story_play_command',
+  'public.story_play_content',
+  'public.story_play_tool_effect',
+  'public.story_play_working_revision',
+  'public.working_file',
+  'public.working_receipt',
+  'public.working_set',
+] as const;
+
 const MIGRATION_JOURNAL_DIGEST =
-  '2d6bfbf33d573f683c4525a3a394cf4ab8928c2886e8e7f12de2c6689cc9a084';
+  '5e46b287d22c70939dd52aee8d95cd98faec380334cc1031be88fd90e3f8c27d';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 
@@ -207,7 +233,7 @@ function assertRegistry(
   );
 }
 
-const partitions = [auth, usage, storyteller, collections, stories];
+const partitions = [auth, usage, storyteller, collections, stories, storyPlay];
 
 test('actual explicit registry and root exports match rolling terminal identity', () => {
   assertRegistry(partitions, registry, terminalNames());
@@ -231,7 +257,7 @@ test('duplicate, omitted, unexpected and shadowed table exports are refused', ()
   assert.throws(
     () =>
       assertRegistry(
-        [withoutUser, usage, storyteller, collections, stories],
+        [withoutUser, usage, storyteller, collections, stories, storyPlay],
         registry,
         expected,
       ),
@@ -240,7 +266,7 @@ test('duplicate, omitted, unexpected and shadowed table exports are refused', ()
   assert.throws(
     () =>
       assertRegistry(
-        [withoutUser, usage, storyteller, collections, stories],
+        [withoutUser, usage, storyteller, collections, stories, storyPlay],
         withoutRootUser,
         expected,
       ),
@@ -384,6 +410,34 @@ test('stories registry partition exposes exactly the five story tables by object
   assert.deepEqual([...qualified].sort(), [...STORIES_TERMINAL_TABLES].sort());
 });
 
+test('story-play registry partition exposes exactly the nine story-play tables by object identity', () => {
+  const partitionTables = collectTables(storyPlay);
+  assert.deepEqual(
+    [...partitionTables.keys()].sort(),
+    [...STORY_PLAY_TABLE_EXPORTS].sort(),
+  );
+  for (const name of STORY_PLAY_TABLE_EXPORTS) {
+    assert.equal(
+      storyPlay[name],
+      storyPlaySource[name],
+      `${name} is not the @offscreen/story-play/db object`,
+    );
+    assert.equal(
+      registry[name],
+      storyPlaySource[name],
+      `root ${name} is not the @offscreen/story-play/db object`,
+    );
+  }
+  const qualified = [...partitionTables.values()].map((table) => {
+    const cfg = getTableConfig(table);
+    return `${cfg.schema ?? 'public'}.${cfg.name}`;
+  });
+  assert.deepEqual(
+    [...qualified].sort(),
+    [...STORY_PLAY_TERMINAL_TABLES].sort(),
+  );
+});
+
 test('migration journal on this branch is unchanged', () => {
   const journalPath = path.resolve(
     '../../packages/foundation/db/migrations/meta/_journal.json',
@@ -392,7 +446,7 @@ test('migration journal on this branch is unchanged', () => {
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
   const journal = JSON.parse(journalText) as { entries: { tag: string }[] };
-  assert.equal(journal.entries.length, 6);
+  assert.equal(journal.entries.length, 7);
   assert.equal(journal.entries.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 

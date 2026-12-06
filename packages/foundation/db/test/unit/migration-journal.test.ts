@@ -123,7 +123,11 @@ test('applied prefix accepts empty, partial, and full sequences', async () => {
         hash: must(loaded, 0).hash,
         created_at: String(must(loaded, 0).folderMillis),
       },
-      { id: 2, hash: must(loaded, 1).hash, created_at: must(loaded, 1).folderMillis },
+      {
+        id: 2,
+        hash: must(loaded, 1).hash,
+        created_at: must(loaded, 1).folderMillis,
+      },
       {
         id: 3,
         hash: must(loaded, 2).hash,
@@ -193,7 +197,11 @@ test('rejects missing first and missing middle prefix rows', async () => {
     assert.throws(
       () =>
         assertAppliedPrefix(loaded, [
-          { id: 1, hash: must(loaded, 1).hash, created_at: must(loaded, 1).folderMillis },
+          {
+            id: 1,
+            hash: must(loaded, 1).hash,
+            created_at: must(loaded, 1).folderMillis,
+          },
         ]),
       (error: unknown) =>
         error instanceof AppliedMigrationPrefixError &&
@@ -204,8 +212,16 @@ test('rejects missing first and missing middle prefix rows', async () => {
     assert.throws(
       () =>
         assertAppliedPrefix(loaded, [
-          { id: 1, hash: must(loaded, 0).hash, created_at: must(loaded, 0).folderMillis },
-          { id: 2, hash: must(loaded, 2).hash, created_at: must(loaded, 2).folderMillis },
+          {
+            id: 1,
+            hash: must(loaded, 0).hash,
+            created_at: must(loaded, 0).folderMillis,
+          },
+          {
+            id: 2,
+            hash: must(loaded, 2).hash,
+            created_at: must(loaded, 2).folderMillis,
+          },
         ]),
       (error: unknown) =>
         error instanceof AppliedMigrationPrefixError &&
@@ -341,11 +357,11 @@ test('rejects journal duplicate idx, noncontiguous idx, and unsafe tags', async 
 test('validates the repository migration journal without a database', () => {
   const migrationsFolder = resolve(__dirname, '../../../migrations');
   const loaded = validateMigrationJournal(migrationsFolder);
-  assert.equal(loaded.length, 6);
+  assert.equal(loaded.length, 7);
   const newest = loaded[loaded.length - 1];
   if (newest === undefined) {
     throw new Error('repository journal was empty');
   }
-  assert.equal(newest.folderMillis, 1796578299025);
+  assert.equal(newest.folderMillis, 1796585260618);
   assert.match(newest.hash, /^[0-9a-f]{64}$/);
 });

@@ -1,5 +1,7 @@
 import type { Tx } from '@offscreen/document-collections';
 import { z } from 'zod';
+import { and, eq } from 'drizzle-orm';
+import { storyMember } from './db/tables.js';
 import { lockMember } from './stories/locks.js';
 
 /** Thrown when the current member row does not grant the capability. */
@@ -34,7 +36,48 @@ export async function requireCurrentParticipant(
   input: { storyId: string; userId: string; capability: 'read' | 'play' },
 ): Promise<CurrentParticipant> {
   const { storyId, userId, capability } = inputSchema.parse(input);
-  const member = await lockMember(tx, storyId, userId, 'share');
+  return participantOf(
+    await lockMember(tx, storyId, userId, 'share'),
+    capability,
+  );
+}
+
+/**
+ * The same check as `requireCurrentParticipant` without a row lock, for a
+ * `REPEATABLE READ` snapshot that must not hold locks while it waits or matches
+ * (CHANGE "Read fence"). Authority is enforced by the locking effect transaction
+ * before any result returns.
+ */
+export async function readCurrentParticipant(
+  tx: Tx,
+  input: { storyId: string; userId: string; capability: 'read' | 'play' },
+): Promise<CurrentParticipant> {
+  const { storyId, userId, capability } = inputSchema.parse(input);
+  const [member] = await tx
+    .select({
+      id: storyMember.id,
+      canAdmin: storyMember.canAdmin,
+      canRead: storyMember.canRead,
+      canPlay: storyMember.canPlay,
+    })
+    .from(storyMember)
+    .where(
+      and(eq(storyMember.storyId, storyId), eq(storyMember.userId, userId)),
+    );
+  return participantOf(member, capability);
+}
+
+function participantOf(
+  member:
+    | {
+        id: string;
+        canAdmin: boolean;
+        canRead: boolean;
+        canPlay: boolean;
+      }
+    | undefined,
+  capability: 'read' | 'play',
+): CurrentParticipant {
   if (!member || !(capability === 'read' ? member.canRead : member.canPlay))
     throw new AuthorityDenied();
   return {

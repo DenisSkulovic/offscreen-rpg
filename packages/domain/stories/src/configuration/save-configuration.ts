@@ -57,7 +57,7 @@ export async function saveConfiguration(
   const request = { intent, digest: intentDigest(intent) };
 
   return db.transaction(async (tx): Promise<SaveConfigurationResult> => {
-    const root = await lockStory(tx, storyId, 'update');
+    const root = await lockStory(tx, storyId, 'no key update');
     if (!root) return NOT_AVAILABLE;
     const member = await lockMember(tx, storyId, actor.userId, 'share');
     if (!member || !member.canAdmin) return NOT_AVAILABLE;
