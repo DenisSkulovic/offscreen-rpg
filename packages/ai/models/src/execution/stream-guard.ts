@@ -68,6 +68,11 @@ const ALLOWED_PARTS: ReadonlySet<string> = new Set([
   'text-start',
   'text-delta',
   'text-end',
+  // Tool-call steps (W6-05 T05): counted against the metadata cap like every non-text part.
+  'tool-input-start',
+  'tool-input-delta',
+  'tool-input-end',
+  'tool-call',
   'finish',
   'ping',
   'error',

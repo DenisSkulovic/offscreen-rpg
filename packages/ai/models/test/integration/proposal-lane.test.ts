@@ -30,7 +30,7 @@ import {
   laneContent,
   laneToolCalls,
   quantityFromUsage,
-} from '../../dist/execution/index.js';
+} from '../../dist/execution/native-mapping.js';
 
 // ---- isolation guard: built-ins only, before any SDK import ------------------------------------------------
 function requireOffline(): void {

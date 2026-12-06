@@ -1399,13 +1399,13 @@ test('guard caps: at the limit passes; one over aborts before the SDK sees the p
   }
 });
 
-test('guard caps: unsupported parts (tool call, reasoning, file) are refused before the SDK', async () => {
+test('guard caps: unsupported parts (tool result, reasoning, file) are refused before the SDK', async () => {
   const bad: LanguageModelV4StreamPart[] = [
     {
-      type: 'tool-call',
+      type: 'tool-result',
       toolCallId: 'c1',
       toolName: 'x',
-      input: '{}',
+      result: {},
     },
     { type: 'reasoning-start', id: 'r1' },
   ];

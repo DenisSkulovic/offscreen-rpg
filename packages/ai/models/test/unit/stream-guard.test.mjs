@@ -204,12 +204,28 @@ test('doStream is called at most once; a second invocation is denied without tou
   assert.equal(guard.state().doStreamCalls, 1);
 });
 
+test('tool-call step parts pass the guard and count against the metadata cap', async () => {
+  const toolParts = [
+    { type: 'tool-input-start', id: 't', toolName: 'n' },
+    { type: 'tool-input-delta', id: 't', delta: '{"a"' },
+    { type: 'tool-input-end', id: 't' },
+    { type: 'tool-call', toolCallId: 't', toolName: 'n', input: '{"a":1}' },
+  ];
+  const guard = createStreamGuard(small({ metadataBytes: 1000 }));
+  const { seen, error } = await run(guard, toolParts);
+  assert.equal(error, undefined);
+  assert.deepEqual(seen.map((part) => part.type), toolParts.map((part) => part.type));
+  assert.ok(guard.state().metadataBytes > 0);
+  const tight = createStreamGuard(small({ metadataBytes: 40 }));
+  assert.equal((await run(tight, toolParts)).error.code, 'metadata-limit');
+});
+
 test('unsupported parts are refused, including reasoning, one-over reasoning case and multi-ID text', async () => {
   const kinds = [
     { type: 'reasoning-start', id: 'r' },
     { type: 'reasoning-delta', id: 'r', delta: 'x' },
-    { type: 'tool-call', toolCallId: 't', toolName: 'n', input: '{}' },
-    { type: 'tool-input-start', id: 't', toolName: 'n' },
+    { type: 'tool-result', toolCallId: 't', toolName: 'n', result: {} },
+    { type: 'tool-input-error', id: 't', toolName: 'n' },
     { type: 'file', mediaType: 'x/y', data: 'AA==' },
     { type: 'raw', rawValue: 1 },
     { type: 'source', sourceType: 'url', id: 's', url: 'https://x.invalid' },

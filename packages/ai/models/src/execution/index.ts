@@ -41,3 +41,12 @@ export type {
   TransportRefusal,
   WireCapture,
 } from './transport.js';
+export { createStepInvoker, invokeStepOnModel, nativeFailure } from './step-invoker.js';
+export type {
+  PreparedWire,
+  StepContext,
+  StepInvoker,
+  StepInvokerConfig,
+  StepRequest,
+  StepResultMapped,
+} from './step-invoker.js';

@@ -262,7 +262,7 @@ describe('5 failure and admission matrix', () => {
     const run = await runOne({ agent, model: v4.model });
     assert.equal(run.outcome?.code, 'generation-failed', JSON.stringify(run.outcome));
     assert.equal(run.observations[0]?.kind, 'failed');
-    assert.equal(v4.counts.doGenerate, 1);
+    assert.equal(v4.counts.doStream, 1);
     zeroEffects(run, agent);
   });
   it('a call id reused in a later step: duplicate-conflict, one read only', async () => {
@@ -495,8 +495,8 @@ describe('6 lane and port', () => {
     assert.equal(run.outcome?.code, 'ok', JSON.stringify(run.outcome));
     assert.equal(run.outcome?.steps, 4);
     assert.equal(run.outcome?.toolAttempts, 4);
-    assert.equal(v4.counts.doGenerate, 4);
-    assert.equal(v4.counts.doStream, 0);
+    assert.equal(v4.counts.doStream, 4);
+    assert.equal(v4.counts.doGenerate, 0);
     assert.equal(v4.remaining(), 0);
     assert.equal(agent.research?.counters.reads, 2);
     assert.equal(run.record.state.closed, true);
@@ -544,11 +544,6 @@ describe('7 native provider continuation (AGF-05-R01)', () => {
       ['unauthorized provider configuration', { openrouter: { reasoning_details: [], provider: { order: ['x'] } } }],
       ['nonempty reasoning_details', { openrouter: { reasoning_details: [{ type: 'reasoning.text', text: 'secret' }] } }],
       ['unknown metadata key', { openrouter: { reasoning_details: [], cache: true } }],
-      [
-        'reasoning part in the response',
-        { openrouter: { reasoning_details: [] } },
-        [{ type: 'reasoning', text: 'thinking' }] as V4Content,
-      ],
     ];
     for (const [name, metadata, extra] of scenarios) {
       it(name, async () => {
@@ -560,7 +555,7 @@ describe('7 native provider continuation (AGF-05-R01)', () => {
         assert.equal(run.attempts.length, 0);
         assert.equal(agent.research?.counters.reads, 0);
         assert.equal(run.outcome?.toolAttempts, 0);
-        assert.equal(v4.counts.doGenerate, 1);
+        assert.equal(v4.counts.doStream, 1);
         assert.equal(run.record.log.invokes, 1);
         assert.equal(run.record.log.settles.length, 1);
         assert.equal(run.record.log.settles[0]?.observation.quantity.state, 'known');
@@ -571,6 +566,18 @@ describe('7 native provider continuation (AGF-05-R01)', () => {
         assert.equal(run.counters.network, 0);
       });
     }
+    it('a reasoning part is refused by the stream guard (fail closed, unsupported-part), not mapped', async () => {
+      const agent = await buildAgent({ kind: 'research' });
+      const reasoning = [{ type: 'reasoning', text: 'thinking' }] as V4Content;
+      const v4 = v4Model([v4CallWithMetadata({ openrouter: { reasoning_details: [] } }, 'c1', 'read_record_v1', readArgs, reasoning), v4Text('never')]);
+      const run = await runOne({ agent, model: v4.model });
+      assert.equal(run.outcome?.code, 'generation-unresolved', JSON.stringify(run.outcome));
+      assert.equal(agent.research?.counters.reads, 0);
+      assert.equal(v4.counts.doStream, 1);
+      assert.equal(run.record.log.invokes, 1);
+      assert.equal(run.record.state.closed, true);
+      assert.equal(run.counters.network, 0);
+    });
   });
 });
 
