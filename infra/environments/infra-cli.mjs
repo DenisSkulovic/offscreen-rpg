@@ -745,8 +745,6 @@ function usage(writeError) {
  * @param {string[]} argv
  * @param {{
  *   run?: typeof runPlatformCommand,
- *   runner?: typeof defaultPlatformRunner,
- *   memoryMiB?: number | null,
  *   io?: { write?: (chunk: string) => void, writeError?: (chunk: string) => void },
  * }} [deps]
  */
