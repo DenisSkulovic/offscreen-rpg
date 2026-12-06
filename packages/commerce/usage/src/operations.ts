@@ -1088,10 +1088,7 @@ export async function inspectIn(
   const incidents = await listIncidents(tx, row.id);
   const unresolved = (attemptId: string) =>
     incidents.filter(
-      (item) =>
-        item.attemptId === attemptId &&
-        (!item.acknowledged ||
-          lane.lastResumeRevision <= item.holdLaneRevision),
+      (item) => item.attemptId === attemptId && incidentUnresolved(item, lane),
     );
   const items = attempts.map((attempt) => {
     const open = unresolved(attempt.id);
