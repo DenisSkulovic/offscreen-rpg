@@ -83,3 +83,18 @@ Nothing here has been run yet; this is the plan. Native gates run on a disposabl
 | W6-11 | Joint end-to-end and G03. |
 
 C01, H01, H02 and funded activation stay held. Lane concurrency and OD-W6-10 are not in scope.
+
+## Construction receipt, T01–T06 (2026-12-06; held for T07)
+
+Source: `change/w6-04-usage-composition` at `5708ab0c2` (base `implementation/wave-vi-first-playable` `0ab0ed888`). **Not joined:** T02 adds the Run-binding columns. Their migration (T07) is generated only after Wave V's 0006/0007 reach main, so the Change joins together with T07.
+- **G01 (partial): PASS.** `@offscreen/usage` unit 78/78; `@offscreen/entitlements` unit 102/102; `module-graph.test.mjs` 39/39. ESLint import restrictions were checked by hand: a foreign importer of `./composition` errors; `observeAttempt` outside `story-play/src/steps/settle.ts` errors.
+- **G01 (expected failure):** the `db-migrations` rolling guard fails until T07.
+- **Existing native suites:** 27/32 on disposable PostgreSQL 18 (standalone paths). The 5 failures are outside changed code: four assert the 2-migration history that main already outgrew, and one is a local `psql` shim limit.
+- **NOT RUN (T07):** the composed G02 cases and the fixture role.
+- **Independent diff review:** ACCEPT WITH DEFERRED, with no Critical or High findings. M1 (shared incident predicate) was fixed at `5708ab0c2`. Deferred:
+  - L1: add a lint fixture test for the two import restrictions once `story-play` exists (W6-07).
+  - L2: AuthN authority writers take only the actor advisory key and never wait on the finance lock. Record this in the Usage README at T07 closure.
+  - L3: `authorizeDispatch` reveals the attempt state before `requireRun`. There is no financial effect.
+  - L4: the DUR wording "checked by instanceof" should read "a private-field brand"; reconcile at closure.
+  - Remove the retained `runTransaction` wrapper when `admin.ts` moves to `financeTransaction`.
+
