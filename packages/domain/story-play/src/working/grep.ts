@@ -155,13 +155,43 @@ export async function overlayGrep(
 ): Promise<GrepOutput> {
   const { db, storyId, area, signal, invocation } = options;
   const scope = request.path;
-  if (request.pattern.length > 1000)
-    throw new GrepRefusal('pattern-too-long', scope);
+  const effectScope = options.scope ?? `working:${area}`;
+  /** The effect transaction: shared content scope lock, member, attempt; a failed fence returns nothing. */
+  const recordOutcome = (
+    status: 'ok' | 'recoverable',
+    docs: readonly { documentId: string; revision: number }[],
+  ): Promise<void> =>
+    db.transaction(async (tx) => {
+      await lockContentScopeShared(tx, storyId);
+      const grant = await options.fence(tx);
+      await recordEffect(tx, {
+        attemptId: grant.attemptId,
+        invocation,
+        status,
+        served: docs.map((d) => ({
+          scope: effectScope,
+          document_id: d.documentId,
+          revision: d.revision,
+        })),
+      });
+    });
+  const refuse = async (
+    code: ConstructorParameters<typeof GrepRefusal>[0],
+  ): Promise<never> => {
+    const refusal = new GrepRefusal(code, scope);
+    try {
+      await recordOutcome('recoverable', []);
+    } catch (cause) {
+      if (!(cause instanceof AuthorityDenied)) throw cause;
+    }
+    throw refusal;
+  };
+  if (request.pattern.length > 1000) return refuse('pattern-too-long');
   const flags = request.caseSensitive ? 'g' : 'gi';
   try {
     new RegExp(request.pattern, flags);
   } catch {
-    throw new GrepRefusal('unsupported-pattern', scope);
+    return refuse('unsupported-pattern');
   }
   const deadlineAt =
     performance.now() + (options.deadlineMs ?? GREP_DEADLINE_MS);
@@ -178,6 +208,7 @@ export async function overlayGrep(
   } catch (error) {
     const reason = stopOf(error);
     if (reason === undefined) throw error;
+    await recordOutcome('ok', []);
     return { matches: [], incomplete: reason };
   }
   let hits: Hit[];
@@ -214,6 +245,10 @@ export async function overlayGrep(
         throw error;
       }
     }
+  } catch (error) {
+    if (error instanceof GrepRefusal)
+      return refuse(error.code as ConstructorParameters<typeof GrepRefusal>[0]);
+    throw error;
   } finally {
     await matcher.close();
   }
@@ -225,25 +260,11 @@ export async function overlayGrep(
       ? 'result-limit'
       : null);
 
-  // The effect transaction: shared content scope lock, member, attempt; a failed fence returns nothing.
-  await db.transaction(async (tx) => {
-    await lockContentScopeShared(tx, storyId);
-    const grant = await options.fence(tx);
-    await recordEffect(tx, {
-      attemptId: grant.attemptId,
-      invocation,
-      status: 'ok',
-      served: merged.docs.map((d) => ({
-        scope: options.scope ?? `working:${area}`,
-        document_id: d.documentId,
-        revision: d.revision,
-      })),
-    });
-  });
+  await recordOutcome('ok', merged.docs);
   for (const d of merged.docs)
     invocation.observe({
       kind: 'served',
-      scope: options.scope ?? `working:${area}`,
+      scope: effectScope,
       documentId: d.documentId,
       revision: d.revision,
     });

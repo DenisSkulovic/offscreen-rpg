@@ -25,6 +25,8 @@ import { CaptureRefusal } from './capture.js';
 import { listChanges } from './changes.js';
 import { DiscardRefusal, discardChange } from './discard.js';
 import {
+  ContentBusyRefusal,
+  ContentCorruptRefusal,
   ContentErasedRefusal,
   InvalidWorkingPathError,
   WorkingQuotaError,
@@ -87,6 +89,9 @@ const sha256 = (text: string): string =>
 export function refusalOf(error: unknown): LocalToolRefusal | undefined {
   if (error instanceof AuthorityDenied)
     return new LocalToolRefusal('denied', 'authority-denied');
+  // A corrupt chain fails closed: nothing is substituted and the call is not retryable.
+  if (error instanceof ContentCorruptRefusal)
+    return new LocalToolRefusal('failed', 'corrupt');
   const table: [new (...args: never[]) => Error, string][] = [
     [FileNotFoundError, 'file-not-found'],
     [DirectoryNotFoundError, 'directory-not-found'],
@@ -97,6 +102,7 @@ export function refusalOf(error: unknown): LocalToolRefusal | undefined {
     [InvalidWorkingPathError, 'invalid-path'],
     [WorkingQuotaError, 'quota-exceeded'],
     [ContentErasedRefusal, 'content-erased'],
+    [ContentBusyRefusal, 'busy'],
     [EffectHeldError, 'effect-held'],
   ];
   for (const [type, code] of table)

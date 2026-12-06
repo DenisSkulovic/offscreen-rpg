@@ -23,7 +23,7 @@ import { AuthorityDenied } from '@offscreen/stories';
 import { lockContentScopeShared } from '../admission/command.js';
 import type { Fence } from '../attempts/fence.js';
 import {
-  ContentErasedError,
+  contentFailureClass,
   prepareContent,
   putContent,
   readContentTexts,
@@ -74,6 +74,20 @@ export class WorkingQuotaError extends FilesystemError {
   }
 }
 
+/** A content decode was refused while the codec's worker was busy: recoverable `busy`. */
+export class ContentBusyRefusal extends FilesystemError {
+  constructor(path: string) {
+    super('busy', 'ECONTENT_BUSY', path);
+  }
+}
+
+/** A content chain failed verification: fail closed, nothing substituted (`failed`, reason `corrupt`). */
+export class ContentCorruptRefusal extends FilesystemError {
+  constructor(path: string) {
+    super('corrupt', 'ECONTENT_CORRUPT', path);
+  }
+}
+
 /** The effect an erased digest refuses: the model never reads back its own write as erased. */
 export class ContentErasedRefusal extends FilesystemError {
   constructor(path: string) {
@@ -93,12 +107,20 @@ export interface WorkingFilesystemOptions {
   readonly readBase?: (tx: Tx, digest: string) => Promise<string>;
   /** `working:<area>` by default; the observation scope of this mount's served revisions. */
   readonly scope?: string;
+  /** One read operation's aggregate statement deadline; defaults to {@link READ_DEADLINE_MS}. */
+  readonly deadlineMs?: number;
 }
+
+/** The same aggregate bound as the grep deadline. */
+export const READ_DEADLINE_MS = 5000;
+const QUERY_CANCELED = '57014';
 
 type Refusal =
   | InvalidWorkingPathError
   | WorkingQuotaError
   | ContentErasedRefusal
+  | ContentBusyRefusal
+  | ContentCorruptRefusal
   | FileExistsError
   | FileNotFoundError
   | IsDirectoryError
@@ -108,6 +130,20 @@ type Refusal =
 
 const isRefusal = (error: unknown): error is Refusal =>
   error instanceof FilesystemError || error instanceof EffectHeldError;
+
+/** The owner's refusal for an error: a content failure is mapped by class, a filesystem error stands. */
+const refusalFor = (error: unknown, path: string): Refusal | undefined => {
+  switch (contentFailureClass(error)) {
+    case 'content-erased':
+      return new ContentErasedRefusal(path);
+    case 'busy':
+      return new ContentBusyRefusal(path);
+    case 'corrupt':
+      return new ContentCorruptRefusal(path);
+    default:
+      return isRefusal(error) ? error : undefined;
+  }
+};
 
 /**
  * Mastra `WorkspaceFilesystem` over one working set and area (WVW-07 CHANGE "Provider",
@@ -127,11 +163,29 @@ export function workingFilesystem(
       throw new PermissionError(path ?? '/', operation);
     };
 
-  const readTx = <T>(read: (tx: Tx) => Promise<T>): Promise<T> =>
-    db.transaction(async (tx) => {
+  /**
+   * The read transaction of CHANGE "Read fence": the read fence, then `read`, which calls
+   * `budget` before each statement group so it runs under the remaining operation deadline.
+   */
+  const readTx = <T>(
+    read: (tx: Tx, budget: () => Promise<void>) => Promise<T>,
+  ): Promise<T> => {
+    const deadlineAt =
+      performance.now() + (options.deadlineMs ?? READ_DEADLINE_MS);
+    return db.transaction(async (tx) => {
+      const budget = async (): Promise<void> => {
+        const remaining = deadlineAt - performance.now();
+        if (remaining <= 0)
+          throw Object.assign(new Error('deadline'), { code: QUERY_CANCELED });
+        await tx.execute(
+          sql`select set_config('statement_timeout', ${String(Math.max(1, Math.floor(remaining)))}, true)`,
+        );
+      };
+      await budget();
       await readFence(tx);
-      return read(tx);
+      return read(tx, budget);
     });
+  };
 
   const bodyOf = async (tx: Tx, doc: EffectiveDocument): Promise<string> => {
     if (doc.origin === 'base') {
@@ -154,7 +208,7 @@ export function workingFilesystem(
     (await effectiveDocuments(tx, setId, area, { under: logical })).length > 0;
 
   /** The effect transaction of CHANGE "Read fence": records what was served, or denies the result. */
-  const recordServed = (doc: EffectiveDocument): Promise<void> =>
+  const recordServed = (doc?: EffectiveDocument): Promise<void> =>
     db.transaction(async (tx) => {
       await lockContentScopeShared(tx, storyId);
       const grant = await fence(tx);
@@ -162,18 +216,46 @@ export function workingFilesystem(
         attemptId: grant.attemptId,
         invocation,
         status: 'ok',
-        resultDigest: doc.digest,
-        served: [
-          { scope, document_id: doc.documentId, revision: doc.revision },
-        ],
+        ...(doc === undefined
+          ? {}
+          : {
+              resultDigest: doc.digest,
+              served: [
+                { scope, document_id: doc.documentId, revision: doc.revision },
+              ],
+            }),
       });
-      invocation.observe({
-        kind: 'served',
-        scope,
-        documentId: doc.documentId,
-        revision: doc.revision,
-      });
+      if (doc !== undefined)
+        invocation.observe({
+          kind: 'served',
+          scope,
+          documentId: doc.documentId,
+          revision: doc.revision,
+        });
     });
+
+  /**
+   * One read operation: `run` in the read transaction, then its one effect row (the served
+   * document for `readFile`). A refusal, including a mapped content failure, records a
+   * `recoverable` row and is rethrown.
+   */
+  const observed = async <T>(
+    path: string,
+    run: () => Promise<T>,
+    serves: (result: T) => EffectiveDocument | undefined = () => undefined,
+  ): Promise<T> => {
+    let result: T;
+    try {
+      result = await run();
+    } catch (error) {
+      const refusal = refusalFor(error, path);
+      if (refusal === undefined) throw error;
+      await recordRefusal(refusal);
+      throw refusal;
+    }
+    await recordServed(serves(result));
+    return result;
+  };
 
   /**
    * One write: tx, shared content scope lock, fence, set lock, receipt, then `apply`
@@ -221,13 +303,10 @@ export function workingFilesystem(
         );
       });
     } catch (error) {
-      if (error instanceof ContentErasedError) {
-        const refusal = new ContentErasedRefusal(path);
-        await recordRefusal(refusal);
-        throw refusal;
-      }
-      if (isRefusal(error)) await recordRefusal(error);
-      throw error;
+      const refusal = refusalFor(error, path);
+      if (refusal === undefined) throw error;
+      await recordRefusal(refusal);
+      throw refusal;
     }
     invocation.observe({ kind: 'known-applied' });
   };
@@ -371,84 +450,98 @@ export function workingFilesystem(
       };
     },
 
-    async readFile(path: string): Promise<string> {
-      const logical = toWorkingPath(path);
-      if (logical === undefined) throw new FileNotFoundError(path);
-      const { doc, text } = await readTx(async (tx) => {
-        const found = logical === '' ? undefined : await findOne(tx, logical);
-        if (found === undefined) {
-          if (await isDirectory(tx, logical)) throw new IsDirectoryError(path);
-          throw new FileNotFoundError(path);
-        }
-        return { doc: found, text: await bodyOf(tx, found) };
-      });
-      await recordServed(doc);
-      return text;
+    readFile(path: string): Promise<string> {
+      return observed(
+        path,
+        async () => {
+          const logical = toWorkingPath(path);
+          if (logical === undefined) throw new FileNotFoundError(path);
+          return readTx(async (tx, budget) => {
+            const found =
+              logical === '' ? undefined : await findOne(tx, logical);
+            if (found === undefined) {
+              await budget();
+              if (await isDirectory(tx, logical))
+                throw new IsDirectoryError(path);
+              throw new FileNotFoundError(path);
+            }
+            await budget();
+            return { doc: found, text: await bodyOf(tx, found) };
+          });
+        },
+        (read) => read.doc,
+      ).then((read) => read.text);
     },
 
-    async exists(path: string): Promise<boolean> {
-      const logical = toWorkingPath(path);
-      if (logical === undefined) return false;
-      return readTx(async (tx) =>
-        logical !== '' && (await findOne(tx, logical)) !== undefined
-          ? true
-          : isDirectory(tx, logical),
-      );
-    },
-
-    async stat(path: string): Promise<FileStat> {
-      const logical = toWorkingPath(path);
-      if (logical === undefined) throw new FileNotFoundError(path);
-      return readTx(async (tx) => {
-        const doc = logical === '' ? undefined : await findOne(tx, logical);
-        if (doc !== undefined) {
-          const modifiedAt = new Date(doc.revision);
-          return {
-            name: logical.split('/').pop() ?? logical,
-            path: `/${logical}`,
-            type: 'file' as const,
-            size: doc.byteLength,
-            createdAt: modifiedAt,
-            modifiedAt,
-          };
-        }
-        if (!(await isDirectory(tx, logical)))
-          throw new FileNotFoundError(path);
-        const epoch = new Date(0);
-        return {
-          name: logical === '' ? '/' : (logical.split('/').pop() ?? logical),
-          path: logical === '' ? '/' : `/${logical}`,
-          type: 'directory' as const,
-          size: 0,
-          createdAt: epoch,
-          modifiedAt: epoch,
-        };
-      });
-    },
-
-    async readdir(
-      path: string,
-      listOptions?: ListOptions,
-    ): Promise<FileEntry[]> {
-      const logical = toWorkingPath(path);
-      if (logical === undefined) throw new DirectoryNotFoundError(path);
-      return readTx(async (tx) => {
-        if (logical !== '' && (await findOne(tx, logical)) !== undefined)
-          throw new NotDirectoryError(path);
-        const docs = await effectiveDocuments(tx, setId, area, {
-          under: logical,
+    exists(path: string): Promise<boolean> {
+      return observed(path, async () => {
+        const logical = toWorkingPath(path);
+        if (logical === undefined) return false;
+        return readTx(async (tx, budget) => {
+          if (logical !== '' && (await findOne(tx, logical)) !== undefined)
+            return true;
+          await budget();
+          return isDirectory(tx, logical);
         });
-        if (logical !== '' && docs.length === 0)
-          throw new DirectoryNotFoundError(path);
-        if (listOptions?.recursive === true) {
-          const prefix = logical === '' ? '' : `${logical}/`;
-          return docs.map((d) => ({
-            name: d.path.slice(prefix.length),
-            type: 'file' as const,
-            size: d.byteLength,
-          }));
-        }
-        return listDirectory(docs, logical);
+      });
+    },
+
+    stat(path: string): Promise<FileStat> {
+      return observed(path, async () => {
+        const logical = toWorkingPath(path);
+        if (logical === undefined) throw new FileNotFoundError(path);
+        return readTx(async (tx, budget) => {
+          const doc = logical === '' ? undefined : await findOne(tx, logical);
+          if (doc !== undefined) {
+            const modifiedAt = new Date(doc.revision);
+            return {
+              name: logical.split('/').pop() ?? logical,
+              path: `/${logical}`,
+              type: 'file' as const,
+              size: doc.byteLength,
+              createdAt: modifiedAt,
+              modifiedAt,
+            };
+          }
+          await budget();
+          if (!(await isDirectory(tx, logical)))
+            throw new FileNotFoundError(path);
+          const epoch = new Date(0);
+          return {
+            name: logical === '' ? '/' : (logical.split('/').pop() ?? logical),
+            path: logical === '' ? '/' : `/${logical}`,
+            type: 'directory' as const,
+            size: 0,
+            createdAt: epoch,
+            modifiedAt: epoch,
+          };
+        });
+      });
+    },
+
+    readdir(path: string, listOptions?: ListOptions): Promise<FileEntry[]> {
+      return observed(path, async () => {
+        const logical = toWorkingPath(path);
+        if (logical === undefined) throw new DirectoryNotFoundError(path);
+        return readTx(async (tx, budget) => {
+          if (logical !== '' && (await findOne(tx, logical)) !== undefined)
+            throw new NotDirectoryError(path);
+          await budget();
+          const docs = await effectiveDocuments(tx, setId, area, {
+            under: logical,
+          });
+          if (logical !== '' && docs.length === 0)
+            throw new DirectoryNotFoundError(path);
+          if (listOptions?.recursive === true) {
+            const prefix = logical === '' ? '' : `${logical}/`;
+            return docs.map((d) => ({
+              name: d.path.slice(prefix.length),
+              type: 'file' as const,
+              size: d.byteLength,
+            }));
+          }
+          return listDirectory(docs, logical);
+        });
       });
     },
 
@@ -466,18 +559,30 @@ export function workingFilesystem(
       // Encode before the transaction, against the captured text this write edits.
       let prepared: PreparedContent;
       try {
-        const captured = await readTx(async (tx) => {
+        const captured = await readTx(async (tx, budget) => {
           const doc = await findOne(tx, logical);
           if (doc === undefined || doc.origin !== 'working') return undefined;
-          return { digest: doc.digest, text: await bodyOf(tx, doc) };
+          await budget();
+          try {
+            return { digest: doc.digest, text: await bodyOf(tx, doc) };
+          } catch (error) {
+            // An erased or corrupt base is no base: the write is a full frame.
+            const failure = contentFailureClass(error);
+            if (failure === 'content-erased' || failure === 'corrupt')
+              return undefined;
+            throw error;
+          }
         });
         prepared = await prepareContent({
           text: toText(content),
           ...(captured ? { base: captured } : {}),
         });
       } catch (error) {
-        if (!(error instanceof RangeError)) throw error;
-        const refusal = new WorkingQuotaError(path, 'file-bytes');
+        const refusal =
+          error instanceof RangeError
+            ? new WorkingQuotaError(path, 'file-bytes')
+            : refusalFor(error, path);
+        if (refusal === undefined) throw error;
         await recordRefusal(refusal);
         throw refusal;
       }
@@ -593,17 +698,26 @@ export function workingFilesystem(
       }
       // A base document gains a story content row under its new identity row (same body).
       let baseBody: PreparedContent | undefined;
-      const peek = await readTx(async (tx) => {
-        const doc = await findOne(tx, from);
-        return doc === undefined
-          ? undefined
-          : {
-              doc,
-              text: doc.origin === 'base' ? await bodyOf(tx, doc) : undefined,
-            };
-      });
-      if (peek?.text !== undefined)
-        baseBody = await prepareContent({ text: peek.text });
+      let peek:
+        { doc: EffectiveDocument; text: string | undefined } | undefined;
+      try {
+        peek = await readTx(async (tx, budget) => {
+          const doc = await findOne(tx, from);
+          if (doc === undefined) return undefined;
+          await budget();
+          return {
+            doc,
+            text: doc.origin === 'base' ? await bodyOf(tx, doc) : undefined,
+          };
+        });
+        if (peek?.text !== undefined)
+          baseBody = await prepareContent({ text: peek.text });
+      } catch (error) {
+        const refusal = refusalFor(error, src);
+        if (refusal === undefined) throw error;
+        await recordRefusal(refusal);
+        throw refusal;
+      }
       await mutate(src, async (tx, { revisionSeq }) => {
         const doc = await findOne(tx, from);
         if (doc === undefined) throw new FileNotFoundError(src);

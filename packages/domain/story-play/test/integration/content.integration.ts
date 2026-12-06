@@ -23,7 +23,10 @@ import {
   readContentTexts,
   referenceContent,
 } from '../../src/content/content.js';
-import { ContentErasedRefusal } from '../../src/working/filesystem.js';
+import {
+  ContentCorruptRefusal,
+  ContentErasedRefusal,
+} from '../../src/working/filesystem.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import {
   admit,
@@ -348,7 +351,7 @@ test('corruption reads corrupt with nothing substituted: a bad payload, a wrong 
     'update story_play_content set payload = $3 where story_id = $1 and digest = $2',
     [h.storyId, sha256('corruptible body'), Buffer.from('garbage')],
   );
-  await assert.rejects(h.mount().fs.readFile('c.md'), CorruptContentError);
+  await assert.rejects(h.mount().fs.readFile('c.md'), ContentCorruptRefusal);
 });
 
 test('CodecBusyError maps to busy and leaves the row alone', async () => {
@@ -480,7 +483,7 @@ test('an erased digest stays erased: reads return content-erased, writes are ref
     assert.equal(contentFailureClass(e), 'content-erased');
     return true;
   });
-  await assert.rejects(h.mount().fs.readFile('gone.md'), ContentErasedError);
+  await assert.rejects(h.mount().fs.readFile('gone.md'), ContentErasedRefusal);
 
   // Re-inserting the digest, by text or by reference, is refused and leaves the row erased.
   await assert.rejects(

@@ -8,7 +8,12 @@ import {
 } from '../../src/working/capture.js';
 import { classifyChange, type Change } from '../../src/working/changes.js';
 import { occupiesBasePath } from '../../src/working/discard.js';
-import { mergeHits, overlayGrep, GrepRefusal } from '../../src/working/grep.js';
+import {
+  GrepRefusal,
+  mergeHits,
+  overlayGrep,
+  statementCanceller,
+} from '../../src/working/grep.js';
 import { splitMountPath } from '../../src/working/move.js';
 import {
   bindWorkingTools,
@@ -214,17 +219,40 @@ test('mergeHits orders by path before the limit and reports truncation', () => {
   assert.equal(mergeHits([hit('a.md', 3)], 5, 40).truncated, true);
 });
 
-test('overlayGrep refuses an invalid or over-long pattern before any permit or query', async () => {
+test('overlayGrep refuses an invalid or over-long pattern before any permit or query, recording a recoverable row', async () => {
+  const statements: string[] = [];
+  const tx = {
+    execute: (query: unknown) => {
+      statements.push(JSON.stringify(query));
+      return Promise.resolve({ rows: [] });
+    },
+  };
+  let fences = 0;
+  let transactions = 0;
   const base = {
-    db: undefined as unknown as Db,
+    db: {
+      transaction: (run: (t: unknown) => Promise<unknown>) => {
+        transactions += 1;
+        return run(tx);
+      },
+    } as unknown as Db,
     storyId: 's',
     userId: 'u',
     attemptId: 'a',
     executorRef: 'e',
     setId: 'w',
     area: 'candidate' as const,
-    fence: undefined as never,
-    invocation: undefined as never,
+    fence: (() => {
+      fences += 1;
+      return Promise.resolve({ attemptId: 'a' });
+    }) as never,
+    invocation: {
+      effectKey: 'k',
+      intentSha256: 'i',
+      toolName: 'grep',
+      toolVersion: 'v',
+      observe: () => undefined,
+    },
     signal: new AbortController().signal,
   };
   const request = {
@@ -233,12 +261,59 @@ test('overlayGrep refuses an invalid or over-long pattern before any permit or q
     contextLines: 0,
     maxResults: 10,
   };
-  await assert.rejects(
-    overlayGrep(base, { ...request, pattern: '(' }),
-    GrepRefusal,
+  for (const pattern of ['(', 'a'.repeat(1001)]) {
+    await assert.rejects(
+      overlayGrep(base, { ...request, pattern }),
+      GrepRefusal,
+    );
+  }
+  // Only the effect transaction ran: lock, fence, one effect insert per refusal; no page query or set_config.
+  assert.equal(transactions, 2);
+  assert.equal(fences, 2);
+  assert.equal(
+    statements.filter((q) => q.includes('story_play_tool_effect')).length,
+    2,
   );
-  await assert.rejects(
-    overlayGrep(base, { ...request, pattern: 'a'.repeat(1001) }),
-    GrepRefusal,
+  assert.equal(
+    statements.some((q) => q.includes('set_config') || q.includes('working_')),
+    false,
   );
+  assert.ok(statements.some((q) => q.includes('recoverable')));
+});
+
+test('statementCanceller cancels only a statement in flight, and settle awaits the cancel', async () => {
+  let cancels = 0;
+  let cancelDone = false;
+  const cancelBackend = async () => {
+    cancels += 1;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    cancelDone = true;
+  };
+
+  // Abort during an in-flight statement: one cancel, awaited by settle().
+  const inFlight = new AbortController();
+  const a = statementCanceller(cancelBackend, inFlight.signal);
+  const running = a.track(
+    () => new Promise((resolve) => setTimeout(resolve, 5)),
+  );
+  inFlight.abort();
+  await running;
+  await a.settle();
+  assert.equal(cancels, 1);
+  assert.equal(cancelDone, true);
+
+  // Abort while idle: none.
+  const idle = new AbortController();
+  const b = statementCanceller(cancelBackend, idle.signal);
+  await b.track(() => Promise.resolve());
+  idle.abort();
+  await b.settle();
+  assert.equal(cancels, 1);
+
+  // Abort after settle: none.
+  const late = new AbortController();
+  const c = statementCanceller(cancelBackend, late.signal);
+  await c.settle();
+  late.abort();
+  assert.equal(cancels, 1);
 });
