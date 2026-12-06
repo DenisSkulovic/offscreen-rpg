@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { canonicalDigest, canonicalJson } from '../../src/canonical.js';
+import { contentOf, creativeDefaultsOf } from '../../src/profiles/queries.js';
 import {
   PROFILE_LIMITS,
   PROFILE_ROOT_NAMESPACE,
@@ -9,7 +11,7 @@ import {
   requestDigest,
   uuidV5,
 } from '../../src/profiles/schemas.js';
-import { canonicalDigest } from '../../src/canonical.js';
+import { writerFacingSettingsSchema } from '../../src/settings/writer-facing.js';
 
 const base = { name: 'Dry wit', description: '', body: 'Narrate plainly.' };
 const parse = (patch: object) =>
@@ -87,6 +89,107 @@ test('digest canonicalization ignores key order and skill order, binds scope', (
   );
   assert.match(bodySha256('x'), /^[0-9a-f]{64}$/);
   assert.throws(() => canonicalDigest({ n: 1.5 }));
+});
+
+test('creativeDefaults: null and {} normalize to the same canonical content', () => {
+  const fromNull = normalizeContent(
+    profileContentSchema.parse({ ...base, creativeDefaults: null }),
+  );
+  const fromEmpty = normalizeContent(
+    profileContentSchema.parse({ ...base, creativeDefaults: {} }),
+  );
+  assert.equal(fromNull.creativeDefaults, null);
+  assert.equal(fromEmpty.creativeDefaults, null);
+  assert.equal(
+    canonicalJson(fromNull),
+    canonicalJson(fromEmpty),
+  );
+});
+
+test('changing only creativeDefaults changes save digest and breaks identity', () => {
+  const scope = {
+    profileId: '00000000-0000-4000-8000-000000000001',
+    expectedRevisionId: '00000000-0000-4000-8000-000000000002',
+  };
+  const plain = normalizeContent(profileContentSchema.parse({ ...base }));
+  const directed = normalizeContent(
+    profileContentSchema.parse({
+      ...base,
+      creativeDefaults: {
+        narrativeInitiative: { policy: 'directed' },
+      },
+    }),
+  );
+  assert.notEqual(
+    requestDigest('save', { ...scope, content: plain }),
+    requestDigest('save', { ...scope, content: directed }),
+  );
+  assert.notEqual(canonicalJson(plain), canonicalJson(directed));
+});
+
+test('clone path preserves canonical creativeDefaults through contentOf', () => {
+  const defaults = {
+    tone: { tags: ['dry', 'measured'] },
+    dramaticRhythm: { policy: 'quiet' as const },
+  };
+  const row = {
+    id: '00000000-0000-4000-8000-000000000099',
+    profileId: '00000000-0000-4000-8000-000000000001',
+    revision: 1,
+    name: base.name,
+    description: base.description,
+    body: base.body,
+    bodySha256: bodySha256(base.body),
+    presentation: {},
+    creativeDefaults: defaults,
+    createdBy: 'actor',
+    createdAt: new Date().toISOString(),
+  };
+  const cloned = normalizeContent(contentOf(row, []));
+  const expected = normalizeContent(
+    profileContentSchema.parse({ ...base, creativeDefaults: defaults }),
+  );
+  assert.equal(
+    canonicalJson(cloned),
+    canonicalJson(expected),
+  );
+  assert.deepEqual(cloned.creativeDefaults, expected.creativeDefaults);
+});
+
+test('writerFacingSettings refuses unknown keys, NUL, lone surrogates, excess tags and invalid policies', () => {
+  const tags8 = Array.from({ length: 8 }, (_, i) => `tag${i}`);
+  assert.ok(writerFacingSettingsSchema.safeParse({ tone: { tags: tags8 } }).success);
+  const refuse = (value: unknown) =>
+    assert.ok(!writerFacingSettingsSchema.safeParse(value).success);
+  refuse({ extra: true });
+  refuse({ tone: { tags: ['ok\0'] } });
+  refuse({ tone: { tags: ['x\ud800'] } });
+  refuse({ tone: { tags: [...tags8, 'ninth'] } });
+  refuse({ dramaticRhythm: { policy: 'loud' } });
+});
+
+test('stored creativeDefaults that fail schema validation throw on read', () => {
+  assert.throws(
+    () => creativeDefaultsOf({ tone: { tags: ['a'], extra: 1 } }),
+    /creative defaults failed validation/,
+  );
+  const row = {
+    id: '00000000-0000-4000-8000-000000000099',
+    profileId: '00000000-0000-4000-8000-000000000001',
+    revision: 1,
+    name: base.name,
+    description: base.description,
+    body: base.body,
+    bodySha256: bodySha256(base.body),
+    presentation: {},
+    creativeDefaults: { narrativeInitiative: { policy: 'loud' } },
+    createdBy: 'actor',
+    createdAt: new Date().toISOString(),
+  };
+  assert.throws(
+    () => contentOf(row, []),
+    /creative defaults failed validation/,
+  );
 });
 
 test('uuid v5 matches the RFC 9562 example and is deterministic', () => {

@@ -12,8 +12,10 @@ import {
   canReadHistory,
   type ProfileAccess,
 } from '../sharing.js';
+import type { WriterFacingSettingsV1 } from '../settings/writer-facing.js';
 import {
   accessOf,
+  contentOf,
   exactRevision,
   headRevision,
   lockRoot,
@@ -33,6 +35,7 @@ export interface RevisionView {
   body: string;
   presentation: Record<string, string>;
   skillVersionIds: string[];
+  creativeDefaults: WriterFacingSettingsV1 | null;
   createdAt: string;
 }
 
@@ -52,14 +55,17 @@ export type ReadResult<T> =
 const notAvailable = { status: 'not-available' } as const;
 
 async function viewOf(db: Executor, row: RevisionRow): Promise<RevisionView> {
+  const skillVersionIds = await skillIdsOf(db, row.id);
+  const content = contentOf(row, skillVersionIds);
   return {
     id: row.id,
     revision: row.revision,
     name: row.name,
     description: row.description,
     body: row.body,
-    presentation: row.presentation as Record<string, string>,
-    skillVersionIds: await skillIdsOf(db, row.id),
+    presentation: content.presentation,
+    skillVersionIds,
+    creativeDefaults: content.creativeDefaults ?? null,
     createdAt: row.createdAt,
   };
 }

@@ -26,6 +26,7 @@ test('seven relations with the specified columns', () => {
           'body_sha256',
           'created_at',
           'created_by',
+          'creative_defaults',
           'description',
           'id',
           'name',
@@ -121,6 +122,11 @@ test('builtin_key presence, role and digest shape are database checks', () => {
   assert.ok(
     names(tables.storytellerProfileRevision).includes(
       'storyteller_profile_revision_body_sha256_check',
+    ),
+  );
+  assert.ok(
+    names(tables.storytellerProfileRevision).includes(
+      'storyteller_profile_revision_creative_defaults_check',
     ),
   );
 });

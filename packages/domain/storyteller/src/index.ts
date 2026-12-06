@@ -31,3 +31,8 @@ export { PostgresBlobStore } from './skills/blob-store.js';
 export { publishSkill } from './skills/publish.js';
 export type { PublishResult } from './skills/publish.js';
 export { skillSourceFor } from './skills/skill-source.js';
+export {
+  canonicalCreativeDefaults,
+  writerFacingSettingsSchema,
+} from './settings/writer-facing.js';
+export type { WriterFacingSettingsV1 } from './settings/writer-facing.js';

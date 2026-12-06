@@ -68,6 +68,7 @@ export const storytellerProfileRevision = pgTable(
     body: text('body').notNull(),
     bodySha256: text('body_sha256').notNull(),
     presentation: jsonb('presentation').notNull().default({}),
+    creativeDefaults: jsonb('creative_defaults'),
     createdBy: text('created_by').notNull(),
     createdAt: ts('created_at').notNull().defaultNow(),
   },
@@ -112,6 +113,10 @@ export const storytellerProfileRevision = pgTable(
     check(
       'storyteller_profile_revision_created_by_check',
       sql`char_length(${t.createdBy}) between 1 and 256`,
+    ),
+    check(
+      'storyteller_profile_revision_creative_defaults_check',
+      sql`${t.creativeDefaults} is null or jsonb_typeof(${t.creativeDefaults}) = 'object'`,
     ),
   ],
 );
