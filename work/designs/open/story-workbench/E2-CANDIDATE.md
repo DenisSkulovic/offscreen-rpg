@@ -1,19 +1,157 @@
-# DWB-D01 | E2 consolidated candidate — Developer Story Workbench
+# DWB-D01 | Developer Story Workbench: current candidate
 
-**Standing:** central convergence 2026-12-06, basis `main` `d55b89ac9`. Supersedes [E1](E1-DRAFT.md) §4 (by [owner direction](HISTORY-RETENTION-DIRECTION.md)) and resolves H-DWB-01 through [central convergence](../../committee/first-playable/CONVERGENCE.md) §3; evidence and retention §7; experience and authority §8. Not ratified or commissioned.
+**Standing:** current candidate, 2026-12-06. Basis: `main` `678d3a522` (central convergence `a86e04ecc`). Not ratified, frozen, commissioned or implemented. The authority model (§4) is owner decision OD-W6-3, recommendation A, pending. This is an inspection surface, not a gameplay or operation authority.
 
+**Shared contracts (linked, not restated):** [CONVERGENCE](../../committee/first-playable/CONVERGENCE.md) owns the working revisions and the historical checkpoint (§3), the evidence records, capture, data classes, storage and retention (§4), the POC spoiler deferral (§6), decisions (§8) and proof (§10). Live delivery is the separate [LWP candidate](../agent-streaming/E2-CANDIDATE.md). The owner's [historical retention direction](HISTORY-RETENTION-DIRECTION.md) is binding input.
 
-> **R1 corrections (2026-12-06, after independent review):** Content rows are scoped per story (C10). No numerical retention before measurement (C9). Audit per stream session and detail read (C15). See [CONVERGENCE §16](../../committee/first-playable/CONVERGENCE.md#16-r1--response-to-the-independent-review-2026-12-06); §16 controls where it differs below.
-## Selected
-- Full coding-agent-style inspector: current and historical attempt selection, file tree across areas, exact revisions, diffs, timeline, tool details, research children, model context, usage, publication changes, honest coverage labels.
-- Intermediate working revisions come from `story_play_working_revision` (exact at commit); no separate diagnostic copy mechanism.
-- Authority: non-production allowlist + per-story designation, audited, read-only (OD-W6-3).
+## 1. Purpose
 
-## Physical footprint (proposed)
+Make the writer's creative process legible from facts: what it encountered, changed, proposed, retained or published; what failed; where context and budget went; and what it did not inspect. The owner should understand an attempt without a database, Temporal history or provider console. Nothing here changes authoring mechanics.
+
+- Hidden chain-of-thought is never requested, reconstructed or displayed. The surface distinguishes observed activity, an explicit plan written as an artifact (a working revision) and a provider-designated summary (only if the provider supplies one and policy permits). Raw reasoning parts do not qualify. There is no fake live thinking or inferred motivation.
+- Story ownership alone grants no access (§4).
+
+## 2. Experience
+
+Route `/dev/stories/[storyId]`, functional rather than polished:
+
 ```text
-apps/web/app/(authenticated)/dev/stories/[storyId]/page.tsx    NEW
-packages/web/story-workbench/                                  NEW feature package
-packages/web/document-viewer/                                  NEW shared presentational viewer (with PLIB)
-packages/domain/story-play/src/inspection/**                   NEW dev projections, designation, audit
-apps/api/src/modules/dev-stories/                              NEW controllers
+Attempt selector (current + historical, by publication)    phase · usage · coverage · follow live
+┌────────────────────┬────────────────────────────┬─────────────────────┐
+│ FILES              │ SELECTED ARTIFACT          │ EXECUTION           │
+│ committed edition  │ exact revision, or diff    │ steps               │
+│ working            │ between any two revisions  │ tool calls with     │
+│ scratch            │ or editions; served        │ inputs / results /  │
+│ retained drafts    │ version; source edition    │ receipts            │
+│ adopted references │ and availability           │ research children   │
+└────────────────────┴────────────────────────────┴─────────────────────┘
+Context (normalized input manifest) · usage/expense · selected publication changes · coverage
 ```
+
+- **Attempt selector:** current and historical attempts, by publication.
+- **File tree:** committed edition / working / scratch / retained drafts / adopted references. It shows created, modified, deleted, discarded and moved paths with the stable document id.
+- **Exact contents** per revision, and **diffs between any two revisions or editions**, with a missing side shown as unavailable. History inspection compares the exact served revision, the candidate version and the committed edition, never "latest".
+- **Execution timeline:** steps, tool calls with inputs, results and receipts, served versions, and research children as a scoped tree (task and attempt references, tools, returned findings; only known facts are counted). Admitted, reserved, completed and unknown effects are distinct, as are known non-charge and unknown provider charge. No invented zeros.
+- **Model context view:** the normalized input manifest, labelled "normalized, not byte-exact wire"; profile revision, skills and artifacts actually present. Token quantities appear only when measured, with unit and source.
+- **Usage and expense:** provider expense, allowance and the internal diagnostic budget stay distinct.
+- **Selected publication changes:** the accepted proposal and publication selection against uncommitted changes.
+- **Coverage labels:** not recorded / truncated / erased / not applicable (authored publications have no writer attempt and show zero external work and no invented trace).
+- **Live follow** through the dev stream (LWP). The selection stays stable as updates arrive, and auto-follow is optional. A live preview is a separate, explicitly provisional pane, never the committed passage or a final tool result, with its own unavailable state.
+- **Responsive:** tabs for files / artifact / execution on narrow screens, with the same URL selection semantics.
+- **Rendering:** content is untrusted text or Markdown. It is sanitized, with no raw HTML, scripts or automatic external requests.
+- **Controls:** no editor, content mutation, override, force-retry or provider replay. The one control is the held development opening's Start, which invokes exactly the DUR/FSX admitted Start command (quote, operation id, consent, current dev and play authority). It is not a diagnostic endpoint. An unacknowledged Start follows one status GET and then an explicit Check status.
+- **No generic log search or raw provider access.**
+
+The read-only document viewer is the shared presentational component of [PLIB](../product-library/E2-CANDIDATE.md). It receives an already-authorized body or range plus display metadata and owns no API, session, storage, role, cache or diff. DWB keeps authorization, audit, revision identity, range limits, working and private labels and diffs. PLIB and DWB do not import each other's feature packages, share no player/dev query cache and perform no automatic spoiler reveal (spoiler features are deferred for the POC, CONVERGENCE §6).
+
+## 3. Reads
+
+Dev projections are Story Play-owned and are separate DTOs, routes and query keys from the player API (no frontend filtering of a dev DTO). Caching is private and no-store, and sensitive client state is cleared on identity, designation or attempt change.
+
+| Route | Returns |
+| --- | --- |
+| `GET /api/dev/stories/:id/workbench?attempt=` | the manifest: phase, visible revision and cursor, coverage, available sections |
+| `GET /api/dev/stories/:id/attempts/:attemptId/events?after=` | evidence rows by ordinal, paged |
+| `GET /api/dev/stories/:id/attempts/:attemptId/steps/:stepId` | one step's input and output content |
+| `GET /api/dev/stories/:id/documents/:documentId?revision=&area=` | one exact revision |
+| `GET /api/dev/stories/:id/diff?from=&to=` | a diff computed server-side from two exact revisions |
+| `GET /api/dev/stories/:id/events` | the dev SSE stream (LWP) |
+
+- Every attempt and document association is validated server-side. No storage key, content hash or user-supplied scope is trusted, and there is no arbitrary hash lookup.
+- Lists and details are paginated and byte-bounded, and large revisions are fetched on selection. Cursors are opaque, bounded, scope-bound and carry no grant meaning.
+- A denied or missing snapshot never replays a launch or modifies a story. Switching inspector tabs causes no admission and no provider call.
+
+Where the facts come from (a missing fact is shown by its coverage label, never guessed):
+
+| Inspection | Read from |
+| --- | --- |
+| Phase, attempt identity, admitted or held status | Story Play attempt and admission. Never inferred from a quiet stream |
+| Tool name, input, result, refusal, order | `story_play_tool_effect` and `story_play_step` (CONVERGENCE §4.1) |
+| Exact served revision | `served_observations` plus the version owner. A current file never substitutes for the served bytes |
+| Intermediate and discarded revisions | `story_play_working_revision` (CONVERGENCE §3.2). There is no separate diagnostic copy |
+| Published edition, versions, retained drafts | publication, collection and draft rows, by exact reference |
+| Model and tool inputs, explicit plans, summaries | `story_play_content` (per story) |
+| Child research | the child step and effect rows. An unknown child state is shown as unknown |
+| Expense and allowance | authorized Usage and admission projections, with no financial authority |
+
+## 4. Authority (OD-W6-3, recommendation A)
+
+Context: existing `AuthGuard` only authenticates. Canonical [security and trust boundaries](../../../../docs/technical/platform/security-and-trust-boundaries.md) require current per-resource authorization, concealed 404 and no ordinary owner bypass. The admin product doc distinguishes aggregate, summary, sensitive (narrowly audited) and excluded-secret data ([AI engineering and investigation](../../../../docs/product/admin/ai-engineering-and-investigation.md)).
+
+| Option | Grant | Covers |
+| --- | --- | --- |
+| **A (recommended)** | Non-production only. Server config `DEV_INSPECTORS` (verified user ids, fail-closed when unset, never browser-supplied). Plus a per-story row `story_diagnostic_designation(story_id, user_id, granted_by, purpose, created_at, expires_at NULL, revoked_at)`, created automatically at launch when an allowlisted creator opts into inspection. The designation is required, **together with the current `can_read`**, for every dev read and every sensitive SSE batch | The POC loop: a developer inspects stories they create. Simple, auditable, no IAM platform |
+| B | A, plus explicit designation of an existing story by an allowlisted operator with the owner's consent | Inspecting other people's test stories |
+| C | A persisted AUTHZ role | Not needed for the POC |
+
+- **Denied:** an ordinary owner or collaborator, a same-name account, a public link, another developer's story and a stale or revoked designation. Probes receive a concealed 404 where appropriate, and denials are audited as safe metadata.
+- **Grants:** a designation confers **no spend, Start, retry, publication, mutation, recovery or cancellation authority**. Dev Start needs the designation, `can_play` and its own consent.
+- **Production:** no raw diagnostic access. Production retains meaningful evidence (§6), but reading it needs a future production investigator capability that is neither designed nor approved here. No impersonation, secrets or provider credentials.
+- **Adopted references** are read only through the valid consuming story association at the exact pinned edition, plus the designation. There is no unrelated source browsing, and withdrawn or security-held content is not reinstated (Library owns withdrawal semantics).
+- **Timing:** authorize before querying or returning protected bytes. Re-check at least every 15 s on an idle stream and before each sensitive batch. Revocation closes the stream and clears the UI. No SQL-to-network atomicity is claimed.
+
+### 4.1 Audit granularity
+
+`story_diagnostic_access` (actor, story, attempt, object, action, purpose, outcome, timestamp, request correlation; no body, file names or secrets) records **a row for each sensitive detail read and for each preview batch**, with bounded rows and rate (preview batches are already capped at 5/s). The write precedes a successful disclosure. **Audit failure closes disclosure; it never fails the writer.** The audit is deliberately not reduced to a per-stream-session record.
+
+## 5. Data
+
+- **Intermediate revisions** come from `story_play_working_revision`, written in the same transaction as each working mutation (CONVERGENCE §3.2, §4.2). A discarded or moved scratch file remains visible there. A revision lost before it was captured is shown as not recorded, never recreated.
+- **Content rows** (`story_play_content`) are per story, deduplicated within it and erased with it. There is no cross-story reference.
+- **Capture is production behavior,** independent of a developer connecting or a story designation. Capture is distinct from audience authorization.
+- A failed optional capture never causes a repeated mutation or provider call. The owner effect result stays authoritative, and the gap is shown.
+- No private bodies in Temporal history, logs, metrics or Redis storage. Hidden reasoning is never captured.
+
+## 6. Retention
+
+Meaningful evidence is kept for the story's lifetime, in development and production, and is erased with the story or by lawful erasure (CONVERGENCE §4.4, OD-W6-5; [owner direction](HISTORY-RETENTION-DIRECTION.md)). No number is set before measurement at the first scripted qualification. E1's 32/128/512 MiB caps and its 7/14-day body and 30/90-day metadata figures are not the policy and are not adopted. Recovery evidence, finance records, sealed publications and checkpoint-referenced revisions are never purged by any limit. Production retention grants no read access.
+
+Capacity limits may later apply only to optional diagnostic content, with a truncation marker and no silent eviction. Illustration, not workload data: 2 MiB of distinct evidence per turn is about 1.95 GiB per 1,000 turns.
+
+## 7. Source facts
+
+- The agents `OutcomeRecorder` is in memory and is not a stored tool trace. `ports.ts` carries the actual `StepRequest` instructions, messages and exposure, and there is no durable observer port. The typed records of CONVERGENCE §4.1 supply the chronology.
+- `packages/foundation/object-storage/src/object-storage.ts` has bounded `putIfAbsent/get` with a 32 MiB object limit and strict opaque keys, and **no delete or list**. It cannot join a Usage settlement transaction. Evidence therefore lives in PostgreSQL (CONVERGENCE §4.3), and object storage is the route only if measured bodies prove large (with delete added). Production external payload storage remains unqualified. S3 versioned delete markers alone do not erase bytes.
+- A current file plus its receipts cannot reconstruct earlier scratch or discarded bytes, so intermediate bytes are captured at the mutation boundary.
+- Temporal archival is operational backup, not product authorization or a story archive. The browser never decodes History.
+- PostgreSQL TOAST holds the expected kilobyte-to-low-megabyte bodies. Immutable full changed bodies (the Library model) make line deltas and a custom diff engine unnecessary.
+- The historical checkpoint (what must exist to fork or navigate a past scene) is owned by CONVERGENCE §3. Fork inherits no attempt, grant or executable choice.
+
+## 8. Rejected alternatives
+
+| Alternative | Why not |
+| --- | --- |
+| Current live state only | No past scratch or diffs, so no retrospective inspection |
+| Keep every whole working set | Shows only the last state, not exact intermediate revisions, and contradicts post-settlement unmount (CONVERGENCE §3.3) |
+| Separate bounded diagnostic copies for designated attempts | A second private copy mechanism with its own caps, expiry and purge. Working revisions already hold the bytes. Dev-only, default-off capture also contradicts the owner direction |
+| A standalone tracing or debugger product, or a generic event or artifact store | Duplicates accounting and recovery, and adds a platform for a read surface |
+| Capture contingent on a viewer being connected or a story being designated | Loses the evidence that production forks and investigation need |
+| An ownership-implied or role-based grant | No ordinary owner bypass. A persisted role is beyond the POC (option C) |
+| A hidden-reasoning or "live thinking" pane | Not observed facts |
+
+## 9. Physical footprint (proposed, none exists)
+
+```text
+apps/web/app/(authenticated)/dev/stories/[storyId]/page.tsx   NEW thin route
+packages/web/story-workbench/**                               NEW view state, tree, diff, timeline, detail queries
+packages/web/document-viewer/**                               shared pure viewer (PLIB), no feature imports
+packages/domain/story-play/src/inspection/**                  NEW owner read, projections, audit
+apps/api/src/modules/dev-stories/**                           NEW thin Nest controller
+```
+
+It uses existing UI foundation primitives and adds no generic debugger package, event service, database or provider SDK.
+
+## 10. Proof (all NOT RUN, provider-free)
+
+- **Authorization:** an ordinary owner cannot inspect their own story without a designation. Two developers cannot inspect each other's non-designated stories. A designation revoked during a queued read or preview closes the stream. Audit unavailable fails closed for disclosure while the writer is unaffected. A stale cookie or tag, a direct detail URL, cross-contamination of caches, reference scope at the exact edition, and no raw reasoning or secret even when a fixture contains them.
+- **Audit:** one row per sensitive detail read and per preview batch, bounded under load.
+- **Revisions:** concurrent working mutations and served-revision capture. Working revisions A/B/C with discard, move and remove and an exact read in between. A failure at the capture boundary, and a crash after commit before optional capture, leave the receipt authoritative, with coverage shown as a gap. The selected publication is independent of scratch.
+- **Retention:** post-settlement unmount with revisions surviving, and recovery data and retained drafts preserved. Measured bytes, rows, latency and TOAST growth before any limit is chosen.
+- **Display:** known and unknown expense, child chronology without fake inference, and an authored publication with no invented trace. Switching tabs creates no admission and no provider call.
+- **Live and browser:** reconnect and slow-subscriber proof (LWP). A browser run on the real provider-free story path.
+
+## 11. Open gates
+
+OD-W6-3 (authority option). Owner UX refinement before freeze. Counterpart agreement (DUR record placement, AUTHZ designation and audit placement, PLIB viewer contract). Measured volumes before any limit. A production investigator capability, if ever wanted, is a separate design.
+
+Provenance: E1 [workbench draft](https://github.com/DenisSkulovic/offscreen-rpg/blob/a86e04ecc7bcbe099cf7f91fdc6540ff403a03f6/work/designs/open/story-workbench/E1-DRAFT.md) and [evidence convergence round 2](https://github.com/DenisSkulovic/offscreen-rpg/blob/a86e04ecc7bcbe099cf7f91fdc6540ff403a03f6/work/designs/open/story-workbench/E1-EVIDENCE-CONVERGENCE.md) (peer-revision anchors, the checkpoint gap analysis and the capture table).

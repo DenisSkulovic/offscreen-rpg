@@ -33,7 +33,7 @@ Reset 2026-12-03: HOR-D01/D02 deleted (recover at `a202807a1dc6eaa26dbd7f33872da
 
 ## Wave VI | First playable development experience (prepared 2026-12-05)
 
-Owner direction: drive the next design wave from the complete first-story browser journey and a transparent Dev UI. Central preparation at `6bec7e47f`: [README](committee/first-playable/README.md) (batch, ownership graph, owner decisions D-1–D-7, blockers), [journey walkthrough](committee/first-playable/JOURNEY.md), [coverage and construction feedback](committee/first-playable/COVERAGE.md), [launch prompts](committee/first-playable/LAUNCH-PROMPTS.md). **Prepared only:** nothing launched, ratified or commissioned; Wave V ratification and the WVW batch unchanged; queue unchanged. Corrected after an independent review (README §8); four design tracks (FSX, SCP, DUR, LWP + DWB with one designer) plus PLIB; designs handed to dedicated design chats on owner launch.
+Owner direction: drive the next design wave from the complete first-story browser journey and a transparent Dev UI. Current state: [README](committee/first-playable/README.md) (dossiers, ownership, owner direction), [shared contracts](committee/first-playable/CONVERGENCE.md) (lifecycle, launch identity, checkpoint, evidence, settings, packet amendments, open owner decisions) and one current candidate per dossier (FSX, SCP, DUR, LWP, DWB, PLIB). Not ratified or commissioned; DUR awaits investigation DUR-INV-1.
 
 | Design | Record | Standing |
 | --- | --- | --- |
