@@ -73,10 +73,12 @@ s3 and s4 are cache-restore steps.
 | N | no / no | none | 0.3 s |
 
 - With the cure, no variant ever executes a deleted test. The defect behind MONO-D01-04's deferral is solved without changing scheduler.
-- The only remaining difference is inert orphan files in a local `dist/` after a Turbo cache restore. They are unreachable:
+- The only remaining observed difference is orphan files in a local `dist/` after a Turbo cache restore. No known consumer of the tested Authn sentinel leftovers was found:
   - No workspace export map uses a wildcard, and no runtime code scans `dist/` (tracked search at `aae1a11f1`).
   - `.dockerignore` excludes `**/dist` and `**/.turbo`.
   - CI keeps no Turbo cache, so release images and CI always build clean.
+- This supports only that bounded conclusion. It does not prove every future stale artifact in every package harmless.
+- Measurement limit: the runner recorded sentinel presence and command output. It did not compare complete artifact hashes across consumers.
 
 ## Cost samples (offline, API build closure of 4 tasks)
 
