@@ -33,7 +33,7 @@ The heading is a legacy anchor. It covers two kinds of command, kept apart below
 
 - `pnpm infra:status --env dev|release --services none|core|all|postgres,redis` (`infra/environments/infra-cli.mjs`): legacy read-only recovery status only. Generic `infra:plan` / `infra:up` is retired ([planning base](https://github.com/DenisSkulovic/offscreen-rpg/blob/3a23a33037b8d5906a6ca857305ff316bca10c31/docs/technical/platform/local-developer-platform.md)). Default stdout remains JSON; explicit `--human` selects plain presentation (INF56 source).
 - `pnpm dev`, `dev:new`, `dev:reserve`, `dev:attach --instance dev-N`, `dev:status`, `dev:stop` (`tools/dev-environments`): all roles, one owned slot. `parseDevCliArgs` accepts only `--instance` and the named commands and refuses every other option, including `--profile`.
-- `pnpm stack:up` (and `stack:status`, `stack:down`): the existing release build/install authority. `infra/environments/release/install.sh` refuses any argument and selects image families through `OFFSCREEN_RELEASE_IMAGES`; it takes no profile and no `--values`.
+- `pnpm stack:status` and `pnpm stack:down`: legacy recovery only on an existing release cluster (read-only status and owned allowlist down). `stack:up` and `stack:reset` are retired at the CLI.
 - `pnpm infra:verify --suite source|diagnostic`: source and diagnostic are accepted; `smoke` and `full` are in `NOT_IMPLEMENTED_SUITES` of `infra/verification/verify.mjs` and are refused at the reviewed source.
 - `pnpm infra:render:workloads --values PATH` renders release manifests with a Helm values overlay. That is manifest rendering, not release installation support.
 

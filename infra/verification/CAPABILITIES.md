@@ -49,7 +49,7 @@ Agent reads this catalog and current operator entry, verifies HEAD, checkout, ho
 | DEV-15 | explicit idle reservation retirement | future dev:release contract | owned idle reservation/ports released, active or foreign refusal, retained tenant IDs/data unchanged, no ID reuse | target-only; not commissioned |
 | RES-01 | small/default resource preset | workload/platform Helm values | observed requests/limits match chosen preset; useful flow within measured budget | target-only |
 | RES-02 | per-role custom override | workload chart render overlay | only specified resource/replica keys differ, invalid config refuses | target-only |
-| REL-01 | cold release full | explicit build, stack:up | migration proof, intended rollout, actual images, host route | live NOT-RUN |
+| REL-01 | cold release full | legacy `stack:up` retired; native procedure `docs/runbooks/deployment-testing.md` | migration proof, intended rollout, actual images, host route | live NOT-RUN |
 | REL-02 | warm release config-only change | INF32 rollout | same image + changed spec applies, correct replicas | source + live NOT-RUN |
 | REL-03 | partial release application | target profile, existing image-family installer | selected roles current, unselected parked, no unrelated build/tenant changes | target-only |
 | REL-04 | multiple replicas per selected role | target values overlay | every expected Pod ready and current, service distributes requests | target-only; release rollout fixture-tested |

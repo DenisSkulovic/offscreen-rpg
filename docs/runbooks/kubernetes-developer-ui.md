@@ -12,13 +12,13 @@ From the repository root:
 pnpm dev
 ```
 
-`pnpm dev` is the Tilt front door for the owned dev slot. It runs the stack preflight, then `tilt up` against the `kind-offscreen-dev` context. It does not create the cluster, and it does not print the URLs below until the dev-slot workloads are Available. The root Tiltfile is the dev graph only: one workspace image, `live_update` for source, and the warm release script only for lockfile, manifest, Dockerfile, and migration changes. Immutable **release** acceptance is explicit image build plus stack apply: `bash infra/images/release/build-release-images.sh`, then `pnpm stack:up` from the repository root. Operator loopback access to the release lab edge (when the cluster is already up) may use:
+`pnpm dev` is the Tilt front door for the owned dev slot. It runs the stack preflight, then `tilt up` against the `kind-offscreen-dev` context. It does not create the cluster, and it does not print the URLs below until the dev-slot workloads are Available. The root Tiltfile is the dev graph only: one workspace image, `live_update` for source, and the warm release script only for lockfile, manifest, Dockerfile, and migration changes. Immutable **release** acceptance no longer uses `pnpm stack:up`; that command is retired. Deployment testing is [deployment-testing.md](deployment-testing.md). Recovery for an existing legacy cluster is [infra/README.md](../../infra/README.md#recovery-only-navigation). Operator loopback access to the release lab edge (when the cluster is already up) may use:
 
 ```bash
 kubectl --context kind-offscreen-release -n lab-edge port-forward --address 127.0.0.1 svc/game-web 3000:3000
 ```
 
-Worker dev pods need about 2Gi; three `tsc-watch` processes abort below that. Kind image loads on this WSL host must be one node at a time. On 2026-11-20, release-lab `tilt ci` (historical release Tiltfile, Tilt v0.35.2) exited 0 against the existing `offscreen-release` cluster and reported all workloads healthy; that graph is retired—current release work uses the build script and `pnpm stack:up` instead.
+Worker dev pods need about 2Gi; three `tsc-watch` processes abort below that. Kind image loads on this WSL host must be one node at a time. On 2026-11-20, release-lab `tilt ci` (historical release Tiltfile, Tilt v0.35.2) exited 0 against the existing `offscreen-release` cluster and reported all workloads healthy; that graph is retired, and `pnpm stack:up` is retired with it. Deployment testing is [deployment-testing.md](deployment-testing.md).
 
 | Surface | URL | Notes |
 | --- | --- | --- |

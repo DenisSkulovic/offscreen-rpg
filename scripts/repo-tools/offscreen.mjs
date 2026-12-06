@@ -33,7 +33,7 @@ Usage: pnpm offscreen <command> [options]
   cluster list|status             Inspect clusters (read-only)
   platform status <env>           Platform services (dev|release), human output
   dev up|new|reserve|attach|status|stop   Owned dev environment slots
-  release up|status|down          Release application lifecycle
+  release status|down             Release application lifecycle (recovery)
   postgres plan|ensure|status     PostgreSQL topology (existing options)
   obs connect [--queries]         Dev observability connection
   verify --suite <suite>          Infrastructure verification
@@ -61,7 +61,7 @@ not stopped.
 up starts the dev application (same as "pnpm dev"). --instance is not allowed with
 new or reserve and is required for attach.
 `,
-  release: `Usage: pnpm offscreen release <up|status|down> [--json]
+  release: `Usage: pnpm offscreen release <status|down> [--json]
 
 status prints READY / NOT READY for cluster, service and playable separately
 (--json prints the legacy report). down removes application resources, not
@@ -340,8 +340,11 @@ export function runOffscreenCli(argv, injected = {}) {
       const s = scan(rest, [], ['--json']);
       if (s.error) return refuse(deps, s.error, group);
       const [verb] = s.positional;
-      if (s.positional.length !== 1 || !['up', 'status', 'down'].includes(verb)) {
-        return refuse(deps, 'usage: release <up|status|down>', group);
+      if (verb === 'up') {
+        return refuse(deps, 'release up is retired; use docs/runbooks/deployment-testing.md.', group);
+      }
+      if (s.positional.length !== 1 || !['status', 'down'].includes(verb)) {
+        return refuse(deps, 'usage: release <status|down>', group);
       }
       if (s.options['--json'] && verb !== 'status') return refuse(deps, '--json is only supported by release status', group);
       return verb === 'status' ? releaseStatus(deps, Boolean(s.options['--json'])) : delegate(deps, ENTRYPOINTS.stack, [verb]);

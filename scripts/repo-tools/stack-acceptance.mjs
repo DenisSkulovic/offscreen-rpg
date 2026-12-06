@@ -134,9 +134,7 @@ export function assessAcceptance(input) {
   const safeContext = input.context === CONTEXT_NAME && input.apiServerAddress === '127.0.0.1' && input.portConflict !== true;
   /** @type {string[][]} */
   let commands = [];
-  if (unique.length === 0 && safeContext && input.execute === true && input.mode === 'cold') {
-    commands = [['pnpm', 'stack:up']];
-  } else if (unique.length === 0 && safeContext && input.execute === true && input.mode === 'warm') {
+  if (unique.length === 0 && safeContext && input.execute === true && input.mode === 'warm') {
     commands = [['pnpm', 'dev']];
   }
 

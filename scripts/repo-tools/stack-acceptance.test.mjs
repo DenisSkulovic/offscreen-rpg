@@ -5,6 +5,7 @@ import { EXPECTED_IMPORT_ROOTS } from './stack-health.mjs';
 import {
   assessAcceptance,
   assessBrowserProof,
+  formatAcceptanceReport,
   probeAnonymousMe,
   resolveAcceptanceArgs,
 } from './stack-acceptance.mjs';
@@ -109,6 +110,14 @@ test('staff role is not a player session', () => {
   const result = assessAcceptance(passing({ actor: { email: 'staff@localhost', role: 'staff' } }));
   assert.equal(result.ok, false);
   assert.ok(result.diagnostics.some((line) => /role must be player/.test(line)));
+});
+
+test('cold execute issues no stack up suggestion', () => {
+  const result = assessAcceptance(passing({ mode: 'cold', execute: true }));
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.commands, []);
+  const text = formatAcceptanceReport(result);
+  assert.ok(!text.includes('stack:up'));
 });
 
 test('warm repeat must keep the same story, checkpoint, and email', () => {
