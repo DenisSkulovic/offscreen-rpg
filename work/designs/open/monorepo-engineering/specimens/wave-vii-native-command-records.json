@@ -1,0 +1,1112 @@
+{
+  "checkpoint": "cb38bcaeab1b45b0cb7bf0fe8f1fda319d21efaf",
+  "local_main": "e5f160d129e33833d0dfa5a35b26247117bc8fbe",
+  "specimen_blobs": {
+    "native-comparison-v2.py": "69c5bc75771025fdf497db574803e4ba0700714a",
+    "static-census-v2.py": "e27877189efec1723abb241902963321b7098e8d"
+  },
+  "standing": "native observations only; no production qualification",
+  "network": "public registry scratch install only; native tools in isolated network namespace",
+  "commands": [
+    {
+      "label": "netns-preflight",
+      "argv": [
+        "true"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.009
+    },
+    {
+      "label": "materialize",
+      "argv": [
+        "/usr/bin/python3",
+        "<scratch>/native-comparison-v2.py"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.064
+    },
+    {
+      "label": "static-census",
+      "argv": [
+        "/usr/bin/python3",
+        "<scratch>/static-census-v2.py",
+        "--ref",
+        "e5f160d129e33833d0dfa5a35b26247117bc8fbe"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 33.98
+    },
+    {
+      "label": "node-version",
+      "argv": [
+        "node",
+        "--version"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.008
+    },
+    {
+      "label": "pnpm-version",
+      "argv": [
+        "pnpm",
+        "--version"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.466
+    },
+    {
+      "label": "scratch-install",
+      "argv": [
+        "pnpm",
+        "install",
+        "--ignore-scripts",
+        "--registry=https://registry.npmjs.org/",
+        "--store-dir",
+        "<scratch>/store"
+      ],
+      "network_allowed": true,
+      "exit": 0,
+      "error": null,
+      "seconds": 11.154
+    },
+    {
+      "label": "turbo-version",
+      "argv": [
+        "pnpm",
+        "exec",
+        "turbo",
+        "--version"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.516
+    },
+    {
+      "label": "nx-version",
+      "argv": [
+        "pnpm",
+        "exec",
+        "nx",
+        "--version"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.466
+    },
+    {
+      "label": "depcruise-version",
+      "argv": [
+        "pnpm",
+        "exec",
+        "depcruise",
+        "--version"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.817
+    },
+    {
+      "label": "git-init",
+      "argv": [
+        "git",
+        "init",
+        "-b",
+        "main"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.016
+    },
+    {
+      "label": "git-add",
+      "argv": [
+        "git",
+        "add",
+        "--all"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.016
+    },
+    {
+      "label": "git-baseline",
+      "argv": [
+        "git",
+        "-c",
+        "core.hooksPath=/dev/null",
+        "-c",
+        "commit.gpgSign=false",
+        "-c",
+        "user.name=MONO specimen",
+        "-c",
+        "user.email=specimen@example.invalid",
+        "commit",
+        "-m",
+        "synthetic baseline"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.016
+    },
+    {
+      "label": "git-ref",
+      "argv": [
+        "git",
+        "rev-parse",
+        "HEAD"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.004
+    },
+    {
+      "label": "safe-schema-file",
+      "argv": [
+        "pnpm",
+        "exec",
+        "depcruise",
+        "--config",
+        ".dependency-cruiser.json",
+        "--output-type",
+        "err",
+        "packages/browser/src",
+        "packages/workflow/src",
+        "packages/bridge/src",
+        "packages/auth/src",
+        "packages/provider/src"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.817
+    },
+    {
+      "label": "safe-schema-turbo",
+      "argv": [
+        "pnpm",
+        "exec",
+        "turbo",
+        "boundaries"
+      ],
+      "network_allowed": false,
+      "exit": 1,
+      "error": null,
+      "seconds": 0.667
+    },
+    {
+      "label": "safe-schema-nx",
+      "argv": [
+        "pnpm",
+        "exec",
+        "nx",
+        "conformance:check"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.917
+    },
+    {
+      "label": "safe-file-graph",
+      "argv": [
+        "pnpm",
+        "exec",
+        "depcruise",
+        "--config",
+        ".dependency-cruiser.json",
+        "--output-type",
+        "json",
+        "packages/browser/src",
+        "packages/workflow/src",
+        "packages/bridge/src",
+        "packages/auth/src",
+        "packages/provider/src"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.817
+    },
+    {
+      "label": "safe-nx-graph",
+      "argv": [
+        "pnpm",
+        "exec",
+        "nx",
+        "graph",
+        "--file=<scratch>/receipt/nx-project-graph.json"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.666
+    },
+    {
+      "label": "server-root-file",
+      "argv": [
+        "pnpm",
+        "exec",
+        "depcruise",
+        "--config",
+        ".dependency-cruiser.json",
+        "--output-type",
+        "err",
+        "packages/browser/src",
+        "packages/workflow/src",
+        "packages/bridge/src",
+        "packages/auth/src",
+        "packages/provider/src"
+      ],
+      "network_allowed": false,
+      "exit": 2,
+      "error": null,
+      "seconds": 0.817
+    },
+    {
+      "label": "server-root-turbo",
+      "argv": [
+        "pnpm",
+        "exec",
+        "turbo",
+        "boundaries"
+      ],
+      "network_allowed": false,
+      "exit": 1,
+      "error": null,
+      "seconds": 0.566
+    },
+    {
+      "label": "server-root-nx",
+      "argv": [
+        "pnpm",
+        "exec",
+        "nx",
+        "conformance:check"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.717
+    },
+    {
+      "label": "server-db-file",
+      "argv": [
+        "pnpm",
+        "exec",
+        "depcruise",
+        "--config",
+        ".dependency-cruiser.json",
+        "--output-type",
+        "err",
+        "packages/browser/src",
+        "packages/workflow/src",
+        "packages/bridge/src",
+        "packages/auth/src",
+        "packages/provider/src"
+      ],
+      "network_allowed": false,
+      "exit": 2,
+      "error": null,
+      "seconds": 0.817
+    },
+    {
+      "label": "server-db-turbo",
+      "argv": [
+        "pnpm",
+        "exec",
+        "turbo",
+        "boundaries"
+      ],
+      "network_allowed": false,
+      "exit": 1,
+      "error": null,
+      "seconds": 0.518
+    },
+    {
+      "label": "server-db-nx",
+      "argv": [
+        "pnpm",
+        "exec",
+        "nx",
+        "conformance:check"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.768
+    },
+    {
+      "label": "provider-transitive-file",
+      "argv": [
+        "pnpm",
+        "exec",
+        "depcruise",
+        "--config",
+        ".dependency-cruiser.json",
+        "--output-type",
+        "err",
+        "packages/browser/src",
+        "packages/workflow/src",
+        "packages/bridge/src",
+        "packages/auth/src",
+        "packages/provider/src"
+      ],
+      "network_allowed": false,
+      "exit": 2,
+      "error": null,
+      "seconds": 0.968
+    },
+    {
+      "label": "provider-transitive-turbo",
+      "argv": [
+        "pnpm",
+        "exec",
+        "turbo",
+        "boundaries"
+      ],
+      "network_allowed": false,
+      "exit": 1,
+      "error": null,
+      "seconds": 0.567
+    },
+    {
+      "label": "provider-transitive-nx",
+      "argv": [
+        "pnpm",
+        "exec",
+        "nx",
+        "conformance:check"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.767
+    },
+    {
+      "label": "dynamic-provider-file",
+      "argv": [
+        "pnpm",
+        "exec",
+        "depcruise",
+        "--config",
+        ".dependency-cruiser.json",
+        "--output-type",
+        "err",
+        "packages/browser/src",
+        "packages/workflow/src",
+        "packages/bridge/src",
+        "packages/auth/src",
+        "packages/provider/src"
+      ],
+      "network_allowed": false,
+      "exit": 2,
+      "error": null,
+      "seconds": 0.816
+    },
+    {
+      "label": "dynamic-provider-turbo",
+      "argv": [
+        "pnpm",
+        "exec",
+        "turbo",
+        "boundaries"
+      ],
+      "network_allowed": false,
+      "exit": 1,
+      "error": null,
+      "seconds": 0.515
+    },
+    {
+      "label": "dynamic-provider-nx",
+      "argv": [
+        "pnpm",
+        "exec",
+        "nx",
+        "conformance:check"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.716
+    },
+    {
+      "label": "direct-server-root-file",
+      "argv": [
+        "pnpm",
+        "exec",
+        "depcruise",
+        "--config",
+        ".dependency-cruiser.json",
+        "--output-type",
+        "err",
+        "packages/browser/src",
+        "packages/workflow/src",
+        "packages/bridge/src",
+        "packages/auth/src",
+        "packages/provider/src"
+      ],
+      "network_allowed": false,
+      "exit": 1,
+      "error": null,
+      "seconds": 0.867
+    },
+    {
+      "label": "direct-server-root-turbo",
+      "argv": [
+        "pnpm",
+        "exec",
+        "turbo",
+        "boundaries"
+      ],
+      "network_allowed": false,
+      "exit": 1,
+      "error": null,
+      "seconds": 0.516
+    },
+    {
+      "label": "direct-server-root-nx",
+      "argv": [
+        "pnpm",
+        "exec",
+        "nx",
+        "conformance:check"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.767
+    },
+    {
+      "label": "private-subpath-file",
+      "argv": [
+        "pnpm",
+        "exec",
+        "depcruise",
+        "--config",
+        ".dependency-cruiser.json",
+        "--output-type",
+        "err",
+        "packages/browser/src",
+        "packages/workflow/src",
+        "packages/bridge/src",
+        "packages/auth/src",
+        "packages/provider/src"
+      ],
+      "network_allowed": false,
+      "exit": 1,
+      "error": null,
+      "seconds": 0.919
+    },
+    {
+      "label": "private-subpath-turbo",
+      "argv": [
+        "pnpm",
+        "exec",
+        "turbo",
+        "boundaries"
+      ],
+      "network_allowed": false,
+      "exit": 1,
+      "error": null,
+      "seconds": 0.516
+    },
+    {
+      "label": "private-subpath-nx",
+      "argv": [
+        "pnpm",
+        "exec",
+        "nx",
+        "conformance:check"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.767
+    },
+    {
+      "label": "relative-cross-package-file",
+      "argv": [
+        "pnpm",
+        "exec",
+        "depcruise",
+        "--config",
+        ".dependency-cruiser.json",
+        "--output-type",
+        "err",
+        "packages/browser/src",
+        "packages/workflow/src",
+        "packages/bridge/src",
+        "packages/auth/src",
+        "packages/provider/src"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.867
+    },
+    {
+      "label": "relative-cross-package-turbo",
+      "argv": [
+        "pnpm",
+        "exec",
+        "turbo",
+        "boundaries"
+      ],
+      "network_allowed": false,
+      "exit": 1,
+      "error": null,
+      "seconds": 0.516
+    },
+    {
+      "label": "relative-cross-package-nx",
+      "argv": [
+        "pnpm",
+        "exec",
+        "nx",
+        "conformance:check"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.717
+    },
+    {
+      "label": "undeclared-provider-file",
+      "argv": [
+        "pnpm",
+        "exec",
+        "depcruise",
+        "--config",
+        ".dependency-cruiser.json",
+        "--output-type",
+        "err",
+        "packages/browser/src",
+        "packages/workflow/src",
+        "packages/bridge/src",
+        "packages/auth/src",
+        "packages/provider/src"
+      ],
+      "network_allowed": false,
+      "exit": 1,
+      "error": null,
+      "seconds": 0.867
+    },
+    {
+      "label": "undeclared-provider-turbo",
+      "argv": [
+        "pnpm",
+        "exec",
+        "turbo",
+        "boundaries"
+      ],
+      "network_allowed": false,
+      "exit": 1,
+      "error": null,
+      "seconds": 0.516
+    },
+    {
+      "label": "undeclared-provider-nx",
+      "argv": [
+        "pnpm",
+        "exec",
+        "nx",
+        "conformance:check"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.717
+    },
+    {
+      "label": "mixed-package-tagged-node-only-file",
+      "argv": [
+        "pnpm",
+        "exec",
+        "depcruise",
+        "--config",
+        ".dependency-cruiser.json",
+        "--output-type",
+        "err",
+        "packages/browser/src",
+        "packages/workflow/src",
+        "packages/bridge/src",
+        "packages/auth/src",
+        "packages/provider/src"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.816
+    },
+    {
+      "label": "mixed-package-tagged-node-only-turbo",
+      "argv": [
+        "pnpm",
+        "exec",
+        "turbo",
+        "boundaries"
+      ],
+      "network_allowed": false,
+      "exit": 1,
+      "error": null,
+      "seconds": 0.515
+    },
+    {
+      "label": "mixed-package-tagged-node-only-nx",
+      "argv": [
+        "pnpm",
+        "exec",
+        "nx",
+        "conformance:check"
+      ],
+      "network_allowed": false,
+      "exit": 1,
+      "error": null,
+      "seconds": 0.716
+    },
+    {
+      "label": "turbo-test-plan",
+      "argv": [
+        "pnpm",
+        "exec",
+        "turbo",
+        "run",
+        "test",
+        "--filter=@mono/browser",
+        "--dry=json"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.465
+    },
+    {
+      "label": "nx-test-plan",
+      "argv": [
+        "pnpm",
+        "exec",
+        "nx",
+        "run",
+        "@mono/browser:test",
+        "--graph=<scratch>/receipt/nx-task-graph.json"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.666
+    },
+    {
+      "label": "turbo-cold-build",
+      "argv": [
+        "pnpm",
+        "exec",
+        "turbo",
+        "run",
+        "build",
+        "--filter=@mono/browser",
+        "--cache=local:rw"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 1.77
+    },
+    {
+      "label": "turbo-warm-restore",
+      "argv": [
+        "pnpm",
+        "exec",
+        "turbo",
+        "run",
+        "build",
+        "--filter=@mono/browser",
+        "--cache=local:rw"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.516
+    },
+    {
+      "label": "turbo-test",
+      "argv": [
+        "pnpm",
+        "exec",
+        "turbo",
+        "run",
+        "test",
+        "--filter=@mono/browser",
+        "--cache=local:rw"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.968
+    },
+    {
+      "label": "nx-cold-build",
+      "argv": [
+        "pnpm",
+        "exec",
+        "nx",
+        "run",
+        "@mono/browser:build"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 2.423
+    },
+    {
+      "label": "nx-warm-restore",
+      "argv": [
+        "pnpm",
+        "exec",
+        "nx",
+        "run",
+        "@mono/browser:build"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.666
+    },
+    {
+      "label": "nx-test",
+      "argv": [
+        "pnpm",
+        "exec",
+        "nx",
+        "run",
+        "@mono/browser:test"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 1.27
+    },
+    {
+      "label": "clean-turbo-affected",
+      "argv": [
+        "pnpm",
+        "exec",
+        "turbo",
+        "run",
+        "test",
+        "--affected",
+        "--dry=json"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.466
+    },
+    {
+      "label": "clean-nx-affected",
+      "argv": [
+        "pnpm",
+        "exec",
+        "nx",
+        "show",
+        "projects",
+        "--affected",
+        "--base=ea90b17343fd92d5c45f20abef4eb90e668cc43f",
+        "--head=ea90b17343fd92d5c45f20abef4eb90e668cc43f"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.667
+    },
+    {
+      "label": "dirty-turbo-affected",
+      "argv": [
+        "pnpm",
+        "exec",
+        "turbo",
+        "run",
+        "test",
+        "--affected",
+        "--dry=json"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.466
+    },
+    {
+      "label": "dirty-nx-affected",
+      "argv": [
+        "pnpm",
+        "exec",
+        "nx",
+        "show",
+        "projects",
+        "--affected",
+        "--base=ea90b17343fd92d5c45f20abef4eb90e668cc43f"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.616
+    },
+    {
+      "label": "dirty-nx-explicit-turbo-affected",
+      "argv": [
+        "pnpm",
+        "exec",
+        "turbo",
+        "run",
+        "test",
+        "--affected",
+        "--dry=json"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.516
+    },
+    {
+      "label": "dirty-nx-explicit-nx-affected",
+      "argv": [
+        "pnpm",
+        "exec",
+        "nx",
+        "show",
+        "projects",
+        "--affected",
+        "--base=ea90b17343fd92d5c45f20abef4eb90e668cc43f",
+        "--uncommitted"
+      ],
+      "network_allowed": false,
+      "exit": 1,
+      "error": null,
+      "seconds": 0.566
+    },
+    {
+      "label": "git-stage-bridge",
+      "argv": [
+        "git",
+        "add",
+        "packages/bridge/src/index.js"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.003
+    },
+    {
+      "label": "git-commit-bridge",
+      "argv": [
+        "git",
+        "-c",
+        "core.hooksPath=/dev/null",
+        "-c",
+        "commit.gpgSign=false",
+        "-c",
+        "user.name=MONO specimen",
+        "-c",
+        "user.email=specimen@example.invalid",
+        "commit",
+        "-m",
+        "bridge mutation"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.008
+    },
+    {
+      "label": "git-mutated-ref",
+      "argv": [
+        "git",
+        "rev-parse",
+        "HEAD"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.004
+    },
+    {
+      "label": "committed-turbo-affected",
+      "argv": [
+        "pnpm",
+        "exec",
+        "turbo",
+        "run",
+        "test",
+        "--affected",
+        "--dry=json"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.516
+    },
+    {
+      "label": "committed-nx-affected",
+      "argv": [
+        "pnpm",
+        "exec",
+        "nx",
+        "show",
+        "projects",
+        "--affected",
+        "--base=ea90b17343fd92d5c45f20abef4eb90e668cc43f",
+        "--head=19b0af790a150abc9ee1df9dcaf82c376a53f152"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.667
+    },
+    {
+      "label": "untracked-turbo-affected",
+      "argv": [
+        "pnpm",
+        "exec",
+        "turbo",
+        "run",
+        "test",
+        "--affected",
+        "--dry=json"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.466
+    },
+    {
+      "label": "untracked-nx-affected",
+      "argv": [
+        "pnpm",
+        "exec",
+        "nx",
+        "show",
+        "projects",
+        "--affected",
+        "--base=19b0af790a150abc9ee1df9dcaf82c376a53f152"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.616
+    },
+    {
+      "label": "deleted-turbo-affected",
+      "argv": [
+        "pnpm",
+        "exec",
+        "turbo",
+        "run",
+        "test",
+        "--affected",
+        "--dry=json"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.466
+    },
+    {
+      "label": "deleted-nx-affected",
+      "argv": [
+        "pnpm",
+        "exec",
+        "nx",
+        "show",
+        "projects",
+        "--affected",
+        "--base=19b0af790a150abc9ee1df9dcaf82c376a53f152"
+      ],
+      "network_allowed": false,
+      "exit": 0,
+      "error": null,
+      "seconds": 0.616
+    },
+    {
+      "label": "missing-ref-turbo-affected",
+      "argv": [
+        "pnpm",
+        "exec",
+        "turbo",
+        "run",
+        "test",
+        "--affected",
+        "--dry=json"
+      ],
+      "network_allowed": false,
+      "exit": 1,
+      "error": null,
+      "seconds": 0.466
+    },
+    {
+      "label": "missing-ref-nx-affected",
+      "argv": [
+        "pnpm",
+        "exec",
+        "nx",
+        "show",
+        "projects",
+        "--affected",
+        "--base=mono-ref-does-not-exist",
+        "--head=19b0af790a150abc9ee1df9dcaf82c376a53f152"
+      ],
+      "network_allowed": false,
+      "exit": 1,
+      "error": null,
+      "seconds": 0.667
+    }
+  ],
+  "output_observations": [
+    {
+      "label": "census-counts",
+      "value": {
+        "ref": "e5f160d129e33833d0dfa5a35b26247117bc8fbe",
+        "root_commands": 76,
+        "nonroot_manifests": 22,
+        "tool_files": 306,
+        "tool_bytes": 4586722
+      }
+    },
+    {
+      "label": "turbo-cache",
+      "value": {
+        "expected_sha256": "9a3dfb50bec3ccdcb2138ce1af561eaac109c27b778f199f91aa9ed0e54b15c9",
+        "restored_sha256": "9a3dfb50bec3ccdcb2138ce1af561eaac109c27b778f199f91aa9ed0e54b15c9",
+        "orphan_survived": true
+      }
+    },
+    {
+      "label": "nx-cache",
+      "value": {
+        "expected_sha256": "9a3dfb50bec3ccdcb2138ce1af561eaac109c27b778f199f91aa9ed0e54b15c9",
+        "restored_sha256": "9a3dfb50bec3ccdcb2138ce1af561eaac109c27b778f199f91aa9ed0e54b15c9",
+        "orphan_survived": false
+      }
+    },
+    {
+      "label": "completion",
+      "value": "All scheduled observations attempted; inspect diagnostics, no automatic PASS classification."
+    }
+  ],
+  "blocker": null
+}

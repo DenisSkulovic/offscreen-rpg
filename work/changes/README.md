@@ -22,6 +22,7 @@ Compact index after HOR-ROOT-01 (2026-12-03). Historical archive bodies were rem
 
 | Change | Role |
 | --- | --- |
+| [HOR-LEG-01](archive/2026-12/other/2026-12-06--hor-leg-01-retire-gameplay-tools/CHANGE.md) | Done at integrated source scope (`50184adf6e`); obsolete gameplay tools and report test retired; focused 2/2 PASS |
 | [OBJ-D01-01](archive/2026-12/other/2026-12-04--obj-d01-01-native-storage/CHANGE.md) | Done 2026-12-04 at integrated source scope (`d76d423cc`); native S3 NOT RUN |
 | [AI-D01-01](archive/2026-12/other/2026-12-04--ai-d01-01-openrouter-offline/CHANGE.md) | Done 2026-12-04 at offline component scope (`be0eaa017`); not a production AI runtime |
 | [CACHE-D01-01](archive/2026-12/other/2026-12-04--cache-d01-01-native-cache/CHANGE.md) | Done 2026-12-04 at integrated source scope (`ce7650b27`); real Redis NOT RUN |

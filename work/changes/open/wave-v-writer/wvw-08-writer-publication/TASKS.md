@@ -1,92 +1,87 @@
 # WVW-08 | Tasks (PLANNED)
 
-**Writes:** `packages/domain/story-play/{src/{writer,publication,drafts,at-hand,archive,db}/**,src/index.ts,test/**,README.md}`, plus `src/working/{filesystem,move}.ts` (published-passage protection only, in T03) and the migration stream in T06. `package.json` `exports` must not gain a publication path.
+**Writes:**
+- `packages/domain/story-play/{src/{writer,publication,drafts,at-hand,archive,db}/**,src/index.ts,test/**,README.md}`;
+- `src/working/{filesystem,move}.ts`, for published-passage protection only (T03);
+- the migration stream (T06).
 
-## T01 | Tables | PLANNER-READY
+`package.json` `exports` must not gain a publication path.
 
-- **Requires:** WVW-07 joined.
+## T01 | Relations and the admission base FK | PLANNER-READY
+
+- **Requires:** WVW-07 and WVW-10 joined.
 - **May write:** `src/db/tables.ts`.
-- **Read:**
-  - CAM E1 §6 (`story_publication` row);
-  - CAM E2 §1b and CAM-E2-D5;
-  - WSP-E2-D1 retained drafts.
-- **Algorithm:**
-  - `story_publication`: `UNIQUE(story_id, sequence)`, `UNIQUE(admission_id)`, `attempt_id`, `prior_publication_id`, `collection_edition`, the passage document and version, `offered_intentions jsonb`, created_at.
-  - `story_publication_document`: PK `(publication_id, document_id)`, `version_id`, `role` (`passage` or `supporting`), `disclosure` CHECK.
-  - `story_at_hand`: PK `(story_id, scope, document_id)`, `last_used_publication`.
-  - `story_retained_draft` per WSP-E2-D1.
-- **Test:** table list.
-- **Stop.**
+- **Read:** CHANGE "Relations"; shared contracts §1, §3.1 and §3.2; `stack-data.md`.
+- **Algorithm:** the four relations, with every CHECK, unique key and composite FK in CHANGE, plus `UNIQUE(story_id, sequence, kind)` and the admission base FK, both added in this migration. `kind` and `provenance` are text with CHECK, the same type as the admission's generated columns; the DDL test asserts every FK was created.
+- **Test:** the table and constraint list.
+- **Stop:** a column appears in neither CHANGE nor the shared contracts.
 
-## T02 | Writer composition | PLANNER-READY
+## T02 | Writer composition and grep binding | PLANNER-READY
 
 - **Requires:** T01, WVW-03.
 - **May write:** `src/writer/**`, `src/drafts/provider.ts`, `test/unit/**`.
 - **Read:**
-  - CAM E2 §2 (composition table);
+  - CHANGE item 1;
   - FND E2 §3;
   - `agents/src/composition/assemble.ts`;
-  - `agents/test/fixtures/scripted-ports.mjs`.
+  - `agents/test/fixtures/scripted-ports.mjs`;
+  - README "Grep safety".
 - **Algorithm:**
-  - Compose as in CHANGE item 1. `/story` is over `working_set.base_edition`.
-  - The per-invocation workspace binds `effectKey`, `intentSha256` and `observe` (WVW-05).
-  - `WRITER_POLICY` (R1-11) is code-owned: steps, tool attempts, `submissionAttempts: 2`, output tokens, per-binding `maxInputBytes`/`maxOutputBytes`, and context caps lowered through `resolveCaps`.
+  - Compose by purpose as in CHANGE.
+  - Disable the built-in grep with `mastra_workspace_grep: {enabled: false}` and bind the WVW-07 `grep` local tool across all mounts.
+  - Apply `WRITER_POLICY` (R1-11).
 - **Test:**
-  - the scripted model drives one read and one edit through the real bindings against stubs;
-  - **real-manifest admission:** every actual descriptor, with the maximum supported prompt (profile 8 KiB, maximum direction, 20 at-hand entries, skills catalog, workspace instructions), is admitted; one over-limit prompt is refused with its exact code.
-- **Negative:** no `apply_patch`, `research` or group selection.
-- **Stop:** the real manifest does not fit any `WRITER_POLICY` within the PD-4 ceilings. Report the measurements.
+  - the scripted model performs one read, one grep and one edit through the real bindings;
+  - real-manifest admission, per purpose: the maximum supported prompt is admitted, and one over-limit prompt is refused with its exact code.
+- **Negative:** no `apply_patch`, no `research`, no group selection, and no `mastra_workspace_grep` in the manifest. An initialization schema has no `passage`.
+- **Stop:** the real manifest does not fit within the PD-4 ceilings. Report the measurements.
 
 ## T03 | Seal | PLANNER-READY
 
-- **Requires:** T02 and WVW-06 joined (terminal tool kind; OD-3 approved).
-- **May write:** `src/writer/{seal,submit-tool}.ts`, `src/drafts/capacity.ts`, `src/working/{filesystem,move}.ts` (the published-passage refusal only), `test/unit/**`.
-- **Read:** group README OD-3, R1-1, R1-12; CAM E2 §2 terminal row; WVW-07 `captureSelected` and `resolveWorkingEffect`.
-- **Algorithm:** as in CHANGE item 2, including the working-provider passage refusal.
-- **Test:** unit validation: intentions 1–4; duplicate `document_id`; the passage file must be in the candidate area; a `{removed}` entry naming a document that is not removed.
-- **Negative:**
-  - a scratch path is refused as `recoverable` with `known-no-effect`;
-  - an earlier passage is refused both at the provider and at seal.
+- **Requires:** T02, and WVW-06 joined.
+- **May write:** `src/writer/{seal,submit-tool}.ts`, `src/drafts/capacity.ts`, `src/working/{filesystem,move}.ts` (published-passage refusal only), `test/unit/**`.
+- **Read:** README OD-3, R1-1 and R1-12; WVW-07 `captureSelected` and `resolveWorkingEffect`.
+- **Algorithm:** as in CHANGE item 2.
+- **Test:**
+  - purpose validation: a passage in an initialization proposal is refused, and an opening without intentions is refused;
+  - a duplicate `document_id`;
+  - a passage outside the candidate area;
+  - `{removed}` naming a document that is not removed.
+- **Negative:** a scratch path is refused. An earlier passage is refused both at the provider and at seal.
 - **Stop.**
 
-## T04 | Publication step | PLANNER-READY
+## T04 | Publication bodies | PLANNER-READY
 
-- **DEPTH:** high: atomicity and lock order.
+- **DEPTH:** high: atomicity, lock order and replay.
 - **Requires:** T03.
-- **May write:** `src/publication/{prepare,commit,disclosure}.ts`, `src/at-hand/**`, `src/drafts/settle.ts`, `test/unit/**`.
-- **Read:**
-  - CAM E1 §5;
-  - CAM E2 §1b, CAM-E2-D5;
-  - LIB E1 §5 (managed contract);
-  - group README PD-2.
+- **May write:** `src/publication/{prepare,commit,generated,prepared-opening}.ts`, `src/at-hand/**`, `src/drafts/settle.ts`, `test/unit/**`.
+- **Read:** shared contracts §3.2; LIB E1 §5; README PD-2; SCP E2 "Publication".
 - **Algorithm:**
-  - As in CHANGE item 3, with the replay check before `commitManagedEdition`.
-  - At-hand: convert per R1-3 (scratch dropped; candidate → `managed` only if in the new edition; adoption only if captured), then upsert with `last_used_publication = this`; delete rows of removed documents; then delete beyond 20, ordered by recency then `document_id`.
-- **Test:** unit tests of disclosure inheritance and eviction order.
-- **Negative:** no export path to `commitPublication`, and no flag parameter.
-- **Stop:** publication needs a caller-controlled clearance input. That would be a PD-2 breach; record it and stop.
+  - `commitPublication` in the §3.2 order (story root, member, shared story content scope lock, collection root, attempt, working set, content rows), with the two predicates in CHANGE item 3;
+  - the in-transaction liveness re-check of sealed digests (step 1b);
+  - draft upgrades through `putContent`, multi-row locks in one statement in digest order;
+  - at-hand as in CHANGE item 4;
+  - `passage_ordinal` allocated as max + 1 under the story root `FOR NO KEY UPDATE` lock of step 1; the unique key is the backstop.
+- **Test:** unit tests of the at-hand ordering, the draft intervals and the ordinal allocation.
+- **Negative:**
+  - no export path, and no clearance flag or parameter;
+  - `publishPreparedOpening` refuses an admission that has an attempt, or that is not base 0 with purpose `prepared-opening`; the composite FK refuses it again.
+- **Stop:** publication needs a caller-controlled clearance input (a PD-2 breach).
 
-## T05 | Archive | PLANNER-READY
+## T05 | Archive reads | PLANNER-READY
 
 - **Requires:** T04.
 - **May write:** `src/archive/**`, `src/index.ts`, `test/unit/**`.
-- **Read:** CAM E2 §1b archive row; AUTHZ-Q3.
-- **Algorithm:** as in CHANGE item 5.
+- **Read:** CHANGE item 5; PLIB E2 §2.2 and §4.2; AUTHZ-Q3.
+- **Algorithm:**
+  - as in CHANGE item 5;
+  - the foundation and an authored opening are labelled by `kind` and `provenance`;
+  - keyset cursors use an immutable tie-breaker.
 - **Stop.**
 
 ## T06 | Migration and native suite | PLANNER-READY
 
 - **Requires:** T01–T05, and a merge of the target head.
 - **May write:** migration stream, `test/integration/**`.
-- **Algorithm:** CAM-Q5 cases, plus publication rollback: a failure at any step leaves no edition, publication, at-hand change or draft change. Also covered:
-  - replay of a published attempt after a competing publication has moved the base: it returns the existing publication, not `stale-base`;
-  - a stale base on a first publication: rolled back;
-  - a concurrent second publication for the same admission;
-  - a prepared result from another story;
-  - a seal whose acknowledgement was lost, resolved after sealing;
-  - an earlier passage edited, moved or deleted: refused;
-  - at-hand conversion (R1-3);
-  - archive and revocation serialization (R1-10);
-  - writer admission at the maximum prompt (R1-11).
-- **Also:** add `@offscreen/story-play` migration-stream entries per WVW-07 T06 (R1-13).
+- **Algorithm:** the PROOF cases. Migration stream entries per WVW-07 T06 (R1-13).
 - **Stop.**

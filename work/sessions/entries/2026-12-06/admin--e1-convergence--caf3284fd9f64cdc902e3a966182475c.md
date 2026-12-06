@@ -1,0 +1,7 @@
+# ADM-D01 | Wave VII E1 convergence R2
+
+2026-12-06. Owner reported the initial candidate pushed and directed continuation. Verified `main` `3d2ab3a0058d6f6e3fb5290aa704c2e11aa4c612`; previous candidate README/E1 content matched the handoff blobs. No ratification, staff grant, paid call, construction, or live resource authority inferred.
+
+Investigation found current `game_runtime` is explicitly denied Usage table access by migration 0001; initial inspection interface is not staff authority. Current dev launcher proves owned checkout/container/port and validated config, not synthetic data merely from an environment name. Default DB DML grants mean the proposed durable Admin audit needs explicit append-only ACL. Wave VI R1 restores Usage Run authority and reopens Temporal content custody; DWB remains independent with per-story designation and amended audit granularity.
+
+[Convergence R2](../../../designs/open/administration/E1-CONVERGENCE-R2.md) proposes a small native local-only composition, verified AuthN plus exact immutable designation, owner-minimized account read, durable audit and dependent Story Play/finance increments. These are author offers requiring owner/counterpart review; no changes to production policy or existing architecture adopted. Source read and handoff mechanics only; application/native tests, deployment and independent defense NOT RUN. Next: settle bounded dev admission/audit decision and counterpart seams, then isolated proof if authorized; no first-playable gate.

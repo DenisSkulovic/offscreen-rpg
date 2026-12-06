@@ -33,7 +33,7 @@ Apps stay thin, and the ownership graph is acyclic: Play → Stories → {Storyt
 | ID | Standing | Decision |
 | --- | --- | --- |
 | LIB-E2-D1 | S | 8 MiB initial body ceiling; separate bounds for batches, collection, reads and outputs; numbers are adjustable policy |
-| LIB-E2-D2 | SQ | Immutable PostgreSQL bodies, relational history, server identity, atomic managed publication (LIB-Q1) |
+| LIB-E2-D2 | **Ratified as corrected** (owner, 2026-12-06) | [STOR-INV-1](../../open/library/STORAGE-INVESTIGATION.md): collection-scoped PostgreSQL zstd delta chains plus an indexed-text projection; relational history, server identity and atomic managed publication unchanged; construction in WVW-10 |
 | LIB-E2-D3 | B | Collaborators read retained history (AUTHZ policy A) |
 | WSP-E2-D4 = DOM-E2-D2 | S | Working-file custody in Story Play |
 | WSP-E2-D2 | S | Mastra file tools plus `move_file`, `list_changes`, `discard_change`; `apply_patch` off |
@@ -41,7 +41,7 @@ Apps stay thin, and the ownership graph is acyclic: Play → Stories → {Storyt
 | WSP-E2-D3 | S | Host-managed cleanup after affirmative settlement only |
 | WSP key semantics | SQ | Identity-keyed rows; per-area, live-only path uniqueness; monotonic per-set revisions; rows kept on discard; `path_occupied` refusal on restore; separate candidate and scratch views (WSP §3/§3a/§4; WSP-Q1) |
 | WSP-E2-D5 | S | Unresolved attempts never promote retained drafts; retention only at affirmative settlement from the sealed `privateRetain`; continuation by copy from read-only `/drafts`; disposal by `releaseDrafts` or the owner; no silent eviction |
-| Working body lifetime | S | Ordinary `text` columns for working and retained-draft bodies; insert into `document_body` only at publication (WSP §3) |
+| Working body lifetime | S | Ordinary `text` columns for working and retained-draft bodies; insert into the Collections content store (`collection_content`, STOR-INV-1) only at publication (WSP §3) |
 | CAM-E2-D2 | S | One manuscript document per published passage |
 | CAM-E2-D3 | SQ | E1 §10.4 retain/publish/abandon. **Financial seam offered** (CAM §2a: `inspectOperationInTransaction` + `publicationClearance`). **Paid publication and terminal abandonment held.** |
 | CAM-E2-D4 | B | Disclosure class (canonical product 2026-12-05) |
@@ -58,7 +58,7 @@ Apps stay thin, and the ownership graph is acyclic: Play → Stories → {Storyt
 | FND-E2-D4 | S | Read observations `{scope, document_id, revision}` in durable step results via `readTracker`; no paths or bodies; table as fallback |
 | FND §5a | **O** (by design) | Turn core, `message-window`, manifest/bindings, discovery: necessity evaluated against the first consumer |
 | DOM-E2-D1 | S | Direct pinned Mastra imports in actual consumers |
-| DOM-E2-D3 | S (conditional) | Retire Text Versioning after a census; retain Object Storage |
+| DOM-E2-D3 | **Ratified as corrected** (owner, 2026-12-06) | Text Versioning renewed as the shared zstd codec (STOR-INV-1, WVW-10); retain Object Storage |
 | DOM-E2-D4 | SQ | Finance-first and domain lock order (native concurrency proof) |
 | AUTHZ-E2-D1 | Prepared | Consolidated technical amendment (AUTHZ E2 §2b) |
 | AUTHZ-E2-D2 | B | V1 archive (canonical product) |
@@ -109,7 +109,7 @@ Independent rows may overlap. Each consumer is built against **real** owner cont
 
 **Exact proposed first construction scope (steps 1–4).** Every item is provider-free and needs no Worker and no paid call.
 
-1. **`packages/platform/document-collections`:** the seven relations and migration; documents, editions, adoption validation, managed `prepare`/`commit`; the edition `WorkspaceFilesystem` provider; PostgreSQL search with `grep()` and `search_documents`; native PostgreSQL tests LIB-Q1–Q3 and RET-Q1–Q3.
+1. **`packages/platform/document-collections`:** the relations and migration (content store per STOR-INV-1, WVW-10); documents, editions, adoption validation, managed `prepare`/`commit`; the edition `WorkspaceFilesystem` provider; PostgreSQL search with `grep()` and `search_documents`; native PostgreSQL tests LIB-Q1–Q3 and RET-Q1–Q3.
 2. **`packages/domain/stories` and `packages/domain/storyteller`:** create a story with its managed collection; members; configuration capture; profile CRUD with revision CAS and copy; skill publication and versioned source; the SQL-free reclassification in `module-graph.mjs` and `eslint.config.mjs`.
 3. **`packages/domain/story-play`:** `working/` (tables, provider, three tools, receipts, fence, read observations, retained drafts); `writer/` (mission definition, instructions, terminal schema, Workspace composition and bindings); publication **without a paid operation**; documents at hand; archive read.
 4. **The `@mastra/core` pin added** to `ai/agents`, `story-play`, `storyteller` and `document-collections`; the Mastra tool binding in `ai/agents` (`workspace-tools.ts`); the skills runtime replaced after amendment.
@@ -124,7 +124,7 @@ This is the first construction stage of the full document-oriented writer, **not
 | `packages/ai/agents/src/turn/*` (about 560 lines), `context/*` (486), `composition/*` (619) | **Retain** as accepted. Explicit simplification candidates (FND §5a), evaluated at first-consumer construction. |
 | `packages/ai/agents/src/skills/*` (629) | **Replace** with Mastra skills (FND-D2, STO-D1) after amendment and qualification |
 | `packages/ai/agents/src/tools/local-tool.ts` (284) | **Retain** for Offscreen tools (`move_file`, `list_changes`, `discard_change`, `search_documents`, `document_history`, `research`). Mastra tools bind beside it (FND §3). |
-| `packages/foundation/text-versioning` | **Retire** after the census (no package consumer found on `main`). No deletion now. |
+| `packages/foundation/text-versioning` | **Retain and renew** as the shared codec (STOR-INV-1, WVW-10). No deletion. |
 | `packages/foundation/object-storage` | **Retain** (media, portraits, other consumers) |
 | `packages/ai/models`, `commerce/*`, `domain/content-packages`, `foundation/{db,config,cache,observability}`, `platform/authn` | Retain |
 | `scripts/repo-tools/module-graph.mjs`, `eslint.config.mjs` | **Change** in construction: Storyteller reclassification (STO-D3); a Mastra exclusion from Workflow closures |

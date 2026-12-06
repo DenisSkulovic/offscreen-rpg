@@ -1,82 +1,108 @@
-# WVW-08 | Writer composition, sealed proposal, internal publication step, drafts, at-hand, archive
+# WVW-08 | Writer composition, sealing, publication relations and internal publication bodies, drafts, at-hand, archive
 
-**State: PLANNED, corrected through R3 (2026-12-05). Not commissioned; re-review pending.** [Group](../README.md). Branch `change/wvw-08-writer-publication`. Depends on WVW-03, WVW-06 and WVW-07.
+**State: PLANNED, amended 2026-12-06 to the [Wave VI shared contracts](../../../../designs/committee/first-playable/CONVERGENCE.md) and the ratified [STOR-INV-1](../../../../designs/open/library/STORAGE-INVESTIGATION.md#71-shape-and-rules) storage. Not commissioned; focused review of the storage amendment pending.** [Group](../README.md). Branch `change/wvw-08-writer-publication`. Depends on WVW-03, WVW-06, WVW-07 and WVW-10 (Collections `collection_content` through the managed commit path).
 
-**Outcome.** In `@offscreen/story-play`:
+**Outcome.** The work lands in `@offscreen/story-play`. Everything is inactive and fixture-only. Neither publication body is exported (PD-2).
 
-1. **`src/writer/`: `composeWriterMission(db, {attemptId, executorRef})`.** It builds:
-   - **the Mastra `Workspace` mounts:**
-     - `/story`: working provider, candidate area over the **working set's captured `base_edition`**, never the collection's current edition (R3);
+## Relations (migration owned by this Change)
+
+| Relation | Contract |
+| --- | --- |
+| `story_publication` | **Columns:** id; story_id; `sequence`; `admission_id`; `attempt_id` (NULL exactly when `provenance = authored`); `kind` (`foundation \| passage`); `provenance` (`generated \| authored`); `passage_ordinal` (NULL exactly for `foundation`); `prior_publication_id`; `collection_edition`; the passage document and version; `offered_intentions jsonb`; `effective_configuration_revision`; `prepared_release_{key,version,digest}` (all-or-none, non-null exactly when `authored`); created_at. **Unique keys:** `UNIQUE(story_id, sequence)`, `UNIQUE(admission_id)`, `UNIQUE(story_id, passage_ordinal)`, and `UNIQUE(story_id, sequence, kind)`, which is the referenced uniqueness for the admission base FK. **Composite FKs:** `(admission_id, story_id, sequence, kind, provenance)` → `story_play_admission(id, story_id, publication_sequence, publication_kind, publication_provenance)`, so a publication sits in its admission's slot with the kind and provenance its purpose requires; `(attempt_id, admission_id)` → `story_play_attempt(id, admission_id)`. **CHECKs:** a foundation has NULL passage columns, intentions and ordinal; a passage has all of them; `(provenance = 'generated') = (attempt_id IS NOT NULL)`. `prior_publication_id` equals the publication at `sequence − 1` (asserted in tests; removal is raised as a simplification proposal, not adopted) |
+| `story_publication_document` | PK `(publication_id, document_id)`; `version_id`; `role` (`passage \| supporting`). It gives exact publication identity and immutable-passage protection. It has no `disclosure` column ([§6](../../../../designs/committee/first-playable/CONVERGENCE.md#6-developer-poc-scope-spoiler-deferral)) |
+| `story_publication_at_hand` | PK `(publication_id, ordinal)`; `scope`; `document_id`; `version_id`. At most 20 immutable rows per publication. The latest publication's rows are the current set, and there is no mutable at-hand table |
+| `story_retained_draft` | id; story_id; `path`; `content_digest` (FK to `story_play_content`); `created_at_sequence`; `released_at_sequence` NULL. A draft belongs to publication *p* when created ≤ *p* < released |
+| Altered: `story_play_admission` (WVW-07) | Gains the FK `(story_id, base_sequence, base_kind)` → `story_publication(story_id, sequence, kind)`. Under MATCH SIMPLE it does not apply at base 0, where `base_kind` is NULL |
+
+## Operations
+
+1. **`src/writer/`: `composeWriterMission(db, {attemptId, executorRef})`, purpose-specific ([§3.1](../../../../designs/committee/first-playable/CONVERGENCE.md#31-terminal-proposal-and-publication)).**
+   - **Mounts:**
+     - `/story`: the candidate area over the working set's captured `base_edition`;
      - `/scratch`;
-     - `/reference/<alias>`: WVW-01 edition providers over the captured references' `alias` and edition. `authorize(tx)` is the read fence plus "alias in the attempt's captured configuration", with no upstream grant check (R1-9, R1-10);
-     - `/skills`: WVW-03 `skillSourceFor` over the captured profile revision's skill version ids (R1-9);
-     - `/drafts`: a read-only retained-draft provider; every read takes the read fence (R1-10);
-   - **the instructions:**
+     - `/reference/<alias>`: a WVW-01 edition provider over the captured alias and edition. `authorize(tx)` is the read fence plus the alias being in the attempt's configuration;
+     - `/skills`: WVW-03 `skillSourceFor` over the captured profile revision;
+     - `/drafts`: a read-only provider over the active drafts (`released_at_sequence IS NULL`), behind the read fence.
+   - **Instructions:**
      - trusted host instructions;
      - the profile body, labelled as creative data;
-     - the direction or intent;
-     - the current situation (the last passage path and edition);
+     - the mission context:
+       - initialization: the premise, effective settings and references;
+       - opening: the committed foundation edition and the premise;
+       - continuation: the last passage and the exact chosen intention;
      - `workspace.getInstructions()`;
      - `formatSkillsCatalog`;
-     - the at-hand list (path, version and title, no bodies);
-   - **the manifest and bindings** via `assembleAgent`:
-     - WVW-05 bindings;
-     - the local tools `move_file`, `list_changes`, `discard_change`, `search_documents` and `document_history` (WVW-02 functions bound here);
+     - the base publication's at-hand list (path, version and title; no bodies).
+   - **Manifest:**
+     - the WVW-05 Mastra bindings, with the built-in grep disabled;
+     - the Story Play `grep` local tool;
+     - `move_file`, `list_changes`, `discard_change`, `search_documents` and `document_history`;
      - `submit_proposal`;
-     - `terminal: {tool: 'submit_proposal'}` (OD-3, WVW-06), under `WRITER_POLICY` (R1-11).
-   - **The `submit_proposal` strict input schema:**
+     - `terminal: {tool: 'submit_proposal'}` (OD-3), under `WRITER_POLICY` (R1-11).
+   - **`submit_proposal` strict schema, by purpose:**
 
      ```text
-     {
-       passage: {kind: 'direct', text} | {kind: 'selected-file', path},
-       changes: [{path, disclosure?} | {removed: basePath, disclosure?}],   (R1-1)
-       offeredIntentions: [{label, intent}] (1..4),
-       privateRetain: [path],
-       releaseDrafts: [draftId]
-     }
+     initialization:          {changes, privateRetain, releaseDrafts}
+     opening / continuation:  {passage: {kind:'direct', text} | {kind:'selected-file', path},
+                               changes, offeredIntentions: [{label, intent}] (1..4),
+                               privateRetain: [path], releaseDrafts: [draftId]}
+     changes: [{path} | {removed: basePath}]   (R1-1)
      ```
 
-     These are the CAM E1 §4 fields with the E2 changes; `knowledgeChanges` becomes `changes`.
-
-   `runWriterTurn(ports, mission)` calls `runTurn` with the caller's `generateStep` port. The only callers in this group are test fixtures. Its `invokeTool` adapter keeps each `InvocationResult.custody` and disposition in the in-memory step record.
-2. **`submit_proposal` = `sealProposal` (OD-3, R1-12).** A `bindLocalTool` write operation, using `context.effectKey`. One transaction:
-   1. fence;
+   `runWriterTurn(ports, mission)` calls `runTurn` with the caller's `generateStep` port. The only callers in this group are test fixtures.
+2. **`submit_proposal` = `sealProposal`: a `bindLocalTool` write, in one transaction** (a `direct` passage text is encoded before it):
+   1. the shared story content scope lock, then the fence;
    2. `working_set FOR UPDATE`;
-   3. receipt lookup by `effectKey`: same intent → the stored result; different intent → held;
-   4. `captureSelected` (R1-1) and the passage;
-   5. validate:
-      - intentions 1–4;
+   3. the receipt lookup;
+   4. `captureSelected` and the passage;
+   5. validation by purpose:
+      - intentions: 1–4 for a passage, none for initialization;
       - no duplicate `document_id`;
       - the passage is in the candidate area;
-      - draft capacity (32 drafts, 8 MiB);
-      - **no selected change and no passage targets a document that is an earlier publication's passage** (`story_publication_document.role = 'passage'`);
-   6. store the captured rows, the parent read observations and `sealed_digest` (R1-12);
-   7. attempt `sealed`;
-   8. the receipt.
+      - active-draft capacity: 32 drafts and 8 MiB;
+      - no selected change or passage touches an earlier publication's passage document;
+   6. store the captured rows, the observations and `sealed_digest` = sha256 of the canonical JSON of `{story_id, attempt_id, purpose, base_edition, selection rows, passage, offeredIntentions, privateRetain, releaseDrafts}`;
+   7. set the attempt to `sealed`;
+   8. write the effect row and the receipt.
 
-   Every validation failure is a recoverable refusal with `known-no-effect`. Success is `known-applied`, after which the turn ends (WVW-06).
-   - **Lost acknowledgement.** The seal is resolved with WVW-07 `resolveWorkingEffect`, which accepts a `sealed` attempt without reopening it.
-   - **Published-passage protection in the working provider** (moved here from WVW-07, because it needs `story_publication_document`). This Change edits `src/working/filesystem.ts` and `src/working/move.ts` so that `writeFile`, `deleteFile` and `moveFile` of an earlier passage's `document_id` are refused (`published-passage`, recoverable, `known-no-effect`).
-3. **`src/publication/commit.ts`: `commitPublication(tx, {attemptId, executorRef, prepared})`.** This is internal and not in `exports` (PD-2). Within one transaction:
-   1. `requireCurrentParticipant` (story root);
-   2. `commitManagedEdition(tx, …)` (collection root);
-   3. attempt `FOR UPDATE`: `sealed`, the exact `executor_ref`, and the sealed digest equal to `prepared`;
-   7. `story_publication`, then `story_publication_document` with disclosure;
-   8. at-hand refresh, converted per R1-3;
-   9. retained drafts copied and released;
-   10. attempt `published`, working set `settled`.
+   Each failure is a recoverable refusal with `known-no-effect`. A lost acknowledgement is resolved by `resolveWorkingEffect`.
+   - **Published-passage protection.** The working provider and `move` refuse changes to an earlier passage with `published-passage` (recoverable). This lives here because it needs `story_publication_document`.
+3. **`src/publication/commit.ts`: `commitPublication(tx, input)`.** One private body that follows the [§3.2 order](../../../../designs/committee/first-playable/CONVERGENCE.md#32-commitpublication-order):
+   1. story root `FOR NO KEY UPDATE`, `requireCurrentParticipant`, then the shared story content scope lock (drafts and class upgrades write story content). Collections takes no content scope lock (it has no erasure). This serializes publications per story, so the replay check, the stale-base check and the ordinal allocation all run with no concurrent publisher, and FK inserts referencing the story are not blocked;
+   1b. under the shared scope lock, verify `erased_at IS NULL` for every sealed digest and the passage digest; any erased digest refuses `content-erased` with nothing written (an erasure that committed after `prepareManagedEdition` cannot reach `collection_content`, which has no erasure);
+   2. replay by `admission_id`, which returns the existing publication before any stale-base check. A concurrent second publisher for the same admission waits at step 1 and then replays;
+   3. `effective_configuration_revision`;
+   4. `commitManagedEdition`, which inserts the selected bodies into `collection_content` as collection-scoped chains through the WVW-10 path;
+   5. for generated work only: attempt `FOR UPDATE`, which must be `sealed`, with the exact executor and a matching digest;
+   6. `story_publication` and its documents, with `kind`, `passage_ordinal` (the previous maximum + 1, for a passage) and `provenance`;
+   7. the at-hand rows;
+   8. drafts: create them from `privateRetain` by digest through `putContent`, all affected content rows locked in one statement in ascending digest order (the bodies are already in `story_play_content`; an authoritative reference upgrades the class per STOR-INV-1) and set `released_at_sequence` for `releaseDrafts`;
+   9. attempt `published` and working set `settled`; nothing is deleted.
 
-   `prepareManagedEdition` runs before the transaction, from the sealed rows only; it never re-resolves paths.
-4. **Disclosure** (CAM E2 §1b): a new document defaults to `spoiler`, a revision inherits its class, and the passage is `ordinary`.
-5. **`readArchive(db, actor, {storyId, publicationId?, showSpoilers})`** and `readArchiveDocument`:
-   - `requireCurrentParticipant(tx, …, 'read')` first (member row `FOR SHARE`, `can_read`; R1-5, R1-10), then the exact publication, then the edition;
-   - a hidden spoiler returns `{path, disclosure, hidden: true}` without the body;
-   - never working, scratch, proposals, receipts or adopted sources.
+   `prepareManagedEdition` runs before the transaction, from the sealed rows only. If any sealed body is erased it refuses `content-erased` and publishes nothing; the attempt stays `sealed` for the step-5 owner to resolve (fail closed). Two predicates call the body:
+   - **`publishGenerated(tx, {attemptId, executorRef, prepared})`** is the generated predicate. Step 5 adds the DUR clearance read in front of it.
+   - **`publishPreparedOpening(tx, {storyId, admissionId, release})`** is the authored predicate:
+     - it requires a base-0 `prepared-opening` admission with no attempt;
+     - `release` is a verified `{key, version, digest, passage, documents}` value;
+     - there is no Usage operation, and no fabricated Run, seal or settlement;
+     - production byte verification against the published release belongs to SCP construction; tests pass a fixture release.
+4. **At-hand.** Converted per R1-3:
+   - scratch is dropped;
+   - a candidate becomes `managed` only if it is in the new edition;
+   - an adoption is kept only if it was captured;
+   - removed documents are dropped.
 
-**Tables:** `story_publication`, `story_publication_document`, `story_at_hand` (CAM-E2-D5) and `story_retained_draft` (WSP-E2-D1).
+   The rows are then ordered by recency, then `document_id`, capped at 20, and written as the new publication's immutable rows.
+5. **Archive reads.**
+   - The reads:
+     - `readArchive(db, actor, {storyId, publicationId?})`;
+     - `readArchiveDocument(…, {publicationId, documentId, versionId, range})`, where the version must match the edition;
+     - `readDocumentHistory(…, {publicationId, documentId, cursor})`, which returns the retained versions at or before the publication;
+     - `readPublication(…, {storyId, sequence})`.
+   - Each read runs `requireCurrentParticipant(tx, …, 'read')` first, then resolves exact identities.
+   - The reads never touch working, scratch, drafts, receipts or adopted sources.
+   - There is no spoiler parameter and no hidden shape.
 
-**Lock order:** the global order (WVW-04): story root, member row, managed collection root, Play attempt, working set. This matches CAM E1 §6 without the finance lock, which step 5 adds first.
-
-
+**Lock order:** story root → member → managed collection root → Play attempt → working set. Step 5 adds the finance lock first.
 
 [TASKS](TASKS.md) · [SOURCE-MAP](SOURCE-MAP.md) · [PROOF](PROOF.md).

@@ -1,5 +1,7 @@
 # Wave V writer | E2 provider-free construction group (steps 1–4)
 
+**Text storage (owner ratification 2026-12-06):** [STOR-INV-1](../../../designs/open/library/STORAGE-INVESTIGATION.md) is ratified: STOR-D1, STOR-D2, P-1 and synchronous erasure. [WVW-10](wvw-10-text-storage/CHANGE.md) is the storage correction; the owner approved OD-W10-1 and commissioned its construction against `implementation/domain-wave-v` on 2026-12-06 (packet `4c9a4235d`; disposable PostgreSQL only; no paid calls, production migrations, deployment or integration into main; join after independent review and guarded join authorization). WVW-07/08/09 work that creates or writes bodies (`story_play_content`, working revisions, retained-draft and publication bodies, Collections content writes) and its schema generation stays **held** until WVW-10 joins and the Wave VI amendments to WVW-07/08/09 are reviewed. Joined WVW-01..06 and R01 source, migrations 0000–0004, tests, branches and evidence are preserved. WVW-07/08/09 remain uncommissioned.
+
 **Status (2026-12-06):** WVW-01, 02, 03, 04, 05, 06 and R01 are DONE at source scope and joined on `implementation/domain-wave-v` (WVW-04 `566e8972b`, WVW-02 `de2731304`, then lint fix `c00aabe57`). The group stays open and nothing is merged to main from this batch. WVW-07, 08 and 09 are PLANNED and not commissioned; the Wave VI convergence proposes amendments to them (owner decisions pending), so they are not released by this receipt. Recorded construction facts: WVW-04 migration 0004 adds `UNIQUE(profile_id, id)` to `storyteller_profile_revision` (the one authorized predecessor change) and `createStoryInTransaction` is the single creation path; WVW-02 records that Mastra 1.82.0 `grep?()` cannot carry `incomplete` (see its archived CHANGE). Joint proof (WVW-09), `test:agent-durable` (Temporal) and group acceptance are NOT RUN.
 
 **Owner authorization (2026-12-05, given directly by the owner):**
@@ -31,9 +33,10 @@
 | [WVW-05](../../archive/2026-12/other/2026-12-05--wvw-05-agents-mastra-binding/CHANGE.md) | Agents: Mastra tool and skill binding (`workspace-tools.ts`, `classifyMastraResult`), writer-sized context ceilings, and Mastra excluded from the turn closure | Mastra pin | **DONE at source scope**, joined `48f71a174` (agents 121/0, models 120/0, agent-turn 48/0; Workflow bundle held for step 5) |
 | [WVW-R01](../../archive/2026-12/other/2026-12-05--wvw-r01-read-authority/CHANGE.md) | Read authority corrections to WVW-01/03 (review F01–F04) and WVW-05 hardening (review M1–M3, L4–L5) | WVW-01, WVW-03, WVW-05 | **DONE**, joined `81a0f0723` (native 20/20 and 14/14) |
 | [WVW-06](../../archive/2026-12/other/2026-12-05--wvw-06-agents-skills-retirement/CHANGE.md) | Retire the Agents skills runtime and the `LOAD_SKILL` turn rule; migrate the Models specimen tests (OD-1 approved); remove tool discovery (S-1); add the terminal submission tool kind (OD-3) | WVW-05 | **DONE at source scope**, joined `42b571985` (agents 120/0, models 120/0, agent-turn 46/0; agent-durable NOT RUN) |
-| [WVW-07](wvw-07-story-play-working/CHANGE.md) | `@offscreen/story-play` working custody: admission and attempt rows, working set and files, overlay provider, `move_file`/`list_changes`/`discard_change`, receipts, fence, read observations | WVW-02, WVW-04, WVW-05 | 3 |
-| [WVW-08](wvw-08-writer-publication/CHANGE.md) | Writer composition, `submit_proposal` and sealing, the internal post-clearance publication step, retained drafts, documents at hand, archive read | WVW-03, WVW-06, WVW-07 | 4 |
-| [WVW-09](wvw-09-joint-qualification/CHANGE.md) | Joint provider-free qualification: initialization plus three continuations over a scripted model | WVW-08 | 4 (proof) |
+| [WVW-07](wvw-07-story-play-working/CHANGE.md) | `@offscreen/story-play` admission and working custody: admission, attempt and command-receipt relations, the provider-free admission body, the story content store with erasure, working revisions and effect records, the overlay provider, local tools, the bounded `grep` tool, fence, read observations | WVW-02, WVW-04, WVW-05, WVW-10 | 3 |
+| [WVW-08](wvw-08-writer-publication/CHANGE.md) | Purpose-specific writer composition and sealing; publication relations with the admission-to-publication composite FKs; the internal `commitPublication` body with its generated and prepared-opening predicates; retained drafts; immutable at-hand rows; archive and history reads | WVW-03, WVW-06, WVW-07, WVW-10 | 4 |
+| [WVW-09](wvw-09-joint-qualification/CHANGE.md) | Joint provider-free qualification of the whole boundary: foundation, opening and three continuations over a scripted model, plus an authored prepared opening | WVW-08 | 4 (proof) |
+| [WVW-10](wvw-10-text-storage/CHANGE.md) | Text storage correction (STOR-INV-1): Text Versioning renewed as the shared zstd codec; Collections content as collection-scoped delta chains with an indexed-text projection; on-demand historical search; one migration with backfill | WVW-02, WVW-04 (joined) | 3, before WVW-07. **Commissioned 2026-12-06** |
 
 ```mermaid
 graph LR
@@ -44,7 +47,10 @@ graph LR
   W01 --> W04[WVW-04 Stories]
   W03 --> W04
   W05 --> W06[WVW-06 Skills, discovery, terminal tool]
-  W02 --> W07[WVW-07 Working custody]
+  W02 --> W10[WVW-10 Text storage]
+  W04 --> W10
+  W10 --> W07[WVW-07 Working custody]
+  W02 --> W07
   W04 --> W07
   W05 --> W07
   W03 --> W08[WVW-08 Writer + publication]
@@ -68,7 +74,7 @@ graph LR
   - **OD-1:** the `@mastra/core` devDependency of `@offscreen/models` comes before WVW-06 T02.
   - A worker never edits a manifest dependency block.
 - **Migration stream:** `packages/foundation/db/migrations/**`, `tools/db-migrations/src/registry/index.ts`, `tools/db-migrations/test/fixtures/schema-baseline.json`, `packages/foundation/db/test/unit/migration-journal.test.ts` and `tools/db-migrations/scripts/rolling-guards.test.mjs` (as in commit `f602aae0c`).
-  - Five migrations land, in join order: WVW-01, WVW-03, WVW-04, WVW-07 and WVW-08.
+  - Six migrations land, in join order: WVW-01, WVW-03, WVW-04, WVW-10, WVW-07 and WVW-08.
   - **Generate the migration last, after merging the current integration head.** If another migration joined in the meantime, delete and regenerate it. Never renumber by hand.
 - **`eslint.config.mjs` and `scripts/repo-tools/module-graph.mjs`:** WVW-03 only.
 - **`packages/ai/agents/src/composition/index.ts` and its README:** WVW-05, then WVW-06.
@@ -101,14 +107,67 @@ There is no `packages/platform/workspace`, no `document-workbench`, no `retrieva
 ## Provider-free and publication safety (PD-2)
 
 - **Scripted model, tests only.** The model enters only through the Agents `generateStep` port, built by test fixtures as in `packages/ai/agents/test/fixtures/scripted-ports.mjs` (`createScriptedPorts`). No production module imports a scripted port, and Models has no production `generateStep` (`@offscreen/models` exports only `./package.json`).
-- **Publication.** WVW-08 builds only the post-clearance transaction body `commitPublication(tx, …)`. It runs story authority → attempt fence → `commitManagedEdition(tx)` → `story_publication` and documents → at-hand → settlement.
-  - It lives in `src/publication/commit.ts` and is **not** reachable through `package.json` `exports`.
-  - No exported publish operation, decision admission (T0), HTTP route or Activity is built.
+- **Admission and publication bodies.** WVW-07 builds the provider-free admission body `admitInTransaction` (no quote, no Usage step). WVW-08 builds the private body `commitPublication(tx, …)` in the [shared §3.2 order](../../../designs/committee/first-playable/CONVERGENCE.md#32-commitpublication-order), with two predicates, `publishGenerated` and `publishPreparedOpening`.
+  - They live under `src/admission/` and `src/publication/` and are **not** reachable through `package.json` `exports`.
+  - No exported admission or publish operation, finance-first T0, HTTP route or Activity is built. Everything is inactive and fixture-only.
   - There is no clearance parameter, flag or injectable port.
-- **Step 5 adds the only public entry,** `publishAttempt = tx { Usage inspectOperationInTransaction + publicationClearance; commitPublication }` (CAM E2 §2a), after the Usage seam and CAM-Q6 are accepted.
-- **Test rows.** Tests create admission and attempt rows with direct fixture inserts and call `commitPublication` by relative import inside the package's own tests.
+- **Step 5 adds the public generated entry:** the DUR clearance read in the same transaction, followed by `publishGenerated`, plus the finance steps around `admitInTransaction`, after the Usage seam and CAM-Q6 are accepted. The prepared-opening entry is activated by the launch route once SCP release verification exists.
+- **Test rows.** Tests create admissions through `admitInTransaction` and publish through the internal bodies, by relative import inside the package's own tests. Raw inserts appear only in deliberate constraint-violation cases.
 - **Evidence.** WVW-09 includes a negative export check: `exports` resolution cannot reach `commitPublication`, and a repo grep finds no non-test importer.
 - **Open for review.** This position is consequential. An independent reviewer and the owner should confirm it. If it is rejected, publication cannot be tested without a held seam, so WVW-08 T05 and WVW-09 would stop. Nothing would be designed around it.
+
+## Wave VI shared contracts
+
+WVW-07/08/09 implement the provider-free part of the [first-playable shared contracts](../../../designs/committee/first-playable/CONVERGENCE.md) (§1 lifecycle and admission, §2.1 command receipts, §2.2 the provider-free T0 order, §3 publication and historical checkpoints, §3.3 content custody and erasure, §4.1 records). Where those contracts and an older R1–R3 text below differ, the shared contracts govern and the packets follow them. Finance, quotes, Temporal, `story_play_step` generation evidence and activation stay with step 5 and the Wave VI construction owners. Physical text storage follows the owner-ratified [STOR-INV-1](../../../designs/open/library/STORAGE-INVESTIGATION.md#71-shape-and-rules): WVW-10 provides the shared codec and Collections storage, and WVW-07 applies the same rules to the story scope (content scope lock, chain policy, erasure with dependent re-encoding, I-1).
+
+## Grep safety (RET/WSP/FND)
+
+**Problem.** `extractLines` runs a synchronous `RegExp.exec`. The 64 MiB scan bound, statement timeouts and dialect refusal do not interrupt it, so a polynomial pattern over an 8 MiB body can block the process. Mastra 1.82.0's built-in grep tool also runs its own walk on the event loop (60 s budget, checked only between files) when a provider `grep` throws or when the target is a single file. Its `FilesystemGrepResult[]` result has no channel for reporting an incomplete scan.
+
+**Decision: worker-thread isolation plus one Story Play `grep` local tool.**
+
+- **Tool surface.**
+  - Every writer workspace sets `mastra_workspace_grep: {enabled: false}`.
+  - Story Play binds one `grep` tool with `bindLocalTool` (WVW-07 T05, used across all mounts in WVW-08 T02):
+    - Input, as a strict object: `{pattern, path?, caseSensitive?, contextLines? (0..5), maxResults? (≤1,000)}`.
+    - Output: `{matches: [{path, line, column, text}], incomplete: null | 'deadline' | 'aborted' | 'resource' | 'scan-limit' | 'result-limit'}`.
+  - A refused pattern is recoverable.
+  - This keeps the strict schema, the effect-fact sink and the effect row. The model sees an incomplete scan as structured data, and there is no host walk.
+- **Execution.**
+  - New code in `@offscreen/document-collections`: `search/bounded-match.ts` with `match-worker.ts`. It starts one `node:worker_threads` Worker per grep operation.
+    - No pool. Spawn cost measured at 18–23 ms.
+    - `resourceLimits`: old generation 64 MB, young generation 16 MB, stack 4 MB.
+    - Bodies are sent as strings by structured clone. A UTF-8 transfer would turn lone surrogates into U+FFFD and change JavaScript regex semantics.
+    - Matches stream back per body, so the matches already collected survive termination.
+    - A per-process semaphore admits at most 2 concurrent grep workers. Waiting counts against the deadline.
+  - **One aggregate operation deadline,** `GREP_DEADLINE_MS = 5,000`. It covers semaphore waiting, SQL candidate pages, decoding of working-file chains and of non-indexed historical editions (STOR-INV-1 P-1), the overlay and matching. Collections' `scan-bytes` and `statement-timeout` map to the tool's `scan-limit` and `deadline`. Each page query runs under `SET LOCAL statement_timeout` equal to the remaining deadline, and abort cancels the in-flight query. The deadline and the tool's `AbortSignal` both call `worker.terminate()`. The read runs in one `REPEATABLE READ` snapshot with no row locks (WVW-10 `grepEdition` asserts the isolation level), so nothing is locked while waiting or matching; authority is re-checked with locks in the effect transaction before any result returns (WVW-07 read fence).
+  - **Packaging.** The worker is loaded with `new URL('./match-worker.js', import.meta.url)` from the compiled module; a build-then-load smoke test proves the emitted file. The executor is generic Collections code carried by WVW-07 T05 and reviewed by the Collections owner at join.
+  - **Failures.** `ERR_WORKER_OUT_OF_MEMORY` and a stack `RangeError` map to `resource`.
+  - **Integration.** `grepEdition` and the overlay take `{deadline, signal}`. The SQL page loop checks the deadline between pages.
+- **Rejected:**
+  - **The `hooks.beforeToolCall` short-circuit.** It runs inside `Tool.execute`, bypasses that layer's input and output validation and inner wrappers, and returns only a string.
+  - **Accepting the fallback.**
+  - **RE2 or a second search implementation.** It would change the accepted JavaScript semantics.
+  - **A secondary host search, a hook framework, or a fork.**
+- **Evidence (scratch, Node v24.19.0, no network; 2026-12-06).** `/tmp/claude-1000/s/234826955602/scratchpad/grep-exp/`.
+
+  | Case | Result |
+  | --- | --- |
+  | `a*a*a*a*b` on 50,000 characters, and `(a+)+$` | Terminated at deadline +1–3 ms (200 ms and 1,000 ms deadlines). The main-thread tick gap stayed ≤11 ms |
+  | Abort | Returned at +1 ms |
+  | 35-pattern semantics corpus (`u`/`v`/`i`/`m`/`s`, lookbehind, named groups, backreferences, surrogate pairs) | Identical to the main thread |
+  | 5,000 × 2 KiB bodies | 29 ms with a fresh worker |
+  | One 8 MiB body | 124 ms |
+  | Memory blow-up | `ERR_WORKER_OUT_OF_MEMORY` in about 250 ms, with the main process unaffected |
+
+  The Mastra facts are cited in the WVW-07 and WVW-08 SOURCE-MAPs. The earlier Node 22 specimen has no located receipt. The construction coordinator has none, so it is not relied on.
+- **Proof (WVW-07 PROOF "Grep bounds", WVW-09).** On the pinned runtime:
+  - catastrophic patterns are terminated within the deadline plus 100 ms, and the event loop stays responsive;
+  - the semantics corpus, including a lone surrogate, matches the main thread;
+  - abort works;
+  - memory exhaustion maps to `resource`;
+  - a deadline across many SQL pages is honoured;
+  - the manifest has no `mastra_workspace_grep`.
 
 ## Proof
 
@@ -120,9 +179,9 @@ There is no `packages/platform/workspace`, no `document-workbench`, no `retrieva
 | WVW-04 | build, unit | Stories invariants (CAM E1 §2) |
 | WVW-05 | agents test, turn-closure, FND-Q2 classification at the pin | none |
 | WVW-06 | agents and models tests, `test:agent-turn` | Models durable specimen rerun (owner of AGF-06 proof) |
-| WVW-07 | build, unit | WSP-Q1, FND-Q1, FND-Q2/WSP-Q2, FND-Q5 (in-process part), AUTHZ-Q1 |
-| WVW-08 | build, unit | CAM-Q5, publication rollback |
-| WVW-09 | the scripted joint suite | CAM-Q1, CAM-Q4, CAM-Q5, AUTHZ-Q3 on one disposable cluster |
+| WVW-07 | build, unit | admission and replay, WSP-Q1, working revisions and content, effect records, FND-Q1, FND-Q2/WSP-Q2, FND-Q5 (in-process part), AUTHZ-Q1, grep bounds |
+| WVW-08 | build, unit | relation integrity, CAM-Q5, publication atomicity, prepared opening, archive and drafts |
+| WVW-09 | the scripted joint suite | the complete boundary (lifecycle, commands, CAM-Q1, CAM-Q4, CAM-Q5, AUTHZ-Q3, evidence and erasure, grep safety, export safety) on one disposable cluster |
 
 - **Native suites run serially.** Migration `0001` asserts the cluster-global roles `game_migrate` and `game_runtime`, so parallel suites would collide on one cluster.
 - **Held downstream owners:**
@@ -152,8 +211,8 @@ An independent design and construction audit of this group raised findings H01�
 **R1-1 Change selection.**
 
 - **Proposal entries:**
-  - `{path, disclosure?}` selects the live candidate document at `path` (created, edited, or the target of a move);
-  - `{removed: basePath, disclosure?}` selects the removal of the base document whose base-edition path is `basePath`. Base paths are unique within one edition, so this is unambiguous.
+  - `{path}` selects the live candidate document at `path` (created, edited, or the target of a move);
+  - `{removed: basePath}` selects the removal of the base document whose base-edition path is `basePath`. Base paths are unique within one edition, so this is unambiguous.
 - **Resolution.** `captureSelected(tx, setId, selection)` resolves each entry against the change list (`effective_documents` compared with the base edition), never against the live view alone. Each entry yields `{document_id, kind (added | modified | moved | removed), base_version_id, path | null, body_sha256 | null, revision}`.
 - **Reused paths.** If a removed base path is reused by a new document, `{path: P}` selects the new document and `{removed: P}` the removal, and both may be selected. A moved base document selected at its new path carries the rename and keeps its `document_id`.
 - **Recoverable refusals:**
@@ -172,9 +231,9 @@ An independent design and construction audit of this group raised findings H01�
   - otherwise dropped (an unselected new document or a selected removal).
 - **`adoption:<id>`:** kept only if `<id>` belongs to the configuration captured for this attempt.
 - **Changed supporting documents:** `managed`.
-- **Removed documents:** their at-hand rows are deleted.
+- **Removed documents:** dropped.
 
-Nothing else is written. Proof: a scratch read and an unselected new document never appear; an adopted read keeps its exact adoption scope.
+The result is written as the new publication's immutable `story_publication_at_hand` rows (at most 20). Earlier publications' rows are never changed. Proof: a scratch read and an unselected new document never appear; an adopted read keeps its exact adoption scope.
 
 **R1-6 Effect facts (corrected in R2; the R1 text routed Mastra schemas through `bindLocalTool`, whose strict-object check at `local-tool.ts:140–143`, run at bind time, would refuse them).**
 
@@ -237,8 +296,8 @@ Nothing else is written. Proof: a scratch read and an unselected new document ne
   - the `story_play_attempt` row: status and `executor_ref`.
 
   Revocation (Stories) updates or deletes the member row under its existing order, story root then member row `FOR UPDATE`. Replacing an attempt (Story Play) updates the attempt row `FOR UPDATE`.
-- **Reads.** Every model-facing read and every archive read runs in one transaction that **first** takes `FOR SHARE` on the member row (the archive needs `can_read`; working, scratch, drafts and `/reference` need `can_play`). For Play mounts it then takes `FOR SHARE` on the attempt row (`running`, exact `executor_ref`). Only then does it read the data.
-- **Lock order** is the existing one, member then attempt, never reversed. No story-root lock and no new lock is added for reads.
+- **Reads.** Every model-facing read and every archive read runs in a transaction that **first** takes `FOR SHARE` on the member row (the archive needs `can_read`; working, scratch, drafts and `/reference` need `can_play`). For Play mounts it then takes `FOR SHARE` on the attempt row (`running`, exact `executor_ref`). Only then does it read the data, with each statement under the remaining operation deadline. A Play read then records its effect row in a short second transaction (member `FOR SHARE`, attempt `FOR NO KEY UPDATE` for the ordinal) before the result returns; a fence failure there returns `denied`. Multi-page reads use one read transaction per page and hold no lock while matching ([WVW-07 read fence](wvw-07-story-play-working/CHANGE.md)).
+- **Lock order** is the existing one, member then attempt, never reversed. Reads take no story-root, collection-root or grant lock. Write fences take the attempt `FOR NO KEY UPDATE`.
 - **What this guarantees:**
   - A revocation that commits first is seen by every later read, because a locking read sees the latest committed row.
   - A read that holds the share lock first completes, and the revocation waits for it to commit.
@@ -273,7 +332,7 @@ Nothing else is written. Proof: a scratch read and an unselected new document ne
   2. `working_set FOR UPDATE`;
   3. `captureSelected` (R1-1) and the passage;
   4. validate;
-  5. store the captured rows and `sealed_digest = sha256(canonical JSON of {story_id, attempt_id, base_edition, selection rows, passage, offeredIntentions, privateRetain, releaseDrafts})`;
+  5. store the captured rows and `sealed_digest = sha256(canonical JSON of {story_id, attempt_id, purpose, base_edition, selection rows, passage, offeredIntentions, privateRetain, releaseDrafts})`; an initialization has no passage or intentions;
   6. attempt `sealed`.
 - **Published passages.** A document that is the passage of an earlier publication (`story_publication_document.role = 'passage'`) is immutable:
   - the working provider refuses to write, move or delete it (recoverable `published-passage`, known-no-effect). **Built in WVW-08 (R3-06),** which creates `story_publication_document`;
@@ -293,8 +352,8 @@ Nothing else is written. Proof: a scratch read and an unselected new document ne
 - **Migrations manifest.** `tools/db-migrations/package.json` gains `@offscreen/<package>` together with that package's registry re-export and migration. That happens inside the database-owning Change and under the migration-stream serialization, in the order 01, 03, 04, 07, 08.
 - **Stories** has **no** `@mastra/core` dependency.
 - **PD-2 export check, widened (WVW-09):**
-  - no `src/index.ts` re-export of `publication/commit`;
-  - no non-test importer of it;
+  - no `src/index.ts` re-export of `publication/` or `admission/`;
+  - no non-test importer of them;
   - no non-test caller of `commitManagedEdition` outside `story-play/src/publication/`.
 
 ### Owner decisions (R2; directly authorized by the owner on 2026-12-05, with OD-5 added)
@@ -387,12 +446,16 @@ The R2 re-review found that several corrections had reached this README but not 
   - The provider records the **served** revision and ignores the later `stat`.
   - The `working_read` fallback is not built.
   - Carrying observations through durable step results across Activities belongs to step 5.
-- **PD-10 Story Play schema split.** WVW-07 creates admission, attempt and working tables. WVW-08 creates publication, publication documents, at-hand and retained drafts. Each migration contains only the tables its Change uses.
-- **PD-11 Spoiler preference.** The archive read takes `showSpoilers` as input. Persisting the reader preference belongs to the later API/web owner. No route is built here.
+- **PD-10 Story Play schema split and migration order.**
+  - **WVW-07** creates the admission, attempt, command-receipt, content, working, working-revision and tool-effect relations, including the referenced uniqueness `UNIQUE(id, story_id, publication_sequence)` on admission and `UNIQUE(id, admission_id)` on attempt.
+  - **WVW-08** creates the publication, publication-document, `story_publication_at_hand` and retained-draft relations, together with `UNIQUE(story_id, sequence, kind)`. It installs the admission-to-publication composite FK, the attempt FK, and the admission base FK `(story_id, base_sequence, base_kind)` → publication.
+  - **WVW-09** proves the complete boundary natively.
+  - Each migration contains only the relations its Change uses. The intermediate source stays inactive and fixture-only.
+- **PD-11 Spoilers deferred for the POC** ([shared §6](../../../designs/committee/first-playable/CONVERGENCE.md#6-developer-poc-scope-spoiler-deferral)). There is no `disclosure` column, proposal field or `showSpoilers` input. The archive reads are unfiltered and are activated only in the development POC deployment.
 - **PD-12 Search tool placement.** Collections exports the `search_documents` and `document_history` functions, and Story Play binds them as local tools. This avoids a platform→`@offscreen/agents` edge. RET E2 placed "the two tool bindings" in Collections.
-- **PD-13 Grep dialect.** The provider `grep` accepts a conservative JavaScript/PostgreSQL-common regex subset. Other patterns get Mastra `UnsupportedGrepPatternError` (recoverable). PostgreSQL only narrows candidates and JavaScript decides the matches (WVW-02). Proven by RET-Q1.
-- **PD-14 Lock order in publication.** Story root → managed collection root (inside `commitManagedEdition`) → attempt → working set. The attempt is verified after the edition is applied, and any mismatch rolls back. This keeps CAM E1 §6 order without a new Collections lock export.
-- **PD-15 Managed access classes (LIB E1 §5).** Not built. Spoiler protection uses CAM E2 §1b disclosure in Story Play. The classes are held, not dropped.
+- **PD-13 Grep dialect.** The provider `grep` accepts a conservative JavaScript/PostgreSQL-common regex subset. Other patterns are refused (recoverable). PostgreSQL only narrows candidates and JavaScript decides the matches (WVW-02), executed under [grep safety](#grep-safety-retwspfnd). Proven by RET-Q1.
+- **PD-14 Lock order in publication.** Story root (`FOR NO KEY UPDATE`, serializing publications per story) → member (`FOR SHARE`) → shared story content scope lock (STOR-INV-1) → managed collection root (inside `commitManagedEdition`) → attempt → working set. The attempt is verified after the edition is applied, and any mismatch rolls back. This keeps CAM E1 §6 order without a new Collections lock export.
+- **PD-15 Managed access classes (LIB E1 §5).** Not built. CAM E2 §1b disclosure is deferred for the POC (PD-11). Both are held as future intent, not dropped.
 
 ## Planner-blocked decisions
 
@@ -435,7 +498,8 @@ Publication **can** be built and tested without a bypass under PD-2.
 - Typed creative settings capture (OD-2).
 - Stories invitations, recency, finish and archive.
 - Lost-acknowledgement replay of a Mastra tool's own output text (C6).
-- The persisted spoiler preference.
+- Spoiler classification and preference (PD-11), before any production archive activation.
+- For the player-data-lifecycle owner: the `content-erased` write refusal reveals whether given bytes were erased in that story; acceptable while inactive, to be decided before activation.
 
 ## Branches and worktrees
 

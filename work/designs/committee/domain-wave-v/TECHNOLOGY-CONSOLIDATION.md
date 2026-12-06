@@ -47,7 +47,7 @@
 | Authorization | Each resource owner (AUTHZ-D02) | No ACL package |
 | `packages/platform/workspace` (WSP-D01 candidate) | **Proposed unnecessary** | Mastra Workspace plus the Library provider |
 | `packages/platform/document-workbench` | **Proposed unnecessary** | Mastra tools plus Library working-file operations |
-| `packages/foundation/text-versioning` | **No document consumer proposed** | It has no consumers today. Immutable full bodies first (LIB). Retirement needs its own owner decision. |
+| `packages/foundation/text-versioning` | **Retained; renewed** | Shared zstd codec for Collections and Story Play, owner-ratified 2026-12-06 ([STOR-INV-1](../../open/library/STORAGE-INVESTIGATION.md)); built in WVW-10. |
 
 ## 3. Revision status
 

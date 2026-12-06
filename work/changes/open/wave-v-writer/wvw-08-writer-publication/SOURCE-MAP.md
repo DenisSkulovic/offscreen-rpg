@@ -4,9 +4,11 @@
 | --- | --- | --- |
 | `packages/ai/agents/src/turn/run-turn.ts` | `runTurn(ports, …)`; effect key `${turnId}:e${ordinal}` at :212; object terminal | Consumed unchanged |
 | `packages/ai/agents/test/fixtures/scripted-ports.mjs` | `createScriptedPorts({generate, invoke})` | Pattern for the Story Play test fixtures |
-| `packages/ai/models/package.json` | Exports only `./package.json`; no production `generateStep` | Unchanged; production lane is step 5 |
-| `packages/commerce/usage/src/operations.ts:903` | `inspectOperation` opens its own transaction | Not called (PD-2); seam held |
-| Mastra `@mastra/core/processors` | `formatSkillsCatalog` | Used in instructions |
-| WVW-01 | `prepareManagedEdition`, `commitManagedEdition(tx)`, `editionFilesystem` (planned) | Consumed |
-| WVW-03 | `skillSourceFor`, `readProfileRevision` (planned) | Consumed |
-| WVW-07 | Working provider, tools, `captureSelected`, fence, observation tracker (planned) | Consumed |
+| `packages/ai/models/package.json` | Exports only `./package.json`; no production `generateStep` | Unchanged; the production lane is step 5 |
+| `packages/commerce/usage/src/operations.ts:903` | `inspectOperation` opens its own transaction | Not called (PD-2); the clearance seam is held for step 5 |
+| Mastra `@mastra/core/processors` | `formatSkillsCatalog` | Used in the instructions |
+| Mastra 1.82.0 `workspace/tools/types.d.ts`, `workspace-iIUnzVkl.js:11257–11282, 11488` | Per-tool `enabled: false` removes a built-in workspace tool. No other workspace tool references grep, and only `read_file` is read-tracked | `mastra_workspace_grep` disabled |
+| WVW-01 | `prepareManagedEdition`, `commitManagedEdition(tx)`, `editionFilesystem` | Consumed |
+| WVW-03 | `skillSourceFor`, `readProfileRevision` | Consumed |
+| WVW-07 | Admission and attempt relations, content store, working provider, bounded `grep` tool, `captureSelected`, fence, observation tracker | Consumed; admission altered by the base FK |
+| [SCP E2](../../../../designs/open/starter-content/E2-CANDIDATE.md) "Publication" | Authored opening contract | `publishPreparedOpening` body; production byte verification belongs to SCP construction |

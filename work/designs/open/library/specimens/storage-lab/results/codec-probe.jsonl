@@ -1,0 +1,3 @@
+{"history":"h1-notes-1000","baseBytes":21489,"targetBytes":22130,"windowLog":17,"proposed":{"bytes":353,"ms":1.7},"level3Defaults":{"bytes":380,"ms":0.8},"node":"v24.19.0"}
+{"history":"h3-large-2600k-300","baseBytes":2600613,"targetBytes":2600579,"windowLog":23,"proposed":{"bytes":276,"ms":22.3},"level3Defaults":{"bytes":831682,"ms":15.7},"node":"v24.19.0"}
+{"history":"h4-8mib-50","baseBytes":8000204,"targetBytes":8000272,"windowLog":24,"proposed":{"bytes":822,"ms":45.5},"level3Defaults":{"bytes":3222689,"ms":46.1},"node":"v24.19.0"}

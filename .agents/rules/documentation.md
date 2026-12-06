@@ -10,11 +10,17 @@ Product docs own intended behavior, rights and acceptance. Technical docs transl
 
 Promote owner-accepted meaning into its canonical heading, even before code exists; distinguish selected future from implemented/proven. Unratified ideas stay in Design. Path placement alone grants no authority. For a settled defect, cite the accepted contract, repair code, reconcile actual realization and affected maps/STATUS/evidence. Do not rewrite unchanged product intent just to announce a passing test. If implementation contradicts authority, return exact file/symbol, conflict and negative case to owner/planner.
 
+### Living documentation: replace, do not append corrections
+
+The universal [current-state rule](../../AGENTS.md#current-state-editing-and-preproduction-replacement-owner-direction-2026-12-06) governs all maintained documents. A document in `docs/`, a current rule/runbook, source README, active Design/committee convergence or Change packet must read as a coherent current publication. When facts, decisions or designs evolve, edit the original owning text and every affected table, example, diagram, reference and proof obligation. Delete invalid passages rather than keeping them with "superseded", "partly withdrawn", "R2 overrides R1" or "see the correction below". Do not append a second current specification beside the first, or leave a nominal consolidated summary that depends on a contradictory older body. New files are justified by a distinct responsibility or genuine evidence, not by reluctance to edit. Consolidate the affected current scope before handoff, even during rapid iteration.
+
+Use Git commit history and exact SHA/path links for prior drafts, rejected wording and previously reviewed bytes. A prior review remains bound to its original revision; current candidate edits do not rewrite that historical evidence or inherit the verdict automatically. Preserve a genuinely required historical receipt, distinct research finding, unique rationale or unresolved obligation in its existing appropriate owner. A current document can distinguish a selected target from actual implementation, or present genuinely open alternatives; neither is permission to retain contradictory obsolete instructions. Keep necessary status and provenance compact. Do not create a decision ledger merely to duplicate Git history.
+
 ### Local maintenance annotations
 
 Keep ordinary Markdown and one owner per claim. Explicitly distinguish accepted/selected intent from proposed/candidate meaning; illustrative examples, historical decisions and observed realization are separate evidence standing, not automatic authority. A historical decision may still constrain a successor; a historical PASS does not certify current source. Mixed-standing pages name the governing scope before the affected claim, including when a section is read alone. Search/ranking results are advisory, not ratification.
 
-Use a short searchable blockquote only when a real problem warrants it, at page, section or paragraph scope, with a precise reason and link to the actual owning heading or Design. For example:
+Use a short searchable blockquote only to flag a genuinely unresolved problem that cannot yet be corrected in the authorized scope, with a precise reason and link to the actual owning heading or Design. It must not be used as an amendment, supersession mechanism, or substitute for an edit that can be made now. For example:
 
 > **Wiki: Needs tracing.** The previous implementation is retired; verify its exact historical guarantee before changing the selected target. See [documentation navigation](../references/documentation-navigation-standard.md).
 
@@ -22,7 +28,7 @@ Useful labels are Needs clarification, Needs tracing, Needs design, Needs rework
 
 ### Hard failure modes (including editorial Changes)
 
-Reject stale or contradictory permanent authority, silent policy changes to match code, lost unique constraints during restructuring, and Done without required impact reconciliation. A documentation-only Change must preserve intended meaning or explicitly ratify changed meaning; link checks alone cannot establish correctness. Required proof that is NOT RUN cannot be called PASS or Done; any extended-assurance deferral follows [acceptance policy](../../WORKFLOW.md#9-verification-review-and-the-next-loop).
+Reject stale or contradictory permanent authority, silent policy changes to match code, lost unique constraints during restructuring, and Done without required impact reconciliation. Reject affected living documents that require an override chain or a second correction specification to recover current meaning; this is incomplete editorial/design work, not careful preservation of history. Review the actual corrected text and its dependent instructions before closure. A documentation-only Change must preserve intended meaning or explicitly ratify changed meaning; link checks alone cannot establish correctness. Required proof that is NOT RUN cannot be called PASS or Done; any extended-assurance deferral follows [acceptance policy](../../WORKFLOW.md#9-verification-review-and-the-next-loop).
 
 ### Documentation impact review is mandatory for every material Change
 

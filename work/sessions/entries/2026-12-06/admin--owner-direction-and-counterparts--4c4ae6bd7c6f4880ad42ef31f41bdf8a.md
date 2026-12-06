@@ -1,0 +1,7 @@
+# ADM-D01 | Owner direction and counterpart source reconciliation
+
+2026-12-06. Owner explicitly approved O1, O2, O3, O4 against `4ec0fbba965dd2d845fbad46b5a796de52ba4c62`: reuse existing Next/Nest apps; exact expiring development grants; durable append-only access audit; account and authorized story investigation first. Direction only, not ratification, construction, or live activation. Continue counterpart reconciliation. O5/O6 and long-term scope preserved.
+
+Main `d2e64f579caf2ed30db7c9b09b980fc54affc7f9` and incoming Wave V `99bc9b8db097ae26528bc101de5d36f2a459662c` inspected read-only. Current AuthN/API, launcher, audit default privileges, and incoming Stories member table support the bounded A/B1 design; owner acceptance, native proof and independent defense remain open. Proposed final native session/expiry check after audit, pair-scoped direct detail, empty-list audit, ordinary release module exclusion and serialized INSERT-only audit migration. Current DWB §4 specifies per-batch audit contrary to earlier R1 C15; central/DWB owner must reconcile, no impact on A/B1. DUR/Usage gates remain.
+
+Current [candidate](../../../designs/open/administration/E1-DRAFT.md) edited in place, no override specification. No native/application tests, grants, deployment, paid calls or implementation. Next: focused counterpart acceptance/correction, independent defense and separately authorized proof; no repeat of approved direction choices.
