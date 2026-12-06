@@ -34,9 +34,11 @@ import type { ReadFence } from '../effects/read-fence.js';
 import {
   EffectHeldError,
   insertReceipt,
+  isRolledBackConflict,
   lookupReceipt,
   type WorkingResult,
 } from './receipts.js';
+import { refuseIfPublishedPassage } from './move.js';
 import { checkWriteQuota, type QuotaViolation } from './quotas.js';
 import {
   allocateRevision,
@@ -141,7 +143,11 @@ const refusalFor = (error: unknown, path: string): Refusal | undefined => {
     case 'corrupt':
       return new ContentCorruptRefusal(path);
     default:
-      return isRefusal(error) ? error : undefined;
+      if (isRefusal(error)) return error;
+      // A deadlock or serialization failure rolled the transaction back: known-no-effect, retryable.
+      return isRolledBackConflict(error)
+        ? new ContentBusyRefusal(path)
+        : undefined;
   }
 };
 
@@ -321,7 +327,8 @@ export function workingFilesystem(
         await recordEffect(tx, {
           attemptId: grant.attemptId,
           invocation,
-          status: 'recoverable',
+          status:
+            error instanceof ContentCorruptRefusal ? 'failed' : 'recoverable',
         });
       });
     } catch (cause) {
@@ -588,6 +595,13 @@ export function workingFilesystem(
       }
       await mutate(path, async (tx, { revisionSeq }) => {
         const existing = await findOne(tx, logical);
+        if (existing !== undefined && area === 'candidate')
+          await refuseIfPublishedPassage(
+            tx,
+            storyId,
+            existing.documentId,
+            path,
+          );
         if (existing === undefined) await requireFreePath(tx, logical, path);
         else if (writeOptions?.overwrite === false)
           throw new FileExistsError(path);
@@ -636,6 +650,8 @@ export function workingFilesystem(
       await mutate(path, async (tx, { revisionSeq }) => {
         const doc = await findOne(tx, logical);
         if (doc === undefined) throw new FileNotFoundError(path);
+        if (area === 'candidate')
+          await refuseIfPublishedPassage(tx, storyId, doc.documentId, path);
         // A base document leaves a tombstone (candidate only); a new document is discarded.
         const state =
           area === 'candidate' && doc.baseVersionId !== null
@@ -721,6 +737,8 @@ export function workingFilesystem(
       await mutate(src, async (tx, { revisionSeq }) => {
         const doc = await findOne(tx, from);
         if (doc === undefined) throw new FileNotFoundError(src);
+        if (area === 'candidate')
+          await refuseIfPublishedPassage(tx, storyId, doc.documentId, src);
         if (peek?.doc.digest !== doc.digest)
           throw new StaleFileError(
             src,

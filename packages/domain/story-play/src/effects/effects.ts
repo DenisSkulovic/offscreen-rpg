@@ -30,7 +30,7 @@ export interface ServedObservation {
   readonly range?: { readonly from: number; readonly to: number };
 }
 
-export type EffectStatus = 'ok' | 'recoverable' | 'denied';
+export type EffectStatus = 'ok' | 'recoverable' | 'denied' | 'failed';
 
 /**
  * Writes the effect row inside the caller's transaction, after the attempt row lock (the
