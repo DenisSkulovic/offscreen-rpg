@@ -69,13 +69,14 @@
    - **Published-passage protection.** The working provider and `move` refuse changes to an earlier passage with `published-passage` (recoverable). This lives here because it needs `story_publication_document`.
 3. **`src/publication/commit.ts`: `commitPublication(tx, input)`.** One private body that follows the [§3.2 order](../../../../designs/committee/first-playable/CONVERGENCE.md#32-commitpublication-order):
    1. story root `FOR NO KEY UPDATE`, `requireCurrentParticipant`, then the shared story content scope lock (drafts and class upgrades write story content). Collections takes no content scope lock (it has no erasure). This serializes publications per story, so the replay check, the stale-base check and the ordinal allocation all run with no concurrent publisher, and FK inserts referencing the story are not blocked;
+   1b. under the shared scope lock, verify `erased_at IS NULL` for every sealed digest and the passage digest; any erased digest refuses `content-erased` with nothing written (an erasure that committed after `prepareManagedEdition` cannot reach `collection_content`, which has no erasure);
    2. replay by `admission_id`, which returns the existing publication before any stale-base check. A concurrent second publisher for the same admission waits at step 1 and then replays;
    3. `effective_configuration_revision`;
    4. `commitManagedEdition`, which inserts the selected bodies into `collection_content` as collection-scoped chains through the WVW-10 path;
    5. for generated work only: attempt `FOR UPDATE`, which must be `sealed`, with the exact executor and a matching digest;
    6. `story_publication` and its documents, with `kind`, `passage_ordinal` (the previous maximum + 1, for a passage) and `provenance`;
    7. the at-hand rows;
-   8. drafts: create them from `privateRetain` by digest (the bodies are already in `story_play_content`; an authoritative reference upgrades the class per STOR-INV-1) and set `released_at_sequence` for `releaseDrafts`;
+   8. drafts: create them from `privateRetain` by digest through `putContent`, all affected content rows locked in one statement in ascending digest order (the bodies are already in `story_play_content`; an authoritative reference upgrades the class per STOR-INV-1) and set `released_at_sequence` for `releaseDrafts`;
    9. attempt `published` and working set `settled`; nothing is deleted.
 
    `prepareManagedEdition` runs before the transaction, from the sealed rows only. If any sealed body is erased it refuses `content-erased` and publishes nothing; the attempt stays `sealed` for the step-5 owner to resolve (fail closed). Two predicates call the body:

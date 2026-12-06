@@ -48,7 +48,7 @@
 | Relation | Fields |
 | --- | --- |
 | `working_set` | `id` uuid PK; `attempt_id` (one working set per attempt; WSP-E2-D1); `collection_id`; `base_edition` (FK `collection_edition`); **`revision_seq` bigint** (monotonic per set; every mutation takes `revision_seq + 1` under the set row lock); `status` open, settled or closed; `created_at`; `settled_at` |
-| `working_file` | **PK `(working_set_id, document_id)`** (identity, not path). `document_id`: the base id, or a **fresh server UUID for every newly created document**. `base_version_id`: NULL for a new document. `area`: `candidate` or `scratch` (**set by the mount, never by the path name**, WSP:107). `state`: `live`, `removed` (tombstone of a base document; candidate area only) or `discarded`. `path`: meaningful only when `live`. **`body text`**: ordinary working content, NULL unless `live`, ≤ the 8 MiB ceiling. `body_sha256`: hash of `body`, used for exact selection and receipts. `revision`: the `revision_seq` value of the row's last mutation. `updated_at`. **Partial unique `(working_set_id, area, path) WHERE state = 'live'`.** |
+| `working_file` | **PK `(working_set_id, document_id)`** (identity, not path). `document_id`: the base id, or a **fresh server UUID for every newly created document**. `base_version_id`: NULL for a new document. `area`: `candidate` or `scratch` (**set by the mount, never by the path name**, WSP:107). `state`: `live`, `removed` (tombstone of a base document; candidate area only) or `discarded`. `path`: meaningful only when `live`. `current_revision_seq`: the file's current append-only `story_play_working_revision`, whose `content_digest` (SHA-256 of the exact UTF-8 text, ≤ the 8 MiB ceiling, non-null exactly when `live`) references the story's `story_play_content` row; the row holds no text. The digest is used for exact selection and receipts. `revision`: the `revision_seq` value of the row's last mutation. `updated_at`. **Partial unique `(working_set_id, area, path) WHERE state = 'live'`.** |
 | `working_receipt` | PK `(working_set_id, effect_key)`; `intent_sha256` (tool + raw input); `result` jsonb; `created_at`. A key with a different intent is refused. This fixes the V3 specimen defect. |
 
 **Key and revision semantics (correction selected by owner commission 2026-12-05):**
@@ -100,14 +100,14 @@ The two views have **separate path namespaces**: path uniqueness is per area, an
 | `searchDocuments` | Mastra `grep` (RET-D01 E2) |
 | `listChanges` | Model-facing `list_changes` → `working.listChanges(db, setId)` over `effective_documents` vs base: added, modified, moved, removed, scratch |
 | `discardChange` | Model-facing `discard_change(path)` → `working.discard(db, fence, setId, area, path)`. **The row is kept:** `state = discarded`, with a new revision from `revision_seq`. Effects:<ul><li>a **new** document disappears and its path is freed;</li><li>a changed, moved or removed **base** document shows its base version at its **base path** again;</li><li>scratch rows are simply discarded.</li></ul>**Safe refusal:** if restoring a base document would put it at a base path now occupied by another live candidate document, discard is refused with `recoverable` `path_occupied` and nothing changes. The writer moves or discards the occupant first. Discard never deletes content another row depends on and never reuses a revision token. |
-| `captureSelectedChanges` | `working.captureSelected(db, setId, paths)` returns exact `{document_id, base_version_id, path, body_sha256}` from the **candidate view only**. Scratch paths are refused. The publication transaction inserts those bodies into `collection_content` from the sealed working rows. |
+| `captureSelectedChanges` | `working.captureSelected(db, setId, paths)` returns exact `{document_id, base_version_id, path, content_digest}` from the **candidate view only**. Scratch paths are refused. The publication transaction inserts those bodies into `collection_content` from the sealed digests. |
 | `publishSealed` | `commitManagedEdition(tx, …)` (LIB) in the Story Play transaction |
 
 **Provider (`story-play/src/working/filesystem.ts`):**
 
 - `readFile`, `readdir`, `stat` (`modifiedAt = new Date(revision)`), `exists`, `writeFile`, `deleteFile`, `moveFile` and `getInfo`.
 - **No `resolveAbsolutePath`.**
-- Every write runs as `tx` → `fence(tx)` → `working_set` row lock and `revision_seq + 1` → receipt check → compare-and-swap → write `working_file.body` → insert receipt → commit. **Document Collections is not touched** by working writes.
+- Every write encodes its text before the transaction, then runs as `tx` → shared story content scope lock → `fence(tx)` → `working_set` row lock and `revision_seq + 1` → receipt check → compare-and-swap → content row (digest-ordered locks, chain policy re-checked, full-frame fallback) → revision row → `working_file.current_revision_seq` → effect row → receipt → commit ([WVW-07](../../../changes/open/wave-v-writer/wvw-07-story-play-working/CHANGE.md)). **Document Collections is not touched** by working writes.
 
 **Writer mission mounts** (composed in Story Play, CAM):
 

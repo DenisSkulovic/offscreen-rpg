@@ -58,6 +58,8 @@
 - **Read:** shared contracts §3.2; LIB E1 §5; README PD-2; SCP E2 "Publication".
 - **Algorithm:**
   - `commitPublication` in the §3.2 order (story root, member, shared story content scope lock, collection root, attempt, working set, content rows), with the two predicates in CHANGE item 3;
+  - the in-transaction liveness re-check of sealed digests (step 1b);
+  - draft upgrades through `putContent`, multi-row locks in one statement in digest order;
   - at-hand as in CHANGE item 4;
   - `passage_ordinal` allocated as max + 1 under the story root `FOR NO KEY UPDATE` lock of step 1; the unique key is the backstop.
 - **Test:** unit tests of the at-hand ordering, the draft intervals and the ordinal allocation.

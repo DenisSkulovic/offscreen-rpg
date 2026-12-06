@@ -36,7 +36,7 @@
 - **Fence (writes).** `fence(tx)` runs `requireCurrentParticipant(…, 'play')` (member row `FOR SHARE`), then locks the attempt `FOR NO KEY UPDATE`, requiring `running` and the exact `executor_ref`. Otherwise it throws `AuthorityDenied`. `FOR NO KEY UPDATE` does not conflict with the `FOR KEY SHARE` that FK inserts referencing the attempt take.
 - **Read fence (R1-10, one rule for every read).** Locks are held only for short statements, and never during matching:
   - **Read transaction:** member row `FOR SHARE` (`can_play`), then attempt `FOR SHARE` (`running`, exact `executor_ref`), then the data. Each statement runs under `SET LOCAL statement_timeout` equal to the remaining operation deadline. A multi-page operation (grep, search) instead runs in **one `REPEATABLE READ` transaction** (required by WVW-10 `grepEdition`, which asserts it): the member and attempt checks are plain snapshot reads with **no row locks**, then the Collections pages and the working overlay are read from that one snapshot, with worker matching between pages. The snapshot makes the base and overlay consistent, so no watermark is needed, and no row lock is held while waiting or matching. A serialization failure (40001) in the opening checks is retried once. Authority is enforced by the locking effect transaction below before any result returns.
-  - **Effect transaction:** after the read data commits and before any result returns to the model, a short transaction takes member `FOR SHARE`, the **shared** content scope lock (its tool result is a content row), then attempt `FOR NO KEY UPDATE` (allocating the ordinal), then writes the result content and the effect row. A fence failure here returns `denied` and no result.
+  - **Effect transaction:** after the read data commits and before any result returns to the model, a short transaction takes the **shared** content scope lock (its tool result is a content row), member `FOR SHARE`, then attempt `FOR NO KEY UPDATE` (allocating the ordinal), then writes the result content and the effect row. A fence failure here returns `denied` and no result.
   - Order is always member then attempt. Reads never lock the story root, a collection root or a grant row, so no cycle with publication (root before attempt) exists.
 - **Effect record.**
   - Every working, search, reference and draft operation invoked through a Story Play binding writes its `story_play_tool_effect` row in the same transaction as its receipt (writes) or its read.
@@ -57,7 +57,7 @@
 - **Provider.** `workingFilesystem({db, setId, area, fence, invocation: {effectKey, intentSha256, observe}})` implements Mastra's `WorkspaceFilesystem`: read, readdir, stat (`modifiedAt = new Date(revision)`), exists, writeFile, deleteFile (tombstone), moveFile and grep. There is no `resolveAbsolutePath`.
   - Write order (the new text is encoded **before** the transaction against the captured base text, the revision the CAS token names; the digest is verified by decoding):
     1. `tx`;
-    1b. the **shared** content scope lock `pg_advisory_xact_lock_shared(CONTENT_SCOPE_LOCK_CLASS, hashtext(story_id))`;
+    1b. the **shared** content scope lock `pg_advisory_xact_lock_shared(CONTENT_SCOPE_LOCK_CLASS, hashtext(story_id))` (every Story Play writer: scope lock, then member, then attempt, then working set);
     2. fence;
     3. set lock and `revision_seq + 1`;
     4. receipt lookup (same intent → stored result; different → held);
