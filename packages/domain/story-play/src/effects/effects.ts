@@ -1,16 +1,13 @@
 import { sql } from 'drizzle-orm';
-import type { Tx } from '@offscreen/document-collections';
+import type { Db, Tx } from '@offscreen/document-collections';
+import { lockContentScopeShared } from '../admission/command.js';
+import type { Fence } from '../attempts/fence.js';
+import { EffectHeldError } from '../working/receipts.js';
 
 /** One observation a provider call reports to its invocation (settled by the binding). */
 export type Observation =
   | { readonly kind: 'known-applied' }
-  | { readonly kind: 'known-no-effect'; readonly reason: string }
-  | {
-      readonly kind: 'served';
-      readonly scope: string;
-      readonly documentId: string;
-      readonly revision: number;
-    };
+  | { readonly kind: 'known-no-effect'; readonly reason: string };
 
 export interface Invocation {
   readonly effectKey: string;
@@ -28,6 +25,13 @@ export interface ServedObservation {
   readonly document_id: string;
   readonly revision: number;
   readonly range?: { readonly from: number; readonly to: number };
+}
+
+/** One body a file provider disclosed to a read tool: its exact identity and revision. */
+export interface Disclosure {
+  readonly observation: ServedObservation;
+  /** The Story Play content digest of the body; absent for a collection body. */
+  readonly source?: string;
 }
 
 export type EffectStatus = 'ok' | 'recoverable' | 'denied' | 'failed';
@@ -67,4 +71,89 @@ export async function recordEffect(
           when excluded.served_observations is null then story_play_tool_effect.served_observations
           else coalesce(story_play_tool_effect.served_observations, '[]'::jsonb) || excluded.served_observations end,
         updated_at = now()`);
+}
+
+interface EffectRow extends Record<string, unknown> {
+  readonly tool_name: string;
+  readonly input_digest: string;
+  readonly status: string;
+  readonly receipt_ref: string | null;
+}
+
+/** The row of one effect key. Read under the attempt row lock. */
+async function effectRow(
+  tx: Tx,
+  attemptId: string,
+  effectKey: string,
+): Promise<EffectRow | undefined> {
+  const { rows } = await tx.execute<EffectRow>(sql`
+    select tool_name, input_digest, status, receipt_ref from story_play_tool_effect
+    where attempt_id = ${attemptId} and effect_key = ${effectKey}`);
+  return rows[0];
+}
+
+const sameCall = (row: EffectRow, invocation: Invocation): boolean =>
+  row.tool_name === invocation.toolName &&
+  row.input_digest === invocation.intentSha256;
+
+/** Reserved or invoked by the durable step, or refused as retryable. Every other status is final. */
+const UNSETTLED = new Set(['reserved', 'invoked', 'recoverable']);
+
+/**
+ * Whether a read may still write this effect key: it is unused, or it holds the same call
+ * with no final outcome. A successful read is final, so its result never changes.
+ */
+export async function readMaySettle(
+  tx: Tx,
+  attemptId: string,
+  invocation: Invocation,
+): Promise<boolean> {
+  const row = await effectRow(tx, attemptId, invocation.effectKey);
+  return (
+    row === undefined ||
+    (sameCall(row, invocation) && UNSETTLED.has(row.status))
+  );
+}
+
+/** A mutation never takes over the effect key of another tool or intent. */
+export async function requireOwnEffectKey(
+  tx: Tx,
+  attemptId: string,
+  invocation: Invocation,
+): Promise<void> {
+  const row = await effectRow(tx, attemptId, invocation.effectKey);
+  if (row !== undefined && !sameCall(row, invocation)) {
+    throw new EffectHeldError(invocation.effectKey);
+  }
+}
+
+/**
+ * The receiptless outcome of a mutation call that applied nothing. A receipted row, or the
+ * row of another call, stands; the result is true when this call already holds a receipt. A
+ * caller that lost authority gets `AuthorityDenied` in place of its refusal and writes nothing.
+ */
+export async function recordRefusedMutation(
+  owner: {
+    readonly db: Db;
+    readonly storyId: string;
+    readonly fence: Fence;
+  },
+  invocation: Invocation,
+  status: 'recoverable' | 'failed',
+): Promise<boolean> {
+  return owner.db.transaction(async (tx) => {
+    await lockContentScopeShared(tx, owner.storyId);
+    const { attemptId } = await owner.fence(tx);
+    const row = await effectRow(tx, attemptId, invocation.effectKey);
+    if (row !== undefined) {
+      if (!sameCall(row, invocation)) {
+        return false;
+      }
+      if (row.receipt_ref !== null) {
+        return true;
+      }
+    }
+    await recordEffect(tx, { attemptId, invocation, status });
+    return false;
+  });
 }

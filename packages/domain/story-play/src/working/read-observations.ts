@@ -1,5 +1,4 @@
 import type { createWorkspaceTools } from '@mastra/core/workspace';
-import type { Observation } from '../effects/effects.js';
 
 /** Mastra does not export the tracker types; derive them from the supported extension point. */
 type FileReadTracker = NonNullable<
@@ -46,13 +45,11 @@ const keyOf = (scope: string, documentId: string) =>
 
 /**
  * Mastra `FileReadTracker` over exact served-revision observations (FND-E2-D4). It holds no
- * path: each call resolves the path through the view. `recordRead` persists the revision
- * the provider reported as served for this invocation, never the post-read `stat` value
- * (PD-9); the stat time is the fallback only when nothing was reported.
+ * path: a lookup resolves the path through the view and compares identity and revision with
+ * what was served. Only `record` makes a record, after a successful, settled file read (PD-9).
  */
 export class ReadObservationTracker implements FileReadTracker {
   private readonly records = new Map<string, ReadObservation>();
-  private readonly served = new Map<string, number>();
   private readonly readAt = new Date(0);
   private readonly filesystemScope: string;
 
@@ -62,30 +59,23 @@ export class ReadObservationTracker implements FileReadTracker {
       this.records.set(keyOf(o.scope, o.document_id), { ...o });
   }
 
-  /** Feed the invocation's observations here; `recordRead` adopts the served revision. */
-  observe(observation: Observation): void {
-    if (observation.kind === 'served')
-      this.served.set(
-        keyOf(observation.scope, observation.documentId),
-        observation.revision,
-      );
+  /** Adopts the revision of one document that a file read disclosed. */
+  record(observation: ReadObservation): void {
+    const { scope, document_id, revision } = observation;
+    this.records.set(keyOf(scope, document_id), {
+      scope,
+      document_id,
+      revision,
+    });
   }
 
+  /** Mastra's post-read hook has only a path and a later time, which identify nothing served. */
   async recordRead(
     path: string,
     modifiedAt: Date,
     scope?: string,
   ): Promise<void> {
-    void scope; // the observation scope comes from the view, not the filesystem scope
-    const doc = await this.options.resolve(path);
-    if (doc === undefined) return;
-    const key = keyOf(doc.scope, doc.documentId);
-    this.records.set(key, {
-      scope: doc.scope,
-      document_id: doc.documentId,
-      revision: this.served.get(key) ?? modifiedAt.getTime(),
-    });
-    this.served.delete(key);
+    void [path, modifiedAt, scope];
   }
 
   async getReadRecord(path: string): Promise<FileReadRecord | undefined> {
@@ -137,7 +127,6 @@ export class ReadObservationTracker implements FileReadTracker {
 
   clear(): void {
     this.records.clear();
-    this.served.clear();
   }
 
   /** The observations to carry in the step result and feed the effect rows; no paths, no bodies. */

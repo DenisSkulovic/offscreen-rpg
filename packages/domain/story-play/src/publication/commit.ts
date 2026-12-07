@@ -46,6 +46,9 @@ interface AdmissionRow {
  * shared story content scope lock, collection root, attempt, working set, content rows.
  * It runs in the caller's transaction and never commits. Every refusal throws
  * `PublicationRefusal`, so the caller's rollback leaves nothing; only a replay returns early.
+ * `CodecBusyError` is the exception that is not a refusal: it is transient, it passes through
+ * unconverted (also through `publishGenerated` and `publishPreparedOpening`), and the caller
+ * must let it roll the whole transaction back (README "Codec saturation").
  * It is not exported from the package.
  */
 export async function commitPublication(

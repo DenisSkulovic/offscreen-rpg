@@ -19,3 +19,19 @@ Admission and the other publication bodies are internal.
 `./progress` is the live-progress surface for hosts: the content-free hint publisher and `openPlayerStream`, which authorizes before every phase read. The phase projection is injected.
 
 `./admission` is the server surface for the HTTP host and the durable executor: quotes, launch and command admissions, the opening body and status reads. Publication bodies are not reachable through it.
+
+## Codec saturation
+
+`CodecBusyError` from `@offscreen/text-versioning` means the process has no codec
+capacity now. It is not missing content, corruption, a refusal of the request or a
+financial outcome.
+
+- **Writer tools** return a recoverable `busy` refusal for reads, grep, ranked search
+  and seal. A write whose effect is not proven stays `unknown`.
+- **Publication** (`preparePublication`, `publishGenerated`, `publishPreparedOpening`)
+  lets the error through unconverted. Nothing here retries.
+- **Rollback boundary.** `preparePublication` only reads. The two publish bodies run in
+  the caller's transaction and never commit: the caller must let the error escape that
+  transaction, so no publication, edition, draft or attempt change survives. The attempt
+  stays `sealed` and the same admission and prepared values stay valid for a later call.
+- **Durable retry and settlement** are owned by the caller that provides them (Wave VI).

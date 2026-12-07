@@ -412,8 +412,10 @@ async function saturateCodec(): Promise<() => Promise<void>> {
   const payload = randomText(1_500_000);
   let stop = false;
   let refused = 0;
+  // The workers end by themselves, so a case that never stops them cannot hang the run.
+  const expires = Date.now() + 30_000;
   const workers = Array.from({ length: 200 }, async () => {
-    while (!stop) {
+    while (!stop && Date.now() < expires) {
       try {
         await encodeFull(payload);
       } catch (error) {
@@ -423,15 +425,19 @@ async function saturateCodec(): Promise<() => Promise<void>> {
       }
     }
   });
-  const deadline = Date.now() + 10_000;
-  while (refused < 20) {
-    assert.ok(Date.now() < deadline, 'the codec admission never saturated');
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-  return async () => {
+  const halt = async () => {
     stop = true;
     await Promise.all(workers);
   };
+  const deadline = Date.now() + 10_000;
+  while (refused < 20) {
+    if (Date.now() >= deadline) {
+      await halt();
+      assert.fail('the codec admission never saturated');
+    }
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  return halt;
 }
 
 test('IDX a CodecBusyError while indexing an adopted edition rolls back the caller transaction', async () => {
@@ -474,6 +480,16 @@ test('IDX a CodecBusyError while indexing an adopted edition rolls back the call
     });
   } catch (error) {
     failure = error;
+  }
+  try {
+    // An exact read of the same historical body is busy too: not missing, corrupt or empty.
+    await assert.rejects(
+      readDocument(db, alice, {
+        ref: refOf(id, 1),
+        documentId: made.changed[0]!.documentId,
+      }),
+      CodecBusyError,
+    );
   } finally {
     await stopSaturating();
   }

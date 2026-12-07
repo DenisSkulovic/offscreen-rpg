@@ -127,11 +127,12 @@ test('FND-Q5 (in-process): two runtimes with separate pools and trackers refuse 
     await A.mount().fs.writeFile('doc.md', 'v1');
 
     const read = async (r: typeof A) => {
-      const m = directMount(h, { db: r.db });
+      const m = directMount(h, {
+        db: r.db,
+        disclose: (d) => r.tracker.record(d.observation),
+      });
       const text = await m.fs.readFile('doc.md');
-      for (const o of m.observed) r.tracker.observe(o);
       const stat = await m.fs.stat('doc.md');
-      await r.tracker.recordRead('doc.md', stat.modifiedAt);
       return { text, token: stat.modifiedAt };
     };
     const a1 = await read(A);

@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { Client } from 'pg';
+import { CodecBusyError } from '@offscreen/text-versioning';
 import { LocalToolRefusal } from '@offscreen/agents/composition';
 import { AuthorityDenied } from '@offscreen/stories';
 import { lockContentScopeShared } from '../../src/admission/command.js';
@@ -254,6 +255,48 @@ test('a failure after the passage content is written leaves no content, receipt,
   const retry = sealInvocation();
   await sealProposal(sealContext(h), openingProposal({ kind: 'direct', text }), retry.invocation);
   assert.equal(await contentRowCount(h, text), 1);
+});
+
+test('seal saturation rolls back every seal write, keeps the recoverable effect, and the same call then seals', async () => {
+  const h = await openOpening(fx, admin);
+  const text = 'A direct passage that meets a saturated codec.';
+  const proposal = openingProposal({ kind: 'direct', text });
+  const ctx = sealContext(h);
+  // Injected at the end of the seal transaction body: every seal write is already made, none committed.
+  let transactions = 0;
+  const db = {
+    transaction: (run: Parameters<typeof ctx.db.transaction>[0]) => {
+      transactions += 1;
+      const first = transactions === 1;
+      return ctx.db.transaction(async (tx) => {
+        const result = await run(tx);
+        if (first) throw new CodecBusyError();
+        return result;
+      });
+    },
+  } as unknown as typeof ctx.db;
+  const probe = sealInvocation('seal-busy', 'submit busy');
+  const refusal = await refusedWith(sealProposal({ ...ctx, db }, proposal, probe.invocation));
+  assert.equal(refusal.refusal, 'recoverable');
+  assert.equal(refusal.code, 'busy');
+  assert.deepEqual(probe.observed.map((o) => o.kind), ['known-no-effect']);
+  assert.equal(await contentRowCount(h, text), 0);
+  const row = await attemptRow(h);
+  assert.equal(row.status, 'running');
+  assert.equal(row.sealed_digest, null);
+  assert.deepEqual(await sealFacts(h, 'seal-busy'), {
+    receipts: 0,
+    effectStatus: 'recoverable',
+  });
+
+  // The same effect key and intent seal once capacity is back.
+  const retry = sealInvocation('seal-busy', 'submit busy');
+  await sealProposal(ctx, proposal, retry.invocation);
+  assert.equal((await attemptRow(h)).status, 'sealed');
+  assert.deepEqual(await sealFacts(h, 'seal-busy'), {
+    receipts: 1,
+    effectStatus: 'ok',
+  });
 });
 
 test('a seal racing a write is serialized by the working_set lock: the write queued behind it is fenced out', async () => {

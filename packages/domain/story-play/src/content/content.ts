@@ -379,6 +379,29 @@ export async function readContentTexts(
   return texts;
 }
 
+/** As `readContentTexts`, but an erased target is left out: it is gone by design. */
+export async function readUnerasedTexts(
+  tx: Tx,
+  storyId: string,
+  digests: readonly string[],
+): Promise<Map<string, string>> {
+  try {
+    return await readContentTexts(tx, storyId, digests);
+  } catch (error) {
+    if (!(error instanceof ContentErasedError)) throw error;
+    const texts = new Map<string, string>();
+    for (const digest of new Set(digests)) {
+      try {
+        for (const [d, t] of await readContentTexts(tx, storyId, [digest]))
+          texts.set(d, t);
+      } catch (inner) {
+        if (!(inner instanceof ContentErasedError)) throw inner;
+      }
+    }
+    return texts;
+  }
+}
+
 const scopeKey = (storyId: string) =>
   sql`${CONTENT_SCOPE_LOCK_CLASS}::int4, hashtext(${storyId}::text)`;
 

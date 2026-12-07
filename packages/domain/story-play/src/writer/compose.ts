@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { Workspace, type WorkspaceFilesystem } from '@mastra/core/workspace';
 import type { SkillSource } from '@mastra/core/workspace';
 import { formatSkillsCatalog } from '@mastra/core/processors';
@@ -18,7 +18,6 @@ import {
   type TurnDefinition,
 } from '@offscreen/agents/turn';
 import {
-  documentHistory,
   editionFilesystem,
   type Db,
   type EditionRef,
@@ -27,18 +26,18 @@ import {
 import { z } from 'zod';
 import { createFence, type Fence } from '../attempts/fence.js';
 import { createReadFence, type ReadFence } from '../effects/read-fence.js';
-import type { Invocation } from '../effects/effects.js';
-import { ContentErasedError, readContentTexts } from '../content/content.js';
+import type { Disclosure, Invocation } from '../effects/effects.js';
+import { readUnerasedTexts } from '../content/content.js';
 import {
   storyPlayAdmission,
   storyPlayAttempt,
-  storyRetainedDraft,
   workingFile,
   workingSet,
 } from '../db/tables.js';
-import { draftsFilesystem } from '../drafts/provider.js';
+import { loadActiveDrafts } from '../drafts/active.js';
+import { draftsFilesystem, type DraftFile } from '../drafts/provider.js';
 import { workingFilesystem } from '../working/filesystem.js';
-import { overlayGrep } from '../working/grep.js';
+import { workingGrepMount, type GrepMount } from '../working/grep.js';
 import {
   ReadObservationTracker,
   type ResolveDocument,
@@ -48,18 +47,19 @@ import {
   toWorkingPath,
   type WorkingArea,
 } from '../working/views.js';
-import { bindWorkingTools } from '../working/tools.js';
+import { bindWorkingTools, type WorkingToolHost } from '../working/tools.js';
 import { splitMountPath } from '../working/move.js';
-import {
-  editionGrepMount,
-  grepAcrossMounts,
-  textGrepMount,
-  type GrepMount,
-} from './grep.js';
+import { draftGrepMount, editionGrepMount, grepAcrossMounts } from './grep.js';
 import { WRITER_POLICY, type WriterPurpose } from './policy.js';
 import { proposalSchemaFor, type Proposal } from './proposal.js';
-import { createOverlaySearch } from './search-overlay.js';
-import { bindResearchTools, type ResearchHost } from './research-tools.js';
+import { createSettledSearch } from './search-overlay.js';
+import {
+  bindResearchTools,
+  createSettledHistory,
+  type ResearchHost,
+} from './research-tools.js';
+import { SETTLED_FILE_READS, settledFileRead } from './file-reads.js';
+import { recordedFileWrite } from './file-writes.js';
 
 const HOST_INSTRUCTIONS = [
   'You are the story writer. Work only through the tools you are given.',
@@ -84,7 +84,10 @@ export interface WriterContext {
   readonly references: readonly {
     readonly alias: string;
     readonly edition: EditionRef;
-    /** The alias being in the attempt's configuration; the read fence is added by composition. */
+    /**
+     * The alias being in the attempt's configuration. It runs in read-only transactions and
+     * takes no row lock; composition adds the attempt's authority checks.
+     */
     readonly authorizeAlias: (tx: Tx) => Promise<void>;
   }[];
   readonly skillSource?: SkillSource;
@@ -132,12 +135,17 @@ export interface WriterParts {
     WriterContext,
     'profileBody' | 'missionContext' | 'direction' | 'atHand' | 'skillSource'
   >;
+  /** `disclose` is set for a read tool call: see `WorkingFilesystemOptions`. */
   readonly filesystemFor: (
     area: WorkingArea,
     invocation: Invocation,
+    disclose?: (disclosure: Disclosure) => void,
   ) => WorkspaceFilesystem;
-  readonly readOnlyMounts: Readonly<Record<string, WorkspaceFilesystem>>;
-  readonly grepMounts: (invocation: Invocation) => readonly GrepMount[];
+  readonly readOnlyMounts: (
+    disclose?: (disclosure: Disclosure) => void,
+  ) => Readonly<Record<string, WorkspaceFilesystem>>;
+  /** The one `grep` over every searchable mount, settled as one effect. */
+  readonly grep: WorkingToolHost['grep'];
   readonly research: ResearchHost;
   readonly seal: SealOperation;
   readonly resolveDocument: ResolveDocument;
@@ -173,21 +181,15 @@ const FILE_POLICY = {
 export async function composeWriter(
   parts: WriterParts,
 ): Promise<WriterMission> {
-  const trackerRef: { current?: ReadObservationTracker } = {};
-  /** One invocation's observations feed the read tracker before the owning tool's sink. */
-  const tracked = (invocation: Invocation): Invocation => ({
-    ...invocation,
-    observe: (o) => {
-      trackerRef.current?.observe(o);
-      invocation.observe(o);
-    },
-  });
-  const workspaceFor = (invocation: Invocation): Workspace =>
+  const workspaceFor = (
+    invocation: Invocation,
+    disclose?: (disclosure: Disclosure) => void,
+  ): Workspace =>
     new Workspace({
       mounts: {
-        '/story': parts.filesystemFor('candidate', tracked(invocation)),
-        '/scratch': parts.filesystemFor('scratch', tracked(invocation)),
-        ...parts.readOnlyMounts,
+        '/story': parts.filesystemFor('candidate', invocation, disclose),
+        '/scratch': parts.filesystemFor('scratch', invocation, disclose),
+        ...parts.readOnlyMounts(disclose),
       },
       tools: WORKSPACE_TOOLS_CONFIG,
       ...(parts.context.skillSource === undefined
@@ -200,32 +202,48 @@ export async function composeWriter(
     resolve: parts.resolveDocument,
     filesystemScope: (base.filesystem as { provider: string }).provider,
   });
-  trackerRef.current = tracker;
+  const buffers = new Map<string, Disclosure[]>();
+  const reads = {
+    db: parts.db,
+    storyId: parts.storyId,
+    fence: parts.fence,
+    tracker,
+    buffers,
+  };
 
   // The built-in grep stays unbound: the Story Play `grep` below replaces it (README "Grep safety").
   const mastra = (
     await workspaceToolBindings(base, {
       readTracker: tracker,
       tools: FILE_POLICY,
-      resolveWorkspace: (call) =>
-        workspaceFor({
-          effectKey: call.effectKey,
-          intentSha256: call.intentSha256,
-          toolName: call.toolName,
-          toolVersion: MASTRA_TOOL_VERSION,
-          observe: (o) => {
-            if (o.kind === 'known-applied')
-              call.observe({
-                kind: 'known-applied',
-                receiptRef: call.effectKey,
-              });
-            else if (o.kind === 'known-no-effect')
-              call.observe({ kind: 'known-no-effect' });
-            else trackerRef.current?.observe(o);
+      resolveWorkspace: (call) => {
+        // A mutation tool has no buffer: its reads are preparation and are dropped.
+        const buffer = buffers.get(call.effectKey);
+        return workspaceFor(
+          {
+            effectKey: call.effectKey,
+            intentSha256: call.intentSha256,
+            toolName: call.toolName,
+            toolVersion: MASTRA_TOOL_VERSION,
+            observe: (o) =>
+              call.observe(
+                o.kind === 'known-applied'
+                  ? { kind: 'known-applied', receiptRef: call.effectKey }
+                  : { kind: 'known-no-effect' },
+              ),
           },
-        }),
+          (disclosure) => void buffer?.push(disclosure),
+        );
+      },
     })
-  ).filter((b) => b.name !== 'grep');
+  )
+    .filter((b) => b.name !== 'grep')
+    .map((binding) => {
+      const read = SETTLED_FILE_READS.find((name) => name === binding.name);
+      return read === undefined
+        ? recordedFileWrite(binding, reads)
+        : settledFileRead(binding, reads, FILE_POLICY[read].maxOutputBytes);
+    });
   const skills = base.skills === undefined ? [] : skillToolBindings(base);
 
   const working = bindWorkingTools({
@@ -234,15 +252,8 @@ export async function composeWriter(
     setId: parts.setId,
     fence: parts.fence,
     readFence: parts.readFence,
-    filesystemFor: (area, invocation) =>
-      parts.filesystemFor(area, tracked(invocation)),
-    grep: (input, signal, invocation) =>
-      grepAcrossMounts(
-        parts.grepMounts(tracked(invocation)),
-        input,
-        signal,
-        invocation,
-      ),
+    filesystemFor: parts.filesystemFor,
+    grep: parts.grep,
   });
   const submit = bindLocalTool(
     {
@@ -375,80 +386,67 @@ export async function composeWriterMission(
   };
 
   /**
-   * The active drafts, ordered by path then id. An erased draft is gone by design (as in the
-   * WVW-07 overlay): it is omitted from listings and matches nothing; so is a body that is
-   * missing. `story_retained_draft` has no timestamp (only a sequence), so `createdAt` is the
-   * fixed epoch; the drafts mount reports no meaningful creation time.
+   * The active drafts. An erased draft is gone by design (as in the WVW-07 overlay): it is
+   * omitted from listings and matches nothing. `story_retained_draft` has no timestamp (only a
+   * sequence), so `createdAt` is the fixed epoch; the drafts mount reports no meaningful
+   * creation time.
    */
-  const activeDrafts = (): Promise<
-    { path: string; text: string; createdAt: Date }[]
-  > =>
+  const activeDrafts = (): Promise<DraftFile[]> =>
     db.transaction(async (tx) => {
       await readFence(tx);
-      const rows = await tx
-        .select({
-          id: storyRetainedDraft.id,
-          path: storyRetainedDraft.path,
-          digest: storyRetainedDraft.contentDigest,
-        })
-        .from(storyRetainedDraft)
-        .where(
-          and(
-            eq(storyRetainedDraft.storyId, identity.storyId),
-            isNull(storyRetainedDraft.releasedAtSequence),
-          ),
-        );
-      const digests = [...new Set(rows.map((r) => r.digest))];
-      const texts = await readContentTexts(tx, identity.storyId, digests).catch(
-        async (error: unknown) => {
-          if (!(error instanceof ContentErasedError)) throw error;
-          const each = new Map<string, string>();
-          for (const d of digests) {
-            try {
-              for (const [k, t] of await readContentTexts(
-                tx,
-                identity.storyId,
-                [d],
-              ))
-                each.set(k, t);
-            } catch (inner) {
-              if (!(inner instanceof ContentErasedError)) throw inner;
-            }
-          }
-          return each;
-        },
+      const drafts = await loadActiveDrafts(tx, identity.storyId);
+      const texts = await readUnerasedTexts(
+        tx,
+        identity.storyId,
+        drafts.map((d) => d.digest),
       );
-      return rows
-        .flatMap((r) => {
-          const text = texts.get(r.digest);
-          return text === undefined ? [] : [{ id: r.id, path: r.path, text }];
-        })
-        .sort(
-          (a, b) =>
-            Buffer.compare(Buffer.from(a.path), Buffer.from(b.path)) ||
-            Buffer.compare(Buffer.from(a.id), Buffer.from(b.id)),
-        )
-        .map((r) => ({
-          // The mount is addressed by the retained path, relative to /drafts.
-          path: r.path.replace(/^\/+/, ''),
-          text: r.text,
-          createdAt: new Date(0),
-        }));
+      return drafts.flatMap((d) => {
+        const text = texts.get(d.digest);
+        return text === undefined
+          ? []
+          : [{ ...d, text, createdAt: new Date(0) }];
+      });
     });
 
-  const referenceMounts = Object.fromEntries(
-    context.references.map((r) => [
-      `/reference/${r.alias}`,
-      editionFilesystem({
-        db,
-        edition: r.edition,
-        authorize: async (tx) => {
-          await readFence(tx);
-          await r.authorizeAlias(tx);
-        },
+  const readOnlyMounts: WriterParts['readOnlyMounts'] = (disclose) => ({
+    ...Object.fromEntries(
+      context.references.map((r) => [
+        `/reference/${r.alias}`,
+        editionFilesystem({
+          db,
+          edition: r.edition,
+          authorize: async (tx) => {
+            await readFence(tx);
+            await r.authorizeAlias(tx);
+          },
+          ...(disclose && {
+            onRead: ({ documentId }) =>
+              disclose({
+                observation: {
+                  scope: `adoption:${r.edition.collectionId}@${r.edition.edition}`,
+                  document_id: documentId,
+                  revision: r.edition.edition,
+                },
+              }),
+          }),
+        }),
+      ]),
+    ),
+    '/drafts': draftsFilesystem({
+      load: activeDrafts,
+      ...(disclose && {
+        onRead: (draft: DraftFile) =>
+          disclose({
+            observation: {
+              scope: 'draft',
+              document_id: draft.id,
+              revision: draft.createdAtSequence,
+            },
+            source: draft.digest,
+          }),
       }),
-    ]),
-  );
+    }),
+  });
   const maskedIds = async (tx: Tx): Promise<Set<string>> =>
     new Set(
       (
@@ -463,23 +461,42 @@ export async function composeWriterMission(
           )
       ).map((r) => r.id),
     );
+  const grepMounts: GrepMount[] = [
+    ...(['candidate', 'scratch'] as const).map((area) =>
+      workingGrepMount({
+        prefix: area === 'candidate' ? '/story' : '/scratch',
+        storyId: identity.storyId,
+        attemptId: identity.attemptId,
+        setId: identity.setId,
+        area,
+      }),
+    ),
+    // Adoption authorization is frozen with the attempt; no upstream grant is consulted.
+    ...context.references.map((r) =>
+      editionGrepMount({
+        prefix: `/reference/${r.alias}`,
+        edition: r.edition,
+        authorize: r.authorizeAlias,
+      }),
+    ),
+    draftGrepMount({ prefix: '/drafts', storyId: identity.storyId }),
+  ];
   const research: ResearchHost = {
-    search: createOverlaySearch({
+    search: createSettledSearch({
       db,
       edition,
       identity: fenceIdentity,
       setId: identity.setId,
       maskedIds,
+      fence,
     }),
-    async history(query) {
-      return documentHistory(db, edition, query.documentId, {
-        authorize: async (tx) => void (await readFence(tx)),
-        limit: query.limit,
-        ...(query.beforeEdition === undefined
-          ? {}
-          : { beforeEdition: query.beforeEdition }),
-      });
-    },
+    history: createSettledHistory({
+      db,
+      edition,
+      storyId: identity.storyId,
+      fence,
+      readFence,
+    }),
   };
 
   return composeWriter({
@@ -490,7 +507,7 @@ export async function composeWriterMission(
     fence,
     readFence,
     context,
-    filesystemFor: (area, invocation) =>
+    filesystemFor: (area, invocation, disclose) =>
       workingFilesystem({
         db,
         storyId: identity.storyId,
@@ -500,45 +517,15 @@ export async function composeWriterMission(
         readFence,
         invocation,
         readBase: deps.readBase,
+        ...(disclose && { disclose }),
       }),
-    readOnlyMounts: {
-      ...referenceMounts,
-      '/drafts': draftsFilesystem({ load: activeDrafts }),
-    },
-    grepMounts: (invocation): GrepMount[] => [
-      ...(['candidate', 'scratch'] as const).map((area): GrepMount => ({
-        prefix: area === 'candidate' ? '/story' : '/scratch',
-        run: (request, signal, deadlineMs) =>
-          overlayGrep(
-            {
-              db,
-              storyId: identity.storyId,
-              userId: context.userId,
-              attemptId: identity.attemptId,
-              executorRef: identity.executorRef,
-              setId: identity.setId,
-              area,
-              fence,
-              invocation,
-              signal,
-              deadlineMs,
-            },
-            request,
-          ),
-      })),
-      ...context.references.map((r) =>
-        editionGrepMount({
-          prefix: `/reference/${r.alias}`,
-          db,
-          edition: r.edition,
-          authorize: async (tx) => {
-            await readFence(tx);
-            await r.authorizeAlias(tx);
-          },
-        }),
+    readOnlyMounts,
+    grep: (input, signal, invocation) =>
+      grepAcrossMounts(
+        { db, ...fenceIdentity, fence, invocation, signal },
+        grepMounts,
+        input,
       ),
-      textGrepMount({ prefix: '/drafts', load: activeDrafts }),
-    ],
     research,
     seal: deps.seal,
     resolveDocument: async (path) => {

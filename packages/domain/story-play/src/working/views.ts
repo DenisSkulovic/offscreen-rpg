@@ -126,6 +126,20 @@ export async function effectiveDocuments(
   }));
 }
 
+/** The revision token of each discarded base document of the set. */
+export async function discardRevisions(
+  tx: Tx,
+  setId: string,
+): Promise<Map<string, number>> {
+  const { rows } = await tx.execute<{
+    document_id: string;
+    revision: string | number;
+  }>(sql`
+    select document_id, revision from working_file
+    where working_set_id = ${setId} and state = 'discarded'`);
+  return new Map(rows.map((r) => [r.document_id, Number(r.revision)]));
+}
+
 /** Directory entries of `directory` ('' = root) from effective documents under it. */
 export interface Listing {
   readonly name: string;

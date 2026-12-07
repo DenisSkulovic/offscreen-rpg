@@ -82,22 +82,12 @@ function mountFs(
 
 /** Real scratch and candidate mounts bound like `composeWriter` (per-call workspace). */
 async function boundWriteFile(h: WorkingHarness) {
-  const trackerRef: { current?: ReadObservationTracker } = {};
   const readFence = createReadFence(identityOf(h));
-  const tracked = (invocation: Invocation): Invocation => ({
-    ...invocation,
-    observe: (o) => {
-      trackerRef.current?.observe(o);
-      invocation.observe(o);
-    },
-  });
-  const filesystemFor = (area: WorkingArea, invocation: Invocation) =>
-    mountFs(h, area, tracked(invocation));
   const workspaceFor = (invocation: Invocation): Workspace =>
     new Workspace({
       mounts: {
-        '/story': filesystemFor('candidate', invocation),
-        '/scratch': filesystemFor('scratch', invocation),
+        '/story': mountFs(h, 'candidate', invocation),
+        '/scratch': mountFs(h, 'scratch', invocation),
       },
       tools: WORKSPACE_TOOLS_CONFIG,
     }) as unknown as Workspace;
@@ -124,7 +114,6 @@ async function boundWriteFile(h: WorkingHarness) {
     },
     filesystemScope: (base.filesystem as { provider: string }).provider,
   });
-  trackerRef.current = tracker;
   const bindings = await workspaceToolBindings(base, {
     readTracker: tracker,
     tools: FILE_POLICY,
@@ -134,13 +123,12 @@ async function boundWriteFile(h: WorkingHarness) {
         intentSha256: call.intentSha256,
         toolName: call.toolName,
         toolVersion: MASTRA_TOOL_VERSION,
-        observe: (o) => {
-          if (o.kind === 'known-applied')
-            call.observe({ kind: 'known-applied', receiptRef: call.effectKey });
-          else if (o.kind === 'known-no-effect')
-            call.observe({ kind: 'known-no-effect' });
-          else trackerRef.current?.observe(o);
-        },
+        observe: (o) =>
+          call.observe(
+            o.kind === 'known-applied'
+              ? { kind: 'known-applied', receiptRef: call.effectKey }
+              : { kind: 'known-no-effect' },
+          ),
       }),
   });
   const write = bindings.find((b) => b.name === 'write_file');
