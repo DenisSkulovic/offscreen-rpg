@@ -809,3 +809,66 @@ export async function effectRows(
       ).rows,
   );
 }
+
+// ---------------------------------------------------------------------------------------
+// WVW-R02 read settlement helpers.
+// ---------------------------------------------------------------------------------------
+import type { GrepHost } from '../../src/working/grep.js';
+
+/** The aggregate grep's host for the harness attempt, as one invocation. */
+export function grepHost(
+  h: WorkingHarness,
+  invocation: Invocation = grepInvocation(),
+): GrepHost {
+  const id = identityOf(h);
+  return {
+    db: h.fx.runtime,
+    ...id,
+    fence: createFence(id),
+    invocation,
+    signal: new AbortController().signal,
+    // Barrier tests wait on another connection; the operation deadline is not under test.
+    deadlineMs: 60_000,
+  };
+}
+
+/** The effect rows of one invocation key, with what they disclose. */
+export async function effectsFor(
+  fx: StoryPlayFixture,
+  attemptId: string,
+  effectKey: string,
+): Promise<
+  {
+    status: string;
+    served_observations:
+      { scope: string; document_id: string; revision: number }[] | null;
+    result_digest: string | null;
+  }[]
+> {
+  return withMigrator(
+    fx,
+    async (c) =>
+      (
+        await c.query(
+          `select status, served_observations, result_digest from story_play_tool_effect
+           where attempt_id = $1 and effect_key = $2`,
+          [attemptId, effectKey],
+        )
+      ).rows,
+  );
+}
+
+/** Replaces the attempt's executor on another connection; a held row lock fails it here. */
+export async function replaceExecutor(h: WorkingHarness): Promise<void> {
+  await withMigrator(h.fx, async (c) => {
+    await c.query(`set lock_timeout = '1000ms'`);
+    await c.query(
+      `update story_member set can_read = can_read where story_id = $1 and user_id = $2`,
+      [h.storyId, h.owner.userId],
+    );
+    await c.query(
+      `update story_play_attempt set executor_ref = 'replacement' where id = $1`,
+      [h.attemptId],
+    );
+  });
+}

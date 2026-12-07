@@ -295,7 +295,7 @@ export function editionFilesystem(
         });
         if (incomplete !== undefined)
           throw new GrepIncompleteError(incomplete, grepOptions.path);
-        return results;
+        return results.map(({ path, matches }) => ({ path, matches }));
       });
     },
 

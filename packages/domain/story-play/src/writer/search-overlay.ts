@@ -1,4 +1,6 @@
 import { and, eq, sql } from 'drizzle-orm';
+import { z } from 'zod';
+import { LocalToolRefusal } from '@offscreen/agents/composition';
 import {
   chunkBounds,
   chunkTexts,
@@ -14,21 +16,45 @@ import {
   type Tx,
 } from '@offscreen/document-collections';
 import { AuthorityDenied } from '@offscreen/stories';
-import type { FenceIdentity } from '../attempts/fence.js';
+import type { Fence, FenceIdentity } from '../attempts/fence.js';
 import { readContentTexts } from '../content/content.js';
 import {
   storyPlayWorkingRevision,
   workingFile,
   workingSet,
 } from '../db/tables.js';
+import type { ServedObservation } from '../effects/effects.js';
+import { refuseRead, settleRead } from '../effects/settle-read.js';
 import { GREP_DEADLINE_MS, snapshotChecks } from '../working/grep.js';
+import { discardRevisions } from '../working/views.js';
+import { WRITER_POLICY } from './policy.js';
+import type { ResearchHost } from './research-tools.js';
 
 const QUERY_CANCELED = '57014';
 const SERIALIZATION_FAILURE = '40001';
 
+/** The `search_documents` output contract. */
+export const searchOutputSchema = z.object({
+  items: z.array(
+    z.object({
+      documentId: z.string(),
+      versionId: z.string(),
+      path: z.string(),
+      line: z.number().nullable(),
+    }),
+  ),
+  nextCursor: z.string().optional(),
+  incomplete: z.boolean().optional(),
+});
+export type SearchOutput = z.infer<typeof searchOutputSchema>;
+
 /** Live working documents ranked against the query, `incomplete` when a bound or the deadline cut them. */
 export interface WorkingRank {
-  readonly items: readonly (SearchItem & { readonly score: number })[];
+  readonly items: readonly (SearchItem & {
+    readonly score: number;
+    /** The working revision and content the item was ranked from. */
+    readonly source?: { readonly revision: number; readonly digest: string };
+  })[];
   readonly incomplete: boolean;
 }
 
@@ -193,6 +219,7 @@ export async function rankLiveWorking(
       const digests = [...new Set(live.map((r) => r.digest))];
       for (let i = 0; i < digests.length; i += 16) {
         if (o.signal.aborted || performance.now() >= o.deadlineAt) return none;
+        await boundStatements(tx, o.deadlineAt);
         for (const [d, t] of await readContentTexts(
           tx,
           o.storyId,
@@ -238,6 +265,7 @@ export async function rankLiveWorking(
                 linesBefore,
               ),
               score: hit.score,
+              source: { revision: Number(row.revision), digest: row.digest },
             },
           ];
         }),
@@ -273,18 +301,48 @@ async function requireOpenSet(
     throw new AuthorityDenied();
 }
 
+/** One search's result with what it discloses, from one snapshot; nothing is recorded. */
+export interface OverlaySearchRead {
+  readonly result: SearchResult;
+  readonly served: readonly ServedObservation[];
+  readonly sources: readonly string[];
+}
+
+/** A served observation per result item: working revision, or the base document's token. */
+function disclosed(
+  result: SearchResult,
+  working: WorkingRank['items'],
+  discarded: ReadonlyMap<string, number>,
+): OverlaySearchRead {
+  const items = result.kind === 'ok' ? result.items : [];
+  const ranked = new Map(
+    working.map((item) => [item.documentId, item.source] as const),
+  );
+  const sources: string[] = [];
+  const served = items.map(({ documentId }) => {
+    const source = ranked.get(documentId);
+    if (source !== undefined) sources.push(source.digest);
+    return {
+      scope: 'working:candidate',
+      document_id: documentId,
+      revision: source?.revision ?? discarded.get(documentId) ?? 0,
+    };
+  });
+  return { result, served, sources };
+}
+
 /**
  * The `search_documents` read over the working overlay (WVW-07 CHANGE "Read fence"): one
  * `REPEATABLE READ` transaction holds the lock-free authority and set checks, the masked ids,
  * the base search and the working ranking, so base and overlay are the same state. One retry on
- * 40001 while opening. It takes no row lock and records no effect.
+ * 40001 while opening. It takes no row lock; `createSettledSearch` records the effect.
  */
 export function createOverlaySearch(
   o: OverlaySearchHostOptions,
 ): (
   query: OverlaySearchParts['query'],
   signal: AbortSignal,
-) => Promise<SearchResult> {
+) => Promise<OverlaySearchRead> {
   return async (query, signal) => {
     const deadlineAt = performance.now() + (o.deadlineMs ?? GREP_DEADLINE_MS);
     for (let attempt = 0; ; attempt += 1) {
@@ -294,10 +352,15 @@ export function createOverlaySearch(
           async (tx) => {
             await boundStatements(tx, deadlineAt);
             await snapshotChecks(tx, o.identity);
+            await boundStatements(tx, deadlineAt);
             await requireOpenSet(tx, o.setId, o.identity.attemptId);
             opened = true;
+            await boundStatements(tx, deadlineAt);
             const masked = await o.maskedIds(tx);
-            return overlaySearch({
+            await boundStatements(tx, deadlineAt);
+            const discarded = await discardRevisions(tx, o.setId);
+            let ranked: WorkingRank['items'] = [];
+            const result = await overlaySearch({
               query,
               signal,
               deadlineAt,
@@ -307,16 +370,20 @@ export function createOverlaySearch(
                   maskedDocumentIds: masked,
                   statementTimeoutMs: budgetMs,
                 }),
-              working: (until) =>
-                rankLiveWorking({
+              working: async (until) => {
+                const rank = await rankLiveWorking({
                   tx,
                   storyId: o.identity.storyId,
                   setId: o.setId,
                   query: query.query,
                   signal,
                   deadlineAt: until,
-                }),
+                });
+                ranked = rank.items;
+                return rank;
+              },
             });
+            return disclosed(result, ranked, discarded);
           },
           { isolationLevel: 'repeatable read', accessMode: 'read only' },
         );
@@ -325,9 +392,65 @@ export function createOverlaySearch(
           continue;
         // A statement outside the savepoints met the deadline: bounded, never a silent miss.
         if (isCanceled(error))
-          return { kind: 'ok', items: [], incomplete: true };
+          return {
+            result: { kind: 'ok', items: [], incomplete: true },
+            served: [],
+            sources: [],
+          };
         throw error;
       }
     }
+  };
+}
+
+/** The model-facing search: the snapshot read, settled as one effect before it returns. */
+export function createSettledSearch(
+  o: OverlaySearchHostOptions & { readonly fence: Fence },
+): ResearchHost['search'] {
+  const read = createOverlaySearch(o);
+  return async (query, signal, invocation) => {
+    const effect = {
+      db: o.db,
+      storyId: o.identity.storyId,
+      fence: o.fence,
+      invocation,
+      signal,
+    };
+    let found: OverlaySearchRead;
+    try {
+      found = await read(query, signal);
+    } catch (error) {
+      return refuseRead(effect, error);
+    }
+    const { result } = found;
+    if (result.kind !== 'ok')
+      return refuseRead(
+        effect,
+        new LocalToolRefusal('recoverable', result.kind),
+      );
+    return settleRead<SearchOutput>(
+      effect,
+      {
+        schema: searchOutputSchema,
+        maxBytes: WRITER_POLICY.toolOutputBytes.search_documents,
+      },
+      {
+        output: {
+          items: result.items.map((i) => ({
+            documentId: i.documentId,
+            versionId: i.versionId,
+            path: i.path,
+            line: i.line,
+          })),
+          ...(result.nextCursor === undefined
+            ? {}
+            : { nextCursor: result.nextCursor }),
+          ...(result.incomplete === undefined ? {} : { incomplete: true }),
+        },
+        served: found.served,
+        sources: found.sources,
+      },
+      { items: [], incomplete: true },
+    );
   };
 }

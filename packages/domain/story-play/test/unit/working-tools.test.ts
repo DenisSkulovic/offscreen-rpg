@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { WorkspaceFilesystem } from '@mastra/core/workspace';
+import { createHash } from 'node:crypto';
+import { z } from 'zod';
 import type { Db } from '@offscreen/document-collections';
+import { AuthorityDenied } from '@offscreen/stories';
+import { CodecBusyError } from '@offscreen/text-versioning';
+import { refuseRead, settleRead } from '../../src/effects/settle-read.js';
+import { bindResearchTools } from '../../src/writer/research-tools.js';
+import { createSettledSearch } from '../../src/writer/search-overlay.js';
 import {
   selectChanges,
   type CaptureRefusal,
@@ -201,8 +208,7 @@ test('captureSelected refusals: no change, scratch, duplicate, not removed', () 
 test('mergeHits orders by path before the limit and reports truncation', () => {
   const hit = (path: string, n: number) => ({
     path,
-    documentId: path,
-    revision: 0,
+    source: { scope: 'working:candidate', document_id: path, revision: 0 },
     matches: Array.from({ length: n }, (_, i) => ({
       line: i + 1,
       column: 0,
@@ -316,4 +322,188 @@ test('statementCanceller cancels only a statement in flight, and settle awaits t
   await c.settle();
   late.abort();
   assert.equal(cancels, 1);
+});
+
+/** A database double that keeps the statements of the effect transactions. */
+function settlementDouble(over: { denied?: boolean; commit?: Error } = {}) {
+  const statements: string[] = [];
+  let contentRows = 0;
+  let transactions = 0;
+  const tx = {
+    execute: (query: unknown) => {
+      statements.push(JSON.stringify(query));
+      return Promise.resolve({ rows: [] });
+    },
+    insert: () => ({
+      values: () => ({
+        onConflictDoUpdate: async () => {
+          contentRows += 1;
+        },
+      }),
+    }),
+  };
+  const effect = {
+    db: {
+      transaction: async (run: (t: unknown) => Promise<unknown>) => {
+        transactions += 1;
+        await run(tx);
+        if (over.commit !== undefined) throw over.commit;
+      },
+    } as unknown as Db,
+    storyId: 's',
+    fence: (async () => {
+      if (over.denied === true) throw new AuthorityDenied();
+      return { attemptId: 'a' };
+    }) as never,
+    invocation: {
+      effectKey: 'k',
+      intentSha256: 'i',
+      toolName: 'grep',
+      toolVersion: 'v',
+      observe: () => undefined,
+    },
+    signal: new AbortController().signal,
+  };
+  return {
+    effect,
+    rows: () =>
+      statements.filter((q) =>
+        q.includes('insert into story_play_tool_effect'),
+      ),
+    contentRows: () => contentRows,
+    transactions: () => transactions,
+  };
+}
+
+const projection = { schema: z.object({ text: z.string() }), maxBytes: 64 };
+const readOf = (output: unknown) => ({
+  output: output as { text: string },
+  served: [{ scope: 'working:candidate', document_id: 'doc-1', revision: 3 }],
+  sources: [],
+});
+
+test('settleRead stores the result and records its digest and observations in one row', async () => {
+  const double = settlementDouble();
+  const output = await settleRead(
+    double.effect,
+    projection,
+    readOf({ text: 'x' }),
+    { text: '' },
+  );
+  assert.deepEqual(output, { text: 'x' });
+  assert.equal(double.contentRows(), 1);
+  assert.equal(double.rows().length, 1);
+  const digest = createHash('sha256').update('{"text":"x"}').digest('hex');
+  assert.ok(double.rows()[0]!.includes(digest));
+  assert.ok(double.rows()[0]!.includes('doc-1'));
+});
+
+test('settleRead records no served evidence for an oversized or invalid result', async () => {
+  for (const output of [{ text: 'x'.repeat(100) }, { text: 1 }]) {
+    const double = settlementDouble();
+    await assert.rejects(
+      settleRead(double.effect, projection, readOf(output), { text: '' }),
+      { name: 'LocalToolRefusal', code: 'projection-failed' },
+    );
+    assert.equal(double.contentRows(), 0);
+    assert.equal(double.rows().length, 1);
+    assert.ok(double.rows()[0]!.includes('failed'));
+    assert.equal(double.rows()[0]!.includes('doc-1'), false);
+  }
+});
+
+test('an aborted read serves nothing', async () => {
+  const double = settlementDouble();
+  const controller = new AbortController();
+  controller.abort();
+  const output = await settleRead(
+    { ...double.effect, signal: controller.signal },
+    projection,
+    readOf({ text: 'x' }),
+    { text: 'aborted' },
+  );
+  assert.deepEqual(output, { text: 'aborted' });
+  assert.equal(double.contentRows(), 0);
+  assert.equal(double.rows().length, 1);
+  assert.equal(double.rows()[0]!.includes('doc-1'), false);
+});
+
+test('an uncertain commit is not retried or overwritten', async () => {
+  const lost = new Error('connection lost at commit');
+  const double = settlementDouble({ commit: lost });
+  await assert.rejects(
+    settleRead(double.effect, projection, readOf({ text: 'x' }), { text: '' }),
+    (error) => error === lost,
+  );
+  assert.equal(double.transactions(), 1);
+});
+
+test('lost authority wins over a recoverable refusal and writes no row', async () => {
+  const double = settlementDouble({ denied: true });
+  await assert.rejects(
+    refuseRead(double.effect, new CodecBusyError()),
+    AuthorityDenied,
+  );
+  assert.deepEqual(double.rows(), []);
+});
+
+test('search_documents classifies a busy codec as recoverable and a denial as denied', async () => {
+  for (const [error, outcome] of [
+    [new CodecBusyError(), { kind: 'recoverable', code: 'busy' }],
+    [
+      new AuthorityDenied(),
+      { kind: 'denied', code: 'authority-denied', effect: 'none' },
+    ],
+  ] as const) {
+    const double = settlementDouble();
+    const db = {
+      transaction: (run: (t: unknown) => Promise<unknown>, config?: unknown) =>
+        config === undefined
+          ? double.effect.db.transaction(run as never)
+          : Promise.reject(error),
+    } as unknown as Db;
+    const [search] = bindResearchTools({
+      search: createSettledSearch({
+        db,
+        edition: { collectionId: 'c', edition: 1 },
+        identity: {
+          storyId: 's',
+          userId: 'u',
+          attemptId: 'a',
+          executorRef: 'e',
+        },
+        setId: 'w',
+        maskedIds: async () => new Set(),
+        fence: double.effect.fence,
+      }),
+      history: async () => ({ kind: 'ok', versions: [] }),
+    });
+    const result = await search!.invoke({ query: 'apple' }, context());
+    assert.deepEqual(result.outcome, outcome);
+    assert.equal(double.rows().length, 1);
+  }
+});
+
+test('mergeHits bounds the whole serialized result, separators and envelope included', () => {
+  const hit = {
+    path: '/reference/lore/a.md',
+    source: { scope: 'adoption:c@1', document_id: 'd', revision: 1 },
+    matches: Array.from({ length: 20 }, (_, i) => ({
+      line: i + 1,
+      column: 0,
+      text: 'x'.repeat(10),
+      before: ['y'],
+    })),
+  };
+  const merged = mergeHits([hit], 100, 500);
+  assert.equal(merged.truncated, true);
+  assert.ok(merged.matches.length > 0);
+  assert.ok(
+    Buffer.byteLength(
+      JSON.stringify({
+        matches: merged.matches,
+        incomplete: 'result-limit',
+      }),
+    ) <= 500,
+  );
 });

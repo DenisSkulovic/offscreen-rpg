@@ -13,7 +13,6 @@ import {
   type WriterMission,
   type WriterParts,
 } from '../../src/writer/compose.js';
-import type { GrepMount } from '../../src/writer/grep.js';
 import {
   admitWriterContext,
   WRITER_PURPOSES,
@@ -117,21 +116,14 @@ function parts(
         },
       }),
     readOnlyMounts: {},
-    grepMounts: (): GrepMount[] => [
-      {
-        prefix: '/story',
-        run: async () => ({
-          matches: [{ path: 'a.md', line: 1, column: 7, text: 'alpha beta' }],
-          incomplete: null,
-        }),
-      },
-      {
-        prefix: '/scratch',
-        run: async () => ({ matches: [], incomplete: null }),
-      },
-    ],
+    grep: async () => ({
+      matches: [
+        { path: '/story/a.md', line: 1, column: 7, text: 'alpha beta' },
+      ],
+      incomplete: null,
+    }),
     research: {
-      search: async () => ({ kind: 'ok', items: [] }),
+      search: async () => ({ items: [] }),
       history: async () => ({ kind: 'ok', versions: [] }),
     },
     seal: async (_proposal, _signal, observe, effectKey) => {

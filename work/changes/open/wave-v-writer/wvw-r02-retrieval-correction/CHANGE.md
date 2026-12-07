@@ -11,7 +11,8 @@
 | Branch | `change/wvw-r02-retrieval-correction`, worktree `offscreen-rpg-wvw-r02`. |
 | Integration target | `implementation/domain-wave-v`. At branch creation it is `2fb3d4ee54c8cbe510e7a0c19863e8caff384977`, an ancestor of the baseline and 145 commits behind it; refresh it from `main` before the join. |
 | Acceptance owner | Wave V acceptance lead. |
-| Not authorized | Joins and pushes are not part of the T01 assignment. No native database startup or full codec benchmark in it. |
+| Reviews | T01 source review: ACCEPT at intermediate scope. |
+| Not authorized | No join into the target or `main`. No native database startup or full codec benchmark in T01 or T02. |
 
 ## Scope
 
@@ -32,17 +33,27 @@ Contract: [WVW-07 "Read fence"](../../../archive/2026-12/other/2026-12-06--wvw-0
 
 | Task | Outcome | State |
 | --- | --- | --- |
-| T01 | Ranked search reads authority checks, working-set check, masked ids, base search and working ranking from one `REPEATABLE READ` snapshot | Candidate, awaiting technical review |
-| Later | Final locking effect settlement, observation defects, A04 reconciliation, corrective qualification | Not yet assigned |
+| T01 | Ranked search reads authority checks, working-set check, masked ids, base search and working ranking from one `REPEATABLE READ` snapshot | Accepted at intermediate scope; native NOT RUN |
+| T02 | One read settlement for ranked search and grep; grep is one aggregate operation over one snapshot with exact source observations | Candidate, awaiting review |
+| Later | Remaining corrections, A04 reconciliation, corrective qualification | Not yet assigned |
 
-## T01 receipt and open findings
+## Current retrieval behavior
 
-The T01 candidate is the commit that adds this section.
+- Ranked search and grep read lock-free from one `REPEATABLE READ` snapshot, then settle through `effects/settle-read.ts`: the final result is validated against the tool's schema and byte bound, its bytes are stored as authoritative story content, and one effect row with the digest and served observations is committed under the shared content scope lock and the member and attempt fence. Nothing is returned before that commit.
+- A refusal records its status with no observation or result. Lost authority replaces any other refusal and writes no row. An uncertain commit is not retried.
+- A Story Play body erased between the read and the settlement refuses the whole result as `content-erased`.
+- Grep mounts only produce candidates. All selected mounts share one snapshot, one matcher and one deadline; candidates are ordered by path then line and cut once. A mount that fails discards all of them.
+- Observations: `working:<area>` at the effective revision (a discarded base document keeps its discard revision), `adoption:<collection_id>@<edition>` at the edition, and `draft` (retained draft id, `created_at_sequence`), which is never at hand.
+- Collections `grepEdition` results carry `documentId` and `documentPath`; the Mastra filesystem result shape is unchanged.
 
-- `searchDocumentsAt(tx, …)` is the transaction-scoped form of Collections ranked search; `searchDocuments` keeps its transaction, authorization and retry.
-- Story Play ranked search takes no row lock. **T01 is not integrable without the final locking effect settlement:** the earlier code re-checked authority under locks in each of its three transactions, so a revocation or attempt end committed after the snapshot opens now goes unnoticed before results return.
-- `search_documents` writes no `story_play_tool_effect` row, before or after T01, although WVW-07 "Effect record" requires one. It belongs to the settlement task.
+## Open findings
+
+- **Erasure does not reach stored results.** A settled result is an authoritative content row holding the returned excerpts. Erasing a source afterwards leaves that copy, and nothing links the two. T02 only refuses a source erased before settlement. The erasure owner must decide how erasure covers results.
+- **Storage growth.** Each successful search or grep stores up to its output bound as authoritative content with no release path.
+- **At-hand input widens.** Ranked search hits, metadata hits included, are now served observations, so they become `managed` at-hand candidates. They grant no read-before-write permission. Reference grep hits become `adoption:` candidates.
+- `/reference` grep results for a scoped path now carry the full edition path; the earlier code dropped the scope from it.
 - The contracted single retry on `40001` while opening is kept. Lock-free plain reads are not expected to raise it.
+- `document_history` and `list_changes` are unchanged and do not use this settlement.
 
 ## Inputs held
 
@@ -54,4 +65,7 @@ A04 (with the A03 codec admission correction) is an unintegrated candidate patch
 | --- | --- |
 | T01 build, typecheck, lint of changed files; Collections unit 172/172, Story Play unit 96/96 (Node 24.19.0) | PASS |
 | T01 native cases in `search-overlay.integration.ts` (no mutation, edit and discard committed after mask capture, denial, existing overlay) | Authored and typechecked, NOT RUN |
+| T02 build and typecheck; lint of changed files; Story Play unit 103/103, Collections unit 172/172, Agents unit 125/125 (Node 24.19.0) | PASS |
+| T02 native cases in `grep-native.integration.ts` and `search-overlay.integration.ts` | Authored and typechecked, NOT RUN |
+| T02 `repo:code-quality:changed` | NOT VERIFIED: the script cannot launch pnpm in this environment |
 | Corrective qualification | NOT RUN |

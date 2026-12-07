@@ -8,11 +8,25 @@ import type { SearchItem } from '@offscreen/document-collections';
 import { AuthorityDenied } from '@offscreen/stories';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import { workingFile } from '../../src/db/tables.js';
-import { createOverlaySearch } from '../../src/writer/search-overlay.js';
+import { createFence } from '../../src/attempts/fence.js';
+import {
+  ContentErasedError,
+  eraseContent,
+  readContentTexts,
+} from '../../src/content/content.js';
+import {
+  createOverlaySearch,
+  createSettledSearch,
+  type OverlaySearchHostOptions,
+} from '../../src/writer/search-overlay.js';
 import {
   bounded,
+  effectsFor,
+  grepInvocation,
   identityOf,
   openWorking,
+  replaceExecutor,
+  sha256,
   withMigrator,
   type WorkingHarness,
 } from '../fixtures/rows.js';
@@ -26,43 +40,45 @@ after(async () => {
 });
 
 /** `afterMasks` is the barrier: it runs once the search's snapshot holds the masked ids. */
-const searchOf = (
+const optionsOf = (
   h: WorkingHarness,
   afterMasks: () => Promise<void> = async () => {},
   identity = identityOf(h),
-) =>
-  createOverlaySearch({
-    db: fx.runtime,
-    edition: { collectionId: h.base.collectionId, edition: h.base.edition },
-    identity,
-    setId: h.setId,
-    // The barrier waits on another connection, so the operation deadline is not under test.
-    deadlineMs: 60_000,
-    maskedIds: async (tx) => {
-      const ids = new Set(
-        (
-          await tx
-            .select({ id: workingFile.documentId })
-            .from(workingFile)
-            .where(
-              and(
-                eq(workingFile.workingSetId, h.setId),
-                inArray(workingFile.state, ['live', 'removed']),
-              ),
-            )
-        ).map((r) => r.id),
-      );
-      await afterMasks();
-      return ids;
-    },
-  });
+): OverlaySearchHostOptions => ({
+  db: fx.runtime,
+  edition: { collectionId: h.base.collectionId, edition: h.base.edition },
+  identity,
+  setId: h.setId,
+  // The barrier waits on another connection, so the operation deadline is not under test.
+  deadlineMs: 60_000,
+  maskedIds: async (tx) => {
+    const ids = new Set(
+      (
+        await tx
+          .select({ id: workingFile.documentId })
+          .from(workingFile)
+          .where(
+            and(
+              eq(workingFile.workingSetId, h.setId),
+              inArray(workingFile.state, ['live', 'removed']),
+            ),
+          )
+      ).map((r) => r.id),
+    );
+    await afterMasks();
+    return ids;
+  },
+});
+
+const searchOf = (...args: Parameters<typeof optionsOf>) =>
+  createOverlaySearch(optionsOf(...args));
 
 async function items(
   h: WorkingHarness,
   query: string,
   afterMasks?: () => Promise<void>,
 ): Promise<readonly SearchItem[]> {
-  const result = await searchOf(h, afterMasks)(
+  const { result } = await searchOf(h, afterMasks)(
     { query, mode: 'content', limit: 20 },
     new AbortController().signal,
   );
@@ -217,4 +233,65 @@ test('another executor and a set that is no longer open are denied', async () =>
     ),
   );
   await assert.rejects(run(searchOf(h)), AuthorityDenied);
+});
+
+/** The model-facing search as one invocation, with the effect rows it left. */
+function settled(h: WorkingHarness, afterMasks?: () => Promise<void>) {
+  const invocation = grepInvocation();
+  const search = createSettledSearch({
+    ...optionsOf(h, afterMasks),
+    fence: createFence(identityOf(h)),
+  });
+  return {
+    run: () =>
+      search(
+        { query: 'apple', mode: 'content', limit: 20 },
+        new AbortController().signal,
+        invocation,
+      ),
+    rows: () => effectsFor(fx, h.attemptId, invocation.effectKey),
+  };
+}
+
+test('a settled search records one row whose digest is the returned result', async () => {
+  const h = await oneBaseDocument();
+  const search = settled(h);
+  const output = await search.run();
+  const rows = await search.rows();
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0]!.status, 'ok');
+  assert.deepEqual(rows[0]!.served_observations, [
+    {
+      scope: 'working:candidate',
+      document_id: h.base.documents.get('a.md')!.documentId,
+      revision: 0,
+    },
+  ]);
+  const digest = rows[0]!.result_digest!;
+  const stored = await fx.runtime.transaction((tx) =>
+    readContentTexts(tx, h.storyId, [digest]),
+  );
+  assert.deepEqual(JSON.parse(stored.get(digest)!), output);
+});
+
+test('an executor replaced after the snapshot opened is denied with no row', async () => {
+  const h = await oneBaseDocument();
+  const search = settled(h, () => bounded(replaceExecutor(h), 15_000));
+  await assert.rejects(search.run(), AuthorityDenied);
+  assert.deepEqual(await search.rows(), []);
+});
+
+test('a ranked working body erased before settlement refuses the whole result', async () => {
+  const h = await oneBaseDocument();
+  await edit(h, 'alpha apple erased');
+  const search = settled(h, async () => {
+    await bounded(
+      eraseContent(fx.runtime, h.storyId, sha256('alpha apple erased')),
+      15_000,
+    );
+  });
+  await assert.rejects(search.run(), ContentErasedError);
+  assert.deepEqual(await search.rows(), [
+    { status: 'recoverable', served_observations: null, result_digest: null },
+  ]);
 });

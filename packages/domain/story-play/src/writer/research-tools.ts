@@ -4,14 +4,15 @@ import {
   LocalToolRefusal,
   type LocalToolBinding,
 } from '@offscreen/agents/composition';
-import type {
-  DocumentHistoryResult,
-  SearchResult,
-} from '@offscreen/document-collections';
+import type { DocumentHistoryResult } from '@offscreen/document-collections';
+import type { Invocation } from '../effects/effects.js';
+import { invocationOf, refusing, requireEffectKey } from '../working/tools.js';
 import { WRITER_POLICY } from './policy.js';
+import { searchOutputSchema, type SearchOutput } from './search-overlay.js';
 
 /** The search and history reads over the story's base edition and working overlay. */
 export interface ResearchHost {
+  /** Settled: the effect is recorded before the result is returned. */
   search(
     input: {
       query: string;
@@ -20,7 +21,8 @@ export interface ResearchHost {
       cursor?: string;
     },
     signal: AbortSignal,
-  ): Promise<SearchResult>;
+    invocation: Invocation,
+  ): Promise<SearchOutput>;
   history(
     input: { documentId: string; beforeEdition?: number; limit: number },
     signal: AbortSignal,
@@ -45,40 +47,28 @@ export function bindResearchTools(host: ResearchHost): LocalToolBinding[] {
         limit: z.number().int().min(1).max(50).optional(),
         cursor: z.string().max(4096).optional(),
       }),
-      outputSchema: z.object({
-        items: z.array(
-          z.object({
-            documentId: z.string(),
-            versionId: z.string(),
-            path: z.string(),
-            line: z.number().nullable(),
-          }),
-        ),
-        nextCursor: z.string().optional(),
-        incomplete: z.boolean().optional(),
-      }),
+      outputSchema: searchOutputSchema,
       maxInputBytes: 8192,
       maxOutputBytes: WRITER_POLICY.toolOutputBytes.search_documents,
     },
-    async (input, signal) => {
-      const result = await host.search(
-        {
-          query: input.query,
-          mode: input.mode ?? 'content',
-          limit: input.limit ?? 20,
-          ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
-        },
-        signal,
-      );
-      if (result.kind !== 'ok') return refuse(result.kind);
-      return {
-        items: result.items.map((i) => ({ ...i })),
-        ...(result.nextCursor === undefined
-          ? {}
-          : { nextCursor: result.nextCursor }),
-        ...(result.incomplete === undefined ? {} : { incomplete: true }),
-      };
-    },
+    (input, signal, observe, context) =>
+      refusing(() =>
+        host.search(
+          {
+            query: input.query,
+            mode: input.mode ?? 'content',
+            limit: input.limit ?? 20,
+            ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
+          },
+          signal,
+          invocationOf(
+            'search_documents',
+            input,
+            requireEffectKey(context?.effectKey),
+            observe,
+          ),
+        ),
+      ),
   );
   const history = bindLocalTool(
     {

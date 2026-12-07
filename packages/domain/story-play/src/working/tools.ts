@@ -17,6 +17,8 @@ import {
 } from '@offscreen/agents/composition';
 import { AuthorityDenied } from '@offscreen/stories';
 import type { Db } from '@offscreen/document-collections';
+import { CodecBusyError } from '@offscreen/text-versioning';
+import { ContentErasedError } from '../content/content.js';
 import { recordEffect, type Invocation } from '../effects/effects.js';
 import { lockContentScopeShared } from '../admission/command.js';
 import type { Fence } from '../attempts/fence.js';
@@ -31,7 +33,13 @@ import {
   InvalidWorkingPathError,
   WorkingQuotaError,
 } from './filesystem.js';
-import { GrepRefusal, MAX_GREP_RESULTS, type GrepOutput } from './grep.js';
+import {
+  GREP_TOOL_OUTPUT_BYTES,
+  GrepRefusal,
+  grepOutputSchema,
+  MAX_GREP_RESULTS,
+  type GrepOutput,
+} from './grep.js';
 import { MoveRefusal, moveFile, splitMountPath } from './move.js';
 import { EffectHeldError } from './receipts.js';
 import type { WorkingArea } from './views.js';
@@ -66,22 +74,6 @@ export const grepInputSchema = z.strictObject({
 });
 export type GrepToolInput = z.infer<typeof grepInputSchema>;
 
-const grepOutputSchema = z.object({
-  matches: z.array(
-    z.object({
-      path: z.string(),
-      line: z.number(),
-      column: z.number(),
-      text: z.string(),
-      before: z.array(z.string()).optional(),
-      after: z.array(z.string()).optional(),
-    }),
-  ),
-  incomplete: z
-    .enum(['deadline', 'aborted', 'resource', 'scan-limit', 'result-limit'])
-    .nullable(),
-});
-
 const sha256 = (text: string): string =>
   createHash('sha256').update(text, 'utf8').digest('hex');
 
@@ -103,6 +95,8 @@ export function refusalOf(error: unknown): LocalToolRefusal | undefined {
     [WorkingQuotaError, 'quota-exceeded'],
     [ContentErasedRefusal, 'content-erased'],
     [ContentBusyRefusal, 'busy'],
+    [CodecBusyError, 'busy'],
+    [ContentErasedError, 'content-erased'],
     [EffectHeldError, 'effect-held'],
   ];
   for (const [type, code] of table)
@@ -118,7 +112,7 @@ export function refusalOf(error: unknown): LocalToolRefusal | undefined {
   return undefined;
 }
 
-async function refusing<T>(run: () => Promise<T>): Promise<T> {
+export async function refusing<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (error) {
@@ -127,13 +121,13 @@ async function refusing<T>(run: () => Promise<T>): Promise<T> {
 }
 
 /** Every effect row is keyed by the call's effect key; a missing one is a binding defect, never `''`. */
-const requireEffectKey = (effectKey: string | undefined): string => {
+export const requireEffectKey = (effectKey: string | undefined): string => {
   if (effectKey === undefined || effectKey.length === 0)
     throw new RangeError('effectKey must not be empty');
   return effectKey;
 };
 
-const invocationOf = (
+export const invocationOf = (
   toolName: string,
   input: unknown,
   effectKey: string,
@@ -304,7 +298,7 @@ export function bindWorkingTools(host: WorkingToolHost): LocalToolBinding[] {
       inputSchema: grepInputSchema,
       outputSchema: grepOutputSchema,
       maxInputBytes: 4096,
-      maxOutputBytes: 64 * 1024,
+      maxOutputBytes: GREP_TOOL_OUTPUT_BYTES,
     },
     (input, signal, observe, context) =>
       refusing(() =>
