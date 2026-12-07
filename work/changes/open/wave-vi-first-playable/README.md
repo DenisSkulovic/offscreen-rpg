@@ -54,11 +54,11 @@
 | W6-01 | DONE at source scope, joined `4c747d566`; native Stories 32/32 and Story Play 148/148 (migration `0010_fearless_scarlet_spider.sql` is on this target). G03 Stories acceptance is NOT RUN and stays with W6-06 and group acceptance ([receipt](../../archive/2026-12/other/2026-12-07--w6-01-stories-successor/PROOF.md#receipt-2026-12-07)) | Retired |
 | W6-06 | DONE at source scope, joined `91ae241a3`; Story Play native 200/200, Usage native 73/73 (migration `0011_narrow_pyro.sql` is on this target); independent review: no Critical or High ([receipt](../../archive/2026-12/other/2026-12-07--w6-06-launch-admission/PROOF.md#receipt-t07-migration-and-gates-2026-12-07)). T0 lock-hold p99 is W6-11's | Retired |
 | W6-08 | Routes, event stream and API wiring built; story surface optional by configuration. Native suite (T07) open; no funding provider | `change/w6-08-http-surface`, `../offscreen-rpg-w6-08-http-surface` |
-| W6-10b | T01, T02, deployment schema built; controllers and T04, T05 open | `change/w6-10b-library`, `../offscreen-rpg-w6-10b-library` |
+| W6-10b | T01 to T04 built, including catalogue and archive routes and the archive screen. Native suite (T05) NOT RUN | `change/w6-10b-library`, `../offscreen-rpg-w6-10b-library` |
 | W6-07 | T01 to T07 source built; migration `0012_rapid_mordo.sql`; native 17 new and 39 regression cases pass. Durable and Temporal suite NOT RUN | `change/w6-07-durable-execution`, `../offscreen-rpg-w6-07-durable-execution` |
 | W6-09 | T01 to T07 built; `next build` passes. Browser and real-API behaviour NOT RUN | `change/w6-09-first-story-web`, `../offscreen-rpg-w6-09-first-story-web` |
-| W6-10 | T01, manifest and event reads and developer stream built; T02, T05 to T07 open | `change/w6-10-workbench`, `../offscreen-rpg-w6-10-workbench` |
-| W6-11 | T01 harness authored; stack, smoke and browser guard NOT RUN | `change/w6-11-joint-qualification`, `../offscreen-rpg-w6-11-qualification` |
+| W6-10 | T01, T02, manifest and event reads, developer stream and migration `0013` built; dev API (T05), workbench web (T06) and the native suite open | `change/w6-10-workbench`, `../offscreen-rpg-w6-10-workbench` |
+| W6-11 | Harness and 22 journey cases authored; nothing executed. The generated journey needs a test-owned funding seam | `change/w6-11-joint-qualification`, `../offscreen-rpg-w6-11-qualification` |
 | [RH-MAINT-01](../../archive/2026-12/other/2026-12-07--rh-maint-01-input-correctness/CHANGE.md) (repository maintenance, not a W6 Change) | Publisher containment joined `dc78030c0`; publisher tests 17/17 on the merged tree. Releases no W6 task or gate | Retired |
 
 **Releases and holds:** keep up to four useful construction streams filled; combine adjacent small tasks; serialize actual shared writes, not Changes. Priority:
@@ -98,7 +98,7 @@
 | Native database, browser, Temporal, assembled routes | NOT RUN on the assembled tree | Each Change; W6-11 |
 | Turbo test inputs | `content/` is outside the `content-packages` and `story-play` test inputs, so a content-only edit can return a cached PASS | MONO |
 
-**Migration numbers:** main carries 0000–0012 (`0012_rapid_mordo.sql` adds the step table and attempt execution columns). The migration stream is free; the next migration is generated from refreshed main. Numbers are never assigned by hand. W6-03, W6-05, W6-07b, W6-08, W6-09, W6-10b and W6-11 add no migration.
+**Migration numbers:** main carries 0000–0013 (`0012_rapid_mordo.sql` adds the step table and attempt execution columns; `0013_opposite_santa_claus.sql` the inspection tables). The migration stream is free; the next migration is generated from refreshed main. Numbers are never assigned by hand. W6-03, W6-05, W6-07b, W6-08, W6-09, W6-10b and W6-11 add no migration.
 
 **UI-D01 coordination:** E2 is ratified at `4ea467e95dc4b5cf634dff8495df00d0def145e4` and commissioned; [current UI group](../ui-foundation/README.md) records its source and qualification. At frontend dispatch consume the actual ratified primitives present on the refreshed target, respecting outstanding UI adoption/qualification boundaries. Coordinate any shared primitive or required integration change with the UI owner; no Wave VI rewrite of the shared design system. Screen-specific components remain inside their feature packages. Independent component authorship does not wait for UI-wide acceptance; use the stable published primitives, not an unqualified alternative or duplicate primitive. UI-D01's remaining adoption and qualification remain its own obligations.
 
