@@ -1,19 +1,19 @@
 # WVW-R02 | Retrieval correction
 
-**State: COMMISSIONED, SOURCE CONSTRUCTED. Native corrective qualification NOT RUN.** Compact corrective Change in the [Wave V writer group](../README.md).
+**State: NATIVE CORRECTIVE QUALIFICATION PASS, awaiting independent corrective acceptance. Not joined.** Compact corrective Change in the [Wave V writer group](../README.md).
 
 ## Commission and custody
 
 | Item | Value |
 | --- | --- |
 | Commission | The central supervisor commissioned WVW-R02 on 2026-12-07 (construction commission update, relayed to the implementing agent in its session). Remaining tasks follow their dependencies and review boundaries without further routine owner approval. |
-| Baseline | `main` `13ac46a228ccad2208673a97d8afa011695eaf38`. |
+| Baseline | `main` `13ac46a228ccad2208673a97d8afa011695eaf38`. For qualification, `main` `d4502798ead404f5c9c6fedbf6bc8848c770aa97` was merged at `88fb639239ea7a651a0d45bcfc87d207166f23ff` without conflicts. |
 | Branch | `change/wvw-r02-retrieval-correction`, worktree `offscreen-rpg-wvw-r02`. |
 | Integration target | `implementation/domain-wave-v`. At branch creation it is `2fb3d4ee54c8cbe510e7a0c19863e8caff384977`, an ancestor of the baseline and 145 commits behind it; refresh it from `main` before the join. |
 | Acceptance owner | Wave V acceptance lead. |
-| Reviews | T01 and T03 source reviews: ACCEPT at intermediate scope. |
+| Reviews | T01 and T03 source reviews: ACCEPT at intermediate scope. T04 source review: ACCEPT for qualification. |
 | Decisions | T03: authoritative tool-result storage is retained (CONVERGENCE §4.1–4.2); `eraseContent` stays exact-digest erasure. |
-| Not authorized | No join into the target or `main`. No native database startup or full codec capacity matrix in T01–T04. |
+| Not authorized | No join into the target or `main`, no archival, provider calls, shared database or deployment. The full codec capacity matrix, storage load matrix, dump/restore and replication were not assigned. Native PostgreSQL was authorized for T05 only, on an independently owned disposable instance. |
 
 ## Scope
 
@@ -34,11 +34,11 @@ Contract: [WVW-07 "Read fence"](../../../archive/2026-12/other/2026-12-06--wvw-0
 
 | Task | Outcome | State |
 | --- | --- | --- |
-| T01 | Ranked search reads authority checks, working-set check, masked ids, base search and working ranking from one `REPEATABLE READ` snapshot | Accepted at intermediate scope; native NOT RUN |
-| T02 | One read settlement for ranked search and grep; grep is one aggregate operation over one snapshot with exact source observations | Accepted at intermediate scope with T03; native NOT RUN |
-| T03 | File reads, history and change list settle once; read-before-write only from a delivered file read; denial and busy are not swallowed; at-hand from reads only; metadata search over the working overlay | Accepted at intermediate scope; native NOT RUN |
-| T04 | A04 codec, seal and publication corrections and codec harness reconciled; settled reads are final; mutation preparation reads record nothing; native proofs authored | Candidate, awaiting review |
-| Qualification | Native corrective qualification | Not yet assigned |
+| T01 | Ranked search reads authority checks, working-set check, masked ids, base search and working ranking from one `REPEATABLE READ` snapshot | Accepted at intermediate scope |
+| T02 | One read settlement for ranked search and grep; grep is one aggregate operation over one snapshot with exact source observations | Accepted at intermediate scope with T03 |
+| T03 | File reads, history and change list settle once; read-before-write only from a delivered file read; denial and busy are not swallowed; at-hand from reads only; metadata search over the working overlay | Accepted at intermediate scope |
+| T04 | A04 codec, seal and publication corrections and codec harness reconciled; settled reads are final; mutation preparation reads record nothing; native proofs authored | Accepted for qualification |
+| T05 | Merge of current `main`; an unapplied file write answers as a refusal; lost authority outranks it; native corrective qualification | PASS, awaiting independent acceptance |
 
 ## Current retrieval behavior
 
@@ -49,11 +49,11 @@ Contract: [WVW-07 "Read fence"](../../../archive/2026-12/other/2026-12-06--wvw-0
 - A refusal records its status with no observation or result. A mutation never takes over another call's key, and a mutation refusal never overwrites a receipted mutation. Lost authority replaces any other refusal and writes no row. An uncertain commit is not retried.
 - Refusals are classified in one place, `working/refusals.ts`: corruption and `PermissionError` are `failed`; an unknown error writes no row.
 - `read_file` and `list_files` keep the native Mastra tools. The providers are built per call, write no effect rows of their own and report each body they return; `writer/file-reads.ts` settles the call over its projected output.
-- `write_file`, `edit_file` and `delete` get the same providers, so their preparation reads write no row and grant nothing. An applied mutation commits its row with its receipt. A call known to have applied nothing, an unmatched edit included, records a receiptless outcome (`writer/file-writes.ts`); so do the refusals of `move_file` and `discard_change` decided before the provider. Unknown outcomes, denied calls and invalid input record nothing.
+- `write_file`, `edit_file` and `delete` get the same providers, so their preparation reads write no row and grant nothing. An applied mutation commits its row with its receipt. A call known to have applied nothing records a receiptless outcome (`writer/file-writes.ts`), and where Mastra answered it with text, as for an unmatched edit, the model gets recoverable `no-change` with that text, bounded. If authority is lost before the outcome is recorded, the call is `denied` and writes no row. The refusals of `move_file` and `discard_change` decided before the provider are recorded the same way. Unknown outcomes, denied calls and invalid input record nothing.
 
 **Codec saturation.** Every decompressing codec call takes a permit; saturation is the transient `CodecBusyError`. Writer tools and seal return recoverable `busy`; publication passes it through and the caller's transaction rolls back whole ([Story Play README](../../../../../packages/domain/story-play/README.md#codec-saturation)).
 
-**Read-before-write.** A record is made only for a working document whose body a successful, settled `read_file` delivered, keyed by scope and document id. A path and a time make none. Search, grep, listing, stat and an edit tool's own reads grant nothing.
+**Read-before-write.** A record is made only for a working document whose body a successful, settled `read_file` delivered, keyed by scope and document id. A path and a time make none. Search, grep, listing, stat and an edit tool's own reads grant nothing. Mastra drops the record after any `edit_file` that returns, one that changed nothing included, so the next edit is `read-required` until the file is read again.
 
 **Observations.** `working:<area>` at the effective revision (a discarded base document keeps its discard revision), `adoption:<collection_id>@<edition>` at the edition, and `draft` (retained draft id, `created_at_sequence`). A listing, history or change list serves none.
 
@@ -69,7 +69,8 @@ Contract: [WVW-07 "Read fence"](../../../archive/2026-12/other/2026-12-06--wvw-0
 - **Storage growth.** Each successful read call stores up to its output bound as authoritative content with no release path.
 - **Metadata paging.** A base item pushed off the first metadata page by a working item is not on the base cursor's next page. The page reports `incomplete`.
 - **Truncated file reads.** Mastra cuts a long `read_file` result by tokens. The delivered read still permits editing the whole document, as before.
-- **Live saturation timing.** The Collections native saturation case still depends on keeping real admission full.
+- **Live saturation timing.** The Collections native saturation case still depends on keeping real admission full. It reached that condition in its single qualification run.
+- **Retried applied edit.** Repeating an applied `edit_file` under the same effect key finds the old text gone and returns Mastra's text unchanged, while the row keeps its receipt. No result is replayed; no durable retry exists yet.
 - The contracted single retry on `40001` while opening is kept. Lock-free plain reads are not expected to raise it.
 
 ## Reconciled input
@@ -78,18 +79,45 @@ A04 (with the A03 codec admission correction), candidate `5171f653aa8e758be49801
 
 ## Proof
 
+Source construction proof (Node 24.19.0):
+
 | Proof | State |
 | --- | --- |
-| T01 build, typecheck, lint of changed files; Collections unit 172/172, Story Play unit 96/96 (Node 24.19.0) | PASS |
-| T01 native cases in `search-overlay.integration.ts` (no mutation, edit and discard committed after mask capture, denial, existing overlay) | Authored and typechecked, NOT RUN |
-| T02 build and typecheck; lint of changed files; Story Play unit 103/103, Collections unit 172/172, Agents unit 125/125 (Node 24.19.0) | PASS |
-| T02 native cases in `grep-native.integration.ts` and `search-overlay.integration.ts` | Authored and typechecked, NOT RUN |
-| T02 `repo:code-quality:changed` | NOT VERIFIED: the script cannot launch pnpm in this environment |
-| T03 build and typecheck; lint of changed `.ts` files; no new strict-quality message in touched source; Story Play unit 115/115, Stories unit 19/19, Collections unit 172/172, Agents unit 131/131 (Node 24.19.0) | PASS |
-| T03 native cases in `file-reads.integration.ts`, `search-overlay.integration.ts` and `publication.integration.ts` | Authored and typechecked, NOT RUN |
-| T03 `repo:code-quality:changed` | NOT VERIFIED: the script cannot launch pnpm in this environment |
-| T04 build and typecheck; lint of changed files; no new strict-quality message in changed source; unit Story Play 121/121, Stories 19/19, Text Versioning 13/13, Agents 131/131, Collections 172/172; codec harness `--smoke` 63 pass, 0 fail (Node 24.19.0) | PASS |
-| T04 native cases: `effect-custody`, `writer-joint` (effect census, adopted read), `publication`, `seal` and Collections `indexed-search` | Authored and typechecked, NOT RUN |
-| T04 `repo:code-quality:changed` | NOT VERIFIED: the script cannot launch pnpm in this environment |
-| Full codec capacity matrix (G03/STOR-Q1) | NOT RUN |
-| Corrective qualification | NOT RUN |
+| T01 build, typecheck, lint of changed files; Collections unit 172/172, Story Play unit 96/96 | PASS |
+| T02 build and typecheck; lint of changed files; Story Play unit 103/103, Collections unit 172/172, Agents unit 125/125 | PASS |
+| T03 build and typecheck; lint of changed `.ts` files; no new strict-quality message in touched source; Story Play unit 115/115, Stories unit 19/19, Collections unit 172/172, Agents unit 131/131 | PASS |
+| T04 build and typecheck; lint of changed files; no new strict-quality message in changed source; unit Story Play 121/121, Stories 19/19, Text Versioning 13/13, Agents 131/131, Collections 172/172; codec harness `--smoke` 63 pass, 0 fail (still valid: the codec package is unchanged since) | PASS |
+| T05 on the merged tree: build and typecheck (16/16 tasks); lint and strict-quality of changed files; unit Story Play 127/127, Stories 36/36, Agents 135/135, Collections 183/183, Text Versioning 13/13, Storyteller 33/33 | PASS |
+| `repo:code-quality:changed` (T02–T05) | NOT VERIFIED: the script cannot launch pnpm in this environment |
+
+### Native qualification (T05, 2026-12-07)
+
+Environment: WSL2, Node 24.19.0; one disposable `postgres:18.7-trixie` (`sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328`, the `compose.yaml` pin), limits 1 GiB memory without swap, 256 PIDs, 2 CPUs, random loopback port, synthetic password. Suites ran serially.
+
+| Command | Revision | Result |
+| --- | --- | --- |
+| `pnpm --filter @offscreen/story-play test:integration` | `9c9622dc8` | 175 pass, 1 fail (fixture: edit without the re-read Mastra requires), 91.6 s |
+| same | `181f2947f` | 176/176, 0 skipped, 97.7 s |
+| same, final | `e686c08424e6db5444a32097c5f8845945679ca2` | **179/179, 0 skipped, 99.4 s** |
+| `tsc -p tsconfig.test.json && node --test --test-concurrency=1 build/test/integration/indexed-search.integration.js` (Collections) | `9c9622dc8` (no later change reaches it) | **10/10, 0 skipped, 22.6 s** |
+
+Peaks: PostgreSQL cgroup 870 MiB of 1 GiB (page cache included) with no limit or OOM event, 20 PIDs, no CPU throttling, about 104 MB of data; Node resident 793 MB (Story Play), 1.32 GB (Collections). The container and its volume were removed by exact identity; the port was free afterwards and no other container was touched.
+
+| Required proof | State | Native witness |
+| --- | --- | --- |
+| Ranked edit and discard races, metadata overlay | PASS | `search-overlay` |
+| Aggregate grep snapshot, ordering, output bound, deadline | PASS | `grep-native`; `writer-joint` "Grep safety" |
+| Authority replacement during retrieval | PASS | `search-overlay`, `grep-native` |
+| Source erasure before final settlement | PASS for grep and ranked search; file reads are unit only | `search-overlay`, `grep-native` |
+| File-read identity, stale CAS, read-before-write | PASS | `file-reads`, `effect-custody`, `working`, `effects-concurrency` |
+| Real authority denial through Mastra | PASS | `file-reads` (listing), `effect-custody` (edit, lost at the last fence) |
+| Effect-key ownership and successful-read immutability | PASS | `effect-custody`, `working` |
+| Known refusal, applied mutation, lost acknowledgement | PASS | `effect-custody`, `seal`, `working` |
+| Tool-result digest and observation custody | PASS | `file-reads`, `grep-native`, `search-overlay`, `writer-joint` census |
+| At hand: no search hits, adopted reads included | PASS | `writer-joint` CAM-Q5 |
+| Seal rollback and retry after codec busy | PASS (injected busy: proves rollback, not saturation) | `seal` |
+| Publication rollback and retry with the same identities | PASS (injected busy: proves rollback, not saturation) | `publication` |
+| Collections saturation without silent missing content | PASS (real admission) | Collections `indexed-search`; admission itself: Text Versioning unit |
+| Joint writer scenarios | PASS | `writer-joint` |
+
+NOT RUN: full codec capacity matrix (G03/STOR-Q1), storage load matrix, dump/restore (G04/STOR-Q4), replication, the other Collections native suites, other packages' native suites, any hosted Worker or provider path.
