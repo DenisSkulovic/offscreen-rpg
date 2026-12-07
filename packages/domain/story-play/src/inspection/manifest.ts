@@ -120,7 +120,7 @@ export function decodeEventCursor(
 }
 
 /** Admissions of the story with their attempts and publication, newest first. */
-function readAttempts(
+export function readAttempts(
   tx: Tx,
   storyId: string,
   attemptId: string | undefined,
@@ -189,7 +189,7 @@ const sectionOf = (
     ? { state: 'available', count: rows }
     : { state: 'unavailable', coverage: missing };
 
-async function recordedRows(
+export async function recordedRows(
   tx: Tx,
   table: typeof storyPlayStep | typeof storyPlayToolEffect,
   attemptId: string,

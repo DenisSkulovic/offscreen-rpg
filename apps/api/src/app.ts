@@ -27,6 +27,7 @@ export type CreateAppOptions = Readonly<{
   /** The archive routes; absent means they do not exist. */
   storyArchive?: BuildAppModuleInput['storyArchive'];
   collectionOperations?: BuildAppModuleInput['collectionOperations'];
+  devOperations?: BuildAppModuleInput['devOperations'];
 }>;
 
 export async function createApp(
@@ -51,6 +52,7 @@ export async function createApp(
         story: options.story,
         storyArchive: options.storyArchive,
         collectionOperations: options.collectionOperations,
+        devOperations: options.devOperations,
       }),
       new ExpressAdapter(server),
       {

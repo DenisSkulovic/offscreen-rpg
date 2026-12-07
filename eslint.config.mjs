@@ -298,6 +298,7 @@ export default ts.config(
       'packages/web/stories/**/*.{ts,tsx}',
       'packages/web/story-play/**/*.{ts,tsx}',
       'packages/web/library/**/*.{ts,tsx}',
+      'packages/web/story-workbench/**/*.{ts,tsx}',
     ],
     plugins: {
       'react-hooks': reactHooks,
@@ -352,6 +353,7 @@ export default ts.config(
       'packages/web/stories/src/**/*.{ts,tsx}',
       'packages/web/story-play/src/**/*.{ts,tsx}',
       'packages/web/library/src/**/*.{ts,tsx}',
+      'packages/web/story-workbench/src/**/*.{ts,tsx}',
     ],
     // Server loaders are the one part of a web package outside the browser graph.
     ignores: ['packages/web/*/src/server/**'],

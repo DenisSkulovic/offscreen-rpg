@@ -212,6 +212,7 @@ test('no export path and no clearance input', () => {
     './workflows',
     './reads',
     './schemas',
+    './inspection',
     './progress',
   ]);
   // The one authorized publication export is the verified prepared opening.

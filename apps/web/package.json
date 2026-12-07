@@ -19,6 +19,7 @@
     "@offscreen/observability": "workspace:*",
     "@offscreen/stories-web": "workspace:*",
     "@offscreen/story-play-web": "workspace:*",
+    "@offscreen/story-workbench-web": "workspace:*",
     "next": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",

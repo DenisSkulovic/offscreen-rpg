@@ -1,4 +1,5 @@
 import type { Actor, Db, Tx } from '@offscreen/document-collections';
+import { AuthorityDenied } from '@offscreen/stories';
 import { AuditUnavailable, recordAccess } from '../inspection/audit.js';
 import type { InspectionConfig } from '../inspection/config.js';
 import { requireInspector } from '../inspection/designation.js';
@@ -331,6 +332,20 @@ export async function openDevStream(
     });
   } catch (error) {
     close();
+    // Recorded in its own transaction, which the refusal does not roll back.
+    if (error instanceof AuthorityDenied)
+      await deps.db
+        .transaction((tx) =>
+          recordAccess(tx, {
+            actorUserId: actor.userId,
+            storyId,
+            action: 'dev-stream-open',
+            purpose: 'development-inspection',
+            outcome: 'denied',
+            requestCorrelation: request.requestCorrelation,
+          }),
+        )
+        .catch(() => undefined);
     throw error;
   }
   if (!closed)
