@@ -58,7 +58,7 @@
 | W6-07 | T01 to T07 source built; migration `0012_rapid_mordo.sql`; native 17 new and 39 regression cases pass. Durable and Temporal suite NOT RUN | `change/w6-07-durable-execution`, `../offscreen-rpg-w6-07-durable-execution` |
 | W6-09 | T01 to T07 built; `next build` passes. Browser and real-API behaviour NOT RUN | `change/w6-09-first-story-web`, `../offscreen-rpg-w6-09-first-story-web` |
 | W6-10 | T01 to T06 built, including the opt-in Worker preview, apart from the held content views; migration `0013`. Redis ACL proof, independent preview review and native suite open | `change/w6-10-workbench`, `../offscreen-rpg-w6-10-workbench` |
-| W6-11 | Browser run 2026-12-07: 38 passed, 1 failed, 35 skipped, with the generated journey passing; fault, measurement and several revoke cases unwritten or not run | `change/w6-11-joint-qualification`, `../offscreen-rpg-w6-11-qualification` |
+| W6-11 | Browser run 2026-12-07: 39 passed, 35 skipped, with the generated journey passing; scripted play works from the dev commands; fault, measurement and several revoke cases unwritten or not run | `change/w6-11-joint-qualification`, `../offscreen-rpg-w6-11-qualification` |
 | [RH-MAINT-01](../../archive/2026-12/other/2026-12-07--rh-maint-01-input-correctness/CHANGE.md) (repository maintenance, not a W6 Change) | Publisher containment joined `dc78030c0`; publisher tests 17/17 on the merged tree. Releases no W6 task or gate | Retired |
 
 **Releases and holds:** keep up to four useful construction streams filled; combine adjacent small tasks; serialize actual shared writes, not Changes. Priority:
