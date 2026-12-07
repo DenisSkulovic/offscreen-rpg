@@ -1,6 +1,6 @@
 # W6-10 | Developer story workbench, designation and dev progress stream
 
-**State: PLANNED — not commissioned.** [Group](../README.md). Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-10-workbench`. No dispatch, deployment or integration into main is authorized by this packet.
+**State: commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07).** [Group](../README.md). Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-10-workbench`. No dispatch, deployment or integration into main is authorized by this packet.
 - **Kind:** implementation.
 - **Authority:** owner ratification of the Wave VI designs and shared contracts at `7aa286d42` (2026-12-06), scope: design, canon promotion and construction planning.
 - **Owner direction:** OD-W6-3 option A, a non-production-only designation.

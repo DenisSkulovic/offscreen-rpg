@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
 import { APIError } from 'better-auth/api';
 import { createApp } from '../dist/src/app.js';
-import { createAuth } from '@offscreen/authn';
+import { createAuth, deriveOwnerTag } from '@offscreen/authn';
 
 const ORIGIN = 'http://localhost:3000';
 const SECRET = 'auth-me-http-only-placeholder-secret-12';
@@ -45,6 +45,7 @@ test('valid session returns safe user DTO', async () => {
       name: 'Ada',
       email: 'ada@example.com',
     },
+    session: { id: 'session-1' },
   }));
   const app = await createApp(database, auth, ORIGIN);
   await app.listen(0, '127.0.0.1');
@@ -61,6 +62,7 @@ test('valid session returns safe user DTO', async () => {
       id: 'user-1',
       name: 'Ada',
       email: 'ada@example.com',
+      ownerTag: deriveOwnerTag(auth.ownerTagKey, 'user-1', 'session-1'),
     });
     assert.equal(getSession.mock.callCount(), 1);
   } finally {

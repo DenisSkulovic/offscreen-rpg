@@ -6,6 +6,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -13,6 +14,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import process from 'node:process';
 import { after, before, test } from 'node:test';
 import {
   emit,
@@ -853,4 +855,196 @@ test('malformed unrelated optional metadata blocks only temporal setup, never DB
     setupService(dir, 'temporal', { port: '17233', uiPort: '18233' }),
   );
   assert.ok(!existsSync(join(dir, TEMPORAL_FILE)));
+});
+
+const OBS_PORTS = '.env.observability.ports';
+const OBS_ADMIN = '.env.observability.grafana';
+const OBS_ROLES = [
+  'observabilityPorts',
+  'observabilityActivation',
+  'observabilityClient',
+];
+const observability = { port: '14317', uiPort: '13300' };
+const obsDir = (dir) => join(dir, '.offscreen-dev-runtime', 'observability');
+function observed() {
+  const dir = dbOnly();
+  setupService(dir, 'observability', observability);
+  return dir;
+}
+
+test('observability setup writes exact private ports, admin credential and identity', () => {
+  const dir = dbOnly();
+  const project = setupService(dir, 'observability', observability);
+  assert.equal(
+    readFileSync(join(dir, OBS_PORTS), 'utf8'),
+    `COMPOSE_PROJECT_NAME=${project}\nOTLP_PORT=14317\nGRAFANA_PORT=13300\n`,
+  );
+  const admin = readFileSync(join(dir, OBS_ADMIN), 'utf8');
+  assert.match(
+    admin,
+    /^GF_SECURITY_ADMIN_USER=admin\nGF_SECURITY_ADMIN_PASSWORD=[A-Za-z0-9_-]{43}\n$/,
+  );
+  const metrics = readFileSync(
+    join(obsDir(dir), 'grafana-metrics-password'),
+    'utf8',
+  );
+  assert.ok(!admin.includes(metrics));
+  for (const name of [OBS_PORTS, OBS_ADMIN])
+    assert.equal(statSync(join(dir, name)).mode & 0o777, 0o600, name);
+});
+
+test('observability projections carry exactly their finite keys and no credential reaches any role', () => {
+  const dir = checkout();
+  setupHost(dir, options());
+  setupService(dir, 'observability', observability);
+  const project = projectName(dir);
+  const structural = [
+    `COMPOSE_PROJECT_NAME=${project}`,
+    'OTLP_PORT=14317',
+    'GRAFANA_PORT=13300',
+    `OBS_UID=${process.getuid()}`,
+    `OBS_GID=${process.getgid()}`,
+  ];
+  assert.deepEqual(lines(dir, 'observabilityPorts'), structural);
+  assert.deepEqual(lines(dir, 'observabilityActivation'), structural);
+  const real = realpathSync(obsDir(dir));
+  assert.deepEqual(lines(dir, 'observabilityClient'), [
+    'OTEL_SDK_DISABLED=false',
+    'OTEL_EXPORTER_OTLP_ENDPOINT=https://127.0.0.1:14317',
+    'DEPLOYMENT_ENVIRONMENT=development',
+    `OTEL_EXPORTER_OTLP_CERTIFICATE=${join(real, 'ca.crt')}`,
+    `OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE=${join(real, 'client.crt')}`,
+    `OTEL_EXPORTER_OTLP_CLIENT_KEY=${join(real, 'client.key')}`,
+  ]);
+  for (const role of [...ROLES])
+    for (const entry of lines(dir, role))
+      assert.ok(!/OTEL|OTLP|GRAFANA|GF_|OBS_/.test(entry), `${role} ${entry}`);
+  for (const role of OBS_ROLES)
+    assert.throws(() => emit(dir, role, { admit: true }), /no admit/, role);
+  for (const role of ['observabilityActivation', 'observabilityClient'])
+    assert.throws(() => readRole(dir, role), /unknown role/, role);
+  assert.throws(() => emit(dir, 'observabilityGrafana'), /unknown role/);
+});
+
+test('observability ports must be distinct canonical ports clear of base and optional metadata', () => {
+  const dir = dbOnly();
+  setupService(dir, 'temporal', { port: '17233', uiPort: '18233' });
+  for (const [port, uiPort] of [
+    ['1023', '13300'],
+    ['14317', '65536'],
+    ['014317', '13300'],
+    ['14317', undefined],
+    [undefined, '13300'],
+    ['14317', '14317'],
+    ['3100', '13300'],
+    ['14317', '15432'],
+    ['17233', '13300'],
+    ['14317', '18233'],
+  ])
+    assert.throws(
+      () => setupService(dir, 'observability', { port, uiPort }),
+      undefined,
+      `${port} ${uiPort}`,
+    );
+  assert.ok(!existsSync(join(dir, OBS_PORTS)));
+  assert.ok(!existsSync(join(dir, OBS_ADMIN)));
+  assert.ok(!existsSync(obsDir(dir)));
+  setupService(dir, 'observability', observability);
+  for (const taken of ['14317', '13300'])
+    assert.throws(
+      () => setupService(dir, 'redis', { port: taken }),
+      /other optional/,
+    );
+});
+
+test('observability setup refuses any partial state without writing', () => {
+  for (const plant of [
+    (dir) => write(dir, OBS_PORTS, 'X=1\n'),
+    (dir) => write(dir, OBS_ADMIN, 'X=1\n'),
+    (dir) => mkdirSync(obsDir(dir), { recursive: true, mode: 0o700 }),
+  ]) {
+    const dir = dbOnly();
+    plant(dir);
+    const present = () =>
+      [join(dir, OBS_PORTS), join(dir, OBS_ADMIN), obsDir(dir)].map(existsSync);
+    const before = present();
+    assert.throws(
+      () => setupService(dir, 'observability', observability),
+      /already exists/,
+    );
+    assert.deepEqual(present(), before);
+  }
+});
+
+test('structural projection survives broken activation inputs that activation and client refuse', () => {
+  const refused = (dir) => {
+    assert.ok(emit(dir, 'observabilityPorts').endsWith(`${SENTINEL}\0`));
+    for (const role of ['observabilityActivation', 'observabilityClient'])
+      assert.throws(
+        () => emit(dir, role),
+        (error) => !/[A-Za-z0-9_-]{43}/.test(error.message),
+        role,
+      );
+  };
+  const metrics = (dir) =>
+    readFileSync(join(obsDir(dir), 'grafana-metrics-password'), 'utf8');
+  for (const damage of [
+    (dir) => rmSync(join(dir, OBS_ADMIN)),
+    (dir) => write(dir, OBS_ADMIN, 'garbage\n'),
+    (dir) =>
+      write(
+        dir,
+        OBS_ADMIN,
+        `GF_SECURITY_ADMIN_USER=root\nGF_SECURITY_ADMIN_PASSWORD=${'a'.repeat(43)}\n`,
+      ),
+    (dir) =>
+      write(
+        dir,
+        OBS_ADMIN,
+        'GF_SECURITY_ADMIN_USER=admin\nGF_SECURITY_ADMIN_PASSWORD=short\n',
+      ),
+    (dir) =>
+      write(
+        dir,
+        OBS_ADMIN,
+        `GF_SECURITY_ADMIN_USER=admin\nGF_SECURITY_ADMIN_PASSWORD=${metrics(dir)}\n`,
+      ),
+    (dir) => rmSync(join(obsDir(dir), 'client.key')),
+    // An unchanged certificate that fails validation, as an expired one would.
+    (dir) => writeFileSync(join(obsDir(dir), 'server.crt'), 'garbage\n'),
+    (dir) => write(dir, '.env.objects.ports', 'garbage\n'),
+    (dir) =>
+      write(
+        dir,
+        '.env.objects.ports',
+        `COMPOSE_PROJECT_NAME=${projectName(dir)}\nOBJECT_STORAGE_PORT=13300\n`,
+      ),
+  ]) {
+    const dir = observed();
+    damage(dir);
+    refused(dir);
+  }
+});
+
+test('observability role refuses bad grammar or custody and never disturbs DB-only reads', () => {
+  const dir = observed();
+  const project = projectName(dir);
+  const body = (p, a, b) =>
+    `COMPOSE_PROJECT_NAME=${p}\nOTLP_PORT=${a}\nGRAFANA_PORT=${b}\n`;
+  for (const bad of [
+    body('offscreen-0000000000000000', 14317, 13300),
+    body(project, 14317, 14317),
+    body(project, 14317, 3100),
+    body(project, 80, 13300),
+    `${body(project, 14317, 13300)}EXTRA=1\n`,
+  ]) {
+    write(dir, OBS_PORTS, bad);
+    for (const role of OBS_ROLES)
+      assert.throws(() => emit(dir, role), undefined, `${role} ${bad}`);
+    for (const role of ['compose', 'postgres', 'migrate'])
+      assert.ok(emit(dir, role).endsWith(`${SENTINEL}\0`), role);
+  }
+  write(dir, OBS_PORTS, body(project, 14317, 13300));
+  chmodSync(join(obsDir(dir), 'lock'), 0o644);
+  assert.throws(() => emit(dir, 'observabilityPorts'), /lock/);
 });

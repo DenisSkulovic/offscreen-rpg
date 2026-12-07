@@ -1,3 +1,4 @@
+/* global fetch */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createLogger } from '@offscreen/observability';
@@ -6,7 +7,7 @@ import { createAuth } from '@offscreen/authn';
 
 const ORIGIN = 'http://localhost:3000';
 
-test('completion logs carry only safe fields, for success, 404 and refusal', async () => {
+test('completion logs carry only safe fields, for success, 404, refusal and other methods', async () => {
   const lines = [];
   const logger = createLogger(
     { serviceName: 'game-api' },
@@ -38,10 +39,18 @@ test('completion logs carry only safe fields, for success, 404 and refusal', asy
     method: 'POST',
     headers: { origin: 'http://evil.example' },
   });
+  await fetch(`${url}/healthz/live`, {
+    method: 'PROPFIND',
+    headers: { origin: ORIGIN },
+  });
   await app.close();
   const completions = lines.filter((l) => l.msg === 'request completed');
   assert.deepEqual(
-    completions.map((l) => l.status),
+    completions.map((l) => l.method),
+    ['GET', 'GET', 'POST', 'OTHER'],
+  );
+  assert.deepEqual(
+    completions.slice(0, 3).map((l) => l.status),
     [200, 404, 403],
   );
   for (const record of completions) {
@@ -63,6 +72,7 @@ test('completion logs carry only safe fields, for success, 404 and refusal', asy
     'SECRET-COOKIE',
     'evil.example',
     'nothing-here',
+    'PROPFIND',
   ]) {
     assert.ok(!text.includes(secret), secret);
   }

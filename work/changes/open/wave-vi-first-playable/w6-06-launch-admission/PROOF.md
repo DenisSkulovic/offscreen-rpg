@@ -4,7 +4,7 @@ G01 and G02 are NOT RUN for the Change; the [T01 and T02 receipt](#receipt-t01-a
 
 | Gate | Before | Content |
 | --- | --- | --- |
-| G01 source | Join | `@offscreen/story-play` build, typecheck and unit tests; `tools/db-migrations` tests (baseline, journal, rolling guards); module graph; lint, including the Usage `./composition` import rule; `exports` resolves `./admission` and still cannot reach `commitPublication` or `publishGenerated` |
+| G01 source | Join | `@offscreen/story-play` build, typecheck and unit tests; `tools/db-migrations` tests (baseline, journal, rolling guards); `pnpm build`, `pnpm lint:deps` (JSON report `summary.error` 0), `pnpm lint:deps:test` and ESLint on the touched packages, including the Usage `./composition` importer and `observeAttempt` restrictions; `exports` resolves `./admission` and still cannot reach `commitPublication` or `publishGenerated` |
 | G02 native (T07) | Join | Cases below |
 | T0 lock-hold p99 | W6-11 | DUR §5 capacity gate, measured under queueing in joint qualification |
 

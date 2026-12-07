@@ -1,5 +1,10 @@
 # Open Changes | current sprint / execution horizon
 
+**RH-MAINT-01 (2026-12-07):** [commissioned compact maintenance correction](rh-maint-01/CHANGE.md) for Collections Unicode and Storyteller publication containment. Collections accepted on W6-10b; publisher correction awaits reviewer confirmation; no live operation.
+
+
+**Construction visibility on main (owner direction 2026-12-07):** commissioned, partly built source from Wave VI, WVW-R02, UI-D01, GRAF-D01 and MONO-D01-07 is on main for inspection. It is nonfinal: no Change is Done, no gate is released, and nothing is accepted or activated by it. The lane branches and registers remain the execution authority. [Sources, failures and carried defect](../../sessions/entries/2026-12-07/repo--construction-visibility-checkpoint--9f1d135a0bd2405ba09ead85032a849c.md).
+
 **Wave III portfolio (2026-12-04):** [handoff](../../designs/committee/foundation-wave-iii/portfolio-handoff.md) to one independent committee; serial construction schedule and shared custody there.
 
 **USG-D01:** [construction group](usage/README.md), [USG-D01-01](../archive/2026-12/other/2026-12-04--usg-d01-01-provider-expense-custody/CHANGE.md) Done at source scope on `implementation/usage`; native SQL G03/G04 NOT RUN. Native/funded proof held.
@@ -132,7 +137,7 @@ INF38 deferred to platform backlog. [INF49](../archive/2026-11/platform-operatio
 
 ## Cache reconciliation (2026-11-25)
 
-Original CACHE01–07 eight Changes archived; CACHE08 source Done and archived. CACHE04/CACHE08 source Done; CACHE07 superseded; live acceptance remains NOT-RUN. [Verification programme](../../undertakings/archive/storyteller-workshop/VERIFICATION-PROGRAMME.md). [VER06](../archive/2026-11/platform-operations/2026-11-25--ver06-cache-resource-and-harness/CHANGE.md) source Done; VER07 and VER08 deferred to platform-operations backlog; no current commission. VER08 retains VER07 source prerequisite and CACHE04 application acceptance obligations. Use `pnpm verify package cache`; no legacy live command, no global queue change.
+Original CACHE01–07 eight Changes archived; CACHE08 source Done and archived. CACHE04/CACHE08 source Done; CACHE07 superseded; live acceptance remains NOT-RUN. [Verification programme](../../undertakings/archive/storyteller-workshop/VERIFICATION-PROGRAMME.md). [VER06](../archive/2026-11/platform-operations/2026-11-25--ver06-cache-resource-and-harness/CHANGE.md) source Done; VER07 and VER08 deferred to platform-operations backlog; no current commission. VER08 retains VER07 source prerequisite and CACHE04 application acceptance obligations. Use current cache package tests and separately authorized disposable-loopback integration proof; retired verification runner subject is historical; no legacy live command, no global queue change.
 
 ## Redis infrastructure source wave (2026-11-25)
 

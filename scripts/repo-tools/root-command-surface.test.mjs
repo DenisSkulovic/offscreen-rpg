@@ -40,6 +40,7 @@ const FORBIDDEN_ROOT_KEYS = [
   'infra:plan',
   'infra:up',
   'test:fast',
+  'repo:affected',
   'dev:host',
   'infra',
   'infra:down',
@@ -109,6 +110,8 @@ test('retired executable entrypoints stay absent', () => {
     'story-session-report.mjs',
     'story-session-report.test.mjs',
     'plan-storyteller-saved-repair.mjs',
+    'affected-check.mjs',
+    'affected-check.test.mjs',
   ]) {
     assert.ok(
       !existsSync(join(repoRoot, 'scripts', 'repo-tools', file)),

@@ -14,7 +14,7 @@ import {
 } from '@offscreen/document-collections';
 import { AuthorityDenied, readCurrentParticipant } from '@offscreen/stories';
 import { lockContentScopeShared } from '../admission/command.js';
-import type { Fence } from '../attempts/fence.js';
+import type { Fence, FenceIdentity } from '../attempts/fence.js';
 import { ContentErasedError, readContentTexts } from '../content/content.js';
 import { recordEffect, type Invocation } from '../effects/effects.js';
 import { storyPlayAdmission, storyPlayAttempt } from '../db/tables.js';
@@ -271,8 +271,8 @@ export async function overlayGrep(
   return { matches: merged.matches, incomplete };
 }
 
-/** Lock-free member, attempt and set checks inside the snapshot (the effect transaction re-checks with locks). */
-async function snapshotChecks(tx: Tx, o: OverlayGrepOptions): Promise<void> {
+/** Lock-free member and attempt checks inside a snapshot (the effect transaction re-checks with locks). */
+export async function snapshotChecks(tx: Tx, o: FenceIdentity): Promise<void> {
   await readCurrentParticipant(tx, {
     storyId: o.storyId,
     userId: o.userId,

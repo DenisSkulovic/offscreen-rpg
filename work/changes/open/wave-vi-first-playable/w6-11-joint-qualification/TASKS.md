@@ -1,7 +1,7 @@
 # W6-11 | Task queue
 
 - **Base:** `implementation/wave-vi-first-playable` with Wave V on main (WVW-07, WVW-08, WVW-09) and every W6 Change joined. Record the SHA at dispatch and refresh the anchors in [SOURCE-MAP](SOURCE-MAP.md) first; Story Play, API and web anchors were written against planned outputs.
-- **State:** PLANNED — not commissioned. **Selected task:** none.
+- **State:** commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07). **Selected task:** independent fixture and scenario authorship only; execution held.
 - **Contract owners:** the six ratified designs and [CONVERGENCE](../../../../designs/committee/first-playable/CONVERGENCE.md); this [CHANGE](CHANGE.md) for scope.
 - **Shared locks:** `apps/web/package.json`, the root `package.json` scripts, `pnpm-workspace.yaml` catalog and the lockfile (custodian).
 - **DAG:** T01 → (T02 ∥ T03 ∥ T04 ∥ T05 ∥ T06) → T07.

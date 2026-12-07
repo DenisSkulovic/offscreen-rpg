@@ -7,7 +7,6 @@
  * - The Next `@/` alias is deliberately unresolvable: no `tsConfig` is set, so
  *   TypeScript `paths` cannot bypass package `exports`. Adopting `@/` needs an
  *   explicit rule change here.
- * - Every rule is severity `warn` during the D01-05 ratchet.
  */
 
 // Shared path fragments, defined once.
@@ -40,7 +39,7 @@ const DB_ACCESS = [
 
 const RETIRED_WORKSPACES =
   'application|contracts|identity-persistence|story-persistence|story-engine|game|workflows|lab-interface|game-authority-protocol';
-// Mirrors RETIRED_DB_EXPORT_SUBPATHS in scripts/repo-tools/module-graph.mjs.
+// Retired @offscreen/db export subpaths.
 const RETIRED_DB_SUBPATHS =
   'schema|terminal-auth-schema|draft-schema|generation-schema|story-schema|launch-schema|campaign-schema|storyteller-schema|admin-schema|qa-schema|outbox-schema|outbox|outbox-relay';
 
@@ -50,11 +49,18 @@ module.exports = {
     {
       name: 'no-unresolvable',
       comment:
-        'Every import must resolve through package `exports`: catches non-exported subpaths, deleted packages and missing builds.',
-      // Stays warn: 2 findings, `playwright` (tools/api-integration d08 scripts) and `pg` (tools/verification, DB-owner conditional). Owners: INFRA (d08 retirement) and the DB owner. Flips to error when both are retired or declared.
+        'Every workspace import must resolve through package `exports`: catches unknown workspace packages, non-exported subpaths, deleted packages and missing builds.',
+      severity: 'error',
+      from: {},
+      to: { couldNotResolve: true, path: '^@offscreen/' },
+    },
+    {
+      name: 'no-unresolvable',
+      comment: 'Every other import must resolve.',
+      // Non-workspace unresolved imports remain warn until current remaining findings are reconciled by their owners. RH-03 retires the obsolete verification pg importer; do not install pg for it or infer zero findings.
       severity: 'warn',
       from: {},
-      to: { couldNotResolve: true },
+      to: { couldNotResolve: true, pathNot: '^@offscreen/' },
     },
     {
       name: 'no-undeclared',
@@ -79,7 +85,7 @@ module.exports = {
       name: 'no-cross-package-relative',
       comment:
         'A relative or absolute file import must stay inside its own workspace; import another workspace by package name.',
-      // Stays warn: 64 findings, relative imports into `infra/` (not a workspace, no public export). Owners: INFRA and verification. Flips to error when those imports are retired or `infra/` exports a public surface.
+      // Stays warn: relative imports into `infra/` (not a workspace, no public export); 64 findings observed before the RH-03 retirement, not a current total. Owners: INFRA and verification. Flips to error when those imports are retired or `infra/` exports a public surface.
       severity: 'warn',
       from: { path: `^(${PKG})/` },
       to: { dependencyTypes: ['local'], pathNot: '^$1/' },
@@ -234,15 +240,17 @@ module.exports = {
     {
       name: 'testing-subpath-test-only',
       comment:
-        'The object-storage `./testing` export is imported only from test files (temporal-payloads `./testing` joins when that package lands).',
+        'The object-storage and temporal-payloads `./testing` exports are imported only from test files.',
       severity: 'error',
       from: { pathNot: TEST_FILES },
-      to: { path: '^packages/foundation/object-storage/dist/testing\\.js$' },
+      to: {
+        path: '^packages/foundation/(object-storage|temporal-payloads)/dist/testing\\.js$',
+      },
     },
     {
       name: 'sql-free',
       comment:
-        'Browser roots, schemas closures and entitlements source reach no database access. Overlaps browser-no-server/schemas-pure targets on purpose (distinct legacy code). Edges from tools to @offscreen/db-migrations are unchecked, as with module-graph today.',
+        'Browser roots, schemas closures and entitlements source reach no database access. Overlaps browser-no-server/schemas-pure targets on purpose (distinct legacy code). Edges from tools to @offscreen/db-migrations are unchecked.',
       severity: 'error',
       from: {
         path: [
@@ -257,9 +265,12 @@ module.exports = {
     {
       name: 'db-package-leaf',
       comment:
-        '@offscreen/db source imports no workspace package except @offscreen/config.',
+        '@offscreen/db production source imports no workspace package except @offscreen/config (test and stories files are excluded).',
       severity: 'error',
-      from: { path: '^packages/foundation/db/src/' },
+      from: {
+        path: '^packages/foundation/db/src/',
+        pathNot: '(^|/)tests?/|\\.(test|spec|stories)\\.[cm]?[jt]sx?$',
+      },
       to: {
         path: '^(apps/|tools/|packages/)',
         pathNot: ['^packages/foundation/db/', '^packages/foundation/config/'],
@@ -277,8 +288,25 @@ module.exports = {
           '^packages/foundation/db/dist/src/(index|migrations/migrate)\\.js$',
       },
     },
-    // ---- Restricted subpaths: one entry per accepted restriction, written by the owning
-    // Change (e.g. @offscreen/usage/composition only from story-play and usage, W6-04). ----
+    {
+      name: 'domain-no-nestjs',
+      comment:
+        'Domain packages stay framework-free; NestJS modules, controllers and guards are composed outside packages/domain.',
+      severity: 'error',
+      from: { path: '^packages/domain/' },
+      to: { path: '(^|/)@nestjs/' },
+    },
+    // ---- Restricted subpaths: one entry per accepted restriction. ----
+    {
+      name: 'usage-composition-importers',
+      comment:
+        '@offscreen/usage/composition is imported only by story-play and by Usage itself, tests included.',
+      severity: 'error',
+      from: { pathNot: '^packages/(domain/story-play|commerce/usage)/' },
+      to: {
+        path: '^packages/commerce/usage/dist/src/composition/index\\.js$',
+      },
+    },
   ],
   options: {
     preserveSymlinks: false,

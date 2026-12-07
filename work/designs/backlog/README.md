@@ -5,6 +5,7 @@ Cleared 2026-12-03 (HOR-ROOT-01). Recover prior entries at SHA `8e337b2eeac313f9
 | --- | --- |
 | [Platform-estate simplification](platform-estate-simplification/README.md) | Recorded 2026-12-03 (pass-03 X-05); not selected or designed; judge against the release-environment intent |
 | [Release environment](release-environment/README.md) | Owner intent recorded 2026-12-07; not selected, designed or ratified |
+| [Usage exhaustion and continuation](usage-exhaustion-continuation/README.md) | Owner product direction recorded 2026-12-07; deferred, not launched |
 
 ## Wave IV: Agent engineering foundation
 

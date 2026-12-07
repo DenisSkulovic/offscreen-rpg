@@ -7,7 +7,7 @@ All NOT RUN at planning.
 
 | Gate | Before | Content |
 | --- | --- | --- |
-| G01 source | Join | Build, typecheck, lint and unit tests of `@offscreen/authn`, `@offscreen/stories`, `@offscreen/story-play`, `@offscreen/cache` and `@offscreen/api`. The module graph shows no domain package importing `@nestjs/*` and `./schemas` importing no server module |
+| G01 source | Join | Build, typecheck and unit tests of `@offscreen/authn`, `@offscreen/stories`, `@offscreen/story-play`, `@offscreen/cache` and `@offscreen/api`. `pnpm build`, `pnpm lint:deps` (JSON report `summary.error` 0), `pnpm lint:deps:test` and ESLint on the touched packages. `domain-no-nestjs` (runtime edges) and ESLint (type imports too) refuse a domain package importing `@nestjs/*`. A closure test over the built `./schemas` entries shows no server module is reachable; the direct-edge `sql-free` and warning-severity `schemas-pure` rules do not prove this |
 | G02 native (T07) | Join | The cases below |
 | Browser journey | W6-09 / W6-11 | FSX §10 last row |
 
@@ -54,3 +54,24 @@ All NOT RUN at planning.
 - `?owner=` is redacted in logs.
 
 **Paid-work independence:** a dropped subscriber or broker never changes the scripted attempt's outcome or creates a dispatch (LWP §13).
+
+## Construction receipt, T01 (2026-12-06; Change open for T02–T07)
+
+Source: `change/w6-08-http-surface` (base `implementation/wave-vi-first-playable` `0ab0ed888`). Not joined; the Change joins once T02–T07, which wait for W6-06/07 and Wave V, are done.
+- **Tests:** `@offscreen/authn` 8/8 and `@offscreen/api` 27/27. `owner-tag.test.mjs` covers:
+  - 428 when the header is missing;
+  - 400 for malformed, comma-joined and two-line values;
+  - 409 for an unequal tag, and 200 for a matching one;
+  - an old tag refused after re-login;
+  - the native session id never returned.
+- **Other checks:** typecheck passes for authn, api and web. Prettier was applied.
+- **Baseline noise:** `no-undef fetch` in the `.mjs` tests also occurs on the unmodified `auth-me-http.test.mjs`.
+- **Independent diff review:** ACCEPT WITH DEFERRED.
+  - The key is derived in `createAuth`; the card has been reconciled to say so.
+  - Files touched outside the card list, each minimal and needed: `authn/src/auth.ts`, `authn/src/index.ts`, and three test fixtures.
+- **Deferred:**
+  - T02's Problem Details filter must keep `code` when mapping the guard's `HttpException({code}, status)`.
+  - T04 and T05 own the `?owner=` SSE query path.
+  - The owner-tag test should use a static `node:http` import.
+- **NOT RUN:** the apps/web test suite and the database-backed integration tests.
+

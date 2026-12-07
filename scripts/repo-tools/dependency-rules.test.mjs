@@ -13,6 +13,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import test, { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -133,6 +134,7 @@ export function createWorkspace(
         violations: report
           ? report.summary.violations.map((v) => ({
               rule: v.rule.name,
+              severity: v.rule.severity,
               from: v.from,
               to: v.to,
             }))
@@ -389,6 +391,17 @@ function defineGroup(group, label = 'T06') {
           [...c.to].sort(),
           `${c.id}: ${c.rule} from ${c.from}`,
         );
+        if (c.severity) {
+          for (const to of c.to) {
+            assert.equal(
+              base.violations.find(
+                (v) => v.rule === c.rule && v.from === c.from && v.to === to,
+              )?.severity,
+              c.severity,
+              `${c.id}: ${c.rule} severity`,
+            );
+          }
+        }
         if (c.to.length > 0) {
           const control = ws.run({ drop: c.drop ?? [c.rule] });
           assert.deepEqual(
@@ -472,6 +485,9 @@ defineGroup({
     'packages/domain/c1/src/hoisted-ts.ts': IMPORT('typescript'),
     'packages/domain/c1/src/sibling-dep.ts': IMPORT('ext-other'),
     'packages/domain/c1/src/dev.ts': IMPORT('ext-dev'),
+    'packages/domain/c1/src/unknown-ws.ts': IMPORT('@offscreen/missing'),
+    'packages/domain/c1/src/unknown-ext.ts': IMPORT('not-installed-pkg'),
+    'packages/domain/c1/src/unknown-rel.ts': IMPORT('./nope'),
     'packages/domain/c1/test/dev.test.ts': IMPORT('ext-dev'),
     'apps/web/package.json': pkgJson('@offscreen/web', null),
     'apps/web/app/page.tsx': "import '@/lib/thing';\nimport './local';\n",
@@ -486,15 +502,38 @@ defineGroup({
     },
     {
       id: 'UR-N1 non-exported subpath',
+      severity: 'error',
       rule: 'no-unresolvable',
       from: 'packages/domain/c1/src/subpath.ts',
       to: ['@offscreen/x/src/y'],
     },
     {
       id: 'UR-N2 workspace not built',
+      severity: 'error',
       rule: 'no-unresolvable',
       from: 'packages/domain/c1/src/nodist.ts',
       to: ['@offscreen/nodist'],
+    },
+    {
+      id: 'UR-N4 unknown workspace package',
+      severity: 'error',
+      rule: 'no-unresolvable',
+      from: 'packages/domain/c1/src/unknown-ws.ts',
+      to: ['@offscreen/missing'],
+    },
+    {
+      id: 'UR-N5 external package that does not resolve stays warn',
+      severity: 'warn',
+      rule: 'no-unresolvable',
+      from: 'packages/domain/c1/src/unknown-ext.ts',
+      to: ['not-installed-pkg'],
+    },
+    {
+      id: 'UR-N6 missing relative target (module-graph unresolved-relative, a warning)',
+      severity: 'warn',
+      rule: 'no-unresolvable',
+      from: 'packages/domain/c1/src/unknown-rel.ts',
+      to: ['./nope'],
     },
     {
       id: 'UR-N3 @/ alias in apps/web',
@@ -566,6 +605,40 @@ defineGroup({
   ],
 });
 
+// Every retired workspace name (except `game`, which RI-G covers through a resolved directory) and
+// every retired @offscreen/db subpath; a coverage test ties both lists to the config.
+const RETIRED_NAMES = [
+  'application',
+  'contracts',
+  'identity-persistence',
+  'story-persistence',
+  'story-engine',
+  'workflows',
+  'lab-interface',
+  'game-authority-protocol',
+];
+const RETIRED_DB = [
+  'schema',
+  'terminal-auth-schema',
+  'draft-schema',
+  'generation-schema',
+  'story-schema',
+  'launch-schema',
+  'campaign-schema',
+  'storyteller-schema',
+  'admin-schema',
+  'qa-schema',
+  'outbox-schema',
+  'outbox',
+  'outbox-relay',
+];
+const RETIRED_SPECS = [
+  ...RETIRED_NAMES.map((n) => ['name', `@offscreen/${n}`]),
+  ...RETIRED_DB.map((n) => ['db', `@offscreen/db/${n}`]),
+];
+const retiredFile = (spec) =>
+  `packages/domain/c1/src/ri-${spec.replace(/[^a-z-]/g, '_')}.ts`;
+
 // --- ownership rules ---------------------------------------------------------------------------
 const API_EXPORTS = {
   './app': './dist/src/app.js',
@@ -610,6 +683,9 @@ defineGroup({
     'packages/domain/c1/src/retired-pkg.ts': IMPORT('@offscreen/application'),
     'packages/domain/c1/src/retired-db.ts': IMPORT('@offscreen/db/schema'),
     'packages/domain/c1/src/retired-alias.ts': IMPORT('@offscreen/game'),
+    ...Object.fromEntries(
+      RETIRED_SPECS.map(([, spec]) => [retiredFile(spec), IMPORT(spec)]),
+    ),
     ...built('packages/domain/game', '@offscreen/game', {
       '.': './dist/src/index.js',
     }),
@@ -711,6 +787,12 @@ defineGroup({
       from: 'packages/domain/c1/src/retired-db.ts',
       to: ['@offscreen/db/schema'],
     },
+    ...RETIRED_SPECS.map(([kind, spec]) => ({
+      id: `RI-E ${kind === 'db' ? 'retired db subpath' : 'retired workspace'} ${spec}`,
+      rule: 'retired-identity',
+      from: retiredFile(spec),
+      to: [spec],
+    })),
   ],
 });
 
@@ -720,6 +802,11 @@ const CYCLE_FILES = {
   'packages/domain/c1/src/a.ts': "import './b';\nexport const a = 1;\n",
   'packages/domain/c1/src/b.ts': "import './a';\nexport const b = 1;\n",
   'packages/domain/c1/src/solo.ts': 'export const s = 1;\n',
+  // Type-only cycle: dropped by design (module-graph reported it as a warning, tsPreCompilationDeps is false).
+  'packages/domain/c1/src/ty-a.ts':
+    "import type { B } from './ty-b';\nexport type A = { b?: B };\n",
+  'packages/domain/c1/src/ty-b.ts':
+    "import type { A } from './ty-a';\nexport type B = { a?: A };\n",
   // Folder-only cycle (f1 -> f2 -> f1 through distinct files): proves the folder-scope copy works.
   'packages/domain/c1/src/f1/x.ts': "import '../f2/y';\n",
   'packages/domain/c1/src/f1/z.ts': 'export const z = 1;\n',
@@ -769,6 +856,14 @@ test('T06 no-cycle: file cycle detected; cross-package cycle through distinct fi
         .sort(),
       [['packages/domain/c1/src/a.ts', 'packages/domain/c1/src/b.ts']],
       'file cycle: reported once, on the member depcruise visits first',
+    );
+    assert.deepEqual(
+      [
+        ...tosFor(base, 'no-cycle', 'packages/domain/c1/src/ty-a.ts'),
+        ...tosFor(base, 'no-cycle', 'packages/domain/c1/src/ty-b.ts'),
+      ],
+      [],
+      'type-only cycle is not reported (drop row: package-type-only-cycle, domain-type-only-cycle)',
     );
     assert.deepEqual(
       tosFor(base, 'no-cycle', 'packages/domain/c1/src/solo.ts'),
@@ -1103,7 +1198,7 @@ test('T06 parse failure and fail-closed operational cases', () => {
     );
     // NAMED EXPECTED GAP (manifest-unreadable carry row, as G-ISO N3): see assertions below.
     // depcruise does not fail on an unreadable manifest: exit 0, no message. The only effect is
-    // that the importing package's imports stop resolving (no-unresolvable, a `warn` today).
+    // that the importing package's imports stop resolving (no-unresolvable: an `error` for `@offscreen/*` specifiers, a `warn` for external ones such as this).
     assert.equal(
       malformed.status,
       0,
@@ -1112,6 +1207,7 @@ test('T06 parse failure and fail-closed operational cases', () => {
     assert.deepEqual(malformed.violations, [
       {
         rule: 'no-unresolvable',
+        severity: 'warn',
         from: 'packages/domain/malformed/src/ok.ts',
         to: 'ext-prod',
       },
@@ -1787,11 +1883,34 @@ T07({
 
 // --- testing-subpath-test-only, db-package-leaf, db-subpaths ----------------------------------
 const C1 = 'packages/domain/c1';
+const OS_TESTING = 'packages/foundation/object-storage/dist/testing.js';
+const TP_INDEX = 'packages/foundation/temporal-payloads/dist/index.js';
+const TP_TESTING = 'packages/foundation/temporal-payloads/dist/testing.js';
 T07({
   name: 'protected entrypoints: testing subpath, db leaf, db subpaths',
   options: {},
+  check(base) {
+    for (const [from, to] of [
+      [`${C1}/src/x.test.ts`, OS_TESTING],
+      [`${C1}/src/tp-root.ts`, TP_INDEX],
+      [`${C1}/test/tp-helper.ts`, TP_TESTING],
+    ])
+      assert.ok(base.deps[from]?.includes(to), `${from} resolves to ${to}`);
+  },
   files: {
     ...X,
+    ...built(
+      'packages/foundation/temporal-payloads',
+      '@offscreen/temporal-payloads',
+      { '.': './dist/index.js', './testing': './dist/testing.js' },
+      {
+        'dist/index.js': 'export const p = 1;\n',
+        'dist/testing.js': 'export const t = 1;\n',
+      },
+    ),
+    [`${C1}/src/tp-root.ts`]: IMPORT('@offscreen/temporal-payloads'),
+    [`${C1}/src/tp-prod.ts`]: IMPORT('@offscreen/temporal-payloads/testing'),
+    [`${C1}/test/tp-helper.ts`]: IMPORT('@offscreen/temporal-payloads/testing'),
     ...DB_PKG,
     ...CONFIG_PKG,
     ...built(
@@ -1819,7 +1938,11 @@ T07({
     [`packages/foundation/db/src/bad.ts`]: IMPORT('@offscreen/x'),
     [`packages/foundation/db/src/leaf.test.ts`]: IMPORT('@offscreen/x'),
     [`${C1}/package.json`]: pkgJson('@offscreen/c1', null, {
-      dependencies: dep('@offscreen/db', '@offscreen/object-storage'),
+      dependencies: dep(
+        '@offscreen/db',
+        '@offscreen/object-storage',
+        '@offscreen/temporal-payloads',
+      ),
     }),
     [`${C1}/src/prod.ts`]: IMPORT('@offscreen/object-storage/testing'),
     [`${C1}/src/root.ts`]: IMPORT('@offscreen/object-storage'),
@@ -1864,6 +1987,25 @@ T07({
       to: [],
     },
     {
+      id: 'TP-P1 temporal-payloads root import',
+      rule: 'testing-subpath-test-only',
+      from: `${C1}/src/tp-root.ts`,
+      to: [],
+    },
+    {
+      id: 'TP-N1 production imports temporal-payloads ./testing',
+      rule: 'testing-subpath-test-only',
+      from: `${C1}/src/tp-prod.ts`,
+      to: [TP_TESTING],
+      severity: 'error',
+    },
+    {
+      id: 'TP-P2 test tree may import temporal-payloads ./testing',
+      rule: 'testing-subpath-test-only',
+      from: `${C1}/test/tp-helper.ts`,
+      to: [],
+    },
+    {
       id: 'DL-P1 db src imports config and itself',
       rule: 'db-package-leaf',
       from: 'packages/foundation/db/src/ok.ts',
@@ -1875,12 +2017,11 @@ T07({
       from: 'packages/foundation/db/src/bad.ts',
       to: ['packages/domain/x/dist/src/index.js'],
     },
-    // NAMED EXPECTED GAP: db-package-leaf has no test/stories exclusion; a test file inside db/src is refused.
     {
-      id: 'DL-G EXPECTED GAP test file inside db/src is not excluded',
+      id: 'DL-P2 test file inside db/src is excluded',
       rule: 'db-package-leaf',
       from: 'packages/foundation/db/src/leaf.test.ts',
-      to: ['packages/domain/x/dist/src/index.js'],
+      to: [],
     },
     {
       id: 'DS-P1 exported . and ./migrate',
@@ -1912,7 +2053,95 @@ T07({
       rule: 'no-unresolvable',
       from: `${C1}/src/db-unexported.ts`,
       to: ['@offscreen/db/schema'],
+      severity: 'error',
     },
+  ],
+});
+
+// --- restricted subpath: @offscreen/usage/composition -----------------------------------------
+const COMPOSITION = 'packages/commerce/usage/dist/src/composition/index.js';
+const USAGE_DEP = dep('@offscreen/usage');
+const BY_NAME = IMPORT('@offscreen/usage/composition');
+const compositionAllowed = [
+  'packages/domain/story-play/src/index.ts',
+  'packages/domain/story-play/test/index.test.ts',
+  'packages/commerce/usage/src/own.ts',
+  'packages/commerce/usage/test/own.test.ts',
+];
+const compositionRefused = [
+  'packages/domain/other/src/index.ts',
+  'packages/domain/other/test/index.test.ts',
+  'apps/api/src/index.ts',
+  'apps/api/test/index.test.ts',
+];
+T07({
+  name: 'restricted subpath: usage composition importers',
+  options: {},
+  check(base) {
+    for (const from of compositionAllowed)
+      assert.ok(
+        base.deps[from]?.includes(COMPOSITION),
+        `${from} resolves to ${COMPOSITION}`,
+      );
+  },
+  files: {
+    ...built(
+      'packages/commerce/usage',
+      '@offscreen/usage',
+      {
+        '.': './dist/src/index.js',
+        './composition': './dist/src/composition/index.js',
+      },
+      {
+        'dist/src/index.js': 'export const u = 1;\n',
+        'dist/src/composition/index.js': 'export const c = 1;\n',
+      },
+    ),
+    'packages/commerce/usage/src/own.ts': IMPORT(
+      '../dist/src/composition/index.js',
+    ),
+    'packages/commerce/usage/test/own.test.ts': IMPORT(
+      '../dist/src/composition/index.js',
+    ),
+    'packages/domain/story-play/package.json': pkgJson(
+      '@offscreen/story-play',
+      null,
+      { dependencies: USAGE_DEP },
+    ),
+    'packages/domain/story-play/src/index.ts': BY_NAME,
+    'packages/domain/story-play/test/index.test.ts': BY_NAME,
+    'packages/domain/other/package.json': pkgJson('@offscreen/other', null, {
+      dependencies: USAGE_DEP,
+    }),
+    'packages/domain/other/src/index.ts': BY_NAME,
+    'packages/domain/other/src/root.ts': IMPORT('@offscreen/usage'),
+    'packages/domain/other/test/index.test.ts': BY_NAME,
+    'apps/api/package.json': pkgJson('@offscreen/api', null, {
+      dependencies: USAGE_DEP,
+    }),
+    'apps/api/src/index.ts': BY_NAME,
+    'apps/api/test/index.test.ts': BY_NAME,
+  },
+  cases: [
+    ...compositionAllowed.map((from) => ({
+      id: `UC-P ${from}`,
+      rule: 'usage-composition-importers',
+      from,
+      to: [],
+    })),
+    {
+      id: 'UC-P root export stays open',
+      rule: 'usage-composition-importers',
+      from: 'packages/domain/other/src/root.ts',
+      to: [],
+    },
+    ...compositionRefused.map((from) => ({
+      id: `UC-N ${from}`,
+      rule: 'usage-composition-importers',
+      from,
+      to: [COMPOSITION],
+      severity: 'error',
+    })),
   ],
 });
 
@@ -2100,4 +2329,180 @@ test('T07a coverage: the real repository analyses every workspace with tracked s
   assert.ok(globs.length > 0, 'lint:deps globs parsed');
   assert.ok(dirs.length > 0, 'workspace list obtained');
   assert.deepEqual(findUncoveredWorkspaces(dirs, tracked, globs), []);
+});
+
+const require_ = createRequire(import.meta.url);
+test('retired-identity fixtures name every retired workspace and db subpath of the config', () => {
+  const rule = require_('./../../.dependency-cruiser.cjs').forbidden.find(
+    (r) => r.name === 'retired-identity',
+  );
+  const sources = rule.to.path.join('\n');
+  const names = new Set(
+    [...sources.matchAll(/@offscreen\/\(([^)]*)\)\(\/\|\$\)/g)].flatMap((m) =>
+      m[1].split('|'),
+    ),
+  );
+  const dbs = new Set(
+    [...sources.matchAll(/@offscreen\/db\/\(([^)]*)\)\$/g)].flatMap((m) =>
+      m[1].split('|'),
+    ),
+  );
+  assert.deepEqual(
+    [...names].sort(),
+    [...RETIRED_NAMES, 'game'].sort(),
+    'every retired workspace name has a fixture (game: RI-G)',
+  );
+  assert.deepEqual([...dbs].sort(), [...RETIRED_DB].sort());
+});
+
+test('entitlements stays a leaf: no workspace or SQL dependency, so direct-edge sql-free covers its closure', () => {
+  const manifest = JSON.parse(
+    readFileSync(
+      path.join(repoRoot, 'packages/commerce/entitlements/package.json'),
+      'utf8',
+    ),
+  );
+  // Runtime fields only: production source cannot import a devDependency (no-dev-dep-in-production).
+  const fields = ['dependencies', 'peerDependencies', 'optionalDependencies'];
+  const sql = new Set([
+    'drizzle-orm',
+    'pg',
+    'postgres',
+    '@neondatabase/serverless',
+  ]);
+  for (const field of fields) {
+    for (const [name, spec] of Object.entries(manifest[field] ?? {})) {
+      assert.ok(
+        !String(spec).startsWith('workspace:') &&
+          !name.startsWith('@offscreen/'),
+        `${field} adds workspace dependency ${name}: extend sql-free to the transitive closure first`,
+      );
+      assert.ok(!sql.has(name), `${field} adds SQL dependency ${name}`);
+    }
+  }
+});
+
+// Manifest-only @offscreen/db contracts: refused without any source import.
+function dbManifestProblems(manifest) {
+  const problems = [];
+  for (const field of [
+    'dependencies',
+    'devDependencies',
+    'peerDependencies',
+    'optionalDependencies',
+  ])
+    for (const name of Object.keys(manifest[field] ?? {}))
+      if (
+        name.startsWith('@offscreen/') &&
+        !(field === 'devDependencies' && name === '@offscreen/config')
+      )
+        problems.push(`${field} declares ${name}`);
+  const keys = Object.keys(manifest.exports ?? {}).sort();
+  if (keys.join() !== ['.', './migrate'].join())
+    problems.push(`exports are ${keys.join(' ')}`);
+  return problems;
+}
+
+test('db manifest declares no workspace package but config (dev) and exports only . and ./migrate', () => {
+  const manifest = JSON.parse(
+    readFileSync(
+      path.join(repoRoot, 'packages/foundation/db/package.json'),
+      'utf8',
+    ),
+  );
+  assert.deepEqual(dbManifestProblems(manifest), []);
+  const declare = (field, name) => ({
+    ...manifest,
+    [field]: { ...manifest[field], [name]: 'workspace:*' },
+  });
+  const withExports = (exports) => ({ ...manifest, exports });
+  const withoutMigrate = { '.': manifest.exports['.'] };
+  for (const [label, mutated, expected] of [
+    ...[
+      'dependencies',
+      'devDependencies',
+      'peerDependencies',
+      'optionalDependencies',
+    ].map((field) => [
+      `workspace package in ${field}`,
+      declare(field, '@offscreen/x'),
+      [`${field} declares @offscreen/x`],
+    ]),
+    ...['dependencies', 'peerDependencies', 'optionalDependencies'].map(
+      (field) => [
+        `config in ${field}`,
+        declare(field, '@offscreen/config'),
+        [`${field} declares @offscreen/config`],
+      ],
+    ),
+    [
+      'alias export onto an allowed target',
+      withExports({ ...manifest.exports, './alias': manifest.exports['.'] }),
+      ['exports are . ./alias ./migrate'],
+    ],
+    ['missing export', withExports(withoutMigrate), ['exports are .']],
+  ])
+    assert.deepEqual(dbManifestProblems(mutated), expected, label);
+});
+
+// --- domain packages are framework-free --------------------------------------------------------
+const NEST = EXTP('@nestjs/common', 'nestjs-common');
+const NEST_DEP = (depth) => ({
+  dependencies: { '@nestjs/common': stub('nestjs-common', depth) },
+});
+T07({
+  name: 'domain packages import no NestJS',
+  options: {},
+  files: {
+    'fixtures/stubs/nestjs-common/package.json': {
+      name: '@nestjs/common',
+      version: '1.0.0',
+      main: 'index.js',
+    },
+    'fixtures/stubs/nestjs-common/index.js': 'module.exports = {};\n',
+    'packages/domain/d1/package.json': pkgJson(
+      '@offscreen/d1',
+      null,
+      NEST_DEP(3),
+    ),
+    'packages/domain/d1/src/framework.ts': IMPORT('@nestjs/common'),
+    'packages/domain/d1/test/framework.test.ts': IMPORT('@nestjs/common'),
+    'packages/domain/d1/src/plain.ts': 'export const p = 1;\n',
+    'packages/domain/d2/package.json': pkgJson('@offscreen/d2', null),
+    'packages/domain/d2/src/undeclared.ts': IMPORT('@nestjs/core'),
+    'packages/platform/p1/package.json': pkgJson(
+      '@offscreen/p1',
+      null,
+      NEST_DEP(3),
+    ),
+    'packages/platform/p1/src/module.ts': IMPORT('@nestjs/common'),
+  },
+  cases: [
+    ...['src/framework.ts', 'test/framework.test.ts'].map((file) => ({
+      id: `NJ-N ${file}`,
+      rule: 'domain-no-nestjs',
+      from: `packages/domain/d1/${file}`,
+      to: [NEST],
+      severity: 'error',
+    })),
+    {
+      id: 'NJ-N unresolved specifier',
+      rule: 'domain-no-nestjs',
+      from: 'packages/domain/d2/src/undeclared.ts',
+      to: ['@nestjs/core'],
+      severity: 'error',
+    },
+    {
+      id: 'NJ-P domain without the framework',
+      rule: 'domain-no-nestjs',
+      from: 'packages/domain/d1/src/plain.ts',
+      to: [],
+    },
+    {
+      id: 'NJ-P other families keep it',
+      rule: 'domain-no-nestjs',
+      from: 'packages/platform/p1/src/module.ts',
+      to: [],
+    },
+  ],
 });
