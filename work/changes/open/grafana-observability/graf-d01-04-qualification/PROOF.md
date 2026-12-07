@@ -1,4 +1,35 @@
-# GRAF-D01-04 | joint qualification (all NOT RUN)
+# GRAF-D01-04 | joint qualification (G3 FAIL; G1, G2, G4 BLOCKED)
+
+## Native receipt | 2026-12-07, T03 stopped at G3
+
+Acceptance lead: Claude Code (Sonnet), assigned by the owner for T03. Tested source `b061f4bfb9561f0f7e99aa0295b204f93970f26b`, unmodified; every trial checkout stayed clean. Node 24.19.0, pnpm 11.19.0, Docker 29.9.3, Compose 5.7.0, engine `8ff2a0be-c4e2-4dfb-abfe-43a8fe178269` (Docker Desktop), all six image pins installed, nothing pulled. Synthetic OAuth only; no provider call or real credential.
+
+| Gate | Result | Basis |
+| --- | --- | --- |
+| P0 | PASS | Both trials: resources, pins, engine admission, detached checkouts, frozen install, setup, enrollment, owned database, migration |
+| G3 | **FAIL** | N1 and N2 below. Checkout B group, activation-failure recovery, native host environment (H01) and `promtool` NOT RUN |
+| G1 including W and S | BLOCKED | The launcher and the runner admit a group only through the custody check that fails (N2) |
+| G2 | BLOCKED | Same; no application signal was produced |
+| G4 | BLOCKED | Same; no steady or window measurement |
+| Closure | Partial | Containers stopped by exact ID because the launcher cannot stop them |
+
+Source tests inside trial 1 checkout A: 262/262 (`d1-dev-assets`, `d1-qualification` and seven `infra/development` files). Source evidence, not native.
+
+**Trials.** Trial 1 `df220bddd720903f2c3d9c25f20db547`, context `desktop-linux` (`docker` on `PATH` is a wrapper for Windows `docker.exe`; the Desktop-pipe route), enrolled 16:01Z, A project `offscreen-295e491facc5fb94`. Trial 2 `0e8b0813b312816da7d298ff28dd4a4a`, context `default` (`unix:///var/run/docker.sock`, Linux CLI selected by a private `PATH` entry for the lead's commands only), enrolled 16:04Z, A project `offscreen-351c6933dc2214a4`. Trial 2 is a second admitted route; it does not turn the trial 1 failure into a pass.
+
+**N1 (High) | `up` cannot start on the Desktop-pipe route.** `pnpm dev:service observability up` exits 1: `required variable OBS_UID is missing a value`, likewise `OBS_GID`. No container, volume or network was created. Cause: the launcher exports both into its WSL shell, they are not in the Compose env file, and WSL variables do not reach a Windows process without `WSLENV` (confirmed with a `cmd.exe` probe: absent without `WSLENV`, present with it).
+
+**N2 (High, both CLIs) | custody refuses every real member.** After `up` on trial 2 started all five members, the launcher exited 1 with `refuse docker-command`; `ps`, `logs`, `restart` and `stop` then refused the same way, so the launcher cannot stop what it started. `CONTAINER_FORMAT` in `infra/development/observability-custody.mjs` reads `{{if .State.Health}}`; no member defines a healthcheck and the CLI answers `map has no entry for key "Health"`. Both the Linux and Windows CLI fail the same template on these containers. The runner's `sample` admission also refused (`observation-failed`); consistent with N2, not separately isolated. The stubbed Docker in the source tests renders no template, so offline proof could not see N1 or N2.
+
+**Diagnostics behind N2 (not gate evidence).** Substituting only that expression in memory with `{{if index .State "Health"}}{{json (index .State "Health").Status}}{{else}}null{{end}}` made `inspectGroup` pass, inspect and activation, on the running and then the stopped group (Linux CLI; the expression alone also renders on the Windows CLI). While running: five members, no restarts, Grafana `/api/health` database ok, Prometheus `up=1` for all five jobs including authenticated Grafana, one idle `docker stats` reading of about 830 MiB for the group and 53 MiB for the database. The runner's receiver inspect template renders against a real collector container.
+
+**Resources.** Minima from 10 s sampling (Windows and Docker data every 60 s): WSL/engine shared pool available 6773 MiB (floor 1536), WSL swap free 2508 MiB, scratch and Docker data free above 898 GiB. **Windows host available fell to 967 MiB** (2079 MiB before the first `up`, 967 MiB at 16:04Z during trial 2 setup). P0 sets no Windows floor; the two-group stage needs this watched.
+
+**Other observation (Low).** One fresh host certificate was briefly "not currently valid" in trial 2 A: the WSL wall clock stepped back across its `notBefore`. Revalidation passed.
+
+**Cleanup.** Five group containers and the database of trial 2 stopped after verifying exact ID, name and working directory (`container stop`); the trial 1 database stopped by `pnpm dev:stop`. Trial records and database ID files removed; no trial port listening. Engine inventory outside the two trial projects is identical to the baseline. Retained, stopped: seven containers, their volumes and networks of the two A projects, and the private trial checkouts `.graf-d1-pDwXaeEL`, `.graf-d1-4ArlX0B1` and raw logs `.graf-d1-evidence-P3Xk1l8Z` beside the primary checkout. Nothing was removed or pruned.
+
+**Open for the corrective decision.** N1: smallest candidate is passing `WSLENV=OBS_UID:OBS_GID` to the launcher's Compose calls (no effect on a Linux CLI). N2: the expression above. Each needs a check against the real CLI, then a fresh trial from P0.
 
 ## Proof source state (offline only)
 
@@ -25,7 +56,7 @@ Limits: affected-scope confirmation of a prior targeted review, not an exhaustiv
 
 At final acceptance, identify redundant transient qualification machinery (about 4,000 runner and 2,800 test lines) for possible retirement under owner approval.
 
-**Unverified until a native run:** real TLS handshake, fork, abortable request, signal delivery, inspect and ulimit formats, Docker Desktop's records-directory spelling (an opaque form refuses), `wslpath` under the scrubbed environment, listener parsing, Grafana proxy paths and refusal status, Loki field names, file-exporter JSON shapes. Retained backend data is compared by the lead (G2), not by the capture oracle.
+**Unverified (no native run reached these):** real TLS handshake, fork, abortable request, signal delivery, inspect and ulimit formats, Docker Desktop's records-directory spelling (an opaque form refuses), `wslpath` under the scrubbed environment, listener parsing, Grafana proxy paths and refusal status, Loki field names, file-exporter JSON shapes. Retained backend data is compared by the lead (G2), not by the capture oracle.
 
 **Not covered by a dedicated offline test** (accepted as non-blocking): changed member IDs at the `observe`, wire-case and shutdown rechecks; the opaque file-pair success; the CLI-entry environment scrub; the fork start-ticks guard. Also the failed-launch branch of `stopApp` through a real process handle (the handle flag itself is tested).
 

@@ -2,8 +2,8 @@
 
 **Qualification-only draft. This is not a supported route.**
 
-- The `pnpm dev:service observability ...` launcher commands below are built by [GRAF-D01-03](../../work/changes/archive/2026-12/other/2026-12-07--graf-d01-03-dev-binding/CHANGE.md) but are not on `main`, and have only run against a stubbed Docker.
-- No joint G1-G4 proof has run ([obligations](../technical/platform/verification-programmes.md#graf-d01-d1-qualification-obligations-2026-12-07)). Every behavior here is intended behavior, not observed behavior.
+- The `pnpm dev:service observability ...` launcher commands below are built by [GRAF-D01-03](../../work/changes/archive/2026-12/other/2026-12-07--graf-d01-03-dev-binding/CHANGE.md) but are not on `main`. Their first native run (2026-12-07) failed: `up` cannot start through the Windows `docker.exe` route, and over a Linux socket the launcher cannot verify, list or stop the group it starts.
+- Joint G1-G4 proof has not passed ([obligations](../technical/platform/verification-programmes.md#graf-d01-d1-qualification-obligations-2026-12-07)). Every behavior here is intended behavior, not observed behavior.
 - Do not advertise or rely on ordinary activation. Qualification runs follow the [joint proof route](../../work/changes/open/grafana-observability/graf-d01-04-qualification/PROOF.md), in disposable checkouts under its own admission rules. This page grants no operational authority.
 
 The platform guarantees are owned by [native local observability](../technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07). The stack is Collector, Prometheus, Loki, Tempo and Grafana in Compose. The API and Web stay on the host. Nothing here starts or needs Kubernetes.
