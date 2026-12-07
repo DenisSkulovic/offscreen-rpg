@@ -64,6 +64,18 @@ const SOURCE = 'a'.repeat(40);
 const TRIAL = 'b'.repeat(32);
 const DB_ID = 'c'.repeat(64);
 const NOW = 1_800_000_000_000;
+const REQUEST_ID = '11111111-2222-4333-8444-555555555555';
+
+const memberId = (i) => String(i + 1).repeat(64);
+/** `inspectGroup`-shaped records; one status applies to all, more override by position. */
+const group = (...statuses) =>
+  SERVICE_SPECS.map(({ service }, i) => {
+    const status = statuses[i] ?? statuses[0];
+    const id = status === 'absent' ? null : memberId(i);
+    return { service, id, status, health: 'none' };
+  });
+const serviceIndex = (name) =>
+  SERVICE_SPECS.findIndex(({ service }) => service === name);
 
 const absentDb = () => ({
   composeIds: [],
@@ -106,7 +118,7 @@ function fixture(t) {
     };
     state.structure[root] = {
       db: absentDb(),
-      group: 'absent',
+      members: group('absent'),
       labeledResources: 0,
       unknownHolder: false,
       appListeners: false,
@@ -139,6 +151,9 @@ function fixture(t) {
     '--phase',
     phase,
     ...(wire === undefined ? [] : ['--wire-port', String(wire)]),
+    ...(member === 'a' && phase === 'observe'
+      ? ['--request-id', REQUEST_ID]
+      : []),
   ];
   const call = async (member, phase, wire) =>
     (await run(argv(member, phase, wire), deps)).err.trim() || 'ok';
@@ -154,8 +169,8 @@ async function enrolled(t) {
   assert.equal(await f.call('b', 'enroll', 0), 'ok');
   writeFileSync(f.file('a', 'db-id'), `${DB_ID}\n`, { mode: 0o600 });
   f.state.structure[f.roots.a].db = presentDb();
-  f.state.structure[f.roots.a].group = 'running';
-  f.state.structure[f.roots.b].group = 'running';
+  f.state.structure[f.roots.a].members = group('running');
+  f.state.structure[f.roots.b].members = group('running');
   return f;
 }
 
@@ -183,8 +198,36 @@ test('argument grammar is exact', () => {
     parseArgs([...base, '--phase', 'enroll', '--wire-port', '0']).wirePort,
     0,
   );
-  assert.equal(parseArgs([...base, '--phase', 'observe']).phase, 'observe');
+  const at = (member, ...rest) => [
+    '--root',
+    `/t/${member}`,
+    ...base.slice(2),
+    ...rest,
+  ];
+  const observe = ['--phase', 'observe'];
+  const sample = ['--phase', 'sample'];
+  const id = ['--request-id', REQUEST_ID];
+  const stopped = (name) => ['--expected-stopped', name];
+  assert.equal(parseArgs(at('a', ...observe, ...id)).requestId, REQUEST_ID);
+  assert.equal(parseArgs(at('b', ...observe)).phase, 'observe');
+  assert.equal(parseArgs(at('a', ...sample)).expectedStopped, undefined);
+  for (const name of ['prometheus', 'loki']) {
+    const args = parseArgs(at('a', ...sample, ...stopped(name)));
+    assert.equal(args.expectedStopped, name);
+  }
   for (const argv of [
+    at('a', ...observe),
+    at('a', ...observe, '--request-id', 'not-a-uuid'),
+    at('a', ...observe, '--request-id', REQUEST_ID.replace('-4', '-1')),
+    at('a', ...observe, ...id, ...id),
+    at('b', ...observe, ...id),
+    at('a', ...sample, ...id),
+    at('a', '--phase', 'wire', ...id),
+    at('a', '--phase', 'shutdown', ...stopped('loki')),
+    at('a', ...observe, ...id, ...stopped('loki')),
+    at('b', ...sample, ...stopped('loki')),
+    at('a', ...sample, ...stopped('grafana')),
+    at('a', '--phase', 'enroll', '--wire-port', '0', ...id),
     [...base, '--phase', 'enroll'],
     [...base, '--phase', 'observe', '--wire-port', '0'],
     [...base, '--phase', 'start'],
@@ -229,9 +272,11 @@ test('the real CLI is bound and refuses bad input before any effect', () => {
     return r.status;
   };
   assert.equal(cli(), 2);
-  for (const phase of ['observe', 'sample', 'wire', 'shutdown']) {
+  for (const phase of ['sample', 'wire', 'shutdown']) {
     assert.equal(cli('--phase', phase), 1);
   }
+  assert.equal(cli('--phase', 'observe'), 2);
+  assert.equal(cli('--phase', 'observe', '--request-id', REQUEST_ID), 1);
   assert.equal(cli('--phase', 'enroll', '--wire-port', '4300'), 1);
 });
 
@@ -284,7 +329,7 @@ test('role observer projects the emitted base and observability ports', () => {
   );
 });
 
-test('structure observer maps only a uniform group and never absorbs a refusal', async (t) => {
+test('structure observer retains the member records and never absorbs a refusal', async (t) => {
   const f = fixture(t);
   const structure = (inspect) =>
     realObservers({
@@ -293,52 +338,25 @@ test('structure observer maps only a uniform group and never absorbs a refusal',
       io: stubIo,
       runner: async () => '',
     }).structure(f.roots.a);
-  const members = (...statuses) =>
-    SERVICE_SPECS.map(({ service }, i) => ({
-      service,
-      status: statuses[i] ?? statuses[0],
-    }));
-  for (const [statuses, group] of [
-    [['absent'], 'absent'],
-    [['running'], 'running'],
-    [['exited'], 'stopped'],
-    [['exited', 'created'], 'stopped'],
-  ]) {
-    const seen = await structure((options) => {
-      assert.deepEqual(options, {
-        root: f.roots.a,
-        context: 'ctx',
-        project: 'offscreen-x',
-        otlpPort: '4103',
-        grafanaPort: '4104',
-      });
-      return members(...statuses);
+  const records = group('running', 'exited', 'absent');
+  const seen = await structure((options) => {
+    assert.deepEqual(options, {
+      root: f.roots.a,
+      context: 'ctx',
+      project: 'offscreen-x',
+      otlpPort: '4103',
+      grafanaPort: '4104',
     });
-    assert.equal(seen.group, group);
-    assert.deepEqual(Object.keys(seen).sort(), [
-      'appListeners',
-      'db',
-      'group',
-      'labeledResources',
-      'unknownHolder',
-    ]);
-  }
-  for (const statuses of [
-    ['running', 'absent'],
-    ['exited', 'absent'],
-    ['running', 'exited'],
-    ['restarting'],
-    ['paused'],
-  ]) {
-    await assert.rejects(
-      structure(() => members(...statuses)),
-      { code: 'group-state' },
-    );
-  }
-  await assert.rejects(
-    structure(() => []),
-    { code: 'group-state' },
-  );
+    return records;
+  });
+  assert.deepEqual(seen.members, records);
+  assert.deepEqual(Object.keys(seen).sort(), [
+    'appListeners',
+    'db',
+    'labeledResources',
+    'members',
+    'unknownHolder',
+  ]);
   const refusal = new Error('network-holder');
   await assert.rejects(
     structure(() => {
@@ -363,7 +381,8 @@ test('valid A and B enrollment writes private exact records', async (t) => {
     for (const phase of ['observe', 'sample'])
       assert.equal(await f.call(member, phase), ADMITTED);
   }
-  f.state.structure[f.roots.a].group = 'stopped';
+  f.state.structure[f.roots.a].members = group('exited', 'created');
+  f.state.structure[f.roots.b].members = group('exited');
   assert.equal(await f.call('a', 'wire'), ADMITTED);
   assert.equal(await f.call('a', 'shutdown'), ADMITTED);
   assert.equal(await f.call('b', 'wire'), 'refuse phase');
@@ -389,6 +408,8 @@ test('enrollment refuses and writes nothing', async (t) => {
     'refuse ports-duplicate': (f) => (f.state.role[f.roots.b].ports.web = 4300),
     'refuse resources-present': (f) =>
       (f.state.structure[f.roots.a].db = presentDb()),
+    'refuse app-listeners': (f) =>
+      (f.state.structure[f.roots.a].appListeners = true),
     'refuse unknown-holder': (f) =>
       (f.state.structure[f.roots.a].unknownHolder = true),
     'refuse structure-projection': (f) =>
@@ -517,7 +538,7 @@ test('A requires its exact recorded database', async (t) => {
     'refuse structure-projection': (f) =>
       (f.state.structure[f.roots.a].db.namedIds = ['short']),
     'refuse group-state': (f) =>
-      (f.state.structure[f.roots.a].group = 'stopped'),
+      (f.state.structure[f.roots.a].members = group('exited')),
   };
   for (const [expected, mutate] of Object.entries(cases)) {
     const f = await enrolled(t);
@@ -527,13 +548,54 @@ test('A requires its exact recorded database', async (t) => {
   const f = await enrolled(t);
   assert.equal(await f.call('a', 'wire'), 'refuse group-state');
   const structure = f.state.structure[f.roots.a];
-  structure.group = 'stopped';
+  structure.members = group('exited');
+  f.state.structure[f.roots.b].members = group('exited');
   structure.appListeners = true;
   assert.equal(await f.call('a', 'shutdown'), 'refuse app-listeners');
   structure.db.healthy = false;
   assert.equal(await f.call('a', 'wire'), 'refuse db-unhealthy');
   structure.db.namedIds = [];
   assert.equal(await f.call('a', 'wire'), 'refuse db-selection');
+});
+
+test('wire and shutdown require both complete stopped groups and a bare B', async (t) => {
+  const cases = {
+    'refuse group-state': (b) => (b.members = group('running')),
+    'refuse db-unexpected': (b) => (b.db = presentDb()),
+    'refuse app-listeners': (b) => (b.appListeners = true),
+    'refuse unknown-holder': (b) => (b.unknownHolder = true),
+    'refuse db-id-presence': (b, f) =>
+      writeFileSync(f.file('b', 'db-id'), `${DB_ID}\n`, { mode: 0o600 }),
+  };
+  for (const [expected, mutate] of Object.entries(cases)) {
+    const f = await wireFixture(t);
+    mutate(f.state.structure[f.roots.b], f);
+    for (const phase of [f.wire, f.shutdown]) {
+      assert.equal((await phase()).err, `${expected}\n`);
+    }
+    assert.deepEqual(f.events, [], expected);
+  }
+  const partial = await wireFixture(t);
+  partial.state.structure[partial.roots.b].members = group('exited', 'absent');
+  assert.equal((await partial.wire()).err, 'refuse group-state\n');
+  assert.deepEqual(partial.events, []);
+});
+
+test('member records are exact, ordered and fully identified', async (t) => {
+  for (const mutate of [
+    (m) => m.pop(),
+    (m) => m.push({ ...m[0], id: 'f'.repeat(64) }),
+    (m) => m.reverse(),
+    (m) => (m[0].service = 'unknown'),
+    (m) => (m[0].id = 'short'),
+    (m) => (m[0].id = null),
+    (m) => (m[1].id = m[0].id),
+    (m) => (m[0].env = ['TOKEN=x']),
+  ]) {
+    const f = await enrolled(t);
+    mutate(f.state.structure[f.roots.a].members);
+    assert.equal(await f.call('a', 'sample'), 'refuse structure-projection');
+  }
 });
 
 test('B is group-only: any database or db-id refuses', async (t) => {
@@ -546,7 +608,6 @@ test('B is group-only: any database or db-id refuses', async (t) => {
   assert.equal(await f.call('b', 'sample'), 'refuse db-id-presence');
 });
 
-const REQUEST_ID = '11111111-2222-4333-8444-555555555555';
 const CANARY = 'synthetic-secret';
 const PASSWORD = 'fixture-password';
 const MIB = 1024 * 1024;
@@ -610,6 +671,7 @@ async function observeWith(t, member, override, query = {}) {
     [
       ...['--root', f.roots[member], '--source', SOURCE],
       ...['--context', 'default', '--trial', TRIAL, '--phase', 'observe'],
+      ...(member === 'a' ? ['--request-id', REQUEST_ID] : []),
     ],
     f.deps,
   );
@@ -753,7 +815,7 @@ test('loopback transport refuses redirects and oversize bodies', async (t) => {
 const snapshot = (memoryMib = 200) => ({
   containers: Object.entries(SERVICE_LIMIT_MIB).map(([service, limit]) => ({
     service,
-    id: DB_ID,
+    id: memberId(serviceIndex(service)),
     running: true,
     memoryBytes: memoryMib * MIB,
     limitBytes: limit * MIB,
@@ -810,6 +872,56 @@ test('sample phase prints a finite receipt and fails closed on a stopped member'
   );
   Object.assign(current.containers[1], { running: false, memoryBytes: 0 });
   assert.equal((await run(argv, f.deps)).err, 'refuse member-stopped\n');
+});
+
+test('an outage sample admits exactly the named exited member and binds IDs', async (t) => {
+  const outage = async (mutate = () => {}) => {
+    const f = await enrolled(t);
+    const members = group('running');
+    const index = serviceIndex('loki');
+    members[index].status = 'exited';
+    f.state.structure[f.roots.a].members = members;
+    const current = snapshot();
+    const stopped = current.containers.find((c) => c.service === 'loki');
+    Object.assign(stopped, { running: false, memoryBytes: 0 });
+    f.deps.sample = { collect: () => current };
+    mutate({ f, members, index, current });
+    const argv = [...f.argv('a', 'sample'), '--expected-stopped', 'loki'];
+    const result = await run(argv, f.deps);
+    return result.err.trim() || 'ok';
+  };
+  assert.equal(await outage(), 'ok');
+  const other = (index) => (index + 1) % SERVICE_SPECS.length;
+  for (const status of ['running', 'paused', 'restarting', 'created']) {
+    const seen = await outage(({ members, index }) => {
+      members[index].status = status;
+    });
+    assert.equal(seen, 'refuse group-state', status);
+  }
+  for (const status of ['exited', 'paused', 'restarting']) {
+    const seen = await outage(({ members, index }) => {
+      members[other(index)].status = status;
+    });
+    assert.equal(seen, 'refuse group-state', status);
+  }
+  assert.equal(
+    await outage(({ members, index }) => {
+      Object.assign(members[other(index)], { id: null, status: 'absent' });
+    }),
+    'refuse group-state',
+  );
+  assert.equal(
+    await outage(({ current }) => (current.containers[0].id = 'f'.repeat(64))),
+    'refuse sample-member-id',
+  );
+  const changed = await outage(({ f, members, current }) => {
+    f.deps.sample.collect = () => {
+      members[0].id = 'f'.repeat(64);
+      f.state.structure[f.roots.a].members = members;
+      return current;
+    };
+  });
+  assert.equal(changed, 'refuse members-changed');
 });
 
 // G1-W offline fixtures: synthetic hashes, paths and exporter lines only.
@@ -1281,7 +1393,7 @@ async function wireFixture(t, faults = {}) {
   const f = await enrolled(t);
   const { roots } = f;
   for (const root of Object.values(roots))
-    f.state.structure[root].group = 'stopped';
+    f.state.structure[root].members = group('exited');
   for (const [member, root] of Object.entries(roots)) {
     const directory = join(root, '.offscreen-dev-runtime', 'observability');
     mkdirSync(directory, { recursive: true });

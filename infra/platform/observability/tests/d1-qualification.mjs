@@ -68,6 +68,8 @@ export const RECORD_DIR = '.offscreen/qualification/graf-d1';
 export const TTL_MS = 2 * 60 * 60 * 1000;
 const RECORD_LIMIT = 8 * 1024;
 const DB_ID_BYTES = 65;
+const OUTAGE_MEMBERS = ['prometheus', 'loki'];
+const STOPPED = ['created', 'exited'];
 
 const PHASES = ['enroll', 'observe', 'sample', 'wire', 'shutdown'];
 const MEMBER_PHASES = {
@@ -118,6 +120,11 @@ const isToken = (v) =>
   typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/.test(v);
 const isPort = (v) => Number.isInteger(v) && v >= 1024 && v <= 65535;
 const isBool = (v) => typeof v === 'boolean';
+const isUuid = (v) =>
+  typeof v === 'string' &&
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
+    v,
+  );
 
 function exactKeys(value, keys, code) {
   need(
@@ -128,20 +135,33 @@ function exactKeys(value, keys, code) {
   need(own.length === keys.length && keys.every((k) => own.includes(k)), code);
 }
 
-/** Exact grammar: `--flag value` pairs, each once; `--wire-port` belongs to enroll only. */
+/**
+ * Exact grammar: `--flag value` pairs, each once. `--wire-port` belongs to enroll only,
+ * `--request-id` is required for A observe and `--expected-stopped` is optional for A sample.
+ */
 export function parseArgs(argv) {
   const values = {};
   need(argv.length % 2 === 0, 'usage');
   for (let i = 0; i < argv.length; i += 2) {
-    const match = /^--(root|source|context|trial|phase|wire-port)$/.exec(
-      argv[i],
-    );
+    const match =
+      /^--(root|source|context|trial|phase|wire-port|request-id|expected-stopped)$/.exec(
+        argv[i],
+      );
     need(match && !Object.hasOwn(values, match[1]), 'usage');
     values[match[1]] = argv[i + 1];
   }
   need(PHASES.includes(values.phase), 'usage');
-  const flags =
-    values.phase === 'enroll' ? [...BASE_FLAGS, 'wire-port'] : BASE_FLAGS;
+  const memberA = isText(values.root) && basename(values.root) === 'a';
+  const flags = [...BASE_FLAGS];
+  if (values.phase === 'enroll') flags.push('wire-port');
+  if (values.phase === 'observe' && memberA) flags.push('request-id');
+  if (
+    values.phase === 'sample' &&
+    memberA &&
+    Object.hasOwn(values, 'expected-stopped')
+  ) {
+    flags.push('expected-stopped');
+  }
   exactKeys(values, flags, 'usage');
   const { root, source, context, trial, phase } = values;
   need(isText(root) && isAbsolute(root) && resolve(root) === root, 'usage');
@@ -155,6 +175,14 @@ export function parseArgs(argv) {
       'usage',
     );
     args.wirePort = Number(wire);
+  }
+  if (flags.includes('request-id')) {
+    need(isUuid(values['request-id']), 'usage');
+    args.requestId = values['request-id'];
+  }
+  if (flags.includes('expected-stopped')) {
+    need(OUTAGE_MEMBERS.includes(values['expected-stopped']), 'usage');
+    args.expectedStopped = values['expected-stopped'];
   }
   return args;
 }
@@ -427,12 +455,34 @@ async function observeRole(deps, root, context) {
   return role;
 }
 
+/** `inspectGroup`'s records: the five services in fixed order, each absent or with a full ID. */
+function checkMemberRecords(members, code) {
+  need(Array.isArray(members) && members.length === SERVICE_SPECS.length, code);
+  members.forEach((member, i) => {
+    exactKeys(member, ['service', 'id', 'status', 'health'], code);
+    const { service, id, status, health } = member;
+    need(service === SERVICE_SPECS[i].service, code);
+    need(isToken(status) && isToken(health), code);
+    need(status === 'absent' ? id === null : isHex(id, 64), code);
+  });
+  const ids = members.map(({ id }) => id).filter((id) => id !== null);
+  need(new Set(ids).size === ids.length, code);
+}
+
+/** Every member must be in one of the statuses its phase allows for it. */
+function checkGroup(members, allowed) {
+  need(
+    members.every(({ service, status }) => allowed(service).includes(status)),
+    'group-state',
+  );
+}
+
 async function observeStructure(deps, root) {
   const s = await observed(deps.observations, 'structure', root);
   const code = 'structure-projection';
   exactKeys(
     s,
-    ['db', 'group', 'labeledResources', 'unknownHolder', 'appListeners'],
+    ['db', 'members', 'labeledResources', 'unknownHolder', 'appListeners'],
     code,
   );
   exactKeys(
@@ -444,7 +494,7 @@ async function observeStructure(deps, root) {
     need(Array.isArray(ids) && ids.every((id) => isHex(id, 64)), code);
   }
   need([s.db.volume, s.db.network, s.db.healthy].every(isBool), code);
-  need(['absent', 'running', 'stopped'].includes(s.group), code);
+  checkMemberRecords(s.members, code);
   need(
     Number.isSafeInteger(s.labeledResources) && s.labeledResources >= 0,
     code,
@@ -521,10 +571,12 @@ export async function enroll(args, deps) {
   }
   const structure = await observeStructure(deps, args.root);
   need(
-    dbAbsent(structure.db) && structure.group === 'absent',
+    dbAbsent(structure.db) &&
+      structure.members.every(({ status }) => status === 'absent'),
     'resources-present',
   );
   need(structure.labeledResources === 0, 'resources-present');
+  need(!structure.appListeners, 'app-listeners');
   const record = {
     version: 1,
     trialId: args.trial,
@@ -581,14 +633,34 @@ export async function admit(args, deps) {
     need(db.composeIds[0] === dbId && db.namedIds[0] === dbId, 'db-selection');
     need(db.volume && db.network, 'db-selection');
   }
-  if (args.phase === 'wire' || args.phase === 'shutdown') {
-    need(structure.group === 'stopped', 'group-state');
-    need(db.healthy, 'db-unhealthy');
-    need(!structure.appListeners, 'app-listeners');
-  } else {
-    need(structure.group === 'running', 'group-state');
+  if (args.phase !== 'wire' && args.phase !== 'shutdown') {
+    checkGroup(structure.members, (service) =>
+      service === args.expectedStopped ? ['exited'] : ['running'],
+    );
+    return { record, peerRecord, dbId, structure };
   }
-  return { record, peerRecord, dbId, structure };
+  checkGroup(structure.members, () => STOPPED);
+  need(db.healthy, 'db-unhealthy');
+  need(!structure.appListeners, 'app-listeners');
+  const peerRootPath = peerRoot(args.root);
+  need(readDbId(peerRootPath) === null, 'db-id-presence');
+  const peerStructure = await observeStructure(deps, peerRootPath);
+  need(dbAbsent(peerStructure.db), 'db-unexpected');
+  checkGroup(peerStructure.members, () => STOPPED);
+  need(!peerStructure.appListeners, 'app-listeners');
+  return { record, peerRecord, dbId, structure, peerStructure };
+}
+
+/** Admits again; every admitted member must still have the same ID and status. */
+async function readmit(args, deps, admitted) {
+  const identities = ({ structure, peerStructure }) =>
+    JSON.stringify(
+      [structure, peerStructure].map((s) =>
+        s?.members.map(({ id, status }) => [id, status]),
+      ),
+    );
+  const fresh = await admit(args, deps);
+  need(identities(fresh) === identities(admitted), 'members-changed');
 }
 
 export const COMMAND_TIMEOUT_MS = 30_000;
@@ -939,17 +1011,6 @@ function readRoles(emitRole, root) {
   };
 }
 
-/** Only a uniform group has a state; partial, mixed and transitional groups refuse. */
-function groupState(members) {
-  const all = (...statuses) =>
-    members.length === SERVICE_SPECS.length &&
-    members.every(({ status }) => statuses.includes(status));
-  if (all('absent')) return 'absent';
-  if (all('running')) return 'running';
-  need(all('created', 'exited'), 'group-state');
-  return 'stopped';
-}
-
 /**
  * Real read-only observers. Group custody is `inspectGroup`'s; its members carry the project label,
  * so the Postgres half's `labeledResources` census already counts them.
@@ -979,7 +1040,7 @@ export function realObservers({
         },
         { io },
       );
-      return { ...database, group: groupState(members) };
+      return { ...database, members };
     },
   };
 }
@@ -1128,12 +1189,6 @@ function checkCanaries(canaries) {
   );
 }
 
-const isUuid = (v) =>
-  typeof v === 'string' &&
-  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
-    v,
-  );
-
 /** Safe requestId structured metadata plus the expected static body, with no canary anywhere. */
 export function checkLogMarker(response, { requestId, canaries }) {
   need(isUuid(requestId), 'marker-unavailable');
@@ -1189,7 +1244,8 @@ async function injected(source, name, root, code) {
 }
 
 /** Authenticated Grafana datasource-proxy observation of the validated loopback port. */
-async function observe(args, { record }, deps) {
+async function observe(args, admission, deps) {
+  const { record } = admission;
   const { query } = deps;
   const now = deps.now ?? Date.now;
   const sleep = query.sleep ?? delay;
@@ -1298,6 +1354,7 @@ async function observe(args, { record }, deps) {
     });
     receipt += ' marker=found';
   }
+  await readmit(args, deps, admission);
   return {
     code: 0,
     out: `ok observe ${record.member} ${receipt}\n`,
@@ -1318,7 +1375,6 @@ export const STEADY_TARGET_BYTES = 1280 * MIB;
 export const PREFLIGHT_DISK_BYTES = 5 * 1024 * MIB;
 export const FLOOR_DISK_BYTES = 2 * 1024 * MIB;
 const STORES = ['prometheus', 'loki', 'tempo', 'grafana'];
-const OUTAGE_MEMBERS = ['prometheus', 'loki'];
 
 const isBytes = (v) => Number.isSafeInteger(v) && v >= 0;
 
@@ -1398,15 +1454,28 @@ export function summarizeSamples(evaluated) {
   };
 }
 
-/** A single all-members-running snapshot; outage and time-series cadence are not CLI-reachable. */
-async function sample(args, { record }, deps) {
+/**
+ * A single snapshot of the admitted members, all running or with the one expected outage;
+ * time-series cadence is not CLI-reachable.
+ */
+async function sample(args, admission, deps) {
+  const { record, structure } = admission;
   const snapshot = await injected(
     deps.sample,
     'collect',
     args.root,
     'sample-unavailable',
   );
-  const evaluated = evaluateSample(snapshot);
+  const evaluated = evaluateSample(snapshot, {
+    expectedStopped: args.expectedStopped,
+  });
+  need(
+    snapshot.containers.every(({ service, id }) =>
+      structure.members.some((m) => m.service === service && m.id === id),
+    ),
+    'sample-member-id',
+  );
+  await readmit(args, deps, admission);
   const { steadyTarget } = summarizeSamples([evaluated]);
   const mib = (bytes) => Math.ceil(bytes / MIB);
   const stores = STORES.map((k) => `${k}:${mib(snapshot.storeBytes[k])}`);
@@ -2484,7 +2553,7 @@ async function trial(run, caseId, { web = false } = {}) {
   };
   let evidence;
   try {
-    await admit(run.args, run.deps);
+    await readmit(run.args, run.deps, run.admission);
     const receiving = await startReceiver(run, caseId, receiver);
     const env = wireChildEnv(caseId, {
       roleEnv: run.roles.api,
@@ -2601,11 +2670,13 @@ function discard(directory) {
 }
 
 /** Image pin, checkout identities and roles of one receiver phase, after admission. */
-async function prepare(args, record, deps) {
+async function prepare(args, admission, deps) {
+  const { record } = admission;
   const { driver, image: reference } = deps.wire;
   const run = {
     args,
     deps,
+    admission,
     record,
     driver,
     wirePort: record.ports.wire,
@@ -2653,10 +2724,10 @@ const pinsLine = (phase, run) =>
  * role read. The capture's raw records stay in its private directory: its field, type and instrument
  * contract is not verified here.
  */
-async function wire(args, { record }, deps) {
+async function wire(args, admission, deps) {
   const run = { driver: deps.wire.driver };
   return interruptible(run, async () => {
-    Object.assign(run, await prepare(args, record, deps));
+    Object.assign(run, await prepare(args, admission, deps));
     return wireMatrix(run);
   });
 }
@@ -3154,7 +3225,7 @@ async function shutdownTrial(run) {
     if (result.primary === 'ok') result.primary = codeOf(error);
   };
   try {
-    await admit(args, run.deps);
+    await readmit(args, run.deps, run.admission);
     need(
       existsSync(join(args.root, 'apps/api/dist/src/main.js')),
       'wire-not-built',
@@ -3224,10 +3295,10 @@ async function shutdownTrial(run) {
   return result;
 }
 
-async function shutdown(args, { record }, deps) {
+async function shutdown(args, admission, deps) {
   const run = { driver: deps.wire.driver };
   return interruptible(run, async () => {
-    Object.assign(run, await prepare(args, record, deps));
+    Object.assign(run, await prepare(args, admission, deps));
     const { primary, signals, cleanup, timing, directory } =
       await shutdownTrial(run);
     const retained = cleanup !== 'ok';
