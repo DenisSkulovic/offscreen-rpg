@@ -142,7 +142,13 @@ async function check(name, fn) {
     entry.error = String(error?.message ?? error).slice(0, 800);
     if (error?.detail) entry.detail = error.detail;
   }
-  if (activeConsole.length) entry.consoleErrors = [...activeConsole];
+  // No expected console diagnostic is established, so none is excepted.
+  if (activeConsole.length) {
+    entry.status = 'fail';
+    entry.consoleErrors = [...activeConsole];
+    entry.error =
+      `${entry.error ?? ''} console errors: ${activeConsole.join(' | ')}`.trim();
+  }
   if (activeErrors.length) {
     entry.status = 'fail';
     entry.pageErrors = [...activeErrors];
@@ -287,7 +293,10 @@ async function withPage(options, fn) {
     page.on('console', (message) => {
       if (message.type() !== 'error') return;
       consoleErrors.push(message.text());
-      activeConsole.push(`${message.text()} @ ${page.url()}`);
+      const source = message.location().url;
+      activeConsole.push(
+        `${message.text()} [${source || 'no source'}] @ ${page.url()}`,
+      );
     });
     return await fn(page, requests);
   } finally {
@@ -1067,6 +1076,9 @@ function registerLayoutChecks(surface, kind) {
   return tasks;
 }
 
+/** The trigger's own text also carries the icon's fallback glyph. */
+const selectValue = (trigger) => trigger.locator('[data-slot="select-value"]');
+
 /** The visible Select Popup that owns the open listbox, not the inner list. */
 const selectPopup = (page) =>
   page
@@ -1266,12 +1278,28 @@ async function expressionSnapshot(page) {
     const vars = ['--primary', '--ring', '--popover', '--destructive'];
     return {
       attrs: Object.fromEntries(
-        Object.entries(el.dataset).filter(
-          ([k]) => k !== 'appearance' && k !== 'testid',
-        ),
+        [
+          'sourceId',
+          'readerRole',
+          'permission',
+          'status',
+          'choiceIds',
+          'targetIds',
+        ].map((key) => [key, el.dataset[key]]),
       ),
       appearance: el.dataset.appearance,
-      text: el.innerText,
+      semantic: (() => {
+        const text = (selector) =>
+          el.querySelector(selector)?.textContent.replace(/\s+/g, ' ').trim();
+        return {
+          title: text('h2'),
+          meta: text('[data-slot="card-header"] p'),
+          status: text('[data-slot="badge"]'),
+          prose: text('[data-slot="card-content"] > p'),
+          selected: text('[data-testid="selected-id"]'),
+          selectedLabel: text('#expression-choice [data-slot="select-value"]'),
+        };
+      })(),
       counters: Object.fromEntries(
         [...el.querySelectorAll('[data-counter]')].map((c) => [
           c.dataset.counter,
@@ -1284,6 +1312,11 @@ async function expressionSnapshot(page) {
         triggerBackground: getComputedStyle(trigger).backgroundColor,
         triggerBorder: getComputedStyle(trigger).borderTopColor,
         triggerColor: getComputedStyle(trigger).color,
+        statusBackground: getComputedStyle(
+          el.querySelector('[data-slot="badge"]'),
+        ).backgroundColor,
+        statusColor: getComputedStyle(el.querySelector('[data-slot="badge"]'))
+          .color,
         rootVars: Object.fromEntries(vars.map((v) => [v, css(el, v)])),
       },
       art: art
@@ -1313,15 +1346,27 @@ async function readChoiceOptions(page, x) {
     })),
   );
   assertEqual(options, EXPECTED_OPTIONS, 'ordered options');
-  const portal = await x.listbox.evaluate((el) => ({
-    background: getComputedStyle(el).backgroundColor,
-    popoverVar: getComputedStyle(el).getPropertyValue('--popover').trim(),
-    ringVar: getComputedStyle(el).getPropertyValue('--ring').trim(),
-  }));
+  for (const { text, disabled } of EXPECTED_OPTIONS) {
+    const option = page.getByRole('option', { name: text, exact: true });
+    await waitCount(`option named ${text}`, option, 1);
+    assertEqual(await option.isDisabled(), disabled, `${text} disabled state`);
+  }
+  const popup = await readSelectPopup(page, ROOT_ID.expression);
+  assert(
+    popup.outsideRoot,
+    'select popup is not portalled outside the fixture',
+  );
+  assert(popup.ownAlpha > 0, `popup background unpainted: ${popup.background}`);
+  assertEqual(
+    popup.popoverVar,
+    popup.rootPopoverVar,
+    '--popover portal vs root',
+  );
+  assertEqual(popup.ringVar, popup.rootRingVar, '--ring portal vs root');
   await page.keyboard.press('Escape');
   await x.listbox.waitFor({ state: 'hidden' });
   await waitFocused('trigger focus after Escape', x.choice);
-  return { options, portal };
+  return { options, portal: popup };
 }
 
 async function expectCounters(x, page, expected) {
@@ -1336,49 +1381,160 @@ async function expectCounters(x, page, expected) {
 const zeroCounters = () =>
   Object.fromEntries(COUNTER_NAMES.map((name) => [name, '0']));
 
-async function disabledChoiceRefusal(page, x) {
+const CHOICE_LABELS = {
+  none: 'Choose',
+  ...Object.fromEntries(EXPECTED_OPTIONS.map((o) => [o.choiceId, o.text])),
+};
+
+const focusedOption = (page) =>
+  page.evaluate(() => {
+    const el = document.activeElement;
+    return el?.getAttribute('role') === 'option'
+      ? {
+          id: el.dataset.choiceId,
+          disabled: el.getAttribute('aria-disabled') === 'true',
+        }
+      : null;
+  });
+
+/** Open with the keyboard and arrow to `choiceId`: up to the top, then down. */
+async function focusChoiceByKeyboard(page, x, choiceId) {
   await x.choice.focus();
   await page.keyboard.press('Enter');
   await x.listbox.waitFor();
-  const visited = [];
-  for (let i = 0; i < 5; i += 1) {
-    await page.keyboard.press('ArrowDown');
-    visited.push(
-      await page.evaluate(
-        () =>
-          document
-            .querySelector('[role="option"][data-highlighted]')
-            ?.textContent?.trim() ??
-          document.activeElement?.textContent?.trim() ??
-          '',
-      ),
-    );
-  }
-  assert(
-    !visited.includes('Walk away'),
-    `keyboard reached disabled choice: ${visited}`,
+  let current = await eventually(
+    'an option holds focus',
+    () => focusedOption(page),
+    (v) => v !== null,
   );
+  const visited = [current];
+  const walk = async (key, target) => {
+    for (let i = 0; i < EXPECTED_OPTIONS.length; i += 1) {
+      if (current.id === target) return;
+      const from = current.id;
+      await page.keyboard.press(key);
+      current = await eventually(
+        `${key} moves focus from ${from}`,
+        () => focusedOption(page),
+        (v) => v !== null && v.id !== from,
+      );
+      visited.push(current);
+    }
+    assertEqual(current.id, target, `keyboard focus after ${key}`);
+  };
+  await walk('ArrowUp', EXPECTED_OPTIONS[0].choiceId);
+  await walk('ArrowDown', choiceId);
+  return visited;
+}
+
+/** A real mouse click at the option's centre, after proving it is hit there. */
+async function clickChoiceByPointer(page, x, choiceId) {
+  await x.choice.click();
+  await readSelectPopup(page, ROOT_ID.expression); // opening settled
+  const option = page.locator(`[role="option"][data-choice-id="${choiceId}"]`);
+  await option.waitFor({ state: 'visible' });
+  const box = await option.boundingBox();
+  assert(box && box.width > 0 && box.height > 0, `${choiceId} has no box`);
+  const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   assert(
-    visited.some(
-      (t) => t === 'Board the ferry' || t === 'Wait for the next crossing',
+    await option.evaluate(
+      (el, p) => el.contains(document.elementFromPoint(p.x, p.y)),
+      point,
     ),
-    `no enabled option observed during keyboard traversal: ${JSON.stringify(visited)}`,
+    `${choiceId} is not the hit target at its own centre`,
   );
-  const pointer = await attemptDisabledClick(
-    page.getByRole('option', { name: 'Walk away', exact: true }),
-  );
-  await expectText('selected after disabled attempts', x.selected, 'none');
+  await page.mouse.click(point.x, point.y);
+  return point;
+}
+
+/** Close any open popup, then require selection, label and counters. */
+async function expectChoiceState(page, x, selected, label) {
+  await sleep(250); // let a wrongly accepted activation commit
   if (await x.listbox.isVisible()) await page.keyboard.press('Escape');
   await x.listbox.waitFor({ state: 'hidden' });
-  return { visited, pointer };
+  await expectText(`${label}: selected id`, x.selected, selected);
+  await expectText(
+    `${label}: visible label`,
+    selectValue(x.choice),
+    CHOICE_LABELS[selected],
+  );
+  assertEqual(
+    (await expressionSnapshot(page)).counters,
+    zeroCounters(),
+    `${label}: side-effect counters`,
+  );
+}
+
+async function disabledChoiceRefusal(page, x) {
+  const attempts = [];
+  const refuseAll = async (selected) => {
+    for (const key of ['Enter', 'Space']) {
+      const label = `disabled ${key} from ${selected}`;
+      const visited = await focusChoiceByKeyboard(page, x, 'c-leave');
+      assertEqual(
+        visited.at(-1),
+        { id: 'c-leave', disabled: true },
+        `${label}: focused option`,
+      );
+      assert(
+        visited.some((v) => !v.disabled),
+        `${label}: no enabled option took focus`,
+      );
+      await page.keyboard.press(key);
+      await expectChoiceState(page, x, selected, label);
+      attempts.push({ label, visited });
+    }
+    const label = `disabled pointer from ${selected}`;
+    const point = await clickChoiceByPointer(page, x, 'c-leave');
+    await expectChoiceState(page, x, selected, label);
+    attempts.push({ label, point });
+  };
+
+  await expectChoiceState(page, x, 'none', 'initial');
+  await refuseAll('none');
+  // Positive controls: each activation path does select an enabled option.
+  await focusChoiceByKeyboard(page, x, 'c-wait');
+  await page.keyboard.press('Enter');
+  await expectChoiceState(page, x, 'c-wait', 'enabled Enter');
+  await refuseAll('c-wait');
+  await clickChoiceByPointer(page, x, 'c-board');
+  await expectChoiceState(page, x, 'c-board', 'enabled pointer');
+  await focusChoiceByKeyboard(page, x, 'c-wait');
+  await page.keyboard.press('Space');
+  await expectChoiceState(page, x, 'c-wait', 'enabled Space');
+  return { attempts };
+}
+
+// --- appearance isolation
+
+async function setAppearance(page, x, mode, label) {
+  await x.radio(label).click();
+  await eventuallyEqual(
+    `appearance ${mode}`,
+    async () => (await expressionSnapshot(page)).appearance,
+    mode,
+  );
+  assertEqual(
+    await x.radio(label).getAttribute('aria-checked'),
+    'true',
+    `${label} radio`,
+  );
+}
+
+/** Keyboard focus on the trigger: contrast measurement and computed style. */
+async function triggerFocus(page, x) {
+  const measured = await assertFocusIndicator(
+    page,
+    'expression trigger focus',
+    x.choice,
+    { forcedColors: false },
+  );
+  return { ...measured, style: await x.choice.evaluate(focusSignature) };
 }
 
 async function expressionWitness(page) {
   const x = expression(page);
-  const detail = {};
   await expectText('initial selection', x.selected, 'none');
-  detail.refusal = await disabledChoiceRefusal(page, x);
-  const initial = await readChoiceOptions(page, x);
 
   // Select the exact permitted choice, then keep it across every style switch.
   await x.choice.click();
@@ -1387,44 +1543,48 @@ async function expressionWitness(page) {
     .click();
   await expectText('selected id', x.selected, 'c-wait');
   const base = await expressionSnapshot(page);
+  assertEqual(base.appearance, 'warm', 'initial appearance');
   assertEqual(base.counters, zeroCounters(), 'counters after selection');
-  assertEqual(base.attrs.sourceId, 'src-0001', 'data-source-id');
-  assertEqual(base.attrs.readerRole, 'reader', 'data-reader-role');
-  assertEqual(base.attrs.permission, 'choose', 'data-permission');
-  assertEqual(base.attrs.status, 'Ready', 'data-status');
   assertEqual(
-    base.attrs.choiceIds,
-    'c-board,c-wait,c-leave',
-    'data-choice-ids',
+    base.attrs,
+    {
+      sourceId: 'src-0001',
+      readerRole: 'reader',
+      permission: 'choose',
+      status: 'Ready',
+      choiceIds: 'c-board,c-wait,c-leave',
+      targetIds: 't-ferry,t-pier,t-road',
+    },
+    'immutable fields',
   );
-  assertEqual(base.attrs.targetIds, 't-ferry,t-pier,t-road', 'data-target-ids');
-  for (const text of Object.values(EXPRESSION_TEXT))
-    assert(base.text.includes(text), `visible text lacks "${text}"`);
-  detail.base = { platform: base.platform, portal: initial.portal };
+  assertEqual(
+    base.semantic,
+    {
+      title: EXPRESSION_TEXT.title,
+      meta: EXPRESSION_TEXT.meta,
+      status: EXPRESSION_TEXT.status,
+      prose: EXPRESSION_TEXT.prose,
+      selected: 'c-wait',
+      selectedLabel: 'Wait for the next crossing',
+    },
+    'semantic content',
+  );
+  const focus = await triggerFocus(page, x);
+  const initial = await readChoiceOptions(page, x);
 
   const art = {};
   for (const [mode, label] of [...APPEARANCES.slice(1), APPEARANCES[0]]) {
-    await x.radio(label).click();
-    await eventuallyEqual(
-      `appearance ${mode}`,
-      async () => (await expressionSnapshot(page)).appearance,
-      mode,
-    );
+    await setAppearance(page, x, mode, label);
     const snap = await expressionSnapshot(page);
-    assertEqual(
-      await x.radio(label).getAttribute('aria-checked'),
-      'true',
-      `${label} radio`,
-    );
     assertEqual(snap.attrs, base.attrs, `immutable fields under ${mode}`);
-    assertEqual(snap.text, base.text, `visible reading under ${mode}`);
+    assertEqual(snap.semantic, base.semantic, `semantics under ${mode}`);
     assertEqual(snap.platform, base.platform, `platform values under ${mode}`);
     assertEqual(
       snap.counters,
       zeroCounters(),
       `side-effect counters under ${mode}`,
     );
-    await expectText(`selected id under ${mode}`, x.selected, 'c-wait');
+    assertEqual(await triggerFocus(page, x), focus, `focus under ${mode}`);
     const seen = await readChoiceOptions(page, x);
     assertEqual(seen.options, initial.options, `options under ${mode}`);
     assertEqual(seen.portal, initial.portal, `portal values under ${mode}`);
@@ -1437,10 +1597,6 @@ async function expressionWitness(page) {
       art.cold.background === 'rgb(3, 105, 161)',
     `warm/cold art colours: ${art.warm.background} / ${art.cold.background}`,
   );
-  assert(
-    art.warm.background !== art.cold.background,
-    'warm and cold art are identical',
-  );
   assertEqual(art.conflict.vars, CONFLICT_VARS, 'conflict art local variables');
   assert(
     art.conflict.background === CONFLICT_VARS['--primary'],
@@ -1451,33 +1607,45 @@ async function expressionWitness(page) {
       base.platform.rootVars[name] !== value,
       `root ${name} leaked conflict value`,
     );
-  detail.art = art;
 
-  // Positive control: only the explicit synthetic command changes a counter.
+  // Positive control: only the explicit synthetic command changes a counter,
+  // and no later style change moves any counter.
   await x.command.click();
   const after = { ...zeroCounters(), commands: '1' };
   await expectCounters(x, page, after);
-  await x.radio('Cold').click();
-  await eventuallyEqual(
-    'appearance cold',
-    async () => (await expressionSnapshot(page)).appearance,
-    'cold',
-  );
-  await expectCounters(x, page, after);
-  await x.radio('Conflict').click();
-  await eventuallyEqual(
-    'appearance conflict',
-    async () => (await expressionSnapshot(page)).appearance,
-    'conflict',
-  );
-  return detail;
+  for (const [mode, label] of [
+    APPEARANCES[1],
+    APPEARANCES[2],
+    APPEARANCES[0],
+    APPEARANCES[3],
+  ]) {
+    await setAppearance(page, x, mode, label);
+    const snap = await expressionSnapshot(page);
+    assertEqual(snap.counters, after, `counters after command, ${mode}`);
+    assertEqual(
+      snap.semantic,
+      base.semantic,
+      `semantics after command, ${mode}`,
+    );
+  }
+  return { platform: base.platform, focus, portal: initial.portal, art };
 }
 
 function registerExpressionChecks(surface) {
   const tasks = [];
   for (const scheme of SCHEMES) {
     tasks.push(() =>
-      check(`${surface.key}: expression appearance witness ${scheme}`, () =>
+      check(
+        `${surface.key}: expression disabled activation refusal ${scheme}`,
+        () =>
+          withPage({ colorScheme: scheme }, async (page) => {
+            await surface.open.expression(page);
+            return pass(await disabledChoiceRefusal(page, expression(page)));
+          }),
+      ),
+    );
+    tasks.push(() =>
+      check(`${surface.key}: expression appearance isolation ${scheme}`, () =>
         withPage({ colorScheme: scheme }, async (page) => {
           await surface.open.expression(page);
           const detail = await expressionWitness(page);
@@ -2272,7 +2440,7 @@ const FAMILIES = {
         page.getByRole('combobox', { name: 'Option', exact: true });
       const trigger = option();
       const selected = page.getByTestId('select-selected-id');
-      await expectText('initial label', trigger, 'Option one');
+      await expectText('initial label', selectValue(trigger), 'Option one');
       await expectText('initial id', selected, 'one');
       await trigger.focus();
       await page.keyboard.press('Enter');
@@ -2286,7 +2454,7 @@ const FAMILIES = {
       await page
         .getByRole('option', { name: 'Option two', exact: true })
         .click();
-      await expectText('selected label', trigger, 'Option two');
+      await expectText('selected label', selectValue(trigger), 'Option two');
       await expectText('selected id', selected, 'two');
       await go(page, 'core-select--disabled');
       assert(await option().isDisabled(), 'disabled select enabled');

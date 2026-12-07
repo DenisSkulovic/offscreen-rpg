@@ -29,14 +29,16 @@ The script exits 2 for a missing browser or a non-loopback URL, 1 when any check
 - Neutral composition (host and workshop): validation, once-only submit with pending refusal, reset retry, rapid and settled Select to Combobox identity, clear, nested dialog Escape and focus return.
 - Layout matrix (host and workshop, both fixtures, light and dark): 320, 375, 768 and 1440 CSS px viewport emulation with reflow, text, control-boundary and focus-indicator contrast, forced-colors focus (composite inputs are measured on their InputGroup or ComboboxChips wrapper; every target is measured even after one fails), portal theme parity, axe.
 - Component focus (workshop, light and dark, normal and forced colors): InputGroup, ComboboxChips, Checkbox, RadioGroup, Switch and Textarea stories.
-- Expression isolation (H01 synthetic only): Warm, Cold, No art and Conflict on one mounted fixture in both schemes, immutable fields, options and disabled refusal, platform and portal values unchanged, side-effect counters unchanged, one positive command control.
+- Expression isolation (H01 synthetic only), two independent checks per host and scheme:
+  - `expression disabled activation refusal`: arrow keys focus enabled options and the disabled `c-leave`; Enter, Space and a real mouse click at its centre leave selection, label and all counters unchanged, both from `none` and from `c-wait`; each path also selects an enabled option.
+  - `expression appearance isolation`: Cold, No art, Conflict and Warm on one mounted fixture; literal semantic fields, options, platform, trigger focus and painted portal values unchanged; counters checked after every style change, before and after the one explicit synthetic command; axe.
 - Capacity: 296 visible navigation entries, section 5 expansion and collapse, late-section scroll into the viewport, 100 of 1,000 data rows with paging, exact 40,000 inert characters, late reference search. Timings and DOM counts are recorded, not judged against an SLO. A request during paging fails unless it is a workshop static asset the settled initial load already requested.
 - Reduced motion: the `core-select--animated` popup itself, Spinner and Skeleton computed animation under `reduce` versus `no-preference`.
 - Tooltip: real Tab and hover. Base UI renders no tooltip role, so the popup is located by `data-slot`.
 
 ## Results
 
-`<out>/ui-d01-e2-qualify.json` lists every check with `status` (`pass`, `fail`, `manual`), `ms`, measurements, and on failure the exact `error`. Every check must return an explicit status; a missing status or an unhandled exception is `fail`, and any page error fails the check that raised it. Console errors are recorded on the check that raised them. Axe `violations` fail a check; `incomplete` rules are kept with full node targets and descriptions under `axe.incomplete` and make the check `manual`, which is never a pass. The rapid and settled Select to Combobox cases are recorded separately. Do not commit traces or the JSON.
+`<out>/ui-d01-e2-qualify.json` lists every check with `status` (`pass`, `fail`, `manual`), `ms`, measurements, and on failure the exact `error`. Every check must return an explicit status; a missing status or an unhandled exception is `fail`, and any page error fails the check that raised it. Any console error also fails the check that raised it, with its source URL; no diagnostic is excepted. Axe `violations` fail a check; `incomplete` rules are kept with full node targets and descriptions under `axe.incomplete` and make the check `manual`, which is never a pass. The rapid and settled Select to Combobox cases are recorded separately. Do not commit traces or the JSON.
 
 ## Cleanup
 
