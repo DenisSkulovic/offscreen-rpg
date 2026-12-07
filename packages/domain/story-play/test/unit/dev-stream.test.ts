@@ -35,6 +35,8 @@ const cfg = inspectionConfigSchema.parse({
 function harness() {
   const state = {
     designated: true,
+    session: true,
+    previewRefused: false,
     auditDown: false,
     audits: [] as { action: string }[],
     attempt: ATTEMPT,
@@ -104,6 +106,19 @@ function harness() {
       };
     },
     limits: createStreamLimits(),
+    verifySession: async () => state.session,
+    previewSubscriber: {
+      async subscribe(
+        channel: string,
+        listener: (message: string | null) => void,
+      ) {
+        if (state.previewRefused) throw new Error('NOPERM');
+        state.channels.set(channel, listener);
+        return async () => {
+          state.channels.delete(channel);
+        };
+      },
+    },
   };
   const send = (channel: string, message: string | null) =>
     state.channels.get(channel)?.(message);
@@ -371,4 +386,71 @@ test('a disclosure answer is reused for under 2 s; a slow one publishes nothing'
   }).forStep(target);
   assert.equal(await slow('c'), false);
   assert.equal(sent.length, 3);
+});
+
+test('an ended session closes before the next preview batch and on the heartbeat', async (t) => {
+  const h = harness();
+  const stream = await open(h);
+  await take(stream, 5);
+  h.state.session = false;
+  h.preview(1);
+  assert.equal((await stream.next()).done, true);
+  assert.equal(h.state.channels.size, 0);
+  assert.ok(!h.state.audits.some((row) => row.action === 'preview-batch'));
+
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const idle = harness();
+  const quiet = await open(idle);
+  await take(quiet, 5);
+  idle.deps.verifySession = async () => {
+    throw new Error('identity unavailable');
+  };
+  t.mock.timers.tick(15_000);
+  assert.equal((await quiet.next()).done, true);
+});
+
+test('a refused or absent preview subscription keeps the durable timeline', async () => {
+  for (const absent of [false, true]) {
+    const h = harness();
+    h.state.previewRefused = true;
+    const deps = absent ? { ...h.deps, previewSubscriber: undefined } : h.deps;
+    const stream = await openDevStream(deps, actor, STORY, undefined, {
+      owner: 'tag-1',
+      requestCorrelation: 'req-1',
+    });
+    opened.push(stream);
+    assert.deepEqual((await take(stream, 6)).map(label), [
+      'ready',
+      'preview-unavailable',
+      'snapshot',
+      `${ATTEMPT}:1.0`,
+      `${ATTEMPT}:2.0`,
+      `${ATTEMPT}:2.1`,
+    ]);
+    assert.deepEqual([...h.state.channels.keys()], [hintChannel(STORY)]);
+  }
+});
+
+test('no durable replay batch is read once the session is gone', async () => {
+  for (const verifySession of [
+    async () => false,
+    async (): Promise<boolean> => {
+      throw new Error('identity unavailable');
+    },
+  ]) {
+    const h = harness();
+    const stream = await open(h);
+    await take(stream, 5);
+    const reads = h.state.reads.length;
+    h.deps.verifySession = verifySession;
+    h.state.steps.push(3);
+    h.send(hintChannel(STORY), '1');
+    assert.equal((await stream.next()).done, true);
+    assert.equal(h.state.reads.length, reads);
+
+    // Nor at open: the stream is refused before anything is sent.
+    await assert.rejects(open(h));
+    assert.equal(h.state.reads.length, reads);
+    assert.equal(h.state.channels.size, 0);
+  }
 });

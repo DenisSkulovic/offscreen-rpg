@@ -52,11 +52,24 @@ test('boot matrix: DEV_INSPECTORS only under development-poc', () => {
       !ok({ OFFSCREEN_DEPLOYMENT: deployment, DEV_INSPECTORS: USER }),
       deployment,
     );
-  for (const list of ['', 'someone', `${USER},`, USER.toUpperCase()])
+  for (const list of ['', ',', `${USER},`, 'x'.repeat(257)])
     assert.ok(
       !ok({ OFFSCREEN_DEPLOYMENT: 'development-poc', DEV_INSPECTORS: list }),
       list,
     );
+});
+
+test('an opaque AuthN user id is allowed and compared without case folding', () => {
+  const id = 'Zr8kQ2mN7pXyLw3TfB5hJdVc1aGsE9uK';
+  const opaque = inspectionConfigSchema.parse({
+    OFFSCREEN_DEPLOYMENT: 'development-poc',
+    DEV_INSPECTORS: id,
+  });
+  assert.equal(devCapabilities(opaque, { userId: id }).inspect, true);
+  assert.equal(
+    devCapabilities(opaque, { userId: id.toLowerCase() }).inspect,
+    false,
+  );
 });
 
 test('capabilities are off unless deployment and allowlist both grant', () => {

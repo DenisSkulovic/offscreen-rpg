@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AuthorityDenied } from '@offscreen/stories';
 import { AuditUnavailable } from '@offscreen/story-play/inspection';
-import { readInspectionConfig } from '../dist/src/config/env.schema.js';
+import {
+  readInspectionConfig,
+  readPreviewSubscriberUrl,
+} from '../dist/src/config/env.schema.js';
 import {
   REFUSAL_STATUS,
   composerRefusal,
@@ -169,4 +172,39 @@ test('the three inspection codes have statuses and conceal the audit', () => {
   for (const code of ['inspection_not_permitted', 'hold_not_permitted']) {
     assert.equal(composerRefusal(code).code, code);
   }
+});
+
+test('the preview subscriber is a separate user of development-poc only', () => {
+  const env = {
+    OFFSCREEN_DEPLOYMENT: 'development-poc',
+    REDIS_URL: 'redis://hints:x@127.0.0.1:6379',
+    PREVIEW_SUBSCRIBER_REDIS_URL: 'redis://preview:x@127.0.0.1:6379',
+  };
+  assert.equal(readPreviewSubscriberUrl(env), env.PREVIEW_SUBSCRIBER_REDIS_URL);
+  assert.equal(readPreviewSubscriberUrl({}), undefined);
+  for (const patch of [
+    { OFFSCREEN_DEPLOYMENT: undefined },
+    { OFFSCREEN_DEPLOYMENT: 'production' },
+    { PREVIEW_SUBSCRIBER_REDIS_URL: env.REDIS_URL },
+    { PREVIEW_SUBSCRIBER_REDIS_URL: 'redis://127.0.0.1:6379' },
+    { PREVIEW_SUBSCRIBER_REDIS_URL: '' },
+  ]) {
+    assert.throws(() => readPreviewSubscriberUrl({ ...env, ...patch }), {
+      message: 'Invalid API configuration: PREVIEW_SUBSCRIBER_REDIS_URL',
+    });
+  }
+});
+
+test('the dev stream is given a check of the opening session', async () => {
+  const checks = [];
+  const devOperations = {
+    openDevStream: async (deps) => {
+      checks.push(await deps.verifySession());
+      return { close() {}, async *[Symbol.asyncIterator]() {} };
+    },
+  };
+  await withApp({ story: poc(), devOperations }, async (_get, owner, raw) => {
+    await (await raw(streamPath(owner))).text();
+  });
+  assert.deepEqual(checks, [true]);
 });

@@ -51,6 +51,7 @@ function fakeDb(member: () => boolean): Db {
 function harness() {
   const state = {
     member: true,
+    session: true,
     snapshot: { phase: 'writing', revision: '1' } as PlayerSnapshot,
     reads: 0,
     listeners: new Set<(message: string | null) => void>(),
@@ -81,6 +82,7 @@ function harness() {
       return seen;
     },
     limits: createStreamLimits(),
+    verifySession: async () => state.session,
   };
   const hint = (message: string | null = '1') => {
     for (const listener of [...state.listeners]) listener(message);
@@ -219,4 +221,16 @@ test('a hint publish failure is counted and never thrown', async () => {
   await publisher.publish(STORY);
   assert.deepEqual(sent[0], [hintChannel(STORY), '1']);
   assert.equal(publisher.failures, 1);
+});
+
+test('an ended session closes the stream on the heartbeat', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const h = harness();
+  const stream = await open(h);
+  await stream.next();
+  await stream.next();
+  h.state.session = false;
+  t.mock.timers.tick(15_000);
+  assert.equal((await stream.next()).done, true);
+  assert.equal(h.state.listeners.size, 0);
 });

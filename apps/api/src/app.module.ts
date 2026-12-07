@@ -71,7 +71,11 @@ export function buildAppModule(input: BuildAppModuleInput): DynamicModule {
             DevStoriesModule.register({
               auth,
               database: input.database,
-              surface: { inspection, subscriber: input.story?.subscriber },
+              surface: {
+                inspection,
+                subscriber: input.story?.subscriber,
+                previewSubscriber: input.story?.previewSubscriber,
+              },
               operations: input.devOperations,
             }),
           ]

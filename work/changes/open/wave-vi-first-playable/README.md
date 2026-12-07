@@ -69,6 +69,13 @@
 4. **W6-10 and W6-10b:** Workbench, catalogue, archive and remaining UI. Exact served-revision reads stay held on RH-04/H02.
 5. **W6-11:** test authorship alongside construction; aggregate execution on the assembled tree.
 
+**Owner decisions (2026-12-07):**
+- **Synthetic funding is approved as a test-only source** through the existing `FundingPolicyProvider` seam in the API and Worker: explicitly enabled, `development-poc` only, scripted transport only, synthetic accounts and lanes, bounded published Usage policies. No bypass of payer verification, sponsorship, caps, reservation or settlement; no automatic sponsorship of ordinary accounts; incompatible configuration refuses startup; proof that it cannot authorize live dispatch.
+- **The bounded player story view keeps its lock-free `REPEATABLE READ` membership check.** An authorized read in flight may use its snapshot; fresh requests must be denied (test owed). Mutation, financial, retrieval-settlement and inspection authority guarantees are unchanged.
+- Prepare the reproducible local scripted environment with the existing launchers and run the browser qualification when its prerequisites exist. No second launcher framework, no real funding provider.
+- Qualification priority: crash recovery, uncertain dispatch, publication recovery, authority and financial correctness. Private previews stay disabled until the preview review and the Redis ACL proof are complete.
+- Real provider activation and deployment stay held.
+
 **Open planner decisions (2026-12-07).** Each is recorded on its card; none stops unaffected work.
 
 | Change | Decision |

@@ -25,6 +25,7 @@ const FRAMES = [
   'changed',
   'preview',
   'preview-interrupted',
+  'preview-unavailable',
   'heartbeat',
 ] as const;
 
@@ -68,10 +69,15 @@ export function useDevEvents({
 }: {
   storyId: string;
   ownerTag: string;
-}): { connection: DevConnection; preview: Preview | undefined } {
+}): {
+  connection: DevConnection;
+  preview: Preview | undefined;
+  previewUnavailable: boolean;
+} {
   const client = useQueryClient();
   const [connection, setConnection] = useState<DevConnection>('connecting');
   const [preview, setPreview] = useState<Preview>();
+  const [previewUnavailable, setPreviewUnavailable] = useState(false);
 
   useEffect(() => {
     if (typeof EventSource === 'undefined') {
@@ -105,6 +111,7 @@ export function useDevEvents({
           accepted = true;
           lost = false;
           setConnection('live');
+          setPreviewUnavailable(false);
           reread();
           return;
         }
@@ -113,6 +120,8 @@ export function useDevEvents({
           setPreview((current) => nextPreview(current, event));
         } else if (event.type === 'preview-interrupted') {
           setPreview((current) => current && interrupt(current));
+        } else if (event.type === 'preview-unavailable') {
+          setPreviewUnavailable(true);
         } else if (event.type !== 'heartbeat') {
           if (event.type === 'snapshot') setPreview(undefined);
           reread();
@@ -131,5 +140,5 @@ export function useDevEvents({
     };
   }, [client, ownerTag, storyId]);
 
-  return { connection, preview };
+  return { connection, preview, previewUnavailable };
 }

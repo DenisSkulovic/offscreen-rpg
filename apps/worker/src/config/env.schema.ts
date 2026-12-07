@@ -2,7 +2,9 @@ import { readRedisConfig } from '@offscreen/cache';
 import { offscreenDeploymentSchema } from '@offscreen/story-play';
 import {
   inspectionConfigSchema,
+  readSyntheticFunding,
   writerRouteConfigurationSchema,
+  type FundingPolicyProvider,
 } from '@offscreen/story-play/admission';
 import { WRITER_EXECUTION } from '@offscreen/story-play/worker';
 import { z } from 'zod';
@@ -142,8 +144,17 @@ export function readWorkerConfig(env: Record<string, string | undefined>) {
     );
   }
   const data = parsed.data;
+  let funding: FundingPolicyProvider | undefined;
+  try {
+    funding = readSyntheticFunding(env);
+  } catch (error) {
+    throw new ConfigurationError(
+      `Invalid Worker configuration: ${(error as Error).message}`,
+    );
+  }
   return {
     ...data,
+    funding,
     providerBaseUrl: data.WRITER_ROUTE.endpoint.slice(0, -SEND_PATH.length),
   };
 }

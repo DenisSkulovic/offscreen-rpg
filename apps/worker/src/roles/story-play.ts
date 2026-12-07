@@ -142,13 +142,14 @@ export async function createStoryPlayRole(
     workflowsPath: fileURLToPath(
       import.meta.resolve('@offscreen/story-play/workflows'),
     ),
-    // No funding provider exists yet, so every admission is refused.
+    // Only the test-only synthetic provider exists; without it every admission is refused.
     activities: createActivities({
       db: database.db,
       client,
       taskQueue: config.TEMPORAL_TASK_QUEUE,
       log,
       policy: writerAdmissionPolicy(route),
+      funding: config.funding,
       invoker,
       ...(hints && {
         hints: { storyChanged: (storyId) => hints.publish(storyId) },
