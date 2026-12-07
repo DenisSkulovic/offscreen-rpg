@@ -24,6 +24,10 @@ scrape_configs:
   - targets:
     - tempo:3200
 - job_name: grafana
+  basic_auth:
+    username: offscreen-metrics
+    password_file: /run/offscreen/grafana-metrics-password
+  follow_redirects: false
   static_configs:
   - targets:
     - grafana:3000

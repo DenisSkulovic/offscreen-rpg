@@ -46,6 +46,8 @@ services:
         create_host_path: false
   prometheus:
     image: quay.io/prometheus/prometheus@sha256:9332054523223e2ddc18d8101799d54a4a8d823b030c53216f063a6c117773cd
+    group_add:
+    - ${OBS_GID:?required}
     networks:
     - observability
     deploy:
@@ -69,6 +71,12 @@ services:
     - type: bind
       source: ./infra/platform/observability/dev/prometheus.yaml
       target: /etc/prometheus/prometheus.yml
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ./.offscreen-dev-runtime/observability/grafana-metrics-password
+      target: /run/offscreen/grafana-metrics-password
       read_only: true
       bind:
         create_host_path: false
@@ -132,6 +140,8 @@ services:
       target: /var/tempo
   grafana:
     image: docker.io/grafana/grafana@sha256:d9425e704fa9dff189966b827fbc9b63befc5b443999c7b82193f1b1a73c74f7
+    group_add:
+    - ${OBS_GID:?required}
     networks:
     - observability
     deploy:
@@ -154,6 +164,8 @@ services:
       GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
       GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: 'false'
       GF_METRICS_ENABLED: 'true'
+      GF_METRICS_BASIC_AUTH_USERNAME: offscreen-metrics
+      GF_METRICS_BASIC_AUTH_PASSWORD__FILE: /run/offscreen/grafana-metrics-password
       GF_AUTH_LOGIN_COOKIE_NAME: grafana_${COMPOSE_PROJECT_NAME:?required}
       GF_SERVER_ROOT_URL: http://127.0.0.1:${GRAFANA_PORT:?required}
     ports:
@@ -165,6 +177,12 @@ services:
     - type: bind
       source: ./infra/platform/observability/dev/provisioning/datasources.yaml
       target: /etc/grafana/provisioning/datasources/offscreen.yaml
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ./.offscreen-dev-runtime/observability/grafana-metrics-password
+      target: /run/offscreen/grafana-metrics-password
       read_only: true
       bind:
         create_host_path: false

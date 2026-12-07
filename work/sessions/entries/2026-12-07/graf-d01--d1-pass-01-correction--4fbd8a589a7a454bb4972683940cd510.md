@@ -1,0 +1,3 @@
+# GRAF-D01 | D1 pass 01 correction
+
+2026-12-07; exact reviewed and observed main `449e488809bb7aff749c5ca0136fb3d295e3466f`. Persisted unchanged independent pass 01 (blob `bf2038ffec48521705b9bb028f09165ef2fca127`), REVISE AND RE-DEFEND 0C/3H/4M/1L; H01 credential-clean before role load, H02 structural custody/exact-ID recovery, H03 native Grafana metrics auth and dedicated scoped password file. Candidate owning contracts and native specimens corrected together. YAML/structural and exact anchor checks only; changed native paths and joint G1–G4 NOT RUN. Unaffected S1–S9 and M01–M04/L01 retained, D2/R unchanged. Focused independent re-defense pending; no ratification, commission or operational change. See [dossier](../../../designs/open/grafana-observability/README.md).
