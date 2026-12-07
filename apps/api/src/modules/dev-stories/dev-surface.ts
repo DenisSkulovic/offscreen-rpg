@@ -28,6 +28,7 @@ export type DevOperations = typeof DEV_OPERATION_DEFAULTS;
 export type DevSurface = Readonly<{
   inspection: InspectionConfig;
   subscriber?: PlayerStreamDeps['subscriber'] | undefined;
+  previewSubscriber?: PlayerStreamDeps['subscriber'] | undefined;
 }>;
 
 export const PRIVATE_NO_STORE = 'private, no-store';

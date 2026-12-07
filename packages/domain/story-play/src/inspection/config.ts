@@ -10,11 +10,11 @@ import { offscreenDeploymentSchema } from '../deployment.js';
 export const inspectionConfigSchema = z
   .object({
     OFFSCREEN_DEPLOYMENT: offscreenDeploymentSchema,
-    /** Comma-separated canonical (lowercase, hyphenated) user UUIDs. */
+    /** Comma-separated AuthN user ids: opaque text, compared exactly. */
     DEV_INSPECTORS: z
       .string()
       .transform((value) => value.split(',').map((id) => id.trim()))
-      .pipe(z.array(z.uuid().lowercase()))
+      .pipe(z.array(z.string().min(1).max(256)))
       .optional(),
   })
   .superRefine((cfg, ctx) => {

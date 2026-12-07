@@ -22,7 +22,14 @@ import { Observable } from 'rxjs';
 import { DATABASE } from '../../database-token.js';
 import { RefusalError } from '../../http/refusal-codes.js';
 import { uuidParam, VALIDATE } from '../../http/validation.js';
-import { AuthGuard, type AuthenticatedRequest } from '../auth/auth.guard.js';
+import type { Auth } from '@offscreen/authn';
+import { AuthOperations } from '../auth/auth-operations.js';
+import {
+  AUTH,
+  AuthGuard,
+  sessionStillCurrent,
+  type AuthenticatedRequest,
+} from '../auth/auth.guard.js';
 import { OwnerQueryTagGuard } from '../auth/owner-tag.guard.js';
 import {
   STORY_SURFACE,
@@ -73,6 +80,8 @@ export class EventsController implements BeforeApplicationShutdown {
     @Inject(DATABASE) private readonly database: Database,
     @Inject(STORY_SURFACE) private readonly surface: StorySurface,
     @Inject(STREAM_LIMITS) private readonly limits: StreamLimits,
+    @Inject(AUTH) private readonly auth: Auth,
+    private readonly sessions: AuthOperations,
   ) {}
 
   /** Authorization and the stream caps are decided before any header is written. */
@@ -91,6 +100,7 @@ export class EventsController implements BeforeApplicationShutdown {
         subscriber,
         readPhase: readPlayerPhase,
         limits: this.limits,
+        verifySession: sessionStillCurrent(this.auth, this.sessions, request),
       },
       { userId: request.user.id },
       storyId,

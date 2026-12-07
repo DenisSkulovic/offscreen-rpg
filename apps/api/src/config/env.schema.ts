@@ -1,3 +1,4 @@
+import { readRedisConfig } from '@offscreen/cache';
 import { offscreenDeploymentSchema } from '@offscreen/story-play';
 import {
   inspectionConfigSchema,
@@ -185,6 +186,31 @@ export function readInspectionConfig(env: Record<string, string | undefined>) {
     );
   }
   return parsed.data;
+}
+
+const redisUser = (url: string | undefined) =>
+  url && URL.canParse(url) ? decodeURIComponent(new URL(url).username) : '';
+
+/**
+ * The dedicated Redis user that may read preview text. Unset means no preview. It is refused
+ * outside `development-poc` and when it is the ordinary Redis user.
+ */
+export function readPreviewSubscriberUrl(
+  env: Record<string, string | undefined>,
+): string | undefined {
+  const raw = env.PREVIEW_SUBSCRIBER_REDIS_URL;
+  if (raw === undefined) return undefined;
+  const refuse = (): never => {
+    throw new Error('Invalid API configuration: PREVIEW_SUBSCRIBER_REDIS_URL');
+  };
+  if (env.OFFSCREEN_DEPLOYMENT !== 'development-poc') return refuse();
+  let url: string;
+  try {
+    url = readRedisConfig({ REDIS_URL: raw })!.url;
+  } catch {
+    return refuse();
+  }
+  return redisUser(url) === redisUser(env.REDIS_URL) ? refuse() : url;
 }
 
 export function readConfig(env: Record<string, string | undefined>) {

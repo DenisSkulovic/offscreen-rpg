@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { createAuth, deriveOwnerTag } from '@offscreen/authn';
 import { createApp } from '../dist/src/app.js';
 import { readStoryConfig } from '../dist/src/config/env.schema.js';
+import { sessionStillCurrent } from '../dist/src/modules/auth/auth.guard.js';
 
 const { fetch } = globalThis;
 const ORIGIN = 'http://localhost:3000';
@@ -328,5 +329,40 @@ test('story settings are all absent or all valid', () => {
       new RegExp(name),
     );
     assert.throws(() => readStoryConfig({ [name]: full[name] }), /Invalid API/);
+  }
+});
+
+test('the stream session check fails once the opening session is gone', async () => {
+  const auth = { ownerTagKey: undefined, api: {} };
+  auth.ownerTagKey = createAuth(
+    {},
+    {
+      origin: ORIGIN,
+      secret: 'story-routes-only-placeholder-secret-123',
+      githubClientId: 'test',
+      githubClientSecret: 'test',
+    },
+  ).ownerTagKey;
+  let session = { user: USER, session: { id: 's-1' } };
+  auth.api.getSession = async () => session;
+  const current = sessionStillCurrent(
+    auth,
+    { run: (operation) => operation() },
+    {
+      headers: { cookie: 'x.session_token=1' },
+      user: {
+        ...USER,
+        ownerTag: deriveOwnerTag(auth.ownerTagKey, USER.id, 's-1'),
+      },
+    },
+  );
+  assert.equal(await current(), true);
+  for (const next of [
+    null, // signed out or expired
+    { user: USER, session: { id: 's-2' } },
+    { user: { ...USER, id: 'user-2' }, session: { id: 's-1' } },
+  ]) {
+    session = next;
+    assert.equal(await current(), false);
   }
 });
