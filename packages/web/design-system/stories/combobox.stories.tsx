@@ -26,7 +26,7 @@ export const Default: Story = {
   render: () => (
     <Combobox>
       <ComboboxInput
-        className="w-64"
+        groupClassName="w-64"
         triggerLabel="Open color list"
         clearLabel="Clear selection"
         showClear
@@ -48,7 +48,7 @@ export const Disabled: Story = {
   render: () => (
     <Combobox disabled>
       <ComboboxInput
-        className="w-64"
+        groupClassName="w-64"
         triggerLabel="Open color list"
         disabled
         placeholder="Pick a color"

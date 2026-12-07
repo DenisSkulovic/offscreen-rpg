@@ -83,13 +83,14 @@ describe('Pagination', () => {
       </Pagination>,
     );
 
-    const active = screen.getByRole('button', { name: '2' });
+    const active = screen.getByRole('link', { name: '2' });
     expect(active.tagName).toBe('A');
     expect(active).toHaveAttribute('href', '/ledger/2');
     expect(active).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('button', { name: '1' })).not.toHaveAttribute(
+    expect(screen.getByRole('link', { name: '1' })).not.toHaveAttribute(
       'aria-current',
     );
+    expect(screen.queryByRole('button')).toBeNull();
   });
 });
 

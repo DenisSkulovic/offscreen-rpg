@@ -3,6 +3,14 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { Button } from '../src/components/button';
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from '../src/components/combobox';
+import { InputGroup, InputGroupButton } from '../src/components/input-group';
 import { Field, FieldError, FieldLabel } from '../src/components/field';
 import { Input } from '../src/components/input';
 import { Label } from '../src/components/label';
@@ -130,5 +138,93 @@ describe('core control exports', () => {
     expect(typeof TableRow).toBe('function');
     expect(typeof TableHead).toBe('function');
     expect(typeof TableCell).toBe('function');
+  });
+});
+
+describe('ComboboxInput native props', () => {
+  function renderInput(
+    props: Partial<React.ComponentProps<typeof ComboboxInput>> = {},
+  ) {
+    return render(
+      <Combobox items={['a', 'b']}>
+        <ComboboxInput
+          triggerLabel="Open list"
+          clearLabel="Clear value"
+          {...props}
+        />
+        <ComboboxContent>
+          <ComboboxList>
+            {(id: string) => (
+              <ComboboxItem key={id} value={id}>
+                {id}
+              </ComboboxItem>
+            )}
+          </ComboboxList>
+        </ComboboxContent>
+      </Combobox>,
+    );
+  }
+
+  it('applies className to the input and groupClassName to the group', () => {
+    renderInput({ id: 'ref', className: 'input-mark', groupClassName: 'w-56' });
+    const input = screen.getByRole('combobox');
+    expect(input).toHaveClass('input-mark');
+    expect(input).toHaveAttribute('id', 'ref');
+    expect(input.closest('[data-slot="input-group"]')).toHaveClass('w-56');
+    expect(input.closest('[data-slot="input-group"]')).not.toHaveClass(
+      'input-mark',
+    );
+  });
+
+  it('keeps the state callback className on the input', () => {
+    renderInput({ className: () => 'from-callback' });
+    expect(screen.getByRole('combobox')).toHaveClass('from-callback');
+  });
+
+  it('forwards ref and disabled to the native input and trigger', () => {
+    const ref = createRef<HTMLInputElement>();
+    renderInput({ ref, disabled: true });
+    expect(ref.current).toBe(screen.getByRole('combobox'));
+    expect(screen.getByRole('combobox')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Open list' })).toBeDisabled();
+  });
+
+  it('refuses a missing or blank rendered control label', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() => renderInput({ triggerLabel: '  ' })).toThrow(/triggerLabel/);
+    expect(() => renderInput({ showClear: true, clearLabel: '' })).toThrow(
+      /clearLabel/,
+    );
+    error.mockRestore();
+  });
+});
+
+describe('InputGroupButton className', () => {
+  it('applies string and state-callback classes and forwards ref and events', async () => {
+    const onClick = vi.fn();
+    const ref = createRef<HTMLButtonElement>();
+    render(
+      <InputGroup>
+        <InputGroupButton ref={ref} className="string-mark" onClick={onClick}>
+          One
+        </InputGroupButton>
+        <InputGroupButton className={() => 'callback-mark'}>
+          Two
+        </InputGroupButton>
+        <InputGroupButton disabled onClick={onClick}>
+          Three
+        </InputGroupButton>
+      </InputGroup>,
+    );
+    expect(screen.getByRole('button', { name: 'One' })).toHaveClass(
+      'string-mark',
+    );
+    expect(ref.current).toBe(screen.getByRole('button', { name: 'One' }));
+    expect(screen.getByRole('button', { name: 'Two' })).toHaveClass(
+      'callback-mark',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'One' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Three' }));
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 });

@@ -13,6 +13,8 @@ import {
 } from '../src/components/progress';
 import { RadioGroup, RadioGroupItem } from '../src/components/radio-group';
 import { Switch } from '../src/components/switch';
+import { Skeleton } from '../src/components/skeleton';
+import { Spinner } from '../src/components/spinner';
 
 describe('Checkbox', () => {
   it('associates a label and reflects checked and unchecked states', async () => {
@@ -170,5 +172,29 @@ describe('forms feedback exports', () => {
     expect(typeof Badge).toBe('function');
     expect(typeof Alert).toBe('function');
     expect(typeof Progress).toBe('function');
+  });
+});
+
+describe('Spinner and Skeleton semantics', () => {
+  it('is decorative by default with no unsolicited status or name', () => {
+    const { container } = render(<Spinner />);
+    const svg = container.querySelector('[data-slot="spinner"]');
+    expect(svg).toHaveAttribute('aria-hidden', 'true');
+    expect(svg).not.toHaveAttribute('role');
+    expect(svg).not.toHaveAttribute('aria-label');
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('exposes a caller-named spinner as an accessible status', () => {
+    render(<Spinner aria-label="Loading ledger" />);
+    expect(screen.getByRole('status', { name: 'Loading ledger' })).toBeTruthy();
+  });
+
+  it('keeps Skeleton inert', () => {
+    const { container } = render(<Skeleton className="h-4 w-24" />);
+    const node = container.querySelector('[data-slot="skeleton"]');
+    expect(node).not.toHaveAttribute('role');
+    expect(node).not.toHaveAttribute('aria-label');
+    expect(screen.queryByRole('status')).toBeNull();
   });
 });
