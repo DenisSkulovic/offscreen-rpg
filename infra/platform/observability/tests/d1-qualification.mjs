@@ -1494,8 +1494,99 @@ export function evaluateWireMatrix(attempts, expected) {
   return { pass: cases.every((c) => c.verdict === 'PASS'), cases };
 }
 
+/** G1-S: the child's events in their only accepted order, each exactly once. */
+export const SHUTDOWN_SEQUENCE = Object.freeze([
+  'listening',
+  'borrowers.held',
+  'probe.begin',
+  'admission.closed',
+  'release.received',
+  'probe.ok',
+  'probe.end',
+  'db.close.begin',
+  'db.close.end',
+  'telemetry.begin',
+  'telemetry.end',
+]);
+export const SHUTDOWN_LIMITS_MS = Object.freeze({
+  admission: 500,
+  quiet: 200,
+  release: 1500,
+  exit: 15_000,
+});
+const SHUTDOWN_FAILURES = {
+  'watchdog.fired': 'shutdown-watchdog',
+  'fixture.failed': 'shutdown-fixture',
+};
+const SHUTDOWN_EVENT_LIMIT = 32;
+const PARENT_TIMES = ['signalAt', 'admissionSeenAt', 'releaseAt', 'exitedAt'];
+
+/**
+ * Pure G1-S oracle. `events` are the child's IPC messages in arrival order; `parent` holds the
+ * parent's own monotonic milliseconds; `exit` is null while the child has not settled.
+ */
+export function evaluateShutdown(evidence) {
+  exactKeys(evidence, ['events', 'parent', 'exit'], 'shutdown-evidence');
+  const { events, parent, exit } = evidence;
+  need(exit !== null, 'shutdown-unsettled');
+  need(
+    Array.isArray(events) && events.length <= SHUTDOWN_EVENT_LIMIT,
+    'shutdown-evidence',
+  );
+  const position = new Map();
+  let last = 0;
+  for (const [index, message] of events.entries()) {
+    exactKeys(message, ['seq', 'event', 'at'], 'shutdown-evidence');
+    const { seq, event, at } = message;
+    need(
+      seq === index + 1 && Number.isFinite(at) && at >= last,
+      'shutdown-evidence',
+    );
+    last = at;
+    if (Object.hasOwn(SHUTDOWN_FAILURES, event)) {
+      throw new Refusal(SHUTDOWN_FAILURES[event]);
+    }
+    need(SHUTDOWN_SEQUENCE.includes(event), 'shutdown-evidence');
+    need(!position.has(event), 'shutdown-duplicate');
+    position.set(event, index);
+  }
+  need(
+    ['probe.begin', 'probe.ok', 'probe.end'].every((e) => position.has(e)),
+    'shutdown-probe',
+  );
+  need(position.size === SHUTDOWN_SEQUENCE.length, 'shutdown-missing');
+  const before = (first, second) => position.get(first) < position.get(second);
+  need(before('release.received', 'probe.end'), 'shutdown-probe-early');
+  need(before('probe.end', 'db.close.begin'), 'shutdown-db-early');
+  need(before('db.close.end', 'telemetry.begin'), 'shutdown-telemetry-early');
+  need(
+    SHUTDOWN_SEQUENCE.every((event, index) => position.get(event) === index),
+    'shutdown-order',
+  );
+
+  exactKeys(parent, PARENT_TIMES, 'shutdown-evidence');
+  const times = PARENT_TIMES.map((key) => parent[key]);
+  need(
+    times.every((t, i) => Number.isFinite(t) && (i === 0 || t >= times[i - 1])),
+    'shutdown-evidence',
+  );
+  const { signalAt, admissionSeenAt, releaseAt, exitedAt } = parent;
+  const limit = SHUTDOWN_LIMITS_MS;
+  need(admissionSeenAt - signalAt <= limit.admission, 'shutdown-admission');
+  need(releaseAt - admissionSeenAt >= limit.quiet, 'shutdown-quiet');
+  need(releaseAt - signalAt <= limit.release, 'shutdown-release-late');
+  need(exitedAt - signalAt <= limit.exit, 'shutdown-timeout');
+  // Native Nest hooks end by re-raising the signal; any exit code is a failed shutdown.
+  exactKeys(exit, ['code', 'signal'], 'shutdown-evidence');
+  need(exit.code === null && exit.signal === 'SIGTERM', 'shutdown-exit');
+  return {
+    signalToReleaseMs: releaseAt - signalAt,
+    signalToExitMs: exitedAt - signalAt,
+  };
+}
+
 // Each executor receives the admission result and runs only when its injected input exists.
-// Later slices add wire and shutdown here.
+// Wire and shutdown have oracles only: their parent-side orchestration is not bound.
 const EXECUTORS = {
   observe: { needs: 'query', execute: observe },
   sample: { needs: 'sample', execute: sample },

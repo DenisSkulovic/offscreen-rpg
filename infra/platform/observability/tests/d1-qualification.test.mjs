@@ -32,6 +32,7 @@ import {
   checkLogMarker,
   classifySeries,
   evaluateSample,
+  evaluateShutdown,
   evaluateWireMatrix,
   loopbackRequest,
   parseArgs,
@@ -45,6 +46,7 @@ import {
   RESPONSE_LIMIT,
   run,
   SERVICE_LIMIT_MIB,
+  SHUTDOWN_SEQUENCE,
   summarizeSamples,
   TTL_MS,
   WIRE_CASES,
@@ -1058,5 +1060,87 @@ test('all seven pass only with healthy matching positives', () => {
     ['W-A-root-', () => ({ extra: true }), 'wire-evidence'],
   ]) {
     assert.equal(negative(id, patch), `FAIL:${code}`, `${id} ${code}`);
+  }
+});
+
+const shutdownEvents = (names = SHUTDOWN_SEQUENCE) =>
+  names.map((event, index) => ({ seq: index + 1, event, at: index * 10 }));
+const shutdownEvidence = (patch = {}) => ({
+  events: shutdownEvents(),
+  parent: {
+    signalAt: 1000,
+    admissionSeenAt: 1020,
+    releaseAt: 1240,
+    exitedAt: 2000,
+  },
+  exit: { code: null, signal: 'SIGTERM' },
+  ...patch,
+});
+
+test('G1-S ordering and timing oracle accepts only the exact held shutdown', () => {
+  assert.deepEqual(evaluateShutdown(shutdownEvidence()), {
+    signalToReleaseMs: 240,
+    signalToExitMs: 1000,
+  });
+
+  const refuses = (patch, code) =>
+    assert.throws(
+      () => evaluateShutdown(shutdownEvidence(patch)),
+      (error) => error.code === code,
+      code,
+    );
+  const without = (name) => SHUTDOWN_SEQUENCE.filter((e) => e !== name);
+  const moved = (name, ahead) => {
+    const names = without(name);
+    names.splice(names.indexOf(ahead), 0, name);
+    return { events: shutdownEvents(names) };
+  };
+
+  refuses(moved('db.close.begin', 'probe.end'), 'shutdown-db-early');
+  refuses(moved('telemetry.begin', 'db.close.end'), 'shutdown-telemetry-early');
+  refuses(moved('probe.end', 'release.received'), 'shutdown-probe-early');
+  refuses(moved('probe.begin', 'borrowers.held'), 'shutdown-order');
+  for (const name of SHUTDOWN_SEQUENCE) {
+    refuses(
+      { events: shutdownEvents(without(name)) },
+      name.startsWith('probe.') ? 'shutdown-probe' : 'shutdown-missing',
+    );
+    refuses(
+      { events: shutdownEvents([...SHUTDOWN_SEQUENCE, name]) },
+      'shutdown-duplicate',
+    );
+  }
+  for (const [name, code] of [
+    ['watchdog.fired', 'shutdown-watchdog'],
+    ['fixture.failed', 'shutdown-fixture'],
+    ['unknown', 'shutdown-evidence'],
+  ]) {
+    refuses({ events: shutdownEvents([...SHUTDOWN_SEQUENCE, name]) }, code);
+  }
+  refuses({ events: shutdownEvents().slice(1) }, 'shutdown-evidence');
+
+  const at = (patch) => ({
+    parent: { ...shutdownEvidence().parent, ...patch },
+  });
+  refuses(at({ admissionSeenAt: 1501, releaseAt: 1800 }), 'shutdown-admission');
+  refuses(at({ releaseAt: 1219 }), 'shutdown-quiet');
+  refuses(at({ releaseAt: 2501, exitedAt: 3000 }), 'shutdown-release-late');
+  refuses(at({ exitedAt: 16_001 }), 'shutdown-timeout');
+  refuses(at({ exitedAt: 1100 }), 'shutdown-evidence');
+  refuses({ exit: null }, 'shutdown-unsettled');
+  refuses({ exit: { code: 0, signal: null } }, 'shutdown-exit');
+  refuses({ exit: { code: null, signal: 'SIGKILL' } }, 'shutdown-exit');
+});
+
+test('the shutdown child emits every event the oracle requires', () => {
+  const child = readFileSync(
+    new URL(
+      '../../../../apps/api/test/fixtures/d1-native-shutdown.mjs',
+      import.meta.url,
+    ),
+    'utf8',
+  );
+  for (const name of SHUTDOWN_SEQUENCE) {
+    assert.ok(child.includes(`'${name}'`), name);
   }
 });
