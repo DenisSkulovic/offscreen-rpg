@@ -1,6 +1,6 @@
 # DOM-D01 E3 | Story Play source map
 
-**Source evidence, not an implementation allocation.** Baseline [`34c0418f848a2b5ce5e8d0530210a165d2c9aba8`](https://github.com/DenisSkulovic/offscreen-rpg/tree/34c0418f848a2b5ce5e8d0530210a165d2c9aba8/packages/domain/story-play/src), source consolidation `3876988b4a767c11478beff15d44ed5ff8e8a66a`. [Current E3 candidate](E3-STORY-PLAY-RECONSTRUCTION.md). Source paths and symbols are from the frozen GitHub tree; local uncommitted changes unobserved. Inventory is exhaustive at directory/file level; import graph and cross-package operation signatures are not compiler-verified. Proposed destinations are hypotheses to resolve before freeze. No construction authority.
+**Source evidence, not an implementation allocation.** Baseline [`34c0418f848a2b5ce5e8d0530210a165d2c9aba8`](https://github.com/DenisSkulovic/offscreen-rpg/tree/34c0418f848a2b5ce5e8d0530210a165d2c9aba8/packages/domain/story-play/src), source consolidation `3876988b4a767c11478beff15d44ed5ff8e8a66a`. [Current E3 candidate](E3-STORY-PLAY-RECONSTRUCTION.md). Source paths and symbols are from the frozen GitHub tree; local uncommitted changes unobserved. Inventory is exhaustive at directory/file level; import graph and cross-package operation signatures are not compiler-verified. The [proposed reconstruction map](E3-FILE-MAP.md) now allocates all 117 source files and 73 test/support paths. This measured evidence remains the frozen baseline; the proposed map is not ratified or compiler-verified. No construction authority.
 
 ## 1. Source inventory
 
@@ -8,7 +8,7 @@ Measured Git blob bytes for all 117 `packages/domain/story-play/src/` files: 681
 
 | Current path under `src/` | Files | Bytes | Proposed responsibility / unresolved edge |
 | --- | ---: | ---: | --- |
-| `activities/` | 3 | 31,745 | Play `writing/activities/`; paid `generate-step.ts` with writing steps; factory organization and direct SQL/finance ownership clarified internally |
+| `activities/` | 3 | 31,745 | Play native `activities/`; paid `generate-step.ts` with writing steps; factory organization and direct SQL/finance ownership clarified internally |
 | `admission/` | 13 | 121,072 | Play commands, quote and status. Shared finance and command code to its actual owner; old dispatcher retirement unresolved |
 | `archive/` | 1 | 15,403 | Play read/history |
 | `at-hand/` | 1 | 7,687 | Play publication/reference rules; writer-facing formatting in internal writing if warranted |
@@ -27,7 +27,7 @@ Measured Git blob bytes for all 117 `packages/domain/story-play/src/` files: 681
 | `reconcile/` | 3 | 15,053 | Play writing recovery and native scheduling; separate meaningful query/transition phases internally, no new cross-package API |
 | `schemas/` | 12 | 28,981 | Preserve browser-safe closure; inspection/dev-stream schemas proposed Inspection; exact consumer imports open |
 | `steps/` | 7 | 43,061 | Play writing paid step authority and recorded outcomes |
-| `workflows/` | 3 | 7,696 | Play `writing/workflows/`; preserve deterministic bundle closure and native names |
+| `workflows/` | 3 | 7,696 | Play native `workflows/`; preserve deterministic bundle closure and native names |
 | `working/` | 14 | 95,883 | Play workspace edits, revisions and receipts; move cross-mount grep and tool bindings to writing (E3-02 source-level recommendation) |
 | `writer/` | 12 | 82,805 | Play writing composition/context/tools/run; proposal validation and stored submission with publication, shared limits remain canonical; exact file map open |
 | **Total** | **117** | **681,192** | No final allocation yet |
@@ -129,9 +129,9 @@ Actual candidate files (46,206 bytes before table declarations and shared type a
 | Cross-package edge | Actual source basis / selected proposal |
 | --- | --- |
 | Inspection → Play `/db` | `manifest.ts:readAttempts/recordedRows`, `events.ts:readSteps/readEffects`: explicit read-only metadata projections from admission, attempt, step, effect and publication. Document these queries; no raw content/digest or served-observation selection. |
-| Inspection → Play `/admission` type | `inspectionLaunchDeps` uses `Pick<LaunchDeps, 'designate' \| 'holdPermitted'>`; API already supplies it. Designation stays in the same launch transaction and refuses as before. |
+| Inspection → Play proposed `/commands` type | `inspectionLaunchDeps` uses `Pick<LaunchDeps, 'designate' \| 'holdPermitted'>`; API already supplies it. Designation stays in the same launch transaction and refuses as before. |
 | Inspection → Play `/progress` | Existing exports `hintChannel`, `PlayerStreamDeps`; additionally expose existing pure `playerPhaseOf` and `StoryState` used by manifest. |
-| Inspection → Play `/worker` type | Existing optional `PreviewPublisher` / `PreviewTarget` contract moves to Play-owned writing side; Inspection publisher implements it. Worker host installs; absence emits nothing. No new writer→inspection dependency. |
+| Inspection → Play proposed `/activities` type | Existing optional `PreviewPublisher` / `PreviewTarget` contract moves to Play-owned writing side; Inspection publisher implements it. Worker host installs; absence emits nothing. No new writer→inspection dependency. |
 | Inspection → Play `/schemas` | `schemas/inspection.ts` uses `playerPhaseSchema`; `schemas/dev-stream.ts` Zod-only. |
 | Inspection → Play root | `inspection/config.ts` uses existing `offscreenDeploymentSchema`; maintain one definition. |
 | API / Worker → Inspection | Actual config readers, `CommandDependencies`, Dev Stories providers/controllers and Worker role use existing inspection operations. No product orchestration moves to apps. |
@@ -163,4 +163,4 @@ Use [architecture laws](../../../../.agents/rules/architecture-boundaries.md), [
 
 The consolidation receipt reported 305/305 Story Play, 186/186 Document Collections, 13/13 Text Versioning and 135/135 Agents unit tests (639 total), frozen install and Story Play typecheck PASS. Not independently rerun. Native Story Play integration on combined revision, full workspace build/typecheck, browser, infrastructure and financial qualification were not run; preserve the inherited Workbench typecheck issue pending revalidation. WVW-R02 independent corrective acceptance, Wave V and VI joint proofs remain open. DOMAIN-CRAFT-01 was reported large uncommitted WIP, preserved separately; reconcile its generic database type convergence before construction. Other held lanes stay frozen. Do not use these source-level receipts as post-refactor proof.
 
-`test/integration/writer-joint.integration.ts` exercises actual writer bindings and `runWriterTurn` without the production Temporal Workflow. This supports distinct internal responsibilities, not necessarily a separate package. It also uses the old provider-free `admitInTransaction`; do not lose lifecycle, exact history, concurrency, refusal, replay, publication and erasure witnesses when retiring legacy. Full test relocation/coverage inventory is open. No native experiment, local checkout, compiled graph, or schema-equivalence proof was performed by the designer in this workshop.
+`test/integration/writer-joint.integration.ts` exercises actual writer bindings and `runWriterTurn` without the production Temporal Workflow. This supports distinct internal responsibilities, not necessarily a separate package. It also uses the old provider-free `admitInTransaction`; do not lose lifecycle, exact history, concurrency, refusal, replay, publication and erasure witnesses when retiring legacy. Path-level test allocation and legacy witness disposition are in [E3 file map §§3–5](E3-FILE-MAP.md). Exhaustive caller and one-to-one behavioral coverage reconciliation remain open. No native experiment, local checkout, compiled graph, or schema-equivalence proof was performed by the designer in this workshop.
