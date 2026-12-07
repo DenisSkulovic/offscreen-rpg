@@ -240,7 +240,18 @@ test('an edit records a receipt only when applied; its preparation reads record 
     [null, null],
   );
 
+  // Mastra drops the read record after any edit it answers with text, so the unmatched edit
+  // spent the permission: nothing applies until the file is read again.
+  const spent = await w.run('edit_file', edit('alpha', 'omega'));
+  assert.deepEqual(spent.outcome, {
+    kind: 'recoverable',
+    code: 'read-required',
+  });
+  assert.equal((await rowOf(w.started, spent.effectKey))?.receipt_ref, null);
+  await w.run('read_file', A);
+
   const applied = await w.run('edit_file', edit('alpha', 'omega'));
+  assert.equal(applied.outcome.kind, 'ok');
   const receipted = await rowOf(w.started, applied.effectKey);
   assert.deepEqual(
     [receipted?.status, receipted?.receipt_ref],
