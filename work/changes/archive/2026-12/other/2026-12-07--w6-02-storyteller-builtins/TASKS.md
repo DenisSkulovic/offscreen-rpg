@@ -1,8 +1,8 @@
 # W6-02 | Task queue
 
 - **Base:** `implementation/wave-vi-first-playable` containing main `c7ed34cd214d9c27a627269547825330f7cf24da`. T01 anchors rechecked at source `56c5a11a4`.
-- **State:** T01 released under the group commission. Later tasks follow this DAG. **Selected task:** none.
-- **Contract owners:** [SCP E2 §3](../../../../designs/open/starter-content/E2-CANDIDATE.md#3-built-in-profiles-and-skills-operator-publisher), [CONVERGENCE §5.1](../../../../designs/committee/first-playable/CONVERGENCE.md#51-persisted-shape) and [CHANGE](CHANGE.md).
+- **State:** T01–T07 done (2026-12-07). **Selected task:** none.
+- **Contract owners:** [SCP E2 §3](../../../../../designs/open/starter-content/E2-CANDIDATE.md#3-built-in-profiles-and-skills-operator-publisher), [CONVERGENCE §5.1](../../../../../designs/committee/first-playable/CONVERGENCE.md#51-persisted-shape) and [CHANGE](CHANGE.md).
 - **Shared locks:** the migration stream belongs to T02 (registry and identity list) and T07 (generation). The new tool manifest and the lockfile belong to the custodian.
 - **DAG:** T01 → T02 → T03 → T04 → T05 → T07; T06 after T01 and T04 (it calls the builtins module), before T07.
 - **Paths below** are relative to `packages/domain/storyteller/` unless they start with `tools/`, `content/` or `packages/`.
@@ -13,7 +13,7 @@
 | T06 content files ∥ T02–T05 | yes, for `content/storyteller/**` only | none | parallel-safe in a separate worktree; the command half of T06 waits for T04 |
 | T07 | consumes all | migration stream, native DB | last |
 
-## T01 | Writer-facing settings and the revision field | PLANNER-READY
+## T01 | Writer-facing settings and the revision field | DONE
 
 - **Depth:** PATCH.
 - **Requires:** the commission.
@@ -45,7 +45,7 @@
   - `policy: 'loud'`.
 - **Stop:** a number field is required (`canonicalJson` refuses non-integers).
 
-## T02 | Built-in release relation | PLANNER-READY
+## T02 | Built-in release relation | DONE
 
 - **Depth:** PATCH.
 - **Requires:** T01.
@@ -61,7 +61,7 @@
 - **Test:** the tables unit test asserts the names of the PK, both FKs and every CHECK.
 - **Stop:** the composite FK target unique is absent (WVW-04 not on the base).
 
-## T03 | Skill persistence and reuse verification | PLANNER-READY
+## T03 | Skill persistence and reuse verification | DONE
 
 - **Depth:** high: integrity.
 - **Requires:** T02.
@@ -79,7 +79,7 @@
 - **Negative (native):** a blob row whose content is altered by the admin connection is refused on reuse and stays unrewritten.
 - **Stop:** verification needs a nested transaction.
 
-## T04 | Built-ins module | PLANNER-READY
+## T04 | Built-ins module | DONE
 
 - **Depth:** high: idempotency, lock order, unknown commit.
 - **Requires:** T03.
@@ -122,7 +122,7 @@
   - `builtinRootId` differs from a custom root id with the same key text.
 - **Stop:** publication needs a fake OWNER member, or a call to `createRoot`, `saveProfile` or `setProfileAvailability`.
 
-## T05 | Selectable list and default profile | PLANNER-READY
+## T05 | Selectable list and default profile | DONE
 
 - **Depth:** PATCH.
 - **Requires:** T04.
@@ -145,7 +145,7 @@
   - `defaultProfile` after `novelist` is archived is `unavailable`, while an explicit other built-in pin stays selectable through `requireSelectableProfileInTransaction`.
 - **Stop.**
 
-## T06 | Release data and operator command | PLANNER-READY
+## T06 | Release data and operator command | DONE
 
 - **Depth:** PATCH.
 - **Requires:** T01 for the content; T04 for the command. The custodian has created the manifest and the lockfile entry for `@offscreen/storyteller-publish` (dependencies `@offscreen/storyteller`, `@offscreen/db`, `@mastra/core`).
@@ -172,7 +172,7 @@
   - a `treeDigest` mismatch.
 - **Stop:** `LocalSkillSource` cannot read a directory outside a Mastra workspace without a filesystem adapter; return with the exact error.
 
-## T07 | Migration and native qualification | PLANNER-READY
+## T07 | Migration and native qualification | DONE
 
 - **Depth:** PATCH, then VERIFY.
 - **Requires:** T05 and T06, and a merge of the current integration head (after every Wave V migration).
@@ -183,7 +183,7 @@
   - `packages/foundation/db/test/unit/migration-journal.test.ts`;
   - `test/integration/storyteller.integration.ts`;
   - `test/fixtures/**`.
-- **Read:** the WVW-10 T07 recipe ([TASKS](../../wave-v-writer/wvw-10-text-storage/TASKS.md#t07--migration-and-native-qualification--planner-ready)); `0002_storyteller_profiles_and_skills.sql:101` (REVOKE pattern); [PROOF](PROOF.md).
+- **Read:** the WVW-10 T07 recipe ([TASKS](../2026-12-06--wvw-10-text-storage/TASKS.md#t07--migration-and-native-qualification--planner-ready)); `0002_storyteller_profiles_and_skills.sql:101` (REVOKE pattern); [PROOF](PROOF.md).
 - **Algorithm:**
   1. Run `drizzle-kit generate`. Append `REVOKE UPDATE, DELETE ON storyteller_builtin_release FROM game_runtime`. The new column is nullable, so no backfill is needed.
   2. Update the baseline, the journal test and the rolling guards.

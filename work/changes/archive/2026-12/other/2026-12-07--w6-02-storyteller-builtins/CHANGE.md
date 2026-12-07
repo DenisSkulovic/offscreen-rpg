@@ -1,8 +1,8 @@
 # W6-02 | Storyteller built-in profiles, skills and creative defaults
 
-**State: PLANNED — not commissioned.** [Group](../README.md). Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-02-storyteller-builtins`, cut from it.
+**State: DONE at source scope (2026-12-07).** Joined on `implementation/wave-vi-first-playable` from `change/w6-02-storyteller-builtins`. G01 and G02 passed; the independent review returned ACCEPT; residual findings are in the [receipt](PROOF.md#receipt-2026-12-07). Migration `0009_serious_thunderbolt` is joined. G03 and the design-level acceptance below stay open. [Group](../../../../open/wave-vi-first-playable/README.md).
 - **Kind:** implementation.
-- **Authority:** owner ratification of the Wave VI designs and CONVERGENCE at `7aa286d42` (2026-12-06), promoted to main at `9ec1a05f4`. Construction is not commissioned.
+- **Authority:** owner ratification of the Wave VI designs and CONVERGENCE at `7aa286d42` (2026-12-06), promoted to main at `9ec1a05f4`; construction under the Wave VI group commission.
 
 **Outcome.** An operator can publish the four reviewed built-in Storyteller profiles and their five craft skills from Git into the database, as immutable releases, with typed creative defaults. The server can then resolve the default profile (`novelist`), list exactly the profiles a player may select, and resolve an exact built-in release for a prepared experience.
 
@@ -13,7 +13,7 @@
 
 ## Authority and baseline
 
-- **Design:** [SCP E2](../../../../designs/open/starter-content/E2-CANDIDATE.md) §2, §3 (all subsections), §8 Storyteller row (counterpart conditions), §11 Storyteller rows. [CONVERGENCE §5](../../../../designs/committee/first-playable/CONVERGENCE.md#5-creative-settings) (`WriterFacingSettingsV1`). Release text: [CATALOGUE](../../../../designs/open/starter-content/CATALOGUE.md) (profiles, typed creative defaults, craft skills).
+- **Design:** [SCP E2](../../../../../designs/open/starter-content/E2-CANDIDATE.md) §2, §3 (all subsections), §8 Storyteller row (counterpart conditions), §11 Storyteller rows. [CONVERGENCE §5](../../../../../designs/committee/first-playable/CONVERGENCE.md#5-creative-settings) (`WriterFacingSettingsV1`). Release text: [CATALOGUE](../../../../../designs/open/starter-content/CATALOGUE.md) (profiles, typed creative defaults, craft skills).
 - **Baseline:** `main` after `implementation/domain-wave-v` (WVW-01..10) is integrated. Source anchors in [SOURCE-MAP](SOURCE-MAP.md) were verified on `implementation/domain-wave-v` at `26a3e2d2f`. Recheck them at dispatch.
 - **Integration:** `implementation/wave-vi-first-playable`, never main directly.
 
@@ -40,7 +40,7 @@
 
 ## Collisions
 
-- **Migration stream** (the shared exclusive writer set in the [Wave V group README](../../wave-v-writer/README.md), "Shared exclusive writers"): serialized with W6-01 and every Wave V migration. W6-02 generates before W6-01, because W6-01 imports this Change's settings schema.
+- **Migration stream** (the shared exclusive writer set in the [Wave V group README](../../../../open/wave-v-writer/README.md), "Shared exclusive writers"): serialized with W6-01 and every Wave V migration. W6-02 generates before W6-01, because W6-01 imports this Change's settings schema.
 - **Storyteller exports:** W6-01 consumes `writerFacingSettingsSchema` and `ProfileRevisionCapture.creativeDefaults` (T01). W6-03 consumes `resolveBuiltinRelease` and the release digest (T04, T06). W6-06 consumes `defaultProfile` and `listSelectableProfiles`.
 - **Lockfile and manifests:** the new `tools/storyteller-publish/package.json` and its lockfile entry belong to the custodian, on the Change branch, before T06.
 - No other Wave VI Change writes `packages/domain/storyteller/**`.

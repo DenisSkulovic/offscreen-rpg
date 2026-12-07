@@ -7,8 +7,9 @@ import {
   roleOf,
   skillIdsOf,
 } from './profiles/queries.js';
-import { uuidSchema } from './profiles/schemas.js';
-import { bodySha256 } from './profiles/schemas.js';
+import type { WriterFacingSettingsV1 } from './settings/writer-facing.js';
+import { creativeDefaultsOf } from './profiles/queries.js';
+import { bodySha256, uuidSchema } from './profiles/schemas.js';
 import { decideSelection } from './sharing.js';
 
 export const profilePinSchema = z.strictObject({
@@ -59,6 +60,7 @@ export interface ProfileRevisionCapture {
   presentation: Record<string, string>;
   /** Exactly the skill versions of this revision, sorted. */
   skillVersionIds: string[];
+  creativeDefaults: WriterFacingSettingsV1 | null;
 }
 
 /**
@@ -87,5 +89,6 @@ export async function readProfileRevision(
     bodySha256: row.bodySha256,
     presentation: row.presentation as Record<string, string>,
     skillVersionIds: await skillIdsOf(db, row.id),
+    creativeDefaults: creativeDefaultsOf(row.creativeDefaults),
   };
 }

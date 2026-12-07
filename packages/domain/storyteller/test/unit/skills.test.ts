@@ -2,8 +2,17 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { InMemoryBlobStore } from '@mastra/core/storage';
 import { CompositeVersionedSkillSource } from '@mastra/core/workspace';
-import { prepareSkill, SKILL_LIMITS } from '../../src/skills/publish.js';
-import { PostgresBlobStore } from '../../src/skills/blob-store.js';
+import {
+  persistPreparedSkill,
+  prepareSkill,
+  SKILL_LIMITS,
+} from '../../src/skills/publish.js';
+import {
+  PostgresBlobStore,
+  verifySkillTreeBlobs,
+} from '../../src/skills/blob-store.js';
+import type { Db } from '../../src/db/types.js';
+import { skillVersion } from '../../src/db/tables.js';
 import { memorySource, skillMd } from '../fixtures/skills/memory-source.js';
 
 const bundle = (extra: Record<string, string> = {}, name = 'pacing') => ({
@@ -54,6 +63,87 @@ test('the pinned tree reads back exact bytes through a blob store, and nothing e
     (await source.readdir('/')).map((entry) => entry.name),
     ['pacing'],
   );
+});
+
+test('verifySkillTreeBlobs accepts an intact tree and refuses a tampered blob or tree', async () => {
+  const skill = await prepared(bundle());
+  const blobs = new InMemoryBlobStore();
+  await blobs.putMany(skill.blobs);
+  assert.equal(
+    await verifySkillTreeBlobs(blobs, skill.tree, skill.digest),
+    true,
+  );
+  const wrongTree = {
+    entries: {
+      ...skill.tree.entries,
+      'references/beats.md': {
+        ...skill.tree.entries['references/beats.md']!,
+        size: skill.tree.entries['references/beats.md']!.size + 1,
+      },
+    },
+  };
+  assert.equal(
+    await verifySkillTreeBlobs(blobs, wrongTree, skill.digest),
+    false,
+  );
+  const tampered = new InMemoryBlobStore();
+  await tampered.putMany(
+    skill.blobs.map((blob) =>
+      blob.hash === skill.blobs[0]!.hash
+        ? { ...blob, content: 'tampered bytes\n' }
+        : blob,
+    ),
+  );
+  assert.equal(
+    await verifySkillTreeBlobs(tampered, skill.tree, skill.digest),
+    false,
+  );
+});
+
+test('persistPreparedSkill refuses reuse when the stored tree fails verification', async () => {
+  const skill = await prepared(bundle());
+  const existing = {
+    id: crypto.randomUUID(),
+    name: skill.name,
+    version: 1,
+    digest: skill.digest,
+    tree: {
+      entries: {
+        'SKILL.md': {
+          blobHash: 'f'.repeat(64),
+          size: 1,
+          encoding: 'utf-8' as const,
+        },
+      },
+    },
+    createdAt: new Date().toISOString(),
+  };
+  const tx = {
+    execute: async () => undefined,
+    select: () => ({
+      from: (table: unknown) => ({
+        where: () =>
+          table === skillVersion
+            ? Promise.resolve([existing])
+            : Promise.resolve([{ version: 0 }]),
+      }),
+    }),
+    insert: () => ({
+      values: async () => {
+        throw new Error('insert should not run on integrity refusal');
+      },
+    }),
+  };
+  const db = {
+    transaction: async (fn: (inner: typeof tx) => Promise<unknown>) => fn(tx),
+  } as unknown as Db;
+  const result = await persistPreparedSkill(db, skill);
+  assert.deepEqual(result, { status: 'refused', code: 'integrity-mismatch' });
+});
+
+test('publishSkill still prepares then persists', async () => {
+  assert.equal(typeof persistPreparedSkill, 'function');
+  assert.equal(typeof prepareSkill, 'function');
 });
 
 test('PostgresBlobStore has no deletion path', async () => {

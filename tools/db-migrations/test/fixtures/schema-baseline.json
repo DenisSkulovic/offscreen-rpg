@@ -1,6 +1,6 @@
 {
-  "id": "b465e625-dcde-4e43-acb3-a5b50e99adf4",
-  "prevId": "47dd4c14-b76d-4480-8c38-d25eb7877d80",
+  "id": "79f09d81-8677-48b8-8ece-1a36d40188c9",
+  "prevId": "b465e625-dcde-4e43-acb3-a5b50e99adf4",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1892,6 +1892,138 @@
       },
       "isRLSEnabled": false
     },
+    "public.storyteller_builtin_release": {
+      "name": "storyteller_builtin_release",
+      "schema": "",
+      "columns": {
+        "profile_id": {
+          "name": "profile_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_sequence": {
+          "name": "source_sequence",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "manifest_digest": {
+          "name": "manifest_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "revision_id": {
+          "name": "revision_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "operator": {
+          "name": "operator",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_ref": {
+          "name": "source_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "storyteller_builtin_release_profile_id_revision_id_idx": {
+          "name": "storyteller_builtin_release_profile_id_revision_id_idx",
+          "columns": [
+            {
+              "expression": "profile_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "revision_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "storyteller_builtin_release_profile_id_fkey": {
+          "name": "storyteller_builtin_release_profile_id_fkey",
+          "tableFrom": "storyteller_builtin_release",
+          "tableTo": "storyteller_profile",
+          "columnsFrom": [
+            "profile_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "storyteller_builtin_release_profile_revision_fkey": {
+          "name": "storyteller_builtin_release_profile_revision_fkey",
+          "tableFrom": "storyteller_builtin_release",
+          "tableTo": "storyteller_profile_revision",
+          "columnsFrom": [
+            "profile_id",
+            "revision_id"
+          ],
+          "columnsTo": [
+            "profile_id",
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "storyteller_builtin_release_pkey": {
+          "name": "storyteller_builtin_release_pkey",
+          "columns": [
+            "profile_id",
+            "source_sequence"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "storyteller_builtin_release_source_sequence_check": {
+          "name": "storyteller_builtin_release_source_sequence_check",
+          "value": "\"storyteller_builtin_release\".\"source_sequence\" between 1 and 2147483646"
+        },
+        "storyteller_builtin_release_manifest_digest_check": {
+          "name": "storyteller_builtin_release_manifest_digest_check",
+          "value": "manifest_digest ~ '^[0-9a-f]{64}$'"
+        },
+        "storyteller_builtin_release_operator_check": {
+          "name": "storyteller_builtin_release_operator_check",
+          "value": "char_length(\"storyteller_builtin_release\".\"operator\") between 1 and 256"
+        },
+        "storyteller_builtin_release_source_ref_check": {
+          "name": "storyteller_builtin_release_source_ref_check",
+          "value": "\"storyteller_builtin_release\".\"source_ref\" is null or char_length(\"storyteller_builtin_release\".\"source_ref\") between 1 and 256"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.storyteller_profile": {
       "name": "storyteller_profile",
       "schema": "",
@@ -2283,6 +2415,12 @@
           "notNull": true,
           "default": "'{}'::jsonb"
         },
+        "creative_defaults": {
+          "name": "creative_defaults",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "text",
@@ -2357,6 +2495,10 @@
         "storyteller_profile_revision_created_by_check": {
           "name": "storyteller_profile_revision_created_by_check",
           "value": "char_length(\"storyteller_profile_revision\".\"created_by\") between 1 and 256"
+        },
+        "storyteller_profile_revision_creative_defaults_check": {
+          "name": "storyteller_profile_revision_creative_defaults_check",
+          "value": "\"storyteller_profile_revision\".\"creative_defaults\" is null or jsonb_typeof(\"storyteller_profile_revision\".\"creative_defaults\") = 'object'"
         }
       },
       "isRLSEnabled": false

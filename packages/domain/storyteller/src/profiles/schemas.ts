@@ -1,6 +1,10 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { canonicalDigest } from '../canonical.js';
+import {
+  canonicalCreativeDefaults,
+  writerFacingSettingsSchema,
+} from '../settings/writer-facing.js';
 
 /** STO E1 §3 initial bounds; not lifted. Name/description count UTF-16 units. */
 export const PROFILE_LIMITS = Object.freeze({
@@ -50,12 +54,38 @@ export const profileContentSchema = z.strictObject({
     .max(PROFILE_LIMITS.skillsPerRevision)
     .refine((ids) => new Set(ids).size === ids.length)
     .default([]),
+  creativeDefaults: z.preprocess(
+    (value) => {
+      if (value === undefined) return undefined;
+      if (value === null) return null;
+      if (
+        typeof value === 'object' &&
+        value !== null &&
+        Object.keys(value as object).length === 0
+      )
+        return null;
+      return value;
+    },
+    writerFacingSettingsSchema.nullable().default(null),
+  ),
 });
-export type ProfileContent = z.infer<typeof profileContentSchema>;
+
+type ParsedProfileContent = z.infer<typeof profileContentSchema>;
+
+/** Callers may omit `creativeDefaults`; parse supplies null. */
+export type ProfileContent = Omit<ParsedProfileContent, 'creativeDefaults'> & {
+  creativeDefaults?: ParsedProfileContent['creativeDefaults'];
+};
 
 /** Order of selected skills is not meaningful; the digest sorts it. */
 export function normalizeContent(content: ProfileContent): ProfileContent {
-  return { ...content, skillVersionIds: [...content.skillVersionIds].sort() };
+  return {
+    ...content,
+    skillVersionIds: [...content.skillVersionIds].sort(),
+    creativeDefaults: canonicalCreativeDefaults(
+      content.creativeDefaults ?? null,
+    ),
+  };
 }
 
 export const bodySha256 = (body: string): string =>
