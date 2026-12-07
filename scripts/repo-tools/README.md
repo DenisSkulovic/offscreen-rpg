@@ -1,6 +1,6 @@
 # Repository tooling
 
-Repository-level maintenance and architecture checks live here. `module-graph.mjs` discovers workspace packages and inspects their source imports; workspace discovery and source scanning must agree.
+Repository-level maintenance and architecture checks live here. `module-graph.mjs` makes the workspace checks dependency-cruiser cannot yet make and runs as part of `pnpm lint:deps`.
 
 ## Parallel workspace handoffs
 
@@ -18,10 +18,6 @@ Focused tests: `python3 scripts/repo-tools/parallel-workspace-test.py` uses temp
 
 **Wiki retrieval (E5, measured 2026-11-30 at `17059aa533e6f74eaa6e52c9935bb017bffd6da4`):** direct owner navigation is complete, but static v2 complete top-five retrieval is 33.33% for 30 original questions and 20% for ten derived paraphrases; primary-owner top-five recall is 66.67% and 30% respectively. Compound status retrieval is incomplete (0% complete top-five). The three E2 questions about item ownership, consequence admission and implemented standing returned misleading or incomplete primary destinations; historical distractors can rank highly. A search score or heading classification is not authority. Follow the permanent owner and its evidence/limits using [documentation navigation](../../docs/README.md). The migrated owner dataset is `wiki-static-v1-e5-owner-migration`; the v2 and paraphrase reports still carry the old version label, and those paraphrases are not an independent held-out evaluation. Preserve these limitations (E5 joint review M01/M04/M05); revisit ranking, authority classification, compound answer coverage and version propagation only through an explicitly selected bounded tooling improvement with independent questions and negative historical cases. Do not tune against the frozen gold alone.
 
-**AC08 graph check:** `node scripts/repo-tools/module-graph.mjs --json` on the AC08 worktree still reports one `forbidden-authority-writer-import` in `packages/story-engine`, unchanged by Agent Core. Joint closure comparison remains NOT RUN.
-
-**AC-M01 focused proof (2026-11-27, PASS):** `module-graph.mjs` loads manifests before listing source and keeps a file only when it sits under a loaded package `src/` tree. A temp Git fixture showed an undeclared grouped import of `@offscreen/fixture` from `packages/platform/nested/src/index.ts`, then a declared resolved edge, a README-only directory excluded, and a duplicate package name refused through the existing manifest-unreadable route. `node --test scripts/repo-tools/module-graph.test.mjs` passed, including the existing injected graph cases.
-
 **Knowledge boundary (2026-11-27, PASS):** `classifyPackageExport` and `classifyCommandAuthority` accept one recognized family segment. Direct `classifyKnowledgeBoundary` cases cover a grouped manifest export, a grouped `src/index.ts` export, a grouped command schema, an unrecognized nested path, and a test file. Named persistence paths are unchanged. `node scripts/repo-tools/wiki-content-health.mjs --self-test` passed.
 
-Joint E1 certification, the real repository graph after packages move, and broad wiki maintenance remain with AC08. These focused checks do not certify that layout.
+Joint E1 certification and broad wiki maintenance remain with AC08. These focused checks do not certify that layout.

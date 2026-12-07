@@ -7,7 +7,6 @@
  * - The Next `@/` alias is deliberately unresolvable: no `tsConfig` is set, so
  *   TypeScript `paths` cannot bypass package `exports`. Adopting `@/` needs an
  *   explicit rule change here.
- * - Every rule is severity `warn` during the D01-05 ratchet.
  */
 
 // Shared path fragments, defined once.
@@ -40,7 +39,7 @@ const DB_ACCESS = [
 
 const RETIRED_WORKSPACES =
   'application|contracts|identity-persistence|story-persistence|story-engine|game|workflows|lab-interface|game-authority-protocol';
-// Mirrors RETIRED_DB_EXPORT_SUBPATHS in scripts/repo-tools/module-graph.mjs.
+// Retired @offscreen/db export subpaths.
 const RETIRED_DB_SUBPATHS =
   'schema|terminal-auth-schema|draft-schema|generation-schema|story-schema|launch-schema|campaign-schema|storyteller-schema|admin-schema|qa-schema|outbox-schema|outbox|outbox-relay';
 
@@ -241,15 +240,17 @@ module.exports = {
     {
       name: 'testing-subpath-test-only',
       comment:
-        'The object-storage `./testing` export is imported only from test files (temporal-payloads `./testing` joins when that package lands).',
+        'The object-storage and temporal-payloads `./testing` exports are imported only from test files.',
       severity: 'error',
       from: { pathNot: TEST_FILES },
-      to: { path: '^packages/foundation/object-storage/dist/testing\\.js$' },
+      to: {
+        path: '^packages/foundation/(object-storage|temporal-payloads)/dist/testing\\.js$',
+      },
     },
     {
       name: 'sql-free',
       comment:
-        'Browser roots, schemas closures and entitlements source reach no database access. Overlaps browser-no-server/schemas-pure targets on purpose (distinct legacy code). Edges from tools to @offscreen/db-migrations are unchecked, as with module-graph today.',
+        'Browser roots, schemas closures and entitlements source reach no database access. Overlaps browser-no-server/schemas-pure targets on purpose (distinct legacy code). Edges from tools to @offscreen/db-migrations are unchecked.',
       severity: 'error',
       from: {
         path: [
@@ -287,8 +288,25 @@ module.exports = {
           '^packages/foundation/db/dist/src/(index|migrations/migrate)\\.js$',
       },
     },
-    // ---- Restricted subpaths: one entry per accepted restriction, written by the owning
-    // Change (e.g. @offscreen/usage/composition only from story-play and usage, W6-04). ----
+    {
+      name: 'domain-no-nestjs',
+      comment:
+        'Domain packages stay framework-free; NestJS modules, controllers and guards are composed outside packages/domain.',
+      severity: 'error',
+      from: { path: '^packages/domain/' },
+      to: { path: '(^|/)@nestjs/' },
+    },
+    // ---- Restricted subpaths: one entry per accepted restriction. ----
+    {
+      name: 'usage-composition-importers',
+      comment:
+        '@offscreen/usage/composition is imported only by story-play and by Usage itself, tests included.',
+      severity: 'error',
+      from: { pathNot: '^packages/(domain/story-play|commerce/usage)/' },
+      to: {
+        path: '^packages/commerce/usage/dist/src/composition/index\\.js$',
+      },
+    },
   ],
   options: {
     preserveSymlinks: false,

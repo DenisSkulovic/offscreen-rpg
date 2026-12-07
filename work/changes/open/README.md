@@ -14,7 +14,7 @@
 
 **UI-D01:** [construction group](ui-foundation/README.md), E1 source on main, bounded G04/G05 recorded. E2 owner-ratified; UI-D01-02–05 and 06 source including M03/T12 on main as a nonfinal checkpoint, 06 and the Design open, P1–P4 acceptance incomplete; P5 separate. No direct-main Change exception; G06 held.
 
-**MONO-D01:** [open group](monorepo-engineering/README.md) retains only MONO-D01-04 (B2, deferred: stale compiled-test output and Web generated-type ordering need an owner decision) and held C/D. A1/A2/B1 are Done and archived (`907db26d5`, `d3f0ef84a`, `483393ba0`).
+**MONO-D01:** [register](monorepo-engineering/README.md). -01 to -08 are source-complete and archived; -07 is on `implementation/monorepo-engineering`, not yet main. Joint acceptance is outstanding.
 
 
 

@@ -62,6 +62,10 @@ const FORBIDDEN_ROOT_KEYS = [
   'test:focus',
   'db:baseline',
   'db:reset:test',
+  'repo:module-graph',
+  'repo:module-graph:test',
+  'repo:host-domain-imports',
+  'repo:host-domain-imports:test',
 ];
 
 test('root package.json exposes the supported public command surface', () => {
