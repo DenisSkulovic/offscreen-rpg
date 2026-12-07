@@ -1,7 +1,7 @@
 # W6-10b | Task queue
 
 - **Base:** latest `implementation/wave-vi-first-playable` with WVW-08 T05a. T03 deployment schema needs no HTTP predecessor; API source uses the actual T01 and archive/guard contracts, final refusal/registration wiring consumes W6-08 T02. Preserve active RH-MAINT-01 source and receipts.
-- **State:** commissioned. T01 and T02 done; the `deployment.ts` part of T03 done. **Selected task:** none; the catalogue and archive source and the refusal wiring need the W6-08 T02 table, which is not yet joined.
+- **State:** commissioned. T01 and T02 done; the `deployment.ts` part of T03 done. **Eligible next:** catalogue and archive controller source; their refusal codes and registration follow the W6-08 T02 table, which is on its unjoined branch.
 - **Contract owners:** [PLIB](../../../../designs/open/product-library/E2-CANDIDATE.md) and [CHANGE](CHANGE.md).
 - **Shared locks:** `apps/api/src/{app.module.ts,config/env.schema.ts}`, `apps/web/next.config.ts`, the package exports and the lockfile (custodian).
 - **DAG (source):** T01 ∥ T02 ∥ T03 deployment-schema portion; T03 catalogue/archive source consumes T01 and real read/guard contracts, with refusal-table/registration wiring after W6-08 T02. T04 viewer/UI source consumes T02, committed Library DTO contract and W6-09 T01 OwnerScope; final route wiring consumes T03. T05 test authorship after relevant contracts, native execution after T01/T03 and joined HTTP prerequisites, independent of T04. All required Change proof remains before join.
