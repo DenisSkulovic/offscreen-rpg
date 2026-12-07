@@ -7,12 +7,17 @@ import { writerAdmissionPolicy } from '@offscreen/story-play/admission';
 import { createHintPublisher } from '@offscreen/story-play/progress';
 import { createDataConverter, KeyRing } from '@offscreen/temporal-payloads';
 import { Client, Connection } from '@temporalio/client';
-import { readInspectionConfig, readStoryConfig } from '../config/env.schema.js';
+import {
+  readInspectionConfig,
+  readPreviewSubscriberUrl,
+  readStoryConfig,
+} from '../config/env.schema.js';
 import type { StorySurface } from '../modules/story-play/story-surface.js';
 
 /**
  * The process connections of the story routes; empty without story settings. Redis carries
- * content-free hints only, so startup does not wait for it. No funding provider exists
+ * content-free hints and, for development inspection, preview text on its own user, so
+ * startup does not wait for it. No funding provider exists
  * yet, so the package refuses every funded admission.
  */
 export async function createStorySurface(
@@ -21,6 +26,7 @@ export async function createStorySurface(
 ): Promise<StorySurface> {
   // Parsed first: a refused inspection setting stops startup with or without story settings.
   const inspection = readInspectionConfig(env);
+  const previewUrl = readPreviewSubscriberUrl(env);
   const config = readStoryConfig(env);
   if (!config) return {};
   const release = await readStarterRelease(config.starterContentDir);
@@ -53,6 +59,14 @@ export async function createStorySurface(
   const subscriber = createSubscriber(redis, report);
   void redis.connect().catch(report);
   void subscriber.connect().catch(report);
+  const previewRedis =
+    previewUrl === undefined
+      ? undefined
+      : createRedisClient(previewUrl, report);
+  // `createSubscriber` duplicates it; the original is never connected.
+  const previewSubscriber =
+    previewRedis && createSubscriber(previewRedis, report);
+  void previewSubscriber?.connect().catch(report);
   const publisher = createHintPublisher(redis);
   let closed: Promise<void> | undefined;
   return {
@@ -60,6 +74,7 @@ export async function createStorySurface(
     quoteTtlSeconds: config.quoteTtlSeconds,
     release,
     subscriber,
+    previewSubscriber,
     hints: { storyChanged: (storyId) => publisher.publish(storyId) },
     writer: { policy },
     inspection,
@@ -67,6 +82,7 @@ export async function createStorySurface(
     close: () =>
       (closed ??= (async () => {
         subscriber.close();
+        previewSubscriber?.close();
         redis.destroy();
         s3.destroy();
         await connection.close();

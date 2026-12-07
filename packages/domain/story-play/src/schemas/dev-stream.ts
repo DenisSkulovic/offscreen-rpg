@@ -42,6 +42,8 @@ export const devEventSchema = z.discriminatedUnion('type', [
     text: z.string(),
   }),
   z.strictObject({ type: z.literal('preview-interrupted') }),
+  // No preview on this connection; the timeline is unaffected.
+  z.strictObject({ type: z.literal('preview-unavailable') }),
   z.strictObject({ type: z.literal('heartbeat') }),
 ]);
 export type DevEvent = z.infer<typeof devEventSchema>;

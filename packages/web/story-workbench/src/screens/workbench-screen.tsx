@@ -56,7 +56,10 @@ function Workbench({ storyId, ownerTag, initial = {} }: WorkbenchScreenProps) {
   const [tab, setTab] = useState<Tab>(
     initial.tab === 'preview' ? 'preview' : 'execution',
   );
-  const { connection, preview } = useDevEvents({ storyId, ownerTag });
+  const { connection, preview, previewUnavailable } = useDevEvents({
+    storyId,
+    ownerTag,
+  });
   const polling = connection === 'unavailable';
 
   const manifest = useQuery({
@@ -157,6 +160,7 @@ function Workbench({ storyId, ownerTag, initial = {} }: WorkbenchScreenProps) {
             </TabsList>
             <TabsContent value="preview">
               <PreviewPane
+                unavailable={previewUnavailable}
                 connection={connection}
                 preview={preview?.attemptId === attemptId ? preview : undefined}
               />

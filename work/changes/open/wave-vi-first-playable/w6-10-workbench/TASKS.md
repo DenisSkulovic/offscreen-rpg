@@ -28,7 +28,7 @@
   - [DWB §4–§4.1](../../../../designs/open/story-workbench/E2-CANDIDATE.md#4-authority-owner-direction-od-w6-3);
   - [PLIB §2.2](../../../../designs/open/product-library/E2-CANDIDATE.md#22-story-archive-secondary-to-play) "Enforcement" (the same allowlist shape).
 - **Algorithm:**
-  - `inspectionConfigSchema`: extends W6-10b's `offscreenDeploymentSchema` (`packages/domain/story-play/src/deployment.ts`, closed `OFFSCREEN_DEPLOYMENT` enum, unset allowed; distinct from the free-text telemetry label `DEPLOYMENT_ENVIRONMENT`) with `DEV_INSPECTORS` (comma-separated canonical UUIDs). It does not redeclare the enum.
+  - `inspectionConfigSchema`: extends W6-10b's `offscreenDeploymentSchema` (`packages/domain/story-play/src/deployment.ts`, closed `OFFSCREEN_DEPLOYMENT` enum, unset allowed; distinct from the free-text telemetry label `DEPLOYMENT_ENVIRONMENT`) with `DEV_INSPECTORS` (comma-separated AuthN user ids: opaque text of 1–256 characters, compared exactly). It does not redeclare the enum.
     - A `superRefine` refuses `DEV_INSPECTORS` unless the deployment is `development-poc`.
     - It is exported for both the API and the Worker composition roots, so both validate identically.
   - `designateInTransaction(tx, cfg, actor, storyId)` (the real provider for W6-06's `designate` dependency):
@@ -130,7 +130,7 @@
   - In production configuration no publish call occurs (spy).
 - **Stop:** the ACL-isolated Redis user cannot be configured locally.
 
-- **Done (unit scope):** `progress/{dev-stream,preview-publisher}.ts`, `schemas/dev-stream.ts`. The cursor is `<attemptId>:<stepOrdinal>.<effectOrdinal>` because steps and effects are numbered separately. The Worker installs the publisher only under `development-poc` with `PREVIEW_REDIS_URL` set (off by default); the Redis ACL proof and the API subscriber on its dedicated user are open.
+- **Done (unit scope):** `progress/{dev-stream,preview-publisher}.ts`, `schemas/dev-stream.ts`. The cursor is `<attemptId>:<stepOrdinal>.<effectOrdinal>` because steps and effects are numbered separately. The Worker installs the publisher only under `development-poc` with `PREVIEW_REDIS_URL` set (off by default); The API subscribes to the preview channel only with `PREVIEW_SUBSCRIBER_REDIS_URL` (its own user, `development-poc` only), otherwise the stream reports `preview-unavailable`. Open streams re-verify the opening session. The ACL rules are proven on a disposable Redis by `packages/foundation/cache/test/integration/acl.test.ts`; provisioning those users in a deployed Redis is open.
 - **For T05:** export a transaction-level event reader with the `ReadDevEvents` shape from `inspection/events.ts` and pass it to `openDevStream`.
 
 ## T05 | Dev API module | PLANNER-READY
@@ -193,3 +193,4 @@
 - **Stop:** any case needs a live provider or shared Redis.
 
 - **Migration built:** `0013_opposite_santa_claus.sql`, with `REVOKE UPDATE, DELETE` on the audit table; on PostgreSQL 18.7 all 14 migrations apply and the runtime role may only insert and read audit rows. The designation table still permits update and delete (decide). The rest of the native suite is NOT RUN.
+- **Preview review and ACL proof (2026-12-07):** independent review found no Critical and two High, both fixed: open streams now re-verify the session (developer stream before each replay and preview batch and on heartbeat; player stream on heartbeat), and `DEV_INSPECTORS` accepts real opaque user ids. A refused `:dev` subscribe keeps the timeline; `PREVIEW_SUBSCRIBER_REDIS_URL` is a separate user. ACL proof 3 of 3 on Redis 8 (`packages/foundation/cache/test/integration/acl.test.ts`). **Before enabling previews:** provision those users in compose and the chart and the variable in the environment generator; rows already queued for a slow consumer can still leave until the next heartbeat. **Open:** preview loss is not always marked interrupted (LWP §8); creator identity is not a database constraint; nothing sets `revokedAt`.
