@@ -1,6 +1,6 @@
 # RH-MAINT-01 | Collection query and Storyteller publication input correctness
 
-**State: CANDIDATE — independent diff review pending; not joined.** Commissioned 2026-12-07, compact direct route. Prepared from main `331ac824af0dd204a9de9f052613a49e7a241863`; published and independently verified at `27cb2ed8e02bb20e0730460565ece339bfe4a392`. Owner commission relayed to Health covers the two bounded corrections and focused regression tests. [Health evidence](../../../undertakings/open/human-ownership-renewal/WAVE-VII-REPOSITORY-HEALTH.md). No live operation or funded permission.
+**State: Collections ACCEPTED; publisher correction awaiting reviewer confirmation; not joined.** Commissioned 2026-12-07, compact direct route. Prepared from main `331ac824af0dd204a9de9f052613a49e7a241863`; published and independently verified at `27cb2ed8e02bb20e0730460565ece339bfe4a392`. Owner commission relayed to Health covers the two bounded corrections and focused regression tests. [Health evidence](../../../undertakings/open/human-ownership-renewal/WAVE-VII-REPOSITORY-HEALTH.md). No live operation or funded permission.
 
 **Outcome:** accept well-formed Unicode collection name queries, refuse malformed input before SQL; keep built-in profile manifest/body reads inside the selected release tree and profile directory, refuse symlink and non-regular file paths before publication. Preserve limits, digest identity, existing public result shapes and valid relative nested profile paths. No new dependencies, migration, API redesign, external service, live publication, or skill-loader rewrite.
 
@@ -146,6 +146,8 @@ Replace the `bodyPath` and its old read with:
       );
 ```
 
+Before filtering the `profiles` listing to directories, refuse any symbolic-link entry with `unsafe-source-path` (`profile directories must not be symbolic links`); the containment test covers it with a relocated, symlinked `novelist` directory.
+
 The root selected explicitly by the operator may be resolved through `realpath`; aliases inside the profile tree are refused. No change to Mastra skill preparation or release digest definition. `runCheck`/`runPublish` already share `validateReleaseTree`; publish creates the database only after it succeeds. Keep that ordering.
 
 ### Focused publication regression
@@ -243,17 +245,18 @@ Keep existing committed-tree success, body hash/length, malformed UTF-8, NUL and
 - After edits: build the affected package prerequisites with existing Turbo/pnpm filtered build route in the owned checkout; run `pnpm --filter @offscreen/document-collections typecheck` and `pnpm --filter @offscreen/document-collections test`; `pnpm --filter @offscreen/storyteller-publish typecheck` and `pnpm --filter @offscreen/storyteller-publish test`. Existing tests are provider-free and DB-free; use a clean test environment without a real DATABASE_URL or provider credential. Only the invalid-content `publish` CLI case is permitted. Focused lint/format and `git diff --check` per current repository tools. Exact actual counts and failures, not just exit status. No broad build or native suite required for these two validation fixes. Existing W6-02/10b acceptance gates are unchanged.
 - Five source/test paths maximum (two Collections, three publisher) plus this record and necessary existing code-adjacent documentation only if it contradicts the corrected contract. No manifest/lock/dependency change. A focused independent reviewer checks the actual diff, file confinement, absence of SQL on invalid input, no behavior/digest regression and proofs. Record the receipt here and join the existing Wave VI target under its custody; no main release without applicable current authority. Stop only the affected scope on overlapping writer, a material contradiction, or failed required proof.
 
-## Candidate receipt (2026-12-07)
+## Receipt (2026-12-07)
 
 **Custody.** `list-collections.ts` and its test exist only on `change/w6-10b-library`, not on the Wave VI target. That worktree was clean with no active writer (last commit 00:01 the same day), so the Collections correction went into W6-10b and joins with it. The publisher correction has its own branch from target `fc1c53e3a`; no other ref changes the tool paths. The branch name carries a slug because the branch guard requires one.
 
 | Part | Branch and commit | Base |
 | --- | --- | --- |
 | Collections | `change/w6-10b-library` `cacb7a4a0ada4b63c25c2f9ac6c562a333b9ac2a` | `47d41be72` |
-| Publisher | `change/rh-maint-01-input-correctness` `ee4f7817baf3f0f5d2599cf3034399bb6d23d4c4` | `fc1c53e3a` |
+| Publisher | `change/rh-maint-01-input-correctness` `21513303c44c1afd9326bcac52afe448e35bdb80` | `fc1c53e3a` |
 
 - **Collections:** new test failed on the old source; typecheck PASS; unit 184/184; eslint and `git diff --check` PASS. Prettier already warned on the source file at base and the two files were not reformatted. Integration NOT RUN.
-- **Publisher:** on the old source the seven negative containment cases failed and the nested-file case passed; on the candidate typecheck PASS and tests 16/16 with no `DATABASE_URL`; eslint, prettier and `git diff --check` PASS. A reader test was added for the empty and size bounds, which no existing test covered. Prettier formatting includes some previously unformatted lines in the three files. No live publish.
-- **Unchanged limits:** a symlinked individual profile directory is still skipped by the directory listing rather than refused; the skills tree is read by the skill loader, outside this correction.
-- **Remaining:** focused independent diff review, then the Wave VI target join (publisher) and W6-10b join (Collections). The Wave VI register still names `47d41be72` for W6-10b; its custodian reconciles it at the join.
+- **Publisher:** on the original source the seven negative containment cases failed and the nested-file case passed. Review of `ee4f7817b` returned REVISE: a symlinked profile directory was skipped, not refused. The regression for it failed on `ee4f7817b` and passes at `21513303c`; typecheck PASS and tests 17/17 with no `DATABASE_URL`; eslint, prettier and `git diff --check` PASS. A reader test covers the empty and size bounds. Whole publisher diff from base: 3 files, +269/−59, including formatting of some previously unformatted lines. No live publish.
+- **Unchanged limit:** the skills tree is read by the skill loader, outside this correction.
+- **Independent review:** Collections `cacb7a4a0` ACCEPT, recorded in the W6-10b packet on its branch (`2efafd8ef`); it releases and accepts nothing else in W6-10b. Publisher REVISE, narrowly, as above (verdicts relayed in chat).
+- **Remaining:** reviewer confirmation of `21513303c`, then the Wave VI target join (publisher); Collections joins with W6-10b. The Wave VI register still names `47d41be72` for W6-10b; its custodian reconciles it at the join.
 
