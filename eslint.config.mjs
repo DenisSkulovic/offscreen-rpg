@@ -218,7 +218,7 @@ export default ts.config(
   },
   {
     files: ['**/*.ts', '**/*.tsx'],
-    ignores: ['packages/domain/story-play/**'],
+    ignores: ['packages/domain/story-play/**', 'packages/commerce/usage/**'],
     rules: {
       // A separate rule id from the layered `no-restricted-imports` blocks, which
       // replace each other per file; this one applies to every other package.
@@ -228,7 +228,7 @@ export default ts.config(
           patterns: banGroups([
             [
               ['@offscreen/usage/composition'],
-              'Only @offscreen/story-play may import the Usage composition subpath.',
+              'Only @offscreen/story-play and Usage may import the Usage composition subpath.',
             ],
           ]),
         },

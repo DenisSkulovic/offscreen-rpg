@@ -70,9 +70,6 @@
 
 | Check | Finding | Owner |
 | --- | --- | --- |
-| `pnpm lint:deps` | `temporal-payloads/src/testing.ts` imports the devDependency `@temporalio/worker` | MONO dependency-cruiser carry |
-| `pnpm lint:deps:test` (T07a coverage) | `tools/storyteller-publish` is outside the `lint:deps` globs | MONO dependency-cruiser carry |
-| Not yet a check | `.dependency-cruiser.cjs` has no `@offscreen/usage/composition` rule (Story Play and Usage only) or its fixture. ESLint and `module-graph.mjs` enforce it meanwhile | MONO dependency-cruiser carry |
 | Turbo test inputs | `content/` is outside the `content-packages` and `story-play` test inputs, so a content-only edit can return a cached PASS | MONO |
 
 **Migration numbers:** this target carries 0000–0010 (`0010_fearless_scarlet_spider.sql` adds the Stories settings and origin columns). The migration stream is free; the next migration is generated from this target. Numbers are never assigned by hand. W6-03, W6-05, W6-07b, W6-08, W6-09, W6-10b and W6-11 add no migration.
@@ -119,7 +116,7 @@
   - `@tanstack/react-query` in W6-09;
   - `diff` in W6-10;
   - the new packages `tools/storyteller-publish` (W6-02) and `@offscreen/temporal-payloads` (W6-07b).
-- **`eslint.config.mjs` and `module-graph.mjs`** are shared by W6-04, W6-07b and W6-07.
+- **`eslint.config.mjs` and `.dependency-cruiser.cjs`** are shared by W6-04, W6-07b and W6-07. `module-graph.mjs` remains until MONO retires it and is no Wave VI proof obligation.
 - **App and registry files:**
   - `apps/api` `app.module.ts` and `env.schema.ts`: W6-08, W6-10 and W6-10b;
   - `apps/web` `next.config.ts`: W6-09, W6-10 and W6-10b;
