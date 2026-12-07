@@ -1,5 +1,5 @@
 // WVW-09 T01: a fixture authored release for Scenario B. Production byte verification against a
-// published release belongs to SCP construction; tests pass this value to `publishPreparedOpening`.
+// published release belongs to SCP construction; tests pass this value to `commitPreparedOpening`.
 import { createHash } from 'node:crypto';
 
 export interface ReleaseDocument {
