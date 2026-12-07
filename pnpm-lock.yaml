@@ -451,6 +451,9 @@ importers:
       '@offscreen/entitlements':
         specifier: workspace:*
         version: link:../../commerce/entitlements
+      '@offscreen/models':
+        specifier: workspace:*
+        version: link:../../ai/models
       '@offscreen/stories':
         specifier: workspace:*
         version: link:../stories
@@ -463,6 +466,9 @@ importers:
       '@offscreen/usage':
         specifier: workspace:*
         version: link:../../commerce/usage
+      '@temporalio/workflow':
+        specifier: 1.24.0
+        version: 1.24.0
       drizzle-orm:
         specifier: 'catalog:'
         version: 0.45.2(patch_hash=134537ae9a6426bdc08ab3d85494aacdf49456215ae06f29337524ef2cb7626e)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.6)(pg@8.23.0)

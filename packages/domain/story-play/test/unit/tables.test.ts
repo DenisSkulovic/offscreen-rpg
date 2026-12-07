@@ -319,6 +319,36 @@ test('publication relations, constraints and FKs', () => {
   );
 });
 
+test('step relation and attempt execution columns', () => {
+  const present = constraintNames(tables.storyPlayStep);
+  for (const name of [
+    'story_play_step_pkey',
+    'story_play_step_attempt_id_fkey',
+    'story_play_step_result_content_fkey',
+    'story_play_step_attempt_id_ordinal_key',
+    'story_play_step_usage_attempt_id_key',
+    'story_play_step_physical_dispatch_key_key',
+    'story_play_step_status_check',
+    'story_play_step_ordinal_check',
+    'story_play_step_unreserved_check',
+    'story_play_step_dispatch_key_check',
+    'story_play_step_result_check',
+  ])
+    assert.ok(present.has(name), name);
+  assert.deepEqual(
+    cfg(tables.storyPlayStep).foreignKeys.map((f) => f.onDelete),
+    ['restrict', 'restrict'],
+  );
+  const attempt = cfg(tables.storyPlayAttempt).columns.map((c) => c.name);
+  for (const name of [
+    'held_reason',
+    'failure_code',
+    'erasure_pending_at',
+    'deadline',
+  ])
+    assert.ok(attempt.includes(name), name);
+});
+
 test('package root exports the archive reads, the verified prepared opening and the deployment vocabulary only', () => {
   assert.deepEqual(Object.keys(pkg).sort(), [
     'offscreenDeploymentSchema',

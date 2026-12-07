@@ -103,6 +103,21 @@ export const TOOL_EFFECT_STATUSES = [
   'cancelled',
 ] as const;
 /** Delta-chain depth ceiling (STOR-INV-1 §7.1 chain policy). */
+export const STEP_STATUSES = [
+  'reserved',
+  'dispatched',
+  'answer',
+  'proposals',
+  'refused',
+  'failed',
+  'unknown',
+  'cancelled',
+] as const;
+/** A step refused before T1 reserves has no Usage attempt. */
+export const UNRESERVED_STEP_REASONS = [
+  'content-erased',
+  'wire-unstable',
+] as const;
 export const MAX_CONTENT_DEPTH = 32;
 
 export type AdmissionPurpose = (typeof ADMISSION_PURPOSES)[number];
@@ -237,6 +252,11 @@ export const storyPlayAttempt = pgTable(
     startState: text('start_state').notNull().default('pending'),
     startRequestedAt: ts('start_requested_at').notNull().defaultNow(),
     terminalAt: ts('terminal_at'),
+    // Durable execution state, written by the attempt-control operations.
+    heldReason: text('held_reason'),
+    failureCode: text('failure_code'),
+    erasurePendingAt: ts('erasure_pending_at'),
+    deadline: ts('deadline'),
   },
   (t) => [
     foreignKey({
@@ -791,6 +811,66 @@ export const storyRetainedDraft = pgTable(
     check(
       'story_retained_draft_released_check',
       sql`released_at_sequence is null or released_at_sequence >= created_at_sequence`,
+    ),
+  ],
+);
+
+/** One provider step of an attempt (shared contracts §4.1). */
+export const storyPlayStep = pgTable(
+  'story_play_step',
+  {
+    attemptId: uuid('attempt_id').notNull(),
+    stepId: text('step_id').notNull(),
+    logicalAttemptId: text('logical_attempt_id').notNull(),
+    storyId: uuid('story_id').notNull(),
+    ordinal: bigint('ordinal', { mode: 'bigint' }).notNull(),
+    turnId: text('turn_id').notNull(),
+    parentEffectKey: text('parent_effect_key'),
+    status: text('status').notNull(),
+    reason: text('reason'),
+    usageAttemptId: uuid('usage_attempt_id'),
+    physicalDispatchKey: text('physical_dispatch_key'),
+    // Normalized content digests, route and options; not byte-exact wire.
+    inputManifest: jsonb('input_manifest').notNull(),
+    resultDigest: text('result_digest'),
+    usageSummary: jsonb('usage_summary'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    dispatchedAt: ts('dispatched_at'),
+    terminalAt: ts('terminal_at'),
+  },
+  (t) => [
+    primaryKey({
+      name: 'story_play_step_pkey',
+      columns: [t.attemptId, t.stepId, t.logicalAttemptId],
+    }),
+    foreignKey({
+      name: 'story_play_step_attempt_id_fkey',
+      columns: [t.attemptId],
+      foreignColumns: [storyPlayAttempt.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'story_play_step_result_content_fkey',
+      columns: [t.storyId, t.resultDigest],
+      foreignColumns: [storyPlayContent.storyId, storyPlayContent.digest],
+    }).onDelete('restrict'),
+    unique('story_play_step_attempt_id_ordinal_key').on(t.attemptId, t.ordinal),
+    unique('story_play_step_usage_attempt_id_key').on(t.usageAttemptId),
+    unique('story_play_step_physical_dispatch_key_key').on(
+      t.physicalDispatchKey,
+    ),
+    check('story_play_step_status_check', inList('status', STEP_STATUSES)),
+    check('story_play_step_ordinal_check', sql`ordinal >= 1`),
+    check(
+      'story_play_step_unreserved_check',
+      sql`usage_attempt_id is not null or (status = 'failed' and reason is not null and ${inList('reason', UNRESERVED_STEP_REASONS)})`,
+    ),
+    check(
+      'story_play_step_dispatch_key_check',
+      sql`(physical_dispatch_key is null) = (usage_attempt_id is null)`,
+    ),
+    check(
+      'story_play_step_result_check',
+      sql`(result_digest is not null) = (status in ('answer', 'proposals'))`,
     ),
   ],
 );

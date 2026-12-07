@@ -29,10 +29,12 @@
     "@offscreen/db": "workspace:*",
     "@offscreen/document-collections": "workspace:*",
     "@offscreen/entitlements": "workspace:*",
+    "@offscreen/models": "workspace:*",
     "@offscreen/stories": "workspace:*",
     "@offscreen/storyteller": "workspace:*",
     "@offscreen/text-versioning": "workspace:*",
     "@offscreen/usage": "workspace:*",
+    "@temporalio/workflow": "1.24.0",
     "drizzle-orm": "catalog:",
     "zod": "4.6.7"
   },

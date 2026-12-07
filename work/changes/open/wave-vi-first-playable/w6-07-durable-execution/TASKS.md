@@ -1,14 +1,14 @@
 # W6-07 | Task queue
 
 - **Base:** latest `implementation/wave-vi-first-playable` with joined WVW-07/08, W6-04/05/07b. W6-06 joins before financial integration and migration; exact committed admission/policy outputs release dependent source portions earlier. Record SHA and consumed interfaces at dispatch.
-- **State:** commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07). **Selected task:** T01 released; T02 helpers follow.
+- **State:** commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07). T01 and the capture, result, unreserved-row and recovery helpers of T02 are done; no migration yet. **Selected task:** `releaseUnsentStep` and wire stability; the financial binding waits for committed W6-06 contracts.
 - **Contract owners:** [DUR §6–§9](../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#6-start-reconciliation-and-run-binding), [shared contracts §4](../../../../designs/committee/first-playable/CONVERGENCE.md#4-execution-evidence-and-retention) and [CHANGE](CHANGE.md).
 - **Shared locks:** the migration stream (T07); `package.json` exports, the `@temporalio/*` catalog move and the lockfile belong to the custodian.
 - **DAG (source):** T01 → T02 → T03 → T04 (affected retrieval binding held on RH-04/H02) → (T05 ∥ T06) → T07. Release independent portions of T02/T03 as specified below; T06 startup additionally needs T05's `ensureReconcileSchedule`. T07 test authorship may overlap earlier source; migration and execution follow complete source and joined W6-06. Separate Change worktrees isolate build outputs; within this Change serialize actual shared files and mutable build/test output only.
 - **Lock order** (every transaction here): finance lock (inside `financeTransaction`) → shared story content scope lock → attempt row → step or effect row → content rows in ascending digest order. No lock is held across a network call.
 - **Physical try identity:** `logical_attempt_id = try` (1, 2, …) within `(attempt_id, step_id)`; `physical_dispatch_key = story-play/<attemptId>/<stepId>/<try>`. A key is used for exactly one reservation and at most one permit.
 
-## T01 | Step relation and attempt execution columns | PLANNER-READY
+## T01 | Step relation and attempt execution columns | DONE
 
 - **Depth:** PATCH.
 - **May write:** `src/db/tables.ts`, `test/unit/tables.test.ts`.
@@ -45,6 +45,20 @@
   4. **Ambiguous commit outcomes:** T1 `commitUnknown` → rerun T1 with the same key once. T2 `commitUnknown` → no permit exists; return to the Workflow, which reads `recoverStep`: `unsent` follows case 3, `unknown` is treated as possibly dispatched (attempt `held`; only operator `verified_pre_send_abort` closes it at zero). B `commitUnknown` → rerun B once with identical facts; still unknown → the Activity fails and recovery reads the row.
 - **Stop:** a W6-04 function returns a permit before acknowledged commit, or cannot run inside the caller's transaction.
 
+- **Done so far:** `src/steps/{capture,reserve,settle,recover}.ts` hold input capture and liveness, the unreserved step row, result storage and read-only recovery; `recoverStep` returns the newest try and checks `executor_ref` only (the Usage Run check of DUR §6 is not in it).
+- **Also done:** `releaseUnsentStep` (`src/steps/release.ts`) and the twice-prepared wire check (`prepareStableWire`). Any Usage denial returns `dispatched`, which keeps the money held but hides the cause.
+- **For T03:** Usage `closeOperation` releases remaining reserved tries without touching `story_play_step`, leaving the row `reserved`. `closeAttempt` must fail those rows in the same transaction.
+- **Planner decision before transaction B:** DUR §7.1 steps 4–5 record the digest of an erased result, while `story_play_step_result_check` and the T01 card allow `result_digest` only for `answer` and `proposals`. Settle it before the migration is generated.
+
+- **Financial part done (unit scope, Usage faked; real Usage cores have run only its input parsers):** `src/steps/{binding,reserve,authorize,settle}.ts`. T1 and T2 take the actor and payer anchor right after the finance lock; a new try is allowed only after `released_unsent`; an unknown cost records `uncertain` with no hold (DUR §7.2; the card's "recorded hold" wording differs).
+- **Choices to confirm:** one input unit per wire byte (reserves roughly 3–4× real input cost, so tight caps can refuse `cap_exceeded`); `headerDigest` covers `content-type: application/json` only and nothing checks it against sent headers; `usageDigest` copies Usage's unexported canonical digest (a Usage export would be better); the attempt deadline is the operation's `expiresAt`.
+- **Planner decision before T04:** the Models step result carries only total tokens. Without separate input and output measurements Usage books each charge with a sticky `missing_metering` hold.
+- **From the W6-06 review:** the reconciler also filters `status = 'running'` and a non-null `usage_operation_id`; remove the unfunded `admitInTransaction` once its fixtures move to funded admissions.
+
+- **Native (early, 2026-12-07):** `test/integration/step-custody.integration.ts` passed 13/13 against the real Usage cores on PostgreSQL 18 with a throwaway migration; no `src/steps` defect. It needs the T07 migration to run on this branch. Not covered: `commitUnknown` reruns, `no_permit`, conflicting evidence, concurrent erasure.
+- **Planner decision before T03/T04, lane contention:** while any attempt on the lane is committed or uncertain, reserve and authorize are refused `unresolved_effect` for every player. A step refused at T2 is `failed` and, because only `released_unsent` permits another try, gets none; one unknown cost blocks the lane until resolved. Say what the writer loop does then.
+- **For T07:** the real migration must state `story_play_step`'s runtime grants (no DELETE). `authorizeStep` returns `not_reserved` and leaves the row `reserved` if Usage refuses its release (source reading, untested).
+
 ## T03 | Attempt control: bind, tools, seal, close, publish | PLANNER-READY
 
 - **Release:** independent `tools`, close/clearance and pure outcome predicates may be authored against settled joined interfaces and the exact T01/T02 outputs they consume; `bind` and publication integration wait for the applicable admission/step custody contracts. Do not independently change Wave V retrieval.
@@ -59,6 +73,11 @@
   - `publishAttempt(db, {attemptId, executorRef})`: WVW-08 prepare outside; `financeTransaction` → `publicationClearance` (not clear → `blocked`, seal kept) → `publishGenerated`. `commitUnknown` → read the publication by `admission_id`.
 - **Test:** the `failed_known` predicate table, including a settled-held incident and a locally settled cleanup with an uncertain attempt (H-DUR-05).
 - **Stop:** clearance would need a caller-supplied flag (PD-2).
+
+- **Done (unit scope):** `src/attempts/{bind,close,publish}.ts`; `executorRefOf(run)` is the one executor reference. Close fails only step rows whose Usage attempt reads `released`. SQL, the real `bindRun`/`closeOperation` and the end-to-end publish are unproven until T07.
+- **Held, `recordNotInvoked`, planner decision:** `story_play_tool_effect` requires tool name, version and two input digests, but the Agents outcome gives only effect keys, and nothing writes `reserved` rows. Say where those facts come from (or change the schema before the migration), and whether it applies to a `sealed` attempt.
+- **For T04 and T05:** a bind refusal (including `manifest_mismatch`) leaves the attempt `running` with its operation open, and `closeAttempt` needs an executor, so nothing ends it. Bind reads the current configuration revision, not the admission's, so a configuration change in between refuses the attempt. `failure_code` is not kept on `held` rows. Nothing writes `deadline`.
+- **Trap:** `financeTransaction` reports any thrown error with a string `code` as `transaction_failed`.
 
 ## T04 | Workflows and Activities | PLANNER-READY
 
@@ -76,6 +95,9 @@
   - `createActivities(deps)` takes `hints?: {storyChanged(storyId)}` (no-op default) and calls it after publish, seal, close and opening admission commit.
 - **Test:** the Workflow module imports no `node:*`, SQL or provider module (import-graph test).
 - **Stop:** `runTurn` needs a core change beyond `notInvoked`.
+
+- **Done (settled portion):** `src/activities/types.ts`, `reconcileWorkflow` (`startToCloseTimeout` 5 minutes, one attempt; confirm the value), `test/unit/workflow-imports.test.ts`. Turn-port payloads carry content as DUR §9 describes; control Activities take ids only. `@temporalio/workflow` is pinned at 1.24.0 with no catalog entry. Bundler and replay NOT RUN.
+- **`attemptWorkflow` not written. Planner decisions:** `runWriterTurn` is in a module that imports the database, so it must move to a pure module; `bind` returns no turn deadline, turn id, `opening_policy` or initialization admission id; nothing says who chooses the step `try` or whether a released step is retried; the input and attempt byte budgets have no named source. Plus RH-04/H02, `recordNotInvoked`, lane refusal and metering above.
 
 ## T05 | Start, reconciler and erasure | PLANNER-READY
 
@@ -103,6 +125,8 @@
 - **Algorithm:** Zod env parsed once (role, Temporal address, namespace, task queue, deployment name, build id, database, object storage, codec keys, `MODELS_TRANSPORT`, slot limits, shutdown grace). `WORKER_ROLE` switch → `roles/story-play.ts` builds the pool, storage, transport and calls `createActivities`. `Worker.create` with `workerDeploymentOptions {useWorkerVersioning: true, version, defaultVersioningBehavior: 'PINNED'}`, the W6-07b data converter and `failureConverterPath`, a prebuilt bundle in production and `workflowsPath` in development, fixed slot limits, `shutdownGraceTime` validated above the provider deadline. `/livez`, `/readyz`, `/startupz`. SIGTERM: stop polling, drain, close the pool, exit. `ensureReconcileSchedule` at startup.
 - **Test:** `MODELS_TRANSPORT=scripted` with a production environment exits non-zero naming the variable; a grace time below the deadline is refused.
 - **Stop:** the host needs any domain branch beyond the role switch.
+
+- **Registry before generation:** `tools/db-migrations/src/registry/story-play.ts` lists tables explicitly and does not list `storyPlayStep`; without it the generated migration silently omits `story_play_step`. Add it (and extend the registry identity test) in T07.
 
 ## T07 | Migration and native suite | PLANNER-READY
 
