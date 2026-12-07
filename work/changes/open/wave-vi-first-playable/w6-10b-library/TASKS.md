@@ -82,6 +82,12 @@
   - Every code this Change exports maps through the typed refusal table.
 - **Stop:** the WVW-08 archive reads lack exact range parameters.
 
+- **Held (2026-12-07, source inspection; no T03 controller source yet):**
+  - **Refusal mapping, registration and the archive boot matrix** need the W6-08 T02 files, which are on its unjoined branch.
+  - **API dependencies:** `apps/api` declares none of `@offscreen/document-collections`, `story-play`, `stories` or `text-versioning`. The lockfile custodian adds them with the first controller.
+  - **Library DTOs:** the card names no file or export. The Story Play `./schemas` export already exists on `change/w6-08-http-surface`; the archive DTOs extend that one rather than creating a second.
+  - **Planner decision, archive reads and PLIB §3 differ:** no read returns the paged document list `{publicationId, edition, items, nextCursor}` by `publicationId` (`readArchive` pages publications; `readArchiveEntry` takes `sequence` and returns every document), and `readArchiveDocument` returns no `edition`. `src/archive/read.ts` is outside T03's paths: add the read there or change the route shapes.
+
 ## T04 | Archive web package and route | PLANNER-READY
 
 - **Depth:** PATCH.
