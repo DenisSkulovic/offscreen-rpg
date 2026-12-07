@@ -7,7 +7,6 @@
  * - The Next `@/` alias is deliberately unresolvable: no `tsConfig` is set, so
  *   TypeScript `paths` cannot bypass package `exports`. Adopting `@/` needs an
  *   explicit rule change here.
- * - Every rule is severity `warn` during the D01-05 ratchet.
  */
 
 // Shared path fragments, defined once.
