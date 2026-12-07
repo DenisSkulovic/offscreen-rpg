@@ -18,6 +18,7 @@ import {
 import { createServer } from 'node:https';
 import { createServer as createTcp } from 'node:net';
 import { tmpdir } from 'node:os';
+import process from 'node:process';
 import { dirname, join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { after, before, test } from 'node:test';
@@ -1602,7 +1603,17 @@ test('ps, logs and stop use structural custody and exact IDs, never Compose or a
     const partial = ['running', 'absent', 'exited', 'paused', 'restarting'];
     const ps = await obsRun('ps', [obsAnswer(partial)]);
     assert.equal(ps.status, 0, ps.stderr);
-    assert.equal(ps.stdout, obsAnswer(partial).replace('ok\n', ''));
+    assert.equal(
+      ps.stdout,
+      [
+        `collector ${obsId(0)} running none port=127.0.0.1:${OBS_PORTS[0]}`,
+        'prometheus - absent none',
+        `loki ${obsId(2)} exited none`,
+        `tempo ${obsId(3)} paused none`,
+        `grafana ${obsId(4)} restarting none configured-port=127.0.0.1:${OBS_PORTS[1]}`,
+        '',
+      ].join('\n'),
+    );
     assert.match(
       ps.log,
       new RegExp(
@@ -1670,15 +1681,16 @@ test('up and restart run the selected five services under the lock, then reverif
     ['up', all('absent'), 'up -d --wait --wait-timeout 60 --pull never'],
     ['restart', all('running'), 'restart'],
   ]) {
-    const result = await obsRun(action, [obsAnswer(before), running]);
+    const result = await obsRun(action, [obsAnswer(before), running, running]);
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout, 'group started; Grafana ready\n');
     const lines = result.log.trim().split('\n');
-    assert.equal(lines.length, 4, result.log);
+    assert.equal(lines.length, 5, result.log);
     assert.match(lines[0], /^custody activate .* locked=true$/);
     assert.equal(lines[1], `${selected} ${verb} ${OBS.join(' ')}`);
     assert.match(lines[2], /^custody activate .* locked=true$/);
     assert.match(lines[3], /^custody health 23000 /);
+    assert.match(lines[4], /^custody activate .* locked=true$/);
   }
   const partial = await obsRun('restart', [
     obsAnswer(['running', 'absent', 'running', 'running', 'running']),
@@ -1687,10 +1699,27 @@ test('up and restart run the selected five services under the lock, then reverif
   assert.match(partial.stderr, /observability up/);
   assert.doesNotMatch(partial.log, mutations);
   const replaced = OBS.map((_, i) => (i === 4 ? 'f'.repeat(64) : obsId(i)));
+  const recreated = obsAnswer(all('running'), replaced);
+  const some = ['running', 'absent', 'exited', 'running', 'running'];
+  for (const [name, answers] of [
+    ['recreated by up', [running, recreated, recreated]],
+    ['partial group', [obsAnswer(some), running, running]],
+  ]) {
+    const result = await obsRun('up', answers);
+    assert.equal(result.status, 0, `${name}: ${result.stderr}`);
+    assert.equal(result.stdout, 'group started; Grafana ready\n', name);
+  }
+  const changed = await obsRun('restart', [running, recreated, recreated]);
+  assert.notEqual(changed.status, 0);
+  assert.match(changed.stderr, /changed during restart/);
+  assert.equal(changed.stdout, '');
+  assert.doesNotMatch(changed.log, /custody health/);
   for (const [name, answers, options] of [
     ['compose failure', [running], { fail: 'compose' }],
     ['member exited', [running, obsAnswer(all('exited'))], {}],
-    ['Grafana replaced', [running, obsAnswer(all('running'), replaced)], {}],
+    ['replaced after health', [running, running, recreated], {}],
+    ['exited after health', [running, running, obsAnswer(all('exited'))], {}],
+    ['custody refused after health', [running, running, null], {}],
     ['not healthy', [running, running], { health: false }],
   ]) {
     const result = await obsRun('up', answers, options);
@@ -1852,11 +1881,12 @@ test('a partial, altered, failed, oversized or stalled projection is discarded w
   renameSync(config, real);
   writeFileSync(
     config,
-    `import { existsSync, readFileSync } from 'node:fs';
+    `import { existsSync, fstatSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 const fixture = ${JSON.stringify(fixture)};
 if (process.argv[3] === 'observabilityClient' && existsSync(fixture)) {
   const { text, status, stall } = JSON.parse(readFileSync(fixture));
+  writeFileSync(fixture + '.mode', (fstatSync(1).mode & 0o777).toString(8));
   process.stdout.write(text);
   if (stall) setInterval(() => {}, 1000);
   else process.exitCode = status;
@@ -1883,7 +1913,11 @@ if (process.argv[3] === 'observabilityClient' && existsSync(fixture)) {
       writeFileSync(fixture, JSON.stringify({ status: 0, ...reply }));
       return appRun('api-start', [obsAnswer(all('running'))]);
     };
-    const accepted = await launch({ text: frame(fields) });
+    const umask = process.umask(0o022);
+    const accepted = await launch({ text: frame(fields) }).finally(() =>
+      process.umask(umask),
+    );
+    assert.equal(readFileSync(`${fixture}.mode`, 'utf8'), '600');
     assert.equal(accepted.stderr, '');
     assert.ok(mainKeys(accepted.log, 'API-MAIN').has('OTEL_SDK_DISABLED'));
     for (const [name, reply] of Object.entries({
@@ -1913,6 +1947,7 @@ if (process.argv[3] === 'observabilityClient' && existsSync(fixture)) {
       );
   } finally {
     rmSync(fixture, { force: true });
+    rmSync(`${fixture}.mode`, { force: true });
     renameSync(real, config);
   }
 });

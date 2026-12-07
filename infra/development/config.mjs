@@ -15,6 +15,7 @@ import {
   realpathSync,
   writeSync,
 } from 'node:fs';
+import process from 'node:process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -887,8 +888,8 @@ if (invoked) {
         port: args[1],
         uiPort: args[2],
       });
-      console.log(
-        `Created observability configuration for project ${project}.`,
+      process.stdout.write(
+        `Created observability configuration for project ${project}.\n`,
       );
     } else if (command === 'host-identity' && args.length === 0) {
       const project = initializeHostIdentity(root);
