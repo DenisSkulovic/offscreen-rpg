@@ -8,7 +8,11 @@ import { CorruptContentError, digestOf } from '@offscreen/text-versioning';
 import { prepareContent } from '../../src/content/content.js';
 import { captureBodies, inputsLive } from '../../src/steps/capture.js';
 import { recoverStep } from '../../src/steps/recover.js';
-import { recordUnreservedStep } from '../../src/steps/reserve.js';
+import { releaseUnsentStep } from '../../src/steps/release.js';
+import {
+  prepareStableWire,
+  recordUnreservedStep,
+} from '../../src/steps/reserve.js';
 import { storeResult } from '../../src/steps/settle.js';
 
 type Rows = Record<string, unknown>[];
@@ -219,4 +223,177 @@ test('recoverStep refuses a foreign executor', async () => {
     recover({ status: 'reserved' }, [], 'run-2'),
     AuthorityDenied,
   );
+});
+
+const run = { namespace: 'n', workflowId: 'w', runId: 'r' };
+const usageAttemptId = '00000000-0000-4000-8000-000000000001';
+const operationId = '00000000-0000-4000-8000-000000000002';
+
+/** Answers the Usage release core's reads and records its writes. */
+function releaseFake(
+  step: Record<string, unknown>,
+  usage: { state?: string; runId?: string; executor?: string } = {},
+) {
+  const fake = fakeDb((text) => {
+    if (text.includes('executor_ref'))
+      return [{ executor_ref: usage.executor ?? 'run-1' }];
+    if (text.includes('clock_timestamp'))
+      return [{ now: '2026-01-01T00:00:00Z' }];
+    if (text.includes('select status, reason, usage_attempt_id'))
+      return [{ reason: null, usage_attempt_id: usageAttemptId, ...step }];
+    return [];
+  });
+  const moves: unknown[] = [];
+  const reads = [
+    {
+      id: usageAttemptId,
+      state: usage.state ?? 'reserved',
+      operationId,
+      physicalDispatchKey: 'k',
+      logicalAttemptId: '1',
+    },
+    {
+      id: operationId,
+      actorId: usageAttemptId,
+      laneId: 'lane',
+      routeId: 'route',
+      executionBinding: { executionInvocationId: operationId },
+      runNamespace: run.namespace,
+      runWorkflowId: run.workflowId,
+      runId: usage.runId ?? run.runId,
+    },
+    { issuer: 'issuer', billingNamespace: 'billing' },
+  ];
+  Object.assign(fake.tx, {
+    select: () => chain([reads.shift()]),
+    insert: () => ({ values: async (row: unknown) => void moves.push(row) }),
+    update: () => ({
+      set: (row: unknown) => {
+        moves.push(row);
+        return chain([{ id: usageAttemptId }]);
+      },
+    }),
+  });
+  return { ...fake, moves };
+}
+
+/** A query builder that resolves to `rows` whatever is chained onto it. */
+function chain(rows: unknown[]): object {
+  const builder: object = new Proxy(
+    {},
+    {
+      get: (_target, key) =>
+        key === 'then'
+          ? (resolve: (value: unknown[]) => void) => resolve(rows)
+          : () => builder,
+    },
+  );
+  return builder;
+}
+
+const unsent = {
+  storyId: 's',
+  attemptId: 'a',
+  executorRef: 'run-1',
+  run,
+  stepId: 'step-1',
+  try: 1,
+};
+
+test('releaseUnsentStep releases in lock order and fails the try', async () => {
+  const fake = releaseFake({ status: 'reserved' });
+  assert.deepEqual(await releaseUnsentStep(fake.db, unsent), {
+    status: 'committed',
+    value: { kind: 'released' },
+  });
+  const order = [
+    /pg_advisory_xact_lock\(/,
+    /pg_advisory_xact_lock_shared/,
+    /for no key update of a/,
+    /from story_play_step[^]*for update/,
+    /reason = 'released_unsent'/,
+  ].map((pattern) => fake.statements.findIndex((s) => pattern.test(s)));
+  assert.ok(order[0]! >= 0);
+  assert.deepEqual(
+    order,
+    [...order].sort((a, b) => a - b),
+  );
+  assert.equal((fake.moves[0] as { kind: string }).kind, 'release_reserved');
+  assert.equal((fake.moves[1] as { state: string }).state, 'released');
+});
+
+test('releaseUnsentStep writes nothing when T2 won or Usage refuses', async () => {
+  for (const [step, usage] of [
+    [{ status: 'dispatched' }, {}],
+    [{ status: 'reserved' }, { state: 'dispatch_committed' }],
+    [{ status: 'reserved' }, { runId: 'other' }],
+  ] as const) {
+    const fake = releaseFake(step, usage);
+    assert.deepEqual(await releaseUnsentStep(fake.db, unsent), {
+      status: 'committed',
+      value: { kind: 'dispatched' },
+    });
+    assert.deepEqual(writes(fake.statements), []);
+    assert.deepEqual(fake.moves, []);
+  }
+});
+
+test('releaseUnsentStep replays a released try and refuses a foreign executor', async () => {
+  const done = releaseFake({ status: 'failed', reason: 'released_unsent' });
+  assert.deepEqual(await releaseUnsentStep(done.db, unsent), {
+    status: 'committed',
+    value: { kind: 'released' },
+  });
+  assert.deepEqual(done.moves, []);
+  const foreign = releaseFake({ status: 'reserved' }, { executor: 'run-2' });
+  await assert.rejects(releaseUnsentStep(foreign.db, unsent), AuthorityDenied);
+  assert.deepEqual(foreign.moves, []);
+});
+
+const wire = (text: string) => ({
+  bytes: new TextEncoder().encode(text),
+  sha256: text,
+  size: text.length,
+});
+const wireStep = {
+  ...unreserved,
+  storyId: '00000000-0000-4000-8000-000000000003',
+  attemptId: '00000000-0000-4000-8000-000000000004',
+  userId: '00000000-0000-4000-8000-000000000005',
+  executorRef: 'run-1',
+};
+const request = {} as Parameters<typeof prepareStableWire>[2];
+const invoker = (...texts: string[]) => ({
+  prepareWire: async () => wire(texts.shift()!),
+});
+
+test('identical wire bytes pass without touching the database', async () => {
+  const fake = fakeDb(() => []);
+  assert.deepEqual(
+    await prepareStableWire(fake.db, invoker('x', 'x'), request, wireStep),
+    { kind: 'stable', wire: wire('x') },
+  );
+  assert.deepEqual(fake.statements, []);
+});
+
+test('differing wire bytes record the try wire-unstable and reserve nothing', async () => {
+  const fake = fakeDb(() => []);
+  const members = [{ id: 'm', canRead: true, canPlay: true }];
+  const attempts = [{ id: 'a', status: 'running', executorRef: 'run-1' }];
+  const reads = [members, attempts];
+  Object.assign(fake.tx, { select: () => chain(reads.shift()!) });
+  assert.deepEqual(
+    await prepareStableWire(fake.db, invoker('x', 'y'), request, wireStep),
+    {
+      kind: 'unstable',
+      recorded: {
+        status: 'committed',
+        value: { status: 'failed', reason: 'wire-unstable' },
+      },
+    },
+  );
+  const [insert, ...rest] = writes(fake.statements);
+  assert.match(insert!, /insert into story_play_step/);
+  assert.doesNotMatch(insert!, /usage_/);
+  assert.deepEqual(rest, []);
 });

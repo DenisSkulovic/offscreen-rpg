@@ -46,6 +46,8 @@
 - **Stop:** a W6-04 function returns a permit before acknowledged commit, or cannot run inside the caller's transaction.
 
 - **Done so far:** `src/steps/{capture,reserve,settle,recover}.ts` hold input capture and liveness, the unreserved step row, result storage and read-only recovery; `recoverStep` returns the newest try and checks `executor_ref` only (the Usage Run check of DUR §6 is not in it).
+- **Also done:** `releaseUnsentStep` (`src/steps/release.ts`) and the twice-prepared wire check (`prepareStableWire`). Any Usage denial returns `dispatched`, which keeps the money held but hides the cause.
+- **For T03:** Usage `closeOperation` releases remaining reserved tries without touching `story_play_step`, leaving the row `reserved`. `closeAttempt` must fail those rows in the same transaction.
 - **Planner decision before transaction B:** DUR §7.1 steps 4–5 record the digest of an erased result, while `story_play_step_result_check` and the T01 card allow `result_digest` only for `answer` and `proposals`. Settle it before the migration is generated.
 
 ## T03 | Attempt control: bind, tools, seal, close, publish | PLANNER-READY

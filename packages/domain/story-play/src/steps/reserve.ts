@@ -1,5 +1,16 @@
 import { sql } from 'drizzle-orm';
-import type { Tx } from '@offscreen/document-collections';
+import type { Db, Tx } from '@offscreen/document-collections';
+import type {
+  PreparedWire,
+  StepInvoker,
+  StepRequest,
+} from '@offscreen/models/execution';
+import {
+  financeTransaction,
+  type FinanceResult,
+} from '@offscreen/usage/composition';
+import { lockContentScopeShared } from '../admission/command.js';
+import { createFence, type FenceIdentity } from '../attempts/fence.js';
 import type { STEP_STATUSES, UNRESERVED_STEP_REASONS } from '../db/tables.js';
 
 export interface UnreservedStep {
@@ -51,4 +62,36 @@ export async function recordUnreservedStep(
            ${JSON.stringify(step.inputManifest)}::jsonb, now()
     from allocated`);
   return { status: 'failed', reason: step.reason };
+}
+
+export type WireCheck =
+  /** The bytes T1 binds: `sha256` and `size`. */
+  | { readonly kind: 'stable'; readonly wire: PreparedWire }
+  /** Nothing is reserved; `recorded` is the outcome of writing the refused try. */
+  | {
+      readonly kind: 'unstable';
+      readonly recorded: FinanceResult<StoredStep>;
+    };
+
+/**
+ * Wire stability, before T1: the request is serialized twice, outside any transaction, and
+ * must give identical bytes. Otherwise the try is recorded `failed`/`wire-unstable` under
+ * the scope lock and the attempt fence, with no reservation, and the step ends.
+ */
+export async function prepareStableWire(
+  db: Db,
+  invoker: Pick<StepInvoker, 'prepareWire'>,
+  request: StepRequest,
+  step: Omit<UnreservedStep, 'reason'> & FenceIdentity,
+): Promise<WireCheck> {
+  const wire = await invoker.prepareWire(request);
+  const again = await invoker.prepareWire(request);
+  if (Buffer.compare(wire.bytes, again.bytes) === 0)
+    return { kind: 'stable', wire };
+  const recorded = await financeTransaction(db, async (tx) => {
+    await lockContentScopeShared(tx, step.storyId);
+    await createFence(step)(tx);
+    return recordUnreservedStep(tx, { ...step, reason: 'wire-unstable' });
+  });
+  return { kind: 'unstable', recorded };
 }
