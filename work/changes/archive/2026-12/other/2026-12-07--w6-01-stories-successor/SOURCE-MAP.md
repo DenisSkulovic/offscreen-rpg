@@ -17,6 +17,6 @@ Verified on `implementation/domain-wave-v` at `26a3e2d2f` (2026-12-06). Paths ar
 | `test/integration/stories.integration.ts:154–713` | Atomicity, concurrency, replay, CAS, composition and premise round-trip suites | Ported to pass `creativeSettings`; new cases (T05) |
 | `packages/foundation/db/migrations/0004_stories.sql:85–86` | `REVOKE UPDATE, DELETE` on configuration, reference and receipt | New columns inherit; no new grant (T05) |
 | `@offscreen/storyteller` (after W6-02 T01) | `writerFacingSettingsSchema`, `ProfileRevisionCapture.creativeDefaults` | Imported (T01, T04) |
-| WVW-07 [SOURCE-MAP](../../../archive/2026-12/other/2026-12-06--wvw-07-story-play-working/SOURCE-MAP.md) row 1 | WVW-07 consumes `createStoryInTransaction` and `readCaptureForAdmission` | Source-compatible: optional argument, additive capture |
+| WVW-07 [SOURCE-MAP](../2026-12-06--wvw-07-story-play-working/SOURCE-MAP.md) row 1 | WVW-07 consumes `createStoryInTransaction` and `readCaptureForAdmission` | Source-compatible: optional argument, additive capture |
 
 **Gaps.** No source gap. The prepared lock vocabulary is not defined by the design beyond "≤16, ≤64 ASCII". This Change accepts only `invention.<domain>` and refuses anything else as an unsupported lock, which is the design's fail-closed rule. The Bell experience declares no locks.

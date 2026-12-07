@@ -108,6 +108,30 @@ test('composite keys and restrict-only foreign keys', () => {
   }
 });
 
+test('configuration carries settings and one revision-1 origin', () => {
+  const config = cfg(tables.storyConfiguration);
+  const columns = new Map(config.columns.map((c) => [c.name, c]));
+  for (const name of ['creative_settings', 'settings_schema_version']) {
+    assert.equal(columns.get(name)?.notNull, true, name);
+    assert.equal(columns.get(name)?.hasDefault, false, name);
+  }
+  const checks = new Set(config.checks.map((k) => k.name));
+  for (const origin of ['template', 'prepared']) {
+    for (const part of ['key', 'version', 'digest']) {
+      assert.equal(columns.get(`${origin}_${part}`)?.notNull, false);
+      assert.ok(checks.has(`story_configuration_${origin}_${part}_check`));
+    }
+    assert.ok(checks.has(`story_configuration_${origin}_trio_check`));
+  }
+  for (const name of [
+    'creative_settings',
+    'settings_schema_version',
+    'one_origin',
+    'origin_revision',
+  ])
+    assert.ok(checks.has(`story_configuration_${name}_check`), name);
+});
+
 test('story has no foreign key from current_configuration_revision', () => {
   const fks = cfg(tables.story).foreignKeys.map((f) =>
     f

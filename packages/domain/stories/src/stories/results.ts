@@ -1,3 +1,5 @@
+import type { SettingsIssue } from '../configuration/creative-settings.js';
+
 /** Business outcomes are values; only unexpected failures throw. */
 export type NotAvailable = { readonly kind: 'not-available' };
 export type CopyFirst = { readonly kind: 'copy-first' };
@@ -5,6 +7,10 @@ export type OperationConflict = { readonly kind: 'operation-conflict' };
 export type InvalidInput = {
   readonly kind: 'invalid-input';
   readonly issues: readonly string[];
+};
+export type InvalidSettings = {
+  readonly kind: 'invalid-settings';
+  readonly issues: readonly SettingsIssue[];
 };
 export type StaleRevision = {
   readonly kind: 'stale-revision';
@@ -27,7 +33,8 @@ export type CreateStoryResult =
       readonly replayed: boolean;
     }
   | Refusal
-  | InvalidInput;
+  | InvalidInput
+  | InvalidSettings;
 
 export type SaveConfigurationResult =
   | {
@@ -38,7 +45,8 @@ export type SaveConfigurationResult =
     }
   | Refusal
   | StaleRevision
-  | InvalidInput;
+  | InvalidInput
+  | InvalidSettings;
 
 /**
  * Thrown by `createStoryInTransaction` for every refusal after a provisional write,
