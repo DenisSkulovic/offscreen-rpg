@@ -1,7 +1,7 @@
 # W6-06 | Task queue
 
 - **Base:** `implementation/wave-vi-first-playable` with WVW-07, WVW-08, W6-01, W6-03 and W6-04 joined; dispatched at `fc1c53e3a`.
-- **State:** T01, T02 and T02a done ([receipt](PROOF.md#receipt-t02a-shared-account-allowance-2026-12-07)); T02a accepted at source scope. T02b, T03 and T04 done at unit scope; their SQL is unproven until T07, and no successful admission has yet run end to end. **Selected tasks:** T05 and T06 in parallel.
+- **State:** T01, T02 and T02a done ([receipt](PROOF.md#receipt-t02a-shared-account-allowance-2026-12-07)); T02a accepted at source scope. T02b, T03, T04, T05 and T06 done at unit scope; their SQL is unproven until T07, and no successful admission has yet run end to end. **Selected task:** T07.
 - **Contract owners:** [shared contracts §2](../../../../designs/committee/first-playable/CONVERGENCE.md#2-commands-launch-identity-and-the-finance-first-transaction) and [CHANGE](CHANGE.md).
 - **Shared locks:** the migration stream (T07 generation); `packages/domain/story-play/package.json` exports and the lockfile belong to the custodian.
 - **DAG:** T01 ∥ T02 ∥ T02a → T02b → T03 → T04 → (T05 ∥ T06, once T04 exports the shared current-eligibility predicates) → T07. Status reads reuse those predicates and do not reproduce the mutation algorithm.
@@ -107,6 +107,9 @@
   - `readOperationStatus(db, actor, storyId, operationId)` for the other commands, same receipt-first rule, no absence proof.
 - **Test:** each branch with fakes.
 - **Stop:** none.
+
+- **T05/T06 done:** commands in `src/admission/{decision,opening-start,retry,opening}.ts`, status reads in `status.ts`. The retry offer and the retry admission share `retryCleared`; an offered retry can still be refused for funding, authority or a stale quote. `admitOpeningInTransaction(tx, fin, deps, {initializationAdmissionId})` returns `admitted`, `exists`, `blocked`, `not_due` or `refused`, and W6-07 commits every one of them. Its consent deadline is 24 h from the launch receipt's first attempt. Command refusals are the head-check reasons (`stale_head`, `wrong_head`, `slot_taken`, `opening_not_held`, `option_not_offered`); HTTP maps them to the FSX 409 codes.
+- **Planner decision (W6-07 binding):** a retry reuses the admission and its `composition_digest`. After a cap, route or configuration change the retry is admitted and `bindAttempt` would then refuse `manifest_mismatch`. Either refuse at retry admission or define how `bind` treats a policy change.
 
 ## T07 | Migration and native suite | AFTER T01–T06
 
