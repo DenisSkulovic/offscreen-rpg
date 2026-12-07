@@ -1,17 +1,136 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { listenHealth } from '../dist/health.js';
 
 const main = new URL('../dist/main.js', import.meta.url).pathname;
 
-test('the dormant worker refuses to start, even with legacy role environment', () => {
+const valid = {
+  WORKER_ROLE: 'story-play',
+  OFFSCREEN_DEPLOYMENT: 'development-poc',
+  TEMPORAL_ADDRESS: '127.0.0.1:1',
+  TEMPORAL_NAMESPACE: 'default',
+  TEMPORAL_TASK_QUEUE: 'story-play',
+  WORKER_DEPLOYMENT_NAME: 'story-play',
+  WORKER_BUILD_ID: 'test',
+  OBJECT_STORAGE_BUCKET: 'bucket',
+  OBJECT_STORAGE_REGION: 'local',
+  PAYLOAD_CODEC_KEYS: JSON.stringify({
+    current: { id: 'k1', key: Buffer.alloc(32).toString('base64url') },
+  }),
+  WRITER_ROUTE: JSON.stringify({
+    routeId: 'r',
+    routeVersion: '1',
+    providerId: 'p',
+    modelId: 'm',
+    issuer: 'i',
+    billingNamespace: 'b',
+    endpoint: 'https://provider.invalid/v1/chat/completions',
+    priceVersion: '1',
+    unitPrices: {
+      inputMicrousdPerMillionTokens: '1',
+      outputMicrousdPerMillionTokens: '1',
+    },
+    maxPhysicalDispatches: 1,
+    capMicrousd: { initialization: '1', opening: '1', continuation: '1' },
+  }),
+  MODELS_TRANSPORT: 'scripted',
+  MODELS_SCRIPT_MODULE: 'script.mjs',
+};
+
+const database = {
+  DATABASE_URL: 'postgres://u:secret-canary@127.0.0.1:1/db',
+};
+
+function refusal(env) {
   const result = spawnSync(process.execPath, [main], {
     encoding: 'utf8',
-    timeout: 10_000,
-    env: { ...process.env, WORKER_ROLE: 'temporal-probe', TEMPORAL_ADDRESS: 'secret-canary:7233' },
+    timeout: 30_000,
+    env,
   });
   assert.equal(result.signal, null);
   assert.equal(result.status, 1);
   assert.equal(result.stdout, '');
-  assert.equal(result.stderr, 'Worker has no compiled workload.\n');
+  assert.doesNotMatch(result.stderr, /secret-canary/);
+  return result.stderr;
+}
+
+const invalid = (name) => `Invalid Worker configuration: ${name}\n`;
+
+test('an empty environment is refused', () => {
+  assert.match(refusal({}), /^Invalid Worker configuration: WORKER_ROLE, /);
+});
+
+test('scripted transport is refused outside the development deployment', () => {
+  for (const OFFSCREEN_DEPLOYMENT of ['production', 'staging'])
+    assert.equal(
+      refusal({ ...valid, OFFSCREEN_DEPLOYMENT, WORKFLOW_BUNDLE_PATH: 'b.js' }),
+      invalid('MODELS_TRANSPORT'),
+    );
+  const { OFFSCREEN_DEPLOYMENT: _, ...unset } = valid;
+  assert.equal(refusal(unset), invalid('MODELS_TRANSPORT'));
+});
+
+test('a grace time not above the provider deadline is refused', () => {
+  assert.equal(
+    refusal({ ...valid, WORKER_SHUTDOWN_GRACE_MS: '300000' }),
+    invalid('WORKER_SHUTDOWN_GRACE_MS'),
+  );
+});
+
+test('transport, key and route have no default', () => {
+  for (const name of ['MODELS_TRANSPORT', 'WRITER_ROUTE']) {
+    const { [name]: _, ...env } = valid;
+    assert.match(refusal(env), new RegExp(name));
+  }
+  const { MODELS_SCRIPT_MODULE: _, ...live } = valid;
+  assert.equal(
+    refusal({ ...live, MODELS_TRANSPORT: 'live' }),
+    invalid('MODELS_API_KEY'),
+  );
+});
+
+test('the role names a missing database or script setting', () => {
+  assert.equal(
+    refusal(valid),
+    'Invalid database configuration: DATABASE_URL\n',
+  );
+  assert.equal(
+    refusal({ ...valid, ...database }),
+    invalid('MODELS_SCRIPT_MODULE'),
+  );
+});
+
+test('a complete configuration composes the role and fails without Temporal', () => {
+  const script = join(mkdtempSync(join(tmpdir(), 'worker-')), 'script.mjs');
+  writeFileSync(script, 'export const script = () => new Response();\n');
+  assert.match(
+    refusal({ ...valid, ...database, MODELS_SCRIPT_MODULE: script }),
+    /^Worker stopped: \w+\n$/,
+  );
+});
+
+test('health endpoints follow the probes', async () => {
+  const server = await listenHealth(
+    {
+      live: () => true,
+      started: () => false,
+      ready: () => Promise.reject(new Error('down')),
+    },
+    '127.0.0.1',
+    0,
+  );
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const status = async (path) => (await fetch(base + path)).status;
+    assert.equal(await status('/livez'), 200);
+    assert.equal(await status('/startupz'), 503);
+    assert.equal(await status('/readyz'), 503);
+    assert.equal(await status('/other'), 404);
+  } finally {
+    server.close();
+  }
 });

@@ -138,6 +138,8 @@
 
 - **Registry before generation:** `tools/db-migrations/src/registry/story-play.ts` lists tables explicitly and does not list `storyPlayStep`; without it the generated migration silently omits `story_play_step`. Add it (and extend the registry identity test) in T07.
 
+- **Built (unit scope):** the `story-play` Worker role in `apps/worker` with explicit `MODELS_TRANSPORT` (`scripted` only under `development-poc`). No funding provider, so this process refuses admissions. Open: Redis hints, production Workflow bundle (needs the temporal-payloads `failureConverterPath`), Temporal TLS. For review: zero-data-retention single-provider routing, host exchange bounds and the unverified `x-generation-id` effect header. Real Temporal, S3, database and drain NOT RUN.
+
 ## T07 | Migration and native suite | PLANNER-READY
 
 - **Depth:** high (fault injection).
