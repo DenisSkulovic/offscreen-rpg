@@ -20,6 +20,7 @@ import {
   heldAttemptsQuery,
   pendingStartsQuery,
   reconcile,
+  unclosedAttemptsQuery,
   type ReconcileDeps,
 } from '../../src/reconcile/reconcile.js';
 import {
@@ -201,6 +202,7 @@ test('batch selections are bounded and filtered', () => {
     dueOpeningsQuery,
     heldAttemptsQuery,
     erasurePendingQuery,
+    unclosedAttemptsQuery,
   ])
     assert.deepEqual(new PgDialect().sqlToQuery(query()).params, [50]);
 });
@@ -287,6 +289,7 @@ test('erasure treats a missing execution as done and keeps the marker on failure
 test('a pass starts, admits, resolves and deletes, and one failure stops nothing', async () => {
   const OPENED = '00000000-0000-4000-8000-00000000000b';
   const { db } = fakeDb((s) => {
+    if (s.includes("a.status in ('running', 'sealed')")) return [];
     if (s.includes("interval '30 seconds'")) return [{ id: ID }];
     if (s.includes('story_publication')) return [{ id: 'init' }];
     if (s.includes("a.status = 'held'"))
@@ -331,6 +334,8 @@ test('a pass starts, admits, resolves and deletes, and one failure stops nothing
     started: 2,
     openingsAdmitted: 1,
     holdsResolved: 1,
+    attemptsClosed: 0,
+    sealsPublished: 0,
     executionsDeleted: 1,
     failed: 1,
   });
@@ -340,6 +345,75 @@ test('a pass starts, admits, resolves and deletes, and one failure stops nothing
   );
   assert.deepEqual(hinted, ['opened', 's']);
   assert.equal(closes.length, 2);
+});
+
+test('only an ended Run is closed out; a seal is published unless blocked', async () => {
+  const ref = JSON.stringify(['ns', WORKFLOW, 'run-1']);
+  const pass = async (
+    executions: Record<string, unknown>,
+    options: { expired?: boolean; executorRef?: string; blocked?: true } = {},
+  ) => {
+    const { db } = fakeDb((s) =>
+      s.includes("a.status in ('running', 'sealed')")
+        ? [
+            {
+              id: ID,
+              executor_ref: options.executorRef ?? ref,
+              story_id: 's',
+              expired: options.expired ?? false,
+            },
+          ]
+        : [],
+    );
+    const calls: string[] = [];
+    const report = await reconcile({
+      ...startDeps(db, fakeClient(executions as never).client),
+      policy: {} as ReconcileDeps['policy'],
+      closeAttempt: async () => {
+        calls.push('close');
+        return { status: 'committed', value: { kind: 'sealed' } };
+      },
+      publishAttempt: async () => {
+        calls.push('publish');
+        return options.blocked
+          ? { kind: 'blocked', reason: 'pending' as never }
+          : {
+              kind: 'published',
+              publicationId: 'p',
+              sequence: 1,
+              replayed: false,
+            };
+      },
+    });
+    return [calls.join(), report.sealsPublished, report.failed];
+  };
+  const run = (status: string) => ({ [WORKFLOW]: { status } });
+  for (const status of ['RUNNING', 'UNKNOWN', 'UNSPECIFIED', 'PAUSED'])
+    assert.deepEqual(await pass(run(status)), ['', 0, 0], status);
+  for (const status of ['COMPLETED', 'FAILED', 'TERMINATED', 'TIMED_OUT'])
+    assert.deepEqual(await pass(run(status)), ['close,publish', 1, 0], status);
+  assert.deepEqual(await pass({}), ['', 0, 0]);
+  const unreachable = new Proxy(
+    {},
+    {
+      get: () => {
+        throw new Error('unavailable');
+      },
+    },
+  );
+  assert.deepEqual(await pass(unreachable, { expired: true }), ['', 0, 1]);
+  assert.deepEqual(await pass({}, { expired: true }), ['close,publish', 1, 0]);
+  const foreign = JSON.stringify(['other', WORKFLOW, 'run-1']);
+  assert.deepEqual(await pass({}, { executorRef: foreign, expired: true }), [
+    '',
+    0,
+    1,
+  ]);
+  assert.deepEqual(await pass(run('FAILED'), { blocked: true }), [
+    'close,publish',
+    0,
+    0,
+  ]);
 });
 
 const described = (every: number, overlap: string, taskQueue = 'queue') =>

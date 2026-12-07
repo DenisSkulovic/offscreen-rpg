@@ -19,6 +19,36 @@ export interface ErasurePending {
   readonly marked: string;
 }
 
+const CLOSED_STATUSES: ReadonlySet<string> = new Set([
+  'COMPLETED',
+  'FAILED',
+  'CANCELLED',
+  'TERMINATED',
+  'TIMED_OUT',
+]);
+
+/**
+ * The exact Run an attempt is bound to. `closed` and `absent` are the server's own answers;
+ * any other status reads `open`, and a failed or foreign-namespace lookup throws.
+ */
+export async function recordedExecutionState(
+  client: Client,
+  executorRef: string,
+): Promise<'open' | 'closed' | 'absent'> {
+  const [namespace, workflowId, runId] = JSON.parse(executorRef) as string[];
+  if (namespace !== client.options.namespace || !workflowId || !runId)
+    throw new Error('story play executor is not of this namespace');
+  try {
+    const { status } = await client.workflow
+      .getHandle(workflowId, runId)
+      .describe();
+    return CLOSED_STATUSES.has(status.name) ? 'closed' : 'open';
+  } catch (error) {
+    if (error instanceof WorkflowNotFoundError) return 'absent';
+    throw error;
+  }
+}
+
 export type ExecutionStep = 'deleted' | 'cancel_requested' | 'waiting';
 
 async function executionState(

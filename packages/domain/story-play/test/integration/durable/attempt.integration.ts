@@ -4,9 +4,7 @@
 // storage are test fixtures. Requires DB_TEST_ADMIN_URL and TEMPORAL_CLI (absolute path).
 //   tsc -p tsconfig.test.json && node --test build/test/integration/durable/attempt.integration.js
 import assert from 'node:assert/strict';
-import { randomBytes, randomUUID } from 'node:crypto';
-import { createRequire } from 'node:module';
-import { join } from 'node:path';
+import { randomBytes } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import {
   createStepInvoker,
@@ -15,122 +13,31 @@ import {
 import { Client } from '@temporalio/client';
 import { launchStory } from '../../../src/admission/launch.js';
 import { quoteLaunch } from '../../../src/admission/quote.js';
-import { writerAdmissionPolicy } from '../../../src/execution/writer-policy.js';
 import {
   attemptWorkflowId,
   startAdmitted,
 } from '../../../src/execution/start.js';
 import { createActivities } from '../../../src/worker.js';
-import { REPO_ROOT } from '../../fixtures/starter.js';
 import {
   createHarness,
   KEYS,
   ROUTE,
   type Harness,
 } from '../launch-admission.harness.js';
+import {
+  createDataConverter,
+  KeyRing,
+  logged,
+  PASSAGE,
+  POLICY,
+  script,
+  sent,
+  TASK_QUEUE,
+  TestWorkflowEnvironment,
+  Worker,
+} from './setup.js';
 
-// The Worker, test server and payload converter are not dependencies of this package: they
-// are loaded from the packages that own them.
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const fromWorkerHost = createRequire(
-  join(REPO_ROOT, 'apps/worker/package.json'),
-);
-const fromPayloads = createRequire(
-  join(REPO_ROOT, 'packages/foundation/temporal-payloads/package.json'),
-);
-const { Worker } = fromWorkerHost('@temporalio/worker') as any;
-const { createDataConverter, KeyRing } = fromWorkerHost(
-  '@offscreen/temporal-payloads',
-) as any;
-const { TestWorkflowEnvironment } = fromPayloads('@temporalio/testing') as any;
-
-// The harness's caps are below one real step quote; this route funds a whole turn.
-const POLICY = writerAdmissionPolicy({
-  ...ROUTE,
-  capMicrousd: {
-    initialization: '100000',
-    opening: '100000',
-    continuation: '100000',
-  },
-});
-const TASK_QUEUE = 'w607-durable';
-const PASSAGE = 'The bell rings once beneath the tide.';
-
-const logged: string[] = [];
-const sent: string[] = [];
-
-/** One `submit_proposal` call, framed as the provider's completion stream. */
-function script(wire: Uint8Array): Response {
-  const request = JSON.parse(new TextDecoder().decode(wire));
-  const submit = request.tools?.find(
-    (t: any) => t.function.name === 'submit_proposal',
-  );
-  assert.ok(submit, 'submit_proposal is not offered');
-  const opening = 'passage' in submit.function.parameters.properties;
-  sent.push(opening ? 'opening' : 'initialization');
-  const proposal = {
-    changes: [],
-    privateRetain: [],
-    releaseDrafts: [],
-    ...(opening
-      ? {
-          passage: { kind: 'direct', text: PASSAGE },
-          offeredIntentions: [
-            { label: 'Go on', intent: 'Continue the scene.' },
-          ],
-        }
-      : {}),
-  };
-  const id = `gen-${randomUUID()}`;
-  const head = {
-    id,
-    object: 'chat.completion.chunk',
-    created: 1,
-    model: ROUTE.modelId,
-    provider: ROUTE.providerId,
-  };
-  const choice = (delta: unknown, finish: string | null) => ({
-    ...head,
-    choices: [{ index: 0, delta, finish_reason: finish }],
-  });
-  const frames = [
-    choice({ role: 'assistant', content: '' }, null),
-    choice(
-      {
-        tool_calls: [
-          {
-            index: 0,
-            id: `call-${sent.length}`,
-            type: 'function',
-            function: {
-              name: 'submit_proposal',
-              arguments: JSON.stringify(proposal),
-            },
-          },
-        ],
-      },
-      null,
-    ),
-    choice({}, 'tool_calls'),
-    {
-      ...head,
-      choices: [],
-      usage: {
-        prompt_tokens: 4,
-        completion_tokens: 3,
-        total_tokens: 7,
-        cost: 0.000001,
-      },
-    },
-  ];
-  return new Response(
-    `${frames.map((f) => `data: ${JSON.stringify(f)}\n\n`).join('')}data: [DONE]\n\n`,
-    {
-      status: 200,
-      headers: { 'content-type': 'text/event-stream', 'x-generation-id': id },
-    },
-  );
-}
 
 let h: Harness;
 let env: any;
