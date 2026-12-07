@@ -1,6 +1,13 @@
 {
   "$schema": "https://turborepo.com/schema.json",
-  "globalDependencies": [".node-version"],
+  "globalDependencies": [
+    ".node-version",
+    ".npmrc",
+    "pnpm-workspace.yaml",
+    "tsconfig*.json",
+    "packages/foundation/config/typescript/base.json",
+    "patches/**"
+  ],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],

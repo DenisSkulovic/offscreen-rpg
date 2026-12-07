@@ -17,7 +17,7 @@ Top-level tracked paths that are neither workspaces nor docs (the retired tool t
 
 ## Parity cases (design §6.4)
 
-Each case runs twice in a disposable local clone: through the retired tool (oracle) and through native Turbo. Native must equal or exceed the oracle for code paths. `docs-only` and `clean` expect zero code tasks in both.
+The cases compare the retired tool (oracle) with native Turbo in disposable local clones. The requirement column is the current one (owner decision 2026-12-07); equality with the oracle is not required.
 
 | ID | Setup | Oracle (retired tool) | Native requirement |
 |---|---|---|---|
@@ -25,15 +25,15 @@ Each case runs twice in a disposable local clone: through the retired tool (orac
 | A2 | edit `packages/foundation/cache/src/index.ts` | `affected`; cache and dependents only | `authn-web`, `design-system` not selected |
 | A3 | edit `packages/foundation/config` file | full | every dependent selected (a superset of config consumers is acceptable) |
 | A4 | delete a source file in a leaf | `affected` | leaf and dependents selected |
-| A5 | delete a workspace `package.json` | full | full selection, or an error; not empty |
-| A6 | rename a workspace directory with its manifest | full | full selection or error; not empty |
+| A5 | delete a workspace `package.json` | full | may be incomplete or empty; run full commands |
+| A6 | rename a workspace directory with its manifest | full | may be incomplete; run full commands |
 | A7 | edit `pnpm-lock.yaml` (bump one dependency of one package) | full | the affected package and its dependents selected |
 | A8 | edit a `catalog:` entry in `pnpm-workspace.yaml` (without a lock change) | full | all consumers selected; if only global-hash change, add `pnpm-workspace.yaml` to `globalDependencies` |
-| A9 | edit `.node-version`; edit `.npmrc`; edit `tsconfig.base`-style root config and `eslint.config.mjs`; edit `.github/workflows/code.yml` | full | every package selected via `globalDependencies` |
+| A9 | edit `.node-version`; edit `.npmrc`; edit `tsconfig.base`-style root config and `eslint.config.mjs`; edit `.github/workflows/code.yml` | full | `.node-version`, `.npmrc` and root `tsconfig*.json` select every package; ESLint configuration and workflows are not Turbo inputs |
 | A10 | missing base ref (`TURBO_SCM_BASE=<nonexistent>`) | full | error or all packages; never none |
 | A11 | shallow clone (`--depth 1`) with a base outside history | full | error or all packages; never none |
 | A12 | uncommitted tracked edit; new untracked source file | full (dirty) | included in the selection; never none |
-| A13 | edit `infra/**`, `content/**`, `patches/**`, `Tiltfile`, `compose.yaml` | full (unknown) | full via `globalDependencies`; native empty here is a stop |
+| A13 | edit `infra/**`, `content/**`, `patches/**`, `Tiltfile`, `compose.yaml` | full (unknown) | `patches/**` selects every package; the other paths select nothing, run their own checks |
 | A14 | docs-only change; clean diff | zero code tasks | zero code tasks |
 
 Per case record: command, exit code, selected packages and tasks, and the class (equal, exceeds, narrower, empty). `--dry=json` entries whose `command` is `<NONEXISTENT>` are placeholders and are not actionable tasks.
