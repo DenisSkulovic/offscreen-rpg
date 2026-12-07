@@ -22,6 +22,7 @@
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.922.0",
     "@nestjs/common": "12.0.3",
     "@nestjs/core": "12.0.3",
     "@nestjs/platform-express": "12.0.3",
@@ -30,10 +31,12 @@
     "@offscreen/cache": "workspace:*",
     "@offscreen/content-packages": "workspace:*",
     "@offscreen/db": "workspace:*",
+    "@offscreen/object-storage": "workspace:*",
     "@offscreen/observability": "workspace:*",
     "@offscreen/stories": "workspace:*",
     "@offscreen/story-play": "workspace:*",
     "@offscreen/storyteller": "workspace:*",
+    "@offscreen/temporal-payloads": "workspace:*",
     "@temporalio/client": "1.24.0",
     "better-auth": "catalog:",
     "express": "5.2.1",

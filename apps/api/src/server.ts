@@ -13,11 +13,12 @@ export async function run(
   const logger = createLogger({ serviceName: 'game-api', level });
   let app: Awaited<ReturnType<typeof createApp>> | undefined;
   let database: ReturnType<typeof createDatabase> | undefined;
+  let story: Awaited<ReturnType<typeof createStorySurface>> | undefined;
   try {
     const config = readConfig(process.env);
     const httpsOptions = readHostTlsOptions(process.env);
     const authConfig = readAuthConfig(process.env);
-    const story = await createStorySurface(process.env, logger);
+    story = await createStorySurface(process.env, logger);
     database = createDatabase(readDatabaseConfig(process.env), () =>
       logger.error('database connection error outside a request'),
     );
@@ -35,6 +36,8 @@ export async function run(
     logger.error('api startup failed');
     // The app's own shutdown closes the database; close it directly only if the app never existed.
     await (app ? app.close() : database?.close())?.catch(() => undefined);
+    // Idempotent; open story connections would keep the failed process alive.
+    await story?.close?.().catch(() => undefined);
     await shutdownTelemetry();
     process.exitCode = 1;
   }

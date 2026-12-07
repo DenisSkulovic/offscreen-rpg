@@ -3,6 +3,7 @@ import { Buffer } from 'node:buffer';
 import { test } from 'node:test';
 import { createAuth, deriveOwnerTag } from '@offscreen/authn';
 import { createApp } from '../dist/src/app.js';
+import { readStoryConfig } from '../dist/src/config/env.schema.js';
 
 const { fetch } = globalThis;
 const ORIGIN = 'http://localhost:3000';
@@ -12,7 +13,11 @@ const USER = { id: 'user-1', name: 'Ada', email: 'ada@example.com' };
 
 /** The real app with a signed-in session and fake package operations. */
 async function withStory(story, run) {
-  const database = { close: async () => {}, db: {} };
+  // `startAdmitted` reads the pending attempt row before it asks Temporal.
+  const database = {
+    close: async () => {},
+    db: { execute: async () => ({ rows: [{}] }) },
+  };
   const auth = createAuth(database.db, {
     origin: ORIGIN,
     secret: 'story-routes-only-placeholder-secret-123',
@@ -46,11 +51,25 @@ async function withStory(story, run) {
         ...(body && { body: JSON.stringify(body) }),
       });
       return { status: response.status, body: await response.json() };
-    });
+    }, owner);
   } finally {
     await app.close();
   }
 }
+
+/** A Temporal client that records each workflow start. */
+const execution = (started, fail) => ({
+  taskQueue: 'q',
+  client: {
+    withDeadline: (_deadline, run) => run(),
+    workflow: {
+      start: async (_type, options) => {
+        started.push(options.args[0].attemptId);
+        if (fail) throw new Error('temporal down');
+      },
+    },
+  },
+});
 
 const decision = {
   quoteToken: 't',
@@ -71,7 +90,7 @@ test('without a starter or writer every quote and command is unavailable and not
     admitDecision: async () => ((calls += 1), admitted),
     quoteCommand: async () => ((calls += 1), {}),
   };
-  for (const partial of [{ writer: {} }, { startAttempt: async () => {} }]) {
+  for (const partial of [{ writer: {} }, { execution: execution([]) }]) {
     await withStory({ ...partial, operations }, async (call) => {
       const put = await call('PUT', COMMAND, decision);
       assert.equal(put.status, 503);
@@ -94,10 +113,7 @@ test('a command delegates once, starts once and a failed start keeps the 202', a
   await withStory(
     {
       writer: { policy: {} },
-      startAttempt: async (id) => {
-        started.push(id);
-        throw new Error('temporal down');
-      },
+      execution: execution(started, true),
       operations: {
         admitDecision: async (_db, _deps, actor, request) => {
           seen.push({ actor, request });
@@ -165,7 +181,7 @@ test('quotes drop the status member and reads map their results', async () => {
   await withStory(
     {
       writer: { policy: {} },
-      startAttempt: async () => {},
+      execution: execution([]),
       operations: {
         quoteCommand: async () => quoted,
         readHome: async () => ({ view: 'begin' }),
@@ -219,4 +235,77 @@ test('quotes drop the status member and reads map their results', async () => {
       assert.equal(wrongQuery.body.code, 'web_owner_changed');
     },
   );
+});
+
+test('without story settings the quote, command, stream and starter routes are unavailable', async () => {
+  const unset = {
+    keys: undefined,
+    quoteTtlSeconds: undefined,
+    release: undefined,
+    subscriber: undefined,
+  };
+  await withStory(
+    { ...unset, operations: { readHome: async () => ({ view: 'begin' }) } },
+    async (call, owner) => {
+      for (const [method, path, body] of [
+        ['POST', 'stories/launch-quotes', { kind: 'prepared' }],
+        ['PUT', COMMAND, decision],
+        ['GET', `stories/${ID}/events?owner=${owner}`],
+        ['GET', `stories/launches/${ID}`],
+        ['GET', 'starter/templates'],
+        ['GET', 'starter/experiences'],
+      ]) {
+        const response = await call(method, path, body);
+        assert.equal(response.status, 503, path);
+        assert.equal(response.body.code, 'unavailable', path);
+      }
+      assert.equal((await call('GET', 'stories/home')).status, 200);
+    },
+  );
+});
+
+test('story settings are all absent or all valid', () => {
+  assert.equal(readStoryConfig({}), undefined);
+  assert.equal(readStoryConfig({ REDIS_URL: '  ' }), undefined);
+  const ring = (name) => ({
+    current: { [name]: 'k', key: Buffer.alloc(32).toString('base64url') },
+    previous: [],
+  });
+  const full = {
+    STORY_QUOTE_KEYS: JSON.stringify(ring('kid')),
+    REDIS_URL: 'redis://127.0.0.1:6379',
+    STARTER_CONTENT_DIR: '/content',
+    TEMPORAL_ADDRESS: '127.0.0.1:7233',
+    TEMPORAL_NAMESPACE: 'default',
+    TEMPORAL_TASK_QUEUE: 'story-play',
+    PAYLOAD_CODEC_KEYS: JSON.stringify({
+      current: { id: 'k', key: Buffer.alloc(32).toString('base64url') },
+    }),
+    WRITER_ROUTE: JSON.stringify({
+      routeId: 'r',
+      routeVersion: '1',
+      providerId: 'p',
+      modelId: 'm',
+      issuer: 'i',
+      billingNamespace: 'b',
+      endpoint: 'https://provider.invalid/v1/chat/completions',
+      priceVersion: '1',
+      unitPrices: {
+        inputMicrousdPerMillionTokens: '1',
+        outputMicrousdPerMillionTokens: '1',
+      },
+      maxPhysicalDispatches: 1,
+      capMicrousd: { initialization: '1', opening: '1', continuation: '1' },
+    }),
+    OBJECT_STORAGE_BUCKET: 'bucket',
+    OBJECT_STORAGE_REGION: 'region',
+  };
+  assert.equal(readStoryConfig(full).temporal.payloadKeys.current.id, 'k');
+  for (const name of Object.keys(full)) {
+    assert.throws(
+      () => readStoryConfig({ ...full, [name]: undefined }),
+      new RegExp(name),
+    );
+    assert.throws(() => readStoryConfig({ [name]: full[name] }), /Invalid API/);
+  }
 });

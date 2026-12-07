@@ -20,6 +20,7 @@ import type { PlayerEvent } from '@offscreen/story-play/schemas';
 import type { Response } from 'express';
 import { Observable } from 'rxjs';
 import { DATABASE } from '../../database-token.js';
+import { RefusalError } from '../../http/refusal-codes.js';
 import { uuidParam, VALIDATE } from '../../http/validation.js';
 import { AuthGuard, type AuthenticatedRequest } from '../auth/auth.guard.js';
 import { OwnerQueryTagGuard } from '../auth/owner-tag.guard.js';
@@ -82,10 +83,12 @@ export class EventsController implements BeforeApplicationShutdown {
     @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
     @SseSignal() signal: AbortSignal,
   ): Promise<Observable<MessageEvent>> {
+    const { subscriber } = this.surface;
+    if (!subscriber) throw new RefusalError('unavailable');
     const stream = await openPlayerStream(
       {
         db: this.database.db,
-        subscriber: this.surface.subscriber,
+        subscriber,
         readPhase: readPlayerPhase,
         limits: this.limits,
       },

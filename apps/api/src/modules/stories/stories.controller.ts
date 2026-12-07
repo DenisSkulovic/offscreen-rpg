@@ -5,6 +5,7 @@ import {
   type ListStoriesQuery,
 } from '@offscreen/stories/schemas';
 import { DATABASE } from '../../database-token.js';
+import { omit } from '../../http/omit.js';
 import { RefusalError } from '../../http/refusal-codes.js';
 import { VALIDATE } from '../../http/validation.js';
 import { AuthGuard, type AuthenticatedRequest } from '../auth/auth.guard.js';
@@ -41,7 +42,6 @@ export class StoriesController {
       query,
     );
     if (result.kind !== 'ok') throw new RefusalError('invalid_request');
-    const { kind: _ok, ...page } = result;
-    return page;
+    return omit(result, 'kind');
   }
 }

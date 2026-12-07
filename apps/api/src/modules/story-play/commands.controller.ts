@@ -63,7 +63,7 @@ export class CommandsController {
     body: LaunchRequest,
   ) {
     const { deps, start } = this.commands.require();
-    const { storyId, attemptId } = acknowledged(
+    const receipt = acknowledged(
       await this.operations.launchStory(
         this.database.db,
         deps,
@@ -71,7 +71,8 @@ export class CommandsController {
         { ...body, launchId },
       ),
     );
-    await start(attemptId);
+    await start(receipt);
+    const { storyId } = receipt;
     return {
       launchId,
       storyId,
@@ -151,10 +152,11 @@ export class CommandsController {
   private async admitted(
     operationId: string,
     command: Promise<CommandResult>,
-    start: (attemptId: string | null) => Promise<void>,
+    start: (receipt: CommandResult) => Promise<void>,
   ) {
-    const { admissionId, attemptId } = acknowledged(await command);
-    await start(attemptId);
+    const receipt = acknowledged(await command);
+    await start(receipt);
+    const { admissionId, attemptId } = receipt;
     return { operationId, admissionId, attemptId };
   }
 }

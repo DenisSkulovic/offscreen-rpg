@@ -1,16 +1,19 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import type { LaunchDeps } from '@offscreen/story-play/admission';
-import { RefusalError } from '../../http/refusal-codes.js';
+import type { Database } from '@offscreen/db';
 import {
-  START_ATTEMPT,
-  STORY_SURFACE,
-  type StartAttempt,
-  type StorySurface,
-} from './story-surface.js';
+  startAdmitted,
+  type LaunchDeps,
+  type StartAdmittedDeps,
+} from '@offscreen/story-play/admission';
+import { DATABASE } from '../../database-token.js';
+import { RefusalError } from '../../http/refusal-codes.js';
+import { STORY_SURFACE, type StorySurface } from './story-surface.js';
+
+type Receipt = Parameters<typeof startAdmitted>[0];
 
 /**
- * Quotes and commands exist only with both a writer and a starter: a quote that could never be
- * admitted, or an admission nothing starts, is refused before any effect.
+ * Quotes and commands exist only with both a writer and somewhere to start: a quote that could
+ * never be admitted, or an admission nothing starts, is refused before any effect.
  */
 @Injectable()
 export class CommandSurface {
@@ -18,16 +21,30 @@ export class CommandSurface {
 
   constructor(
     @Inject(STORY_SURFACE) private readonly surface: StorySurface,
-    @Inject(START_ATTEMPT) private readonly startAttempt?: StartAttempt,
+    @Inject(DATABASE) private readonly database: Database,
   ) {}
 
   require(): {
     readonly deps: LaunchDeps & { readonly ttlSeconds: number };
-    readonly start: (attemptId: string | null) => Promise<void>;
+    readonly start: (receipt: Receipt) => Promise<void>;
   } {
-    const { writer, keys, hints, release, quoteTtlSeconds } = this.surface;
-    const start = this.startAttempt;
-    if (!writer || !start) throw new RefusalError('unavailable');
+    const { writer, execution, keys, hints, release, quoteTtlSeconds } =
+      this.surface;
+    if (
+      !writer ||
+      !execution ||
+      !keys ||
+      !release ||
+      quoteTtlSeconds === undefined
+    ) {
+      throw new RefusalError('unavailable');
+    }
+    const startDeps: StartAdmittedDeps = {
+      ...execution,
+      db: this.database.db,
+      // The swallowed error is not logged: it may carry arbitrary text.
+      log: (message) => this.logger.warn(message),
+    };
     return {
       deps: {
         ...writer,
@@ -36,15 +53,8 @@ export class CommandSurface {
         release,
         ttlSeconds: quoteTtlSeconds,
       },
-      /** The admission is committed: a failed start never changes the response. */
-      start: async (attemptId: string | null): Promise<void> => {
-        if (attemptId === null) return;
-        try {
-          await start(attemptId);
-        } catch {
-          this.logger.warn('attempt start failed');
-        }
-      },
+      /** The admission is committed: `startAdmitted` never rejects. */
+      start: (receipt) => startAdmitted(receipt, startDeps),
     };
   }
 }

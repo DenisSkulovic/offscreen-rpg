@@ -140,6 +140,27 @@ const STORY_ENV = {
   TEMPORAL_ADDRESS: '127.0.0.1:7233',
   TEMPORAL_NAMESPACE: 'default',
   TEMPORAL_TASK_QUEUE: 'story',
+  PAYLOAD_CODEC_KEYS: JSON.stringify({
+    current: { id: 'k1', key: Buffer.alloc(32, 8).toString('base64url') },
+  }),
+  WRITER_ROUTE: JSON.stringify({
+    routeId: 'r',
+    routeVersion: '1',
+    providerId: 'p',
+    modelId: 'm',
+    issuer: 'i',
+    billingNamespace: 'b',
+    endpoint: 'https://provider.invalid/v1/chat/completions',
+    priceVersion: '1',
+    unitPrices: {
+      inputMicrousdPerMillionTokens: '1',
+      outputMicrousdPerMillionTokens: '1',
+    },
+    maxPhysicalDispatches: 1,
+    capMicrousd: { initialization: '1', opening: '1', continuation: '1' },
+  }),
+  OBJECT_STORAGE_BUCKET: 'bucket',
+  OBJECT_STORAGE_REGION: 'region',
 };
 
 test('story configuration parses, bounds the quote lifetime and reports names only', () => {

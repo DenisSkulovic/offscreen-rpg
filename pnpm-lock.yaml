@@ -119,6 +119,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@aws-sdk/client-s3':
+        specifier: 3.922.0
+        version: 3.922.0
       '@nestjs/common':
         specifier: 12.0.3
         version: 12.0.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1)
@@ -143,6 +146,9 @@ importers:
       '@offscreen/db':
         specifier: workspace:*
         version: link:../../packages/foundation/db
+      '@offscreen/object-storage':
+        specifier: workspace:*
+        version: link:../../packages/foundation/object-storage
       '@offscreen/observability':
         specifier: workspace:*
         version: link:../../packages/foundation/observability
@@ -155,6 +161,9 @@ importers:
       '@offscreen/storyteller':
         specifier: workspace:*
         version: link:../../packages/domain/storyteller
+      '@offscreen/temporal-payloads':
+        specifier: workspace:*
+        version: link:../../packages/foundation/temporal-payloads
       '@temporalio/client':
         specifier: 1.24.0
         version: 1.24.0

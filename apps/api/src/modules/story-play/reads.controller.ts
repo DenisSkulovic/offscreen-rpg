@@ -15,6 +15,7 @@ import {
   type PublicationsQuery,
 } from '@offscreen/story-play/schemas';
 import { DATABASE } from '../../database-token.js';
+import { omit } from '../../http/omit.js';
 import { RefusalError } from '../../http/refusal-codes.js';
 import { uuidParam, VALIDATE } from '../../http/validation.js';
 import { AuthGuard, type AuthenticatedRequest } from '../auth/auth.guard.js';
@@ -43,9 +44,11 @@ export class ReadsController {
     launchId: string,
     @Headers('x-offscreen-quote') quoteToken?: string,
   ) {
+    const { keys } = this.surface;
+    if (!keys) throw new RefusalError('unavailable');
     const result = await this.operations.readLaunchStatus(
       this.database.db,
-      { keys: this.surface.keys },
+      { keys },
       { userId: request.user.id },
       launchId,
       quoteToken,
@@ -102,8 +105,7 @@ export class ReadsController {
       { ...query, storyId },
     );
     if (result.kind !== 'ok') throw new RefusalError('invalid_request');
-    const { kind: _ok, ...page } = result;
-    return page;
+    return omit(result, 'kind');
   }
 
   @Get(':storyId/publications/:sequence')
