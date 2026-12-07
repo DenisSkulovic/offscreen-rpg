@@ -32,8 +32,17 @@ Contract: [WVW-07 "Read fence"](../../../archive/2026-12/other/2026-12-06--wvw-0
 
 | Task | Outcome | State |
 | --- | --- | --- |
-| T01 | Ranked search reads authority checks, working-set check, masked ids, base search and working ranking from one `REPEATABLE READ` snapshot | Assigned |
+| T01 | Ranked search reads authority checks, working-set check, masked ids, base search and working ranking from one `REPEATABLE READ` snapshot | Candidate, awaiting technical review |
 | Later | Final locking effect settlement, observation defects, A04 reconciliation, corrective qualification | Not yet assigned |
+
+## T01 receipt and open findings
+
+The T01 candidate is the commit that adds this section.
+
+- `searchDocumentsAt(tx, …)` is the transaction-scoped form of Collections ranked search; `searchDocuments` keeps its transaction, authorization and retry.
+- Story Play ranked search takes no row lock. **T01 is not integrable without the final locking effect settlement:** the earlier code re-checked authority under locks in each of its three transactions, so a revocation or attempt end committed after the snapshot opens now goes unnoticed before results return.
+- `search_documents` writes no `story_play_tool_effect` row, before or after T01, although WVW-07 "Effect record" requires one. It belongs to the settlement task.
+- The contracted single retry on `40001` while opening is kept. Lock-free plain reads are not expected to raise it.
 
 ## Inputs held
 
@@ -43,6 +52,6 @@ A04 (with the A03 codec admission correction) is an unintegrated candidate patch
 
 | Proof | State |
 | --- | --- |
-| Affected builds, typechecks and unit tests | Per task |
-| Native PostgreSQL concurrency cases | NOT RUN |
+| T01 build, typecheck, lint of changed files; Collections unit 172/172, Story Play unit 96/96 (Node 24.19.0) | PASS |
+| T01 native cases in `search-overlay.integration.ts` (no mutation, edit and discard committed after mask capture, denial, existing overlay) | Authored and typechecked, NOT RUN |
 | Corrective qualification | NOT RUN |

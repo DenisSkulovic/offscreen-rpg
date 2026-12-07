@@ -57,6 +57,7 @@ export {
   MAX_WORKING_TOTAL_BYTES,
   rankWorkingBodies,
   searchDocuments,
+  searchDocumentsAt,
 } from './search/search.js';
 export type {
   RankedWorkingBody,
@@ -64,6 +65,7 @@ export type {
   SearchInput,
   SearchItem,
   SearchMode,
+  SearchRequest,
   SearchResult,
   WorkingBody,
 } from './search/search.js';

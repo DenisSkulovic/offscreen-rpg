@@ -500,9 +500,8 @@ export async function composeWriterMission(
     search: createOverlaySearch({
       db,
       edition,
-      storyId: identity.storyId,
+      identity: fenceIdentity,
       setId: identity.setId,
-      readFence,
       maskedIds,
     }),
     async history(query) {
