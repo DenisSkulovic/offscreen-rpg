@@ -134,7 +134,7 @@ INF38 deferred to platform backlog. [INF49](../archive/2026-11/platform-operatio
 
 ## Cache reconciliation (2026-11-25)
 
-Original CACHE01–07 eight Changes archived; CACHE08 source Done and archived. CACHE04/CACHE08 source Done; CACHE07 superseded; live acceptance remains NOT-RUN. [Verification programme](../../undertakings/archive/storyteller-workshop/VERIFICATION-PROGRAMME.md). [VER06](../archive/2026-11/platform-operations/2026-11-25--ver06-cache-resource-and-harness/CHANGE.md) source Done; VER07 and VER08 deferred to platform-operations backlog; no current commission. VER08 retains VER07 source prerequisite and CACHE04 application acceptance obligations. Use `pnpm verify package cache`; no legacy live command, no global queue change.
+Original CACHE01–07 eight Changes archived; CACHE08 source Done and archived. CACHE04/CACHE08 source Done; CACHE07 superseded; live acceptance remains NOT-RUN. [Verification programme](../../undertakings/archive/storyteller-workshop/VERIFICATION-PROGRAMME.md). [VER06](../archive/2026-11/platform-operations/2026-11-25--ver06-cache-resource-and-harness/CHANGE.md) source Done; VER07 and VER08 deferred to platform-operations backlog; no current commission. VER08 retains VER07 source prerequisite and CACHE04 application acceptance obligations. Use current cache package tests and separately authorized disposable-loopback integration proof; retired verification runner subject is historical; no legacy live command, no global queue change.
 
 ## Redis infrastructure source wave (2026-11-25)
 

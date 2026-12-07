@@ -57,7 +57,7 @@ module.exports = {
     {
       name: 'no-unresolvable',
       comment: 'Every other import must resolve.',
-      // Stays warn: 2 findings, `playwright` (tools/api-integration d08 scripts) and `pg` (tools/verification, DB-owner conditional). Owners: INFRA (d08 retirement) and the DB owner. Flips to error when both are retired or declared.
+      // Non-workspace unresolved imports remain warn until current remaining findings are reconciled by their owners. RH-03 retires the obsolete verification pg importer; do not install pg for it or infer zero findings.
       severity: 'warn',
       from: {},
       to: { couldNotResolve: true, pathNot: '^@offscreen/' },
@@ -85,7 +85,7 @@ module.exports = {
       name: 'no-cross-package-relative',
       comment:
         'A relative or absolute file import must stay inside its own workspace; import another workspace by package name.',
-      // Stays warn: 64 findings, relative imports into `infra/` (not a workspace, no public export). Owners: INFRA and verification. Flips to error when those imports are retired or `infra/` exports a public surface.
+      // Stays warn: relative imports into `infra/` (not a workspace, no public export); 64 findings observed before the RH-03 retirement, not a current total. Owners: INFRA and verification. Flips to error when those imports are retired or `infra/` exports a public surface.
       severity: 'warn',
       from: { path: `^(${PKG})/` },
       to: { dependencyTypes: ['local'], pathNot: '^$1/' },
