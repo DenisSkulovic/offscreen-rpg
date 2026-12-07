@@ -25,7 +25,7 @@
 | WVW-08 | `composeWriterMission`, `runWriterTurn`, `sealProposal`, `publishGenerated` |
 | W6-04 Usage | `financeTransaction`; the caller input types (`Quote`, `AttemptBinding`, `Observation`, `TrustedEvidenceSource`, `TrustedClose`) and `consumePermit`/`DispatchPermit`; tx-scoped `reserveAttempt`, `authorizeDispatch` (permit returned only after acknowledged COMMIT, none on `commitUnknown`), `releaseReserved` for one attempt, `observeAttempt` (step module only), `closeOperation`, `inspectOperation`, `publicationClearance`; write-once Run binding (`bindRun`) |
 | W6-05 Models and Agents | production step adapter that consumes a permit on the exact wire bytes; `createTransport({kind})`; effect-id port; preview sink; Agents `notInvoked: effectKey[]` |
-| W6-06 | `admitOpeningInTransaction`; attempt `start_state`, `usage_operation_id`; admission `composition_digest`; `WRITER_POLICY`, `priceDigest`, `compositionDigest`; `storyPlayTrustedContext` (`execution/usage-binding.ts`) |
+| W6-06 | `admitOpeningInTransaction`; attempt `start_state`, `usage_operation_id`; admission `composition_digest`; `WRITER_POLICY`, `priceDigest`, `compositionDigest`; `storyPlayTrustedContext` (`execution/usage-binding.ts`). T0 and `admitOpeningInTransaction` open an operation envelope with the platform and account revisions and no reservation; the first physical reservation is T1 here |
 | W6-07b | `@offscreen/temporal-payloads`: codec chain `[encrypt, claim]`, `failureConverterPath`, key ring |
 
 ## Scope

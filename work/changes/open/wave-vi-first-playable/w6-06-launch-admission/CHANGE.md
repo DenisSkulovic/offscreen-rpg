@@ -1,6 +1,6 @@
 # W6-06 | Launch quotes, finance-first command admission and status recovery
 
-**State: IN CONSTRUCTION under the Wave VI group commission; T01 and T02 done, the financial binding BLOCKED (T02b).** [Group](../README.md). Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-06-launch-admission`, not joinable before T07. No paid call, provider activation, deployment or integration into main is authorized by this packet.
+**State: IN CONSTRUCTION under the Wave VI group commission; T01, T02 and the Usage shared-allowance correction (T02a) done; T02b waits for the planner to accept the corrected seam.** [Group](../README.md). Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-06-launch-admission`, not joinable before T07. No paid call, provider activation, deployment or integration into main is authorized by this packet.
 - **Kind:** implementation.
 - **Authority:** owner ratification of the Wave VI designs and shared contracts at `7aa286d42` (2026-12-06), scope: design, canon promotion and construction planning.
 
@@ -25,11 +25,11 @@
 | WVW-08 | admission base FK; the private prepared publication body |
 | W6-01 Stories successor | `creative_settings` input and the trusted `CreationOrigin` argument of `createStoryInTransaction`, which records the provenance trios; versioned launch intent label |
 | W6-03 Starter content | `verifyPreparedRelease(release, pin)` (verified bytes and `start`, or stale) and `publishPreparedOpening` (the same verification, then publication), both taking the server's `readStarterRelease` result; the reader's `resolveExperience(pin)` (ceiling, recommended invention, locks, title) and `resolveTemplate(pin)` |
-| W6-04 Usage composition | `@offscreen/usage/composition`: `financeTransaction`, `lockActorAndPayer`, `checkCombinedAffordability`, tx-scoped `openOperation`, `inspectOperation`, and the `Admission` and `TrustedContext` types. Usage holds no price: the `priceDigest` is computed here from validated configuration (T02b) |
+| W6-04 Usage composition | `@offscreen/usage/composition`: `financeTransaction`, `lockActorAndPayer`, `discoverMonetaryPolicy` and `checkCombinedAffordability` (T02a), tx-scoped `openOperation`, `inspectOperation`, and the `Admission` and `TrustedContext` types. Usage holds no price: the `priceDigest` is computed here from validated configuration (T02b) |
 
 ## Scope
 
-- **Owned files:** `packages/domain/story-play/src/execution/{quote-token,composition-digest,writer-policy,usage-binding}.ts`, `src/admission/{admit,quote,launch,decision,opening-start,retry,opening,status}.ts`, their tests, and one migration (expected next free number, 0011).
+- **Owned files:** `packages/commerce/usage/src/{budgets,operations,dispatch,admin}.ts` and `composition/{admission,index}.ts` with their tests (T02a); `packages/domain/story-play/src/execution/{quote-token,composition-digest,writer-policy,usage-binding}.ts`, `src/admission/{admit,quote,launch,decision,opening-start,retry,opening,status}.ts`, their tests, and one migration (expected next free number, 0011).
 - **Migration:** `story_play_admission.composition_digest` (hex64; always NULL for `prepared-opening`; provider-free generated fixture admissions may be NULL, and W6-07 `bind` refuses NULL for durable execution); `story_play_attempt.usage_operation_id` (uuid, UNIQUE, nullable for provider-free fixture rows), `start_state` (`pending | started`, default `pending`), `start_requested_at`.
 - **Exports:** `./admission` subpath (composers and status reads), consumed only by W6-08 and W6-07. `commitPublication` and `publishGenerated` stay unexported.
 - **Injected dependencies** (each with a default; W6-10 and W6-08 supply the real providers without editing these files):
@@ -49,14 +49,16 @@
 - **`src/admission/admit.ts` (WVW-07):** T04 may extract concrete stages from it (command replay, the single Story creation, admission persistence) and compose them. The provider-free Wave V test entry and its guarantees stay. No second production admission path and no generic hook framework.
 - **`story_play_attempt`:** W6-07 adds further columns in its own migration after this one.
 
-## Blocked: financial binding
+## Money: platform and account only
 
-Story Play cannot yet build a Usage admission. `scopeRevisions` is the vector of Usage monetary policy revisions for the **platform, account and story** scopes (`usage_policy_revision`, `scopeKindSchema`), not a story configuration revision and an Entitlements policy revision. Which component provisions those policies, and what the trusted context compares, awaits a planner correction. Until then `usage-binding.ts` and `writer-policy.ts` (T02b) and every task that depends on them are not dispatched.
+Owner decision 2026-12-07: usage belongs to the account and is shared across its stories. Story Play builds admissions with the platform and account revisions from `discoverMonetaryPolicy`; `storyId` attributes expense and remains resource authority. No story policy initializer, new privilege, `SECURITY DEFINER` function, Usage table or migration, and no automatic pause or resume on exhaustion ([deferred](https://github.com/DenisSkulovic/offscreen-rpg/blob/f298d1694aa887eae0498890e7e63173c001a8f7/work/designs/backlog/usage-exhaustion-continuation/README.md)). T0 opens the initialization envelope; W6-07 T1 makes the first physical reservation. A prepared launch has a signed zero-cost quote with null price digest and route, and no financial operation.
+
+**Held, not provided by this Change:** the real production authority store behind the trusted context and its role provisioning. Native qualification uses explicit test-owned authority; no permissive production default exists.
 
 ## Route
 
-- **Tasks:** [TASKS](TASKS.md), T01–T07 with T02b. **Proof:** [PROOF](PROOF.md).
-- **Size:** eight tasks at the upper band. Quote, T0 and status share one atomic boundary (the command-key lock and receipt), so splitting would separate the absence proof from the transaction it reasons about.
+- **Tasks:** [TASKS](TASKS.md), T01–T07 with T02a and T02b. **Proof:** [PROOF](PROOF.md).
+- **Size:** nine tasks at the upper band. Quote, T0 and status share one atomic boundary (the command-key lock and receipt), so splitting would separate the absence proof from the transaction it reasons about.
 
 ## Design-level acceptance left open
 
