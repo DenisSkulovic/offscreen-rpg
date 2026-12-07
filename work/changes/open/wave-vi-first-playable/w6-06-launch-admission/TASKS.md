@@ -1,7 +1,7 @@
 # W6-06 | Task queue
 
 - **Base:** `implementation/wave-vi-first-playable` with WVW-07, WVW-08, W6-01, W6-03 and W6-04 joined; dispatched at `fc1c53e3a`.
-- **State:** T01, T02 and T02a done ([receipt](PROOF.md#receipt-t02a-shared-account-allowance-2026-12-07)); T02a accepted at source scope. T02b and T03 done at unit scope; their SQL is unproven until T07. **Selected task:** T04.
+- **State:** T01, T02 and T02a done ([receipt](PROOF.md#receipt-t02a-shared-account-allowance-2026-12-07)); T02a accepted at source scope. T02b, T03 and T04 done at unit scope; their SQL is unproven until T07, and no successful admission has yet run end to end. **Selected tasks:** T05 and T06 in parallel.
 - **Contract owners:** [shared contracts §2](../../../../designs/committee/first-playable/CONVERGENCE.md#2-commands-launch-identity-and-the-finance-first-transaction) and [CHANGE](CHANGE.md).
 - **Shared locks:** the migration stream (T07 generation); `packages/domain/story-play/package.json` exports and the lockfile belong to the custodian.
 - **DAG:** T01 ∥ T02 ∥ T02a → T02b → T03 → T04 → (T05 ∥ T06, once T04 exports the shared current-eligibility predicates) → T07. Status reads reuse those predicates and do not reproduce the mutation algorithm.
@@ -76,6 +76,9 @@
 - **Result:** `{status:'admitted'|'replayed', launchId, storyId}`, a typed refusal, or `{status:'commitUnknown'}` exactly when a failure follows the completed transaction callback (reported by `financeTransaction` on the generated path). Never translate `commitUnknown` into a refusal.
 - **Test:** the result mapping with a fake `financeTransaction`.
 - **Stop:** `financeTransaction` does not distinguish failure after the body.
+
+- **Done:** `src/admission/launch.ts` (`launchStory`) with shared helpers there and eligibility predicates in `admit.ts`, which T05 and T06 consume. The submitted command carries no separate `consent` field: the receipt stores `{phaseCaps, priceDigest, route}` read from the quote token. `quote_invalid` covers a bad token or changed selection or terms; only clock expiry is `quote_expired`. A database failure before commit is `transaction_failed` (funded) or throws (prepared); HTTP treats both as unavailable. The attempt deadline is `started_at` + 24 h and is not stored.
+- **For T05:** before catching `AdmissionRefused` and committing an opening block, verify that every `openOperation` refusal happens before any Usage write.
 
 ## T05 | Decision, opening start, retry and the opening body | RELEASED
 
