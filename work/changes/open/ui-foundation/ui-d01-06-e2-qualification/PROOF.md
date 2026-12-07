@@ -136,6 +136,10 @@ Native release-age success does not establish enforcement for entries lacking pu
 
 Under the target join lock, `implementation/ui-foundation` fast-forwarded from `94acc7a71` to main `9290934c546b9cae60c130f8c89c5900f592c758`, then merged `c603e0006` without conflict as `97477a5d33961c767044ffb8c51859fc71db2e2d`. Against the qualified `c603e0006`, `apps`, `packages`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `turbo.json`, `patches`, TypeScript base, ESLint and ignore files are identical. Root `package.json` and `.dependency-cruiser.cjs` equal main: RH-03 drops the retired verification directory from `lint:deps` and updates two comments. No build or browser run was repeated. On the join: frozen offline strict-peer install PASS with no `shadcn`; DS typecheck and vitest 56/56 PASS. Prettier reports 11 `apps/web` files that T12 did not change.
 
+### Main source checkpoint
+
+Owner-authorized and nonfinal: target `d4f5358145033cbf4b644b96a8ace2a837093100` merged into main `9290934c546b9cae60c130f8c89c5900f592c758` as `17173fc8be5bcc5f1add7d1964ffc02f9e2cbd50`. The merge tree equals the target tree, so the join checks above apply unchanged; nothing was rerun. 06 and the Design stay open; no final acceptance, deployment, P5 or G06.
+
 ### Remaining acceptance
 
 P1 source/provenance/enforcement and MONO harness globals/format, existing `apps/web` Prettier findings, affected current-main AuthN/observability proof rebinding beyond the synthetic-tag replay (including real owner-tag derivation and guard), manual zoom, IME, screen reader/Tooltip accessible description, visual forced colors/dark/motion, FieldLabel focus, popup clipping, large-list feel and applicable axe review remain open. No broad lint suppression, policy bypass or new product semantics. P5 separate; G06 held; no deployment/live service permission.
