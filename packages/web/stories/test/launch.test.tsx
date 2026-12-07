@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -36,6 +36,9 @@ const count = (method: string) =>
 
 function catalogue(defaultPin: typeof pin | null = pin) {
   server.use(
+    http.get('*/api/dev/capabilities', () =>
+      HttpResponse.json({ code: 'not_found' }, { status: 404 }),
+    ),
     http.get('*/api/storyteller/profiles', () =>
       HttpResponse.json({
         default: defaultPin,
@@ -94,6 +97,59 @@ describe('new story', () => {
     expect(screen.getByText('6 / 24000')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Cost' })).toBeNull();
     expect(begin()).toBeDisabled();
+  });
+
+  it('offers the inspection opt-in only to a reported capability', async () => {
+    catalogue();
+    const user = await quoted();
+    expect(screen.queryByRole('checkbox', { name: /Inspect/ })).toBeNull();
+    cleanup();
+
+    server.use(
+      http.get('*/api/dev/capabilities', () =>
+        HttpResponse.json({ inspect: true, hold: true }),
+      ),
+    );
+    const bodies: unknown[] = [];
+    server.events.on('request:start', ({ request }) => {
+      if (request.url.endsWith('launch-quotes')) {
+        void request
+          .clone()
+          .json()
+          .then((body) => bodies.push(body));
+      }
+    });
+    renderScoped(<NewStoryScreen userId="user" ownerTag={OWNER_TAG} />);
+    await user.click(await screen.findByRole('checkbox', { name: /Inspect/ }));
+    await screen.findByRole('option', { name: 'Novelist' });
+    await user.type(screen.getByLabelText(/story about/), 'Fish');
+    await user.click(screen.getByRole('button', { name: 'Show the cost' }));
+    await screen.findByRole('region', { name: 'Cost' });
+    expect(bodies.at(-1)).toMatchObject({ inspect: true });
+  });
+
+  it('drops the quote on a hold toggle and launches with hold', async () => {
+    catalogue();
+    const policies: unknown[] = [];
+    server.use(
+      http.get('*/api/dev/capabilities', () =>
+        HttpResponse.json({ inspect: false, hold: true }),
+      ),
+      http.put('*/api/stories/launches/:launchId', async ({ request }) => {
+        const body = (await request.json()) as { openingPolicy: string };
+        policies.push(body.openingPolicy);
+        return problem('hold_not_permitted');
+      }),
+    );
+    const user = await quoted();
+    await user.click(await screen.findByRole('checkbox', { name: /Hold/ }));
+    expect(screen.queryByRole('region', { name: 'Cost' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Show the cost' }));
+    await screen.findByRole('region', { name: 'Cost' });
+    await user.click(begin());
+    await waitFor(() => expect(policies).toEqual(['hold']));
+    // A pre-admission refusal leaves no unresolved launch behind.
+    await waitFor(() => expect(window.sessionStorage.getItem(KEY)).toBeNull());
   });
 
   it('quotes the exact picked reference edition', async () => {

@@ -4,7 +4,14 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Button, Skeleton } from '@offscreen/design-system';
+import {
+  Button,
+  Skeleton,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '@offscreen/design-system';
 import { AttemptSelector } from '../components/attempt-selector';
 import { PreviewPane } from '../components/preview-pane';
 import { Timeline } from '../components/timeline';
@@ -109,6 +116,7 @@ function Workbench({ storyId, ownerTag, initial = {} }: WorkbenchScreenProps) {
       {!data ? (
         !manifest.isError && (
           <div role="status" aria-label="Loading the workbench">
+            <span className="sr-only">Loading the workbench</span>
             <Skeleton className="h-40 w-full" />
           </div>
         )
@@ -139,27 +147,21 @@ function Workbench({ storyId, ownerTag, initial = {} }: WorkbenchScreenProps) {
             {selected?.failureCode && ` · Failure: ${selected.failureCode}`}
             {` · Live: ${connection}`}
           </p>
-          <div role="tablist" className="flex gap-2">
-            {(Object.keys(TABS) as Tab[]).map((name) => (
-              <Button
-                key={name}
-                type="button"
-                role="tab"
-                aria-selected={tab === name}
-                variant={tab === name ? 'default' : 'outline'}
-                onClick={() => setTab(name)}
-              >
-                {TABS[name]}
-              </Button>
-            ))}
-          </div>
-          {tab === 'preview' ? (
-            <PreviewPane
-              connection={connection}
-              preview={preview?.attemptId === attemptId ? preview : undefined}
-            />
-          ) : (
-            <>
+          <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)}>
+            <TabsList aria-label="Workbench views">
+              {(Object.keys(TABS) as Tab[]).map((name) => (
+                <TabsTrigger key={name} value={name}>
+                  {TABS[name]}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            <TabsContent value="preview">
+              <PreviewPane
+                connection={connection}
+                preview={preview?.attemptId === attemptId ? preview : undefined}
+              />
+            </TabsContent>
+            <TabsContent value="execution" className="space-y-4">
               <Timeline
                 sections={data.sections}
                 steps={events.data?.pages.flatMap((page) => page.steps) ?? []}
@@ -176,8 +178,8 @@ function Workbench({ storyId, ownerTag, initial = {} }: WorkbenchScreenProps) {
                   More rows
                 </Button>
               )}
-            </>
-          )}
+            </TabsContent>
+          </Tabs>
         </>
       )}
     </main>

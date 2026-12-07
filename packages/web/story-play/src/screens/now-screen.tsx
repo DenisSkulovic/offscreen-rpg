@@ -111,6 +111,7 @@ export function NowScreen({
           </>
         ) : (
           <div role="status" aria-label="Loading the story">
+            <span className="sr-only">Loading the story</span>
             <Skeleton className="h-40 w-full" />
           </div>
         )}

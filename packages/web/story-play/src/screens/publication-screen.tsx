@@ -62,6 +62,7 @@ export function PublicationScreen({
         </div>
       ) : (
         <div role="status" aria-label="Loading the passage">
+          <span className="sr-only">Loading the passage</span>
           <Skeleton className="h-40 w-full" />
         </div>
       )}

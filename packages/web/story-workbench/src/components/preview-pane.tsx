@@ -6,7 +6,7 @@ export function PreviewPane({
 }: Readonly<{ connection: DevConnection; preview: Preview | undefined }>) {
   return (
     <section aria-label="Live preview" className="space-y-2">
-      <h3 className="font-semibold">Live preview (provisional)</h3>
+      <h2 className="font-semibold">Live preview (provisional)</h2>
       {connection !== 'live' ? (
         <p role="status">The preview is unavailable.</p>
       ) : preview?.interrupted ? (

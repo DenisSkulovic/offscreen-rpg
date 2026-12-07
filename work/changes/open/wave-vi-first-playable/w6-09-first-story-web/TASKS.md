@@ -189,3 +189,4 @@
 - **Stop:** none.
 
 - **T07 built:** `/home`, `/stories`, `/stories/new`, `/stories/launches/[launchId]`, `/stories/[storyId]` and its history routes; Home shows Check status over an unresolved launch. `next build` passes. **Open:** browser and real-API behaviour, sign-in landing on `/home`, per-segment error and loading files, no archive route.
+- **Corrections (2026-12-07):** developer Inspect and Hold controls on New story, shown only when capabilities report them; loading regions announce text; developer refusals count as pre-admission. The quote request carries no `openingPolicy`, so the screen binds the quote to the policy it was asked under (client side only). Tab keyboard behaviour and heading levels have no test.

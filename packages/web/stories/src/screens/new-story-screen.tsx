@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Button } from '@offscreen/design-system';
+import { Button, Checkbox, Label } from '@offscreen/design-system';
 import type { LaunchSelection } from '@offscreen/story-play/schemas';
 import {
   CustomizePanel,
@@ -21,6 +21,7 @@ import {
 } from '../components/reference-picker';
 import { TemplateSelect } from '../components/template-select';
 import {
+  devCapabilitiesOptions,
   experiencesOptions,
   profilesOptions,
   requestLaunchQuote,
@@ -47,6 +48,7 @@ export function NewStoryScreen({
   const profiles = useQuery(profilesOptions(ownerTag));
   const templates = useQuery(templatesOptions(ownerTag));
   const experiences = useQuery(experiencesOptions(ownerTag));
+  const capabilities = useQuery(devCapabilitiesOptions(ownerTag));
   const launch = useLaunch({ userId, ownerTag });
 
   const [premise, setPremise] = useState('');
@@ -55,6 +57,10 @@ export function NewStoryScreen({
   const [preset, setPreset] = useState<Preset>('open-world');
   const [experienceKey, setExperienceKey] = useState('');
   const [references, setReferences] = useState<ChosenReference[]>([]);
+  const [inspect, setInspect] = useState(false);
+  const canInspect = capabilities.data?.inspect === true;
+  const [hold, setHold] = useState(false);
+  const canHold = capabilities.data?.hold === true;
 
   const chosenId = profileId || (profiles.data?.default?.profileId ?? '');
   const chosen = profiles.data?.items.find((p) => p.profileId === chosenId);
@@ -77,8 +83,9 @@ export function NewStoryScreen({
     digest: string;
   }) => ({ key, version, digest });
 
+  const optIn = canInspect && inspect ? { inspect: true } : {};
   const selection: LaunchSelection | null = experience
-    ? { kind: 'prepared', experiencePin: pin(experience) }
+    ? { kind: 'prepared', experiencePin: pin(experience), ...optIn }
     : premise.trim() && premise.length <= PREMISE_LIMIT && profilePin
       ? {
           kind: 'custom',
@@ -91,24 +98,33 @@ export function NewStoryScreen({
           })),
           creativeSettings: settingsFor(preset),
           ...(template ? { templatePin: pin(template) } : {}),
+          ...optIn,
         }
       : null;
-  const key = JSON.stringify(selection);
+  // A prepared experience always continues into its opening.
+  const openingPolicy: 'continue' | 'hold' =
+    canHold && hold && !experience ? 'hold' : 'continue';
+  const key = JSON.stringify([selection, openingPolicy]);
 
   // The quote belongs to the exact selection it was asked for: any edit hides it, and a
   // late answer for an earlier selection is never shown.
   const quote = useMutation({
     networkMode: 'always',
-    mutationFn: (asked: LaunchSelection) => requestLaunchQuote(ownerTag, asked),
+    // The quote request has no opening policy; it only binds the consent to it.
+    mutationFn: (asked: {
+      selection: LaunchSelection;
+      openingPolicy: 'continue' | 'hold';
+    }) => requestLaunchQuote(ownerTag, asked.selection),
   });
-  const current =
-    quote.data && JSON.stringify(quote.variables) === key ? quote.data : null;
+  const quotedKey =
+    quote.variables &&
+    JSON.stringify([quote.variables.selection, quote.variables.openingPolicy]);
+  const current = quote.data && quotedKey === key ? quote.data : null;
 
   const unresolved = launch.sending ? null : launch.pointer;
   const refused =
     typeof launch.outcome === 'object' ? launch.outcome?.refused : undefined;
-  const quoteError =
-    quote.error && JSON.stringify(quote.variables) === key ? quote.error : null;
+  const quoteError = quote.error && quotedKey === key ? quote.error : null;
 
   return (
     <main className="mx-auto w-full max-w-xl space-y-6 px-4 py-8 sm:px-6 sm:py-12">
@@ -166,6 +182,26 @@ export function NewStoryScreen({
           />
         </>
       )}
+      {canInspect ? (
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id="inspect"
+            checked={inspect}
+            onCheckedChange={(checked) => setInspect(checked === true)}
+          />
+          <Label htmlFor="inspect">Inspect (developer)</Label>
+        </div>
+      ) : null}
+      {canHold && !experience ? (
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id="hold"
+            checked={hold}
+            onCheckedChange={(checked) => setHold(checked === true)}
+          />
+          <Label htmlFor="hold">Hold after initialization (developer)</Label>
+        </div>
+      ) : null}
       {current ? <QuotePanel quote={current} /> : null}
       {quoteError ? (
         <p role="alert">
@@ -186,7 +222,9 @@ export function NewStoryScreen({
           type="button"
           variant="outline"
           disabled={!selection || quote.isPending || launch.sending}
-          onClick={() => selection && quote.mutate(selection)}
+          onClick={() =>
+            selection && quote.mutate({ selection, openingPolicy })
+          }
         >
           Show the cost
         </Button>
@@ -197,7 +235,7 @@ export function NewStoryScreen({
             if (!current) return;
             // One quote carries one consent.
             quote.reset();
-            launch.begin(current);
+            launch.begin(current, openingPolicy);
           }}
         >
           Begin

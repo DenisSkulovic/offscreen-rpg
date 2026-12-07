@@ -16,14 +16,14 @@ function Section({
 }>) {
   return (
     <section aria-label={title} className="space-y-2">
-      <h3 className="font-semibold">
+      <h2 className="font-semibold">
         {title}{' '}
         {section.state === 'available' ? (
           `(${section.count})`
         ) : (
           <CoverageLabel coverage={section.coverage} />
         )}
-      </h3>
+      </h2>
       {children}
     </section>
   );
