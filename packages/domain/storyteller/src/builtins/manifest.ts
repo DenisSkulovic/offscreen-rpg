@@ -4,7 +4,8 @@ import { PROFILE_LIMITS } from '../profiles/schemas.js';
 import { writerFacingSettingsSchema } from '../settings/writer-facing.js';
 
 const LONE_SURROGATE = /\p{Cs}/u;
-const wellFormed = (value: string) => !LONE_SURROGATE.test(value);
+const wellFormed = (value: string) =>
+  !LONE_SURROGATE.test(value) && !value.includes('\0');
 const hex64 = /^[0-9a-f]{64}$/;
 
 export const BUILTIN_MANIFEST_SCHEMA_ID = 'offscreen.storyteller-builtin.v1' as const;

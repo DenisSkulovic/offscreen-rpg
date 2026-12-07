@@ -185,3 +185,51 @@ test('publish fails fast on invalid content before database env is required', ()
     rmSync(base, { recursive: true, force: true });
   }
 });
+
+test('a manifest with invalid UTF-8 or an escaped NUL is refused', async () => {
+  const refused = async (change: (bytes: Buffer) => Buffer) => {
+    const base = mkdtempSync(join(tmpdir(), 'storyteller-publish-manifest-'));
+    try {
+      cpSync(contentRoot, base, { recursive: true });
+      const path = join(base, 'profiles/novelist/profile.json');
+      writeFileSync(path, change(readFileSync(path)));
+      assert.equal((await validateReleaseTree(base)).ok, false);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  };
+  const marker = '"description": "';
+  const insert = (bytes: Buffer, extra: Buffer) => {
+    const at = bytes.indexOf(marker) + marker.length;
+    assert.ok(at >= marker.length);
+    return Buffer.concat([bytes.subarray(0, at), extra, bytes.subarray(at)]);
+  };
+  await refused((bytes) => insert(bytes, Buffer.from([0xff])));
+  await refused((bytes) => insert(bytes, Buffer.from('\\u0000')));
+});
+
+test('publish refuses an out-of-bounds operator or source ref', () => {
+  for (const args of [
+    ['--operator', 'o'.repeat(249)],
+    ['--operator', 'test-operator', '--source-ref', ''],
+    ['--operator', 'test-operator', '--source-ref', 'r'.repeat(257)],
+  ]) {
+    const result = runCliFails(['publish', contentRoot, ...args], {
+      DATABASE_URL: '',
+    });
+    assert.match(result.stderr, /--(operator|source-ref) must be/);
+  }
+});
+
+test('publish reports every profile as unknown when the database is unreachable', () => {
+  const result = runCliFails(
+    ['publish', contentRoot, '--operator', 'test-operator'],
+    { DATABASE_URL: 'postgres://nobody:x@127.0.0.1:1/none' },
+  );
+  assert.deepEqual(result.stdout.trim().split('\n'), [
+    'chronicler unknown',
+    'earnest-absurdist unknown',
+    'novelist unknown',
+    'observer unknown',
+  ]);
+});

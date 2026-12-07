@@ -31,11 +31,18 @@ function parseArgs(argv: string[]) {
       continue;
     }
     if (token === '--source-ref') {
-      sourceRef = rest[index + 1] ?? null;
+      sourceRef = rest[index + 1] ?? '';
       index += 1;
       continue;
     }
     throw new Error(`unknown argument: ${token}`);
+  }
+  // `builtin:<operator>` is stored as the revision author, within 256 characters.
+  if (operator !== undefined && operator.length > 248) {
+    throw new Error('--operator must be at most 248 characters');
+  }
+  if (sourceRef !== null && (sourceRef.length < 1 || sourceRef.length > 256)) {
+    throw new Error('--source-ref must be 1 to 256 characters');
   }
   return { command, rootDir, operator, sourceRef };
 }
@@ -97,33 +104,40 @@ async function runPublish(
   try {
     for (const profile of validated.profiles) {
       const key = profile.manifest.key;
-      const outcome = await publishBuiltinProfile(database.db, context, {
-        manifest: profile.manifest,
-        body: profile.body,
-        skills: profile.skills,
-      });
+      // One profile's failure, including a failed resolution, never hides the others.
+      try {
+        const outcome = await publishBuiltinProfile(database.db, context, {
+          manifest: profile.manifest,
+          body: profile.body,
+          skills: profile.skills,
+        });
 
-      let status: PublishBuiltinResult['status'] = outcome.status;
-      if (status === 'unknown') {
-        status = await resolveUnknown(
-          database.db,
-          key,
-          profile.manifest.sourceSequence,
-          profile.manifestDigest,
-        );
-      }
+        let status: PublishBuiltinResult['status'] = outcome.status;
+        if (status === 'unknown') {
+          status = await resolveUnknown(
+            database.db,
+            key,
+            profile.manifest.sourceSequence,
+            profile.manifestDigest,
+          );
+        }
 
-      let label: string;
-      if (status === 'published' || status === 'replayed') {
-        label = status;
-      } else if (outcome.status === 'refused') {
-        label = `refused:${outcome.code}`;
-      } else {
-        label = 'unknown';
-      }
+        let label: string;
+        if (status === 'published' || status === 'replayed') {
+          label = status;
+        } else if (outcome.status === 'refused') {
+          label = `refused:${outcome.code}`;
+        } else {
+          label = 'unknown';
+        }
 
-      console.log(`${key} ${label}`);
-      if (status !== 'published' && status !== 'replayed') {
+        console.log(`${key} ${label}`);
+        if (status !== 'published' && status !== 'replayed') {
+          exitCode = 1;
+        }
+      } catch (error) {
+        console.log(`${key} unknown`);
+        console.error(error instanceof Error ? error.message : String(error));
         exitCode = 1;
       }
     }

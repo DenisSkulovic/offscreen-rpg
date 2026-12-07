@@ -102,9 +102,10 @@ export async function validateReleaseTree(
         manifestPath,
         MAX_MANIFEST_JSON_BYTES,
       );
+      const manifestText = decodeUtf8Fatal(manifestBytes);
       let manifestRaw: unknown;
       try {
-        manifestRaw = JSON.parse(manifestBytes.toString('utf8'));
+        manifestRaw = JSON.parse(manifestText);
       } catch {
         throw new ReleaseValidationError(
           'invalid-manifest',
