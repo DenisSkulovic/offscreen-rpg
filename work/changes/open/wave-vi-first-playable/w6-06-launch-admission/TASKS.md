@@ -1,11 +1,11 @@
 # W6-06 | Task queue
 
 - **Base:** `implementation/wave-vi-first-playable` with WVW-07, WVW-08, W6-01, W6-03 and W6-04 joined; record the SHA at dispatch.
-- **State:** PLANNED — not commissioned. **Selected task:** none.
+- **State:** commissioned; dispatch the eligible task portions from this queue and the [group schedule](../README.md). Actual selection, source receipt and ownership remain with the coordinator.
 - **Contract owners:** [shared contracts §2](../../../../designs/committee/first-playable/CONVERGENCE.md#2-commands-launch-identity-and-the-finance-first-transaction) and [CHANGE](CHANGE.md).
 - **Shared locks:** the migration stream (T07 generation); `packages/domain/story-play/package.json` exports and the lockfile belong to the custodian.
-- **DAG:** T01 ∥ T02 → T03 → T04 → T05 → T06 → T07.
-- **Parallel:** T01 (`src/db/**`) and T02 (`src/execution/**`) write disjoint files but share the package `dist/`; run them in separate worktrees or serially. Everything else is serial.
+- **DAG:** T01 ∥ T02 → T03 → T04 → (T05 ∥ T06) → T07. On the active Change branch the completed shared-account Usage T02a and T02b binding are prerequisites to T03; reconcile the branch-owned current DAG to T01 ∥ T02 ∥ T02a → T02b → T03 → T04 → (T05 ∥ T06) → T07, preserving its task cards and receipts.
+- **Parallel:** T01/T02 are disjoint source. T05 commands and T06 status reads both consume T04 receipt/capture helpers; extract the shared current-eligibility predicates once, then author their disjoint files concurrently. Serialize mutable build output, export edits and the T07 migration, not independent source. Preserve existing Change branch/worktree custody.
 - **Lock order in every composer** ([§2.2](../../../../designs/committee/first-playable/CONVERGENCE.md#22-launch-transaction-t0)): finance lock (inside `financeTransaction`) → actor and payer → command-key lock → story root (existing story) → shared content scope lock → grant and policy (Usage reserve) → Story Play rows.
 
 ## T01 | Admission and attempt start columns | PLANNER-READY
