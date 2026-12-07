@@ -98,7 +98,11 @@ function InputGroupButton({
       type={type}
       data-size={size}
       variant={variant}
-      className={cn(inputGroupButtonVariants({ size }), className)}
+      className={
+        typeof className === 'function'
+          ? (state) => cn(inputGroupButtonVariants({ size }), className(state))
+          : cn(inputGroupButtonVariants({ size }), className)
+      }
       {...props}
     />
   );

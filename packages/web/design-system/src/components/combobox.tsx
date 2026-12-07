@@ -70,6 +70,7 @@ function ComboboxClear({
 
 function ComboboxInput({
   className,
+  groupClassName,
   children,
   disabled = false,
   showTrigger = true,
@@ -78,26 +79,29 @@ function ComboboxInput({
   clearLabel,
   ...props
 }: ComboboxPrimitive.Input.Props & {
+  groupClassName?: string;
   showTrigger?: boolean;
   showClear?: boolean;
   triggerLabel?: string;
   clearLabel?: string;
 }) {
-  if (showTrigger && triggerLabel === undefined) {
+  if (showTrigger && !triggerLabel?.trim()) {
     throw new Error(
       'ComboboxInput: triggerLabel is required when showTrigger is true',
     );
   }
-  if (showClear && clearLabel === undefined) {
+  if (showClear && !clearLabel?.trim()) {
     throw new Error(
       'ComboboxInput: clearLabel is required when showClear is true',
     );
   }
 
   return (
-    <InputGroup className={cn('w-auto', className)}>
+    <InputGroup className={cn('w-auto', groupClassName)}>
       <ComboboxPrimitive.Input
-        render={<InputGroupInput disabled={disabled} />}
+        render={<InputGroupInput />}
+        className={className}
+        disabled={disabled}
         {...props}
       />
       <InputGroupAddon align="inline-end">
@@ -331,7 +335,7 @@ function ComboboxChip({
   showRemove?: boolean;
   removeLabel?: string;
 }) {
-  if (showRemove && removeLabel === undefined) {
+  if (showRemove && !removeLabel?.trim()) {
     throw new Error(
       'ComboboxChip: removeLabel is required when showRemove is true',
     );

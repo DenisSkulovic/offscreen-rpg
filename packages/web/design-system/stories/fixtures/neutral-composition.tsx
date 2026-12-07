@@ -153,7 +153,7 @@ export function NeutralComposition() {
                 <Combobox items={refs.map((ref) => ref.id)}>
                   <ComboboxInput
                     id="neutral-ref"
-                    className="w-56"
+                    groupClassName="w-56"
                     triggerLabel="Open reference list"
                     clearLabel="Clear reference"
                     showClear
