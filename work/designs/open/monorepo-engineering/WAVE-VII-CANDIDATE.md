@@ -159,7 +159,7 @@ No custom cache engine, cleanup wrapper or bespoke scheduler; no remote cache. R
 | `scripts/repo-tools/ci-change-scope.mjs` + test | 239 lines | `code.yml` job `scope` | **Keep.** It selects CI lanes (docs-only, code, integration) from non-workspace paths, which Turbo does not model | None; INFRA updates its stale infrastructure prefixes with B1/B2 |
 | `scripts/repo-tools/changed-code-quality.mjs` + test | 93 lines | Root alias only | Out of this cutover (repo-health/code-quality owner) | Owner's own Change |
 | `infra/images/common/workspace-graph.mjs` | 231 lines | Development image sync plan, release-acceptance content bootstrap | Out of scope; INFRA-owned image closure | INFRA retirement of those routes |
-| `change-branch-guard`, `change-lifecycle`, `repo-observatory`, wiki tools | | Git lifecycle, owner analytics, WIKI | **Keep** | No replacement exists |
+| `change-branch-guard`, `change-lifecycle`, wiki tools | | Git lifecycle, owner analytics, WIKI | **Keep** | No replacement exists |
 
 CI today runs neither `module-graph` nor `affected-check`; the root `lint` is also not a CI gate. The live enforcement in CI is ESLint `lint:web` plus `lint:web:negatives`. `lint:deps` is the first CI graph gate.
 
