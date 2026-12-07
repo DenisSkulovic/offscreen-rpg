@@ -11,6 +11,7 @@ import type {
   LaneCost,
   LanePart,
   LaneQuantity,
+  LaneTokens,
   LaneToolCall,
 } from './execute-generation.js';
 
@@ -44,6 +45,29 @@ export function quantityFromUsage(
   )
     return { state: 'absent' };
   return { state: 'known', value: total };
+}
+
+/**
+ * Input and output counts from the provider's own usage block (`raw`). The SDK's `inputTokens`/`outputTokens` are not
+ * read: the adapter defaults them to zero when the provider reports nothing. No sum, difference or estimate.
+ */
+export function tokensFromUsage(
+  usage: Pick<LanguageModelUsage, 'raw'> | undefined,
+): LaneTokens {
+  const count = (key: string): number | undefined => {
+    const value = usage?.raw?.[key];
+    return typeof value === 'number' &&
+      Number.isSafeInteger(value) &&
+      value >= 0
+      ? value
+      : undefined;
+  };
+  const input = count('prompt_tokens');
+  const output = count('completion_tokens');
+  return {
+    ...(input === undefined ? {} : { input }),
+    ...(output === undefined ? {} : { output }),
+  };
 }
 
 /**

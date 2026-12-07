@@ -97,6 +97,22 @@ function accepted(native: NativeOk): StepObservation {
       };
 }
 
+/**
+ * The provider's token counts under the quote's native units. An unreported count is left
+ * out, so Usage keeps its `missing_metering` hold.
+ */
+function measured(native: Native | undefined) {
+  const counts = [
+    ['input_tokens', native?.tokens?.input],
+    ['output_tokens', native?.tokens?.output],
+  ] as const;
+  return counts.flatMap(([name, value]) =>
+    value === undefined
+      ? []
+      : [{ state: 'known' as const, name, value: String(value) }],
+  );
+}
+
 export async function generateStep(
   ctx: GenerateStepContext,
   input: GenerateStepInput,
@@ -140,7 +156,15 @@ export async function generateStep(
     stepId: request.stepId,
     try: input.try,
   };
-  const wireRequest: LaneNativeRequest<Messages, Tools, never> = {
+  // One cap for the wire, the send and the quote.
+  const maxOutputTokens = Math.min(
+    WRITER_EXECUTION.maxStepOutputTokens,
+    request.remaining.outputTokens,
+  );
+  const wireRequest: LaneNativeRequest<Messages, Tools, never> & {
+    readonly maxOutputTokens: number;
+  } = {
+    maxOutputTokens,
     instructions: request.instructions,
     messages: request.messages,
     toolChoice: finalOnly ? 'none' : 'auto',
@@ -166,10 +190,6 @@ export async function generateStep(
   const deadlineAt = Math.min(
     Date.now() + WRITER_EXECUTION.stepDeadlineMs,
     request.remaining.deadlineAt,
-  );
-  const maxOutputTokens = Math.min(
-    WRITER_EXECUTION.maxStepOutputTokens,
-    request.remaining.outputTokens,
   );
 
   let binding: AttemptBinding | undefined;
@@ -298,7 +318,8 @@ export async function generateStep(
         return 'unknown';
       }),
     async invokeNative(nativeRequest) {
-      native = await ctx.invoker.invokeNative(nativeRequest as never, {
+      const capped = { ...nativeRequest, maxOutputTokens };
+      native = await ctx.invoker.invokeNative(capped as never, {
         consume: (bytes) =>
           custody.consumePermit(permit!, binding!, signal, bytes).status ===
           'consumed',
@@ -352,7 +373,7 @@ export async function generateStep(
           evidence: {
             providerEffectId: effectId ?? null,
             amountLexeme: amount,
-            measurements: [],
+            measurements: measured(native),
           },
           outcome:
             result && stored

@@ -26,6 +26,7 @@ import {
   laneContent,
   laneToolCalls,
   quantityFromUsage,
+  tokensFromUsage,
 } from './native-mapping.js';
 import type { PreviewHandoff } from './preview-handoff.js';
 import { createStreamGuard } from './stream-guard.js';
@@ -36,7 +37,10 @@ export type StepRequest = LaneNativeRequest<
   ModelMessage,
   ToolSet,
   OutputInterface
->;
+> & {
+  /** The output cap the price quote was made for; sent to the provider so the quote binds it. */
+  readonly maxOutputTokens: number;
+};
 export type StepResultMapped = LaneNativeResult<ModelMessage, unknown>;
 
 export type StepInvokerConfig = {
@@ -79,6 +83,7 @@ export function nativeFailure(error: unknown): StepResultMapped {
       kind: 'error',
       transient: false,
       quantity: quantityFromUsage(error.usage),
+      tokens: tokensFromUsage(error.usage),
       cost: { state: 'absent' },
       cleanup: 'confirmed',
     };
@@ -137,6 +142,7 @@ const callOptions = (request: StepRequest) => ({
   messages: [...request.messages],
   ...(request.tools === undefined ? {} : { tools: request.tools }),
   toolChoice: request.toolChoice,
+  maxOutputTokens: request.maxOutputTokens,
   ...(request.output === undefined ? {} : { output: request.output }),
   stopWhen: isStepCount(1),
   maxRetries: 0,
@@ -235,6 +241,7 @@ async function runStep(
         ? { object }
         : {}),
       quantity: quantityFromUsage(step.usage),
+      tokens: tokensFromUsage(step.usage),
       cost: costFromMetadata(step.providerMetadata),
       cleanup,
     };

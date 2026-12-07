@@ -74,9 +74,8 @@
 | Change | Decision |
 | --- | --- |
 | W6-07 (critical path) | The retrieval binding is held on RH-04. Its correction, WVW-R02 (`a67158ac2`), is on `implementation/domain-wave-v` only; the Wave V owner publishes it to main, and Wave VI consumes it from there |
-| W6-07 (before T04) | The Models step result gives only total tokens; without input and output measurements every charge carries a sticky `missing_metering` hold |
 | W6-07 (before T04) | A step refused `unresolved_effect` is failed and gets no further try, and one unknown cost blocks the lane for every player. Say what the writer loop does |
-| W6-07 (before any live send) | The quote caps output at 65,536 tokens but the step invoker sends no maximum-output parameter (Models) |
+| W6-07 (before any live send) | The output cap is now sent as `max_tokens`, but routing does not set `require_parameters`; confirm the routed provider honours it |
 | W6-07 / W6-08 | No funding provider exists, so funded admissions refuse; the development env generator, chart and e2e producer environment do not supply the story settings |
 | W6-07 | DUR §6 states no reconciler behaviour for a `running` attempt whose workflow finished or a `sealed` attempt whose publish failed |
 | W6-07 / W6-08 | Route, codec-key and object-storage parsing is duplicated between API and Worker and needs one package owner |
