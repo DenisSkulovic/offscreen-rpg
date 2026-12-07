@@ -101,7 +101,7 @@ const markdownComponents: Components = {
   img: ({ alt, src }) => (
     <ImageAsText
       {...(alt !== undefined ? { alt } : {})}
-      {...(src !== undefined ? { src } : {})}
+      {...(typeof src === 'string' ? { src } : {})}
     />
   ),
 };

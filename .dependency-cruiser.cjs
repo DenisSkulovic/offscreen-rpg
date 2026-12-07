@@ -204,7 +204,12 @@ module.exports = {
       from: { path: '^packages/web/([^/]+)/', pathNot: TEST_FILES },
       to: {
         path: '^packages/web/',
-        pathNot: ['^packages/web/$1/', '^packages/web/design-system/'],
+        pathNot: [
+          '^packages/web/$1/',
+          '^packages/web/design-system/',
+          // The shared presentational viewer (PLIB §2.3).
+          '^packages/web/document-viewer/',
+        ],
       },
     },
     {

@@ -15,7 +15,10 @@ import { PreparedList } from '../components/prepared-list';
 import { PREMISE_LIMIT, PremiseField } from '../components/premise-field';
 import { ProfileSelect } from '../components/profile-select';
 import { QuotePanel } from '../components/quote-panel';
-import { ReferencePicker } from '../components/reference-picker';
+import {
+  ReferencePicker,
+  type ChosenReference,
+} from '../components/reference-picker';
 import { TemplateSelect } from '../components/template-select';
 import {
   experiencesOptions,
@@ -51,6 +54,7 @@ export function NewStoryScreen({
   const [profileId, setProfileId] = useState('');
   const [preset, setPreset] = useState<Preset>('open-world');
   const [experienceKey, setExperienceKey] = useState('');
+  const [references, setReferences] = useState<ChosenReference[]>([]);
 
   const chosenId = profileId || (profiles.data?.default?.profileId ?? '');
   const chosen = profiles.data?.items.find((p) => p.profileId === chosenId);
@@ -80,7 +84,11 @@ export function NewStoryScreen({
           kind: 'custom',
           premise,
           profilePin,
-          references: [],
+          // The exact edition shown when it was picked.
+          references: references.map(({ collectionId, edition }) => ({
+            collectionId,
+            edition,
+          })),
           creativeSettings: settingsFor(preset),
           ...(template ? { templatePin: pin(template) } : {}),
         }
@@ -151,7 +159,11 @@ export function NewStoryScreen({
             onPreset={setPreset}
             defaults={chosen?.creativeDefaults}
           />
-          <ReferencePicker />
+          <ReferencePicker
+            ownerTag={ownerTag}
+            value={references}
+            onChange={setReferences}
+          />
         </>
       )}
       {current ? <QuotePanel quote={current} /> : null}

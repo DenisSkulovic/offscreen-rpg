@@ -93,9 +93,9 @@ const SERVER_ONLY_SPECIFIERS = [
   /^@\/src\/server(\/|$)/,
   /(^|\/)src\/server(\/|$)/,
   /^(\.\.?\/)+(.*\/)?server(\/|$)/,
-  /^@offscreen\/(db|admin|application|workflows|worker|game-authority-protocol|object-storage|story-engine|cache|text-versioning|models|agents|document-collections|temporal-payloads)(\/|$)/,
-  // Stories, Storyteller and Story Play publish browser-safe shapes at `./schemas`; nothing else.
-  /^@offscreen\/(stories|storyteller|story-play)(?!\/schemas$)(\/|$)/,
+  /^@offscreen\/(db|admin|application|workflows|worker|game-authority-protocol|object-storage|story-engine|cache|text-versioning|models|agents|temporal-payloads)(\/|$)/,
+  // Stories, Storyteller, Story Play and Collections publish browser-safe shapes at `./schemas`; nothing else.
+  /^@offscreen\/(stories|storyteller|story-play|document-collections)(?!\/schemas$)(\/|$)/,
   /^@offscreen\/authn(\/db)?$/,
   /^node:/,
 ];
@@ -297,6 +297,7 @@ export default ts.config(
       'packages/web/design-system/**/*.{ts,tsx}',
       'packages/web/stories/**/*.{ts,tsx}',
       'packages/web/story-play/**/*.{ts,tsx}',
+      'packages/web/library/**/*.{ts,tsx}',
     ],
     plugins: {
       'react-hooks': reactHooks,
@@ -350,6 +351,7 @@ export default ts.config(
       'packages/web/authn/src/**/*.{ts,tsx}',
       'packages/web/stories/src/**/*.{ts,tsx}',
       'packages/web/story-play/src/**/*.{ts,tsx}',
+      'packages/web/library/src/**/*.{ts,tsx}',
     ],
     // Server loaders are the one part of a web package outside the browser graph.
     ignores: ['packages/web/*/src/server/**'],

@@ -15,6 +15,7 @@
     "@offscreen/authn": "workspace:*",
     "@offscreen/authn-web": "workspace:*",
     "@offscreen/design-system": "workspace:*",
+    "@offscreen/library-web": "workspace:*",
     "@offscreen/observability": "workspace:*",
     "@offscreen/stories-web": "workspace:*",
     "@offscreen/story-play-web": "workspace:*",
