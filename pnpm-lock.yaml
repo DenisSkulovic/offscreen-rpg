@@ -146,6 +146,9 @@ importers:
       '@offscreen/db':
         specifier: workspace:*
         version: link:../../packages/foundation/db
+      '@offscreen/document-collections':
+        specifier: workspace:*
+        version: link:../../packages/platform/document-collections
       '@offscreen/object-storage':
         specifier: workspace:*
         version: link:../../packages/foundation/object-storage
@@ -164,6 +167,9 @@ importers:
       '@offscreen/temporal-payloads':
         specifier: workspace:*
         version: link:../../packages/foundation/temporal-payloads
+      '@offscreen/text-versioning':
+        specifier: workspace:*
+        version: link:../../packages/foundation/text-versioning
       '@temporalio/client':
         specifier: 1.24.0
         version: 1.24.0

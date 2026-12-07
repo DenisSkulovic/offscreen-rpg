@@ -103,7 +103,7 @@ test('source: every read authorizes read capability before any row read; no work
   assert.doesNotMatch(code, /capability: 'play'/);
   // Each transaction body opens with the member check.
   const bodies = code.split('db.transaction(async (tx) => {').slice(1);
-  assert.equal(bodies.length, 4);
+  assert.equal(bodies.length, 6);
   for (const body of bodies)
     assert.match(body.trimStart(), /^await authorizeRead\(tx,/);
   // Published relations only; never the working, scratch, draft or receipt tables.

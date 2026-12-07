@@ -10,6 +10,7 @@ import type { Database } from '@offscreen/db';
 import type { Auth } from '@offscreen/authn';
 import { buildAppModule } from './app.module.js';
 import type { StorySurface } from './modules/story-play/story-surface.js';
+import type { BuildAppModuleInput } from './app.module.js';
 import { configureHttp } from './bootstrap/configure-http.js';
 import { NestLogger } from './bootstrap/nest-logger.js';
 import { requestLogging } from './bootstrap/request-logging.js';
@@ -23,6 +24,9 @@ export type CreateAppOptions = Readonly<{
   httpsOptions?: HostTlsOptions | undefined;
   /** The story routes; absent means they are not registered. */
   story?: StorySurface | undefined;
+  /** The archive routes; absent means they do not exist. */
+  storyArchive?: BuildAppModuleInput['storyArchive'];
+  collectionOperations?: BuildAppModuleInput['collectionOperations'];
 }>;
 
 export async function createApp(
@@ -45,6 +49,8 @@ export async function createApp(
         auth,
         onShutdown: options.onShutdown,
         story: options.story,
+        storyArchive: options.storyArchive,
+        collectionOperations: options.collectionOperations,
       }),
       new ExpressAdapter(server),
       {

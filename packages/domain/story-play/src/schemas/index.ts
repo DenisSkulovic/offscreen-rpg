@@ -1,6 +1,23 @@
 // Browser-safe request and response shapes of the player routes and, separately, of the
 // development inspection routes. Zod only: no server module.
 export {
+  ARCHIVE_HISTORY_PAGE_MAX,
+  archiveDocumentQuerySchema,
+  archiveDocumentSchema,
+  archiveHistoryQuerySchema,
+  archiveHistorySchema,
+  archivePageSchema,
+  archiveQuerySchema,
+} from './archive.js';
+export type {
+  ArchiveDocument,
+  ArchiveDocumentQuery,
+  ArchiveHistory,
+  ArchiveHistoryQuery,
+  ArchivePage,
+  ArchiveQuery,
+} from './archive.js';
+export {
   PUBLICATIONS_PAGE_MAX,
   publicationPageSchema,
   publicationSchema,

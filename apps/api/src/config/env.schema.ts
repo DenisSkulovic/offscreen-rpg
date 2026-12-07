@@ -1,3 +1,4 @@
+import { offscreenDeploymentSchema } from '@offscreen/story-play';
 import { writerRouteConfigurationSchema } from '@offscreen/story-play/admission';
 import { z } from 'zod';
 
@@ -102,6 +103,21 @@ const storySchema = z.object({
   OBJECT_STORAGE_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false'),
 });
 
+// The unfiltered archive exists only in the one named development deployment.
+const archiveSchema = z
+  .object({
+    OFFSCREEN_DEPLOYMENT: offscreenDeploymentSchema,
+    OFFSCREEN_STORY_ARCHIVE: z.enum(['unfiltered-poc']).optional(),
+  })
+  .superRefine((env, context) => {
+    if (
+      env.OFFSCREEN_STORY_ARCHIVE !== undefined &&
+      env.OFFSCREEN_DEPLOYMENT !== 'development-poc'
+    ) {
+      context.addIssue({ code: 'custom', path: ['OFFSCREEN_DEPLOYMENT'] });
+    }
+  });
+
 /** Field names only: the configuration holds credentials. */
 function parseEnv<T extends z.ZodType>(
   shape: T,
@@ -145,6 +161,15 @@ export function readStoryConfig(env: Record<string, string | undefined>) {
       forcePathStyle: data.OBJECT_STORAGE_FORCE_PATH_STYLE === 'true',
     },
   };
+}
+
+/** Whether the archive routes are registered. Unset means off. */
+export function readStoryArchiveEnabled(
+  env: Record<string, string | undefined>,
+): boolean {
+  return (
+    parseEnv(archiveSchema, env).OFFSCREEN_STORY_ARCHIVE === 'unfiltered-poc'
+  );
 }
 
 export function readConfig(env: Record<string, string | undefined>) {

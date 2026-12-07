@@ -25,6 +25,9 @@ export {
   readDocument,
 } from './editions/read.js';
 export type { DocumentSummary, EditionRef } from './editions/read.js';
+export { previewDocument, previewDocuments } from './editions/preview.js';
+export { decodePathCursor, encodePathCursor } from './editions/path-cursor.js';
+export { MAX_WINDOW_UNITS, windowUtf16 } from './editions/range.js';
 export { listDocumentsAt, readDocumentAt } from './editions/read.js';
 export type { ExactAuthorize } from './editions/read.js';
 export type { Actor, Db, GrantRole } from './operations.js';

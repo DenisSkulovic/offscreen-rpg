@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { BaseExceptionFilter } from '@nestjs/core';
 import { AuthorityDenied } from '@offscreen/stories';
+import { CodecBusyError } from '@offscreen/text-versioning';
 import { PlayerStreamLimitError } from '@offscreen/story-play/progress';
 import type { Request, Response } from 'express';
 import {
@@ -64,6 +65,7 @@ function classify(exception: unknown): Problem {
   if (exception instanceof PlayerStreamLimitError) {
     return refusal('rate_limited');
   }
+  if (exception instanceof CodecBusyError) return refusal('content_busy');
   if (error.status === 'commitUnknown') return refusal('outcome_unknown');
   if (isRefusalCode(error.code)) return refusal(error.code);
   // body-parser's own client errors (size, encoding, charset, aborted read).
