@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readdir } from 'node:fs/promises';
-import { join, basename } from 'node:path';
+import { join } from 'node:path';
 import { LocalSkillSource } from '@mastra/core/workspace';
 import {
   builtinManifestSchema,
