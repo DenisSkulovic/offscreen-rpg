@@ -23,6 +23,8 @@ const interfaceLeafBackendPatterns = banGroups([
       '@offscreen/admin/*',
       '@offscreen/object-storage',
       '@offscreen/object-storage/*',
+      '@offscreen/temporal-payloads',
+      '@offscreen/temporal-payloads/*',
       '@offscreen/application',
       '@offscreen/application/*',
       '@offscreen/story-engine',
@@ -87,7 +89,7 @@ const SERVER_ONLY_SPECIFIERS = [
   /^@\/src\/server(\/|$)/,
   /(^|\/)src\/server(\/|$)/,
   /^(\.\.?\/)+(.*\/)?server(\/|$)/,
-  /^@offscreen\/(db|admin|application|storyteller|workflows|worker|game-authority-protocol|object-storage|story-engine|cache|text-versioning|models|agents|document-collections|stories|story-play)(\/|$)/,
+  /^@offscreen\/(db|admin|application|storyteller|workflows|worker|game-authority-protocol|object-storage|story-engine|cache|text-versioning|models|agents|document-collections|stories|story-play|temporal-payloads)(\/|$)/,
   /^@offscreen\/authn(\/db)?$/,
   /^node:/,
 ];
@@ -192,6 +194,7 @@ export default ts.config(
       '**/dist/**',
       '**/build/**',
       '**/.next/**',
+      '**/storybook-static/**',
       '**/next-env.d.ts',
     ],
   },
@@ -210,6 +213,44 @@ export default ts.config(
               'Use package names, not deep relative monorepo paths.',
             ],
           ]),
+        },
+      ],
+    },
+  },
+  {
+    files: ['**/*.ts', '**/*.tsx'],
+    ignores: ['packages/domain/story-play/**'],
+    rules: {
+      // A separate rule id from the layered `no-restricted-imports` blocks, which
+      // replace each other per file; this one applies to every other package.
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: banGroups([
+            [
+              ['@offscreen/usage/composition'],
+              'Only @offscreen/story-play may import the Usage composition subpath.',
+            ],
+          ]),
+        },
+      ],
+    },
+  },
+  {
+    files: ['packages/domain/story-play/src/**/*.ts'],
+    ignores: ['packages/domain/story-play/src/steps/settle.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@offscreen/usage/composition',
+              importNames: ['observeAttempt'],
+              message:
+                'Only steps/settle.ts (transaction B) may import observeAttempt.',
+            },
+          ],
         },
       ],
     },

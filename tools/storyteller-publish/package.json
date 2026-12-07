@@ -1,0 +1,24 @@
+{
+  "name": "@offscreen/storyteller-publish",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "storyteller-publish": "./dist/src/cli.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "tsc && node --test dist/test/*.test.js"
+  },
+  "dependencies": {
+    "@mastra/core": "catalog:",
+    "@offscreen/db": "workspace:*",
+    "@offscreen/storyteller": "workspace:*"
+  },
+  "devDependencies": {
+    "@offscreen/config": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

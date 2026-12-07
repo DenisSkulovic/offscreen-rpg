@@ -23,6 +23,10 @@ import type {
   SettlementResult,
 } from '../../dist/execution/execute-generation.js';
 import type {
+  PreviewHandoff,
+  PreviewHandoffOptions,
+} from '../../dist/execution/preview-handoff.js';
+import type {
   StreamGuard,
   StreamGuardState,
   StreamGuardCaps,
@@ -74,6 +78,8 @@ const { executeGeneration } =
   await import('../../dist/execution/execute-generation.js');
 const { createStreamGuard } =
   await import('../../dist/execution/stream-guard.js');
+const { createPreviewHandoff } =
+  await import('../../dist/execution/preview-handoff.js');
 
 const MODEL = 'openai/gpt-4o-mini';
 const BASE = 'https://openrouter.ai/api/v1';
@@ -108,7 +114,7 @@ const RESTRICTIVE_PROFILE: StreamGuardCaps = {
 };
 const CAPS = SELECTED_PROFILE;
 const CLEANUP_MS = 2000;
-const SINK_STALL_MS = 1000;
+const DRAIN_MS = 1000;
 const CHUNK_MS = 1000;
 const TOTAL_MS = 10_000;
 
@@ -175,7 +181,6 @@ function policy(over: Partial<GenerationPolicy> = {}): GenerationPolicy {
     backoffBaseMs: 5,
     backoffMaxMs: 20,
     maxRetryAfterMs: 50,
-    sinkStallMs: SINK_STALL_MS,
     cleanupMs: CLEANUP_MS,
     maxPreviewCount: CAPS.events,
     maxPreviewBytes: 256 * 1024,
@@ -192,6 +197,19 @@ function defaultSettle(result: AttemptResult<unknown>): SettlementResult {
     ? { kind: 'not-sent', acknowledged: true }
     : COMPATIBLE;
 }
+
+const previewTo = (
+  publish: (chunk: PreviewChunk<unknown>) => Promise<void | boolean>,
+  extra: Partial<PreviewHandoffOptions<PreviewChunk<unknown>>> = {},
+): PreviewHandoff<PreviewChunk<unknown>> =>
+  createPreviewHandoff({
+    maxChunks: 100_000,
+    maxBytes: 64 * 1024 * 1024,
+    drainMs: 1000,
+    sleep: (ms, signal) => clock.sleep(ms, signal),
+    publish,
+    ...extra,
+  });
 
 type CallLog = {
   reserve: number;
@@ -239,9 +257,9 @@ function makePorts(
       log.close.push(reason);
       return 'closed';
     },
-    onPreview: async (chunk) => {
+    preview: previewTo(async (chunk) => {
       log.previews.push(chunk);
-    },
+    }),
     ...extra,
   };
   return { ports, log };
@@ -1147,10 +1165,10 @@ test('stream text over the real adapter: preview before EOF, one reader/no tee, 
   const wired = counted(wire.model);
   const env = textEnv(wired.model, { wire, probeSecondProjection: true });
   const f = streamFixture(env);
-  f.ports.onPreview = async (c) => {
+  f.ports.preview = previewTo(async (c) => {
     f.log.previews.push(c);
     if (f.log.previews.length === 1) first.resolve();
-  };
+  });
   const outcome = await drive(f.ports);
   assert.equal(outcome.kind, 'accepted');
   if (outcome.kind === 'accepted') {
@@ -1380,15 +1398,15 @@ test('guard caps: at the limit passes; one over aborts before the SDK sees the p
   }
 });
 
-test('guard caps: unsupported parts (tool call, reasoning, file) are refused before the SDK', async () => {
+test('guard caps: unsupported parts (tool result, source) are refused before the SDK', async () => {
   const bad: LanguageModelV4StreamPart[] = [
     {
-      type: 'tool-call',
+      type: 'tool-result',
       toolCallId: 'c1',
       toolName: 'x',
-      input: '{}',
+      result: {},
     },
-    { type: 'reasoning-start', id: 'r1' },
+    { type: 'source', sourceType: 'url', id: 's1', url: 'https://x.invalid' },
   ];
   for (const part of bad) {
     const parts = v4Parts(['a']);
@@ -1505,9 +1523,10 @@ test('8k code units in token-sized events complete within the caps (V4 source, t
         : denseOutcome.kind
     }`,
   );
-  assert.ok(
-    denseOutcome.kind === 'terminal' && denseOutcome.code === 'preview-cap',
-  );
+  // The cumulative preview cap now turns preview off; the funded step still finishes.
+  assert.equal(denseOutcome.kind, 'accepted');
+  if (denseOutcome.kind === 'accepted')
+    assert.equal(denseOutcome.previewAttempted, true);
   assert.equal(dense.counts.doStream, 1);
 });
 
@@ -1729,10 +1748,10 @@ test('cancel reaches the reader and the HTTP body (abort while a read is pending
   const env = textEnv(wire.model, { wire });
   const f = streamFixture(env);
   const controller = new AbortController();
-  f.ports.onPreview = async (c) => {
+  f.ports.preview = previewTo(async (c) => {
     f.log.previews.push(c);
     if (c.value === 'lo') controller.abort(); // owner cancellation after preview
-  };
+  });
   const outcome = await drive(f.ports, {}, controller.signal);
   assert.equal(outcome.kind, 'terminal');
   if (outcome.kind === 'terminal') assert.equal(outcome.reason, 'cancelled');
@@ -1762,13 +1781,13 @@ test('cancel with a delayed source acknowledgement waits (bounded) and confirms;
   const env = textEnv(source.model);
   const controller = new AbortController();
   const f = streamFixture(env);
-  f.ports.onPreview = async (c) => {
+  f.ports.preview = previewTo(async (c) => {
     f.log.previews.push(c);
     if (c.value === 'b') {
       controller.abort();
       setTimeout(() => hold.resolve(), 300);
     }
-  };
+  });
   const started = performance.now();
   const outcome = await drive(f.ports, {}, controller.signal);
   const delayed = performance.now() - started;
@@ -1914,55 +1933,45 @@ test('abort at every boundary ends terminal, with no success, no preview after t
 });
 
 // ---- sink behaviour -----------------------------------------------------------------------------------------------------
-test('sink: a stalled sink (1 s) stops handoffs at once; a late completion neither hands off again nor succeeds', async (t) => {
+test('sink: a stalled publisher never stops, fails or quarantines the step; the drain is bounded at 1 s', async (t) => {
   const release = barrier();
-  const source = v4Model({
-    items: [...v4Parts(['a', 'b', 'c', 'd']).slice(0, 4), { gate: never() }],
-  });
+  const source = v4Model({ items: v4Parts(['a', 'b', 'c', 'd']) });
   const env = textEnv(source.model);
   const f = streamFixture(env);
   let calls = 0;
-  f.ports.onPreview = async (c) => {
+  f.ports.preview = previewTo(async (c) => {
     calls += 1;
     f.log.previews.push(c);
     await release.promise;
-  };
+  });
   const started = performance.now();
   const outcome = await drive(f.ports);
   const elapsed = performance.now() - started;
-  t.diagnostic(`info-only: sink stall returned after ${elapsed.toFixed(0)} ms`);
-  assert.equal(outcome.kind, 'terminal');
-  if (outcome.kind === 'terminal') {
-    assert.equal(outcome.code, 'sink-stalled');
-    assert.equal(outcome.previewAttempted, true);
-  }
-  assert.ok(
-    elapsed >= SINK_STALL_MS - 50 && elapsed < SINK_STALL_MS + CLEANUP_MS + 500,
-  );
-  release.resolve(); // the late completion
+  t.diagnostic(`info-only: stalled publisher, step returned after ${elapsed.toFixed(0)} ms`);
+  assert.equal(outcome.kind, 'accepted');
+  if (outcome.kind === 'accepted') assert.equal(outcome.previewAttempted, true);
+  assert.ok(elapsed < DRAIN_MS + 500, `drain bounded: ${elapsed} ms`);
+  release.resolve();
   await sleep(50);
-  assert.equal(calls, 1, 'no new handoff after the sticky stop');
+  assert.equal(calls, 1, 'the stalled publisher saw exactly the first chunk');
   assert.equal(f.log.generate, 1, 'no regeneration after a preview');
   assert.equal(source.counts.doStream, 1);
-  assert.equal(source.track.cancels, 1);
+  assert.equal(source.track.cancels, 0);
 });
 
-test('sink: a throwing sink is sticky previewAttempted, stops the stream and never resends', async () => {
+test('sink: a throwing publisher turns preview off; the step is accepted, once, with previewAttempted', async () => {
   const wire = openRouter([
     () => sse(textFrames(['a', 'b', 'c']), bodyTrack()),
     () => sse(textFrames(['a', 'b', 'c']), bodyTrack()),
   ]);
   const env = textEnv(wire.model, { wire });
   const f = streamFixture(env);
-  f.ports.onPreview = async () => {
+  f.ports.preview = previewTo(async () => {
     throw new Error('sink failed');
-  };
+  });
   const outcome = await drive(f.ports);
-  assert.equal(outcome.kind, 'terminal');
-  if (outcome.kind === 'terminal') {
-    assert.equal(outcome.code, 'sink-failed');
-    assert.equal(outcome.previewAttempted, true);
-  }
+  assert.equal(outcome.kind, 'accepted');
+  if (outcome.kind === 'accepted') assert.equal(outcome.previewAttempted, true);
   assert.equal(wire.posts(), 1);
   assert.equal(f.log.generate, 1);
 });

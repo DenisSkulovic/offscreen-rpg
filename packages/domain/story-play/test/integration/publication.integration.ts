@@ -18,7 +18,7 @@ import {
   PublicationRefusal,
 } from '../../src/publication/prepare.js';
 import { publishGenerated } from '../../src/publication/generated.js';
-import { publishPreparedOpening } from '../../src/publication/prepared-opening.js';
+import { commitPreparedOpening } from '../../src/publication/prepared-opening.js';
 import { attemptRow } from '../fixtures/seal.js';
 import { codecBusyAt } from '../fixtures/codec.js';
 import { storyPublicationDocument } from '../../src/db/tables.js';
@@ -391,7 +391,7 @@ test('publishGenerated refuses foreign-admission when the prepared story or atte
 });
 
 // PROOF: Prepared opening native
-test('publishPreparedOpening publishes an authored opening at sequence 1 and replays', async () => {
+test('commitPreparedOpening publishes an authored opening at sequence 1 and replays', async () => {
   const pin = await newProfile(fx.runtime, alice.userId);
   const admittedStory = await admitted(
     fx.runtime,
@@ -403,7 +403,7 @@ test('publishPreparedOpening publishes an authored opening at sequence 1 and rep
   const collectionId = await managedCollectionId(admittedStory.storyId);
   const release = releaseOpening('Once upon a bitter coast.');
   const first = await fx.runtime.transaction((tx) =>
-    publishPreparedOpening(tx, {
+    commitPreparedOpening(tx, {
       storyId: admittedStory.storyId,
       userId: alice.userId,
       admissionId: admittedStory.admissionId,
@@ -445,7 +445,7 @@ test('publishPreparedOpening publishes an authored opening at sequence 1 and rep
     0,
   );
   const second = await fx.runtime.transaction((tx) =>
-    publishPreparedOpening(tx, {
+    commitPreparedOpening(tx, {
       storyId: admittedStory.storyId,
       userId: alice.userId,
       admissionId: admittedStory.admissionId,
@@ -458,7 +458,7 @@ test('publishPreparedOpening publishes an authored opening at sequence 1 and rep
 });
 
 // PROOF: Prepared opening native (refusals)
-test('publishPreparedOpening refuses invalid-release and has-attempt before writing a publication', async () => {
+test('commitPreparedOpening refuses invalid-release and has-attempt before writing a publication', async () => {
   const pin = await newProfile(fx.runtime, alice.userId);
   const empty = await admitted(
     fx.runtime,
@@ -472,7 +472,7 @@ test('publishPreparedOpening refuses invalid-release and has-attempt before writ
   await refusePublication(
     () =>
       fx.runtime.transaction((tx) =>
-        publishPreparedOpening(tx, {
+        commitPreparedOpening(tx, {
           storyId: empty.storyId,
           userId: alice.userId,
           admissionId: empty.admissionId,
@@ -503,7 +503,7 @@ test('publishPreparedOpening refuses invalid-release and has-attempt before writ
   await refusePublication(
     () =>
       fx.runtime.transaction((tx) =>
-        publishPreparedOpening(tx, {
+        commitPreparedOpening(tx, {
           storyId: busy.storyId,
           userId: alice.userId,
           admissionId: busy.admissionId,

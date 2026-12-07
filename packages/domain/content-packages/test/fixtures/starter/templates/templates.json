@@ -1,0 +1,13 @@
+{
+  "format": "offscreen.starter-templates.v1",
+  "templates": [
+    {
+      "key": "sample-template",
+      "version": 1,
+      "title": "Sample template",
+      "summary": "A synthetic template for tests.",
+      "file": "sample-template.md",
+      "suggestedProfileKey": "novelist"
+    }
+  ]
+}

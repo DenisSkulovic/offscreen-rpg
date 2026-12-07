@@ -1,6 +1,6 @@
 # UI-D01 | E2 design-system evolution
 
-2026-12-06 | Repository `DenisSkulovic/offscreen-rpg`, integration `main`, defended `4ea467e95dc4b5cf634dff8495df00d0def145e4`; promotion baseline `b1d1d00f4636ffd7e280b0d8da4c938f979661a7` | **OWNER-RATIFIED E2; [independent pass 03](committee/pass-03.md) DEFENDED, [owner acceptance](E2-OWNER-ACCEPTANCE.md). Construction 02–05 commissioned in Cursor; 06 proof maintenance/bounded repairs assigned; P1–P4 NOT RUN, P5 later.** E1 remains the implemented baseline until coherent E2 source increments land.
+2026-12-06 | Repository `DenisSkulovic/offscreen-rpg`, integration `main`, defended `4ea467e95dc4b5cf634dff8495df00d0def145e4`; promotion baseline `b1d1d00f4636ffd7e280b0d8da4c938f979661a7` | **OWNER-RATIFIED E2; [independent pass 03](committee/pass-03.md) DEFENDED, [owner acceptance](E2-OWNER-ACCEPTANCE.md). Construction 02–05 published on Design target; [06 partial qualification and repair evidence](../../../changes/open/ui-foundation/ui-d01-06-e2-qualification/PROOF.md); final P1–P4 open, P5 later.** E1 remains the implemented baseline until coherent E2 source increments land.
 
 ## 1. Owner direction and outcome
 
@@ -112,7 +112,7 @@ Preserve E1 light palette and native focus. Select neutral light/dark system pre
 
 ### Acceptance boundary and proof ownership
 
-Design comparison concluded with H. No further experiment revision commissioned; no E2 source constructed. Distinguish the already observed B-host seam from required selected A-host proof. The remaining proof is implementation/qualification work against the exact selected package and actual current host, not a claim that H passed it. Independent pass 03 defended the exact corrected design; P1–P4 remain mandatory before final qualification. Any new consequential contradiction is handled under existing review and owner authority, not by weakening proof.
+Design comparison concluded with H. No further comparative experiment revision commissioned; E2 source published on Design target, bounded initial native evidence and remaining proof owned by 06. Distinguish the already observed B-host seam from required selected A-host proof. The remaining proof is implementation/qualification work against the exact selected package and actual current host, not a claim that H passed it. Independent pass 03 defended the exact corrected design; P1–P4 remain mandatory before final qualification. Any new consequential contradiction is handled under existing review and owner authority, not by weakening proof.
 
 | Gate / owner | Falsifiable acceptance | Current status |
 | --- | --- | --- |

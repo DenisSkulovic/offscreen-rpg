@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { parse as parseYaml } from 'yaml';
+import { readDashboardAssets } from '../artifacts.mjs';
 
 // OBS-E2-07 source gate: repository-owned Grafana dashboards, provider overlay and their frozen query contract.
 // Scope limit: these are static source checks. They do not evaluate PromQL; pinned-engine query evaluation
@@ -47,7 +48,7 @@ function load() {
     rows,
     overlay: parseYaml(read('values/profiles/dev/grafana.yaml')),
     base: parseYaml(read('values/grafana.yaml')),
-    files: readdirSync(join(root, 'dashboards')).sort(),
+    files: readDashboardAssets().map((a) => a.file),
   };
 }
 

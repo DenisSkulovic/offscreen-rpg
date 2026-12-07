@@ -27,7 +27,7 @@ import {
   preparePublication,
   profileWithSkills,
   proposals,
-  publishPreparedOpening,
+  commitPreparedOpening,
   publishSealed,
   readArchive,
   readArchiveDocument,
@@ -622,7 +622,7 @@ test('Scenario B: authored prepared opening publishes ordinal 1 at sequence 1, t
   const release = preparedRelease();
   const collectionId = await storyCollectionId(fx, launched.storyId);
   await fx.runtime.transaction((tx) =>
-    publishPreparedOpening(tx, {
+    commitPreparedOpening(tx, {
       storyId: launched.storyId,
       userId: alice.userId,
       admissionId: launched.admissionId,
@@ -670,7 +670,7 @@ test('Lifecycle refusals: shapes, intentions, opening slot, opening policy, comp
   const preCollectionId = await storyCollectionId(fx, pre.storyId);
   await assert.rejects(
     fx.runtime.transaction((tx) =>
-      publishPreparedOpening(tx, {
+      commitPreparedOpening(tx, {
         storyId: pre.storyId,
         userId: alice.userId,
         admissionId: pre.admissionId,
@@ -867,12 +867,21 @@ test('Export safety: exports cannot reach the publication or admission bodies; n
   assert.deepEqual(Object.keys(pkg.exports).sort(), ['.', './db']);
   const root = resolve(__dirname, '../../../../../..');
   const indexText = readFileSync(resolve(root, 'packages/domain/story-play/src/index.ts'), 'utf8');
-  for (const name of ['commitPublication', 'publishGenerated', 'publishPreparedOpening', 'admitInTransaction'])
+  for (const name of ['commitPublication', 'publishGenerated', 'commitPreparedOpening', 'prepareAuthored', 'admitInTransaction'])
     assert.ok(!new RegExp(`\\b${name}\\b`).test(indexText.replace(/\/\/.*$/gm, '')), `${name} exported`);
+  // The public values are the archive reads and the two verified prepared-release entries.
+  assert.deepEqual(Object.keys(await import('../../src/index.js')).filter((name) => name !== '__esModule' && name !== 'default' && name !== 'module.exports').sort(), [
+    'publishPreparedOpening',
+    'readArchive',
+    'readArchiveDocument',
+    'readArchiveEntry',
+    'readDocumentHistory',
+    'verifyPreparedRelease',
+  ]);
   const sources: string[] = [];
   const walk = (dir: string) => {
     for (const e of readdirSync(dir)) {
-      if (['node_modules', 'dist', '.next', '.git', 'test', 'tests'].includes(e)) continue;
+      if (['node_modules', 'dist', 'build', '.next', '.git', 'test', 'tests'].includes(e)) continue;
       const p = join(dir, e);
       const s = statSync(p);
       if (s.isDirectory()) walk(p);

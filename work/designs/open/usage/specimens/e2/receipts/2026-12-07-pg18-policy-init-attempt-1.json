@@ -1,0 +1,26 @@
+{
+ "experiment": "usg-e2-06-policy-initialization",
+ "image": "sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328",
+ "rows": 100000,
+ "seconds": 5,
+ "parent_sha256": "341760667788a7adab9a0b510a422720e65eb208792e4d9a4305f4929ce5e8df",
+ "specimen_sha256": "91d8d815d0929c459706ac25f4fccbd968dc9f684ddcbb8e7818aa1bd0a2a82f",
+ "checks": {
+  "base.effective_rules": "9",
+  "base.audit": "0:0"
+ },
+ "version": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+ "limits": {
+  "network": "none",
+  "nano_cpus": 2000000000,
+  "memory": 805306368,
+  "pids": 128,
+  "ports": {}
+ },
+ "completed": false,
+ "error": "RuntimeError('[\\'docker\\', \\'exec\\', \\'-i\\', \\'abbda0b8020653a3f5b7b09cd4ff033d06e9d589f9d141e9810f435fb3896459\\'] exit=3: ERROR:  syntax error at or near \"limit\"\\nLINE 1: CREATE DATABASE limit TEMPLATE base;\\n                        ^\\n')",
+ "cleanup": {
+  "returncode": 0,
+  "stderr": ""
+ }
+}

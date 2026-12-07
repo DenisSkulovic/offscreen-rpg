@@ -1,4 +1,6 @@
+import type { StarterPin, StarterRelease } from '@offscreen/content-packages';
 import type { Tx } from '@offscreen/document-collections';
+import { verifyPreparedRelease } from '../prepared/verify.js';
 import { commitPublication, type PublicationResult } from './commit.js';
 import {
   prepareAuthored,
@@ -12,7 +14,7 @@ import {
  * The release is validated (1..4 strict intentions) before the transaction body does
  * anything. Internal (not exported from the package); no clearance parameter.
  */
-export async function publishPreparedOpening(
+export async function commitPreparedOpening(
   tx: Tx,
   input: {
     readonly storyId: string;
@@ -34,5 +36,33 @@ export async function publishPreparedOpening(
     prepared,
     provenance: 'authored',
     executorRef: null,
+  });
+}
+
+/**
+ * The production authored entry. The caller names a pin in the server's reviewed release and
+ * never supplies bytes, a release value or a clearance. A pin that is no longer listed throws,
+ * so a caller-owned launch transaction cannot commit its provisional story and admission.
+ */
+export async function publishPreparedOpening(
+  tx: Tx,
+  input: {
+    readonly storyId: string;
+    readonly userId: string;
+    readonly admissionId: string;
+    readonly collectionId: string;
+    readonly pin: StarterPin;
+    readonly release: StarterRelease;
+  },
+): Promise<PublicationResult> {
+  const verified = verifyPreparedRelease(input.release, input.pin);
+  if (verified.status === 'selection-stale')
+    throw new PublicationRefusal('selection-stale');
+  return commitPreparedOpening(tx, {
+    storyId: input.storyId,
+    userId: input.userId,
+    admissionId: input.admissionId,
+    collectionId: input.collectionId,
+    release: verified.release,
   });
 }

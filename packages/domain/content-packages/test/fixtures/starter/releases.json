@@ -1,0 +1,19 @@
+{
+  "format": "offscreen.starter-releases.v1",
+  "entries": [
+    {
+      "kind": "template",
+      "key": "sample-template",
+      "version": 1,
+      "digest": "655a2e7e5b74bbabfd7e4ea3d32f80d96d8918c63e1b7ecebbe44416b8237552",
+      "listed": true
+    },
+    {
+      "kind": "experience",
+      "key": "sample-experience",
+      "version": 1,
+      "digest": "baa1803998abe566b4dca527048fccae231d8c462c67c18aaae39e5da8965d6b",
+      "listed": true
+    }
+  ]
+}

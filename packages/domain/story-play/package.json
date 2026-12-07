@@ -21,6 +21,7 @@
   "dependencies": {
     "@mastra/core": "catalog:",
     "@offscreen/agents": "workspace:*",
+    "@offscreen/content-packages": "workspace:*",
     "@offscreen/db": "workspace:*",
     "@offscreen/document-collections": "workspace:*",
     "@offscreen/stories": "workspace:*",

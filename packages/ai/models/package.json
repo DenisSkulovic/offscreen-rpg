@@ -4,7 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./execution": {
+      "types": "./dist/execution/index.d.ts",
+      "default": "./dist/execution/index.js"
+    }
   },
   "scripts": {
     "build": "rm -rf dist && tsc",
@@ -14,6 +18,8 @@
     "test:openrouter": "timeout --kill-after=5s 45s unshare --user --map-root-user --net -- env -i \"$(command -v node)\" --test test/integration/openrouter-adapter.test.ts",
     "typecheck:proposal": "tsc -p tsconfig.proposal-test.json",
     "test:proposal": "timeout --kill-after=5s 180s unshare --user --map-root-user --net -- env -i \"$(command -v node)\" --test test/integration/proposal-lane.test.ts",
+    "typecheck:step-invoker": "tsc -p tsconfig.step-invoker-test.json",
+    "test:step-invoker": "timeout --kill-after=5s 180s unshare --user --map-root-user --net -- env -i \"$(command -v node)\" --test test/integration/step-invoker.test.ts",
     "typecheck:agent-turn": "tsc -p tsconfig.agent-turn-test.json",
     "test:agent-turn": "timeout --kill-after=5s 180s unshare --user --map-root-user --net -- env -i \"$(command -v node)\" --test test/integration/agent-turn.test.ts",
     "typecheck:agent-durable": "tsc -p tsconfig.agent-durable-test.json",
@@ -21,20 +27,20 @@
     "test:generation": "timeout --kill-after=5s 180s unshare --user --map-root-user --net -- env -i \"$(command -v node)\" --test test/integration/generation-policy.test.ts"
   },
   "dependencies": {
-    "@ai-sdk/provider": "catalog:"
+    "@ai-sdk/provider": "catalog:",
+    "@openrouter/ai-sdk-provider": "3.1.0",
+    "ai": "7.0.183"
   },
   "devDependencies": {
     "@mastra/core": "catalog:",
     "@offscreen/agents": "workspace:*",
     "@offscreen/config": "workspace:*",
-    "@openrouter/ai-sdk-provider": "3.1.0",
     "@temporalio/activity": "1.24.0",
     "@temporalio/client": "1.24.0",
     "@temporalio/testing": "1.24.0",
     "@temporalio/worker": "1.24.0",
     "@temporalio/workflow": "1.24.0",
     "@types/node": "catalog:",
-    "ai": "7.0.183",
     "typescript": "catalog:",
     "zod": "4.6.7"
   }

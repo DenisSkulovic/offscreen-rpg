@@ -64,7 +64,8 @@ Per task: commit, diff paths, commands with exit code, P1 table, the final `glob
 | P4 `pnpm typecheck` | tree of `60427a715` | PASS 34/34; NOT RERUN since the main refreshes |
 | P4 `pnpm test` | base `1308aa084` and tree of `60427a715` | `test --continue` fails only `content-packages` on both; NOT RERUN since |
 | P4 `pnpm format:check` | none | NOT RUN |
-| CI, pruned installs, release builds, DB integration | none | NOT RUN |
+| Joint acceptance CI, pruned installs, release builds, DB integration | none | NOT RUN |
+| Source-checkpoint CI | `808a3a70a842cd3f10022bc86f791ad803ef3f8e` | FAIL: Code checks, Documentation checks, Repository maintenance (GitHub runs 47839348199, 47839348330, 47839348197); local comparison reports prior DB/infra/content/format/docs/maintenance failures and one new archived PROOF formatting warning. Joint acceptance is outstanding. |
 
 ## Earlier observations
 

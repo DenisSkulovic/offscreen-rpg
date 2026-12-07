@@ -32,6 +32,17 @@ export const DB_MIGRATIONS_PACKAGE = '@offscreen/db-migrations';
 export const DB_ALLOWED_DEV_WORKSPACE = '@offscreen/config';
 /** Public DB export subpaths besides the root (`.`). */
 export const ALLOWED_DB_EXPORT_SUBPATHS = new Set(['', 'migrate']);
+/**
+ * Restricted subpath -> the only workspace packages allowed to import it. Any
+ * other owner raises `forbidden-restricted-subpath`; Usage's own tests are owned by
+ * Usage and stay allowed, never a widening to all packages.
+ */
+export const RESTRICTED_SUBPATH_IMPORTERS = {
+  '@offscreen/usage/composition': new Set([
+    '@offscreen/story-play',
+    '@offscreen/usage',
+  ]),
+};
 /** Retired schema and outbox subpaths; imports fail even if an export alias returns. */
 export const RETIRED_DB_EXPORT_SUBPATHS = new Set([
   'schema',
@@ -976,6 +987,14 @@ function classifySpecifier(input) {
       pushMismatch(input, 'forbidden-retired-db-import', true);
       return;
     }
+  }
+  const restrictedImporters =
+    match.subpath.length > 0
+      ? RESTRICTED_SUBPATH_IMPORTERS[`${match.name}/${match.subpath}`]
+      : undefined;
+  if (restrictedImporters && !(owner && restrictedImporters.has(owner.name))) {
+    pushMismatch(input, 'forbidden-restricted-subpath', true);
+    return;
   }
   const target = input.byName.get(match.name);
   const production = owner ? isProductionSource(file) : false;

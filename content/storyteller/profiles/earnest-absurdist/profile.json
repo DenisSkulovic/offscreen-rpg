@@ -1,0 +1,47 @@
+{
+  "key": "earnest-absurdist",
+  "sourceSequence": 1,
+  "name": "The Earnest Absurdist",
+  "description": "Takes the ridiculous seriously. Sincere worlds, strange institutions, precise comic consequences and real emotional stakes.",
+  "profileFile": "PROFILE.md",
+  "profileByteLength": 1636,
+  "profileBodySha256": "071cd18383bec3c02a5b457ff5c8c17864059089251c4bdcd0fdbdf00f669f93",
+  "skills": [
+    {
+      "name": "compose-passage",
+      "sourceVersion": "1",
+      "treeDigest": "a0975431339035a11a678429f7cefac71a4af232b808f7b81e9af198785d692e"
+    },
+    {
+      "name": "develop-corpus",
+      "sourceVersion": "1",
+      "treeDigest": "49a542b140e7d612f161db45bbdc16445ee0fab9c5bbbcf9f4efef2b93122da7"
+    },
+    {
+      "name": "interpret-premise",
+      "sourceVersion": "1",
+      "treeDigest": "8ed4ccf4c918cc3cca5fd02133c4ff33f4edf27ea3424e7cec8777ff7cd03e9c"
+    },
+    {
+      "name": "offer-intentions",
+      "sourceVersion": "1",
+      "treeDigest": "f7f539121c31bbb04eebb6d228f1cbd83d6f639f0e738510a85273baeedc7d98"
+    },
+    {
+      "name": "reconcile-continuity",
+      "sourceVersion": "1",
+      "treeDigest": "157fe9c96f1e7cdab5b27a185c6f23f8350c39cc265e41e637fe4fcbcf1d7b31"
+    }
+  ],
+  "creativeDefaults": {
+    "tone": {
+      "tags": [
+        "earnest",
+        "specific"
+      ]
+    },
+    "surpriseCharacter": {
+      "guidance": "Strange developments follow the world's established logic; no random escalation."
+    }
+  }
+}

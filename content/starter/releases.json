@@ -1,0 +1,47 @@
+{
+  "format": "offscreen.starter-releases.v1",
+  "entries": [
+    {
+      "kind": "experience",
+      "key": "bell-beneath-the-tide",
+      "version": 1,
+      "digest": "eba073701620e4e7cc6a18e4983a31783a3a6da2e672b3b88ed8e7883aaf497a",
+      "listed": true
+    },
+    {
+      "kind": "template",
+      "key": "apartment-1997",
+      "version": 1,
+      "digest": "25c1c8fd4f7ced49fa4ffb42fabe27528172b7ee48c4bd5beb9ea9d043d74b89",
+      "listed": true
+    },
+    {
+      "kind": "template",
+      "key": "lagoon-union",
+      "version": 1,
+      "digest": "985b2a2dea327df632ec818b528911de3ba2788c11b3a15180152ad1cba64ac5",
+      "listed": true
+    },
+    {
+      "kind": "template",
+      "key": "last-lighthouse",
+      "version": 1,
+      "digest": "078efa216eb26b43f6474730e9c8cfd0a091f0d2083e03fdd4a359c1c4978f38",
+      "listed": true
+    },
+    {
+      "kind": "template",
+      "key": "microbial-colony",
+      "version": 1,
+      "digest": "f825fc4001d630ffe9faee6c9cdd711004afe9dadfdfa2e1ebde514b99abea9e",
+      "listed": true
+    },
+    {
+      "kind": "template",
+      "key": "seven-islands",
+      "version": 1,
+      "digest": "54c3623030e9777f8cfdd322eabecc4bbb98bb764e4dcfdeb136088fdaa4976d",
+      "listed": true
+    }
+  ]
+}

@@ -205,8 +205,12 @@ test('no export path and no clearance input', () => {
     exports: Record<string, unknown>;
   };
   assert.deepEqual(Object.keys(pkg.exports), ['.', './db']);
-  const index = readFileSync('src/index.ts', 'utf8');
-  assert.doesNotMatch(index, /publication|publish/i);
+  // The one authorized publication export is the verified prepared opening.
+  const index = readFileSync('src/index.ts', 'utf8').replace(/\/\/.*/g, '');
+  const authorized =
+    "export { publishPreparedOpening } from './publication/prepared-opening.js';";
+  assert.ok(index.includes(authorized));
+  assert.doesNotMatch(index.replace(authorized, ''), /publication|publish/i);
   for (const f of ['commit', 'generated', 'prepared-opening', 'prepare'])
     assert.doesNotMatch(
       readFileSync(`src/publication/${f}.ts`, 'utf8').replace(

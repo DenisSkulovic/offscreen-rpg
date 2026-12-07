@@ -1,0 +1,44 @@
+{
+  "format": "offscreen.starter-templates.v1",
+  "templates": [
+    {
+      "key": "lagoon-union",
+      "version": 1,
+      "title": "The fish have unionized",
+      "summary": "A coastal community faces an unexpected labor dispute. Earnest absurdity, negotiation and ordinary consequences.",
+      "file": "lagoon-union.md",
+      "suggestedProfileKey": "earnest-absurdist"
+    },
+    {
+      "key": "apartment-1997",
+      "version": 1,
+      "title": "The building on a Tuesday",
+      "summary": "A residential building in 1997, ordinary lives and subtle changes.",
+      "file": "apartment-1997.md",
+      "suggestedProfileKey": "observer"
+    },
+    {
+      "key": "last-lighthouse",
+      "version": 1,
+      "title": "The last lighthouse keeper",
+      "summary": "Intimate solitude, familiar rhythms and something uncertain at sea.",
+      "file": "last-lighthouse.md",
+      "suggestedProfileKey": "novelist"
+    },
+    {
+      "key": "seven-islands",
+      "version": 1,
+      "title": "The republic of seven islands",
+      "summary": "An ensemble story about fragile political arrangements, trade and collective consequences.",
+      "file": "seven-islands.md",
+      "suggestedProfileKey": "chronicler"
+    },
+    {
+      "key": "microbial-colony",
+      "version": 1,
+      "title": "A world in a droplet",
+      "summary": "A nonhuman ecological story about a colony and its changing environment.",
+      "file": "microbial-colony.md"
+    }
+  ]
+}
