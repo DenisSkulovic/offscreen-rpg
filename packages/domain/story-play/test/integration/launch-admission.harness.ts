@@ -208,6 +208,8 @@ export interface Harness {
     player: Player,
     over?: { ttlSeconds?: number },
   ): Promise<Quoted>;
+  /** Replaces the sponsored lifetime allowance published by `player`. */
+  allowance(player: Player, limitMicrousd: string): Promise<void>;
   launch(
     player: Player,
     quoted: Quoted,
@@ -454,6 +456,16 @@ export async function createHarness(): Promise<Harness> {
       },
       deps,
       player,
+      allowance: (who, limitMicrousd) =>
+        run({
+          kind: 'publish_policy',
+          commandId: randomUUID(),
+          laneId,
+          scopeKind: 'account',
+          scopeKey: who.accountId,
+          expectedRevision: '1',
+          rules: [lifetime('sponsored-lifetime', limitMicrousd)],
+        }),
       quote: (who, selection = {}, over) =>
         quoted(
           who,
