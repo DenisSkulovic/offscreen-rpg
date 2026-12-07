@@ -1,6 +1,6 @@
 # GRAF-D01-01 | Existing SDK resource/timeout fixes and exact safe first-party API fields
 
-**State: PROPOSED; independent packet readiness pending; NOT COMMISSIONED.** Accepted design `8c8a79de157816c132053db1fb908073cb5a76cf`; planning main `e4ff5f7c2353d3dc6c59ec361ba4c104a04e055c`. [Group schedule and custody](../README.md), [canonical target](../../../../../docs/technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07), [source map](../SOURCE-MAP.md), [qualification](../../../../../docs/technical/platform/verification-programmes.md#graf-d01-d1-qualification-obligations-2026-12-07).
+**State: PROPOSED; READY (independent root); NOT COMMISSIONED.** [Independent readiness pass 02](../packet-readiness-pass-02.md), reviewed `899b78275cbf745d0d5aa93f65b93667e43a0765`. Accepted design `8c8a79de157816c132053db1fb908073cb5a76cf`; planning main `e4ff5f7c2353d3dc6c59ec361ba4c104a04e055c`. [Group schedule and custody](../README.md), [canonical target](../../../../../docs/technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07), [source map](../SOURCE-MAP.md), [qualification](../../../../../docs/technical/platform/verification-programmes.md#graf-d01-d1-qualification-obligations-2026-12-07).
 
 Outcome: Existing SDK resource/timeout fixes and exact safe first-party API fields. Prerequisite: Independent root; verified source/lock pins, no active shared writes.
 
