@@ -451,6 +451,9 @@ importers:
       '@offscreen/document-collections':
         specifier: workspace:*
         version: link:../../platform/document-collections
+      '@offscreen/models':
+        specifier: workspace:*
+        version: link:../../ai/models
       '@offscreen/stories':
         specifier: workspace:*
         version: link:../stories
@@ -460,6 +463,9 @@ importers:
       '@offscreen/text-versioning':
         specifier: workspace:*
         version: link:../../foundation/text-versioning
+      '@offscreen/usage':
+        specifier: workspace:*
+        version: link:../../commerce/usage
       drizzle-orm:
         specifier: 'catalog:'
         version: 0.45.2(patch_hash=134537ae9a6426bdc08ab3d85494aacdf49456215ae06f29337524ef2cb7626e)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.6)(pg@8.23.0)
