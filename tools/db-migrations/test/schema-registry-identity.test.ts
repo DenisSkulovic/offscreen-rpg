@@ -119,7 +119,7 @@ const AUTH_RELATION_EXPORTS = [
   'accountRelations',
 ] as const;
 
-const MIGRATION_TERMINAL_TAG = '0012_rapid_mordo';
+const MIGRATION_TERMINAL_TAG = '0013_opposite_santa_claus';
 
 const STORIES_TABLE_EXPORTS = [
   'story',
@@ -148,6 +148,8 @@ const STORY_PLAY_TABLE_EXPORTS = [
   'storyPlayWorkingRevision',
   'storyPlayToolEffect',
   'storyPlayStep',
+  'storyDiagnosticDesignation',
+  'storyDiagnosticAccess',
   'storyPublication',
   'storyPublicationDocument',
   'storyPublicationAtHand',
@@ -155,6 +157,8 @@ const STORY_PLAY_TABLE_EXPORTS = [
 ] as const;
 
 const STORY_PLAY_TERMINAL_TABLES = [
+  'public.story_diagnostic_access',
+  'public.story_diagnostic_designation',
   'public.story_play_admission',
   'public.story_play_attempt',
   'public.story_play_command',
@@ -172,7 +176,7 @@ const STORY_PLAY_TERMINAL_TABLES = [
 ] as const;
 
 const MIGRATION_JOURNAL_DIGEST =
-  'bda682053370009b879535d401441c22d2140c7aefb6a3c8453d7c20673f761d';
+  'df0abafbfca2de479c537740375d49ed45636ae900671f57fdcbe73fbd692ee2';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 
@@ -422,7 +426,7 @@ test('stories registry partition exposes exactly the five story tables by object
   assert.deepEqual([...qualified].sort(), [...STORIES_TERMINAL_TABLES].sort());
 });
 
-test('story-play registry partition exposes exactly the thirteen story-play tables by object identity', () => {
+test('story-play registry partition exposes exactly the fifteen story-play tables by object identity', () => {
   const partitionTables = collectTables(storyPlay);
   assert.deepEqual(
     [...partitionTables.keys()].sort(),
@@ -458,7 +462,7 @@ test('migration journal on this branch is unchanged', () => {
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
   const journal = JSON.parse(journalText) as { entries: { tag: string }[] };
-  assert.equal(journal.entries.length, 13);
+  assert.equal(journal.entries.length, 14);
   assert.equal(journal.entries.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 

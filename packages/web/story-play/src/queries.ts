@@ -4,6 +4,7 @@ import {
   queryOptions,
 } from '@tanstack/react-query';
 import {
+  archivePageSchema,
   commandQuoteResponseSchema,
   type CommandQuoteRequest,
   operationViewSchema,
@@ -347,4 +348,27 @@ export function getOperation(
     operationViewSchema,
     { ownerTag },
   );
+}
+
+/**
+ * Whether this deployment serves this story's archive. Any refusal, including the 404 of a
+ * deployment without the routes, means no link. Asked again after a new passage.
+ */
+export function archiveAvailableOptions(
+  ownerTag: string,
+  storyId: string,
+  publicationId: string | null,
+) {
+  return queryOptions({
+    queryKey: [ownerTag, 'story', storyId, 'archive', publicationId],
+    queryFn: async ({ signal }) => {
+      await call(`${segment(storyId)}/archive?limit=1`, archivePageSchema, {
+        ownerTag,
+        signal,
+      });
+      return true;
+    },
+    retry: false,
+    staleTime: Infinity,
+  });
 }

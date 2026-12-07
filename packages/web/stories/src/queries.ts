@@ -1,4 +1,5 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
+import { collectionPageSchema } from '@offscreen/document-collections/schemas';
 import type { ListStoriesQuery } from '@offscreen/stories/schemas';
 import {
   catalogueExperiencesSchema,
@@ -193,6 +194,33 @@ export const experiencesOptions = (ownerTag: string) =>
     '/api/starter/experiences',
     catalogueExperiencesSchema,
   );
+
+export type ReferenceScope = 'mine' | 'shared';
+
+/** The collections that can be a story reference. */
+export function referenceCatalogueOptions(
+  ownerTag: string,
+  scope: ReferenceScope,
+) {
+  return infiniteQueryOptions({
+    queryKey: ['stories', ownerTag, 'references', scope],
+    queryFn: ({ pageParam, signal }) => {
+      const query = new URLSearchParams({
+        usableAsStoryReference: 'true',
+        scope,
+        ...(pageParam ? { cursor: pageParam } : {}),
+      });
+      return call(`/api/collections?${query}`, collectionPageSchema, {
+        ownerTag,
+        signal,
+      });
+    },
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
+    staleTime: STALE_TIME_MS,
+    retry: retryTransientOnce,
+  });
+}
 
 /** A quote admits nothing. */
 export function requestLaunchQuote(

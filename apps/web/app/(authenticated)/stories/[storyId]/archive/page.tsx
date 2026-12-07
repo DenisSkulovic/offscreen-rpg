@@ -1,0 +1,26 @@
+import { ArchiveScreen } from '@offscreen/library-web';
+import { requireUser } from '../../../../../src/server/session';
+
+const one = (value: string | string[] | undefined) =>
+  typeof value === 'string' ? value : undefined;
+
+export default async function ArchivePage({
+  params,
+  searchParams,
+}: PageProps<'/stories/[storyId]/archive'>) {
+  const { storyId } = await params;
+  const { publication, document, version } = await searchParams;
+  const { ownerTag } = await requireUser();
+  return (
+    <ArchiveScreen
+      key={storyId}
+      storyId={storyId}
+      ownerTag={ownerTag}
+      initial={{
+        publication: one(publication),
+        document: one(document),
+        version: one(version),
+      }}
+    />
+  );
+}

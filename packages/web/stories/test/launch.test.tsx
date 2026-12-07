@@ -96,6 +96,39 @@ describe('new story', () => {
     expect(begin()).toBeDisabled();
   });
 
+  it('quotes the exact picked reference edition', async () => {
+    catalogue();
+    const quotedBodies: unknown[] = [];
+    server.events.on('request:start', ({ request }) => {
+      if (request.url.endsWith('launch-quotes')) {
+        void request
+          .clone()
+          .json()
+          .then((body) => quotedBodies.push(body));
+      }
+    });
+    server.use(
+      http.get('*/api/collections', ({ request }) =>
+        HttpResponse.json({
+          items:
+            new URL(request.url).searchParams.get('scope') === 'mine'
+              ? [{ collectionId: id(7), edition: 3, title: 'Tides' }]
+              : [],
+        }),
+      ),
+    );
+    const user = await quoted();
+    await user.click(screen.getByRole('button', { name: 'Add references' }));
+    await user.click(await screen.findByRole('checkbox', { name: 'Tides' }));
+    // A changed selection drops the earlier quote.
+    expect(screen.queryByRole('region', { name: 'Cost' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Show the cost' }));
+    await screen.findByRole('region', { name: 'Cost' });
+    expect(quotedBodies.at(-1)).toMatchObject({
+      references: [{ collectionId: id(7), edition: 3 }],
+    });
+  });
+
   it('stores first and sends one PUT on a double click', async () => {
     catalogue();
     let storedAtPut: string | null = null;
