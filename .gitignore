@@ -24,6 +24,8 @@ out/
 .pnpm-store/
 storybook-static/
 apps/web/storybook-static/
+test-results/
+playwright-report/
 *.tsbuildinfo
 next-env.d.ts
 # Private runtime data and scratch work

@@ -8,7 +8,8 @@
     "build": "next build",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:e2e": "node --test e2e/support/harness.unit.mjs && playwright test"
   },
   "dependencies": {
     "@offscreen/authn": "workspace:*",
@@ -22,7 +23,9 @@
     "zod": "4.6.5"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@offscreen/config": "workspace:*",
+    "@playwright/test": "1.65.2",
     "@tailwindcss/postcss": "4.3.5",
     "@testing-library/dom": "catalog:",
     "@testing-library/jest-dom": "catalog:",
