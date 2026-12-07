@@ -1,0 +1,112 @@
+# DOM-D01 E3 | Story Play source map
+
+**Source evidence, not an implementation allocation.** Baseline [`34c0418f848a2b5ce5e8d0530210a165d2c9aba8`](https://github.com/DenisSkulovic/offscreen-rpg/tree/34c0418f848a2b5ce5e8d0530210a165d2c9aba8/packages/domain/story-play/src), source consolidation `3876988b4a767c11478beff15d44ed5ff8e8a66a`. [Current E3 candidate](E3-STORY-PLAY-RECONSTRUCTION.md). Source paths and symbols are from the frozen GitHub tree; local uncommitted changes unobserved. Inventory is exhaustive at directory/file level; import graph and cross-package operation signatures are not compiler-verified. Proposed destinations are hypotheses to resolve before freeze. No construction authority.
+
+## 1. Source inventory
+
+Measured Git blob bytes for all 117 `packages/domain/story-play/src/` files: 681,192 bytes (~665 KiB). 21 directories plus three root files; excludes tests and generated output. Earlier pre-WVW-R02 baseline had 112 files; retrieval correction brought new settled read/write and draft/refusal code. Do not use the older source as a relocation target.
+
+| Current path under `src/` | Files | Bytes | Proposed responsibility / unresolved edge |
+| --- | ---: | ---: | --- |
+| `activities/` | 3 | 31,745 | Writing hosts native Activities; `generate-step.ts` paid operation stays with Play unless a safe narrow owner call is proved; factory direct SQL/finance needs ownership correction |
+| `admission/` | 13 | 121,072 | Play commands, quote and status. Shared finance and command code to its actual owner; old dispatcher retirement unresolved |
+| `archive/` | 1 | 15,403 | Play read/history |
+| `at-hand/` | 1 | 7,687 | Play publication/reference rules; writer-facing formatting in Writing if warranted |
+| `attempts/` | 6 | 25,037 | Play attempt lifecycle; `tools.ts` effect recording with other tool effects |
+| `content/` | 2 | 22,812 | Play content and erasure |
+| `db/` | 1 | 35,098 | 14 Play and 2 Inspection table declarations, proposed only |
+| Root | 3 | 1,477 | `index.ts`, `deployment.ts`, `worker.ts`: curated entrypoints/config; worker registration proposed Writing |
+| `drafts/` | 4 | 10,044 | Play workspace storage/draft settlement; native provider composition boundary open |
+| `effects/` | 3 | 13,645 | Play attempt/tool-effect records and settled reads; exact owner API open |
+| `execution/` | 6 | 23,281 | Temporal start proposed Writing; quote-token, composition-digest, synthetic funding, usage-binding, writer admission policy remain Play |
+| `inspection/` | 7 | 23,131 | Inspection |
+| `prepared/` | 1 | 2,616 | Play prepared opening verification |
+| `progress/` | 6 | 27,687 | Player phase, stream and hints in Play; dev stream and preview proposed Inspection |
+| `publication/` | 4 | 27,503 | Play authoritative publication |
+| `reads/` | 5 | 19,475 | Play player read models |
+| `reconcile/` | 3 | 15,053 | Writing native recovery and scheduling; Play-owned query/financial/erasure mutations stay Play |
+| `schemas/` | 12 | 28,981 | Preserve browser-safe closure; inspection/dev-stream schemas proposed Inspection; exact consumer imports open |
+| `steps/` | 7 | 43,061 | Play paid step authority and recorded outcomes |
+| `workflows/` | 3 | 7,696 | Writing native Temporal workflows |
+| `working/` | 14 | 95,883 | Play workspace authority, edits, revisions and receipts; separate native writer tool bindings only if minimal |
+| `writer/` | 12 | 82,805 | Writing composition/context/tool binding/run; proposal validation, stored submission and shared limits remain Play or existing owner; split SQL where justified |
+| **Total** | **117** | **681,192** | No final allocation yet |
+
+The previously estimated four-way allocation was only byte grouping (87 retained, 9 writing, 10 generation, 11 inspection). With writing/generation combined that would be 87/19/11 files, approximately 518/103/45 KiB. It is not a target size or a proof that these files can move intact. It excludes later decomposition, new entrypoints and possible deletion. Keeping 518 KiB of Play code after extraction is reason to improve its internal layout and examine workspace, not a reason to create a package solely to reduce the number.
+
+## 2. Table ownership
+
+All sixteen declarations are currently in [`db/tables.ts`](../../../../packages/domain/story-play/src/db/tables.ts) (962 physical lines). Proposed allocation:
+
+| Declaration | SQL table | Owner | Why |
+| --- | --- | --- | --- |
+| `storyPlayAdmission` | `story_play_admission` | Play | Accepted progression slot, purpose and captured configuration |
+| `storyPlayCommand` | `story_play_command` | Play | Command identity and replay receipt |
+| `storyPlayAttempt` | `story_play_attempt` | Play | Execution identity, status, seal, recovery and Usage link |
+| `storyPublication` | `story_publication` | Play | Canonical history and authoritative head |
+| `storyPublicationDocument` | `story_publication_document` | Play | Exact published document versions, passage protection |
+| `storyPublicationAtHand` | `story_publication_at_hand` | Play | Exact historical writer references |
+| `workingSet` | `working_set` | Play | One attempt's editable environment, pinned collection base |
+| `workingFile` | `working_file` | Play | Current file state/revision |
+| `workingReceipt` | `working_receipt` | Play | Replay/receipt of file mutation |
+| `storyPlayWorkingRevision` | `story_play_working_revision` | Play | Historical revisions and content references |
+| `storyRetainedDraft` | `story_retained_draft` | Play | Draft lifetime across publications |
+| `storyPlayStep` | `story_play_step` | Play | Paid model step state, result and Usage association |
+| `storyPlayToolEffect` | `story_play_tool_effect` | Play | Recorded tool action/result and receipt |
+| `storyPlayContent` | `story_play_content` | Play | Shared story-scoped text/erasure; not a new generic store |
+| `storyDiagnosticDesignation` | `story_diagnostic_designation` | Inspection | Developer-specific grant |
+| `storyDiagnosticAccess` | `story_diagnostic_access` | Inspection | Diagnostic access audit |
+
+Admission's base FK refers to publication's story/sequence/kind; publication refers to admission's slot and attempt identity. Keep both in the same declaration neighborhood. Workspace and recorded steps/effects reference attempt/content; content erasure coordinates with all of them. The diagnostic designation FK refers to Stories, not the Play attempt; the diagnostic access table's IDs are audit data. Preserve current constraints exactly. `tools/db-migrations/src/registry/story-play.ts` currently exports all 16 from `@offscreen/story-play/db`; registry identity proof is `tools/db-migrations/test/schema-registry-identity.test.ts`. Final mapping must update the registry and proof for both real owners without changing aggregate schema or duplicating declarations. No SQL migration selected.
+
+## 3. Concrete pressure points and proposed resolutions
+
+All paths below are under `packages/domain/story-play/src/` unless specified. Read actual function bodies at the frozen SHA, not only this table.
+
+| Current source | Observed responsibility/coupling | Next design question |
+| --- | --- | --- |
+| `admission/launch.ts` (`runFundedAdmission`, `quotedTerms`, `readConsent`, `currentTerms`, `requireLiveQuote`, `openAttemptOperation`, `admissionCompositionDigest`, `launchStory`) | Shared funding/consent/composition used by decision, retry, opening and binding | Move common command/funding logic to descriptive Play modules; preserve exact transaction |
+| `admission/decision.ts` (`runStoryCommand`, `admitGenerated`, `admitDecision`, `CommandContext`, `CommandPlan`, `StoryCommand`) | Generic command execution lives inside one action | Separate common command implementation from decision-specific logic |
+| `admission/command.ts` (`lockCommandKey`, `lockContentScopeShared`, `CONTENT_SCOPE_LOCK_CLASS`, receipts) | Content lock used by storage, workspace, settled tool reads, paid step and publication | Move content lock with content owner; preserve advisory keys and acquisition sequence |
+| `admission/admit.ts` (`admitInTransaction`, `persistAdmission`, `insertFundedAttempt`, helpers) | Earlier provider-free dispatcher alongside current funded commands; current helper consumers and direct tests | Complete caller/coverage map before deciding retirement; preserve helper behavior and test witnesses |
+| `execution/writer-policy.ts` (`writerAdmissionPolicy`) and `writer/policy.ts` (`WRITER_PURPOSES`, `WRITER_POLICY`, `writerTurnLimits`, `admitWriterContext`) | Play quote/funding imports writer limits; writing needs same limits | One canonical policy reachable in correct direction and deterministic closure, not duplicate definitions or a shared-core package |
+| `writer/run.ts` (`runWriterTurn`, `WRITER_EXECUTION`) and `workflows/attempt.workflow.ts` | Native Temporal workflow calls actual Agents turn; Workflow import closure intentionally limited | Keep close to same writing workload; retain registered Workflow/Activity names and wire values; determine pure policy entrypoint |
+| `writer/compose.ts` (`composeWriter`, `composeWriterMission`, `WriterParts`, `WriterDeps`) | 552 lines; loads attempts/workspace, builds actual Mastra Workspace, binds file/skill/research/submit tools and instructions; uses direct SQL and Play state | Decide whether moving composition needs too many exported internals; expose coherent owner operations, not individual table helpers; leave exact prompt/tool behavior unchanged |
+| `writer/context.ts` (`loadWriterContext`, `baseReader`) | Reads pinned Stories/Storyteller configuration, admission, attempt, Usage actor, publication and references | Move Play-owned query to owner or documented read-only join; writing formats context, not a second authority |
+| `writer/file-reads.ts`, `writer/file-writes.ts`, `writer/search-overlay.ts`, `writer/grep.ts`, `writer/research-tools.ts`, `effects/settle-read.ts` | Integrated WVW-R02 settled read/effect, retrieval and write bindings; direct DB/fence use and nested read transactions | Preserve merged behavior; decide cohesive tool-facing calls vs keeping implementation in Play. No regression to pre-Wave-VI composition |
+| `working/filesystem.ts`, `working/tools.ts`, `working/revisions.ts`, `working/move.ts`, `working/grep.ts` | Native Mastra filesystem plus actual story edit/receipt/revision/immutable-passage checks | Preserve atomic edit operations; compare grouped internal files vs workspace package, without generic duplication |
+| `attempts/fence.ts`, `effects/read-fence.ts` | Similar membership/attempt identity checks, deliberately different row locks | Cohesive attempt authorization module may clarify; do not collapse read/write lock semantics |
+| `attempts/bind.ts`, `attempts/close.ts`, `attempts/publish.ts`, `writer/seal.ts`, `publication/commit.ts`, `drafts/settle.ts` | Binding creates workspace; closing/clearance, seal and publish are actual state transitions; one atomic managed-edition publication | Keep mutations Play-owned, narrow entrypoints; no direct publication body exported or split commit |
+| `content/content.ts` (`eraseContent`) | Story content + revision/attempt locks, chain re-encoding, durable erasure marker | Separate readable local phases if needed; retain same transaction; history deletion hosting can move but cannot write Play tables directly |
+| `activities/index.ts` (`createActivities`, `facts`, `owned`, `mission`) | 419 lines including direct SQL, bounded process mission cache, native Temporal identity, heartbeats, finance transaction and operation dispatch | Move native Activity glue with writing only after owner queries/operations decided; do not export every helper or allow executor to choose financial ownership |
+| `activities/generate-step.ts` (`generateStep`, `STEP_CUSTODY`), `steps/*`, `execution/usage-binding.ts` | Models lane and Usage composition, real funded custody and result/release behavior | Keep trust and writes within Play; writing calls a meaningful paid-step operation; no second trusted Usage importer merely because of code movement |
+| `reconcile/reconcile.ts`, `reconcile/executions.ts`, `reconcile/schedule.ts`, `execution/start.ts` | Native Temporal start/schedule/describe/cancel/delete plus SQL, finance and publication recovery | Separate native execution from authoritative state selection/writes without changing predicates, retries, deadlines, atomicity or erasure semantics |
+| `inspection/designation.ts`, `inspection/audit.ts`, `inspection/providers.ts`, `inspection/manifest.ts`, `inspection/events.ts` | Distinct diagnostic grants/audit, audited transaction/read-only evidence, existing launch injection | Move Inspection-owned mutations with tables; exact narrow host wiring and read-only Play reads |
+| `progress/dev-stream.ts`, `progress/preview-publisher.ts`, `progress/player-stream.ts`, `progress/hints.ts`, `progress/player-phase.ts` | Dev preview/access and player updates share hint channel/types but have different audiences | Move dev-only code, preserve player progress, document any retained shared type/channel import; no new generic event system |
+
+The long-file observations are physical source size/organizational evidence, not claims that length is itself a defect. The source's actual correctness/financial/authority issues are outside the craftsmanship scope unless a move would change them.
+
+## 4. External callers and enforcement to reconcile
+
+Observed public subpaths of `@offscreen/story-play`: `.`, `/db`, `/admission`, `/worker`, `/workflows`, `/reads`, `/schemas`, `/inspection`, `/progress`. The `/admission` barrel already exports unrelated inspection config/providers, Temporal start/reconcile schedule, writer policy and Usage context. This is a concrete discoverability problem. The final API must be curated; not a wide forwarding barrel preserving every previous private path by default.
+
+| Current caller / mechanism | What it imports or requires |
+| --- | --- |
+| `apps/api/src/modules/story-play/story-play.providers.ts` | Admission/quote/status and read operations; progress dependency types |
+| `apps/api/src/bootstrap/story-runtime.ts` | Synthetic funding, writer admission policy and hint publisher |
+| `apps/api/src/modules/dev-stories/dev-stories.providers.ts` | Inspection reads and dev stream |
+| `apps/api/src/modules/story-play/command-dependencies.ts`, controllers | Existing host command composition and post-commit start; verify exact final wiring |
+| `apps/worker/src/roles/story-play.ts` | Writer policy, reconcile schedule, hint/preview, createActivities; actual registered workflow entrypoint and production bundle also need reconciliation |
+| Web feature packages and route hosts | Browser-safe schemas; preserve accepted API payloads, owner-tag/session behavior and strict server/browser graph |
+| `tools/db-migrations/src/registry/story-play.ts` | Current table declarations via `/db`; update exact identity and schema proof |
+| `.dependency-cruiser.cjs` | `@offscreen/usage/composition` currently only accessible to Play/Usage; package cycles, workflow and browser closures; do not weaken rules to make extraction compile |
+| `scripts/repo-tools/module-graph.mjs`, dependency rule fixtures, ESLint, package manifests, pnpm lockfile, workspace/Turbo build, packaging/Worker bundle | Verify actual affected paths and native build closure before freeze; not yet complete |
+| Wave V/VI, DUR, WSP, CAM, DWB, LWP, Usage and evaluation designs/Changes | Current references, qualification and counterpart ownership; reconcile in place at accepted design, never rewrite historical evidence |
+
+Use [architecture laws](../../../../.agents/rules/architecture-boundaries.md), [data conventions](../../../../.agents/rules/stack-data.md) and [server conventions](../../../../.agents/rules/stack-server.md). Cross-owner writes forbidden; explicit owner operation or documented read-only join, not exporting internal SQL to bypass ownership. Build an actual dependency graph and compare proposed boundaries before ratification. No new packages or exports are authorized here.
+
+## 5. Evidence and limits
+
+The consolidation receipt reported 305/305 Story Play, 186/186 Document Collections, 13/13 Text Versioning and 135/135 Agents unit tests (639 total), frozen install and Story Play typecheck PASS. Not independently rerun. Native Story Play integration on combined revision, full workspace build/typecheck, browser, infrastructure and financial qualification were not run; preserve the inherited Workbench typecheck issue pending revalidation. WVW-R02 independent corrective acceptance, Wave V and VI joint proofs remain open. DOMAIN-CRAFT-01 was reported large uncommitted WIP, preserved separately; reconcile its generic database type convergence before construction. Other held lanes stay frozen. Do not use these source-level receipts as post-refactor proof.
+
+`test/integration/writer-joint.integration.ts` exercises actual writer bindings and `runWriterTurn` without the production Temporal Workflow. This supports distinct internal responsibilities, not necessarily a separate package. It also uses the old provider-free `admitInTransaction`; do not lose lifecycle, exact history, concurrency, refusal, replay, publication and erasure witnesses when retiring legacy. Full test relocation/coverage inventory is open. No native experiment, local checkout, compiled graph, or schema-equivalence proof was performed by the designer in this workshop.
