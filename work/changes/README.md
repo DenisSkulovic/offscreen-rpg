@@ -4,7 +4,7 @@ Compact index after HOR-ROOT-01 (2026-12-03). Historical archive bodies were rem
 
 ## Open
 
-[GRAF-D01 D1 group](open/grafana-observability/README.md): owner-ratified local observability; 01–04 commissioned (04 for offline proof construction), native execution and operational activation held; all G1–G4 joint proof NOT RUN; D2/R separate.
+[GRAF-D01 D1 group](open/grafana-observability/README.md): owner-ratified local observability; 01 and 02 done at source scope; 03 and 04 commissioned (04 for offline proof construction), native execution and operational activation held; all G1–G4 joint proof NOT RUN; D2/R separate.
 
 [Wave III portfolio handoff](../designs/committee/foundation-wave-iii/portfolio-handoff.md): one committee, serial schedule. [LLM-D01 group](open/llm-execution/README.md): E1 DEFENDED, ratification pending; LLM-D01-01 draft, ratification-gated.
 
