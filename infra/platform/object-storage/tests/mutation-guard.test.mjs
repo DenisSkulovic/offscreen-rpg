@@ -1,11 +1,10 @@
-import { EventEmitter } from 'node:events';
-import { PassThrough } from 'node:stream';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import {
   closeSync,
   constants,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   openSync,
   readFileSync,
@@ -21,10 +20,8 @@ import {
   LOCK_WAIT_SECONDS,
   buildDisposableNamespaceDeleteInvocation,
   resolveObjectStorageLockPaths,
-  assertOwnedMetricsIntent,
   parseMetricsIntent,
   readObjectStoragePendingState,
-  withObjectStorageMetricsTransition,
   withObjectStorageMutation,
 } from '../providers/seaweedfs/mutation-guard.mjs';
 
@@ -622,7 +619,7 @@ test('oversized child output refuses and retains evidence', async () => {
 });
 
 
-// --- T02: typed pending state and owned metrics capability ---
+// --- Typed pending state ---
 
 const SHA = 'a'.repeat(64);
 function metricsIntent(overrides = {}) {
@@ -672,62 +669,18 @@ test('typed parser accepts the exact intent and rejects extra, missing or mistyp
   assert.equal(parseMetricsIntent(metricsIntent({ profileId: 'release' })), null);
 });
 
-test('metrics session records intent, issues a capability and rejects forged, changed or stale handles', async () => {
+test('ordinary writers refuse a retained metrics pending record', async () => {
   const stateRoot = mkdtempSync(join(tmpdir(), 'os-metrics-'));
   const { pending } = resolveObjectStorageLockPaths(stateRoot, 'kind-offscreen-dev');
-  let kept;
-  await withObjectStorageMetricsTransition(
-    async ({ recordIntent }) => {
-      assert.throws(() => assertOwnedMetricsIntent({}), /not active/);
-      assert.throws(() => recordIntent({ schema: 2 }), /malformed/);
-      const handle = recordIntent(metricsIntent());
-      kept = handle;
-      assertOwnedMetricsIntent(handle);
-      assert.equal(readObjectStoragePendingState(stateRoot, 'kind-offscreen-dev').kind, 'metrics');
-      assert.throws(() => recordIntent(metricsIntent()), /already recorded/);
-      writeFileSync(pending, JSON.stringify(metricsIntent({ operationId: 'op-2' })));
-      assert.throws(() => assertOwnedMetricsIntent(handle), /changed or is not owned/);
-    },
-    { stateRoot },
-  );
-  assert.throws(() => assertOwnedMetricsIntent(kept), /not active/);
-  // existing pending is never adopted, resumed or overwritten
+  mkdirSync(dirname(pending), { recursive: true, mode: 0o700 });
+  writeFileSync(pending, JSON.stringify(metricsIntent()), { mode: 0o600 });
+  assert.equal(readObjectStoragePendingState(stateRoot, 'kind-offscreen-dev').kind, 'metrics');
   await assert.rejects(
-    withObjectStorageMetricsTransition(async () => {}, { stateRoot }),
-    /pending receipt exists/,
-  );
-});
-
-test('old writers refuse a metrics pending and exact clear removes only the owned record', async () => {
-  const stateRoot = mkdtempSync(join(tmpdir(), 'os-metrics-'));
-  await withObjectStorageMetricsTransition(
-    async ({ recordIntent, clearIntent, dispatchUpgrade }) => {
-      const handle = recordIntent(metricsIntent());
-      assert.throws(() => clearIntent(handle), /no verified dispatch/);
-      await assert.rejects(
-        withObjectStorageMutation('dev', async () => ({ ok: true }), {
-          stateRoot,
-          readIdentity: async () => ({ state: 'known', identity: sampleIdentity() }),
-          mutationCommands: TEST_MUTATION_COMMANDS,
-        }),
-        /pending receipt exists/,
-      );
-      await dispatchUpgrade(handle);
-      await assert.rejects(dispatchUpgrade(handle), /already dispatched/);
-      clearIntent(handle);
-      assert.equal(readObjectStoragePendingState(stateRoot, 'kind-offscreen-dev').kind, 'absent');
-    },
-    {
+    withObjectStorageMutation('dev', async () => ({ ok: true }), {
       stateRoot,
-      spawnChild: () => {
-        const child = new EventEmitter();
-        child.stdout = new PassThrough();
-        child.stderr = new PassThrough();
-        child.stdin = new PassThrough();
-        child.kill = () => {};
-        setImmediate(() => child.emit('close', 0, null));
-        return child;
-      },
-    },
+      readIdentity: async () => ({ state: 'known', identity: sampleIdentity() }),
+      mutationCommands: TEST_MUTATION_COMMANDS,
+    }),
+    /pending receipt exists/,
   );
 });

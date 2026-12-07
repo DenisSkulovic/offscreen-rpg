@@ -24,7 +24,6 @@ Source-adjacent package procedures may remain beside code.
 | [Deployment testing](deployment-testing.md) | How do I build images, run the migration Job and roll out on the dedicated test cluster? |
 | [Fresh-clone bootstrap](fresh-clone-bootstrap.md) | Supported workstation preparation (host check, dependencies) and the route to development. |
 | [Bootstrap acceptance](fresh-clone-bootstrap-acceptance.md) | Owner-operated proof, recorded evidence and deferred acceptance. Not the ordinary startup route. |
-| [Legacy developer slots](dev-worktree-stacks.md) | Legacy recovery only: how do I inspect or stop an existing Tilt slot, and which former commands are refused? |
 | [Legacy Kind platform](local-development-platform.md) | Legacy recovery only: which read-only and owned-stop commands exist for the former dev and release Kind clusters? |
 | [Local development](local-development.md) | Which tests require zero infrastructure, and how do I distinguish source-only work, owned dev slots and historical release-lab procedures? |
 | [Game Authority seam](local-development.md#game-authority-seam) | How does the optional private story process stay off the public API and off Compose? |

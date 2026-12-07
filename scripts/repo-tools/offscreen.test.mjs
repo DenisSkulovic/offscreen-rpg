@@ -70,22 +70,16 @@ test('platform status routes: exact argv, both profiles, default human, json', (
   }
 });
 
-test('dev routes: up has no positional, instance passes, exit code propagates', () => {
+test('dev command is not routed and delegated exit codes propagate', () => {
   let h = harness();
-  cli(h, ['dev', 'up']);
-  assert.deepEqual(h.calls.run[0].args, [ENTRYPOINTS.dev]);
-  h = harness();
-  cli(h, ['dev', 'status', '--instance', 'dev-2']);
-  assert.deepEqual(h.calls.run[0].args, [ENTRYPOINTS.dev, 'status', '--instance', 'dev-2']);
-  h = harness();
-  cli(h, ['dev', 'attach', '--instance', 'dev-2']);
-  assert.deepEqual(h.calls.run[0].args, [ENTRYPOINTS.dev, 'attach', '--instance', 'dev-2']);
+  assert.equal(cli(h, ['dev', 'up']).exitCode, 2);
+  none(h);
   h = harness({ runResult: { status: 7 } });
-  assert.equal(cli(h, ['dev', 'new']).exitCode, 7);
+  assert.equal(cli(h, ['release', 'down']).exitCode, 7);
   h = harness({ runResult: { status: null, signal: 'SIGKILL' } });
-  assert.equal(cli(h, ['dev', 'stop']).exitCode, 1);
+  assert.equal(cli(h, ['release', 'down']).exitCode, 1);
   h = harness({ runResult: { error: new Error('boom') } });
-  assert.equal(cli(h, ['dev', 'stop']).exitCode, 1);
+  assert.equal(cli(h, ['release', 'down']).exitCode, 1);
 });
 
 test('release up is refused before delegation', () => {

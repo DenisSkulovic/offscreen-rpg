@@ -99,11 +99,11 @@ DEPTH=PATCH
 
 **May write (Branch A):** delete `scripts/repo-tools/{module-graph.mjs,module-graph-core.mjs,module-graph.test.mjs,host-domain-imports.mjs,host-domain-imports.test.mjs}`; root `package.json` (`scripts`); `scripts/repo-tools/root-command-surface.test.mjs` (`FORBIDDEN_ROOT_KEYS`).
 
-**May write (Branch B, additionally):** reduce `scripts/repo-tools/module-graph.mjs` and `module-graph.test.mjs` as described in CHANGE (keep, do not delete); root `lint:deps` and `lint:deps:test` values.
+**May write (Branch B, additionally):** reduce `scripts/repo-tools/module-graph.mjs`, `module-graph-core.mjs` and `module-graph.test.mjs` as described in CHANGE (keep the reduced files, do not delete); root `lint:deps` and `lint:deps:test` values.
 
 **Steps:**
 1. Branch A: delete the five files; remove the four root scripts; add `repo:module-graph`, `repo:module-graph:test`, `repo:host-domain-imports`, `repo:host-domain-imports:test` to `FORBIDDEN_ROOT_KEYS`.
-2. Branch B: delete `module-graph-core.mjs`, `host-domain-imports.mjs` and its test; reduce `module-graph.mjs` to the undeclared check with `stripComments` moved in; reduce its test; set `lint:deps` to `depcruise … && node scripts/repo-tools/module-graph.mjs` and `lint:deps:test` to run both test files; remove the four old aliases and forbid them.
+2. Branch B: delete `host-domain-imports.mjs` and its test; reduce `module-graph-core.mjs` to the strongly-connected-component and runtime-edge logic the cycle checks need (delete the rest, or inline it into `module-graph.mjs` if that is smaller); reduce `module-graph.mjs` to the undeclared check, `package-dependency-cycle`, `package-source-cycle`, the retired-contracts manifest denial and fail-closed manifest reading, with `stripComments` moved in; reduce its test to those checks; set `lint:deps` to `depcruise … && node scripts/repo-tools/module-graph.mjs` and `lint:deps:test` to run both test files; remove the four old aliases and forbid them.
 3. `git grep -n -E 'module-graph|host-domain-imports|game-authority/src'` over code and instructions: only the allowed list remains (Branch B keeps the reduced script's own references).
 
 **Test:** P1 and P3.

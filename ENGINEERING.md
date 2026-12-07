@@ -1,6 +1,6 @@
 # Engineering System Tour
 
-**For a picture of how independent Cursors share code, compute and persistent tenants:** [Developer environments explained](docs/architecture/10-developer-environments.md). [Operating commands](docs/runbooks/dev-worktree-stacks.md) and [developer-environment contract](docs/technical/platform/developer-environments.md) are separate because a human story, an operator procedure and a system invariant answer different questions.
+**For a picture of how independent Cursors share code, compute and persistent tenants:** [Developer environments explained](docs/architecture/10-developer-environments.md). [Operating commands](docs/runbooks/development.md) and [developer-environment contract](docs/technical/platform/developer-environments.md) are separate because a human story, an operator procedure and a system invariant answer different questions.
 
 **Practical lifecycle and agent onboarding:** [WORKFLOW.md](WORKFLOW.md). This page is a public tour of *why* the method exists, not an alternate set of operating instructions.
 
@@ -99,7 +99,7 @@ For day-to-day code changes, `pnpm build`, `pnpm typecheck`, and `pnpm test` rem
 pnpm repo:affected --base <ancestor-sha> [--head <sha>] [--tasks build,typecheck,test] [--run]
 ```
 
-By default the command prints a deterministic JSON plan only; add `--run` to execute the selected Turbo tasks. `--tasks` is a comma list from `build`, `typecheck` and `test` (default: `build,typecheck,test`). The tool compares `base`..`head` (default `HEAD`), uses Turborepo `--affected` when the diff is source-scoped and Git history is trustworthy, and **falls back to the full selected task set** on a dirty or untracked tree, missing or non-ancestor refs, root toolchain or lockfile changes, unknown non-documentation paths, or unreliable Turbo dry-run output. Documentation-only diffs select zero code tasks; docs and maintenance gates still apply separately.
+By default the command prints a deterministic JSON plan only; add `--run` to execute the selected Turbo tasks. `--tasks` is a comma list from `build`, `typecheck` and `test` (default: `build,typecheck,test`). The tool compares `base`..`head` (default `HEAD`), uses Turborepo `--affected` when the diff is source-scoped and Git history is trustworthy, and **falls back to the full selected task set** on a dirty or untracked tree, missing or non-ancestor refs, root toolchain or lockfile changes, unknown non-documentation paths, or unreliable Turbo dry-run output. Documentation-only diffs select zero code tasks; docs and maintenance gates still apply separately. `pnpm lint:deps` runs the dependency-cruiser rules (it needs a prior `pnpm build`; the boundary, ownership, retired-identity and declaration rules are `error` with zero findings, while `no-unresolvable`, `no-cross-package-relative`, `no-cycle` and `schemas-pure` stay `warn` with a named owner in `.dependency-cruiser.cjs`; it does not read `'use client'` directives, which ESLint enforces, and ESLint also refuses computed `import()`/`require()` in browser, schema and workflow roots, with `lint:web` covering the schema roots); `pnpm lint:deps:test` runs their fixtures; CI also gates on the JSON error count because the exit code wraps at 256 errors.
 
 ## 6. Benchmark fancy tools rather than assuming they help
 

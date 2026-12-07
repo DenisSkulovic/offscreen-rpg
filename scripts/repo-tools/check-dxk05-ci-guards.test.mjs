@@ -70,11 +70,9 @@ test('assertRecipeUsesToolchainArgs rejects literal node FROM lines', () => {
   );
 });
 
-test('assertImagePin accepts the toolchain pin and the dev recipe; native recipes pin it literally', () => {
+test('native recipes pin the toolchain literally; the artifact pin refuses a node digest', () => {
   const commonDir = join(repoRoot, 'infra/images/common');
   const pinText = readFileSync(join(commonDir, 'toolchain.pin'), 'utf8');
-  const devDockerfile = readFileSync(join(repoRoot, 'infra/images/development/Dockerfile'), 'utf8');
-  assert.doesNotThrow(() => assertImagePin(pinText, [devDockerfile]));
   for (const name of ['Dockerfile.api', 'Dockerfile.web']) {
     const text = readFileSync(join(repoRoot, 'infra/images', name), 'utf8');
     assert.doesNotThrow(() => assertNativeDockerfilePin(pinText, text, name));

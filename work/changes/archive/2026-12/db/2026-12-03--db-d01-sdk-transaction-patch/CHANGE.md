@@ -1,5 +1,0 @@
-# DB-D01-SDK | Drizzle top-level transaction correction and regression guard
-
-**Note:** Version-exact pnpm patch of drizzle-orm 0.45.2 (CJS+ESM) plus 18-case regression test; offline PASS (14 cases fail unpatched), real PostgreSQL NOT RUN.
-
-**Status:** Done on `implementation/database-runtime` (commissioned 2026-12-03). Stable-first check: 0.45.3/0.45.4 `session.cjs` is byte-identical to 0.45.2 (sha256 0df62713…), so no stable fix exists; patched 0.45.2 in place (`patches/drizzle-orm@0.45.2.patch`, `pnpm-workspace.yaml` patchedDependencies, lockfile). Contract per SDK-SEAMS §2 (acknowledged BEGIN/COMMIT tags, error listener on checkout, destroy on ambiguity, original error preserved, ROLLBACK tag → TransactionRollbackError). Not covered: nested savepoints (unchanged), native PostgreSQL rollback/constraint/dead-socket behavior (NOT RUN; pass-04 M-3 notes the evidence is fake-client based), runtime cutover of `createDatabase` (separate DB scope). Proof: `@offscreen/db` build + 146 unit tests PASS including 18 new cases on both module formats; the same 18 cases run against the unpatched artifact: 4 pass, 14 fail.

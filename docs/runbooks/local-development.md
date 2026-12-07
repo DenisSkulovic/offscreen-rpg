@@ -2,7 +2,7 @@
 
 > **Current development flow:** [host development](development.md) (`pnpm dev:setup`, `dev:db`, `dev:migrate`, `dev`). The Tilt/kind slot, `stack:up` and `db:migrate` instructions below are historical until this page is reconciled.
 
-**Start with the smallest valid test.** A component/unit test does not need Docker, a Kind cluster or an allocated dev environment. For an isolated implementation Change that needs actual game services, use the host development route in [development.md](development.md); [dev-worktree-stacks.md](dev-worktree-stacks.md) is legacy slot recovery only, and historical release-lab startup commands are not a fallback. A two-minute [illustrated explanation](../architecture/10-developer-environments.md) shows how environments relate.
+**Start with the smallest valid test.** A component/unit test does not need Docker, a Kind cluster or an allocated dev environment. For an isolated implementation Change that needs actual game services, use the host development route in [development.md](development.md); the Tilt slots are removed, and historical release-lab startup commands are not a fallback. A two-minute [illustrated explanation](../architecture/10-developer-environments.md) shows how environments relate.
 
 **Ordinary development route (origin: 2026-11-23 correction):** root `pnpm dev` is the host development launcher (`scripts/dev.sh dev`). It does not start Tilt or use the release lab; native proof is partial, see [development.md](development.md). The existing `kind-offscreen-release`/release procedures elsewhere on this page are retained for their historically distinct purpose, not as a worktree-development fallback.
 

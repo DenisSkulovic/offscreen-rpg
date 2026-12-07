@@ -1,0 +1,114 @@
+{
+  "baseline": "449e488809bb7aff749c5ca0136fb3d295e3466f",
+  "image": "sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328",
+  "rows": 1000000,
+  "seconds": 5,
+  "scope": "synthetic native discriminator; projection-only lock workload, not Usage qualification",
+  "results": [
+    {
+      "case": "cap_global",
+      "clients": 16,
+      "returncode": 0,
+      "stdout": "pgbench (18.7 (Debian 18.7-1.pgdg13+5))\ntransaction type: /tmp/usg-e2.pgbench\nscaling factor: 1\nquery mode: prepared\nnumber of clients: 16\nnumber of threads: 4\nmaximum number of tries: 1\nnumber of transactions per client: 1\nnumber of transactions actually processed: 16/16\nnumber of failed transactions: 0 (0.000%)\nlatency average = 1321.382 ms\ninitial connection time = 5.471 ms\ntps = 12.108535 (without initial connection time)\nstatement latencies in milliseconds and failures:\n         0.832           0 BEGIN;\n       621.058           0 SELECT pg_advisory_xact_lock(714092631);\n         0.577           0 SELECT coalesce(sum(amount),0) AS used FROM reservations \n        81.352           0 SELECT pg_sleep(0.08);\n         0.005           0 \\if :used < 5\n         0.327           0 INSERT INTO reservations VALUES (:client_id,1);\n         0.001           0 \\endif\n         0.406           0 COMMIT;\n",
+      "stderr": "",
+      "committed_reservations": 5
+    },
+    {
+      "case": "cap_account_only_negative",
+      "clients": 16,
+      "returncode": 0,
+      "stdout": "pgbench (18.7 (Debian 18.7-1.pgdg13+5))\ntransaction type: /tmp/usg-e2.pgbench\nscaling factor: 1\nquery mode: prepared\nnumber of clients: 16\nnumber of threads: 4\nmaximum number of tries: 1\nnumber of transactions per client: 1\nnumber of transactions actually processed: 16/16\nnumber of failed transactions: 0 (0.000%)\nlatency average = 87.049 ms\ninitial connection time = 5.668 ms\ntps = 183.804524 (without initial connection time)\nstatement latencies in milliseconds and failures:\n         0.565           0 BEGIN;\n         0.597           0 SELECT pg_advisory_xact_lock(42,:client_id);\n         0.493           0 SELECT coalesce(sum(amount),0) AS used FROM reservations \n        81.226           0 SELECT pg_sleep(0.08);\n         0.001           0 \\if :used < 5\n         0.194           0 INSERT INTO reservations VALUES (:client_id,1);\n         0.000           0 \\endif\n         1.857           0 COMMIT;\n",
+      "stderr": "",
+      "committed_reservations": 16,
+      "negative_control_discriminated": true
+    },
+    {
+      "case": "cap_serializable",
+      "clients": 16,
+      "returncode": 0,
+      "stdout": "pgbench (18.7 (Debian 18.7-1.pgdg13+5))\ntransaction type: /tmp/usg-e2.pgbench\nscaling factor: 1\nquery mode: prepared\nnumber of clients: 16\nnumber of threads: 4\nmaximum number of tries: 1\nnumber of transactions per client: 1\nnumber of transactions actually processed: 1/16\nnumber of failed transactions: 15 (93.750%)\nlatency average = 87.140 ms (including failures)\ninitial connection time = 5.766 ms\ntps = 11.475786 (without initial connection time)\nstatement latencies in milliseconds and failures:\n         0.859           0 BEGIN ISOLATION LEVEL SERIALIZABLE;\n         0.898           0 SELECT coalesce(sum(amount),0) AS used FROM reservations \n        81.441           0 SELECT pg_sleep(0.08);\n         0.003           0 \\if :used < 5\n         0.325          15 INSERT INTO reservations VALUES (:client_id,1);\n         0.000           0 \\endif\n         1.059           0 COMMIT;\n",
+      "stderr": "",
+      "committed_reservations": 1
+    },
+    {
+      "case": "projection_original",
+      "clients": 1,
+      "returncode": 0,
+      "stdout": "pgbench (18.7 (Debian 18.7-1.pgdg13+5))\ntransaction type: /tmp/usg-e2.pgbench\nscaling factor: 1\nquery mode: prepared\nnumber of clients: 1\nnumber of threads: 1\nmaximum number of tries: 1\nduration: 5 s\nnumber of transactions actually processed: 6\nnumber of failed transactions: 0 (0.000%)\nlatency average = 857.847 ms\ninitial connection time = 1.233 ms\ntps = 1.165709 (without initial connection time)\nstatement latencies in milliseconds and failures:\n         0.001           0 \\set account random(1,1000)\n         0.051           0 BEGIN;\n         0.045           0 SET LOCAL lock_timeout='1s';\n         0.079           0 SELECT pg_advisory_xact_lock(714092631);\n       843.277           0 SELECT * FROM original(NULL,'2026-12-06');\n        14.296           0 SELECT * FROM original(:account,'-infinity');\n         0.093           0 COMMIT;\n",
+      "stderr": ""
+    },
+    {
+      "case": "projection_split",
+      "clients": 1,
+      "returncode": 0,
+      "stdout": "pgbench (18.7 (Debian 18.7-1.pgdg13+5))\ntransaction type: /tmp/usg-e2.pgbench\nscaling factor: 1\nquery mode: prepared\nnumber of clients: 1\nnumber of threads: 1\nmaximum number of tries: 1\nduration: 5 s\nnumber of transactions actually processed: 30\nnumber of failed transactions: 0 (0.000%)\nlatency average = 170.092 ms\ninitial connection time = 1.324 ms\ntps = 5.879185 (without initial connection time)\nstatement latencies in milliseconds and failures:\n         0.002           0 \\set account random(1,1000)\n         0.038           0 BEGIN;\n         0.038           0 SET LOCAL lock_timeout='1s';\n         0.050           0 SELECT pg_advisory_xact_lock(714092631);\n       160.045           0 SELECT * FROM split(NULL,'2026-12-06');\n         9.839           0 SELECT * FROM split(:account,'-infinity');\n         0.078           0 COMMIT;\n",
+      "stderr": ""
+    },
+    {
+      "case": "projection_original",
+      "clients": 8,
+      "returncode": 2,
+      "stdout": "pgbench (18.7 (Debian 18.7-1.pgdg13+5))\ntransaction type: /tmp/usg-e2.pgbench\nscaling factor: 1\nquery mode: prepared\nnumber of clients: 8\nnumber of threads: 4\nmaximum number of tries: 1\nduration: 5 s\nnumber of transactions actually processed: 7\nnumber of failed transactions: 0 (0.000%)\nlatency average = 6876.803 ms\ninitial connection time = 3.118 ms\ntps = 1.163331 (without initial connection time)\nstatement latencies in milliseconds and failures:\n         0.001           0 \\set account random(1,1000)\n         0.154           0 BEGIN;\n         0.206           0 SET LOCAL lock_timeout='1s';\n       738.388           0 SELECT pg_advisory_xact_lock(714092631);\n       845.166           0 SELECT * FROM original(NULL,'2026-12-06');\n        14.159           0 SELECT * FROM original(:account,'-infinity');\n         0.119           0 COMMIT;\n",
+      "stderr": "pgbench: error: client 2 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 3 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench:pgbench: error: client 1 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\n error: client 7 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 4 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 5 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: Run was aborted; the above results are incomplete.\n"
+    },
+    {
+      "case": "projection_split",
+      "clients": 8,
+      "returncode": 2,
+      "stdout": "pgbench (18.7 (Debian 18.7-1.pgdg13+5))\ntransaction type: /tmp/usg-e2.pgbench\nscaling factor: 1\nquery mode: prepared\nnumber of clients: 8\nnumber of threads: 4\nmaximum number of tries: 1\nduration: 5 s\nnumber of transactions actually processed: 34\nnumber of failed transactions: 0 (0.000%)\nlatency average = 1411.428 ms\ninitial connection time = 3.086 ms\ntps = 5.668018 (without initial connection time)\nstatement latencies in milliseconds and failures:\n         0.001           0 \\set account random(1,1000)\n         0.086           0 BEGIN;\n         0.112           0 SET LOCAL lock_timeout='1s';\n       805.700           0 SELECT pg_advisory_xact_lock(714092631);\n       166.088           0 SELECT * FROM split(NULL,'2026-12-06');\n        10.154           0 SELECT * FROM split(:account,'-infinity');\n         0.133           0 COMMIT;\n",
+      "stderr": "pgbench: error: client 1 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 5 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: Run was aborted; the above results are incomplete.\n"
+    },
+    {
+      "case": "projection_original",
+      "clients": 24,
+      "returncode": 2,
+      "stdout": "pgbench (18.7 (Debian 18.7-1.pgdg13+5))\ntransaction type: /tmp/usg-e2.pgbench\nscaling factor: 1\nquery mode: prepared\nnumber of clients: 24\nnumber of threads: 4\nmaximum number of tries: 1\nduration: 5 s\nnumber of transactions actually processed: 7\nnumber of failed transactions: 0 (0.000%)\nlatency average = 20558.434 ms\ninitial connection time = 7.705 ms\ntps = 1.167404 (without initial connection time)\nstatement latencies in milliseconds and failures:\n         0.001           0 \\set account random(1,1000)\n         0.547           0 BEGIN;\n         0.547           0 SET LOCAL lock_timeout='1s';\n       735.955           0 SELECT pg_advisory_xact_lock(714092631);\n       842.336           0 SELECT * FROM original(NULL,'2026-12-06');\n        13.847           0 SELECT * FROM original(:account,'-infinity');\n         0.130           0 COMMIT;\n",
+      "stderr": "pgbench: error: client 12 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 18 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 13 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 7 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 1 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 19 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 20 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 2 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 16 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 3 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 17 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 8 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 9 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 10 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 11 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 15 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 22 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 4 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 14 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 21 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 23 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 5 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: Run was aborted; the above results are incomplete.\n"
+    },
+    {
+      "case": "projection_split",
+      "clients": 24,
+      "returncode": 2,
+      "stdout": "pgbench (18.7 (Debian 18.7-1.pgdg13+5))\ntransaction type: /tmp/usg-e2.pgbench\nscaling factor: 1\nquery mode: prepared\nnumber of clients: 24\nnumber of threads: 4\nmaximum number of tries: 1\nduration: 5 s\nnumber of transactions actually processed: 34\nnumber of failed transactions: 0 (0.000%)\nlatency average = 4252.101 ms\ninitial connection time = 8.222 ms\ntps = 5.644268 (without initial connection time)\nstatement latencies in milliseconds and failures:\n         0.001           0 \\set account random(1,1000)\n         0.350           0 BEGIN;\n         0.329           0 SET LOCAL lock_timeout='1s';\n       804.170           0 SELECT pg_advisory_xact_lock(714092631);\n       166.746           0 SELECT * FROM split(NULL,'2026-12-06');\n        10.236           0 SELECT * FROM split(:account,'-infinity');\n         0.110           0 COMMIT;\n",
+      "stderr": "pgbench: error: client 20 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 1 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 13 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 2 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 8 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 9 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 21 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 3 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 10 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 4 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 14 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 15 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 16 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 17 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 11 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 22 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 5 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 23 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: Run was aborted; the above results are incomplete.\n"
+    },
+    {
+      "case": "lifetime_original",
+      "clients": 1,
+      "returncode": 0,
+      "stdout": "pgbench (18.7 (Debian 18.7-1.pgdg13+5))\ntransaction type: /tmp/usg-e2.pgbench\nscaling factor: 1\nquery mode: prepared\nnumber of clients: 1\nnumber of threads: 1\nmaximum number of tries: 1\nduration: 5 s\nnumber of transactions actually processed: 5\nnumber of failed transactions: 0 (0.000%)\nlatency average = 1238.685 ms\ninitial connection time = 1.261 ms\ntps = 0.807308 (without initial connection time)\nstatement latencies in milliseconds and failures:\n         0.002           0 \\set account random(1,1000)\n         0.054           0 BEGIN;\n         0.045           0 SET LOCAL lock_timeout='1s';\n         0.094           0 SELECT pg_advisory_xact_lock(714092631);\n      1223.453           0 SELECT * FROM original(NULL,'-infinity');\n        14.926           0 SELECT * FROM original(:account,'-infinity');\n         0.106           0 COMMIT;\n",
+      "stderr": ""
+    },
+    {
+      "case": "lifetime_split",
+      "clients": 1,
+      "returncode": 0,
+      "stdout": "pgbench (18.7 (Debian 18.7-1.pgdg13+5))\ntransaction type: /tmp/usg-e2.pgbench\nscaling factor: 1\nquery mode: prepared\nnumber of clients: 1\nnumber of threads: 1\nmaximum number of tries: 1\nduration: 5 s\nnumber of transactions actually processed: 9\nnumber of failed transactions: 0 (0.000%)\nlatency average = 585.659 ms\ninitial connection time = 1.435 ms\ntps = 1.707478 (without initial connection time)\nstatement latencies in milliseconds and failures:\n         0.001           0 \\set account random(1,1000)\n         0.054           0 BEGIN;\n         0.043           0 SET LOCAL lock_timeout='1s';\n         0.074           0 SELECT pg_advisory_xact_lock(714092631);\n       573.502           0 SELECT * FROM split(NULL,'-infinity');\n        11.847           0 SELECT * FROM split(:account,'-infinity');\n         0.136           0 COMMIT;\n",
+      "stderr": ""
+    },
+    {
+      "case": "lifetime_original",
+      "clients": 8,
+      "returncode": 2,
+      "stdout": "pgbench (18.7 (Debian 18.7-1.pgdg13+5))\ntransaction type: /tmp/usg-e2.pgbench\nscaling factor: 1\nquery mode: prepared\nnumber of clients: 8\nnumber of threads: 4\nmaximum number of tries: 1\nduration: 5 s\nnumber of transactions actually processed: 5\nnumber of failed transactions: 0 (0.000%)\nlatency average = 9799.522 ms\ninitial connection time = 4.006 ms\ntps = 0.816366 (without initial connection time)\nstatement latencies in milliseconds and failures:\n         0.001           0 \\set account random(1,1000)\n         0.152           0 BEGIN;\n         0.246           0 SET LOCAL lock_timeout='1s';\n         0.166           0 SELECT pg_advisory_xact_lock(714092631);\n      1209.999           0 SELECT * FROM original(NULL,'-infinity');\n        14.500           0 SELECT * FROM original(:account,'-infinity');\n         0.121           0 COMMIT;\n",
+      "stderr": "pgbench: error: client 6 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 2 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 3 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 4 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 5 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 7 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 1 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: Run was aborted; the above results are incomplete.\n"
+    },
+    {
+      "case": "lifetime_split",
+      "clients": 8,
+      "returncode": 2,
+      "stdout": "pgbench (18.7 (Debian 18.7-1.pgdg13+5))\ntransaction type: /tmp/usg-e2.pgbench\nscaling factor: 1\nquery mode: prepared\nnumber of clients: 8\nnumber of threads: 4\nmaximum number of tries: 1\nduration: 5 s\nnumber of transactions actually processed: 11\nnumber of failed transactions: 0 (0.000%)\nlatency average = 4245.335 ms\ninitial connection time = 3.281 ms\ntps = 1.884421 (without initial connection time)\nstatement latencies in milliseconds and failures:\n         0.001           0 \\set account random(1,1000)\n         0.124           0 BEGIN;\n         0.173           0 SET LOCAL lock_timeout='1s';\n       481.815           0 SELECT pg_advisory_xact_lock(714092631);\n       519.531           0 SELECT * FROM split(NULL,'-infinity');\n        10.915           0 SELECT * FROM split(:account,'-infinity');\n         0.107           0 COMMIT;\n",
+      "stderr": "pgbench: error: client 4 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 2 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 3 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 1 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 7 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 5 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: Run was aborted; the above results are incomplete.\n"
+    }
+  ],
+  "extended": true,
+  "specimen_sha256": "e2404f37715e93a5aa0ab5e9124cccd273a2e7aefb93adecc47dfa6b46fd0a39",
+  "version": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+  "projection_mismatches": 0,
+  "db_size_bytes": 272119487,
+  "completed": true,
+  "cleanup": {
+    "returncode": 0,
+    "stderr": ""
+  }
+}

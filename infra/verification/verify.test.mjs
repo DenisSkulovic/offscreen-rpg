@@ -55,22 +55,8 @@ function suiteKeyFromFiles(files) {
   ) {
     return 'platform-plan';
   }
-  if (sample.includes('tools/dev-environments/test')) return 'dev-environments';
   if (sample.includes('infra/workloads/tests')) return 'workloads';
   if (sample.includes('infra/environments/release/')) return 'release';
-  if (
-    sample.includes('infra/verification/dev-environments/lifecycle-programme')
-  ) {
-    return 'infra-dev-lifecycle';
-  }
-  if (
-    sample.includes('recovery-programme') ||
-    sample.includes('tenant-retention-programme')
-  ) {
-    return 'infra-dev-recovery';
-  }
-  if (sample.includes('selective-profile-programme'))
-    return 'infra-dev-selective';
   return 'unknown';
 }
 
@@ -174,7 +160,7 @@ test('runSourceVerification passes when all suites pass', () => {
     })(),
   });
   assert.equal(report.exitCode, 0);
-  assert.equal(report.suites.length, 12);
+  assert.equal(report.suites.length, 8);
   assert.ok(report.suites.every((suite) => suite.status === 'PASS'));
   assert.ok(
     report.suites.every((suite) =>
@@ -200,7 +186,7 @@ test('runSourceVerification fails on partial suite failure', () => {
 test('runSourceVerification marks timeout suites as FAIL overall', () => {
   const report = runSourceVerification({
     run: mockRunBySuite({
-      'dev-environments': {
+      release: {
         status: null,
         signal: 'SIGTERM',
         stdout: '',
@@ -211,8 +197,8 @@ test('runSourceVerification marks timeout suites as FAIL overall', () => {
     assertHelmAvailable: () => 'v3.14.0',
   });
   assert.equal(report.exitCode, 1);
-  const dev = report.suites.find((suite) => suite.id === 'dev-environments');
-  assert.equal(dev?.status, 'TIMEOUT');
+  const timedOut = report.suites.find((suite) => suite.id === 'release');
+  assert.equal(timedOut?.status, 'TIMEOUT');
 });
 
 test('runSourceVerification blocks workloads without helm but runs other suites', () => {
@@ -252,12 +238,12 @@ test('runSourceVerification blocks workloads without helm but runs other suites'
       ({ args }) => !args.includes('docker') && !args.includes('tilt'),
     ),
   );
-  assert.equal(calls.length, 9);
+  assert.equal(calls.length, 5);
 });
 
 test('expandTestGlob returns sorted filenames without shell expansion', () => {
   const root = mkdtempSync(join(tmpdir(), 'verify-glob-'));
-  const rel = 'tools/dev-environments/test';
+  const rel = 'infra/example/test';
   mkdirSync(join(root, rel), { recursive: true });
   const names = ['z-last.test.mjs', 'a-first.test.mjs', 'ignore.mjs'];
   for (const name of names) {

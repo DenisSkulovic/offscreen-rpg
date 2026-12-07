@@ -100,4 +100,4 @@ Limits you should know:
 
 ## Legacy Tilt slots
 
-The previous Tilt/kind development environment is retired: `pnpm dev:new`, `dev:reserve` and `dev:attach` are gone, and `tilt up` refuses. An existing legacy slot can still be inspected and stopped with `pnpm dev:legacy:status` and `pnpm dev:legacy:stop`. Nothing deletes legacy clusters, images, registries or data; that is a separate owner decision.
+The Tilt/kind development environment and its recovery commands (`dev:new`, `dev:reserve`, `dev:attach`, `dev:legacy:*`, `tilt up`) were removed on 2026-12-07. Development is host processes plus Compose. A workstation that still holds a former `kind-offscreen-dev` cluster can inspect and delete it with plain `kind` and `kubectl`.

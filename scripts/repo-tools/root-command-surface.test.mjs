@@ -23,6 +23,7 @@ const REQUIRED_ROOT_KEYS = [
   'build',
   'typecheck',
   'lint',
+  'lint:deps',
   'repo:brief',
   'wiki:find',
   'wiki:read',

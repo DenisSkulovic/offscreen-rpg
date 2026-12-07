@@ -9,7 +9,6 @@ Navigation and operator entrypoints for local CloudNativePG installation, baseli
 | `pnpm infra:postgres` → `topology-cli.mjs` | Read-only `plan` / `status` and mutating `ensure` for instance count and owned clusters |
 | `install.sh` | Release baseline: native create-only installation or compatible reuse; preserves the live instance count |
 | `release-install.mjs` | Programmatic release CNPG install path used by environment assembly |
-| `dev-bootstrap.mjs` | Dev CNPG plan/status/ensure exports (`bootstrap/dev-*.mjs`) |
 
 ## Chart, pin, and config
 
@@ -29,7 +28,7 @@ bootstrap/
   observation.mjs     # Full inventory + narrow writable-primary observation
   custody.mjs         # Monotonic deadline and cooperating writer lock
   projection.mjs      # Read-only legacy diagnostic projection
-  dev-plan.mjs, release-plan.mjs, dev-execution.mjs, release-execution.mjs
+  release-plan.mjs, release-execution.mjs
   release-observation.mjs, observation-helpers.mjs
 topology/
   arguments.mjs   # CLI parsing, owned vs baseline mode
@@ -74,5 +73,4 @@ Profiles: **dev** → context `kind-offscreen-dev`, baseline `dev-pg`; **release
 
 ```bash
 node --test infra/platform/postgres/tests/*.test.mjs
-node --test tools/dev-environments/test/dev-cnpg-bootstrap.test.mjs
 ```
