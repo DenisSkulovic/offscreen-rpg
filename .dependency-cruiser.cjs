@@ -117,13 +117,14 @@ module.exports = {
     {
       name: 'retired-identity',
       comment:
-        'Retired workspace names and retired @offscreen/db subpaths stay denied even if an alias returns.',
+        'Retired workspace names (specifier or resolved directory) and retired @offscreen/db subpaths stay denied even if an alias returns.',
       severity: 'warn',
       from: {},
       to: {
         path: [
           `(^|/)(node_modules/)?@offscreen/(${RETIRED_WORKSPACES})(/|$)`,
           `(^|/)(node_modules/)?@offscreen/db/(${RETIRED_DB_SUBPATHS})$`,
+          `^packages/[^/]+/(${RETIRED_WORKSPACES})/`,
         ],
       },
     },

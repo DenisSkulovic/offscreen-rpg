@@ -3,7 +3,14 @@
 // production config and asserts the rule name and resolved `to` path.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test, { after } from 'node:test';
@@ -670,13 +677,11 @@ defineGroup({
       from: 'packages/domain/c1/src/retired-pkg.ts',
       to: ['@offscreen/application'],
     },
-    // NAMED EXPECTED GAP: the name patterns match the specifier or a node_modules path only. A retired
-    // workspace that resolves to a real workspace directory (the "alias returns" case) is not caught.
     {
-      id: 'RI-G EXPECTED GAP alias returns (resolved retired workspace)',
+      id: 'RI-G alias returns (resolved retired workspace directory)',
       rule: 'retired-identity',
       from: 'packages/domain/c1/src/retired-alias.ts',
-      to: [],
+      to: ['packages/domain/game/dist/src/index.js'],
     },
     {
       id: 'RI-N2 retired db subpath',
@@ -1977,4 +1982,92 @@ T07({
       to: [],
     },
   ],
+});
+
+// --- T07a coverage: every workspace with tracked source is reached by a lint:deps glob ---------
+const SOURCE_FILE = /\.(ts|tsx|js|mjs|cjs)$/;
+
+function expandBraces(glob) {
+  const m = /\{([^{}]*)\}/.exec(glob);
+  if (!m) return [glob];
+  return m[1]
+    .split(',')
+    .flatMap((alt) =>
+      expandBraces(glob.slice(0, m.index) + alt + glob.slice(m.index + m[0].length)),
+    );
+}
+
+// A tracked file is analysed when a glob matches the file or one of its ancestor directories
+// (depcruise treats a directory argument as everything beneath it).
+function isCovered(file, globs) {
+  const parts = file.split('/');
+  return globs.some((g) =>
+    parts.some((_, i) => path.matchesGlob(parts.slice(0, i + 1).join('/'), g)),
+  );
+}
+
+function findUncoveredWorkspaces(workspaceDirs, trackedFiles, globs) {
+  const expanded = globs.flatMap(expandBraces);
+  return workspaceDirs.filter((dir) => {
+    const source = trackedFiles.filter(
+      (f) =>
+        f.startsWith(`${dir}/`) &&
+        SOURCE_FILE.test(f) &&
+        !f.endsWith('.d.ts') &&
+        !/(^|\/)(dist|node_modules)\//.test(f),
+    );
+    return source.length > 0 && !source.some((f) => isCovered(f, expanded));
+  });
+}
+
+test('T07a coverage: omitted source workspace is reported, source-free workspace passes', () => {
+  const globs = ['packages/*/*/{src,test}', 'apps/*/{app,src}'];
+  const tracked = [
+    'packages/domain/a/src/x.ts',
+    'packages/domain/a/dist/y.js',
+    'packages/domain/cfg/src/types.d.ts',
+    'packages/domain/cfg/README.md',
+    'packages/domain/lost/lib/z.ts',
+    'tools/omitted/src/q.ts',
+    'tools/omitted/dist/ignored.js',
+  ];
+  assert.deepEqual(
+    findUncoveredWorkspaces(
+      [
+        'packages/domain/a',
+        'packages/domain/cfg',
+        'packages/domain/lost',
+        'tools/omitted',
+        'tools/empty',
+      ],
+      tracked,
+      globs,
+    ),
+    ['packages/domain/lost', 'tools/omitted'],
+  );
+});
+
+test('T07a coverage: the real repository analyses every workspace with tracked source', () => {
+  const run = (cmd, args) => {
+    const r = spawnSync(cmd, args, {
+      cwd: repoRoot,
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    assert.equal(r.status, 0, `${cmd} ${args.join(' ')}: ${r.stderr}`);
+    return r.stdout;
+  };
+  const dirs = JSON.parse(run('pnpm', ['-r', 'ls', '--depth', '-1', '--json']))
+    .map((w) => path.relative(repoRoot, w.path).split(path.sep).join('/'))
+    .filter((d) => d !== '');
+  const tracked = run('git', ['ls-files']).split('\n').filter(Boolean);
+  const script = JSON.parse(
+    readFileSync(path.join(repoRoot, 'package.json'), 'utf8'),
+  ).scripts['lint:deps'];
+  const globs = [...script.slice(0, script.indexOf('--config')).matchAll(/"([^"]+)"/g)].map(
+    (m) => m[1],
+  );
+  assert.ok(globs.length > 0, 'lint:deps globs parsed');
+  assert.ok(dirs.length > 0, 'workspace list obtained');
+  assert.deepEqual(findUncoveredWorkspaces(dirs, tracked, globs), []);
 });
