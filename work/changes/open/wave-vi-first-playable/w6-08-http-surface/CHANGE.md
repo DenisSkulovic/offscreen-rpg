@@ -1,6 +1,6 @@
 # W6-08 | Player HTTP surface, session incarnation tag and player progress stream
 
-**State: PLANNED — not commissioned.** [Group](../README.md). Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-08-http-surface`. No dispatch, paid call, deployment or integration into main is authorized by this packet.
+**State: COMMISSIONED — task releases and proof boundaries in the [group](../README.md) and [TASKS](TASKS.md).** Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-08-http-surface`. Dispatch only under the group commission; no paid call, deployment or integration into main is authorized.
 - **Kind:** implementation.
 - **Authority:** owner ratification of the Wave VI designs and shared contracts at `7aa286d42` (2026-12-06), scope: design, canon promotion and construction planning.
 
@@ -28,7 +28,7 @@
 - **Rules:**
   - [architecture boundaries](../../../../../.agents/rules/architecture-boundaries.md#appsapi--a-conventional-nestjs-foundation);
   - [stack server](../../../../../.agents/rules/stack-server.md#nestjs-appsapi): authorize → parse → delegate → map; RFC 9457 Problem Details with a stable `code`; `StandardSchemaValidationPipe`.
-- **Baseline:** `implementation/wave-vi-first-playable` after the predecessors below join. Source facts are in [SOURCE-MAP](SOURCE-MAP.md).
+- **Baseline:** latest `implementation/wave-vi-first-playable` with joined Wave V and W6-01/02/03; accepted T01 is present on the target. T02 host, T03 DTO/list/publication source and T04 subscriber/stream mechanics are independent of the W6-06/07 join. Final projections and controllers consume actual prerequisite outputs below. Source facts are in [SOURCE-MAP](SOURCE-MAP.md).
 
 ## Predecessors (exact postconditions consumed)
 
@@ -38,8 +38,8 @@
 | WVW-08 | `readPublication` (Journal detail) |
 | W6-02 | Storyteller selectable profile list and the default resolver (profiles route) |
 | W6-03 | `readStarterRelease(dir)` (templates and experiences routes; this Change wires the directory at boot) |
-| W6-06 | `@offscreen/story-play/admission`: `quoteLaunch`, `quoteCommand`, the launch, decision, opening-start and retry composers (each accepting `hints`), the launch and operation status reads, `commitUnknown` |
-| W6-07 | `startAdmitted(receipt, {startAttempt, log})` and `startAttempt(client, db, attemptId)` from `./admission` (the post-admission start rule is the package's; the reconciler covers a lost start); `createActivities(deps)` accepting `hints` |
+| W6-06 | T03/T04 final status/action/phase projection consumes actual status and eligibility; T05 command wiring consumes `@offscreen/story-play/admission`: `quoteLaunch`, `quoteCommand`, launch/decision/opening-start/retry (with `hints`), status reads and `commitUnknown`. No dependency for T02 or independent DTO/stream source. |
+| W6-07 | T05 actual command start consumes `startAdmitted(receipt, {startAttempt, log})` and `startAttempt(client, db, attemptId)` from `./admission`; T04 final progress wiring consumes actual phase sources and `createActivities(deps)` accepting `hints`. No dependency for T02 or independent DTO/subscriber source. |
 
 ## Scope
 

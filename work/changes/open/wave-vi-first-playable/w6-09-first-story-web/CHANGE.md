@@ -1,6 +1,6 @@
 # W6-09 | First-story web journey
 
-**State: commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07).** [Group](../README.md). Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-09-first-story-web`. No dispatch, deployment or integration into main is authorized by this packet.
+**State: commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07).** [Group](../README.md). Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-09-first-story-web`. Dispatch only under the group commission; no deployment or integration into main is authorized.
 - **Kind:** implementation.
 - **Authority:** owner ratification of the Wave VI designs and shared contracts at `7aa286d42` (2026-12-06), scope: design, canon promotion and construction planning.
 
@@ -22,13 +22,13 @@
 - **Rules:**
   - [architecture boundaries, web family](../../../../../.agents/rules/architecture-boundaries.md#the-web-family--browser-side-packages-owner-decision-2026-12-03);
   - [stack web](../../../../../.agents/rules/stack-web.md).
-- **Baseline:** `implementation/wave-vi-first-playable` after W6-08 joins. Source facts are in [SOURCE-MAP](SOURCE-MAP.md).
+- **Baseline:** latest `implementation/wave-vi-first-playable` with accepted ownerTag source incorporated. Each screen consumes the actual committed owner DTOs; do not wait for the complete W6-08 join to author source. Final activation and proof consume the actual joined API. Source facts are in [SOURCE-MAP](SOURCE-MAP.md). Library and dev controls retain their explicit unavailable/absent behavior until their own routes land; no mutual whole-Change join dependency.
 
 ## Predecessors (exact postconditions consumed)
 
 | Predecessor | Consumed |
 | --- | --- |
-| W6-08 | `ownerTag` on `/me`; every FSX §4 player route; the `./schemas` browser-safe exports of `@offscreen/story-play` and `@offscreen/stories`; the player SSE `ready` handshake |
+| W6-08 | T01 consumes accepted `ownerTag` on `/me` (present on the refreshed target); T02/T03/T05 consume their owning `./schemas` from T03; T06 consumes player SSE `ready`/phase contract. Actual FSX routes and command semantics are prerequisites for T07 activation and join, not all source authorship. |
 | W6-10b | `GET /api/collections?usableAsStoryReference=true` (the picker list). Only T03's picker sub-step needs it, and the rest of the form proceeds without it |
 | W6-10 | `GET /api/dev/capabilities` → `{inspect, hold}` (404 outside the development POC). Only the developer controls need it; absent means no controls |
 
