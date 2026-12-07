@@ -11,15 +11,16 @@
 //                        group: 'absent'|'running'|'stopped', labeledResources, unknownHolder,
 //                        appListeners }
 //
-// observe/sample additionally need injected inputs, read only after admission succeeds:
+// observe and wire/shutdown additionally need injected inputs, read only after admission succeeds:
 //   deps.query  -> { auth(root) -> { user, password },
 //                    scrape(record) -> { password },     (selected and peer scrape credentials)
 //                    request?, sleep? }
-//   deps.sample -> { collect(root) -> the exact-key snapshot of `evaluateSample` }
 //   deps.wire   -> { driver (see `wireDriver`), image: the installed collector image reference }
 // The CLI (`cliDeps`) binds the four observations and `wire` to GRAF-D01-03 source, and `query` to
-// the checkout's private credential files; A's request marker is `--request-id`. It binds no
-// `sample` input (stats collector), so sample refuses after admission. Refusals carry a fixed code only, never an observed value.
+// the checkout's private credential files; A's request marker is `--request-id`.
+// The runner never measures containers: `sample` evaluates the acceptance lead's private
+// `samples.json`, and wire/shutdown require the lead's fresh `capacity.json` before any launch.
+// Refusals carry a fixed code only, never an observed value.
 import { Buffer } from 'node:buffer';
 import { execFile, fork, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
@@ -38,6 +39,7 @@ import {
   readSync,
   realpathSync,
   rmSync,
+  statfsSync,
   writeFileSync,
 } from 'node:fs';
 import { request as httpRequest } from 'node:http';
@@ -641,7 +643,7 @@ export async function admit(args, deps) {
     checkGroup(structure.members, (service) =>
       service === args.expectedStopped ? ['exited'] : ['running'],
     );
-    return { record, peerRecord, dbId, structure };
+    return { at: now, record, peerRecord, dbId, structure };
   }
   checkGroup(structure.members, () => STOPPED);
   need(db.healthy, 'db-unhealthy');
@@ -652,7 +654,7 @@ export async function admit(args, deps) {
   need(dbAbsent(peerStructure.db), 'db-unexpected');
   checkGroup(peerStructure.members, () => STOPPED);
   need(!peerStructure.appListeners, 'app-listeners');
-  return { record, peerRecord, dbId, structure, peerStructure };
+  return { at: now, record, peerRecord, dbId, structure, peerStructure };
 }
 
 /** Admits again; every admitted member must still have the same ID and status. */
@@ -1439,16 +1441,112 @@ export const CEILING_BYTES = 2304 * MIB;
 export const STEADY_TARGET_BYTES = 1280 * MIB;
 export const PREFLIGHT_DISK_BYTES = 5 * 1024 * MIB;
 export const FLOOR_DISK_BYTES = 2 * 1024 * MIB;
+export const RESERVE_MEMORY_BYTES = 1536 * MIB;
+const SAMPLES_LIMIT = 256 * 1024;
+const CAPACITY_LIMIT = 8 * 1024;
+const CAPACITY_FRESH_MS = 120_000;
+const SAMPLE_FRESH_MS = 60_000;
+const SAMPLE_GAP_MS = 10_000;
+const WINDOW_SAMPLES = 61;
+const WINDOW_MS = 300_000;
+const STEADY_AFTER_MS = 60_000;
+const SNAPSHOT_KEYS = [
+  'containers',
+  'availableMemoryBytes',
+  'freeDiskBytes',
+  'storeBytes',
+];
 const STORES = ['prometheus', 'loki', 'tempo', 'grafana'];
 
 const isBytes = (v) => Number.isSafeInteger(v) && v >= 0;
 
-function byteMap(value, keys) {
-  exactKeys(value, keys, 'sample-projection');
+function byteMap(value, keys, code = 'sample-projection') {
+  exactKeys(value, keys, code);
   need(
     keys.every((k) => isBytes(value[k])),
-    'sample-projection',
+    code,
   );
+}
+
+/** The lead's private evidence file beside the trial record, bound to this trial and source. */
+function readEvidence(args, name, limit, prefix, keys) {
+  const path = join(args.root, RECORD_DIR, name);
+  const text = readPrivate(path, limit, `${prefix}-file`);
+  need(text !== null, `${prefix}-unavailable`);
+  const value = parseJson(text, `${prefix}-file`);
+  exactKeys(
+    value,
+    ['version', 'trialId', 'source', ...keys],
+    `${prefix}-projection`,
+  );
+  need(
+    value.version === 1 &&
+      value.trialId === args.trial &&
+      value.source === args.source,
+    `${prefix}-identity`,
+  );
+  return value;
+}
+
+/** Lead-observed headroom for the receiver and not-yet-running demand, before any native launch. */
+function checkCapacity(args, admission) {
+  const capacity = readEvidence(
+    args,
+    'capacity.json',
+    CAPACITY_LIMIT,
+    'capacity',
+    [
+      'capturedAt',
+      'availableMemoryBytes',
+      'freeDiskBytes',
+      'additionalDemandBytes',
+    ],
+  );
+  const { capturedAt, additionalDemandBytes } = capacity;
+  byteMap(
+    capacity.availableMemoryBytes,
+    ['wsl', 'engine'],
+    'capacity-projection',
+  );
+  byteMap(
+    capacity.freeDiskBytes,
+    ['dockerData', 'scratch'],
+    'capacity-projection',
+  );
+  need(
+    isBytes(capturedAt) && isBytes(additionalDemandBytes),
+    'capacity-projection',
+  );
+  const age = admission.at - capturedAt;
+  need(age >= 0 && age <= CAPACITY_FRESH_MS, 'capacity-stale');
+  // Each pool is required on its own, so one shared pool is never counted twice.
+  need(
+    Math.min(...Object.values(capacity.availableMemoryBytes)) >=
+      SERVICE_LIMIT_MIB.collector * MIB +
+        additionalDemandBytes +
+        RESERVE_MEMORY_BYTES,
+    'capacity-memory',
+  );
+  need(
+    Math.min(...Object.values(capacity.freeDiskBytes)) >= PREFLIGHT_DISK_BYTES,
+    'capacity-disk',
+  );
+}
+
+/** Live WSL memory and scratch disk against the stop floors; an unreadable value refuses. */
+function checkHeadroom(run) {
+  let seen;
+  try {
+    seen = run.driver.headroom(run.record.trialParent);
+  } catch {
+    throw new Refusal('headroom-unknown');
+  }
+  need(
+    isBytes(seen?.availableMemoryBytes) && isBytes(seen.freeDiskBytes),
+    'headroom-unknown',
+  );
+  need(seen.availableMemoryBytes >= RESERVE_MEMORY_BYTES, 'memory-reserve');
+  need(seen.freeDiskBytes >= FLOOR_DISK_BYTES, 'disk-floor');
 }
 
 /**
@@ -1463,11 +1561,7 @@ export function evaluateSample(
     expectedStopped === null || OUTAGE_MEMBERS.includes(expectedStopped),
     'outage-member',
   );
-  exactKeys(
-    sample,
-    ['containers', 'availableMemoryBytes', 'freeDiskBytes', 'storeBytes'],
-    'sample-projection',
-  );
+  exactKeys(sample, SNAPSHOT_KEYS, 'sample-projection');
   byteMap(sample.availableMemoryBytes, ['wsl', 'engine']);
   byteMap(sample.freeDiskBytes, ['dockerData', 'scratch']);
   byteMap(sample.storeBytes, STORES);
@@ -1503,6 +1597,11 @@ export function evaluateSample(
     totalBytes += memoryBytes;
   }
   need(totalBytes <= CEILING_BYTES, 'memory-ceiling');
+  need(
+    Math.min(...Object.values(sample.availableMemoryBytes)) >=
+      RESERVE_MEMORY_BYTES,
+    'memory-reserve',
+  );
   const free = Math.min(...Object.values(sample.freeDiskBytes));
   need(free >= FLOOR_DISK_BYTES, 'disk-floor');
   need(!preflight || free >= PREFLIGHT_DISK_BYTES, 'disk-preflight');
@@ -1520,33 +1619,82 @@ export function summarizeSamples(evaluated) {
 }
 
 /**
- * A single snapshot of the admitted members, all running or with the one expected outage;
- * time-series cadence is not CLI-reachable.
+ * Evaluates the lead's recorded readings: one startup or outage snapshot, or a full 61-reading
+ * window. Readings are never interpolated, and a single snapshot gives no steady verdict.
  */
 async function sample(args, admission, deps) {
-  const { record, structure } = admission;
-  const snapshot = await injected(
-    deps.sample,
-    'collect',
-    args.root,
-    'sample-unavailable',
+  const { at, record, structure } = admission;
+  const { samples } = readEvidence(
+    args,
+    'samples.json',
+    SAMPLES_LIMIT,
+    'sample',
+    ['samples'],
   );
-  const evaluated = evaluateSample(snapshot, {
-    expectedStopped: args.expectedStopped,
-  });
   need(
-    snapshot.containers.every(({ service, id }) =>
-      structure.members.some((m) => m.service === service && m.id === id),
-    ),
-    'sample-member-id',
+    Array.isArray(samples) &&
+      samples.length > 0 &&
+      samples.length <= WINDOW_SAMPLES,
+    'sample-count',
   );
+  const times = [];
+  const evaluated = samples.map((entry) => {
+    exactKeys(entry, ['atMs', ...SNAPSHOT_KEYS], 'sample-projection');
+    const { atMs, ...snapshot } = entry;
+    need(isBytes(atMs) && !(atMs <= times.at(-1)), 'sample-timestamps');
+    need(atMs <= at, 'sample-future');
+    times.push(atMs);
+    const result = evaluateSample(snapshot, {
+      expectedStopped: args.expectedStopped,
+    });
+    need(
+      snapshot.containers.every(({ service, id }) =>
+        structure.members.some((m) => m.service === service && m.id === id),
+      ),
+      'sample-member-id',
+    );
+    return result;
+  });
+  need(at - times.at(-1) <= SAMPLE_FRESH_MS, 'sample-stale');
+  const full = samples.length === WINDOW_SAMPLES;
+  need(
+    samples.length === 1 || (full && !args.expectedStopped),
+    'sample-window',
+  );
+  const gaps = times.slice(1).map((time, i) => time - times[i]);
+  const elapsed = times.at(-1) - times[0];
+  need(
+    gaps.every((gap) => gap <= SAMPLE_GAP_MS),
+    'sample-cadence',
+  );
+  need(!full || elapsed >= WINDOW_MS, 'sample-window');
   await readmit(args, deps, admission);
-  const { steadyTarget } = summarizeSamples([evaluated]);
+
   const mib = (bytes) => Math.ceil(bytes / MIB);
-  const stores = STORES.map((k) => `${k}:${mib(snapshot.storeBytes[k])}`);
+  const steady = full
+    ? summarizeSamples(
+        evaluated.filter((_, i) => times[i] - times[0] >= STEADY_AFTER_MS),
+      )
+    : null;
+  const lowest = (field, key) =>
+    Math.floor(Math.min(...samples.map((s) => s[field][key])) / MIB);
+  const stores = STORES.map(
+    (k) => `${k}:${mib(Math.max(...samples.map((s) => s.storeBytes[k])))}`,
+  );
+  const receipt = [
+    `source=lead-recorded readings=${samples.length}`,
+    `window=${full ? 'full' : 'snapshot'} elapsed-ms=${elapsed}`,
+    `gap-ms=${full ? `${Math.min(...gaps)}-${Math.max(...gaps)}` : '-'}`,
+    `peak-mib=${mib(summarizeSamples(evaluated).peakBytes)}`,
+    `steady-peak-mib=${steady ? mib(steady.peakBytes) : '-'}`,
+    `under-steady-target=${steady?.steadyTarget ?? 'not-measured'}`,
+    `available-mib=wsl:${lowest('availableMemoryBytes', 'wsl')},engine:${lowest('availableMemoryBytes', 'engine')}`,
+    `disk-free-mib=${Math.floor(Math.min(...evaluated.map((e) => e.freeDiskBytes)) / MIB)}`,
+    `store-mib=${stores.join(',')}`,
+  ];
   return {
     code: 0,
-    out: `ok sample ${record.member} total-mib=${mib(evaluated.totalBytes)} under-steady-target=${steadyTarget} disk-free-mib=${Math.floor(evaluated.freeDiskBytes / MIB)} store-mib=${stores.join(',')}\n`,
+    out: `ok sample ${record.member} ${receipt.join(' ')}\n`,
     err: '',
   };
 }
@@ -2088,9 +2236,18 @@ const parseJson = (text, code) => {
   }
 };
 
-/** After a parent signal no further primary step starts; cleanup never calls this. */
+/**
+ * After a parent signal or under resource pressure no further primary step starts; cleanup never
+ * calls this.
+ */
 function checkpoint(run) {
   need(!run.interrupted, 'interrupted');
+  try {
+    checkHeadroom(run);
+  } catch (error) {
+    run.pressured = true;
+    throw error;
+  }
 }
 
 /**
@@ -2738,6 +2895,7 @@ function discard(directory) {
 async function prepare(args, admission, deps) {
   const { record } = admission;
   const { driver, image: reference } = deps.wire;
+  checkCapacity(args, admission);
   const run = {
     args,
     deps,
@@ -2821,7 +2979,7 @@ async function wireMatrix(run) {
       (c) => c.case === id && c.verdict === 'PASS',
     );
   for (const row of WIRE_CASES) {
-    if (retained || run.interrupted) break;
+    if (retained || run.interrupted || run.pressured) break;
     if (row.control && !passed(row.control)) continue;
     const result = await trial(run, row.id);
     note(row.id, result);
@@ -2975,6 +3133,15 @@ export function wireDriver(env = process.env) {
     env,
     now: () => performance.now(),
     sleep: (ms) => delay(ms),
+    headroom: (path) => {
+      const meminfo = readFileSync('/proc/meminfo', 'utf8');
+      const available = /^MemAvailable:\s+(\d+) kB$/m.exec(meminfo);
+      const disk = statfsSync(path);
+      return {
+        availableMemoryBytes: available ? Number(available[1]) * 1024 : null,
+        freeDiskBytes: disk.bavail * disk.bsize,
+      };
+    },
     emit: (root, role) => emit(root, role),
     spawn: spawnOwned,
     fork: forkOwned,
@@ -3385,15 +3552,10 @@ async function shutdown(args, admission, deps) {
   });
 }
 
-// Each executor receives the admission result and runs only when its injected input exists.
-const EXECUTORS = {
-  observe: { needs: 'query', execute: observe },
-  sample: { needs: 'sample', execute: sample },
-  wire: { needs: 'wire', execute: wire },
-  shutdown: { needs: 'wire', execute: shutdown },
-};
+// Each executor receives the admission result.
+const EXECUTORS = { observe, sample, wire, shutdown };
 
-/** The real CLI inputs. `sample` has no bound source and stays absent. */
+/** The real CLI inputs. */
 export function cliDeps(options) {
   return {
     observations: realObservers(options),
@@ -3413,11 +3575,7 @@ export async function run(argv, deps = {}) {
       return { code: 0, out: `ok enroll ${member}\n`, err: '' };
     }
     const admission = await admit(args, deps);
-    const executor = Object.hasOwn(EXECUTORS, args.phase)
-      ? EXECUTORS[args.phase]
-      : undefined;
-    need(executor && deps[executor.needs], 'phase-not-implemented');
-    return await executor.execute(args, admission, deps);
+    return await EXECUTORS[args.phase](args, admission, deps);
   } catch (error) {
     const code = error instanceof Refusal ? error.code : 'internal';
     return { code: code === 'usage' ? 2 : 1, out: '', err: `refuse ${code}\n` };

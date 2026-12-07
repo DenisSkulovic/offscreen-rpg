@@ -34,6 +34,7 @@ import {
   setupObservabilityIdentity,
 } from '../../../development/observability-identity.mjs';
 import {
+  admit,
   checkAuthRefused,
   checkLogMarker,
   classifySeries,
@@ -62,6 +63,7 @@ import {
   WIRE_CASES,
   WIRE_FILE_LIMIT,
   wireChildEnv,
+  wireDriver,
 } from './d1-qualification.mjs';
 
 const SOURCE = 'a'.repeat(40);
@@ -178,8 +180,9 @@ async function enrolled(t) {
   return f;
 }
 
-// An admitted phase ends here until its executor exists; it never reports success.
-const ADMITTED = 'refuse phase-not-implemented';
+/** Admission alone, without running the phase. */
+const admitted = (f, member, phase) =>
+  assert.doesNotReject(admit(parseArgs(f.argv(member, phase)), f.deps));
 
 function editRecord(f, member, edit) {
   const record = JSON.parse(readFileSync(f.file(member), 'utf8'));
@@ -284,7 +287,7 @@ test('the real CLI is bound and refuses bad input before any effect', () => {
   assert.equal(cli('--phase', 'enroll', '--wire-port', '4300'), 1);
 });
 
-test('CLI inputs bind the collector pin and query but no sample source', () => {
+test('CLI inputs bind the collector pin and query', () => {
   const deps = cliDeps();
   assert.deepEqual(Object.keys(deps), ['observations', 'query', 'wire']);
   assert.equal(
@@ -382,13 +385,12 @@ test('valid A and B enrollment writes private exact records', async (t) => {
   assert.equal(b.ports.wire, 0);
   assert.equal(a.rootIno, String(statSync(f.roots.a, { bigint: true }).ino));
   for (const member of ['a', 'b']) {
-    for (const phase of ['observe', 'sample'])
-      assert.equal(await f.call(member, phase), ADMITTED);
+    for (const phase of ['observe', 'sample']) await admitted(f, member, phase);
   }
   f.state.structure[f.roots.a].members = group('exited', 'created');
   f.state.structure[f.roots.b].members = group('exited');
-  assert.equal(await f.call('a', 'wire'), ADMITTED);
-  assert.equal(await f.call('a', 'shutdown'), ADMITTED);
+  await admitted(f, 'a', 'wire');
+  await admitted(f, 'a', 'shutdown');
   assert.equal(await f.call('b', 'wire'), 'refuse phase');
 });
 
@@ -604,7 +606,7 @@ test('member records are exact, ordered and fully identified', async (t) => {
 
 test('B is group-only: any database or db-id refuses', async (t) => {
   const f = await enrolled(t);
-  assert.equal(await f.call('b', 'observe'), ADMITTED);
+  await admitted(f, 'b', 'observe');
   f.state.structure[f.roots.b].db = presentDb();
   assert.equal(await f.call('b', 'observe'), 'refuse db-unexpected');
   f.state.structure[f.roots.b].db = absentDb();
@@ -961,20 +963,97 @@ test('G4 sample thresholds and the expected-outage parameter', () => {
   refuses('outage-member', () => {}, { expectedStopped: 'grafana' });
 });
 
-test('sample phase prints a finite receipt and fails closed on a stopped member', async (t) => {
+/** The lead's private evidence file; `text` replaces the whole content. */
+function evidence(f, name, body, { mode = 0o600, text } = {}) {
+  const path = f.file('a', name);
+  rmSync(path, { force: true });
+  const envelope = { version: 1, trialId: TRIAL, source: SOURCE, ...body };
+  writeFileSync(path, text ?? JSON.stringify(envelope), { mode });
+}
+
+/** `count` readings 5 s apart ending at the admission clock. */
+const readings = (count, memoryMib) =>
+  Array.from({ length: count }, (_, i) => ({
+    atMs: NOW - (count - 1 - i) * 5000,
+    ...snapshot(memoryMib),
+  }));
+
+const sampleArgv = (f) => f.argv('a', 'sample');
+
+test('sample evaluates a recorded snapshot or full window without a steady claim for one', async (t) => {
   const f = await enrolled(t);
-  const current = snapshot();
-  f.deps.sample = { collect: () => current };
-  const argv = [
-    ...['--root', f.roots.a, '--source', SOURCE],
-    ...['--context', 'default', '--trial', TRIAL, '--phase', 'sample'],
-  ];
+  evidence(f, 'samples.json', { samples: readings(1) });
   assert.equal(
-    (await run(argv, f.deps)).out,
-    'ok sample a total-mib=1000 under-steady-target=met disk-free-mib=6144 store-mib=prometheus:1,loki:1,tempo:0,grafana:1\n',
+    (await run(sampleArgv(f), f.deps)).out,
+    'ok sample a source=lead-recorded readings=1 window=snapshot elapsed-ms=0 gap-ms=- peak-mib=1000 steady-peak-mib=- under-steady-target=not-measured available-mib=wsl:8192,engine:8192 disk-free-mib=6144 store-mib=prometheus:1,loki:1,tempo:0,grafana:1\n',
   );
-  Object.assign(current.containers[1], { running: false, memoryBytes: 0 });
-  assert.equal((await run(argv, f.deps)).err, 'refuse member-stopped\n');
+  const samples = readings(61);
+  // A startup spike counts toward the peak but not the steady maximum.
+  samples[11].containers = snapshot(300).containers;
+  evidence(f, 'samples.json', { samples });
+  const { out, err } = await run(sampleArgv(f), f.deps);
+  assert.match(
+    out,
+    /window=full elapsed-ms=300000 gap-ms=5000-5000 peak-mib=1500 steady-peak-mib=1000 under-steady-target=met /,
+    err,
+  );
+  samples[12].containers = snapshot(300).containers;
+  evidence(f, 'samples.json', { samples });
+  assert.match(
+    (await run(sampleArgv(f), f.deps)).out,
+    /steady-peak-mib=1500 under-steady-target=missed /,
+  );
+});
+
+test('sample refuses bad files, envelopes, timestamps, readings and windows', async (t) => {
+  const f = await enrolled(t);
+  const refuses = async (code, edit = () => {}, count = 1, options) => {
+    const body = { samples: readings(count) };
+    edit(body.samples, body);
+    evidence(f, 'samples.json', body, options);
+    const { err } = await run(sampleArgv(f), f.deps);
+    assert.equal(err, `refuse ${code}\n`);
+  };
+  assert.equal(
+    (await run(sampleArgv(f), f.deps)).err,
+    'refuse sample-unavailable\n',
+  );
+  await refuses('sample-file', undefined, 1, { mode: 0o644 });
+  await refuses('sample-file', undefined, 1, { text: '{' });
+  await refuses('sample-file', undefined, 1, {
+    text: ' '.repeat(256 * 1024 + 1),
+  });
+  await refuses('sample-identity', (_, b) => (b.trialId = 'c'.repeat(32)));
+  await refuses('sample-identity', (_, b) => (b.source = 'c'.repeat(40)));
+  await refuses('sample-projection', (_, b) => (b.note = CANARY));
+  await refuses('sample-count', (s) => s.pop());
+  await refuses('sample-count', undefined, 62);
+  await refuses('sample-projection', ([s]) => delete s.storeBytes);
+  await refuses('sample-projection', ([s]) => delete s.atMs);
+  await refuses(
+    'sample-projection',
+    ([s]) => (s.containers[0].memoryBytes = 1.5 * MIB + 0.1),
+  );
+  await refuses('sample-future', ([s]) => (s.atMs = NOW + 1));
+  await refuses('sample-stale', ([s]) => (s.atMs = NOW - 60_001));
+  await refuses('sample-timestamps', (s) => (s[5].atMs = s[4].atMs), 61);
+  await refuses('member-stopped', ([s]) => (s.containers[1].running = false));
+  await refuses(
+    'sample-member-id',
+    (s) => (s[60].containers[0].id = 'f'.repeat(64)),
+    61,
+  );
+  await refuses(
+    'memory-reserve',
+    ([s]) => (s.availableMemoryBytes.engine = 1535 * MIB),
+  );
+  await refuses(
+    'disk-floor',
+    ([s]) => (s.freeDiskBytes.dockerData = 2047 * MIB),
+  );
+  await refuses('sample-window', undefined, 60);
+  await refuses('sample-window', (s) => (s[0].atMs += 1), 61);
+  await refuses('sample-cadence', (s) => (s[0].atMs -= 5001), 61);
 });
 
 test('an outage sample admits exactly the named exited member and binds IDs', async (t) => {
@@ -987,8 +1066,8 @@ test('an outage sample admits exactly the named exited member and binds IDs', as
     const current = snapshot();
     const stopped = current.containers.find((c) => c.service === 'loki');
     Object.assign(stopped, { running: false, memoryBytes: 0 });
-    f.deps.sample = { collect: () => current };
     mutate({ f, members, index, current });
+    evidence(f, 'samples.json', { samples: [{ atMs: NOW, ...current }] });
     const argv = [...f.argv('a', 'sample'), '--expected-stopped', 'loki'];
     const result = await run(argv, f.deps);
     return result.err.trim() || 'ok';
@@ -1017,12 +1096,15 @@ test('an outage sample admits exactly the named exited member and binds IDs', as
     await outage(({ current }) => (current.containers[0].id = 'f'.repeat(64))),
     'refuse sample-member-id',
   );
-  const changed = await outage(({ f, members, current }) => {
-    f.deps.sample.collect = () => {
-      members[0].id = 'f'.repeat(64);
-      f.state.structure[f.roots.a].members = members;
-      return current;
+  // A member replaced between admission and the post-read admission.
+  const changed = await outage(({ f, members }) => {
+    const { structure } = f.deps.observations;
+    let reads = 0;
+    f.deps.observations.structure = (root) => {
+      if (root === f.roots.a && ++reads > 1) members[0].id = 'f'.repeat(64);
+      return structure(root);
     };
+    f.state.structure[f.roots.a].members = members;
   });
   assert.equal(changed, 'refuse members-changed');
 });
@@ -1492,6 +1574,14 @@ const IMAGE_ID = `sha256:${'7'.repeat(64)}`;
 const SECRET = 'fixture-database-password';
 
 /** Enrolled trial with identity files and a fake driver; no process, daemon or socket is real. */
+const capacity = (patch = {}) => ({
+  capturedAt: NOW,
+  availableMemoryBytes: { wsl: 4096 * MIB, engine: 4096 * MIB },
+  freeDiskBytes: { dockerData: 6144 * MIB, scratch: 6144 * MIB },
+  additionalDemandBytes: 1024 * MIB,
+  ...patch,
+});
+
 async function wireFixture(t, faults = {}) {
   const f = await enrolled(t);
   const { roots } = f;
@@ -1649,6 +1739,11 @@ async function wireFixture(t, faults = {}) {
     },
     env: { PATH: '/usr/bin', HTTPS_PROXY: 'http://ambient.invalid' },
     now: () => clock,
+    headroom: () => ({
+      availableMemoryBytes: 4096 * MIB,
+      freeDiskBytes: 6144 * MIB,
+      ...faults.headroom?.({ clock, events }),
+    }),
     sleep: async (ms) => {
       clock += ms;
       if (faults.signalOnSleep) signals.emit(faults.signalOnSleep);
@@ -1724,6 +1819,7 @@ async function wireFixture(t, faults = {}) {
     },
   };
   f.deps.wire = { driver, image: 'registry.invalid/collector:pinned' };
+  evidence(f, 'capacity.json', capacity());
   return {
     ...f,
     events,
@@ -1849,6 +1945,65 @@ test('a parent signal ends wire after owned cleanup', async (t) => {
     assert.equal(err.match(/primary=/g).length, 1);
     settled(f);
   }
+});
+
+test('wire and shutdown require fresh lead capacity before any native launch', async (t) => {
+  const f = await wireFixture(t);
+  const low = { wsl: 4096 * MIB, engine: 3071 * MIB };
+  for (const [code, patch, options] of [
+    ['capacity-memory', { availableMemoryBytes: low }],
+    [
+      'capacity-disk',
+      { freeDiskBytes: { dockerData: 5119 * MIB, scratch: 6144 * MIB } },
+    ],
+    ['capacity-stale', { capturedAt: NOW - 120_001 }],
+    ['capacity-stale', { capturedAt: NOW + 1 }],
+    ['capacity-projection', { additionalDemandBytes: null }],
+    ['capacity-identity', { trialId: 'c'.repeat(32) }],
+    ['capacity-file', {}, { mode: 0o640 }],
+    ['capacity-file', {}, { text: ' '.repeat(8 * 1024 + 1) }],
+  ]) {
+    evidence(f, 'capacity.json', capacity(patch), options);
+    for (const phase of [f.wire, f.shutdown]) {
+      assert.equal((await phase()).err, `refuse ${code}\n`);
+    }
+  }
+  rmSync(f.file('a', 'capacity.json'));
+  assert.equal((await f.wire()).err, 'refuse capacity-unavailable\n');
+  assert.deepEqual(f.events, []);
+});
+
+test('live headroom stops before a case or between polls and still cleans up', async (t) => {
+  const low = { availableMemoryBytes: 1535 * MIB };
+  const before = await wireFixture(t, { headroom: () => low });
+  assert.match((await before.wire()).err, /capture primary=memory-reserve/);
+  assert.ok(!before.events.some((e) => e.startsWith('spawn')));
+  settled(before);
+  for (const [seen, code] of [
+    [low, 'memory-reserve'],
+    [{ freeDiskBytes: 2047 * MIB }, 'disk-floor'],
+    [{ availableMemoryBytes: null }, 'headroom-unknown'],
+  ]) {
+    const f = await wireFixture(t, {
+      headroom: ({ clock }) => (clock > 3000 ? seen : {}),
+    });
+    const { err } = await f.wire();
+    assert.match(err, new RegExp(`capture primary=${code} cleanup=ok`));
+    assert.equal(err.match(/primary=/g).length, 1);
+    settled(f);
+  }
+  const held = await wireFixture(t, {
+    headroom: ({ events }) => (events.includes('abort') ? low : {}),
+  });
+  assert.match((await held.shutdown()).err, /primary=memory-reserve /);
+  assert.deepEqual(held.sent.slice(0, 2), ['hold', 'release']);
+  settled(held);
+});
+
+test('the real headroom read returns finite procfs and statfs bytes', () => {
+  const seen = wireDriver().headroom(tmpdir());
+  assert.ok(Number.isSafeInteger(seen.availableMemoryBytes));
+  assert.ok(Number.isSafeInteger(seen.freeDiskBytes));
 });
 
 // Real observers over a stubbed command runner; no Git, Docker or `ss` process is started.
