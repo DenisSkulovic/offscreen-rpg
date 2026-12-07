@@ -38,12 +38,12 @@ CREATE FUNCTION reserve(i int,a_id int) RETURNS bool LANGUAGE plpgsql AS $$ BEGI
  IF (SELECT coalesce(sum(actual),0) FROM attempt WHERE op_id=i AND state='settled')+10>(SELECT cap FROM op WHERE id=i) THEN RETURN false; END IF;
  INSERT INTO attempt(id,op_id,lane_id,state,bound) SELECT a_id,i,lane_id,'reserved',10 FROM op WHERE id=i ON CONFLICT DO NOTHING; RETURN FOUND; END $$;
 CREATE FUNCTION authorize(a_id int) RETURNS bool LANGUAGE plpgsql AS $$
-DECLARE a attempt%ROWTYPE; l lane%ROWTYPE; acct int;
+DECLARE a attempt%ROWTYPE; l lane%ROWTYPE; v_account int;
 BEGIN
  SELECT * INTO a FROM attempt WHERE id=a_id; IF NOT FOUND OR a.state<>'reserved' THEN RETURN false; END IF;
  SELECT * INTO STRICT l FROM lane WHERE id=a.lane_id;
- SELECT o.acct INTO acct FROM op o WHERE o.id=a.op_id AND o.open; IF NOT FOUND THEN RETURN false; END IF;
- IF l.stopped OR EXISTS(SELECT 1 FROM attempt b JOIN op o ON o.id=b.op_id WHERE o.acct=acct AND b.isolated AND NOT b.cleared) THEN RETURN false; END IF;
+ SELECT o.acct INTO v_account FROM op o WHERE o.id=a.op_id AND o.open; IF NOT FOUND THEN RETURN false; END IF;
+ IF l.stopped OR EXISTS(SELECT 1 FROM attempt b JOIN op o ON o.id=b.op_id WHERE o.acct=v_account AND b.isolated AND NOT b.cleared) THEN RETURN false; END IF;
  IF (SELECT count(*) FROM attempt WHERE lane_id=l.id AND state IN ('committed','unknown'))>=l.slots THEN RETURN false; END IF;
  IF EXISTS(SELECT 1 FROM attempt WHERE op_id=a.op_id AND state IN ('committed','unknown')) THEN RETURN false; END IF;
  UPDATE attempt SET state='committed' WHERE id=a_id AND state='reserved'; RETURN FOUND;
@@ -208,7 +208,10 @@ def main():
         check('effect_custody_preserved',f"effect FROM attempt WHERE id={a}",'effect-a')
         # Deliberately roll back authorization and verify no committed slot appears.
         f=next(i for i in range(1,17) if i not in ids and i not in (d,e))
-        sql(prefix+f'SELECT authorize({f}); ROLLBACK;')
+        rolled_back = sql(prefix+f'SELECT authorize({f}); ROLLBACK;').splitlines()[-1]
+        receipt['checks']['rollback_authorize_executed'] = rolled_back
+        if rolled_back != 't':
+            raise RuntimeError('rollback probe did not authorize before rollback')
         check('rolled_back_authorize',f'state FROM attempt WHERE id={f}','reserved')
         receipt['completed']=True
     except BaseException as e:
