@@ -21,3 +21,22 @@ export type {
 export { lockStoryRoot } from './stories/locks.js';
 export { STORY_LIMITS } from './stories/schemas.js';
 export { StoryCreationRefused } from './stories/results.js';
+export {
+  CREATIVE_SETTINGS_LIMITS,
+  INVENTION_DOMAINS,
+  INVENTION_LEVELS,
+  INVENTION_PRESETS,
+  creativeSettingsInputSchema,
+  expandPreset,
+  resolveEffectiveSettings,
+  storedCreativeSettingsSchema,
+} from './configuration/creative-settings.js';
+export type {
+  CreativeSettingsInput,
+  EffectiveSettings,
+  Invention,
+  InventionDomain,
+  InventionLevel,
+  InventionPreset,
+  StoredCreativeSettings,
+} from './configuration/creative-settings.js';
