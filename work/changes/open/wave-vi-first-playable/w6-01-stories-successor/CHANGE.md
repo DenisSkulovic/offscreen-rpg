@@ -1,8 +1,8 @@
 # W6-01 | Stories successor: creative settings, provenance and intent v2
 
-**State: PLANNED — not commissioned.** [Group](../README.md). Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-01-stories-successor`, cut from it.
+**State: IN PROGRESS — T01 committed (`599d687836`), not joined; T02–T05 open.** [Group](../README.md). Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-01-stories-successor`, cut from it.
 - **Kind:** implementation.
-- **Authority:** owner ratification of the Wave VI designs and CONVERGENCE at `7aa286d42` (2026-12-06), promoted to main at `9ec1a05f4`. Construction is not commissioned.
+- **Authority:** owner ratification of the Wave VI designs and CONVERGENCE at `7aa286d42` (2026-12-06), promoted to main at `9ec1a05f4`; construction under the Wave VI group commission.
 
 **Outcome.** Every Stories configuration revision carries validated creative settings. Its first revision also records the template or prepared-release origin. Story Play's launch transaction (T0) can create a story from a custom premise, a template or a prepared experience through the existing `createStoryInTransaction`, then capture the effective settings at admission.
 

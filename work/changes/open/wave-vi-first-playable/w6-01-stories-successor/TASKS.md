@@ -1,13 +1,13 @@
 # W6-01 | Task queue
 
 - **Base:** `implementation/wave-vi-first-playable` with Wave V on main and W6-02 T01 joined. Anchors verified at `26a3e2d2f`; recheck at dispatch.
-- **State:** PLANNED, not commissioned. **Selected task:** none.
+- **State:** T01 done (`599d687836`) and held on the Change branch until the Change-level gate passes. **Selected task:** none.
 - **Contract owners:** [CONVERGENCE §5.1](../../../../designs/committee/first-playable/CONVERGENCE.md#51-persisted-shape), [SCP §4](../../../../designs/open/starter-content/E2-CANDIDATE.md#4-templates-and-prepared-experiences-release-data) and [CHANGE](CHANGE.md) "Interface selected by the planner".
 - **Shared locks:** the migration stream belongs to T05.
 - **DAG:** T01 → T02 → T03 → T04 → T05, serial. All of them share the Stories `src/` and `dist/`.
 - **Paths below** are relative to `packages/domain/stories/` unless they start with `tools/` or `packages/`.
 
-## T01 | Settings schema, presets and resolution | PLANNER-READY
+## T01 | Settings schema, presets and resolution | DONE
 
 - **Depth:** PATCH.
 - **Requires:** W6-02 T01 joined.
