@@ -3,6 +3,8 @@
 // script and has not been run. Serial; no provider network, SDK or credential.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { after, before, test, type TestContext } from 'node:test';
 import { sql } from 'drizzle-orm';
 import {
@@ -56,6 +58,7 @@ import {
   FX_RUNTIME,
   MIGRATOR,
   RUNTIME,
+  REAL_HISTORY,
   USAGE_TABLES,
   connectAdmin,
   createStatementsOnly,
@@ -152,6 +155,31 @@ const STATEMENTS = (t: string): string[] => [
   `TRUNCATE ${t}`,
 ];
 
+function realJournal(): { entries: { idx: number }[] } {
+  return JSON.parse(
+    readFileSync(join(REAL_HISTORY, 'meta/_journal.json'), 'utf8'),
+  ) as { entries: { idx: number }[] };
+}
+
+/** Ledger rows and public tables of the current real migration history. */
+function realLedgerCount(): number {
+  return realJournal().entries.length;
+}
+
+function realPublicTables(): string[] {
+  const journal = realJournal();
+  const idx = journal.entries[journal.entries.length - 1]?.idx ?? 0;
+  const snapshot = JSON.parse(
+    readFileSync(
+      join(REAL_HISTORY, 'meta', `${String(idx).padStart(4, '0')}_snapshot.json`),
+      'utf8',
+    ),
+  ) as { tables: Record<string, unknown> };
+  return Object.keys(snapshot.tables)
+    .map((name) => name.replace(/^public\./, ''))
+    .sort();
+}
+
 async function assertFinanceAcl(p: Profile): Promise<void> {
   const url = p.urlOf(RUNTIME);
   for (const t of USAGE_TABLES)
@@ -229,7 +257,7 @@ async function assertFinanceAcl(p: Profile): Promise<void> {
     p,
     'SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations',
   );
-  assert.equal(ledger[0]?.n, 2);
+  assert.equal(ledger[0]?.n, realLedgerCount());
 }
 
 test('H01: seeded 0000 -> 0001 upgrade on the dev profile keeps AuthN rows, ledger prefix and constraints', async () => {
@@ -254,7 +282,7 @@ test('H01: seeded 0000 -> 0001 upgrade on the dev profile keeps AuthN rows, ledg
       p,
       'SELECT id, hash, created_at FROM drizzle.__drizzle_migrations ORDER BY id',
     );
-    assert.equal(after.length, 2);
+    assert.equal(after.length, realLedgerCount());
     assert.deepEqual(after[0], before[0]);
     assert.equal(
       (
@@ -2540,17 +2568,7 @@ test('custody component: least privilege, arithmetic, races, ambiguous commit, r
         p,
         `SELECT relname FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' ORDER BY 1`,
       );
-      assert.deepEqual(
-        rels.map((r) => r.relname),
-        [
-          'account',
-          'rate_limit',
-          'session',
-          'user',
-          'verification',
-          ...USAGE_TABLES,
-        ].sort(),
-      );
+      assert.deepEqual(rels.map((r) => r.relname), realPublicTables());
       assert.equal(
         new Set(env.consumed).size,
         env.consumed.length,

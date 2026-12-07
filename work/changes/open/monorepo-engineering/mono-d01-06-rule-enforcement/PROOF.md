@@ -4,7 +4,7 @@
 
 ## P0 | Baseline
 
-The T01 census: per rule count, files, resolved targets and owner; the 28 known diagnostics located within it; the class (fix, owner-retire, unresolved) of each group. No finding is summarized away.
+The T01 census on the dispatch tip: per rule count, files, resolved targets and owner; the class (fix, owner-retire, unresolved) of each group. The 28 diagnostics from `5bf9111b7` are a historical subset, not a closed list. No finding is summarized away.
 
 ## P1 | Fix proof (T02)
 

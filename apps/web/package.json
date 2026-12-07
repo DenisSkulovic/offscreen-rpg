@@ -8,8 +8,7 @@
     "build": "next build",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest",
-    "test:fast": "vitest run"
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@offscreen/authn": "workspace:*",

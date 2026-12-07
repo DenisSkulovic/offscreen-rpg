@@ -10,10 +10,10 @@
     }
   },
   "scripts": {
-    "build": "tsc",
+    "build": "rm -rf dist && tsc",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
-    "test": "tsc && rm -rf build/cache-tests && tsc -p tsconfig.test.json && node --test build/cache-tests/test/unit/*.test.js test/public/exports.test.mjs && tsc --noEmit --strict --skipLibCheck --target ES2023 --module NodeNext --moduleResolution NodeNext test/public/declarations.ts",
-    "test:integration": "tsc && rm -rf build/cache-tests && tsc -p tsconfig.test.json && node --test build/cache-tests/test/integration/*.test.js"
+    "test": "rm -rf build/cache-tests && tsc -p tsconfig.test.json && node --test build/cache-tests/test/unit/*.test.js test/public/exports.test.mjs && tsc --noEmit --strict --skipLibCheck --target ES2023 --module NodeNext --moduleResolution NodeNext test/public/declarations.ts",
+    "test:integration": "rm -rf build/cache-tests && tsc -p tsconfig.test.json && node --test build/cache-tests/test/integration/*.test.js"
   },
   "dependencies": {
     "redis": "6.4.0",

@@ -1,18 +1,17 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { parse, parseAllDocuments, stringify } from 'yaml';
 import { execPath } from 'node:process';
-import { URL } from 'node:url';
+import { fileURLToPath, URL } from 'node:url';
 import test from 'node:test';
 import { runPlatformCommand } from '../platform/common/commands.mjs';
 import { renderRedisChart } from '../platform/redis/config.mjs';
 import { redisTargetFromProfile } from '../platform/redis/inventory.mjs';
 import {
-  DEV_CLUSTER_CLI,
-  RELEASE_CLUSTER_UP,
   buildInfraCliHelp,
-  buildInfraEnsurePreview,
   dispatchInfraCli,
   inventoryKindClusters,
   observeSelectedServiceState,
@@ -20,7 +19,6 @@ import {
   parseInfraCliArgs,
   runInfraCliArgv,
   runInfraStatus,
-  runInfraUp,
 } from './infra-cli.mjs';
 import {
   DEV_API_PORT_RANGE,
@@ -965,14 +963,17 @@ function createNativeRedisStatusRun(profileId, scenario, installed) {
 test('parseInfraCliArgs rejects unknown commands, missing env, and positionals', () => {
   assert.equal(parseInfraCliArgs(['bootstrap']).ok, false);
   assert.equal(parseInfraCliArgs(['plan']).ok, false);
+  assert.equal(parseInfraCliArgs(['up']).ok, false);
   assert.equal(parseInfraCliArgs(['plan', 'dev']).ok, false);
+  assert.equal(parseInfraCliArgs(['up', '--env', 'dev', '--services', 'none']).exitCode, 2);
   assert.equal(parseInfraCliArgs(['plan', '--env', 'dev', 'extra']).ok, false);
+  assert.equal(parseInfraCliArgs(['status', '--env', 'dev', 'extra']).ok, false);
   assert.equal(parseInfraCliArgs(['plan', '--env', 'staging']).ok, false);
 });
 
 test('parseInfraCliArgs rejects duplicate, conflicting, and invalid format flags', () => {
   assert.equal(
-    parseInfraCliArgs(['plan', '--env', 'dev', '--env', 'release']).message,
+    parseInfraCliArgs(['status', '--env', 'dev', '--env', 'release']).message,
     'duplicate option: --env',
   );
   assert.equal(
@@ -988,28 +989,30 @@ test('parseInfraCliArgs rejects duplicate, conflicting, and invalid format flags
     'duplicate option: --services',
   );
   assert.match(
-    parseInfraCliArgs(['plan', '--env', 'dev', '--human', '--json']).message,
+    parseInfraCliArgs(['status', '--env', 'dev', '--human', '--json']).message,
     /conflicting options/,
   );
   assert.equal(
-    parseInfraCliArgs(['plan', '--env', 'dev', '--no-color']).message,
+    parseInfraCliArgs(['status', '--env', 'dev', '--no-color']).message,
     '--no-color requires --human',
   );
   assert.equal(
-    parseInfraCliArgs(['plan', '--env', 'dev', '--human', '--human']).ok,
+    parseInfraCliArgs(['status', '--env', 'dev', '--human', '--human']).ok,
     false,
   );
   assert.equal(parseInfraCliArgs(['--help']).ok, true);
-  assert.equal(parseInfraCliArgs(['plan', '--help']).ok, true);
+  assert.equal(parseInfraCliArgs(['status', '--help']).ok, true);
 });
 
 test('buildInfraCliHelp is static and needs no host access', () => {
-  const text = buildInfraCliHelp('plan');
-  assert.match(text, /plan\s+read-only/);
-  assert.match(text, /up\s+may create cluster/);
+  const text = buildInfraCliHelp('status');
+  assert.match(text, /status\s+legacy recovery status/);
+  assert.match(text, /deployment-testing\.md/);
+  assert.doesNotMatch(text, /\bup\b/);
+  assert.doesNotMatch(text, /\bplan\b/);
   assert.match(text, /--human/);
   assert.match(text, /--json/);
-  assert.match(text, /focused: plan/);
+  assert.match(text, /focused: status/);
 });
 
 test('default and explicit --json stdout stay equivalent', () => {
@@ -1017,13 +1020,14 @@ test('default and explicit --json stdout stay equivalent', () => {
   const defaultOut = [];
   /** @type {string[]} */
   const jsonOut = [];
-  const argv = ['plan', '--env', 'dev', '--services', 'none'];
+  const argv = ['status', '--env', 'dev', '--services', 'none'];
   const io = (buffer) => ({
     write: (chunk) => buffer.push(chunk),
     writeError: () => {},
   });
-  const baseline = runInfraCliArgv(argv, { io: io(defaultOut) });
-  const explicit = runInfraCliArgv([...argv, '--json'], { io: io(jsonOut) });
+  const run = devWarmRun(false);
+  const baseline = runInfraCliArgv(argv, { io: io(defaultOut), run });
+  const explicit = runInfraCliArgv([...argv, '--json'], { io: io(jsonOut), run });
   assert.equal(baseline.exitCode, 0);
   assert.equal(explicit.exitCode, 0);
   assert.equal(defaultOut.join(''), jsonOut.join(''));
@@ -1050,7 +1054,7 @@ test('--help exits zero without runner', () => {
   });
   assert.equal(result.exitCode, 0);
   assert.equal(runnerCalled, false);
-  assert.match(out.join(''), /read-only vs mutating/);
+  assert.match(out.join(''), /legacy recovery status/);
 });
 
 test('human status for dev and release avoids ANSI on stdout', () => {
@@ -1096,7 +1100,7 @@ test('human refusal uses formatter stdout without dispatch stderr', () => {
   /** @type {string[]} */
   const stderr = [];
   const human = runInfraCliArgv(
-    ['plan', '--env', 'dev', '--services', 'gateway', '--human'],
+    ['status', '--env', 'dev', '--services', 'gateway', '--human'],
     {
       io: {
         write: (chunk) => stdout.push(chunk),
@@ -1111,7 +1115,7 @@ test('human refusal uses formatter stdout without dispatch stderr', () => {
   stdout.length = 0;
   stderr.length = 0;
   const json = runInfraCliArgv(
-    ['plan', '--env', 'dev', '--services', 'gateway'],
+    ['status', '--env', 'dev', '--services', 'gateway'],
     {
       io: {
         write: (chunk) => stdout.push(chunk),
@@ -1124,46 +1128,12 @@ test('human refusal uses formatter stdout without dispatch stderr', () => {
   assert.match(stdout.join(''), /"ok":false/);
 });
 
-test('plan preview reports ensure phases without invoking a runner', () => {
-  /** @type {unknown[]} */
-  const calls = [];
-  const preview = buildInfraEnsurePreview({
-    profileId: 'dev',
-    services: 'core',
-  });
-  assert.equal(preview.ok, true);
-  assert.equal(preview.contextName, 'kind-offscreen-dev');
-  assert.deepEqual(preview.selectedServices, [
-    'postgres',
-    'object-storage',
-    'temporal',
-  ]);
-  assert.equal(preview.preflight.length > 0, true);
-  assert.equal(preview.phases.length, 3);
-
-  const dispatched = dispatchInfraCli(
-    {
-      ok: true,
-      command: 'plan',
-      profileId: 'dev',
-      services: 'core',
-    },
-    {
-      runner: (...args) => {
-        calls.push(args);
-        return { ok: true, status: 0 };
-      },
-    },
-  );
-  assert.equal(dispatched.exitCode, 0);
-  assert.equal(calls.length, 0);
-});
 
 test('malformed args leave run and runner untouched', () => {
   const runCalls = [];
   const runnerCalls = [];
   const result = dispatchInfraCli(
-    parseInfraCliArgs(['up', '--env', 'dev', 'oops']),
+    parseInfraCliArgs(['status', '--env', 'dev', 'oops']),
     {
       run: () => {
         runCalls.push(1);
@@ -1180,123 +1150,6 @@ test('malformed args leave run and runner untouched', () => {
   assert.equal(runnerCalls.length, 0);
 });
 
-test('up cold dev path invokes dev-cli ensure when cluster is absent', () => {
-  /** @type {string[][]} */
-  const runnerCalls = [];
-  const result = runInfraUp({
-    profileId: 'dev',
-    services: 'none',
-    run: (command, args) => devWarmRun(runnerCalls.length > 0)(command, args),
-    runner: (argv) => {
-      runnerCalls.push(argv);
-      return { ok: true, status: 0 };
-    },
-  });
-  assert.equal(result.ok, true);
-  assert.deepEqual(result.ran, ['cluster-ensure', 'cluster-verify']);
-  assert.deepEqual(runnerCalls, [[execPath, DEV_CLUSTER_CLI, 'ensure']]);
-});
-
-test('up warm dev path verifies cluster without recreate', () => {
-  /** @type {string[][]} */
-  const runnerCalls = [];
-  const result = runInfraUp({
-    profileId: 'dev',
-    services: 'none',
-    run: devWarmRun(true),
-    runner: (argv) => {
-      runnerCalls.push(argv);
-      return { ok: true, status: 0 };
-    },
-  });
-  assert.equal(result.ok, true);
-  assert.deepEqual(result.selectedServices, []);
-  assert.deepEqual(result.ran, ['cluster-verify']);
-  assert.equal(runnerCalls.length, 0);
-});
-
-test('up cold release path invokes up.sh when cluster is absent', () => {
-  /** @type {string[][]} */
-  const runnerCalls = [];
-  const result = runInfraUp({
-    profileId: 'release',
-    services: 'none',
-    run: (command, args) =>
-      releaseWarmRun(runnerCalls.length > 0)(command, args),
-    runner: (argv) => {
-      runnerCalls.push(argv);
-      return { ok: true, status: 0 };
-    },
-  });
-  assert.equal(result.ok, true);
-  assert.deepEqual(result.ran, ['cluster-ensure', 'cluster-verify']);
-  assert.deepEqual(runnerCalls, [['bash', RELEASE_CLUSTER_UP]]);
-});
-
-test('up warm release with services skips up.sh', () => {
-  /** @type {string[][]} */
-  const runnerCalls = [];
-  const result = runInfraUp({
-    profileId: 'release',
-    services: 'none',
-    run: releaseWarmRun(true),
-    runner: (argv) => {
-      runnerCalls.push(argv);
-      return { ok: true, status: 0 };
-    },
-  });
-  assert.equal(result.ok, true);
-  assert.equal(
-    runnerCalls.some((argv) => argv[1] === RELEASE_CLUSTER_UP),
-    false,
-  );
-  assert.deepEqual(result.ran, ['cluster-verify']);
-});
-
-for (const profileId of ['dev', 'release']) {
-  test(`up cold ${profileId} refuses an unready foundation before platform ensure`, () => {
-    const healthy = profileId === 'dev' ? devWarmRun : releaseWarmRun;
-    const calls = [];
-    const result = runInfraUp({
-      profileId,
-      services: 'core',
-      run: (command, args) =>
-        command === 'kubectl' && args.includes('nodes')
-          ? { ok: true, stdout: JSON.stringify({ items: [] }) }
-          : healthy(calls.length > 0)(command, args),
-      runner: (argv) => {
-        calls.push(argv);
-        return { ok: true, status: 0 };
-      },
-    });
-    assert.equal(result.ok, false);
-    assert.equal(result.phase, 'cluster-verify');
-    assert.equal(calls.length, 1);
-  });
-}
-
-test('up cluster ensure failure stops before platform calls', () => {
-  /** @type {string[][]} */
-  const runnerCalls = [];
-  const result = runInfraUp({
-    profileId: 'dev',
-    services: 'core',
-    run: () => ({ ok: true, stdout: '' }),
-    runner: (argv) => {
-      runnerCalls.push(argv);
-      if (argv.includes(DEV_CLUSTER_CLI)) {
-        return { ok: false, status: 1, stderr: 'injected cluster failure' };
-      }
-      return { ok: true, status: 0 };
-    },
-  });
-  assert.equal(result.ok, false);
-  assert.equal(result.phase, 'cluster-ensure');
-  assert.equal(
-    runnerCalls.some((argv) => argv.includes('dev-cnpg-bootstrap-cli.mjs')),
-    false,
-  );
-});
 
 test('status performs read-only kind and kubectl observation', () => {
   /** @type {Array<[string, string[]]>} */
@@ -1494,25 +1347,6 @@ test('inventoryKindClusters requires exact kind success', () => {
   assert.equal(unreadable.state, 'unreadable');
 });
 
-test('invalid plan selection exits 2', () => {
-  const preview = buildInfraEnsurePreview({
-    profileId: 'dev',
-    services: 'gateway',
-  });
-  assert.equal(preview.ok, false);
-  assert.equal(preview.exitCode, 2);
-});
-
-test('dev rabbitmq ensure preview lists native install phase', () => {
-  const preview = buildInfraEnsurePreview({
-    profileId: 'dev',
-    services: 'rabbitmq',
-  });
-  assert.equal(preview.ok, true);
-  assert.deepEqual(preview.selectedServices, ['rabbitmq']);
-  assert.equal(preview.phases[0]?.id, 'rabbitmq');
-  assert.match(preview.phases[0]?.argv.join(' '), /rabbitmq\/install\.mjs/);
-});
 
 test('release postgres status uses topology alignment, not Ready alone', () => {
   const clusterMeta = { name: 'lab-pg', namespace: 'lab-postgres' };
@@ -1870,204 +1704,6 @@ test('rabbitmq observer maps unreadable inventory to unreadable service state', 
   }
 });
 
-for (const profileId of ['dev', 'release']) {
-  for (const outcome of ['converges', 'wait-fails', 'still-unready']) {
-    test(`cold ${profileId} node readiness: ${outcome}`, () => {
-      const healthy = profileId === 'dev' ? devWarmRun : releaseWarmRun;
-      const creates = [];
-      const waits = [];
-      let reads = 0;
-      const result = runInfraUp({
-        profileId,
-        services: 'none',
-        runner: (argv) => {
-          creates.push(argv);
-          return { ok: true, status: 0 };
-        },
-        run: (command, args, options) => {
-          if (command === 'kubectl' && args.includes('nodes')) {
-            if (args.includes('wait')) {
-              waits.push({ args, options });
-              return { ok: outcome !== 'wait-fails' };
-            }
-            reads++;
-            return {
-              ok: true,
-              stdout: JSON.stringify({
-                items: [
-                  {
-                    status: {
-                      conditions: [
-                        {
-                          type: 'Ready',
-                          status:
-                            reads > 1 && outcome === 'converges'
-                              ? 'True'
-                              : 'False',
-                        },
-                      ],
-                    },
-                  },
-                ],
-              }),
-            };
-          }
-          return healthy(creates.length > 0)(command, args);
-        },
-      });
-      assert.equal(result.ok, outcome === 'converges');
-      assert.equal(creates.length, 1);
-      assert.equal(waits.length, 1);
-      assert.deepEqual(waits[0], {
-        args: [
-          '--context',
-          'kind-offscreen-' + profileId,
-          'wait',
-          '--for=condition=Ready',
-          'nodes',
-          '--all',
-          '--timeout=120s',
-        ],
-        options: { timeoutMs: 125000 },
-      });
-      assert.equal(reads, outcome === 'wait-fails' ? 1 : 2);
-    });
-  }
-}
-
-test('cold release waits for storage availability and reobserves', () => {
-  let created = false;
-  let reads = 0;
-  let waits = 0;
-  const result = runInfraUp({
-    profileId: 'release',
-    services: 'none',
-    runner: () => {
-      created = true;
-      return { ok: true, status: 0 };
-    },
-    run: (command, args, options) => {
-      if (
-        command === 'kubectl' &&
-        args.some((x) => x.includes('local-path-provisioner'))
-      ) {
-        if (args.includes('wait')) {
-          waits++;
-          assert.equal(options.timeoutMs, 125000);
-          assert.ok(args.includes('--timeout=120s'));
-          return { ok: true };
-        }
-        reads++;
-        return {
-          ok: true,
-          stdout: JSON.stringify({
-            metadata: {
-              name: 'local-path-provisioner',
-              namespace: 'local-path-storage',
-            },
-            status: {
-              conditions: [
-                { type: 'Available', status: reads > 1 ? 'True' : 'False' },
-              ],
-            },
-          }),
-        };
-      }
-      return releaseWarmRun(created)(command, args);
-    },
-  });
-  assert.equal(result.ok, true);
-  assert.equal(reads, 2);
-  assert.equal(waits, 1);
-});
-
-test('up refuses observability ensure before cluster ensure when cluster missing', () => {
-  let clusterEnsureLaunched = false;
-  const result = runInfraUp({
-    profileId: 'dev',
-    services: 'observability',
-    runner: (argv, options) => {
-      if (options?.phaseId === 'cluster-ensure') {
-        clusterEnsureLaunched = true;
-      }
-      return { ok: true, status: 0, stdout: '', stderr: '' };
-    },
-    run: (command, args) => {
-      if (command === 'kind' && args[0] === 'get') {
-        return { ok: true, stdout: '' };
-      }
-      return { ok: true, stdout: '', stderr: '' };
-    },
-  });
-  assert.equal(result.ok, false);
-  assert.equal(result.exitCode, 1);
-  assert.equal(result.phase, 'cluster-inventory');
-  assert.equal(clusterEnsureLaunched, false);
-  assert.match(result.message ?? '', /--services none/);
-});
-
-test('up warm observability skips node readiness waits', () => {
-  const waits = [];
-  const result = runInfraUp({
-    profileId: 'dev',
-    services: 'observability',
-    runner: () => ({
-      ok: false,
-      status: 1,
-      stdout: '',
-      stderr: 'stop-after-preflight',
-    }),
-    run: (command, args) => {
-      const helm = helmOk(command, args);
-      if (helm) {
-        return helm;
-      }
-      if (command === 'kind' && args[0] === 'get') {
-        return { ok: true, stdout: 'offscreen-dev\n' };
-      }
-      if (command === 'kubectl' && args.includes('config')) {
-        return { ok: true, stdout: kubectlConfigJson('dev', DEV_PORT) };
-      }
-      if (command === 'kubectl' && args.includes('offscreen-dev-system')) {
-        return {
-          ok: true,
-          stdout: JSON.stringify({
-            metadata: {
-              name: 'offscreen-dev-system',
-              uid: 'baseline-uid',
-              labels: { 'offscreen.dev/owner': DEV_CLUSTER_OWNER },
-            },
-          }),
-        };
-      }
-      if (command === 'kubectl' && args.includes('nodes')) {
-        return {
-          ok: true,
-          stdout: JSON.stringify({
-            items: [
-              {
-                status: {
-                  conditions: [{ type: 'Ready', status: 'True' }],
-                },
-              },
-            ],
-          }),
-        };
-      }
-      if (command === 'kubectl' && args.includes('wait')) {
-        waits.push(args);
-        return { ok: true, stdout: '', stderr: '' };
-      }
-      if (command === 'cat' && args[0] === '/proc/meminfo') {
-        return { ok: true, stdout: 'MemAvailable: 999999 kB\n' };
-      }
-      return { ok: true, stdout: '', stderr: '' };
-    },
-    memoryMiB: 99_999,
-  });
-  assert.equal(waits.length, 0);
-  assert.equal(result.phase, 'platform-ensure');
-});
 
 test('observeSelectedServiceState routes observability on both profiles', () => {
   for (const profileId of ['dev', 'release']) {
@@ -2095,3 +1731,131 @@ test('observeSelectedServiceState routes observability on both profiles', () => 
     'not-installed',
   );
 });
+
+// ---- INFRA-E2-B1a T03 | retired plan/up negatives ----
+
+const INFRA_CLI_MODULE = new URL('./infra-cli.mjs', import.meta.url);
+const SERVICE_MATRIX = ['none', 'core', 'all', 'postgres,redis'];
+
+function stubInfraCliEnv() {
+  const stubDir = mkdtempSync(join(tmpdir(), 'infra-cli-stub-path-'));
+  const stateRoot = mkdtempSync(join(tmpdir(), 'infra-cli-monitor-'));
+  const home = mkdtempSync(join(tmpdir(), 'infra-cli-home-'));
+  const stubLog = join(stubDir, 'stub.log');
+  for (const name of ['kind', 'kubectl', 'docker', 'helm', 'pnpm', 'bash']) {
+    const script = join(stubDir, name);
+    writeFileSync(
+      script,
+      '#!/usr/bin/env sh\necho "$@" >> "$STUB_LOG"\nexit 97\n',
+    );
+    chmodSync(script, 0o755);
+  }
+  return {
+    env: {
+      PATH: stubDir,
+      STUB_LOG: stubLog,
+      HOME: home,
+      OFFSCREEN_MONITOR_STATE_ROOT: stateRoot,
+    },
+    stubDir,
+    stubLog,
+    stateRoot,
+  };
+}
+
+for (const command of ['up', 'plan']) {
+  for (const profileId of ['dev', 'release']) {
+    for (const services of SERVICE_MATRIX) {
+      test(`INFRA-E2-B1a T03 parse rejects ${command} ${profileId} ${services}`, () => {
+        const parsed = parseInfraCliArgs([
+          command,
+          '--env',
+          profileId,
+          '--services',
+          services,
+        ]);
+        assert.equal(parsed.ok, false);
+        assert.equal(parsed.exitCode, 2);
+      });
+    }
+  }
+}
+
+for (const command of ['up', 'plan']) {
+  for (const profileId of ['dev', 'release']) {
+    for (const services of SERVICE_MATRIX) {
+      test(`INFRA-E2-B1a T03 runInfraCliArgv rejects ${command} ${profileId} ${services}`, () => {
+        let runCalls = 0;
+        let runnerCalls = 0;
+        const result = runInfraCliArgv(
+          [command, '--env', profileId, '--services', services],
+          {
+            run: () => {
+              runCalls += 1;
+              return { ok: true, stdout: '' };
+            },
+            runner: () => {
+              runnerCalls += 1;
+              return { ok: true, status: 0 };
+            },
+            io: { write: () => {}, writeError: () => {} },
+          },
+        );
+        assert.equal(result.exitCode, 2);
+        assert.equal(runCalls, 0);
+        assert.equal(runnerCalls, 0);
+      });
+    }
+  }
+}
+
+for (const command of ['up', 'plan', 'bogus']) {
+  test(`INFRA-E2-B1a T03 dispatchInfraCli rejects imported ${command}`, () => {
+    let runCalls = 0;
+    let runnerCalls = 0;
+    const result = dispatchInfraCli(
+      { ok: true, command, profileId: 'dev', services: 'none' },
+      {
+        run: () => {
+          runCalls += 1;
+          return { ok: true, stdout: '' };
+        },
+        runner: () => {
+          runnerCalls += 1;
+          return { ok: true, status: 0 };
+        },
+      },
+    );
+    assert.equal(result.exitCode, 2);
+    assert.equal(runCalls, 0);
+    assert.equal(runnerCalls, 0);
+  });
+}
+
+test('INFRA-E2-B1a T03 removed ensure exports stay absent', async () => {
+  const ns = await import('./infra-cli.mjs');
+  assert.equal('runInfraUp' in ns, false);
+  assert.equal('buildInfraEnsurePreview' in ns, false);
+  assert.equal('DEV_CLUSTER_CLI' in ns, false);
+  assert.equal('RELEASE_CLUSTER_UP' in ns, false);
+});
+
+for (const argvSuffix of [
+  ['up', '--env', 'dev', '--services', 'none'],
+  ['plan', '--env', 'release', '--services', 'core'],
+]) {
+  test(`INFRA-E2-B1a T03 direct executable rejects ${argvSuffix[0]}`, () => {
+    const { env, stubLog, stateRoot } = stubInfraCliEnv();
+    const result = spawnSync(
+      execPath,
+      [fileURLToPath(INFRA_CLI_MODULE), ...argvSuffix],
+      { env, encoding: 'utf8' },
+    );
+    assert.equal(result.status, 2);
+    assert.equal(result.stdout ?? '', '');
+    assert.match(result.stderr ?? '', /unknown command/);
+    assert.equal(existsSync(stubLog), false);
+    const stateEntries = existsSync(stateRoot) ? readdirSync(stateRoot) : [];
+    assert.equal(stateEntries.length, 0);
+  });
+}

@@ -192,6 +192,7 @@ export default ts.config(
   {
     ignores: [
       '**/dist/**',
+      '**/build/**',
       '**/.next/**',
       '**/next-env.d.ts',
     ],
@@ -211,6 +212,44 @@ export default ts.config(
               'Use package names, not deep relative monorepo paths.',
             ],
           ]),
+        },
+      ],
+    },
+  },
+  {
+    files: ['**/*.ts', '**/*.tsx'],
+    ignores: ['packages/domain/story-play/**'],
+    rules: {
+      // A separate rule id from the layered `no-restricted-imports` blocks, which
+      // replace each other per file; this one applies to every other package.
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: banGroups([
+            [
+              ['@offscreen/usage/composition'],
+              'Only @offscreen/story-play may import the Usage composition subpath.',
+            ],
+          ]),
+        },
+      ],
+    },
+  },
+  {
+    files: ['packages/domain/story-play/src/**/*.ts'],
+    ignores: ['packages/domain/story-play/src/steps/settle.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@offscreen/usage/composition',
+              importNames: ['observeAttempt'],
+              message:
+                'Only steps/settle.ts (transaction B) may import observeAttempt.',
+            },
+          ],
         },
       ],
     },

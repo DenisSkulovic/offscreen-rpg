@@ -1,14 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { execPath } from 'node:process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const RELEASE_PLATFORM_ENSURE = join(
-  REPO_ROOT,
-  'infra/environments/release/platform.mjs',
-);
+const STACK_MJS_MODULE = new URL('./stack.mjs', import.meta.url);
 import {
   runStackPreflight,
   readInfraPinFiles,
@@ -17,8 +24,7 @@ import {
 } from './stack-preflight.mjs';
 import { assertReleaseDownAllowlist, buildStackPlan } from './stack-lifecycle.mjs';
 import { EXPECTED_IMPORT_ROOTS } from '../../infra/verification/release-acceptance/turn03/fixture-import-roots.mjs';
-import { readFileSync } from 'node:fs';
-import { runStackCliArgv } from './stack.mjs';
+import { runPlannedCommand, runStackCliArgv } from './stack.mjs';
 
 const PRESERVE_NAMESPACES = ['lab-postgres', 'lab-objects', 'lab-temporal', 'lab-content-bootstrap'];
 
@@ -66,22 +72,32 @@ function assertNoForbiddenDownPattern(commands) {
   assert.ok(!/port-forward/i.test(flat), 'plan must not port-forward');
 }
 
-test('foreign context probes refuse up/down/reset with empty commands', () => {
+test('foreign context probes refuse up/reset before preflight and down with empty commands', () => {
   const probes = healthyProbes({ currentContext: 'minikube' });
   assert.equal(runStackPreflight(probes).ok, false);
   const observation = defaultObservation();
-  for (const command of /** @type {const} */ (['up', 'down', 'reset'])) {
+  for (const command of /** @type {const} */ (['up', 'reset'])) {
     const plan = buildStackPlan({
       command,
       probes,
       observation,
-      confirmation: command === 'reset' ? 'kind-offscreen-release' : undefined,
+      confirmation: 'kind-offscreen-release',
     });
     assert.equal(plan.ok, false);
+    assert.equal(plan.exitCode, 2);
     assert.deepEqual(plan.commands, []);
-    assert.equal(mutateEquivalentCommands(plan.commands).length, 0);
-    assert.deepEqual(plan.urls, []);
+    assert.ok(plan.messages.some((m) => /retired/.test(m)));
   }
+  const down = buildStackPlan({
+    command: 'down',
+    probes,
+    observation,
+  });
+  assert.equal(down.ok, false);
+  assert.equal(down.exitCode, 1);
+  assert.deepEqual(down.commands, []);
+  assert.equal(mutateEquivalentCommands(down.commands).length, 0);
+  assert.deepEqual(down.urls, []);
 });
 
 test('up and reset of the retired legacy release stack are refused with no command, whatever the cluster state', () => {
@@ -118,34 +134,24 @@ test('down deletes allowlist only; preserves cluster data namespaces', () => {
   assertNoForbiddenDownPattern(plan.commands);
 });
 
-test('down and reset plans do not mutate cluster or platform backing', () => {
+test('down plan does not mutate cluster or platform backing; reset is refused', () => {
   const down = buildStackPlan({
     command: 'down',
     probes: healthyProbes(),
     observation: defaultObservation({ clusterPresent: true }),
   });
+  const flat = down.commands.map((cmd) => cmd.join(' ')).join('\n');
+  assert.ok(!flat.includes('platform.mjs'), 'down must not run platform ensure');
+  assert.ok(!flat.includes('install.sh'), 'down must not install app release');
   const reset = buildStackPlan({
     command: 'reset',
     probes: healthyProbes({ currentContext: null }),
     confirmation: 'kind-offscreen-release',
     observation: defaultObservation(),
   });
-  const flat = [...down.commands, ...reset.commands]
-    .map((cmd) => cmd.join(' '))
-    .join('\n');
-  assert.ok(!flat.includes('platform.mjs'), 'down/reset must not run platform ensure');
-  assert.ok(!flat.includes('install.sh'), 'down/reset must not install app release');
-});
-
-test('reset with cluster name missing kind- prefix => empty commands', () => {
-  const plan = buildStackPlan({
-    command: 'reset',
-    probes: healthyProbes({ currentContext: null }),
-    confirmation: 'offscreen-release',
-    observation: defaultObservation(),
-  });
-  assert.equal(plan.ok, false);
-  assert.deepEqual(plan.commands, []);
+  assert.equal(reset.ok, false);
+  assert.equal(reset.exitCode, 2);
+  assert.deepEqual(reset.commands, []);
 });
 
 test('owned downAllowlist matches eleven release workloads and fixture import roots stay canonical', () => {
@@ -160,6 +166,130 @@ test('owned downAllowlist matches eleven release workloads and fixture import ro
   assert.ok(!('contextName' in owned));
   assert.ok(!('resetConfirmation' in owned));
   assert.ok(!('expectedImportRoots' in owned));
+  assert.ok(!('clusterUp' in owned));
+  assert.ok(!('clusterReset' in owned));
+  assert.ok(!('releasePlatformEnsure' in owned));
+  assert.ok(!('releaseInstall' in owned));
+});
+
+function stubStackCliEnv() {
+  const stubDir = mkdtempSync(join(tmpdir(), 'stack-cli-stub-path-'));
+  const stateRoot = mkdtempSync(join(tmpdir(), 'stack-cli-monitor-'));
+  const home = mkdtempSync(join(tmpdir(), 'stack-cli-home-'));
+  const stubLog = join(stubDir, 'stub.log');
+  for (const name of ['bash', 'kind', 'kubectl', 'docker', 'helm', 'pnpm']) {
+    const script = join(stubDir, name);
+    writeFileSync(
+      script,
+      '#!/usr/bin/env sh\necho "$@" >> "$STUB_LOG"\nexit 97\n',
+    );
+    chmodSync(script, 0o755);
+  }
+  return {
+    env: {
+      PATH: stubDir,
+      STUB_LOG: stubLog,
+      HOME: home,
+      OFFSCREEN_MONITOR_STATE_ROOT: stateRoot,
+    },
+    stubLog,
+    stateRoot,
+  };
+}
+
+test('INFRA-E2-B1b imported CLI rejects up and reset before probes or runner', async () => {
+  const stateRoot = mkdtempSync(join(tmpdir(), 'stack-imported-monitor-'));
+  for (const argv of [['up'], ['reset', 'kind-offscreen-release'], ['up', 'kind-offscreen-release']]) {
+    let runnerCalls = 0;
+    let probeCalls = 0;
+    let spawnCalls = 0;
+    const result = await runStackCliArgv(argv, {
+      runner: () => {
+        runnerCalls += 1;
+        return { status: 0 };
+      },
+      collectProbes: () => {
+        probeCalls += 1;
+        return healthyProbes();
+      },
+      spawnSync: () => {
+        spawnCalls += 1;
+        return { status: 0 };
+      },
+      operationDeps: { stateRoot, skipGit: true },
+    });
+    assert.equal(result.exitCode, 2);
+    assert.equal(runnerCalls, 0);
+    assert.equal(probeCalls, 0);
+    assert.equal(spawnCalls, 0);
+    assert.equal(readdirSync(stateRoot).length, 0);
+  }
+});
+
+test('INFRA-E2-B1b imported plan rejects up and reset with empty commands', () => {
+  const observation = defaultObservation();
+  for (const command of /** @type {const} */ (['up', 'reset'])) {
+    const plan = buildStackPlan({
+      command,
+      probes: healthyProbes(),
+      observation,
+      confirmation: 'kind-offscreen-release',
+    });
+    assert.equal(plan.ok, false);
+    assert.equal(plan.exitCode, 2);
+    assert.deepEqual(plan.commands, []);
+    let calls = 0;
+    runPlannedCommand(
+      command,
+      { probes: healthyProbes(), observation, confirmation: 'kind-offscreen-release' },
+      () => {
+        calls += 1;
+        return { status: 0 };
+      },
+    );
+    assert.equal(calls, 0);
+  }
+});
+
+for (const argvSuffix of [['up'], ['reset', 'kind-offscreen-release']]) {
+  test(`INFRA-E2-B1b direct stack.mjs rejects ${argvSuffix[0]} without stubs`, () => {
+    const { env, stubLog, stateRoot } = stubStackCliEnv();
+    const result = spawnSync(
+      execPath,
+      [fileURLToPath(STACK_MJS_MODULE), ...argvSuffix],
+      { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+    );
+    assert.equal(result.status, 2);
+    assert.match(result.stderr ?? '', /retired/);
+    assert.equal(existsSync(stubLog), false);
+    const stateEntries = existsSync(stateRoot) ? readdirSync(stateRoot) : [];
+    assert.equal(stateEntries.length, 0);
+  });
+}
+
+test('INFRA-E2-B1b stack.mjs has no dashboard or TTY activation path', () => {
+  const stackSource = readFileSync(fileURLToPath(STACK_MJS_MODULE), 'utf8');
+  assert.equal(existsSync(join(REPO_ROOT, 'scripts/repo-tools/stack-dashboard.mjs')), false);
+  assert.doesNotMatch(stackSource, /isTTY/);
+  assert.doesNotMatch(stackSource, /stack-dashboard/);
+});
+
+test('INFRA-E2-B1b direct stack.mjs up on a TTY exits 2 without stubs', async (t) => {
+  const scriptPath = '/usr/bin/script';
+  if (!existsSync(scriptPath)) {
+    t.skip('no pty tool');
+    return;
+  }
+  const { env, stubLog, stateRoot } = stubStackCliEnv();
+  const result = spawnSync(
+    scriptPath,
+    ['-qec', `${execPath} ${fileURLToPath(STACK_MJS_MODULE)} up`, '/dev/null'],
+    { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+  );
+  assert.equal(result.status, 2);
+  assert.equal(existsSync(stubLog), false);
+  const stateEntries = existsSync(stateRoot) ? readdirSync(stateRoot) : [];
+  assert.equal(stateEntries.length, 0);
 });
 
 test('assertReleaseDownAllowlist refuses extra resources and forbidden kinds', () => {

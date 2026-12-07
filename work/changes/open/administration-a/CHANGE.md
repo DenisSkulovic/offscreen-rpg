@@ -1,6 +1,6 @@
 # ADM-D01 A | Development-only staff shell, exact account finder and durable disclosure audit
 
-**State: PLANNED, not commissioned. Not independently reviewed. Nothing here exists in source.** Planning base `5bf9111b79002357d1065300a83e5a0db499ac20`; Wave V reference `669e533a676adb2604d9bf72db404730e6a73da5` (not on `main`). Every proof is NOT RUN. Activation additionally needs the DEV launcher Change (requested, not commissioned, not existing). [SOURCE-MAP](SOURCE-MAP.md), [TASKS](TASKS.md), [PROOF](PROOF.md).
+**State: READY (dependency-gated), not commissioned.** Independent readiness review 2026-12-07 against main `586d07efc8428a6e0b58a1b0799eb0fd2e11bc00`: no Critical or High. Nothing in this Change exists in source. Every proof is NOT RUN. Wave V checkpoint `56c5a11a493253d9ca7e032528f8783afa67d10c` is an ancestor of this main; the migration journal tail is `0007_story_publication`. Activation and native lab proof still need the DEV launcher Change, which was re-checked and still does not exist. This review does not commission ADM. [SOURCE-MAP](SOURCE-MAP.md), [TASKS](TASKS.md), [PROOF](PROOF.md).
 
 ## Authority
 
@@ -27,10 +27,10 @@ Out of A: Stories membership (B1), attempts (B2), finance (C), audit UI or expor
 
 | Dependency | Gates | Status |
 |---|---|---|
-| Wave V integrated on the target (migration tail and registry settled) | T03 and everything that applies migrations (T07) | Not on `main` (branch tail 0006). T01, T02, T04, T05 and T06 do not need it. |
-| DEV launcher opt-in Change | Activation of anything above, native lab proof N | **Requested, not commissioned, does not exist** ([dossier §9](../../../designs/open/administration/E1-DRAFT.md#counterpart-planning-requests-2026-12-06)). Until it lands there is no path that starts the dev entry through the launcher. A's source proof does not substitute for DEV qualification. |
-| Stories reads (`readMembershipForPair`, `readStoryRootSummary`) | B1 only | Requested, not commissioned. A has no Stories import. |
-| MONO-D01-04 script cleanup | New package scripts and test layout | If joined at dispatch, new packages use its Family A target; otherwise the Stories pattern (T02 rule). |
+| Wave V on the target | T03 and T07 | Satisfied on this main. Journal tail `0007_story_publication`; `registry/index.ts` exports stories and story-play. The audit migration still takes the next free index at dispatch. No number is reserved. |
+| DEV launcher opt-in Change | Activation and native lab proof, not source construction | **Requested, not commissioned, does not exist.** Re-checked 2026-12-07: `scripts/dev-actions.sh` `api-start` still runs only `node dist/src/main.js`. The request in [dossier §9](../../../designs/open/administration/E1-DRAFT.md#counterpart-planning-requests-2026-12-06) is unchanged. A's source proof does not substitute for DEV qualification. |
+| Stories reads (`readMembershipForPair`, `readStoryRootSummary`) | B1 only | Still absent from `packages/domain/stories`. The §9 request stands. A has no Stories import. |
+| MONO-D01-04 script cleanup | New package scripts and test layout | Joined on this main. New packages use its Family A target. |
 
 ## Physical shape (placement per dossier §9; checked against `packages/README.md` and the architecture laws)
 
@@ -110,13 +110,13 @@ Migration tail (hand-appended after the generated `CREATE SCHEMA`/`CREATE TABLE`
 
 ## Custody and serialization
 
-- **Migration custody (serialized, owner-controlled).** T03 runs alone, after Wave V is integrated on the target and the coordinator holds the migration lock. It reads the target's `_journal.json` and takes the next free index; **no number is reserved by this packet** and none may be assumed from the Wave V branch (tail 0006 there). If another migration joined first, regenerate on the new tail. A migration in the Wave V window or on top of an unjoined Wave V stops the card.
+- **Migration custody (serialized, owner-controlled).** T03 runs alone while the coordinator holds the migration lock. Wave V is already on main, tail `0007_story_publication`. T03 reads the target's `_journal.json` and takes the next free index. **No number is reserved**, including 0008. If another migration joined first, regenerate on the new tail.
 - **Shared files** (lockfile, `apps/api/package.json`, `apps/web/package.json`, `eslint.config.mjs`, registry files): see [SOURCE-MAP collisions](SOURCE-MAP.md#concurrent-custody-collisions). Rebase onto the other result; never overwrite.
 - **Never edited:** `scripts/dev-actions.sh`, `scripts/dev.sh`, `infra/development/**`, `postgres-init.sh`, existing migration SQL and journal entries, Usage, Stories, Story Play, DWB, Temporal.
 
 ## Execution
 
-Proposed target: the current integration branch; branch `change/adm-d01-a` in a linked worktree; one coordinator on Sonnet per [model policy](../../../../.claude/MODEL-POLICY.md). T01, T02, T05 (against stub ports) and T06 are independently eligible and may overlap (source-first); T04 joins T01+T02; T03 and T07 are gated by Wave V on the target. Native steps stay NOT RUN until the DEV Change and resource authority exist.
+Proposed target: the current integration branch; branch `change/adm-d01-a` in a linked worktree; one coordinator on Sonnet per [model policy](../../../../.claude/MODEL-POLICY.md). T01, T02, T05 (against stub ports) and T06 may overlap; T04 joins T01+T02; T03 holds the migration lock; T07 runs after T03. Native steps stay NOT RUN until the DEV Change and resource authority exist. This packet is not commissioned by the 2026-12-07 readiness review.
 
 Delegated worker: one card plus [SOURCE-MAP](SOURCE-MAP.md) rows and the [PROOF](PROOF.md) sections it names. No paid calls, provider calls, secrets, real grants, network beyond the assigned frozen install, destructive operations outside owned generated output, or unrelated edits.
 

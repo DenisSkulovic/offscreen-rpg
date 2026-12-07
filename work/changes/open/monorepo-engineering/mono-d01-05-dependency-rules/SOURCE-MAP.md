@@ -1,17 +1,17 @@
 # MONO-D01-05 | Source map
 
-Verified at `main` `5bf9111b79002357d1065300a83e5a0db499ac20` (clean). Pins: Node 24.19.0, pnpm 11.19.0, Turbo 2.10.13, dependency-cruiser 18.9.0 (exact, from the owner receipts; not installed at planning).
+Verified at `main` `586d07efc8428a6e0b58a1b0799eb0fd2e11bc00` (clean). Pins: Node 24.19.0, pnpm 11.19.0, Turbo 2.10.13, dependency-cruiser 18.9.0 (exact, from the owner receipts; not installed at planning). The earlier base `5bf9111b7` is an ancestor. Do not treat a difference that this map already records as a stop.
 
 ## Anchors
 
 | Anchor | Fact at base | Use |
 |---|---|---|
-| `package.json` | 76 scripts, no `lint:deps`; `devDependencies` has no `dependency-cruiser`; no `type` field | T02 adds the devDependency, T03 the scripts; config must be `.cjs` |
+| `package.json` | 73 scripts, no `lint:deps`; `devDependencies` has no `dependency-cruiser`; no `type` field. Since `5bf9111b7`: `test:fast`, `infra:plan` and `infra:up` removed; `test:db` and `test:auth` rewritten | T02 adds the devDependency, T03 the scripts; config must be `.cjs` |
 | `.npmrc` | `save-exact=true`, `engine-strict=true` | `pnpm add` writes the exact pin |
 | `pnpm-workspace.yaml` | 9 workspace globs, `allowBuilds` of 7 names, one patch | No edit; new build script stops the Change |
-| `.github/workflows/code.yml:80-82` | `Build` step has no `id`, runs `pnpm build`, `if` on `steps.dependencies.outcome` | After D01-04 the lines shift; locate by name |
+| `.github/workflows/code.yml:77-79` | `Build` step has no `id`, runs `pnpm build`, `if` on `steps.dependencies.outcome` | Locate the step by name |
 | `.github/workflows/code.yml:168` | `ci_gate` needs `code` | No edit |
-| `scripts/repo-tools/root-command-surface.test.mjs:16,41` | `REQUIRED_ROOT_KEYS`, `FORBIDDEN_ROOT_KEYS` | T03 adds `lint:deps` to required |
+| `scripts/repo-tools/root-command-surface.test.mjs:16,38` | `REQUIRED_ROOT_KEYS`, `FORBIDDEN_ROOT_KEYS` (`infra:plan`, `infra:up`, `test:fast`, `stack:up`, `stack:reset` already forbidden) | T03 adds `lint:deps` to required |
 | `apps/web/tsconfig.json:13-14` | `baseUrl "."`, `paths {"@/*": ["./*"]}` | `tsConfig` stays unset; fixture proves `@/` unresolvable. No tracked file imports `@/` (`git grep` finds only the tsconfig line) |
 | `packages/web/*/package.json` | `exports "." : "./src/index.ts"` (source export, no dist) | Web packages resolve into `src`; browser roots see them directly |
 | `packages/platform/authn/package.json` | `./schemas` -> `dist/src/schemas.js` (a file); `./db` -> `dist/src/db/tables.js` | `schemas-pure` path `(dist/)?src/schemas` must match both a file and a directory form |
@@ -35,7 +35,7 @@ Corrected command used by this packet (a superset for the named workspaces, work
 depcruise "apps/*/{app,src,test}" "packages/*/*/{src,test}" "tools/{api-integration,db-migrations}/{src,test,scripts}" "tools/verification/{runner,resources,suites}" --config .dependency-cruiser.cjs --output-type err-long
 ```
 
-`packages/*/*/{src,test}` also matches `packages/web/*`; any workspace added later whose tree is not named is caught by the PROOF P0 coverage census, not silently skipped. This deviates from the ratified glob text only by covering a workspace the design intended to cover and excluding a non-workspace; the coordinator confirms it at commission (CHANGE T01 stop).
+`packages/*/*/{src,test}` also matches `packages/web/*`, and on this main it matches `packages/domain/stories` and `packages/domain/story-play`. `@offscreen/temporal-payloads` uses the same shape. `tools/storyteller-publish`, if present, is the one named extension (`tools/storyteller-publish/{src,test}`). Any other workspace whose tree no glob names is caught by the PROOF P0 coverage census and stops T01. This deviates from the ratified glob text only by covering workspaces the design intended to cover and excluding the non-workspace `tools/dev-environments`.
 
 ## Parity gaps found at verification
 

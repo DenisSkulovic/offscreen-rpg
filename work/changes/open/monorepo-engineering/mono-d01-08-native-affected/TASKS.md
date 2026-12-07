@@ -1,7 +1,7 @@
 # MONO-D01-08 | Task queue
 
-- **Base:** `5bf9111b79002357d1065300a83e5a0db499ac20`. Recheck the target, D01-04's resulting `affected-check` and `turbo.json`, and the Turbo version before T01.
-- **State:** PLANNED, not commissioned.
+- **Base:** `586d07efc8428a6e0b58a1b0799eb0fd2e11bc00`. Recheck the target, `affected-check` and `turbo.json`, and the Turbo version before T01. `test:fast` is already gone and `globalDependencies` is `[".node-version"]`.
+- **State:** COMMISSIONED (dependency-gated), 2026-12-07. Dispatch only after MONO-D01-06 has joined. Shared-root writes serialize with MONO-D01-07.
 - **Contract:** [CHANGE](CHANGE.md); case table in [SOURCE-MAP](SOURCE-MAP.md#parity-cases-design-64).
 - **Order:** T01 → T02 → T03 → T04 → T05, serial, one coordinator. The retired tool is not deleted before T05.
 

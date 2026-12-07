@@ -59,6 +59,9 @@ import {
 
 const MEDIA_TYPE = 'text/plain; charset=utf-8';
 
+/** ESM `FileNotFoundError` for Mastra read-before-write (`instanceof` differs from the static import). */
+const mastraWorkspaceEsm = import('@mastra/core/workspace');
+
 /** The model sent something this mount can never hold. Known-no-effect. */
 export class InvalidWorkingPathError extends FilesystemError {
   constructor(path: string) {
@@ -511,8 +514,11 @@ export function workingFilesystem(
             };
           }
           await budget();
-          if (!(await isDirectory(tx, logical)))
-            throw new FileNotFoundError(path);
+          if (!(await isDirectory(tx, logical))) {
+            const { FileNotFoundError: EsmFileNotFoundError } =
+              await mastraWorkspaceEsm;
+            throw new EsmFileNotFoundError(path);
+          }
           const epoch = new Date(0);
           return {
             name: logical === '' ? '/' : (logical.split('/').pop() ?? logical),
