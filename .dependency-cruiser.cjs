@@ -241,10 +241,12 @@ module.exports = {
     {
       name: 'testing-subpath-test-only',
       comment:
-        'The object-storage `./testing` export is imported only from test files (temporal-payloads `./testing` joins when that package lands).',
+        'The object-storage and temporal-payloads `./testing` exports are imported only from test files.',
       severity: 'error',
       from: { pathNot: TEST_FILES },
-      to: { path: '^packages/foundation/object-storage/dist/testing\\.js$' },
+      to: {
+        path: '^packages/foundation/(object-storage|temporal-payloads)/dist/testing\\.js$',
+      },
     },
     {
       name: 'sql-free',
@@ -287,8 +289,17 @@ module.exports = {
           '^packages/foundation/db/dist/src/(index|migrations/migrate)\\.js$',
       },
     },
-    // ---- Restricted subpaths: one entry per accepted restriction, written by the owning
-    // Change (e.g. @offscreen/usage/composition only from story-play and usage, W6-04). ----
+    // ---- Restricted subpaths: one entry per accepted restriction. ----
+    {
+      name: 'usage-composition-importers',
+      comment:
+        '@offscreen/usage/composition is imported only by story-play and by Usage itself, tests included.',
+      severity: 'error',
+      from: { pathNot: '^packages/(domain/story-play|commerce/usage)/' },
+      to: {
+        path: '^packages/commerce/usage/dist/src/composition/index\\.js$',
+      },
+    },
   ],
   options: {
     preserveSymlinks: false,
