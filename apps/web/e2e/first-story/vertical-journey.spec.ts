@@ -1,11 +1,11 @@
-// W6-11 T02 case 1. NOT RUN.
+// W6-11 T02 case 1.
 import {
   beginButton,
-  FUNDING,
   LONG_PREMISE,
   premiseBox,
   quoteCustom,
 } from '../fixtures/first-story';
+import { fundUser } from '../support/funding';
 import { expect, test } from '../fixtures/test';
 
 test('a 24,000-unit non-BMP premise can be quoted', async ({
@@ -31,13 +31,16 @@ test.fixme('an anonymous draft is restored after sign-in', async ({
   await expect(premiseBox(page)).toHaveValue(LONG_PREMISE);
 });
 
-// Also needs authored writer replies in `support/model-script.ts` and database readback grants
-// (one story, receipt, reservation and charge per step; exact premise round-trip): not authored.
-test.fixme(`${FUNDING} Begin, opening, one choice, next passage and Journal`, async ({
+// Database readbacks (one story, receipt, reservation and charge per step; exact premise round-trip)
+// are not authored.
+test('Begin, opening, one choice, next passage and Journal', async ({
   page,
   sessions,
+  stack,
 }) => {
-  await sessions.signIn(page);
+  test.setTimeout(60_000);
+  const user = await sessions.signIn(page);
+  await fundUser(stack.funding, user.userId);
   await quoteCustom(page, LONG_PREMISE);
   await beginButton(page).click();
   await page.getByRole('link', { name: 'Open first scene' }).click();

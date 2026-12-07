@@ -33,6 +33,8 @@ export interface EnvInput {
   readonly workDir: string;
   readonly egressLog: string;
   readonly authSecret: string;
+  /** Preset Usage account ids the test-only funding source answers for. */
+  readonly fundedAccountIds: readonly string[];
   /** Extra settled settings for a case, for example DEV_INSPECTORS; `undefined` removes a default. */
   readonly overrides?: Record<string, string | undefined>;
 }
@@ -66,7 +68,7 @@ function guarded(egressLog: string): Record<string, string> {
 const key = () => randomBytes(32).toString('base64url');
 
 // The scripted transport never opens a connection; the endpoint only has to be well formed.
-const WRITER_ROUTE = {
+export const WRITER_ROUTE = {
   routeId: 'e2e-route',
   routeVersion: '1',
   providerId: 'e2e-provider',
@@ -81,9 +83,9 @@ const WRITER_ROUTE = {
   },
   maxPhysicalDispatches: 8,
   capMicrousd: {
-    initialization: '100000',
-    opening: '100000',
-    continuation: '100000',
+    initialization: '1000000',
+    opening: '1000000',
+    continuation: '1000000',
   },
 };
 
@@ -109,6 +111,10 @@ export function serviceEnvs(input: EnvInput) {
     OBJECT_STORAGE_FORCE_PATH_STYLE: 'true',
     AWS_ACCESS_KEY_ID: input.objectStorage.accessKeyId,
     AWS_SECRET_ACCESS_KEY: input.objectStorage.secretAccessKey,
+    // Test-only funding; refused unless development-poc with the scripted transport.
+    STORY_SYNTHETIC_FUNDING: 'enabled',
+    STORY_SYNTHETIC_FUNDING_ACCOUNTS: input.fundedAccountIds.join(','),
+    MODELS_TRANSPORT: 'scripted',
   };
   const merged = (env: Record<string, string>): Record<string, string> => {
     const result = { ...env };
@@ -146,7 +152,6 @@ export function serviceEnvs(input: EnvInput) {
     HEALTH_PORT: String(input.workerHealthPort),
     WORKER_DEPLOYMENT_NAME: DEPLOYMENT_NAME,
     WORKER_BUILD_ID: BUILD_ID,
-    MODELS_TRANSPORT: 'scripted',
     MODELS_SCRIPT_MODULE: join(
       REPO_ROOT,
       'apps/web/e2e/support/model-script.ts',
