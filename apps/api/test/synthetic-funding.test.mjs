@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createStorySurface } from '../dist/src/bootstrap/story-surface.js';
+import { createStoryRuntime } from '../dist/src/bootstrap/story-runtime.js';
 
 const funded = {
   STORY_SYNTHETIC_FUNDING: 'enabled',
@@ -18,8 +18,8 @@ test('startup refuses incompatible synthetic funding', async () => {
     [{}, /requires story settings/],
   ])
     await assert.rejects(
-      createStorySurface({ ...funded, ...over }, {}),
+      createStoryRuntime({ ...funded, ...over }, {}),
       message,
     );
-  assert.deepEqual(await createStorySurface({}, {}), {});
+  assert.deepEqual(await createStoryRuntime({}, {}), {});
 });

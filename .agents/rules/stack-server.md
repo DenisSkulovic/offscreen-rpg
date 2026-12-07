@@ -10,43 +10,37 @@
 
 ```text
 apps/api/src/
-  main.ts                    # NestFactory + listen; nothing else
-  app.module.ts              # imports feature modules; registers global providers
-  config/env.schema.ts       # Zod schema for process env, parsed once
-  bootstrap/                 # configure-http.ts, configure-swagger.ts
-  health/                    # @nestjs/terminus-style live/ready
-  http/                      # global exception filter, Zod validation pipe
-  modules/<capability>/
+  main.ts                    # telemetry then server bootstrap
+  server.ts                  # process wiring: database, auth, story runtime, listen
+  app.ts / app.module.ts     # createApp() and dynamic root module for tests/hosts
+  config/                    # env schema, host TLS, telemetry
+  bootstrap/                 # HTTP wiring, logging, database lifecycle, story-runtime composition
+  health/
+  http/                      # Problem Details filter, validation helpers, refusal codes
+  modules/<capability>/      # one folder per product capability, not per technical layer
     <capability>.module.ts
-    <capability>.controller.ts     # one per route family; several only when families differ
-    <capability>.guard.ts          # when the capability needs its own guard
+    <capability>.controller.ts       # one per route family; several when families differ
+    <capability>.providers.ts        # when operation tokens/dependency types are shared or substantial
+    <capability>.guard.ts              # only when the capability needs its own guard
 ```
 
-- **(B)** A controller method reads **authorize → parse → delegate → map**. No SQL, transactions, retries, provider calls or business decisions in `apps/api` ([law](architecture-boundaries.md#appsapi--a-conventional-nestjs-foundation)).
-- **(D)** One Nest module per capability. A package capability is bound with an ordinary provider (`{ provide: StoryService, useFactory: (db) => createStoryService(db), inject: [DATABASE] }`, or `useValue`); domain packages never import `@nestjs/*`. Prefer class tokens or exported `Symbol`/string constants named `SCREAMING_SNAKE` for non-class providers.
-- **(D)** Use native Nest mechanisms by name: guards for authentication/coarse access, pipes for parsing, exception filters for error mapping, interceptors only for real cross-cutting response concerns, `ConfigModule`-style validated config, lifecycle hooks (`onModuleInit`, `beforeApplicationShutdown`, `enableShutdownHooks`) and `@nestjs/terminus` for health. No custom decorator that re-implements one of these.
-- **(D)** Validation: Nest's built-in `StandardSchemaValidationPipe` with the owner's Zod schema (Zod implements Standard Schema; the Nest pipes page recommends this over a hand-written Zod pipe). No parallel class-validator DTO for the same payload. Request/response schemas live once, in the owning package's browser-safe `./schemas` export. _API-D01 plans a local `http/zod-validation.pipe.ts`; prefer the native pipe unless its error mapping demonstrably cannot be met by the global exception filter (recorded for the API-D01 owner, not silently overridden)._
-- **(A)** File names follow Nest's suffix convention (`*.module.ts`, `*.controller.ts`, `*.guard.ts`, `*.filter.ts`, `*.pipe.ts`). These are framework vocabulary, not dumping grounds.
+- **(B)** Capability-oriented organization. Group by product capability (`story-play`, `collections`, `auth`), not by arbitrary technical layers (`services/`, `repositories/`, `entities/`) under each capability. A controller method reads **authorize → parse → delegate → map**. No SQL, transactions, retries, provider calls or business decisions in `apps/api` ([law](architecture-boundaries.md#appsapi--a-conventional-nestjs-foundation)).
+- **(B)** Classes only where Nest or lifecycle requires them (`@Injectable()` guards, filters, shutdown hooks, admission dependency providers). Ordinary product work stays as typed package functions bound through providers; do not manufacture injectable services that only forward arguments to a package function.
+- **(D)** One Nest module per capability. Bind package operations with native providers: `@Injectable()` classes when they carry real HTTP-adjacent responsibility; `Symbol` or string tokens with `useValue` / `useFactory` for operation tables and runtime dependency bags. Straightforward one-off registrations stay in the feature module. Use `<capability>.providers.ts` when operation bindings, tokens and dependency types are shared across controllers or are substantial enough to distract from routing. Controllers are not the home of unrelated feature-wide provider configuration. Process-wide connection composition belongs in `bootstrap/` (for example `createStoryRuntime`), not in feature modules. No dependency registries, command buses, or provider factories that exist only to hide a readable `useValue`.
+- **(D)** Use native Nest mechanisms by name: guards for authentication/coarse access, pipes for parsing, exception filters for error mapping, interceptors only for real cross-cutting response concerns, validated config parsed once outside packages, lifecycle hooks (`onModuleInit`, `beforeApplicationShutdown`, `enableShutdownHooks`) and `@nestjs/terminus` for health. Vocabulary: controller, guard, filter, provider, runtime, configuration, dependencies — not vague architecture nouns.
+- **(D)** Validation: Nest's built-in `StandardSchemaValidationPipe` (via `http/validation.ts` `VALIDATE` / `VALIDATE_SEMANTIC`) with the owning package's Zod schema. Zod implements Standard Schema; schemas live once in the package's browser-safe `./schemas` export. No parallel class-validator DTO for the same payload. The global Problem Details filter maps validation and domain refusals.
+- **(D)** Tests: existing `createApp` option seams stay until a later maintenance case revises them. Future Nest tests should prefer native provider overrides when that avoids adding a production option whose only purpose is test substitution. This convention does not require installing `@nestjs/testing` or migrating the current suite.
+- **(A)** File names follow Nest suffixes (`*.module.ts`, `*.controller.ts`, `*.guard.ts`, `*.filter.ts`) plus honest job names (`*.providers.ts`, `story-runtime.ts`, `command-dependencies.ts`). These are vocabulary, not dumping grounds.
+- **(A)** Review expectations: the controller delegates rather than implementing domain behavior; a new provider names a real responsibility; another service layer would add meaningful value; a human can find the route, dependency token and owning package operation from the module and controller; file names match contents.
 
-```ts
-@Controller('stories')
-@UseGuards(SessionGuard)
-export class StoriesController {
-  constructor(@Inject(STORY_SERVICE) private readonly stories: StoryService) {}
+**Reference controllers (current source):**
 
-  @Post()
-  async create(
-    @CurrentUser() user: User,
-    @Body(new StandardSchemaValidationPipe(createStorySchema))
-    body: CreateStory,
-  ) {
-    const result = await this.stories.create({ ownerId: user.id, ...body }); // package enforces ownership
-    if (result.kind === 'limit-reached')
-      throw new ConflictException('story-limit-reached');
-    return toStoryResponse(result.story);
-  }
-}
-```
+- List/read without side effects: `apps/api/src/modules/stories/stories.controller.ts` (`GET stories/home`, `GET stories`).
+- Quotes: `apps/api/src/modules/story-play/quotes.controller.ts`.
+- Observational reads and status: `apps/api/src/modules/story-play/reads.controller.ts`.
+- Catalogue previews: `apps/api/src/modules/collections/collections.controller.ts`.
+
+A handler should be understandable from its decorators and function body alone.
 
 ## HTTP contracts and errors
 

@@ -1,7 +1,7 @@
 import { createLogger } from '@offscreen/observability';
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
 import { createApp } from './app.js';
-import { createStorySurface } from './bootstrap/story-surface.js';
+import { createStoryRuntime } from './bootstrap/story-runtime.js';
 import { readHostTlsOptions } from './config/host-tls.js';
 import { readConfig, readStoryArchiveEnabled } from './config/env.schema.js';
 import { createAuth, readAuthConfig } from '@offscreen/authn';
@@ -13,13 +13,13 @@ export async function run(
   const logger = createLogger({ serviceName: 'game-api', level });
   let app: Awaited<ReturnType<typeof createApp>> | undefined;
   let database: ReturnType<typeof createDatabase> | undefined;
-  let story: Awaited<ReturnType<typeof createStorySurface>> | undefined;
+  let story: Awaited<ReturnType<typeof createStoryRuntime>> | undefined;
   try {
     const config = readConfig(process.env);
     const storyArchive = readStoryArchiveEnabled(process.env) ? {} : undefined;
     const httpsOptions = readHostTlsOptions(process.env);
     const authConfig = readAuthConfig(process.env);
-    story = await createStorySurface(process.env, logger);
+    story = await createStoryRuntime(process.env, logger);
     database = createDatabase(readDatabaseConfig(process.env), () =>
       logger.error('database connection error outside a request'),
     );

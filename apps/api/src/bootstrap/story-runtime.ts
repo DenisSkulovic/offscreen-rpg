@@ -15,7 +15,7 @@ import {
   readPreviewSubscriberUrl,
   readStoryConfig,
 } from '../config/env.schema.js';
-import type { StorySurface } from '../modules/story-play/story-surface.js';
+import type { StoryRuntimeDependencies } from '../modules/story-play/story-play.providers.js';
 
 /**
  * The process connections of the story routes; empty without story settings. Redis carries
@@ -23,17 +23,19 @@ import type { StorySurface } from '../modules/story-play/story-surface.js';
  * startup does not wait for it. Only the test-only synthetic funding provider exists;
  * without it the package refuses every funded admission.
  */
-export async function createStorySurface(
+export async function createStoryRuntime(
   env: Record<string, string | undefined>,
   logger: Logger,
-): Promise<StorySurface> {
+): Promise<StoryRuntimeDependencies> {
   // Parsed first: a refused inspection setting stops startup with or without story settings.
   const inspection = readInspectionConfig(env);
   const previewUrl = readPreviewSubscriberUrl(env);
   const funding = readSyntheticFunding(env);
   const config = readStoryConfig(env);
   if (!config) {
-    if (funding) throw new Error('Synthetic funding requires story settings');
+    if (funding) {
+      throw new Error('Synthetic funding requires story settings');
+    }
     return {};
   }
   const release = await readStarterRelease(config.starterContentDir);

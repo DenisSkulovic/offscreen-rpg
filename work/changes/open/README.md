@@ -22,6 +22,8 @@
 
 **WEB-CRAFT-02:** [compact Change](web-craft-02/CHANGE.md), commissioned 2026-12-07 from `main` `c333f679e`. Clarifies launch selection, uses the host alias in route files, and stops Story Play command mutations from replaying on reconnect. Carried on `change/web-session-01`; independent review and the `main` join are outstanding. Not qualified or architecturally accepted.
 
+**API-CRAFT-01:** [compact Change](api-craft-01/CHANGE.md), commissioned 2026-12-07 from local `main` `64049eaebd542b29d9a2c2808f1c6791e96c2e61`. Behavior-preserving Nest provider renames and `apps/api` README/stack-server reconciliation. Owner directed the `main` join; independent focused review was not performed. Not qualified or architecturally accepted.
+
 **MONO-D01:** [register](monorepo-engineering/README.md). -01 to -08 are source-complete and archived; -07 is on main as a non-final source checkpoint. Joint acceptance is outstanding.
 
 

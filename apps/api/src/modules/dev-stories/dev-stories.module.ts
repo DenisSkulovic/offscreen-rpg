@@ -6,10 +6,10 @@ import { DevEventsController } from './dev-events.controller.js';
 import {
   DEV_OPERATION_DEFAULTS,
   DEV_OPERATIONS,
-  DEV_SURFACE,
+  DEV_STORY_DEPENDENCIES,
   type DevOperations,
-  type DevSurface,
-} from './dev-surface.js';
+  type DevStoryDependencies,
+} from './dev-stories.providers.js';
 import { WorkbenchController } from './workbench.controller.js';
 
 /** Registered only in the `development-poc` deployment; elsewhere the routes do not exist. */
@@ -18,7 +18,7 @@ export class DevStoriesModule {
   static register(input: {
     auth: DynamicModule;
     database: Database;
-    surface: DevSurface;
+    dependencies: DevStoryDependencies;
     /** Replaced only by tests. */
     operations?: Partial<DevOperations> | undefined;
   }): DynamicModule {
@@ -32,7 +32,7 @@ export class DevStoriesModule {
       ],
       providers: [
         { provide: DATABASE, useValue: input.database },
-        { provide: DEV_SURFACE, useValue: input.surface },
+        { provide: DEV_STORY_DEPENDENCIES, useValue: input.dependencies },
         {
           provide: DEV_OPERATIONS,
           useValue: { ...DEV_OPERATION_DEFAULTS, ...input.operations },

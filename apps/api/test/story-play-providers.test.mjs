@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { test } from 'node:test';
 import { readInspectionConfig } from '../dist/src/config/env.schema.js';
-import { CommandSurface } from '../dist/src/modules/story-play/command-surface.js';
+import { CommandDependencies } from '../dist/src/modules/story-play/command-dependencies.js';
 
 const INSPECTOR = '11111111-1111-4111-8111-111111111111';
 const OTHER = '22222222-2222-4222-8222-222222222222';
 const STORY = '33333333-3333-4333-8333-333333333333';
 
 function launchDeps(inspection) {
-  const surface = new CommandSurface(
+  const commandDependencies = new CommandDependencies(
     {
       keys: { current: { kid: 'k', key: Buffer.alloc(32) }, previous: [] },
       quoteTtlSeconds: 600,
@@ -20,7 +20,7 @@ function launchDeps(inspection) {
     },
     { db: {} },
   );
-  return surface.require().deps;
+  return commandDependencies.requireConfigured().deps;
 }
 
 function recordingTx() {

@@ -23,20 +23,23 @@ import { AuthGuard, type AuthenticatedRequest } from '../auth/auth.guard.js';
 import { OwnerTagGuard } from '../auth/owner-tag.guard.js';
 import {
   concealed,
-  DEV_OPERATIONS,
-  DEV_SURFACE,
   PRIVATE_NO_STORE,
   requestCorrelation,
+} from './dev-stories-http.js';
+import {
+  DEV_OPERATIONS,
+  DEV_STORY_DEPENDENCIES,
   type DevOperations,
-  type DevSurface,
-} from './dev-surface.js';
+  type DevStoryDependencies,
+} from './dev-stories.providers.js';
 
 @Controller('dev/stories')
 @UseGuards(AuthGuard, OwnerTagGuard)
 export class WorkbenchController {
   constructor(
     @Inject(DATABASE) private readonly database: Database,
-    @Inject(DEV_SURFACE) private readonly surface: DevSurface,
+    @Inject(DEV_STORY_DEPENDENCIES)
+    private readonly dependencies: DevStoryDependencies,
     @Inject(DEV_OPERATIONS) private readonly operations: DevOperations,
   ) {}
 
@@ -51,7 +54,7 @@ export class WorkbenchController {
     const result = await concealed(() =>
       this.operations.readWorkbench(
         this.database.db,
-        this.surface.inspection,
+        this.dependencies.inspection,
         { userId: request.user.id },
         {
           storyId,
@@ -60,7 +63,9 @@ export class WorkbenchController {
         },
       ),
     );
-    if (result.kind !== 'ok') throw new RefusalError('not_available');
+    if (result.kind !== 'ok') {
+      throw new RefusalError('not_available');
+    }
     return result.workbench;
   }
 
@@ -77,7 +82,7 @@ export class WorkbenchController {
     const result = await concealed(() =>
       this.operations.listAttemptEvents(
         this.database.db,
-        this.surface.inspection,
+        this.dependencies.inspection,
         { userId: request.user.id },
         {
           storyId,
@@ -87,9 +92,12 @@ export class WorkbenchController {
         },
       ),
     );
-    if (result.kind === 'invalid-cursor')
+    if (result.kind === 'invalid-cursor') {
       throw new RefusalError('invalid_request');
-    if (result.kind !== 'ok') throw new RefusalError('not_available');
+    }
+    if (result.kind !== 'ok') {
+      throw new RefusalError('not_available');
+    }
     return omit(result, 'kind');
   }
 }

@@ -1,12 +1,12 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import type { Database } from '@offscreen/db';
 import { DATABASE } from '../../database-token.js';
+import { CollectionsController } from './collections.controller.js';
 import {
   COLLECTION_OPERATION_DEFAULTS,
   COLLECTION_OPERATIONS,
-  CollectionsController,
   type CollectionOperations,
-} from './collections.controller.js';
+} from './collections.providers.js';
 
 @Module({})
 export class CollectionsModule {

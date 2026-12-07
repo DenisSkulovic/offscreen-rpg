@@ -29,8 +29,12 @@ import {
 } from '../../http/validation.js';
 import { AuthGuard, type AuthenticatedRequest } from '../auth/auth.guard.js';
 import { OwnerTagGuard } from '../auth/owner-tag.guard.js';
-import { CommandSurface } from './command-surface.js';
-import { STORY_OPERATIONS, type StoryOperations } from './story-surface.js';
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- Nest DI metadata
+import { CommandDependencies } from './command-dependencies.js';
+import {
+  STORY_OPERATIONS,
+  type StoryOperations,
+} from './story-play.providers.js';
 
 /** The acknowledged result, or the refusal the filter renders. */
 function acknowledged<T extends { status: string; code?: string }>(
@@ -39,7 +43,9 @@ function acknowledged<T extends { status: string; code?: string }>(
   if (result.status === 'commitUnknown') {
     throw new RefusalError('outcome_unknown');
   }
-  if (result.status === 'refused') throw composerRefusal(result.code ?? '');
+  if (result.status === 'refused') {
+    throw composerRefusal(result.code ?? '');
+  }
   return result as Extract<T, { status: 'admitted' | 'replayed' }>;
 }
 
@@ -50,7 +56,7 @@ export class CommandsController {
   constructor(
     @Inject(DATABASE) private readonly database: Database,
     @Inject(STORY_OPERATIONS) private readonly operations: StoryOperations,
-    private readonly commands: CommandSurface,
+    private readonly commands: CommandDependencies,
   ) {}
 
   @Put('launches/:launchId')
@@ -62,7 +68,7 @@ export class CommandsController {
     @Body({ schema: launchRequestSchema, pipes: [VALIDATE_SEMANTIC] })
     body: LaunchRequest,
   ) {
-    const { deps, start } = this.commands.require();
+    const { deps, start } = this.commands.requireConfigured();
     const receipt = acknowledged(
       await this.operations.launchStory(
         this.database.db,
@@ -90,7 +96,7 @@ export class CommandsController {
     @Body({ schema: decisionRequestSchema, pipes: [VALIDATE] })
     body: DecisionRequest,
   ) {
-    const { deps, start } = this.commands.require();
+    const { deps, start } = this.commands.requireConfigured();
     return this.admitted(
       operationId,
       this.operations.admitDecision(
@@ -113,7 +119,7 @@ export class CommandsController {
     @Body({ schema: openingStartRequestSchema, pipes: [VALIDATE] })
     body: OpeningStartRequest,
   ) {
-    const { deps, start } = this.commands.require();
+    const { deps, start } = this.commands.requireConfigured();
     return this.admitted(
       operationId,
       this.operations.admitOpeningStart(
@@ -136,7 +142,7 @@ export class CommandsController {
     @Body({ schema: retryRequestSchema, pipes: [VALIDATE] })
     body: RetryRequest,
   ) {
-    const { deps, start } = this.commands.require();
+    const { deps, start } = this.commands.requireConfigured();
     return this.admitted(
       operationId,
       this.operations.admitRetry(

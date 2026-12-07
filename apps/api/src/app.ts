@@ -9,7 +9,7 @@ import type { Logger } from '@offscreen/observability';
 import type { Database } from '@offscreen/db';
 import type { Auth } from '@offscreen/authn';
 import { buildAppModule } from './app.module.js';
-import type { StorySurface } from './modules/story-play/story-surface.js';
+import type { StoryRuntimeDependencies } from './modules/story-play/story-play.providers.js';
 import type { BuildAppModuleInput } from './app.module.js';
 import { configureHttp } from './bootstrap/configure-http.js';
 import { NestLogger } from './bootstrap/nest-logger.js';
@@ -23,7 +23,7 @@ export type CreateAppOptions = Readonly<{
   /** Native Nest HTTPS options for the checkout-local development host; absent means plain HTTP. */
   httpsOptions?: HostTlsOptions | undefined;
   /** The story routes; absent means they are not registered. */
-  story?: StorySurface | undefined;
+  story?: StoryRuntimeDependencies | undefined;
   /** The archive routes; absent means they do not exist. */
   storyArchive?: BuildAppModuleInput['storyArchive'];
   collectionOperations?: BuildAppModuleInput['collectionOperations'];
@@ -43,7 +43,9 @@ export async function createApp(
     // Set before the router exists (the router reads these once).
     server.enable('strict routing');
     server.enable('case sensitive routing');
-    if (options.logger) server.use(requestLogging(options.logger));
+    if (options.logger) {
+      server.use(requestLogging(options.logger));
+    }
     app = await NestFactory.create<NestExpressApplication>(
       buildAppModule({
         database,

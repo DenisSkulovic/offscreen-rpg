@@ -4,8 +4,8 @@ import { DATABASE } from '../../database-token.js';
 import {
   STORY_OPERATION_DEFAULTS,
   STORY_OPERATIONS,
-  type StorySurface,
-} from '../story-play/story-surface.js';
+  type StoryRuntimeDependencies,
+} from '../story-play/story-play.providers.js';
 import {
   CatalogueController,
   STARTER_RELEASE,
@@ -18,20 +18,24 @@ export class StoriesModule {
   static register(input: {
     auth: DynamicModule;
     database: Database;
-    surface: StorySurface;
+    runtimeDependencies: StoryRuntimeDependencies;
   }): DynamicModule {
+    const { runtimeDependencies } = input;
     return {
       module: StoriesModule,
       imports: [input.auth],
       controllers: [StoriesController, CatalogueController],
       providers: [
         { provide: DATABASE, useValue: input.database },
-        { provide: STARTER_RELEASE, useValue: input.surface.release ?? null },
+        {
+          provide: STARTER_RELEASE,
+          useValue: runtimeDependencies.release ?? null,
+        },
         {
           provide: STORY_OPERATIONS,
           useValue: {
             ...STORY_OPERATION_DEFAULTS,
-            ...input.surface.operations,
+            ...runtimeDependencies.operations,
           },
         },
       ],

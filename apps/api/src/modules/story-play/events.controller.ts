@@ -1,6 +1,6 @@
 import { once } from 'node:events';
+import type { BeforeApplicationShutdown } from '@nestjs/common';
 import {
-  BeforeApplicationShutdown,
   Controller,
   Inject,
   type MessageEvent,
@@ -23,6 +23,7 @@ import { DATABASE } from '../../database-token.js';
 import { RefusalError } from '../../http/refusal-codes.js';
 import { uuidParam, VALIDATE } from '../../http/validation.js';
 import type { Auth } from '@offscreen/authn';
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- Nest DI metadata
 import { AuthOperations } from '../auth/auth-operations.js';
 import {
   AUTH,
@@ -32,11 +33,11 @@ import {
 } from '../auth/auth.guard.js';
 import { OwnerQueryTagGuard } from '../auth/owner-tag.guard.js';
 import {
-  STORY_SURFACE,
+  STORY_RUNTIME_DEPENDENCIES,
   STREAM_LIMITS,
-  type StorySurface,
+  type StoryRuntimeDependencies,
   type StreamLimits,
-} from './story-surface.js';
+} from './story-play.providers.js';
 
 /** Player events carry no id; the empty one stops Nest from numbering them. */
 const frame = (event: PlayerEvent): MessageEvent =>
@@ -78,7 +79,8 @@ export class EventsController implements BeforeApplicationShutdown {
 
   constructor(
     @Inject(DATABASE) private readonly database: Database,
-    @Inject(STORY_SURFACE) private readonly surface: StorySurface,
+    @Inject(STORY_RUNTIME_DEPENDENCIES)
+    private readonly runtimeDependencies: StoryRuntimeDependencies,
     @Inject(STREAM_LIMITS) private readonly limits: StreamLimits,
     @Inject(AUTH) private readonly auth: Auth,
     private readonly sessions: AuthOperations,
@@ -92,8 +94,10 @@ export class EventsController implements BeforeApplicationShutdown {
     @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
     @SseSignal() signal: AbortSignal,
   ): Promise<Observable<MessageEvent>> {
-    const { subscriber } = this.surface;
-    if (!subscriber) throw new RefusalError('unavailable');
+    const { subscriber } = this.runtimeDependencies;
+    if (!subscriber) {
+      throw new RefusalError('unavailable');
+    }
     const stream = await openPlayerStream(
       {
         db: this.database.db,
@@ -112,13 +116,19 @@ export class EventsController implements BeforeApplicationShutdown {
       stream.close();
     };
     // A client that left while the stream was opening never subscribes it.
-    if (signal.aborted) end();
-    else signal.addEventListener('abort', end, { once: true });
+    if (signal.aborted) {
+      end();
+    } else {
+      signal.addEventListener('abort', end, { once: true });
+    }
+    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- prior SSE handler contract
     return messages(stream, request.res!);
   }
 
   /** An open stream would keep the server from draining. */
   beforeApplicationShutdown(): void {
-    for (const stream of this.open) stream.close();
+    for (const stream of this.open) {
+      stream.close();
+    }
   }
 }

@@ -10,11 +10,6 @@ import {
 } from '@nestjs/common';
 import type { Database } from '@offscreen/db';
 import {
-  readArchiveDocument,
-  readArchiveDocuments,
-  readDocumentHistory,
-} from '@offscreen/story-play';
-import {
   archiveDocumentQuerySchema,
   archiveHistoryQuerySchema,
   archiveQuerySchema,
@@ -28,14 +23,10 @@ import { RefusalError } from '../../http/refusal-codes.js';
 import { uuidParam, VALIDATE } from '../../http/validation.js';
 import { AuthGuard, type AuthenticatedRequest } from '../auth/auth.guard.js';
 import { OwnerTagGuard } from '../auth/owner-tag.guard.js';
-
-export const ARCHIVE_OPERATIONS = Symbol('ARCHIVE_OPERATIONS');
-export const ARCHIVE_OPERATION_DEFAULTS = {
-  readArchiveDocuments,
-  readArchiveDocument,
-  readDocumentHistory,
-};
-export type ArchiveOperations = typeof ARCHIVE_OPERATION_DEFAULTS;
+import {
+  ARCHIVE_OPERATIONS,
+  type ArchiveOperations,
+} from './story-archive.providers.js';
 
 const PRIVATE = 'private, no-store';
 
@@ -65,7 +56,9 @@ export class StoryArchiveController {
     if (result.kind === 'invalid-cursor') {
       throw new RefusalError('invalid_request');
     }
-    if (result.kind !== 'ok') throw new RefusalError('not_available');
+    if (result.kind !== 'ok') {
+      throw new RefusalError('not_available');
+    }
     return omit(result, 'kind');
   }
 
@@ -82,12 +75,12 @@ export class StoryArchiveController {
     { versionId, start, end }: ArchiveDocumentQuery,
   ) {
     // `end` alone is a range from the beginning.
-    const range =
-      end === undefined
-        ? start === undefined
-          ? undefined
-          : { start }
-        : { start: start ?? 0, end };
+    let range: { start: number; end?: number } | undefined;
+    if (end === undefined) {
+      range = start === undefined ? undefined : { start };
+    } else {
+      range = { start: start ?? 0, end };
+    }
     const result = await this.operations.readArchiveDocument(
       this.database.db,
       { userId: request.user.id },
@@ -102,7 +95,9 @@ export class StoryArchiveController {
     if (result.kind === 'invalid-range') {
       throw new RefusalError('invalid_request');
     }
-    if (result.kind !== 'ok') throw new RefusalError('not_available');
+    if (result.kind !== 'ok') {
+      throw new RefusalError('not_available');
+    }
     return omit(result, 'kind');
   }
 
@@ -132,7 +127,9 @@ export class StoryArchiveController {
     if (result.kind === 'invalid-cursor') {
       throw new RefusalError('invalid_request');
     }
-    if (result.kind !== 'ok') throw new RefusalError('not_available');
+    if (result.kind !== 'ok') {
+      throw new RefusalError('not_available');
+    }
     return {
       versions: result.versions,
       ...(result.nextBeforeEdition !== undefined && {

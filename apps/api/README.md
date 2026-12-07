@@ -1,47 +1,77 @@
 # Offscreen API
 
-NestJS HTTP host for authentication, identity and health probes. Business rules live in domain packages; this app maps HTTP to those capabilities.
+NestJS HTTP host on Express. This application owns routing, authentication guards, request validation, response mapping, runtime composition for story capabilities, and process lifecycle. Business rules, SQL, workflows and provider calls live in domain and platform packages; controllers delegate to those operations.
 
-## Boundary laws (binding)
+Binding laws: [architecture boundaries](../../.agents/rules/architecture-boundaries.md). Nest conventions for this app: [stack-server.md NestJS section](../../.agents/rules/stack-server.md#nestjs-appsapi).
 
-A conventional NestJS foundation: `main.ts` bootstrap, `app.module.ts` composition root, validated config, health, HTTP cross-cutting (guards, filters, interceptors, pipes) and per-capability modules with controllers, DTOs and mappers. A controller reads **authorize → parse → delegate → map result**. Never here: domain services, repositories, tables or queries, workflows/activities, provider calls, billing/usage/entitlement logic, a second DI container, dynamic module discovery, or an API-local database pool. All logic lives in packages that a worker or CLI could reuse without importing this app. Binding laws: [architecture boundaries](../../.agents/rules/architecture-boundaries.md).
+## Source tree
 
-## Structure
-
-```
+```text
 src/
-  main.ts                 # process entry
-  bootstrap/bootstrap.ts  # configuration, database, createApp, listen
-  app.ts                  # createApp() for integration tests
-  app.module.ts           # dynamic root module
-  bootstrap/configure-http.ts
-  modules/auth/
-    auth-http.ts          # three exact native Better Auth routes
-    auth-operations.ts    # admitted-work accounting for shutdown
-    auth.guard.ts         # AuthGuard for protected routes
-    identity.controller.ts
-    auth.module.ts
-  health/
+  main.ts                 # OpenTelemetry bootstrap, then server
+  server.ts               # Production entry: env, database, auth, createStoryRuntime, listen
+  app.ts                  # createApp() for integration tests and alternate hosts
+  app.module.ts           # buildAppModule() — conditional feature registration
+  database-token.ts       # DATABASE and ON_SHUTDOWN tokens
+  config/                 # env.schema.ts (Zod), host TLS, telemetry
+  bootstrap/              # configure-http, logging, database lifecycle, story-runtime.ts
+  health/                 # live/ready probes (global prefix excluded)
+  http/                   # Problem Details filter, validation pipes, refusal codes
+  modules/
+    auth/                 # Better Auth mount, AuthGuard, owner-tag guards, GET /api/me
+    stories/              # static stories/home and catalogue before parameterized story routes
+    story-play/           # quotes, commands, reads, SSE events (four controllers)
+    collections/          # document collection previews
+    story-archive/        # member archive reads (registered only when configured)
+    dev-stories/          # development-poc inspection workbench (conditional)
 ```
 
-## Authentication
+Public package exports: `@offscreen/api/app` and `@offscreen/api/config` (unchanged).
 
-The Better Auth instance, config and session resolution live in [`@offscreen/authn`](../../packages/platform/authn). Identity resolves exclusively through `resolveSession`, one verified database-backed read without refresh or cookie cache. Only `POST /api/auth/sign-in/social`, `GET /api/auth/callback/github` and `POST /api/auth/sign-out` reach the SDK; everything else under `/api/auth`, and HEAD, is 404. `GET /api/me` is protected by `AuthGuard` and returns `{ id, name, email }`.
+## Request flow (example)
 
-Missing session → HTTP 401. Known storage failure → sanitized HTTP 503. Unexpected failure → sanitized 500.
+`GET /api/stories/home` with a session cookie:
 
-## Host development
+1. Express middleware under `/api` (origin check on mutations, cache headers) — see `bootstrap/configure-http.ts`.
+2. Nest `AuthGuard` and `OwnerTagGuard` on `StoriesController`.
+3. `Query` / `Param` parsing via `VALIDATE` and package Zod schemas where applicable.
+4. Controller calls `STORY_OPERATIONS.readHome` from `@offscreen/story-play/reads` with `{ userId }`.
+5. Return value maps directly to JSON; errors become RFC 9457 Problem Details through `ProblemDetailsFilter`.
 
-`pnpm --filter @offscreen/api dev` runs through the checkout launcher (`scripts/dev.sh api`, watcher restarts via `api-start`). Both admit the checkout database and role first, then start the API over native HTTPS on `127.0.0.1:<API_PORT>` with the certificate and key paths the launcher derives from `.offscreen-dev-runtime/host-tls/` (`DEV_API_TLS_CERT_FILE`, `DEV_API_TLS_KEY_FILE`; both or neither, never in production). With neither set, the API serves plain HTTP exactly as in a deployment. See the [development runbook](../../docs/runbooks/development.md).
+Same pattern elsewhere: authorize → parse → delegate to owning package → map refusals or success to HTTP.
 
-## Commands
+## Feature modules
+
+| Module | Routes (prefix `/api` unless noted) | Registration |
+| --- | --- | --- |
+| **Authentication** | Exact Better Auth sign-in/callback/sign-out; `GET /me` | Always |
+| **Health** | `GET /healthz/live`, `GET /healthz/ready` | Always |
+| **Stories** | `GET /stories/home`, `GET /stories`, starter catalogue | When story runtime settings are present (`createApp({ story })`) |
+| **Story Play** | launch quotes, commands, reads, `/:storyId/events` SSE | Same as Stories |
+| **Collections** | `GET /collections/...` previews | Always (operations may refuse when data unavailable) |
+| **Story Archive** | `GET /stories/:storyId/archive/...` | When `readStoryArchiveEnabled` env is set |
+| **Developer Workbench** | `GET /dev/capabilities`, `GET /dev/stories/...` | Only when `OFFSCREEN_DEPLOYMENT=development-poc` and inspection config allows |
+
+Held or synthetic capabilities (synthetic funding, unfunded writer routes, missing Temporal/Redis) are refused at runtime with `503` / domain refusals — not production-qualified merely because routes exist.
+
+## Adding an endpoint
+
+1. Find the owning capability module (or add a route to an existing controller in that family).
+2. Reuse the canonical Zod schema and package operation from the owning package's `./schemas` and operation exports.
+3. Add the HTTP method on the appropriate controller; keep `stories/home` registered before `stories/:storyId`.
+4. Bind dependencies through the feature module: operation tables in `<capability>.providers.ts`, runtime bags from `bootstrap/` or `createApp({ story })`.
+5. Apply `AuthGuard`, `OwnerTagGuard` (or query-tag variant for SSE) and `VALIDATE` / `VALIDATE_SEMANTIC` as siblings do — see `quotes.controller.ts` and `collections.controller.ts`.
+6. Add or extend focused tests under `apps/api/test/` (build first: tests import `dist/`).
+
+## Running and testing
 
 ```bash
 pnpm --filter @offscreen/api build
 pnpm --filter @offscreen/api typecheck
-pnpm exec turbo run test --filter=@offscreen/api
+pnpm --filter @offscreen/api test
+pnpm --filter @offscreen/api test:integration   # optional; compiles story-play test tsconfig first
 ```
 
-Public exports: `./app`, `./config`.
+Development host: `pnpm --filter @offscreen/api dev` (checkout launcher via `scripts/dev.sh api`). Database role, TLS and ports are described in the [development runbook](../../docs/runbooks/development.md). Deployment and production configuration are owned by application-deployment and infrastructure docs — not duplicated here.
 
-Integration tests: [`tools/api-integration`](../../tools/api-integration).
+Integration harness: [`tools/api-integration`](../../tools/api-integration).
