@@ -2,7 +2,7 @@
 
 - **Base:** `main` `9ec1a05f4` for T01–T06; `implementation/wave-vi-first-playable` for T07. Recheck the head before dispatch.
 - **State:** PLANNED, not commissioned. **Selected task:** none.
-- **Contract owners:** [DUR §5–§8, §10](../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#5-usage-composition) and [CHANGE](CHANGE.md).
+- **Contract owners:** [DUR §5–§8, §10](../../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#5-usage-composition) and [CHANGE](CHANGE.md).
 - **DAG:** T01 → T02 → T03 → T04 → T07. T05 can run at any time. T06 runs after T01.
 - **Parallel:** T05 (Entitlements) and T06 (repository tooling) write paths disjoint from Usage and its `dist/`, so each may run in its own worktree beside T02–T04. T01–T04 and T07 share Usage `dist/` and run serially.
 - **Shared locks:** the migration stream (T07) and `eslint.config.mjs` / `module-graph.mjs` (T06). Manifest dependency blocks belong to the custodian.
@@ -24,7 +24,7 @@
   - `src/operations.ts:219–239` and `src/settlement.ts:86–103` (classification);
   - `src/dispatch.ts:289–307`;
   - `src/db/queries.ts:28–40` (`lockFinance`);
-  - [DUR §5](../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#5-usage-composition), the "Lock handle" bullet.
+  - [DUR §5](../../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#5-usage-composition), the "Lock handle" bullet.
 - **Algorithm:**
   1. `class FinanceLock { #tx; #state: 'active' | 'closed' | 'committed' }`. The constructor takes a module-private symbol, so no other module can build one. `assertActive(fin, tx)` throws `Error('FINANCE_HANDLE_REFUSED')` unless `fin instanceof FinanceLock && fin.#state === 'active' && fin.#tx === tx`.
   2. `financeTransaction<T>(db, body: (tx, fin) => Promise<T>): Promise<{status: 'committed', value: T} | Refusal | Conflict | CommitUnknown>` runs `db.transaction`:
@@ -54,7 +54,7 @@
 - **May write:** `src/db/tables.ts` (`usageOperation`), `src/composition/run.ts`, `test/unit/run-binding.test.ts`.
 - **Read:**
   - `src/db/tables.ts:130–220`;
-  - [DUR §6 "Binding"](../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#6-start-reconciliation-and-run-binding).
+  - [DUR §6 "Binding"](../../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#6-start-reconciliation-and-run-binding).
 - **Algorithm:**
   - **Columns:** `run_binding_version smallint`, `run_namespace text`, `run_workflow_id text`, `run_id text`, `run_bound_at` ts. All are nullable.
   - **CHECK `usage_operation_run_binding_shape_check`:** either all five columns are null, or all are non-null with version `= 1` and each text field 1–256 bytes (`textBytes`).
@@ -109,8 +109,8 @@
   - `operations.ts:409–465` (`checkRules`, `checkAccountAndLane`);
   - `operations.ts:872–901` (disposition);
   - `budgets.ts:65–110`;
-  - [CONVERGENCE §2.2](../../../../designs/committee/first-playable/CONVERGENCE.md#22-launch-transaction-t0) step 2 and step 6;
-  - [DUR §8](../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#8-outcomes-clearance-publication-and-retry), "Clearance".
+  - [CONVERGENCE §2.2](../../../../../designs/committee/first-playable/CONVERGENCE.md#22-launch-transaction-t0) step 2 and step 6;
+  - [DUR §8](../../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#8-outcomes-clearance-publication-and-retry), "Clearance".
 - **Algorithm:**
   - **`lockActorAndPayer(tx, fin, actorId)`:**
     - first the actor root: `SELECT pg_advisory_xact_lock(hashtextextended('actor:' || $1, 0))`, the key already used by the Usage authority fixture (`test/fixtures/authority.ts:180–200`). Usage cannot row-lock the AuthN user; any future AuthN authority writer must take the same advisory key (recorded in the Usage README at closure);
@@ -134,7 +134,7 @@
 - **May write:** `entitlements/src/sponsorship.ts`, `src/index.ts` (export), `test/unit/sponsorship.test.ts`, and the `CONTRACT.md` row.
 - **Read:**
   - `policy.ts:98` (`fundingModeSchema`) and `:248–264`;
-  - [DUR §10](../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#10-funding-and-the-scripted-environment), "Sponsored product allowance".
+  - [DUR §10](../../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#10-funding-and-the-scripted-environment), "Sponsored product allowance".
 - **Algorithm:** `admitSponsoredFunding({effective: EffectiveUsagePolicy, accountRules: readonly {key, window: {kind}, selector?}[]})`.
   - It is pure and imports nothing from Usage.
   - It answers `admitted` only when `effective.fundingMode === 'sponsored'` and exactly one rule has key `sponsored-lifetime`, window `lifetime` and no selector.
