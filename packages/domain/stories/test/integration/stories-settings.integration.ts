@@ -5,7 +5,11 @@ import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { Client } from 'pg';
 import type { Db } from '@offscreen/document-collections';
-import { createProfile, type ProfileContent } from '@offscreen/storyteller';
+import {
+  createProfile,
+  saveProfile,
+  type ProfileContent,
+} from '@offscreen/storyteller';
 import {
   createStory,
   createStoryInTransaction,
@@ -304,6 +308,59 @@ test('settings: refusals write nothing; the Bell ceiling and a lock bind', async
   ]);
 });
 
+test('settings: every save is held to the stored ceiling, also after narrowing', async () => {
+  const pin = await newProfile();
+  const narrow = {
+    overrides: {},
+    invention: everywhere('compatible-additions'),
+    inventionPreset: 'custom' as const,
+  };
+  const custom = await made(
+    input(pin, {
+      creativeSettings: {
+        ...narrow,
+        inventionCeiling: everywhere('compatible-additions'),
+      },
+    }),
+  );
+  const prepared = await made(
+    input(pin, { creativeSettings: bellSettings }),
+    bell(),
+  );
+  for (const [storyId, valid] of [
+    [custom.storyId, narrow],
+    [prepared.storyId, bellSettings],
+  ] as const) {
+    const wider = {
+      ...valid,
+      invention: { ...valid.invention, places: 'broad' },
+    };
+    const refusal = {
+      kind: 'invalid-settings',
+      issues: [{ code: 'above-ceiling', domain: 'places' }],
+    };
+    const before = await counts();
+    assert.deepEqual(
+      await saveConfiguration(db, alice, saveInput(storyId, 1, wider)),
+      refusal,
+    );
+    assert.deepEqual(await counts(), before);
+    const narrowed = await saveConfiguration(
+      db,
+      alice,
+      saveInput(storyId, 1, {
+        ...valid,
+        invention: everywhere('reference-only'),
+      }),
+    );
+    assert.equal(narrowed.kind, 'saved', JSON.stringify(narrowed));
+    assert.deepEqual(
+      await saveConfiguration(db, alice, saveInput(storyId, 2, wider)),
+      refusal,
+    );
+  }
+});
+
 test('replay identity: origin and settings are part of the create intent', async () => {
   const pin = await newProfile();
   const i = input(pin);
@@ -461,6 +518,29 @@ test('capture: the pinned profile revision supplies defaults and an override rep
     locks: [],
   });
   assert.deepEqual(c.origin, {});
+  // A newer profile revision with other defaults does not reach the pinned configuration.
+  const later = await saveProfile(db, {
+    actorId: 'alice',
+    profileId: withDefaults.profileId,
+    requestKey: randomUUID(),
+    expectedRevisionId: withDefaults.revisionId,
+    content: {
+      name: 'P',
+      description: 'd',
+      body: 'b',
+      presentation: {},
+      skillVersionIds: [],
+      creativeDefaults: { dramaticRhythm: { policy: 'eventful' } },
+    },
+  });
+  assert.ok(
+    later.status === 'applied' && later.revisionId !== withDefaults.revisionId,
+    JSON.stringify(later),
+  );
+  assert.deepEqual(
+    (await capture(s.storyId)).profile.creativeDefaults,
+    defaults,
+  );
 
   const plain = await made(
     input(await newProfile(), {

@@ -16,7 +16,10 @@ import { applyMigrations, type MigrationTarget } from '@offscreen/db/migrate';
 
 // build/test/fixtures -> test -> build -> stories -> domain -> packages -> repository root.
 const REPO_ROOT = resolve(__dirname, '../../../../../..');
-export const REAL_HISTORY = resolve(REPO_ROOT, 'packages/foundation/db/migrations');
+export const REAL_HISTORY = resolve(
+  REPO_ROOT,
+  'packages/foundation/db/migrations',
+);
 
 export const MIGRATOR = 'game_migrate';
 export const RUNTIME = 'game_runtime';

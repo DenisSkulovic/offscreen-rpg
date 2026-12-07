@@ -261,6 +261,38 @@ test('a different intent under the same key is operation-conflict; nothing new i
   });
 });
 
+test('a launch with settings above the ceiling is invalid-input and writes nothing', async () => {
+  const pin = await newProfile(fx.runtime, 'alice');
+  const cmd = launchCommand(alice, pin);
+  const story = (cmd as unknown as { story: { creativeSettings: object } })
+    .story;
+  const over = {
+    ...cmd,
+    story: {
+      ...story,
+      creativeSettings: {
+        ...story.creativeSettings,
+        inventionPreset: 'custom',
+        inventionCeiling: {
+          characters: 'broad',
+          places: 'reference-only',
+          groups: 'broad',
+          worldElements: 'broad',
+          history: 'broad',
+        },
+      },
+    },
+  } as unknown as typeof cmd;
+  const stories = await count('story');
+  const commands = await count('story_play_command');
+  assert.deepEqual(await admit(fx.runtime, over), {
+    kind: 'invalid-input',
+    issues: ['story.creativeSettings: above-ceiling'],
+  });
+  assert.equal(await count('story'), stories);
+  assert.equal(await count('story_play_command'), commands);
+});
+
 test('a retry with a different intent under the same key is operation-conflict', async () => {
   const l = await launchStory(fx);
   await setAttemptStatus(fx, l.attemptId!, 'failed_known');
