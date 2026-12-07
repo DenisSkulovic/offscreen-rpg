@@ -1,6 +1,6 @@
 {
-  "id": "47dd4c14-b76d-4480-8c38-d25eb7877d80",
-  "prevId": "91ecdd20-9df5-4f13-b458-fb8d8e550d5e",
+  "id": "b465e625-dcde-4e43-acb3-a5b50e99adf4",
+  "prevId": "47dd4c14-b76d-4480-8c38-d25eb7877d80",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1458,6 +1458,36 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "run_binding_version": {
+          "name": "run_binding_version",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "run_namespace": {
+          "name": "run_namespace",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "run_workflow_id": {
+          "name": "run_workflow_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "run_bound_at": {
+          "name": "run_bound_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -1611,6 +1641,10 @@
         "usage_operation_close_shape_check": {
           "name": "usage_operation_close_shape_check",
           "value": "(\"usage_operation\".\"closed_to_new_at\" is null and \"usage_operation\".\"close_reason\" is null and \"usage_operation\".\"close_digest\" is null)\n        or (\"usage_operation\".\"closed_to_new_at\" is not null and \"usage_operation\".\"close_reason\" is not null and \"usage_operation\".\"close_digest\" is not null)"
+        },
+        "usage_operation_run_binding_shape_check": {
+          "name": "usage_operation_run_binding_shape_check",
+          "value": "(\"usage_operation\".\"run_binding_version\" is null and \"usage_operation\".\"run_namespace\" is null and \"usage_operation\".\"run_workflow_id\" is null and \"usage_operation\".\"run_id\" is null and \"usage_operation\".\"run_bound_at\" is null)\n        or (\"usage_operation\".\"run_binding_version\" = 1 and \"usage_operation\".\"run_bound_at\" is not null\n          and \"usage_operation\".\"run_namespace\" is not null and octet_length(\"usage_operation\".\"run_namespace\") between 1 and 256\n          and \"usage_operation\".\"run_workflow_id\" is not null and octet_length(\"usage_operation\".\"run_workflow_id\") between 1 and 256\n          and \"usage_operation\".\"run_id\" is not null and octet_length(\"usage_operation\".\"run_id\") between 1 and 256)"
         },
         "usage_operation_close_reason_check": {
           "name": "usage_operation_close_reason_check",

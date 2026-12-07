@@ -27,7 +27,7 @@ Verified on `main` `9ec1a05f4` (2026-12-06). `git diff main implementation/domai
 
 ## Resolved planning questions
 
-1. **Transaction-scoped forms.** [DUR §5](../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#5-usage-composition) lists four operations; T2 (§7.1), `release_reserved` (§7.2) and `close-finance` (§8) also need tx-scoped `authorizeDispatch`, `releaseReserved` and `closeOperation`. They are compositions of existing operations with no new semantics (readiness confirmed).
+1. **Transaction-scoped forms.** [DUR §5](../../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#5-usage-composition) lists four operations; T2 (§7.1), `release_reserved` (§7.2) and `close-finance` (§8) also need tx-scoped `authorizeDispatch`, `releaseReserved` and `closeOperation`. They are compositions of existing operations with no new semantics (readiness confirmed).
 2. **Actor anchor.** `lockActorAndPayer` takes the actor advisory key `hashtextextended('actor:'||id, 0)` before the payer row, the key the Usage authority fixture already uses (`test/fixtures/authority.ts:180–200`). Future AuthN authority writers take the same key.
 3. **Clearance semantics.** `publicationClearance` reuses `inspectOperation`'s unresolved predicate exactly (`operations.ts:940–946`): an incident is resolved only when acknowledged **and** the lane has resumed past its hold revision.
 4. **Caller inputs.** `Admission`, `TrustedContext`, `Quote`, `AttemptBinding`, `Observation` and `TrustedEvidenceSource` are built by Story Play (W6-06 T02 `usage-binding.ts`; W6-07 T02 `steps/binding.ts`); this Change re-exports the types and `consumePermit` only.
