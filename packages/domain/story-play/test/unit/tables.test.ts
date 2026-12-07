@@ -330,3 +330,41 @@ test('package root exports the archive reads, the verified prepared opening and 
     'verifyPreparedRelease',
   ]);
 });
+
+test('admission composition digest and attempt start columns', () => {
+  const column = (table: PgTable, name: string) =>
+    cfg(table).columns.find((c) => c.name === name);
+  const digest = column(tables.storyPlayAdmission, 'composition_digest');
+  assert.equal(digest?.notNull, false);
+  for (const name of [
+    'story_play_admission_composition_digest_check',
+    'story_play_admission_prepared_composition_check',
+  ])
+    assert.ok(constraintNames(tables.storyPlayAdmission).has(name), name);
+
+  const attempt = tables.storyPlayAttempt;
+  assert.equal(column(attempt, 'usage_operation_id')?.notNull, false);
+  assert.equal(column(attempt, 'start_state')?.notNull, true);
+  assert.equal(column(attempt, 'start_state')?.default, 'pending');
+  assert.equal(column(attempt, 'start_requested_at')?.notNull, true);
+  assert.equal(column(attempt, 'start_requested_at')?.hasDefault, true);
+  assert.deepEqual(
+    cfg(attempt)
+      .uniqueConstraints.find(
+        (u) => u.name === 'story_play_attempt_usage_operation_id_key',
+      )
+      ?.columns.map((c) => c.name),
+    ['usage_operation_id'],
+  );
+  assert.ok(
+    constraintNames(attempt).has('story_play_attempt_start_state_check'),
+  );
+  const pending = cfg(attempt).indexes.find(
+    (i) => i.config.name === 'story_play_attempt_pending_start_idx',
+  );
+  assert.deepEqual(
+    pending?.config.columns.map((c) => (c as { name: string }).name),
+    ['start_state', 'start_requested_at'],
+  );
+  assert.ok(pending?.config.where);
+});

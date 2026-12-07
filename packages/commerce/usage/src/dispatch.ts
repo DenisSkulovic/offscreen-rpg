@@ -1,26 +1,13 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { and, eq, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
-import {
-  checkRevisionVector,
-  firstFailingRule,
-  mandatoryRuleGap,
-  requiredScopes,
-  resolveSnapshot,
-  scopeId,
-  selectorMatches,
-  type RuleProjectionFacts,
-  type ScopeRef,
-  type ScopeRules,
-} from './budgets.js';
+import { scopeId } from './budgets.js';
 import {
   findAccount,
   findLane,
   findOperationById,
   isAfter,
   laneEligible,
-  latestPolicy,
-  projectRule,
   sampleNow,
   type AttemptRow,
   type Db,
@@ -36,6 +23,7 @@ import {
 import { requireRun, type RunRef } from './composition/run.js';
 import { usageAttempt } from './db/tables.js';
 import {
+  checkRules,
   currentAdmissionSchema,
   type DenyReason,
   type TrustedContext,
@@ -44,7 +32,6 @@ import {
   admissionSchema,
   attemptBindingSchema,
   canonicalDigest,
-  policyRulesSchema,
   quoteSchema,
   scopeRevisionSchema,
   type Admission,
@@ -458,70 +445,6 @@ function windowEnd(window: MoneyRule['window'], now: string): SQL | undefined {
   }
 }
 
-/**
- * Current policy snapshot and independent per-rule headroom, as at reserve (the
- * operation's own hold is already in H, so nothing further is needed). Also
- * collects the ends of every applicable fixed window for the permit expiry.
- */
-async function currentRules(
-  tx: Tx,
-  admission: Admission,
-  now: string,
-): Promise<{ readonly refusal: DenyReason } | { readonly ends: SQL[] }> {
-  const required = requiredScopes(admission);
-  const vectorRefusal = checkRevisionVector(admission.scopeRevisions, required);
-  if (vectorRefusal !== undefined) return { refusal: vectorRefusal };
-  const stored = new Map<string, readonly MoneyRule[] | undefined>();
-  for (const scope of required) {
-    const row = await latestPolicy(tx, scope);
-    if (row === undefined) {
-      stored.set(scopeId(scope), undefined);
-      continue;
-    }
-    const entry = admission.scopeRevisions.find(
-      (item) => item.scopeKind === scope.kind && item.scopeKey === scope.key,
-    );
-    if (
-      entry === undefined ||
-      entry.revision !== row.revision.toString() ||
-      entry.digest !== row.digest
-    ) {
-      return { refusal: 'policy_drift' };
-    }
-    const rules = policyRulesSchema.safeParse(row.rules);
-    if (!rules.success) return { refusal: 'policy_drift' };
-    stored.set(scopeId(scope), rules.data);
-  }
-  const snapshot: ScopeRules = stored;
-  const refusal = resolveSnapshot(required, snapshot);
-  if (refusal !== undefined) return { refusal };
-  for (const scope of required) {
-    if (mandatoryRuleGap(scope.kind, stored.get(scopeId(scope)) ?? [])) {
-      return { refusal: 'mandatory_rule_missing' };
-    }
-  }
-  const projections: RuleProjectionFacts[] = [];
-  const ends: SQL[] = [];
-  for (const scope of required as ScopeRef[]) {
-    for (const rule of stored.get(scopeId(scope)) ?? []) {
-      if (!selectorMatches(rule.selector, admission)) continue;
-      const projection = await projectRule(tx, rule, scope, now);
-      projections.push({
-        scope,
-        key: rule.key,
-        limitMicrousd: BigInt(rule.limitMicrousd),
-        settledInWindow: projection.settledInWindow,
-        held: projection.held,
-      });
-      const end = windowEnd(rule.window, now);
-      if (end !== undefined) ends.push(end);
-    }
-  }
-  return firstFailingRule(projections, 0n) === undefined
-    ? { ends }
-    : { refusal: 'rule_headroom' };
-}
-
 /** Exact binding against the stored attempt, its stored quote and the lane. */
 function bindingRefusal(
   binding: AttemptBinding,
@@ -713,7 +636,13 @@ export async function authorizeIn(
   }
   const gate = await laneEligible(tx, operation.laneId, operation);
   if (gate !== undefined) return refuse(gate);
-  const rules = await currentRules(tx, admission, now);
+  // As at reserve: nothing further is needed, the operation's own hold is in H.
+  const rules = await checkRules(
+    tx,
+    admission,
+    [{ ...admission, capMicrousd: 0n }],
+    now,
+  );
   if ('refusal' in rules) return refuse(rules.refusal);
 
   // Permit expiry: the earliest of every bound, in database time.
@@ -724,7 +653,10 @@ export async function authorizeIn(
     sql`${callerDeadline}::timestamptz`,
     sql`${bindingData.deadline}::timestamptz`,
     sql`${now}::timestamptz + ${PERMIT_CEILING_SECONDS} * interval '1 second'`,
-    ...rules.ends,
+    // The permit never outlives a fixed window of an applicable rule.
+    ...rules.windows
+      .map((window) => windowEnd(window, now))
+      .filter((end) => end !== undefined),
   ];
   const bound = await tx.execute<{ expiry: string; ms: string }>(sql`
       select e::text as expiry,

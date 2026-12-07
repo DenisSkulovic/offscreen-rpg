@@ -9,7 +9,7 @@
 
 Owner direction applied here, not re-asked:
 - D-1: separate initialization and opening missions; production auto-advances; development can pause.
-- D-1b / CF-11: sequential reservations; combined affordability at Begin; initialization funds are released before the opening.
+- D-1b / CF-11: sequential envelopes; combined affordability at Begin; initialization funds are released before the opening.
 - H-DUR-04: a fresh funded attempt only after a resolved failure and new consent.
 - D-3: product-path funding stays separate from the diagnostic budget; no invented credits.
 - D-4: scripted model transport behind genuine boundaries.
@@ -107,14 +107,14 @@ Usage.financeTransaction(db, async (tx, fin) => {          Usage-owned: READ COM
                 present and intent equal → replay its 202; present and different → 409; absent → 409 (Stories creation without a launch)
      every refusal throws StoryCreationRefused from a savepoint → whole transaction rolls back
 5b shared story content scope lock for the new story; premise and other free-text intent bodies inserted as content
-6  Usage (fin): combined affordability (initialization + opening caps), open operation, reserve initialization   grant/policy class
+6  Usage (fin): discover platform and account policy, combined affordability (initialization + opening), open the initialization envelope   grant/policy class
 7  Story Play: initialization admission, attempt (start pending), command receipt
 })                                                          fin is invalid after the body; a failure after it is commitUnknown
 8  commit → 202 {launchId, storyId, statusUrl}; Workflow start after commit (DUR)
 ```
 
-- **Duplicates:** a concurrent duplicate waits at the command-key lock (2b). Once it gets it, the receipt lookup at step 3 sees the committed receipt and replays, so exactly one reservation exists.
-- **Lock order:** the Stories writes in step 5 create new rows; the only existing roots locked are the profile and the source collections, which are resources. Reserving in step 6 then reads grant and policy last, as canon requires.
+- **Duplicates:** a concurrent duplicate waits at the command-key lock (2b). Once it gets it, the receipt lookup at step 3 sees the committed receipt and replays, so exactly one operation envelope exists. T0 writes no physical reservation; the first one is made by T1 of the first generation step ([DUR §7.1](../../open/durable-agent-execution/E2-CANDIDATE.md#71-generation-step)).
+- **Lock order:** the Stories writes in step 5 create new rows; the only existing roots locked are the profile and the source collections, which are resources. Opening the envelope in step 6 then reads grant and policy last, as canon requires. Money policy is platform and account only; the story id attributes expense.
 - **Usage composition:** steps 1, 2 and 6 use the Usage-owned `financeTransaction` and its transaction-scoped functions ([DUR §5](../../open/durable-agent-execution/E2-CANDIDATE.md#5-usage-composition)), accepted by the Usage counterpart review; native proof is in §10.
 - **Status recovery:** `GET /api/stories/launches/:launchId` reads `story_play_command` by `(actor, launchId)`, then runs `requireCurrentParticipant(read)` on its story, then reports the admission and attempt state (200). A missing or foreign launch gets an identical 404. No Stories export is needed.
 - **Conclusive absence** is proven by a lock, not a timer. After step 2, T0 takes the step 2b command-key lock and only then checks the quote's `expiresAt` against `clock_timestamp()` on the primary (step 4); an expired quote refuses. The status GET may carry the original quote token in `X-Offscreen-Quote`. If no receipt exists, the GET verifies the token (HMAC, actor, `commandKey = launchId`), then, in its own READ COMMITTED transaction on the current primary, takes the same advisory lock with `lock_timeout = 2s` (a timeout answers `launch_unknown`), requires `clock_timestamp() > expiresAt` in a later statement, and re-reads the receipt in a separate statement after the lock is held. **Each launch id has exactly one quote:** `POST /stories/launch-quotes` mints the `launchId` server-side inside the token, and a re-quote mints a new id. No second token with a later expiry can exist for the same key. Every T0 for that key then either still holds the lock (the GET waits until it commits or rolls back, including a slow commit), has already finished (its receipt is visible or it rolled back), or takes the lock later and refuses at its expiry check. Absence under those conditions answers 404 `launch_not_admitted`, the only 404 that proves non-admission. Otherwise the answer is 404 `launch_unknown` with `certainAfter = expiresAt`; an invalid token, or one signed by a key that has rotated out, also answers `launch_unknown`. The GET checks `expiresAt` before taking the lock and skips the lock while the quote is unexpired, so it never delays a T0; the route is rate-limited. **Preconditions:** a single writable primary with fenced demotion and synchronous commit for these transactions, and a slewed (never stepped back) clock on the primary; these are database operating requirements for the DB owner. The lock key is only a serialization point: the two-int form cannot meet the finance key, and a hash collision only adds waiting. The advisory lock sits after actor and payer and before resources in the canonical class order, and the GET holds nothing else, so no cycle is possible. `transaction_timeout` stays an operational guard, not part of the proof; its FATAL disconnect is reported to the client as unknown.
@@ -123,7 +123,7 @@ Usage.financeTransaction(db, async (tx, fin) => {          Usage-owned: READ COM
 
 ### 2.3 Other commands
 
-Each command runs the same steps 1–2 and the command-key lock (2b) on its operation id, then its receipt lookup, then the authority check, then its specific checks, then reservation, then its admission or attempt, then the receipt:
+Each command runs the same steps 1–2 and the command-key lock (2b) on its operation id, then its receipt lookup, then the authority check, then its specific checks, then its operation envelope, then its admission or attempt, then the receipt:
 
 | Command | Route | Specific checks |
 | --- | --- | --- |
@@ -131,7 +131,7 @@ Each command runs the same steps 1–2 and the command-key lock (2b) on its oper
 | Opening start | `PUT /api/stories/:id/opening-start/:operationId` | the foundation is the head; the policy is `hold` or `opening_block` is set; the opening slot is free |
 | Retry | `PUT /api/stories/:id/retries/:operationId` | the predecessor is `failed_known`, with every DUR clearance predicate re-verified under lock. The new attempt goes on the same admission with the same capture, as a new Usage task with its own envelope under the new consent ([DUR §8](../../open/durable-agent-execution/E2-CANDIDATE.md#8-outcomes-clearance-publication-and-retry)); earlier expense stays settled and counted against the account and platform caps. Never automatic; `held` never qualifies |
 
-Quotes come from `POST /api/stories/launch-quotes` (launch; it also mints the `launchId`) and `POST /api/stories/:id/quotes {purpose}` (decision, opening start, retry). The quote token is a server HMAC-signed `{v, actorId, commandKey, purpose, selectionDigest, phaseCaps, priceDigest, route, expiresAt}`. It is bound to one command key; idempotency comes from the command receipt, not from the token, and no quote table is needed. It is distinct from Usage's physical wire quote.
+Quotes come from `POST /api/stories/launch-quotes` (launch; it also mints the `launchId`) and `POST /api/stories/:id/quotes {purpose}` (decision, opening start, retry). The quote token is a server HMAC-signed `{v, actorId, commandKey, purpose, selectionDigest, phaseCaps, priceDigest, route, expiresAt}`. A prepared launch has no provider expense and no financial operation: its quote is signed with zero caps and a null `priceDigest` and `route`; every other quote has positive caps, a price digest and a route. It is bound to one command key; idempotency comes from the command receipt, not from the token, and no quote table is needed. It is distinct from Usage's physical wire quote.
 
 ## 3. Publication and the historical checkpoint
 
@@ -379,7 +379,7 @@ Next: construction planning (W6 packets), dependency-gated on Wave V. OD-W6-10 i
 
 ## 10. Proof obligations (all NOT RUN)
 
-1. Concurrent duplicate launches under the finance lock produce one story, one receipt and one reservation. A different intent under the same key gets 409. A refusal in Stories or Usage rolls back everything.
+1. Concurrent duplicate launches under the finance lock produce one story, one receipt and one operation envelope. A different intent under the same key gets 409. A refusal in Stories or Usage rolls back everything.
 2. Production funding hold → Review opening cost → exactly one opening, with no new foundation or story. A reconciler pass never admits a blocked foundation.
 3. Concurrent decisions on the same base: one admission, and the loser pays nothing.
 4. A foundation proposal containing a passage is refused; an opening proposal without intentions is refused; a prepared opening publishes with no attempt or Usage operation.
@@ -395,7 +395,7 @@ Performed so far: read-only source inspection of the revisions named in the head
 
 - *Is the typed step/effect record a disguised event store?* No. Both records are required for recovery anyway. The chronology adds one ordinal. Generic kind/payload rows are rejected.
 - *Why a separate Story Play command receipt when Stories has one?* Stories' receipt covers story content only. The launch commits to policy, consent, quote and settings, and a decision or retry has no Stories action at all. One receipt per command owner is the ordinary idempotency-key pattern.
-- *Does reserving after the Stories writes break the finance-first rule?* No. The finance lock and actor/payer anchors are taken first. Stories creates new rows and share-locks resources. Reservation reads grant/policy afterwards, which matches the canonical class order. Native proof 10.1 is required before freeze.
+- *Does opening the envelope after the Stories writes break the finance-first rule?* No. The finance lock and actor/payer anchors are taken first. Stories creates new rows and share-locks resources. The envelope reads grant/policy afterwards, which matches the canonical class order. Native proof 10.1 is required before freeze.
 - *Does replacing `story_at_hand` change ratified behavior?* No. At-hand changes only at publication (R1-3). One immutable authority replaces a mutable table plus history that was missing.
 - *Weakest points:*
   - funded throughput is bound by Usage's single-flight lane (one paid send per lane), then by the single global finance lock; both are measured and their growth routes are separate Usage selections (DUR §5, §7.2);

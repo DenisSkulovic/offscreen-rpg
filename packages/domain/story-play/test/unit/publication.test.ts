@@ -204,7 +204,7 @@ test('no export path and no clearance input', () => {
   const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as {
     exports: Record<string, unknown>;
   };
-  assert.deepEqual(Object.keys(pkg.exports), ['.', './db']);
+  assert.deepEqual(Object.keys(pkg.exports), ['.', './db', './admission']);
   // The one authorized publication export is the verified prepared opening.
   const index = readFileSync('src/index.ts', 'utf8').replace(/\/\/.*/g, '');
   const authorized =
@@ -219,4 +219,13 @@ test('no export path and no clearance input', () => {
       ),
       /clearance/i,
     );
+});
+
+test('./admission exposes composers and no publication body', async () => {
+  const admission = Object.keys(
+    await import('@offscreen/story-play/admission'),
+  );
+  for (const name of ['launchStory', 'admitRetry', 'readLaunchStatus'])
+    assert.ok(admission.includes(name), name);
+  assert.ok(!admission.some((name) => /publish|commitPublication/i.test(name)));
 });
