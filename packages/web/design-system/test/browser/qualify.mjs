@@ -2617,34 +2617,92 @@ const FAMILIES = {
     stories: ['core-tabs--two-panels'],
     async run(page) {
       await go(page, 'core-tabs--two-panels');
-      const journal = page.getByRole('tab', { name: 'Journal' });
-      const map = page.getByRole('tab', { name: 'Map' });
+      const root = page.locator('#storybook-root');
+      const journal = root.getByRole('tab', { name: 'Journal', exact: true });
+      const map = root.getByRole('tab', { name: 'Map', exact: true });
+      const outgoing = root.getByText('Day 3: Met a trader', { exact: false });
+      const incoming = root.getByText('Coordinates marked', { exact: false });
       assertEqual(
         await journal.getAttribute('aria-selected'),
         'true',
         'initial tab',
       );
+      const oldId = await journal.getAttribute('aria-controls');
+      assert(oldId, 'initial journal panel linkage');
+      await outgoing.waitFor({ state: 'visible' });
       await journal.focus();
       await page.keyboard.press('ArrowRight');
       await waitFocused('arrow moves focus', map);
+      assertEqual(
+        await journal.getAttribute('aria-selected'),
+        'true',
+        'arrow moves focus without selection',
+      );
+      assertEqual(
+        await map.getAttribute('aria-selected'),
+        'false',
+        'map unselected',
+      );
       await page.keyboard.press('Enter');
       await eventuallyEqual(
         'map selected',
         () => map.getAttribute('aria-selected'),
         'true',
       );
-      await page.getByText('Coordinates marked', { exact: false }).waitFor();
+      await incoming.waitFor({ state: 'visible' });
+      // Native Base UI may keep the outgoing panel mounted until its close
+      // completion callback. It must already be inert, not interactive.
+      const immediate = await map.evaluate((tab, previousPanelId) => {
+        const previous = document.getElementById(previousPanelId);
+        const nextId = tab.getAttribute('aria-controls');
+        const next = nextId ? document.getElementById(nextId) : null;
+        return {
+          focused: document.activeElement === tab,
+          outgoing: previous
+            ? { inert: previous.inert, tabIndex: previous.tabIndex }
+            : null,
+          incoming: next
+            ? {
+                role: next.getAttribute('role'),
+                labelledBy: next.getAttribute('aria-labelledby'),
+                inert: next.inert,
+                tabIndex: next.tabIndex,
+              }
+            : null,
+          tabId: tab.id,
+        };
+      }, oldId);
       assertEqual(
         await journal.getAttribute('aria-selected'),
         'false',
         'journal deselected',
       );
+      assert(immediate.focused, 'focus lost after activating Map');
       assert(
-        !(await page
-          .getByText('Day 3: Met a trader', { exact: false })
-          .isVisible()),
-        'journal panel still visible',
+        !immediate.outgoing ||
+          (immediate.outgoing.inert && immediate.outgoing.tabIndex === -1),
+        'outgoing Journal panel remains interactive',
       );
+      assert(immediate.tabId, 'Map tab id missing');
+      assertEqual(
+        immediate.incoming,
+        {
+          role: 'tabpanel',
+          labelledBy: immediate.tabId,
+          inert: false,
+          tabIndex: 0,
+        },
+        'active Map panel semantics',
+      );
+      await outgoing.waitFor({ state: 'hidden' });
+      await incoming.waitFor({ state: 'visible' });
+      await waitCount(
+        'one visible tab panel after settlement',
+        root.locator('[role="tabpanel"]:visible'),
+        1,
+      );
+      await waitFocused('focus remains on Map', map);
+      return { immediate, settled: true };
     },
   },
   'Core/Textarea': {
