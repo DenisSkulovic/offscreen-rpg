@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import type { Actor, Db, Tx } from '@offscreen/document-collections';
 import {
-  requireCurrentParticipant,
+  readCurrentParticipant,
   type CurrentParticipant,
 } from '@offscreen/stories';
 import { story } from '@offscreen/stories/db';
@@ -95,7 +95,8 @@ const versionOf = (view: Omit<StoryView, 'version'>): string =>
 /**
  * `GET /stories/:storyId`. One REPEATABLE READ snapshot, authority first, so a foreign and a
  * missing story give the same `AuthorityDenied`. A head body that cannot be served throws
- * `StoryReadRefusal`. The retry offer alone is cleared afterwards, because the finance lock is
+ * `StoryReadRefusal`. Authority is that of the snapshot, without a row lock: a lock would
+ * turn a concurrent member write into a serialization failure. The retry offer alone is cleared afterwards, because the finance lock is
  * first in the lock order.
  */
 export async function readStoryView(
@@ -107,7 +108,7 @@ export async function readStoryView(
   const { userId } = actor;
   const snapshot = await db.transaction(
     async (tx) => {
-      const participant = await requireCurrentParticipant(tx, {
+      const participant = await readCurrentParticipant(tx, {
         storyId,
         userId,
         capability: 'read',
@@ -119,7 +120,12 @@ export async function readStoryView(
       const head = await readHead(tx, storyId);
       let publication: StoryView['publication'] = null;
       if (head?.kind === 'passage') {
-        const read = await openStory(tx, storyId, userId);
+        const read = await openStory(
+          tx,
+          storyId,
+          userId,
+          readCurrentParticipant,
+        );
         const [row] = await tx
           .select()
           .from(storyPublication)
