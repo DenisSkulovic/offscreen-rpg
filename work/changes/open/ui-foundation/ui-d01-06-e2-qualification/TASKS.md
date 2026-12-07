@@ -1,8 +1,8 @@
 # UI-D01-06 | task queue
 
-Base SHA: `1acdff9fe098d17a3d4da4c24baa1c891061ed7c`; latest: must recheck. Change state/selection: assigned bounded proof maintenance and repairs under the existing owner commission. Contract owners: [CHANGE](CHANGE.md), [E2](../../../../designs/open/ui-foundation/E2-INVESTIGATION.md), [independent readiness](../packet-readiness-pass-01.md), [actual evidence](PROOF.md). Shared path lock: one coordinator owns the 06 worktree, proof script, documentation and joins. All paths below are relative to `packages/web/design-system/` unless specified otherwise. Tasks: T01 → T02 → T03 → T04 → T05 → T06; selected task: none; T01–T06 source complete on `change/ui-d01-06-e2-qualification`, affected acceptance-lead proof outstanding (see [PROOF](PROOF.md#repair-source-receipt)). T01/T02 may overlap only on disjoint paths; otherwise serialize. One substantive worker at a time by default. Cursor uses Composer 2.5 Standard, Fast off. No expensive model or heavy qualification. Do not reopen architecture, change dependencies or redesign the verification mechanism. Stop affected scope on a material contradiction; return exact file/symbol/native error. Do not commission P5 or activate G06.
+Base SHA: `1acdff9fe098d17a3d4da4c24baa1c891061ed7c`; latest: must recheck. Change state/selection: assigned bounded proof maintenance and repairs under the existing owner commission. Contract owners: [CHANGE](CHANGE.md), [E2](../../../../designs/open/ui-foundation/E2-INVESTIGATION.md), [independent readiness](../packet-readiness-pass-01.md), [actual evidence](PROOF.md). Shared path lock: one coordinator owns the 06 worktree, proof script, documentation and joins. All paths below are relative to `packages/web/design-system/` unless specified otherwise. Tasks: T01–T06 source joined (see [repair receipt](PROOF.md#repair-source-receipt)); T07 → T08 → T09 → T10 → T11 ready under existing bounded repair assignment, selected task: none. Actual repaired-candidate proof partial (see [native qualification](PROOF.md#repaired-candidate-native-qualification)). Serialize overlapping source/fixture/harness writers. One substantive worker at a time by default. Cursor uses Composer 2.5 Standard, Fast off. No expensive model or heavy qualification. Do not reopen architecture, change dependencies or redesign the verification mechanism. Stop affected scope on a material contradiction; return exact file/symbol/native error. Do not commission P5 or activate G06.
 
-## T01 | Native input and navigation contracts | PLANNER-READY
+## T01 | Native input and navigation contracts | LANDED
 
 DEPTH=PATCH
 
@@ -17,7 +17,7 @@ Algorithm:
 
 Test: extend existing focused tests for string/callback class application to the correct node, group width separation, native input ref/id/change/disabled, label refusal, InputGroupButton callback/ref, and native `link` roles/href/current page (not button). Keep existing E1 tests. Worker runs `pnpm --filter @offscreen/design-system exec vitest run test/core-controls.test.tsx test/navigation-overlays.test.tsx` from repo root. Negative: missing/blank rendered control names refused, disabled action not dispatched, navigation not role=button. Receipt: exact changed files and focused result.
 
-## T02 | Native reduced-motion and status contract | PLANNER-READY
+## T02 | Native reduced-motion and status contract | LANDED
 
 DEPTH=PATCH
 
@@ -27,7 +27,7 @@ Algorithm: gate each component-owned nonessential animation utility (`animate-in
 
 Test: focused source/format/typecheck; add unit cases verifying Spinner has no default unsolicited status/name, explicitly named spinner is accessible, Skeleton remains inert. Actual reduced-motion assertions are in T04 and run by acceptance lead. Negative: do not claim a matchMedia result proves animation suppression. Receipt: paths/changed utilities and focused check; exact incompatibility if native API differs.
 
-## T03 | Deterministic host/workshop witnesses | PLANNER-READY
+## T03 | Deterministic host/workshop witnesses | LANDED
 
 DEPTH=PATCH
 
@@ -39,7 +39,7 @@ Extract expression fixture as a shared client component independent of Storybook
 
 Test: typecheck stories and fixture; T04/T05 actual browser verification. Receipt: fixture state/ID/locator contract, no scope changes.
 
-## T04 | Browser accounting, native interaction and accessibility | PLANNER-READY
+## T04 | Browser accounting, native interaction and accessibility | LANDED
 
 DEPTH=PATCH
 
@@ -51,7 +51,7 @@ Shared host/workshop neutral assertions: invalid submit gives linked error and z
 
 Test: `node --check packages/web/design-system/test/browser/qualify.mjs` from root; source-level check expected IDs against known index in PROOF. Browser and static build proof by acceptance lead. Receipt: diff and check; no new native browser PASS claim.
 
-## T05 | H01 and capacity witnesses | PLANNER-READY
+## T05 | H01 and capacity witnesses | LANDED
 
 DEPTH=PATCH
 
@@ -61,8 +61,67 @@ Algorithm: on BOTH host fixture and workshop, exercise all four appearance modes
 
 Capacity: navigation tab records 296 initial logical visible entries (100 section triggers + 196 visible links; count visible by disclosure state not viewport intersection), expand section 5 adds 49, collapse restores; scroll to late section using native scroll viewport. Data tab 100 rendered body rows of 1,000; page to next and last via actual controls, exact IDs/range; verify exact 40,000 inert text chars and no requests or injected markup. Reference list search exact late ID from 1,000 items, record actual visible/DOM counts. Record timings, DOM and scroll sizes, not unsupported SLOs. Exercise named controls/high-risk stories and all family stories: enumerate actual 31 family titles from generated index excluding Composition, assert coverage and load each story; require meaningful visible content for static families, actual native keyboard/action/state and applicable negative for interactive families (checkbox/radio/switch change and disabled; alert dialog cancel; sheet/menu/tooltip/popover dismissal, tabs switch, pagination native href/current, collapsible toggles, progress determinate/indeterminate, named form controls). Use existing focused unit evidence for covered native callback/ref cases; record specific browser scenario per family, not a generic load=behavior pass. Add representative Storybook native `play` assertions to existing relevant story only if required by the accepted proof and using pinned `storybook/test`; no addon-vitest. If additional story edits needed, coordinator records exact owned paths in T06 before dispatch, no new dependency. Manual checklist explicit and unresolved until executed. Test: `node --check` and typecheck at T06 only; no heavy proof.
 
-## T06 | Coherent source receipt and return | PLANNER-READY
+## T06 | Coherent source receipt and return | LANDED
 
 DEPTH=PATCH
 
 Requires: T01–T05 source complete, exact focused evidence. Coordinator owns `CHANGE.md`, `TASKS.md`, `PROOF.md`, group README and DS README (only current state/provenance/API contract), actual committed paths. Run once from repo root: `pnpm --filter @offscreen/design-system typecheck`; `pnpm --filter @offscreen/design-system test`; `pnpm exec prettier --check packages/web/design-system`; `pnpm exec eslint` on changed DS TS/TSX; `node --check packages/web/design-system/test/browser/qualify.mjs`. No full Web build, Storybook build, browser, lint-negative replay or pruned install in Cursor. If a necessary focused check fails, localize and fix within assigned scope or return exact blocker. Preserve prior evidence and note what invalidated. Review actual diff independently under existing process; no broad audit. Commit, ordinary locked join to `implementation/ui-foundation`, publish branch without force. Main unchanged for this repair handoff; acceptance lead will bind remaining affected checks to repaired snapshot and coordinate eligible checkpoint. Do not claim final qualification or close 06 while indispensable proof outstanding. No worktree retirement until clean/integrated and normal lifecycle; preserve F scratch and receipt archives. Return exact SHA, task postconditions, observed focused checks, source/test scope, remaining evidence, concrete issues. No new model escalation. No reimplementation of AuthN or generic orchestration, no feature migration, P5 separate, G06 held.
+
+## T07 | Restore full-contrast native keyboard focus | PLANNER-READY
+
+DEPTH=PATCH
+
+Requires: joined candidate `f60def214201d3f683bd66f2fb89364bc2c803df` and [native receipt](PROOF.md#repaired-candidate-native-qualification). May write `src/components/{input,textarea,select,checkbox,radio-group,switch,input-group,combobox,alert-dialog}.tsx`, focused existing DS tests and DS README. No root theme redesign, E1 Button/Card/AuthN changes, global CSS reset, new dependency or application route.
+
+Algorithm: measured light focus halos 2.22–2.38:1 and forced-color missing outlines in both hosts. `Input`, `Textarea`, `SelectTrigger`, Checkbox, RadioGroupItem and Switch suppress native outlines and use `ring-ring/50`. Keep native events, states and the 3:1 required focus threshold. Replace the outline suppression on the focus target with an explicit keyboard-only solid 2px full-opacity semantic ring-color outline, 2px offset, using native Tailwind `focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2` (remove conflicting `outline-none`); preserve existing border/halo where appropriate, ensure `forced-colors` uses visible native/system outline, not box shadow alone. Apply both class callback and string branches; no color-only focus or `forced-color-adjust:none`. For the composite InputGroup/ComboboxChips, the visible wrapper must expose equivalent outline when the actual input is keyboard-focused (use existing `has`/`focus-within` selectors and native utilities; no duplicate nested outline or clipping); do not change unrelated readonly/disabled states. Verify semantic input-border contrast remains intact; receipt did NOT establish a failing input-border pair, so do not recolor `--input` speculatively. `AlertDialogAction` currently passes callback `className` through `cn`; forward it directly to the existing state-aware Button (separate one-line contract fix, no implicit close behavior). `src/components/alert-dialog.tsx` permitted for that edit only.
+
+Test: extend focused existing contract tests for changed native className/ref semantics; actual computed focus in both schemes/forced colors remains acceptance-lead browser proof. Negative: no focus indicator solely from transparent halo, no focus style on disabled action as a substitute for semantics. Receipt: exact files/classes, focused tests and any conflicting existing focus-group ownership. No broad visual redesign.
+
+## T08 | Correct native story composition, not the component APIs | PLANNER-READY
+
+DEPTH=PATCH
+
+Requires: T07 where overlapping. May write `stories/{alert-dialog,dropdown-menu,field,select,combobox,skeleton,composition,expression-isolation}.stories.tsx`, `stories/fixtures/{neutral-composition,expression-isolation}.tsx`, `test/fixtures.test.tsx`, existing focused tests. Read actual story code, pinned Base UI v1.9.0 `SelectValue.tsx`, `SelectItem.tsx`, upstream `docs/src/error-codes.json` (31). No new dependencies/feature runtime or application routes.
+
+Algorithm:
+
+- Dropdown: error #31 = missing MenuGroupContext. Wrap `DropdownMenuLabel` and its labelled items with the existing public `DropdownMenuGroup`; preserve native menu behavior. Do not invent a fallback label wrapper.
+- AlertDialog: Action is intentionally an ordinary Button; caller owns command and closure. Story uses controlled open/onOpenChange, explicit synthetic confirm callback increments visible count and closes; Cancel/Escape leave count unchanged. Do not make shared Action close unconditionally.
+- Field story: link real help/error IDs via input `aria-describedby`; preserve `aria-invalid`, disabled values, exact error text. Do not implement automatic ID inference in Field.
+- Select native `Value` displays raw value absent label data. Supply native `items` value-to-label mapping on each story Root and both shared Select fixtures (derive from their existing constant choices). Keep IDs/value/status unchanged, disabled option remains disabled; add accessible name to standalone story triggers. For color Combobox story, native `itemToStringLabel`/items mapping must produce display `Blue` while selected value is `blue`; expose exact controlled selected ID, explicit accessible input name, clear and chips semantics, not change library selection to labels. Use existing native APIs, no compatibility layer.
+- Skeleton story currently has `w-full` in a centered shrink-to-content container; provide concrete responsive width (`w-64 max-w-full`) so both visible blocks have nonzero dimensions. No source Skeleton change.
+- Composition story wrappers only: add semantic `main` and meaningful h1 (visually hidden if appropriate), not new nested landmarks inside shared fixtures. Retain sentinel. Set native Storybook `globals.a11y.manual: true` for the two composition story groups so the pinned owner-injected axe scan has sole execution custody in those iframe witnesses; addon remains available for manual use, no rule exclusion, no disable of maintained scan. Cite Storybook v10 accessibility testing docs in proof. Preserve all appearance fields, counters and workload. Document native items/Group/caller description and action contracts in DS README.
+
+Test: focused DS typecheck/fixture unit assertions for label-to-ID, action/cancel, help/error and no extra side effects; no browser/build in Cursor. Receipt: exact story IDs unchanged, expected control names/values, actual focused checks. If native type contradicts selected API, return exact contradiction; do not redesign primitive.
+
+## T09 | Repair browser oracles without widening the harness | PLANNER-READY
+
+DEPTH=PATCH
+
+Requires: T08. May write `test/browser/qualify.mjs`, `test/browser/README.md`, and `stories/select.stories.tsx` only for the explicit motion witness. Read existing `withPage`, `openStory`, `measureColors`, `assertFocusIndicator`, `layoutScenario`, `registerLayoutChecks`, `readPortalTheme`, `readChoiceOptions`, `registerReducedMotionChecks`, capacity data scenario and exact updated stories. Existing 2,400-line script is large enough; targeted substitutions, no new framework or test registry.
+
+Algorithm:
+
+- Badge/Label strict-mode collisions with Storybook arg tables: scope to actual `#storybook-root` and badge/label slots, keep exact text and focus assertions. For story readiness use actual story root content and a bounded visible witness; skeleton specifically requires both positive width and height. Tooltip unresolved: explicitly establish focused document/keyboard modality, use Tab from a known prior focus position to actual trigger, assert `:focus-visible` and open tooltip, Escape close; separately test real hover. Record actual focused element, trigger attrs, popup DOM, console/page errors on failure. No hover-only substitution or speculative Tooltip source change. AlertDialog confirm/cancel count and close follow T08; Select/Combobox assert exact value and visible label, not just label. Disabled option refuses activation and does not change selection.
+- Layout: retain 3:1 control and focus/4.5:1 normal text thresholds. Measure actual visible solid outline, actual parent background; do not treat a decorative translucent halo as the sole indicator when solid outline exists. Preserve measured ratios and failure details; collect each independent target result even after another target fails, rather than throw away all measurements. Verify focused native input/select/radio etc and input group wrapper where applicable, actual forced-color visible outline and normal/hover. No arbitrary thresholds, no arbitrary skip. Keep manual zoom/AT/IME unresolved.
+- Portal checks currently read transparent `[role=listbox]` instead of actual Select Popup. Resolve the visible `[data-slot=select-content]` owning the relevant listbox (not an unrelated popup); assert it is outside fixture, actual painted/composited nontransparent background, correct root `--popover`/ring variables, text contrast and different effective light/dark colors. Use same actual popup in H01. Allow bounded native opening settle for color reads, not for rapid interaction test. For motion positive control, default `alignItemWithTrigger=true` intentionally sets animate-none; exercise actual animated native `SelectContent alignItemWithTrigger={false}` in a separate scratch/story witness (permit localized `stories/select.stories.tsx` edit, preserve default semantics and exact story index table). Assert actual animation/transition duration under normal vs reduce, not matchMedia alone; Spinner/Skeleton already pass, retain.
+- Capacity request-count failure is unclassified: log URL, method, resource type and relevant phase; wait for initial story assets to settle before baseline, record any post-action requests. No blanket ignore localhost. Only explicitly attributable pre-existing static workshop asset loads are incidental; any new application fetch/POST/navigation or text interpretation during paging is failure. Retain exact 40k, row IDs/ranges and DOM/scroll witness. `isVisible` is not viewport intersection; assert late section bounds intersect scroll viewport after scrolling. No new performance SLO.
+- Axe: retain all rules, full incomplete targets and nonzero fail. Use single owner scan on composition iframe; do not hide violations. Record any unexpected page error or console rendering error with scenario identity. Manual entries never green. Keep 31-family inventory and actual scenario coverage.
+
+Test: `node --check packages/web/design-system/test/browser/qualify.mjs`, scoped format and typecheck at join; browser is acceptance-lead execution. Receipt: map each changed oracle to native evidence and explicit negative. New unresolved actual behavioral discrepancy returns exact evidence; no blanket retries.
+
+## T10 | H01 activation refusal and independent appearance witness | PLANNER-READY
+
+DEPTH=PATCH
+
+Requires: T08/T09; same harness writer, serialize. May write `test/browser/qualify.mjs`, `test/browser/README.md`, shared expression fixture only for necessary observable test contract. Read `disabledChoiceRefusal`, `expressionWitness`, `readChoiceOptions`, `registerExpressionChecks`, `expressionSnapshot`, actual shared fixture and pinned Base UI `packages/react/src/select/item/SelectItem.tsx`. Native `focusableWhenDisabled: true` is intentional, `onClick` refuses commit when disabled. H01 requires unchanged authority/availability and disabled activation refusal, not skipped focus.
+
+Algorithm: replace wrong `!visited.includes('Walk away')` expectation. Require traversal visits an enabled option and can reach disabled `c-leave` with proper disabled semantics; attempt actual keyboard Enter/Space while focused on it, confirm selected ID unchanged (none and then a valid existing selection in separate witness), no counter/command changes. Reopen/reset as necessary for distinct real pointer attempt and assert same refusal; enabled selection positive control succeeds. Do not change native focus algorithm or permit disabled activation. Split refusal and style witness into independent checks per host/scheme so early refusal cannot prevent all H01 observations. Use existing immutable fields, exact source/title/prose/ordered options/target IDs/reader role/permission/status, actual selected ID, distinct warm/cold art, missing art, conflicting local variables, actual popup background/vars and platform/focus computed values, no mutation/charge/false wait/plot counter changes. Compare stable semantic text/fields, not incidental controls' focus or decoration. Check counter positive control and compare unchanged values after final style switches. Real manual accessibility remains open; synthetic fixture does not establish actual P5 runtime authority. No feature or appearance engine.
+
+Test: syntax and focused fixture test only at join. Receipt: exact refused/accepted input assertions and independent case names, no browser PASS until actually executed.
+
+## T11 | Return coherent bounded correction | PLANNER-READY
+
+DEPTH=PATCH
+
+Requires: T07–T10 source complete. Coordinator owns active 06 docs and task receipts, independent actual diff review, focused checks once. From repository root run DS typecheck, DS unit tests, Prettier on DS, ESLint on changed DS TS/TSX, and `node --check` maintained harness. Preserve unchanged manifests, lockfile, E1/AuthN, main, previous receipts and scratch snapshots. Join only to `implementation/ui-foundation` via normal lock, publish without force, no branch retirement or archival before final proof. Do not run full Web/Storybook/browser/pruned build or 170 lint negatives. No MONO shared-file reconciliation in this repair; acceptance lead schedules it on current main separately. Return exact SHA, focused results and any actual unresolved issue. No new model escalation, no scope/P5/G06 change.
