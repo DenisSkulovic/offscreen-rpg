@@ -74,6 +74,11 @@
 - **Test:** the `failed_known` predicate table, including a settled-held incident and a locally settled cleanup with an uncertain attempt (H-DUR-05).
 - **Stop:** clearance would need a caller-supplied flag (PD-2).
 
+- **Done (unit scope):** `src/attempts/{bind,close,publish}.ts`; `executorRefOf(run)` is the one executor reference. Close fails only step rows whose Usage attempt reads `released`. SQL, the real `bindRun`/`closeOperation` and the end-to-end publish are unproven until T07.
+- **Held, `recordNotInvoked`, planner decision:** `story_play_tool_effect` requires tool name, version and two input digests, but the Agents outcome gives only effect keys, and nothing writes `reserved` rows. Say where those facts come from (or change the schema before the migration), and whether it applies to a `sealed` attempt.
+- **For T04 and T05:** a bind refusal (including `manifest_mismatch`) leaves the attempt `running` with its operation open, and `closeAttempt` needs an executor, so nothing ends it. Bind reads the current configuration revision, not the admission's, so a configuration change in between refuses the attempt. `failure_code` is not kept on `held` rows. Nothing writes `deadline`.
+- **Trap:** `financeTransaction` reports any thrown error with a string `code` as `transaction_failed`.
+
 ## T04 | Workflows and Activities | PLANNER-READY
 
 - **Release boundary:** settled workflow contracts and import-closure tests may be authored early; actual `composeWriterMission` retrieval binding and exact served-effect capture are held until RH-04 and the H02 producer contract are resolved. No independent Wave V retrieval repair.
