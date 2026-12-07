@@ -18,6 +18,8 @@ import {
 } from '../../src/content/content.js';
 import { storyRetainedDraft } from '../../src/db/tables.js';
 import {
+  MAX_GREP_OUTPUT_BYTES,
+  MAX_GREP_RESULTS,
   grepSnapshot,
   workingGrepMount,
   type GrepMount,
@@ -274,6 +276,59 @@ async function retainDraft(h: WorkingHarness, text: string): Promise<string> {
   });
   return id;
 }
+
+test('an edit committed while the aggregate scans stays out of it: one version across mounts', async () => {
+  const h = await openWorking(fx, { base: { 'b.md': 'needle base' } });
+  await h.mount().fs.writeFile('a.md', 'needle before');
+  // Runs after the reference mount has read in the snapshot and before /story is scanned.
+  const writer: GrepMount = {
+    prefix: '/between',
+    scan: async () => {
+      await bounded(
+        h.mount().fs.writeFile('a.md', 'needle after'),
+        15_000,
+      );
+      await bounded(h.mount().fs.writeFile('c.md', 'needle new'), 15_000);
+    },
+  };
+  const found = async (mounts: readonly GrepMount[]) =>
+    (await grepped(h, mounts, 'needle')).output.matches.map((m) => [
+      m.path,
+      m.text,
+    ]);
+  assert.deepEqual(await found([reference(h), writer, story(h)]), [
+    ['/reference/lore/b.md', 'needle base'],
+    ['/story/a.md', 'needle before'],
+    ['/story/b.md', 'needle base'],
+  ]);
+  assert.deepEqual(await found([story(h)]), [
+    ['/story/a.md', 'needle after'],
+    ['/story/b.md', 'needle base'],
+    ['/story/c.md', 'needle new'],
+  ]);
+});
+
+test('an aggregate over the serialized budget is cut, reported and stored as returned', async () => {
+  const h = await openWorking(fx);
+  const line = `needle ${'x'.repeat(150)}`;
+  await h.mount().fs.writeFile('big.md', Array(900).fill(line).join('\n'));
+  const { output, row } = await grepped(
+    h,
+    [story(h)],
+    'needle',
+    MAX_GREP_RESULTS,
+  );
+  assert.equal(output.incomplete, 'result-limit');
+  assert.ok(output.matches.length > 0 && output.matches.length < 900);
+  const serialized = JSON.stringify(output);
+  assert.ok(Buffer.byteLength(serialized) <= MAX_GREP_OUTPUT_BYTES);
+  const digest = row.result_digest;
+  assert.ok(digest);
+  const stored = await fx.runtime.transaction((tx) =>
+    readContentTexts(tx, h.storyId, [digest]),
+  );
+  assert.deepEqual(JSON.parse(stored.get(digest) ?? 'null'), output);
+});
 
 test('a successful aggregate records one row whose digest is the returned result, with each exact source', async () => {
   const h = await openWorking(fx, { base: { 'b.md': 'needle base' } });

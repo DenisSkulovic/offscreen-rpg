@@ -18,6 +18,8 @@ import {
   alice,
   key,
   launchCommand,
+  replaceExecutor,
+  type WorkingHarness,
 } from '../fixtures/rows.js';
 import {
   injectWrite,
@@ -44,6 +46,8 @@ interface Faults {
   beforeWrite?: () => Promise<void>;
   /** The next write commits and its acknowledgement is lost. */
   loseAcknowledgement?: boolean;
+  /** Runs once, after the next read of the tool's own preparation. */
+  afterRead?: () => Promise<void>;
 }
 
 /** The composed writer over the real working provider, with faults at its write. */
@@ -109,11 +113,22 @@ async function writer() {
         }
         await real.writeFile(...args);
       };
+      const readFile: WorkspaceFilesystem['readFile'] = async (...args) => {
+        const body = await real.readFile(...args);
+        const { afterRead } = faults;
+        delete faults.afterRead;
+        await afterRead?.();
+        return body;
+      };
       return new Proxy(real, {
-        get: (target, property) =>
-          property === 'writeFile'
-            ? writeFile
-            : (Reflect.get(target, property) as unknown),
+        get: (target, property) => {
+          if (property === 'writeFile') {
+            return writeFile;
+          }
+          return property === 'readFile'
+            ? readFile
+            : (Reflect.get(target, property) as unknown);
+        },
       });
     },
     readOnlyMounts: () => ({}),
@@ -279,4 +294,26 @@ test('an edit records a receipt only when applied; its preparation reads record 
     [committed?.status, committed?.receipt_ref],
     ['ok', lost.effectKey],
   );
+});
+
+test('an executor replaced before the refusal is recorded gets a denial and no row', async () => {
+  const w = await writer();
+  await w.run('write_file', { ...A, content: 'alpha\n' });
+  await w.run('read_file', A);
+  // Replaced after the unmatched edit has read the body, so only the last fence can see it.
+  w.faults.afterRead = () =>
+    replaceExecutor({
+      fx,
+      storyId: w.started.storyId,
+      attemptId: w.started.attemptId,
+      owner: { userId: w.started.userId },
+    } as WorkingHarness);
+  const refused = await w.run('edit_file', edit('absent', 'x'));
+  assert.equal(w.faults.afterRead, undefined, 'the preparation read ran');
+  assert.deepEqual(refused.outcome, {
+    kind: 'denied',
+    code: 'authority-denied',
+    effect: 'none',
+  });
+  assert.equal(await rowOf(w.started, refused.effectKey), undefined);
 });
