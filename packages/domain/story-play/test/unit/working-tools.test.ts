@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { WorkspaceFilesystem } from '@mastra/core/workspace';
+import { createHash } from 'node:crypto';
+import { z } from 'zod';
 import type { Db } from '@offscreen/document-collections';
+import { AuthorityDenied } from '@offscreen/stories';
+import { CodecBusyError } from '@offscreen/text-versioning';
+import { refuseRead, settleRead } from '../../src/effects/settle-read.js';
+import { settlementDouble } from '../fixtures/settlement.js';
+import { bindResearchTools } from '../../src/writer/research-tools.js';
+import { createSettledSearch } from '../../src/writer/search-overlay.js';
 import {
   selectChanges,
   type CaptureRefusal,
@@ -48,10 +56,16 @@ const tool = (moves: string[], name: string) =>
 
 test('move_file: a move across areas is refused before any provider call', async () => {
   const moves: string[] = [];
-  const result = await tool(moves, 'move_file').invoke(
-    { from: '/story/a.md', to: '/scratch/a.md' },
-    context(),
-  );
+  const double = settlementDouble();
+  const result = await bindWorkingTools({
+    ...host(moves),
+    db: double.effect.db,
+    fence: double.effect.fence,
+  })
+    .find((t) => t.name === 'move_file')!
+    .invoke({ from: '/story/a.md', to: '/scratch/a.md' }, context());
+  assert.equal(double.rows().length, 1);
+  assert.match(double.rows()[0]!, /recoverable/);
   assert.deepEqual(result.outcome, {
     kind: 'recoverable',
     code: 'cross-area-move',
@@ -201,8 +215,7 @@ test('captureSelected refusals: no change, scratch, duplicate, not removed', () 
 test('mergeHits orders by path before the limit and reports truncation', () => {
   const hit = (path: string, n: number) => ({
     path,
-    documentId: path,
-    revision: 0,
+    source: { scope: 'working:candidate', document_id: path, revision: 0 },
     matches: Array.from({ length: n }, (_, i) => ({
       line: i + 1,
       column: 0,
@@ -271,7 +284,8 @@ test('overlayGrep refuses an invalid or over-long pattern before any permit or q
   assert.equal(transactions, 2);
   assert.equal(fences, 2);
   assert.equal(
-    statements.filter((q) => q.includes('story_play_tool_effect')).length,
+    statements.filter((q) => q.includes('insert into story_play_tool_effect'))
+      .length,
     2,
   );
   assert.equal(
@@ -316,4 +330,196 @@ test('statementCanceller cancels only a statement in flight, and settle awaits t
   await c.settle();
   late.abort();
   assert.equal(cancels, 1);
+});
+
+const projection = { schema: z.object({ text: z.string() }), maxBytes: 64 };
+const readOf = (output: unknown) => ({
+  output: output as { text: string },
+  served: [{ scope: 'working:candidate', document_id: 'doc-1', revision: 3 }],
+  sources: [],
+});
+
+test('settleRead stores the result and records its digest and observations in one row', async () => {
+  const double = settlementDouble();
+  const output = await settleRead(
+    double.effect,
+    projection,
+    readOf({ text: 'x' }),
+    { text: '' },
+  );
+  assert.deepEqual(output, { text: 'x' });
+  assert.equal(double.contentRows(), 1);
+  assert.equal(double.rows().length, 1);
+  const digest = createHash('sha256').update('{"text":"x"}').digest('hex');
+  assert.ok(double.rows()[0]!.includes(digest));
+  assert.ok(double.rows()[0]!.includes('doc-1'));
+});
+
+test('settleRead records no served evidence for an oversized or invalid result', async () => {
+  for (const output of [{ text: 'x'.repeat(100) }, { text: 1 }]) {
+    const double = settlementDouble();
+    await assert.rejects(
+      settleRead(double.effect, projection, readOf(output), { text: '' }),
+      { name: 'LocalToolRefusal', code: 'projection-failed' },
+    );
+    assert.equal(double.contentRows(), 0);
+    assert.equal(double.rows().length, 1);
+    assert.ok(double.rows()[0]!.includes('failed'));
+    assert.equal(double.rows()[0]!.includes('doc-1'), false);
+  }
+});
+
+test('an aborted read serves nothing', async () => {
+  const double = settlementDouble();
+  const controller = new AbortController();
+  controller.abort();
+  const output = await settleRead(
+    { ...double.effect, signal: controller.signal },
+    projection,
+    readOf({ text: 'x' }),
+    { text: 'aborted' },
+  );
+  assert.deepEqual(output, { text: 'aborted' });
+  assert.equal(double.contentRows(), 0);
+  assert.equal(double.rows().length, 1);
+  assert.equal(double.rows()[0]!.includes('doc-1'), false);
+});
+
+test('an uncertain commit is not retried or overwritten', async () => {
+  const lost = new Error('connection lost at commit');
+  const double = settlementDouble({ commit: lost });
+  await assert.rejects(
+    settleRead(double.effect, projection, readOf({ text: 'x' }), { text: '' }),
+    (error) => error === lost,
+  );
+  assert.equal(double.transactions(), 1);
+});
+
+test('lost authority wins over a recoverable refusal and writes no row', async () => {
+  const double = settlementDouble({ denied: true });
+  await assert.rejects(
+    refuseRead(double.effect, new CodecBusyError()),
+    AuthorityDenied,
+  );
+  assert.deepEqual(double.rows(), []);
+});
+
+test('search_documents classifies a busy codec as recoverable and a denial as denied', async () => {
+  for (const [error, outcome] of [
+    [new CodecBusyError(), { kind: 'recoverable', code: 'busy' }],
+    [
+      new AuthorityDenied(),
+      { kind: 'denied', code: 'authority-denied', effect: 'none' },
+    ],
+  ] as const) {
+    const double = settlementDouble();
+    const db = {
+      transaction: (run: (t: unknown) => Promise<unknown>, config?: unknown) =>
+        config === undefined
+          ? double.effect.db.transaction(run as never)
+          : Promise.reject(error),
+    } as unknown as Db;
+    const [search] = bindResearchTools({
+      search: createSettledSearch({
+        db,
+        edition: { collectionId: 'c', edition: 1 },
+        identity: {
+          storyId: 's',
+          userId: 'u',
+          attemptId: 'a',
+          executorRef: 'e',
+        },
+        setId: 'w',
+        maskedIds: async () => new Set(),
+        fence: double.effect.fence,
+      }),
+      history: async () => ({ kind: 'ok', versions: [] }),
+    });
+    const result = await search!.invoke({ query: 'apple' }, context());
+    assert.deepEqual(result.outcome, outcome);
+    assert.equal(double.rows().length, 1);
+  }
+});
+
+test('mergeHits bounds the whole serialized result, separators and envelope included', () => {
+  const hit = {
+    path: '/reference/lore/a.md',
+    source: { scope: 'adoption:c@1', document_id: 'd', revision: 1 },
+    matches: Array.from({ length: 20 }, (_, i) => ({
+      line: i + 1,
+      column: 0,
+      text: 'x'.repeat(10),
+      before: ['y'],
+    })),
+  };
+  const merged = mergeHits([hit], 100, 500);
+  assert.equal(merged.truncated, true);
+  assert.ok(merged.matches.length > 0);
+  assert.ok(
+    Buffer.byteLength(
+      JSON.stringify({
+        matches: merged.matches,
+        incomplete: 'result-limit',
+      }),
+    ) <= 500,
+  );
+});
+
+test('a settled or foreign effect key is held: no result, observation or row replaces it', async () => {
+  const held = [
+    { status: 'ok' },
+    { status: 'recoverable', input_digest: 'other' },
+    { status: 'invoked', tool_name: 'other' },
+    { status: 'failed' },
+    { status: 'not_invoked' },
+  ];
+  for (const row of held) {
+    const double = settlementDouble({ held: row });
+    await assert.rejects(
+      settleRead(double.effect, projection, readOf({ text: 'new' }), {
+        text: '',
+      }),
+      { name: 'EffectHeldError' },
+    );
+    assert.equal(double.contentRows(), 0, JSON.stringify(row));
+    assert.deepEqual(double.rows(), []);
+    await assert.rejects(
+      refuseRead(double.effect, new CodecBusyError()),
+      CodecBusyError,
+    );
+    assert.deepEqual(double.rows(), []);
+  }
+});
+
+test('the same call settles after a reservation or a recoverable refusal', async () => {
+  for (const status of ['reserved', 'invoked', 'recoverable']) {
+    const double = settlementDouble({ held: { status } });
+    await settleRead(double.effect, projection, readOf({ text: 'x' }), {
+      text: '',
+    });
+    assert.equal(double.rows().length, 1, status);
+    assert.equal(double.contentRows(), 1, status);
+  }
+});
+
+test('a saturated grep is recoverable busy, not an empty result; a retry succeeds', async () => {
+  let failure: Error | undefined = new CodecBusyError();
+  const grep = bindWorkingTools({
+    ...host([]),
+    grep: async () => {
+      if (failure !== undefined) {
+        throw failure;
+      }
+      return { matches: [], incomplete: null };
+    },
+  }).find((t) => t.name === 'grep')!;
+  const invoke = () => grep.invoke({ pattern: 'a' }, context());
+  assert.deepEqual((await invoke()).outcome, {
+    kind: 'recoverable',
+    code: 'busy',
+  });
+  failure = new AuthorityDenied();
+  assert.equal((await invoke()).outcome.kind, 'denied');
+  failure = undefined;
+  assert.equal((await invoke()).outcome.kind, 'ok');
 });

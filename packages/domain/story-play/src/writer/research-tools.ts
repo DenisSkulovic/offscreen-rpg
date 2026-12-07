@@ -4,14 +4,23 @@ import {
   LocalToolRefusal,
   type LocalToolBinding,
 } from '@offscreen/agents/composition';
-import type {
-  DocumentHistoryResult,
-  SearchResult,
+import {
+  documentHistory,
+  type Db,
+  type DocumentHistoryResult,
+  type EditionRef,
 } from '@offscreen/document-collections';
+import type { Fence } from '../attempts/fence.js';
+import type { Invocation } from '../effects/effects.js';
+import type { ReadFence } from '../effects/read-fence.js';
+import { refuseRead, settleRead } from '../effects/settle-read.js';
+import { invocationOf, refusing, requireEffectKey } from '../working/tools.js';
 import { WRITER_POLICY } from './policy.js';
+import { searchOutputSchema, type SearchOutput } from './search-overlay.js';
 
 /** The search and history reads over the story's base edition and working overlay. */
 export interface ResearchHost {
+  /** Settled: the effect is recorded before the result is returned. */
   search(
     input: {
       query: string;
@@ -20,16 +29,83 @@ export interface ResearchHost {
       cursor?: string;
     },
     signal: AbortSignal,
-  ): Promise<SearchResult>;
+    invocation: Invocation,
+  ): Promise<SearchOutput>;
+  /** Settled, like `search`. */
   history(
     input: { documentId: string; beforeEdition?: number; limit: number },
     signal: AbortSignal,
-  ): Promise<DocumentHistoryResult>;
+    invocation: Invocation,
+  ): Promise<HistoryOutput>;
 }
 
-const refuse = (code: string): never => {
-  throw new LocalToolRefusal('recoverable', code);
-};
+const historyOutputSchema = z.object({
+  versions: z.array(
+    z.object({
+      versionId: z.string(),
+      fromEdition: z.number(),
+      toEdition: z.number().nullable(),
+      path: z.string(),
+      title: z.string(),
+    }),
+  ),
+  nextBeforeEdition: z.number().optional(),
+});
+export type HistoryOutput = z.infer<typeof historyOutputSchema>;
+
+/** The `document_history` read over the base edition, settled as one effect. It serves no body. */
+export function createSettledHistory(o: {
+  readonly db: Db;
+  readonly edition: EditionRef;
+  readonly storyId: string;
+  readonly fence: Fence;
+  readonly readFence: ReadFence;
+}): ResearchHost['history'] {
+  return async (query, signal, invocation) => {
+    const effect = {
+      db: o.db,
+      storyId: o.storyId,
+      fence: o.fence,
+      invocation,
+      signal,
+    };
+    let result: DocumentHistoryResult;
+    try {
+      result = await documentHistory(o.db, o.edition, query.documentId, {
+        authorize: async (tx) => void (await o.readFence(tx)),
+        limit: query.limit,
+        ...(query.beforeEdition === undefined
+          ? {}
+          : { beforeEdition: query.beforeEdition }),
+      });
+    } catch (error) {
+      return refuseRead(effect, error);
+    }
+    if (result.kind !== 'ok')
+      return refuseRead(
+        effect,
+        new LocalToolRefusal('recoverable', result.kind),
+      );
+    return settleRead<HistoryOutput>(
+      effect,
+      {
+        schema: historyOutputSchema,
+        maxBytes: WRITER_POLICY.toolOutputBytes.document_history,
+      },
+      {
+        output: {
+          versions: result.versions.map((v) => ({ ...v })),
+          ...(result.nextBeforeEdition === undefined
+            ? {}
+            : { nextBeforeEdition: result.nextBeforeEdition }),
+        },
+        served: [],
+        sources: [],
+      },
+      { versions: [] },
+    );
+  };
+}
 
 /** `search_documents` and `document_history` as strict read tools (PD-12). */
 export function bindResearchTools(host: ResearchHost): LocalToolBinding[] {
@@ -45,40 +121,28 @@ export function bindResearchTools(host: ResearchHost): LocalToolBinding[] {
         limit: z.number().int().min(1).max(50).optional(),
         cursor: z.string().max(4096).optional(),
       }),
-      outputSchema: z.object({
-        items: z.array(
-          z.object({
-            documentId: z.string(),
-            versionId: z.string(),
-            path: z.string(),
-            line: z.number().nullable(),
-          }),
-        ),
-        nextCursor: z.string().optional(),
-        incomplete: z.boolean().optional(),
-      }),
+      outputSchema: searchOutputSchema,
       maxInputBytes: 8192,
       maxOutputBytes: WRITER_POLICY.toolOutputBytes.search_documents,
     },
-    async (input, signal) => {
-      const result = await host.search(
-        {
-          query: input.query,
-          mode: input.mode ?? 'content',
-          limit: input.limit ?? 20,
-          ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
-        },
-        signal,
-      );
-      if (result.kind !== 'ok') return refuse(result.kind);
-      return {
-        items: result.items.map((i) => ({ ...i })),
-        ...(result.nextCursor === undefined
-          ? {}
-          : { nextCursor: result.nextCursor }),
-        ...(result.incomplete === undefined ? {} : { incomplete: true }),
-      };
-    },
+    (input, signal, observe, context) =>
+      refusing(() =>
+        host.search(
+          {
+            query: input.query,
+            mode: input.mode ?? 'content',
+            limit: input.limit ?? 20,
+            ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
+          },
+          signal,
+          invocationOf(
+            'search_documents',
+            input,
+            requireEffectKey(context?.effectKey),
+            observe,
+          ),
+        ),
+      ),
   );
   const history = bindLocalTool(
     {
@@ -90,40 +154,29 @@ export function bindResearchTools(host: ResearchHost): LocalToolBinding[] {
         beforeEdition: z.number().int().min(1).optional(),
         limit: z.number().int().min(1).max(50).optional(),
       }),
-      outputSchema: z.object({
-        versions: z.array(
-          z.object({
-            versionId: z.string(),
-            fromEdition: z.number(),
-            toEdition: z.number().nullable(),
-            path: z.string(),
-            title: z.string(),
-          }),
-        ),
-        nextBeforeEdition: z.number().optional(),
-      }),
+      outputSchema: historyOutputSchema,
       maxInputBytes: 4096,
       maxOutputBytes: WRITER_POLICY.toolOutputBytes.document_history,
     },
-    async (input, signal) => {
-      const result = await host.history(
-        {
-          documentId: input.documentId,
-          limit: input.limit ?? 20,
-          ...(input.beforeEdition === undefined
-            ? {}
-            : { beforeEdition: input.beforeEdition }),
-        },
-        signal,
-      );
-      if (result.kind !== 'ok') return refuse(result.kind);
-      return {
-        versions: result.versions.map((v) => ({ ...v })),
-        ...(result.nextBeforeEdition === undefined
-          ? {}
-          : { nextBeforeEdition: result.nextBeforeEdition }),
-      };
-    },
+    (input, signal, observe, context) =>
+      refusing(() =>
+        host.history(
+          {
+            documentId: input.documentId,
+            limit: input.limit ?? 20,
+            ...(input.beforeEdition === undefined
+              ? {}
+              : { beforeEdition: input.beforeEdition }),
+          },
+          signal,
+          invocationOf(
+            'document_history',
+            input,
+            requireEffectKey(context?.effectKey),
+            observe,
+          ),
+        ),
+      ),
   );
   return [search, history];
 }

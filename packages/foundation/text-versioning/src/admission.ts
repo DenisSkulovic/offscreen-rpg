@@ -38,6 +38,11 @@ export class Admission {
   /** Runs `job`, holding a permit when `inputBytes` exceeds the threshold. */
   async run<T>(inputBytes: number, job: () => Promise<T>): Promise<T> {
     if (inputBytes <= this.limits.thresholdBytes) return job();
+    return this.runWithPermit(job);
+  }
+
+  /** Runs `job` holding a permit, whatever its input size. */
+  async runWithPermit<T>(job: () => Promise<T>): Promise<T> {
     await this.acquire();
     try {
       return await job();

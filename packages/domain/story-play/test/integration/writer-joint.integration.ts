@@ -5,6 +5,7 @@
 // through the internal bodies by relative import (PD-2). Nothing is activated.
 // Tests share the Scenario A story and run in file order.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { after, afterEach, before, beforeEach, test } from 'node:test';
@@ -37,6 +38,7 @@ import {
   runScripted,
   startAttempt,
   type StartedAttempt,
+  type ToolResult,
 } from '../fixtures/scripted-writer.js';
 import {
   addMember,
@@ -50,6 +52,7 @@ import {
   newBaseCollection,
   retryCommand,
   setAttemptStatus,
+  storyInput,
   withMigrator,
 } from '../fixtures/rows.js';
 import { insertAdmission, seedFoundation } from '../fixtures/publication.js';
@@ -133,6 +136,82 @@ const opening = (text: string, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
+// ---- effect census -------------------------------------------------------------------------
+const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
+const MUTATIONS = new Set([
+  'write_file',
+  'edit_file',
+  'delete',
+  'move_file',
+  'discard_change',
+  'submit_proposal',
+]);
+const BODYLESS = new Set(['list_files', 'list_changes', 'document_history']);
+
+/** The observation scope a `read_file` of this path serves. */
+const scopeOf = (path: string): string => {
+  if (path.startsWith('/story/')) return 'working:candidate';
+  if (path.startsWith('/scratch/')) return 'working:scratch';
+  if (path.startsWith('/drafts/')) return 'draft';
+  return `adoption:${A.lore.collectionId}@${A.lore.edition}`;
+};
+
+/**
+ * One row per invoked operation and none for the rest: skill tools, input refused before the
+ * operation, and calls of a batch the turn did not invoke (which never reach `results`).
+ */
+async function census(
+  started: StartedAttempt,
+  results: readonly ToolResult[],
+): Promise<void> {
+  const rows = await q(
+    `select effect_key, tool_name, status, receipt_ref, result_digest, served_observations
+       from story_play_tool_effect where attempt_id = $1 and effect_key not like 'inject-%'`,
+    [started.attemptId],
+  );
+  const byKey = new Map(rows.map((r) => [r.effect_key as string, r]));
+  let expected = 0;
+  for (const { name, effectKey, input, outcome } of results) {
+    const what = `${name} ${effectKey}`;
+    const unrecorded =
+      name.startsWith('skill') ||
+      (outcome.kind === 'recoverable' && outcome.code === 'invalid-input');
+    const row = byKey.get(effectKey);
+    if (unrecorded) {
+      assert.equal(row, undefined, what);
+      continue;
+    }
+    expected += 1;
+    assert.ok(row, what);
+    assert.deepEqual([row.tool_name, row.status], [name, outcome.kind], what);
+    const applied = outcome.kind === 'ok' && MUTATIONS.has(name);
+    assert.equal(row.receipt_ref, applied ? effectKey : null, what);
+    if (outcome.kind !== 'ok' || MUTATIONS.has(name)) {
+      assert.equal(row.served_observations, null, what);
+      if (outcome.kind !== 'ok') assert.equal(row.result_digest, null, what);
+      else if (name === 'write_file')
+        assert.equal(row.result_digest, sha256((input as { content: string }).content), what);
+      else if (name === 'submit_proposal')
+        assert.equal(row.result_digest, (outcome.output as { sealed: string }).sealed, what);
+      continue;
+    }
+    assert.equal(row.result_digest, sha256(JSON.stringify(outcome.output)), what);
+    const served = row.served_observations as { scope: string; document_id: string }[];
+    if (name === 'read_file') {
+      assert.deepEqual(
+        served.map((o) => o.scope),
+        [scopeOf((input as { path: string }).path)],
+        what,
+      );
+    } else if (BODYLESS.has(name)) {
+      assert.deepEqual(served, [], what);
+    } else if (name === 'grep') {
+      assert.ok(served.every((o) => o.scope === scopeOf('/reference/')), what);
+    }
+  }
+  assert.equal(rows.length, expected, 'no row beyond the invoked operations');
+}
+
 // ---- shared Scenario A state ---------------------------------------------------------------
 interface ScenarioA {
   storyId: string;
@@ -148,6 +227,7 @@ const A = {} as ScenarioA;
 test('Scenario A / initialization: scripted model researches, writes, seals; the foundation publishes at sequence 1', async () => {
   const lore = await newBaseCollection(fx.runtime, alice.userId, {
     'lore/rivers.md': 'The river Alder runs north.\n',
+    'lore/hills.md': 'Hills above the Alder.\n',
   });
   A.lore = lore;
   const skill = await publishSkill(
@@ -160,7 +240,13 @@ test('Scenario A / initialization: scripted model researches, writes, seals; the
   const pin = await profileWithSkills(fx.runtime, alice.userId, [skill.skillVersionId], key());
   const launched = await admitted(
     fx.runtime,
-    launchCommand(alice, pin, { openingPolicy: 'hold' }),
+    launchCommand(alice, pin, {
+      openingPolicy: 'hold',
+      story: {
+        ...storyInput(pin),
+        references: [{ collectionId: lore.collectionId, edition: lore.edition }],
+      },
+    }),
   );
   A.storyId = launched.storyId;
   A.admissionId = launched.admissionId;
@@ -188,7 +274,7 @@ test('Scenario A / initialization: scripted model researches, writes, seals; the
   assert.ok(skillTool, 'the skill tool is bound');
 
   const run = await runScripted(mission, [
-    () => proposals(call('c1', 'list_files', { path: '/reference/lore' }), call('c2', 'grep', { pattern: 'Alder', path: '/reference/lore' })),
+    () => proposals(call('c1', 'list_files', { path: '/reference/lore' }), call('c2', 'grep', { pattern: 'Alder', path: '/reference/lore' }), call('c2b', 'read_file', { path: '/reference/lore/lore/rivers.md' })),
     () => proposals(call('c3', skillTool, { name: 'pacing' })),
     () =>
       proposals(
@@ -215,6 +301,7 @@ test('Scenario A / initialization: scripted model researches, writes, seals; the
   assert.equal(lastOutcome(run.results, 'submit_proposal')?.kind, 'ok');
   assert.equal(lastOutcome(run.results, 'grep')?.kind, 'ok');
   assert.equal(await statusOf(started.attemptId), 'sealed');
+  await census(started, run.results);
 
   await publishSealed(fx.runtime, started);
   const [foundation, ...rest] = await pubs(launched.storyId);
@@ -281,6 +368,7 @@ test('Scenario A / opening-start admits the opening; passage ordinal 1 publishes
       ),
   ]);
   assert.equal(run.outcome.status, 'completed', sealedSummary(run));
+  await census(started, run.results);
   await publishSealed(fx.runtime, started);
   const all = await pubs(A.storyId);
   assert.equal(all.length, 2);
@@ -362,6 +450,7 @@ test('Scenario A / continuation 1: stale-read protection after a concurrent writ
   );
   assert.equal(reread[1]?.outcome.kind, 'ok', 'the refused edit is followed by a successful reread');
   assert.equal(edits[1]!.outcome.kind, 'ok', 'the edit after the reread is applied');
+  await census(started, run.results);
   await publishSealed(fx.runtime, started);
   const all = await pubs(A.storyId);
   const p = all[2];
@@ -392,8 +481,13 @@ test('Scenario A / continuation 2: draft read, published-passage refusal, recove
   A.attempts.push(started);
   const mission = await composeFor(fx.runtime, started);
   const draftPath = '/drafts/scratch/idea.md';
+  const [researched] = await q(
+    `select d.document_id from story_publication_document pd join collection_document_version d on d.version_id = pd.version_id
+      where pd.publication_id = $1 and d.path = 'characters/a.md'`,
+    [A.foundationId],
+  );
   const run = await runScripted(mission, [
-    () => proposals(call('d1', 'read_file', { path: draftPath }), call('d2', 'read_file', { path: '/story/passages/p1.md' })),
+    () => proposals(call('d1', 'read_file', { path: draftPath }), call('d2', 'read_file', { path: '/story/passages/p1.md' }), call('d9', 'search_documents', { query: 'ferry' }), call('d10', 'document_history', { documentId: researched.document_id })),
     (prior) => {
       const read = prior[0]?.outcome;
       assert.equal(read?.kind, 'ok');
@@ -422,6 +516,9 @@ test('Scenario A / continuation 2: draft read, published-passage refusal, recove
   assert.equal(run.results.filter((r) => r.name === 'submit_proposal').length, 2);
   assert.equal(await q(`select 1 from working_file where working_set_id = $1 and path like '%never.md'`, [started.setId]).then((r) => r.length), 0);
   assert.equal(await statusOf(started.attemptId), 'sealed');
+  assert.equal(lastOutcome(run.results, 'search_documents')?.kind, 'ok');
+  assert.equal(lastOutcome(run.results, 'document_history')?.kind, 'ok');
+  await census(started, run.results);
   const late = await mission.bindings.invoke('write_file', { path: '/story/plans/late.md', content: 'x' }, { effectKey: 'late-2', signal: new AbortController().signal });
   assert.notEqual(late.outcome.kind, 'ok', 'a later provider write is fenced');
   await publishSealed(fx.runtime, started);
@@ -456,6 +553,7 @@ test('Scenario A / continuation 3: remove and recreate a path, discard, lost sea
       ),
   ]);
   assert.equal(run.outcome.status, 'completed', sealedSummary(run));
+  await census(started, run.results);
   // lost acknowledgement: the seal committed; resolve the effect by key
   const submitCall = run.results.find((r) => r.name === 'submit_proposal')!;
   const receipt = (await q(`select r.intent_sha256 from working_receipt r where r.working_set_id = $1 and r.effect_key = $2`, [started.setId, submitCall.effectKey]))[0];
@@ -661,9 +759,12 @@ test('CAM-Q5: at-hand rows per publication drop scratch and unselected files and
   assert.ok(rows.length > 0);
   for (const r of rows) assert.ok(!/scratch/.test(r.scope), 'scratch never appears');
   assert.ok(rows.every((r) => r.ordinal < 20));
-  // the /reference read in the initialization is kept as an adoption scope only if captured
+  // The adopted body read in the initialization is at hand; the body only grep matched is not.
   const adopted = rows.filter((r) => r.scope.startsWith('adoption:'));
-  for (const r of adopted) assert.ok(r.scope.startsWith(`adoption:${A.lore.collectionId}@${A.lore.edition}`));
+  assert.deepEqual(
+    adopted.map((r) => [r.sequence, r.scope, r.document_id]),
+    [[1, `adoption:${A.lore.collectionId}@${A.lore.edition}`, A.lore.documents.get('lore/rivers.md')!.documentId]],
+  );
 });
 
 test('Concurrency: two concurrent publications of one admission return one publication; a revocation racing a read is ordered', async () => {

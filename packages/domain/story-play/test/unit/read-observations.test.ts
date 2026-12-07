@@ -26,6 +26,12 @@ function fakeView() {
   return { docs, resolve };
 }
 
+const served = (id: string, revision: number) => ({
+  scope: 'working:candidate',
+  document_id: id,
+  revision,
+});
+
 /** The wrapWithReadTracker write protocol, then the provider's atomic compare-and-swap. */
 async function edit(
   tracker: ReadObservationTracker,
@@ -45,7 +51,7 @@ async function edit(
 test('read, external write, then edit is stale', async () => {
   const view = fakeView();
   const tracker = new ReadObservationTracker({ resolve: view.resolve });
-  await tracker.recordRead('chapter/one.md', new Date(3), 'story-play');
+  tracker.record(served('doc-1', 3));
   assert.equal(
     (await edit(tracker, view, 'chapter/one.md')).check.needsReRead,
     false,
@@ -70,25 +76,34 @@ test('read, external write, then edit is stale', async () => {
   }, StaleFileError);
 });
 
-test('the served revision is recorded, never the later stat value', async () => {
+test('a path and a time alone never make a read record', async () => {
   const view = fakeView();
   const tracker = new ReadObservationTracker({ resolve: view.resolve });
-  tracker.observe({
-    kind: 'served',
-    scope: 'working:candidate',
-    documentId: 'doc-1',
-    revision: 3,
-  });
-  // A write landed between the read and the wrapper's stat.
-  await tracker.recordRead('chapter/one.md', new Date(4), 'story-play');
-  assert.equal(tracker.observations()[0]!.revision, 3);
+  await tracker.recordRead('chapter/one.md', new Date(3), 'story-play');
+  assert.deepEqual(tracker.observations(), []);
+  assert.equal(
+    (await edit(tracker, view, 'chapter/one.md')).check.needsReRead,
+    true,
+  );
+});
+
+test('another document moved to the read path is not authorized', async () => {
+  const view = fakeView();
+  const tracker = new ReadObservationTracker({ resolve: view.resolve });
+  tracker.record(served('doc-1', 3));
+  view.docs.set('chapter/one.md', { id: 'doc-2', revision: 3 });
+  assert.equal(await tracker.getReadRecord('chapter/one.md'), undefined);
+  assert.equal(
+    (await edit(tracker, view, 'chapter/one.md')).check.needsReRead,
+    true,
+  );
 });
 
 test('a never-read or cleared path needs a read', async () => {
   const view = fakeView();
   const tracker = new ReadObservationTracker({ resolve: view.resolve });
   assert.equal((await edit(tracker, view, 'notes.md')).check.needsReRead, true);
-  await tracker.recordRead('notes.md', new Date(1));
+  tracker.record(served('doc-2', 1));
   await tracker.clearReadRecord('notes.md');
   assert.equal(await tracker.getReadRecord('notes.md'), undefined);
 });
@@ -96,7 +111,7 @@ test('a never-read or cleared path needs a read', async () => {
 test('a tracker seeded from observations() behaves identically', async () => {
   const view = fakeView();
   const first = new ReadObservationTracker({ resolve: view.resolve });
-  await first.recordRead('chapter/one.md', new Date(3));
+  first.record(served('doc-1', 3));
   const second = new ReadObservationTracker({
     resolve: view.resolve,
     seed: JSON.parse(JSON.stringify(first.observations())),
@@ -118,7 +133,7 @@ test('a tracker seeded from observations() behaves identically', async () => {
 test('observations carry only scope, document id and revision', async () => {
   const view = fakeView();
   const tracker = new ReadObservationTracker({ resolve: view.resolve });
-  await tracker.recordRead('chapter/one.md', new Date(3));
+  tracker.record(served('doc-1', 3));
   const out = tracker.observations();
   assert.deepEqual(out, [
     { scope: 'working:candidate', document_id: 'doc-1', revision: 3 },

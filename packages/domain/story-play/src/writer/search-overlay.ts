@@ -1,4 +1,6 @@
 import { and, eq, sql } from 'drizzle-orm';
+import { z } from 'zod';
+import { LocalToolRefusal } from '@offscreen/agents/composition';
 import {
   chunkBounds,
   chunkTexts,
@@ -14,21 +16,46 @@ import {
   type Tx,
 } from '@offscreen/document-collections';
 import { AuthorityDenied } from '@offscreen/stories';
-import type { FenceIdentity } from '../attempts/fence.js';
+import type { Fence, FenceIdentity } from '../attempts/fence.js';
 import { readContentTexts } from '../content/content.js';
+import { titleOf } from '../publication/prepare.js';
 import {
   storyPlayWorkingRevision,
   workingFile,
   workingSet,
 } from '../db/tables.js';
+import type { ServedObservation } from '../effects/effects.js';
+import { refuseRead, settleRead } from '../effects/settle-read.js';
 import { GREP_DEADLINE_MS, snapshotChecks } from '../working/grep.js';
+import { discardRevisions } from '../working/views.js';
+import { WRITER_POLICY } from './policy.js';
+import type { ResearchHost } from './research-tools.js';
 
 const QUERY_CANCELED = '57014';
 const SERIALIZATION_FAILURE = '40001';
 
+/** The `search_documents` output contract. */
+export const searchOutputSchema = z.object({
+  items: z.array(
+    z.object({
+      documentId: z.string(),
+      versionId: z.string(),
+      path: z.string(),
+      line: z.number().nullable(),
+    }),
+  ),
+  nextCursor: z.string().optional(),
+  incomplete: z.boolean().optional(),
+});
+export type SearchOutput = z.infer<typeof searchOutputSchema>;
+
 /** Live working documents ranked against the query, `incomplete` when a bound or the deadline cut them. */
 export interface WorkingRank {
-  readonly items: readonly (SearchItem & { readonly score: number })[];
+  readonly items: readonly (SearchItem & {
+    readonly score: number;
+    /** The working revision the item came from, and the content when its body was ranked. */
+    readonly source?: { readonly revision: number; readonly digest?: string };
+  })[];
   readonly incomplete: boolean;
 }
 
@@ -84,7 +111,7 @@ export interface OverlaySearchParts {
   readonly signal: AbortSignal;
   /** The base edition search with the working ids masked, under the given statement budget. */
   readonly base: (budgetMs: number) => Promise<SearchResult>;
-  /** Ranks the live working bodies; must return when `deadlineAt` (performance.now) passes. */
+  /** The live working candidates; must return when `deadlineAt` (performance.now) passes. */
   readonly working: (deadlineAt: number) => Promise<WorkingRank>;
   /** The operation deadline (`performance.now`); absent, it starts here. */
   readonly deadlineAt?: number;
@@ -98,7 +125,7 @@ const boundStatements = (tx: Tx, deadlineAt: number) =>
     sql`select set_config('statement_timeout', ${String(remainingMs(deadlineAt))}, true)`,
   );
 
-/** Masked base results plus ranked working bodies, one deadline. Metadata mode and later pages are base only. */
+/** Masked base results plus the matching working documents, one deadline. Later pages are base only. */
 export async function overlaySearch(
   parts: OverlaySearchParts,
 ): Promise<SearchResult> {
@@ -106,12 +133,7 @@ export async function overlaySearch(
   const remaining = (): number => remainingMs(deadlineAt);
   if (parts.signal.aborted) return { kind: 'ok', items: [], incomplete: true };
   const base = await parts.base(remaining());
-  if (
-    base.kind !== 'ok' ||
-    parts.query.mode !== 'content' ||
-    parts.query.cursor !== undefined
-  )
-    return base;
+  if (base.kind !== 'ok' || parts.query.cursor !== undefined) return base;
   const working: WorkingRank =
     parts.signal.aborted || performance.now() >= deadlineAt
       ? { items: [], incomplete: true }
@@ -193,6 +215,7 @@ export async function rankLiveWorking(
       const digests = [...new Set(live.map((r) => r.digest))];
       for (let i = 0; i < digests.length; i += 16) {
         if (o.signal.aborted || performance.now() >= o.deadlineAt) return none;
+        await boundStatements(tx, o.deadlineAt);
         for (const [d, t] of await readContentTexts(
           tx,
           o.storyId,
@@ -238,6 +261,7 @@ export async function rankLiveWorking(
                 linesBefore,
               ),
               score: hit.score,
+              source: { revision: Number(row.revision), digest: row.digest },
             },
           ];
         }),
@@ -245,6 +269,57 @@ export async function rankLiveWorking(
     });
   } catch (error) {
     if (isCanceled(error)) return none;
+    throw error;
+  }
+}
+
+/**
+ * Live candidate documents whose path, title or a label contains the query, case-sensitively
+ * and literally, as the base metadata search matches. A document of the base keeps its pinned
+ * title and labels; a new one has the title publication would give it. No body is read.
+ */
+export async function matchLiveMetadata(o: {
+  readonly tx: Tx;
+  readonly setId: string;
+  readonly query: string;
+  readonly deadlineAt: number;
+}): Promise<WorkingRank> {
+  try {
+    return await o.tx.transaction(async (tx: Tx): Promise<WorkingRank> => {
+      await boundStatements(tx, o.deadlineAt);
+      const { rows } = await tx.execute<{
+        document_id: string;
+        path: string;
+        revision: string | number;
+        title: string | null;
+        labels: string[] | null;
+      }>(sql`
+        select f.document_id, f.path, f.revision, v.title, v.labels
+        from working_file f
+        left join collection_document_version v on v.version_id = f.base_version_id
+        where f.working_set_id = ${o.setId} and f.area = 'candidate' and f.state = 'live'`);
+      return {
+        incomplete: false,
+        items: rows
+          .filter((row) =>
+            [
+              row.path,
+              row.title ?? titleOf(row.path),
+              ...(row.labels ?? []),
+            ].some((text) => text.includes(o.query)),
+          )
+          .map((row) => ({
+            documentId: row.document_id,
+            versionId: `working:${row.revision}`,
+            path: row.path,
+            line: null,
+            score: 0,
+            source: { revision: Number(row.revision) },
+          })),
+      };
+    });
+  } catch (error) {
+    if (isCanceled(error)) return { items: [], incomplete: true };
     throw error;
   }
 }
@@ -273,18 +348,48 @@ async function requireOpenSet(
     throw new AuthorityDenied();
 }
 
+/** One search's result with what it discloses, from one snapshot; nothing is recorded. */
+export interface OverlaySearchRead {
+  readonly result: SearchResult;
+  readonly served: readonly ServedObservation[];
+  readonly sources: readonly string[];
+}
+
+/** A served observation per result item: working revision, or the base document's token. */
+function disclosed(
+  result: SearchResult,
+  working: WorkingRank['items'],
+  discarded: ReadonlyMap<string, number>,
+): OverlaySearchRead {
+  const items = result.kind === 'ok' ? result.items : [];
+  const ranked = new Map(
+    working.map((item) => [item.documentId, item.source] as const),
+  );
+  const sources: string[] = [];
+  const served = items.map(({ documentId }) => {
+    const source = ranked.get(documentId);
+    if (source?.digest !== undefined) sources.push(source.digest);
+    return {
+      scope: 'working:candidate',
+      document_id: documentId,
+      revision: source?.revision ?? discarded.get(documentId) ?? 0,
+    };
+  });
+  return { result, served, sources };
+}
+
 /**
  * The `search_documents` read over the working overlay (WVW-07 CHANGE "Read fence"): one
  * `REPEATABLE READ` transaction holds the lock-free authority and set checks, the masked ids,
  * the base search and the working ranking, so base and overlay are the same state. One retry on
- * 40001 while opening. It takes no row lock and records no effect.
+ * 40001 while opening. It takes no row lock; `createSettledSearch` records the effect.
  */
 export function createOverlaySearch(
   o: OverlaySearchHostOptions,
 ): (
   query: OverlaySearchParts['query'],
   signal: AbortSignal,
-) => Promise<SearchResult> {
+) => Promise<OverlaySearchRead> {
   return async (query, signal) => {
     const deadlineAt = performance.now() + (o.deadlineMs ?? GREP_DEADLINE_MS);
     for (let attempt = 0; ; attempt += 1) {
@@ -294,10 +399,15 @@ export function createOverlaySearch(
           async (tx) => {
             await boundStatements(tx, deadlineAt);
             await snapshotChecks(tx, o.identity);
+            await boundStatements(tx, deadlineAt);
             await requireOpenSet(tx, o.setId, o.identity.attemptId);
             opened = true;
+            await boundStatements(tx, deadlineAt);
             const masked = await o.maskedIds(tx);
-            return overlaySearch({
+            await boundStatements(tx, deadlineAt);
+            const discarded = await discardRevisions(tx, o.setId);
+            let ranked: WorkingRank['items'] = [];
+            const result = await overlaySearch({
               query,
               signal,
               deadlineAt,
@@ -307,16 +417,26 @@ export function createOverlaySearch(
                   maskedDocumentIds: masked,
                   statementTimeoutMs: budgetMs,
                 }),
-              working: (until) =>
-                rankLiveWorking({
+              working: async (until) => {
+                const live = {
                   tx,
-                  storyId: o.identity.storyId,
                   setId: o.setId,
                   query: query.query,
-                  signal,
                   deadlineAt: until,
-                }),
+                };
+                const rank =
+                  query.mode === 'metadata'
+                    ? await matchLiveMetadata(live)
+                    : await rankLiveWorking({
+                        ...live,
+                        storyId: o.identity.storyId,
+                        signal,
+                      });
+                ranked = rank.items;
+                return rank;
+              },
             });
+            return disclosed(result, ranked, discarded);
           },
           { isolationLevel: 'repeatable read', accessMode: 'read only' },
         );
@@ -325,9 +445,66 @@ export function createOverlaySearch(
           continue;
         // A statement outside the savepoints met the deadline: bounded, never a silent miss.
         if (isCanceled(error))
-          return { kind: 'ok', items: [], incomplete: true };
+          return {
+            result: { kind: 'ok', items: [], incomplete: true },
+            served: [],
+            sources: [],
+          };
         throw error;
       }
     }
+  };
+}
+
+/** The model-facing search: the snapshot read, settled as one effect before it returns. */
+export function createSettledSearch(
+  o: OverlaySearchHostOptions & { readonly fence: Fence },
+): ResearchHost['search'] {
+  const read = createOverlaySearch(o);
+  return async (query, signal, invocation) => {
+    const effect = {
+      db: o.db,
+      storyId: o.identity.storyId,
+      fence: o.fence,
+      invocation,
+      signal,
+    };
+    let found: OverlaySearchRead;
+    try {
+      found = await read(query, signal);
+    } catch (error) {
+      return refuseRead(effect, error);
+    }
+    const { result } = found;
+    if (result.kind !== 'ok') {
+      return refuseRead(
+        effect,
+        new LocalToolRefusal('recoverable', result.kind),
+      );
+    }
+    return settleRead<SearchOutput>(
+      effect,
+      {
+        schema: searchOutputSchema,
+        maxBytes: WRITER_POLICY.toolOutputBytes.search_documents,
+      },
+      {
+        output: {
+          items: result.items.map((i) => ({
+            documentId: i.documentId,
+            versionId: i.versionId,
+            path: i.path,
+            line: i.line,
+          })),
+          ...(result.nextCursor === undefined
+            ? {}
+            : { nextCursor: result.nextCursor }),
+          ...(result.incomplete === undefined ? {} : { incomplete: true }),
+        },
+        served: found.served,
+        sources: found.sources,
+      },
+      { items: [], incomplete: true },
+    );
   };
 }

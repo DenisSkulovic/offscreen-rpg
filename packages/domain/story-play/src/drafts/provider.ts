@@ -9,6 +9,9 @@ import {
 
 /** One active draft (`released_at_sequence IS NULL`) with its exact text. */
 export interface DraftFile {
+  readonly id: string;
+  readonly digest: string;
+  readonly createdAtSequence: number;
   readonly path: string;
   readonly text: string;
   readonly createdAt: Date;
@@ -17,6 +20,8 @@ export interface DraftFile {
 export interface DraftsFilesystemOptions {
   /** Runs the read fence, then loads the active drafts; a throw refuses the read. */
   readonly load: () => Promise<readonly DraftFile[]>;
+  /** Told which draft `readFile` returned. */
+  readonly onRead?: (draft: DraftFile) => void;
 }
 
 const norm = (p: string): string => p.replace(/^\/+/, '').replace(/\/+$/, '');
@@ -56,7 +61,9 @@ export function draftsFilesystem(
       };
     },
     async readFile(path: string) {
-      return (await find(path)).text;
+      const draft = await find(path);
+      options.onRead?.(draft);
+      return draft.text;
     },
     writeFile: refuse('write'),
     appendFile: refuse('append'),

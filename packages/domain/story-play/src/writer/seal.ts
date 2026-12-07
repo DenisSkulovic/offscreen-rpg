@@ -18,7 +18,12 @@ import {
   loadActiveDrafts,
   type ActiveDraft,
 } from '../drafts/capacity.js';
-import { recordEffect, type Invocation } from '../effects/effects.js';
+import {
+  recordEffect,
+  recordRefusedMutation,
+  requireOwnEffectKey,
+  type Invocation,
+} from '../effects/effects.js';
 import {
   captureSelected,
   CaptureRefusal,
@@ -304,6 +309,7 @@ export async function sealProposal(
       if (replay.kind === 'different')
         throw new EffectHeldError(invocation.effectKey);
       if (replay.kind === 'same') return replay.result.digest ?? '';
+      await requireOwnEffectKey(tx, grant.attemptId, invocation);
       validateSealContext(ctx, {
         purpose: set.purpose,
         baseEdition: Number(set.base_edition),
@@ -453,6 +459,9 @@ async function refuse(
     refusal = new LocalToolRefusal('recoverable', 'content-erased');
   else if (contentFailureClass(error) === 'corrupt')
     refusal = new LocalToolRefusal('failed', 'corrupt');
+  else if (contentFailureClass(error) === 'busy')
+    // Codec saturation: raised before or inside the transaction, never by its commit.
+    refusal = new LocalToolRefusal('recoverable', 'busy');
   else if (isRolledBackConflict(error))
     // Deadlock or serialization failure: the server rolled the transaction back, nothing applied.
     refusal = new LocalToolRefusal('recoverable', 'busy');
@@ -461,17 +470,14 @@ async function refuse(
   invocation.observe({ kind: 'known-no-effect', reason: refusal.code });
   if (refusal.refusal !== 'denied' && !(error instanceof EffectHeldError)) {
     try {
-      await ctx.db.transaction(async (tx) => {
-        await lockContentScopeShared(tx, ctx.storyId);
-        const grant = await ctx.fence(tx);
-        await recordEffect(tx, {
-          attemptId: grant.attemptId,
-          invocation,
-          status: refusal.refusal === 'failed' ? 'failed' : 'recoverable',
-        });
-      });
+      await recordRefusedMutation(
+        ctx,
+        invocation,
+        refusal.refusal === 'failed' ? 'failed' : 'recoverable',
+      );
     } catch (cause) {
-      if (!(cause instanceof AuthorityDenied)) return cause;
+      // Lost authority at this last fence outranks the refusal being recorded.
+      return refusalOf(cause) ?? cause;
     }
   }
   return refusal;

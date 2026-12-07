@@ -75,8 +75,15 @@ export interface GrepEditionOptions {
   readonly matcher?: BodyMatcher;
 }
 
+/** One matching document: Mastra's shape plus the identity of the row that was read. */
+export type GrepEditionMatch = FilesystemGrepResult & {
+  readonly documentId: string;
+  /** Logical path in the edition; `path` is relative to the search root. */
+  readonly documentPath: string;
+};
+
 export interface GrepEditionResult {
-  readonly results: FilesystemGrepResult[];
+  readonly results: GrepEditionMatch[];
   /** Set when a scan bound stopped the search. A caller-requested match cap is NOT incomplete. */
   readonly incomplete: IncompleteReason | undefined;
 }
@@ -491,7 +498,7 @@ export async function scanPages(
   fetchPage: PageFetcher,
   scan: ScanOptions,
 ): Promise<GrepEditionResult> {
-  const results: FilesystemGrepResult[] = [];
+  const results: GrepEditionMatch[] = [];
   let scanned = 0;
   let remaining = scan.maxTotalMatches ?? Infinity;
   let after: PageCursor | undefined;
@@ -545,7 +552,12 @@ export async function scanPages(
       }
       const { matches, truncatedBy } = extracted;
       if (matches.length > 0) {
-        results.push({ path: relativeTo(scan.scope, row.path), matches });
+        results.push({
+          documentId: row.documentId,
+          documentPath: row.path,
+          path: relativeTo(scan.scope, row.path),
+          matches,
+        });
         remaining -= matches.length;
       }
       // The caller's own cap: done, and not incomplete.
