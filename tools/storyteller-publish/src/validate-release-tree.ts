@@ -48,7 +48,14 @@ export async function validateReleaseTree(
         'profiles must be a contained directory',
       );
     }
-    const profileDirs = (await readdir(profilesDir, { withFileTypes: true }))
+    const profileEntries = await readdir(profilesDir, { withFileTypes: true });
+    if (profileEntries.some((entry) => entry.isSymbolicLink())) {
+      throw new ReleaseValidationError(
+        'unsafe-source-path',
+        'profile directories must not be symbolic links',
+      );
+    }
+    const profileDirs = profileEntries
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name)
       .sort();

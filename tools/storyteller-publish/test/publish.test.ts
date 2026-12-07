@@ -186,6 +186,7 @@ test('profile source reads are confined to the profile tree', async (t) => {
     'symlink-manifest',
     'nonregular-body',
     'symlink-profiles',
+    'symlink-profile',
   ] as const;
   for (const kind of cases) {
     await t.test(kind, async () => {
@@ -241,8 +242,19 @@ test('profile source reads are confined to the profile tree', async (t) => {
             symlinkSync(outsideProfiles, join(root, 'profiles'), 'dir');
             break;
           }
+          case 'symlink-profile': {
+            const outsideProfile = join(base, 'novelist');
+            cpSync(profileDir, outsideProfile, { recursive: true });
+            rmSync(profileDir, { recursive: true });
+            symlinkSync(outsideProfile, profileDir, 'dir');
+            break;
+          }
         }
-        if (kind !== 'symlink-manifest' && kind !== 'symlink-profiles') {
+        if (
+          kind !== 'symlink-manifest' &&
+          kind !== 'symlink-profiles' &&
+          kind !== 'symlink-profile'
+        ) {
           writeFileSync(manifestPath, JSON.stringify(manifest), 'utf8');
         }
         const result = await validateReleaseTree(root);
