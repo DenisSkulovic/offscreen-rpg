@@ -42,7 +42,7 @@
     "lint": "eslint . --max-warnings 0",
     "lint:web": "eslint \"apps/web/**/*.{ts,tsx}\" \"packages/web/**/*.{ts,tsx}\" \"packages/*/*/src/schemas{.ts,/**/*.ts}\" --max-warnings 0",
     "lint:web:negatives": "node scripts/repo-tools/web-lint-negatives.mjs",
-    "lint:deps": "depcruise \"apps/*/{app,src,test}\" \"packages/*/*/{src,test}\" \"tools/{api-integration,db-migrations}/{src,test,scripts}\" \"tools/verification/{runner,resources,suites}\" --config .dependency-cruiser.cjs --output-type err-long",
+    "lint:deps": "depcruise \"apps/*/{app,src,test}\" \"packages/*/*/{src,test}\" \"tools/{api-integration,db-migrations}/{src,test,scripts}\" \"tools/verification/{runner,suites}\" --config .dependency-cruiser.cjs --output-type err-long",
     "lint:deps:test": "node --test scripts/repo-tools/dependency-rules.test.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
