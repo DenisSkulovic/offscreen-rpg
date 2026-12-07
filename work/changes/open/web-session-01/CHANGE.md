@@ -1,6 +1,6 @@
 # WEB-SESSION-01 | Session fence, native read ordering and bounded command recovery
 
-**State: IMPLEMENTED — REVIEW AND JOIN PENDING.** Compact direct Change. Not on `main`. Not qualified or architecturally accepted.
+**State: IMPLEMENTED AND REVIEWED — JOIN PENDING.** Compact direct Change. Not on `main`. Not qualified or architecturally accepted.
 
 ## Authority
 
@@ -30,7 +30,11 @@ No migration, no new table, no new dependency beyond declaring the already used 
 
 NOT RUN: paid or live provider, deployment, full-stack qualification, browser proof of a lost paid command (the funding seam is blocked), API `first-story-http` integration.
 
+## Review
+
+Independent diff review of `64049eaeb..6a994909c`, with a lighter pass over WEB-HTTP-01 `64049eaeb`, 2026-12-07: no Critical or High finding. Corrected afterwards: tests that did not prove the unreadable-record block (now fail without it), a notice that claimed the request was never received, and a `%2F` gap in the WEB-HTTP-01 `/api/` path guard. Web typecheck, tests and build PASS on the corrected source. The reviewer did not run PostgreSQL or browser suites.
+
 ## Remaining
 
-- Independent focused review, then the `main` join under owner approval.
+- The `main` join under owner approval.
 - Session-incarnation headings in the technical docs still say "selected, not implemented".

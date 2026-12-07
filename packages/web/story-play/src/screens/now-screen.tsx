@@ -43,7 +43,7 @@ const NOTICES: Record<CommandNotice, string> = {
   still_unknown:
     'It is not yet known whether your request was received. Do not repeat it; check again. A request that never arrived can be confirmed once its quote expires, within ten minutes.',
   not_admitted:
-    'Your request was never received, so nothing was started. You can choose again.',
+    'Your request was not accepted, so nothing was started. You can choose again.',
   not_recorded:
     'The story no longer allows that request. This is its current state.',
 };

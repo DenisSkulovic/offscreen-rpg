@@ -378,7 +378,7 @@ describe('Now', () => {
 
     expired = true;
     await userEvent.click(check);
-    expect(await screen.findByText(/never received/)).toBeInTheDocument();
+    expect(await screen.findByText(/was not accepted/)).toBeInTheDocument();
     expect(window.sessionStorage.getItem(POINTER)).toBeNull();
     await waitFor(() =>
       expect(
@@ -433,7 +433,7 @@ describe('Now', () => {
       },
     ],
   ])('says so and sends nothing when the record %s', async (_name, seed) => {
-    setup();
+    const { quotes } = setup();
     seed();
     const write = vi.spyOn(window.sessionStorage, 'setItem');
     const sent = putHandler(() => accepted());
@@ -441,9 +441,12 @@ describe('Now', () => {
     expect(
       await screen.findByText(/cannot read its record/),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Open the door' }),
-    ).toBeDisabled();
+    // Long enough for a quote to have been read, had the control been live.
+    await act(() => delay(100));
+    const button = screen.getByRole('button', { name: 'Open the door' });
+    expect(button).toBeDisabled();
+    await userEvent.click(button);
+    expect(quotes.keys).toHaveLength(0);
     expect(write).not.toHaveBeenCalled();
     expect(sent).toHaveLength(0);
   });

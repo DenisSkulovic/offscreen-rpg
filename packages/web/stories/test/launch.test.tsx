@@ -68,9 +68,9 @@ function catalogue(defaultPin: typeof pin | null = pin) {
   );
 }
 
-async function quoted() {
+async function quoted(meta?: Record<string, unknown>) {
   const user = userEvent.setup();
-  renderScoped(<NewStoryScreen userId="user" ownerTag={OWNER_TAG} />);
+  renderScoped(<NewStoryScreen userId="user" ownerTag={OWNER_TAG} />, meta);
   await screen.findByRole('option', { name: 'Novelist' });
   await user.type(screen.getByLabelText(/story about/), 'Fish');
   await user.click(screen.getByRole('button', { name: 'Show the cost' }));
@@ -294,6 +294,36 @@ describe('pre-admission refusal', () => {
   });
 });
 
+describe('a session that ends during a launch', () => {
+  it('reads no status and moves nobody, and keeps the record', async () => {
+    catalogue();
+    const scope = new AbortController();
+    server.use(
+      http.put('*/api/stories/launches/:launchId', () => {
+        scope.abort();
+        return HttpResponse.error();
+      }),
+    );
+    const user = await quoted({ scope: scope.signal });
+    await user.click(begin());
+    await screen.findByRole('link', { name: 'Check status' });
+    expect([count('PUT'), count('GET')]).toEqual([1, 0]);
+    expect(window.sessionStorage.getItem(KEY)).not.toBeNull();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing once the scope has ended', async () => {
+    catalogue();
+    const scope = new AbortController();
+    const user = await quoted({ scope: scope.signal });
+    scope.abort();
+    await user.click(begin());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(count('PUT')).toBe(0);
+    expect(window.sessionStorage.getItem(KEY)).toBeNull();
+  });
+});
+
 describe('a launch record that cannot be read', () => {
   it.each([
     ['is not JSON', () => window.sessionStorage.setItem(KEY, '{')],
@@ -310,11 +340,12 @@ describe('a launch record that cannot be read', () => {
     catalogue();
     seed();
     const write = vi.spyOn(window.sessionStorage, 'setItem');
-    renderScoped(<NewStoryScreen userId="user" ownerTag={OWNER_TAG} />);
-    expect(
-      await screen.findByText(/cannot read its record/),
-    ).toBeInTheDocument();
-    expect(write).not.toHaveBeenCalled();
+    // A quote is shown, so only the record keeps Begin disabled.
+    const user = await quoted();
+    expect(screen.getByText(/cannot read its record/)).toBeInTheDocument();
+    expect(begin()).toBeDisabled();
+    await user.click(begin());
+    expect(write.mock.calls.filter(([key]) => key === KEY)).toEqual([]);
     expect(count('PUT')).toBe(0);
   });
 
