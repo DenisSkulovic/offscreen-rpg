@@ -114,6 +114,7 @@
 - **From the W6-06 review (Medium):** a duplicate command can be refused `transaction_failed` while the original commits; HTTP answers "check status", never a definitive non-admission. Status reads of failed attempts take the global finance lock; rate-limit those routes.
 
 - **Planner decision, launch selection in the browser:** the selection schemas depend on pure definitions inside `@offscreen/stories` and `@offscreen/storyteller`, and `./schemas` may import only zod. Until a browser-safe home for them exists, `echoedSelectionSchema` checks only `kind` and the server validates the whole selection; there is no browser schema for the launch-quote request.
+- **Required by the web (W6-09 T05):** map the head-check reasons to the FSX codes, in particular a stale choice to `decision_superseded`, and give `quote_invalid` and the other composer codes a table entry. The web treats any code outside its closed pre-admission list as ambiguous.
 - **For T05:** the Problem Details filter must also send `certainAfter` on `launch_unknown`; strip `status: 'quoted'` from quote responses; command purposes are `decision | opening-start | retry` with no `consent` field, which FSX §4 words differently.
 
 ## T04 | Player progress stream | PLANNER-READY
