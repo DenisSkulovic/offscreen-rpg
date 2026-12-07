@@ -28,7 +28,9 @@ Shell variables win over the env file, so a launcher must neutralize ambient `CO
 
 ## Optional Redis service (DEV-D01-05)
 
-`compose.redis.yaml` (digest-pinned `redis:8.2.11-bookworm`, `user 999:999`, read-only `redis.conf` and ACL, tmpfs `/data`, 128M/0.5 CPU, `cache` network, loopback port only) is driven only by `scripts/dev-actions.sh service redis <setup|up|ps|logs|stop|restart>`. `config.mjs setup-service redis <port>` writes `.env.redis.ports`, `.env.redis.probe`, `.env.redis.runtime` and the ACL; ACL key pattern `~*` (owner decision 2026-12-04) with the command allowlist as the authority boundary. Source tests: `compose.test.mjs`, `launcher.test.mjs`, `config.test.mjs`. Native qualification R-G02 and the upstream 8.2.11 advisory recheck are NOT RUN.
+`compose.redis.yaml` (digest-pinned `redis:8.2.11-bookworm`, `user 999:999`, read-only `redis.conf` and ACL, tmpfs `/data`, 128M/0.5 CPU, `cache` network, loopback port only) is driven only by `scripts/dev-actions.sh service redis <setup|up|ps|logs|stop|restart>`. `config.mjs setup-service redis <port>` writes `.env.redis.ports`, `.env.redis.probe`, `.env.redis.runtime` and the ACL; ACL key pattern `~*` (owner decision 2026-12-04) with the command allowlist as the authority boundary; the only Pub/Sub channels are `story:*:hint` (publish and subscribe), and there is no preview user. Source tests: `compose.test.mjs`, `launcher.test.mjs`, `config.test.mjs`. Native qualification R-G02 and the upstream 8.2.11 advisory recheck are NOT RUN.
+
+`compose.objects.yaml` (digest-pinned SeaweedFS S3, one generated identity, `objects-data` volume, loopback port only) is the third `service` (`objects setup <port>`). Scripted story play on top of the three services (`play <prepare|fund|worker>`) is described in [the development runbook](../../docs/runbooks/development.md#local-scripted-story-play).
 
 ## Optional Temporal service (DEV-D01-07)
 

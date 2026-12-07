@@ -101,3 +101,30 @@ Limits you should know:
 ## Legacy Tilt slots
 
 The Tilt/kind development environment and its recovery commands (`dev:new`, `dev:reserve`, `dev:attach`, `dev:legacy:*`, `tilt up`) were removed on 2026-12-07. Development is host processes plus Compose. A workstation that still holds a former `kind-offscreen-dev` cluster can inspect and delete it with plain `kind` and `kubectl`.
+
+## Local scripted story play
+
+Plays the first story locally with a scripted model: no provider call, no money, preview off. It uses the same launcher and this checkout's own containers. Complete the base setup above first (including the GitHub OAuth app in `.env.api`, which is how you sign up). All ports are your choice and must differ.
+
+```bash
+pnpm dev:db && pnpm dev:migrate
+pnpm dev:service redis setup <redis-port>        && pnpm dev:service redis up
+pnpm dev:service temporal setup <port> <ui-port> && pnpm dev:service temporal up
+pnpm dev:service objects setup <s3-port>         && pnpm dev:service objects up
+pnpm dev:play prepare <worker-health-port>
+pnpm dev                                          # API, Web and the story-play Worker
+```
+
+Sign up in the browser, then, only if you want that account to be able to start stories:
+
+```bash
+pnpm dev:play fund <your-account-email>
+# stop `pnpm dev` and start it again
+```
+
+- `prepare` writes `.env.play` once, creates the `offscreen-dev` bucket and publishes the built-in storytellers. It is safe to rerun. `.env.play` supplies the whole story set to the API and Worker; without it none of it is supplied. The Worker is built once per `pnpm dev` start and is not watched.
+- `prepare` also grants the Usage custody privileges in `infra/development/usage-custody-grants.sql` to `game_runtime` in this local database only. The shipped role and migration contract does not grant them. Rerun it after recreating the database.
+- Funding is off until `fund` names a user. It sponsors that one account with synthetic allowance and records it in `.env.play.funding`. An unfunded player is refused with "This could not be started. Nothing was sent twice."
+- The Redis `cache` user may publish and subscribe on `story:*:hint`; there is no preview user. A checkout whose Redis was set up without those rights is refused as inconsistent: stop Redis, remove its container, delete `.env.redis.ports`, `.env.redis.probe`, `.env.redis.runtime` and `.offscreen-dev-runtime/redis`, then set it up again (the cache holds no durable data).
+- If the database is recreated, delete `.env.play.funding`.
+

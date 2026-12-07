@@ -1,9 +1,13 @@
 // Test-only funding provisioning through the Usage operator commands, as
 // `story-play/test/integration/launch-admission.harness.ts` does. The API and Worker name the preset
 // account ids in STORY_SYNTHETIC_FUNDING_ACCOUNTS; one account is claimed per funded test user.
-import { createHash, randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import {
+  createLane,
+  createSponsoredAccount,
+  type FundingOperator,
+} from '../../../../infra/development/synthetic-funding.mjs';
 import { loadFrom, openDatabase } from './workspace';
 
 export const ACCOUNT_COUNT = 32;
@@ -24,93 +28,41 @@ export interface FundingState {
   readonly claimDir: string;
 }
 
-type Command = Record<string, unknown>;
-
 async function operator(
   migratorUrl: string,
-  body: (run: (command: Command) => Promise<void>) => Promise<void>,
+  body: (operator: FundingOperator) => Promise<void>,
 ): Promise<void> {
   // Operator commands are private to Usage (no export): the built module is loaded by path.
   const { executeAdminCommand } = loadFrom<{
     executeAdminCommand(
       db: unknown,
       authority: { authorize(): Promise<{ ok: true }> },
-      command: Command,
+      command: Record<string, unknown>,
     ): Promise<{ status: string }>;
   }>('packages/commerce/usage', './dist/src/admin.js');
   const database = openDatabase(migratorUrl);
   try {
-    await body(async (command) => {
-      const result = await executeAdminCommand(
-        database.db,
-        { authorize: async () => ({ ok: true }) },
-        {
-          operatorId: 'operator-e2e',
-          reason: 'e2e fixture',
-          evidenceDigest: createHash('sha256')
-            .update(randomUUID())
-            .digest('hex'),
-          ...command,
-        },
-      );
-      if (result.status !== 'applied')
-        throw new Error(`usage ${String(command.kind)}: ${result.status}`);
+    await body({
+      operatorId: 'operator-e2e',
+      reason: 'e2e fixture',
+      execute: (command) =>
+        executeAdminCommand(
+          database.db,
+          { authorize: async () => ({ ok: true }) },
+          command,
+        ),
     });
   } finally {
     await database.close();
   }
 }
 
-const lifetime = (key: string, limitMicrousd: string) => ({
-  key,
-  limitMicrousd,
-  window: { kind: 'lifetime' },
-});
-
 export async function createFundingLane(
   migratorUrl: string,
   route: FundingRoute,
   laneId: string,
 ): Promise<void> {
-  const { routeId, routeVersion, providerId, modelId } = route;
-  await operator(migratorUrl, async (run) => {
-    await run({
-      kind: 'create_lane',
-      commandId: laneId,
-      issuer: route.issuer,
-      billingNamespace: route.billingNamespace,
-    });
-    await run({
-      kind: 'configure_lane',
-      commandId: randomUUID(),
-      laneId,
-      expectedRevision: '1',
-      routeApprovals: [{ routeId, routeVersion, providerId, modelId }],
-      disable: false,
-    });
-    await run({
-      kind: 'publish_policy',
-      commandId: randomUUID(),
-      laneId,
-      scopeKind: 'platform',
-      scopeKey: 'platform',
-      expectedRevision: '0',
-      rules: [
-        lifetime('p-life', '1000000000'),
-        {
-          key: 'p-day',
-          limitMicrousd: '1000000000',
-          window: { kind: 'local_day', zone: 'Europe/Vilnius' },
-        },
-      ],
-    });
-    await run({
-      kind: 'resume_lane',
-      commandId: randomUUID(),
-      laneId,
-      expectedRevision: '2',
-    });
-  });
+  await operator(migratorUrl, (run) => createLane(run, route, laneId));
 }
 
 function claim(state: FundingState): string {
@@ -134,31 +86,8 @@ export async function fundUser(
 ): Promise<string> {
   const accountId = claim(state);
   const { laneId } = state;
-  await operator(state.migratorUrl, async (run) => {
-    await run({
-      kind: 'create_account',
-      commandId: accountId,
-      accountKey: `acct-${accountId}`,
-      ownerUserId: userId,
-      laneId,
-    });
-    await run({
-      kind: 'control_account',
-      commandId: randomUUID(),
-      accountId,
-      laneId,
-      expectedRevision: '1',
-      enabled: true,
-    });
-    await run({
-      kind: 'publish_policy',
-      commandId: randomUUID(),
-      laneId,
-      scopeKind: 'account',
-      scopeKey: accountId,
-      expectedRevision: '0',
-      rules: [lifetime('sponsored-lifetime', '20000000')],
-    });
-  });
+  await operator(state.migratorUrl, (run) =>
+    createSponsoredAccount(run, { accountId, userId, laneId }),
+  );
   return accountId;
 }

@@ -476,7 +476,7 @@ test('setupService creates three private role files and a hashes-only ACL with t
     acl,
     [
       'user default off',
-      `user cache on #${sha(runtime.password)} ~* -@all +get +set +del +ping +client|setinfo`,
+      `user cache on #${sha(runtime.password)} ~* &story:*:hint -@all +get +set +del +ping +client|setinfo +publish +subscribe +unsubscribe`,
       `user probe on #${sha(probe)} -@all +ping`,
       '',
     ].join('\n'),
