@@ -16,8 +16,8 @@ Measured Git blob bytes for all 117 `packages/domain/story-play/src/` files: 681
 | `content/` | 2 | 22,812 | Play content and erasure |
 | `db/` | 1 | 35,098 | 14 Play and 2 Inspection table declarations, proposed only |
 | Root | 3 | 1,477 | `index.ts`, `deployment.ts`, `worker.ts`: curated Play entrypoints/config; worker registration targets internal writing |
-| `drafts/` | 4 | 10,044 | Play workspace storage/draft settlement; native provider composition boundary open |
-| `effects/` | 3 | 13,645 | Play attempt/tool-effect records and settled reads; exact owner API open |
+| `drafts/` | 4 | 10,044 | Play `workspace/drafts/`: active drafts, quotas, native read-only provider and atomic settlement |
+| `effects/` | 3 | 13,645 | Play writing attempt/tool-effect records and settled reads; no new cross-package API |
 | `execution/` | 6 | 23,281 | Temporal start and recovery-related calls inside Play writing; quote-token, composition-digest, synthetic funding, usage-binding and writer admission policy stay Play-owned |
 | `inspection/` | 7 | 23,131 | Inspection |
 | `prepared/` | 1 | 2,616 | Play prepared opening verification |
@@ -28,11 +28,27 @@ Measured Git blob bytes for all 117 `packages/domain/story-play/src/` files: 681
 | `schemas/` | 12 | 28,981 | Preserve browser-safe closure; inspection/dev-stream schemas proposed Inspection; exact consumer imports open |
 | `steps/` | 7 | 43,061 | Play writing paid step authority and recorded outcomes |
 | `workflows/` | 3 | 7,696 | Play `writing/workflows/`; preserve deterministic bundle closure and native names |
-| `working/` | 14 | 95,883 | Play workspace authority, edits, revisions and receipts (E3-02 open); group native writer tool bindings by actual responsibility |
+| `working/` | 14 | 95,883 | Play workspace edits, revisions and receipts; move cross-mount grep and tool bindings to writing (E3-02 source-level recommendation) |
 | `writer/` | 12 | 82,805 | Play writing composition/context/tools/run; proposal validation and stored submission with publication, shared limits remain canonical; exact file map open |
 | **Total** | **117** | **681,192** | No final allocation yet |
 
-The earlier four-way allocation was only byte grouping (87 retained, 9 writing, 10 generation, 11 inspection). With writing/generation combined that would be 87/19/11 files, approximately 518/103/45 KiB. After the writing-boundary comparison in E3 §4, the planner now favors keeping the writing job internal to Play. An inspection-only mechanical allocation of the previously identified eleven files (46,206 bytes) would leave about 106 files and 635 kB (620 KiB) in Play before decomposition, shared preview types, new entrypoints or deletion. This is a rough grouping, not a compiled allocation or target size. It highlights why workspace ownership, removal of obsolete code and useful internal layout remain necessary.
+The earlier four-way allocation was only byte grouping (87 retained, 9 writing, 10 generation, 11 inspection). With writing/generation combined that would be 87/19/11 files, approximately 518/103/45 KiB. After the writing-boundary comparison in E3 §4, the planner now favors keeping the writing job internal to Play. An inspection-only mechanical allocation of the previously identified eleven files (46,206 bytes) would leave about 106 files and 635 kB (620 KiB) in Play before decomposition, shared preview types, new entrypoints or deletion. This is a rough grouping, not a compiled allocation or target size. It highlights why removal of obsolete code and useful internal layout remain necessary; the workspace analysis does not support a separate package.
+
+### Why the package is large (whole-tree regrouping)
+
+Recounted at published `0104ae01d03417c0e64e80fc4a0c683383284714`; only nine documentation/policy files differ from frozen `34c0418f8`. These groups exhaust the directory inventory above. They show where complexity is concentrated, not what percentage is unnecessary or must be deleted.
+
+| Dominant responsibility | Existing directories | Bytes | Share |
+| --- | --- | ---: | ---: |
+| Writer, workspace and drafts | writer, working, drafts | 188,732 | 27.7% |
+| Player commands and execution setup | admission, execution | 144,353 | 21.2% |
+| Running attempts, model calls and recovery | attempts, steps, effects, activities, workflows, reconcile | 136,237 | 20.0% |
+| Database, content and schemas | db, content, schemas, root files | 88,368 | 13.0% |
+| Player reads, progress and inspection | reads, archive, progress, inspection | 85,696 | 12.6% |
+| Publication and prepared content | publication, prepared, at-hand | 37,806 | 5.6% |
+| **Total** | all 117 source files | **681,192** | **100%** |
+
+The first three groups account for ~69% of source. The main readability problem is not just one large package: actual product and durability work coexist with mixed files (`launch.ts`, `decision.ts`, `working/filesystem.ts`, `activities/index.ts`), retrieval operations are split between misleading folder names, and an earlier admission dispatcher may duplicate the now-current path. None of the byte totals establish how much can be removed. Separate necessary work from accidental organization and proven legacy, and measure final actual diff and navigation after reconstruction.
 
 ## 2. Table ownership
 
@@ -85,6 +101,44 @@ All paths below are under `packages/domain/story-play/src/` unless specified. Re
 | `progress/dev-stream.ts`, `progress/preview-publisher.ts`, `progress/player-stream.ts`, `progress/hints.ts`, `progress/player-phase.ts` | Dev preview/access and player updates share hint channel/types but have different audiences | Move dev-only implementation to Inspection, preserve player progress, keep consumer-owned PreviewPublisher/PreviewTarget with Play optional preview input; document narrow shared type/channel imports; no new generic event system |
 
 The long-file observations are physical source size/organizational evidence, not claims that length is itself a defect. The source's actual correctness/financial/authority issues are outside the craftsmanship scope unless a move would change them.
+
+### 3a. Workspace and retrieval source allocation
+
+This is the planner's preferred local organization from source inspection, to be reconciled into the complete E3-06 map, not a dispatch packet. Paths are relative to Play `src/`. The retained `working/` and `drafts/` groups total 105,927 bytes; not all are generic workspace code. `working/filesystem.ts` (799 lines, 26,508 bytes), `working/grep.ts` (610 lines, 19,917 bytes) and `writer/search-overlay.ts` (510 lines, 17,599 bytes) alone total 1,919 physical lines / 64,024 bytes (~9.4% of Play). Splitting by what they do is more useful than moving these three large files unchanged to another package.
+
+| Current file(s) | Recommended destination / behavior to retain |
+| --- | --- |
+| `working/filesystem.ts` | `workspace/filesystem.ts` native provider assembly; cohesive `read-files.ts` and `edit-files.ts` implementation modules around existing read/observe and mutate/write/delete/move phases. One private shared transaction. Preserve actual SDK options/errors, read budgets, quotas, published passage checks, revision and receipt order. Exact helper signatures in E3-06. |
+| `working/views.ts`, `resolve.ts` | `workspace/` effective document view, logical paths, current revision and document resolution. Existing read-only collection base join stays single-owner and documented; no new view implementation. |
+| `working/revisions.ts`, `receipts.ts`, `quotas.ts`, `refusals.ts` | `workspace/` existing revision/receipt/quota/native error responsibilities, no global helper bucket. |
+| `working/changes.ts`, `discard.ts`, `move.ts`, `capture.ts` | `workspace/` list, discard, move and capture exact changes; preserve passage protection and explicit scratch exclusion. `move.ts`'s shared `publishedPassageIds` / `refuseIfPublishedPassage` belong with the common protection used by edits, not only move. |
+| `drafts/active.ts`, `capacity.ts`, `provider.ts`, `settle.ts` | `workspace/drafts/`; load, limits, read-only mount, publication-time retention/release on the original caller tx. |
+| `working/grep.ts`, `writer/grep.ts` | `writing/retrieval/grep.ts`, `grep-mounts.ts`; scan all selected mounts on one bounded snapshot, reuse Collections' matcher and edition grep; keep current disclosure and refusal recording. |
+| `writer/search-overlay.ts` | `writing/retrieval/search.ts`; masked base + working rank/merge and settled read. Keep paging, incompleteness, cancellation and authorization behavior. |
+| `working/tools.ts`, `working/read-observations.ts` | `writing/tools/workspace.ts`, `read-observations.ts`; the actual binding of file/change tools and read tracking. No stored workspace authority moved out of Play. |
+| `writer/file-reads.ts`, `file-writes.ts`, `research-tools.ts`, `submit-tool.ts` | `writing/tools/`; actual bindings and effect/disclosure handling. `writer/seal.ts` remains authoritative submission (publication area), not a public writer bypass. |
+| `content/content.ts`, `content/policy.ts` | `content/` cohesive read/write/erase operations and policy; relocate `lockContentScopeShared` / lock class to this owner. Native recursive query and erasure checks remain distinct from collection store. Shared private helpers only for existing common rule. |
+| `effects/*`, `attempts/tools.ts`, `at-hand/convert.ts` | Recorded effects under `writing/tool-effects/`; attempt checks under writing attempt owner; `at-hand/convert` with publication's writer references. Do not move those state transitions into filesystem adapter. |
+
+Representative proof already has real owners: `working.integration.ts`, `grep-native.integration.ts`, `search-overlay.integration.ts`, `writer-joint.integration.ts`, `content.integration.ts`, `publication.integration.ts`, `publication-relations.integration.ts`; units `working.test.ts`, `working-tools.test.ts`, `search-overlay.test.ts`, `content.test.ts`, `writer.test.ts`, `publication.test.ts`. Exact test import relocation and whether any existing path assertion must change remain E3-06. Do not invent a new test per moved helper. The unequal logical-path validators noted in E3 §5 are not authorized for convergence; no runtime comparison was run.
+
+### 3b. Inspection: concrete extraction boundary
+
+Actual candidate files (46,206 bytes before table declarations and shared type adjustments): `inspection/{audit,config,designation,events,index,manifest,providers}.ts`, `progress/{dev-stream,preview-publisher}.ts`, `schemas/{inspection,dev-stream}.ts`. Preserve the existing operations, not a new generic diagnostic API. Exact destination roles are in E3 §5. `db/tables.ts` declarations `storyDiagnosticDesignation`, `storyDiagnosticAccess` move once to Inspection `/db`; all other declarations stay Play. `storyDiagnosticDesignation` references Stories; access audit deliberately has no FK to possibly absent/denied story.
+
+| Cross-package edge | Actual source basis / selected proposal |
+| --- | --- |
+| Inspection → Play `/db` | `manifest.ts:readAttempts/recordedRows`, `events.ts:readSteps/readEffects`: explicit read-only metadata projections from admission, attempt, step, effect and publication. Document these queries; no raw content/digest or served-observation selection. |
+| Inspection → Play `/admission` type | `inspectionLaunchDeps` uses `Pick<LaunchDeps, 'designate' \| 'holdPermitted'>`; API already supplies it. Designation stays in the same launch transaction and refuses as before. |
+| Inspection → Play `/progress` | Existing exports `hintChannel`, `PlayerStreamDeps`; additionally expose existing pure `playerPhaseOf` and `StoryState` used by manifest. |
+| Inspection → Play `/worker` type | Existing optional `PreviewPublisher` / `PreviewTarget` contract moves to Play-owned writing side; Inspection publisher implements it. Worker host installs; absence emits nothing. No new writer→inspection dependency. |
+| Inspection → Play `/schemas` | `schemas/inspection.ts` uses `playerPhaseSchema`; `schemas/dev-stream.ts` Zod-only. |
+| Inspection → Play root | `inspection/config.ts` uses existing `offscreenDeploymentSchema`; maintain one definition. |
+| API / Worker → Inspection | Actual config readers, `CommandDependencies`, Dev Stories providers/controllers and Worker role use existing inspection operations. No product orchestration moves to apps. |
+| Workbench web → Inspection `/schemas` | Move inspection DTO imports, not ordinary Play DTOs; preserve browser closure. |
+| Migration registry → Inspection `/db` | `tools/db-migrations/src/registry/story-play.ts` currently exports the two declarations from Play `/db`. Rebind without SQL change, verify registry identity and unchanged aggregate schema. |
+
+`inspectedRead()` checks deployment, allowlist, current membership and designation, reads and inserts audit in one REPEATABLE READ transaction; a successful disclosure comes only after commit. Denied probes get a separate audit attempt and concealed response. `openDevStream` preserves its existing authorized stream/replay/preview path. `installPreviewPublisher` returns undefined outside development-poc or without explicitly installed Redis. Unit test owners: `inspection-authority.test.ts`, `inspection-reads.test.ts`, `dev-stream.test.ts`; API `dev-stories.test.mjs` and existing first-story HTTP proof; workbench web `workbench-screen.test.tsx`. Keep shared integration fixtures in their meaningful owning proof rather than create a package cycle. Full manifest/dependency graph, exact test imports, schema/registry proof and runtime qualification remain open. No new authority or raw write export selected.
 
 ## 4. External callers and enforcement to reconcile
 
