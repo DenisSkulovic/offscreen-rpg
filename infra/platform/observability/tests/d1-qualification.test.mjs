@@ -1144,3 +1144,251 @@ test('the shutdown child emits every event the oracle requires', () => {
     assert.ok(child.includes(`'${name}'`), name);
   }
 });
+
+const IMAGE_ID = `sha256:${'7'.repeat(64)}`;
+const SECRET = 'fixture-database-password';
+
+/** Enrolled trial with identity files and a fake driver; no process, daemon or socket is real. */
+async function wireFixture(t, faults = {}) {
+  const f = await enrolled(t);
+  const { roots } = f;
+  for (const root of Object.values(roots))
+    f.state.structure[root].group = 'stopped';
+  for (const [member, root] of Object.entries(roots)) {
+    const directory = join(root, '.offscreen-dev-runtime', 'observability');
+    mkdirSync(directory, { recursive: true });
+    for (const name of ['server.crt', 'ca.crt', 'client.crt']) {
+      writeFileSync(join(directory, name), `${member} ${name}`);
+    }
+  }
+  mkdirSync(join(roots.a, 'apps/api/dist/src'), { recursive: true });
+  writeFileSync(join(roots.a, 'apps/api/dist/src/main.js'), '');
+
+  const events = [];
+  const containers = new Map();
+  const networks = new Map();
+  const listening = new Set();
+  let clock = 0;
+  let serial = 0;
+  const newId = () => String(++serial).padStart(64, '0');
+  const flag = (argv, name) =>
+    argv.flatMap((value, i) => (value === name ? [argv[i + 1]] : []));
+  const dockerFake = (argv) => {
+    const [, , group, verb] = argv;
+    const id = argv.at(-1);
+    const done = (stdout = '') => ({ code: 0, stdout: `${stdout}\n` });
+    if (faults.docker?.(argv)) return { code: null, stdout: '' };
+    if (group === 'image') return done(IMAGE_ID);
+    if (group === 'network' && verb === 'create') {
+      const created = newId();
+      networks.set(created, flag(argv, '--label')[0].split('=')[1]);
+      return done(created);
+    }
+    if (group === 'run') {
+      const mounts = flag(argv, '--mount').map((spec) => {
+        const parts = Object.fromEntries(
+          spec.split(',').map((p) => p.split('=')),
+        );
+        return {
+          Type: 'bind',
+          Source: parts.source,
+          Destination: parts.target,
+          RW: !spec.endsWith(',readonly'),
+        };
+      });
+      const created = newId();
+      containers.set(created, {
+        id: created,
+        image: IMAGE_ID,
+        user: flag(argv, '--user')[0],
+        label: flag(argv, '--label')[0].split('=')[1],
+        running: true,
+        readonly: true,
+        memory: 512 * MIB,
+        ports: { '4317/tcp': [{ HostIp: '127.0.0.1', HostPort: '4300' }] },
+        mounts,
+        networks: { [flag(argv, '--network')[0]]: {} },
+      });
+      return done(created);
+    }
+    if (group === 'ps') return done();
+    if (verb === 'inspect') {
+      const value =
+        group === 'network'
+          ? { id, label: networks.get(id) }
+          : { ...containers.get(id), ...faults.inspect };
+      return done(JSON.stringify(value));
+    }
+    if (verb === 'stop') containers.get(id).running = false;
+    if (verb === 'rm') (group === 'network' ? networks : containers).delete(id);
+    return done();
+  };
+
+  const exportsFor = (env) => {
+    const [container] = [...containers.values()].filter((c) => c.running);
+    const source = (target) =>
+      container.mounts.find((m) => m.Destination === target).Source;
+    const server = source('/etc/offscreen/tls/server.crt').includes('/b/')
+      ? roots.b
+      : roots.a;
+    const trusted =
+      env.OTEL_EXPORTER_OTLP_CERTIFICATE.startsWith(`${server}/`) &&
+      env.OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE?.startsWith(`${roots.a}/`);
+    return trusted || faults.leakExport ? source('/records') : null;
+  };
+  const driver = {
+    env: { PATH: '/usr/bin', HTTPS_PROXY: 'http://ambient.invalid' },
+    now: () => clock,
+    sleep: async (ms) => {
+      clock += ms;
+    },
+    docker: async (argv) => {
+      events.push(`docker ${argv.slice(2, 4).join(' ')}`);
+      return dockerFake(argv);
+    },
+    emit: (root, role) => {
+      events.push(`emit ${role}`);
+      const values =
+        role === 'api'
+          ? {
+              API_PORT: '4101',
+              DATABASE_URL: SECRET,
+              DEV_API_TLS_CERT_FILE: '/fixture/cert',
+            }
+          : {
+              PORT: '4100',
+              NODE_OPTIONS: '--use-openssl-ca',
+              SSL_CERT_FILE: '/fixture/cert',
+              SSL_CERT_DIR: '/fixture/trust',
+            };
+      return `${Object.entries(values)
+        .map(([k, v]) => `${k}=${v}\0`)
+        .join('')}OFFSCREEN_CONFIG_OK\0`;
+    },
+    listening: async (port) => listening.has(port),
+    handshake: async () => faults.handshake !== false,
+    request: async ({ path }) => ({
+      status: path.startsWith('/api/nonexistent')
+        ? 404
+        : path === '/api/anything'
+          ? 403
+          : 200,
+    }),
+    spawn: ({ file, env, cwd }) => {
+      const kind = cwd.endsWith('web') ? 'web' : 'api';
+      events.push(`spawn ${kind} ${file}`);
+      assert.equal(env.HTTPS_PROXY, undefined);
+      const records = exportsFor(env);
+      if (records) {
+        const instance =
+          kind === 'api' ? INSTANCE : '33333333-3333-4333-8333-333333333333';
+        const rename = (bytes) =>
+          bytes
+            .toString()
+            .replace('game-api', `game-${kind}`)
+            .replace(INSTANCE, instance);
+        const options = { flag: 'a' };
+        if (kind === 'api') {
+          writeFileSync(join(records, 'logs.json'), logLine(), options);
+        }
+        writeFileSync(
+          join(records, 'metrics.json'),
+          rename(metricLine()),
+          options,
+        );
+      }
+      let exit = null;
+      serial += 1;
+      return {
+        pid: 1000 + serial,
+        startTicks: String(serial),
+        output: () =>
+          `${JSON.stringify({ msg: 'request completed', status: 404, method: 'GET', responseTime: 1, requestId: WIRE_REQUEST_ID })}\n`,
+        exited: () => exit,
+        alive: () => exit === null,
+        signal: (name) => {
+          if (!faults.immortal) exit = { code: null, signal: name };
+        },
+      };
+    },
+  };
+  f.deps.wire = { driver, image: 'registry.invalid/collector:pinned' };
+  return {
+    ...f,
+    events,
+    containers,
+    networks,
+    wire: () => run(f.argv('a', 'wire'), f.deps),
+  };
+}
+
+test('wire runs capture and seven cases, ordered and fully removed', async (t) => {
+  const f = await wireFixture(t);
+  const result = await f.wire();
+  assert.equal(result.code, 0, result.err);
+  assert.equal(result.out.match(/^verdict \S+ PASS/gm).length, 7);
+  assert.ok(!result.out.includes(SECRET));
+  assert.equal(f.containers.size + f.networks.size, 0);
+  assert.equal(f.events[0], 'docker image inspect');
+  assert.deepEqual(f.events.slice(1, 3), ['emit api', 'emit web']);
+  assert.equal(f.events.filter((e) => e.startsWith('spawn api')).length, 8);
+  assert.equal(f.events.filter((e) => e.startsWith('spawn web')).length, 1);
+});
+
+test('wire reads no role when admission or the pin refuses', async (t) => {
+  const pin = await wireFixture(t, { docker: (argv) => argv[2] === 'image' });
+  assert.equal((await pin.wire()).err, 'refuse wire-pin\n');
+  assert.deepEqual(pin.events, ['docker image inspect']);
+  const admission = await wireFixture(t);
+  admission.deps.observations.engine = () => {
+    throw new Error('down');
+  };
+  assert.equal((await admission.wire()).err, 'refuse observation-failed\n');
+  assert.deepEqual(admission.events, []);
+});
+
+test('a failed control blocks its negatives; cleanup still runs', async (t) => {
+  const f = await wireFixture(t, { handshake: false });
+  const { code, err } = await f.wire();
+  assert.equal(code, 1);
+  assert.match(err, /verdict W-A\+ FAIL wire-unobservable/);
+  assert.match(err, /verdict W-A-root- BLOCKED wire-absent/);
+  assert.ok(!f.events.some((e) => e.startsWith('spawn')));
+  assert.equal(f.containers.size + f.networks.size, 0);
+});
+
+test('a negative that exports fails', async (t) => {
+  const f = await wireFixture(t, { leakExport: true });
+  assert.match(
+    (await f.wire()).err,
+    /verdict W-A-root- FAIL wire-unexpected-export/,
+  );
+});
+
+test('a failed run with no container removes only its network', async (t) => {
+  const f = await wireFixture(t, { docker: (argv) => argv[2] === 'run' });
+  assert.match((await f.wire()).err, /primary=wire-run cleanup=ok/);
+  assert.equal(f.networks.size, 0);
+});
+
+test('an ID mismatch refuses removal and stops the matrix', async (t) => {
+  const f = await wireFixture(t, { inspect: { id: 'f'.repeat(64) } });
+  const { err } = await f.wire();
+  assert.match(err, /cleanup=wire-id-mismatch/);
+  assert.match(err, /refuse wire retained=yes/);
+  assert.ok(!f.events.some((e) => /container (rm|stop)|network rm/.test(e)));
+  assert.equal(f.containers.size, 1);
+});
+
+test('unknown settlement of a receiver or child retains state', async (t) => {
+  for (const faults of [
+    { docker: (argv) => argv[3] === 'stop' },
+    { immortal: true },
+  ]) {
+    const f = await wireFixture(t, faults);
+    const { err } = await f.wire();
+    assert.match(err, /refuse wire retained=yes/);
+    assert.equal(err.match(/primary=/g).length, 1);
+    assert.ok(!err.includes(SECRET));
+  }
+});

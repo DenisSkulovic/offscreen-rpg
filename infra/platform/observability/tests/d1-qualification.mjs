@@ -16,14 +16,17 @@
 //                    marker(root) -> { requestId, canaries },    (member a only)
 //                    request?, sleep? }
 //   deps.sample -> { collect(root) -> the exact-key snapshot of `evaluateSample` }
-// No password path, marker producer or stats collector is bound here.
+//   deps.wire   -> { driver (see `wireDriver`), image: the installed collector image reference }
+// No password path, marker producer, stats collector or collector pin is bound here.
 // No real observer is bound yet: it depends on actual GRAF-D01-03 source, so the CLI refuses with
 // `predecessor-not-bound`. Refusals carry a fixed code only, never an observed value.
 import { Buffer } from 'node:buffer';
-import { createHash } from 'node:crypto';
+import { execFile, spawn } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
 import {
   closeSync,
   constants,
+  existsSync,
   fchmodSync,
   fstatSync,
   fsyncSync,
@@ -31,19 +34,25 @@ import {
   mkdirSync,
   openSync,
   readdirSync,
+  readFileSync,
   readSync,
   realpathSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { request as httpRequest } from 'node:http';
+import { request as httpsRequest } from 'node:https';
+import { connect as netConnect } from 'node:net';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { performance } from 'node:perf_hooks';
 import process from 'node:process';
 import { clearTimeout, setTimeout } from 'node:timers';
 import { pathToFileURL, URLSearchParams } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
+import { connect as tlsConnect } from 'node:tls';
 import { TextDecoder } from 'node:util';
 
-import { projectName } from '../../../development/config.mjs';
+import { emit, projectName, SENTINEL } from '../../../development/config.mjs';
 import { acceptEngine, realIo } from '../../../development/docker-identity.mjs';
 
 export const RECORD_DIR = '.offscreen/qualification/graf-d1';
@@ -1005,8 +1014,8 @@ async function sample(args, { record }, deps) {
   };
 }
 
-// G1-W: the frozen wire matrix, pure receiver/app builders and the evidence oracle. Nothing here
-// runs Docker or an application; orchestration stays unbound until GRAF-D01-03 exists.
+// G1-W: the frozen wire matrix, pure receiver/app builders, the evidence oracle and the parent-side
+// orchestration. Every Docker, process, network and clock effect goes through `deps.wire.driver`.
 const wireCase = (id, server, client, trust, ambient, control) =>
   Object.freeze({
     id,
@@ -1494,6 +1503,902 @@ export function evaluateWireMatrix(attempts, expected) {
   return { pass: cases.every((c) => c.verdict === 'PASS'), cases };
 }
 
+// G1-W orchestration.
+export const WIRE_DEADLINES_MS = Object.freeze({
+  cli: 30_000,
+  handshake: 10_000,
+  apiReady: 30_000,
+  webReady: 60_000,
+  witness: 5000,
+  observe: 35_000,
+  apiStop: 15_000,
+  webStop: 30_000,
+  receiverStop: 20_000,
+  kill: 5000,
+  request: 5000,
+});
+const POLL_MS = 1000;
+const HOST_ENV = [
+  'PATH',
+  'HOME',
+  'USER',
+  'LOGNAME',
+  'LANG',
+  'LC_ALL',
+  'TERM',
+  'TMPDIR',
+  'PNPM_HOME',
+];
+// The Web role's own API trust (host-identity `derivedEnv`), kept unchanged for the Web child.
+const WEB_TRUST_KEYS = ['NODE_OPTIONS', 'SSL_CERT_FILE', 'SSL_CERT_DIR'];
+const SECRET_KEY = /SECRET|PASSWORD|TOKEN|DATABASE_URL|_KEY$/;
+const REQUEST_CANARIES = [
+  'synthetic-secret',
+  'synthetic-cookie-canary',
+  'synthetic-header-canary',
+  'synthetic-body-canary',
+];
+const FIXTURE_SECRET = 'graf-d1-fixture-secret';
+const WIRE_LABEL = 'offscreen.grafana.qualification';
+const INSPECT_FORMAT = `{"id":{{json .Id}},"image":{{json .Image}},"user":{{json .Config.User}},"label":{{json (index .Config.Labels "${WIRE_LABEL}")}},"running":{{json .State.Running}},"readonly":{{json .HostConfig.ReadonlyRootfs}},"memory":{{json .HostConfig.Memory}},"ports":{{json .HostConfig.PortBindings}},"mounts":{{json .Mounts}},"networks":{{json .NetworkSettings.Networks}}}`;
+const NETWORK_FORMAT = `{"id":{{json .Id}},"label":{{json (index .Labels "${WIRE_LABEL}")}}}`;
+
+const parseJson = (text, code) => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Refusal(code);
+  }
+};
+
+/** Poll `check` until truthy or the driver clock passes the deadline. */
+async function poll(driver, limitMs, check) {
+  const deadline = driver.now() + limitMs;
+  for (;;) {
+    const value = await check();
+    if (value) return value;
+    if (driver.now() >= deadline) return null;
+    await driver.sleep(POLL_MS);
+  }
+}
+
+/** A bounded CLI call on the admitted context; an unknown or failed outcome refuses. */
+async function docker(run, argv, code, timeoutMs = WIRE_DEADLINES_MS.cli) {
+  const result = await run.driver.docker(
+    ['--context', run.args.context, ...argv],
+    { timeoutMs },
+  );
+  need(result?.code === 0, code);
+  return result.stdout.trim();
+}
+
+function fileHash(path) {
+  try {
+    return createHash('sha256').update(readFileSync(path)).digest('hex');
+  } catch {
+    throw new Refusal('wire-identity');
+  }
+}
+
+/** Bounded descriptor-safe read of one receiver output; absent means nothing was exported. */
+function readRecords(path) {
+  let fd;
+  try {
+    fd = openSync(
+      path,
+      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+    );
+  } catch (error) {
+    need(error.code === 'ENOENT', 'wire-records');
+    return Buffer.alloc(0);
+  }
+  try {
+    const stat = fstatSync(fd);
+    need(
+      stat.isFile() && stat.uid === process.getuid() && stat.nlink === 1,
+      'wire-records',
+    );
+    need(stat.size < WIRE_FILE_LIMIT, 'wire-oversize');
+    const buffer = Buffer.alloc(WIRE_FILE_LIMIT);
+    let length = 0;
+    for (let n = 1; n > 0 && length < buffer.length; length += n) {
+      n = readSync(fd, buffer, length, buffer.length - length, null);
+    }
+    need(length < WIRE_FILE_LIMIT, 'wire-oversize');
+    return Buffer.from(buffer.subarray(0, length));
+  } finally {
+    closeSync(fd);
+  }
+}
+
+function createReceiverFiles(trialParent, name) {
+  const directory = join(trialParent, name);
+  const recordsDir = join(directory, 'records');
+  const configPath = join(directory, 'collector.json');
+  for (const path of [directory, recordsDir]) {
+    mkdirSync(path, { mode: 0o700 });
+    ownedDirectory(path, 0o700, 'wire-directory');
+  }
+  writeFileSync(configPath, receiverConfigText(), { flag: 'wx', mode: 0o600 });
+  return { directory, recordsDir, configPath };
+}
+
+/** The running receiver must be exactly what was asked for before any application starts. */
+function checkReceiver(seen, input) {
+  const {
+    id,
+    image,
+    uid,
+    gid,
+    trial,
+    network,
+    wirePort,
+    caseId,
+    roots,
+    configPath,
+    recordsDir,
+  } = input;
+  const code = 'wire-inspect';
+  need(
+    seen?.id === id &&
+      seen.image === image &&
+      seen.user === `${uid}:${gid}` &&
+      seen.label === trial &&
+      seen.running === true &&
+      seen.readonly === true &&
+      seen.memory === 512 * MIB,
+    code,
+  );
+  need(
+    JSON.stringify(seen.ports) ===
+      JSON.stringify({
+        '4317/tcp': [{ HostIp: '127.0.0.1', HostPort: String(wirePort) }],
+      }),
+    code,
+  );
+  need(
+    JSON.stringify(Object.keys(seen.networks ?? {})) === `["${network}"]`,
+    code,
+  );
+  const { server, clientCa } = selectCase(caseId);
+  const wanted = new Map([
+    [
+      `${TLS_TARGET}/server.crt`,
+      [identityFile(roots[server], 'server.crt'), false],
+    ],
+    [
+      `${TLS_TARGET}/server.key`,
+      [identityFile(roots[server], 'server.key'), false],
+    ],
+    [`${TLS_TARGET}/ca.crt`, [identityFile(roots[clientCa], 'ca.crt'), false]],
+    [CONFIG_TARGET, [configPath, false]],
+    ['/records', [recordsDir, true]],
+  ]);
+  need(Array.isArray(seen.mounts) && seen.mounts.length === wanted.size, code);
+  for (const mount of seen.mounts) {
+    const expected = wanted.get(mount?.Destination);
+    need(
+      expected &&
+        mount.Type === 'bind' &&
+        mount.Source === expected[0] &&
+        mount.RW === expected[1],
+      code,
+    );
+    wanted.delete(mount.Destination);
+  }
+}
+
+async function inspectOwned(run, kind, id, format) {
+  const seen = parseJson(
+    await docker(
+      run,
+      [kind, 'inspect', '--format', format, id],
+      'wire-inspect-failed',
+    ),
+    'wire-inspect-failed',
+  );
+  need(seen?.id === id && seen.label === run.args.trial, 'wire-id-mismatch');
+  return seen;
+}
+
+/** Stop the exact container; its identity is verified first. */
+async function stopReceiver(run, receiver) {
+  await inspectOwned(run, 'container', receiver.id, INSPECT_FORMAT);
+  await docker(
+    run,
+    ['container', 'stop', '-t', '15', receiver.id],
+    'wire-stop',
+    WIRE_DEADLINES_MS.receiverStop,
+  );
+  const seen = await inspectOwned(
+    run,
+    'container',
+    receiver.id,
+    INSPECT_FORMAT,
+  );
+  need(seen.running === false, 'wire-stop');
+  receiver.stopped = true;
+}
+
+/**
+ * Remove only what this attempt created, reverifying each ID immediately before. Anything unknown
+ * throws and leaves the resources and the private directory for deliberate recovery.
+ */
+async function removeReceiver(run, receiver) {
+  if (receiver.runAttempted && !receiver.id) {
+    const found = await docker(
+      run,
+      [
+        'ps',
+        '-a',
+        '--no-trunc',
+        '--filter',
+        `name=^/${receiver.name}$`,
+        '--format',
+        '{{.ID}}',
+      ],
+      'wire-census',
+    );
+    need(found === '' || isHex(found, 64), 'wire-census');
+    receiver.id = found || null;
+  }
+  if (receiver.id) {
+    if (!receiver.stopped) await stopReceiver(run, receiver);
+    await inspectOwned(run, 'container', receiver.id, INSPECT_FORMAT);
+    await docker(run, ['container', 'rm', receiver.id], 'wire-remove');
+  }
+  if (receiver.networkAttempted) {
+    need(receiver.networkId, 'wire-network-unknown');
+    await inspectOwned(run, 'network', receiver.networkId, NETWORK_FORMAT);
+    await docker(run, ['network', 'rm', receiver.networkId], 'wire-remove');
+  }
+}
+
+async function startReceiver(run, caseId, receiver) {
+  const { args, driver, roots, wirePort, image } = run;
+  need((await driver.listening(wirePort)) === false, 'wire-port-busy');
+  Object.assign(
+    receiver,
+    createReceiverFiles(dirname(args.root), receiver.name),
+  );
+  const network = `${receiver.name}-net`;
+  receiver.networkAttempted = true;
+  const networkId = await docker(
+    run,
+    [
+      'network',
+      'create',
+      '--driver',
+      'bridge',
+      '--label',
+      `${WIRE_LABEL}=${args.trial}`,
+      network,
+    ],
+    'wire-network',
+  );
+  need(isHex(networkId, 64), 'wire-network');
+  receiver.networkId = networkId;
+  const input = {
+    caseId,
+    roots,
+    context: args.context,
+    trial: args.trial,
+    name: receiver.name,
+    network,
+    image,
+    uid: process.getuid(),
+    gid: process.getgid(),
+    wirePort,
+    configPath: receiver.configPath,
+    recordsDir: receiver.recordsDir,
+  };
+  const argv = receiverArgv(input);
+  receiver.runAttempted = true;
+  const id = await docker(run, argv.slice(2), 'wire-run');
+  need(isHex(id, 64), 'wire-run');
+  receiver.id = id;
+  const seen = await inspectOwned(run, 'container', id, INSPECT_FORMAT);
+  checkReceiver(seen, { ...input, id });
+
+  // Reachability with the server's own issuer and A's client pair, whatever the case denies the app.
+  const { server } = selectCase(caseId);
+  const trust = identityFile(roots[server], 'ca.crt');
+  const cert = identityFile(roots.a, 'client.crt');
+  const key = identityFile(roots.a, 'client.key');
+  const reached = await poll(driver, WIRE_DEADLINES_MS.handshake, () =>
+    driver.handshake({ port: wirePort, ca: trust, cert, key }),
+  );
+  need(reached, 'wire-unobservable');
+  return {
+    mounted: {
+      serverCert: fileHash(identityFile(roots[server], 'server.crt')),
+      clientCa: fileHash(identityFile(roots.a, 'ca.crt')),
+    },
+    handshake: {
+      ok: true,
+      trustCa: fileHash(trust),
+      clientCert: fileHash(cert),
+    },
+  };
+}
+
+/** Complete NUL-delimited role output with its terminal sentinel; values stay in memory. */
+function loadRole(run, role) {
+  let text;
+  try {
+    text = run.driver.emit(run.args.root, role);
+  } catch {
+    throw new Refusal('wire-role');
+  }
+  need(
+    typeof text === 'string' && text.endsWith(`\0${SENTINEL}\0`),
+    'wire-role',
+  );
+  const entries = text
+    .slice(0, -(SENTINEL.length + 2))
+    .split('\0')
+    .map((entry) => {
+      const at = entry.indexOf('=');
+      need(at > 0, 'wire-role');
+      return [entry.slice(0, at), entry.slice(at + 1)];
+    });
+  return Object.fromEntries(entries);
+}
+
+const hostEnv = (source) =>
+  Object.fromEntries(
+    HOST_ENV.filter((key) => source[key]).map((key) => [key, source[key]]),
+  );
+
+function loadRoles(run) {
+  const { record, driver } = run;
+  const api = loadRole(run, 'api');
+  const web = loadRole(run, 'web');
+  need(
+    api.API_PORT === String(record.ports.api) &&
+      web.PORT === String(record.ports.web) &&
+      isText(api.DEV_API_TLS_CERT_FILE) &&
+      WEB_TRUST_KEYS.every((key) => isText(web[key])),
+    'wire-role',
+  );
+  const secrets = [api, web]
+    .flatMap((role) => Object.entries(role))
+    .filter(
+      ([key, value]) =>
+        SECRET_KEY.test(key) && !key.endsWith('_FILE') && value.length >= 8,
+    )
+    .map(([, value]) => value);
+  const host = hostEnv(driver.env);
+  run.roles = { api: { ...host, ...api }, web: { ...host, ...web } };
+  run.apiCert = api.DEV_API_TLS_CERT_FILE;
+  run.canaries = [
+    ...new Set([...REQUEST_CANARIES, FIXTURE_SECRET, ...secrets]),
+  ];
+}
+
+function webEnv(run) {
+  const base = { ...run.roles.web };
+  const trust = {};
+  for (const key of WEB_TRUST_KEYS) {
+    trust[key] = base[key];
+    delete base[key];
+  }
+  return {
+    ...wireChildEnv('W-A+', {
+      roleEnv: base,
+      roots: run.roots,
+      wirePort: run.wirePort,
+    }),
+    ...trust,
+  };
+}
+
+async function answered(run, options) {
+  try {
+    const { status } = await run.driver.request({
+      timeoutMs: WIRE_DEADLINES_MS.request,
+      ...options,
+    });
+    return status;
+  } catch {
+    return null;
+  }
+}
+
+async function launch(run, children, kind, env) {
+  const { driver, record, args } = run;
+  const port = record.ports[kind];
+  need((await driver.listening(port)) === false, 'wire-port-busy');
+  const cwd = join(args.root, 'apps', kind);
+  let command;
+  if (kind === 'api') {
+    need(existsSync(join(cwd, 'dist/src/main.js')), 'wire-not-built');
+    command = { file: 'node', args: ['dist/src/main.js'] };
+  } else {
+    for (const name of [
+      '.env',
+      '.env.local',
+      '.env.development',
+      '.env.development.local',
+    ]) {
+      need(lstatOrNull(join(cwd, name)) === null, 'wire-web-env');
+    }
+    command = {
+      file: 'pnpm',
+      args: [
+        'exec',
+        'next',
+        'dev',
+        '--hostname',
+        '127.0.0.1',
+        '--port',
+        String(port),
+      ],
+    };
+  }
+  const child = driver.spawn({ ...command, cwd, env });
+  children.push({ kind, child });
+  need(
+    Number.isSafeInteger(child.pid) && child.pid > 1 && child.startTicks,
+    'wire-launch',
+  );
+  const target =
+    kind === 'api'
+      ? { port, ca: run.apiCert, method: 'GET', path: '/healthz/ready' }
+      : { port, method: 'GET', path: '/' };
+  const limit = WIRE_DEADLINES_MS[`${kind}Ready`];
+  const status = await poll(driver, limit, async () => {
+    need(child.exited() === null, 'wire-app-exited');
+    return (await answered(run, target)) === 200;
+  });
+  need(status, 'wire-unhealthy');
+  need(child.exited() === null, 'wire-app-exited');
+  return child;
+}
+
+/** The fixed provider-free request set; returns the 404's requestId from the API's own stdout. */
+async function exercise(run, api) {
+  const { driver, record } = run;
+  const [query, cookie, header, body] = REQUEST_CANARIES;
+  const target = { port: record.ports.api, ca: run.apiCert };
+  const send = (method, path, extra) =>
+    answered(run, { ...target, method, path, ...extra });
+  need((await send('GET', '/healthz/live')) === 200, 'wire-request');
+  need((await send('GET', '/healthz/ready')) === 200, 'wire-request');
+  need(
+    (await send('GET', `/api/nonexistent?wire=${query}`)) === 404,
+    'wire-request',
+  );
+  const refused = await send('POST', '/api/anything', {
+    headers: {
+      origin: 'https://refused.invalid',
+      cookie: `wire=${cookie}`,
+      'x-wire-canary': header,
+      'content-type': 'text/plain',
+    },
+    body,
+  });
+  need(refused >= 400 && refused < 500, 'wire-request');
+  const requestId = await poll(driver, WIRE_DEADLINES_MS.witness, () => {
+    for (const line of api.output().split('\n')) {
+      let entry;
+      try {
+        entry = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      if (
+        entry?.msg === STATIC_BODY &&
+        entry.status === 404 &&
+        entry.method === 'GET' &&
+        Number.isFinite(entry.responseTime) &&
+        isUuid(entry.requestId)
+      ) {
+        return entry.requestId;
+      }
+    }
+    return null;
+  });
+  need(requestId, 'wire-no-completion');
+  return requestId;
+}
+
+/** Hold for the export window, failing as soon as either record file reaches its bound. */
+async function observeWindow(run, recordsDir, started) {
+  const { driver } = run;
+  while (driver.now() - started < WIRE_DEADLINES_MS.observe) {
+    await driver.sleep(POLL_MS);
+    for (const signal of ['logs', 'metrics']) {
+      const stat = lstatOrNull(join(recordsDir, `${signal}.json`));
+      need(
+        stat === null || stat.size < BigInt(WIRE_FILE_LIMIT),
+        'wire-oversize',
+      );
+    }
+  }
+}
+
+/** SIGTERM within the deadline. A forced kill is a failure; a child that survives it is unknown. */
+async function stopApp(run, { kind, child }) {
+  if (child.exited() !== null && !child.alive()) return true;
+  child.signal('SIGTERM');
+  const gone = () => child.exited() !== null && !child.alive();
+  if (await poll(run.driver, WIRE_DEADLINES_MS[`${kind}Stop`], gone)) {
+    return true;
+  }
+  child.signal('SIGKILL');
+  need(
+    await poll(run.driver, WIRE_DEADLINES_MS.kill, gone),
+    'wire-app-unknown',
+  );
+  return false;
+}
+
+/**
+ * One receiver with its applications. `primary` and `cleanup` are separate fixed codes; a cleanup
+ * code other than 'ok' means state was retained and nothing further may run.
+ */
+async function trial(run, caseId, { web = false } = {}) {
+  const receiver = { name: `offscreen-wire-${randomBytes(8).toString('hex')}` };
+  const children = [];
+  const result = { primary: 'ok', cleanup: 'ok', evidence: null };
+  const fail = (error) => {
+    if (result.primary === 'ok') {
+      result.primary = error instanceof Refusal ? error.code : 'internal';
+    }
+  };
+  let evidence;
+  try {
+    await admit(run.args, run.deps);
+    const receiving = await startReceiver(run, caseId, receiver);
+    const env = wireChildEnv(caseId, {
+      roleEnv: run.roles.api,
+      roots: run.roots,
+      wirePort: run.wirePort,
+    });
+    const started = run.driver.now();
+    const api = await launch(run, children, 'api', env);
+    const webChild = web
+      ? await launch(run, children, 'web', webEnv(run))
+      : null;
+    const completedRequestId = await exercise(run, api);
+    if (webChild) {
+      need(
+        (await answered(run, {
+          port: run.record.ports.web,
+          method: 'GET',
+          path: '/',
+        })) === 200,
+        'wire-request',
+      );
+    }
+    await observeWindow(run, receiver.recordsDir, started);
+    need(
+      children.every(({ child }) => child.exited() === null),
+      'wire-app-exited',
+    );
+    const hashOf = (path) => (path === undefined ? null : fileHash(path));
+    evidence = {
+      case: caseId,
+      attemptId: receiver.name,
+      source: run.args.source,
+      image: run.image,
+      endpoint: env.OTEL_EXPORTER_OTLP_ENDPOINT,
+      configSha256: fileHash(receiver.configPath),
+      ...receiving,
+      app: {
+        clientCert: hashOf(env.OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE),
+        trustCa: hashOf(env.OTEL_EXPORTER_OTLP_CERTIFICATE),
+        ambientCa: hashOf(env.NODE_EXTRA_CA_CERTS),
+      },
+      process: { pid: api.pid, startTicks: api.startTicks },
+      healthy: true,
+      completedRequestId,
+      observedMs: Math.trunc(run.driver.now() - started),
+    };
+  } catch (error) {
+    fail(error);
+  }
+
+  let appSettled = true;
+  try {
+    // Web first: it is the API's client.
+    for (const entry of [...children].reverse()) {
+      appSettled = (await stopApp(run, entry)) && appSettled;
+    }
+    need(
+      children.every(({ child }) =>
+        run.canaries.every((canary) => !child.output().includes(canary)),
+      ),
+      'canary-leak',
+    );
+  } catch (error) {
+    if (error.code === 'wire-app-unknown') result.cleanup = error.code;
+    fail(error);
+  }
+  if (!appSettled) fail(new Refusal('wire-unsettled'));
+
+  try {
+    // The receiver is stopped (and so flushed) before its records are read.
+    if (receiver.id) await stopReceiver(run, receiver);
+    if (evidence && receiver.stopped) {
+      result.evidence = {
+        ...evidence,
+        appSettled,
+        receiverSettled: true,
+        logs: readRecords(join(receiver.recordsDir, 'logs.json')),
+        metrics: readRecords(join(receiver.recordsDir, 'metrics.json')),
+      };
+    }
+  } catch (error) {
+    fail(error);
+  }
+  try {
+    await removeReceiver(run, receiver);
+    need(
+      (await run.driver.listening(run.wirePort)) === false,
+      'wire-port-busy',
+    );
+  } catch (error) {
+    result.cleanup = error instanceof Refusal ? error.code : 'internal';
+  }
+  result.directory = receiver.directory;
+  return result;
+}
+
+/** The normal API+Web positive: nonempty API log and metrics, and Web metrics of its own process. */
+function checkCapture(run, evidence) {
+  const row = selectCase('W-A+');
+  checkAttempt(evidence, row, run.expected, new Set());
+  const metrics = parseWireExport(evidence.metrics, 'metrics', run.canaries);
+  const instances = (service) =>
+    metrics
+      .filter((r) => r.service === service && r.items.some((i) => i.points > 0))
+      .map((r) => r.instance);
+  const api = instances('game-api');
+  const web = instances('game-web');
+  need(web.length > 0 && web.every((i) => !api.includes(i)), 'wire-web-absent');
+}
+
+function discard(directory) {
+  if (directory) rmSync(directory, { recursive: true, force: true });
+}
+
+/**
+ * G1-W: the API+Web capture, then the seven API-only cases. Admission and the image pin precede any
+ * role read. The capture's raw records stay in its private directory: its field, type and instrument
+ * contract is not verified here.
+ */
+async function wire(args, { record }, deps) {
+  const { driver, image: reference } = deps.wire;
+  const run = {
+    args,
+    deps,
+    record,
+    driver,
+    wirePort: record.ports.wire,
+    roots: { a: args.root, b: peerRoot(args.root) },
+  };
+  need(isText(reference) && /^[^-\s]\S*$/.test(reference), 'wire-pin');
+  run.image = await docker(
+    run,
+    ['image', 'inspect', '--format', '{{.Id}}', reference],
+    'wire-pin',
+  );
+  need(/^sha256:[0-9a-f]{64}$/.test(run.image), 'wire-pin');
+  const identities = Object.fromEntries(
+    Object.entries(run.roots).map(([member, root]) => [
+      member,
+      {
+        serverCert: fileHash(identityFile(root, 'server.crt')),
+        ca: fileHash(identityFile(root, 'ca.crt')),
+        clientCert: fileHash(identityFile(root, 'client.crt')),
+      },
+    ]),
+  );
+  loadRoles(run);
+  run.expected = {
+    identities,
+    image: run.image,
+    source: args.source,
+    wirePort: run.wirePort,
+    canaries: run.canaries,
+  };
+  checkWireExpected(run.expected);
+
+  const configSha256 = createHash('sha256')
+    .update(receiverConfigText())
+    .digest('hex');
+  const lines = [
+    `wire pins source=${args.source} image=${run.image} config-sha256=${configSha256}`,
+  ];
+  const note = (name, { primary, cleanup, evidence }) =>
+    lines.push(
+      `wire ${name} primary=${primary} cleanup=${cleanup} observed-ms=${evidence?.observedMs ?? '-'}`,
+    );
+  const capture = await trial(run, 'W-A+', { web: true });
+  if (capture.primary === 'ok') {
+    try {
+      checkCapture(run, capture.evidence);
+    } catch (error) {
+      capture.primary = error instanceof Refusal ? error.code : 'internal';
+    }
+  }
+  note('capture', capture);
+  let retained = capture.cleanup !== 'ok';
+
+  const attempts = [];
+  const primaries = new Map();
+  const passed = (id) =>
+    evaluateWireMatrix(attempts, run.expected).cases.some(
+      (c) => c.case === id && c.verdict === 'PASS',
+    );
+  for (const row of WIRE_CASES) {
+    if (retained) break;
+    if (row.control && !passed(row.control)) continue;
+    const result = await trial(run, row.id);
+    note(row.id, result);
+    primaries.set(row.id, result.primary);
+    // A case with any primary failure contributes no evidence, so it can neither pass nor control.
+    if (result.primary === 'ok' && result.cleanup === 'ok') {
+      attempts.push(result.evidence);
+    }
+    if (result.cleanup !== 'ok') retained = true;
+    else if (result.primary === 'ok' && passed(row.id)) {
+      discard(result.directory);
+    }
+  }
+
+  const matrix = evaluateWireMatrix(attempts, run.expected);
+  for (const { case: id, verdict, code } of matrix.cases) {
+    const primary = primaries.get(id);
+    const failed = primary !== undefined && primary !== 'ok';
+    lines.push(
+      `verdict ${id} ${failed ? `FAIL ${primary}` : `${verdict} ${code ?? '-'}`}`,
+    );
+  }
+  const pass = matrix.pass && capture.primary === 'ok' && !retained;
+  lines.push(
+    `${pass ? 'ok' : 'refuse'} wire retained=${retained ? 'yes' : 'no'} capture-field-contract=not-verified`,
+  );
+  const text = `${lines.join('\n')}\n`;
+  return { code: pass ? 0 : 1, out: pass ? text : '', err: pass ? '' : text };
+}
+
+function startTicksOf(pid) {
+  try {
+    const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
+    return stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19];
+  } catch {
+    return null;
+  }
+}
+
+/** One owned child in its own process group, so `pnpm exec` descendants settle with it. */
+function spawnOwned({ file, args, cwd, env }) {
+  const child = spawn(file, args, {
+    cwd,
+    env,
+    detached: true,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let output = '';
+  let exit = null;
+  const collect = (chunk) => {
+    if (output.length < WIRE_FILE_LIMIT) output += chunk;
+  };
+  child.stdout.setEncoding('utf8').on('data', collect);
+  child.stderr.setEncoding('utf8').on('data', collect);
+  child.on('error', () => (exit = { code: null, signal: null }));
+  child.on('exit', (code, signal) => (exit = { code, signal }));
+  const startTicks = child.pid ? startTicksOf(child.pid) : null;
+  const alive = () => {
+    try {
+      process.kill(-child.pid, 0);
+      return true;
+    } catch (error) {
+      return error.code !== 'ESRCH';
+    }
+  };
+  return {
+    pid: child.pid,
+    startTicks,
+    output: () => output,
+    exited: () => exit,
+    alive,
+    signal(name) {
+      // A live leader must still be the recorded process; its group ID cannot be reused while held.
+      if (exit === null && startTicksOf(child.pid) !== startTicks) return;
+      if (alive()) process.kill(-child.pid, name);
+    },
+  };
+}
+
+/** The real effects of the wire phase: argv arrays, explicit env, deadlines, no shell. */
+export function wireDriver(env = process.env) {
+  return {
+    env,
+    now: () => performance.now(),
+    sleep: (ms) => delay(ms),
+    emit: (root, role) => emit(root, role),
+    spawn: spawnOwned,
+    docker: (argv, { timeoutMs }) =>
+      new Promise((done) => {
+        execFile(
+          'docker',
+          argv,
+          {
+            env: hostEnv(env),
+            timeout: timeoutMs,
+            killSignal: 'SIGKILL',
+            maxBuffer: RESPONSE_LIMIT,
+          },
+          (error, stdout) => {
+            const code = error ? error.code : 0;
+            done({ code: Number.isInteger(code) ? code : null, stdout });
+          },
+        );
+      }),
+    listening: (port) =>
+      new Promise((done) => {
+        const socket = netConnect({ host: '127.0.0.1', port });
+        const settle = (value) => {
+          socket.destroy();
+          done(value);
+        };
+        socket.setTimeout(1000, () => settle(true));
+        socket.on('connect', () => settle(true));
+        socket.on('error', (error) => settle(error.code !== 'ECONNREFUSED'));
+      }),
+    // TLS 1.3 reports a client-certificate refusal only afterwards, so wait for the server's bytes.
+    handshake: ({ port, ca, cert, key }) =>
+      new Promise((done) => {
+        const socket = tlsConnect({
+          host: '127.0.0.1',
+          port,
+          ca: readFileSync(ca),
+          cert: readFileSync(cert),
+          key: readFileSync(key),
+          ALPNProtocols: ['h2'],
+        });
+        const settle = (value) => {
+          socket.destroy();
+          done(value);
+        };
+        socket.setTimeout(REQUEST_TIMEOUT_MS, () => settle(false));
+        socket.on('secureConnect', () => {
+          socket.write('PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n');
+          socket.write(Buffer.from([0, 0, 0, 4, 0, 0, 0, 0, 0]));
+        });
+        socket.on('data', () => settle(socket.authorized));
+        socket.on('error', () => settle(false));
+        socket.on('close', () => settle(false));
+      }),
+    request: ({ port, ca, method, path, headers, body, timeoutMs }) =>
+      new Promise((done, fail) => {
+        const send = ca ? httpsRequest : httpRequest;
+        const request = send(
+          {
+            host: '127.0.0.1',
+            port,
+            method,
+            path,
+            headers,
+            agent: false,
+            signal: globalThis.AbortSignal.timeout(timeoutMs),
+            ...(ca ? { ca: readFileSync(ca) } : {}),
+          },
+          (response) => {
+            response.resume();
+            done({ status: response.statusCode });
+          },
+        );
+        request.on('error', () => fail(new Refusal('http-failed')));
+        request.end(body);
+      }),
+  };
+}
+
 /** G1-S: the child's events in their only accepted order, each exactly once. */
 export const SHUTDOWN_SEQUENCE = Object.freeze([
   'listening',
@@ -1586,10 +2491,11 @@ export function evaluateShutdown(evidence) {
 }
 
 // Each executor receives the admission result and runs only when its injected input exists.
-// Wire and shutdown have oracles only: their parent-side orchestration is not bound.
+// Shutdown has its oracle only: its parent-side orchestration is not bound.
 const EXECUTORS = {
   observe: { needs: 'query', execute: observe },
   sample: { needs: 'sample', execute: sample },
+  wire: { needs: 'wire', execute: wire },
 };
 
 /** `deps.observations` absent means real execution, which stays closed until 03 is bound. */
