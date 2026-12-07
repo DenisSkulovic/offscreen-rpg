@@ -255,6 +255,24 @@ export default ts.config(
     },
   },
   {
+    // Type imports too: dependency-cruiser's domain-no-nestjs sees runtime edges only.
+    files: ['packages/domain/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: banGroups([
+            [
+              ['**/apps/**', '**/packages/**'],
+              'Use package names, not deep relative monorepo paths.',
+            ],
+            [['@nestjs/*'], 'Domain packages stay framework-free.'],
+          ]),
+        },
+      ],
+    },
+  },
+  {
     files: ['packages/commerce/entitlements/src/**/*.ts'],
     rules: {
       'no-restricted-imports': [
