@@ -12,3 +12,5 @@ Admission and the other publication bodies are internal.
   revision and tool effect. Cross-package foreign keys use only the public `./db`
   exports of the Stories and Document Collections packages.
 - Contract: `work/changes/open/wave-v-writer/wvw-07-story-play-working/CHANGE.md`.
+
+`./admission` is the server surface for the HTTP host and the durable executor: quotes, launch and command admissions, the opening body and status reads. Publication bodies are not reachable through it.
