@@ -4,6 +4,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { readWorkerConfig } from '../dist/config/env.schema.js';
 import { listenHealth } from '../dist/health.js';
 
 const main = new URL('../dist/main.js', import.meta.url).pathname;
@@ -169,4 +170,30 @@ test('health endpoints follow the probes', async () => {
   } finally {
     server.close();
   }
+});
+
+test('synthetic funding refuses a live transport or another deployment', () => {
+  const funded = {
+    ...valid,
+    ...database,
+    STORY_SYNTHETIC_FUNDING: 'enabled',
+    STORY_SYNTHETIC_FUNDING_ACCOUNTS: '22222222-2222-4222-8222-222222222222',
+  };
+  const live = { ...funded, MODELS_TRANSPORT: 'live', MODELS_API_KEY: 'k' };
+  delete live.MODELS_SCRIPT_MODULE;
+  assert.match(refusal(live), /synthetic funding: MODELS_TRANSPORT/);
+  // Without the funding variables the same live configuration parses.
+  assert.equal(
+    readWorkerConfig({
+      ...live,
+      STORY_SYNTHETIC_FUNDING: undefined,
+      STORY_SYNTHETIC_FUNDING_ACCOUNTS: undefined,
+    }).funding,
+    undefined,
+  );
+  assert.equal(typeof readWorkerConfig(funded).funding, 'function');
+  assert.match(
+    refusal({ ...funded, OFFSCREEN_DEPLOYMENT: 'staging' }),
+    /Invalid Worker configuration/,
+  );
 });

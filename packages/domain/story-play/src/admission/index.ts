@@ -38,6 +38,8 @@ export type {
 } from '../execution/writer-policy.js';
 export { storyPlayTrustedContext } from '../execution/usage-binding.js';
 export type { StoryPlayAuthorityDeps } from '../execution/usage-binding.js';
+export { readSyntheticFunding } from '../execution/synthetic-funding.js';
+export type { FundingPolicyProvider } from '../execution/usage-binding.js';
 export type { QuoteKeyRing } from '../execution/quote-token.js';
 export { startAdmitted } from '../execution/start.js';
 export type { StartAdmittedDeps } from '../execution/start.js';

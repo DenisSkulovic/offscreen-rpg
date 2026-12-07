@@ -17,6 +17,7 @@ import {
   writerAdmissionPolicy,
   type WriterRouteConfiguration,
 } from '../../src/execution/writer-policy.js';
+import { readSyntheticFunding } from '../../src/execution/synthetic-funding.js';
 
 // Usage exports no schema subpath; load its built module beside the composition entry.
 const load = createRequire(__filename);
@@ -100,6 +101,8 @@ interface World {
   canPlay: boolean;
   payerEnabled: boolean;
   lanes: readonly { id: string }[];
+  /** Replaces the account's published rules. */
+  accountRules?: typeof ACCOUNT_POLICY;
 }
 
 /** Answers only the named reads, so the real Usage and Stories functions run. */
@@ -120,7 +123,7 @@ function fakeDb(world: World) {
       case 'usage_policy_revision': {
         const [kind] = new PgDialect().sqlToQuery(condition).params;
         if (kind === 'platform') return [PLATFORM];
-        return kind === 'account' ? [ACCOUNT_POLICY] : [];
+        return kind === 'account' ? [world.accountRules ?? ACCOUNT_POLICY] : [];
       }
       case 'usage_lane':
         return world.lanes;
@@ -311,4 +314,98 @@ test('a route without a Usage lane is refused', async () => {
     status: 'denied',
     reason: 'lane_missing',
   });
+});
+
+const SYNTHETIC = {
+  STORY_SYNTHETIC_FUNDING: 'enabled',
+  STORY_SYNTHETIC_FUNDING_ACCOUNTS: ACCOUNT,
+  OFFSCREEN_DEPLOYMENT: 'development-poc',
+  MODELS_TRANSPORT: 'scripted',
+};
+const synthetic = (accounts = ACCOUNT) =>
+  readSyntheticFunding({
+    ...SYNTHETIC,
+    STORY_SYNTHETIC_FUNDING_ACCOUNTS: accounts,
+  })!;
+
+test('synthetic funding is off unless explicitly enabled', () => {
+  for (const env of [
+    {},
+    { OFFSCREEN_DEPLOYMENT: 'development-poc', MODELS_TRANSPORT: 'scripted' },
+    { MODELS_TRANSPORT: 'live', OFFSCREEN_DEPLOYMENT: 'production' },
+  ])
+    assert.equal(readSyntheticFunding(env), undefined);
+});
+
+test('synthetic funding refuses every incompatible configuration', () => {
+  const cases: [Record<string, string | undefined>, string][] = [
+    [{ OFFSCREEN_DEPLOYMENT: undefined }, 'OFFSCREEN_DEPLOYMENT'],
+    [{ OFFSCREEN_DEPLOYMENT: 'staging' }, 'OFFSCREEN_DEPLOYMENT'],
+    [{ OFFSCREEN_DEPLOYMENT: 'production' }, 'OFFSCREEN_DEPLOYMENT'],
+    [{ MODELS_TRANSPORT: 'live' }, 'MODELS_TRANSPORT'],
+    [{ MODELS_TRANSPORT: undefined }, 'MODELS_TRANSPORT'],
+    [
+      { STORY_SYNTHETIC_FUNDING_ACCOUNTS: undefined },
+      'STORY_SYNTHETIC_FUNDING_ACCOUNTS',
+    ],
+    [
+      { STORY_SYNTHETIC_FUNDING_ACCOUNTS: '' },
+      'STORY_SYNTHETIC_FUNDING_ACCOUNTS',
+    ],
+    [
+      { STORY_SYNTHETIC_FUNDING_ACCOUNTS: '*' },
+      'STORY_SYNTHETIC_FUNDING_ACCOUNTS',
+    ],
+    [{ STORY_SYNTHETIC_FUNDING: 'true' }, 'STORY_SYNTHETIC_FUNDING'],
+    // A designation without the switch is a half-made setting, not "off".
+    [{ STORY_SYNTHETIC_FUNDING: undefined }, 'STORY_SYNTHETIC_FUNDING'],
+  ];
+  for (const [over, name] of cases)
+    assert.throws(
+      () => readSyntheticFunding({ ...SYNTHETIC, ...over }),
+      new RegExp(`Invalid synthetic funding: .*${name}`),
+      JSON.stringify(over),
+    );
+});
+
+test('synthetic funding answers only for a designated account', async () => {
+  const funded = await check({ policy: POLICY, funding: synthetic() });
+  assert.equal(funded.ok, true);
+  assert.deepEqual(
+    await check({
+      policy: POLICY,
+      funding: synthetic('44444444-4444-4444-8444-444444444444'),
+    }),
+    { ok: false, reason: 'authority_unavailable' },
+  );
+});
+
+test('synthetic funding bypasses no payer, sponsorship or revision check', async () => {
+  const deps = { policy: POLICY, funding: synthetic() };
+  assert.deepEqual(await check(deps, world({ payerEnabled: false })), {
+    ok: false,
+    reason: 'account_unavailable',
+  });
+  const unsponsored = policyRow('account', ACCOUNT, [lifetime('other')]);
+  assert.deepEqual(await check(deps, world({ accountRules: unsponsored })), {
+    ok: false,
+    reason: 'sponsored_rule_missing',
+  });
+  assert.deepEqual(await check(deps, world(), admission(POLICY, [])), {
+    ok: false,
+    reason: 'scope_revision_stale',
+  });
+});
+
+test('Usage refuses a lane that is not synthetic_only', () => {
+  const { decideLane } = load(
+    join(
+      dirname(load.resolve('@offscreen/usage/composition')),
+      '..',
+      'db',
+      'queries.js',
+    ),
+  ) as { decideLane(facts: object, route: object): string | undefined };
+  for (const mode of ['disabled', 'live'])
+    assert.equal(decideLane({ mode }, ROUTE), 'lane_not_synthetic');
 });
