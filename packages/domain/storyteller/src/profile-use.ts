@@ -9,15 +9,11 @@ import {
 } from './profiles/queries.js';
 import type { WriterFacingSettingsV1 } from './settings/writer-facing.js';
 import { creativeDefaultsOf } from './profiles/queries.js';
-import { bodySha256, uuidSchema } from './profiles/schemas.js';
-import { decideSelection } from './sharing.js';
+import { bodySha256 } from './profiles/schemas.js';
+import { profilePinSchema, type ProfilePin } from './schemas.js';
 
-export const profilePinSchema = z.strictObject({
-  profileId: uuidSchema,
-  revisionId: uuidSchema,
-});
-/** The exact profile revision a Story configuration or a mission captures. */
-export type ProfilePin = z.infer<typeof profilePinSchema>;
+export { profilePinSchema, type ProfilePin };
+import { decideSelection } from './sharing.js';
 
 export type SelectionResult =
   | { status: 'selectable'; pin: ProfilePin }

@@ -93,6 +93,11 @@ const PRE_ADMISSION_REFUSALS = new Set([
   'body_too_large',
   'unsupported_media_type',
   'web_owner_required',
+  'quote_invalid',
+  'invalid_selection',
+  'copy_first',
+  'premise_too_long',
+  'too_many_references',
 ]);
 
 const isDefinitive = (error: unknown): error is ApiError =>

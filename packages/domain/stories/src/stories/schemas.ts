@@ -1,18 +1,13 @@
 import { profilePinSchema } from '@offscreen/storyteller';
 import { z } from 'zod';
+import { STORY_LIMITS } from '../schemas.js';
 import {
   CREATIVE_SETTINGS_LIMITS,
   creativeSettingsInputSchema,
   inventionSchema,
 } from '../configuration/creative-settings.js';
 
-export const STORY_LIMITS = {
-  /** Operation bound in UTF-16 code units; the table bounds code points (stricter here, never looser). */
-  directionUnits: 24000,
-  titleCodePoints: 200,
-  keyChars: 128,
-  maxReferences: 4,
-} as const;
+export { STORY_LIMITS };
 
 const LONE_SURROGATE = /\p{Cs}/u;
 const wellFormedScalar = (value: string): boolean =>
