@@ -6,7 +6,6 @@ import {
   copyFileSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -25,6 +24,7 @@ import {
   loadObservabilityVariants,
   loadOperationalArtifactSet,
   parseHelperImageLock,
+  readDashboardAssets,
 } from '../artifacts.mjs';
 
 // render.test.mjs tampers with checked-in values files in place, and both files
@@ -539,7 +539,7 @@ test('trust ConfigMap, Prometheus mount and G2 argv are exact', () => {
 
 // ------------------------------------------------------------ dashboards (M07)
 const ASSET_DIR = join(root, 'dashboards');
-const ASSET_FILES = readdirSync(ASSET_DIR).sort();
+const ASSET_FILES = readDashboardAssets().map((a) => a.file);
 const independentDigest = (pairs) =>
   createHash('sha256').update(JSON.stringify(pairs), 'utf8').digest('hex');
 const assetPairs = () =>
