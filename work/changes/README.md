@@ -4,6 +4,8 @@ Compact index after HOR-ROOT-01 (2026-12-03). Historical archive bodies were rem
 
 ## Open
 
+[GRAF-D01 D1 group](open/grafana-observability/README.md): owner-ratified local observability, 01–04 proposed for independent readiness; no commission, all G1–G4 joint proof pending; D2/R separate.
+
 [Wave III portfolio handoff](../designs/committee/foundation-wave-iii/portfolio-handoff.md): one committee, serial schedule. [LLM-D01 group](open/llm-execution/README.md): E1 DEFENDED, ratification pending; LLM-D01-01 draft, ratification-gated.
 
 [USG-D01 group](open/usage/README.md): owner-ratified E1, USG-D01-01 proposed with readiness corrections for the portfolio committee; no commission, native/funded proof held.
@@ -32,7 +34,7 @@ Compact index after HOR-ROOT-01 (2026-12-03). Historical archive bodies were rem
 | [MONO-D01-03](archive/2026-12/other/2026-12-04--mono-d01-03-catalogs/CHANGE.md) | Done 2026-12-04 at source scope (`483393ba0`); no resolution drift |
 | [WIKI-D01-02](archive/2026-12/other/knowledge-architecture/wiki-d01-02-semantic-pilot/CHANGE.md) | Done 2026-12-04 at source scope (`96e640d36`); independently source-accepted |
 | [DOC-D01-01](archive/2026-12/other/2026-12-04--doc-d01-01-exact-text/CHANGE.md) | Done 2026-12-04 at integrated offline source scope (`173ea8cc1`); DOC-H02 native NOT RUN |
-| [HOR-ROOT-01](open/hor-root-01-demolition/CHANGE.md) | Historical `work/`, `research/`, `evidence/` corpus demolition |
-| [HOR-DOM-RESET-01](open/hor-dom-reset-01-demolition/CHANGE.md) | Rejected gameplay domain source removal (concurrent) |
+| [HOR-ROOT-01](archive/2026-12/other/2026-12-03--hor-root-01-demolition/CHANGE.md) | Historical `work/`, `research/`, `evidence/` corpus demolition |
+| [HOR-DOM-RESET-01](archive/2026-12/other/2026-12-03--hor-dom-reset-01-demolition/CHANGE.md) | Rejected gameplay domain source removal (concurrent) |
 
 Frozen gameplay, inference, Library, Campaign and Storyteller construction groups were **retired**, not accepted. [Human Ownership Renewal](../undertakings/open/human-ownership-renewal/UNDERTAKING.md) coordinates the reset. [QUEUE](../QUEUE.md) remains `Current work: none` unless the owner selects otherwise.

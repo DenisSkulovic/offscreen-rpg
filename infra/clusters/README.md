@@ -2,8 +2,8 @@
 
 Source for one disposable one-node Kind cluster, a native CloudNativePG database and the pinned
 Gateway. **Nothing here has been run.** Every command below needs separate explicit authority; no
-script creates, applies or deletes anything. The legacy `kind-offscreen-dev` and
-`kind-offscreen-release` contexts are recovery-only and are never targets of this platform. Every
+script creates, applies or deletes anything. `kind-offscreen-dev` (retired development slots) and
+`kind-offscreen-release` (the previous release estate, whose successor is not yet designed) are recovery-only and are never targets of this platform. Every
 `kubectl` and `helm` call names `--context kind-offscreen-test` explicitly; never switch the default
 context.
 

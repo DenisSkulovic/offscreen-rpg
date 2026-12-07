@@ -14,7 +14,6 @@ const script = (...parts) => join(REPO_ROOT, ...parts);
 
 export const ENTRYPOINTS = Object.freeze({
   infra: script('infra', 'environments', 'infra-cli.mjs'),
-  dev: script('tools', 'dev-environments', 'src', 'cli', 'dev-tilt.mjs'),
   stack: script('scripts', 'repo-tools', 'stack.mjs'),
   postgres: script('infra', 'platform', 'postgres', 'topology-cli.mjs'),
   obs: script('infra', 'platform', 'observability', 'connect.mjs'),
@@ -22,7 +21,6 @@ export const ENTRYPOINTS = Object.freeze({
 });
 
 const PROFILES = ['dev', 'release'];
-const DEV_VERBS = ['up', 'new', 'reserve', 'attach', 'status', 'stop'];
 
 const HELP = {
   root: `Offscreen operator entry point (adapter over existing commands)
@@ -32,14 +30,13 @@ Usage: pnpm offscreen <command> [options]
   status                          Overview of local Kind clusters (read-only)
   cluster list|status             Inspect clusters (read-only)
   platform status <env>           Platform services (dev|release), human output
-  dev up|new|reserve|attach|status|stop   Owned dev environment slots
   release status|down             Release application lifecycle (recovery)
   postgres plan|ensure|status     PostgreSQL topology (existing options)
   obs connect [--queries]         Dev observability connection
   verify --suite <suite>          Infrastructure verification
 
-Run "pnpm offscreen <command> --help" for details. Native docker, kind, kubectl,
-helm and tilt remain your inspection tools.
+Run "pnpm offscreen <command> --help" for details. Native docker, kind, kubectl
+and helm remain your inspection tools.
 `,
   status: `Usage: pnpm offscreen status [--json]
 
@@ -55,11 +52,6 @@ inventory. Reports container state only, not Kubernetes readiness.
 SELECTION is core (default), none, all or a comma-separated service list. Human
 output by default; --json prints the existing machine report. Omitted services are
 not stopped.
-`,
-  dev: `Usage: pnpm offscreen dev <up|new|reserve|attach|status|stop> [--instance ID]
-
-up starts the dev application (same as "pnpm dev"). --instance is not allowed with
-new or reserve and is required for attach.
 `,
   release: `Usage: pnpm offscreen release <status|down> [--json]
 
@@ -321,20 +313,6 @@ export function runOffscreenCli(argv, injected = {}) {
         services,
         s.options['--json'] ? '--json' : '--human',
       ]);
-    }
-    case 'dev': {
-      const s = scan(rest, ['--instance'], []);
-      if (s.error) return refuse(deps, s.error, group);
-      const [verb] = s.positional;
-      const instance = s.options['--instance'];
-      if (s.positional.length !== 1 || !DEV_VERBS.includes(verb)) return refuse(deps, 'usage: dev <verb>', group);
-      if (instance && (verb === 'new' || verb === 'reserve')) {
-        return refuse(deps, `--instance is not allowed with ${verb}`, group);
-      }
-      if (verb === 'attach' && !instance) return refuse(deps, 'attach requires --instance', group);
-      const args = verb === 'up' ? [] : [verb];
-      if (instance) args.push('--instance', instance);
-      return delegate(deps, ENTRYPOINTS.dev, args);
     }
     case 'release': {
       const s = scan(rest, [], ['--json']);

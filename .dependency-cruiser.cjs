@@ -79,7 +79,7 @@ module.exports = {
       name: 'no-cross-package-relative',
       comment:
         'A relative or absolute file import must stay inside its own workspace; import another workspace by package name.',
-      // Stays warn: 64 findings, relative imports into `infra/` and `tools/dev-environments` (not workspaces, no public export). Owners: INFRA and DEV legacy retirement, verification. Flips to error when those trees are retired or export a public surface.
+      // Stays warn: 64 findings, relative imports into `infra/` (not a workspace, no public export). Owners: INFRA and verification. Flips to error when those imports are retired or `infra/` exports a public surface.
       severity: 'warn',
       from: { path: `^(${PKG})/` },
       to: { dependencyTypes: ['local'], pathNot: '^$1/' },
@@ -87,7 +87,7 @@ module.exports = {
     {
       name: 'no-cycle',
       comment: 'No circular runtime imports.',
-      // Stays warn: 3 findings in `infra/platform/observability` (INFRA) and `tools/dev-environments` (DEV legacy). Flips to error when they are broken or retired.
+      // Stays warn: findings in `infra/platform/observability` (INFRA). Flips to error when they are broken or retired.
       severity: 'warn',
       from: {},
       to: { circular: true },

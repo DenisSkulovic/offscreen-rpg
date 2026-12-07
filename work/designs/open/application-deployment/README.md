@@ -2,7 +2,7 @@
 
 **Standing:** A/B1 owner-ratified at `5c717fa722b0f1c2d85061176409fb16c293b104` (D1, 2026-12-06) on directions I1–I4; focused Changes planned in [infra-operational-ownership](../../../changes/open/infra-operational-ownership/README.md), not commissioned. B2/C/D/E/F/G keep their own gates.
 
-E1 remains archived at [application-deployment](../../archive/application-deployment/README.md); DEV-D01 E2 retains its existing ownership at [development-platform-services](../development-platform-services/README.md). D1 changes no canonical guarantee or native-operation authority; the planned Changes reconcile the affected operational pages.
+E1 remains archived at [application-deployment](https://github.com/DenisSkulovic/offscreen-rpg/blob/3d1c7b381e3695fa0bbcf0a10d042e2837d43f33/work/designs/archive/application-deployment/README.md); DEV-D01 E2 retains its existing ownership at [development-platform-services](../development-platform-services/README.md). D1 changes no canonical guarantee or native-operation authority; the planned Changes reconcile the affected operational pages.
 
 - [Operational ownership candidate](E2-OPERATIONAL-OWNERSHIP.md)
 - [Exact tracked source census](SOURCE-INVENTORY.tsv), with provisional area dispositions and explicit review levels.

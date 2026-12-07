@@ -24,13 +24,6 @@ export const INFRA_SUITE = Object.freeze({
     diagnostic: Object.freeze({
       sections: Object.freeze(['diagnostic-suite']),
     }),
-    lifecycle: Object.freeze({
-      sections: Object.freeze([
-        'dev-lifecycle',
-        'dev-recovery',
-        'dev-selective-profiles',
-      ]),
-    }),
   }),
 });
 

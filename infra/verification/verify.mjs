@@ -44,7 +44,6 @@ export const SOURCE_SUITE_DEFINITIONS = Object.freeze([
     files: Object.freeze([
       'infra/environments/platform-plan.test.mjs',
       'infra/images/distribution/kind-image-loader.test.mjs',
-      'infra/images/development/sync-plan.test.mjs',
       'infra/platform/temporal/tests/readiness.test.mjs',
       'infra/platform/temporal/tests/install.test.mjs',
       'infra/platform/temporal/tests/namespaces.test.mjs',
@@ -82,11 +81,6 @@ export const SOURCE_SUITE_DEFINITIONS = Object.freeze([
     files: Object.freeze(['infra/verification/smoke/rabbitmq/proof.test.mjs']),
   },
   {
-    id: 'dev-environments',
-    requiresHelm: false,
-    globDir: 'tools/dev-environments/test',
-  },
-  {
     id: 'workloads',
     requiresHelm: true,
     globDir: 'infra/workloads/tests',
@@ -100,28 +94,6 @@ export const SOURCE_SUITE_DEFINITIONS = Object.freeze([
     ]),
   },
   {
-    id: 'infra-dev-lifecycle',
-    requiresHelm: false,
-    files: Object.freeze([
-      'infra/verification/dev-environments/lifecycle-programme.test.mjs',
-    ]),
-  },
-  {
-    id: 'infra-dev-recovery',
-    requiresHelm: false,
-    files: Object.freeze([
-      'infra/verification/dev-environments/recovery-programme.test.mjs',
-      'infra/verification/dev-environments/tenant-retention-programme.test.mjs',
-    ]),
-  },
-  {
-    id: 'infra-dev-selective',
-    requiresHelm: false,
-    files: Object.freeze([
-      'infra/verification/dev-environments/selective-profile-programme.test.mjs',
-    ]),
-  },
-  {
     id: 'object-storage-proof',
     requiresHelm: false,
     files: Object.freeze([
@@ -132,9 +104,7 @@ export const SOURCE_SUITE_DEFINITIONS = Object.freeze([
 
 /** Stable catalog IDs from infra/verification/CAPABILITIES.md */
 export const CATALOG_SCENARIO_IDS = Object.freeze([
-  'HOST-01',
   'HOST-02',
-  'CL-01',
   'CL-02',
   'CL-03',
   'PL-01',
@@ -146,25 +116,9 @@ export const CATALOG_SCENARIO_IDS = Object.freeze([
   'PL-07',
   'PL-08',
   'PL-09',
-  'DATA-01',
   'DATA-02',
   'DATA-03',
   'DATA-04',
-  'DEV-01',
-  'DEV-02',
-  'DEV-03',
-  'DEV-04',
-  'DEV-05',
-  'DEV-06',
-  'DEV-07',
-  'DEV-08',
-  'DEV-09',
-  'DEV-10',
-  'DEV-11',
-  'DEV-12',
-  'DEV-13',
-  'DEV-14',
-  'DEV-15',
   'RES-01',
   'RES-02',
   'REL-01',
@@ -188,42 +142,14 @@ export const CATALOG_SCENARIO_IDS = Object.freeze([
 
 /** Explicit static tier mapping from the capability catalog baseline text. */
 export const SCENARIO_TIER_MAP = Object.freeze({
-  'HOST-01': 'SOURCE',
   'PL-03': 'SOURCE',
-  'DEV-01': 'SOURCE',
-  'DEV-11': 'SOURCE',
-  'DEV-13': 'SOURCE',
-  'DEV-02': 'FIXTURE',
-  'DEV-03': 'FIXTURE',
-  'DEV-07': 'FIXTURE',
-  'DEV-08': 'FIXTURE',
-  'DEV-09': 'FIXTURE',
-  'DEV-10': 'FIXTURE',
-  'DEV-04': 'FIXTURE',
-  'DEV-05': 'FIXTURE',
-  'DEV-14': 'FIXTURE',
-  'DATA-01': 'FIXTURE',
   'REL-02': 'SOURCE',
   'REL-04': 'FIXTURE',
 });
 
 /** Explicit static source-suite ownership for tiered scenarios only. */
 export const SCENARIO_SOURCE_SUITE_MAP = Object.freeze({
-  'HOST-01': Object.freeze(['dev-environments']),
   'PL-03': Object.freeze(['platform-plan']),
-  'DEV-01': Object.freeze(['dev-environments']),
-  'DEV-11': Object.freeze(['dev-environments']),
-  'DEV-13': Object.freeze(['dev-environments']),
-  'DEV-02': Object.freeze(['infra-dev-lifecycle']),
-  'DEV-03': Object.freeze(['infra-dev-lifecycle']),
-  'DEV-07': Object.freeze(['infra-dev-recovery']),
-  'DEV-08': Object.freeze(['infra-dev-recovery']),
-  'DEV-09': Object.freeze(['infra-dev-recovery']),
-  'DEV-10': Object.freeze(['infra-dev-lifecycle']),
-  'DEV-04': Object.freeze(['infra-dev-selective']),
-  'DEV-05': Object.freeze(['infra-dev-selective']),
-  'DEV-14': Object.freeze(['infra-dev-selective']),
-  'DATA-01': Object.freeze(['infra-dev-recovery']),
   'REL-02': Object.freeze(['release']),
   'REL-04': Object.freeze(['release']),
 });

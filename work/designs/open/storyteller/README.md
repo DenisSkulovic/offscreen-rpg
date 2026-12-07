@@ -18,7 +18,7 @@ Reuse existing Text Versioning, DB, Object Storage and canonical AuthN subject t
 
 ## Existing material to reconcile (inputs, not blueprints)
 
-- Product intent: [behavior and quality](../../../../docs/product/storyteller/behavior-and-quality.md), [memory and continuity](../../../../docs/product/storyteller/memory-and-continuity.md), [profiles and settings](../../../../docs/product/storyteller/profiles-and-settings.md). Archived [Storyteller Mission E1](../../archive/storyteller-mission/README.md) is historical evidence only.
+- Product intent: [behavior and quality](../../../../docs/product/storyteller/behavior-and-quality.md), [memory and continuity](../../../../docs/product/storyteller/memory-and-continuity.md), [profiles and settings](../../../../docs/product/storyteller/profiles-and-settings.md). Archived [Storyteller Mission E1](https://github.com/DenisSkulovic/offscreen-rpg/blob/3d1c7b381e3695fa0bbcf0a10d042e2837d43f33/work/designs/archive/storyteller-mission/README.md) is historical evidence only.
 - Package convention: [package architecture](../../../undertakings/open/human-ownership-renewal/PACKAGE-ARCHITECTURE.md). Reset context: [RESET-RECORD](../../../undertakings/open/human-ownership-renewal/RESET-RECORD.md).
 - Pre-demolition dossiers recoverable at `8e337b2eeac313f990cd15f4e53374b700c7523d` under `work/designs/open/` (historical input only).
 

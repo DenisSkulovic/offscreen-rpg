@@ -1,6 +1,6 @@
 # ENT-D01 | Independent design committee | Pass 01
 
-Date: 2026-12-04 Europe/Vilnius. Independent reviewer, not author/owner. Repository DenisSkulovic/offscreen-rpg, integration and candidate `main`, frozen integration baseline/candidate `d20fd36e0352692ede07593d44452aa7c4908ff6`; initial remote main matched. ENT E1 blob `6dbef4dd94c1bd65fb7237b85a3b98d10294f095`; shared seam `5024dc543c6a3c94eefc923203ddca3fb533dccd`; AUTHZ E1 `d19c944a29208414b3c1f99731234e8693810ed4`. Companion [AUTHZ verdict and shared seam](../../../archive/authz/committee/pass-01.md). Evidence bound to frozen SHA, not a new canonical contract.
+Date: 2026-12-04 Europe/Vilnius. Independent reviewer, not author/owner. Repository DenisSkulovic/offscreen-rpg, integration and candidate `main`, frozen integration baseline/candidate `d20fd36e0352692ede07593d44452aa7c4908ff6`; initial remote main matched. ENT E1 blob `6dbef4dd94c1bd65fb7237b85a3b98d10294f095`; shared seam `5024dc543c6a3c94eefc923203ddca3fb533dccd`; AUTHZ E1 `d19c944a29208414b3c1f99731234e8693810ed4`. Companion [AUTHZ verdict and shared seam](https://github.com/DenisSkulovic/offscreen-rpg/blob/3d1c7b381e3695fa0bbcf0a10d042e2837d43f33/work/designs/archive/authz/committee/pass-01.md). Evidence bound to frozen SHA, not a new canonical contract.
 
 ## Verdict
 
@@ -37,4 +37,4 @@ Change scenarios: account tiers can add explicit positive capability sets withou
 
 ## Persistence impact refresh (2026-12-04)
 
-See the [combined AUTHZ impact refresh](../../../archive/authz/committee/pass-01.md#persistence-impact-refresh-2026-12-04) for reviewed LLM successor `0116f8810f07abf1edf560cf96386d4db86a6cf0`, blob `6fe358707ef6f5be4f1074c3736e99577364e674`. No effect on ENT-H01 or the frozen ENT verdict. All gates remain held.
+See the [combined AUTHZ impact refresh](https://github.com/DenisSkulovic/offscreen-rpg/blob/3d1c7b381e3695fa0bbcf0a10d042e2837d43f33/work/designs/archive/authz/committee/pass-01.md#persistence-impact-refresh-2026-12-04) for reviewed LLM successor `0116f8810f07abf1edf560cf96386d4db86a6cf0`, blob `6fe358707ef6f5be4f1074c3736e99577364e674`. No effect on ENT-H01 or the frozen ENT verdict. All gates remain held.
