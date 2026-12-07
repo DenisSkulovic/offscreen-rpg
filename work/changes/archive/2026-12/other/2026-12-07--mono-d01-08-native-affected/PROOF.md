@@ -145,4 +145,13 @@ N1–N4 (non-ancestor and rewound bases) and V1 (`tools/verification`) are the a
 
 ## Independent review
 
-ChatGPT source review of published candidate `784ce4ec85b3c8c2046ff6b83d1c6739be8eca9e`, relayed by the owner on 2026-12-07: **ACCEPT WITH MINOR CORRECTIONS** (Critical 0, High 0, Medium 2, Low 2). The reviewer reports verifying that Turbo task definitions, lockfile, CI workflow and CI classifier are unchanged, the legacy analyzer is retired and MONO-07 implementation source is excluded. The relay gave the requested corrections, not the four findings' individual texts: obsolete predecessor sentences, stale design and group standing, the record of outstanding full verification, and links introduced or relocated by this Change. The corrections after `784ce4ec85` are documentation only and were not part of that review.
+ChatGPT source review of published candidate `784ce4ec85b3c8c2046ff6b83d1c6739be8eca9e`, relayed by the owner on 2026-12-07: **ACCEPT WITH MINOR CORRECTIONS** (Critical 0, High 0, Medium 2, Low 2). The reviewer reports verifying that Turbo task definitions, lockfile, CI workflow and CI classifier are unchanged, the legacy analyzer is retired and MONO-07 implementation source is excluded. Corrections confirmed by ChatGPT.
+
+| ID | Severity | Finding | Disposition |
+|---|---|---|---|
+| M01 | Medium | obsolete fallback instructions in the archived Change | corrected |
+| M02 | Medium | outstanding full verification had no explicit receiving boundary | corrected in design §10 |
+| L01 | Low | stale design and construction standing | corrected |
+| L02 | Low | the shared TypeScript global input is redundant under the observed native dependency propagation | deliberately retained |
+
+The corrections after `784ce4ec85` are documentation only; the reviewed candidate with them is `e83ee7d7fd`.
