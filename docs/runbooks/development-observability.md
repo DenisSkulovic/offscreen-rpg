@@ -2,7 +2,7 @@
 
 **Qualification-only draft. This is not a supported route.**
 
-- The `pnpm dev:service observability ...` launcher commands below are specified by [GRAF-D01-03](../../work/changes/open/grafana-observability/graf-d01-03-dev-binding/TASKS.md) but are not yet implemented or joined. Do not expect them to run.
+- The `pnpm dev:service observability ...` launcher commands below are built by [GRAF-D01-03](../../work/changes/open/grafana-observability/graf-d01-03-dev-binding/TASKS.md) but are not yet joined or on `main`, and have only run against a stubbed Docker.
 - No joint G1-G4 proof has run ([obligations](../technical/platform/verification-programmes.md#graf-d01-d1-qualification-obligations-2026-12-07)). Every behavior here is intended behavior, not observed behavior.
 - Do not advertise or rely on ordinary activation. Qualification runs follow the [joint proof route](../../work/changes/open/grafana-observability/graf-d01-04-qualification/PROOF.md), in disposable checkouts under its own admission rules. This page grants no operational authority.
 
@@ -35,14 +35,15 @@ pnpm dev:service observability restart
 | Command   | Intended behavior                                                                                                                                                                        |
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `up`      | Validates configuration, credentials and ownership, starts exactly the five services and waits (60 s), then checks Grafana health (30 s). Success reads `group started; Grafana ready`.  |
-| `ps`      | Name, state, health and port of each member. Read-only.                                                                                                                                  |
+| `ps`      | Name, ID, state and health of each member. Collector and Grafana show `port=` when running and `configured-port=` otherwise; neither proves the endpoint answers. Read-only.             |
 | `logs`    | Last 200 lines of each present member. Read-only.                                                                                                                                        |
 | `stop`    | Stops this checkout's running members (30 s stop timeout). Containers and data are kept. With no group it succeeds and does nothing.                                                     |
 | `restart` | Requires all five members to exist. For a partial group use `up`. Changed configuration or credentials that need a recreate also need `up`; `restart` does not reload environment files. |
 
 - `up`, `stop` and `restart` hold one group lock; a concurrent mutating command is refused.
 - A failed or timed-out start leaves the partial group in place. Use `ps` and `logs`, correct the cause, then run `up` again. Nothing is cleaned up for you.
-- Qualification uses pinned images already present locally, with no implicit pull. **Not settled:** how images are provisioned, and whether ordinary `up` may pull.
+- `up` never pulls (`--pull never`). Provision the pinned images named in `compose.observability.yaml` yourself, as a separate step, before the first `up`.
+- Before a `git pull`, checkout or merge that can replace mounted configuration, dashboard or rule files, run `stop` while the group is still verifiably yours.
 
 ## Signing in to Grafana
 
@@ -50,7 +51,7 @@ Open `http://127.0.0.1:<grafana-port>`. There is no anonymous access or sign-up.
 
 - Open that file yourself in a local editor. Do not paste it into a chat, agent session, issue, command line or log, and do not have an agent read it.
 - `docker inspect` output and a rendered Compose configuration can contain it. Do not share either.
-- Grafana keeps the initial password in its data volume. Editing the file does not change it; a change needs Grafana's own password operation. **Not settled:** the exact supported procedure.
+- Grafana keeps the initial password in its data volume. Editing the file does not change it; a change needs Grafana's own password operation. No rotation or reset procedure is supported or qualified.
 - The metrics scrape password is a separate credential for Prometheus. You do not need to read it.
 
 ## Enabling application export
@@ -99,6 +100,7 @@ After an application restart, the new process has a new instance ID and the old 
 | Steady memory target     | At most 1.25 GiB sampled total; a target, not a measurement                                                                            |
 | Headroom before starting | One group: 2304 + 1536 MiB, plus the database, applications and anything else running. Two groups: 2 x 2304 + 1536 MiB, plus the same. |
 | Disk                     | At least 5 GiB free before starting; stop below 2 GiB                                                                                  |
+| Available memory floor   | Stop when WSL or the Docker engine has less than 1536 MiB available (available, not total)                                             |
 | Retention                | Metrics 7 days or 3 GB; logs and traces 72 hours                                                                                       |
 | Container logs           | 10 MB x 2 files per service                                                                                                            |
 
@@ -123,10 +125,10 @@ All commands, including `ps`, `logs` and `stop`, refuse before changing anything
 - unexpected image, user, port, mount or mount destination;
 - a mounted source file that is missing or replaced, or missing port metadata or group lock.
 
-Replacement includes rewriting a mounted configuration, dashboard, certificate or password file by rename, which `git checkout` or a pull can do; see [bind-source identity](development.md#docker-engine-and-bind-source-identity-wsl2-and-docker-desktop). Recovery is a deliberate, owner-authorized action on exactly your own resources.
+Replacement includes rewriting a mounted configuration, dashboard, certificate or password file by rename, which `git checkout` or a pull can do; see [bind-source identity](development.md#docker-engine-and-bind-source-identity-wsl2-and-docker-desktop). This refusal is intentional and there is no recovery command. Preserve the named volumes and the identity files, and ask the owner to authorize recovery of exactly your own resources.
 
 - Nothing rekeys, resets, repairs, adopts or deletes automatically. Do not use `down -v`, `--remove-orphans` or any prune, do not delete volumes or the runtime directory, and do not create placeholder files to get past a refusal.
-- **Not settled:** the step-by-step procedures for re-enrolling expired or damaged credentials and for recreating a group after a mounted file was replaced. Preserve the named volumes and ask the owner.
+- No procedure exists for re-enrolling expired or damaged credentials or for recreating a group after a mounted file was replaced.
 
 ## Limits
 
