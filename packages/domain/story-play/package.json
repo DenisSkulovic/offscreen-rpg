@@ -10,6 +10,10 @@
     "./db": {
       "types": "./dist/src/db/tables.d.ts",
       "default": "./dist/src/db/tables.js"
+    },
+    "./admission": {
+      "types": "./dist/src/admission/index.d.ts",
+      "default": "./dist/src/admission/index.js"
     }
   },
   "scripts": {
@@ -24,6 +28,7 @@
     "@offscreen/content-packages": "workspace:*",
     "@offscreen/db": "workspace:*",
     "@offscreen/document-collections": "workspace:*",
+    "@offscreen/entitlements": "workspace:*",
     "@offscreen/models": "workspace:*",
     "@offscreen/stories": "workspace:*",
     "@offscreen/storyteller": "workspace:*",

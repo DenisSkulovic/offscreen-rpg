@@ -240,9 +240,6 @@ export function createAuthority(): Authority {
       const scopes: Array<[string, string]> = [
         ['platform', 'platform'],
         ['account', admission.accountId],
-        ...(admission.storyId === null
-          ? []
-          : ([['story', admission.storyId]] as Array<[string, string]>)),
       ];
       const vector: ScopeRevision[] = [];
       for (const [scopeKind, scopeKey] of scopes) {

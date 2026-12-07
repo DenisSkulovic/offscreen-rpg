@@ -7,9 +7,11 @@ import {
   lockStoryRoot,
   readCaptureForAdmission,
   requireCurrentParticipant,
+  type CreationOrigin,
+  type CurrentParticipant,
 } from '@offscreen/stories';
 import { insertAttempt, lockLatestAttempt } from '../attempts/attempts.js';
-import { storyPlayAdmission } from '../db/tables.js';
+import { storyPlayAdmission, storyPlayAttempt } from '../db/tables.js';
 import {
   admissionShape,
   findCommand,
@@ -20,6 +22,7 @@ import {
   lockContentScopeShared,
   retrySchema,
   sameCommandIntent,
+  type AdmissionShape,
   type AdmitCommand,
   type AdmitResult,
   type CommandReceipt,
@@ -32,6 +35,7 @@ import {
   readHead,
   readOpeningHold,
   slotTaken,
+  type Head,
   type PlayRefusal,
 } from './head.js';
 import {
@@ -51,7 +55,7 @@ export class IsolationLevelRefused extends Error {
   }
 }
 
-async function requireReadCommitted(tx: Tx): Promise<void> {
+export async function requireReadCommitted(tx: Tx): Promise<void> {
   const { rows } = await tx.execute<{ level: string }>(
     sql`select current_setting('transaction_isolation') as level`,
   );
@@ -148,47 +152,16 @@ async function launch(tx: Tx, raw: AdmitCommand): Promise<AdmitResult> {
   await requireReadCommitted(tx);
   await lockCommandKey(tx, userId, command.commandKey);
 
-  const existingStoryId = await findCommandStory(
-    tx,
-    userId,
-    command.commandKey,
-  );
-  if (existingStoryId !== undefined)
-    return replayExisting(
-      tx,
-      userId,
-      command.commandKey,
-      existingStoryId,
-      prepared,
-    );
+  const replay = await replayCommand(tx, userId, command.commandKey, prepared);
+  if (replay) return replay;
 
-  const created = await createStoryInTransaction(
-    tx,
-    { userId },
-    { ...command.story, operationId: command.commandKey },
-  );
-  if (created.kind === 'invalid-input')
-    return { kind: 'invalid-input', issues: created.issues };
-  if (created.kind === 'invalid-settings')
-    return {
-      kind: 'invalid-input',
-      issues: created.issues.map(
-        (issue) => `story.creativeSettings: ${issue.code}`,
-      ),
-    };
-  if (created.kind === 'not-available') return NOT_AVAILABLE;
-  if (created.kind === 'operation-conflict') return OPERATION_CONFLICT;
-  if (created.kind !== 'created')
-    // copy-first is thrown from the Stories savepoint, never returned here.
-    throw new Error(`unexpected story creation outcome: ${created.kind}`);
-  if (created.replayed) {
-    // The winner committed (Stories serialized on its unique key without our
-    // command-key lock): replay its receipt, or conflict when it is absent or differs.
-    const winner = await findCommand(tx, userId, command.commandKey);
-    if (!winner || !sameCommandIntent(winner, prepared))
-      return OPERATION_CONFLICT;
-    return replayed(winner);
-  }
+  const created = await createLaunchStory(tx, {
+    userId,
+    commandKey: command.commandKey,
+    story: command.story,
+    prepared,
+  });
+  if (created.kind !== 'new') return created;
 
   const storyId = created.storyId;
   await lockContentScopeShared(tx, storyId);
@@ -200,16 +173,9 @@ async function launch(tx: Tx, raw: AdmitCommand): Promise<AdmitResult> {
     capability: 'play',
   });
   const capture = await readCaptureForAdmission(tx, storyId);
-  const admissionId = randomUUID();
-  await tx.insert(storyPlayAdmission).values({
-    id: admissionId,
+  const admissionId = await persistAdmission(tx, {
     storyId,
-    purpose: shape.shape.purpose,
-    baseSequence: shape.shape.baseSequence,
-    baseKind: shape.shape.baseKind,
-    openingPolicy: shape.shape.openingPolicy,
-    openingBlock: shape.shape.openingBlock,
-    chosenOptionOrdinal: shape.shape.chosenOptionOrdinal,
+    shape: shape.shape,
     memberId: participant.memberId,
     configurationRevision: capture.configurationRevision,
     intent: prepared.intent,
@@ -257,21 +223,7 @@ async function openingStart(
       storyId: command.storyId,
       terms: command.terms as JsonValue,
     },
-    check: async () => {
-      const head = await readHead(tx, command.storyId);
-      const hold = await readOpeningHold(tx, command.storyId);
-      return {
-        head,
-        refusal: checkOpeningStart({
-          head,
-          slotTaken: head
-            ? await slotTaken(tx, command.storyId, head.sequence)
-            : false,
-          policy: hold.policy,
-          block: hold.block,
-        }),
-      };
-    },
+    check: () => openingStartEligibility(tx, command.storyId),
   });
 }
 
@@ -296,20 +248,13 @@ async function decision(
       optionOrdinal: command.optionOrdinal,
       terms: command.terms as JsonValue,
     },
-    check: async () => {
-      const head = await readHead(tx, command.storyId);
-      return {
-        head,
-        refusal: checkDecision({
-          head,
-          expectedPublicationId: command.expectedPublicationId,
-          optionOrdinal: command.optionOrdinal,
-          slotTaken: head
-            ? await slotTaken(tx, command.storyId, head.sequence)
-            : false,
-        }),
-      };
-    },
+    check: () =>
+      decisionEligibility(
+        tx,
+        command.storyId,
+        command.expectedPublicationId,
+        command.optionOrdinal,
+      ),
   });
 }
 
@@ -361,17 +306,8 @@ async function admitPlay(
       ? replayed(receipt)
       : OPERATION_CONFLICT;
 
-  let participant;
-  try {
-    participant = await requireCurrentParticipant(tx, {
-      storyId: command.storyId,
-      userId,
-      capability: 'play',
-    });
-  } catch (error) {
-    if (error instanceof AuthorityDenied) return NOT_AVAILABLE;
-    throw error;
-  }
+  const participant = await currentPlayer(tx, command.storyId, userId);
+  if (!participant) return NOT_AVAILABLE;
 
   await lockContentScopeShared(tx, command.storyId);
   const { head, refusal } = await input.check();
@@ -387,16 +323,9 @@ async function admitPlay(
 
   await storeIntentContent(tx, command.storyId, prepared.contents);
   const capture = await readCaptureForAdmission(tx, command.storyId);
-  const admissionId = randomUUID();
-  await tx.insert(storyPlayAdmission).values({
-    id: admissionId,
+  const admissionId = await persistAdmission(tx, {
     storyId: command.storyId,
-    purpose: shape.shape.purpose,
-    baseSequence: shape.shape.baseSequence,
-    baseKind: shape.shape.baseKind,
-    openingPolicy: null,
-    openingBlock: null,
-    chosenOptionOrdinal: shape.shape.chosenOptionOrdinal,
+    shape: shape.shape,
     memberId: participant.memberId,
     configurationRevision: capture.configurationRevision,
     intent: prepared.intent,
@@ -457,16 +386,7 @@ async function retry(tx: Tx, raw: AdmitCommand): Promise<AdmitResult> {
       : OPERATION_CONFLICT;
 
   // A new retry needs the play capability; the member row is already share-locked.
-  try {
-    await requireCurrentParticipant(tx, {
-      storyId: command.storyId,
-      userId,
-      capability: 'play',
-    });
-  } catch (error) {
-    if (error instanceof AuthorityDenied) return NOT_AVAILABLE;
-    throw error;
-  }
+  if (!(await currentPlayer(tx, command.storyId, userId))) return NOT_AVAILABLE;
 
   const [admission] = await tx
     .select({
@@ -486,9 +406,8 @@ async function retry(tx: Tx, raw: AdmitCommand): Promise<AdmitResult> {
   if (admission.purpose === 'prepared-opening')
     return { kind: 'not-retryable' };
   const predecessor = await lockLatestAttempt(tx, admission.id);
-  // Only a known failure qualifies; `held`, `running`, `sealed` and `published` never do.
   // The DUR clearance predicates are re-verified by the step-5 finance composition.
-  if (!predecessor || predecessor.status !== 'failed_known')
+  if (!predecessor || !isRetryablePredecessor(predecessor.status))
     return { kind: 'not-retryable' };
 
   const attemptId = await insertAttempt(
@@ -515,8 +434,75 @@ async function retry(tx: Tx, raw: AdmitCommand): Promise<AdmitResult> {
   };
 }
 
+/*
+ * Stages and current-eligibility predicates shared with the finance-first composers and the
+ * status reads. Each runs in the caller's transaction under the caller's lock order.
+ */
+
+/** The head and slot check of an opening start. */
+export async function openingStartEligibility(
+  tx: Tx,
+  storyId: string,
+): Promise<{ head: Head | undefined; refusal: PlayRefusal | undefined }> {
+  const head = await readHead(tx, storyId);
+  const hold = await readOpeningHold(tx, storyId);
+  return {
+    head,
+    refusal: checkOpeningStart({
+      head,
+      slotTaken: head ? await slotTaken(tx, storyId, head.sequence) : false,
+      policy: hold.policy,
+      block: hold.block,
+    }),
+  };
+}
+
+/** The head, option and slot check of a decision. */
+export async function decisionEligibility(
+  tx: Tx,
+  storyId: string,
+  expectedPublicationId: string,
+  optionOrdinal: number,
+): Promise<{ head: Head | undefined; refusal: PlayRefusal | undefined }> {
+  const head = await readHead(tx, storyId);
+  return {
+    head,
+    refusal: checkDecision({
+      head,
+      expectedPublicationId,
+      optionOrdinal,
+      slotTaken: head ? await slotTaken(tx, storyId, head.sequence) : false,
+    }),
+  };
+}
+
+/**
+ * Only a known failure qualifies; `held`, `running`, `sealed` and `published` never do.
+ * The financial clearance of the predecessor's operation is a separate check.
+ */
+export const isRetryablePredecessor = (status: string): boolean =>
+  status === 'failed_known';
+
+/** The current participant with `can_play`, or undefined. */
+export async function currentPlayer(
+  tx: Tx,
+  storyId: string,
+  userId: string,
+): Promise<CurrentParticipant | undefined> {
+  try {
+    return await requireCurrentParticipant(tx, {
+      storyId,
+      userId,
+      capability: 'play',
+    });
+  } catch (error) {
+    if (error instanceof AuthorityDenied) return undefined;
+    throw error;
+  }
+}
+
 /** Root `FOR NO KEY UPDATE`, then the member `FOR SHARE` with `can_read`. */
-async function currentReader(
+export async function currentReader(
   tx: Tx,
   storyId: string,
   userId: string,
@@ -533,6 +519,119 @@ async function currentReader(
     if (error instanceof AuthorityDenied) return false;
     throw error;
   }
+}
+
+/**
+ * Launch replay, under the command-key lock: undefined when there is no receipt. Authority on
+ * the receipt's story is checked before its intent is read.
+ */
+export async function replayCommand(
+  tx: Tx,
+  userId: string,
+  commandKey: string,
+  prepared: PreparedIntent,
+): Promise<AdmitResult | undefined> {
+  const storyId = await findCommandStory(tx, userId, commandKey);
+  return storyId === undefined
+    ? undefined
+    : replayExisting(tx, userId, commandKey, storyId, prepared);
+}
+
+/**
+ * The one Story creation of a launch, keyed by the command key. `new` is the only outcome
+ * that continues; every other one is the launch's result. A refusal after a provisional write
+ * is thrown by Stories as `StoryCreationRefused`.
+ */
+export async function createLaunchStory(
+  tx: Tx,
+  input: {
+    readonly userId: string;
+    readonly commandKey: string;
+    /** The Stories creation input without its operation id. */
+    readonly story: Readonly<Record<string, unknown>>;
+    readonly prepared: PreparedIntent;
+    readonly origin?: CreationOrigin | undefined;
+  },
+): Promise<{ readonly kind: 'new'; readonly storyId: string } | AdmitResult> {
+  const { userId, commandKey, prepared } = input;
+  const created = await createStoryInTransaction(
+    tx,
+    { userId },
+    { ...input.story, operationId: commandKey },
+    input.origin,
+  );
+  if (created.kind === 'invalid-input')
+    return { kind: 'invalid-input', issues: created.issues };
+  if (created.kind === 'invalid-settings')
+    return {
+      kind: 'invalid-input',
+      issues: created.issues.map(
+        (issue) => `story.creativeSettings: ${issue.code}`,
+      ),
+    };
+  if (created.kind === 'not-available') return NOT_AVAILABLE;
+  if (created.kind === 'operation-conflict') return OPERATION_CONFLICT;
+  if (created.kind !== 'created')
+    // copy-first is thrown from the Stories savepoint, never returned here.
+    throw new Error(`unexpected story creation outcome: ${created.kind}`);
+  if (created.replayed) {
+    // The winner committed (Stories serialized on its unique key without our
+    // command-key lock): replay its receipt, or conflict when it is absent or differs.
+    const winner = await findCommand(tx, userId, commandKey);
+    if (!winner || !sameCommandIntent(winner, prepared))
+      return OPERATION_CONFLICT;
+    return replayed(winner);
+  }
+  return { kind: 'new', storyId: created.storyId };
+}
+
+export async function persistAdmission(
+  tx: Tx,
+  input: {
+    readonly storyId: string;
+    readonly shape: AdmissionShape;
+    readonly memberId: string;
+    readonly configurationRevision: number;
+    readonly intent: string;
+    /** Absent for prepared-opening and provider-free admissions. */
+    readonly compositionDigest?: string | undefined;
+  },
+): Promise<string> {
+  const admissionId = randomUUID();
+  await tx.insert(storyPlayAdmission).values({
+    id: admissionId,
+    storyId: input.storyId,
+    purpose: input.shape.purpose,
+    baseSequence: input.shape.baseSequence,
+    baseKind: input.shape.baseKind,
+    openingPolicy: input.shape.openingPolicy,
+    openingBlock: input.shape.openingBlock,
+    chosenOptionOrdinal: input.shape.chosenOptionOrdinal,
+    memberId: input.memberId,
+    configurationRevision: input.configurationRevision,
+    compositionDigest: input.compositionDigest ?? null,
+    intent: input.intent,
+  });
+  return admissionId;
+}
+
+/** An attempt whose id is already the Usage `taskId` of its opened operation (start pending). */
+export async function insertFundedAttempt(
+  tx: Tx,
+  input: {
+    readonly attemptId: string;
+    readonly admissionId: string;
+    readonly ordinal: number;
+    readonly usageOperationId: string;
+  },
+): Promise<void> {
+  await tx.insert(storyPlayAttempt).values({
+    id: input.attemptId,
+    admissionId: input.admissionId,
+    ordinal: input.ordinal,
+    status: 'running',
+    usageOperationId: input.usageOperationId,
+  });
 }
 
 async function replayExisting(

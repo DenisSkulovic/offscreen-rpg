@@ -451,6 +451,9 @@ importers:
       '@offscreen/document-collections':
         specifier: workspace:*
         version: link:../../platform/document-collections
+      '@offscreen/entitlements':
+        specifier: workspace:*
+        version: link:../../commerce/entitlements
       '@offscreen/models':
         specifier: workspace:*
         version: link:../../ai/models

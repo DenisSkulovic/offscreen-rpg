@@ -67,6 +67,7 @@ export const OPENING_BLOCKS = [
   'funding_unavailable',
   'consent_expired',
 ] as const;
+export const ATTEMPT_START_STATES = ['pending', 'started'] as const;
 export const ATTEMPT_STATUSES = [
   'running',
   'sealed',
@@ -151,6 +152,9 @@ export const storyPlayAdmission = pgTable(
     // Historical identifier, deliberately without an FK: admissions outlive member removal.
     memberId: uuid('member_id').notNull(),
     configurationRevision: integer('configuration_revision').notNull(),
+    // NULL for prepared-opening and for provider-free fixture admissions; durable execution
+    // refuses a NULL digest when it binds a Run.
+    compositionDigest: text('composition_digest'),
     intent: text('intent').notNull(),
     createdAt: ts('created_at').notNull().defaultNow(),
   },
@@ -217,6 +221,14 @@ export const storyPlayAdmission = pgTable(
       'story_play_admission_configuration_revision_check',
       sql`configuration_revision >= 1`,
     ),
+    check(
+      'story_play_admission_composition_digest_check',
+      sql`composition_digest is null or composition_digest ~ '^[0-9a-f]{64}$'`,
+    ),
+    check(
+      'story_play_admission_prepared_composition_check',
+      sql`purpose <> 'prepared-opening' or composition_digest is null`,
+    ),
   ],
 );
 
@@ -234,6 +246,11 @@ export const storyPlayAttempt = pgTable(
     recoveryRef: text('recovery_ref'),
     nextEventOrdinal: integer('next_event_ordinal').notNull().default(1),
     startedAt: ts('started_at').notNull().defaultNow(),
+    // NULL only for provider-free fixture attempts.
+    usageOperationId: uuid('usage_operation_id'),
+    // The committed row is the start intent; the reconciler reads the pending ones.
+    startState: text('start_state').notNull().default('pending'),
+    startRequestedAt: ts('start_requested_at').notNull().defaultNow(),
     terminalAt: ts('terminal_at'),
     // Durable execution state, written by the attempt-control operations.
     heldReason: text('held_reason'),
@@ -253,6 +270,14 @@ export const storyPlayAttempt = pgTable(
     ),
     // Referenced by WVW-08.
     unique('story_play_attempt_id_admission_id_key').on(t.id, t.admissionId),
+    unique('story_play_attempt_usage_operation_id_key').on(t.usageOperationId),
+    index('story_play_attempt_pending_start_idx')
+      .on(t.startState, t.startRequestedAt)
+      .where(sql`start_state = 'pending'`),
+    check(
+      'story_play_attempt_start_state_check',
+      inList('start_state', ATTEMPT_START_STATES),
+    ),
     // One live attempt (running or sealed) per admission; `held` blocks by operation.
     uniqueIndex('story_play_attempt_one_live_key')
       .on(t.admissionId)

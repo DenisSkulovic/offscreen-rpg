@@ -1,7 +1,16 @@
 import { eq, sql } from 'drizzle-orm';
 import { sampleNow, type Tx } from '../db/queries.js';
 import { usageAccount } from '../db/tables.js';
-import { checkRules, type DenyReason, type RuleFacts } from '../operations.js';
+import {
+  checkRules,
+  readSnapshot,
+  type DenyReason,
+  type RuleProposal,
+  type ScopeFacts,
+} from '../operations.js';
+import { scopeId } from '../budgets.js';
+import { MAX_BIGINT } from '../money.js';
+import type { MoneyRule, ScopeRevision } from '../schemas.js';
 import { assertActive, type FinanceLock } from './finance.js';
 
 /*
@@ -48,28 +57,60 @@ export async function lockActorAndPayer(
   return { status: 'locked', accountId: only.id, revision: only.revision };
 }
 
+export type MonetaryPolicyResult =
+  | {
+      readonly status: 'discovered';
+      /** The platform and account revisions an admission must name. */
+      readonly scopeRevisions: readonly ScopeRevision[];
+      readonly accountRules: readonly MoneyRule[];
+    }
+  | { readonly status: 'denied'; readonly reason: DenyReason };
+
+/** The current validated monetary snapshot, for building an admission under the lock. */
+export async function discoverMonetaryPolicy(
+  tx: Tx,
+  fin: FinanceLock,
+  facts: ScopeFacts,
+): Promise<MonetaryPolicyResult> {
+  assertActive(fin, tx);
+  const snapshot = await readSnapshot(tx, facts);
+  if ('refusal' in snapshot) {
+    return { status: 'denied', reason: snapshot.refusal };
+  }
+  return {
+    status: 'discovered',
+    scopeRevisions: snapshot.revisions,
+    accountRules:
+      snapshot.rules.get(scopeId({ kind: 'account', key: facts.accountId })) ??
+      [],
+  };
+}
+
 export type AffordabilityResult =
   | { readonly status: 'affordable' }
   | { readonly status: 'denied'; readonly reason: DenyReason };
 
 /**
- * Whether the sum of several caps fits every applicable rule at once, so that two
- * envelopes that each fit alone cannot together exceed headroom.
+ * Whether one or two envelopes fit every applicable rule at once: a rule counts the
+ * caps of the proposals its selector matches, so two envelopes that each fit alone
+ * cannot together exceed shared headroom.
  */
 export async function checkCombinedAffordability(
   tx: Tx,
   fin: FinanceLock,
-  facts: RuleFacts,
-  capsMicrousd: readonly bigint[],
+  facts: ScopeFacts & { readonly scopeRevisions: readonly ScopeRevision[] },
+  proposals: readonly RuleProposal[],
 ): Promise<AffordabilityResult> {
   assertActive(fin, tx);
-  if (capsMicrousd.length === 0 || capsMicrousd.some((cap) => cap <= 0n)) {
+  if (
+    proposals.length < 1 ||
+    proposals.length > 2 ||
+    proposals.some((p) => p.capMicrousd <= 0n || p.capMicrousd > MAX_BIGINT)
+  ) {
     return { status: 'denied', reason: 'invalid_input' };
   }
-  const now = await sampleNow(tx);
-  const total = capsMicrousd.reduce((sum, cap) => sum + cap, 0n);
-  const refusal = await checkRules(tx, facts, total, now);
-  return refusal === undefined
-    ? { status: 'affordable' }
-    : { status: 'denied', reason: refusal };
+  const result = await checkRules(tx, facts, proposals, await sampleNow(tx));
+  return 'refusal' in result
+    ? { status: 'denied', reason: result.refusal }
+    : { status: 'affordable' };
 }
