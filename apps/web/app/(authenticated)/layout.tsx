@@ -8,9 +8,5 @@ export default async function AuthenticatedLayout({
   children: ReactNode;
 }) {
   const { ownerTag } = await requireUser();
-  return (
-    <OwnerScope key={ownerTag} ownerTag={ownerTag}>
-      {children}
-    </OwnerScope>
-  );
+  return <OwnerScope ownerTag={ownerTag}>{children}</OwnerScope>;
 }

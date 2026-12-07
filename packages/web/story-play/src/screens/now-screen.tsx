@@ -1,6 +1,6 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -16,7 +16,7 @@ import { OpeningCostReview } from '../components/opening-cost-review';
 import { Passage } from '../components/passage';
 import { RetryPanel } from '../components/retry-panel';
 import { useStoryEvents } from '../live/use-story-events';
-import { storyViewOptions } from '../queries';
+import { isStoryRefused, storyViewOptions } from '../queries';
 import { type CommandNotice, useCommand } from '../use-command';
 
 const PHASES: Record<PlayerPhase, string> = {
@@ -41,7 +41,9 @@ const NOTICES: Record<CommandNotice, string> = {
   quote_expired: 'The quoted maximum expired. Nothing was started.',
   refused: 'The request was refused. Nothing was started.',
   still_unknown:
-    'It is not yet known whether your request was received. Do not repeat it; check again.',
+    'It is not yet known whether your request was received. Do not repeat it; check again. A request that never arrived can be confirmed once its quote expires, within ten minutes.',
+  not_admitted:
+    'Your request was never received, so nothing was started. You can choose again.',
   not_recorded:
     'The story no longer allows that request. This is its current state.',
 };
@@ -69,7 +71,12 @@ export function NowScreen({
   ownerTag,
   initial,
 }: NowScreenProps) {
-  const story = useQuery(storyViewOptions(ownerTag, storyId, initial));
+  const client = useQueryClient();
+  // A page restored by the router carries the snapshot it was first rendered with.
+  const snapshot = isStoryRefused(client, ownerTag, storyId)
+    ? undefined
+    : initial;
+  const story = useQuery(storyViewOptions(ownerTag, storyId, snapshot));
   const connection = useStoryEvents({ storyId, ownerTag });
   const command = useCommand({ storyId, userId, ownerTag });
   const view = story.data?.kind === 'story' ? story.data.view : undefined;
@@ -172,6 +179,15 @@ export function NowScreen({
       {notice && (
         <Alert>
           <AlertDescription>{notice}</AlertDescription>
+        </Alert>
+      )}
+      {command.unreadable && (
+        <Alert>
+          <AlertDescription>
+            This tab cannot read its record of an earlier request, so nothing
+            can be sent from it. Allow site storage, or close this tab and open
+            the story in a new one.
+          </AlertDescription>
         </Alert>
       )}
       {command.pointer && !command.sending && (

@@ -51,6 +51,11 @@ test('a switched account cannot spend from the old tab or see its draft', async 
   await premiseBox(page).fill('Only A wrote this, edited.');
   await page.getByRole('button', { name: 'Show the cost' }).click();
   await refused;
+  await expect(page.getByRole('main')).toContainText(
+    'Your session needs refreshing. Reload to continue securely.',
+  );
+  await expect(premiseBox(page)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Reload' }).click();
   await expect(premiseBox(page)).toHaveValue('');
   const later: string[] = [];
   page.on('request', (request) => {
@@ -61,6 +66,24 @@ test('a switched account cannot spend from the old tab or see its draft', async 
   expect(later).toContain(newTag);
   expect(later).not.toContain(oldTag);
   expect(puts).toEqual([]);
+});
+
+test('a soft navigation under another session reloads the whole document', async ({
+  page,
+  sessions,
+}) => {
+  await sessions.signIn(page, { name: 'A' });
+  await page.goto('/home');
+  const begin = page.getByRole('link', { name: 'Begin' });
+  await expect(begin).toBeVisible();
+  await page.evaluate(() => Object.assign(window, { sameDocument: true }));
+  await sessions.signIn(page, { name: 'B' });
+  await begin.click();
+  // The layout still holds A's scope; the page rendered for B must not appear inside it.
+  await expect
+    .poll(() => page.evaluate(() => 'sameDocument' in window).catch(() => true))
+    .toBe(false);
+  await expect(premiseBox(page)).toBeVisible();
 });
 
 // An out-of-order response and an unconfirmed paid command both need admitted work.

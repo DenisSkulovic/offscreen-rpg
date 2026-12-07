@@ -1,3 +1,4 @@
+import { PageIdentity } from '@offscreen/authn-web';
 import { notFound } from 'next/navigation';
 import { WorkbenchScreen } from '@offscreen/story-workbench-web';
 import { loadCanInspect } from '@offscreen/story-workbench-web/server';
@@ -18,10 +19,12 @@ export default async function WorkbenchPage({
     notFound();
   }
   return (
-    <WorkbenchScreen
-      storyId={storyId}
-      ownerTag={ownerTag}
-      initial={{ attempt: one(attempt), tab: one(tab) }}
-    />
+    <PageIdentity ownerTag={ownerTag}>
+      <WorkbenchScreen
+        storyId={storyId}
+        ownerTag={ownerTag}
+        initial={{ attempt: one(attempt), tab: one(tab) }}
+      />
+    </PageIdentity>
   );
 }

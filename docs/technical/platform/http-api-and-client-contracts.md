@@ -34,7 +34,7 @@ The browser must not apply a response, or send a command, under a session incarn
 - `GET /api/me` adds the opaque `ownerTag` ([derivation](identities-and-access.md#session-incarnation-tag-selected-not-implemented)).
 - Every story route requires exactly one `X-Offscreen-Owner` header. A missing header answers 428 `web_owner_required`; a malformed or duplicate one 400; a tag unequal to the verified session's tag 409 `web_owner_changed`. The check runs after authentication and before any effect, and reuses the verified actor.
 - SSE carries the tag as the `?owner=` query field, which is not a credential and is redacted from logs.
-- A 409 `web_owner_changed` is not a domain conflict. The client discards and fences old responses, cancels in-flight work, clears the private cache and bootstraps again. It never replays the click under the replacement tag.
+- A 409 `web_owner_changed` is not a domain conflict. The client fences the whole session scope: it cancels in-flight reads, clears the private cache, hides private content and asks the player to reload. A page rendered for a different incarnation than the persistent scope reloads by itself. It never replays the click under the replacement tag, and a refused command keeps its recovery pointer.
 - The Origin check and resource authorization stay independent of the tag.
 
 ## Frozen operation identity

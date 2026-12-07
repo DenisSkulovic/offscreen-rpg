@@ -1,0 +1,36 @@
+# WEB-SESSION-01 | Session fence, native read ordering and bounded command recovery
+
+**State: IMPLEMENTED — REVIEW AND JOIN PENDING.** Compact direct Change. Not on `main`. Not qualified or architecturally accepted.
+
+## Authority
+
+Owner direction 2026-12-07: take over the remaining Cursor frontend work and complete the session-isolation correction with the decisions relayed from the owner's design review. Evidence: the investigation on `investigate/hor-session-isolation` (`0fed149c0`). Base: local `main` `64049eaeb` (WEB-HTTP-01, not yet on `origin/main`). Branch `change/web-session-01`, worktree `/home/dskul/projects/offscreen-rpg-web-session-01`.
+
+## Outcome
+
+The current behavior is stated in [First Story Experience §5.1, §5.2 and §6](../../../designs/open/first-story-experience/E2-CANDIDATE.md#6-session-incarnation-h3-g06-cf-8).
+
+- One persistent `OwnerScope`; every authenticated page confirms its identity with `PageIdentity`. A changed session reloads itself; a server refusal shows a Reload button.
+- Private ordering counters are removed in favour of Query cancellation. Only a bare refusal marker outlives the normal cache lifetime.
+- Stored pointers are parsed with Zod. Unreadable records disable paid controls and are never overwritten.
+- `GET /stories/:storyId/operations/:operationId` accepts the command's quote and can answer `command_not_admitted`, reusing the launch absence proof.
+- Carries [WEB-CRAFT-02](../web-craft-02/CHANGE.md).
+
+No migration, no new table, no new dependency beyond declaring the already used `zod` 4.6.7 in two web packages.
+
+## Proof
+
+| Check                                                                                           | Result                                                                                                                                                                                                          |
+| ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web package, web host, API and Story Play typecheck, unit tests and build                       | PASS                                                                                                                                                                                                            |
+| Story Play `command-admission` and `launch-admission` integration on disposable PostgreSQL 18.7 | PASS, 45/45                                                                                                                                                                                                     |
+| Playwright suite on disposable PostgreSQL, Redis, SeaweedFS and local Temporal                  | `--workers=1`: 40 passed, 35 skipped. With 4 workers `live/stream.spec.ts` "viewing a settled story makes no model call" failed (it passes alone); it counts a model log shared by all workers (inferred cause) |
+| ESLint and Prettier on changed files, `lint:deps`, `lint:web:negatives`                         | PASS                                                                                                                                                                                                            |
+| `repo:docs-health`                                                                              | FAIL, 12 violations, the same count as the base                                                                                                                                                                 |
+
+NOT RUN: paid or live provider, deployment, full-stack qualification, browser proof of a lost paid command (the funding seam is blocked), API `first-story-http` integration.
+
+## Remaining
+
+- Independent focused review, then the `main` join under owner approval.
+- Session-incarnation headings in the technical docs still say "selected, not implemented".

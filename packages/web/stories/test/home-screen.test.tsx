@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { HomeScreen } from '../src';
-import { id, OWNER_TAG, story, startMockServer } from './msw';
+import { id, OWNER_TAG, story, startMockServer, launchRecord } from './msw';
 import { renderScoped } from './render';
 
 const server = startMockServer();
@@ -44,7 +44,7 @@ describe('Home', () => {
   it('offers the status check, not Begin, over an unresolved launch', async () => {
     window.sessionStorage.setItem(
       'offscreen.launch.user-1',
-      JSON.stringify({ kind: 'launch', operationId: id(7) }),
+      JSON.stringify(launchRecord(id(7))),
     );
     answer({ view: 'begin', ...none });
     show();

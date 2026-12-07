@@ -51,7 +51,13 @@ describe('Journal', () => {
   });
 
   it('clears every page when a later page is refused', async () => {
-    server.use(pages(() => problem(404, 'not_available')));
+    let refusals = 0;
+    server.use(
+      pages(() => {
+        refusals += 1;
+        return problem(404, 'not_available');
+      }),
+    );
     journal();
     await userEvent.click(
       await screen.findByRole('button', { name: 'Load older' }),
@@ -60,6 +66,25 @@ describe('Journal', () => {
       await screen.findByText('This story is not available.'),
     ).toBeInTheDocument();
     expect(screen.queryByText('newer')).not.toBeInTheDocument();
+    // Removing the observed history must not start a read-and-refuse loop.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(refusals).toBe(1);
+  });
+
+  it('settles after a first page is refused', async () => {
+    let reads = 0;
+    server.use(
+      http.get(`${API}/publications`, () => {
+        reads += 1;
+        return problem(404, 'not_available');
+      }),
+    );
+    journal();
+    expect(
+      await screen.findByText('This story is not available.'),
+    ).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(reads).toBeLessThanOrEqual(2);
   });
 
   it('distinguishes unavailable from empty', async () => {

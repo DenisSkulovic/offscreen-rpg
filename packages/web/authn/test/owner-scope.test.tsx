@@ -2,11 +2,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
-import { OwnerScope } from '../src/owner-scope';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { OwnerScope, PageIdentity } from '../src/owner-scope';
 
-const refresh = vi.fn();
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
+const reload = vi.fn();
+beforeEach(() => {
+  reload.mockReset();
+  vi.stubGlobal('location', { reload });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const NOTICE = 'Your session needs refreshing. Reload to continue securely.';
 
 const ownerChanged = { status: 409, code: 'web_owner_changed' };
 
@@ -18,7 +24,7 @@ function Probe() {
 
 function scope(tag: string, children: React.ReactNode) {
   return (
-    <OwnerScope key={tag} ownerTag={tag}>
+    <OwnerScope ownerTag={tag}>
       <Probe />
       {children}
     </OwnerScope>
@@ -36,17 +42,48 @@ function Mutation({ run }: { run: () => Promise<string> }) {
 }
 
 describe('OwnerScope', () => {
-  it('remounts with an empty cache when the tag changes', () => {
-    const view = render(scope('a', null));
+  it('keeps one cache for pages of the same session', () => {
+    const page = (id: string) =>
+      scope(
+        'a',
+        <PageIdentity key={id} ownerTag="a">
+          <p>{id}</p>
+        </PageIdentity>,
+      );
+    const view = render(page('one'));
     const first = client;
     first.setQueryData(['private'], 'secret');
-
-    view.rerender(scope('a', null));
+    view.rerender(page('two'));
     expect(client).toBe(first);
+    expect(client.getQueryData(['private'])).toBe('secret');
+    expect(screen.getByText('two')).toBeInTheDocument();
+  });
 
-    view.rerender(scope('b', null));
-    expect(client).not.toBe(first);
-    expect(client.getQueryData(['private'])).toBeUndefined();
+  it('drops the old private interface and reloads once for another session', async () => {
+    const effect = vi.fn();
+    function Private() {
+      effect();
+      return <p>private of b</p>;
+    }
+    const view = render(scope('a', <p>private of a</p>));
+    const first = client;
+    first.setQueryData(['private'], 'secret');
+    view.rerender(
+      // The layout keeps its first tag even if it is handed a new one.
+      scope(
+        'b',
+        <>
+          <p>private of a</p>
+          <PageIdentity ownerTag="b">
+            <Private />
+          </PageIdentity>
+        </>,
+      ),
+    );
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(effect).not.toHaveBeenCalled();
+    expect(screen.queryByText('private of a')).not.toBeInTheDocument();
+    expect(first.getQueryData(['private'])).toBeUndefined();
   });
 
   it('handles concurrent owner refusals from queries once', async () => {
@@ -62,24 +99,54 @@ describe('OwnerScope', () => {
         </>,
       ),
     );
-    await waitFor(() => expect(refresh).toHaveBeenCalled());
-    await act(async () => {});
-    expect(refresh).toHaveBeenCalledTimes(1);
-    // A mounted observer may re-read once after the clear; that must not become a loop.
+    expect(await screen.findByRole('alert')).toHaveTextContent(NOTICE);
+    // The observers are unmounted, and nothing reloads on its own.
     const calls = run.mock.calls.length;
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     expect(run.mock.calls.length).toBe(calls);
-    expect(client.getQueryData(['private'])).toBeUndefined();
+    expect(reload).not.toHaveBeenCalled();
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Reload' }));
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('handles an owner refusal from a mutation once and never replays it', async () => {
+  it('handles an owner refusal from a mutation and never replays it', async () => {
     const run = vi.fn(() => Promise.reject(ownerChanged));
     render(scope('a', <Mutation run={run} />));
     client.setQueryData(['private'], 'secret');
     await userEvent.setup().click(screen.getByRole('button'));
-    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    expect(await screen.findByRole('alert')).toHaveTextContent(NOTICE);
     expect(run).toHaveBeenCalledTimes(1);
     expect(client.getQueryData(['private'])).toBeUndefined();
+  });
+
+  it('tells a mutation already running that its scope is over', async () => {
+    let finish!: () => void;
+    const after = vi.fn();
+    function Chain() {
+      const mutation = useMutation({
+        mutationFn: async (_: void, { meta }) => {
+          await new Promise<void>((resolve) => (finish = resolve));
+          after((meta?.scope as AbortSignal).aborted);
+        },
+      });
+      return <button onClick={() => mutation.mutate()}>Chain</button>;
+    }
+    render(
+      scope(
+        'a',
+        <>
+          <Chain />
+          <Query id="one" run={() => Promise.reject({ status: 401 })} />
+        </>,
+      ),
+    );
+    // The query refuses on mount; click before it settles.
+    screen.getByRole('button', { name: 'Chain' }).click();
+    await screen.findByRole('alert');
+    await act(async () => finish());
+    expect(after).toHaveBeenCalledWith(true);
   });
 
   it('cancels in-flight reads, whose late result cannot return to the cache', async () => {
@@ -103,7 +170,7 @@ describe('OwnerScope', () => {
       ),
     );
     await userEvent.setup().click(screen.getByRole('button'));
-    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    await screen.findByRole('alert');
     expect(reads[0]?.signal.aborted).toBe(true);
     await act(async () => reads[0]?.settle('late'));
     expect(client.getQueryData(['slow'])).toBeUndefined();
@@ -120,7 +187,7 @@ describe('OwnerScope', () => {
       scope('a', <Query id="one" run={() => Promise.reject(error)} />),
     );
     expect(await screen.findByText('one:error')).toBeInTheDocument();
-    expect(refresh).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(client.getQueryData(['private'])).toBe('kept');
   });
 });

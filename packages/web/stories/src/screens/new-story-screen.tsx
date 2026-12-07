@@ -245,6 +245,13 @@ export function NewStoryScreen({
           Allow site storage and try again.
         </p>
       ) : null}
+      {launch.unreadable ? (
+        <p role="alert">
+          This tab cannot read its record of an earlier launch, so nothing can
+          be sent from it. Allow site storage, or close this tab and open the
+          page in a new one.
+        </p>
+      ) : null}
       <div className="flex flex-wrap gap-3">
         <Button
           type="button"
@@ -258,7 +265,7 @@ export function NewStoryScreen({
         </Button>
         <Button
           type="button"
-          disabled={!current || launch.sending || launch.pointer !== null}
+          disabled={!current || launch.sending || launch.blocked}
           onClick={() => {
             if (!current) {
               return;

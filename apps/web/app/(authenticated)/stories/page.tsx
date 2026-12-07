@@ -1,3 +1,4 @@
+import { PageIdentity } from '@offscreen/authn-web';
 import { MyStoriesScreen } from '@offscreen/stories-web';
 import { loadFirstStoryPage } from '@offscreen/stories-web/server';
 import { apiRequest } from '@/src/server/api-request';
@@ -9,5 +10,9 @@ export default async function MyStoriesPage() {
     ...(await apiRequest()),
     ownerTag,
   });
-  return <MyStoriesScreen ownerTag={ownerTag} initialPage={initialPage} />;
+  return (
+    <PageIdentity ownerTag={ownerTag}>
+      <MyStoriesScreen ownerTag={ownerTag} initialPage={initialPage} />
+    </PageIdentity>
+  );
 }

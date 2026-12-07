@@ -18,6 +18,7 @@ export const REFUSAL_STATUS = {
   audit_unavailable: 404,
   launch_unknown: 404,
   launch_not_admitted: 404,
+  command_not_admitted: 404,
   operation_conflict: 409,
   selection_stale: 409,
   decision_superseded: 409,

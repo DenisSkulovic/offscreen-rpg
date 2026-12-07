@@ -1,5 +1,5 @@
-import { onlineManager } from '@tanstack/react-query';
-import { act, screen, waitFor } from '@testing-library/react';
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -358,6 +358,162 @@ describe('Now', () => {
     expect(sent).toHaveLength(1);
   });
 
+  it('releases a command the server proves it never admitted', async () => {
+    setup();
+    putHandler(() => HttpResponse.error());
+    let quoteHeader: string | null = null;
+    let expired = false;
+    server.use(
+      http.get(`${API}/operations/:operationId`, ({ request }) => {
+        quoteHeader = request.headers.get('X-Offscreen-Quote');
+        return problem(404, expired ? 'command_not_admitted' : 'not_available');
+      }),
+    );
+    renderNow();
+    await choose();
+    const check = await screen.findByRole('button', { name: 'Check status' });
+    await userEvent.click(check);
+    await waitFor(() => expect(quoteHeader).toBe('token-103'));
+    expect(window.sessionStorage.getItem(POINTER)).not.toBeNull();
+
+    expired = true;
+    await userEvent.click(check);
+    expect(await screen.findByText(/never received/)).toBeInTheDocument();
+    expect(window.sessionStorage.getItem(POINTER)).toBeNull();
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Open the door' }),
+      ).toBeEnabled(),
+    );
+  });
+
+  it('asks again before calling a command unrecorded once the story moved', async () => {
+    let current = view('a', first);
+    setup(() => current);
+    putHandler(() => HttpResponse.error());
+    let asked = 0;
+    // The command commits between the status read and the story read of the check.
+    statusHandler(() => {
+      asked += 1;
+      return asked < 3 ? problem(404, 'not_available') : operation();
+    });
+    renderNow();
+    await choose();
+    const check = await screen.findByRole('button', { name: 'Check status' });
+    current = view('b', second);
+    await userEvent.click(check);
+    await waitFor(() =>
+      expect(window.sessionStorage.getItem(POINTER)).toBeNull(),
+    );
+    expect(screen.queryByText(/no longer allows/)).not.toBeInTheDocument();
+    expect(asked).toBe(3);
+  });
+
+  it('keeps the pointer when the PUT is refused for another session', async () => {
+    setup();
+    const sent = putHandler(() => problem(409, 'web_owner_changed'));
+    const checked = statusHandler(() => operation());
+    renderNow();
+    await choose();
+    await waitFor(() => expect(sent).toHaveLength(1));
+    await act(() => delay(50));
+    expect(checked).toHaveLength(0);
+    expect(window.sessionStorage.getItem(POINTER)).not.toBeNull();
+  });
+
+  it.each([
+    ['is not JSON', () => window.sessionStorage.setItem(POINTER, '{')],
+    ['is not a command', () => window.sessionStorage.setItem(POINTER, '{}')],
+    [
+      'cannot be loaded',
+      () => {
+        vi.spyOn(window.sessionStorage, 'getItem').mockImplementation(() => {
+          throw new Error('denied');
+        });
+      },
+    ],
+  ])('says so and sends nothing when the record %s', async (_name, seed) => {
+    setup();
+    seed();
+    const write = vi.spyOn(window.sessionStorage, 'setItem');
+    const sent = putHandler(() => accepted());
+    renderNow();
+    expect(
+      await screen.findByText(/cannot read its record/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Open the door' }),
+    ).toBeDisabled();
+    expect(write).not.toHaveBeenCalled();
+    expect(sent).toHaveLength(0);
+  });
+
+  it('sends one command when the player leaves and returns while quoting', async () => {
+    setup();
+    const sent = putHandler(async () => {
+      await delay(150);
+      return accepted();
+    });
+    const view1 = renderNow();
+    await screen.findAllByText(/US\$0\.012 /);
+    server.use(
+      http.post(`${API}/quotes`, async ({ request }) => {
+        const { commandKey } = (await request.json()) as { commandKey: string };
+        await delay(40);
+        return HttpResponse.json({
+          commandKey,
+          quoteToken: `token-${commandKey}`,
+          phaseCaps: { continuation: '12000' },
+          total: '12000',
+          expiresAt: '2030-01-01T00:00:00.000Z',
+        });
+      }),
+    );
+    const mount = () => (
+      <QueryClientProvider client={view1.client}>
+        <NowScreen storyId={STORY} userId={USER} ownerTag={OWNER} />
+      </QueryClientProvider>
+    );
+    await choose();
+    view1.unmount();
+    render(mount());
+    await choose();
+    await act(() => delay(100));
+    expect(sent).toHaveLength(1);
+  });
+
+  it('sends nothing when the session scope ends while quoting', async () => {
+    setup();
+    const sent = putHandler(() => accepted());
+    const scope = new AbortController();
+    const rendered = renderNow();
+    rendered.client.setDefaultOptions({
+      queries: { retry: false },
+      mutations: { retry: false, meta: { scope: scope.signal } },
+    });
+    await screen.findAllByText(/US\$0\.012 /);
+    let answered = false;
+    server.use(
+      http.post(`${API}/quotes`, async ({ request }) => {
+        const { commandKey } = (await request.json()) as { commandKey: string };
+        scope.abort();
+        answered = true;
+        return HttpResponse.json({
+          commandKey,
+          quoteToken: 'late',
+          phaseCaps: { continuation: '12000' },
+          total: '12000',
+          expiresAt: '2030-01-01T00:00:00.000Z',
+        });
+      }),
+    );
+    await choose();
+    await waitFor(() => expect(answered).toBe(true));
+    await act(() => delay(50));
+    expect(sent).toHaveLength(0);
+    expect(window.sessionStorage.getItem(POINTER)).toBeNull();
+  });
+
   it('keeps the passage when another choice took the boundary', async () => {
     let current = view('a', first);
     const { reads } = setup(() => current);
@@ -450,6 +606,38 @@ describe('Now', () => {
     await choose('Start the opening');
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0]).toMatchObject({ expectedFoundationId: foundation });
+  });
+
+  it('ignores an older server snapshot of a story since refused', async () => {
+    setup();
+    server.use(http.get(API, () => problem(404, 'not_available')));
+    const initial = view('a', first);
+    const screenFor = () => (
+      <NowScreen
+        storyId={STORY}
+        userId={USER}
+        ownerTag={OWNER}
+        initial={initial}
+      />
+    );
+    const shown = renderWithQuery(screenFor());
+    await act(() =>
+      shown.client.refetchQueries({
+        queryKey: storyKeys.story(OWNER, STORY),
+      }),
+    );
+    shown.unmount();
+    // The snapshot has been collected; a restored page still carries its old props.
+    shown.client.removeQueries({ queryKey: storyKeys.story(OWNER, STORY) });
+    render(
+      <QueryClientProvider client={shown.client}>
+        {screenFor()}
+      </QueryClientProvider>,
+    );
+    expect(screen.queryByText('The tide is <b>out</b>.')).toBeNull();
+    expect(
+      await screen.findByText('This story is not available'),
+    ).toBeInTheDocument();
   });
 
   it('retries only when offered, naming the expected attempt', async () => {
