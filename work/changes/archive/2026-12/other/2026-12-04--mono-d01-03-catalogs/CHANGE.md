@@ -1,9 +1,0 @@
-# MONO-D01-03 | Normalize shared exact dependency pins with native catalogs
-
-Planning base `main` `6bd3621a11feb8653702ed95ec1c311c22f27ff7` (source snapshot `3f3b228d05951c823bab6bc1f717b13518e069b3`; executable paths unchanged through planning base by GitHub compare). [accepted target](../../../../designs/open/monorepo-engineering/OWNER-ACCEPTANCE.md) · [review](../../../../designs/open/monorepo-engineering/AB-REVIEW.md). [Group](../README.md). Local dirty paths unobserved. No source authorization yet.
-
-**State: Done at source scope (direct-main exception, `483393ba0`); no resolution drift; independent source acceptance 2026-12-04.** [Readiness pass 01](../READINESS-REVIEW.md). Proposed target `implementation/monorepo-engineering`, branch `change/mono-d01-03-catalogs`. One outcome: catalog-only native version ownership, no resolved graph change. B1 requires A1 root manifest join and serialized manifest/lock custody. 19 current manifest write paths listed in SOURCE-MAP, plus `pnpm-workspace.yaml` and `pnpm-lock.yaml`; refresh after capability source changes before commission, not by an executor. M02 prune/install proof is mandatory before integration. If full or pruned compatibility fails, do not integrate catalog diff; literal pins remain supported. No new dependency or production deployment. Two serial tasks, actual install/qualification duration unmeasured.
-
-Execution: one coordinator, serial tasks, no child swarm. [TASKS](TASKS.md) · [SOURCE-MAP](SOURCE-MAP.md) · [PROOF](PROOF.md). Existing branch guard, join lock, archive and clean worktree retirement apply. No paid calls, live services, production install, destructive operations or unrelated edits. Heavy acceptance stays with owner/acceptance lead.
-
-Packet measurement before this note: four current documents, 9999 bytes total, largest 4793 bytes, 2 serial tasks. Parent reads CHANGE/TASKS; worker reads selected card and named anchors only. Heavy proof owned by acceptance lead/owner.

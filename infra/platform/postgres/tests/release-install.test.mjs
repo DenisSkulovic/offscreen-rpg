@@ -10,7 +10,7 @@ import {
   parseCnpgPin,
   RELEASE_CNPG_CLUSTER,
   RELEASE_CNPG_NAMESPACE,
-} from '../dev-bootstrap.mjs';
+} from '../config.mjs';
 import {
   RELEASE_CNPG_CLUSTER_NAME,
   RELEASE_CNPG_CONTEXT,

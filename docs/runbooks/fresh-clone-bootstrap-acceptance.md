@@ -16,7 +16,7 @@ From the intended worktree root:
   test -z "$(git status --porcelain)"
   node --version
   command -v flock
-  timeout 180s node --test infra/platform/object-storage/tests/provision.test.mjs tools/dev-environments/test/dev-s3-tenant.test.mjs tools/dev-environments/test/dev-s3-tenant-live-adapter.test.mjs
+  timeout 180s node --test infra/platform/object-storage/tests/provision.test.mjs
   timeout 180s node --test infra/platform/object-storage/tests/mutation-guard.test.mjs
   timeout 180s node --test infra/platform/object-storage/tests/object-storage-install.test.mjs infra/platform/object-storage/tests/readiness.test.mjs infra/verification/smoke/object-storage/proof.test.mjs
   timeout 180s node --test infra/environments/infra-cli.test.mjs

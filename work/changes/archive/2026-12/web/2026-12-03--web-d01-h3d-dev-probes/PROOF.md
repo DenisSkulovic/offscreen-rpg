@@ -1,7 +1,0 @@
-> **SUPERSEDED / historical only (2026-12-03).** Historical companion, not dispatchable. Never commissioned; no implementation or runtime proof. Original exact text: https://github.com/DenisSkulovic/offscreen-rpg/blob/3de72c87d5312699ae25bd9a6799cc6fd96bd8b0/work/changes/open/web-app-foundation/web-d01-h3d-dev-probes/PROOF.md
-
-# H3D | Proof boundary
-
-Offline in the assigned worktree: `node --test tools/dev-environments/test/dev-web-readiness.test.mjs`; `node --test infra/workloads/tests/workload-chart.test.mjs infra/workloads/tests/render.test.mjs infra/verification/source/tilt/dev-tiltfile-web.test.mjs`; `git diff --check`. Rendered dev and release probes/grace must equal T02, preserve image, env, namespace, resource policies and unchanged non-web fields relative to accepted co-change. Positive root + readiness + image proof; redirects, 204, invalid namespace or image, unavailable API aggregate and refused health must not pass erroneously. HMR not an offline witness. Record actual test failures and disposition; do not skip historical tests wholesale or erase meaningful assertions to obtain green.
-
-H4 owns native measured cold start, normal development rebuild without restart, process-tree exit on deletion and endpoint withdrawal, independent local API outage, valid binding, two-slot isolation. If measured development liveness causes spurious restart, return exact timings for planner-approved tune/omit; do not add lifecycle daemon. No cluster, migration, live OAuth or resource mutation permission in H3D. Current proof NOT RUN.

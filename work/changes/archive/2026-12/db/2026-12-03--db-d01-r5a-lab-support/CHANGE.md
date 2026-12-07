@@ -1,5 +1,0 @@
-# DB-D01-R5a | Retire lab-support (CONSUMERS §3a R5a)
-
-**Note:** `packages/platform/lab-support` deleted with its tooling entries; workspace build 23/23 and baseline-equal repo-tool tests PASS, native/SQL NOT RUN.
-
-**Status:** Done on `implementation/database-runtime` (commissioned 2026-12-03). Deleted the package (4 tracked files: schema, README, manifests; no workspace package depended on it; no tests existed). Removed its eslint boundary entries, `focused-integration` turbo filter, knowledge-health and wiki-core/maintenance-coverage entries, one stale closure assertion, docs rows; lockfile regenerated. **Not touched:** `tools/db-operations` (R5 custody gate held), any table or record: lab_* tables are not in the migration registry and nothing here drops data. Left deliberately: module-graph forbidden-edge rule and negative closure assertions (valid without the package). Proof: `pnpm build` 23/23; module-graph/maintenance-coverage tests 41 pass/1 fail equal to main baseline. `story-persistence` still imports `identity-persistence/auth` (R7 pending).

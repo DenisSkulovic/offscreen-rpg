@@ -5,7 +5,7 @@ import {
   DEV_CNPG_CONTEXT,
   DEV_CNPG_NAMESPACE,
   DEV_CNPG_OWNER,
-} from '../dev-bootstrap.mjs';
+} from '../config.mjs';
 import { expectedClusterSpec } from '../bootstrap/compatibility.mjs';
 import { observeDevPostgresReady } from '../readiness.mjs';
 import { CNPG_HEALTHY_PHASE } from '../topology.mjs';

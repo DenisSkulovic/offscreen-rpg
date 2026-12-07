@@ -91,6 +91,14 @@ for (const spec of ['@offscreen/story-interface/campaign-holds', '@offscreen/sto
   add(ext(APP_PROD), importOf(spec), [NATIVE]);
 }
 
+// `apps/web/app` `'use client'` files are not dependency-cruiser roots (it cannot read directives);
+// the ESLint guard is their only enforcement (MONO-D01-05 T07). A server component is unrestricted.
+const APP_ROUTE = 'apps/web/app/lint-fixture';
+add(`${APP_ROUTE}-1.tsx`, "'use client';\nimport { readFile } from 'node:fs';\nexport const check = readFile;\n", [GUARD]);
+add(`${APP_ROUTE}-2.tsx`, "'use client';\nimport { x } from '@offscreen/authn';\nexport const check = x;\n", [NATIVE, GUARD]);
+add(`${APP_ROUTE}-3.tsx`, "import { readFile } from 'node:fs';\nexport const check = readFile;\n", []);
+add(`${APP_ROUTE}-4.tsx`, "'use client';\nimport { x } from '@offscreen/authn/schemas';\nexport const check = x;\n", []);
+
 // Positive controls.
 const schemaPositive = [
   "export type { CurrentUser } from '@offscreen/authn/schemas';\n",
@@ -140,6 +148,27 @@ for (const base of [APP, LIB, DS]) {
   add(`${base}-hooks.tsx`, hooks, ['react-hooks/rules-of-hooks']);
   add(`${base}-query.tsx`, query, ['@tanstack/query/no-rest-destructuring']);
 }
+
+// Computed import() and require() are refused (design 4.4) in browser, schema and workflow roots; literal specifiers stay clean.
+const COMPUTED = 'no-restricted-syntax';
+const computedRoots = [
+  'packages/web/authn/src/lint-computed',
+  'apps/web/app/lint-computed',
+  'apps/web/src/features/lint-computed',
+  'packages/domain/story-play/src/schemas/lint-computed',
+  'packages/domain/story-play/src/workflows/lint-computed',
+];
+const computedSources = [
+  ['import', 'export const load = (x: string) => import(x);\n', [COMPUTED]],
+  ['require', 'declare const require: (s: string) => unknown;\nexport const load = (x: string) => require(x);\n', [COMPUTED]],
+  ['template', 'export const load = (x: string) => import(`./${x}`);\n', [COMPUTED]],
+  ['literal-import', "export const load = () => import('./a');\n", []],
+  ['literal-require', "declare const require: (s: string) => unknown;\nexport const load = () => require('./a');\n", []],
+];
+for (const root of computedRoots) {
+  for (const [label, source, expected] of computedSources) add(`${root}-${label}.ts`, source, expected);
+}
+add('apps/web/src/server/lint-computed-import.ts', 'export const load = (x: string) => import(x);\n', []);
 
 function run({ filename, source, expected }) {
   const result = spawnSync(

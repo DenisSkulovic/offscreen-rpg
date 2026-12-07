@@ -75,8 +75,21 @@ jobs:
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: pnpm test
       - name: Build
+        id: build
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: pnpm build
+      - name: Dependency rules
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pnpm lint:deps
+      - name: Dependency rule error gate
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        # depcruise exits with the error count modulo 256, so exactly 256 errors exit 0.
+        run: |
+          pnpm -s lint:deps --output-type json > depcruise.json
+          jq -e '.summary.error == 0' depcruise.json
+      - name: Dependency rule fixtures
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pnpm lint:deps:test
       - name: Build design-system workshop
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: pnpm --filter @offscreen/design-system storybook:build
