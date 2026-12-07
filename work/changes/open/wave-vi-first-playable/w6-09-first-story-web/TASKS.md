@@ -1,7 +1,7 @@
 # W6-09 | Task queue
 
 - **Base:** `implementation/wave-vi-first-playable` with W6-08 joined. Record the SHA at dispatch.
-- **State:** commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07). **Selected task:** T01 released.
+- **State:** commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07). T01 done at unit scope; `next build` and browser behaviour NOT RUN. **Selected task:** T02 and T05 after the W6-08 DTO source is committed.
 - **Contract owners:** [FSX](../../../../designs/open/first-story-experience/E2-CANDIDATE.md) and [CHANGE](CHANGE.md).
 - **Shared locks:** `apps/web/next.config.ts`, `pnpm-workspace.yaml` and the lockfile (custodian).
 - **DAG:** T01 → (T02 ∥ T05, with the committed W6-08 DTO source) → T03 → T04; T05 → T06; all → T07.
@@ -11,7 +11,7 @@
   - Pages receive `ownerTag` as a prop from the app route. Each capability package sets `X-Offscreen-Owner` in its **own** `queries.ts` fetchers and uses the standard `useQueryClient()`; it never imports another capability `-web` package or `OwnerScope`. It parses every response with the owning package's `./schemas`.
   - Tests use Vitest, Testing Library, `user-event` and MSW.
 
-## T01 | Owner scope, session and sign-in return | PLANNER-READY
+## T01 | Owner scope, session and sign-in return | DONE
 
 - **Depth:** PATCH.
 - **May write:**
@@ -35,6 +35,7 @@
   - A 409 `web_owner_changed` from any query or mutation reaches the central handler once.
   - The allowlist refuses `//evil`, `/\evil`, `%2F%2Fevil` and `javascript:`.
 - **Stop:** `/me` lacks `ownerTag`.
+- **For T02 and T05:** a capability fetcher throws a value with a numeric `status` (from the HTTP response) and the string `code`; the client default is `retry: false`, and a safe GET that opts into one transient retry excludes 4xx. Nothing produces `returnTo` yet; `/home` resolves after T02 and T07.
 
 ## T02 | Home and My Stories | PLANNER-READY
 
