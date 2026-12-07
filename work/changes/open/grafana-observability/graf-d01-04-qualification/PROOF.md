@@ -1,10 +1,38 @@
-# GRAF-D01-04 | joint qualification (unfinished; N3 corrected, native proof of it pending)
+# GRAF-D01-04 | joint qualification (unfinished; N3 and N4 proven, G1–G4 incomplete on host capacity)
 
 ## Disposition after trial 3 | 2026-12-07
 
 ChatGPT reviewed receipt `6f843a349b9b617c6ece844a22ad00be4c3ca6d9` and source `c03ac17ba651bc6164bc5d6a4b4edc60a79c077d`: **N1 and N2 independently confirmed CLOSED.** N3 and N4 corrections authorized; O1 is a nonblocking observation (keep fail-closed, capture sanitized Docker failure detail if it recurs, no mutation retry).
 
-**N3 and N4 corrected at `eb513fda38470af89909bb8109c545b173ac2732`.** Grafana environment: `GF_METRICS_BASIC_AUTH_PASSWORD: '$$__file{/run/offscreen/grafana-metrics-password}'` replaces the `__FILE` entry; `GF_PLUGINS_PREINSTALL_DISABLED: 'true'` and `GF_PLUGINS_PREINSTALL_AUTO_UPDATE: 'false'` added. `d1-dev-assets` 14/14. **Authorized deviation from the promoted 02 asset:** `compose.observability.yaml` blob `f9820f9e9994748a4bca8704798820c337889a38` is replaced by `dee5d2609e9163fed7103285f7866585a4b2fece`; the accepted bytes and receipts remain in Git. No other asset, pin, mount, permission or credential changed. Prettier already rejected that file before the change. Native discriminator and a fresh trial from P0 on fresh volumes are required; trial 3 is not resumed. Windows preflight is at least 3.2 GiB with the 1536 MiB stop floor.
+**N3 and N4 corrected at `eb513fda38470af89909bb8109c545b173ac2732`.** Grafana environment: `GF_METRICS_BASIC_AUTH_PASSWORD: '$$__file{/run/offscreen/grafana-metrics-password}'` replaces the `__FILE` entry; `GF_PLUGINS_PREINSTALL_DISABLED: 'true'` and `GF_PLUGINS_PREINSTALL_AUTO_UPDATE: 'false'` added. `d1-dev-assets` 14/14. **Authorized deviation from the promoted 02 asset:** `compose.observability.yaml` blob `f9820f9e9994748a4bca8704798820c337889a38` is replaced by `dee5d2609e9163fed7103285f7866585a4b2fece`; the accepted bytes and receipts remain in Git. No other asset, pin, mount, permission or credential changed. Prettier already rejected that file before the change. Trial 3 is not resumed. Windows preflight is at least 3.2 GiB with the 1536 MiB stop floor.
+
+## Native receipt | 2026-12-07, trial 4 on N3/N4 source, parked on a Windows floor breach
+
+Tested source `dbc64f811be6d4b33de8f15a7431c7448f12adac` (documentation-only over `eb513fda3`), unmodified, normal Windows-wrapper route (`desktop-linux`), engine `8ff2a0be-c4e2-4dfb-abfe-43a8fe178269`. Fresh trial `2bcf614ce19b7a386d97b7872736df35`, enrolled 18:45:54Z (expires 20:45Z), fresh volumes; projects A `offscreen-1b42deeef2279652`, B `offscreen-0e11cad8b215751a`; ports 26000–26005 and 26100–26104. Preflight: Windows 5.2 GiB, WSL 9.1 GiB, disk over 900 GiB. Synthetic credentials, nothing pulled.
+
+**P0: PASS.** Free ports, engine inventory, two detached worktrees, frozen installs, setup, enrollment, A database and migration.
+
+**N3: native proof PASS.** The running containers carry `GF_METRICS_BASIC_AUTH_PASSWORD=$__file{/run/offscreen/grafana-metrics-password}`. The scrape credential is in no container's metadata or logs (A and B). `/metrics` on both: anonymous 401, wrong 401, other checkout 401, own 200, also after restart. Prometheus scrape `up{job="grafana"}=1`.
+
+**N4: native proof PASS.** Preinstall disabled and auto-update false. Datasource health 200 for Prometheus, Loki and Tempo; registered versions 13.2.7, 13.2.5 and 13.4.2 equal the manifests under the image's `/usr/share/grafana/data/plugins-bundled`. Both fresh plugin directories are empty, no install or download log lines, and `docker diff` shows no change under `/usr/share/grafana`. Limit: network egress was not blocked or captured.
+
+**G3: cases below PASS; one contract expectation not met (O2).** Both groups up, `ps`, health; 10/10 pinned images, users, groups, networks, ports and read-only binds; cross-credential API, `/metrics` and mTLS isolation; five-member restart with sibling unchanged; five activation faults (expired certificate with preserved inode, missing client key, missing and invalid Grafana env, malformed unrelated file); partial-group stop; volume-holder, port-metadata and wrong-context refusals with members unchanged; B's four stores unchanged. Secret sweep over container metadata, logs, launcher output and the application binding: matches only in each service's own environment (Grafana admin, Postgres). Real API and Next processes receive exactly the six telemetry values and no Grafana secret. A holds application data, B holds none. `promtool` config and nine assertions: trial 3 evidence, assets unchanged.
+
+**G1: partial.** Normal `pnpm dev`: API and Web ready; live/ready 200, canary 404, foreign origin 403. Request logs carry bounded fields only; all eight runtime instruments for both services; no canary or raw path stored (Next's own console access line prints its URL locally). `observe` passed: scrape up, anonymous refused, one fresh instance per service, request marker found. Group stopped for about a minute: API and Web stayed 200; fresh data after `up`. An unprompted watcher recompile replaced the API process (see O3). NOT RUN: telemetry from a replacement instance, launch with the group stopped, G1-W, G1-S.
+
+**G2: partial.** Authenticated proxy queries, datasources, scrape state, ELU and heap series, marker and access refusals pass. NOT RUN: browser walkthrough, synthetic negative inputs, stale/zero presentation, Tempo empty-state query.
+
+**G4: partial.** After normal `stop` and `up` on the same volumes: the earlier metric sample and log marker, three dashboards and three datasources are identical, and new data arrives. NOT RUN: both five-minute sampling windows and the Prometheus and Loki outages.
+
+**Observations.**
+
+- **O1 recurred.** One `restart` reported `refuse docker-command` after all five members had restarted: `volume inspect` failed with `WSL UtilAcceptVsock:281: accept4 failed 110`. Fail-closed held; a deliberate second restart passed.
+- **O2 (needs disposition).** A mounted certificate replaced by a new file with identical bytes was not refused: `ps`, `stop`, `restart` and `up` succeeded. This route reports bind sources as `\\wsl.localhost\...`, which the DEV-D01-08 verifier matches by path; it compares inodes only for the hashed Docker Desktop form. The G3 refusal expectation cannot be met here without changing the verifier or the contract. Content validation still applied.
+- **O3.** The replacement API started with `observability export is off (optional telemetry was not admitted)` while the group was healthy, and stayed without telemetry. Admission alone took 1.8–3.9 s over six runs against a 9 s bound; the failed start took about 12 s from compile to listening, during another session's build. Expiry of the bound is inferred, not logged. The app stayed healthy.
+
+**Stop.** Windows available fell to 1261 MiB at 19:03:25Z (previous gate 19:03:16Z: 1798 MiB); no gate evidence was taken after it. The guard stopped the app process group and the running trial containers, complete 19:03:54Z. At the time `vmmemWSL` held about 13 GiB and Chrome 6.4 GiB.
+
+**Retained, not removed (no removal authority for trial 4):** 11 stopped containers, 9 volumes, their networks, worktrees `/home/dskul/projects/.graf-d1-u2thqoIf/{a,b}` with synthetic fixture credentials, and private evidence under `/home/dskul/projects/.graf-d1-evidence-P3Xk1l8Z/t4`. Other sessions' containers were not touched.
 
 ## Native receipt | 2026-12-07, trial 3 on corrected source, parked on host capacity
 
