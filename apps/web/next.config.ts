@@ -29,6 +29,8 @@ export default function nextConfig(phase: string): NextConfig {
     transpilePackages: [
       '@offscreen/authn-web',
       '@offscreen/design-system',
+      '@offscreen/document-viewer',
+      '@offscreen/library-web',
       '@offscreen/stories-web',
       '@offscreen/story-play-web',
     ],

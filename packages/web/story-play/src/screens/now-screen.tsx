@@ -10,6 +10,7 @@ import {
   Skeleton,
 } from '@offscreen/design-system';
 import type { PlayerPhase, StoryView } from '@offscreen/story-play/schemas';
+import { ArchiveLink } from '../components/archive-link';
 import { ChoiceList } from '../components/choice-list';
 import { OpeningCostReview } from '../components/opening-cost-review';
 import { Passage } from '../components/passage';
@@ -123,10 +124,15 @@ export function NowScreen({
     <main className="mx-auto max-w-prose space-y-6 p-4">
       <header className="space-y-2">
         <h1 className="text-xl font-semibold break-words">{view.title}</h1>
-        <nav aria-label="Story">
+        <nav aria-label="Story" className="flex gap-4">
           <Link href={`/stories/${storyId}/history`} className="underline">
             Journal
           </Link>
+          <ArchiveLink
+            storyId={storyId}
+            ownerTag={ownerTag}
+            publicationId={publication?.id ?? null}
+          />
         </nav>
       </header>
       <p role="status" className="sr-only">

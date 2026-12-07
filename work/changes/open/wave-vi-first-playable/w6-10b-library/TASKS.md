@@ -111,6 +111,8 @@
   - A stale response is dropped.
 - **Stop:** none.
 
+- **T04 built (unit scope; web build passes):** `@offscreen/library-web`, `/stories/[storyId]/archive`, an Archive link on Now and the connected reference picker. For review: the web dependency rule now also allows the shared `document-viewer` (PLIB §2.3). **Remaining:** no server-side first read (PLIB §5); selection uses `replaceState`, so Back does not step through it; the picker has no search or edition preview; foundation and authored opening are unlabelled (planner). Browser and native NOT RUN.
+
 ## T05 | Native suite | PLANNER-READY
 
 - **Depth:** high.
