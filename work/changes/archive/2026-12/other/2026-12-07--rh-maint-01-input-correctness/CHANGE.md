@@ -1,6 +1,6 @@
 # RH-MAINT-01 | Collection query and Storyteller publication input correctness
 
-**State: Collections ACCEPTED; publisher correction awaiting reviewer confirmation; not joined.** Commissioned 2026-12-07, compact direct route. Prepared from main `331ac824af0dd204a9de9f052613a49e7a241863`; published and independently verified at `27cb2ed8e02bb20e0730460565ece339bfe4a392`. Owner commission relayed to Health covers the two bounded corrections and focused regression tests. [Health evidence](../../../undertakings/open/human-ownership-renewal/WAVE-VII-REPOSITORY-HEALTH.md). No live operation or funded permission.
+**State: Done (2026-12-07).** Publisher correction integrated into `implementation/wave-vi-first-playable`. Collections correction accepted on W6-10b; its integration is pending that Change. Neither correction is on main. Commissioned 2026-12-07, compact direct route. Prepared from main `331ac824af0dd204a9de9f052613a49e7a241863`; published and independently verified at `27cb2ed8e02bb20e0730460565ece339bfe4a392`. Owner commission relayed to Health covers the two bounded corrections and focused regression tests. [Health evidence](../../../../../undertakings/open/human-ownership-renewal/WAVE-VII-REPOSITORY-HEALTH.md). No live operation or funded permission.
 
 **Outcome:** accept well-formed Unicode collection name queries, refuse malformed input before SQL; keep built-in profile manifest/body reads inside the selected release tree and profile directory, refuse symlink and non-regular file paths before publication. Preserve limits, digest identity, existing public result shapes and valid relative nested profile paths. No new dependencies, migration, API redesign, external service, live publication, or skill-loader rewrite.
 
@@ -257,6 +257,15 @@ Keep existing committed-tree success, body hash/length, malformed UTF-8, NUL and
 - **Collections:** new test failed on the old source; typecheck PASS; unit 184/184; eslint and `git diff --check` PASS. Prettier already warned on the source file at base and the two files were not reformatted. Integration NOT RUN.
 - **Publisher:** on the original source the seven negative containment cases failed and the nested-file case passed. Review of `ee4f7817b` returned REVISE: a symlinked profile directory was skipped, not refused. The regression for it failed on `ee4f7817b` and passes at `21513303c`; typecheck PASS and tests 17/17 with no `DATABASE_URL`; eslint, prettier and `git diff --check` PASS. A reader test covers the empty and size bounds. Whole publisher diff from base: 3 files, +269/−59, including formatting of some previously unformatted lines. No live publish.
 - **Unchanged limit:** the skills tree is read by the skill loader, outside this correction.
-- **Independent review:** Collections `cacb7a4a0` ACCEPT, recorded in the W6-10b packet on its branch (`2efafd8ef`); it releases and accepts nothing else in W6-10b. Publisher REVISE, narrowly, as above (verdicts relayed in chat).
-- **Remaining:** reviewer confirmation of `21513303c`, then the Wave VI target join (publisher); Collections joins with W6-10b. The Wave VI register still names `47d41be72` for W6-10b; its custodian reconciles it at the join.
+- **Independent review:** Collections `cacb7a4a0` ACCEPT, recorded in the W6-10b packet on its branch (`2efafd8ef`); it releases and accepts nothing else in W6-10b. Publisher `ee4f7817b` REVISE, then `21513303c` ACCEPT with 0 Critical and 0 High (verdicts relayed in chat).
+- **Merged-tree checks:** `4b0b59f6d` (candidate with target `9f124d1c8`): publisher tests 17/17, typecheck, eslint, prettier PASS; dependency-cruiser over the tool, no violations. Native and live publish NOT RUN.
+- **Remaining, owned by W6-10b:** integration of the Collections correction. Its coordinator also reconciles the W6-10b packet header, which still reads PLANNED — not commissioned, at the Wave VI register.
 
+## Reconciliation ledger
+
+| Plane | Disposition | Evidence |
+| --- | --- | --- |
+| Product | unchanged | input correctness only |
+| Technical | unchanged: existing limits, digest identity and result shapes kept | review ACCEPT |
+| Code | publisher changed and integrated into Wave VI; Collections changed on W6-10b, integration pending | receipt above |
+| Related | Wave VI register, health record, open index and change ledger | this closure |
