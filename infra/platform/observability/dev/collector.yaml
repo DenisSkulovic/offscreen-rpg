@@ -1,0 +1,165 @@
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+        tls:
+          cert_file: /etc/offscreen/tls/server.crt
+          key_file: /etc/offscreen/tls/server.key
+          client_ca_file: /etc/offscreen/tls/ca.crt
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 384
+    spike_limit_mib: 96
+  filter/admission:
+    error_mode: propagate
+    log_conditions:
+    - not IsMatch(resource.attributes["service.name"], "^(game-api|game-web)$")
+    - resource.attributes["deployment.environment.name"] != "development"
+    - not IsString(resource.attributes["service.instance.id"]) or not IsMatch(resource.attributes["service.instance.id"], "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
+    - resource.attributes["service.name"] != "game-api"
+    - scope.name != "@opentelemetry/instrumentation-pino" or scope.version != "0.69.0"
+    - not IsString(log.body)
+    - not IsMatch(log.body, "^(request completed|request failed|api listening|database connection error outside a request|api startup failed|nest
+      warning|nest error)$")
+    - not IsEmpty(log.trace_id) or not IsEmpty(log.span_id)
+    - log.severity_number != SEVERITY_NUMBER_INFO and log.severity_number != SEVERITY_NUMBER_WARN and log.severity_number != SEVERITY_NUMBER_ERROR
+    metric_conditions:
+    - not IsMatch(resource.attributes["service.name"], "^(game-api|game-web)$")
+    - resource.attributes["deployment.environment.name"] != "development"
+    - not IsString(resource.attributes["service.instance.id"]) or not IsMatch(resource.attributes["service.instance.id"], "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
+    - scope.name != "@opentelemetry/instrumentation-runtime-node" or scope.version != "0.36.0"
+    - not IsMatch(metric.name, "^(nodejs[.]eventloop[.]time|nodejs[.]eventloop[.]utilization|v8js[.]gc[.]duration|v8js[.]memory[.]heap[.]space[.]available_size|v8js[.]memory[.]heap[.]space[.]physical_size|v8js[.]memory[.]heap[.]space[.]size|v8js[.]memory[.]heap[.]used|v8js[.]resource[.]active)$")
+    - metric.name == "nodejs.eventloop.time" and (metric.unit != "s" or metric.type != METRIC_DATA_TYPE_SUM or metric.aggregation_temporality
+      != AGGREGATION_TEMPORALITY_CUMULATIVE or metric.is_monotonic != true)
+    - metric.name == "nodejs.eventloop.time" and (Len(datapoint.attributes) != 1 or not IsString(datapoint.attributes["nodejs.eventloop.state"])
+      or not IsMatch(datapoint.attributes["nodejs.eventloop.state"], "^(active|idle)$"))
+    - metric.name == "nodejs.eventloop.utilization" and (metric.unit != "1" or metric.type != METRIC_DATA_TYPE_GAUGE)
+    - metric.name == "nodejs.eventloop.utilization" and Len(datapoint.attributes) != 0
+    - metric.name == "v8js.gc.duration" and (metric.unit != "s" or metric.type != METRIC_DATA_TYPE_HISTOGRAM or metric.aggregation_temporality
+      != AGGREGATION_TEMPORALITY_CUMULATIVE)
+    - metric.name == "v8js.gc.duration" and (Len(datapoint.attributes) != 1 or not IsString(datapoint.attributes["v8js.gc.type"]) or not IsMatch(datapoint.attributes["v8js.gc.type"],
+      "^(incremental|major|minor|weakcb)$"))
+    - metric.name == "v8js.memory.heap.space.available_size" and (metric.unit != "By" or metric.type != METRIC_DATA_TYPE_GAUGE)
+    - metric.name == "v8js.memory.heap.space.available_size" and (Len(datapoint.attributes) != 1 or not IsString(datapoint.attributes["v8js.heap.space.name"])
+      or not IsMatch(datapoint.attributes["v8js.heap.space.name"], "^(code_large_object_space|code_space|large_object_space|new_large_object_space|new_space|old_space|read_only_space|shared_large_object_space|shared_space|shared_trusted_large_object_space|shared_trusted_space|trusted_large_object_space|trusted_space|map_space)$"))
+    - metric.name == "v8js.memory.heap.space.physical_size" and (metric.unit != "By" or metric.type != METRIC_DATA_TYPE_GAUGE)
+    - metric.name == "v8js.memory.heap.space.physical_size" and (Len(datapoint.attributes) != 1 or not IsString(datapoint.attributes["v8js.heap.space.name"])
+      or not IsMatch(datapoint.attributes["v8js.heap.space.name"], "^(code_large_object_space|code_space|large_object_space|new_large_object_space|new_space|old_space|read_only_space|shared_large_object_space|shared_space|shared_trusted_large_object_space|shared_trusted_space|trusted_large_object_space|trusted_space|map_space)$"))
+    - metric.name == "v8js.memory.heap.space.size" and (metric.unit != "By" or metric.type != METRIC_DATA_TYPE_SUM or metric.aggregation_temporality
+      != AGGREGATION_TEMPORALITY_CUMULATIVE or metric.is_monotonic != false)
+    - metric.name == "v8js.memory.heap.space.size" and (Len(datapoint.attributes) != 1 or not IsString(datapoint.attributes["v8js.heap.space.name"])
+      or not IsMatch(datapoint.attributes["v8js.heap.space.name"], "^(code_large_object_space|code_space|large_object_space|new_large_object_space|new_space|old_space|read_only_space|shared_large_object_space|shared_space|shared_trusted_large_object_space|shared_trusted_space|trusted_large_object_space|trusted_space|map_space)$"))
+    - metric.name == "v8js.memory.heap.used" and (metric.unit != "By" or metric.type != METRIC_DATA_TYPE_GAUGE)
+    - metric.name == "v8js.memory.heap.used" and (Len(datapoint.attributes) != 1 or not IsString(datapoint.attributes["v8js.heap.space.name"])
+      or not IsMatch(datapoint.attributes["v8js.heap.space.name"], "^(code_large_object_space|code_space|large_object_space|new_large_object_space|new_space|old_space|read_only_space|shared_large_object_space|shared_space|shared_trusted_large_object_space|shared_trusted_space|trusted_large_object_space|trusted_space|map_space)$"))
+    - metric.name == "v8js.resource.active" and (metric.unit != "{resource}" or metric.type != METRIC_DATA_TYPE_GAUGE)
+    - metric.name == "v8js.resource.active" and (Len(datapoint.attributes) != 1 or not IsString(datapoint.attributes["v8js.resource.type"]) or
+      not IsMatch(datapoint.attributes["v8js.resource.type"], "^(PipeWrap|PipeServerWrap|TCPWrap|TCPServerWrap|TCPSocketWrap|TLSWrap|Timeout|Immediate|TTYWrap|SignalWrap|FSReqCallback|FSReqPromise|GetAddrInfoReqWrap|GetNameInfoReqWrap|ProcessWrap|UDPWrap|MessagePort|Worker|FileHandleCloseReq|StatWatcher|FSEventWrap|ShutdownWrap|ConnectWrap|WriteWrap|Zlib|HTTPParser|HttpClientRequest|HttpServerResponse)$"))
+  transform/sanitize:
+    error_mode: propagate
+    log_statements:
+    - keep_keys(resource.attributes, ["service.name", "deployment.environment.name", "service.instance.id"])
+    - keep_keys(scope.attributes, [])
+    - set(scope.version, "")
+    - set(log.event_name, "")
+    - keep_keys(log.attributes, ["requestId", "responseTime", "method", "status"]) where (log.body == "request completed" or log.body == "request
+      failed")
+    - keep_keys(log.attributes, ["port"]) where log.body == "api listening"
+    - keep_keys(log.attributes, []) where (log.body != "request completed" and log.body != "request failed" and log.body != "api listening")
+    - delete_key(log.attributes, "requestId") where log.attributes["requestId"] != nil and (not IsString(log.attributes["requestId"]) or not IsMatch(log.attributes["requestId"],
+      "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"))
+    - set(log.attributes["method"], "OTHER") where log.attributes["method"] != nil and (not IsString(log.attributes["method"]) or not IsMatch(log.attributes["method"],
+      "^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$"))
+    - delete_key(log.attributes, "status") where log.attributes["status"] != nil and not IsInt(log.attributes["status"])
+    - delete_key(log.attributes, "status") where log.attributes["status"] != nil and (log.attributes["status"] < 100 or log.attributes["status"]
+      > 599)
+    - delete_key(log.attributes, "port") where log.attributes["port"] != nil and not IsInt(log.attributes["port"])
+    - delete_key(log.attributes, "port") where log.attributes["port"] != nil and (log.attributes["port"] < 1 or log.attributes["port"] > 65535)
+    - delete_key(log.attributes, "responseTime") where log.attributes["responseTime"] != nil and not IsInt(log.attributes["responseTime"]) and
+      not IsDouble(log.attributes["responseTime"])
+    - delete_key(log.attributes, "responseTime") where log.attributes["responseTime"] != nil and not (Double(log.attributes["responseTime"]) >=
+      0.0 and Double(log.attributes["responseTime"]) <= 86400000.0)
+    - set(log.severity_text, "info") where log.severity_number == SEVERITY_NUMBER_INFO
+    - set(log.severity_text, "warn") where log.severity_number == SEVERITY_NUMBER_WARN
+    - set(log.severity_text, "error") where log.severity_number == SEVERITY_NUMBER_ERROR
+    metric_statements:
+    - keep_keys(resource.attributes, ["service.name", "deployment.environment.name", "service.instance.id"])
+    - keep_keys(scope.attributes, [])
+    - set(scope.version, "")
+    - set(metric.description, "")
+    - keep_keys(metric.metadata, [])
+    - set(datapoint.exemplars, nil)
+  batch:
+    timeout: 1s
+    send_batch_size: 512
+    send_batch_max_size: 1024
+exporters:
+  otlp_http/loki:
+    endpoint: http://loki:3100/otlp
+    timeout: 3s
+    sending_queue:
+      enabled: true
+      sizer: bytes
+      queue_size: 4194304
+      num_consumers: 1
+      wait_for_result: false
+      block_on_overflow: false
+    retry_on_failure:
+      enabled: true
+      initial_interval: 1s
+      max_interval: 5s
+      max_elapsed_time: 30s
+  otlp_http/prometheus:
+    endpoint: http://prometheus:9090/api/v1/otlp
+    timeout: 3s
+    sending_queue:
+      enabled: true
+      sizer: bytes
+      queue_size: 4194304
+      num_consumers: 1
+      wait_for_result: false
+      block_on_overflow: false
+    retry_on_failure:
+      enabled: true
+      initial_interval: 1s
+      max_interval: 5s
+      max_elapsed_time: 30s
+service:
+  extensions:
+  - health_check
+  telemetry:
+    logs:
+      level: info
+    metrics:
+      readers:
+      - pull:
+          exporter:
+            prometheus:
+              host: 0.0.0.0
+              port: 8888
+  pipelines:
+    logs:
+      receivers:
+      - otlp
+      processors:
+      - memory_limiter
+      - filter/admission
+      - transform/sanitize
+      - batch
+      exporters:
+      - otlp_http/loki
+    metrics:
+      receivers:
+      - otlp
+      processors:
+      - memory_limiter
+      - filter/admission
+      - transform/sanitize
+      - batch
+      exporters:
+      - otlp_http/prometheus
