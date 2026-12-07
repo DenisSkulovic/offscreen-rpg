@@ -35,7 +35,7 @@ const profilesQuery = z.strictObject({
 export class CatalogueController {
   constructor(
     @Inject(DATABASE) private readonly database: Database,
-    @Inject(STARTER_RELEASE) private readonly release: StarterRelease,
+    @Inject(STARTER_RELEASE) private readonly release: StarterRelease | null,
   ) {}
 
   @Get('storyteller/profiles')
@@ -70,7 +70,7 @@ export class CatalogueController {
   @Get('starter/templates')
   templates() {
     return catalogueTemplatesSchema.parse({
-      items: this.release
+      items: this.starter()
         .listTemplates()
         .map(({ key, version, digest, title, summary }) => ({
           key,
@@ -78,7 +78,7 @@ export class CatalogueController {
           digest,
           title,
           summary,
-          text: this.release.getTemplate(key)?.text,
+          text: this.starter().getTemplate(key)?.text,
         })),
     });
   }
@@ -86,7 +86,12 @@ export class CatalogueController {
   @Get('starter/experiences')
   experiences() {
     return catalogueExperiencesSchema.parse({
-      items: this.release.listExperiences(),
+      items: this.starter().listExperiences(),
     });
+  }
+
+  private starter(): StarterRelease {
+    if (!this.release) throw new RefusalError('unavailable');
+    return this.release;
   }
 }

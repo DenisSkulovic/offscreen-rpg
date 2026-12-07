@@ -1,3 +1,4 @@
+import { writerRouteConfigurationSchema } from '@offscreen/story-play/admission';
 import { z } from 'zod';
 
 const RETIRED_ENV_VARS = [
@@ -45,6 +46,36 @@ const quoteKeyRingSchema = z
     return new Set(kids).size === kids.length;
   });
 
+const json = z.string().transform((text, context): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    // The parse error quotes its input, which can be key material.
+    context.addIssue({ code: 'custom' });
+    return z.NEVER;
+  }
+});
+
+// PAYLOAD_CODEC_KEYS, WRITER_ROUTE and OBJECT_STORAGE_* are parsed exactly as the Worker
+// host parses them: both processes must agree on the payload converter and the route.
+const payloadKeySchema = z.strictObject({
+  id: z.string().regex(/^[A-Za-z0-9._-]{1,64}$/),
+  key: z
+    .base64url()
+    .transform((text) => Buffer.from(text, 'base64url'))
+    .refine((key) => key.length === 32),
+});
+
+const payloadKeyRingSchema = z
+  .strictObject({
+    current: payloadKeySchema,
+    previous: z.array(payloadKeySchema).default([]),
+  })
+  .refine(({ current, previous }) => {
+    const ids = [current, ...previous].map((entry) => entry.id);
+    return new Set(ids).size === ids.length;
+  });
+
 const storySchema = z.object({
   STORY_QUOTE_TTL: z
     .string()
@@ -52,23 +83,23 @@ const storySchema = z.object({
     .transform(Number)
     .pipe(z.number().int().min(1).max(600))
     .prefault('600'),
-  STORY_QUOTE_KEYS: z
-    .string()
-    .transform((text, context): unknown => {
-      try {
-        return JSON.parse(text);
-      } catch {
-        // The parse error quotes its input, which is key material.
-        context.addIssue({ code: 'custom' });
-        return z.NEVER;
-      }
-    })
-    .pipe(quoteKeyRingSchema),
+  STORY_QUOTE_KEYS: json.pipe(quoteKeyRingSchema),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
   STARTER_CONTENT_DIR: z.string().min(1),
   TEMPORAL_ADDRESS: z.string().min(1),
   TEMPORAL_NAMESPACE: z.string().min(1),
   TEMPORAL_TASK_QUEUE: z.string().min(1),
+  PAYLOAD_CODEC_KEYS: json.pipe(payloadKeyRingSchema),
+  WRITER_ROUTE: json.pipe(
+    writerRouteConfigurationSchema.refine(({ endpoint }) =>
+      endpoint.endsWith('/chat/completions'),
+    ),
+  ),
+  OBJECT_STORAGE_BUCKET: z.string().min(1),
+  OBJECT_STORAGE_REGION: z.string().min(1),
+  OBJECT_STORAGE_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
+  OBJECT_STORAGE_PREFIX: z.string().min(1).optional(),
+  OBJECT_STORAGE_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false'),
 });
 
 /** Field names only: the configuration holds credentials. */
@@ -86,10 +117,13 @@ function parseEnv<T extends z.ZodType>(
 }
 
 /**
- * Settings of the story routes. Separate from `readConfig` so they become required only
- * where the story modules are composed.
+ * Settings of the story routes: all absent (`undefined`, the routes that need them answer
+ * unavailable) or all valid. A partial set is a startup error.
  */
 export function readStoryConfig(env: Record<string, string | undefined>) {
+  if (Object.keys(storySchema.shape).every((name) => !env[name]?.trim())) {
+    return undefined;
+  }
   const data = parseEnv(storySchema, env);
   return {
     quoteTtlSeconds: data.STORY_QUOTE_TTL,
@@ -100,6 +134,15 @@ export function readStoryConfig(env: Record<string, string | undefined>) {
       address: data.TEMPORAL_ADDRESS,
       namespace: data.TEMPORAL_NAMESPACE,
       taskQueue: data.TEMPORAL_TASK_QUEUE,
+      payloadKeys: data.PAYLOAD_CODEC_KEYS,
+    },
+    writerRoute: data.WRITER_ROUTE,
+    objectStorage: {
+      bucket: data.OBJECT_STORAGE_BUCKET,
+      region: data.OBJECT_STORAGE_REGION,
+      endpoint: data.OBJECT_STORAGE_ENDPOINT,
+      prefix: data.OBJECT_STORAGE_PREFIX,
+      forcePathStyle: data.OBJECT_STORAGE_FORCE_PATH_STYLE === 'true',
     },
   };
 }

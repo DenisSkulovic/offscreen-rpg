@@ -26,7 +26,7 @@ export class StoriesModule {
       controllers: [StoriesController, CatalogueController],
       providers: [
         { provide: DATABASE, useValue: input.database },
-        { provide: STARTER_RELEASE, useValue: input.surface.release },
+        { provide: STARTER_RELEASE, useValue: input.surface.release ?? null },
         {
           provide: STORY_OPERATIONS,
           useValue: {

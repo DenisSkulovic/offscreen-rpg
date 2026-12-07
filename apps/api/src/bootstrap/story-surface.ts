@@ -1,36 +1,72 @@
+import { S3Client } from '@aws-sdk/client-s3';
 import { createRedisClient, createSubscriber } from '@offscreen/cache';
 import { readStarterRelease } from '@offscreen/content-packages';
+import { S3ObjectStorage } from '@offscreen/object-storage';
 import type { Logger } from '@offscreen/observability';
+import { writerAdmissionPolicy } from '@offscreen/story-play/admission';
 import { createHintPublisher } from '@offscreen/story-play/progress';
+import { createDataConverter, KeyRing } from '@offscreen/temporal-payloads';
+import { Client, Connection } from '@temporalio/client';
 import { readStoryConfig } from '../config/env.schema.js';
 import type { StorySurface } from '../modules/story-play/story-surface.js';
 
 /**
- * The process connections of the story routes. Redis carries content-free hints only, so
- * startup does not wait for it. No writer route, funding provider or attempt starter is
- * composed yet: quotes and commands answer 503.
+ * The process connections of the story routes; empty without story settings. Redis carries
+ * content-free hints only, so startup does not wait for it. No funding provider exists
+ * yet, so the package refuses every funded admission.
  */
 export async function createStorySurface(
   env: Record<string, string | undefined>,
   logger: Logger,
 ): Promise<StorySurface> {
   const config = readStoryConfig(env);
+  if (!config) return {};
   const release = await readStarterRelease(config.starterContentDir);
+  const { address, namespace, taskQueue, payloadKeys } = config.temporal;
+  const policy = writerAdmissionPolicy(config.writerRoute);
+  // The Worker's converter: it must be able to read what this Client starts.
+  const { bucket, region, endpoint, prefix, forcePathStyle } =
+    config.objectStorage;
+  const s3 = new S3Client({
+    region,
+    forcePathStyle,
+    ...(endpoint !== undefined && { endpoint }),
+  });
+  const dataConverter = createDataConverter({
+    keyRing: new KeyRing(payloadKeys),
+    claimCheck: {
+      storage: new S3ObjectStorage({
+        client: s3,
+        bucket,
+        ...(prefix !== undefined && { prefix }),
+      }),
+      namespace,
+    },
+  });
+  // Connected before Redis, so a failure here leaves nothing open.
+  const connection = await Connection.connect({ address });
+  const client = new Client({ connection, namespace, dataConverter });
   const report = () => void logger.warn('redis connection error') as undefined;
   const redis = createRedisClient(config.redisUrl, report);
   const subscriber = createSubscriber(redis, report);
   void redis.connect().catch(report);
   void subscriber.connect().catch(report);
   const publisher = createHintPublisher(redis);
+  let closed: Promise<void> | undefined;
   return {
     keys: config.quoteKeys,
     quoteTtlSeconds: config.quoteTtlSeconds,
     release,
     subscriber,
     hints: { storyChanged: (storyId) => publisher.publish(storyId) },
-    close: () => {
-      subscriber.close();
-      redis.destroy();
-    },
+    writer: { policy },
+    execution: { client, taskQueue },
+    close: () =>
+      (closed ??= (async () => {
+        subscriber.close();
+        redis.destroy();
+        s3.destroy();
+        await connection.close();
+      })()),
   };
 }

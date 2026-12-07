@@ -14,7 +14,6 @@ import { EventsController } from './events.controller.js';
 import { QuotesController } from './quotes.controller.js';
 import { ReadsController } from './reads.controller.js';
 import {
-  START_ATTEMPT,
   STORY_OPERATION_DEFAULTS,
   STORY_OPERATIONS,
   STORY_SURFACE,
@@ -26,8 +25,9 @@ import {
 class StoryConnections implements OnApplicationShutdown {
   constructor(@Inject(STORY_SURFACE) private readonly surface: StorySurface) {}
 
-  onApplicationShutdown(): void {
-    this.surface.close?.();
+  async onApplicationShutdown(): Promise<void> {
+    // A failed close must not stop the rest of shutdown.
+    await this.surface.close?.().catch(() => undefined);
   }
 }
 
@@ -58,7 +58,6 @@ export class StoryPlayModule {
           useValue: { ...STORY_OPERATION_DEFAULTS, ...surface.operations },
         },
         { provide: STREAM_LIMITS, useValue: createStreamLimits() },
-        { provide: START_ATTEMPT, useValue: surface.startAttempt },
       ],
     };
   }

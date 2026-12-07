@@ -215,8 +215,8 @@
   - `?owner=` never appears in a log line.
 - **Stop:** none.
 
-- **T05/T06 source built (unit scope):** story, quote, command, read, catalogue and event-stream routes. Quotes and commands answer 503 until the attempt starter, writer route and funding are wired. API startup now requires the story, Redis and Temporal variables, which the development env generator and chart do not yet supply. Success-path stream tests, rate limits and all SQL are deferred.
-- **Open (planner):** the writer route and funding provider have no configuration source. Catalogue response shapes are this Change's and have no browser schemas.
+- **T05/T06 source built (unit scope):** story, quote, command, read, catalogue and event-stream routes; commands call `startAdmitted` over a Temporal client with the Worker's data converter. The story settings (`STORY_QUOTE_KEYS`, `STORY_QUOTE_TTL`, `REDIS_URL`, `STARTER_CONTENT_DIR`, `TEMPORAL_*`, `PAYLOAD_CODEC_KEYS`, `WRITER_ROUTE`, `OBJECT_STORAGE_*`) are optional as a whole: with none set the API boots and quote, command, event-stream, launch-status and starter routes answer 503 `unavailable`; a partial set fails startup. The development env generator, chart and release env shim do not supply them. Success-path stream tests, rate limits, a real Temporal start and all SQL are deferred.
+- **Open (planner):** no funding provider exists, so the package refuses every funded admission; quotes are still issued. `PAYLOAD_CODEC_KEYS`, `WRITER_ROUTE` and `OBJECT_STORAGE_*` parsing is duplicated from the Worker host and needs one owner. Catalogue response shapes are this Change's and have no browser schemas.
 - **For W6-09:** add `quote_invalid`, `invalid_selection`, `copy_first`, `premise_too_long` and `too_many_references` to the web's pre-admission codes.
 
 ## T07 | Native API suite | PLANNER-READY

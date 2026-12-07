@@ -14,6 +14,7 @@ import {
   type CommandQuoteRequest,
 } from '@offscreen/story-play/schemas';
 import { DATABASE } from '../../database-token.js';
+import { omit } from '../../http/omit.js';
 import { composerRefusal } from '../../http/refusal-codes.js';
 import { uuidParam, VALIDATE } from '../../http/validation.js';
 import { AuthGuard, type AuthenticatedRequest } from '../auth/auth.guard.js';
@@ -37,7 +38,7 @@ export class QuotesController {
     @Req() request: AuthenticatedRequest,
     // The composer parses the selection: it owns the 422 codes.
     @Body() selection: unknown,
-  ) {
+  ): Promise<object> {
     const { deps } = this.commands.require();
     const result = await this.operations.quoteLaunch(
       this.database.db,
@@ -46,8 +47,7 @@ export class QuotesController {
       selection,
     );
     if (result.status === 'refused') throw composerRefusal(result.code);
-    const { status: _quoted, ...quote } = result;
-    return quote;
+    return omit(result, 'status');
   }
 
   @Post(':storyId/quotes')
@@ -57,7 +57,7 @@ export class QuotesController {
     @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
     @Body({ schema: commandQuoteSchema, pipes: [VALIDATE] })
     body: CommandQuoteRequest,
-  ) {
+  ): Promise<object> {
     const { deps } = this.commands.require();
     const result = await this.operations.quoteCommand(
       this.database.db,
@@ -67,7 +67,6 @@ export class QuotesController {
       body,
     );
     if (result.status === 'refused') throw composerRefusal(result.code);
-    const { status: _quoted, ...quote } = result;
-    return quote;
+    return omit(result, 'status');
   }
 }
