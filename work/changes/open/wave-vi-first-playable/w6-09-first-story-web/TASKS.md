@@ -1,10 +1,10 @@
 # W6-09 | Task queue
 
-- **Base:** `implementation/wave-vi-first-playable` with W6-08 joined. Record the SHA at dispatch.
-- **State:** PLANNED — not commissioned. **Selected task:** none.
+- **Base:** latest `implementation/wave-vi-first-playable`, including accepted ownerTag source. Actual W6-08 DTO outputs release relevant screen source before its full join; joined API and executable predecessors required for final activation/qualification. Record consumed SHA at dispatch.
+- **State:** commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07). **Selected task:** T01 released.
 - **Contract owners:** [FSX](../../../../designs/open/first-story-experience/E2-CANDIDATE.md) and [CHANGE](CHANGE.md).
 - **Shared locks:** `apps/web/next.config.ts`, `pnpm-workspace.yaml` and the lockfile (custodian).
-- **DAG:** T01 → (T02 ∥ T05) → T03 → T04; T05 → T06; all → T07.
+- **DAG (source):** T01 → (T02 ∥ T05); T02 → T03 → T04; T05 → T06; all → T07. T02/T05 consume the corresponding W6-08 T03 owning DTO source; T03 consumes selection DTOs; T06 consumes the player phase/event contract. Use MSW and Testing Library against canonical schemas, not a running Temporal stack. Real route integration and final join retain joined predecessors.
 - **Every package:**
   - It follows [stack web, web package shape](../../../../../.agents/rules/stack-web.md#web-package-shape): JIT exports, `screens/`, `components/` and `queries.ts`, with React, Next and React DOM as peers.
   - Server loaders sit in `./server` with `import 'server-only'`.
@@ -13,6 +13,7 @@
 
 ## T01 | Owner scope, session and sign-in return | PLANNER-READY
 
+- **Release:** from the owner-tag implementation now present on the refreshed target; no W6-08 whole-Change wait.
 - **Depth:** PATCH.
 - **May write:**
   - `apps/web/src/server/session.ts` and its test;
@@ -38,6 +39,7 @@
 
 ## T02 | Home and My Stories | PLANNER-READY
 
+- **Release:** T01 plus actual canonical Home/list DTO source from W6-08 T03. Author and prove via MSW before server assembly; no duplicate DTO.
 - **Depth:** PATCH.
 - **Requires:** T01.
 - **May write:** `packages/web/stories/src/{screens/{home,my-stories}-screen.tsx,components/**,queries.ts,server/**}`, `test/**`.
@@ -55,6 +57,7 @@
 
 ## T03 | New story form | PLANNER-READY
 
+- **Release:** T02 and owning selection/quote DTO source; only reference-picker integration waits for W6-10b T03, and only developer controls need W6-10 capabilities.
 - **Depth:** high: quote freshness and the frozen tuple.
 - **Requires:** T02.
 - **May write:** `packages/web/stories/src/{screens/new-story-screen.tsx,components/{premise-field,template-select,profile-select,customize-panel,reference-picker,prepared-list,quote-panel}.tsx,use-launch.ts}`, `test/**`.
@@ -109,6 +112,7 @@
 
 ## T05 | Now and Journal | PLANNER-READY
 
+- **Release:** T01 plus canonical StoryView/publication/command DTO source; independent of T02/T03/T04 and backend native execution. Use MSW for network states; final command/route qualification uses real API.
 - **Depth:** high: snapshot ordering and refusal watermark.
 - **Requires:** T01.
 - **May write:** `packages/web/story-play/**` (`@offscreen/story-play-web`): `screens/{now,journal,publication}-screen.tsx`, `components/{passage,choice-list,opening-cost-review,retry-panel}.tsx`, `queries.ts` (sets `X-Offscreen-Owner` from the `ownerTag` prop), `use-command.ts`, `server/**`, `test/**`.
@@ -133,6 +137,7 @@
 
 ## T06 | Live progress client | PLANNER-READY
 
+- **Release:** T05 and settled player `ready`/phase contract; real SSE/polling qualification remains integrated proof.
 - **Depth:** PATCH.
 - **Requires:** T05.
 - **May write:** `packages/web/story-play/src/live/{use-story-events.ts,use-progress-fallback.ts}`, `test/**`.
@@ -155,7 +160,7 @@
 ## T07 | App routes and package activation | PLANNER-READY
 
 - **Depth:** PATCH.
-- **Requires:** T02–T06.
+- **Requires:** T02–T06 and joined actual W6-08 API for final route activation and Change-level proof. Shared `next.config.ts` and manifest edits are serialized. Do not require W6-10b or W6-10 to join first: retain the existing explicit unavailable picker and absent dev controls if their routes have not landed.
 - **May write:**
   - `apps/web/app/(authenticated)/{home/{page,loading}.tsx,stories/{page,new/page,launches/[launchId]/page,[storyId]/page,[storyId]/history/page,[storyId]/history/[sequence]/page}.tsx}`;
   - `apps/web/next.config.ts`;

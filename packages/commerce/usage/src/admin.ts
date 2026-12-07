@@ -4,6 +4,7 @@ import {
   checkRuleContinuity,
   firstFailingRule,
   mandatoryRuleGap,
+  policyDigest,
   type RuleProjectionFacts,
   type ScopeRef,
 } from './budgets.js';
@@ -98,20 +99,7 @@ export type AdminResult = Recorded | Refusal | Conflict | CommitUnknown;
 
 /* ---------- Pure decisions ---------- */
 
-/** Digest the stored policy row carries and admission vectors compare against. */
-export function policyDigest(
-  scopeKind: ScopeKind,
-  scopeKey: string,
-  revision: bigint,
-  rules: readonly MoneyRule[],
-): string {
-  return canonicalDigest({
-    scopeKind,
-    scopeKey,
-    revision: revision.toString(),
-    rules,
-  });
-}
+export { policyDigest };
 
 export type PolicyRefusal =
   | 'rule_removed'
@@ -306,8 +294,10 @@ async function laneExposure(
 }
 
 /**
- * Platform policy complete and every latest published rule non-negative against
- * the exact sampled projection. Bounded: more than 1000 scopes is a refusal.
+ * Platform policy complete and every latest platform and account rule non-negative
+ * against the exact sampled projection. Bounded: more than 1000 scopes is a refusal.
+ * Retained story rows are not read: nobody can publish a remedy for one, and a story
+ * whose policy holds rules receives no new funding anyway.
  */
 async function policyState(
   tx: Tx,
@@ -315,6 +305,7 @@ async function policyState(
 ): Promise<{ platformComplete: boolean; headroomOk: boolean }> {
   const scopes = await tx.execute<{ scope_kind: ScopeKind; scope_key: string }>(
     sql`select distinct scope_kind, scope_key from usage_policy_revision
+        where scope_kind <> 'story'
         order by scope_kind, scope_key limit 1001`,
   );
   if (scopes.rows.length > 1000) {
@@ -590,6 +581,8 @@ export async function executeAdminCommand(
       }
 
       case 'publish_policy': {
+        // A recorded story publication still replays above; no new one is accepted.
+        if (cmd.scopeKind === 'story') return refuse('story_policy_retired');
         const scope: ScopeRef = { kind: cmd.scopeKind, key: cmd.scopeKey };
         if (
           (scope.kind === 'platform' && scope.key !== 'platform') ||

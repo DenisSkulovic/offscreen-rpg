@@ -2,12 +2,12 @@
 
 **Standing (2026-12-06):** the **early-start set is COMMISSIONED** by the owner on 2026-12-06, through direct approval of the [commission briefing](https://claude.ai/artifact/RyHQQoAYR7rA2yq5j3vYLs), from packets `3faa22cc4`:
 - W6-04 T01–T06, W6-05, W6-07b, W6-03 T01–T03 and W6-08 T01;
-- later W6 tasks are released as their recorded predecessors join, with no repeated routine approvals;
+- later W6 tasks are commissioned and released by the task-level source prerequisites and proof boundaries below, with no repeated routine approvals. Source authorship need not wait for an entire predecessor Change to join; actual joins retain their required proof and real source dependencies;
 - target `implementation/wave-vi-first-playable`, cut from main;
 - resources: disposable PostgreSQL 18 and a local Temporal dev server only.
 - The six Wave VI designs and their [shared contracts](../../../designs/committee/first-playable/CONVERGENCE.md) were owner-ratified on 2026-12-06 at `7aa286d42`. The ratification covered design and canon promotion and construction planning. It is recorded in the [committee README](../../../designs/committee/first-playable/README.md).
-- Not authorized (apart from the one-time [2026-12-07 visibility checkpoint](../README.md)): integration of implementation source into main, paid calls, funded activation, Worker activation in shared environments, deployment, Usage lane concurrency, OD-W6-10, fork, and Collections withdrawal.
-- Every proof is NOT RUN.
+- Not authorized: integration of implementation source into main, paid calls, funded activation, Worker activation in shared environments, deployment, Usage lane concurrency, OD-W6-10, fork, and Collections withdrawal.
+- Proof standing is recorded in each Change receipt and the construction state below; source joins do not establish joint acceptance.
 
 ## Basis
 
@@ -16,73 +16,95 @@
 | Authority | Shared contracts in [CONVERGENCE](../../../designs/committee/first-playable/CONVERGENCE.md). Design candidates: [FSX](../../../designs/open/first-story-experience/E2-CANDIDATE.md), [SCP](../../../designs/open/starter-content/E2-CANDIDATE.md), [DUR](../../../designs/open/durable-agent-execution/E2-CANDIDATE.md), [LWP](../../../designs/open/agent-streaming/E2-CANDIDATE.md), [DWB](../../../designs/open/story-workbench/E2-CANDIDATE.md), [PLIB](../../../designs/open/product-library/E2-CANDIDATE.md). Canon: [spending and entitlements](../../../../docs/technical/platform/spending-and-entitlements.md), [HTTP contracts](../../../../docs/technical/platform/http-api-and-client-contracts.md), [identities](../../../../docs/technical/platform/identities-and-access.md), [security](../../../../docs/technical/platform/security-and-trust-boundaries.md). |
 | Planning base | Main `9ec1a05f4` (packages unchanged on main `6f93fcd1c`). Source anchors for Stories, Storyteller, Collections and Story Play were taken from the Wave V target `implementation/domain-wave-v`, now at `10aaebc81` (WVW-10 joined, migration 0005; Stories and Storyteller unchanged since `26a3e2d2f`, Collections line numbers shifted). Story Play anchors are the planned WVW-07/08 outputs; all anchors are rechecked at dispatch. |
 | Wave V dependency | [Wave V writer group](../wave-v-writer/README.md): WVW-07, WVW-08 (including T05a) and WVW-10 are in main `c7ed34cd214d9c27a627269547825330f7cf24da`, source `56c5a11a493253d9ca7e032528f8783afa67d10c`. That is source integration, not acceptance. This target contains that main. WVW-09 is joined and its joint native qualification passed (147/147, review ACCEPT); it is in main `02951092d2cc557512849768f2be358b62861aae` (2026-12-07), so W6-11's WVW-09 edge is satisfied. W6-11's other predecessors remain binding. WVW-10 G03/G04 stay with the acceptance lead and do not gate W6 construction. |
-| Route | Material multi-task delegation. Each Change has CHANGE, TASKS, SOURCE-MAP and PROOF. Dispatch requires one readiness review and an owner commission. |
+| Route | Existing commissioned multi-Change batch. Each Change has CHANGE, TASKS, SOURCE-MAP and PROOF. Dispatch uses the current task-level release and scoped source checks; no repeated commission or blanket review. |
 | Branches | Integration target `implementation/wave-vi-first-playable`, created from main after the commission. Each Change uses `change/w6-NN-<slug>` from that target and joins it, never main. |
 
 ## Changes
 
-| Change | Outcome | Source predecessors | Can start before Wave V merges |
+| Change | Outcome | Source prerequisites for construction (not whole-Change join gates) | Standing |
 | --- | --- | --- | --- |
-| [W6-01](../../archive/2026-12/other/2026-12-07--w6-01-stories-successor/CHANGE.md) | Stories successor: creative settings, provenance, launch intent v2 | Wave V; W6-02 T01 (settings schema) | No |
-| [W6-02](../../archive/2026-12/other/2026-12-07--w6-02-storyteller-builtins/CHANGE.md) | Storyteller built-in profiles, skills, creative defaults, operator publisher | Wave V (WVW-03/04) | Content files only |
-| [W6-03](w6-03-starter-content/CHANGE.md) | Starter templates, Bell Beneath the Tide, verified `publishPreparedOpening` | T04: W6-02 T06. T05: WVW-07/08, W6-02 | **T01–T03 yes** |
-| [W6-04](../../archive/2026-12/other/2026-12-06--w6-04-usage-composition/CHANGE.md) | Usage `financeTransaction` composition, tx-scoped operations, Run binding, sponsored funding | None | **Yes** |
-| [W6-05](../../archive/2026-12/other/2026-12-06--w6-05-models-agents-execution/CHANGE.md) | Models production step adapter, provider fetch wrapper, transport factory, preview sink; Agents `notInvoked` | None | **Yes** |
-| [W6-06](w6-06-launch-admission/CHANGE.md) | Launch quotes, finance-first command admission, status recovery | WVW-07/08, W6-01, W6-03, W6-04 | No |
-| [W6-07b](../../archive/2026-12/other/2026-12-06--w6-07b-temporal-payload-codec/CHANGE.md) | Temporal payload codec and claim check | None | **Yes** |
-| [W6-07](w6-07-durable-execution/CHANGE.md) | Durable steps, custody, Workflow, generic Worker host | WVW-07/08, W6-04, W6-05, W6-06, W6-07b | No |
-| [W6-08](w6-08-http-surface/CHANGE.md) | Player HTTP, session incarnation tag, player progress stream | W6-01/02/03/06/07, Wave V | **T01 (tag and guard) yes** |
-| [W6-09](w6-09-first-story-web/CHANGE.md) | First-story web journey | W6-08; reference picker needs W6-10b T03 | No |
-| [W6-10](w6-10-workbench/CHANGE.md) | Developer workbench, designation and hold providers, `/api/dev/capabilities`, dev progress stream, preview publisher | W6-06, W6-07, W6-08, W6-10b T02 (viewer) and T03 (`offscreenDeploymentSchema`) | No |
-| [W6-10b](w6-10b-library/CHANGE.md) | Product Library first-story slice: reference catalogue, story archive, shared viewer, the one deployment enum | Wave V including WVW-08 T05a; W6-08; T04 also needs W6-09 T01 | No |
-| [W6-11](w6-11-joint-qualification/CHANGE.md) | Joint provider-free qualification: Playwright first-story journey, live progress and accessibility, workbench and library, process faults, T0 lock-hold and evidence measurements, and a combined receipt | All W6-01..10b joined, plus WVW-09 | No |
+| [W6-01](../../archive/2026-12/other/2026-12-07--w6-01-stories-successor/CHANGE.md) | Stories successor: creative settings, provenance, launch intent v2 | Wave V; W6-02 T01 (settings schema) | Joined |
+| [W6-02](../../archive/2026-12/other/2026-12-07--w6-02-storyteller-builtins/CHANGE.md) | Storyteller built-in profiles, skills, creative defaults, operator publisher | Wave V (WVW-03/04) | Joined |
+| [W6-03](../../archive/2026-12/other/2026-12-07--w6-03-starter-content/CHANGE.md) | Starter templates, Bell Beneath the Tide, verified `publishPreparedOpening` | T04: W6-02 T06. T05: WVW-07/08, W6-02 | Joined |
+| [W6-04](../../archive/2026-12/other/2026-12-06--w6-04-usage-composition/CHANGE.md) | Usage `financeTransaction` composition, tx-scoped operations, Run binding, sponsored funding | None | Joined |
+| [W6-05](../../archive/2026-12/other/2026-12-06--w6-05-models-agents-execution/CHANGE.md) | Models production step adapter, provider fetch wrapper, transport factory, preview sink; Agents `notInvoked` | None | Joined |
+| [W6-06](../../archive/2026-12/other/2026-12-07--w6-06-launch-admission/CHANGE.md) | Launch quotes, finance-first command admission, status recovery | WVW-07/08, W6-01, W6-03, W6-04 (joined); T02b consumes corrected Usage T02a | Joined |
+| [W6-07b](../../archive/2026-12/other/2026-12-06--w6-07b-temporal-payload-codec/CHANGE.md) | Temporal payload codec and claim check | None | Joined |
+| [W6-07](w6-07-durable-execution/CHANGE.md) | Durable steps, custody, Workflow, generic Worker host | T01 and independent T02 custody: joined WVW-07/08, W6-04/05/07b; financial and attempt bindings consume W6-06 exact outputs; T04 retrieval hold | Early schema/custody released |
+| [W6-08](w6-08-http-surface/CHANGE.md) | Player HTTP, session incarnation tag, player progress stream | T02 host; T03 DTOs/list/publications; T04 subscriber/hints/stream mechanics; final projections and controllers consume exact W6-06/07 exports | Independent T02–T04 portions released |
+| [W6-09](w6-09-first-story-web/CHANGE.md) | First-story web journey | T01 ownerTag source present on refreshed target; T02/T05 canonical DTOs from W6-08 T03; picker alone needs Library T03; live client needs phase contract | T01 released; then screen tasks |
+| [W6-10](w6-10-workbench/CHANGE.md) | Developer workbench, designation and hold providers, `/api/dev/capabilities`, dev progress stream, preview publisher | T01 deployment schema from W6-10b T03; T02 composer/module seam; T03 exact evidence; T04 subscriber/preview seam; T06 viewer and inspection DTOs | Source portions released by actual seam |
+| [W6-10b](w6-10b-library/CHANGE.md) | Product Library first-story slice: reference catalogue, story archive, shared viewer, the one deployment enum | T01/T02 committed; T03 deployment schema independent, controllers need guard/refusal/read contracts; T04 viewer + OwnerScope + Library DTOs | T03 early portions released |
+| [W6-11](w6-11-joint-qualification/CHANGE.md) | Joint provider-free qualification: Playwright first-story journey, live progress and accessibility, workbench and library, process faults, T0 lock-hold and evidence measurements, and a combined receipt | Author fixtures/specs against settled interfaces; aggregate execution needs all W6-01..10b joined plus WVW-09 | Early authorship; final run held |
 
-**Critical path:** Wave V (WVW-07 → WVW-08, including T05a) on main → W6-02 → W6-01 → W6-06 → W6-07 → W6-08 T02–T07 → W6-09, W6-10 and W6-10b → W6-11.
+**Critical integration path:** W6-06 remaining admission/binding → W6-07 financial custody and durable runtime (RH-04 and scripted transport corrections at their affected seams) → W6-08 actual command/status/stream wiring → assembled player/Library/workbench routes → W6-11 aggregate proof. Independent HTTP, DTO, frontend, Library, inspection and durable-record source work overlaps that path. The exact limiting edge is reassessed from task receipts, not an assumed total order.
 
-## Construction state and resume schedule (2026-12-06)
+## Construction state and dispatch (2026-12-07)
 
-**Released:** main `5ee05cc13e207d0f3ad1f176901bf06fb56b073b` is merged into this target at `986d12e11`. W6-04, W6-02 and W6-01 from the current construction round are joined. Beyond the 2026-12-07 visibility checkpoint, implementation source does not go to main.
+**Released:** main `e1dc7bc45` is merged into this target at `3f531f1ca`. It carries W6-08 T01 and W6-10b T01–T02 source; those Changes stay open. W6-04, W6-02, W6-01, W6-03, W6-05, W6-07b and W6-06 are joined. Implementation source does not go to main.
 
-| Change | State | Branch and worktree (preserved) |
+Four terms are separate: a task may be **authored** once the producer interfaces it names are committed; a dependency is **available** when its source is committed; a Change **joins** only with its own proof; **qualification** is W6-11 and group acceptance. Authoring on a committed interface releases no join, and no unfinished producer Change is merged through another Change.
+
+| Change | State | Branch and worktree |
 | --- | --- | --- |
 | W6-07b | DONE at source scope, joined `664a8b6f9` | Retired |
 | W6-05 | DONE at source scope, joined `84f88fd2e` | Retired |
 | W6-04 | DONE at source scope, joined `64775a900`; G02 native 63/63 (migration `0008_lying_union_jack.sql` is on this target) | Retired |
-| W6-03 | T01–T04 committed at `6835a6d5a`. T05 is eligible: W6-01 and W6-02 are joined | `change/w6-03-starter-content`, `../offscreen-rpg-w6-03-starter-content` |
-| W6-08 | T01 accepted (`228a6f4d6`). T02–T07 wait for W6-06/07. `refusal-codes.ts` does not exist yet | `change/w6-08-http-surface`, `../offscreen-rpg-w6-08-http-surface` |
+| W6-03 | DONE at source scope, joined `3a13f74bf`; Story Play native 154/154; no migration. G03 prepared launch is NOT RUN ([receipt](../../archive/2026-12/other/2026-12-07--w6-03-starter-content/PROOF.md#receipt-2026-12-07)) | Retired |
 | W6-02 | DONE at source scope, joined `8857d0e36`; G02 native 31/31 (migration `0009_serious_thunderbolt.sql` is on this target). G03 STO acceptance is NOT RUN and stays with group acceptance ([receipt](../../archive/2026-12/other/2026-12-07--w6-02-storyteller-builtins/PROOF.md#receipt-2026-12-07)) | Retired |
-| W6-10b | T01 and T02 committed at `47d41be72`. T03 waits for `apps/api/src/http/refusal-codes.ts` | `change/w6-10b-library`, `../offscreen-rpg-w6-10b-library` |
 | W6-01 | DONE at source scope, joined `4c747d566`; native Stories 32/32 and Story Play 148/148 (migration `0010_fearless_scarlet_spider.sql` is on this target). G03 Stories acceptance is NOT RUN and stays with W6-06 and group acceptance ([receipt](../../archive/2026-12/other/2026-12-07--w6-01-stories-successor/PROOF.md#receipt-2026-12-07)) | Retired |
-| W6-06, 07, 09, 10, 11 | Not started. W6-11's WVW-09 edge is satisfied (main `02951092d`); it still waits for every other predecessor | None yet |
+| W6-06 | DONE at source scope, joined `91ae241a3`; Story Play native 200/200, Usage native 73/73 (migration `0011_narrow_pyro.sql` is on this target); independent review: no Critical or High ([receipt](../../archive/2026-12/other/2026-12-07--w6-06-launch-admission/PROOF.md#receipt-t07-migration-and-gates-2026-12-07)). T0 lock-hold p99 is W6-11's | Retired |
+| W6-08 | T01–T04 released parts done at unit scope, including Home, story list, story view, phase projection and the browser-safe request and response schemas (not the launch selection). T05 waits for `startAdmitted`; T06 and T07 after it | `change/w6-08-http-surface`, `../offscreen-rpg-w6-08-http-surface` |
+| W6-10b | T01, T02 and the T03 deployment schema done; the T03 controllers are held (refusal table unjoined, API dependencies, and an archive route/read mismatch recorded on the card) | `change/w6-10b-library`, `../offscreen-rpg-w6-10b-library` |
+| W6-07 | T01, T02 and T03 (bind, close, publish) done at unit scope; paid step custody also 13/13 natively with a throwaway migration. T03 not-invoked recording held; T04 held (RH-04, decisions below), so T05–T07 wait | `change/w6-07-durable-execution`, `../offscreen-rpg-w6-07-durable-execution` |
+| W6-09 | T01, T02, T05 and T06 source committed; T02 onward proven only in a composition with the unjoined W6-08 source. T03 partly waits on the launch selection decision; T04 and T07 after it | `change/w6-09-first-story-web`, `../offscreen-rpg-w6-09-first-story-web` |
+| W6-10 | T01 source committed; it does not typecheck until the W6-10b deployment schema joins | `change/w6-10-workbench`, `../offscreen-rpg-w6-10-workbench` |
+| W6-11 | T01 harness authored; stack, smoke and browser guard NOT RUN | `change/w6-11-joint-qualification`, `../offscreen-rpg-w6-11-qualification` |
+| [RH-MAINT-01](../../archive/2026-12/other/2026-12-07--rh-maint-01-input-correctness/CHANGE.md) (repository maintenance, not a W6 Change) | Publisher containment joined `dc78030c0`; publisher tests 17/17 on the merged tree. Releases no W6 task or gate | Retired |
 
-**Dispatch order.** Completed source stays on its Change branch until a guarded join. Tasks not ordered against each other may run in parallel. Beyond the 2026-12-07 visibility checkpoint, implementation source does not go to main.
+**Releases and holds (source authorship):** Refill up to four useful construction streams within the existing client and host budget; prioritize producer interfaces that unblock consumers. Separate Change worktrees isolate builds. Independent task workers own disjoint files; serialize actual shared writes and heavy native resource use, not unrelated source.
 
-1. W6-03 T01–T04 and W6-10b T01–T02 are committed on their Change branches. W6-04, W6-02 and W6-01 are joined.
-2. W6-03 T05 is eligible.
-3. W6-10b T03 after T01 and after W6-08 creates the refusal table.
-4. W6-06 after W6-03; its W6-01 and W6-04 predecessors are joined.
-5. W6-07 after W6-06. W6-05 and W6-07b are joined.
-6. W6-08 T02–T07.
-7. W6-09, W6-10 and the rest of W6-10b.
-8. W6-11 after every other predecessor. WVW-09 is satisfied: joint native 147/147 on main `02951092d` (the earlier candidate `5516cdda0`, 128 PASS / 17 FAIL, is superseded).
+1. **W6-06:** joined.
+2. **W6-08:** T02, T03 and T04 need neither W6-06 nor W6-07; `StoryView` actions and pending launches bind the W6-06 outputs, and stream phase projections bind their inputs, when committed. T05 waits for the admission exports and `startAdmitted`. T06 may be authored against settled interfaces; `app.module.ts` writes are serialized. T07 waits for the assembled dependencies.
+3. **W6-09:** T01 → (T02 ∥ T05) once the corresponding W6-08 DTO source is committed; T02 → T03 → T04, T05 → T06, all → T07. No duplicate DTOs or stand-in production adapters. The reference picker shows its unavailable state until the Library contract exists; absent dev capabilities mean no dev controls. W6-09 can join on its actual player API proof without waiting for W6-10b or W6-10.
+4. **W6-10b:** the `deployment.ts` part of T03 first (one closed enum `development-poc`, `staging`, `production`, unset allowed), then the controllers; the refusal table, `env.schema.ts` and `app.module.ts` consume W6-08 T02 and actual read/guard contracts. T04 UI source consumes the viewer, committed Library DTO contract and W6-09 T01 OwnerScope; final route proof uses the actual joined dependencies. T05 fixture authorship overlaps settled source; native execution needs T01/T03 and actual HTTP dependencies, not T04.
+5. **W6-10:** T01 after committed `deployment.ts`; T02–T04 independent source follows their exact admission, step/effect, subscriber and preview contracts. T06 component authorship follows the viewer and inspection DTO/event contract, not all T05 execution. Hold exact evidence reads on RH-04/H02. T07 migration follows joined W6-07; inspection stays unavailable until real providers exist.
+6. **W6-07:** T01 → T02 helpers; the financial binding in T02 waits for the W6-06 policy and authority contracts; T03 waits for custody and admission; T04 retrieval binding is held on RH-04 and the served-observation correction, and Wave V retrieval is not repaired here; T05 ∥ T06 after T04, with T06 startup wiring consuming T05.
+
+7. **W6-11:** T01 fixture/auth/egress setup and T02–T06 test authorship against settled interfaces may overlap construction. Actual stack execution needs the real corresponding joined dependencies, explicit scripted sender and synthetic authority. T07 aggregate execution requires all required joins and acceptance edges, including WVW-09.
+
+**Open planner decisions (2026-12-07).** Each is recorded on its card; none stops unaffected work.
+
+| Change | Decision |
+| --- | --- |
+| W6-07 (critical path) | T04 is held on RH-04. Its correction, WVW-R02, is joined on `implementation/domain-wave-v` at `a67158ac2` and is on neither main nor this target. Authorize how it reaches this target |
+| W6-07 (before T04) | The Models step result gives only total tokens; without input and output measurements every charge carries a sticky `missing_metering` hold |
+| W6-07 (before T04) | A step refused `unresolved_effect` is failed and gets no further try, and one unknown cost blocks the lane for every player. Say what the writer loop does |
+| W6-07 | `recordNotInvoked` has no source for the effect row's tool name, version and input digests |
+| W6-07 | A bind refusal leaves the attempt running with its operation open and no path that ends it |
+| W6-08 / W6-09 | The launch selection has no browser-safe home (it depends on Stories and Storyteller definitions) |
+| W6-09 | Operations have no proof of non-admission, so a command that never arrived leaves its tab on Check status; T04 cannot use the story-play progress hook from the stories package |
+| W6-07 | DUR keeps the digest of an erased step result; the T01 table check forbids it. Settle before that migration |
+| W6-07 | A retry reuses the admission's `composition_digest`; after a cap, route or configuration change `bindAttempt` would refuse it |
+| W6-06 / W6-07 | Any in-flight dispatch in a lane refuses other accounts' new operations, and auto-advance records it as `funding_unavailable` |
+| W6-10b | The archive reads do not provide the PLIB §3 document list or return `edition` |
+| W6-11 | The composition fixture role has no AuthN or Stories grants, so it cannot be the stack runtime role as written |
+| W6-10 | "Designated user is the story creator" has no database mechanism, because `story` records no creator |
+
+**Serialized writes:** `tables.ts`, migrations, manifests, lockfile, `app.module.ts`, `env.schema.ts`, `next.config.ts`, package exports, tooling and the refusal table; also serialize actual shared-file and heavy native-resource collisions. Use exact committed producer interfaces for early authorship. If a build needs unjoined producer source, use an isolated candidate composition for focused checks; never merge an unfinished producer transitively through another Change. Preserve existing Change branch ownership and required join proof, RH-04 and funded/operational holds. Reconcile active branch-owned packet corrections and newer receipts without reverting them.
 
 **Open checks on this target after the main merge** (none is a Wave VI Change gate unless that Change lists it):
 
 | Check | Finding | Owner |
 | --- | --- | --- |
-| `pnpm lint:deps` | `temporal-payloads/src/testing.ts` imports the devDependency `@temporalio/worker` | MONO dependency-cruiser carry |
-| `pnpm lint:deps:test` (T07a coverage) | `tools/storyteller-publish` is outside the `lint:deps` globs | MONO dependency-cruiser carry |
-| Not yet a check | `.dependency-cruiser.cjs` has no `@offscreen/usage/composition` rule (Story Play and Usage only) or its fixture. ESLint and `module-graph.mjs` enforce it meanwhile | MONO dependency-cruiser carry |
-| `@offscreen/content-packages` unit | The directory-import size-limit case fails; the package is identical on main | Unassigned |
+| ESLint | Baseline findings remain in `apps/api`, `apps/worker/test` and one Usage integration test, which W6-07 and W6-08 touch | Each file's owner |
+| `repo:module-graph` | Fails on the baseline; no Wave VI proof depends on it | MONO (retirement) |
+| Workspace import declared only in `devDependencies` | `lint:deps` does not refuse it from production source, and does not check package-level cycles, until MONO’s retirement join adds its reduced manifest and cycle checks to `lint:deps` | MONO |
+| Turbo test inputs | `content/` is outside the `content-packages` and `story-play` test inputs, so a content-only edit can return a cached PASS | MONO |
 
-**Migration numbers:** this target carries 0000–0010 (`0010_fearless_scarlet_spider.sql` adds the Stories settings and origin columns). The migration stream is free; the next migration is generated from this target. Numbers are never assigned by hand. W6-03, W6-05, W6-07b, W6-08, W6-09, W6-10b and W6-11 add no migration.
+**Migration numbers:** this target carries 0000–0011 (`0011_narrow_pyro.sql` adds the admission composition digest and the attempt Usage operation and start state). The migration stream is free; the next migration is generated from this target. Numbers are never assigned by hand. W6-03, W6-05, W6-07b, W6-08, W6-09, W6-10b and W6-11 add no migration.
 
-**UI-D01 coordination:**
-- UI-D01 E2 (the design-system evolution) is an open, unratified investigation. It is comparing Base UI, React Aria and Mantine in [UI-D01 E2](https://github.com/DenisSkulovic/offscreen-rpg/blob/e8281de08d5fe78fbd9302224d785d2d3ad7711a/work/designs/open/ui-foundation/E2-INVESTIGATION.md).
-- Wave VI does not adopt any E2 candidate and adds no shared primitive to `packages/web/design-system`. W6-09, W6-10 and W6-10b consume the ratified E1 `@offscreen/design-system` as it stands. Their screen-specific components stay inside their own feature packages (`stories-web`, `story-play-web`, `story-workbench`, `library`, `document-viewer`).
-- **If UI-D01 E2 is ratified before W6-09 dispatches:** those coordinators consume its ratified primitives, which is a successor-owned adaptation.
-- **If it is ratified later:** UI-D01's construction owns migrating these screens.
-- UI-D01's convergence reads these packets as consumer evidence (FSX, DWB and PLIB inputs). No Wave VI task waits on UI-D01.
+**UI-D01 coordination:** E2 is ratified at `4ea467e95dc4b5cf634dff8495df00d0def145e4` and commissioned; [current UI group](../ui-foundation/README.md) records its source and qualification. At frontend dispatch consume the actual ratified primitives present on the refreshed target, respecting outstanding UI adoption/qualification boundaries. Coordinate any shared primitive or required integration change with the UI owner; no Wave VI rewrite of the shared design system. Screen-specific components remain inside their feature packages. Independent component authorship does not wait for UI-wide acceptance; use the stable published primitives, not an unqualified alternative or duplicate primitive. UI-D01's remaining adoption and qualification remain its own obligations.
 
 ## Readiness (2026-12-06)
 
@@ -100,18 +122,18 @@
 | W6-04 | READY WITH EXPLICIT LIMITS: T07 waits for the target, and the native suites use a disposable fixture role |
 | W6-01, W6-02, W6-06, W6-07, W6-08 (T01 READY now), W6-09, W6-10, W6-10b | READY (dependency-gated) |
 
-**First eligible dispatch set**, after a commission, on `implementation/wave-vi-first-playable` cut from main:
+**Original commissioned dispatch set (historical, 2026-12-06):**
 - W6-04 T01 → T02 → T03 → T04, with T05 in parallel and T06 after T01;
 - W6-05;
 - W6-07b;
 - W6-03 T01–T03;
 - W6-08 T01.
 
-**Deferred** (recorded, not blocking): log or count concealed `corrupt` library reads; name the reader outcome that maps to 503; W6-10b T02 could also start early.
+**Deferred** (recorded, not blocking): log or count concealed `corrupt` library reads; name the reader outcome that maps to 503. Current construction releases are in the schedule above.
 
 ## Collisions (serialize; not dependencies)
 
-- **Migration stream.** Generate each migration from the joined target in join order, last, and never renumber by hand. The order is Wave V (0004, WVW-10 as 0005, then WVW-07 and WVW-08), then W6-04 (0008), W6-02 (0009), W6-01 (0010), W6-06, W6-07 and W6-10 (see the resume schedule).
+- **Migration stream.** Generate each migration from the joined target in join order, last, and never renumber by hand. The order is Wave V (0004, WVW-10 as 0005, then WVW-07 and WVW-08), then W6-04 (0008), W6-02 (0009), W6-01 (0010), W6-06, W6-07 and W6-10 (see the construction state).
 - **Lockfile and manifests** belong to the custodian. New dependencies:
   - `ai` and the provider SDK, promoted to Models in W6-05;
   - the `@temporalio` catalog move in W6-07;
@@ -119,7 +141,7 @@
   - `@tanstack/react-query` in W6-09;
   - `diff` in W6-10;
   - the new packages `tools/storyteller-publish` (W6-02) and `@offscreen/temporal-payloads` (W6-07b).
-- **`eslint.config.mjs` and `module-graph.mjs`** are shared by W6-04, W6-07b and W6-07.
+- **`eslint.config.mjs` and `.dependency-cruiser.cjs`** are shared by W6-04, W6-07b and W6-07. `module-graph.mjs` remains until MONO retires it and is no Wave VI proof obligation. **Wave VI releases the analyzer** to MONO-D01-07 on that condition: the retirement keeps its reduced manifest and cycle checks inside `lint:deps` (the candidate script at `a517f50b4` passes on this target) and keeps `domain-no-nestjs` with its fixtures.
 - **App and registry files:**
   - `apps/api` `app.module.ts` and `env.schema.ts`: W6-08, W6-10 and W6-10b;
   - `apps/web` `next.config.ts`: W6-09, W6-10 and W6-10b;

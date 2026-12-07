@@ -7,7 +7,7 @@ All NOT RUN at planning.
 
 | Gate | Before | Content |
 | --- | --- | --- |
-| G01 source | Join | Build, typecheck, lint and unit tests of `@offscreen/authn`, `@offscreen/stories`, `@offscreen/story-play`, `@offscreen/cache` and `@offscreen/api`. The module graph shows no domain package importing `@nestjs/*` and `./schemas` importing no server module |
+| G01 source | Join | Build, typecheck and unit tests of `@offscreen/authn`, `@offscreen/stories`, `@offscreen/story-play`, `@offscreen/cache` and `@offscreen/api`. `pnpm build`, `pnpm lint:deps` (JSON report `summary.error` 0), `pnpm lint:deps:test` and ESLint on the touched packages. `domain-no-nestjs` (runtime edges) and ESLint (type imports too) refuse a domain package importing `@nestjs/*`. A closure test over the built `./schemas` entries shows no server module is reachable; the direct-edge `sql-free` and warning-severity `schemas-pure` rules do not prove this |
 | G02 native (T07) | Join | The cases below |
 | Browser journey | W6-09 / W6-11 | FSX §10 last row |
 

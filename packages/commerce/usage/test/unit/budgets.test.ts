@@ -161,10 +161,10 @@ test('selectors match exact fields only and an empty selector matches all', () =
 });
 
 test('required scopes and the revision vector must agree exactly', () => {
-  const required = requiredScopes({ accountId: ACCOUNT, storyId: 'story-1' });
+  const required = requiredScopes({ accountId: ACCOUNT });
   assert.deepEqual(
     required.map((scope) => scope.kind),
-    ['platform', 'account', 'story'],
+    ['platform', 'account'],
   );
   const entry = (
     scopeKind: 'platform' | 'account' | 'story',
@@ -175,45 +175,37 @@ test('required scopes and the revision vector must agree exactly', () => {
     revision: '1',
     digest: 'a'.repeat(64),
   });
-  const full = [
-    entry('platform', 'platform'),
-    entry('account', ACCOUNT),
-    entry('story', 'story-1'),
-  ];
+  const full = [entry('platform', 'platform'), entry('account', ACCOUNT)];
   assert.equal(checkRevisionVector(full, required), undefined);
   assert.equal(
-    checkRevisionVector(full.slice(0, 2), required),
+    checkRevisionVector(full.slice(0, 1), required),
     'missing_scope',
   );
+  // A historical three-scope vector names a scope that no longer funds anything.
   assert.equal(
-    checkRevisionVector([...full, entry('story', 'story-2')], required),
+    checkRevisionVector([...full, entry('story', 'story-1')], required),
     'unexpected_scope',
   );
   assert.equal(
     checkRevisionVector([...full, entry('platform', 'platform')], required),
     'unexpected_scope',
   );
-  // Without a story, a story entry is unexpected.
-  assert.equal(
-    checkRevisionVector(
-      full,
-      requiredScopes({ accountId: ACCOUNT, storyId: null }),
-    ),
-    'unexpected_scope',
-  );
 });
 
 test('a missing snapshot denies while an explicitly empty one is valid', () => {
-  const required = requiredScopes({ accountId: ACCOUNT, storyId: 'story-1' });
-  const stored = (story: readonly MoneyRule[] | undefined): ScopeRules =>
+  const required = requiredScopes({ accountId: ACCOUNT });
+  const stored = (account: readonly MoneyRule[] | undefined): ScopeRules =>
     new Map([
       [scopeId(required[0]!), [rule('life', '9')]],
-      [scopeId(required[1]!), [rule('life', '9')]],
-      [scopeId(required[2]!), story],
+      [scopeId(required[1]!), account],
     ]);
   assert.equal(resolveSnapshot(required, stored([])), undefined);
   assert.equal(
     resolveSnapshot(required, stored(undefined)),
+    'snapshot_missing',
+  );
+  assert.equal(
+    resolveSnapshot(required, new Map([[scopeId(required[1]!), []]])),
     'snapshot_missing',
   );
   const many = Array.from({ length: 21 }, (_, index) => rule(`r${index}`, '1'));

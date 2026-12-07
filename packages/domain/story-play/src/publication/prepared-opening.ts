@@ -40,8 +40,9 @@ export async function commitPreparedOpening(
 }
 
 /**
- * The production authored entry. The caller names a pin in the server's reviewed release and
- * never supplies bytes, a release value or a clearance. A pin that is no longer listed throws,
+ * The production authored entry. The caller names a pin and passes the server's own
+ * `readStarterRelease` result; that value is trusted server configuration, never request data.
+ * No bytes, publication value or clearance are accepted. A pin that is no longer listed throws,
  * so a caller-owned launch transaction cannot commit its provisional story and admission.
  */
 export async function publishPreparedOpening(

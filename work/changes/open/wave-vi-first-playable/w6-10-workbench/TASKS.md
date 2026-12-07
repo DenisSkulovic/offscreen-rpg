@@ -1,14 +1,14 @@
 # W6-10 | Task queue
 
-- **Base:** `implementation/wave-vi-first-playable` with W6-06, W6-07, W6-08, W6-10b T02 and W6-10b T03 joined. Record the SHA at dispatch.
-- **State:** PLANNED — not commissioned. **Selected task:** none.
+- **Base:** latest `implementation/wave-vi-first-playable`; T01 consumes committed W6-10b T03 deployment schema; each later portion consumes actual admission, step/effect, subscriber, preview, DTO and viewer contracts. Full joined predecessors apply to final integration/proof, not independent source. Record SHA at dispatch.
+- **State:** commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07). **Selected task:** none; T01 follows the W6-10b `deployment.ts`.
 - **Contract owners:** [DWB](../../../../designs/open/story-workbench/E2-CANDIDATE.md) and [CHANGE](CHANGE.md).
 - **Shared locks:**
   - the migration stream (T07);
   - `apps/api/src/{app.module.ts,config/env.schema.ts}`;
   - `apps/worker/src/**` (W6-07);
   - package exports and the lockfile (custodian).
-- **DAG:** T01 → T02 → (T03 ∥ T04) → T05 → T06; T07 after T01–T05.
+- **DAG (source):** T01 → (T02 ∥ T03 ∥ T04), subject to their exact external source edges. T05 consumes T03/T04 and actual provider/module contracts. T06 UI authorship consumes inspection DTOs and shared viewer without waiting for T05 route execution; final activation consumes T05. T07 native/migration after T01–T05 and joined W6-07; test authorship may overlap. RH-04 holds only affected exact served-evidence reads and their acceptance.
 - **Every dev read:**
   1. Re-check the deployment, `DEV_INSPECTORS` membership, the live designation and current `can_read`, in one read transaction.
   2. Write the audit row.
@@ -18,6 +18,7 @@
 
 ## T01 | Inspection configuration, designation and audit | PLANNER-READY
 
+- **Release:** once W6-10b T03 deployment schema is committed. Independent config/designation/audit source; serialize `tables.ts` ownership and later migration generation. No W6-06/07/08 whole-Change wait.
 - **Depth:** high (the authority boundary).
 - **May write:**
   - `packages/domain/story-play/src/inspection/{config,designation,audit}.ts`;
@@ -46,12 +47,12 @@
 ## T02 | Designation and hold providers | PLANNER-READY
 
 - **Depth:** PATCH (no lock order change; no W6-06 file edit).
-- **Requires:** T01, W6-06 joined.
+- **Requires:** T01, actual W6-06 T04 launch provider contract and W6-08 story-play module source; final provider registration follows joined prerequisites.
 - **May write:**
   - `apps/api/src/modules/story-play/story-play.module.ts` (the `holdPermitted` and `designate` providers, bound to T01 with the parsed inspection config);
   - `apps/api/test/story-play-providers.test.mjs`.
 - **Read:**
-  - W6-06 [T04](../w6-06-launch-admission/TASKS.md#t04--launch-transaction-t0--planner-ready);
+  - W6-06 [T04](../../../archive/2026-12/other/2026-12-07--w6-06-launch-admission/TASKS.md#t04--launch-transaction-t0--planner-ready);
   - [shared contracts §2.2](../../../../designs/committee/first-playable/CONVERGENCE.md#22-launch-transaction-t0).
 - **Algorithm:**
   - Provide `designate = (tx, actor, storyId) => designateInTransaction(tx, cfg, actor, storyId)` and `holdPermitted = (tx, actor) => holdPermitted(cfg, actor)` to the W6-06 composers. W6-06 T04 already calls `deps.designate` after Stories creates the story (step 5) when `inspect` is true, and `inspect` is already in its selection digest.
@@ -65,6 +66,7 @@
 
 ## T03 | Inspection reads and diff | PLANNER-READY
 
+- **Release:** after T01 and exact record sources, author independent manifest/event projections and owning DTOs. Hold served-revision/step-detail/diff portions whose exact identities depend on RH-04/H02; never infer or substitute latest content.
 - **Depth:** high.
 - **Requires:** T01.
 - **May write:**
@@ -95,7 +97,7 @@
 ## T04 | Dev stream and preview publisher | PLANNER-READY
 
 - **Depth:** high.
-- **Requires:** T01, W6-07 joined.
+- **Requires:** T01 and actual W6-08 subscriber/W6-05 preview contract for stream mechanics; final Worker wiring consumes W6-07 host and activity exports. No whole-Change wait for independent stream source.
 - **May write:**
   - `packages/domain/story-play/src/progress/{dev-stream,preview-publisher}.ts`;
   - `apps/worker/src/**` (preview wiring only);
@@ -142,7 +144,7 @@
 ## T06 | Workbench web package and route | PLANNER-READY
 
 - **Depth:** PATCH.
-- **Requires:** T05, W6-10b T02.
+- **Requires:** W6-10b T02 viewer and canonical T03/T04 inspection DTO/event contract for component source; T05 real API for final route activation and qualification.
 - **May write:**
   - `packages/web/story-workbench/**` (`screens/workbench-screen.tsx`, `components/{attempt-selector,file-tree,artifact-pane,diff-view,timeline,context-view,usage-view,coverage-label,preview-pane}.tsx`, `queries.ts`, `live/use-dev-events.ts`, `server/**`, `test/**`);
   - `apps/web/app/(authenticated)/dev/stories/[storyId]/page.tsx`;
@@ -169,7 +171,7 @@
 ## T07 | Migration and native suite | PLANNER-READY
 
 - **Depth:** high.
-- **Requires:** T01–T05.
+- **Requires:** T01–T05 and joined W6-07 for migration/native execution; test authorship can overlap settled source. All assigned Change proof and T06 completion remain required before join.
 - **May write:** one generated migration and its journal; `packages/domain/story-play/test/integration/inspection/**`.
 - **Algorithm:** generate the migration last on the stream. Run [PROOF G02](PROOF.md#g02-cases) on a disposable PostgreSQL 18, a disposable Redis and the W6-05 scripted transport.
 - **Stop:** any case needs a live provider or shared Redis.

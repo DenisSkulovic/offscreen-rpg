@@ -1,12 +1,10 @@
 # W6-11 | Task queue
 
-- **Base:** `implementation/wave-vi-first-playable` with Wave V on main (WVW-07, WVW-08, WVW-09) and every W6 Change joined. Record the SHA at dispatch and refresh the anchors in [SOURCE-MAP](SOURCE-MAP.md) first; Story Play, API and web anchors were written against planned outputs.
-- **State:** PLANNED — not commissioned. **Selected task:** none.
+- **Base:** latest `implementation/wave-vi-first-playable` with WVW-07/08/09 on main. For fixture/test authorship record the exact settled interface source at dispatch; refresh [SOURCE-MAP](SOURCE-MAP.md) anchors as producers land. Real execution uses actual joined prerequisites; T07 aggregate requires every W6 predecessor joined.
+- **State:** commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07). **Selected task:** independent fixture and scenario authorship only; execution held.
 - **Contract owners:** the six ratified designs and [CONVERGENCE](../../../../designs/committee/first-playable/CONVERGENCE.md); this [CHANGE](CHANGE.md) for scope.
 - **Shared locks:** `apps/web/package.json`, the root `package.json` scripts, `pnpm-workspace.yaml` catalog and the lockfile (custodian).
-- **DAG:** T01 → (T02 ∥ T03 ∥ T04 ∥ T05 ∥ T06) → T07.
-  - T02–T06 write disjoint spec files and share only the T01 fixtures.
-  - T05 and T06 restart or load processes and must not share a running stack with a browser task; each starts its own stack.
+- **DAG (authorship):** T01 fixture/source interface → (T02 ∥ T03 ∥ T04 ∥ T05 ∥ T06) → T07. T01 setup, auth helpers, egress guards and fixture contracts can start now; T02–T06 author disjoint spec/driver files against settled interfaces while construction continues. Do not invent production hooks, duplicate DTOs or pretend fixtures execute against missing producers. T01 smoke/actual stack execution and individual scenario runs need the real applicable joined source, explicit scripted sender and synthetic authority; T07 aggregate runs only after every required predecessor join and completed assigned proof. T05/T06 own separate stacks from browser cases; serialize heavy host-resource use.
 - **Common rules for T02–T06:**
   - Locators are role, label or visible text; web-first assertions; no `waitForTimeout` except where a case measures a time bound.
   - Every case creates its own users, stories and collections through the real APIs or the T01 seeders, so cases run in parallel workers.
@@ -39,12 +37,12 @@
   6. **Seeders** (`fixtures/seed.ts`): call the real package APIs only (designation for the workbench, a reference collection with editions, membership changes). No SQL inserts into product tables.
   7. **Smoke spec:** sign in, open Home, see the verified empty state; the egress record is empty.
 - **Test:** `pnpm --filter @offscreen/web test:e2e e2e/smoke.spec.ts` passes; with `TEMPORAL_CLI` unset it reports NOT RUN and fails; a deliberately injected `fetch('https://example.com')` in a scratch spec fails the run.
-- **Stop:** the API or Worker cannot be booted without a production code change for testing; a predecessor's scripted mode is missing.
+- **Stop (stack execution only):** the API or Worker cannot be booted without a production code change for testing, or the explicit scripted sender/authority predecessor is missing. Independent fixture/spec authorship continues; no new production test hook.
 
 ## T02 | First-story journey and session incarnation | PLANNER-READY
 
 - **Depth:** high.
-- **Requires:** T01.
+- **Requires:** settled T01 fixture interface and relevant producer contracts for authorship; real T01 stack and corresponding assembled prerequisites for execution.
 - **May write:** `apps/web/e2e/first-story/**.spec.ts`.
 - **Read:** [FSX §10](../../../../designs/open/first-story-experience/E2-CANDIDATE.md#10-proof-cases-all-not-run), [FSX §6](../../../../designs/open/first-story-experience/E2-CANDIDATE.md#6-session-incarnation-h3-g06-cf-8); W6-09 and W6-08 PROOF.
 - **Algorithm:** one spec per FSX row below, browser-driven through the real API:
@@ -62,7 +60,7 @@
 ## T03 | Live progress, failure states and accessibility | PLANNER-READY
 
 - **Depth:** high.
-- **Requires:** T01.
+- **Requires:** settled T01 fixture interface and relevant producer contracts for authorship; real T01 stack and corresponding assembled prerequisites for execution.
 - **May write:** `apps/web/e2e/live/**.spec.ts`, `apps/web/e2e/a11y/**.spec.ts`.
 - **Read:** [LWP §13](../../../../designs/open/agent-streaming/E2-CANDIDATE.md#13-proof-all-not-run-provider-free); FSX §10 SSE, opening-failure and layout rows; W6-08 and W6-09 PROOF.
 - **Algorithm:**
@@ -77,7 +75,7 @@
 ## T04 | Workbench and library in the browser | PLANNER-READY
 
 - **Depth:** medium.
-- **Requires:** T01.
+- **Requires:** settled T01 fixture interface and relevant producer contracts for authorship; real T01 stack and corresponding assembled prerequisites for execution.
 - **May write:** `apps/web/e2e/workbench/**.spec.ts`, `apps/web/e2e/library/**.spec.ts`.
 - **Read:** [DWB §10](../../../../designs/open/story-workbench/E2-CANDIDATE.md#10-proof-all-not-run-provider-free); [PLIB §9](../../../../designs/open/product-library/E2-CANDIDATE.md#9-proof-cases-all-not-run) P-02, P-06, P-08; W6-10 and W6-10b PROOF.
 - **Algorithm:**
@@ -92,7 +90,7 @@
 ## T05 | Process faults across the assembled stack | PLANNER-READY
 
 - **Depth:** high (fault injection).
-- **Requires:** T01.
+- **Requires:** settled T01 fixture interface and relevant producer contracts for authorship; real T01 stack and corresponding assembled prerequisites for execution.
 - **May write:** `apps/web/e2e/faults/**.spec.ts`, `apps/web/e2e/support/faults.ts`.
 - **Read:** [DUR §12](../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md) construction cases 2, 9, 10, 13, 15, 16; [W6-07 PROOF](../w6-07-durable-execution/PROOF.md#g02-cases); LWP §13 Redis and API restart rows.
 - **Algorithm:** each case starts its own stack, drives the story through the browser or the API, injects one process-level fault, and asserts the money and publication readback. Faults are only: signals to the API or Worker process, `pg_terminate_backend` on the runtime role's connections, stopping and starting Redis, and restarting the Temporal dev server. W6-07's in-transaction hooks are not used across processes.
@@ -110,7 +108,7 @@
 ## T06 | Measurement gates | PLANNER-READY
 
 - **Depth:** medium.
-- **Requires:** T01.
+- **Requires:** settled T01 fixture interface and relevant producer contracts for authorship; real T01 stack and corresponding assembled prerequisites for execution.
 - **May write:** `apps/web/e2e/measure/**` (a Node driver, not a browser spec), its output under `work/changes/open/wave-vi-first-playable/w6-11-joint-qualification/evidence/`.
 - **Read:** DUR §5 capacity paragraph; canon [spending and entitlements](../../../../../docs/technical/platform/spending-and-entitlements.md) M02; DWB §6; PLIB P-07; CONVERGENCE §10 item 7.
 - **Algorithm:**
@@ -123,7 +121,7 @@
 ## T07 | Aggregate run and receipt | PLANNER-READY
 
 - **Depth:** medium.
-- **Requires:** T02–T06.
+- **Requires:** T02–T06 and all required joined W6 predecessors, WVW-09 and applicable acceptance edges. Execute on one exact assembled target; do not infer acceptance from authored tests.
 - **May write:** `apps/web/package.json` script `qualify:first-story` (custodian), this packet's `RECEIPT.md`.
 - **Algorithm:** on one exact target SHA, in one sitting:
   1. apply the full migration stream from empty and verify that no migration was renumbered or edited since its join;

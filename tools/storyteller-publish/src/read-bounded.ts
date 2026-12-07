@@ -1,4 +1,6 @@
-import { open, readFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { lstat, open, realpath } from 'node:fs/promises';
+import { join, win32 } from 'node:path';
 
 export class ReleaseValidationError extends Error {
   readonly code: string;
@@ -22,40 +24,85 @@ export function decodeUtf8Fatal(bytes: Buffer): string {
 }
 
 export async function readBoundedBytes(
-  filePath: string,
+  root: string,
+  logicalPath: string,
   maxBytes: number,
 ): Promise<Buffer> {
-  const handle = await open(filePath, 'r');
+  const unsafe = () =>
+    new ReleaseValidationError(
+      'unsafe-source-path',
+      'profile source must be a contained regular file',
+    );
+  const parts = logicalPath.split('/');
+  if (
+    logicalPath.includes('\\') ||
+    logicalPath.includes('\0') ||
+    win32.parse(logicalPath).root !== '' ||
+    parts.some((part) => part === '' || part === '.' || part === '..')
+  )
+    throw unsafe();
+  if (!(await lstat(root)).isDirectory() || (await realpath(root)) !== root)
+    throw unsafe();
+
+  let filePath = root;
+  for (const [index, part] of parts.entries()) {
+    filePath = join(filePath, part);
+    const metadata = await lstat(filePath);
+    if (index < parts.length - 1 ? !metadata.isDirectory() : !metadata.isFile())
+      throw unsafe();
+  }
+  const expected = await lstat(filePath);
+  if (!expected.isFile() || (await realpath(filePath)) !== filePath)
+    throw unsafe();
+  if (expected.size > maxBytes)
+    throw new ReleaseValidationError(
+      'file-too-large',
+      `file exceeds ${maxBytes} bytes`,
+    );
+
+  const handle = await open(
+    filePath,
+    constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+  );
   try {
     const stat = await handle.stat();
-    if (stat.size > maxBytes) {
+    if (
+      !stat.isFile() ||
+      stat.dev !== expected.dev ||
+      stat.ino !== expected.ino
+    )
+      throw unsafe();
+    if (stat.size > maxBytes)
       throw new ReleaseValidationError(
         'file-too-large',
         `file exceeds ${maxBytes} bytes`,
       );
-    }
-    if (stat.size === 0) {
+    if (stat.size === 0)
       throw new ReleaseValidationError('empty-file', 'file is empty');
+    const buffer = Buffer.alloc(maxBytes + 1);
+    let offset = 0;
+    while (offset < buffer.length) {
+      const { bytesRead } = await handle.read(
+        buffer,
+        offset,
+        buffer.length - offset,
+        offset,
+      );
+      if (bytesRead === 0) break;
+      offset += bytesRead;
     }
-    const buffer = Buffer.alloc(stat.size);
-    const { bytesRead } = await handle.read(buffer, 0, stat.size, 0);
-    if (bytesRead !== stat.size) {
-      throw new ReleaseValidationError('read-error', 'short read');
-    }
-    return buffer;
+    if (offset > maxBytes)
+      throw new ReleaseValidationError(
+        'file-too-large',
+        `file exceeds ${maxBytes} bytes`,
+      );
+    if (offset !== stat.size)
+      throw new ReleaseValidationError(
+        'read-error',
+        'file length changed while reading',
+      );
+    return buffer.subarray(0, offset);
   } finally {
     await handle.close();
   }
-}
-
-export async function readBoundedUtf8(
-  filePath: string,
-  maxBytes: number,
-): Promise<string> {
-  return decodeUtf8Fatal(await readBoundedBytes(filePath, maxBytes));
-}
-
-/** One-shot read for small JSON manifests (size already checked). */
-export async function readUtf8File(filePath: string): Promise<string> {
-  return decodeUtf8Fatal(await readFile(filePath));
 }

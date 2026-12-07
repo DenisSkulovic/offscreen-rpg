@@ -15,7 +15,6 @@ import {
   seedPassage,
   digestOf,
   type Seeded,
-  type SeededPassage,
 } from '../fixtures/publication.js';
 import { admit, alice, bounded, key } from '../fixtures/rows.js';
 
