@@ -1,12 +1,13 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StoryView } from '@offscreen/story-play/schemas';
 import { storyKeys } from '../src/queries';
 import { NowScreen } from '../src/screens/now-screen';
 import {
   API,
+  FakeEventSource,
   OWNER,
   problem,
   publication,
@@ -91,6 +92,37 @@ const operation = () =>
   });
 
 describe('Now', () => {
+  beforeEach(() => {
+    FakeEventSource.opened = [];
+    vi.stubGlobal('EventSource', FakeEventSource);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('marks progress as possibly stale only while the stream is lost', async () => {
+    setup(() => view('a', first, { actions: {}, phase: 'writing' }));
+    renderNow();
+    await screen.findByText('The tide is <b>out</b>.');
+    const stale = /Progress may be out of date/;
+    expect(screen.queryByText(stale)).not.toBeInTheDocument();
+    expect(FakeEventSource.opened).toHaveLength(1);
+    const source = FakeEventSource.opened[0]!;
+
+    source.fail();
+    expect(screen.getByText(stale)).toBeInTheDocument();
+    expect(screen.getByText('The tide is <b>out</b>.')).toBeInTheDocument();
+
+    source.send({
+      type: 'ready',
+      protocol: 1,
+      tier: 'player',
+      owner: OWNER,
+      storyId: STORY,
+    });
+    expect(screen.queryByText(stale)).not.toBeInTheDocument();
+    // Let the revalidation of the loss settle inside the test.
+    await act(() => delay(20));
+  });
+
   it('shows the passage as text, each intention once with its maximum', async () => {
     const { reads } = setup();
     renderNow();

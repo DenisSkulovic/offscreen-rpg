@@ -14,6 +14,7 @@ import { ChoiceList } from '../components/choice-list';
 import { OpeningCostReview } from '../components/opening-cost-review';
 import { Passage } from '../components/passage';
 import { RetryPanel } from '../components/retry-panel';
+import { useStoryEvents } from '../live/use-story-events';
 import { storyViewOptions } from '../queries';
 import { type CommandNotice, useCommand } from '../use-command';
 
@@ -68,6 +69,7 @@ export function NowScreen({
   initial,
 }: NowScreenProps) {
   const story = useQuery(storyViewOptions(ownerTag, storyId, initial));
+  const connection = useStoryEvents({ storyId, ownerTag });
   const command = useCommand({ storyId, userId, ownerTag });
   const view = story.data?.kind === 'story' ? story.data.view : undefined;
   const publication = view?.publication ?? null;
@@ -154,6 +156,9 @@ export function NowScreen({
         <Passage publication={publication} headingRef={heading} />
       )}
       {PHASES[view.phase] && <p>{PHASES[view.phase]}</p>}
+      {connection === 'unavailable' && (
+        <p>Live updates are unavailable. Progress may be out of date.</p>
+      )}
       {activeOperation?.acceptedOptionLabel && (
         <p>You chose: {activeOperation.acceptedOptionLabel}</p>
       )}

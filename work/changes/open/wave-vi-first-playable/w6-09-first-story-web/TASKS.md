@@ -1,7 +1,7 @@
 # W6-09 | Task queue
 
 - **Base:** latest `implementation/wave-vi-first-playable`, including accepted ownerTag source. Actual W6-08 DTO outputs release relevant screen source before its full join; joined API and executable predecessors required for final activation/qualification. Record consumed SHA at dispatch.
-- **State:** commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07). T01 done at unit scope; `next build` and browser behaviour NOT RUN. T02 source is committed (16 tests in a composition with the unjoined W6-08 source); this branch does not typecheck until W6-08 joins. T05 source is committed too (21 tests in the same kind of composition). **Selected task:** none; T03 and T06 are next.
+- **State:** commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07). T01 done at unit scope; `next build` and browser behaviour NOT RUN. T02 source is committed (16 tests in a composition with the unjoined W6-08 source); this branch does not typecheck until W6-08 joins. T05 source is committed too (21 tests in the same kind of composition). T06 is committed and wired into `NowScreen` (35 package tests). **Selected task:** none; T03 is next, partly held on the browser launch selection.
 - **Contract owners:** [FSX](../../../../designs/open/first-story-experience/E2-CANDIDATE.md) and [CHANGE](CHANGE.md).
 - **Shared locks:** `apps/web/next.config.ts`, `pnpm-workspace.yaml` and the lockfile (custodian).
 - **DAG (source):** T01 → (T02 ∥ T05); T02 → T03 → T04; T05 → T06; all → T07. T02/T05 consume the corresponding W6-08 T03 owning DTO source; T03 consumes selection DTOs; T06 consumes the player phase/event contract. Use MSW and Testing Library against canonical schemas, not a running Temporal stack. Real route integration and final join retain joined predecessors.
@@ -164,6 +164,9 @@
   - Polling stops at terminal and hidden.
   - No polling for an unacknowledged command.
 - **Stop:** none.
+
+- **T06 done:** `src/live/{use-story-events,use-progress-fallback}.ts`. The client accepts unnamed or named `ready`/`phase`/`heartbeat` frames and reads `type` from the data, so the W6-08 controller may use either. A story with no admission reads `preparing` and would keep polling while visible.
+- **Planner decision for T04:** it says progress uses T06's hook, but the stories package may not import the story-play web package, and the hook reads a story view, not a launch status.
 
 ## T07 | App routes and package activation | PLANNER-READY
 

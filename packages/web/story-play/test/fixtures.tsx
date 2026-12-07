@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import type { ReactElement } from 'react';
 import type { Publication, StoryView } from '@offscreen/story-play/schemas';
@@ -70,4 +70,29 @@ export function renderWithQuery(ui: ReactElement) {
     <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
   );
   return { client, ...result };
+}
+
+/** Stands in for the browser stream; it stays silent unless a test drives it. */
+export class FakeEventSource extends EventTarget {
+  static opened: FakeEventSource[] = [];
+  closed = false;
+  constructor(readonly url: string) {
+    super();
+    FakeEventSource.opened.push(this);
+  }
+  close() {
+    this.closed = true;
+  }
+  send(data: unknown, name = 'message') {
+    act(() => {
+      this.dispatchEvent(
+        new MessageEvent(name, { data: JSON.stringify(data) }),
+      );
+    });
+  }
+  fail() {
+    act(() => {
+      this.dispatchEvent(new Event('error'));
+    });
+  }
 }
