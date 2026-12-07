@@ -9,7 +9,8 @@
 | Carry rows | Every carry row (27 codes plus the four operational codes) has a positive and a negative fixture asserting rule name and resolved path against the unchanged production config |
 | Drop rows | Each justification re-verified in source (absent package, `retired-identity` name, `tsPreCompilationDeps false` fixture) |
 | Controls | Each negative fails when its rule is removed from the config copy |
-| Restricted subpaths | Every entry present in `module-graph.mjs` at dispatch exists in the config with an allowed-importer positive and a refused-importer negative |
+| Restricted subpaths | Usage composition exact two-package allowlist and Temporal testing export enforced at error against the production config; actual allowed/resolved and refused edges with remove-rule controls; coordinate Wave VI complementary ESLint enforcement; every other accepted live entry carried |
+| Manifest-only DB contracts | Existing `lint:deps:test` checks real DB manifest and mutation negatives for all dependency fields and public export keys; no source import is needed for refusal; forbidden DB subpath unresolved specifiers remain hard errors under the existing workspace-specific no-unresolvable rule |
 | G-ISO | The selected branch matches D01-05's recorded result; Branch A requires all undeclared cases refused on a real pnpm install, Branch B keeps those cases in the reduced test |
 
 **Observed (T01–T03).** Ledger audit against `module-graph.mjs` at `7db9f4af3` and the D01-05 harness. Controls: removing `story-engine` from the config fails 2 tests; downgrading `no-unresolvable` for `@offscreen/*` to `warn` fails the suite; setting `tsPreCompilationDeps` to `true` fails the type-only cycle fixture. `lint:deps:test` 21/21 (was 19); `lint:deps` 0 errors, 70 warnings.
@@ -32,13 +33,13 @@
 
 **Gap dispositions (D01-05 PROOF §P5a).** `DL-G`: closed (above). `WD-G`: `module-graph` has no workflow-determinism check at all (the string appears only as a retired package name), so no guarantee is lost; the rule stays a graph pre-check and the transitive closure belongs to the Temporal bundler and replay (NOT RUN). `SP-G`: `module-graph` has no schema-purity check; `schemas-pure` stays `warn` (one Usage `node:crypto` finding), and `sql-free` at `error` already covers the schema paths. Both stay pinned expected gaps, not parity obligations.
 
-**Restricted subpaths (T03).** `module-graph.mjs` on this target has no `RESTRICTED_SUBPATH_IMPORTERS`; W6-04 T06 adds one on its own branch, which is not an ancestor of the target. Nothing to carry now; the entry-by-entry carry is a condition of W6-04's join.
+**Restricted subpaths (T03, historical observation).** At `7db9f4af3` the table was absent. At main `7c896c717` W6-04 and W6-07b source are visible; the Usage composition and Temporal testing native restrictions remain outstanding. Execute the current T03 carry and record exact new fixture results before retirement.
 
 ## P2 | Callers and custody (T05)
 
-The open-packet census with custodian and status; every commissioned Change either migrated or not depending on the tool. No packet outside this group edited.
+The actual main and Wave VI open-packet census with custodian and status; every commissioned Change either closed or migrated with actual equivalent enforcement. Record explicit Wave VI consumer release and exact target/candidate revisions. Candidate composition can establish the replacement before release; packet edits alone are not release. No packet outside this group edited.
 
-**Census (T05), `git grep` over `work/changes/open` and `work/designs` at `7db9f4af3`.** Commissioned and blocking: `wave-vi-first-playable/w6-04-usage-composition` (TASKS T06 lists `scripts/repo-tools/module-graph.{mjs,test.mjs}` as exclusive write paths and PROOF G01 requires the module graph; PAUSED at `088eb8192` until WVW-07/08 are on main) and `w6-05-models-agents-execution` PROOF (`pnpm repo:module-graph:test`); W6-07 and W6-07b share `module-graph.mjs`. Not commissioned: `administration-a` PROOF G1. Historical or archived mentions (`agent-foundation` receipts, `wave-v-writer` README, `ui-foundation`) are records, not consumers. **Retirement of `repo:module-graph*` and the instruction rewrites (T04, T06) are held** until W6-04, W6-05, W6-07 and W6-07b are migrated or closed by their custodians; the replacement wording for them is "`pnpm build` then `pnpm lint:deps` and, where the Change adds a restriction, a fixture in `dependency-rules.test.mjs`".
+**Census (T05), `git grep` over `work/changes/open` and `work/designs` at `7db9f4af3`.** Commissioned and blocking: `wave-vi-first-playable/w6-04-usage-composition` (TASKS T06 lists `scripts/repo-tools/module-graph.{mjs,test.mjs}` as exclusive write paths and PROOF G01 requires the module graph; PAUSED at `088eb8192` until WVW-07/08 are on main) and `w6-05-models-agents-execution` PROOF (`pnpm repo:module-graph:test`); W6-07 and W6-07b share `module-graph.mjs`. Not commissioned: `administration-a` PROOF G1. Historical or archived mentions (`agent-foundation` receipts, `wave-v-writer` README, `ui-foundation`) are records, not consumers. **Current release state:** the historical census above is superseded by main `7c896c717`: W6-01/02/04/05/07b source-joined, W6-03/06/07/08 G01 still names the graph. T04/T06 candidate preparation may proceed; actual consumer release is required before retirement joins. Replacement proof includes `pnpm build`, `pnpm lint:deps`, `pnpm lint:deps:test` and applicable ESLint and domain/workflow-specific verification.
 
 ## P3 | Retirement (T06)
 
@@ -46,10 +47,11 @@ The open-packet census with custodian and status; every commissioned Change eith
 2. `git grep -n -E 'repo:module-graph|repo:host-domain-imports|host-domain-imports|module-graph-core'` over `package.json`, `scripts`, `.github`, `.agents`, `docs`, `ENGINEERING.md`, `REPOSITORY-STRUCTURE.md`, `apps`, `packages`, `tools` returns nothing (Branch B additionally allows `module-graph.mjs` and its test, the CI and `lint:deps` references to them, and the architecture sentence naming the retained check). `work/**` historical records, archive, ledger and sessions are not rewritten.
 3. Root script count: four fewer (Branch A) or four fewer with `lint:deps` redefined (Branch B).
 4. The old scripts' missing-script failure is observed once.
+5. Native CI JSON reporter is a direct invocation with the same production globs/config as the native prefix of `lint:deps`; zero errors and warnings-only pass, one and 256 errors fail jq, analyzer crash or missing/malformed report fail closed. Verify residual failures independently fail the compound command; no wrapping can silently pass CI. Record actual focused executions and inherited equivalent proof separately.
 
 ## P4 | Join gate (coordinator)
 
-`pnpm format:check`; `pnpm build`; `pnpm lint:deps`; `pnpm lint:deps:test`; `pnpm lint:web` and `pnpm lint:web:negatives`; `pnpm typecheck`; `pnpm test` with D01-04 counts; `node --test scripts/repo-tools/affected-check.test.mjs scripts/repo-tools/root-command-surface.test.mjs`.
+`pnpm format:check`; `pnpm build`; `pnpm lint:deps`; `pnpm lint:deps:test`; `pnpm lint:web` and `pnpm lint:web:negatives`; `pnpm typecheck`; `pnpm test` with D01-04 counts; `node --test scripts/repo-tools/ci-change-scope.test.mjs scripts/repo-tools/root-command-surface.test.mjs`. The retired affected-check test is not a caller. Reuse unaffected exact-revision proof; focused T03/T06 enforcement, reporter and surface checks are indispensable for the retirement join. Full current-revision build/typecheck/test/format, CI and release qualification remain explicitly owned by design §10; do not waive them or infer PASS. Run a build prerequisite where required to validate actual emitted graph paths; do not commission unrelated heavy proof.
 
 ## Receipt shape
 
