@@ -20,6 +20,7 @@
 // No real observer is bound yet: it depends on actual GRAF-D01-03 source, so the CLI refuses with
 // `predecessor-not-bound`. Refusals carry a fixed code only, never an observed value.
 import { Buffer } from 'node:buffer';
+import { createHash } from 'node:crypto';
 import {
   closeSync,
   constants,
@@ -1002,6 +1003,495 @@ async function sample(args, { record }, deps) {
     out: `ok sample ${record.member} total-mib=${mib(evaluated.totalBytes)} under-steady-target=${steadyTarget} disk-free-mib=${Math.floor(evaluated.freeDiskBytes / MIB)} store-mib=${stores.join(',')}\n`,
     err: '',
   };
+}
+
+// G1-W: the frozen wire matrix, pure receiver/app builders and the evidence oracle. Nothing here
+// runs Docker or an application; orchestration stays unbound until GRAF-D01-03 exists.
+const wireCase = (id, server, client, trust, ambient, control) =>
+  Object.freeze({
+    id,
+    server,
+    clientCa: 'a',
+    client,
+    trust,
+    ambient,
+    exports: control === null,
+    control,
+  });
+
+/** PROOF.md G1-W table; `control` names the positive a negative depends on. Controls come first. */
+export const WIRE_CASES = Object.freeze([
+  wireCase('W-A+', 'a', 'a', 'a', null, null),
+  wireCase('W-B+', 'b', 'a', 'b', null, null),
+  wireCase('W-A-root-', 'a', 'a', 'b', null, 'W-A+'),
+  wireCase('W-B-root-', 'b', 'a', 'a', null, 'W-B+'),
+  wireCase('W-B-ambient-', 'b', 'a', 'a', 'b', 'W-B+'),
+  wireCase('W-client-missing-', 'a', null, 'a', null, 'W-A+'),
+  wireCase('W-client-foreign-', 'a', 'b', 'a', null, 'W-A+'),
+]);
+
+export const WIRE_FILE_LIMIT = 4 * MIB;
+export const METRIC_INTERVAL_MS = 15_000;
+const WIRE_LINE_LIMIT = 4096;
+const TLS_TARGET = '/etc/offscreen/tls';
+const CONFIG_TARGET = '/etc/offscreen/collector.json';
+const AMBIENT_ENV =
+  /^(OTEL_|DEPLOYMENT_ENVIRONMENT$|NODE_EXTRA_CA_CERTS$|NODE_TLS_|NODE_OPTIONS$|NODE_USE_|SSL_CERT_|GRPC_|(https?|all|no)_proxy$)/i;
+const RESOURCE_KEYS = [
+  'service.name',
+  'service.instance.id',
+  'deployment.environment.name',
+];
+
+function selectCase(id) {
+  const found = WIRE_CASES.find((c) => c.id === id);
+  need(found, 'wire-case');
+  return found;
+}
+
+/** The receiver is configured identically for every case; identity is chosen by the mounts. */
+export function receiverConfig() {
+  const file = (signal) => ({
+    path: `/records/${signal}.json`,
+    format: 'json',
+    flush_interval: '1s',
+  });
+  const pipeline = (signal) => ({
+    receivers: ['otlp'],
+    exporters: [`file/${signal}`],
+  });
+  return {
+    receivers: {
+      otlp: {
+        protocols: {
+          grpc: {
+            endpoint: '0.0.0.0:4317',
+            tls: {
+              cert_file: `${TLS_TARGET}/server.crt`,
+              key_file: `${TLS_TARGET}/server.key`,
+              client_ca_file: `${TLS_TARGET}/ca.crt`,
+            },
+          },
+        },
+      },
+    },
+    exporters: { 'file/logs': file('logs'), 'file/metrics': file('metrics') },
+    service: {
+      pipelines: { logs: pipeline('logs'), metrics: pipeline('metrics') },
+    },
+  };
+}
+
+export const receiverConfigText = () => `${JSON.stringify(receiverConfig())}\n`;
+
+function checkWireRoots(roots) {
+  for (const member of ['a', 'b']) {
+    const root = roots?.[member];
+    need(
+      isText(root) &&
+        isAbsolute(root) &&
+        resolve(root) === root &&
+        basename(root) === member &&
+        !root.includes(','),
+      'wire-input',
+    );
+  }
+  need(dirname(roots.a) === dirname(roots.b), 'wire-input');
+}
+
+const identityFile = (root, name) =>
+  join(root, '.offscreen-dev-runtime', 'observability', name);
+
+/** `docker` argv for the one run-owned receiver of a case. */
+export function receiverArgv({
+  caseId,
+  roots,
+  context,
+  trial,
+  name,
+  network,
+  image,
+  uid,
+  gid,
+  wirePort,
+  configPath,
+  recordsDir,
+}) {
+  const { server, clientCa } = selectCase(caseId);
+  checkWireRoots(roots);
+  need([context, name, network].every(isToken), 'wire-input');
+  need(isHex(trial, 32) && isPort(wirePort), 'wire-input');
+  need(/^sha256:[0-9a-f]{64}$/.test(image), 'wire-input');
+  need(
+    [uid, gid].every((v) => Number.isSafeInteger(v) && v > 0),
+    'wire-input',
+  );
+  const parent = `${dirname(roots.a)}/`;
+  for (const path of [configPath, recordsDir]) {
+    need(
+      isText(path) &&
+        resolve(path) === path &&
+        path.startsWith(parent) &&
+        !path.includes(','),
+      'wire-input',
+    );
+  }
+  need(
+    configPath !== recordsDir && !configPath.startsWith(`${recordsDir}/`),
+    'wire-input',
+  );
+  const bind = (source, target, readonly = true) => [
+    '--mount',
+    `type=bind,source=${source},target=${target}${readonly ? ',readonly' : ''}`,
+  ];
+  return [
+    '--context',
+    context,
+    'run',
+    '--detach',
+    '--name',
+    name,
+    '--label',
+    `offscreen.grafana.qualification=${trial}`,
+    '--network',
+    network,
+    '--pull',
+    'never',
+    '--read-only',
+    '--memory',
+    '512m',
+    '--ulimit',
+    `fsize=${WIRE_FILE_LIMIT}:${WIRE_FILE_LIMIT}`,
+    '--user',
+    `${uid}:${gid}`,
+    '--publish',
+    `127.0.0.1:${wirePort}:4317`,
+    ...bind(
+      identityFile(roots[server], 'server.crt'),
+      `${TLS_TARGET}/server.crt`,
+    ),
+    ...bind(
+      identityFile(roots[server], 'server.key'),
+      `${TLS_TARGET}/server.key`,
+    ),
+    ...bind(identityFile(roots[clientCa], 'ca.crt'), `${TLS_TARGET}/ca.crt`),
+    ...bind(configPath, CONFIG_TARGET),
+    ...bind(recordsDir, '/records', false),
+    image,
+    `--config=${CONFIG_TARGET}`,
+  ];
+}
+
+/** The six-key positive projection, always rooted at A. */
+export function positiveProjection(roots, wirePort) {
+  checkWireRoots(roots);
+  need(isPort(wirePort), 'wire-input');
+  return {
+    OTEL_SDK_DISABLED: 'false',
+    OTEL_EXPORTER_OTLP_ENDPOINT: `https://127.0.0.1:${wirePort}`,
+    OTEL_EXPORTER_OTLP_CERTIFICATE: identityFile(roots.a, 'ca.crt'),
+    OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE: identityFile(roots.a, 'client.crt'),
+    OTEL_EXPORTER_OTLP_CLIENT_KEY: identityFile(roots.a, 'client.key'),
+    DEPLOYMENT_ENVIRONMENT: 'development',
+  };
+}
+
+/** One case's child env over an already clean role env, which must carry no ambient setting. */
+export function wireChildEnv(caseId, { roleEnv, roots, wirePort }) {
+  const { client, trust, ambient } = selectCase(caseId);
+  need(roleEnv !== null && typeof roleEnv === 'object', 'wire-input');
+  need(
+    Object.keys(roleEnv).every((key) => !AMBIENT_ENV.test(key)),
+    'wire-ambient',
+  );
+  const env = { ...roleEnv, ...positiveProjection(roots, wirePort) };
+  env.OTEL_EXPORTER_OTLP_CERTIFICATE = identityFile(roots[trust], 'ca.crt');
+  if (client === null) {
+    delete env.OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE;
+    delete env.OTEL_EXPORTER_OTLP_CLIENT_KEY;
+  } else {
+    env.OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE = identityFile(
+      roots[client],
+      'client.crt',
+    );
+    env.OTEL_EXPORTER_OTLP_CLIENT_KEY = identityFile(
+      roots[client],
+      'client.key',
+    );
+  }
+  if (ambient !== null) {
+    env.NODE_EXTRA_CA_CERTS = identityFile(roots[ambient], 'ca.crt');
+  }
+  return env;
+}
+
+const list = (value) => {
+  need(Array.isArray(value), 'wire-invalid');
+  return value;
+};
+
+function stringAttributes(attributes) {
+  const found = new Map();
+  for (const entry of list(attributes)) {
+    need(isText(entry?.key) && !found.has(entry.key), 'wire-invalid');
+    found.set(entry.key, entry.value?.stringValue);
+  }
+  return found;
+}
+
+function wireItems(signal, scope) {
+  if (signal === 'logs') {
+    return list(scope?.logRecords).map((record) => ({
+      body: record?.body?.stringValue,
+      requestId: stringAttributes(record?.attributes ?? []).get('requestId'),
+    }));
+  }
+  return list(scope?.metrics).map((metric) => {
+    const kinds = [
+      'gauge',
+      'sum',
+      'histogram',
+      'exponentialHistogram',
+      'summary',
+    ].filter((kind) => metric?.[kind] !== undefined);
+    need(isText(metric?.name) && kinds.length === 1, 'wire-invalid');
+    return {
+      name: metric.name,
+      points: list(metric[kinds[0]]?.dataPoints).length,
+    };
+  });
+}
+
+/**
+ * Newline-delimited native file-exporter JSON of one signal. Returns one entry per exported
+ * resource; empty input is an empty list, which on its own proves nothing.
+ */
+export function parseWireExport(bytes, signal, canaries) {
+  need(signal === 'logs' || signal === 'metrics', 'wire-input');
+  checkCanaries(canaries);
+  need(Buffer.isBuffer(bytes), 'wire-input');
+  need(bytes.length < WIRE_FILE_LIMIT, 'wire-oversize');
+  let text;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    throw new Refusal('wire-invalid');
+  }
+  if (text === '') return [];
+  need(text.endsWith('\n'), 'wire-incomplete');
+  const lines = text.slice(0, -1).split('\n');
+  need(lines.length <= WIRE_LINE_LIMIT, 'wire-oversize');
+  const [top, scopes] =
+    signal === 'logs'
+      ? ['resourceLogs', 'scopeLogs']
+      : ['resourceMetrics', 'scopeMetrics'];
+  const resources = [];
+  for (const line of lines) {
+    let parsed;
+    try {
+      parsed = JSON.parse(line);
+    } catch {
+      throw new Refusal('wire-invalid');
+    }
+    // Re-serialized form also catches JSON-escaped canaries.
+    const decoded = JSON.stringify(parsed);
+    need(
+      canaries.every((c) => !line.includes(c) && !decoded.includes(c)),
+      'canary-leak',
+    );
+    exactKeys(parsed, [top], 'wire-invalid');
+    need(list(parsed[top]).length > 0, 'wire-invalid');
+    for (const entry of parsed[top]) {
+      const attributes = stringAttributes(entry?.resource?.attributes);
+      need(
+        [...attributes.keys()].every((k) => RESOURCE_KEYS.includes(k)),
+        'wire-resource-key',
+      );
+      const service = attributes.get('service.name');
+      const instance = attributes.get('service.instance.id');
+      need(
+        (service === 'game-api' || service === 'game-web') &&
+          isUuid(instance) &&
+          attributes.get('deployment.environment.name') === 'development',
+        'wire-resource',
+      );
+      resources.push({
+        service,
+        instance,
+        items: list(entry[scopes]).flatMap((s) => wireItems(signal, s)),
+      });
+    }
+  }
+  return resources;
+}
+
+const ATTEMPT_KEYS = [
+  'case',
+  'attemptId',
+  'source',
+  'image',
+  'endpoint',
+  'configSha256',
+  'mounted',
+  'handshake',
+  'app',
+  'process',
+  'healthy',
+  'completedRequestId',
+  'observedMs',
+  'appSettled',
+  'receiverSettled',
+  'logs',
+  'metrics',
+];
+
+function checkWireExpected(expected) {
+  const { identities, image, source, wirePort, canaries } = expected;
+  const hashes = ['a', 'b'].flatMap((m) =>
+    ['serverCert', 'ca', 'clientCert'].map((k) => identities?.[m]?.[k]),
+  );
+  need(
+    hashes.every((h) => isHex(h, 64)) && new Set(hashes).size === 6,
+    'wire-identity',
+  );
+  need(
+    /^sha256:[0-9a-f]{64}$/.test(image) &&
+      isHex(source, 40) &&
+      isPort(wirePort),
+    'wire-input',
+  );
+  checkCanaries(canaries);
+}
+
+/** One attempt against its matrix row; throws the first unmet predicate. */
+function checkAttempt(attempt, row, expected, seen) {
+  exactKeys(attempt, ATTEMPT_KEYS, 'wire-evidence');
+  const { identities, image, source, wirePort, canaries } = expected;
+  const { mounted, handshake, app, process: child } = attempt;
+  exactKeys(mounted, ['serverCert', 'clientCa'], 'wire-evidence');
+  exactKeys(handshake, ['ok', 'trustCa', 'clientCert'], 'wire-evidence');
+  exactKeys(app, ['clientCert', 'trustCa', 'ambientCa'], 'wire-evidence');
+  exactKeys(child, ['pid', 'startTicks'], 'wire-evidence');
+  const configSha256 = createHash('sha256')
+    .update(receiverConfigText())
+    .digest('hex');
+  need(
+    attempt.source === source &&
+      attempt.image === image &&
+      attempt.endpoint === `https://127.0.0.1:${wirePort}` &&
+      attempt.configSha256 === configSha256,
+    'wire-mismatch',
+  );
+  need(
+    mounted.serverCert === identities[row.server].serverCert &&
+      mounted.clientCa === identities[row.clientCa].ca,
+    'wire-mismatch',
+  );
+  need(
+    app.clientCert ===
+      (row.client === null ? null : identities[row.client].clientCert) &&
+      app.trustCa === identities[row.trust].ca,
+    'wire-mismatch',
+  );
+  need(
+    app.ambientCa ===
+      (row.ambient === null ? null : identities[row.ambient].ca),
+    'wire-ambient',
+  );
+  // Receiver reachability is proven independently of the app's own (possibly negative) settings.
+  need(
+    handshake.ok === true &&
+      handshake.trustCa === identities[row.server].ca &&
+      handshake.clientCert === identities.a.clientCert,
+    'wire-unobservable',
+  );
+  need(
+    Number.isSafeInteger(child.pid) &&
+      child.pid > 1 &&
+      typeof child.startTicks === 'string' &&
+      /^[0-9]{1,20}$/.test(child.startTicks) &&
+      isToken(attempt.attemptId),
+    'wire-evidence',
+  );
+  const keys = [
+    `attempt:${attempt.attemptId}`,
+    `process:${child.pid}:${child.startTicks}`,
+  ];
+  need(
+    keys.every((k) => !seen.has(k)),
+    'wire-reused',
+  );
+  for (const key of keys) seen.add(key);
+  need(attempt.healthy === true, 'wire-unhealthy');
+  need(isUuid(attempt.completedRequestId), 'wire-no-completion');
+  need(
+    Number.isSafeInteger(attempt.observedMs) &&
+      attempt.observedMs >= METRIC_INTERVAL_MS,
+    'wire-short',
+  );
+  need(
+    attempt.appSettled === true && attempt.receiverSettled === true,
+    'wire-unsettled',
+  );
+  const logs = parseWireExport(attempt.logs, 'logs', canaries);
+  const metrics = parseWireExport(attempt.metrics, 'metrics', canaries);
+  if (!row.exports) {
+    need(logs.length === 0 && metrics.length === 0, 'wire-unexpected-export');
+    return;
+  }
+  const match = logs.find(
+    (resource) =>
+      resource.service === 'game-api' &&
+      resource.items.some(
+        (item) =>
+          item.body === STATIC_BODY &&
+          item.requestId === attempt.completedRequestId,
+      ),
+  );
+  need(match, 'wire-log-absent');
+  need(
+    metrics.some(
+      (resource) =>
+        resource.service === 'game-api' &&
+        resource.instance === match.instance &&
+        resource.items.some((item) => item.points > 0),
+    ),
+    'wire-metric-absent',
+  );
+}
+
+/**
+ * Verdicts for the seven cases, in matrix order. `attempts` are in execution order; a negative is
+ * BLOCKED unless its control already passed, and an absent case is BLOCKED, never PASS.
+ */
+export function evaluateWireMatrix(attempts, expected) {
+  checkWireExpected(expected);
+  need(
+    Array.isArray(attempts) && attempts.length <= WIRE_CASES.length,
+    'wire-case',
+  );
+  const verdicts = new Map();
+  const seen = new Set();
+  for (const attempt of attempts) {
+    const row = selectCase(attempt?.case);
+    need(!verdicts.has(row.id), 'wire-case');
+    if (row.control && verdicts.get(row.control)?.verdict !== 'PASS') {
+      verdicts.set(row.id, { verdict: 'BLOCKED', code: 'wire-control' });
+      continue;
+    }
+    try {
+      checkAttempt(attempt, row, expected, seen);
+      verdicts.set(row.id, { verdict: 'PASS', code: null });
+    } catch (error) {
+      if (!(error instanceof Refusal)) throw error;
+      verdicts.set(row.id, { verdict: 'FAIL', code: error.code });
+    }
+  }
+  const cases = WIRE_CASES.map(({ id }) => ({
+    case: id,
+    ...(verdicts.get(id) ?? { verdict: 'BLOCKED', code: 'wire-absent' }),
+  }));
+  return { pass: cases.every((c) => c.verdict === 'PASS'), cases };
 }
 
 // Each executor receives the admission result and runs only when its injected input exists.

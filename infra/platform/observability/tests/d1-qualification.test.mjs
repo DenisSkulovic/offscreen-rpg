@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   chmodSync,
   copyFileSync,
@@ -31,15 +32,24 @@ import {
   checkLogMarker,
   classifySeries,
   evaluateSample,
+  evaluateWireMatrix,
   loopbackRequest,
   parseArgs,
   parseVector,
+  parseWireExport,
+  positiveProjection,
+  receiverArgv,
+  receiverConfig,
+  receiverConfigText,
   RECORD_DIR,
   RESPONSE_LIMIT,
   run,
   SERVICE_LIMIT_MIB,
   summarizeSamples,
   TTL_MS,
+  WIRE_CASES,
+  WIRE_FILE_LIMIT,
+  wireChildEnv,
 } from './d1-qualification.mjs';
 
 const SOURCE = 'a'.repeat(40);
@@ -670,4 +680,383 @@ test('sample phase prints a finite receipt and fails closed on a stopped member'
   );
   Object.assign(current.containers[1], { running: false, memoryBytes: 0 });
   assert.equal((await run(argv, f.deps)).err, 'refuse member-stopped\n');
+});
+
+// G1-W offline fixtures: synthetic hashes, paths and exporter lines only.
+const ROOTS = { a: '/trial/a', b: '/trial/b' };
+const WIRE_PORT = 4300;
+const WIRE_CANARY = 'synthetic-secret';
+const WIRE_REQUEST_ID = '11111111-1111-4111-8111-111111111111';
+const INSTANCE = '22222222-2222-4222-8222-222222222222';
+const hash = (c) => c.repeat(64);
+const EXPECTED = {
+  identities: {
+    a: { serverCert: hash('1'), ca: hash('2'), clientCert: hash('3') },
+    b: { serverCert: hash('4'), ca: hash('5'), clientCert: hash('6') },
+  },
+  image: `sha256:${hash('7')}`,
+  source: SOURCE,
+  wirePort: WIRE_PORT,
+  canaries: [WIRE_CANARY],
+};
+
+const attributes = (map) =>
+  Object.entries(map).map(([key, value]) => ({
+    key,
+    value: { stringValue: value },
+  }));
+const resource = (extra = {}) => ({
+  attributes: attributes({
+    'service.name': 'game-api',
+    'service.instance.id': INSTANCE,
+    'deployment.environment.name': 'development',
+    ...extra,
+  }),
+});
+const line = (value) => Buffer.from(`${JSON.stringify(value)}\n`);
+const logLine = ({ requestId = WIRE_REQUEST_ID, extra } = {}) =>
+  line({
+    resourceLogs: [
+      {
+        resource: resource(extra),
+        scopeLogs: [
+          {
+            logRecords: [
+              {
+                body: { stringValue: 'request completed' },
+                attributes: attributes({ requestId }),
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+const metricLine = ({ points = [{}], extra } = {}) =>
+  line({
+    resourceMetrics: [
+      {
+        resource: resource(extra),
+        scopeMetrics: [
+          {
+            metrics: [
+              {
+                name: 'nodejs.eventloop.utilization',
+                gauge: { dataPoints: points },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+
+function attemptFor(row, index) {
+  const ids = EXPECTED.identities;
+  return {
+    case: row.id,
+    attemptId: `attempt-${index}`,
+    source: SOURCE,
+    image: EXPECTED.image,
+    endpoint: `https://127.0.0.1:${WIRE_PORT}`,
+    configSha256: createHash('sha256')
+      .update(receiverConfigText())
+      .digest('hex'),
+    mounted: { serverCert: ids[row.server].serverCert, clientCa: ids.a.ca },
+    handshake: {
+      ok: true,
+      trustCa: ids[row.server].ca,
+      clientCert: ids.a.clientCert,
+    },
+    app: {
+      clientCert: row.client && ids[row.client].clientCert,
+      trustCa: ids[row.trust].ca,
+      ambientCa: row.ambient && ids[row.ambient].ca,
+    },
+    process: { pid: 100 + index, startTicks: String(1000 + index) },
+    healthy: true,
+    completedRequestId: WIRE_REQUEST_ID,
+    observedMs: 16_000,
+    appSettled: true,
+    receiverSettled: true,
+    logs: row.exports ? logLine() : Buffer.alloc(0),
+    metrics: row.exports ? metricLine() : Buffer.alloc(0),
+  };
+}
+const attempts = () => WIRE_CASES.map(attemptFor);
+const verdictsFor = (list) =>
+  Object.fromEntries(
+    evaluateWireMatrix(list, EXPECTED).cases.map((c) => [
+      c.case,
+      `${c.verdict}:${c.code}`,
+    ]),
+  );
+
+test('wire matrix is exactly the seven PROOF tuples', () => {
+  assert.deepEqual(
+    WIRE_CASES.map((c) => [
+      c.id,
+      c.server,
+      c.clientCa,
+      c.client,
+      c.trust,
+      c.ambient,
+      c.exports,
+    ]),
+    [
+      ['W-A+', 'a', 'a', 'a', 'a', null, true],
+      ['W-B+', 'b', 'a', 'a', 'b', null, true],
+      ['W-A-root-', 'a', 'a', 'a', 'b', null, false],
+      ['W-B-root-', 'b', 'a', 'a', 'a', null, false],
+      ['W-B-ambient-', 'b', 'a', 'a', 'a', 'b', false],
+      ['W-client-missing-', 'a', 'a', null, 'a', null, false],
+      ['W-client-foreign-', 'a', 'a', 'b', 'a', null, false],
+    ],
+  );
+  assert.ok(Object.isFrozen(WIRE_CASES) && WIRE_CASES.every(Object.isFrozen));
+});
+
+const argvFor = (caseId, overrides = {}) =>
+  receiverArgv({
+    caseId,
+    roots: ROOTS,
+    context: 'default',
+    trial: TRIAL,
+    name: 'wire-receiver-1',
+    network: 'wire-net-1',
+    image: EXPECTED.image,
+    uid: 1000,
+    gid: 1000,
+    wirePort: WIRE_PORT,
+    configPath: '/trial/wire/collector.json',
+    recordsDir: '/trial/wire/records',
+    ...overrides,
+  });
+
+test('server identity mounts vary independently of the always-A client CA', () => {
+  const tls = receiverConfig().receivers.otlp.protocols.grpc.tls;
+  assert.equal(tls.client_ca_file, '/etc/offscreen/tls/ca.crt');
+  assert.deepEqual(Object.keys(receiverConfig().service.pipelines), [
+    'logs',
+    'metrics',
+  ]);
+  for (const row of WIRE_CASES) {
+    const mounts = argvFor(row.id).filter((a) => a.startsWith('type=bind'));
+    const dir = '.offscreen-dev-runtime/observability';
+    assert.deepEqual(mounts.slice(0, 3), [
+      `type=bind,source=/trial/${row.server}/${dir}/server.crt,target=/etc/offscreen/tls/server.crt,readonly`,
+      `type=bind,source=/trial/${row.server}/${dir}/server.key,target=/etc/offscreen/tls/server.key,readonly`,
+      `type=bind,source=/trial/a/${dir}/ca.crt,target=/etc/offscreen/tls/ca.crt,readonly`,
+    ]);
+    assert.equal(mounts.length, 5);
+    assert.deepEqual(
+      mounts.filter((m) => !m.endsWith(',readonly')),
+      ['type=bind,source=/trial/wire/records,target=/records'],
+    );
+  }
+  const argv = argvFor('W-A+').join(' ');
+  for (const flag of [
+    '--pull never',
+    '--read-only',
+    '--memory 512m',
+    '--user 1000:1000',
+    `--publish 127.0.0.1:${WIRE_PORT}:4317`,
+    `--label offscreen.grafana.qualification=${TRIAL}`,
+    `--ulimit fsize=${WIRE_FILE_LIMIT}:${WIRE_FILE_LIMIT}`,
+  ]) {
+    assert.ok(argv.includes(flag), flag);
+  }
+  assert.equal(argv.match(/--publish/g).length, 1);
+  assert.ok(!argv.includes('docker.sock'));
+  for (const bad of [
+    { uid: 0 },
+    { image: 'collector:latest' },
+    { recordsDir: '/elsewhere' },
+    { configPath: '/trial/wire/records/collector.json' },
+    { roots: { a: '/trial/a', b: '/other/b' } },
+  ]) {
+    assert.throws(() => argvFor('W-A+', bad), { code: 'wire-input' });
+  }
+});
+
+test('child env is the six-key projection with only the case difference', () => {
+  const roleEnv = { PATH: '/usr/bin', API_PORT: '4101' };
+  const base = positiveProjection(ROOTS, WIRE_PORT);
+  assert.equal(Object.keys(base).length, 6);
+  const env = (id) =>
+    wireChildEnv(id, { roleEnv, roots: ROOTS, wirePort: WIRE_PORT });
+  assert.deepEqual(env('W-A+'), { ...roleEnv, ...base });
+  const changed = (id) => {
+    const got = env(id);
+    return Object.keys({ ...env('W-A+'), ...got }).filter(
+      (k) => got[k] !== env('W-A+')[k],
+    );
+  };
+  const trust = ['OTEL_EXPORTER_OTLP_CERTIFICATE'];
+  const client = [
+    'OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE',
+    'OTEL_EXPORTER_OTLP_CLIENT_KEY',
+  ];
+  assert.deepEqual(changed('W-B+'), trust);
+  assert.deepEqual(changed('W-A-root-'), trust);
+  assert.deepEqual(changed('W-B-root-'), []);
+  assert.deepEqual(changed('W-B-ambient-'), ['NODE_EXTRA_CA_CERTS']);
+  assert.deepEqual(changed('W-client-missing-'), client);
+  assert.deepEqual(changed('W-client-foreign-'), client);
+  assert.ok(!client.some((k) => k in env('W-client-missing-')));
+  assert.deepEqual(
+    WIRE_CASES.filter((c) => 'NODE_EXTRA_CA_CERTS' in env(c.id)).map(
+      (c) => c.id,
+    ),
+    ['W-B-ambient-'],
+  );
+  for (const key of ['NODE_EXTRA_CA_CERTS', 'https_proxy', 'OTEL_X']) {
+    assert.throws(
+      () =>
+        wireChildEnv('W-A+', {
+          roleEnv: { [key]: 'x' },
+          roots: ROOTS,
+          wirePort: WIRE_PORT,
+        }),
+      { code: 'wire-ambient' },
+    );
+  }
+});
+
+test('wire export parsing is bounded and rejects canaries and private keys', () => {
+  const parse = (bytes) => parseWireExport(bytes, 'logs', [WIRE_CANARY]);
+  assert.equal(parse(logLine())[0].instance, INSTANCE);
+  assert.deepEqual(parse(Buffer.alloc(0)), []);
+  for (const [bytes, code] of [
+    [Buffer.alloc(WIRE_FILE_LIMIT, 'x'), 'wire-oversize'],
+    [logLine().subarray(0, -1), 'wire-incomplete'],
+    [Buffer.from('debug output\n'), 'wire-invalid'],
+    [metricLine(), 'wire-invalid'],
+    [logLine({ requestId: WIRE_CANARY }), 'canary-leak'],
+    [
+      Buffer.from(
+        logLine({ requestId: WIRE_CANARY })
+          .toString()
+          .replace('synthetic', '\\u0073ynthetic'),
+      ),
+      'canary-leak',
+    ],
+    [logLine({ extra: { 'host.name': 'laptop' } }), 'wire-resource-key'],
+    [logLine({ extra: { 'service.name': 'other' } }), 'wire-resource'],
+  ]) {
+    assert.throws(() => parse(bytes), { code });
+  }
+});
+
+test('all seven pass only with healthy matching positives', () => {
+  assert.equal(evaluateWireMatrix(attempts(), EXPECTED).pass, true);
+  assert.throws(
+    () =>
+      evaluateWireMatrix(attempts(), {
+        ...EXPECTED,
+        identities: {
+          a: EXPECTED.identities.a,
+          b: { ...EXPECTED.identities.b, ca: EXPECTED.identities.a.ca },
+        },
+      }),
+    { code: 'wire-identity' },
+  );
+  assert.throws(
+    () => evaluateWireMatrix([attempts()[0], attempts()[0]], EXPECTED),
+    { code: 'wire-case' },
+  );
+
+  const dependents = {
+    'W-A+': ['W-A-root-', 'W-client-missing-', 'W-client-foreign-'],
+    'W-B+': ['W-B-root-', 'W-B-ambient-'],
+  };
+  const ids = EXPECTED.identities;
+  const breakages = [
+    [{ healthy: false }, 'wire-unhealthy'],
+    [{ completedRequestId: null }, 'wire-no-completion'],
+    [{ appSettled: false }, 'wire-unsettled'],
+    [{ receiverSettled: false }, 'wire-unsettled'],
+    [{ observedMs: 14_000 }, 'wire-short'],
+    [{ logs: Buffer.alloc(0) }, 'wire-log-absent'],
+    [{ logs: logLine({ requestId: INSTANCE }) }, 'wire-log-absent'],
+    [{ metrics: Buffer.alloc(0) }, 'wire-metric-absent'],
+    [{ metrics: metricLine({ points: [] }) }, 'wire-metric-absent'],
+    [{ source: 'd'.repeat(40) }, 'wire-mismatch'],
+    [{ image: `sha256:${hash('8')}` }, 'wire-mismatch'],
+    [{ configSha256: hash('8') }, 'wire-mismatch'],
+    [{ endpoint: 'https://127.0.0.1:4301' }, 'wire-mismatch'],
+  ];
+  for (const [control, negatives] of Object.entries(dependents)) {
+    for (const [patch, code] of breakages) {
+      const list = attempts().map((a) =>
+        a.case === control ? { ...a, ...patch } : a,
+      );
+      const verdicts = verdictsFor(list);
+      assert.equal(verdicts[control], `FAIL:${code}`);
+      for (const id of negatives) {
+        assert.equal(verdicts[id], 'BLOCKED:wire-control');
+      }
+    }
+    // Absent, or run only after its negative.
+    const without = attempts().filter((a) => a.case !== control);
+    const late = [...without, attempts().find((a) => a.case === control)];
+    for (const list of [without, late]) {
+      for (const id of negatives) {
+        assert.equal(verdictsFor(list)[id], 'BLOCKED:wire-control');
+      }
+    }
+  }
+
+  const negative = (id, patch) =>
+    verdictsFor(
+      attempts().map((a) => (a.case === id ? { ...a, ...patch(a) } : a)),
+    )[id];
+  for (const [id, patch, code] of [
+    [
+      'W-B-root-',
+      (a) => ({ mounted: { ...a.mounted, serverCert: ids.a.serverCert } }),
+      'wire-mismatch',
+    ],
+    [
+      'W-B-root-',
+      (a) => ({ mounted: { ...a.mounted, clientCa: ids.b.ca } }),
+      'wire-mismatch',
+    ],
+    [
+      'W-B-root-',
+      (a) => ({ app: { ...a.app, clientCert: ids.b.clientCert } }),
+      'wire-mismatch',
+    ],
+    [
+      'W-B-ambient-',
+      (a) => ({ app: { ...a.app, ambientCa: null } }),
+      'wire-ambient',
+    ],
+    [
+      'W-A-root-',
+      (a) => ({ app: { ...a.app, ambientCa: ids.b.ca } }),
+      'wire-ambient',
+    ],
+    [
+      'W-client-missing-',
+      (a) => ({ app: { ...a.app, trustCa: ids.b.ca } }),
+      'wire-mismatch',
+    ],
+    [
+      'W-A-root-',
+      (a) => ({ handshake: { ...a.handshake, ok: false } }),
+      'wire-unobservable',
+    ],
+    ['W-A-root-', () => ({ healthy: false }), 'wire-unhealthy'],
+    ['W-A-root-', () => ({ logs: logLine() }), 'wire-unexpected-export'],
+    [
+      'W-client-foreign-',
+      () => ({ metrics: metricLine() }),
+      'wire-unexpected-export',
+    ],
+    ['W-A-root-', () => ({ process: attempts()[0].process }), 'wire-reused'],
+    ['W-A-root-', () => ({ extra: true }), 'wire-evidence'],
+  ]) {
+    assert.equal(negative(id, patch), `FAIL:${code}`, `${id} ${code}`);
+  }
 });
