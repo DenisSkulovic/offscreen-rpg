@@ -1,0 +1,76 @@
+// W6-11 T01 step 4. Loopback-only rules, and a `--import` preload for every stack Node process.
+// The preload installs only when OFFSCREEN_E2E_EGRESS_LOG is set. Erasable TypeScript, built-ins only.
+// Limits: native clients that do not use `node:net` (the Temporal Rust core) and UDP are not covered.
+import { appendFileSync } from 'node:fs';
+import net from 'node:net';
+
+export function isLoopbackHost(host: string): boolean {
+  const name = host.toLowerCase().replace(/^\[|\]$/g, '');
+  return (
+    name === 'localhost' ||
+    name === '::1' ||
+    (net.isIPv4(name) && name.startsWith('127.'))
+  );
+}
+
+export interface HostAlias {
+  readonly from: string;
+  readonly host: string;
+  readonly port: number;
+}
+
+/** `name:port=127.0.0.1:port`. Stands in for cluster DNS (web's production binding is `game-api:3001`). */
+export function parseAlias(value: string | undefined): HostAlias | undefined {
+  const match =
+    value === undefined
+      ? null
+      : /^([a-z0-9-]+:\d+)=(127\.0\.0\.1):(\d+)$/.exec(value);
+  return match
+    ? {
+        from: match[1] as string,
+        host: match[2] as string,
+        port: Number(match[3]),
+      }
+    : undefined;
+}
+
+type ConnectOptions = { host?: string; port?: number | string; path?: string };
+
+/** Mutates `net.Socket.prototype.connect`, which `net`, `tls`, `fetch`, `pg` and Redis clients all reach. */
+export function installEgressGuard(logPath: string, alias?: HostAlias): void {
+  const original = net.Socket.prototype.connect as (
+    this: net.Socket,
+    ...args: unknown[]
+  ) => net.Socket;
+  function guarded(this: net.Socket, ...args: unknown[]): net.Socket {
+    // `net.connect` passes one pre-normalized `[options, callback]` array.
+    const first = Array.isArray(args[0]) ? (args[0] as unknown[])[0] : args[0];
+    let options: ConnectOptions;
+    if (typeof first === 'object' && first !== null)
+      options = first as ConnectOptions;
+    else if (typeof first === 'string' && !/^\d+$/.test(first))
+      options = { path: first };
+    else
+      options = {
+        port: first as number,
+        ...(typeof args[1] === 'string' ? { host: args[1] } : {}),
+      };
+
+    if (!options.path) {
+      const host = options.host ?? 'localhost';
+      if (alias && `${host}:${options.port}` === alias.from) {
+        options.host = alias.host;
+        options.port = alias.port;
+      } else if (!isLoopbackHost(host)) {
+        appendFileSync(logPath, `${process.pid} ${host}:${options.port}\n`);
+        throw new Error(`E2E egress refused: ${host}:${options.port}`);
+      }
+    }
+    return original.apply(this, args);
+  }
+  net.Socket.prototype.connect = guarded as typeof net.Socket.prototype.connect;
+}
+
+const log = process.env['OFFSCREEN_E2E_EGRESS_LOG'];
+if (log)
+  installEgressGuard(log, parseAlias(process.env['OFFSCREEN_E2E_HOST_ALIAS']));

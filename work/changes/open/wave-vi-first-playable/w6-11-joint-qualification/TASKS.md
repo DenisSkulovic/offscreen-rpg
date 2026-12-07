@@ -1,7 +1,7 @@
 # W6-11 | Task queue
 
 - **Base:** latest `implementation/wave-vi-first-playable` with WVW-07/08/09 on main. For fixture/test authorship record the exact settled interface source at dispatch; refresh [SOURCE-MAP](SOURCE-MAP.md) anchors as producers land. Real execution uses actual joined prerequisites; T07 aggregate requires every W6 predecessor joined.
-- **State:** commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07). **Selected task:** independent fixture and scenario authorship only; execution held.
+- **State:** commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07). **Selected task:** independent fixture and scenario authorship only; execution held. T01 is authored; the stack, smoke spec and browser guard are NOT RUN.
 - **Contract owners:** the six ratified designs and [CONVERGENCE](../../../../designs/committee/first-playable/CONVERGENCE.md); this [CHANGE](CHANGE.md) for scope.
 - **Shared locks:** `apps/web/package.json`, the root `package.json` scripts, `pnpm-workspace.yaml` catalog and the lockfile (custodian).
 - **DAG (authorship):** T01 fixture/source interface → (T02 ∥ T03 ∥ T04 ∥ T05 ∥ T06) → T07. T01 setup, auth helpers, egress guards and fixture contracts can start now; T02–T06 author disjoint spec/driver files against settled interfaces while construction continues. Do not invent production hooks, duplicate DTOs or pretend fixtures execute against missing producers. T01 smoke/actual stack execution and individual scenario runs need the real applicable joined source, explicit scripted sender and synthetic authority; T07 aggregate runs only after every required predecessor join and completed assigned proof. T05/T06 own separate stacks from browser cases; serialize heavy host-resource use.
@@ -38,6 +38,12 @@
   7. **Smoke spec:** sign in, open Home, see the verified empty state; the egress record is empty.
 - **Test:** `pnpm --filter @offscreen/web test:e2e e2e/smoke.spec.ts` passes; with `TEMPORAL_CLI` unset it reports NOT RUN and fails; a deliberately injected `fetch('https://example.com')` in a scratch spec fails the run.
 - **Stop (stack execution only):** the API or Worker cannot be booted without a production code change for testing, or the explicit scripted sender/authority predecessor is missing. Independent fixture/spec authorship continues; no new production test hook.
+
+- **Authored (2026-12-07):** `apps/web/playwright.config.ts`, `apps/web/e2e/{global-*,fixtures/**,support/**,smoke.spec.ts}`. Precondition refusal and five harness unit checks ran. T02–T04 import `test` and `expect` from `fixtures/test.ts`.
+- **Planner decision before execution:** the W6-04 composition fixture role has no AuthN or Stories grants, so it cannot be the stack's runtime role as written. Name the grants the runtime role gets.
+- **Source differences:** `testUtils` comes from `better-auth/plugins` (there is no `plugins/test-utils` subpath); the harness loads AuthN and SQL packages from their owners' built trees, because web declares and may import none; a loopback gateway provides the single origin; the trace setting is `retain-on-failure`; `unshare --net` is not implemented, so the guard covers `node:net` only, not the Temporal core or UDP.
+- **Assumed, to confirm against producers:** the environment names marked in `support/producer-env.ts`, the Worker entry and `/readyz`, the `/home` empty-state link text, the Temporal `set-current-version` syntax and the scripted sender wiring, which does not exist yet.
+- **For T05 and T06:** one stack per disposable PostgreSQL instance.
 
 ## T02 | First-story journey and session incarnation | PLANNER-READY
 
