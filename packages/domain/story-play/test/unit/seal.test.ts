@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Tx } from '@offscreen/document-collections';
+import type { Db, Tx } from '@offscreen/document-collections';
+import { LocalToolRefusal } from '@offscreen/agents/composition';
+import {
+  CodecBusyError,
+  CorruptContentError,
+} from '@offscreen/text-versioning';
 import { checkDraftCapacity } from '../../src/drafts/capacity.js';
 import { proposalSchemaFor, type Proposal } from '../../src/writer/proposal.js';
 import {
@@ -8,6 +13,7 @@ import {
   refusePublishedPassages,
   SealRefusal,
   sealedDigestOf,
+  sealProposal,
   validateDraftCapacity,
   validateDraftLists,
   validateDraftPaths,
@@ -285,4 +291,64 @@ test('deadlock and serialization failures are known rolled-back conflicts', () =
   assert.equal(isRolledBackConflict({ cause: { code: '40001' } }), true);
   assert.equal(isRolledBackConflict({ code: '23505' }), false);
   assert.equal(isRolledBackConflict(new Error('x')), false);
+});
+
+test('a saturated seal is recoverable busy and known-no-effect; corruption stays distinct', async () => {
+  const cases = [
+    [new CodecBusyError(), 'recoverable', 'busy'],
+    [new CorruptContentError('digest mismatch'), 'failed', 'corrupt'],
+  ] as const;
+  for (const [failure, refusal, code] of cases) {
+    const statements: string[] = [];
+    let transactions = 0;
+    const tx = {
+      execute: (query: unknown) => {
+        statements.push(JSON.stringify(query));
+        return Promise.resolve({ rows: [] });
+      },
+    };
+    // The seal transaction fails; the second one records the refusal.
+    const db = {
+      transaction: (run: (t: unknown) => Promise<unknown>) => {
+        transactions += 1;
+        return transactions === 1 ? Promise.reject(failure) : run(tx);
+      },
+    } as unknown as Db;
+    const observed: unknown[] = [];
+    await assert.rejects(
+      sealProposal(
+        {
+          db,
+          storyId: 's',
+          attemptId: 'a',
+          setId: 'w',
+          purpose: 'opening',
+          baseEdition: 0,
+          fence: (() => Promise.resolve({ attemptId: 'a' })) as never,
+        },
+        {
+          ...base,
+          passage: { kind: 'direct', text: 'x' },
+          offeredIntentions: intentions,
+        } as unknown as Proposal,
+        {
+          effectKey: 'k',
+          intentSha256: 'i',
+          toolName: 'submit_proposal',
+          toolVersion: 'v',
+          observe: (o) => observed.push(o),
+        },
+      ),
+      (error) =>
+        error instanceof LocalToolRefusal &&
+        error.refusal === refusal &&
+        error.code === code,
+    );
+    assert.deepEqual(observed, [{ kind: 'known-no-effect', reason: code }]);
+    assert.equal(
+      statements.filter((q) => q.includes('story_play_tool_effect')).length,
+      1,
+    );
+    assert.ok(statements.some((q) => q.includes(refusal)));
+  }
 });

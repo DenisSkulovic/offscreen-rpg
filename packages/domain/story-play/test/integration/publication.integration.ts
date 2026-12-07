@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { Client } from 'pg';
+import { CodecBusyError } from '@offscreen/text-versioning';
 import { AuthorityDenied } from '@offscreen/stories';
 import {
   readArchive,
@@ -16,6 +17,7 @@ import { PublicationRefusal } from '../../src/publication/prepare.js';
 import { publishGenerated } from '../../src/publication/generated.js';
 import { publishPreparedOpening } from '../../src/publication/prepared-opening.js';
 import { attemptRow } from '../fixtures/seal.js';
+import { randomText, saturateCodec } from '../fixtures/codec.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import { insertAttempt } from '../fixtures/publication.js';
 import {
@@ -204,6 +206,28 @@ test('a first publication with a prepared edition whose base was superseded refu
       .status,
     'sealed',
   );
+});
+
+// Real saturation: a body whose frame is over 1 MiB needs a permit both to read and to write.
+test('codec saturation leaves no partial publication or edition and the same identities publish afterwards', async () => {
+  const story = await launchHeld(fx);
+  const h = await openManaged(fx, story);
+  await sealFoundation(h, { 'lore/big.md': randomText(1_500_000) });
+  const prepared = await prepareOf(fx, h);
+  const before = await writeCounts(fx, story.storyId);
+  const stop = await saturateCodec();
+  try {
+    // Never a PublicationRefusal: the typed transient error leaves both boundaries unconverted.
+    await assert.rejects(prepareOf(fx, h), CodecBusyError);
+    await assert.rejects(publish(fx, h, { prepared }), CodecBusyError);
+  } finally {
+    await stop();
+  }
+  assert.deepEqual(await writeCounts(fx, story.storyId), before);
+  assert.equal((await attemptRow(h)).status, 'sealed');
+  const result = await publish(fx, h, { prepared });
+  assert.equal(result.replayed, false);
+  assert.equal((await attemptRow(h)).status, 'published');
 });
 
 // PROOF: Publication atomicity native (two concurrent publishers)

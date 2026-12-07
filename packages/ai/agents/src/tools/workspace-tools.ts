@@ -91,6 +91,12 @@ const MASTRA_REFUSALS: Record<string, string> = {
   WorkspaceReadOnlyError: 'read-only',
 };
 
+/** Transient codec saturation, matched by name or the domain filesystem's code (no domain import). */
+function isContentBusy(error: unknown): boolean {
+  const { name, code } = (error ?? {}) as { name?: unknown; code?: unknown };
+  return name === 'CodecBusyError' || code === 'ECONTENT_BUSY';
+}
+
 /** Maps a thrown Mastra or authority error to the owner's refusal; settleInvocation trusts it only after known-no-effect. */
 function refusalOf(error: unknown): LocalToolRefusal | undefined {
   if (error === null || typeof error !== 'object') return undefined;
@@ -99,6 +105,7 @@ function refusalOf(error: unknown): LocalToolRefusal | undefined {
     return new LocalToolRefusal('denied', 'authority-denied');
   }
   if (name === 'PermissionError') return new LocalToolRefusal('failed', 'permission-error'); // never `denied`
+  if (isContentBusy(error)) return new LocalToolRefusal('recoverable', 'busy');
   // Domain filesystem refusals cross this boundary by name. Only the three MoveRefusal
   // codes are recoverable, and only after the provider has reported no effect.
   if (name === 'MoveRefusal') {
@@ -154,20 +161,33 @@ const MUTATING_FILESYSTEM_METHODS: ReadonlySet<PropertyKey> = new Set([
   'writeFile', 'appendFile', 'deleteFile', 'copyFile', 'moveFile', 'mkdir', 'rmdir',
 ]);
 
-/** Views the workspace through a filesystem that records entry into any mutating method before delegating. */
-function trackWrites(workspace: Workspace, entered: { value: boolean }): Workspace {
+interface ProviderCalls {
+  /** A mutating filesystem method was entered. */
+  entered: boolean;
+  /** A non-mutating method rejected as busy, whether or not Mastra let the error through. */
+  busy: boolean;
+}
+
+/** Views the workspace through a filesystem that records what the call did before delegating. */
+function trackProvider(workspace: Workspace, calls: ProviderCalls): Workspace {
   const fs = workspace.filesystem;
   if (fs === undefined) throw new LocalToolRefusal('failed', 'workspace-config-mismatch');
   const trackedFs = new Proxy(fs, {
     get(target, prop) {
       const member = (target as unknown as Record<PropertyKey, unknown>)[prop];
       if (typeof member !== 'function') return member;
-      return MUTATING_FILESYSTEM_METHODS.has(prop)
-        ? (...args: unknown[]) => {
-            entered.value = true;
-            return (member as (...a: unknown[]) => unknown).apply(target, args);
-          }
-        : (member as (...a: unknown[]) => unknown).bind(target);
+      const method = member as (...a: unknown[]) => unknown;
+      return (...args: unknown[]) => {
+        const mutating = MUTATING_FILESYSTEM_METHODS.has(prop);
+        if (mutating) calls.entered = true;
+        const result = method.apply(target, args);
+        if (!mutating && result instanceof Promise) {
+          result.catch((error: unknown) => {
+            if (isContentBusy(error)) calls.busy = true;
+          });
+        }
+        return result;
+      };
     },
   });
   return new Proxy(workspace, {
@@ -222,20 +242,28 @@ function bindMastraTool(spec: BindingSpec): LocalToolBinding {
       signal: context.signal,
       effectKey: context.effectKey,
       run: async (observe) => {
-        const entered = { value: false };
+        const calls: ProviderCalls = { entered: false, busy: false };
+        // Mastra's tree and search tools swallow provider errors and answer with what is left, which
+        // would report saturation as an empty or partial success. Writes keep their own outcome.
+        const readWasBusy = () => kind === 'read' && calls.busy;
+        const busy = () => new LocalToolRefusal('recoverable', 'busy');
         try {
           let workspace = await spec.workspaceFor({ effectKey: context.effectKey, intentSha256, observe });
           if (spec.trackWrites && workspace !== undefined) {
             // A resolver-backed workspace has no static filesystem to track: refuse it.
             if (!matchesToolsConfig(workspace) || workspace.filesystem === undefined) throw new LocalToolRefusal('failed', 'workspace-config-mismatch');
-            workspace = trackWrites(workspace, entered);
+            workspace = trackProvider(workspace, calls);
           }
-          return await mastra.execute(effective, { workspace, abortSignal: context.signal });
+          const value = await mastra.execute(effective, { workspace, abortSignal: context.signal });
+          if (readWasBusy()) throw busy();
+          return value;
         } catch (error) {
-          throw refusalOf(error) ?? error;
+          const refusal = refusalOf(error);
+          if (readWasBusy() && refusal?.refusal !== 'denied') throw busy();
+          throw refusal ?? error;
         } finally {
           // No fact and no mutating filesystem call entered: nothing can have committed.
-          if (!entered.value) observe({ kind: 'known-no-effect' });
+          if (!calls.entered) observe({ kind: 'known-no-effect' });
         }
       },
       project: (value) => {

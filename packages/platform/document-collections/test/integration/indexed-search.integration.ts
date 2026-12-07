@@ -474,6 +474,16 @@ test('IDX a CodecBusyError while indexing an adopted edition rolls back the call
     });
   } catch (error) {
     failure = error;
+  }
+  try {
+    // An exact read of the same historical body is busy too: not missing, corrupt or empty.
+    await assert.rejects(
+      readDocument(db, alice, {
+        ref: refOf(id, 1),
+        documentId: made.changed[0]!.documentId,
+      }),
+      CodecBusyError,
+    );
   } finally {
     await stopSaturating();
   }

@@ -453,6 +453,9 @@ async function refuse(
     refusal = new LocalToolRefusal('recoverable', 'content-erased');
   else if (contentFailureClass(error) === 'corrupt')
     refusal = new LocalToolRefusal('failed', 'corrupt');
+  else if (contentFailureClass(error) === 'busy')
+    // Codec saturation: raised before or inside the transaction, never by its commit.
+    refusal = new LocalToolRefusal('recoverable', 'busy');
   else if (isRolledBackConflict(error))
     // Deadlock or serialization failure: the server rolled the transaction back, nothing applied.
     refusal = new LocalToolRefusal('recoverable', 'busy');

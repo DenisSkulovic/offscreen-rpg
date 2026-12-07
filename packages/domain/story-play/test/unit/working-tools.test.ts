@@ -2,6 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { WorkspaceFilesystem } from '@mastra/core/workspace';
 import type { Db } from '@offscreen/document-collections';
+import { AuthorityDenied } from '@offscreen/stories';
+import {
+  CodecBusyError,
+  CorruptContentError,
+} from '@offscreen/text-versioning';
 import {
   selectChanges,
   type CaptureRefusal,
@@ -15,8 +20,10 @@ import {
   statementCanceller,
 } from '../../src/working/grep.js';
 import { splitMountPath } from '../../src/working/move.js';
+import { ContentBusyRefusal } from '../../src/working/filesystem.js';
 import {
   bindWorkingTools,
+  refusalOf,
   type WorkingToolHost,
 } from '../../src/working/tools.js';
 
@@ -81,6 +88,42 @@ test('the grep tool surfaces an incomplete scan as structured data', async () =>
     context(),
   );
   assert.equal(strict.outcome.kind, 'recoverable');
+});
+
+test('a saturated grep is recoverable busy, not an empty result; a retry succeeds', async () => {
+  let failure: Error | undefined = new CodecBusyError();
+  const grep = bindWorkingTools({
+    ...host([]),
+    grep: async () => {
+      if (failure !== undefined) throw failure;
+      return { matches: [], incomplete: null };
+    },
+  }).find((t) => t.name === 'grep')!;
+  const run = () => grep.invoke({ pattern: 'a' }, context());
+  const busy = await run();
+  assert.deepEqual(busy.outcome, { kind: 'recoverable', code: 'busy' });
+  // A read that reported no fact: no applied effect is claimed either way.
+  assert.deepEqual(busy.disposition, { kind: 'none-observed' });
+
+  failure = new CorruptContentError('digest mismatch');
+  const corrupt = await run();
+  assert.equal(corrupt.outcome.kind, 'failed');
+  assert.notEqual((corrupt.outcome as { code: string }).code, 'busy');
+
+  failure = new AuthorityDenied();
+  assert.equal((await run()).outcome.kind, 'denied');
+
+  failure = undefined;
+  assert.equal((await run()).outcome.kind, 'ok');
+});
+
+test('refusalOf: codec saturation and the working filesystem refusal are both recoverable busy', () => {
+  for (const error of [new CodecBusyError(), new ContentBusyRefusal('a.md')]) {
+    const refusal = refusalOf(error);
+    assert.equal(refusal?.refusal, 'recoverable');
+    assert.equal(refusal?.code, 'busy');
+  }
+  assert.equal(refusalOf(new Error('anything else')), undefined);
 });
 
 test('mount paths', () => {

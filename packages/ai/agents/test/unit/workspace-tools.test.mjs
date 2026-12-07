@@ -29,7 +29,7 @@ async function harness({ files = {}, hooks = {}, tools, tracker = createReadTrac
   });
   const invoker = createLocalToolInvoker(bindings);
   const by = Object.fromEntries(bindings.map((b) => [b.name, b]));
-  return { bindings, by, invoker, calls, store: shared.store, tracker };
+  return { bindings, by, invoker, calls, store: shared.store, tracker, fs: shared.fs };
 }
 
 test('six file tools under plain names; apply_patch, search, mkdir, file_stat and ast_edit are absent', async () => {
@@ -92,7 +92,12 @@ test('unknown, unsafe, duplicate-key, not-object and over-size inputs are refuse
   assert.equal(calls.length, 0);
 });
 
+const codecBusy = () => Object.assign(new Error('codec admission queue is full'), { name: 'CodecBusyError' });
+const contentBusy = () => Object.assign(new Error('busy'), { name: 'Error', code: 'ECONTENT_BUSY' });
+
 const errors = [
+  ['CodecBusyError', codecBusy, { kind: 'recoverable', code: 'busy' }],
+  ['ContentBusyRefusal (ECONTENT_BUSY)', contentBusy, { kind: 'recoverable', code: 'busy' }],
   ['FileNotFoundError', () => new FileNotFoundError('p'), { kind: 'recoverable', code: 'file-not-found' }],
   ['DirectoryNotFoundError', () => new DirectoryNotFoundError('p'), { kind: 'recoverable', code: 'directory-not-found' }],
   ['FileExistsError', () => new FileExistsError('p'), { kind: 'recoverable', code: 'file-exists' }],
@@ -393,4 +398,41 @@ test('invokeText maps a thrown mutator through the same settlement as invoke', a
   assert.deepEqual(viaText.outcome, viaInvoke.outcome);
   const silent = await silentThrowHarness({});
   assert.deepEqual((await silent.by.write_file.invokeText(text, ctx())).outcome, { kind: 'unknown', recoveryRef: 'effect-1' });
+});
+
+test('a saturated provider read is recoverable busy, also where Mastra swallows the error, and succeeds on retry', async () => {
+  const { by, fs } = await harness({ files: { 'a.txt': 'alpha', 'dir/b.txt': 'alpha' } });
+  const original = { readFile: fs.readFile, readdir: fs.readdir };
+  const calls = [
+    ['read_file', { path: 'a.txt' }],
+    ['list_files', { path: '/' }],
+    ['grep', { pattern: 'alpha' }],
+  ];
+  for (const make of [codecBusy, contentBusy]) {
+    fs.readFile = async () => { throw make(); };
+    fs.readdir = async (path) => {
+      if (path === '/' || path === '.' || path === '') return [{ name: 'dir', type: 'directory' }];
+      throw make();
+    };
+    for (const [name, input] of calls) {
+      const result = await by[name].invoke(input, ctx());
+      assert.deepEqual(result.outcome, { kind: 'recoverable', code: 'busy' }, name);
+      assert.deepEqual(result.disposition, { kind: 'known-no-effect' }, name);
+    }
+    Object.assign(fs, original);
+  }
+  assert.equal((await by.read_file.invoke({ path: 'a.txt' }, ctx())).outcome.kind, 'ok');
+});
+
+test('missing content, corruption and authority denial are not reported as busy', async () => {
+  const cases = [
+    [() => new FileNotFoundError('p'), { kind: 'recoverable', code: 'file-not-found' }],
+    [() => Object.assign(new Error('corrupt'), { name: 'ContentCorruptRefusal', code: 'ECONTENT_CORRUPT' }), { kind: 'failed', code: 'operation-error', effect: 'none' }],
+    [() => Object.assign(new Error('x'), { name: 'AuthorityDenied', [AUTHORITY_DENIED_MARKER]: true }), { kind: 'denied', code: 'authority-denied', effect: 'none' }],
+  ];
+  for (const [make, expected] of cases) {
+    const { by, fs } = await harness({ files: { 'a.txt': 'alpha' } });
+    fs.readFile = async () => { throw make(); };
+    assert.deepEqual((await by.read_file.invoke({ path: 'a.txt' }, ctx())).outcome, expected);
+  }
 });

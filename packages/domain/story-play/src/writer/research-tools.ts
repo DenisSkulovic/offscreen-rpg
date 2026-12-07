@@ -8,6 +8,7 @@ import type {
   DocumentHistoryResult,
   SearchResult,
 } from '@offscreen/document-collections';
+import { CodecBusyError } from '@offscreen/text-versioning';
 import { WRITER_POLICY } from './policy.js';
 
 /** The search and history reads over the story's base edition and working overlay. */
@@ -61,15 +62,20 @@ export function bindResearchTools(host: ResearchHost): LocalToolBinding[] {
       maxOutputBytes: WRITER_POLICY.toolOutputBytes.search_documents,
     },
     async (input, signal) => {
-      const result = await host.search(
-        {
-          query: input.query,
-          mode: input.mode ?? 'content',
-          limit: input.limit ?? 20,
-          ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
-        },
-        signal,
-      );
+      const result = await host
+        .search(
+          {
+            query: input.query,
+            mode: input.mode ?? 'content',
+            limit: input.limit ?? 20,
+            ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
+          },
+          signal,
+        )
+        .catch((error: unknown) => {
+          if (error instanceof CodecBusyError) return refuse('busy');
+          throw error;
+        });
       if (result.kind !== 'ok') return refuse(result.kind);
       return {
         items: result.items.map((i) => ({ ...i })),

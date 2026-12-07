@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import { constants as Z, zstdCompress, zstdDecompress } from 'node:zlib';
-import { Admission, CodecBusyError } from './admission.js';
+import { Admission, CodecBusyError, DEFAULT_ADMISSION } from './admission.js';
 
 export { CodecBusyError };
 
@@ -50,11 +50,17 @@ const DECODE_WINDOW_LOG_MAX = 27;
 
 const admission = new Admission();
 
-function utf8(text: string): Buffer {
+/** The UTF-8 length of a valid text, measured without allocating its bytes. */
+function utf8Length(text: string): number {
   if (!text.isWellFormed()) throw new RangeError('text is not well-formed Unicode');
-  const bytes = Buffer.from(text, 'utf8');
-  if (bytes.length > MAX_TEXT_BYTES) throw new RangeError(`text exceeds ${MAX_TEXT_BYTES} bytes`);
-  return bytes;
+  const length = Buffer.byteLength(text, 'utf8');
+  if (length > MAX_TEXT_BYTES) throw new RangeError(`text exceeds ${MAX_TEXT_BYTES} bytes`);
+  return length;
+}
+
+function utf8(text: string): Buffer {
+  utf8Length(text);
+  return Buffer.from(text, 'utf8');
 }
 
 function sha256Hex(bytes: Buffer): string {
@@ -68,13 +74,13 @@ export function digestOf(text: string): string {
 
 /** Compresses the text alone; falls back to the raw bytes when zstd does not make them smaller. */
 export async function encodeFull(text: string): Promise<Frame> {
-  const bytes = utf8(text);
-  const packed = await admission.run(bytes.length, () =>
-    compress(bytes, { params: { [Z.ZSTD_c_compressionLevel]: FULL_LEVEL } }),
-  );
-  return packed.length < bytes.length
-    ? { encoding: 'zstd', payload: packed }
-    : { encoding: 'raw', payload: bytes };
+  return admission.run(utf8Length(text), async (): Promise<Frame> => {
+    const bytes = Buffer.from(text, 'utf8');
+    const packed = await compress(bytes, { params: { [Z.ZSTD_c_compressionLevel]: FULL_LEVEL } });
+    return packed.length < bytes.length
+      ? { encoding: 'zstd', payload: packed }
+      : { encoding: 'raw', payload: bytes };
+  });
 }
 
 /**
@@ -87,12 +93,12 @@ export async function encodeFull(text: string): Promise<Frame> {
 const MAX_MATCH_TABLE_LOG = 22;
 
 export async function encodeDelta(text: string, baseText: string): Promise<Frame> {
-  const bytes = utf8(text);
-  const base = utf8(baseText);
-  const windowLog = Math.max(MIN_WINDOW_LOG, Math.ceil(Math.log2(base.length + bytes.length + 1)));
-  const payload = await admission.run(Math.max(bytes.length, base.length), () =>
-    compress(bytes, {
-      dictionary: base,
+  const textBytes = utf8Length(text);
+  const baseBytes = utf8Length(baseText);
+  const windowLog = Math.max(MIN_WINDOW_LOG, Math.ceil(Math.log2(baseBytes + textBytes + 1)));
+  const payload = await admission.run(Math.max(textBytes, baseBytes), () =>
+    compress(Buffer.from(text, 'utf8'), {
+      dictionary: Buffer.from(baseText, 'utf8'),
       params: {
         [Z.ZSTD_c_compressionLevel]: DELTA_LEVEL,
         [Z.ZSTD_c_windowLog]: windowLog,
@@ -153,15 +159,12 @@ async function decodeFrame(frame: Frame, previous: Buffer | undefined): Promise<
   }
   const dictionary = encoding === 'zstd-delta' ? previous : undefined;
   try {
-    return await admission.run(Math.max(payload.length, dictionary?.length ?? 0), () =>
-      decompress(payload, {
-        ...(dictionary ? { dictionary } : {}),
-        maxOutputLength: MAX_TEXT_BYTES,
-        params: { [Z.ZSTD_d_windowLogMax]: DECODE_WINDOW_LOG_MAX },
-      }),
-    );
+    return await decompress(payload, {
+      ...(dictionary ? { dictionary } : {}),
+      maxOutputLength: MAX_TEXT_BYTES,
+      params: { [Z.ZSTD_d_windowLogMax]: DECODE_WINDOW_LOG_MAX },
+    });
   } catch (cause) {
-    if (cause instanceof CodecBusyError) throw cause;
     throw new CorruptContentError('frame does not decode', { cause });
   }
 }
@@ -179,6 +182,22 @@ async function replay(
   return current.toString('utf8');
 }
 
+/**
+ * One permit covers a whole reconstruction that decompresses anything or takes a large raw input.
+ * Compressed size does not predict output size, so every compressed frame counts.
+ */
+function admitReconstruction(
+  frames: readonly Frame[],
+  baseBytes: number,
+  job: () => Promise<string>,
+): Promise<string> {
+  const large = (bytes: number) => bytes > DEFAULT_ADMISSION.thresholdBytes;
+  const metered =
+    large(baseBytes) ||
+    frames.some(({ encoding, payload }) => encoding !== 'raw' || large(payload?.length ?? 0));
+  return metered ? admission.runWithPermit(job) : job();
+}
+
 /** Decodes a chain given root first and verifies it against `expectedDigest`. */
 export async function decodeChain(
   framesRootFirst: readonly Frame[],
@@ -187,7 +206,9 @@ export async function decodeChain(
   if (framesRootFirst[0]?.encoding === 'zstd-delta') {
     throw new CorruptContentError('chain starts with a delta');
   }
-  return replay(undefined, framesRootFirst, expectedDigest);
+  return admitReconstruction(framesRootFirst, 0, () =>
+    replay(undefined, framesRootFirst, expectedDigest),
+  );
 }
 
 /** As `decodeChain`, but starts from an already decoded ancestor and applies only the later frames. */
@@ -196,5 +217,7 @@ export async function decodeFrom(
   framesAfterBase: readonly Frame[],
   expectedDigest: string,
 ): Promise<string> {
-  return replay(utf8(baseText), framesAfterBase, expectedDigest);
+  return admitReconstruction(framesAfterBase, utf8Length(baseText), () =>
+    replay(Buffer.from(baseText, 'utf8'), framesAfterBase, expectedDigest),
+  );
 }

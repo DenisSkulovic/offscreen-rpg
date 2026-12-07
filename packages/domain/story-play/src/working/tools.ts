@@ -17,6 +17,7 @@ import {
 } from '@offscreen/agents/composition';
 import { AuthorityDenied } from '@offscreen/stories';
 import type { Db } from '@offscreen/document-collections';
+import { CodecBusyError } from '@offscreen/text-versioning';
 import { recordEffect, type Invocation } from '../effects/effects.js';
 import { lockContentScopeShared } from '../admission/command.js';
 import type { Fence } from '../attempts/fence.js';
@@ -103,6 +104,8 @@ export function refusalOf(error: unknown): LocalToolRefusal | undefined {
     [WorkingQuotaError, 'quota-exceeded'],
     [ContentErasedRefusal, 'content-erased'],
     [ContentBusyRefusal, 'busy'],
+    // Codec saturation from reads that do not pass the working filesystem (grep, seal).
+    [CodecBusyError, 'busy'],
     [EffectHeldError, 'effect-held'],
   ];
   for (const [type, code] of table)

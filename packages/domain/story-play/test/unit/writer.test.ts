@@ -6,6 +6,7 @@ import {
 } from '@mastra/core/workspace';
 import { CONTEXT_CAPS, type TurnPorts } from '@offscreen/agents/turn';
 import type { Db } from '@offscreen/document-collections';
+import { CodecBusyError } from '@offscreen/text-versioning';
 import type { Invocation } from '../../src/effects/effects.js';
 import {
   composeWriter,
@@ -236,6 +237,62 @@ test('the scripted model reads, greps and edits through the real bindings, then 
   ]);
   assert.equal(outcome.status, 'completed', JSON.stringify(outcome));
   // The edit passed read-before-write only because the read's served revision was observed.
+});
+
+test('saturated reads, listing and ranked search are recoverable busy, never an empty success', async () => {
+  let saturated = true;
+  const guard = <T>(value: T): T => {
+    if (saturated) throw new CodecBusyError();
+    return value;
+  };
+  const base = parts('opening');
+  const drafts = {
+    id: 'drafts',
+    name: 'drafts',
+    provider: 'memory',
+    status: 'ready',
+    readOnly: true,
+    readFile: async () => guard('kept draft'),
+    readdir: async () => guard([{ name: 'd.md', type: 'file' }]),
+    stat: async () =>
+      guard({
+        name: 'd.md',
+        path: '/d.md',
+        type: 'file',
+        size: 10,
+        createdAt: new Date(0),
+        modifiedAt: new Date(0),
+      }),
+    exists: async () => true,
+  } as unknown as WorkspaceFilesystem;
+  const mission = await composeWriter({
+    ...base,
+    readOnlyMounts: { '/drafts': drafts },
+    research: {
+      ...base.research,
+      search: async () => guard({ kind: 'ok' as const, items: [] }),
+    },
+  });
+  const invoke = (name: string, input: Record<string, unknown>) =>
+    mission.bindings.invoke(name, input, {
+      effectKey: `busy-${name}`,
+      signal: new AbortController().signal,
+    });
+  const calls = [
+    ['read_file', { path: '/drafts/d.md' }],
+    ['list_files', { path: '/drafts' }],
+    ['list_files', { path: '/' }],
+    ['search_documents', { query: 'alpha' }],
+  ] as const;
+  for (const [name, input] of calls)
+    assert.deepEqual(
+      (await invoke(name, input)).outcome,
+      { kind: 'recoverable', code: 'busy' },
+      `${name} ${JSON.stringify(input)}`,
+    );
+  saturated = false;
+  for (const [name, input] of calls)
+    assert.equal((await invoke(name, input)).outcome.kind, 'ok', name);
 });
 
 test('an edit without a prior read is refused by read-before-write', async () => {
