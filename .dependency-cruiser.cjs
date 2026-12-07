@@ -288,6 +288,14 @@ module.exports = {
           '^packages/foundation/db/dist/src/(index|migrations/migrate)\\.js$',
       },
     },
+    {
+      name: 'domain-no-nestjs',
+      comment:
+        'Domain packages stay framework-free; NestJS modules, controllers and guards are composed outside packages/domain.',
+      severity: 'error',
+      from: { path: '^packages/domain/' },
+      to: { path: '(^|/)@nestjs/' },
+    },
     // ---- Restricted subpaths: one entry per accepted restriction. ----
     {
       name: 'usage-composition-importers',

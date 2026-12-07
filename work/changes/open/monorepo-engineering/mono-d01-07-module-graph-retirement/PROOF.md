@@ -1,6 +1,6 @@
 # MONO-D01-07 | Assigned proof
 
-**Boundary.** Offline, linked Change worktree, Node 24.19.0, pnpm 11.19.0, after a frozen offline install and `pnpm build`; no dependency or lockfile change. T01–T02 observed 2026-12-07 at `7db9f4af3`; T03, T05 and T06 observed 2026-12-07 on the candidate with main `e5944dac4` merged. Workspace enumeration, both `lint:deps:test` suites, the residual check and `lint:deps` re-observed after review correction; the CI gate evidence is reused, its step unchanged. Full CI, pruned installs, image builds and DB integration are NOT RUN (acceptance lead).
+**Boundary.** Offline, linked Change worktree, Node 24.19.0, pnpm 11.19.0, after a frozen offline install and `pnpm build`; no dependency or lockfile change. T01–T02 observed 2026-12-07 at `7db9f4af3`; T03, T05 and T06 observed 2026-12-07 on the candidate with main `e5944dac4` merged; the results below are from the candidate with main `9290934c5` merged and the Wave VI prerequisite corrections applied, after a frozen offline install and `pnpm build`. Full CI, pruned installs, image builds and DB integration are NOT RUN (acceptance lead).
 
 ## P1 | Parity (T01, T02, T03)
 
@@ -33,7 +33,7 @@
 
 **Gap dispositions (D01-05 PROOF §P5a).** `DL-G`: closed (above). `WD-G`: `module-graph` has no workflow-determinism check at all (the string appears only as a retired package name), so no guarantee is lost; the rule stays a graph pre-check and the transitive closure belongs to the Temporal bundler and replay (NOT RUN). `SP-G`: `module-graph` has no schema-purity check; `schemas-pure` stays `warn` (one Usage `node:crypto` finding), and `sql-free` at `error` already covers the schema paths. Both stay pinned expected gaps, not parity obligations.
 
-**Restricted subpaths and manifest contracts (T03).** `lint:deps:test` 30/30.
+**Restricted subpaths and manifest contracts (T03).**
 
 | Entry | Enforcement | Fixtures |
 |---|---|---|
@@ -41,6 +41,7 @@
 | temporal-payloads `./testing` | `testing-subpath-test-only`, `error`, now naming both packages | TP-P1, TP-N1, TP-P2; object-storage TS cases unchanged |
 | DB dependency fields and export keys | assertion on the real manifest | mutated negatives for all four fields, config outside `devDependencies`, an alias export, a missing export |
 | Unresolved DB subpath | existing `no-unresolvable` for `@offscreen/*` | DS-N3, severity now asserted |
+| NestJS in domain packages (Wave VI) | `domain-no-nestjs`, `error`, for runtime edges; ESLint `no-restricted-imports` also refuses type imports | NJ-N source, test and unresolved specifier; NJ-P other families |
 
 No source on main or on the Wave VI target imports `@offscreen/usage/composition` outside Usage yet, so that rule is proven on fixtures only.
 
@@ -48,16 +49,9 @@ No source on main or on the Wave VI target imports `@offscreen/usage/composition
 
 The actual main and Wave VI open-packet census with custodian and status; every commissioned Change either closed or migrated with actual equivalent enforcement. Record explicit Wave VI consumer release and exact target/candidate revisions. Candidate composition can establish the replacement before release; packet edits alone are not release. No packet outside this group edited.
 
-**Census (T05).** Main `e5944dac4`; Wave VI target `fc1c53e3a` (W6-01 to -05 and -07b joined at source scope).
+**Release (T05).** Wave VI released the incumbent on its target at `cbef9aba0` (tip observed `6b23513dd`), on condition that the reduced manifest and cycle checks stay inside `lint:deps` and `domain-no-nestjs` stays with its fixtures. This candidate meets both. Wave VI moved its W6-06, W6-07 and W6-08 source gates to the native checks on that target; main's copies of those packets (and W6-03's) still name the module graph until Wave VI integrates them. Administration A (uncommissioned) names `repo:module-graph` and records the replacement before first dispatch.
 
-| Consumer | G01 asks of the graph | Replacement |
-|---|---|---|
-| W6-06 | module graph; Usage composition lint | `pnpm build`, `pnpm lint:deps`, `pnpm lint:deps:test`, ESLint |
-| W6-07 | module graph; workflow import graph | the same, plus its own workflow import-graph test |
-| W6-08 | no domain package imports `@nestjs/*`; `./schemas` imports no server module | no domain manifest declares `@nestjs/*` and `no-undeclared` refuses an undeclared import; `sql-free` (`error`) and `schemas-pure` (`warn`) cover schemas |
-| Administration A (uncommissioned) | `repo:module-graph` | record the replacement before first dispatch |
-
-**Composition with Wave VI** (disposable worktree, `fc1c53e3a` merged into the candidate, one work-record conflict, removed afterwards): install and build pass; residual 0 errors; no restricted-subpath, retired-name, browser or SQL violation; `lint:deps` shows only the baseline error below. Wave VI release is **not established**.
+**Prerequisite corrections carried from Wave VI** (`1ac496e37`, `c0ac3e999`; those hunks only, not the branch): `domain-no-nestjs` and its fixtures, the two ESLint restrictions, the optional `@temporalio/worker` peer of temporal-payloads (lockfile equals main) and the Usage composition comment.
 
 ## P3 | Retirement (T06)
 
@@ -72,23 +66,24 @@ The actual main and Wave VI open-packet census with custodian and status; every 
 | Check | Result |
 |---|---|
 | `node --test` command surface and CI scope | 9/9 |
-| `pnpm lint:deps:test` (both suites) | 32/32 |
-| residual `module-graph.mjs` on the repository | 0 errors, 0 warnings, 27 packages |
-| `pnpm lint:deps` | FAIL, 1 error (baseline, below), 12 warnings |
-| four retired aliases | `ERR_PNPM_NO_SCRIPT` |
-| retired-name grep | only the surface guard |
-| CI gate step on a disposable fixture | passes zero errors and warnings only; fails one error, 256 errors (the compound command exits 0 there, as expected), analyzer crash, missing tree, and a missing, empty, malformed or summary-less report |
-| residual-only violation | native gate passes, `lint:deps` fails |
+| `pnpm lint:deps:test` (both suites) | 33/33 |
+| residual `module-graph.mjs` on the repository, inside `lint:deps` | 0 errors, 0 warnings, 27 packages |
+| `pnpm lint:deps` | PASS, 0 errors, 9 warnings |
+| CI JSON gate command on the repository, same globs as `lint:deps` | 0 errors, 9 warnings; `jq` passes |
+| ESLint, `packages/domain` and Usage source | no restriction lost against main's config; 9 errors identical under main's config, in files this Change does not edit |
+| four retired aliases (earlier observation) | `ERR_PNPM_NO_SCRIPT` |
+| retired-name grep (earlier observation) | only the surface guard |
+| CI gate step on a disposable fixture (earlier observation, step logic unchanged) | passes zero errors and warnings only; fails one error, 256 errors (the compound command exits 0 there, as expected), analyzer crash, missing tree, and a missing, empty, malformed or summary-less report |
+| residual-only violation (earlier observation) | native gate passes, `lint:deps` fails |
 
 `tools/storyteller-publish` was outside the `lint:deps` globs although the incumbent read it; the globs and the CI gate now include it. The residual takes its workspaces from `pnpm -r ls --depth -1 --json`, so nested patterns are discovered; the incumbent parsed the patterns by hand and a nested one made it load no packages and pass. pnpm accepts nameless and duplicate workspaces and reports an empty inventory as success, so the residual refuses those, a failed or unavailable enumeration, paths outside the root and unreadable or inconsistent manifests. Fixtures cover nested and ordinary discovery with a retired dependency and an undeclared import detected.
 
 ## Open before the retirement join
 
-1. **Wave VI release** (T05).
-2. **Baseline `lint:deps` error:** `packages/foundation/temporal-payloads/src/testing.ts` imports `@temporalio/worker`, a devDependency (`no-dev-dep-in-production`). It predates this Change; the incumbent never checked third-party imports. Owner: temporal-payloads. Recommended: declare it as an optional peer dependency, which the rule already allows. While it stands, `&&` also stops the residual check from running inside `lint:deps`.
-3. **Narrowed scope, awaiting owner approval (not approved):** the incumbent refused `@offscreen/application` imports in `scripts/repo-tools/*.mjs` too; `lint:deps` does not read `scripts/`. The package does not exist, so such an import already fails at run time. Recommended: accept.
-4. **Wave VI consumer migration and complementary ESLint enforcement (Wave VI owns both):** the comment at the top of `packages/commerce/usage/src/composition/index.ts` still says "the module graph" enforces importers; their open packets still name it. Replace with `pnpm lint:deps`.
-5. Unrelated Wave VI lint error seen in composition: unused `SeededPassage` in `story-play/test/integration/publication-relations.integration.ts`.
+1. Focused confirmation of the reconciled candidate.
+2. The P4 join gate, apart from the focused checks above.
+
+**Owner approval (M01, 2026-12-07).** The incumbent also refused `@offscreen/application` imports in `scripts/repo-tools/*.mjs`; `lint:deps` does not read `scripts/`. The owner approved retiring that obsolete restriction; the package does not exist.
 
 ## P4 | Join gate (coordinator)
 

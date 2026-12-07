@@ -1,7 +1,7 @@
 # MONO-D01-07 | Task queue
 
 - **Base:** `586d07efc8428a6e0b58a1b0799eb0fd2e11bc00`. Recheck the target, the selected branch (G-ISO) and `module-graph.mjs` for new restricted-subpath entries before T01. The §6.3 lines and the four script keys at `package.json` 35-38 already match this base.
-- **State:** T01–T04 and T06 built on the isolated candidate; T05 census current, release HELD. No retirement join before T05 release and a passing `pnpm lint:deps`. No main checkpoint for MONO-07 is authorized.
+- **State:** T01–T04 and T06 built on the isolated candidate; T05 released. No retirement join before focused confirmation and the PROOF P4 gate. No main checkpoint for MONO-07 is authorized.
 - **Contract:** [CHANGE](CHANGE.md); ledger and anchors in [SOURCE-MAP](SOURCE-MAP.md).
 - **Order:** reuse T01/T02; finish T03; prepare T04/T06 on the isolated Change branch; T05 verifies consumer release before T06 joins. A disposable candidate composition with Wave VI may prove replacement enforcement before that release; no legacy removal on either integration target before release. No main checkpoint for MONO-07 is authorized here.
 
@@ -81,7 +81,7 @@ DEPTH=PATCH (DOCUMENT)
 
 **Receipt:** diff; grep output.
 
-## T05 | Custodian hand-off and join condition | CENSUS CURRENT, RELEASE HELD
+## T05 | Custodian hand-off and join condition | RELEASED
 DEPTH=PATCH (no writes outside the receipt)
 
 **Requires:** T03 for final release; census and coordination may proceed independently.
@@ -95,7 +95,7 @@ DEPTH=PATCH (no writes outside the receipt)
 
 **Receipt:** the census with custodian and status.
 
-## T06 | Retirement | PREPARED (PROOF P3), JOIN HELD
+## T06 | Retirement | PREPARED (PROOF P3), NOT JOINED
 DEPTH=PATCH
 
 **Requires:** T03 and T04 for isolated candidate preparation; T05 satisfied before any retirement join or exposure to other commissioned consumers.
@@ -110,7 +110,7 @@ DEPTH=PATCH
 3. Replace only the old `pnpm -s lint:deps --output-type json > depcruise.json` invocation in the CI Dependency rule error gate with the following direct native command, preserving the existing step condition and `jq` guard:
 
    ```bash
-   pnpm exec depcruise "apps/*/{app,src,test}" "packages/*/*/{src,test}" "tools/{api-integration,db-migrations}/{src,test,scripts}" "tools/verification/{runner,resources,suites}" --config .dependency-cruiser.cjs --output-type json > depcruise.json
+   pnpm exec depcruise "apps/*/{app,src,test}" "packages/*/*/{src,test}" "tools/{api-integration,db-migrations,storyteller-publish}/{src,test,scripts}" "tools/verification/{runner,suites}" --config .dependency-cruiser.cjs --output-type json > depcruise.json
    jq -e '.summary.error == 0' depcruise.json
    ```
 

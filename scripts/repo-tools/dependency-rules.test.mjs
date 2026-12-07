@@ -2444,3 +2444,65 @@ test('db manifest declares no workspace package but config (dev) and exports onl
   ])
     assert.deepEqual(dbManifestProblems(mutated), expected, label);
 });
+
+// --- domain packages are framework-free --------------------------------------------------------
+const NEST = EXTP('@nestjs/common', 'nestjs-common');
+const NEST_DEP = (depth) => ({
+  dependencies: { '@nestjs/common': stub('nestjs-common', depth) },
+});
+T07({
+  name: 'domain packages import no NestJS',
+  options: {},
+  files: {
+    'fixtures/stubs/nestjs-common/package.json': {
+      name: '@nestjs/common',
+      version: '1.0.0',
+      main: 'index.js',
+    },
+    'fixtures/stubs/nestjs-common/index.js': 'module.exports = {};\n',
+    'packages/domain/d1/package.json': pkgJson(
+      '@offscreen/d1',
+      null,
+      NEST_DEP(3),
+    ),
+    'packages/domain/d1/src/framework.ts': IMPORT('@nestjs/common'),
+    'packages/domain/d1/test/framework.test.ts': IMPORT('@nestjs/common'),
+    'packages/domain/d1/src/plain.ts': 'export const p = 1;\n',
+    'packages/domain/d2/package.json': pkgJson('@offscreen/d2', null),
+    'packages/domain/d2/src/undeclared.ts': IMPORT('@nestjs/core'),
+    'packages/platform/p1/package.json': pkgJson(
+      '@offscreen/p1',
+      null,
+      NEST_DEP(3),
+    ),
+    'packages/platform/p1/src/module.ts': IMPORT('@nestjs/common'),
+  },
+  cases: [
+    ...['src/framework.ts', 'test/framework.test.ts'].map((file) => ({
+      id: `NJ-N ${file}`,
+      rule: 'domain-no-nestjs',
+      from: `packages/domain/d1/${file}`,
+      to: [NEST],
+      severity: 'error',
+    })),
+    {
+      id: 'NJ-N unresolved specifier',
+      rule: 'domain-no-nestjs',
+      from: 'packages/domain/d2/src/undeclared.ts',
+      to: ['@nestjs/core'],
+      severity: 'error',
+    },
+    {
+      id: 'NJ-P domain without the framework',
+      rule: 'domain-no-nestjs',
+      from: 'packages/domain/d1/src/plain.ts',
+      to: [],
+    },
+    {
+      id: 'NJ-P other families keep it',
+      rule: 'domain-no-nestjs',
+      from: 'packages/platform/p1/src/module.ts',
+      to: [],
+    },
+  ],
+});

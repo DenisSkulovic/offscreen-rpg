@@ -42,7 +42,7 @@ Also compare the constants that feed these codes (`FORBIDDEN_SQL_CLOSURE_PACKAGE
 | `scripts/repo-tools/README.md` | 3, 29, 31 | `module-graph.mjs` description; AC08 and AC-M01 receipts | rewrite L3; delete the two obsolete receipts (history is in Git) |
 | `ENGINEERING.md` | 92 | "dependency-cruiser becomes ... current commands below remain source-present" | rewrite to the landed state |
 
-Current consumer evidence, main `7c896c717` includes Wave VI target `fb25d854f73d4f753b244bd7357ea041933ae6cb`: W6-01, W6-02, W6-04, W6-05 and W6-07b joined; previously identified remaining G01 consumers W6-03, W6-06, W6-07 and W6-08. Administration A is uncommissioned. T05 refreshes actual refs and open-packet census; the Wave VI owner acknowledged migration but has not released retirement. Other owners edit their own packets. Historical records stay as they are.
+Consumer evidence: Wave VI released the incumbent at `cbef9aba0` on its target and moved its own source gates there ([PROOF P2](PROOF.md#p2--callers-and-custody-t05)). Administration A is uncommissioned. Other owners edit their own packets. Historical records stay as they are.
 
 CI `.github/workflows/code.yml` `Dependency rule error gate`: the old `pnpm -s lint:deps --output-type json` forwards to a single native command only. T06 replaces it with a direct `pnpm exec depcruise` invocation matching the existing native globs and config, with the same `jq` guard; the compound ordinary command and fixtures still run in their existing steps.
 

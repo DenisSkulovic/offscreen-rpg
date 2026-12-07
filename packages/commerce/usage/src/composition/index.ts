@@ -1,6 +1,6 @@
 // Restricted subpath `@offscreen/usage/composition`: transaction-scoped forms for
 // the one trusted composer (@offscreen/story-play). Importers are enforced by
-// lint and the module graph.
+// dependency-cruiser (`pnpm lint:deps`) and ESLint.
 export { financeTransaction } from './finance.js';
 export type {
   CommitUnknown,
