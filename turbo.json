@@ -7,7 +7,8 @@
     "pnpm-workspace.yaml",
     "eslint*.mjs",
     ".dependency-cruiser.cjs",
-    ".github/workflows/**",
+    ".github/**",
+    ".gitignore",
     "apps/*/package.json",
     "packages/*/package.json",
     "packages/*/*/package.json",
@@ -28,7 +29,8 @@
     "!scripts/**/*.md",
     "!infra/**/*.md",
     "!content/**/*.md",
-    "!patches/**/*.md"
+    "!patches/**/*.md",
+    "!.github/**/*.md"
   ],
   "tasks": {
     "build": {
