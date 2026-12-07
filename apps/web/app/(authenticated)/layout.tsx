@@ -1,6 +1,6 @@
 import { OwnerScope } from '@offscreen/authn-web';
 import type { ReactNode } from 'react';
-import { requireUser } from '../../src/server/session';
+import { requireUser } from '@/src/server/session';
 
 export default async function AuthenticatedLayout({
   children,

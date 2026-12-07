@@ -41,6 +41,51 @@ const REFUSALS: Record<string, string> = {
 const refusalText = (code: string) =>
   REFUSALS[code] ?? 'This could not be started. Nothing was sent twice.';
 
+type StarterPin = { key: string; version: number; digest: string };
+type StorytellerPin = { profileId: string; revisionId: string };
+
+function exactPin(source: StarterPin): StarterPin {
+  return { key: source.key, version: source.version, digest: source.digest };
+}
+
+/**
+ * Prepared experience wins. A custom premise must be nonempty after trimming and
+ * no longer than the field limit; the selection keeps the original text.
+ */
+function selectionForLaunch(input: {
+  experience: StarterPin | undefined;
+  premise: string;
+  profilePin: StorytellerPin | undefined;
+  references: readonly ChosenReference[];
+  preset: Preset;
+  template: StarterPin | undefined;
+  inspect: boolean;
+}): LaunchSelection | null {
+  const optIn = input.inspect ? { inspect: true as const } : {};
+  if (input.experience) {
+    return {
+      kind: 'prepared',
+      experiencePin: exactPin(input.experience),
+      ...optIn,
+    };
+  }
+  if (input.premise.trim().length === 0) return null;
+  if (input.premise.length > PREMISE_LIMIT) return null;
+  if (!input.profilePin) return null;
+  return {
+    kind: 'custom',
+    premise: input.premise,
+    profilePin: input.profilePin,
+    references: input.references.map(({ collectionId, edition }) => ({
+      collectionId,
+      edition,
+    })),
+    creativeSettings: settingsFor(input.preset),
+    ...(input.template ? { templatePin: exactPin(input.template) } : {}),
+    ...optIn,
+  };
+}
+
 export function NewStoryScreen({
   userId,
   ownerTag,
@@ -73,35 +118,15 @@ export function NewStoryScreen({
     (e) => e.key === experienceKey,
   );
 
-  const pin = ({
-    key,
-    version,
-    digest,
-  }: {
-    key: string;
-    version: number;
-    digest: string;
-  }) => ({ key, version, digest });
-
-  const optIn = canInspect && inspect ? { inspect: true } : {};
-  let selection: LaunchSelection | null = null;
-  if (experience) {
-    selection = { kind: 'prepared', experiencePin: pin(experience), ...optIn };
-  } else if (premise.trim() && premise.length <= PREMISE_LIMIT && profilePin) {
-    selection = {
-      kind: 'custom',
-      premise,
-      profilePin,
-      // The exact edition shown when it was picked.
-      references: references.map(({ collectionId, edition }) => ({
-        collectionId,
-        edition,
-      })),
-      creativeSettings: settingsFor(preset),
-      ...(template ? { templatePin: pin(template) } : {}),
-      ...optIn,
-    };
-  }
+  const selection = selectionForLaunch({
+    experience,
+    premise,
+    profilePin: profilePin || undefined,
+    references,
+    preset,
+    template,
+    inspect: canInspect && inspect,
+  });
   // A prepared experience always continues into its opening.
   const openingPolicy: 'continue' | 'hold' =
     canHold && hold && !experience ? 'hold' : 'continue';

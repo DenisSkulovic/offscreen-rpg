@@ -1,5 +1,5 @@
 import { ArchiveScreen } from '@offscreen/library-web';
-import { requireUser } from '../../../../../src/server/session';
+import { requireUser } from '@/src/server/session';
 
 const one = (value: string | string[] | undefined) =>
   typeof value === 'string' ? value : undefined;

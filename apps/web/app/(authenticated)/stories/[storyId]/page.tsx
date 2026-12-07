@@ -1,7 +1,7 @@
 import { NowScreen } from '@offscreen/story-play-web';
 import { loadStoryView } from '@offscreen/story-play-web/server';
-import { apiRequest } from '../../../../src/server/api-request';
-import { requireUser } from '../../../../src/server/session';
+import { apiRequest } from '@/src/server/api-request';
+import { requireUser } from '@/src/server/session';
 
 export default async function NowPage({
   params,
