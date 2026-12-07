@@ -26,7 +26,7 @@
 | [W6-01](w6-01-stories-successor/CHANGE.md) | Stories successor: creative settings, provenance, launch intent v2 | Wave V; W6-02 T01 (settings schema) | No |
 | [W6-02](w6-02-storyteller-builtins/CHANGE.md) | Storyteller built-in profiles, skills, creative defaults, operator publisher | Wave V (WVW-03/04) | Content files only |
 | [W6-03](w6-03-starter-content/CHANGE.md) | Starter templates, Bell Beneath the Tide, verified `publishPreparedOpening` | T04: W6-02 T06. T05: WVW-07/08, W6-02 | **T01–T03 yes** |
-| [W6-04](w6-04-usage-composition/CHANGE.md) | Usage `financeTransaction` composition, tx-scoped operations, Run binding, sponsored funding | None (T07 migration waits for the target) | **Yes, except T07** |
+| [W6-04](../../archive/2026-12/other/2026-12-06--w6-04-usage-composition/CHANGE.md) | Usage `financeTransaction` composition, tx-scoped operations, Run binding, sponsored funding | None | **Yes** |
 | [W6-05](../../archive/2026-12/other/2026-12-06--w6-05-models-agents-execution/CHANGE.md) | Models production step adapter, provider fetch wrapper, transport factory, preview sink; Agents `notInvoked` | None | **Yes** |
 | [W6-06](w6-06-launch-admission/CHANGE.md) | Launch quotes, finance-first command admission, status recovery | WVW-07/08, W6-01, W6-03, W6-04 | No |
 | [W6-07b](../../archive/2026-12/other/2026-12-06--w6-07b-temporal-payload-codec/CHANGE.md) | Temporal payload codec and claim check | None | **Yes** |
@@ -47,7 +47,7 @@
 | --- | --- | --- |
 | W6-07b | DONE at source scope, joined `664a8b6f9` | Retired |
 | W6-05 | DONE at source scope, joined `84f88fd2e` | Retired |
-| W6-04 | T01–T07 source committed at `2c324854f`, including migration `0008_lying_union_jack.sql`. Native `pnpm --filter @offscreen/usage test:integration` is NOT RUN, so this Change is not joined | `change/w6-04-usage-composition`, `../offscreen-rpg-w6-04-usage-composition` |
+| W6-04 | DONE at source scope, joined `64775a900`; G02 native 63/63 (migration `0008_lying_union_jack.sql` is on this target) | Retired |
 | W6-03 | T01–T04 committed at `6835a6d5a`. T05 waits for W6-01 T01 and the W6-02 join | `change/w6-03-starter-content`, `../offscreen-rpg-w6-03-starter-content` |
 | W6-08 | T01 accepted (`228a6f4d6`). T02–T07 wait for W6-06/07. `refusal-codes.ts` does not exist yet | `change/w6-08-http-surface`, `../offscreen-rpg-w6-08-http-surface` |
 | W6-02 | T01–T06 committed at `c4d9f7593`. T07 is not started: it must generate its migration only after W6-04's `0008` is on this target | `change/w6-02-storyteller-builtins`, `../offscreen-rpg-w6-02-storyteller-builtins` |
@@ -56,8 +56,8 @@
 
 **Dispatch order.** Completed source stays on its Change branch until a guarded join. Tasks not ordered against each other may run in parallel. Implementation source does not go to main.
 
-1. W6-02 T01–T06, W6-04 T01–T07 source, W6-03 T01–T04, and W6-10b T01–T02 are committed on their Change branches.
-2. W6-02 T07 after W6-04's `0008` is joined. W6-01 after the W6-02 settings schema is on this target. W6-03 T05 after W6-01 T01 and the W6-02 join.
+1. W6-02 T01–T06, W6-03 T01–T04 and W6-10b T01–T02 are committed on their Change branches. W6-04 is joined.
+2. W6-02 T07 (W6-04's `0008` is now joined). W6-01 after the W6-02 settings schema is on this target. W6-03 T05 after W6-01 T01 and the W6-02 join.
 3. W6-10b T03 after T01 and after W6-08 creates the refusal table.
 4. W6-06 after W6-01, W6-03 and W6-04.
 5. W6-07 after W6-06. W6-05 and W6-07b are joined.
@@ -65,7 +65,7 @@
 7. W6-09, W6-10 and the rest of W6-10b.
 8. W6-11 after every other predecessor. WVW-09 is satisfied: joint native 147/147 on main `02951092d` (the earlier candidate `5516cdda0`, 128 PASS / 17 FAIL, is superseded).
 
-**Migration numbers:** this target carries 0000–0007. W6-04's branch already contains `0008_lying_union_jack.sql` for the Usage run-binding columns. W6-02 T07 generates the next migration only after that file is joined here. Numbers are never assigned by hand. W6-03, W6-05, W6-07b, W6-08, W6-09, W6-10b and W6-11 add no migration.
+**Migration numbers:** this target carries 0000–0008 (`0008_lying_union_jack.sql` adds the Usage run-binding columns). W6-02 T07 generates the next migration from this target. Numbers are never assigned by hand. W6-03, W6-05, W6-07b, W6-08, W6-09, W6-10b and W6-11 add no migration.
 
 **UI-D01 coordination:**
 - UI-D01 E2 (the design-system evolution) is an open, unratified investigation. It is comparing Base UI, React Aria and Mantine in [UI-D01 E2](https://github.com/DenisSkulovic/offscreen-rpg/blob/e8281de08d5fe78fbd9302224d785d2d3ad7711a/work/designs/open/ui-foundation/E2-INVESTIGATION.md).
