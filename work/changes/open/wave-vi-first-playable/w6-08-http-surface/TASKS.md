@@ -1,7 +1,7 @@
 # W6-08 | Task queue
 
 - **Base:** latest `implementation/wave-vi-first-playable` with Wave V and W6-01/02/03 joined; T01 owner-tag source is present on the target. T02 and independent T03/T04 do not wait for W6-06/07. Record SHA and consumed producer outputs at dispatch.
-- **State:** T01 and T02 done. The released part of T03 (browser-safe `./schemas`, member Stories list, publication reads) is done at unit scope; its SQL paging and content refusals are native and NOT RUN. `StoryView`, Home, launch and command shapes bind W6-06 outputs. **Selected task:** T04 (subscriber, hint publisher, stream mechanics). **For T06:** `invalid-cursor` maps to 400 and `not-available` to 404.
+- **State:** T01 and T02 done. The released part of T03 (browser-safe `./schemas`, member Stories list, publication reads) is done at unit scope; its SQL paging and content refusals are native and NOT RUN. `StoryView`, Home, launch and command shapes bind W6-06 outputs. The released part of T04 is done at unit scope; a real Redis drop and restart is NOT RUN, and the phase projection (`ReadPlayerPhase`) is unbound. **Selected task:** none; `StoryView`, Home and the phase projection follow the committed W6-06 outputs. **For T06:** `invalid-cursor` maps to 400 and `not-available` to 404.
 - **Contract owners:** [FSX §4–§6](../../../../designs/open/first-story-experience/E2-CANDIDATE.md#4-http-contract), [LWP §2–§7](../../../../designs/open/agent-streaming/E2-CANDIDATE.md#2-truth-and-the-three-streams) and [CHANGE](CHANGE.md).
 - **Shared locks:** `apps/api/src/app.module.ts`, `config/env.schema.ts`, every package `package.json` exports, and the lockfile (custodian).
 - **DAG (source):** T01 ∥ T02 ∥ T03 ∥ T04; T05 consumes T01/T02/T03 and actual command/start exports; T06 consumes T01/T02/T03/T04, with final module registration after the T05 composition root exists; T07 after T05/T06. T02–T04 independent source is released now, without waiting for W6-06/07. T03/T04 final projections and T05/T06 executable wiring wait for their actual outputs. Serialize `app.module.ts`, env, refusal table, exports and lockfile, not the independent tasks.
@@ -142,6 +142,8 @@
   - A revocation ends the stream within one heartbeat.
   - The payload never contains anything except the phase enum.
 - **Stop:** the cache package's client cannot `duplicate()` with overridden options.
+
+- **Done:** `createSubscriber` (build its base client from the subscriber ACL user URL); `./progress` exports the hint publisher and `openPlayerStream`; the browser-safe event and phase schemas are in `./schemas`. Phase values `preparing`, `writing`, `researching`, `awaiting_publication`, `held`, `failed`, `completed` name the LWP §2 list. A hint always emits the phase, as the refetch prompt; a heartbeat emits it only when the unsent revision changes.
 
 ## T05 | Command and quote controllers | PLANNER-READY
 

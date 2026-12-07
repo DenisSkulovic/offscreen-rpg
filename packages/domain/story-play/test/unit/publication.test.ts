@@ -209,6 +209,7 @@ test('no export path and no clearance input', () => {
     './db',
     './reads',
     './schemas',
+    './progress',
   ]);
   // The one authorized publication export is the verified prepared opening.
   const index = readFileSync('src/index.ts', 'utf8').replace(/\/\/.*/g, '');

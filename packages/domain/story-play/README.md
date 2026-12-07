@@ -15,3 +15,5 @@ Admission and the other publication bodies are internal.
   revision and tool effect. Cross-package foreign keys use only the public `./db`
   exports of the Stories and Document Collections packages.
 - Contract: `work/changes/open/wave-v-writer/wvw-07-story-play-working/CHANGE.md`.
+
+`./progress` is the live-progress surface for hosts: the content-free hint publisher and `openPlayerStream`, which authorizes before every phase read. The phase projection is injected.

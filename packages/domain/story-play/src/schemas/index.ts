@@ -13,3 +13,5 @@ export type {
 } from './publications.js';
 export { commandReceiptSchema, launchReceiptSchema } from './receipts.js';
 export type { CommandReceipt, LaunchReceipt } from './receipts.js';
+export { playerEventSchema, playerPhaseSchema } from './progress.js';
+export type { PlayerEvent, PlayerPhase } from './progress.js';

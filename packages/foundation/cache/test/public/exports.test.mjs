@@ -3,11 +3,12 @@ import { test } from 'node:test';
 
 // Post-build public contract: resolves the real package export map through the package's own name.
 
-test('root exposes exactly the four runtime names', async () => {
+test('root exposes exactly the five runtime names', async () => {
   const api = await import('@offscreen/cache');
   assert.deepEqual(Object.keys(api).sort(), [
     'RedisDeadlineError',
     'createRedisClient',
+    'createSubscriber',
     'readRedisConfig',
     'withRedisDeadline',
   ]);
