@@ -25,7 +25,7 @@
 | --- | --- | --- | --- |
 | [W6-01](../../archive/2026-12/other/2026-12-07--w6-01-stories-successor/CHANGE.md) | Stories successor: creative settings, provenance, launch intent v2 | Wave V; W6-02 T01 (settings schema) | No |
 | [W6-02](../../archive/2026-12/other/2026-12-07--w6-02-storyteller-builtins/CHANGE.md) | Storyteller built-in profiles, skills, creative defaults, operator publisher | Wave V (WVW-03/04) | Content files only |
-| [W6-03](w6-03-starter-content/CHANGE.md) | Starter templates, Bell Beneath the Tide, verified `publishPreparedOpening` | T04: W6-02 T06. T05: WVW-07/08, W6-02 | **T01–T03 yes** |
+| [W6-03](../../archive/2026-12/other/2026-12-07--w6-03-starter-content/CHANGE.md) | Starter templates, Bell Beneath the Tide, verified `publishPreparedOpening` | T04: W6-02 T06. T05: WVW-07/08, W6-02 | **T01–T03 yes** |
 | [W6-04](../../archive/2026-12/other/2026-12-06--w6-04-usage-composition/CHANGE.md) | Usage `financeTransaction` composition, tx-scoped operations, Run binding, sponsored funding | None | **Yes** |
 | [W6-05](../../archive/2026-12/other/2026-12-06--w6-05-models-agents-execution/CHANGE.md) | Models production step adapter, provider fetch wrapper, transport factory, preview sink; Agents `notInvoked` | None | **Yes** |
 | [W6-06](w6-06-launch-admission/CHANGE.md) | Launch quotes, finance-first command admission, status recovery | WVW-07/08, W6-01, W6-03, W6-04 | No |
@@ -41,14 +41,14 @@
 
 ## Construction state and resume schedule (2026-12-06)
 
-**Released:** main `5ee05cc13e207d0f3ad1f176901bf06fb56b073b` is merged into this target at `986d12e11`. W6-04, W6-02 and W6-01 from the current construction round are joined. Implementation source does not go to main.
+**Released:** main `5ee05cc13e207d0f3ad1f176901bf06fb56b073b` is merged into this target at `986d12e11`. W6-04, W6-02, W6-01 and W6-03 from the current construction round are joined. Implementation source does not go to main.
 
 | Change | State | Branch and worktree (preserved) |
 | --- | --- | --- |
 | W6-07b | DONE at source scope, joined `664a8b6f9` | Retired |
 | W6-05 | DONE at source scope, joined `84f88fd2e` | Retired |
 | W6-04 | DONE at source scope, joined `64775a900`; G02 native 63/63 (migration `0008_lying_union_jack.sql` is on this target) | Retired |
-| W6-03 | T01–T04 committed at `6835a6d5a`. T05 is eligible: W6-01 and W6-02 are joined | `change/w6-03-starter-content`, `../offscreen-rpg-w6-03-starter-content` |
+| W6-03 | DONE at source scope, joined `3a13f74bf`; Story Play native 154/154; no migration. G03 prepared launch is NOT RUN ([receipt](../../archive/2026-12/other/2026-12-07--w6-03-starter-content/PROOF.md#receipt-2026-12-07)) | Retired |
 | W6-08 | T01 accepted (`228a6f4d6`). T02–T07 wait for W6-06/07. `refusal-codes.ts` does not exist yet | `change/w6-08-http-surface`, `../offscreen-rpg-w6-08-http-surface` |
 | W6-02 | DONE at source scope, joined `8857d0e36`; G02 native 31/31 (migration `0009_serious_thunderbolt.sql` is on this target). G03 STO acceptance is NOT RUN and stays with group acceptance ([receipt](../../archive/2026-12/other/2026-12-07--w6-02-storyteller-builtins/PROOF.md#receipt-2026-12-07)) | Retired |
 | W6-10b | T01 and T02 committed at `47d41be72`. T03 waits for `apps/api/src/http/refusal-codes.ts` | `change/w6-10b-library`, `../offscreen-rpg-w6-10b-library` |
@@ -57,10 +57,10 @@
 
 **Dispatch order.** Completed source stays on its Change branch until a guarded join. Tasks not ordered against each other may run in parallel. Implementation source does not go to main.
 
-1. W6-03 T01–T04 and W6-10b T01–T02 are committed on their Change branches. W6-04, W6-02 and W6-01 are joined.
-2. W6-03 T05 is eligible.
+1. W6-10b T01–T02 are committed on its Change branch.
+2. W6-04, W6-02, W6-01 and W6-03 are joined.
 3. W6-10b T03 after T01 and after W6-08 creates the refusal table.
-4. W6-06 after W6-03; its W6-01 and W6-04 predecessors are joined.
+4. W6-06: its source predecessors are joined. Before dispatch, the planner settles how the prepared launch passes its origin, because `admitInTransaction` creates the story itself ([W6-03 receipt](../../archive/2026-12/other/2026-12-07--w6-03-starter-content/PROOF.md#receipt-2026-12-07)).
 5. W6-07 after W6-06. W6-05 and W6-07b are joined.
 6. W6-08 T02–T07.
 7. W6-09, W6-10 and the rest of W6-10b.
@@ -73,7 +73,7 @@
 | `pnpm lint:deps` | `temporal-payloads/src/testing.ts` imports the devDependency `@temporalio/worker` | MONO dependency-cruiser carry |
 | `pnpm lint:deps:test` (T07a coverage) | `tools/storyteller-publish` is outside the `lint:deps` globs | MONO dependency-cruiser carry |
 | Not yet a check | `.dependency-cruiser.cjs` has no `@offscreen/usage/composition` rule (Story Play and Usage only) or its fixture. ESLint and `module-graph.mjs` enforce it meanwhile | MONO dependency-cruiser carry |
-| `@offscreen/content-packages` unit | The directory-import size-limit case fails; the package is identical on main | Unassigned |
+| Turbo test inputs | `content/` is outside the `content-packages` and `story-play` test inputs, so a content-only edit can return a cached PASS | MONO |
 
 **Migration numbers:** this target carries 0000–0010 (`0010_fearless_scarlet_spider.sql` adds the Stories settings and origin columns). The migration stream is free; the next migration is generated from this target. Numbers are never assigned by hand. W6-03, W6-05, W6-07b, W6-08, W6-09, W6-10b and W6-11 add no migration.
 
