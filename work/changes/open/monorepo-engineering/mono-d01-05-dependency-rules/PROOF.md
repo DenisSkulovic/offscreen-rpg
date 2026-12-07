@@ -68,3 +68,16 @@ Each is a named expected-gap fixture, not a passing guarantee. D01-06/D01-07 com
 | `workflow-deterministic` | Checks workflow files only; a workflow importing a non-workflow helper that imports `node:fs` is not seen | Same comparison |
 | `db-package-leaf` / `db-subpaths` | No test/stories exclusion: a `*.test.ts` inside `packages/foundation/db/src` importing another workspace is refused (`db-subpaths` unfixtured) | Decide with D01-06: add the test exclusion or accept |
 | Computed `import(x)` / `require(x)` | Not seen by dependency-cruiser | Owned by D01-06's ESLint rule |
+
+## P3 | Repository-scale refusal (T08, observed 2026-12-07)
+
+Disposable 1.5 GB copy (`rsync -a --exclude .git`, symlinks preserved, no hardlinked edited files), every rule changed to `error` in the copy only; the real tree stayed clean.
+
+| Case | Exit code | `summary.error` |
+|---|---|---|
+| Baseline, 73 existing findings as errors | 73 | 73 |
+| Baseline + 256 planted distinct `no-unresolvable` files (329 total) | 73 (329 mod 256) | 329 |
+| Only the 256 planted files | **0** | 256 |
+| Baseline + 183 planted (256 total) | **0** | 256 |
+
+`depcruise` exits with the error count modulo 256, so exactly 256 errors exit 0, and `--output-type json` always exits 0. Decision: CI adds the `Dependency rule error gate` step (`pnpm -s lint:deps --output-type json > depcruise.json` then `jq -e '.summary.error == 0'`). Not run: an isolated single-violation case (the baseline already exits nonzero) and the full CI workflow.

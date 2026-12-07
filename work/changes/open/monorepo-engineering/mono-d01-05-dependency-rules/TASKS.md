@@ -13,7 +13,7 @@
 - Do not touch `module-graph*`, `host-domain-imports*`, `affected-check*`, `eslint.config.mjs`, `turbo.json` or any package manifest other than the root.
 - Proof IDs refer to [PROOF](PROOF.md). Stop when an anchor differs from SOURCE-MAP.
 
-## T01 | Preflight and coverage census | PLANNED
+## T01 | Preflight and coverage census | DONE
 DEPTH=PATCH (no writes)
 
 **Requires:** D01-04 and INFRA B1a/B1b joined; owner commission naming the install authorization.
@@ -28,7 +28,7 @@ DEPTH=PATCH (no writes)
 
 **Receipt:** P0 tables.
 
-## T02 | Admit dependency-cruiser | PLANNED
+## T02 | Admit dependency-cruiser | DONE
 DEPTH=PATCH
 
 **Requires:** T01; explicit install authorization in the commission.
@@ -50,7 +50,7 @@ DEPTH=PATCH
 
 **Receipt:** diff; P1 lock-delta table; install exit codes.
 
-## T03 | Options, resolution and ownership rules, root scripts | PLANNED
+## T03 | Options, resolution and ownership rules, root scripts | DONE
 DEPTH=PATCH
 
 **Requires:** T02.
@@ -73,7 +73,7 @@ DEPTH=PATCH
 
 **Receipt:** diff; per-rule finding counts; exit code.
 
-## T04 | Boundary, purity and protected-entrypoint rules | PLANNED
+## T04 | Boundary, purity and protected-entrypoint rules | DONE
 DEPTH=PATCH
 
 **Requires:** T03.
@@ -92,7 +92,7 @@ DEPTH=PATCH
 
 **Receipt:** diff; counts.
 
-## T05 | Fixture harness and the undeclared-import gate G-ISO | PLANNED
+## T05 | Fixture harness and the undeclared-import gate G-ISO | DONE
 DEPTH=PATCH
 
 **Requires:** T04.
@@ -117,7 +117,7 @@ DEPTH=PATCH
 
 **Receipt:** G-ISO table (case, observed result, rule, resolved path); PASS/FAIL.
 
-## T06 | Rule fixtures: resolution, declaration, cycles, ownership | PLANNED
+## T06 | Rule fixtures: resolution, declaration, cycles, ownership | DONE
 DEPTH=PATCH
 
 **Requires:** T05.
@@ -142,7 +142,7 @@ DEPTH=PATCH
 
 **Receipt:** case table with rule, resolved path, exit status.
 
-## T07 | Rule fixtures: browser roots, purity, protected entrypoints; ESLint root case | PLANNED
+## T07 | Rule fixtures: browser roots, purity, protected entrypoints; ESLint root case | DONE
 DEPTH=PATCH
 
 **Requires:** T06.
@@ -167,7 +167,7 @@ DEPTH=PATCH
 
 **Receipt:** case table; `lint:web:negatives` case count before and after.
 
-## T07a | Coverage assertion and retired-identity correction | PLANNED
+## T07a | Coverage assertion and retired-identity correction | DONE
 DEPTH=PATCH
 
 **Requires:** T07.
@@ -184,7 +184,7 @@ DEPTH=PATCH
 
 **Receipt:** diff; fixture results; real-repo coverage result.
 
-## T08 | CI admission, repository-scale refusal and instructions | PLANNED
+## T08 | CI admission, repository-scale refusal and instructions | DONE (source; CI NOT RUN)
 DEPTH=PATCH
 
 **Requires:** T07.
