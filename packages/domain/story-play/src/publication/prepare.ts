@@ -29,6 +29,7 @@ export type PublicationRefusalCode =
   | 'digest-mismatch'
   | 'unknown-draft'
   | 'invalid-release'
+  | 'selection-stale'
   | 'invalid-edition'
   | 'not-sealed';
 
@@ -337,7 +338,7 @@ function parseIntentions(
   return parsed.data;
 }
 
-/** A verified prepared release (production byte verification belongs to SCP; tests pass a fixture). */
+/** A verified prepared release: production builds it only in `prepared/verify.ts`. */
 export interface PreparedRelease {
   readonly key: string;
   readonly version: string;

@@ -436,6 +436,9 @@ importers:
       '@offscreen/agents':
         specifier: workspace:*
         version: link:../../ai/agents
+      '@offscreen/content-packages':
+        specifier: workspace:*
+        version: link:../content-packages
       '@offscreen/db':
         specifier: workspace:*
         version: link:../../foundation/db

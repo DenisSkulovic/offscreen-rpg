@@ -21,3 +21,18 @@ Fixture: a story created through `createStoryInTransaction` with a prepared orig
   - an admission at base 1;
   - a generated (non-`prepared-opening`) admission.
 - **Integrity.** A `StarterRelease` value built directly by the test, whose opening bytes do not match its digest, throws on recompute, and nothing is published.
+
+## Construction receipt, T01–T03 (2026-12-06; Change open for T04–T05)
+
+Source: `change/w6-03-starter-content` (base `implementation/wave-vi-first-playable` `0ab0ed888`). Not joined: T04 needs W6-02 T06, and T05 needs WVW-07/08 and W6-02.
+- **Tests:** `@offscreen/content-packages` 21/22. All new tests pass: narrative-start 3/3, starter-templates 2/2, starter-release 7/7. The one failure (`source-files.test.mjs` "rule and start directory imports reject aggregate…") fails identically on the base `0ab0ed888`, as checked by the coordinator; it is baseline noise. The 8 existing lint errors in that test file are also baseline.
+- **Typecheck:** clean.
+- **Independent diff review:** ACCEPT WITH DEFERRED, with no Critical or High findings. Deferred, for the owner of T04:
+  - M1: the inventory check is one-directional; a listed release missing on disk should raise `release-missing`.
+  - L2: the lone-surrogate regex is defensive only.
+  - L3: reject duplicate locks; consider a preset enum.
+  - L4: return frozen arrays or copies.
+  - L5: a missing `experiences/` directory gives a raw ENOENT.
+  - Contract note: `recommendedProfile {key, sourceSequence, digest}` is richer than the SCP §5 `recommendedProfileKey` and matches its "exact, never latest" intent.
+  - L1 (index formatting) is fixed.
+
