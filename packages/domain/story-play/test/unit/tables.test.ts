@@ -319,11 +319,13 @@ test('publication relations, constraints and FKs', () => {
   );
 });
 
-test('package root exports the member-facing archive reads only', () => {
+test('package root exports the archive reads and the verified prepared opening only', () => {
   assert.deepEqual(Object.keys(pkg).sort(), [
+    'publishPreparedOpening',
     'readArchive',
     'readArchiveDocument',
     'readArchiveEntry',
     'readDocumentHistory',
+    'verifyPreparedRelease',
   ]);
 });

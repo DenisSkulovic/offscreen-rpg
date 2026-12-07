@@ -2,7 +2,8 @@
 
 `@offscreen/content-packages` reads authored world, rule, and start source
 bundles and returns validated **prepared** packages with deterministic document
-IDs. It does not persist documents; [Text Versioning](../../foundation/text-versioning/README.md) and [Library](../library/README.md) own durable revision storage.
+IDs. It also reads the reviewed starter release (templates and prepared
+experiences; see the [authoring runbook](../../../docs/runbooks/content-package-authoring.md#starter-release)). It does not persist documents; [Text Versioning](../../foundation/text-versioning/README.md) and [Library](../library/README.md) own durable revision storage.
 
 Preparation validates `WORLD.md`, `RULES.md`, and `START.md`, licenses, engine
 pins, activation classes, path limits, and the checks formerly enforced by
@@ -27,6 +28,9 @@ hostile actor concurrently replaces ancestor directories while imports run.
 | `src/world/` | World source preparation and schemas |
 | `src/rules/` | Rule source preparation and schemas |
 | `src/start/` | Start source preparation and activation classification |
+| `src/narrative-start/` | Prepared experience schema, validation and digest |
+| `src/starter-templates/` | Starter template catalogue and digest |
+| `src/starter-release/` | Inventory rule and the release reader |
 | `src/shared/` | Common document validation, deterministic IDs, and Markdown metadata/section utilities |
 
 ## Public API
@@ -36,6 +40,7 @@ hostile actor concurrently replaces ancestor directories while imports run.
 | `prepareWorldPackage` / `prepareWorldPackageDirectory` | World source bundle |
 | `prepareRulePackage` / `prepareRulePackageDirectory` | Rule source bundle |
 | `prepareStartPackageDirectory` | Start source bundle |
+| `readStarterRelease` | The listed templates and experiences, resolved by exact pin |
 | `stableNamespacedDocumentId` | Deterministic document IDs (unchanged algorithm) |
 | `*PackageImportSchema` / `*PackageSourceSchema` | Authoring input validation |
 | `prepared*PackageSchema` | Prepared output validation |

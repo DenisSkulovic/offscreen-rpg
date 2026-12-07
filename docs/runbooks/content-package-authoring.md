@@ -1,10 +1,22 @@
 # Content package preparation
 
-The surviving `@offscreen/content-packages` workspace prepares authored world, rule and start bundles. It does not publish roots, create campaigns or select a Library head. Product intent is in [product](../product/README.md); future domain design is not decided by this guide.
+The `@offscreen/content-packages` workspace prepares authored world, rule and start bundles, and reads the reviewed starter release in `content/starter`. It does not publish roots, create stories or select a Library head. Product intent is in [product](../product/README.md); future domain design is not decided by this guide.
 
 The [package README](../../packages/domain/content-packages/README.md) lists the current preparation entrypoints. Read the actual schemas under `src/world`, `src/rules`, `src/start` before authoring to them. `WORLD.md`, `RULES.md`, `START.md`, license declarations, engine pins and activation classes are validated by the relevant preparation path. Prepared document IDs are deterministic; they are not yet interchangeable with every Document Versioning identifier (the known UUID-shape mismatch remains). Markdown cannot grant mechanics, access, clock or spend permission. Checked-in examples do not grant rights to third-party content.
 
 Use a trusted stable directory. Importers reject traversal, symlinks and special files; they are not an OS sandbox against concurrent hostile ancestor replacement. Per authored file limit 512 KiB, aggregate content 8 MiB, descriptor cap 4 MiB separately. See package source for exact schemas and budgets.
+
+## Starter release
+
+`readStarterRelease(dir)` reads `content/starter` once and refuses the whole tree on any invalid item. The schemas under `src/narrative-start`, `src/starter-templates` and `src/starter-release` are exact.
+
+| Content | Format |
+| --- | --- |
+| Templates | `templates/templates.json` (`offscreen.starter-templates.v1`) lists `key`, `version`, `title`, `summary`, an optional `suggestedProfileKey` and the body file `<key>.md`. A body is well-formed UTF-8 of at most 24,000 UTF-16 units |
+| Prepared experience | `experiences/<key>/experience.json` (`offscreen.narrative-start.v1`) with `START.md`, 1 to 32 `documents/*.md`, `opening.md` and its 1 to 4 offered intentions, the invention maximum and recommended values, the preset, locks (`invention.<domain>` only) and the exact recommended profile release. Texts use LF endings and contain no NUL |
+| Inventory | `releases.json` (`offscreen.starter-releases.v1`) records `kind`, `key`, `version`, `digest` and `listed` |
+
+**Inventory rule.** Every item on disk needs an entry with its `(kind, key, version)` and computed digest. Changing a body, document or any field the digest covers therefore needs a new `version` and a new entry (a template's `suggestedProfileKey` is a hint outside its digest); never rewrite a recorded digest. `listed: false` withdraws a release: its pin then resolves as stale. The reader does not detect a listed entry whose files are gone.
 
 ```bash
 pnpm exec turbo run test --filter=@offscreen/content-packages

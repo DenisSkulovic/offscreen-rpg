@@ -1,12 +1,12 @@
 # W6-03 | Task queue
 
 - **Base:** T01–T03 from `implementation/wave-vi-first-playable` at current main; T04 after W6-02 T06; T05 after Wave V on main and W6-02 joined. Anchors verified on `main` `9ec1a05f4` (`content-packages`) and `26a3e2d2f` (Wave V); recheck at dispatch.
-- **State:** PLANNED, not commissioned. **Selected task:** none.
-- **Contract owners:** [SCP §4–§5](../../../../designs/open/starter-content/E2-CANDIDATE.md#4-templates-and-prepared-experiences-release-data) and [CHANGE](CHANGE.md).
+- **State:** T01–T05 done and joined (2026-12-07); results in the [receipt](PROOF.md#receipt-2026-12-07).
+- **Contract owners:** [SCP §4–§5](../../../../../designs/open/starter-content/E2-CANDIDATE.md#4-templates-and-prepared-experiences-release-data) and [CHANGE](CHANGE.md).
 - **DAG:** T01 → T02 → T03 → T04 → T05. T01–T03 share the `content-packages` `src/index.ts` and `dist/`; T04 consumes T03; T05 consumes all.
 - **Paths below** are relative to `packages/domain/content-packages/` unless they start with `content/` or `packages/`.
 
-## T01 | `narrative-start` kind | PLANNER-READY
+## T01 | `narrative-start` kind | DONE
 
 - **Depth:** PATCH.
 - **Requires:** the commission.
@@ -55,7 +55,7 @@
   - lock `pace`.
 - **Stop:** the strict v1 start schema would have to change.
 
-## T02 | Template catalogue | PLANNER-READY
+## T02 | Template catalogue | DONE
 
 - **Depth:** PATCH.
 - **Requires:** T01.
@@ -73,7 +73,7 @@
   - a missing file.
 - **Stop.**
 
-## T03 | Release reader and inventory | PLANNER-READY
+## T03 | Release reader and inventory | DONE
 
 - **Depth:** PATCH: release integrity.
 - **Requires:** T02.
@@ -101,7 +101,7 @@
   - a symlinked body is refused.
 - **Stop.**
 
-## T04 | Starter release data | PLANNER-READY
+## T04 | Starter release data | DONE
 
 - **Depth:** PATCH.
 - **Requires:** T03, and W6-02 T06 (`storyteller-publish check content/storyteller` prints the `novelist` sequence-1 digest).
@@ -119,7 +119,7 @@
 - **Negative:** none beyond T03.
 - **Stop:** a discriminator mismatch. Return to the design owner; never edit the bytes to fit, and never recompute the table here.
 
-## T05 | Production `publishPreparedOpening` | PLANNER-READY
+## T05 | Production `publishPreparedOpening` | DONE
 
 - **Depth:** high: authored publication without an attempt.
 - **Requires:**
@@ -128,7 +128,7 @@
   - W6-01 T01 and W6-02 joined;
   - the custodian has added `@offscreen/content-packages` to the `story-play` manifest and the lockfile.
 - **May write:** `packages/domain/story-play/src/prepared/verify.ts` (new), `packages/domain/story-play/src/publication/prepared-opening.ts` (the export, and renaming WVW-08's private body to `commitPreparedOpening` so the exported `publishPreparedOpening` can own the name; no change to the body), `packages/domain/story-play/src/index.ts`, `packages/domain/story-play/test/**` (new cases only).
-- **Read:** the WVW-08 [CHANGE](../../../archive/2026-12/other/2026-12-06--wvw-08-writer-publication/CHANGE.md) item 3 "Two predicates" and the joined `prepared-opening.ts`; CONVERGENCE §3.1–3.2; SCP §5 "Publication".
+- **Read:** the WVW-08 [CHANGE](../2026-12-06--wvw-08-writer-publication/CHANGE.md) item 3 "Two predicates" and the joined `prepared-opening.ts`; CONVERGENCE §3.1–3.2; SCP §5 "Publication".
 - **Algorithm:**
   - **`verifyPreparedRelease(release: StarterRelease, pin)`:**
     - `resolveExperience(pin)`, where `stale` returns `{status: 'selection-stale'}`;
@@ -149,4 +149,4 @@
   - WVW-08's joined `release` value has no field for offered intentions;
   - the joined body needs a caller-supplied `authored` flag.
 
-  Return either one to the planner; do not change WVW-08's body here. The required WVW-08 correction (`release` carries `offeredIntentions: [{label, intent}]`, with a unit test that the non-null passage-intentions CHECK is met) is recorded as a Wave V packet dependency in the [group README](../README.md#open-gaps-carried-to-readiness).
+  Return either one to the planner; do not change WVW-08's body here. The required WVW-08 correction (`release` carries `offeredIntentions: [{label, intent}]`, with a unit test that the non-null passage-intentions CHECK is met) is recorded as a Wave V packet dependency in the [group README](../../../../open/wave-vi-first-playable/README.md#open-gaps-carried-to-readiness).

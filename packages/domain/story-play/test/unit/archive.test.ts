@@ -114,8 +114,10 @@ test('source: every read authorizes read capability before any row read; no work
   assert.match(code, /documentHistory\(db, scope/);
 });
 
-test('exports: archive reads only, none of the publication internals', () => {
-  const index = readFileSync('src/index.ts', 'utf8').replace(/\/\/.*/g, '');
+test('exports: archive reads and the verified opening, none of the publication internals', () => {
+  const index = readFileSync('src/index.ts', 'utf8')
+    .replace(/\/\/.*/g, '')
+    .replace("export { publishPreparedOpening } from './publication/prepared-opening.js';", '');
   assert.doesNotMatch(index, /publication|publish|commit|admit/i);
   assert.match(index, /readArchive\b/);
 });

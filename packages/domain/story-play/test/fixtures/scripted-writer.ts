@@ -41,7 +41,7 @@ import {
   type PreparedPublication,
 } from '../../src/publication/prepare.js';
 import { publishGenerated } from '../../src/publication/generated.js';
-import { publishPreparedOpening } from '../../src/publication/prepared-opening.js';
+import { commitPreparedOpening } from '../../src/publication/prepared-opening.js';
 import {
   readArchive,
   readArchiveDocument,
@@ -51,7 +51,7 @@ import {
 
 export {
   preparePublication,
-  publishPreparedOpening,
+  commitPreparedOpening,
   readArchive,
   readArchiveDocument,
   readArchiveEntry,
@@ -319,7 +319,7 @@ async function readBaseByDigest(
 }
 
 // ---- publication -------------------------------------------------------------------------
-/** The story's managed collection, which `publishPreparedOpening` checks against the story root. */
+/** The story's managed collection, which `commitPreparedOpening` checks against the story root. */
 export async function storyCollectionId(
   fx: StoryPlayFixture,
   storyId: string,

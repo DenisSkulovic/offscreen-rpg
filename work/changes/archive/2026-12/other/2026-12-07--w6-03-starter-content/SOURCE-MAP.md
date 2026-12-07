@@ -12,8 +12,8 @@
 | `src/shared/document-schema.ts` | `logicalDocumentPathSchema` | Reused for document paths (T01) |
 | `content/` | `rules/`, `starts/`, `worlds/` engineering fixtures only; no `starter/` | `content/starter/**` (T04) |
 | CATALOGUE "Prepared experience draft" fences | Recomputed 2026-12-06: 1346/`d8b176b7`, 514/`e92b5a12`, 624/`8809e2ed`, 535/`519cd9d7`, 788/`521e871a`, equal to the SCP §5 table | T04 acceptance |
-| WVW-08 [CHANGE](../../../archive/2026-12/other/2026-12-06--wvw-08-writer-publication/CHANGE.md) item 3; [TASKS](../../../archive/2026-12/other/2026-12-06--wvw-08-writer-publication/TASKS.md) T04 | `publishPreparedOpening(tx, {storyId, admissionId, release})`, with `release = {key, version, digest, passage, documents}`; unexported; production byte verification assigned to SCP construction | Production entry (T05) |
-| WVW-07 [CHANGE](../../../archive/2026-12/other/2026-12-06--wvw-07-story-play-working/CHANGE.md) admission table | `purpose` includes `prepared-opening`; base 0; never an attempt | Consumed by the native case |
+| WVW-08 [CHANGE](../2026-12-06--wvw-08-writer-publication/CHANGE.md) item 3; [TASKS](../2026-12-06--wvw-08-writer-publication/TASKS.md) T04 | `publishPreparedOpening(tx, {storyId, admissionId, release})`, with `release = {key, version, digest, passage, documents}`; unexported; production byte verification assigned to SCP construction | Production entry (T05) |
+| WVW-07 [CHANGE](../2026-12-06--wvw-07-story-play-working/CHANGE.md) admission table | `purpose` includes `prepared-opening`; base 0; never an attempt | Consumed by the native case |
 | W6-02 T04 and T06 | `builtinReleaseDigest`; `content/storyteller/profiles/novelist/profile.json` | Cross-check (T04, T05) |
 | W6-01 T01 | `INVENTION_DOMAINS`, `INVENTION_LEVELS` in Stories | Equality test (T05) |
 
