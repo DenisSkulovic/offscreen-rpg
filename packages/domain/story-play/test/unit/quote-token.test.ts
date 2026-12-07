@@ -48,6 +48,32 @@ test('a signed quote verifies and keeps decimal-string money', () => {
   assert.deepEqual(result, { ok: true, payload });
 });
 
+test('a prepared launch is a signed zero-cost quote without price or route', () => {
+  const prepared: QuotePayload = {
+    ...payload,
+    phaseCaps: { initialization: '0', opening: '0' },
+    priceDigest: null,
+    route: null,
+  };
+  assert.deepEqual(verifyQuote(OLD, signQuote(OLD, prepared), expected), {
+    ok: true,
+    payload: prepared,
+  });
+  for (const bad of [
+    { ...prepared, priceDigest: payload.priceDigest },
+    { ...prepared, route: payload.route },
+    { ...prepared, phaseCaps: { initialization: '0', opening: '1' } },
+    {
+      ...prepared,
+      purpose: 'decision' as const,
+      phaseCaps: { continuation: '0' },
+    },
+    // A priced quote has no free phase.
+    { ...payload, phaseCaps: { initialization: '0', opening: '0' } },
+  ])
+    assert.throws(() => signQuote(OLD, bad));
+});
+
 test('a previous key verifies until it is removed; new quotes use the current key', () => {
   const token = signQuote(OLD, payload);
   assert.equal(verifyQuote(ROTATED, token, expected).ok, true);

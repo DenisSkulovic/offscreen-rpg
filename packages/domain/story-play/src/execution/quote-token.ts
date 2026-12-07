@@ -9,6 +9,9 @@ import { canonicalIntentJson } from '../admission/intent.js';
  * It binds one actor, command key and command kind. It is not a clearance: expiry is
  * compared with the primary database clock, and the selection digest, caps, price and
  * route are compared with current facts, by the admitting composer.
+ *
+ * A prepared launch has no provider expense: it is signed with zero caps and a null price
+ * digest and route. Every other quote has positive caps, a price digest and a route.
  */
 
 const MAC_CONTEXT = 'offscreen.story-play.quote.v1\n';
@@ -21,7 +24,7 @@ const kid = z.string().regex(/^[A-Za-z0-9_-]{1,32}$/);
 const identifier = z.string().min(1).max(256);
 const microusd = z
   .string()
-  .regex(/^[1-9][0-9]{0,18}$/)
+  .regex(/^(0|[1-9][0-9]{0,18})$/)
   .refine((value) => BigInt(value) <= MAX_MICROUSD);
 
 export const quotePayloadSchema = z
@@ -36,10 +39,23 @@ export const quotePayloadSchema = z
       opening: microusd.optional(),
       continuation: microusd.optional(),
     }),
-    priceDigest: digest,
-    route: z.strictObject({ routeId: identifier, routeVersion: identifier }),
+    priceDigest: digest.nullable(),
+    route: z
+      .strictObject({ routeId: identifier, routeVersion: identifier })
+      .nullable(),
     expiresAt: z.iso.datetime(),
   })
+  .refine(
+    ({ purpose, phaseCaps, priceDigest, route }) => {
+      const caps = Object.values(phaseCaps);
+      return priceDigest === null || route === null
+        ? purpose === 'launch' &&
+            priceDigest === route &&
+            caps.every((cap) => cap === '0')
+        : caps.every((cap) => cap !== '0');
+    },
+    { message: 'a free quote is a zero-cost launch without price or route' },
+  )
   .refine(
     ({ purpose, phaseCaps }) => {
       const phases = Object.keys(phaseCaps).sort().join(' ');
