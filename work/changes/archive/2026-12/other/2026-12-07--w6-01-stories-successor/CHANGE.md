@@ -1,6 +1,6 @@
 # W6-01 | Stories successor: creative settings, provenance and intent v2
 
-**State: IN PROGRESS — T01 committed (`599d687836`), not joined; T02–T05 open.** [Group](../README.md). Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-01-stories-successor`, cut from it.
+**State: DONE at source scope (2026-12-07).** Joined on `implementation/wave-vi-first-playable` from `change/w6-01-stories-successor`. G01 and G02 results, the independent review and residual findings are in the [receipt](PROOF.md#receipt-2026-12-07). Migration `0010_fearless_scarlet_spider` is joined. G03 and the design-level acceptance below stay open. [Group](../../../../open/wave-vi-first-playable/README.md).
 - **Kind:** implementation.
 - **Authority:** owner ratification of the Wave VI designs and CONVERGENCE at `7aa286d42` (2026-12-06), promoted to main at `9ec1a05f4`; construction under the Wave VI group commission.
 
@@ -14,7 +14,7 @@
 
 ## Authority and baseline
 
-- **Design:** [CONVERGENCE §5](../../../../designs/committee/first-playable/CONVERGENCE.md#5-creative-settings) (settings, precedence, rules), [§2.1–2.2](../../../../designs/committee/first-playable/CONVERGENCE.md#21-command-receipts) (T0 calls `createStoryInTransaction`; Stories keeps its own receipt), [§7](../../../../designs/committee/first-playable/CONVERGENCE.md#7-wave-v-provider-free-construction-boundary) (no WVW-04 amendment; a Stories successor). [SCP E2](../../../../designs/open/starter-content/E2-CANDIDATE.md) §4 "Provenance columns", §5 "Settings mapping", §8 Stories row (counterpart conditions). Product canon: [profiles and settings](../../../../../docs/product/storyteller/profiles-and-settings.md) "World maxima" and presets.
+- **Design:** [CONVERGENCE §5](../../../../../designs/committee/first-playable/CONVERGENCE.md#5-creative-settings) (settings, precedence, rules), [§2.1–2.2](../../../../../designs/committee/first-playable/CONVERGENCE.md#21-command-receipts) (T0 calls `createStoryInTransaction`; Stories keeps its own receipt), [§7](../../../../../designs/committee/first-playable/CONVERGENCE.md#7-wave-v-provider-free-construction-boundary) (no WVW-04 amendment; a Stories successor). [SCP E2](../../../../../designs/open/starter-content/E2-CANDIDATE.md) §4 "Provenance columns", §5 "Settings mapping", §8 Stories row (counterpart conditions). Product canon: [profiles and settings](../../../../../../docs/product/storyteller/profiles-and-settings.md) "World maxima" and presets.
 - **Baseline:** `main` after `implementation/domain-wave-v` is integrated, then W6-02 T01 joined on `implementation/wave-vi-first-playable`. Anchors in [SOURCE-MAP](SOURCE-MAP.md) were verified at `26a3e2d2f`. Recheck them at dispatch.
 - **Integration:** `implementation/wave-vi-first-playable`.
 

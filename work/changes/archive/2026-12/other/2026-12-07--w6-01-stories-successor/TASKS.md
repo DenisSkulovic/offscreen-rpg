@@ -1,8 +1,8 @@
 # W6-01 | Task queue
 
 - **Base:** `implementation/wave-vi-first-playable` with Wave V on main and W6-02 T01 joined. Anchors verified at `26a3e2d2f`; recheck at dispatch.
-- **State:** T01 done (`599d687836`) and held on the Change branch until the Change-level gate passes. **Selected task:** none.
-- **Contract owners:** [CONVERGENCE §5.1](../../../../designs/committee/first-playable/CONVERGENCE.md#51-persisted-shape), [SCP §4](../../../../designs/open/starter-content/E2-CANDIDATE.md#4-templates-and-prepared-experiences-release-data) and [CHANGE](CHANGE.md) "Interface selected by the planner".
+- **State:** T01–T05 done and joined (2026-12-07); results in the [receipt](PROOF.md#receipt-2026-12-07).
+- **Contract owners:** [CONVERGENCE §5.1](../../../../../designs/committee/first-playable/CONVERGENCE.md#51-persisted-shape), [SCP §4](../../../../../designs/open/starter-content/E2-CANDIDATE.md#4-templates-and-prepared-experiences-release-data) and [CHANGE](CHANGE.md) "Interface selected by the planner".
 - **Shared locks:** the migration stream belongs to T05.
 - **DAG:** T01 → T02 → T03 → T04 → T05, serial. All of them share the Stories `src/` and `dist/`.
 - **Paths below** are relative to `packages/domain/stories/` unless they start with `tools/` or `packages/`.
@@ -54,7 +54,7 @@
   - a NUL in `overrides.tone.guidance` (refused by the Storyteller schema).
 - **Stop:** a rule needs a value the design does not define.
 
-## T02 | Relations | PLANNER-READY
+## T02 | Relations | DONE
 
 - **Depth:** PATCH.
 - **Requires:** T01.
@@ -70,7 +70,7 @@
 - **Test:** the tables unit test asserts every new column and CHECK name.
 - **Stop.**
 
-## T03 | Create and save | PLANNER-READY
+## T03 | Create and save | DONE
 
 - **Depth:** high: replay identity and authority.
 - **Requires:** T02.
@@ -96,7 +96,7 @@
 - **Negative:** a client body carrying `locks`, `origin` or `template_key` is refused by the strict schema.
 - **Stop:** T0 (CONVERGENCE §2.2 step 5) cannot pass the origin without a Story Play type that does not exist yet. The origin type is declared here; W6-06 imports it.
 
-## T04 | Capture for admission | PLANNER-READY
+## T04 | Capture for admission | DONE
 
 - **Depth:** PATCH.
 - **Requires:** T03.
@@ -112,7 +112,7 @@
 - **Test:** unit tests of the mapping.
 - **Stop.**
 
-## T05 | Migration and native qualification | PLANNER-READY
+## T05 | Migration and native qualification | DONE
 
 - **Depth:** PATCH, then VERIFY.
 - **Requires:** T04, W6-02 T07 joined, and a merge of the current integration head.
