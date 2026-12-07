@@ -1,6 +1,6 @@
 # W6-06 | Launch quotes, finance-first command admission and status recovery
 
-**State: IN CONSTRUCTION under the Wave VI group commission; T01, T02 and the Usage shared-allowance correction (T02a) done; T02b waits for the planner to accept the corrected seam.** [Group](../README.md). Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-06-launch-admission`, not joinable before T07. No paid call, provider activation, deployment or integration into main is authorized by this packet.
+**State: IN CONSTRUCTION under the Wave VI group commission; T01, T02 and the Usage shared-allowance correction (T02a) done; T02a accepted at source scope; T02b–T06 released.** [Group](../README.md). Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-06-launch-admission`, not joinable before T07. No paid call, provider activation, deployment or integration into main is authorized by this packet.
 - **Kind:** implementation.
 - **Authority:** owner ratification of the Wave VI designs and shared contracts at `7aa286d42` (2026-12-06), scope: design, canon promotion and construction planning.
 

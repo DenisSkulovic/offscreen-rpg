@@ -1,10 +1,10 @@
 # W6-06 | Task queue
 
 - **Base:** `implementation/wave-vi-first-playable` with WVW-07, WVW-08, W6-01, W6-03 and W6-04 joined; dispatched at `fc1c53e3a`.
-- **State:** T01, T02 and T02a done on the Change branch ([receipt](PROOF.md#receipt-t02a-shared-account-allowance-2026-12-07)). **Selected task:** none; T02b waits for the planner to accept the corrected Usage seam.
+- **State:** T01, T02 and T02a done ([receipt](PROOF.md#receipt-t02a-shared-account-allowance-2026-12-07)); T02a accepted at source scope. **Selected task:** T02b, then T03 and T04.
 - **Contract owners:** [shared contracts §2](../../../../designs/committee/first-playable/CONVERGENCE.md#2-commands-launch-identity-and-the-finance-first-transaction) and [CHANGE](CHANGE.md).
 - **Shared locks:** the migration stream (T07 generation); `packages/domain/story-play/package.json` exports and the lockfile belong to the custodian.
-- **DAG:** T01 ∥ T02 ∥ T02a → T02b → T03 → T04 → T05 → T06 → T07.
+- **DAG:** T01 ∥ T02 ∥ T02a → T02b → T03 → T04 → (T05 ∥ T06, once T04 exports the shared current-eligibility predicates) → T07. Status reads reuse those predicates and do not reproduce the mutation algorithm.
 - **Parallel:** none; the remaining tasks are serial.
 - **Lock order in every composer** ([§2.2](../../../../designs/committee/first-playable/CONVERGENCE.md#22-launch-transaction-t0)): finance lock (inside `financeTransaction`) → actor and payer → command-key lock → story root (existing story) → shared content scope lock → grant and policy (Usage operation) → Story Play rows.
 
@@ -32,9 +32,8 @@
 - **Contract:** [CHANGE "Money"](CHANGE.md#money-platform-and-account-only); [spending and entitlements](../../../../../docs/technical/platform/spending-and-entitlements.md#selected-authority-and-dispatch-boundary).
 - **Algorithm:** `requiredScopes` is platform and account; one `readSnapshot` serves discovery, affordability, open, reserve and authorize, and refuses `story_policy_cutover` while a stored story policy holds rules; `checkCombinedAffordability(tx, fin, {accountId, storyId, scopeRevisions}, proposals)` takes one or two `RuleProposal` and counts for each rule the caps its selector matches; new story policy publication refuses `story_policy_retired`.
 
-## T02b | Writer policy and Usage binding | WAITING ON PLANNER
+## T02b | Writer policy and Usage binding | RELEASED
 
-- **Dispatch:** after the planner accepts the T02a receipt.
 - **Depth:** PATCH (financial authority inputs).
 - **Requires:** T02, T02a.
 - **May write:** `src/execution/{writer-policy,usage-binding}.ts`, `test/unit/usage-binding.test.ts`.
@@ -44,11 +43,11 @@
   - `priceDigest = sha256(canonicalJson({routeId, routeVersion, providerId, modelId, priceVersion, unitPrices}))`, computed once from that configuration. The same value goes into the quote token, the Usage `Admission`, the W6-07 step quote and the trusted context check; Usage stores and compares it, it holds no price.
   - **`usage-binding.ts`**, the only place Story Play builds Usage admission inputs:
     - `buildAdmission({purpose, attemptId, accountId, laneId, actorId, storyId, capture, quote})` → `Admission`. Field sources: `version 1`; `taskNamespace 'story-play'`; `taskId = attemptId`; `accountId` from `lockActorAndPayer`; `laneId` = the `usage_lane` row whose `(issuer, billing_namespace)` equals the route configuration's `issuer` and `billingNamespace` (the same source W6-07 `buildStepQuote` uses; unique key `usage_lane_issuer_namespace_unique`, `packages/commerce/usage/src/db/tables.ts:41–56`), read under the finance lock; missing → refuse `lane_missing`; Usage re-checks `laneEligible`; `actorId` and `beneficiaryUserId` = the actor; `purpose`; `storyId`; `capability 'play'`; `routeId`, `routeVersion`, `providerId`, `modelId` from `WRITER_POLICY`; `priceDigest` above; `scopeRevisions` = those returned by `discoverMonetaryPolicy` (platform and account) under the finance lock; `executionInvocationId = randomUUID()` minted once per attempt and stored with it; `capMicrousd` = the phase cap; `maxPhysicalDispatches` from `WRITER_POLICY`; `expiresAt` = the attempt deadline (24 h).
-    - `storyPlayTrustedContext(deps, fin)` → `TrustedContext`, built per finance transaction: `checkCurrentAdmission` receives no lock handle, and revisions and account rules come from `discoverMonetaryPolicy`, never from a second query of the policy tables. The admission keeps the discovered `scopeRevisions` in the order returned, because the admission digest covers it. `checkCurrentAdmission(tx, admission, binding?)` runs inside the caller's finance transaction **after** the locks the composer already holds and re-reads, by named SQL: `requireCurrentParticipant(tx, {storyId, userId: actorId, capability: 'play'})`; the payer re-read under the finance lock (`accountId` and `enabled` unchanged; T2 takes no actor or payer lock); the sponsored predicate `admitSponsoredFunding` over the current Entitlements policy and the discovered account rules; the route and `priceDigest` against `WRITER_POLICY`; each `scopeRevisions` entry against its current revision. It answers `{ok: true, current: {…facts}}` or `{ok: false, reason}` with the first mismatch, never a boolean. It takes no lock of its own beyond those reads.
+    - `storyPlayTrustedContext(deps, fin)` → `TrustedContext`, built per finance transaction: `checkCurrentAdmission` receives no lock handle, and revisions and account rules come from `discoverMonetaryPolicy`, never from a second query of the policy tables. The admission keeps the discovered `scopeRevisions` in the order returned, because the admission digest covers it. `checkCurrentAdmission(tx, admission, binding?)` runs inside the caller's finance transaction. The finance-first composer has already acquired the actor and payer anchor (`lockActorAndPayer`) and the resource authority anchor (the story participant read lock) before any later attempt lock. Under those locks the context reads current facts by named SQL and never echoes the admission's desired values back as current ones: `requireCurrentParticipant(tx, {storyId, userId: actorId, capability: 'play'})`; the payer row (`accountId`, `enabled`); the sponsored predicate `admitSponsoredFunding` over the current Entitlements policy and the discovered account rules; the route and `priceDigest` against `WRITER_POLICY`; the revisions `discoverMonetaryPolicy` returns. It answers `{ok: true, current: {…facts}}` or `{ok: false, reason}` with the first mismatch, never a boolean. It takes no lock of its own beyond those reads. Current authority comes from an injected provider: tests supply a synthetic fixture, and without a real provider production refuses.
 - **Test:** `priceDigest` changes when any price field changes; `buildAdmission` output parses with Usage `admissionSchema`; the trusted context refuses a revoked participant, a disabled payer, a changed price, a non-sponsored policy and a stale scope revision, each with its reason.
 - **Stop:** the route configuration lacks `issuer` or `billingNamespace`.
 
-## T03 | Quote composers | WAITING ON T02b
+## T03 | Quote composers | RELEASED
 
 - **Depth:** PATCH.
 - **Requires:** T02b.
@@ -62,7 +61,7 @@
 - **Prepared selection:** zero caps, null `priceDigest` and `route`.
 - **Stop:** none.
 
-## T04 | Launch transaction T0 | WAITING ON T02b
+## T04 | Launch transaction T0 | RELEASED
 
 - **Depth:** high: lock order, replay, commit ambiguity.
 - **Requires:** T01, T03.
@@ -76,7 +75,7 @@
 - **Test:** the result mapping with a fake `financeTransaction`.
 - **Stop:** `financeTransaction` does not distinguish failure after the body.
 
-## T05 | Decision, opening start, retry and the opening body | WAITING ON T02b
+## T05 | Decision, opening start, retry and the opening body | RELEASED
 
 - **Depth:** high.
 - **Requires:** T04.
@@ -89,7 +88,7 @@
 - **Negative:** different keys racing for one opening slot: the loser reads state and creates no Usage operation.
 - **Stop:** none.
 
-## T06 | Status reads and conclusive absence | WAITING ON T02b
+## T06 | Status reads and conclusive absence | RELEASED
 
 - **Depth:** high: the absence proof.
 - **Requires:** T04.
@@ -104,7 +103,7 @@
 - **Test:** each branch with fakes.
 - **Stop:** none.
 
-## T07 | Migration and native suite | WAITING ON T02b
+## T07 | Migration and native suite | AFTER T01–T06
 
 - **Depth:** PATCH.
 - **Requires:** T01–T06; exclusive migration stream.
