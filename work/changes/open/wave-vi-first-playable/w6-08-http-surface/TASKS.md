@@ -215,6 +215,10 @@
   - `?owner=` never appears in a log line.
 - **Stop:** none.
 
+- **T05/T06 source built (unit scope):** story, quote, command, read, catalogue and event-stream routes. Quotes and commands answer 503 until the attempt starter, writer route and funding are wired. API startup now requires the story, Redis and Temporal variables, which the development env generator and chart do not yet supply. Success-path stream tests, rate limits and all SQL are deferred.
+- **Open (planner):** the writer route and funding provider have no configuration source. Catalogue response shapes are this Change's and have no browser schemas.
+- **For W6-09:** add `quote_invalid`, `invalid_selection`, `copy_first`, `premise_too_long` and `too_many_references` to the web's pre-admission codes.
+
 ## T07 | Native API suite | PLANNER-READY
 
 - **Depth:** high.

@@ -247,6 +247,7 @@ test('a replay precedes expiry and payer state, in the shared lock order', async
     status: 'replayed',
     launchId: LAUNCH,
     storyId: STORY,
+    attemptId: ID,
   });
   assert.deepEqual(log, [
     'finance lock',

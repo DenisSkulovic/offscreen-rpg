@@ -28,17 +28,28 @@ function ownerHeaderValues(request: Request): string[] {
   return values;
 }
 
+function admit(request: AuthenticatedRequest, values: string[]): boolean {
+  const result = checkOwnerTag(values, request.user.ownerTag);
+  if (result === 'ok') return true;
+  const { status, code } = REFUSALS[result];
+  throw new HttpException({ code }, status);
+}
+
 /** Runs after `AuthGuard`: maps the package comparison result to the HTTP refusal. */
 @Injectable()
 export class OwnerTagGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
-    const result = checkOwnerTag(
-      ownerHeaderValues(request),
-      request.user.ownerTag,
-    );
-    if (result === 'ok') return true;
-    const { status, code } = REFUSALS[result];
-    throw new HttpException({ code }, status);
+    return admit(request, ownerHeaderValues(request));
+  }
+}
+
+/** For the event stream only: `EventSource` cannot send headers, so the tag is `?owner=`. */
+@Injectable()
+export class OwnerQueryTagGuard implements CanActivate {
+  canActivate(context: ExecutionContext): boolean {
+    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    const url = new URL(request.originalUrl, 'http://localhost');
+    return admit(request, url.searchParams.getAll('owner'));
   }
 }
