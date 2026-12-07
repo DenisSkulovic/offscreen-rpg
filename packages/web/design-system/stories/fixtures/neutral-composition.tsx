@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Button,
   Collapsible,
@@ -47,6 +47,15 @@ import {
 /**
  * One deterministic neutral composition used by the maintained P2–P4 browser
  * proof. Sizes are fixed so regressions are comparable run to run.
+ *
+ * Observable contract (locators used by `test/browser/qualify.mjs`):
+ * - form: name field `Name` (described by help, and by the error when
+ *   invalid), `Choice` select, `Reference` combobox, `Submit`, `Reset`;
+ * - status text: `Selected choice-NN` or `Nothing selected`, and
+ *   `Reference: ref-NNNN` or `Reference: none`; `Submitted N` counts valid
+ *   submits and is never erased by Reset;
+ * - data tab: 100 of 1,000 logical rows per page, `Rows A–B of 1,000`,
+ *   native `Previous page` / `Next page` buttons, row ids `row-N`.
  */
 export const CHOICE_COUNT = 20;
 export const REF_COUNT = 1000;
@@ -55,6 +64,7 @@ export const NAV_CHILDREN = 49;
 export const NAV_EXPANDED_INITIALLY = 4;
 export const TABLE_ROWS_TOTAL = 1000;
 export const TABLE_ROWS_RENDERED = 100;
+export const TABLE_PAGE_COUNT = TABLE_ROWS_TOTAL / TABLE_ROWS_RENDERED;
 export const INERT_TEXT_LENGTH = 40_000;
 
 const choices = Array.from({ length: CHOICE_COUNT }, (_, index) => ({
@@ -76,7 +86,7 @@ const sections = Array.from({ length: NAV_SECTIONS }, (_, section) => ({
   })),
 }));
 
-const rows = Array.from({ length: TABLE_ROWS_RENDERED }, (_, index) => ({
+const rows = Array.from({ length: TABLE_ROWS_TOTAL }, (_, index) => ({
   id: `row-${index + 1}`,
   name: `Record ${index + 1}`,
   value: (index * 37) % 1000,
@@ -87,11 +97,20 @@ const inertText = 'neutral inert text '
   .slice(0, INERT_TEXT_LENGTH);
 
 export function NeutralComposition() {
-  const [selected, setSelected] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const [choice, setChoice] = useState<string | null>(null);
+  const [reference, setReference] = useState<string | null>(null);
   const [name, setName] = useState('');
-  const invalid = name.trim().length === 0;
   const [submitted, setSubmitted] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [submitCount, setSubmitCount] = useState(0);
+  const [page, setPage] = useState(0);
+  // Ref-owned in-flight guard: a second submit in the same tick is refused
+  // even before the pending state has re-rendered the disabled button.
+  const inFlight = useRef(false);
+  const invalid = name.trim().length === 0;
+  const showError = submitted && invalid;
+  const firstRow = page * TABLE_ROWS_RENDERED;
+  const pageRows = rows.slice(firstRow, firstRow + TABLE_ROWS_RENDERED);
 
   return (
     <div
@@ -112,37 +131,49 @@ export function NeutralComposition() {
             onSubmit={(event) => {
               event.preventDefault();
               setSubmitted(true);
-              if (!invalid) setPending(true);
+              if (invalid || inFlight.current) return;
+              inFlight.current = true;
+              setPending(true);
+              setSubmitCount((count) => count + 1);
             }}
           >
             <FieldGroup>
-              <Field data-invalid={submitted && invalid ? true : undefined}>
+              <Field data-invalid={showError ? true : undefined}>
                 <FieldLabel htmlFor="neutral-name">Name</FieldLabel>
                 <Input
                   id="neutral-name"
                   value={name}
-                  aria-invalid={submitted && invalid ? true : undefined}
+                  aria-invalid={showError}
+                  aria-describedby={
+                    showError
+                      ? 'neutral-name-help neutral-name-error'
+                      : 'neutral-name-help'
+                  }
                   disabled={pending}
                   onChange={(event) => setName(event.target.value)}
                 />
-                <FieldDescription>Any non-empty text.</FieldDescription>
-                {submitted && invalid ? (
-                  <FieldError>Name is required.</FieldError>
+                <FieldDescription id="neutral-name-help">
+                  Any non-empty text.
+                </FieldDescription>
+                {showError ? (
+                  <FieldError id="neutral-name-error">
+                    Name is required.
+                  </FieldError>
                 ) : null}
               </Field>
               <Field>
                 <FieldLabel htmlFor="neutral-choice">Choice</FieldLabel>
                 <Select
-                  value={selected}
-                  onValueChange={(value) => setSelected(value)}
+                  value={choice}
+                  onValueChange={(value) => setChoice(value)}
                 >
                   <SelectTrigger id="neutral-choice" className="w-56">
                     <SelectValue placeholder="Pick a choice" />
                   </SelectTrigger>
                   <SelectContent>
-                    {choices.map((choice) => (
-                      <SelectItem key={choice.id} value={choice.id}>
-                        {choice.label}
+                    {choices.map((item) => (
+                      <SelectItem key={item.id} value={item.id}>
+                        {item.label}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -150,7 +181,11 @@ export function NeutralComposition() {
               </Field>
               <Field>
                 <FieldLabel htmlFor="neutral-ref">Reference</FieldLabel>
-                <Combobox items={refs.map((ref) => ref.id)}>
+                <Combobox
+                  items={refs.map((ref) => ref.id)}
+                  value={reference}
+                  onValueChange={(value) => setReference(value)}
+                >
                   <ComboboxInput
                     id="neutral-ref"
                     groupClassName="w-56"
@@ -172,7 +207,7 @@ export function NeutralComposition() {
                 </Combobox>
               </Field>
             </FieldGroup>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <Button type="submit" disabled={pending}>
                 {pending ? <Spinner aria-label="Submitting" /> : null}
                 Submit
@@ -181,6 +216,7 @@ export function NeutralComposition() {
                 type="button"
                 variant="outline"
                 onClick={() => {
+                  inFlight.current = false;
                   setPending(false);
                   setSubmitted(false);
                   setName('');
@@ -188,8 +224,19 @@ export function NeutralComposition() {
               >
                 Reset
               </Button>
-              <span role="status" className="text-sm text-muted-foreground">
-                {selected ? `Selected ${selected}` : 'Nothing selected'}
+              <span
+                data-testid="submit-count"
+                className="text-sm text-muted-foreground"
+              >
+                Submitted {submitCount}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+              <span role="status" data-testid="choice-status">
+                {choice ? `Selected ${choice}` : 'Nothing selected'}
+              </span>
+              <span role="status" data-testid="ref-status">
+                Reference: {reference ?? 'none'}
               </span>
             </div>
           </form>
@@ -255,10 +302,38 @@ export function NeutralComposition() {
         </TabsContent>
 
         <TabsContent value="data" className="flex flex-col gap-4 pt-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={page === 0}
+              onClick={() => setPage((current) => current - 1)}
+            >
+              Previous page
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={page === TABLE_PAGE_COUNT - 1}
+              onClick={() => setPage((current) => current + 1)}
+            >
+              Next page
+            </Button>
+            <span
+              role="status"
+              data-testid="row-range"
+              className="text-sm text-muted-foreground"
+            >
+              Rows {firstRow + 1}–{firstRow + pageRows.length} of{' '}
+              {TABLE_ROWS_TOTAL.toLocaleString('en-US')}
+            </span>
+          </div>
           <ScrollArea className="h-64 w-full rounded-md border">
             <Table>
               <TableCaption>
-                {TABLE_ROWS_RENDERED} of {TABLE_ROWS_TOTAL} records shown
+                {pageRows.length} of {TABLE_ROWS_TOTAL} records shown
               </TableCaption>
               <TableHeader>
                 <TableRow>
@@ -267,8 +342,8 @@ export function NeutralComposition() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {rows.map((row) => (
-                  <TableRow key={row.id}>
+                {pageRows.map((row) => (
+                  <TableRow key={row.id} data-row-id={row.id}>
                     <TableCell>{row.name}</TableCell>
                     <TableCell>{row.value}</TableCell>
                   </TableRow>
