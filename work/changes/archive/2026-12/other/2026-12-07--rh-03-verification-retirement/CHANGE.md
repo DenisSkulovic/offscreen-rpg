@@ -1,6 +1,6 @@
 # RH-03 | Retire dormant PostgreSQL and Redis verification resource managers
 
-**State: COMMISSIONED, conditional on concrete consumer/proof and shared-file custody closure (2026-12-07).** Owner direction relayed to Health: remove the 11 dormant files after remaining dependencies are reconciled; preserve verification and recovery guarantees using ordinary disposable infrastructure, not replacement machinery. Main independently verified `27cb2ed8e02bb20e0730460565ece339bfe4a392`. [Health evidence](../../../undertakings/open/human-ownership-renewal/WAVE-VII-REPOSITORY-HEALTH.md). Compact direct route, standalone target `main`, `change/rh-03-verification-retirement` in its own linked worktree. Normal reviewed locked squash join, not direct source edits on main. No additional committee. No physical resource operations.
+**State: Done at source scope (2026-12-07).** Independent source and contract review ACCEPTED `aa6429a6f99101b194b4aefb5d9fbc81c88a1eb0` (verdict relayed in chat). Owner direction relayed to Health: remove the 11 dormant files after remaining dependencies are reconciled; preserve verification and recovery guarantees using ordinary disposable infrastructure, not replacement machinery. Main independently verified `27cb2ed8e02bb20e0730460565ece339bfe4a392`. [Health evidence](../../../../../undertakings/open/human-ownership-renewal/WAVE-VII-REPOSITORY-HEALTH.md). Compact direct route, standalone target `main`, `change/rh-03-verification-retirement` in its own linked worktree. Normal reviewed locked squash join, not direct source edits on main. No additional committee. No physical resource operations.
 
 ## Exact outcome and custody
 
@@ -53,3 +53,23 @@ For Docker-based proof distinguish requested publication from allocated port. Cr
 - Exact path/byte/line census before and after, no remaining executable/registered reference to either manager, no incoming live caller. Preserve the existing verification and recovery contract; no native proof inferred. Verify no third-party dependency is added or removed.
 - In the owned checkout, `node tools/verification/runner/cli.mjs list` and `node --test tools/verification/runner/*.test.mjs tools/verification/suites/infra/adapter.test.mjs`. First inspect retained tests to ensure they remain offline. Compare actual failure/counts to base if necessary; no change to unrelated failed paths. Run `pnpm lint:deps:test` under installed existing dependencies and focused dependency-cruiser scan `pnpm exec depcruise "tools/verification/{runner,suites}" --config .dependency-cruiser.cjs --output-type err-long` (report exact errors/warnings and base differences; no invented full-graph PASS, no broad build). `git diff --check`; confirm root glob retains all other roots. Keep existing CI and native qualification status; DB-R02/R03/R04 remain NOT RUN. No live DB/Redis resource or fault execution.
 - One focused independent source/contract review of exact removal, absence of incoming dependencies, current documentation, retained proof and actual test receipt. No new packet readiness review. Return exact branch SHA and review candidate; after required review, normal standalone locked join, reconcile open/archived record and group/custody in current target. Report actual joined SHA and line delta, not promised 6,130 net after documentation edits. Stop on material overlap, indispensable missing proof or new consumer; continue RH-MAINT-01 independently. No production, shared data, provider or physical resource mutation.
+
+## Receipt (2026-12-07)
+
+Branch `change/rh-03-verification-retirement` from main `d4502798ead404f5c9c6fedbf6bc8848c770aa97`.
+
+- **Pins and consumers:** all eleven blobs matched the table (6,130 lines, 178,357 bytes). No executable import, registration, script or CI caller outside the subtree. No local or remote ref changes the subtree or adds a caller. The cache distributed harness that once imported it no longer exists.
+- **One consumer the census had not named:** `scripts/repo-tools/infra-layout.test.mjs` asserted that `image.pin` exists. That line is removed.
+- **Custody:** no incoming writer of the INFRA text. MONO-D01-07 (`a517f50b4`, join held) rewrites the same `lint:deps` line and still names `resources`; RH-03 carries the one-token delta here, and MONO keeps `{runner,suites}` when it reconciles. Its other edits to the shared files touch other lines.
+- **Proof, base and candidate:** runner and adapter tests 36/36 and 36/36; runner `list` output identical; `infra-layout.test.mjs` 6 PASS / 2 FAIL and the same two failures; `pnpm lint:deps:test` 20 PASS / 1 FAIL and the same failure (T07a); focused depcruise over `{runner,suites}` identical, 0 errors and 8 warnings. `git diff --check` PASS. No manifest dependency or lockfile change. No Docker, database or Redis operation. DB-R02/R03/R04 stay NOT RUN.
+- **Left as history:** revision-bound MONO `IMPORT-CENSUS.tsv` and `SOURCE-CENSUS.md` rows.
+- **Independent review:** ACCEPT of `aa6429a6f`: exactly eleven pinned deletions, 178,357 bytes, retained runner, suites and lockfile unchanged, no changed-path overlap with main `ed71500b4`, recovery predicates preserved. The failures equal to base do not block this deletion.
+
+## Reconciliation ledger
+
+| Plane | Disposition | Evidence |
+| --- | --- | --- |
+| Product | unchanged | no player-facing behavior |
+| Technical | changed: verification-programmes and INFRA E2 rows state the retained proof obligations | review ACCEPT |
+| Code | eleven files deleted; selector, comments and one layout assertion reconciled | receipt above |
+| Related | health record, MONO register, open index and change ledger | this join |
