@@ -2,9 +2,11 @@
 
 ## Proof source state (offline only)
 
-**At `d80cc599eebe1de344e8c7c556a97e2264ed5c55`:** `node --test infra/platform/observability/tests/d1-qualification.test.mjs` 41/41; `node --check`, Prettier and ESLint on the runner, test and shutdown child. Stubbed drivers only: no Docker, application, database or child was run, and the real CLI refuses `predecessor-not-bound`. Independent review pending; not joined.
+**At `546c05a8076d5f7d47a3671ee42f3d1fb5cf43f3`** (includes unjoined 03 source `f86cb3b2af3e502c737a7fcddb7019ed33c91ed8`; 04 must not join before 03): `node --test infra/platform/observability/tests/d1-qualification.test.mjs` 44/44; `node --check`, Prettier and ESLint clean. Stubbed drivers only: no Docker, application, database or child was run. Independent review pending; not joined.
 
-**Remaining T01 work (needs joined 03):** group half of the structure observation, OTLP/Grafana role ports, credential/marker/stats sources, collector image reference, and composing the real observers into the CLI.
+**The real CLI is bound:** role, structure (Postgres plus 03 group custody) and Collector pin. `enroll`, `wire` and `shutdown` therefore execute when invoked; only the acceptance lead may run them, under P0.
+
+**Remaining T01 work:** `observe` and `sample` refuse `phase-not-implemented` after read-only admission, because no credential, marker or stats source is bound.
 
 **Needs planner disposition:**
 1. Outage sample: P0 names an expected stopped member, but the exact CLI grammar and the three-value group state cannot express it. It fails closed.
