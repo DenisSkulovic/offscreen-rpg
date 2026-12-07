@@ -57,6 +57,8 @@ export type StorySurface = Readonly<{
   quoteTtlSeconds?: number | undefined;
   release?: StarterRelease | undefined;
   subscriber?: PlayerStreamDeps['subscriber'] | undefined;
+  /** The dedicated preview user, for the development stream only. */
+  previewSubscriber?: PlayerStreamDeps['subscriber'] | undefined;
   hints?: { storyChanged(storyId: string): void | Promise<void> } | undefined;
   /** Writer route and funding. Absent: quotes and commands answer 503. */
   writer?: StoryPlayAuthorityDeps | undefined;

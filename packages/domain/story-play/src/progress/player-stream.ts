@@ -57,6 +57,8 @@ export interface PlayerStreamDeps {
     ): Promise<() => Promise<void>>;
   };
   readonly readPhase: ReadPlayerPhase;
+  /** Whether the session that opened the stream is still current. `false` or a failure ends it. */
+  readonly verifySession: () => Promise<boolean>;
   readonly limits: ReturnType<typeof createStreamLimits>;
 }
 
@@ -120,6 +122,7 @@ export async function openPlayerStream(
         const wasHinted = hinted;
         const wasBeat = beat;
         hinted = beat = false;
+        if (wasBeat && !(await deps.verifySession())) return close();
         const next = await read();
         if (wasBeat) push({ type: 'heartbeat' });
         if (wasHinted || next.revision !== revision)

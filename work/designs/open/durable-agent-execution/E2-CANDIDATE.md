@@ -96,7 +96,12 @@ Usage counterpart review (2026-12-06) accepted this boundary with the `financeTr
   - treating "already started" as success after verifying the existing execution against the database intent.
 - A Temporal Schedule invokes the Story Play `reconcile` function every 60 s, batching at most 50 rows each of:
   - attempts that are pending for more than 30 s;
-  - foundations with `opening_policy = continue`, no opening admission and no `opening_block`.
+  - foundations with `opening_policy = continue`, no opening admission and no `opening_block`;
+  - `sealed` attempts bound to a Run that has ended, requested more than 30 s ago: `close-finance` then `publish` under the stored `executor_ref` (§8). Blocked finance or a refused publication leaves the attempt `sealed` for a later pass; nothing is regenerated;
+  - `running` attempts bound to a Run that has ended, requested more than 30 s ago: `close-finance` only, which classifies the attempt `held` or `failed_known` (§7.2). No send, no new attempt and no automatic retry;
+  - `held` attempts (§7.2) and attempts marked for erasure (§9).
+- A bound Run has ended only when the server reports that exact Run completed, failed, cancelled, terminated or timed out, or does not know it and the 24-hour run timeout has passed since the start was requested. Any other status, or a failed lookup, leaves the attempt untouched. The two ended-Run classes share one batch and run before erasure, which deletes the Run they ask about.
+- A cancellation does not revoke a valid seal: a cancelled attempt that sealed is published under the ordinary publication checks (finance clearance, current participant, content liveness), as the Workflow itself does.
 - Deterministic identity plus the atomic bind make competing reconcilers safe.
 - An unbound attempt past its start deadline may be terminalized only under a protected fence with no-effect proof. An unknown start never releases money.
 

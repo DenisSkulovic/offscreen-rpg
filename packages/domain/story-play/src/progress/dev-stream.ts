@@ -54,7 +54,11 @@ export type ReadDevEvents = (
 export interface DevStreamDeps {
   readonly db: Db;
   readonly inspection: InspectionConfig;
+  /** Carries the content-free hints. */
   readonly subscriber: PlayerStreamDeps['subscriber'];
+  /** The dedicated preview user. Absent: no preview channel is subscribed. */
+  readonly previewSubscriber?: PlayerStreamDeps['subscriber'] | undefined;
+  readonly verifySession: PlayerStreamDeps['verifySession'];
   readonly readEvents: ReadDevEvents;
   readonly limits: PlayerStreamDeps['limits'];
 }
@@ -79,7 +83,8 @@ function parseCursor(value: string | undefined): DevCursor | null {
 /**
  * Subscribe, read an authorized snapshot and replay, then drain what arrived meanwhile. A refusal
  * here rejects (nothing has been sent); after that any refusal or read failure ends the stream
- * silently. Durable rows are read only when the consumer asks. A preview batch is authorized and
+ * silently. Durable rows are read only when the consumer asks, and the session is verified before
+ * each replay batch. A preview batch is authorized and
  * audited at the moment it is handed out, never when it is queued.
  */
 export async function openDevStream(
@@ -214,6 +219,7 @@ export async function openDevStream(
     if (checking) return;
     checking = true;
     try {
+      if (!(await deps.verifySession())) return close();
       await deps.db.transaction(authorize);
       beat = dirty = true;
       wake?.();
@@ -230,6 +236,10 @@ export async function openDevStream(
     previewBytes -= bytes;
     lastPreviewAt = Date.now();
     try {
+      if (!(await deps.verifySession())) {
+        close();
+        return undefined;
+      }
       await deps.db.transaction(async (tx) => {
         const { purpose } = await authorize(tx);
         await recordAccess(tx, {
@@ -278,6 +288,10 @@ export async function openDevStream(
         const wasHinted = hinted;
         dirty = hinted = false;
         try {
+          if (!(await deps.verifySession())) {
+            close();
+            continue;
+          }
           await deps.db.transaction(async (tx) => {
             await authorize(tx);
             await replay(tx);
@@ -306,11 +320,14 @@ export async function openDevStream(
   };
 
   try {
-    for (const [channel, listener] of [
-      [hintChannel(storyId), onHint],
-      [devChannel(storyId), onPreview],
-    ] as const)
-      unsubscribes.push(await deps.subscriber.subscribe(channel, listener));
+    unsubscribes.push(
+      await deps.subscriber.subscribe(hintChannel(storyId), onHint),
+    );
+    // A missing or refused preview channel leaves the durable timeline working.
+    const preview = await deps.previewSubscriber
+      ?.subscribe(devChannel(storyId), onPreview)
+      .catch(() => undefined);
+    if (preview) unsubscribes.push(preview);
     backlog.push({
       type: 'ready',
       protocol: 1,
@@ -318,6 +335,8 @@ export async function openDevStream(
       owner: request.owner,
       storyId,
     });
+    if (!preview) backlog.push({ type: 'preview-unavailable' });
+    if (!(await deps.verifySession())) throw new AuthorityDenied();
     await deps.db.transaction(async (tx) => {
       const { purpose } = await authorize(tx);
       await replay(tx);

@@ -21,7 +21,14 @@ import { Observable } from 'rxjs';
 import { DATABASE } from '../../database-token.js';
 import { RefusalError } from '../../http/refusal-codes.js';
 import { uuidParam, VALIDATE } from '../../http/validation.js';
-import { AuthGuard, type AuthenticatedRequest } from '../auth/auth.guard.js';
+import type { Auth } from '@offscreen/authn';
+import { AuthOperations } from '../auth/auth-operations.js';
+import {
+  AUTH,
+  AuthGuard,
+  sessionStillCurrent,
+  type AuthenticatedRequest,
+} from '../auth/auth.guard.js';
 import { OwnerQueryTagGuard } from '../auth/owner-tag.guard.js';
 import {
   concealed,
@@ -77,6 +84,8 @@ export class DevEventsController implements BeforeApplicationShutdown {
     @Inject(DATABASE) private readonly database: Database,
     @Inject(DEV_SURFACE) private readonly surface: DevSurface,
     @Inject(DEV_OPERATIONS) private readonly operations: DevOperations,
+    @Inject(AUTH) private readonly auth: Auth,
+    private readonly sessions: AuthOperations,
   ) {}
 
   /** Authority, its audit row and the caps are decided before any header is written. */
@@ -87,7 +96,7 @@ export class DevEventsController implements BeforeApplicationShutdown {
     @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
     @SseSignal() signal: AbortSignal,
   ): Promise<Observable<MessageEvent>> {
-    const { subscriber, inspection } = this.surface;
+    const { subscriber, previewSubscriber, inspection } = this.surface;
     if (!subscriber) throw new RefusalError('unavailable');
     const header = request.headers['last-event-id'];
     const lastEventId = typeof header === 'string' ? header : undefined;
@@ -97,6 +106,8 @@ export class DevEventsController implements BeforeApplicationShutdown {
           db: this.database.db,
           inspection,
           subscriber,
+          previewSubscriber,
+          verifySession: sessionStillCurrent(this.auth, this.sessions, request),
           readEvents: this.operations.readDevEvents,
           limits: this.limits,
         },
