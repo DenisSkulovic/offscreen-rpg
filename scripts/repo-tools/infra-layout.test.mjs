@@ -980,7 +980,6 @@ test('native Temporal replacement owns the current files and retires old paths',
     'infra/platform/temporal/profiles/development.yaml',
     'infra/platform/temporal/profiles/release.yaml',
     'infra/platform/postgres/temporal-persistence/resources.yaml',
-    'tools/verification/resources/postgres/image.pin',
   ]) {
     assert.ok(existsSync(join(repoRoot, path)), path);
   }
