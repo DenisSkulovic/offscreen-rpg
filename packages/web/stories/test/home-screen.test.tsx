@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -11,7 +11,8 @@ const server = startMockServer();
 const answer = (body: object) =>
   server.use(http.get('*/api/stories/home', () => HttpResponse.json(body)));
 const none = { launches: [], moreLaunches: false };
-const show = () => renderScoped(<HomeScreen ownerTag={OWNER_TAG} />);
+const show = () =>
+  renderScoped(<HomeScreen userId="user-1" ownerTag={OWNER_TAG} />);
 const link = (name: string) => screen.queryByRole('link', { name });
 
 describe('Home', () => {
@@ -38,6 +39,24 @@ describe('Home', () => {
     );
     expect(tag).toBe(OWNER_TAG);
     expect(link('Continue')).not.toBeInTheDocument();
+  });
+
+  it('offers the status check, not Begin, over an unresolved launch', async () => {
+    window.sessionStorage.setItem(
+      'offscreen.launch.user-1',
+      JSON.stringify({ kind: 'launch', operationId: id(7) }),
+    );
+    answer({ view: 'begin', ...none });
+    show();
+    expect(
+      await screen.findByRole('link', { name: 'Check status' }),
+    ).toHaveAttribute('href', `/stories/launches/${id(7)}`);
+    await waitFor(() =>
+      expect(screen.queryByRole('status')).not.toBeInTheDocument(),
+    );
+    expect(link('Begin')).not.toBeInTheDocument();
+    expect(screen.queryByText('No stories yet')).not.toBeInTheDocument();
+    window.sessionStorage.clear();
   });
 
   it('offers Continue into the sole story', async () => {
@@ -74,6 +93,7 @@ describe('Home', () => {
   it('renders the server-loaded view without reading again', () => {
     renderScoped(
       <HomeScreen
+        userId="user-1"
         ownerTag={OWNER_TAG}
         initialHome={{ view: 'continue', story: story(1), ...none }}
       />,

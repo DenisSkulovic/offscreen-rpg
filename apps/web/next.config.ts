@@ -26,7 +26,12 @@ export default function nextConfig(phase: string): NextConfig {
     output: 'standalone',
     outputFileTracingRoot: repoRoot,
     poweredByHeader: false,
-    transpilePackages: ['@offscreen/authn-web', '@offscreen/design-system'],
+    transpilePackages: [
+      '@offscreen/authn-web',
+      '@offscreen/design-system',
+      '@offscreen/stories-web',
+      '@offscreen/story-play-web',
+    ],
     headers: async () => [{ source: NON_API_PATHS, headers: SECURITY_HEADERS }],
   };
 

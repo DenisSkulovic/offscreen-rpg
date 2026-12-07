@@ -87,6 +87,8 @@ describe('next config rewrites', () => {
     expect(config.transpilePackages).toEqual([
       '@offscreen/authn-web',
       '@offscreen/design-system',
+      '@offscreen/stories-web',
+      '@offscreen/story-play-web',
     ]);
     expect(config.output).toBe('standalone');
   });

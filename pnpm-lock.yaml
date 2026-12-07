@@ -219,6 +219,12 @@ importers:
       '@offscreen/observability':
         specifier: workspace:*
         version: link:../../packages/foundation/observability
+      '@offscreen/stories-web':
+        specifier: workspace:*
+        version: link:../../packages/web/stories
+      '@offscreen/story-play-web':
+        specifier: workspace:*
+        version: link:../../packages/web/story-play
       next:
         specifier: 'catalog:'
         version: 16.3.5(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.10.0)(@playwright/test@1.65.2)(@types/node@22.20.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)

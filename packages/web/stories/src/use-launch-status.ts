@@ -30,6 +30,8 @@ export function useLaunchStatus({
   if (mine && !kept) setKept(mine);
 
   const query = useQuery({
+    // The token only authorizes the read; keyed on it, clearing the pointer would drop the view.
+    // eslint-disable-next-line @tanstack/query/exhaustive-deps
     queryKey: ['stories', ownerTag, 'launch', launchId],
     queryFn: ({ signal }) =>
       getLaunch(ownerTag, launchId, mine?.quoteToken, signal),

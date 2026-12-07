@@ -18,7 +18,7 @@ import { storyListQueryOptions } from '../queries';
 export function MyStoriesScreen({
   ownerTag,
   initialPage,
-}: Readonly<{ ownerTag: string; initialPage?: StoryPage }>) {
+}: Readonly<{ ownerTag: string; initialPage?: StoryPage | undefined }>) {
   const {
     data,
     isError,

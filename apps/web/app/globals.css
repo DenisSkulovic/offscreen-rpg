@@ -5,3 +5,5 @@
 @source "../src";
 @source "../../../packages/web/authn/src";
 @source "../../../packages/web/design-system/src";
+@source "../../../packages/web/stories/src";
+@source "../../../packages/web/story-play/src";

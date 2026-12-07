@@ -1,0 +1,13 @@
+import { MyStoriesScreen } from '@offscreen/stories-web';
+import { loadFirstStoryPage } from '@offscreen/stories-web/server';
+import { apiRequest } from '../../../src/server/api-request';
+import { requireUser } from '../../../src/server/session';
+
+export default async function MyStoriesPage() {
+  const { ownerTag } = await requireUser();
+  const initialPage = await loadFirstStoryPage({
+    ...(await apiRequest()),
+    ownerTag,
+  });
+  return <MyStoriesScreen ownerTag={ownerTag} initialPage={initialPage} />;
+}
