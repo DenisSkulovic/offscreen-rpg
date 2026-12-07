@@ -352,6 +352,75 @@ observability_action() {
   echo "group started; Grafana ready"
 }
 
+# Optional application telemetry. A credential-clean child of the public launcher decides it; this
+# shell accepts only the complete expected projection, before any application secret is loaded. Every
+# failure leaves export off and never stops the application.
+OBS_PROJECTION=()
+OBS_SCRATCH=''
+
+observability_scratch_remove() {
+  [ -n "$OBS_SCRATCH" ] || return 0
+  rm -f -- "$OBS_SCRATCH/projection"
+  rmdir -- "$OBS_SCRATCH" 2>/dev/null || true
+  OBS_SCRATCH=''
+}
+
+# Runs in a condition context (no errexit): every step returns explicitly.
+observability_capture() {
+  local file port dir entries=() want found entry expected=()
+  OBS_SCRATCH="$(mktemp -d 2>/dev/null)" || return 1
+  file="$OBS_SCRATCH/projection"
+  # dev.sh re-scrubs the environment. The child writes to a file capped at 16 KiB, never to a pipe.
+  (
+    umask 077
+    ulimit -f 16
+    exec timeout --signal=TERM --kill-after=1s 9s bash "$ROOT/scripts/dev.sh" observability-client
+  ) </dev/null >"$file" 2>/dev/null || return 1
+  port="$(load_role observabilityPorts && printf '%s' "$OTLP_PORT")" 2>/dev/null || return 1
+  dir="$ROOT/.offscreen-dev-runtime/observability"
+  expected=(
+    OTEL_SDK_DISABLED=false
+    "OTEL_EXPORTER_OTLP_ENDPOINT=https://127.0.0.1:$port"
+    DEPLOYMENT_ENVIRONMENT=development
+    "OTEL_EXPORTER_OTLP_CERTIFICATE=$dir/ca.crt"
+    "OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE=$dir/client.crt"
+    "OTEL_EXPORTER_OTLP_CLIENT_KEY=$dir/client.key"
+  )
+  mapfile -d '' -t entries <"$file" || return 1
+  [ "${#entries[@]}" -eq 7 ] && [ "${entries[6]}" = OFFSCREEN_CONFIG_OK ] || return 1
+  # Byte equality rejects an unterminated last field.
+  printf '%s\0' "${entries[@]}" | cmp -s - "$file" || return 1
+  unset 'entries[6]'
+  # Six entries containing each of six distinct literals once: nothing extra, duplicate or altered.
+  for want in "${expected[@]}"; do
+    found=0
+    for entry in "${entries[@]}"; do [ "$entry" != "$want" ] || found=$((found + 1)); done
+    [ "$found" -eq 1 ] || return 1
+  done
+  OBS_PROJECTION=("${entries[@]}")
+}
+
+# Fills OBS_PROJECTION or leaves it empty. Without any observability configuration nothing runs.
+observability_projection() {
+  local path selected=0
+  for path in .env.observability.ports .env.observability.grafana .offscreen-dev-runtime/observability; do
+    if [ -e "$ROOT/$path" ] || [ -L "$ROOT/$path" ]; then selected=1; fi
+  done
+  [ "$selected" -eq 1 ] || return 0
+  trap observability_scratch_remove EXIT
+  observability_capture \
+    || echo "dev: observability export is off (optional telemetry was not admitted); starting without it" >&2
+  # Removed here: the final exec would never run the trap.
+  observability_scratch_remove
+  trap - EXIT
+}
+
+# Only immediately before the final exec of an application.
+observability_export() {
+  local entry
+  for entry in "${OBS_PROJECTION[@]}"; do export "${entry%%=*}=${entry#*=}"; done
+}
+
 # Validate one role (and its identity) in a subshell so nothing is exported into the caller.
 admit() { ( load_role "$1" ) || exit 1; }
 
@@ -443,9 +512,19 @@ case "$action" in
   api-start)
     arity 0 "$@"
     check_db
+    observability_projection
     load_role api
     cd "$ROOT/apps/api"
+    observability_export
     exec node dist/src/main.js ;;
+  observability-client)
+    # Private child of observability_projection: stdout carries only the final projection.
+    arity 0 "$@"
+    observability_roles
+    load_role observabilityActivation
+    observability_custody activate
+    [ "${OBS_STATUSES[0]}" = running ] || refuse "the observability collector is not running"
+    exec node "$ROOT/infra/development/config.mjs" emit observabilityClient ;;
   web)
     arity 0 "$@"
     for name in .env .env.local .env.development .env.development.local; do
@@ -455,8 +534,10 @@ case "$action" in
     done
     admit web
     node "$ROOT/infra/development/config.mjs" ready >/dev/null || refuse "the host API is not ready; start it first: pnpm --filter @offscreen/api dev"
+    observability_projection
     load_role web
     cd "$ROOT/apps/web"
+    observability_export
     exec pnpm exec next dev --hostname 127.0.0.1 --port "$PORT" ;;
   *)
     refuse "usage: dev.sh setup|host-identity|db|stop|migrate|dev|api|web|service" ;;
