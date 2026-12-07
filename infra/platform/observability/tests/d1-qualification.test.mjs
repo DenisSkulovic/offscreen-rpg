@@ -30,6 +30,10 @@ import { fileURLToPath, URL, URLSearchParams } from 'node:url';
 import { projectName, SENTINEL } from '../../../development/config.mjs';
 import { SERVICE_SPECS } from '../../../development/observability-custody.mjs';
 import {
+  readMetricsPassword,
+  setupObservabilityIdentity,
+} from '../../../development/observability-identity.mjs';
+import {
   checkAuthRefused,
   checkLogMarker,
   classifySeries,
@@ -280,9 +284,9 @@ test('the real CLI is bound and refuses bad input before any effect', () => {
   assert.equal(cli('--phase', 'enroll', '--wire-port', '4300'), 1);
 });
 
-test('CLI inputs bind the collector pin and no query or sample source', () => {
+test('CLI inputs bind the collector pin and query but no sample source', () => {
   const deps = cliDeps();
-  assert.deepEqual(Object.keys(deps), ['observations', 'wire']);
+  assert.deepEqual(Object.keys(deps), ['observations', 'query', 'wire']);
   assert.equal(
     deps.wire.image,
     SERVICE_SPECS.find(({ service }) => service === 'collector').image,
@@ -623,11 +627,25 @@ const vector = (series) =>
       value: [NOW / 1000, String(value)],
     })),
   });
-const streams = (
-  stream = { requestId: REQUEST_ID, service_name: 'game-api' },
-  line = 'request completed',
-) => ok({ resultType: 'streams', result: [{ stream, values: [['1', line]] }] });
-const marker = { requestId: REQUEST_ID, canaries: [CANARY] };
+const LOG_STREAM = {
+  service_name: 'game-api',
+  deployment_environment_name: 'development',
+  service_instance_id: '22222222-2222-4222-8222-222222222222',
+  scope_name: '@opentelemetry/instrumentation-pino',
+  requestId: REQUEST_ID,
+  method: 'GET',
+  status: '404',
+  responseTime: '3',
+  severity_number: '9',
+  severity_text: 'info',
+};
+const streams = (patch = {}, line = 'request completed') =>
+  ok({
+    resultType: 'streams',
+    result: [{ stream: { ...LOG_STREAM, ...patch }, values: [['1', line]] }],
+  });
+const OWN_SCRAPE = 'own-scrape-password';
+const PEER_SCRAPE = 'peer-scrape-password';
 
 // A healthy Grafana as seen through the injected transport; `override` replaces one answer.
 function grafana(override = () => undefined) {
@@ -660,7 +678,9 @@ async function observeWith(t, member, override, query = {}) {
   f.deps.now = () => clock;
   f.deps.query = {
     auth: () => ({ user: 'admin', password: PASSWORD }),
-    marker: () => marker,
+    scrape: (record) => ({
+      password: record.member === member ? OWN_SCRAPE : PEER_SCRAPE,
+    }),
     request: stub.request,
     sleep: async (ms) => {
       clock += ms;
@@ -701,7 +721,7 @@ test('observe uses only the recorded port and proxy UIDs with a redacted receipt
     new RegExp(`\\| requestId="${REQUEST_ID}"$`),
   );
 
-  const b = await observeWith(t, 'b', undefined, { marker: undefined });
+  const b = await observeWith(t, 'b');
   assert.equal(b.result.out, 'ok observe b scrape=up auth=refused\n');
   assert.ok(b.stub.seen.every((r) => r.port === 4204));
 });
@@ -722,12 +742,9 @@ test('observe refuses absent, stale, wrong and unauthenticated evidence', async 
     ),
     'marker-absent': when(logs, ok({ resultType: 'streams', result: [] })),
     'marker-wrong': when(logs, streams({ requestId: 'other' })),
-    'log-body': when(logs, streams(undefined, 'request failed')),
-    'log-field': when(logs, streams({ requestId: REQUEST_ID, url_path: '/' })),
-    'canary-leak': when(
-      logs,
-      streams({ requestId: REQUEST_ID, extra: CANARY }),
-    ),
+    'log-body': when(logs, streams({}, 'request failed')),
+    'log-field': when(logs, streams({ url_path: '/' })),
+    'canary-leak': when(logs, streams({ extra: CANARY })),
     'auth-accepted': when(({ url }) => url.pathname === '/metrics', {
       status: 200,
       body: '',
@@ -754,10 +771,96 @@ test('observe refuses absent, stale, wrong and unauthenticated evidence', async 
   });
   assert.equal(leaking.result.err, 'refuse credential-unavailable\n');
   assert.equal(leaking.stub.seen.length, 0);
-  const unmarked = await observeWith(t, 'a', undefined, {
-    marker: () => ({ requestId: REQUEST_ID, canaries: [] }),
+  for (const patch of [
+    { method: 'POST' },
+    { status: '200' },
+    { status: undefined },
+    { service_name: 'game-web' },
+    { responseTime: 'NaN' },
+    { detected_level: 'error' },
+  ]) {
+    const { result } = await observeWith(t, 'a', when(logs, streams(patch)));
+    assert.equal(result.err, 'refuse log-field\n', JSON.stringify(patch));
+  }
+});
+
+test('observe refuses a shared or accepted peer scrape credential', async (t) => {
+  for (const member of ['a', 'b']) {
+    const accepted = await observeWith(t, member, ({ url, auth }) =>
+      url.pathname === '/metrics' && auth?.password === PEER_SCRAPE
+        ? { status: 200, body: '' }
+        : undefined,
+    );
+    assert.equal(accepted.result.err, 'refuse auth-accepted\n');
+  }
+  const shared = await observeWith(t, 'a', undefined, {
+    scrape: () => ({ password: OWN_SCRAPE }),
   });
-  assert.equal(unmarked.result.err, 'refuse marker-unavailable\n');
+  assert.equal(shared.result.err, 'refuse credential-shared\n');
+  assert.equal(shared.stub.seen.length, 0);
+  const unreadable = await observeWith(t, 'a', undefined, {
+    scrape: () => {
+      throw new Error(PEER_SCRAPE);
+    },
+  });
+  assert.equal(unreadable.result.err, 'refuse credential-unavailable\n');
+  assert.equal(unreadable.stub.seen.length, 0);
+
+  // A peer whose structure is not verified never has its credential read.
+  const f = await enrolled(t);
+  f.state.structure[f.roots.b].members = [];
+  let reads = 0;
+  f.deps.query = {
+    auth: () => ({ user: 'admin', password: PASSWORD }),
+    scrape: () => (reads += 1),
+  };
+  assert.equal(await f.call('a', 'observe'), 'refuse structure-projection');
+  assert.equal(reads, 0);
+});
+
+test('bound query reads only an exact private admin file and a validated scrape password', async (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'graf-d1-cred-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const { auth, scrape } = cliDeps().query;
+  const file = join(root, '.env.observability.grafana');
+  const password = 'p'.repeat(43);
+  const user = 'GF_SECURITY_ADMIN_USER=admin\n';
+  const secret = `GF_SECURITY_ADMIN_PASSWORD=${password}\n`;
+  const write = (text, mode = 0o600) => {
+    rmSync(file, { force: true });
+    writeFileSync(file, text);
+    chmodSync(file, mode);
+  };
+  const refused = () => assert.throws(() => auth(root), /^Refusal|credential/);
+  refused();
+  write(user + secret);
+  assert.deepEqual(auth(root), { user: 'admin', password });
+  write(user + secret, 0o640);
+  refused();
+  for (const text of [
+    user,
+    user + secret + 'EXTRA=1\n',
+    user + user,
+    user.replace('admin', 'root') + secret,
+    user + secret.replace('p\n', '\n'),
+    user + secret.trimEnd(),
+    user + secret + 'x'.repeat(8 * 1024),
+  ]) {
+    write(text);
+    refused();
+  }
+  rmSync(file);
+  writeFileSync(`${file}.real`, user + secret, { mode: 0o600 });
+  symlinkSync(`${file}.real`, file);
+  refused();
+
+  const project = projectName(root);
+  assert.throws(() => scrape({ root, project }));
+  setupObservabilityIdentity(root, project);
+  assert.deepEqual(scrape({ root, project }), {
+    password: readMetricsPassword(root),
+  });
+  assert.throws(() => scrape({ root, project: `${project}x` }));
 });
 
 test('absent, zero and stale series stay distinct', () => {
@@ -775,7 +878,7 @@ test('absent, zero and stale series stay distinct', () => {
   assert.throws(() => parseVector(vector({ i: 'NaN' })), /query-invalid/);
   assert.throws(() => checkAuthRefused({ status: 500 }), /auth-unknown/);
   assert.throws(
-    () => checkLogMarker(streams(), { ...marker, requestId: '"} | x' }),
+    () => checkLogMarker(streams(), '"} | x'),
     /marker-unavailable/,
   );
 });

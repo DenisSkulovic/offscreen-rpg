@@ -13,13 +13,13 @@
 //
 // observe/sample additionally need injected inputs, read only after admission succeeds:
 //   deps.query  -> { auth(root) -> { user, password },
-//                    marker(root) -> { requestId, canaries },    (member a only)
+//                    scrape(record) -> { password },     (selected and peer scrape credentials)
 //                    request?, sleep? }
 //   deps.sample -> { collect(root) -> the exact-key snapshot of `evaluateSample` }
 //   deps.wire   -> { driver (see `wireDriver`), image: the installed collector image reference }
-// The CLI (`cliDeps`) binds the four observations and `wire` to GRAF-D01-03 source. It binds no
-// `query` or `sample` input (password path, marker producer, stats collector), so observe/sample
-// refuse after admission. Refusals carry a fixed code only, never an observed value.
+// The CLI (`cliDeps`) binds the four observations and `wire` to GRAF-D01-03 source, and `query` to
+// the checkout's private credential files; A's request marker is `--request-id`. It binds no
+// `sample` input (stats collector), so sample refuses after admission. Refusals carry a fixed code only, never an observed value.
 import { Buffer } from 'node:buffer';
 import { execFile, fork, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
@@ -63,6 +63,10 @@ import {
   inspectGroup,
   SERVICE_SPECS,
 } from '../../../development/observability-custody.mjs';
+import {
+  readMetricsPassword,
+  validateObservabilityIdentity,
+} from '../../../development/observability-identity.mjs';
 
 export const RECORD_DIR = '.offscreen/qualification/graf-d1';
 export const TTL_MS = 2 * 60 * 60 * 1000;
@@ -1054,8 +1058,27 @@ const SERIES_LIMIT = 64;
 const PROXY = '/api/datasources/proxy/uid';
 const APP_JOBS = ['game-api', 'game-web'];
 const STATIC_BODY = 'request completed';
-const FORBIDDEN_FIELD =
-  /url|path|header|cookie|authori[sz]ation|body|context|error_?name|^code[_.]|source/i;
+// The retained fields of the marker's `GET` 404 completion record (collector.yaml, loki.yaml). The
+// default Loki query response merges indexed labels and structured metadata into `stream`.
+const LOG_FIELDS = {
+  service_name: (v) => v === 'game-api',
+  deployment_environment_name: (v) => v === 'development',
+  service_instance_id: isUuid,
+  scope_name: (v) => v === '@opentelemetry/instrumentation-pino',
+  requestId: isUuid,
+  method: (v) => v === 'GET',
+  status: (v) => v === '404',
+  responseTime: (v) =>
+    isText(v) && Number(v) >= 0 && Number(v) <= 24 * 60 * 60 * 1000,
+  severity_number: (v) => v === '9',
+  severity_text: (v) => v === 'info',
+};
+// Added by Loki itself, so validated only when present.
+const LOKI_FIELDS = {
+  detected_level: (v) => v === 'info',
+  observed_timestamp: (v) => /^\d+$/.test(v),
+};
+const GRAFANA_ADMIN_LIMIT = 8 * 1024;
 // Only these may still settle inside the readiness window; every other refusal is final.
 const NOT_READY = new Set([
   'http-failed',
@@ -1189,12 +1212,11 @@ function checkCanaries(canaries) {
   );
 }
 
-/** Safe requestId structured metadata plus the expected static body, with no canary anywhere. */
-export function checkLogMarker(response, { requestId, canaries }) {
+/** The marker's exact retained fields and static body, with no request canary anywhere. */
+export function checkLogMarker(response, requestId) {
   need(isUuid(requestId), 'marker-unavailable');
-  checkCanaries(canaries);
   need(
-    canaries.every((canary) => !response.body.includes(canary)),
+    REQUEST_CANARIES.every((canary) => !response.body.includes(canary)),
     'canary-leak',
   );
   const streams = successData(response, 'streams');
@@ -1206,11 +1228,24 @@ export function checkLogMarker(response, { requestId, canaries }) {
         Array.isArray(entry.values),
       'query-invalid',
     );
+    const keys = Object.keys(entry.stream);
     need(
-      Object.keys(entry.stream).every((key) => !FORBIDDEN_FIELD.test(key)),
+      keys.every(
+        (key) =>
+          Object.hasOwn(LOG_FIELDS, key) || Object.hasOwn(LOKI_FIELDS, key),
+      ),
       'log-field',
     );
     need(entry.stream.requestId === requestId, 'marker-wrong');
+    need(
+      Object.keys(LOG_FIELDS).every((key) =>
+        Object.hasOwn(entry.stream, key),
+      ) &&
+        keys.every((key) =>
+          (LOG_FIELDS[key] ?? LOKI_FIELDS[key])(entry.stream[key]),
+        ),
+      'log-field',
+    );
     for (const value of entry.values) {
       need(Array.isArray(value) && value.length === 2, 'query-invalid');
       need(value[1] === STATIC_BODY, 'log-body');
@@ -1233,9 +1268,9 @@ async function untilReady(now, sleep, attempt) {
   }
 }
 
-async function injected(source, name, root, code) {
+async function injected(source, name, argument, code) {
   try {
-    const value = await source[name](root);
+    const value = await source[name](argument);
     need(value !== null && typeof value === 'object', code);
     return value;
   } catch {
@@ -1243,9 +1278,37 @@ async function injected(source, name, root, code) {
   }
 }
 
+/** The checkout's generated Grafana admin login; exactly two literal lines, kept in memory. */
+function readGrafanaAdmin(root) {
+  const code = 'credential-unavailable';
+  const text = readPrivate(
+    join(root, '.env.observability.grafana'),
+    GRAFANA_ADMIN_LIMIT,
+    code,
+  );
+  need(text !== null && text.endsWith('\n'), code);
+  const lines = text.slice(0, -1).split('\n').sort();
+  const password = /^GF_SECURITY_ADMIN_PASSWORD=([A-Za-z0-9_-]{43})$/.exec(
+    lines[0],
+  );
+  need(
+    lines.length === 2 &&
+      password &&
+      lines[1] === 'GF_SECURITY_ADMIN_USER=admin',
+    code,
+  );
+  return { user: 'admin', password: password[1] };
+}
+
+/** A recorded checkout's scrape password, only after its observability identity validates. */
+function readScrapePassword({ root, project }) {
+  validateObservabilityIdentity(root, project);
+  return { password: readMetricsPassword(root) };
+}
+
 /** Authenticated Grafana datasource-proxy observation of the validated loopback port. */
 async function observe(args, admission, deps) {
-  const { record } = admission;
+  const { record, peerRecord } = admission;
   const { query } = deps;
   const now = deps.now ?? Date.now;
   const sleep = query.sleep ?? delay;
@@ -1257,14 +1320,15 @@ async function observe(args, admission, deps) {
     'credential-unavailable',
   );
   need(isToken(auth.user) && isText(auth.password), 'credential-unavailable');
-  const marker =
-    record.member === 'a'
-      ? await injected(query, 'marker', args.root, 'marker-unavailable')
-      : null;
-  if (marker) {
-    need(isUuid(marker.requestId), 'marker-unavailable');
-    checkCanaries(marker.canaries);
-  }
+  // The peer's custody is observed before its credential is read.
+  await observeStructure(deps, peerRecord.root);
+  const [own, peer] = [
+    await injected(query, 'scrape', record, 'credential-unavailable'),
+    await injected(query, 'scrape', peerRecord, 'credential-unavailable'),
+  ];
+  need(isText(own.password) && isText(peer.password), 'credential-unavailable');
+  need(own.password !== peer.password, 'credential-shared');
+  const requestId = record.member === 'a' ? args.requestId : null;
   const port = record.ports.grafana;
   const get = async (path, credential) => {
     try {
@@ -1298,6 +1362,7 @@ async function observe(args, admission, deps) {
     [probe, wrong],
     ['/metrics'],
     ['/metrics', { user: 'offscreen-metrics', password: 'wrong' }],
+    ['/metrics', { user: 'offscreen-metrics', password: peer.password }],
   ]) {
     checkAuthRefused(await get(path, credential));
   }
@@ -1306,7 +1371,7 @@ async function observe(args, admission, deps) {
   );
 
   let receipt = 'scrape=up auth=refused';
-  for (const job of marker ? APP_JOBS : []) {
+  for (const job of requestId ? APP_JOBS : []) {
     const counts = await untilReady(now, sleep, async () => {
       const elu = `nodejs_eventloop_utilization_ratio{job="${job}"}`;
       const heap = `v8js_memory_heap_used_bytes{job="${job}"}`;
@@ -1334,8 +1399,8 @@ async function observe(args, admission, deps) {
     });
     receipt += ` ${job}=fresh:${counts.fresh},stale:${counts.stale}`;
   }
-  if (marker) {
-    const selector = `{service_name="game-api",deployment_environment_name="development"} | requestId="${marker.requestId}"`;
+  if (requestId) {
+    const selector = `{service_name="game-api",deployment_environment_name="development"} | requestId="${requestId}"`;
     await untilReady(now, sleep, async () => {
       const end = BigInt(Math.trunc(now())) * 1_000_000n;
       const params = new URLSearchParams({
@@ -1349,7 +1414,7 @@ async function observe(args, admission, deps) {
           `${PROXY}/offscreen-logs/loki/api/v1/query_range?${params}`,
           auth,
         ),
-        marker,
+        requestId,
       );
     });
     receipt += ' marker=found';
@@ -3328,10 +3393,11 @@ const EXECUTORS = {
   shutdown: { needs: 'wire', execute: shutdown },
 };
 
-/** The real CLI inputs. `query` and `sample` have no bound source and stay absent. */
+/** The real CLI inputs. `sample` has no bound source and stays absent. */
 export function cliDeps(options) {
   return {
     observations: realObservers(options),
+    query: { auth: readGrafanaAdmin, scrape: readScrapePassword },
     wire: {
       driver: wireDriver(),
       image: SERVICE_SPECS.find(({ service }) => service === 'collector').image,
