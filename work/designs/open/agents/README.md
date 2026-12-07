@@ -1,6 +1,6 @@
 # AGT-D01 | Agents renewal
 
-**Disposition (2026-12-04):** superseded as a separate Design assignment by [AI-D01](../../archive/ai-foundation/README.md). Retained as historical input, including guidance and evidence; do not dispatch or independently redesign this scope. The historical standing and content below are not current authority.
+**Disposition (2026-12-04):** superseded as a separate Design assignment by [AI-D01](https://github.com/DenisSkulovic/offscreen-rpg/blob/3d1c7b381e3695fa0bbcf0a10d042e2837d43f33/work/designs/archive/ai-foundation/README.md). Retained as historical input, including guidance and evidence; do not dispatch or independently redesign this scope. The historical standing and content below are not current authority.
 
 **Historical standing:** stub, opened 2026-12-03. Not ratified, ready or commissioned; no source, schema, migration or deletion is authorized. **Existing package:** `packages/ai/agents` (~29 TS/MJS files incl. tests; counted 2026-12-03). **Kind:** renewal. The current implementation is suspect generated code: extract the ideas and guarantees worth keeping, then redesign. Do not treat the current source or its CONTRACT as the default blueprint, and do not copy it forward by default.
 

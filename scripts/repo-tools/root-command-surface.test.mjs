@@ -23,7 +23,7 @@ const REQUIRED_ROOT_KEYS = [
   'build',
   'typecheck',
   'lint',
-  'test:fast',
+  'lint:deps',
   'repo:brief',
   'wiki:find',
   'wiki:read',
@@ -31,14 +31,15 @@ const REQUIRED_ROOT_KEYS = [
   'stack:preflight',
   'stack:status',
   'stack:down',
-  'infra:plan',
-  'infra:up',
   'infra:status',
   'infra:repair',
   'repo:commit:check',
 ];
 
 const FORBIDDEN_ROOT_KEYS = [
+  'infra:plan',
+  'infra:up',
+  'test:fast',
   'dev:host',
   'infra',
   'infra:down',
@@ -84,6 +85,11 @@ test('root package.json exposes the supported public command surface', () => {
       value,
       /compose\.mjs/,
       `root script ${key} must not invoke compose.mjs`,
+    );
+    assert.doesNotMatch(
+      value,
+      /infra-cli\.mjs (up|plan)\b/,
+      `root script ${key} must not invoke retired infra-cli plan/up`,
     );
   }
 

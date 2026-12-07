@@ -35,7 +35,7 @@ const cli = (h, argv) => runOffscreenCli(argv, h.deps);
 const none = (h) => assert.equal(h.calls.run.length + h.calls.probe.length, 0);
 
 test('help and malformed args make zero host calls', () => {
-  for (const argv of [[], ['--help'], ['-h'], ['cluster', '--help'], ['platform', 'plan', '--help'], ['postgres', '--help'], ['verify', '-h']]) {
+  for (const argv of [[], ['--help'], ['-h'], ['cluster', '--help'], ['platform', 'status', '--help'], ['postgres', '--help'], ['verify', '-h']]) {
     const h = harness();
     assert.equal(cli(h, argv).exitCode, 0, argv.join(' '));
     none(h);
@@ -53,10 +53,10 @@ test('help and malformed args make zero host calls', () => {
   }
 });
 
-test('platform routes: exact argv, both profiles, default human, json, none', () => {
+test('platform status routes: exact argv, both profiles, default human, json', () => {
   const cases = [
-    [['platform', 'plan', 'dev'], ['plan', '--env', 'dev', '--services', 'core', '--human']],
-    [['platform', 'up', 'release', '--services', 'none'], ['up', '--env', 'release', '--services', 'none', '--human']],
+    [['platform', 'status', 'dev'], ['status', '--env', 'dev', '--services', 'core', '--human']],
+    [['platform', 'status', 'release', '--services', 'none'], ['status', '--env', 'release', '--services', 'none', '--human']],
     [['platform', 'status', 'dev', '--json'], ['status', '--env', 'dev', '--services', 'core', '--json']],
   ];
   for (const [argv, expected] of cases) {
@@ -70,27 +70,26 @@ test('platform routes: exact argv, both profiles, default human, json, none', ()
   }
 });
 
-test('dev routes: up has no positional, instance passes, exit code propagates', () => {
+test('dev command is not routed and delegated exit codes propagate', () => {
   let h = harness();
-  cli(h, ['dev', 'up']);
-  assert.deepEqual(h.calls.run[0].args, [ENTRYPOINTS.dev]);
-  h = harness();
-  cli(h, ['dev', 'status', '--instance', 'dev-2']);
-  assert.deepEqual(h.calls.run[0].args, [ENTRYPOINTS.dev, 'status', '--instance', 'dev-2']);
-  h = harness();
-  cli(h, ['dev', 'attach', '--instance', 'dev-2']);
-  assert.deepEqual(h.calls.run[0].args, [ENTRYPOINTS.dev, 'attach', '--instance', 'dev-2']);
+  assert.equal(cli(h, ['dev', 'up']).exitCode, 2);
+  none(h);
   h = harness({ runResult: { status: 7 } });
-  assert.equal(cli(h, ['dev', 'new']).exitCode, 7);
+  assert.equal(cli(h, ['release', 'down']).exitCode, 7);
   h = harness({ runResult: { status: null, signal: 'SIGKILL' } });
-  assert.equal(cli(h, ['dev', 'stop']).exitCode, 1);
+  assert.equal(cli(h, ['release', 'down']).exitCode, 1);
   h = harness({ runResult: { error: new Error('boom') } });
-  assert.equal(cli(h, ['dev', 'stop']).exitCode, 1);
+  assert.equal(cli(h, ['release', 'down']).exitCode, 1);
+});
+
+test('release up is refused before delegation', () => {
+  const h = harness();
+  assert.equal(cli(h, ['release', 'up']).exitCode, 2);
+  none(h);
 });
 
 test('other delegated routes pass through unchanged', () => {
   const cases = [
-    [['release', 'up'], [ENTRYPOINTS.stack, 'up']],
     [['release', 'down'], [ENTRYPOINTS.stack, 'down']],
     [['release', 'status', '--json'], [ENTRYPOINTS.stack, 'status']],
     [['postgres', 'status', '--env', 'dev', '--json'], [ENTRYPOINTS.postgres, 'status', '--env', 'dev', '--json']],
@@ -155,22 +154,22 @@ test('status prints stable JSON once and exit code reflects unknown', () => {
   assert.match(h.text(), /STOPPED/);
 });
 
-test('cluster start dispatches only on RUNNING/ABSENT; stopped refuses without mutation', () => {
-  for (const docker of [pair('offscreen-release'), '']) {
-    const h = harness({ docker: { 'offscreen-release': docker }, kind: docker ? 'offscreen-release\n' : '' });
-    assert.equal(cli(h, ['cluster', 'start', 'release']).exitCode, 0);
-    assert.deepEqual(h.calls.run[0].args, [ENTRYPOINTS.infra, 'up', '--env', 'release', '--services', 'none', '--human']);
+test('INFRA-E2-B1a T05 refuses retired cluster start and platform plan/up', () => {
+  for (const argv of [
+    ['cluster', 'start', 'dev'],
+    ['cluster', 'start', 'release'],
+    ['platform', 'plan', 'dev'],
+    ['platform', 'up', 'release'],
+    ['platform', 'plan', 'dev', '--services', 'none'],
+    ['platform', 'up', 'release', '--services', 'core'],
+    ['platform', 'up', 'dev', '--services', 'all'],
+    ['platform', 'up', 'dev', '--json'],
+  ]) {
+    const h = harness({
+      docker: { 'offscreen-dev': pair('offscreen-dev'), 'offscreen-release': pair('offscreen-release') },
+      kind: 'offscreen-dev\noffscreen-release\n',
+    });
+    assert.equal(cli(h, argv).exitCode, 2, argv.join(' '));
+    none(h);
   }
-  let h = harness({ docker: { 'offscreen-dev': pair('offscreen-dev', 'exited', 'exited') } });
-  assert.equal(cli(h, ['cluster', 'start', 'dev']).exitCode, 1);
-  assert.equal(h.calls.run.length, 0);
-  assert.ok(h.calls.probe.every((p) => (p.cmd === 'docker' && p.args[0] === 'ps') || (p.cmd === 'kind' && p.args.join(' ') === 'get clusters')));
-  assert.match(h.errText(), /docker start offscreen-dev-control-plane offscreen-dev-worker/);
-  assert.match(h.errText(), /kubectl --context kind-offscreen-dev wait --for=condition=Ready nodes --all --timeout=180s/);
-  h = harness({ docker: { 'offscreen-dev': pair('offscreen-dev', 'running', 'exited') }, kind: 'offscreen-dev\n' });
-  assert.equal(cli(h, ['cluster', 'start', 'dev']).exitCode, 1);
-  assert.equal(h.calls.run.length, 0);
-  h = harness({ kindOk: false });
-  assert.equal(cli(h, ['cluster', 'start', 'dev']).exitCode, 1);
-  assert.equal(h.calls.run.length, 0);
 });

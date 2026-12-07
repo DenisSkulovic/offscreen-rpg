@@ -39,7 +39,7 @@
 
 - [Human Ownership Renewal](UNDERTAKING.md) (five core documents + this record).
 - Designs: HOR-D01 Human Readability Foundation (deleted; recover at `a202807a1:work/designs/open/…`), HOR-D02 Legacy Source Retirement (deleted; recover at `a202807a1:work/designs/open/…`).
-- Changes: [HOR-DOM-RESET-01](../../changes/open/hor-dom-reset-01-demolition/CHANGE.md) (concurrent domain source demolition; integration pending), [HOR-ROOT-01](../../changes/open/hor-root-01-demolition/CHANGE.md) (this packet).
+- Changes: [HOR-DOM-RESET-01](../../changes/archive/2026-12/other/2026-12-03--hor-dom-reset-01-demolition/CHANGE.md) (domain source demolition; landed 0e068a1ab), [HOR-ROOT-01](../../changes/archive/2026-12/other/2026-12-03--hor-root-01-demolition/CHANGE.md) (this packet; landed 5b1e19735).
 - Concurrent demolition branches exist for API and worker scope on separate worktrees; not modified by this packet.
 - Operational tasks under `work/tasks/open/` (resource profiles, Grafana review, local resource baseline) — infra obligations only.
 

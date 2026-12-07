@@ -26,7 +26,7 @@ import {
   DEV_CNPG_OWNER,
   RELEASE_CNPG_CLUSTER,
   parseCnpgPin,
-} from '../dev-bootstrap.mjs';
+} from '../config.mjs';
 import { RELEASE_CNPG_CONTEXT } from '../release-install.mjs';
 
 const postgresRoot = join(dirname(fileURLToPath(import.meta.url)), '..');

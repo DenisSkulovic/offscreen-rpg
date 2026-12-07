@@ -1,5 +1,8 @@
 export { readCaptureForAdmission } from './configuration/capture.js';
-export type { ConfigurationCapture } from './configuration/capture.js';
+export type {
+  CapturedOrigin,
+  ConfigurationCapture,
+} from './configuration/capture.js';
 export { deriveAlias, slugify } from './configuration/alias.js';
 export { saveConfiguration } from './configuration/save-configuration.js';
 export { removeMember, setCapabilities } from './members.js';
@@ -16,8 +19,31 @@ export {
 } from './stories/create-story.js';
 export type {
   CreateStoryResult,
+  InvalidSettings,
   SaveConfigurationResult,
 } from './stories/results.js';
+export { creationOriginSchema } from './stories/schemas.js';
+export type { CreationOrigin, OriginPin } from './stories/schemas.js';
 export { lockStoryRoot } from './stories/locks.js';
 export { STORY_LIMITS } from './stories/schemas.js';
 export { StoryCreationRefused } from './stories/results.js';
+export {
+  CREATIVE_SETTINGS_LIMITS,
+  INVENTION_DOMAINS,
+  INVENTION_LEVELS,
+  INVENTION_PRESETS,
+  creativeSettingsInputSchema,
+  expandPreset,
+  resolveEffectiveSettings,
+  storedCreativeSettingsSchema,
+} from './configuration/creative-settings.js';
+export type {
+  CreativeSettingsInput,
+  EffectiveSettings,
+  Invention,
+  InventionDomain,
+  InventionLevel,
+  InventionPreset,
+  SettingsIssue,
+  StoredCreativeSettings,
+} from './configuration/creative-settings.js';

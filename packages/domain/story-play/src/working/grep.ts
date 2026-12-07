@@ -459,6 +459,41 @@ async function readSnapshot(
         }
       }
 
+      // Resolve base hits before the working scan. A later deadline abort must keep
+      // the snapshot already read; the id lookup is the same edition predicate.
+      if (baseHits.length > 0) {
+        const absolute = (rel: string): string =>
+          scope === '' ? rel : `${scope}/${rel}`;
+        const wanted = [
+          ...new Set(baseHits.flatMap((h) => [absolute(h.path), scope])),
+        ].filter((p) => p !== '');
+        await budget();
+        const { rows } = await exec<{
+          path: string;
+          document_id: string;
+        }>(sql`
+        select v.path, v.document_id from collection_document_version v
+        where v.collection_id = ${set.collection_id}
+          and v.from_edition <= ${Number(set.base_edition)}
+          and (v.to_edition is null or v.to_edition > ${Number(set.base_edition)})
+          and v.path in (${sql.join(
+            wanted.map((p) => sql`${p}`),
+            sql`, `,
+          )})`);
+        const ids = new Map(rows.map((r) => [r.path, r.document_id]));
+        for (const h of baseHits) {
+          const abs = ids.has(absolute(h.path)) ? absolute(h.path) : scope;
+          const id = ids.get(abs);
+          if (id !== undefined)
+            hits.push({
+              path: abs,
+              documentId: id,
+              revision: 0,
+              matches: h.matches,
+            });
+        }
+      }
+
       // Overlay matching, between statements, through the same worker.
       let remaining =
         limit - baseHits.reduce((n, h) => n + h.matches.length, 0);
@@ -517,40 +552,6 @@ async function readSnapshot(
           revision: Number(w.revision),
           matches,
         });
-      }
-
-      // Base hits: absolute path and document id of each matched base document.
-      if (baseHits.length > 0) {
-        const absolute = (rel: string): string =>
-          scope === '' ? rel : `${scope}/${rel}`;
-        const wanted = [
-          ...new Set(baseHits.flatMap((h) => [absolute(h.path), scope])),
-        ].filter((p) => p !== '');
-        await budget();
-        const { rows } = await exec<{
-          path: string;
-          document_id: string;
-        }>(sql`
-        select v.path, v.document_id from collection_document_version v
-        where v.collection_id = ${set.collection_id}
-          and v.from_edition <= ${Number(set.base_edition)}
-          and (v.to_edition is null or v.to_edition > ${Number(set.base_edition)})
-          and v.path in (${sql.join(
-            wanted.map((p) => sql`${p}`),
-            sql`, `,
-          )})`);
-        const ids = new Map(rows.map((r) => [r.path, r.document_id]));
-        for (const h of baseHits) {
-          const abs = ids.has(absolute(h.path)) ? absolute(h.path) : scope;
-          const id = ids.get(abs);
-          if (id !== undefined)
-            hits.push({
-              path: abs,
-              documentId: id,
-              revision: 0,
-              matches: h.matches,
-            });
-        }
       }
     });
   } catch (error) {

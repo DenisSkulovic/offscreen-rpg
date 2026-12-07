@@ -13,7 +13,7 @@
 | Disabled email routes | `auth-email-disabled` | Ephemeral listener and admission |
 | API startup | `bootstrap` | Ephemeral HTTP, health, removed routes, error redaction |
 
-Run from the repository root with `pnpm test:auth`. No live OAuth, SQL/reset or Storyteller execution. Only when necessary, run standalone `pnpm exec turbo run build --filter=@offscreen/api-integration` and then the package `test:integration` script. Keep narrow local Vitest guidance: for a pure React component use web-local Vitest.
+Run from the repository root with `pnpm test:auth`. No live OAuth, SQL/reset or Storyteller execution. Only when necessary, run standalone `pnpm exec turbo run build --filter=@offscreen/api-integration^...` (the workspace dependencies) and then the package `test:integration` script; the tests run as `.ts` directly and the package has no build output. Keep narrow local Vitest guidance: for a pure React component use web-local Vitest.
 
 The removed connected suite routes (stories, browser, SSE, Storyteller, private-route, shared DB helpers and focused runner) are **historical, not current proof**. The old maps are retained at [previous README](https://github.com/DenisSkulovic/offscreen-rpg/blob/3f3b228d05951c823bab6bc1f717b13518e069b3/tools/api-integration/README.md) and [previous test map](https://github.com/DenisSkulovic/offscreen-rpg/blob/3f3b228d05951c823bab6bc1f717b13518e069b3/tools/api-integration/test/README.md).
 

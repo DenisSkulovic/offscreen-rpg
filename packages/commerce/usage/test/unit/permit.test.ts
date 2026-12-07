@@ -4,12 +4,21 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import {
+  financeTransaction,
+  type FinanceLock,
+} from '../../src/composition/finance.js';
+import {
+  authorizeIn,
+  claimPermit,
   consumePermit,
   createPermitVault,
   DispatchPermit,
+  parseAuthorize,
+  PendingPermit,
   type PermitGrant,
   type PermitVault,
 } from '../../src/dispatch.js';
+import type { Db, Tx } from '../../src/db/queries.js';
 import { canonicalDigest, type AttemptBinding } from '../../src/schemas.js';
 
 const sha = (text: string) =>
@@ -316,3 +325,138 @@ test('dispatch source has no network, SDK or key access', () => {
   assert.doesNotMatch(source, /process\.env/);
   assert.doesNotMatch(source, /XMLHttpRequest|WebSocket/);
 });
+
+/* ---------- Composed T2: claim after the caller's commit, refusals returned ---------- */
+
+const fakeTx = (): Tx =>
+  ({
+    execute: async () => ({ rows: [{ now: '2030-01-01T00:00:00Z' }] }),
+    select: () => ({ from: () => ({ where: async () => [] }) }),
+  }) as unknown as Tx;
+
+const fakeDb = (commitError?: unknown): Db =>
+  ({
+    transaction: async (work: (tx: Tx) => Promise<unknown>) => {
+      const value = await work(fakeTx());
+      if (commitError !== undefined) throw commitError;
+      return value;
+    },
+  }) as unknown as Db;
+
+const productionGrant = (): PermitGrant => {
+  const bound = binding();
+  return grant(bound, { startMs: process.hrtime.bigint() / 1_000_000n });
+};
+
+/** Run an empty finance transaction and return its handle plus the pending permit. */
+async function pendingIn(commitError?: unknown) {
+  let fin: FinanceLock | undefined;
+  let pending: PendingPermit | undefined;
+  let inside: ReturnType<typeof claimPermit> | undefined;
+  const result = await financeTransaction(
+    fakeDb(commitError),
+    async (_tx, handle) => {
+      fin = handle;
+      pending = PendingPermit.create(productionGrant(), handle);
+      inside = claimPermit(pending, live);
+      return 1;
+    },
+  );
+  assert.ok(fin && pending && inside);
+  return { result, pending, inside };
+}
+
+test('claim: refused inside the body, then mints once after the commit', async () => {
+  const { result, pending, inside } = await pendingIn();
+  assert.equal(result.status, 'committed');
+  assert.deepEqual(inside, { status: 'denied', reason: 'not_committed' });
+
+  const claimed = claimPermit(pending, live);
+  assert.equal(claimed.status, 'authorized');
+  if (claimed.status !== 'authorized') return;
+  assert.equal(
+    consumePermit(claimed.permit, binding(), live, WIRE).status,
+    'consumed',
+  );
+  assert.deepEqual(claimPermit(pending, live), {
+    status: 'denied',
+    reason: 'already_claimed',
+  });
+});
+
+test('claim: refused after an unknown commit outcome', async () => {
+  const { result, pending } = await pendingIn(new Error('connection lost'));
+  assert.equal(result.status, 'commitUnknown');
+  assert.deepEqual(claimPermit(pending, live), {
+    status: 'denied',
+    reason: 'not_committed',
+  });
+});
+
+test('claim: an aborted signal spends the claim and mints nothing', async () => {
+  const { pending } = await pendingIn();
+  const aborted = new AbortController();
+  aborted.abort();
+  assert.deepEqual(claimPermit(pending, aborted.signal), {
+    status: 'committedNoPermit',
+    attemptId: ATTEMPT,
+    reason: 'aborted',
+  });
+  assert.equal(claimPermit(pending, live).status, 'denied');
+});
+
+test('claim: a forged pending permit is refused', () => {
+  assert.deepEqual(claimPermit({} as PendingPermit, live), {
+    status: 'denied',
+    reason: 'not_committed',
+  });
+  assert.deepEqual(claimPermit(Object.create(PendingPermit.prototype), live), {
+    status: 'denied',
+    reason: 'not_committed',
+  });
+});
+
+test('composed authorizeIn returns a refusal and does not throw', async () => {
+  const parsed = parseAuthorize(ATTEMPT, binding(), '2030-01-01T00:00:00.000Z');
+  assert.ok(!('status' in parsed));
+  const result = await financeTransaction(fakeDb(), (tx, fin) =>
+    authorizeIn(
+      tx,
+      fin,
+      { checkCurrentAdmission: async () => ({ ok: false, reason: 'x' }) },
+      parsed,
+      undefined,
+      0n,
+    ),
+  );
+  assert.deepEqual(result, {
+    status: 'committed',
+    value: { status: 'denied', reason: 'attempt_missing' },
+  });
+});
+
+test('composed authorizeIn refuses a stale or foreign handle before any read', async () => {
+  const parsed = parseAuthorize(ATTEMPT, binding(), '2030-01-01T00:00:00.000Z');
+  assert.ok(!('status' in parsed));
+  await assert.rejects(
+    authorizeIn(
+      fakeTx(),
+      Object.create(Object.getPrototypeOf(await handle())),
+      { checkCurrentAdmission: async () => ({ ok: false, reason: 'x' }) },
+      parsed,
+      undefined,
+      0n,
+    ),
+    /FINANCE_HANDLE_REFUSED/,
+  );
+});
+
+async function handle(): Promise<FinanceLock> {
+  let kept: FinanceLock | undefined;
+  await financeTransaction(fakeDb(), async (_tx, fin) => {
+    kept = fin;
+    return 1;
+  });
+  assert.ok(kept);
+  return kept;
+}

@@ -5,10 +5,6 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const RELEASE_PLATFORM_ENSURE = join(
-  REPO_ROOT,
-  'infra/environments/release/platform.mjs',
-);
 import { readInfraPinFiles, CONTEXT_NAME, MIN_MEM_AVAILABLE_KIB } from './stack-preflight.mjs';
 import { EXPECTED_IMPORT_ROOTS } from './stack-health.mjs';
 import {
@@ -18,7 +14,6 @@ import {
   migrationStatusFromJobRead,
   nodesReadyFromListJson,
   readLiveStatusObservation,
-  readWarmStackObservation,
   reportStackStatus,
   runPlannedCommand,
 } from './stack.mjs';
@@ -98,18 +93,8 @@ test('unchecked fixture does not claim the pinned object is missing', () => {
   assert.match(report.playable.diagnostics[0], /not read/);
 });
 
-test('readWarmStackObservation refuses unreadable migration reads', () => {
-  const observation = readWarmStackObservation((argv) => {
-    if (argv.includes('game-migrate') && argv.includes('get')) {
-      return { status: 1, stderr: 'forbidden' };
-    }
-    return { status: 0, stdout: '' };
-  });
-  assert.equal(observation.migration, 'unreadable');
-  assert.equal(migrationStatusFromJobRead({ state: 'unreadable', reason: 'x' }), 'unreadable');
-});
-
 test('kubectl snapshots parse migration, nodes, and deployments', () => {
+  assert.equal(migrationStatusFromJobRead({ state: 'unreadable', reason: 'x' }), 'unreadable');
   assert.equal(migrationFromJobJson(JSON.stringify({ status: { succeeded: 1 } })), 'complete');
   assert.equal(migrationFromJobJson(JSON.stringify({ status: { failed: 1 } })), 'failed');
   assert.equal(nodesReadyFromListJson(JSON.stringify({ items: [] })), false);

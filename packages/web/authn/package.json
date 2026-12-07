@@ -8,8 +8,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "test:fast": "vitest run"
+    "test": "vitest run"
   },
   "dependencies": {
     "@offscreen/authn": "workspace:*",

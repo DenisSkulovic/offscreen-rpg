@@ -20,6 +20,10 @@ import {
   issuesOf,
   saveConfigurationSchema,
 } from '../stories/schemas.js';
+import {
+  storedCreativeSettingsSchema,
+  validateSettings,
+} from './creative-settings.js';
 import { resolveReferences } from './references.js';
 import { writeConfiguration } from './write-configuration.js';
 
@@ -28,6 +32,8 @@ import { writeConfiguration } from './write-configuration.js';
  *   story root FOR UPDATE; current authority (member row, `can_admin`, re-read
  *   under the lock); receipt lookup (same digest replays the stored result, a
  *   different digest conflicts) before the CAS; CAS on the current revision;
+ *   the settings against the current revision's ceiling and locked values (the
+ *   ceiling and locks carry forward; origin pins do not);
  *   profile selection only when the pin changed; source admission only for new
  *   or changed references (sorted collection-root locks); writes and receipt.
  * A non-admin, a non-member and a missing story are all `not-available`. Refusals
@@ -45,14 +51,22 @@ export async function saveConfiguration(
       kind: 'invalid-input',
       issues: issuesOf((trusted.error ?? parsed.error) as never),
     };
-  const { storyId, expectedRevision, key, profilePin, direction, references } =
-    parsed.data;
+  const {
+    storyId,
+    expectedRevision,
+    key,
+    profilePin,
+    direction,
+    references,
+    creativeSettings,
+  } = parsed.data;
   const intent = requestIntent('save-configuration', actor, {
     storyId,
     expectedRevision,
     profilePin: profilePin ?? null,
     direction,
     references,
+    creativeSettings,
   });
   const request = { intent, digest: intentDigest(intent) };
 
@@ -86,6 +100,7 @@ export async function saveConfiguration(
       .select({
         profileId: storyConfiguration.profileId,
         profileRevisionId: storyConfiguration.profileRevisionId,
+        creativeSettings: storyConfiguration.creativeSettings,
       })
       .from(storyConfiguration)
       .where(
@@ -95,6 +110,14 @@ export async function saveConfiguration(
         ),
       );
     if (!config) throw new Error('story has no current configuration');
+    const stored = storedCreativeSettingsSchema.parse(config.creativeSettings);
+    const checked = validateSettings(
+      creativeSettings,
+      stored.inventionCeiling,
+      stored.locks,
+      stored.invention,
+    );
+    if (checked.kind !== 'ok') return checked;
 
     let pin = {
       profileId: config.profileId,
@@ -131,6 +154,11 @@ export async function saveConfiguration(
       profileRevisionId: pin.revisionId,
       direction,
       references: resolved,
+      creativeSettings: {
+        ...creativeSettings,
+        inventionCeiling: stored.inventionCeiling,
+        locks: stored.locks,
+      },
     });
     await tx
       .update(story)

@@ -71,6 +71,7 @@ const STORYTELLER_TABLE_EXPORTS = [
   'storytellerProfileMember',
   'storytellerProfileReceipt',
   'storytellerProfileRevisionSkill',
+  'storytellerBuiltinRelease',
   'skillVersion',
   'skillBlob',
 ] as const;
@@ -78,6 +79,7 @@ const STORYTELLER_TABLE_EXPORTS = [
 const STORYTELLER_TERMINAL_TABLES = [
   'public.skill_blob',
   'public.skill_version',
+  'public.storyteller_builtin_release',
   'public.storyteller_profile',
   'public.storyteller_profile_member',
   'public.storyteller_profile_receipt',
@@ -117,7 +119,7 @@ const AUTH_RELATION_EXPORTS = [
   'accountRelations',
 ] as const;
 
-const MIGRATION_TERMINAL_TAG = '0007_story_publication';
+const MIGRATION_TERMINAL_TAG = '0010_fearless_scarlet_spider';
 
 const STORIES_TABLE_EXPORTS = [
   'story',
@@ -168,7 +170,7 @@ const STORY_PLAY_TERMINAL_TABLES = [
 ] as const;
 
 const MIGRATION_JOURNAL_DIGEST =
-  'eb509116901d4330c0eecf6da6b2f6ef57d58fd65d41f676162a8fea46a96f55';
+  '3558d33a85663606f883bc901b5d4c26343993162000ffed3929688871f82afa';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 
@@ -337,7 +339,7 @@ test('usage registry partition exposes exactly the seven finance tables by objec
   assert.deepEqual([...qualified].sort(), [...USAGE_TERMINAL_TABLES].sort());
 });
 
-test('storyteller registry partition exposes exactly the seven profile and skill tables by object identity', () => {
+test('storyteller registry partition exposes exactly the eight profile and skill tables by object identity', () => {
   const partitionTables = collectTables(storyteller);
   assert.deepEqual(
     [...partitionTables.keys()].sort(),
@@ -454,7 +456,7 @@ test('migration journal on this branch is unchanged', () => {
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
   const journal = JSON.parse(journalText) as { entries: { tag: string }[] };
-  assert.equal(journal.entries.length, 8);
+  assert.equal(journal.entries.length, 11);
   assert.equal(journal.entries.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 

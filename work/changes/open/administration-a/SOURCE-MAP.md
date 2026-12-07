@@ -1,8 +1,8 @@
 # ADM-D01 A | Source map
 
-- **Verified at:** planning base `5bf9111b79002357d1065300a83e5a0db499ac20` (`plan/wave-vii-cycle-4`, descended from `main`). Source inspected by `git`/`grep`/`cat` only; nothing built, installed or run.
-- **Wave V reference:** `origin/implementation/domain-wave-v` `669e533a676adb2604d9bf72db404730e6a73da5` (not on `main`). `apps/api`, `apps/web` and `packages/platform/authn` have no diff between the two refs, so every A interface below exists identically on both. Migration tail, migration registry, `schema-baseline.json` and `schema-registry-identity.test.ts` differ.
-- **Rule:** an anchor that differs when the executor reads it stops the card (TASKS common rules).
+- **Verified at:** main `586d07efc8428a6e0b58a1b0799eb0fd2e11bc00`. Source inspected by `git`/`grep`/`cat` only; nothing built, installed or run.
+- **Wave V:** checkpoint `56c5a11a493253d9ca7e032528f8783afa67d10c` is an ancestor of this main. Stories, Story Play, migration `0004` through `0007_story_publication`, and `tools/db-migrations/src/registry/{stories,story-play}.ts` are on main. The old "not on main / tail 0006" statement is retired.
+- **Rule:** an anchor that differs when the executor reads it stops the card (TASKS common rules). A difference this map already records is not a stop.
 
 ## Interfaces that exist today (main and Wave V branch alike)
 
@@ -29,14 +29,14 @@
 | `tools/db-migrations/src/registry/index.ts`, `drizzle.config.ts`, `scripts/check-history.mjs`, `check-schema.mjs`, `test/schema-registry-identity.test.ts`, `test/fixtures/schema-baseline.json` | One `export *` per owner; Drizzle Kit generates into `packages/foundation/db/migrations`; terminal-table lists in the identity test and the baseline digest are `public.*` only today. A non-`public` schema is new to this tooling (T03 stop condition). |
 | `scripts/dev-actions.sh` L320–331 | `api-start` runs only `node dist/src/main.js`. No Admin or alternate entry exists. `infra/development/config.mjs` derives the project name from the checkout and sets `BETTER_AUTH_COOKIE_PREFIX` to it. DEV owns both files. |
 
-## Interfaces that exist only on `origin/implementation/domain-wave-v`
+## Interfaces that Wave V has already landed on main
 
 | Anchor | Fact | A consequence |
 |---|---|---|
-| `packages/foundation/db/migrations/` | `0004_stories`, `0005_text_storage_delta_chains`, `0006_story_play_relations` (journal tail 0006; the design text still says 0005). | The audit migration takes the next free number **after Wave V is integrated on the target**. No number is reserved. Another Change may take 0007 first; read the target journal at T03 dispatch. |
-| `tools/db-migrations/src/registry/{stories,story-play}.ts`, `package.json` deps `@offscreen/stories`, `@offscreen/story-play` | Registry gains two exports; schema-baseline and identity test grow by about 2.4k lines. | T03 edits the same registry index, baseline and identity test: strictly after the Wave V join, never against the pre-join tree. |
-| `packages/domain/stories` (`story`, `storyMember`, exports `.`, `./db`), `packages/domain/story-play` | Exist; no staff read (`readMembershipForPair`, `readStoryRootSummary` absent). | None for A. A has no Stories or Story Play import. B1 waits on the Stories request in the [ADM dossier §9](../../../designs/open/administration/E1-DRAFT.md). |
-| `packages/domain/stories/test/fixtures/postgres.ts`, `test/integration/stories-privileges.integration.ts` | Disposable-PostgreSQL fixture (`DB_TEST_ADMIN_URL`, loopback only, creates `game_migrate`/`game_runtime`, applies the real history, drops only what it created) and a runtime-role ACL matrix test. | Pattern for A's own fixture and 42501 tests. A copies the shape into `packages/domain/admin/test/fixtures/`; it does not import another package's test code. |
+| `packages/foundation/db/migrations/` | `0004_stories` through `0007_story_publication`. Journal tail idx 7. | The audit migration takes the next free index at T03 dispatch. No number is reserved. Another Change may take it first. |
+| `tools/db-migrations/src/registry/index.ts` | Exports `./stories.js` and `./story-play.js`. | T03 adds one admin export on this tree. Rebase if a later migration Change has edited the same files. |
+| `packages/domain/stories`, `packages/domain/story-play` | On main. `readMembershipForPair` and `readStoryRootSummary` are absent. | None for A. B1 still waits on the Stories request in the [ADM dossier §9](../../../designs/open/administration/E1-DRAFT.md). |
+| `packages/domain/stories/test/fixtures/postgres.ts`, `test/integration/stories-privileges.integration.ts` | On main. Disposable-PostgreSQL fixture and a runtime-role ACL matrix test. | Pattern for A's own fixture and 42501 tests. A copies the shape into `packages/domain/admin/test/fixtures/`; it does not import another package's test code. |
 
 ## Does not exist anywhere yet (A must create or depend on)
 
