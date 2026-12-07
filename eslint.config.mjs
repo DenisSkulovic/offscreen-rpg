@@ -192,6 +192,7 @@ export default ts.config(
   {
     ignores: [
       '**/dist/**',
+      '**/build/**',
       '**/.next/**',
       '**/next-env.d.ts',
     ],

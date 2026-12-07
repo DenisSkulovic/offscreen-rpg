@@ -1,8 +1,8 @@
 # MONO-D01-07 | Retire `module-graph` and `host-domain-imports`
 
-**State: PLANNED, not commissioned.** Only MONO-D01-04 is commissioned. Dispatchable only after an owner commission and after MONO-D01-06 has joined. Planning base `main` `5bf9111b79002357d1065300a83e5a0db499ac20`; every code line anchor of design §6.3 was re-verified against it. Not Done; no source changed. [Group](../README.md) · [Tasks](TASKS.md) · [Source map](SOURCE-MAP.md) · [Proof](PROOF.md).
+**State: COMMISSIONED (dependency-gated), 2026-12-07.** Independent readiness review 2026-12-07 against main `586d07efc`: no Critical or High. The §6.3 code lines in `module-graph.mjs` are unchanged from the earlier verification. The owner commissioned this Change in the same batch as MONO-D01-05 through -08. Dispatch only after MONO-D01-06 has joined. If a real commissioned consumer still requires `repo:module-graph`, this Change waits and MONO-D01-08 continues. No further owner commission is required. Not Done; no source changed. [Group](../README.md) · [Tasks](TASKS.md) · [Source map](SOURCE-MAP.md) · [Proof](PROOF.md).
 
-**Predecessors:** [MONO-D01-06](../mono-d01-06-rule-enforcement/CHANGE.md) joined (rules at final severity, ESLint computed-import refusal), hence D01-05, D01-04 and INFRA B1a/B1b. D01-07 and [D01-08](../mono-d01-08-native-affected/CHANGE.md) are independent of each other after D01-06 but share root files, so they join serially through the root custodian; the later refreshes on the landed tip.
+**Predecessors:** [MONO-D01-06](../mono-d01-06-rule-enforcement/CHANGE.md) joined (rules at final severity, ESLint computed-import refusal), hence D01-05. D01-04 and INFRA B1a/B1b are already on main. D01-07 and [D01-08](../mono-d01-08-native-affected/CHANGE.md) are independent of each other after D01-06 but share root files, so they join serially through the root custodian; the later refreshes on the landed tip. T06 still waits while a commissioned Change requires `repo:module-graph`. On this main that set is W6-04 and W6-05; T05 re-greps at dispatch.
 
 ## Authority
 

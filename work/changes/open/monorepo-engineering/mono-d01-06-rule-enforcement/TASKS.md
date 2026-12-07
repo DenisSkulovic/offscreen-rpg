@@ -1,7 +1,7 @@
 # MONO-D01-06 | Task queue
 
-- **Base:** `5bf9111b79002357d1065300a83e5a0db499ac20`; recheck the target and D01-05's recorded G-ISO result before T01.
-- **State:** PLANNED, not commissioned.
+- **Base:** `586d07efc8428a6e0b58a1b0799eb0fd2e11bc00`; recheck the target and D01-05's recorded G-ISO result before T01.
+- **State:** COMMISSIONED (dependency-gated), 2026-12-07. Dispatch only after MONO-D01-05 has joined.
 - **Contract:** [CHANGE](CHANGE.md); design §4.4, §4.6, §6.2.
 - **Order:** T01 → T02 → T03 → T04 → T05 → T06, serial, one coordinator.
 
@@ -15,7 +15,7 @@ DEPTH=PATCH (no writes)
 **Steps:**
 1. `pnpm install --frozen-lockfile` and `pnpm build`. Run `pnpm exec depcruise` with the exact tree list and `--config` of the root `lint:deps` script and `--output-type json`, writing to a temp file outside the tree (the script itself stays unchanged).
 2. Produce the census: per rule, count, files and resolved targets; map each file to its owner (package, INFRA, DEV, DB, other).
-3. Classify each class: **fix** (ordinary import correction inside the owning path), **owner-retire** (d08-native scripts and similar), **unresolved**. Include the 28 known diagnostics and everything else found.
+3. Classify each class: **fix** (ordinary import correction inside the owning path), **owner-retire** (d08-native scripts and similar), **unresolved**. The 28 diagnostics were the census at `5bf9111b7`. Include every class found on the dispatch tip, including `stories` and `story-play`.
 4. Give the table to the coordinator; T02 proceeds only on the classes marked fix.
 
 **Stop:** a class needs a new dependency, export, exception or an unapproved simplification (report, do not fix).

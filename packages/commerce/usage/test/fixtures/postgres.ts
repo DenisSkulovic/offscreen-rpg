@@ -23,7 +23,7 @@ import {
 } from '@offscreen/db';
 import { applyMigrations, type MigrationTarget } from '@offscreen/db/migrate';
 
-// dist/test/fixtures -> package -> commerce -> packages -> repository root.
+// build/test/fixtures -> package -> commerce -> packages -> repository root.
 const REPO_ROOT = resolve(__dirname, '../../../../../..');
 export const REAL_HISTORY = join(
   REPO_ROOT,

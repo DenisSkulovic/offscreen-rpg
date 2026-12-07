@@ -38,7 +38,7 @@ In a disposable copy with `error` severity: exit status for 1 violation and for 
 2. `node --test scripts/repo-tools/root-command-surface.test.mjs`
 3. `pnpm build`, then `pnpm lint:deps` (exit 0, findings reported) and `pnpm lint:deps:test`
 4. `pnpm lint:web:negatives`
-5. `pnpm typecheck` and `pnpm test` unchanged from the D01-04 counts.
+5. `pnpm typecheck` and `pnpm test` show no new failure against the counts recorded on the dispatch tip before the Change. D01-04's historical counts are not the baseline.
 
 ## Receipt shape
 

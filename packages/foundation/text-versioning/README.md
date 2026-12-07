@@ -12,5 +12,5 @@ const delta = await encodeDelta(v2, v1);
 const text = await decodeChain([root, delta], digestOf(v2));
 ```
 
-Development: `pnpm --filter @offscreen/text-versioning test` builds and runs the unit tests,
-including a CommonJS `require()` round trip.
+Development: `pnpm exec turbo run test --filter=@offscreen/text-versioning` runs the unit tests
+after the package build, including a CommonJS `require()` round trip.

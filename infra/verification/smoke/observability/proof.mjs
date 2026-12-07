@@ -15,7 +15,6 @@ import {
   parseProofCli,
   refuseProofInvocation,
   runProofOperationSession,
-  sourceEnablesE2,
 } from './proof-host.mjs';
 import { runDeveloperProof } from './developer.mjs';
 import { runSignalsProof } from './signals.mjs';
@@ -24,8 +23,6 @@ import {
   queryGrafanaDatasourceHealth,
   runResourcesProof,
 } from './resources.mjs';
-import { runIsolatedPartialInstallProof } from './partial-install.mjs';
-
 const MODULE_ROOT = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(MODULE_ROOT, '../../../..');
 
@@ -74,21 +71,6 @@ async function runLiveProof(parsed, sessionDeps = {}) {
       cleanup: false,
     };
   }
-  if (parsed.gate === 'partial-install') {
-    const e2 =
-      typeof sessionDeps.e2Enabled === 'function'
-        ? sessionDeps.e2Enabled(parsed.profile)
-        : (sessionDeps.e2Enabled ?? sourceEnablesE2(parsed.profile));
-    if (e2) {
-      return {
-        ok: false,
-        phase: 'refused',
-        reasonCode: 'unsupported-evolution',
-        completed: false,
-        cleanup: false,
-      };
-    }
-  }
   const { dir, receiptPath } = createEvidenceDirectory(REPO_ROOT);
   const io = defaultReceiptIo(dir);
   io.ensureDir(dir);
@@ -134,10 +116,6 @@ async function runLiveProof(parsed, sessionDeps = {}) {
     runResources:
       sessionDeps.runResources ??
       ((session) => runResourcesProof(session, sessionDeps.resourcesDeps)),
-    runPartialInstall:
-      sessionDeps.runPartialInstall ??
-      ((session) =>
-        runIsolatedPartialInstallProof(session, sessionDeps.partialInstallDeps)),
   });
 }
 
@@ -149,7 +127,7 @@ export async function main(argv = process.argv, env = process.env) {
   const parsed = parseProofCli(argv);
   if (!parsed.ok) {
     console.error(
-      'usage: node proof.mjs <health|signals|persistence|outage|resources|partial-install|developer> dev kind-offscreen-dev',
+      'usage: node proof.mjs <health|signals|persistence|outage|resources|developer> dev kind-offscreen-dev',
     );
     return 2;
   }

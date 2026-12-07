@@ -18,7 +18,7 @@ Helpers live beside them.
 
 - No live OAuth, no SQL or reset, no Storyteller execution and no paid provider.
 - Tests start ephemeral loopback listeners only; do not run them against shared or hosted resources.
-- Standalone build only when necessary: `pnpm exec turbo run build --filter=@offscreen/api-integration`, then the package `test:integration` script.
+- Standalone dependency build only when necessary: `pnpm exec turbo run build --filter=@offscreen/api-integration^...`, then the package `test:integration` script (native `.ts` tests, no package build).
 
 ## Historical
 
