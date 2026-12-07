@@ -32,6 +32,8 @@ import {
   checkAuthRefused,
   checkLogMarker,
   classifySeries,
+  COMMAND_OUTPUT_LIMIT,
+  commandRunner,
   evaluateSample,
   evaluateShutdown,
   evaluateWireMatrix,
@@ -40,6 +42,7 @@ import {
   parseVector,
   parseWireExport,
   positiveProjection,
+  realObservers,
   receiverArgv,
   receiverConfig,
   receiverConfigText,
@@ -1506,5 +1509,311 @@ test('a parent signal ends wire after owned cleanup', async (t) => {
     assert.match(err, /capture primary=interrupted cleanup=ok/);
     assert.equal(err.match(/primary=/g).length, 1);
     settled(f);
+  }
+});
+
+// Real observers over a stubbed command runner; no Git, Docker or `ss` process is started.
+const uncOf = (path) => `\\\\wsl.localhost\\Test${path.replaceAll('/', '\\')}`;
+const stubIo = { wslpath: uncOf };
+
+function postgresWorld(t) {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'graf-d1-pg-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const project = projectName(root);
+  const image = `sha256:${'d'.repeat(64)}`;
+  const world = {
+    composeIds: [DB_ID],
+    namedIds: [DB_ID],
+    labeled: [DB_ID],
+    volumes: [`${project}_pgdata`],
+    networks: [`${project}_default`],
+    volumeHolders: [DB_ID],
+    networkHolders: [DB_ID],
+    image,
+    listeners: ['LISTEN 0 4096 127.0.0.1:4102 0.0.0.0:*'],
+    volume: {
+      name: `${project}_pgdata`,
+      labels: {
+        'com.docker.compose.project': project,
+        'com.docker.compose.volume': 'pgdata',
+      },
+    },
+    network: {
+      name: `${project}_default`,
+      labels: {
+        'com.docker.compose.project': project,
+        'com.docker.compose.network': 'default',
+      },
+      containers: { [DB_ID]: {} },
+    },
+    container: {
+      id: DB_ID,
+      labels: {
+        'com.docker.compose.project': project,
+        'com.docker.compose.service': 'postgres',
+        'com.docker.compose.project.working_dir': root,
+        'com.docker.compose.project.config_files': `${root}/compose.yaml`,
+        'com.docker.compose.container-number': '1',
+        'com.docker.compose.oneoff': 'False',
+      },
+      reference: 'postgres:18.7-trixie',
+      image,
+      ports: { '5432/tcp': [{ HostIp: '127.0.0.1', HostPort: '4102' }] },
+      mounts: [
+        {
+          Type: 'volume',
+          Name: `${project}_pgdata`,
+          Destination: '/var/lib/postgresql',
+          RW: true,
+        },
+        {
+          Type: 'bind',
+          Source: `${root}/infra/development/postgres-init.sh`,
+          Destination: '/docker-entrypoint-initdb.d/10-offscreen-roles.sh',
+          RW: false,
+        },
+      ],
+      networks: { [`${project}_default`]: {} },
+      status: 'running',
+      health: 'healthy',
+    },
+  };
+  const calls = [];
+  const lines = (values) => values.map((value) => `${value}\n`).join('');
+  const runner = async (argv) => {
+    calls.push(argv);
+    if (calls.length - 1 === world.failAt) throw new Error('boom');
+    if (argv[0] === 'ss') return lines(world.listeners);
+    assert.deepEqual(argv.slice(0, 3), ['docker', '--context', 'ctx']);
+    const [kind, verb] = argv.slice(3);
+    const all = argv.join(' ');
+    if (kind === 'ps') {
+      if (all.includes('service=postgres')) return lines(world.composeIds);
+      if (all.includes('volume=')) return lines(world.volumeHolders);
+      if (all.includes('network=')) return lines(world.networkHolders);
+      return lines(world.labeled);
+    }
+    if (kind === 'image') return `${world.image}\n`;
+    if (verb === 'inspect') return JSON.stringify(world[kind]);
+    if (kind === 'container') return lines(world.namedIds);
+    return lines(world[`${kind}s`]);
+  };
+  const read = () =>
+    realObservers({ runner, io: stubIo }).postgres(root, {
+      context: 'ctx',
+      ports: { web: 4100, api: 4101, postgres: 4102 },
+    });
+  return { root, project, world, calls, read };
+}
+
+test('postgres observer reports a fully verified database', async (t) => {
+  const { read, calls } = postgresWorld(t);
+  assert.deepEqual(await read(), {
+    db: presentDb(),
+    labeledResources: 3,
+    unknownHolder: false,
+    appListeners: false,
+  });
+  assert.ok(!calls.flat().some((arg) => arg.includes('.Config.Env')));
+});
+
+test('postgres observer accepts UNC path labels and bind source', async (t) => {
+  const { root, world, read } = postgresWorld(t);
+  const { labels, mounts } = world.container;
+  labels['com.docker.compose.project.working_dir'] = uncOf(root);
+  mounts[1].Source = uncOf(`${root}/infra/development/postgres-init.sh`);
+  assert.equal((await read()).db.healthy, true);
+});
+
+test('postgres observer reports absence only from successful census', async (t) => {
+  const { world, read } = postgresWorld(t);
+  for (const key of [
+    'composeIds',
+    'namedIds',
+    'labeled',
+    'volumes',
+    'networks',
+    'listeners',
+  ]) {
+    world[key] = [];
+  }
+  assert.deepEqual(await read(), {
+    db: absentDb(),
+    labeledResources: 0,
+    unknownHolder: false,
+    appListeners: false,
+  });
+});
+
+test('every postgres identity predicate failing refuses', async (t) => {
+  const other = 'e'.repeat(64);
+  const cases = [
+    ['db-selection', (w) => (w.namedIds = [])],
+    ['db-selection', (w) => (w.composeIds = [other])],
+    ['db-selection', (w) => (w.composeIds = [DB_ID, other])],
+    ['db-selection', (w) => (w.container.id = other)],
+    ['command-output', (w) => (w.namedIds = ['short'])],
+    ['db-resources', (w) => (w.volumes = [])],
+    ['db-resources', (w) => (w.networks = [])],
+    ['db-volume-labels', (w) => (w.volume.labels = {})],
+    ['db-network-labels', (w) => (w.network.labels = null)],
+    ...[
+      'project',
+      'service',
+      'project.working_dir',
+      'project.config_files',
+      'container-number',
+      'oneoff',
+    ].map((label) => [
+      'db-labels',
+      (w) => (w.container.labels[`com.docker.compose.${label}`] = 'x'),
+    ]),
+    ['db-image', (w) => (w.container.reference = 'postgres:18')],
+    ['db-image', (w) => (w.container.image = `sha256:${'f'.repeat(64)}`)],
+    ['db-port', (w) => (w.container.ports['5432/tcp'][0].HostIp = '0.0.0.0')],
+    ['db-port', (w) => (w.container.ports['5432/tcp'][0].HostPort = '5432')],
+    ['db-port', (w) => (w.container.ports['80/tcp'] = [])],
+    ['db-mounts', (w) => w.container.mounts.pop()],
+    ['db-mounts', (w) => (w.container.mounts[0].Name = 'other')],
+    ['db-mounts', (w) => (w.container.mounts[0].RW = false)],
+    ['db-mounts', (w) => (w.container.mounts[1].RW = true)],
+    ['db-mounts', (w) => (w.container.mounts[1].Source = '/elsewhere')],
+    ['db-networks', (w) => (w.container.networks.bridge = {})],
+    ['command-output', (w) => (w.listeners = ['garbage'])],
+  ];
+  for (const [code, mutate] of cases) {
+    const { world, read } = postgresWorld(t);
+    mutate(world);
+    await assert.rejects(read(), { code }, `${code} ${mutate}`);
+  }
+});
+
+test('postgres health, foreign holders and app listeners are reported', async (t) => {
+  const other = 'e'.repeat(64);
+  for (const mutate of [
+    (w) => (w.container.status = 'exited'),
+    (w) => (w.container.health = 'starting'),
+    (w) => (w.container.health = null),
+  ]) {
+    const { world, read } = postgresWorld(t);
+    mutate(world);
+    assert.equal((await read()).db.healthy, false);
+  }
+  for (const mutate of [
+    (w) => w.volumeHolders.push(other),
+    (w) => w.networkHolders.push(other),
+    (w) => (w.network.containers[other] = {}),
+  ]) {
+    const { world, read } = postgresWorld(t);
+    mutate(world);
+    const result = await read();
+    assert.equal(result.unknownHolder, true);
+    assert.equal(result.db.healthy, false);
+  }
+  for (const address of ['127.0.0.1:4100', '[::]:4101', '*:4100']) {
+    const { world, read } = postgresWorld(t);
+    world.listeners.push(`LISTEN 0 511 ${address} *:*`);
+    assert.equal((await read()).appListeners, true);
+  }
+});
+
+test('a failed command at any postgres step refuses', async (t) => {
+  const probe = postgresWorld(t);
+  await probe.read();
+  for (let failing = 0; failing < probe.calls.length; failing += 1) {
+    const world = postgresWorld(t);
+    world.world.failAt = failing;
+    await assert.rejects(world.read(), { message: 'boom' }, `step ${failing}`);
+  }
+});
+
+function gitRunner(overrides = {}) {
+  const out = {
+    '--verify HEAD': `${SOURCE}\n`,
+    '--abbrev-ref HEAD': 'HEAD\n',
+    '--show-toplevel': '/trial/a\n',
+    '--git-common-dir': '/repo/.git\n',
+    '--untracked-files=all': '',
+    '--porcelain -z': `worktree /repo\0HEAD x\0\0worktree /trial/a\0detached\0\0`,
+    ...overrides,
+  };
+  return async (argv) => {
+    assert.deepEqual(argv.slice(0, 4), [
+      'git',
+      '--no-optional-locks',
+      '-C',
+      '/trial/a',
+    ]);
+    const key = Object.keys(out).find((k) => argv.join(' ').endsWith(k));
+    return out[key];
+  };
+}
+
+test('git observer projects detachment, cleanliness and registration', async () => {
+  const read = (overrides) =>
+    realObservers({ runner: gitRunner(overrides), io: stubIo }).git('/trial/a');
+  const good = {
+    head: SOURCE,
+    detached: true,
+    clean: true,
+    registered: true,
+    commonDir: '/repo/.git',
+  };
+  assert.deepEqual(await read(), good);
+  for (const [overrides, expected] of [
+    [{ '--abbrev-ref HEAD': 'main\n' }, { detached: false }],
+    [{ '--untracked-files=all': '?? x\n' }, { clean: false }],
+    [{ '--show-toplevel': '/repo\n' }, { registered: false }],
+    [{ '--porcelain -z': 'worktree /repo\0\0' }, { registered: false }],
+    [
+      { '--porcelain -z': 'worktree /trial/a\0prunable gone\0\0' },
+      { registered: false },
+    ],
+  ]) {
+    assert.deepEqual(await read(overrides), { ...good, ...expected });
+  }
+  await assert.rejects(read({ '--verify HEAD': '' }), {
+    code: 'command-output',
+  });
+});
+
+test('engine observer contacts only a verified local endpoint', async () => {
+  const read = async (endpoint) => {
+    const calls = [];
+    const observers = realObservers({
+      io: stubIo,
+      runner: async (argv) => {
+        calls.push(argv);
+        if (argv[1] === 'context') return `${endpoint}\n`;
+        return argv.at(-1) === '{{.ID}}' ? 'engine-1\n' : 'n|linux|os\n';
+      },
+    });
+    return { result: await observers.engine('ctx'), calls };
+  };
+  const { result, calls } = await read('unix:///var/run/docker.sock|false');
+  assert.deepEqual(result, {
+    daemonId: 'engine-1',
+    host: 'unix:///var/run/docker.sock',
+    skipTlsVerify: false,
+    probe: 'n|linux|os',
+  });
+  assert.ok(calls.slice(1).every((argv) => argv[2] === 'ctx'));
+  for (const [endpoint, code] of [
+    ['tcp://10.0.0.1:2375|false', 'engine-refused'],
+    ['unix:///var/run/docker.sock|true', 'engine-tls'],
+    ['', 'command-output'],
+  ]) {
+    await assert.rejects(read(endpoint), { code });
+  }
+});
+
+test('command runner refuses failure and oversized output', async () => {
+  const node = (script) => commandRunner([process.execPath, '-e', script]);
+  assert.equal(await node('process.stdout.write("ok")'), 'ok');
+  for (const script of [
+    'process.exit(1)',
+    `process.stdout.write("x".repeat(${COMMAND_OUTPUT_LIMIT + 1}))`,
+  ]) {
+    await assert.rejects(node(script), { code: 'command-failed' });
   }
 });

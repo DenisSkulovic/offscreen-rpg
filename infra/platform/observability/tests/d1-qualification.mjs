@@ -18,8 +18,9 @@
 //   deps.sample -> { collect(root) -> the exact-key snapshot of `evaluateSample` }
 //   deps.wire   -> { driver (see `wireDriver`), image: the installed collector image reference }
 // No password path, marker producer, stats collector or collector pin is bound here.
-// No real observer is bound yet: it depends on actual GRAF-D01-03 source, so the CLI refuses with
-// `predecessor-not-bound`. Refusals carry a fixed code only, never an observed value.
+// `realObservers` reads Git, the engine and the Postgres half of `structure` through one command
+// runner. `role` and `group` depend on actual GRAF-D01-03 source, so nothing is bound to the CLI and it
+// refuses with `predecessor-not-bound`. Refusals carry a fixed code only, never an observed value.
 import { Buffer } from 'node:buffer';
 import { execFile, fork, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
@@ -53,7 +54,12 @@ import { connect as tlsConnect } from 'node:tls';
 import { TextDecoder } from 'node:util';
 
 import { emit, projectName, SENTINEL } from '../../../development/config.mjs';
-import { acceptEngine, realIo } from '../../../development/docker-identity.mjs';
+import {
+  acceptEngine,
+  realIo,
+  sameBindSource,
+  verifyBindMounts,
+} from '../../../development/docker-identity.mjs';
 
 export const RECORD_DIR = '.offscreen/qualification/graf-d1';
 export const TTL_MS = 2 * 60 * 60 * 1000;
@@ -365,7 +371,8 @@ export function readDbId(root) {
 async function observed(observations, name, argument) {
   try {
     return await observations[name](argument);
-  } catch {
+  } catch (error) {
+    if (error instanceof Refusal) throw error;
     throw new Refusal('observation-failed');
   }
 }
@@ -579,6 +586,346 @@ export async function admit(args, deps) {
     need(structure.group === 'running', 'group-state');
   }
   return { record, peerRecord, dbId, structure };
+}
+
+export const COMMAND_TIMEOUT_MS = 30_000;
+export const COMMAND_OUTPUT_LIMIT = 256 * 1024;
+const POSTGRES_IMAGE = 'postgres:18.7-trixie';
+const DESKTOP_PIPE = 'npipe:////./pipe/dockerDesktopLinuxEngine';
+
+/** argv only, no shell. Any failure, timeout or oversized output refuses; it never means "absent". */
+export function commandRunner([file, ...args]) {
+  // Inherited GIT_* variables could silently point Git at another repository.
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')),
+  );
+  return new Promise((done, fail) => {
+    execFile(
+      file,
+      args,
+      {
+        encoding: 'utf8',
+        env,
+        timeout: COMMAND_TIMEOUT_MS,
+        killSignal: 'SIGKILL',
+        maxBuffer: COMMAND_OUTPUT_LIMIT,
+      },
+      (error, stdout) =>
+        error ? fail(new Refusal('command-failed')) : done(stdout),
+    );
+  });
+}
+
+const outputLines = (text) => text.split('\n').filter((line) => line !== '');
+
+function oneLine(text) {
+  const lines = outputLines(text);
+  need(lines.length === 1, 'command-output');
+  return lines[0];
+}
+
+function containerIds(text) {
+  const ids = outputLines(text);
+  need(
+    ids.every((id) => isHex(id, 64)),
+    'command-output',
+  );
+  return ids;
+}
+
+function projection(text) {
+  let value;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    throw new Refusal('command-output');
+  }
+  need(value !== null && typeof value === 'object', 'command-output');
+  return value;
+}
+
+async function readGit(runner, root) {
+  const git = (...args) =>
+    runner(['git', '--no-optional-locks', '-C', root, ...args]);
+  const head = oneLine(await git('rev-parse', '--verify', 'HEAD'));
+  const branch = oneLine(await git('rev-parse', '--abbrev-ref', 'HEAD'));
+  const top = oneLine(await git('rev-parse', '--show-toplevel'));
+  const commonDir = oneLine(
+    await git('rev-parse', '--path-format=absolute', '--git-common-dir'),
+  );
+  const status = await git('status', '--porcelain=v1', '--untracked-files=all');
+  const worktrees = (await git('worktree', 'list', '--porcelain', '-z'))
+    .split('\0\0')
+    .map((entry) => entry.split('\0'));
+  const own = worktrees.filter((entry) => entry[0] === `worktree ${root}`);
+  return {
+    head,
+    detached: branch === 'HEAD',
+    clean: status === '',
+    registered:
+      top === root &&
+      own.length === 1 &&
+      !own[0].some((field) => field.startsWith('prunable')),
+    commonDir,
+  };
+}
+
+async function readEngine(runner, context) {
+  const endpoint = oneLine(
+    await runner([
+      'docker',
+      'context',
+      'inspect',
+      context,
+      '--format',
+      '{{.Endpoints.docker.Host}}|{{.Endpoints.docker.SkipTLSVerify}}',
+    ]),
+  );
+  const match = /^([^|]+)\|(true|false)$/.exec(endpoint);
+  need(match, 'command-output');
+  const [, host, skip] = match;
+  // The daemon is contacted only for a local endpoint candidate with TLS verification intact.
+  need(/^unix:\/\/\/.+/.test(host) || host === DESKTOP_PIPE, 'engine-refused');
+  need(skip === 'false', 'engine-tls');
+  const info = async (format) =>
+    oneLine(
+      await runner([
+        'docker',
+        '--context',
+        context,
+        'info',
+        '--format',
+        format,
+      ]),
+    );
+  return {
+    daemonId: await info('{{.ID}}'),
+    host,
+    skipTlsVerify: false,
+    probe: await info('{{.Name}}|{{.OSType}}|{{.OperatingSystem}}'),
+  };
+}
+
+function checkComposeLabels(labels, root, project, io) {
+  const want = {
+    'com.docker.compose.project': project,
+    'com.docker.compose.service': 'postgres',
+    'com.docker.compose.project.working_dir': root,
+    'com.docker.compose.project.config_files': `${root}/compose.yaml`,
+    'com.docker.compose.container-number': '1',
+    'com.docker.compose.oneoff': 'False',
+  };
+  for (const [key, value] of Object.entries(want)) {
+    const got = labels?.[key];
+    // Exact, or the UNC spelling of the same path; never the opaque form.
+    const unc =
+      /\.(working_dir|config_files)$/.test(key) &&
+      typeof got === 'string' &&
+      got.startsWith('\\\\') &&
+      sameBindSource(got, value, io).ok;
+    need(got === value || unc, 'db-labels');
+  }
+}
+
+function checkMounts(mounts, root, project, io) {
+  need(Array.isArray(mounts) && mounts.length === 2, 'db-mounts');
+  const at = (destination) => {
+    const found = mounts.filter((m) => m.Destination === destination);
+    need(found.length === 1, 'db-mounts');
+    return found[0];
+  };
+  const data = at('/var/lib/postgresql');
+  need(
+    data.Type === 'volume' &&
+      data.Name === `${project}_pgdata` &&
+      data.RW === true,
+    'db-mounts',
+  );
+  const init = at('/docker-entrypoint-initdb.d/10-offscreen-roles.sh');
+  need(init.Type === 'bind' && init.RW === false, 'db-mounts');
+  need(
+    verifyBindMounts(
+      [init.Source],
+      [`${root}/infra/development/postgres-init.sh`],
+      io,
+    ).ok,
+    'db-mounts',
+  );
+}
+
+/**
+ * The Postgres half of `structure(root)`: everything but `group`. A present resource that fails a P0
+ * identity predicate refuses; `healthy` is therefore true only for a fully verified container.
+ */
+async function readPostgres(runner, io, root, { context, ports }) {
+  need(isToken(context), 'role-context');
+  need(
+    ['web', 'api', 'postgres'].every((k) => isPort(ports?.[k])),
+    'role-projection',
+  );
+  const project = projectName(root);
+  const volumeName = `${project}_pgdata`;
+  const networkName = `${project}_default`;
+  const docker = (...args) => runner(['docker', '--context', context, ...args]);
+  const containers = async (...filters) =>
+    containerIds(
+      await docker(
+        'ps',
+        '-a',
+        '--no-trunc',
+        ...filters.flatMap((filter) => ['--filter', filter]),
+        '--format',
+        '{{.ID}}',
+      ),
+    );
+  const projectLabel = `label=com.docker.compose.project=${project}`;
+
+  const composeIds = await containers(
+    projectLabel,
+    'label=com.docker.compose.service=postgres',
+  );
+  const namedIds = containerIds(
+    await docker(
+      'container',
+      'ls',
+      '-a',
+      '--no-trunc',
+      '--filter',
+      `name=^/${project}-postgres-1$`,
+      '--format',
+      '{{.ID}}',
+    ),
+  );
+  need(
+    composeIds.length <= 1 &&
+      namedIds.length === composeIds.length &&
+      namedIds[0] === composeIds[0],
+    'db-selection',
+  );
+  const id = composeIds[0];
+
+  const exists = async (kind, name) =>
+    outputLines(await docker(kind, 'ls', '--format', '{{.Name}}')).includes(
+      name,
+    );
+  const volume = await exists('volume', volumeName);
+  const network = await exists('network', networkName);
+  let labeledResources = (await containers(projectLabel)).length;
+  for (const kind of ['volume', 'network']) {
+    labeledResources += outputLines(
+      await docker(
+        kind,
+        'ls',
+        '--filter',
+        projectLabel,
+        '--format',
+        '{{.Name}}',
+      ),
+    ).length;
+  }
+
+  const checkOwned = (resource, name, kind, role) =>
+    need(
+      resource.name === name &&
+        resource.labels?.['com.docker.compose.project'] === project &&
+        resource.labels?.[`com.docker.compose.${kind}`] === role,
+      `db-${kind}-labels`,
+    );
+  const holders = [];
+  if (volume) {
+    const found = projection(
+      await docker(
+        'volume',
+        'inspect',
+        '--format',
+        '{"name":{{json .Name}},"labels":{{json .Labels}}}',
+        volumeName,
+      ),
+    );
+    checkOwned(found, volumeName, 'volume', 'pgdata');
+    holders.push(...(await containers(`volume=${volumeName}`)));
+  }
+  if (network) {
+    const found = projection(
+      await docker(
+        'network',
+        'inspect',
+        '--format',
+        '{"name":{{json .Name}},"labels":{{json .Labels}},"containers":{{json .Containers}}}',
+        networkName,
+      ),
+    );
+    checkOwned(found, networkName, 'network', 'default');
+    // Inspect lists live endpoints only; the `ps -a` filter adds stopped containers.
+    holders.push(...Object.keys(found.containers ?? {}));
+    holders.push(...(await containers(`network=${networkName}`)));
+  }
+
+  let healthy = false;
+  if (id !== undefined) {
+    need(volume && network, 'db-resources');
+    const c = projection(
+      await docker(
+        'container',
+        'inspect',
+        '--format',
+        '{"id":{{json .Id}},"labels":{{json .Config.Labels}},"reference":{{json .Config.Image}},"image":{{json .Image}},"ports":{{json .HostConfig.PortBindings}},"mounts":{{json .Mounts}},"networks":{{json .NetworkSettings.Networks}},"status":{{json .State.Status}},"health":{{if .State.Health}}{{json .State.Health.Status}}{{else}}null{{end}}}',
+        id,
+      ),
+    );
+    need(c.id === id, 'db-selection');
+    checkComposeLabels(c.labels, root, project, io);
+    const installed = oneLine(
+      await docker('image', 'inspect', '--format', '{{.Id}}', POSTGRES_IMAGE),
+    );
+    need(c.reference === POSTGRES_IMAGE && c.image === installed, 'db-image');
+    const bindings = c.ports?.['5432/tcp'];
+    need(
+      Object.keys(c.ports ?? {}).length === 1 &&
+        bindings?.length === 1 &&
+        bindings[0].HostIp === '127.0.0.1' &&
+        bindings[0].HostPort === String(ports.postgres),
+      'db-port',
+    );
+    checkMounts(c.mounts, root, project, io);
+    const attached = Object.keys(c.networks ?? {});
+    need(attached.length === 1 && attached[0] === networkName, 'db-networks');
+    healthy = c.status === 'running' && c.health === 'healthy';
+  }
+  const unknownHolder = holders.some((holder) => holder !== id);
+
+  const listening = outputLines(await runner(['ss', '-H', '-l', '-t', '-n']));
+  const listenPorts = listening.map((line) => {
+    const match = /:([0-9]+)$/.exec(line.trim().split(/\s+/)[3] ?? '');
+    need(match, 'command-output');
+    return Number(match[1]);
+  });
+
+  return {
+    db: {
+      composeIds,
+      namedIds,
+      volume,
+      network,
+      healthy: healthy && !unknownHolder,
+    },
+    labeledResources,
+    unknownHolder,
+    appListeners:
+      listenPorts.includes(ports.web) || listenPorts.includes(ports.api),
+  };
+}
+
+/**
+ * Real read-only observers. `postgres` is not a whole `structure`: `group` and the role ports come
+ * from GRAF-D01-03, so the caller supplies `{ context, ports }` and nothing here is bound to the CLI.
+ */
+export function realObservers({ runner = commandRunner, io = realIo() } = {}) {
+  return {
+    git: (root) => readGit(runner, root),
+    engine: (context) => readEngine(runner, context),
+    postgres: (root, role) => readPostgres(runner, io, root, role),
+  };
 }
 
 export const REQUEST_TIMEOUT_MS = 2000;
