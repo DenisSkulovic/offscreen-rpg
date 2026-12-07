@@ -6,19 +6,25 @@ import {
   MAX_WORKING_BODIES,
   MAX_WORKING_TOTAL_BYTES,
   rankWorkingBodies,
-  searchDocuments,
+  searchDocumentsAt,
   type Db,
   type EditionRef,
   type SearchItem,
   type SearchResult,
   type Tx,
 } from '@offscreen/document-collections';
+import { AuthorityDenied } from '@offscreen/stories';
+import type { FenceIdentity } from '../attempts/fence.js';
 import { readContentTexts } from '../content/content.js';
-import type { ReadFence } from '../effects/read-fence.js';
-import { storyPlayWorkingRevision, workingFile } from '../db/tables.js';
-import { GREP_DEADLINE_MS } from '../working/grep.js';
+import {
+  storyPlayWorkingRevision,
+  workingFile,
+  workingSet,
+} from '../db/tables.js';
+import { GREP_DEADLINE_MS, snapshotChecks } from '../working/grep.js';
 
 const QUERY_CANCELED = '57014';
+const SERIALIZATION_FAILURE = '40001';
 
 /** Live working documents ranked against the query, `incomplete` when a bound or the deadline cut them. */
 export interface WorkingRank {
@@ -80,16 +86,24 @@ export interface OverlaySearchParts {
   readonly base: (budgetMs: number) => Promise<SearchResult>;
   /** Ranks the live working bodies; must return when `deadlineAt` (performance.now) passes. */
   readonly working: (deadlineAt: number) => Promise<WorkingRank>;
-  readonly deadlineMs?: number;
+  /** The operation deadline (`performance.now`); absent, it starts here. */
+  readonly deadlineAt?: number;
 }
+
+const remainingMs = (deadlineAt: number): number =>
+  Math.max(1, Math.floor(deadlineAt - performance.now()));
+
+const boundStatements = (tx: Tx, deadlineAt: number) =>
+  tx.execute(
+    sql`select set_config('statement_timeout', ${String(remainingMs(deadlineAt))}, true)`,
+  );
 
 /** Masked base results plus ranked working bodies, one deadline. Metadata mode and later pages are base only. */
 export async function overlaySearch(
   parts: OverlaySearchParts,
 ): Promise<SearchResult> {
-  const deadlineAt = performance.now() + (parts.deadlineMs ?? GREP_DEADLINE_MS);
-  const remaining = (): number =>
-    Math.max(1, Math.floor(deadlineAt - performance.now()));
+  const deadlineAt = parts.deadlineAt ?? performance.now() + GREP_DEADLINE_MS;
+  const remaining = (): number => remainingMs(deadlineAt);
   if (parts.signal.aborted) return { kind: 'ok', items: [], incomplete: true };
   const base = await parts.base(remaining());
   if (
@@ -105,36 +119,41 @@ export async function overlaySearch(
   return mergeOverlaySearch(base, working, parts.query.limit);
 }
 
-const isCanceled = (error: unknown): boolean => {
+const hasCode = (error: unknown, code: string): boolean => {
   for (
     let e = error as { code?: unknown; cause?: unknown } | undefined, d = 0;
     e && d < 5;
     d++
   ) {
-    if (e.code === QUERY_CANCELED) return true;
+    if (e.code === code) return true;
     e = e.cause as typeof e;
   }
   return false;
 };
+const isCanceled = (error: unknown): boolean => hasCode(error, QUERY_CANCELED);
 
 export interface RankLiveWorkingOptions {
-  readonly db: Db;
+  /** The caller's authorized snapshot transaction. */
+  readonly tx: Tx;
   readonly storyId: string;
   readonly setId: string;
-  readonly readFence: ReadFence;
   readonly query: string;
   readonly signal: AbortSignal;
   readonly deadlineAt: number;
 }
 
-/** Live candidate bodies of the working set, ranked with the base search's per-chunk expression. */
+/**
+ * Live candidate bodies of the working set, ranked with the base search's per-chunk expression,
+ * read from the caller's snapshot. A savepoint holds every statement: one cancelled at the
+ * deadline loses only this part, and the snapshot transaction stays usable.
+ */
 export async function rankLiveWorking(
   o: RankLiveWorkingOptions,
 ): Promise<WorkingRank> {
   const none: WorkingRank = { items: [], incomplete: true };
-  return o.db.transaction(
-    async (tx: Tx): Promise<WorkingRank> => {
-      await o.readFence(tx);
+  try {
+    return await o.tx.transaction(async (tx: Tx): Promise<WorkingRank> => {
+      await boundStatements(tx, o.deadlineAt);
       const rows = await tx
         .select({
           documentId: workingFile.documentId,
@@ -193,64 +212,73 @@ export async function rankLiveWorking(
         }
         bodies.push({ id: r.documentId, text });
       }
-      const remaining = o.deadlineAt - performance.now();
-      if (remaining <= 0 || o.signal.aborted) return none;
-      try {
-        // A savepoint: a cancelled ranking aborts only the savepoint, so the read commits.
-        const ranked = await tx.transaction(async (sp) => {
-          await sp.execute(
-            sql`select set_config('statement_timeout', ${String(Math.max(1, Math.floor(remaining)))}, true)`,
-          );
-          return rankWorkingBodies(sp, bodies, o.query);
-        });
-        if (ranked.kind !== 'ok') return none;
-        const byId = new Map(live.map((r) => [r.documentId, r]));
-        return {
-          incomplete,
-          items: ranked.ranked.flatMap((hit) => {
-            const row = byId.get(hit.id);
-            const text = texts.get(row?.digest ?? '');
-            if (row === undefined || text === undefined) return [];
-            const chunks = chunkTexts(text, chunkBounds(text));
-            const linesBefore = chunks
-              .slice(0, hit.bestChunk)
-              .reduce((n, c) => n + c.split('\n').length - 1, 0);
-            return [
-              {
-                documentId: row.documentId,
-                versionId: `working:${row.revision}`,
-                path: row.path,
-                line: localizeLine(
-                  o.query,
-                  chunks[hit.bestChunk] ?? null,
-                  linesBefore,
-                ),
-                score: hit.score,
-              },
-            ];
-          }),
-        };
-      } catch (error) {
-        if (isCanceled(error)) return none;
-        throw error;
-      }
-    },
-    { isolationLevel: 'repeatable read' },
-  );
+      if (o.signal.aborted || performance.now() >= o.deadlineAt) return none;
+      await boundStatements(tx, o.deadlineAt);
+      const ranked = await rankWorkingBodies(tx, bodies, o.query);
+      if (ranked.kind !== 'ok') return none;
+      const byId = new Map(live.map((r) => [r.documentId, r]));
+      return {
+        incomplete,
+        items: ranked.ranked.flatMap((hit) => {
+          const row = byId.get(hit.id);
+          const text = texts.get(row?.digest ?? '');
+          if (row === undefined || text === undefined) return [];
+          const chunks = chunkTexts(text, chunkBounds(text));
+          const linesBefore = chunks
+            .slice(0, hit.bestChunk)
+            .reduce((n, c) => n + c.split('\n').length - 1, 0);
+          return [
+            {
+              documentId: row.documentId,
+              versionId: `working:${row.revision}`,
+              path: row.path,
+              line: localizeLine(
+                o.query,
+                chunks[hit.bestChunk] ?? null,
+                linesBefore,
+              ),
+              score: hit.score,
+            },
+          ];
+        }),
+      };
+    });
+  } catch (error) {
+    if (isCanceled(error)) return none;
+    throw error;
+  }
 }
 
 export interface OverlaySearchHostOptions {
   readonly db: Db;
   readonly edition: EditionRef;
-  readonly storyId: string;
+  readonly identity: FenceIdentity;
   readonly setId: string;
-  readonly readFence: ReadFence;
-  /** Ids the working set changed or removed, read in the caller's fenced transaction. */
+  /** Ids the working set changed or removed, read in the search's snapshot. */
   readonly maskedIds: (tx: Tx) => Promise<Set<string>>;
   readonly deadlineMs?: number;
 }
 
-/** The `search_documents` read over the working overlay: masked base plus live working bodies. */
+/** The set is this attempt's and still open. */
+async function requireOpenSet(
+  tx: Tx,
+  setId: string,
+  attemptId: string,
+): Promise<void> {
+  const [set] = await tx
+    .select({ attemptId: workingSet.attemptId, status: workingSet.status })
+    .from(workingSet)
+    .where(eq(workingSet.id, setId));
+  if (set?.attemptId !== attemptId || set.status !== 'open')
+    throw new AuthorityDenied();
+}
+
+/**
+ * The `search_documents` read over the working overlay (WVW-07 CHANGE "Read fence"): one
+ * `REPEATABLE READ` transaction holds the lock-free authority and set checks, the masked ids,
+ * the base search and the working ranking, so base and overlay are the same state. One retry on
+ * 40001 while opening. It takes no row lock and records no effect.
+ */
 export function createOverlaySearch(
   o: OverlaySearchHostOptions,
 ): (
@@ -258,31 +286,48 @@ export function createOverlaySearch(
   signal: AbortSignal,
 ) => Promise<SearchResult> {
   return async (query, signal) => {
-    const masked = await o.db.transaction(async (tx) => {
-      await o.readFence(tx);
-      return o.maskedIds(tx);
-    });
-    return overlaySearch({
-      query,
-      signal,
-      ...(o.deadlineMs === undefined ? {} : { deadlineMs: o.deadlineMs }),
-      base: (budgetMs) =>
-        searchDocuments(o.db, o.edition, {
-          ...query,
-          maskedDocumentIds: masked,
-          statementTimeoutMs: budgetMs,
-          authorize: async (tx) => void (await o.readFence(tx)),
-        }),
-      working: (deadlineAt) =>
-        rankLiveWorking({
-          db: o.db,
-          storyId: o.storyId,
-          setId: o.setId,
-          readFence: o.readFence,
-          query: query.query,
-          signal,
-          deadlineAt,
-        }),
-    });
+    const deadlineAt = performance.now() + (o.deadlineMs ?? GREP_DEADLINE_MS);
+    for (let attempt = 0; ; attempt += 1) {
+      let opened = false;
+      try {
+        return await o.db.transaction(
+          async (tx) => {
+            await boundStatements(tx, deadlineAt);
+            await snapshotChecks(tx, o.identity);
+            await requireOpenSet(tx, o.setId, o.identity.attemptId);
+            opened = true;
+            const masked = await o.maskedIds(tx);
+            return overlaySearch({
+              query,
+              signal,
+              deadlineAt,
+              base: (budgetMs) =>
+                searchDocumentsAt(tx, o.edition, {
+                  ...query,
+                  maskedDocumentIds: masked,
+                  statementTimeoutMs: budgetMs,
+                }),
+              working: (until) =>
+                rankLiveWorking({
+                  tx,
+                  storyId: o.identity.storyId,
+                  setId: o.setId,
+                  query: query.query,
+                  signal,
+                  deadlineAt: until,
+                }),
+            });
+          },
+          { isolationLevel: 'repeatable read', accessMode: 'read only' },
+        );
+      } catch (error) {
+        if (!opened && attempt === 0 && hasCode(error, SERIALIZATION_FAILURE))
+          continue;
+        // A statement outside the savepoints met the deadline: bounded, never a silent miss.
+        if (isCanceled(error))
+          return { kind: 'ok', items: [], incomplete: true };
+        throw error;
+      }
+    }
   };
 }
