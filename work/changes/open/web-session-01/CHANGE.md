@@ -1,6 +1,6 @@
 # WEB-SESSION-01 | Session fence, native read ordering and bounded command recovery
 
-**State: IMPLEMENTED AND REVIEWED — JOIN PENDING.** Compact direct Change. Not on `main`. Not qualified or architecturally accepted.
+**State: SOURCE JOINED — ACCEPTANCE PENDING.** Compact direct Change. The owner directed the `main` join on 2026-12-07 after review. Not qualified or architecturally accepted.
 
 ## Authority
 
@@ -38,5 +38,5 @@ Independent diff review of `64049eaeb..6a994909c`, with a lighter pass over WEB-
 
 ## Remaining
 
-- The `main` join under owner approval.
+- Final acceptance, including browser proof of a lost paid command once the funding seam exists.
 - Session-incarnation headings in the technical docs still say "selected, not implemented".

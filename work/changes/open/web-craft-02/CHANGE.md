@@ -1,6 +1,6 @@
 # WEB-CRAFT-02 | Launch selection, host imports and command networking
 
-**State: IMPLEMENTED — ACCEPTANCE PENDING.** Compact direct Change. No Design, packet-readiness review or task DAG. Carried on `change/web-session-01` for its integration; not on `main`. Not qualified. Not an architectural acceptance.
+**State: SOURCE JOINED — ACCEPTANCE PENDING.** Compact direct Change. No Design, packet-readiness review or task DAG. Joined to `main` with [WEB-SESSION-01](../web-session-01/CHANGE.md). Not qualified. Not an architectural acceptance.
 
 ## Authority
 
@@ -13,7 +13,7 @@ Owner commission 2026-12-07, human-ownership frontend craftsmanship, against int
 | Branch base        | `main` `c333f679e2bd458b2e780db237a5b59b4d68d7c3` |
 | Branch             | `change/web-craft-02-frontend-craft`              |
 | Worktree           | `/home/dskul/projects/offscreen-rpg-web-craft-02` |
-| Integration target | `main`, after an independent focused review       |
+| Integration target | `main`, joined with WEB-SESSION-01                |
 | Primary checkout   | Left on `main`. Not switched.                     |
 
 `change/w6-09-first-story-web` at `a3dd7ba57` has no diff against this base in `new-story-screen.tsx`, `use-command.ts` or `use-launch.ts`, and its selected task is none. Its later write set still names the creation screen, `use-launch.ts` and `use-command.ts`. UI-D01 worktrees had no uncommitted edit to `stack-web.md`. WEB-CRAFT-01 already owns the seven conventions landed on this base; this Change adds the new sentences in those same sections.
@@ -42,4 +42,4 @@ On `change/web-session-01` over WEB-HTTP-01: web package typecheck and tests and
 
 ## Acceptance
 
-Independent focused review is outstanding and happens with the `change/web-session-01` diff. Do not join before that review. W6-09 should take this revision before editing the creation screen or `use-command.ts`.
+Independent focused review ran with the WEB-SESSION-01 diff: no Critical or High finding. W6-09 should take this revision before editing the creation screen or `use-command.ts`.
