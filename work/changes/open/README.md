@@ -14,6 +14,8 @@
 
 **UI-D01:** [construction group](ui-foundation/README.md), E1 source on main, bounded G04/G05 recorded. E2 owner-ratified; UI-D01-02–05 and 06 source including M03/T12 on main as a nonfinal checkpoint, 06 and the Design open, P1–P4 acceptance incomplete; P5 separate. No direct-main Change exception; G06 held.
 
+**WEB-CRAFT-01:** [compact Change](web-craft-01/CHANGE.md), commissioned 2026-12-07 from `origin/main` `eca77533e`. Registers Story Workbench in the host Tailwind sources and reconciles the current web conventions. P5 consumer migration held. Independent review before join.
+
 **MONO-D01:** [register](monorepo-engineering/README.md). -01 to -08 are source-complete and archived; -07 is on main as a non-final source checkpoint. Joint acceptance is outstanding.
 
 
