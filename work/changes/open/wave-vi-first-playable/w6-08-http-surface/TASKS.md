@@ -1,10 +1,10 @@
 # W6-08 | Task queue
 
 - **Base:** `implementation/wave-vi-first-playable` with Wave V on main, and W6-01, W6-02, W6-03, W6-06 and W6-07 joined. Record the SHA at dispatch.
-- **State:** PLANNED — not commissioned. **Selected task:** none.
+- **State:** T01 done. T02, T03 (browser-safe schemas, Stories list and publication reads) and T04 (subscriber, hint publisher, stream mechanics) released. **Selected task:** T02.
 - **Contract owners:** [FSX §4–§6](../../../../designs/open/first-story-experience/E2-CANDIDATE.md#4-http-contract), [LWP §2–§7](../../../../designs/open/agent-streaming/E2-CANDIDATE.md#2-truth-and-the-three-streams) and [CHANGE](CHANGE.md).
 - **Shared locks:** `apps/api/src/app.module.ts`, `config/env.schema.ts`, every package `package.json` exports, and the lockfile (custodian).
-- **DAG:** T01 ∥ T02 ∥ T03 ∥ T04 → T05 → T06 → T07.
+- **DAG:** T01 ∥ T02 ∥ T03 ∥ T04 → T05 → T07; T06 may be authored against settled interfaces before T05. T03 `StoryView` actions and pending launches bind the W6-06 outputs when committed; T04 binds phase projections when their inputs exist; T05 waits for the admission exports and `startAdmitted`. Refusal-table exhaustiveness over future package exports is an integration check. `app.module.ts` writes are serialized.
   - T01 needs only main, so it can start before Wave V merges.
   - T02–T04 write disjoint packages.
 - **Controller shape (every route):** `@UseGuards(AuthGuard, OwnerTagGuard)` → `StandardSchemaValidationPipe(<owner ./schemas>)` → one package call → map the typed result.
