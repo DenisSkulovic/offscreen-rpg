@@ -4,6 +4,8 @@ Compact index after HOR-ROOT-01 (2026-12-03). Historical archive bodies were rem
 
 ## Open
 
+[GRAF-D01 D1 group](open/grafana-observability/README.md): owner-ratified local observability, 01–04 proposed for independent readiness; no commission, all G1–G4 joint proof pending; D2/R separate.
+
 [Wave III portfolio handoff](../designs/committee/foundation-wave-iii/portfolio-handoff.md): one committee, serial schedule. [LLM-D01 group](open/llm-execution/README.md): E1 DEFENDED, ratification pending; LLM-D01-01 draft, ratification-gated.
 
 [USG-D01 group](open/usage/README.md): owner-ratified E1, USG-D01-01 proposed with readiness corrections for the portfolio committee; no commission, native/funded proof held.
