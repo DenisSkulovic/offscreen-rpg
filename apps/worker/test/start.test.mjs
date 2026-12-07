@@ -81,6 +81,42 @@ test('a grace time not above the provider deadline is refused', () => {
   );
 });
 
+test('preview and inspection are refused outside their bounds', () => {
+  const url = (user) => `redis://${user}:secret-canary@127.0.0.1:1`;
+  const deployed = {
+    ...valid,
+    OFFSCREEN_DEPLOYMENT: 'production',
+    WORKFLOW_BUNDLE_PATH: 'b.js',
+    MODELS_TRANSPORT: 'live',
+    MODELS_API_KEY: 'k',
+    MODELS_SCRIPT_MODULE: undefined,
+  };
+  delete deployed.MODELS_SCRIPT_MODULE;
+  assert.equal(
+    refusal({ ...deployed, PREVIEW_REDIS_URL: url('preview') }),
+    invalid('PREVIEW_REDIS_URL'),
+  );
+  assert.equal(
+    refusal({
+      ...deployed,
+      DEV_INSPECTORS: '00000000-0000-4000-8000-000000000001',
+    }),
+    invalid('DEV_INSPECTORS'),
+  );
+  assert.equal(
+    refusal({
+      ...valid,
+      REDIS_URL: url('cache'),
+      PREVIEW_REDIS_URL: url('cache'),
+    }),
+    invalid('PREVIEW_REDIS_URL'),
+  );
+  assert.equal(
+    refusal({ ...valid, PREVIEW_REDIS_URL: url('default') }),
+    invalid('PREVIEW_REDIS_URL'),
+  );
+});
+
 test('transport, key and route have no default', () => {
   for (const name of ['MODELS_TRANSPORT', 'WRITER_ROUTE']) {
     const { [name]: _, ...env } = valid;

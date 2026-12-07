@@ -123,3 +123,17 @@ export function createPreviewDisclosure(
     return false;
   };
 }
+
+/**
+ * What a Worker host installs: nothing unless the deployment is `development-poc` and it handed over
+ * the preview transport, which it does only when that is explicitly enabled.
+ */
+export function installPreviewPublisher(
+  db: Db,
+  cfg: InspectionConfig,
+  redis: Parameters<typeof createPreviewPublisher>[0] | undefined,
+): PreviewPublisher | undefined {
+  if (cfg.OFFSCREEN_DEPLOYMENT !== 'development-poc' || redis === undefined)
+    return undefined;
+  return createPreviewPublisher(redis, createPreviewDisclosure(db, cfg));
+}

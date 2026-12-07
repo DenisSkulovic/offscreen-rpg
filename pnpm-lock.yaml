@@ -316,6 +316,9 @@ importers:
       '@aws-sdk/client-s3':
         specifier: 3.922.0
         version: 3.922.0
+      '@offscreen/cache':
+        specifier: workspace:*
+        version: link:../../packages/foundation/cache
       '@offscreen/db':
         specifier: workspace:*
         version: link:../../packages/foundation/db
