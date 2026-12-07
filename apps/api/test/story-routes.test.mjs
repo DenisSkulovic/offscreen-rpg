@@ -128,7 +128,28 @@ test('a command delegates once, starts once and a failed start keeps the 202', a
       ]);
 
       const launch = await call('PUT', `stories/launches/${ID}`, {
-        selection: { kind: 'prepared' },
+        selection: {
+          kind: 'prepared',
+          experiencePin: { key: 'k', version: 1, digest: 'a'.repeat(64) },
+          supportedCustomization: {
+            profilePin: { profileId: ID, revisionId: ID },
+            references: [],
+            creativeSettings: {
+              overrides: {},
+              invention: Object.fromEntries(
+                [
+                  'characters',
+                  'places',
+                  'groups',
+                  'worldElements',
+                  'history',
+                ].map((domain) => [domain, 'broad']),
+              ),
+              inventionPreset: 'open-world',
+            },
+          },
+          inspect: false,
+        },
         quoteToken: 't',
       });
       assert.equal(launch.status, 202);

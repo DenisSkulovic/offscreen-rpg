@@ -6,6 +6,10 @@ import { test } from 'node:test';
 const SPECIFIER =
   /\b(?:import|export)\s+(?:[^'";]*?\s+from\s+)?['"]([^'"]+)['"]|\b(?:import|require)\s*\(\s*['"]([^'"]+)['"]/g;
 
+/** The one workspace entry allowed; its closure is walked too. */
+const STORYTELLER = '@offscreen/storyteller/schemas';
+const STORYTELLER_ENTRY = path.resolve('../storyteller/dist/src/schemas.js');
+
 test('the built ./schemas closure reaches zod and its own pure modules only', () => {
   const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as {
     exports: Record<string, { default: string }>;
@@ -29,6 +33,7 @@ test('the built ./schemas closure reaches zod and its own pure modules only', ()
       // An allow list: drizzle, pg, node:* and every workspace server entry fail here.
       if (specifier.startsWith('.'))
         queue.push(path.resolve(path.dirname(file), specifier));
+      else if (specifier === STORYTELLER) queue.push(STORYTELLER_ENTRY);
       else assert.equal(specifier, 'zod', `${file} imports ${specifier}`);
     }
   }

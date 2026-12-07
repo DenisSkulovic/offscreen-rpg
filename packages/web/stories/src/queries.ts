@@ -1,8 +1,17 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import type { ListStoriesQuery } from '@offscreen/stories/schemas';
 import {
+  catalogueExperiencesSchema,
+  catalogueProfilesSchema,
+  catalogueTemplatesSchema,
   homeViewSchema,
+  launchQuoteResponseSchema,
+  launchReceiptSchema,
+  launchViewSchema,
+  problemSchema,
   storyPageSchema,
+  type LaunchRequest,
+  type LaunchSelection,
   type HomeView,
   type StoryPage,
 } from '@offscreen/story-play/schemas';
@@ -15,6 +24,8 @@ export class StoriesRequestError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
+    /** Sent with `launch_unknown`: from then, absence can be proven (FSX §5.1). */
+    readonly certainAfter?: string,
   ) {
     super(`Stories request failed: ${status} ${code}`);
     this.name = 'StoriesRequestError';
@@ -33,46 +44,81 @@ type Schema<T> = {
   safeParse(value: unknown): { success: true; data: T } | { success: false };
 };
 
-async function problemCode(response: Response): Promise<string> {
-  const body: unknown = await response.json().catch(() => null);
-  const code = (body as { code?: unknown } | null)?.code;
+type Call = StoriesRequest & {
+  method?: 'GET' | 'POST' | 'PUT';
+  body?: unknown;
+  headers?: Record<string, string>;
+  expect?: number;
+};
+
+/** The code of a refusal body that is not a complete problem document. */
+function codeOf(payload: unknown): string {
+  const code = (payload as { code?: unknown } | null)?.code;
   return typeof code === 'string' ? code : 'unexpected_response';
 }
 
-async function getJson<T>(
+async function call<T>(
   path: string,
   schema: Schema<T>,
-  { ownerTag, signal, origin = '', cookie }: StoriesRequest,
+  {
+    ownerTag,
+    signal,
+    origin = '',
+    cookie,
+    method = 'GET',
+    body,
+    headers,
+    expect = 200,
+  }: Call,
 ): Promise<T> {
+  const timeout = AbortSignal.timeout(method === 'GET' ? 10_000 : 15_000);
   let response: Response;
   try {
     response = await fetch(`${origin}${path}`, {
-      method: 'GET',
+      method,
       headers: {
         'X-Offscreen-Owner': ownerTag,
         ...(cookie ? { cookie } : {}),
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...headers,
       },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       cache: 'no-store',
       redirect: 'error',
-      ...(signal ? { signal } : {}),
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
   } catch (error) {
     // A cancelled query is not a failed one.
-    if (error instanceof Error && error.name === 'AbortError') throw error;
+    if (signal?.aborted) throw error;
     throw new StoriesRequestError(0, 'network_unavailable');
   }
-  if (response.status !== 200) {
-    throw new StoriesRequestError(response.status, await problemCode(response));
+  const payload: unknown = await response.json().catch(() => null);
+  if (response.status !== expect) {
+    const problem = problemSchema.safeParse(payload);
+    throw problem.success
+      ? new StoriesRequestError(
+          response.status,
+          problem.data.code,
+          problem.data.certainAfter,
+        )
+      : new StoriesRequestError(response.status, codeOf(payload));
   }
-  const parsed = schema.safeParse(await response.json().catch(() => null));
+  const parsed = schema.safeParse(payload);
   if (!parsed.success) {
     throw new StoriesRequestError(response.status, 'malformed_response');
   }
   return parsed.data;
 }
 
+export function isOwnerRefusal(error: unknown): boolean {
+  return (
+    error instanceof StoriesRequestError &&
+    (error.status === 401 || error.code === 'web_owner_changed')
+  );
+}
+
 export function fetchHome(request: StoriesRequest): Promise<HomeView> {
-  return getJson('/api/stories/home', homeViewSchema, request);
+  return call('/api/stories/home', homeViewSchema, request);
 }
 
 export function fetchStoryPage(
@@ -80,7 +126,7 @@ export function fetchStoryPage(
   request: StoriesRequest,
 ): Promise<StoryPage> {
   const query = cursor ? `?${new URLSearchParams({ cursor })}` : '';
-  return getJson(`/api/stories${query}`, storyPageSchema, request);
+  return call(`/api/stories${query}`, storyPageSchema, request);
 }
 
 /** At most one retry of a safe GET, for a transport or server failure only. */
@@ -112,5 +158,78 @@ export function storyListQueryOptions(ownerTag: string) {
     getNextPageParam: (lastPage) => lastPage.nextCursor,
     staleTime: STALE_TIME_MS,
     retry: retryTransientOnce,
+  });
+}
+
+function catalogueOptions<T>(
+  ownerTag: string,
+  path: string,
+  schema: Schema<T>,
+) {
+  return queryOptions({
+    queryKey: ['stories', ownerTag, 'catalogue', path],
+    queryFn: ({ signal }) => call(path, schema, { ownerTag, signal }),
+    staleTime: STALE_TIME_MS,
+    retry: retryTransientOnce,
+  });
+}
+
+export const profilesOptions = (ownerTag: string) =>
+  catalogueOptions(
+    ownerTag,
+    '/api/storyteller/profiles?selectable=true',
+    catalogueProfilesSchema,
+  );
+export const templatesOptions = (ownerTag: string) =>
+  catalogueOptions(
+    ownerTag,
+    '/api/starter/templates',
+    catalogueTemplatesSchema,
+  );
+export const experiencesOptions = (ownerTag: string) =>
+  catalogueOptions(
+    ownerTag,
+    '/api/starter/experiences',
+    catalogueExperiencesSchema,
+  );
+
+/** A quote admits nothing. */
+export function requestLaunchQuote(
+  ownerTag: string,
+  selection: LaunchSelection,
+) {
+  return call('/api/stories/launch-quotes', launchQuoteResponseSchema, {
+    ownerTag,
+    method: 'POST',
+    body: selection,
+  });
+}
+
+const launchPath = (launchId: string) =>
+  `/api/stories/launches/${encodeURIComponent(launchId)}`;
+
+export function putLaunch(
+  ownerTag: string,
+  launchId: string,
+  body: LaunchRequest,
+) {
+  return call(launchPath(launchId), launchReceiptSchema, {
+    ownerTag,
+    method: 'PUT',
+    body,
+    expect: 202,
+  });
+}
+
+export function getLaunch(
+  ownerTag: string,
+  launchId: string,
+  quoteToken?: string,
+  signal?: AbortSignal,
+) {
+  return call(launchPath(launchId), launchViewSchema, {
+    ownerTag,
+    ...(signal ? { signal } : {}),
+    ...(quoteToken ? { headers: { 'X-Offscreen-Quote': quoteToken } } : {}),
   });
 }

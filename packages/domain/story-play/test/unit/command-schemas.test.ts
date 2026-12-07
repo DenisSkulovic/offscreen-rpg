@@ -18,10 +18,26 @@ const quote = {
   total: '10',
   expiresAt: at,
 };
+function broad() {
+  return {
+    characters: 'broad',
+    places: 'broad',
+    groups: 'broad',
+    worldElements: 'broad',
+    history: 'broad',
+  };
+}
 const selection = {
   kind: 'custom',
   premise: 'a\u0000b',
+  profilePin: { profileId: id, revisionId: id },
   references: [],
+  creativeSettings: {
+    overrides: {},
+    invention: broad(),
+    inventionPreset: 'open-world',
+    inventionCeiling: broad(),
+  },
   inspect: false,
 };
 

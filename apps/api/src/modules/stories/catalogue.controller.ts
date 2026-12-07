@@ -2,6 +2,12 @@ import { Controller, Get, Inject, Query, Req, UseGuards } from '@nestjs/common';
 import type { StarterRelease } from '@offscreen/content-packages';
 import type { Database } from '@offscreen/db';
 import {
+  catalogueExperiencesSchema,
+  catalogueProfilesSchema,
+  catalogueTemplatesSchema,
+  creativeOptionsSchema,
+} from '@offscreen/story-play/schemas';
+import {
   CREATIVE_SETTINGS_LIMITS,
   INVENTION_DOMAINS,
   INVENTION_LEVELS,
@@ -45,25 +51,25 @@ export class CatalogueController {
     );
     if ('status' in page) throw new RefusalError('invalid_request');
     const found = await defaultProfile(this.database.db);
-    return {
+    return catalogueProfilesSchema.parse({
       default: found.status === 'available' ? found.pin : null,
       ...page,
-    };
+    });
   }
 
   @Get('creative-settings/options')
   options() {
-    return {
+    return creativeOptionsSchema.parse({
       presets: INVENTION_PRESETS,
       domains: INVENTION_DOMAINS,
       levels: INVENTION_LEVELS,
       limits: CREATIVE_SETTINGS_LIMITS,
-    };
+    });
   }
 
   @Get('starter/templates')
   templates() {
-    return {
+    return catalogueTemplatesSchema.parse({
       items: this.release
         .listTemplates()
         .map(({ key, version, digest, title, summary }) => ({
@@ -74,11 +80,13 @@ export class CatalogueController {
           summary,
           text: this.release.getTemplate(key)?.text,
         })),
-    };
+    });
   }
 
   @Get('starter/experiences')
   experiences() {
-    return { items: this.release.listExperiences() };
+    return catalogueExperiencesSchema.parse({
+      items: this.release.listExperiences(),
+    });
   }
 }

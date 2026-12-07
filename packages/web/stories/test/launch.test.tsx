@@ -1,0 +1,225 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { LaunchStatusScreen, NewStoryScreen } from '../src';
+import { id, OWNER_TAG, startMockServer } from './msw';
+import { renderScoped } from './render';
+
+const push = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+
+const server = startMockServer();
+const KEY = 'offscreen.launch.user';
+const pin = { profileId: id(1), revisionId: id(2) };
+const settings = {
+  characters: 'broad',
+  places: 'broad',
+  groups: 'broad',
+  worldElements: 'broad',
+  history: 'broad',
+};
+
+let sent: string[] = [];
+beforeEach(() => {
+  window.sessionStorage.clear();
+  push.mockClear();
+  sent = [];
+  server.events.removeAllListeners();
+  server.events.on('request:start', ({ request }) => {
+    sent.push(`${request.method} ${new URL(request.url).pathname}`);
+  });
+});
+const count = (method: string) =>
+  sent.filter((line) => line.startsWith(`${method} /api/stories/launches/`))
+    .length;
+
+function catalogue(defaultPin: typeof pin | null = pin) {
+  server.use(
+    http.get('*/api/storyteller/profiles', () =>
+      HttpResponse.json({
+        default: defaultPin,
+        items: [
+          {
+            profileId: pin.profileId,
+            headRevisionId: pin.revisionId,
+            kind: 'builtin',
+            builtinKey: 'novelist',
+            name: 'Novelist',
+            description: null,
+            presentation: {},
+            creativeDefaults: null,
+          },
+        ],
+      }),
+    ),
+    http.get('*/api/starter/*', () => HttpResponse.json({ items: [] })),
+    http.post('*/api/stories/launch-quotes', async ({ request }) =>
+      HttpResponse.json({
+        launchId: id(9),
+        quoteToken: 'token',
+        phaseCaps: { initialization: '10', opening: '20' },
+        total: '30',
+        expiresAt: '2030-01-01T00:00:00.000Z',
+        effectiveSelection: {
+          ...((await request.json()) as object),
+          inspect: false,
+        },
+      }),
+    ),
+  );
+}
+
+async function quoted() {
+  const user = userEvent.setup();
+  renderScoped(<NewStoryScreen userId="user" ownerTag={OWNER_TAG} />);
+  await screen.findByRole('option', { name: 'Novelist' });
+  await user.type(screen.getByLabelText(/story about/), 'Fish');
+  await user.click(screen.getByRole('button', { name: 'Show the cost' }));
+  await screen.findByRole('region', { name: 'Cost' });
+  return user;
+}
+const begin = () => screen.getByRole('button', { name: 'Begin' });
+const problem = (code: string, extra = {}) =>
+  HttpResponse.json(
+    { type: 'about:blank', status: 404, code, ...extra },
+    { status: 404 },
+  );
+
+describe('new story', () => {
+  it('counts UTF-16 units and drops the quote on an edit', async () => {
+    catalogue();
+    const user = await quoted();
+    await user.type(screen.getByLabelText(/story about/), '\u{1F41F}');
+    expect(screen.getByText('6 / 24000')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Cost' })).toBeNull();
+    expect(begin()).toBeDisabled();
+  });
+
+  it('stores first and sends one PUT on a double click', async () => {
+    catalogue();
+    let storedAtPut: string | null = null;
+    server.use(
+      http.put('*/api/stories/launches/:launchId', () => {
+        storedAtPut = window.sessionStorage.getItem(KEY);
+        return HttpResponse.json(
+          {
+            launchId: id(9),
+            storyId: id(3),
+            statusUrl: `/api/stories/launches/${id(9)}`,
+          },
+          { status: 202 },
+        );
+      }),
+    );
+    const user = await quoted();
+    await user.dblClick(begin());
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith(`/stories/launches/${id(9)}`),
+    );
+    expect(count('PUT')).toBe(1);
+    expect(storedAtPut).toContain('"quoteToken":"token"');
+    expect(window.sessionStorage.getItem(KEY)).toBeNull();
+  });
+
+  it('reads status once after a lost response and never resends', async () => {
+    catalogue();
+    server.use(
+      http.put('*/api/stories/launches/:launchId', () => HttpResponse.error()),
+      http.get('*/api/stories/launches/:launchId', () =>
+        problem('launch_unknown'),
+      ),
+    );
+    const user = await quoted();
+    await user.click(begin());
+    await screen.findByRole('link', { name: 'Check status' });
+    expect([count('PUT'), count('GET')]).toEqual([1, 1]);
+    expect(window.sessionStorage.getItem(KEY)).not.toBeNull();
+    expect(begin()).toBeDisabled();
+  });
+
+  it('explains an unavailable default storyteller', async () => {
+    catalogue(null);
+    renderScoped(<NewStoryScreen userId="user" ownerTag={OWNER_TAG} />);
+    expect(
+      await screen.findByText(/default storyteller is unavailable/),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('launch status', () => {
+  const pointer = () =>
+    window.sessionStorage.setItem(
+      KEY,
+      JSON.stringify({
+        operationId: id(9),
+        quoteToken: 'token',
+        selection: {
+          kind: 'custom',
+          premise: 'Fish',
+          creativeSettings: { invention: settings },
+        },
+      }),
+    );
+  const status = () =>
+    renderScoped(
+      <LaunchStatusScreen
+        launchId={id(9)}
+        userId="user"
+        ownerTag={OWNER_TAG}
+      />,
+    );
+
+  it('keeps the pointer while the launch is unknown', async () => {
+    pointer();
+    let header: string | null = null;
+    server.use(
+      http.get('*/api/stories/launches/:launchId', ({ request }) => {
+        header = request.headers.get('X-Offscreen-Quote');
+        return problem('launch_unknown', {
+          certainAfter: '2030-01-01T00:00:00.000Z',
+        });
+      }),
+    );
+    status();
+    await screen.findByText(/can be certain after/);
+    expect(header).toBe('token');
+    expect(window.sessionStorage.getItem(KEY)).not.toBeNull();
+  });
+
+  it('clears the pointer only once absence is proven', async () => {
+    pointer();
+    server.use(
+      http.get('*/api/stories/launches/:launchId', () =>
+        problem('launch_not_admitted'),
+      ),
+    );
+    status();
+    await screen.findByRole('link', { name: 'Start again' });
+    await waitFor(() => expect(window.sessionStorage.getItem(KEY)).toBeNull());
+    expect(screen.getByText('Fish')).toBeInTheDocument();
+  });
+
+  it('shows a held launch with only the offered action', async () => {
+    server.use(
+      http.get('*/api/stories/launches/:launchId', () =>
+        HttpResponse.json({
+          launchId: id(9),
+          storyId: id(3),
+          phase: 'held',
+          foundationReady: true,
+          firstPublicationId: null,
+          updatedAt: '2030-01-01T00:00:00.000Z',
+          actions: {
+            checkStatus: false,
+            reviewOpeningCost: { expectedFoundationId: id(4) },
+          },
+        }),
+      ),
+    );
+    status();
+    await screen.findByRole('link', { name: 'Review opening cost' });
+    expect(screen.queryByRole('link', { name: 'Open first scene' })).toBeNull();
+    expect(sent.every((line) => line.startsWith('GET '))).toBe(true);
+  });
+});

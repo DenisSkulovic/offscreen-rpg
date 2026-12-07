@@ -57,8 +57,12 @@ const webBackendPatterns = banGroups([
     'Web must not import application services.',
   ],
   [
-    ['@offscreen/storyteller', '@offscreen/storyteller/*'],
-    'Web must not import Storyteller.',
+    [
+      '@offscreen/storyteller',
+      '@offscreen/storyteller/*',
+      '!@offscreen/storyteller/schemas',
+    ],
+    'Web may import only @offscreen/storyteller/schemas from Storyteller.',
   ],
   [
     ['@offscreen/workflows', '@offscreen/workflows/*'],
@@ -89,9 +93,9 @@ const SERVER_ONLY_SPECIFIERS = [
   /^@\/src\/server(\/|$)/,
   /(^|\/)src\/server(\/|$)/,
   /^(\.\.?\/)+(.*\/)?server(\/|$)/,
-  /^@offscreen\/(db|admin|application|storyteller|workflows|worker|game-authority-protocol|object-storage|story-engine|cache|text-versioning|models|agents|document-collections|temporal-payloads)(\/|$)/,
-  // Stories and Story Play publish browser-safe shapes at `./schemas`; nothing else.
-  /^@offscreen\/(stories|story-play)(?!\/schemas$)(\/|$)/,
+  /^@offscreen\/(db|admin|application|workflows|worker|game-authority-protocol|object-storage|story-engine|cache|text-versioning|models|agents|document-collections|temporal-payloads)(\/|$)/,
+  // Stories, Storyteller and Story Play publish browser-safe shapes at `./schemas`; nothing else.
+  /^@offscreen\/(stories|storyteller|story-play)(?!\/schemas$)(\/|$)/,
   /^@offscreen\/authn(\/db)?$/,
   /^node:/,
 ];

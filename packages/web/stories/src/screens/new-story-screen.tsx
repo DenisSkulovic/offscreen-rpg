@@ -1,0 +1,196 @@
+'use client';
+
+import Link from 'next/link';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { Button } from '@offscreen/design-system';
+import type { LaunchSelection } from '@offscreen/story-play/schemas';
+import {
+  CustomizePanel,
+  settingsFor,
+  type Preset,
+} from '../components/customize-panel';
+import { TEXT_LINK } from '../components/link-styles';
+import { PreparedList } from '../components/prepared-list';
+import { PREMISE_LIMIT, PremiseField } from '../components/premise-field';
+import { ProfileSelect } from '../components/profile-select';
+import { QuotePanel } from '../components/quote-panel';
+import { ReferencePicker } from '../components/reference-picker';
+import { TemplateSelect } from '../components/template-select';
+import {
+  experiencesOptions,
+  profilesOptions,
+  requestLaunchQuote,
+  StoriesRequestError,
+  templatesOptions,
+} from '../queries';
+import { useLaunch } from '../use-launch';
+
+const REFUSALS: Record<string, string> = {
+  insufficient_allowance: 'Your sponsored allowance is not enough for this.',
+  selection_stale: 'One of your choices has changed. Reload the choices.',
+  quote_expired: 'The cost expired. Ask for it again.',
+  default_profile_unavailable:
+    'The default storyteller is unavailable; choose one to continue',
+  premise_too_long: 'Your premise is too long.',
+};
+const refusalText = (code: string) =>
+  REFUSALS[code] ?? 'This could not be started. Nothing was sent twice.';
+
+export function NewStoryScreen({
+  userId,
+  ownerTag,
+}: Readonly<{ userId: string; ownerTag: string }>) {
+  const profiles = useQuery(profilesOptions(ownerTag));
+  const templates = useQuery(templatesOptions(ownerTag));
+  const experiences = useQuery(experiencesOptions(ownerTag));
+  const launch = useLaunch({ userId, ownerTag });
+
+  const [premise, setPremise] = useState('');
+  const [templateKey, setTemplateKey] = useState('');
+  const [profileId, setProfileId] = useState('');
+  const [preset, setPreset] = useState<Preset>('open-world');
+  const [experienceKey, setExperienceKey] = useState('');
+
+  const chosenId = profileId || (profiles.data?.default?.profileId ?? '');
+  const chosen = profiles.data?.items.find((p) => p.profileId === chosenId);
+  // The displayed default pin is sent even when untouched.
+  const profilePin = profileId
+    ? chosen && { profileId, revisionId: chosen.headRevisionId }
+    : (profiles.data?.default ?? undefined);
+  const template = templates.data?.items.find((t) => t.key === templateKey);
+  const experience = experiences.data?.items.find(
+    (e) => e.key === experienceKey,
+  );
+
+  const pin = ({
+    key,
+    version,
+    digest,
+  }: {
+    key: string;
+    version: number;
+    digest: string;
+  }) => ({ key, version, digest });
+
+  const selection: LaunchSelection | null = experience
+    ? { kind: 'prepared', experiencePin: pin(experience) }
+    : premise.trim() && premise.length <= PREMISE_LIMIT && profilePin
+      ? {
+          kind: 'custom',
+          premise,
+          profilePin,
+          references: [],
+          creativeSettings: settingsFor(preset),
+          ...(template ? { templatePin: pin(template) } : {}),
+        }
+      : null;
+  const key = JSON.stringify(selection);
+
+  // The quote belongs to the exact selection it was asked for: any edit hides it, and a
+  // late answer for an earlier selection is never shown.
+  const quote = useMutation({
+    networkMode: 'always',
+    mutationFn: (asked: LaunchSelection) => requestLaunchQuote(ownerTag, asked),
+  });
+  const current =
+    quote.data && JSON.stringify(quote.variables) === key ? quote.data : null;
+
+  const unresolved = launch.sending ? null : launch.pointer;
+  const refused =
+    typeof launch.outcome === 'object' ? launch.outcome?.refused : undefined;
+  const quoteError =
+    quote.error && JSON.stringify(quote.variables) === key ? quote.error : null;
+
+  return (
+    <main className="mx-auto w-full max-w-xl space-y-6 px-4 py-8 sm:px-6 sm:py-12">
+      <h1 className="text-2xl font-semibold">New story</h1>
+      {unresolved ? (
+        <div role="alert" className="space-y-1">
+          <p>
+            We do not know yet whether your last story started. Check it before
+            beginning another.
+          </p>
+          <Link
+            className={TEXT_LINK}
+            href={`/stories/launches/${unresolved.operationId}`}
+          >
+            Check status
+          </Link>
+        </div>
+      ) : null}
+      <PreparedList
+        experiences={experiences.data?.items ?? []}
+        value={experienceKey}
+        onChange={setExperienceKey}
+      />
+      {experience ? null : (
+        <>
+          <PremiseField value={premise} onChange={setPremise} />
+          <TemplateSelect
+            templates={templates.data?.items ?? []}
+            value={templateKey}
+            onSelect={(next) => {
+              setTemplateKey(next?.key ?? '');
+              if (next?.text !== undefined) setPremise(next.text);
+            }}
+          />
+          {profiles.data ? (
+            <ProfileSelect
+              profiles={profiles.data}
+              value={chosenId}
+              onChange={setProfileId}
+            />
+          ) : profiles.isError ? (
+            <p role="alert">Storytellers are unavailable.</p>
+          ) : (
+            <p>Loading storytellers</p>
+          )}
+          <CustomizePanel
+            preset={preset}
+            onPreset={setPreset}
+            defaults={chosen?.creativeDefaults}
+          />
+          <ReferencePicker />
+        </>
+      )}
+      {current ? <QuotePanel quote={current} /> : null}
+      {quoteError ? (
+        <p role="alert">
+          {refusalText(
+            quoteError instanceof StoriesRequestError ? quoteError.code : '',
+          )}
+        </p>
+      ) : null}
+      {refused ? <p role="alert">{refusalText(refused)}</p> : null}
+      {launch.outcome === 'storage_unavailable' ? (
+        <p role="alert">
+          This browser cannot keep a record of the launch, so nothing was sent.
+          Allow site storage and try again.
+        </p>
+      ) : null}
+      <div className="flex flex-wrap gap-3">
+        <Button
+          type="button"
+          variant="outline"
+          disabled={!selection || quote.isPending || launch.sending}
+          onClick={() => selection && quote.mutate(selection)}
+        >
+          Show the cost
+        </Button>
+        <Button
+          type="button"
+          disabled={!current || launch.sending || launch.pointer !== null}
+          onClick={() => {
+            if (!current) return;
+            // One quote carries one consent.
+            quote.reset();
+            launch.begin(current);
+          }}
+        >
+          Begin
+        </Button>
+      </div>
+    </main>
+  );
+}

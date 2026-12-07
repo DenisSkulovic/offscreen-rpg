@@ -47,7 +47,6 @@ export {
   commandQuoteResponseSchema,
   commandQuoteSchema,
   decisionRequestSchema,
-  echoedSelectionSchema,
   launchQuoteResponseSchema,
   launchRequestSchema,
   microusdSchema,
@@ -62,7 +61,6 @@ export type {
   CommandQuoteRequest,
   CommandQuoteResponse,
   DecisionRequest,
-  EchoedSelection,
   LaunchQuoteResponse,
   LaunchRequest,
   OpeningStartRequest,
@@ -99,3 +97,21 @@ export type {
   WorkbenchQuery,
   WorkbenchSection,
 } from './inspection.js';
+export {
+  effectiveSelectionSchema,
+  launchQuoteRequestSchema,
+  launchSelectionSchema,
+  starterPinSchema,
+} from './selection.js';
+export type { EffectiveSelection, LaunchSelection } from './selection.js';
+export {
+  catalogueExperiencesSchema,
+  catalogueProfilesSchema,
+  catalogueTemplatesSchema,
+  creativeOptionsSchema,
+} from './catalogue.js';
+export type {
+  CatalogueExperiences,
+  CatalogueProfiles,
+  CatalogueTemplates,
+} from './catalogue.js';

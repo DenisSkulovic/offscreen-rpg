@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { effectiveSelectionSchema } from './selection.js';
 
 /*
  * The quote and command bodies of FSX §4, and the problem body of §4.1. Ids that are path
@@ -31,26 +32,17 @@ const quoteFields = {
   expiresAt: z.iso.datetime(),
 };
 
-/**
- * The quote's `effectiveSelection` as the browser holds it: submitted back unchanged. Only
- * its kind is read here; the server validates the whole selection.
- */
-export const echoedSelectionSchema = z.looseObject({
-  kind: z.enum(['custom', 'prepared']),
-});
-export type EchoedSelection = z.infer<typeof echoedSelectionSchema>;
-
 /** `200` of `POST /stories/launch-quotes`. */
 export const launchQuoteResponseSchema = z.strictObject({
   launchId: z.uuid(),
   ...quoteFields,
-  effectiveSelection: echoedSelectionSchema,
+  effectiveSelection: effectiveSelectionSchema,
 });
 export type LaunchQuoteResponse = z.infer<typeof launchQuoteResponseSchema>;
 
 /** Body of `PUT /stories/launches/:launchId`. */
 export const launchRequestSchema = z.strictObject({
-  selection: echoedSelectionSchema,
+  selection: effectiveSelectionSchema,
   quoteToken: quoteTokenSchema,
   openingPolicy: z.enum(OPENING_POLICIES).default('continue'),
 });
