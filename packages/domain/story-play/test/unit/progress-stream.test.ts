@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import type { Db } from '@offscreen/document-collections';
 import { AuthorityDenied } from '@offscreen/stories';
+import type { Db } from '@offscreen/db';
 import { createHintPublisher, hintChannel } from '../../src/progress/hints.js';
 import type { PlayerSnapshot } from '../../src/progress/player-phase.js';
 import {

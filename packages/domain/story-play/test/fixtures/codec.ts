@@ -1,7 +1,7 @@
 // Deterministic codec saturation for the native cases: admission cannot be held full from
 // outside the codec, so the typed refusal is raised at a chosen statement of a real transaction.
-import type { Db, Tx } from '@offscreen/document-collections';
 import { CodecBusyError } from '@offscreen/text-versioning';
+import type { Db, Tx } from '@offscreen/db';
 
 /** A database whose transactions raise `CodecBusyError` at the first matching call. */
 export function codecBusyAt(

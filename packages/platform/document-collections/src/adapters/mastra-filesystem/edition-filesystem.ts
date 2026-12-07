@@ -13,6 +13,7 @@ import {
   type WorkspaceFilesystem,
 } from '@mastra/core/workspace';
 import { and, asc, eq, sql } from 'drizzle-orm';
+import type { Db, Tx } from '@offscreen/db';
 import {
   collectionDocumentVersion,
   collectionEdition,
@@ -21,11 +22,7 @@ import {
 import { readTexts } from '../../content/content.js';
 import { pathViolation } from '../../documents/path.js';
 import { editionExists, liveAt, type EditionRef } from '../../editions/read.js';
-import {
-  retryOnSerializationFailure,
-  type Db,
-  type Tx,
-} from '../../operations.js';
+import { retryOnSerializationFailure } from '../../operations.js';
 import {
   GrepIncompleteError,
   grepEdition,

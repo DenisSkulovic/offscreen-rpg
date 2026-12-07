@@ -1,7 +1,8 @@
 import { and, count, desc, eq, max } from 'drizzle-orm';
-import type { Actor, Db, Tx } from '@offscreen/document-collections';
+import type { Actor } from '@offscreen/document-collections';
 import { AuthorityDenied } from '@offscreen/stories';
 import { z } from 'zod';
+import type { Db, Tx } from '@offscreen/db';
 import {
   storyPlayAdmission,
   storyPlayAttempt,

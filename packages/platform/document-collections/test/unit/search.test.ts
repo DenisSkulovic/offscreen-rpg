@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PgDialect } from 'drizzle-orm/pg-core';
+import type { Db, Tx } from '@offscreen/db';
 import { normalizeMaskedIds } from '../../src/search/mask.js';
 import { documentHistory } from '../../src/search/history.js';
 import {
@@ -21,7 +22,7 @@ import {
   validateQuery,
   workingChunkRows,
 } from '../../src/search/search.js';
-import { retryOnSerializationFailure, type Db, type Tx } from '../../src/operations.js';
+import { retryOnSerializationFailure } from '../../src/operations.js';
 
 const ref = { collectionId: '00000000-0000-4000-8000-000000000001', edition: 3 };
 const ID = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';

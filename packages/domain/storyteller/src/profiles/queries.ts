@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import type { Executor, Tx } from '@offscreen/db';
 import {
   skillVersion,
   storytellerProfile,
@@ -8,7 +9,6 @@ import {
   storytellerProfileRevisionSkill,
   type MemberRole,
 } from '../db/tables.js';
-import type { Executor, Tx } from '../db/types.js';
 import type { ProfileAccess } from '../sharing.js';
 import {
   canonicalCreativeDefaults,

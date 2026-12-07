@@ -1,6 +1,6 @@
-import type { Db } from '@offscreen/document-collections';
 import { AuthorityDenied } from '@offscreen/stories';
 import { z } from 'zod';
+import type { Db } from '@offscreen/db';
 import type { InspectionConfig } from '../inspection/config.js';
 import { requireInspector } from '../inspection/designation.js';
 

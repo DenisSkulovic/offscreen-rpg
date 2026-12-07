@@ -1,5 +1,4 @@
 import { eq, sql } from 'drizzle-orm';
-import type { Db, Tx } from '@offscreen/document-collections';
 import type {
   PreparedWire,
   StepInvoker,
@@ -16,6 +15,7 @@ import {
   type RunRef,
 } from '@offscreen/usage/composition';
 import { usageOperation } from '@offscreen/usage/db';
+import type { Db, Tx } from '@offscreen/db';
 import { lockContentScopeShared } from '../admission/command.js';
 import { createFence, type FenceIdentity } from '../attempts/fence.js';
 import type { STEP_STATUSES, UNRESERVED_STEP_REASONS } from '../db/tables.js';

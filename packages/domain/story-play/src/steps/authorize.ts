@@ -1,5 +1,4 @@
 import { sql } from 'drizzle-orm';
-import type { Db, Tx } from '@offscreen/document-collections';
 import { AuthorityDenied, requireCurrentParticipant } from '@offscreen/stories';
 import {
   authorizeDispatch,
@@ -12,6 +11,7 @@ import {
   type PendingPermit,
   type RunRef,
 } from '@offscreen/usage/composition';
+import type { Db, Tx } from '@offscreen/db';
 import { lockContentScopeShared } from '../admission/command.js';
 import type { FenceIdentity } from '../attempts/fence.js';
 import type { STEP_STATUSES } from '../db/tables.js';

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Tx } from '@offscreen/document-collections';
+import type { Tx } from '@offscreen/db';
 import { admitInTransaction } from '../../src/admission/admit.js';
 import {
   admissionShape,

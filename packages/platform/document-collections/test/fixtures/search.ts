@@ -11,17 +11,16 @@ import {
   Workspace,
   createWorkspaceTools,
 } from '@mastra/core/workspace';
+import type { Db, Tx } from '@offscreen/db';
 import {
   applyBatch,
   createCollection,
   editionFilesystem,
   grepEdition,
-  type Db,
   type EditionRef,
   type EditResult,
   type GrepEditionOptions,
   type GrepEditionResult,
-  type Tx,
 } from '../../src/index.js';
 
 export const alice = { userId: 'alice' };

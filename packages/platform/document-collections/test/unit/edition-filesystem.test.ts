@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PermissionError } from '@mastra/core/workspace';
+import type { Db, Tx } from '@offscreen/db';
 import {
   editionFilesystem,
   toLogicalPath,
 } from '../../src/adapters/mastra-filesystem/edition-filesystem.js';
-import type { Db, Tx } from '../../src/operations.js';
 
 /** A transaction double: every query chain is recorded and resolves to canned rows. */
 function fakeDb(rows: unknown[] = []) {

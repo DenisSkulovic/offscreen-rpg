@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import type { Tx } from '@offscreen/document-collections';
+import type { Tx } from '@offscreen/db';
 
 /** The stored result of one applied working mutation, or of the seal (`digest` is the sealed digest). */
 export interface WorkingResult {

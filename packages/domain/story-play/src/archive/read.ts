@@ -7,14 +7,13 @@ import {
   readDocumentAt,
   windowUtf16,
   type Actor,
-  type Db,
   type DocumentSummary,
   type EditionRef,
-  type Tx,
 } from '@offscreen/document-collections';
 import { requireCurrentParticipant } from '@offscreen/stories';
 import { story } from '@offscreen/stories/db';
 import { z } from 'zod';
+import type { Db, Tx } from '@offscreen/db';
 import { storyPublication, storyPublicationDocument } from '../db/tables.js';
 
 /**

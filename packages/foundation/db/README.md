@@ -18,9 +18,20 @@ packages/foundation/db/
 
 | Export | Compiled path | Role |
 | --- | --- | --- |
-| `@offscreen/db` | `dist/src/index.js` | `createDatabase`, `readDatabaseConfig` and their types |
+| `@offscreen/db` | `dist/src/index.js` | `createDatabase`, `readDatabaseConfig` and the types `Database`, `Db`, `Tx`, `Executor`, `DatabaseConfig` |
 | `@offscreen/db/migrate` | `dist/src/migrations/migrate.js` | `applyMigrations(target, folder)` — exact target/role check, advisory lock, journal and ledger validation, public native Drizzle migrator, post-run ledger/schema check |
 | `pnpm --filter @offscreen/db migrate` | `dist/src/migrations/cli.js` | Reads env config and applies `migrations/` assets |
+
+## Types
+
+| Type | Meaning |
+| --- | --- |
+| `Database` | What `createDatabase` returns |
+| `Db` | Its native Drizzle client, `Database['db']` |
+| `Tx` | The native transaction that `Db.transaction` passes to its callback |
+| `Executor` | `Db` or `Tx` |
+
+These are derived from Drizzle's own types, not an abstraction over the database. Domain packages import them from here and declare no copies.
 
 ## Runtime
 
@@ -36,7 +47,7 @@ packages/foundation/db/
 | Applied ledger (`drizzle.__drizzle_migrations`) | Per-database applied history; full journal length required under lock |
 | `tools/db-migrations` `meta/*_snapshot.json` | Generator input for `check:schema`; not deployment history |
 
-Historical generator metadata drift was recovered in G1; keep `check:history`/`check:schema` guards and byte-stable historical SQL. [DBOPS01](../../work/changes/backlog/platform-operations/2026-11-22--dbops01-safe-schema-migrations-and-release-compatibility/CHANGE.md) retains mixed-version and release sequencing proof.
+Historical generator metadata drift was recovered in G1; keep `check:history`/`check:schema` guards and byte-stable historical SQL. Mixed-version and release sequencing proof is NOT RUN.
 
 ## Tests
 
@@ -50,8 +61,6 @@ Historical generator metadata drift was recovered in G1; keep `check:history`/`c
 | Admin tables | `@offscreen/admin/persistence` |
 | Schema registry / generation | `tools/db-migrations` |
 
-Table-to-module mapping: [Story Engine SQL ownership](../story-engine/SQL-OWNERSHIP.md). [Canonical files](../../docs/technical/storyteller/context-and-memory.md) describes a **future** file-ownership target; do not infer live migration state from it alone.
-
 ## Deferred improvements (recorded, not in scope)
 
 1. **Direct Drizzle consumer census** — enumerate remaining `database.db` bypass callers and classify migration vs managed-SQL ownership.
@@ -59,7 +68,7 @@ Table-to-module mapping: [Story Engine SQL ownership](../story-engine/SQL-OWNERS
 
 ## Side effects
 
-`build` and `typecheck` do not require PostgreSQL. `migrate` and `test:integration` are destructive to the target database. Read [local development](../../docs/runbooks/local-development.md) and [verification policy](../../.agents/rules/verification.md) before running them.
+`build` and `typecheck` do not require PostgreSQL. `migrate` and `test:integration` are destructive to the target database. Read [local development](../../../docs/runbooks/development.md) and [verification policy](../../../.agents/rules/verification.md) before running them.
 ## Drizzle transaction patch
 
 `patches/drizzle-orm@0.45.2.patch` (pnpm `patchedDependencies`, CJS and ESM) corrects only the top-level `NodePgSession.transaction`: a pooled connection is reused only after an acknowledged BEGIN and COMMIT/ROLLBACK with no client error; otherwise it is destroyed. A `ROLLBACK` tag from COMMIT rejects with `TransactionRollbackError`; the callback's original error is never masked. Drizzle 0.45.3/0.45.4 ship an identical `session.cjs` (sha256 `0df62713…`), so there is no stable fix to take instead. `test/unit/native-transaction.test.ts` is the regression guard (injected client; real PostgreSQL behavior NOT RUN). Drop the patch when upstream fixes the seam.

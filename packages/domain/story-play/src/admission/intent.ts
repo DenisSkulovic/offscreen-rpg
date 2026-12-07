@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import type { Tx } from '@offscreen/document-collections';
 import { digestOf, encodeFull, type Frame } from '@offscreen/text-versioning';
+import type { Tx } from '@offscreen/db';
 import { storyPlayContent } from '../db/tables.js';
 
 /** A JSON value; `undefined` members are omitted from the canonical text. */

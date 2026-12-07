@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import { commitManagedEdition, type Tx } from '@offscreen/document-collections';
+import { commitManagedEdition } from '@offscreen/document-collections';
 import { lockStoryRoot, requireCurrentParticipant } from '@offscreen/stories';
+import type { Tx } from '@offscreen/db';
 import { lockContentScopeShared } from '../admission/command.js';
 import { computeAtHand } from '../at-hand/convert.js';
 import {

@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
+import type { Db } from '@offscreen/db';
 import { storytellerProfile } from '../db/tables.js';
-import type { Db } from '../db/types.js';
 import { lockRoot } from '../profiles/queries.js';
 import { builtinRootId } from './digest.js';
 

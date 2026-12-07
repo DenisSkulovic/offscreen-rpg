@@ -4,7 +4,6 @@ import { createHash } from 'node:crypto';
 import { Context } from '@temporalio/activity';
 import { ApplicationFailure, CancelledFailure } from '@temporalio/common';
 import { eq, sql } from 'drizzle-orm';
-import type { Db } from '@offscreen/document-collections';
 import type { StepInvoker } from '@offscreen/models/execution';
 import { AuthorityDenied } from '@offscreen/stories';
 import {
@@ -13,6 +12,7 @@ import {
   type RunRef,
 } from '@offscreen/usage/composition';
 import { usageOperation } from '@offscreen/usage/db';
+import type { Db } from '@offscreen/db';
 import { admitOpeningInTransaction } from '../admission/opening.js';
 import { bindAttempt, executorRefOf } from '../attempts/bind.js';
 import { createFence } from '../attempts/fence.js';

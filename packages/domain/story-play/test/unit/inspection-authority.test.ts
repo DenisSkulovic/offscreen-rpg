@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getTableConfig, PgDialect } from 'drizzle-orm/pg-core';
 import { drizzle } from 'drizzle-orm/pg-proxy';
-import type { Tx } from '@offscreen/document-collections';
 import { AuthorityDenied } from '@offscreen/stories';
+import type { Tx } from '@offscreen/db';
 import * as tables from '../../src/db/tables.js';
 import { AuditUnavailable, recordAccess } from '../../src/inspection/audit.js';
 import {

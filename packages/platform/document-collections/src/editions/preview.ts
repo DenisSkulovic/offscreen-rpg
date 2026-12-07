@@ -1,4 +1,5 @@
-import type { Actor, Db, NotAvailable } from '../operations.js';
+import type { Db } from '@offscreen/db';
+import type { Actor, NotAvailable } from '../operations.js';
 import { decodePathCursor, encodePathCursor } from './path-cursor.js';
 import { windowUtf16 } from './range.js';
 import {

@@ -1,6 +1,6 @@
-import type { Tx } from '@offscreen/document-collections';
 import { z } from 'zod';
 import { and, eq } from 'drizzle-orm';
+import type { Tx } from '@offscreen/db';
 import { storyMember } from './db/tables.js';
 import { lockMember } from './stories/locks.js';
 

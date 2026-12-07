@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, isNull, max, sql } from 'drizzle-orm';
+import type { Db, Tx } from '@offscreen/db';
 import type { PreparedBody } from '../bodies.js';
 import { writeContents } from '../content/content.js';
 import {
@@ -18,12 +19,10 @@ import {
   lockRoot,
   readGrantRole,
   type Actor,
-  type Db,
   type Forbidden,
   type NotAvailable,
   type OperationConflict,
   type Retired,
-  type Tx,
 } from '../operations.js';
 import {
   editDocumentSchema,

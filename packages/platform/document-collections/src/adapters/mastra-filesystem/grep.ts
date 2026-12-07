@@ -4,6 +4,7 @@ import {
   type FilesystemGrepResult,
 } from '@mastra/core/workspace';
 import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
+import type { Tx } from '@offscreen/db';
 import { readTexts } from '../../content/content.js';
 import {
   collectionContent,
@@ -11,7 +12,6 @@ import {
   collectionSearchText,
 } from '../../db/tables.js';
 import { liveAt, type EditionRef } from '../../editions/read.js';
-import type { Tx } from '../../operations.js';
 import { toCandidateSql } from '../../search/dialect.js';
 import { BoundedMatchStopped } from '../../search/bounded-match.js';
 import {

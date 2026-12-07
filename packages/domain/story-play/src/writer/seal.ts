@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { and, eq, isNull, sql } from 'drizzle-orm';
-import type { Db, Tx } from '@offscreen/document-collections';
 import { AuthorityDenied } from '@offscreen/stories';
 import { LocalToolRefusal } from '@offscreen/agents/composition';
+import type { Db, Tx } from '@offscreen/db';
 import { lockContentScopeShared } from '../admission/command.js';
 import type { Fence } from '../attempts/fence.js';
 import { canonicalIntentJson, type JsonValue } from '../admission/intent.js';

@@ -1,5 +1,5 @@
 import { and, eq, isNull } from 'drizzle-orm';
-import type { Tx } from '@offscreen/document-collections';
+import type { Tx } from '@offscreen/db';
 import { storyRetainedDraft } from '../db/tables.js';
 
 export interface ActiveDraft {

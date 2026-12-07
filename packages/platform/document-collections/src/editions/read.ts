@@ -9,12 +9,11 @@ import {
 import {
   NOT_AVAILABLE,
   type Actor,
-  type Db,
   type GrantRole,
   type NotAvailable,
-  type Tx,
 } from '../operations.js';
 import { CorruptContentError } from '@offscreen/text-versioning';
+import type { Db, Tx } from '@offscreen/db';
 import { readTexts } from '../content/content.js';
 import { sliceUtf16 } from './range.js';
 

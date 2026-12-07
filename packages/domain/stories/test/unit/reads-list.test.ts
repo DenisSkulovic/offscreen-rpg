@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
-import type { Db } from '@offscreen/document-collections';
+import type { Db } from '@offscreen/db';
 import { listMemberStories } from '../../src/index.js';
 import { memberStorySchema } from '../../src/schemas.js';
 import {

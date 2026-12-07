@@ -1,7 +1,6 @@
 // One generation step (DUR §7.1): input capture, wire check, T1, T2, one send, result, B. The
 // Models lane (`stepOperation`) owns the send, its timeout, abort and result classification;
 // its ports here are the Story Play custody operations.
-import type { Db } from '@offscreen/document-collections';
 import type { AgentBindings } from '@offscreen/agents/composition';
 import type { StepObservation, StepRequest } from '@offscreen/agents/turn';
 import {
@@ -19,6 +18,7 @@ import {
   type RunRef,
 } from '@offscreen/usage/composition';
 import { z } from 'zod';
+import type { Db } from '@offscreen/db';
 import type { StoryPlayAuthorityDeps } from '../execution/usage-binding.js';
 import type { PreviewPublisher } from '../progress/preview-publisher.js';
 import { authorizeStep } from '../steps/authorize.js';

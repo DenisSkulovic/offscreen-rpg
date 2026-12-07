@@ -3,7 +3,7 @@ import {
   type Client,
 } from '@temporalio/client';
 import { sql } from 'drizzle-orm';
-import type { Db } from '@offscreen/document-collections';
+import type { Db } from '@offscreen/db';
 import type { CommandResult } from '../admission/decision.js';
 import type { LaunchResult } from '../admission/launch.js';
 

@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import type { Actor, Db, Tx } from '@offscreen/document-collections';
+import type { Actor } from '@offscreen/document-collections';
 import { readCaptureForAdmission } from '@offscreen/stories';
 import {
   financeTransaction,
   lockActorAndPayer,
   type FinanceLock,
 } from '@offscreen/usage/composition';
+import type { Db, Tx } from '@offscreen/db';
 import type { QuoteKeyRing } from '../execution/quote-token.js';
 import type { StoryPlayAuthorityDeps } from '../execution/usage-binding.js';
 import {

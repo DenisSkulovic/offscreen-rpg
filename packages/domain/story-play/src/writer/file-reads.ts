@@ -5,7 +5,7 @@ import {
   type InvocationResult,
   type LocalToolBinding,
 } from '@offscreen/agents/composition';
-import type { Db } from '@offscreen/document-collections';
+import type { Db } from '@offscreen/db';
 import type { Fence } from '../attempts/fence.js';
 import type { Disclosure } from '../effects/effects.js';
 import { recordUnserved, settleRead } from '../effects/settle-read.js';

@@ -9,13 +9,12 @@ import {
   MAX_WORKING_TOTAL_BYTES,
   rankWorkingBodies,
   searchDocumentsAt,
-  type Db,
   type EditionRef,
   type SearchItem,
   type SearchResult,
-  type Tx,
 } from '@offscreen/document-collections';
 import { AuthorityDenied } from '@offscreen/stories';
+import type { Db, Tx } from '@offscreen/db';
 import type { Fence, FenceIdentity } from '../attempts/fence.js';
 import { readContentTexts } from '../content/content.js';
 import { titleOf } from '../publication/prepare.js';

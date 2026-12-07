@@ -1,5 +1,5 @@
 import type { StarterPin, StarterRelease } from '@offscreen/content-packages';
-import type { Tx } from '@offscreen/document-collections';
+import type { Tx } from '@offscreen/db';
 import { verifyPreparedRelease } from '../prepared/verify.js';
 import { commitPublication, type PublicationResult } from './commit.js';
 import {

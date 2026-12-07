@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import type { WorkspaceFilesystem } from '@mastra/core/workspace';
 import { Client } from 'pg';
-import type { Db } from '@offscreen/document-collections';
+import type { Db } from '@offscreen/db';
 import { createFence } from '../../src/attempts/fence.js';
 import { createReadFence } from '../../src/effects/read-fence.js';
 import { workingFilesystem } from '../../src/working/filesystem.js';

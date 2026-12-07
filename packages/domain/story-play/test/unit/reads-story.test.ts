@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getTableName, type Table } from 'drizzle-orm';
-import type { Db } from '@offscreen/document-collections';
+import type { Db } from '@offscreen/db';
 import type { LaunchView, OperationView } from '../../src/admission/status.js';
 import {
   hasFirstPassage,

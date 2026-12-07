@@ -8,6 +8,9 @@ Stack: PostgreSQL 18 (some local stacks 17), `pg` 8, `drizzle-orm` 0.45 and `dri
 
 - **(B)** A capability package owns its tables, queries and transactions (`src/db/tables.ts` → `src/db/tables/` when large; `src/db/queries.ts` or queries beside the operation). Apps never declare tables or write SQL. No other package writes a capability's tables; reads across capabilities go through the owner's exported function, or a read-only join the owner documents.
 - **(B)** No generic repository (`BaseRepository<T>`, `findById/findAll/save` for every table), no universal transaction/unit-of-work framework, no ORM-entity → domain-model → DTO mapper chain for rows that are already the shape needed. A query function returns a plain typed row or a named projection.
+- **(B)** The generic types `Db`, `Tx` and `Executor` come from `@offscreen/db`; a package declares no copy and re-exports none. `@offscreen/usage` still has its own `Db`/`Tx` aliases; replace them when a Change next owns that package.
+- **(D)** A business operation is a plain typed function that receives the native `Db`, or an `Executor`/`Tx` when it runs on the caller's connection. No service class or database wrapper around it.
+- **(D)** Organize files by business responsibility, not by technical layer: [Storyteller profiles](../../packages/domain/storyteller/src/profiles) separates creation, revisions, members and availability. Extract a shared mutation procedure only when it holds a real shared invariant, such as the lock, authorize, receipt order in [`mutation.ts`](../../packages/domain/storyteller/src/profiles/mutation.ts).
 
 ## Naming (D)
 
@@ -47,7 +50,9 @@ Explicit column names (rather than Drizzle's `casing` option) keep declarations 
 
 ## Transactions and concurrency
 
-- **(B)** The business operation owns the transaction: it calls `db.transaction(async (tx) => …)` and passes `tx` to the query functions it composes (query functions take the executor as their first parameter). Helpers never open their own transaction inside someone else's. No network/provider call inside an open transaction.
+- **(B)** The business operation owns the transaction: it calls `db.transaction(async (tx) => …)` and passes `tx` to the query functions it composes (query functions take the executor as their first parameter). Helpers never open or commit their own transaction inside someone else's. A native savepoint (`tx.transaction`) is the exception where atomicity needs it, as in [`createStoryInTransaction`](../../packages/domain/stories/src/stories/create-story.ts). No network/provider call inside an open transaction.
+- **(D)** Expected business outcomes are typed results ([errors](code-quality.md#typescript-conventions)). When a refusal arises after a provisional write, throw a dedicated exception that carries the outcome so the transaction rolls back, and turn it back into a result at the boundary that opened the transaction.
+- **(D)** Number the phases of a transaction whose ordering matters ([narration](code-quality.md#scan-first-narration-for-ai-authored-algorithms)). References: [explicit Drizzle queries](../../packages/domain/stories/src/stories/locks.ts), [a business-owned transaction](../../packages/platform/document-collections/src/collections/create-collection.ts).
 - **(B)** Concurrent updates are explicit: an optimistic `revision` column checked in the `UPDATE … WHERE revision = $expected` (0 rows → conflict result), or `SELECT … FOR UPDATE` (`.for('update')`) on the row that serializes the decision, or a unique constraint that makes the duplicate fail. State which one in a comment.
 - **(B)** Idempotency for retried commands is a unique key in the database (`operation_id`), not an in-memory check. Money/spend uses the existing usage fences ([spending](spending.md)).
 - **(B)** [AUTHZ/ENT dispatch boundary](../../docs/technical/platform/spending-and-entitlements.md#selected-authority-and-dispatch-boundary): mutable spend prerequisites use fresh reads on the same Usage transaction after finance-first and relevant stable owner locks. All affected writers serialize on those anchors (including absent-child predicates); ordinary unrelated domain writes need no finance lock. No root-to-finance upgrade, broad role grants, stale permission or network in the transaction. Prove actual role and writer/lock map at real integration; acknowledged dispatch is the cutoff, settlement survives revocation.
@@ -55,7 +60,7 @@ Explicit column names (rather than Drizzle's `casing` option) keep declarations 
 
 ```ts
 export async function publishRevision(
-  db: Database,
+  db: Db,
   input: PublishRevision,
 ): Promise<PublishResult> {
   return db.transaction(async (tx) => {

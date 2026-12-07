@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
-import type { Db } from '@offscreen/document-collections';
 import { AuthorityDenied } from '@offscreen/stories';
+import type { Db } from '@offscreen/db';
 import { lockContentScopeShared } from '../admission/command.js';
 import { ContentErasedError, readContentTexts } from '../content/content.js';
 import type { STEP_STATUSES } from '../db/tables.js';

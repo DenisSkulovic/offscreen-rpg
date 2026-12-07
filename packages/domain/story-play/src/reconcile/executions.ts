@@ -1,7 +1,7 @@
 import { isGrpcServiceError, type Client } from '@temporalio/client';
 import { WorkflowNotFoundError } from '@temporalio/common';
 import { sql } from 'drizzle-orm';
-import type { Db } from '@offscreen/document-collections';
+import type { Db } from '@offscreen/db';
 import { attemptWorkflowId } from '../execution/start.js';
 
 /*

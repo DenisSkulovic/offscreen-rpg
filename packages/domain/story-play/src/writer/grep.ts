@@ -1,5 +1,6 @@
 import { LocalToolRefusal } from '@offscreen/agents/composition';
-import type { EditionRef, Tx } from '@offscreen/document-collections';
+import type { EditionRef } from '@offscreen/document-collections';
+import type { Tx } from '@offscreen/db';
 import { loadActiveDrafts } from '../drafts/active.js';
 import { refuseRead } from '../effects/settle-read.js';
 import {

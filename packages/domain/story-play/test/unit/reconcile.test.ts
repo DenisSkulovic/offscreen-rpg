@@ -8,7 +8,7 @@ import {
 import { WorkflowNotFoundError } from '@temporalio/common';
 import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
-import type { Db } from '@offscreen/document-collections';
+import type { Db } from '@offscreen/db';
 import { startAdmitted, startAttempt } from '../../src/execution/start.js';
 import {
   advanceErasure,

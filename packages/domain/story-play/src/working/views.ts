@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import type { Tx } from '@offscreen/document-collections';
+import type { Tx } from '@offscreen/db';
 
 /** `working` documents come from working_file; `base` documents from the pinned edition. */
 export interface EffectiveDocument {

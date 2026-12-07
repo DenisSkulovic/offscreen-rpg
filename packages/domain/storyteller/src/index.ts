@@ -4,10 +4,7 @@ export {
 } from './builtins/manifest.js';
 export type { BuiltinManifest } from './builtins/manifest.js';
 export { builtinReleaseDigest, builtinRootId } from './builtins/digest.js';
-export {
-  publishBuiltinProfile,
-  readRelease,
-} from './builtins/publish.js';
+export { publishBuiltinProfile, readRelease } from './builtins/publish.js';
 export type {
   PreparedBuiltinProfile,
   PublishBuiltinRefusalCode,
@@ -21,14 +18,10 @@ export { prepareSkill } from './skills/publish.js';
 export type { PreparedSkill, SkillRefusal } from './skills/publish.js';
 export { cloneProfile } from './clone-profile.js';
 export type { CloneProfileInput } from './clone-profile.js';
-export {
-  createProfile,
-  removeProfileMember,
-  restoreProfile,
-  saveProfile,
-  setProfileAvailability,
-  setProfileMember,
-} from './profiles/operations.js';
+export { createProfile } from './profiles/create-profile.js';
+export { restoreProfile, saveProfile } from './profiles/revisions.js';
+export { removeProfileMember, setProfileMember } from './profiles/members.js';
+export { setProfileAvailability } from './profiles/availability.js';
 export {
   defaultProfile,
   getProfile,

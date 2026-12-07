@@ -1,9 +1,9 @@
 import { and, asc, eq } from 'drizzle-orm';
-import type { Tx } from '@offscreen/document-collections';
 import {
   readProfileRevision,
   type WriterFacingSettingsV1,
 } from '@offscreen/storyteller';
+import type { Tx } from '@offscreen/db';
 import type { OriginPin } from '../stories/schemas.js';
 import {
   resolveEffectiveSettings,

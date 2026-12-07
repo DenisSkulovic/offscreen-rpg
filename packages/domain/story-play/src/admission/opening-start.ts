@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import type { Actor, Db } from '@offscreen/document-collections';
+import type { Actor } from '@offscreen/document-collections';
+import type { Db } from '@offscreen/db';
 import { openingStartRequestSchema } from '../schemas/commands.js';
 import { openingStartEligibility } from './admit.js';
 import {

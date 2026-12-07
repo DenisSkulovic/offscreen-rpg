@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
+import type { Tx } from '@offscreen/db';
 import { chunkBounds, chunkTexts } from '../bodies.js';
 import { readTexts } from '../content/content.js';
-import type { Tx } from '../operations.js';
 
 /**
  * Derived search text (STOR-INV-1 §7.1 "Search"). A row of `collection_search_text` exists for a

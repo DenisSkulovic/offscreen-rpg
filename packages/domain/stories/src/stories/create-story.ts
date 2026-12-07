@@ -2,10 +2,9 @@ import { randomUUID } from 'node:crypto';
 import {
   createManagedCollection,
   type Actor,
-  type Db,
-  type Tx,
 } from '@offscreen/document-collections';
 import { requireSelectableProfileInTransaction } from '@offscreen/storyteller';
+import type { Db, Tx } from '@offscreen/db';
 import {
   validateSettings,
   type CreativeSettingsInput,

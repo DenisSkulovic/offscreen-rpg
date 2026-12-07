@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { and, desc, eq, sql } from 'drizzle-orm';
-import type { Actor, Db, Tx } from '@offscreen/document-collections';
+import type { Actor } from '@offscreen/document-collections';
 import { z } from 'zod';
+import type { Db, Tx } from '@offscreen/db';
 import { story, storyMember } from '../db/tables.js';
 import {
   listStoriesQuerySchema,

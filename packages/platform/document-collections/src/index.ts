@@ -30,7 +30,7 @@ export { decodePathCursor, encodePathCursor } from './editions/path-cursor.js';
 export { MAX_WINDOW_UNITS, windowUtf16 } from './editions/range.js';
 export { listDocumentsAt, readDocumentAt } from './editions/read.js';
 export type { ExactAuthorize } from './editions/read.js';
-export type { Actor, Db, GrantRole } from './operations.js';
+export type { Actor, GrantRole } from './operations.js';
 export { requireAdoptableEdition } from './adoption/require-adoptable-edition.js';
 export type { AdoptableEdition } from './adoption/require-adoptable-edition.js';
 export {
@@ -44,7 +44,6 @@ export type {
 } from './managed/managed.js';
 export { editionFilesystem } from './adapters/mastra-filesystem/edition-filesystem.js';
 export type { EditionFilesystemOptions } from './adapters/mastra-filesystem/edition-filesystem.js';
-export type { Tx } from './operations.js';
 export {
   GrepIncompleteError,
   grepEdition,

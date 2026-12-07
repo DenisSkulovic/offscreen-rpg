@@ -1,5 +1,5 @@
-import type { Db } from '@offscreen/document-collections';
 import { AuthorityDenied } from '@offscreen/stories';
+import type { Db } from '@offscreen/db';
 
 /** A database double that keeps the statements of the effect transactions. */
 export function settlementDouble(

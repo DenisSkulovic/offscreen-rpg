@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
-import type { Actor, Db, Tx } from '@offscreen/document-collections';
+import type { Actor } from '@offscreen/document-collections';
 import {
   readCurrentParticipant,
   type CurrentParticipant,
@@ -8,6 +8,7 @@ import {
 import { story } from '@offscreen/stories/db';
 import { UNTITLED_STORY_TITLE } from '@offscreen/stories/schemas';
 import { z } from 'zod';
+import type { Db, Tx } from '@offscreen/db';
 import {
   decisionEligibility,
   openingStartEligibility,

@@ -6,7 +6,7 @@ import {
   financeTransaction,
   type FinanceLock,
 } from '@offscreen/usage/composition';
-import type { Tx } from '@offscreen/document-collections';
+import type { Tx } from '@offscreen/db';
 import {
   admitDecision,
   type CommandDeps,

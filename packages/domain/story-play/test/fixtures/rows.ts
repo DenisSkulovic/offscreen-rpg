@@ -10,8 +10,6 @@ import {
   applyBatch,
   createCollection,
   readDocument,
-  type Db,
-  type Tx,
 } from '@offscreen/document-collections';
 import { createProfile } from '@offscreen/storyteller';
 import { admitInTransaction } from '../../src/admission/admit.js';
@@ -632,7 +630,7 @@ export async function i1Violations(
 // WVW-07 group-acceptance helpers (grep bounds, read/lock concurrency, effect records).
 // ---------------------------------------------------------------------------------------
 import { overlayGrep, type GrepOutput } from '../../src/working/grep.js';
-import type { Database } from '@offscreen/db';
+import type { Database, Db, Tx } from '@offscreen/db';
 
 export function identityOf(h: WorkingHarness): FenceIdentity {
   return {

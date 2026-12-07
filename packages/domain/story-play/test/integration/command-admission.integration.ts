@@ -19,7 +19,7 @@ import {
   type Observation,
   type Quote,
 } from '@offscreen/usage/composition';
-import type { Tx } from '@offscreen/document-collections';
+import type { Tx } from '@offscreen/db';
 import {
   admitDecision,
   type CommandDeps,

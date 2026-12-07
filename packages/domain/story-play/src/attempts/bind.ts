@@ -1,5 +1,4 @@
 import { eq, sql } from 'drizzle-orm';
-import type { Db } from '@offscreen/document-collections';
 import { readCaptureForAdmission } from '@offscreen/stories';
 import {
   bindRun,
@@ -8,6 +7,7 @@ import {
   type RunRef,
 } from '@offscreen/usage/composition';
 import { usageOperation } from '@offscreen/usage/db';
+import type { Db } from '@offscreen/db';
 import { admissionCompositionDigest } from '../admission/launch.js';
 import type { WriterAdmissionPolicy } from '../execution/writer-policy.js';
 import { WRITER_PURPOSES, type WriterPurpose } from '../writer/policy.js';

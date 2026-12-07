@@ -6,12 +6,11 @@ import {
   grepEdition,
   type BoundedMatcher,
   type BoundedMatchStop,
-  type Db,
   type EditionRef,
   type GrepEditionResult,
-  type Tx,
 } from '@offscreen/document-collections';
 import { AuthorityDenied, readCurrentParticipant } from '@offscreen/stories';
+import type { Db, Tx } from '@offscreen/db';
 import type { Fence, FenceIdentity } from '../attempts/fence.js';
 import { readUnerasedTexts } from '../content/content.js';
 import type { Invocation, ServedObservation } from '../effects/effects.js';

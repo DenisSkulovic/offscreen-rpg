@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { Tx } from '@offscreen/db';
 import { listDocumentsAt, readDocumentAt } from '../../src/index.js';
-import type { Tx } from '../../src/operations.js';
 
 /** A transaction double: every query is recorded and resolves to canned rows. */
 function fakeTx(rows: unknown[] = []) {

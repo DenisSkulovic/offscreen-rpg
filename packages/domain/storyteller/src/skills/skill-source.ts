@@ -2,8 +2,8 @@ import { inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import type { SkillVersionTree } from '@mastra/core/storage';
 import { CompositeVersionedSkillSource } from '@mastra/core/workspace';
+import type { Executor } from '@offscreen/db';
 import { skillVersion } from '../db/tables.js';
-import type { Executor } from '../db/types.js';
 import { PostgresBlobStore } from './blob-store.js';
 
 const treeSchema = z.object({

@@ -1,8 +1,9 @@
 import { and, eq, inArray } from 'drizzle-orm';
-import type { Actor, Db, Tx } from '@offscreen/document-collections';
+import type { Actor } from '@offscreen/document-collections';
 import { listMemberStories } from '@offscreen/stories';
 import { story, storyConfiguration } from '@offscreen/stories/db';
 import { readProfileRevision } from '@offscreen/storyteller';
+import type { Db, Tx } from '@offscreen/db';
 import {
   hasFirstPassage,
   playerPhaseOf,

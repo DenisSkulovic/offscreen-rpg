@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
+import type { Db, Executor, Tx } from '@offscreen/db';
 import {
   storytellerProfile,
   storytellerProfileMember,
@@ -6,7 +7,6 @@ import {
   type MemberRole,
   type ProfileKind,
 } from '../db/tables.js';
-import type { Db, Executor, Tx } from '../db/types.js';
 import {
   canReadCurrent,
   canReadHistory,

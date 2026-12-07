@@ -7,7 +7,7 @@ import {
   type LocalToolBinding,
   type ObserveEffect,
 } from '@offscreen/agents/composition';
-import type { Db } from '@offscreen/document-collections';
+import type { Db } from '@offscreen/db';
 import {
   recordRefusedMutation,
   type Invocation,

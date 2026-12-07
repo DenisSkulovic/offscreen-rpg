@@ -18,7 +18,7 @@ import {
   type WriteOptions,
 } from '@mastra/core/workspace';
 import { sql } from 'drizzle-orm';
-import type { Db, Tx } from '@offscreen/document-collections';
+import type { Db, Tx } from '@offscreen/db';
 import { lockContentScopeShared } from '../admission/command.js';
 import type { Fence } from '../attempts/fence.js';
 import {

@@ -1,9 +1,9 @@
 import { sql } from 'drizzle-orm';
 import {
   prepareManagedEdition,
-  type Db,
   type PreparedManagedEdition,
 } from '@offscreen/document-collections';
+import type { Db } from '@offscreen/db';
 import { contentFailureClass, readContentTexts } from '../content/content.js';
 import type { CapturedChange } from '../working/capture.js';
 import { offeredIntentionsSchema } from '../writer/proposal.js';

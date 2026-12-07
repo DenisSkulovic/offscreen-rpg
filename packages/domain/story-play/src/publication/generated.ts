@@ -1,4 +1,4 @@
-import type { Tx } from '@offscreen/document-collections';
+import type { Tx } from '@offscreen/db';
 import { commitPublication, type PublicationResult } from './commit.js';
 import { PublicationRefusal, type PreparedPublication } from './prepare.js';
 

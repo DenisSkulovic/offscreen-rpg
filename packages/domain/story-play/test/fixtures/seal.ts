@@ -2,7 +2,7 @@
 // setup no source function performs (publications, retained drafts, fault injection).
 import { createHash, randomUUID } from 'node:crypto';
 import type { TurnPorts } from '@offscreen/agents/turn';
-import { readDocument, type Tx } from '@offscreen/document-collections';
+import { readDocument } from '@offscreen/document-collections';
 import type { Invocation, Observation } from '../../src/effects/effects.js';
 import { createFence } from '../../src/attempts/fence.js';
 import type { Proposal } from '../../src/writer/proposal.js';
@@ -12,6 +12,7 @@ import type { WriterMission } from '../../src/writer/compose.js';
 import { admit, alice, key } from './rows.js';
 import { insertPublication, seedFoundation } from './publication.js';
 import type { Client } from 'pg';
+import type { Tx } from '@offscreen/db';
 import type { StoryPlayFixture } from './postgres.js';
 import {
   identityOf,

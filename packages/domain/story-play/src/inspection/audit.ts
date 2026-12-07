@@ -1,4 +1,4 @@
-import type { Tx } from '@offscreen/document-collections';
+import type { Tx } from '@offscreen/db';
 import { storyDiagnosticAccess } from '../db/tables.js';
 
 /** The audit row could not be written: the caller must not disclose. */

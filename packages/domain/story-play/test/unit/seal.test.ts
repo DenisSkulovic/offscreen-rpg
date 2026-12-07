@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Db, Tx } from '@offscreen/document-collections';
 import { LocalToolRefusal } from '@offscreen/agents/composition';
 import {
   CodecBusyError,
   CorruptContentError,
 } from '@offscreen/text-versioning';
+import type { Db, Tx } from '@offscreen/db';
 import { checkDraftCapacity } from '../../src/drafts/capacity.js';
 import { proposalSchemaFor, type Proposal } from '../../src/writer/proposal.js';
 import {

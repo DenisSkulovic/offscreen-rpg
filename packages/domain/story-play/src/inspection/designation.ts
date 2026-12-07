@@ -1,6 +1,7 @@
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
-import type { Actor, Tx } from '@offscreen/document-collections';
+import type { Actor } from '@offscreen/document-collections';
 import { AuthorityDenied, requireCurrentParticipant } from '@offscreen/stories';
+import type { Tx } from '@offscreen/db';
 import { storyDiagnosticDesignation } from '../db/tables.js';
 import { devCapabilities, type InspectionConfig } from './config.js';
 

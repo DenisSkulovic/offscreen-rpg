@@ -1,7 +1,8 @@
 import { sql } from 'drizzle-orm';
-import { readDocumentAt, type Tx } from '@offscreen/document-collections';
+import { readDocumentAt } from '@offscreen/document-collections';
 import { readCaptureForAdmission } from '@offscreen/stories';
 import { readProfileRevision, skillSourceFor } from '@offscreen/storyteller';
+import type { Tx } from '@offscreen/db';
 import { parseAdoptionScope } from '../at-hand/convert.js';
 import type { WriterContext, WriterDeps } from './compose.js';
 

@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import type { Tx } from '@offscreen/document-collections';
+import type { Tx } from '@offscreen/db';
 
 export type ChangeKind = 'added' | 'modified' | 'moved' | 'removed' | 'scratch';
 

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { Tx } from '@offscreen/db';
 import { requireAdoptableEdition } from '../../src/adoption/require-adoptable-edition.js';
-import { NOT_AVAILABLE, type Actor, type Tx } from '../../src/operations.js';
+import { NOT_AVAILABLE, type Actor } from '../../src/operations.js';
 
 const alice: Actor = { userId: 'alice' };
 const ID = '3f2a9c1e-5b7d-4e8a-9c3b-1d2e3f4a5b6c';

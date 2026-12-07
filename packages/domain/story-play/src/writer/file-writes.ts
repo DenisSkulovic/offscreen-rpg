@@ -3,8 +3,8 @@ import type {
   InvocationResult,
   LocalToolBinding,
 } from '@offscreen/agents/composition';
-import type { Db } from '@offscreen/document-collections';
 import { AuthorityDenied } from '@offscreen/stories';
+import type { Db } from '@offscreen/db';
 import type { Fence } from '../attempts/fence.js';
 import { recordRefusedMutation } from '../effects/effects.js';
 

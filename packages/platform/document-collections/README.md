@@ -6,14 +6,14 @@ Contracts:
 - [LIB E2](../../../work/designs/open/library/E2-CONSOLIDATED.md) and [RET E2](../../../work/designs/open/retrieval/E2-CONSOLIDATED.md);
 - storage and search projection: [STOR-INV-1 §7](../../../work/designs/open/library/STORAGE-INVESTIGATION.md) and OD-W10-1.
 
-Built by WVW-01, WVW-02, WVW-R01 and [WVW-10](../../../work/changes/archive/2026-12/other/2026-12-06--wvw-10-text-storage/CHANGE.md) on `implementation/domain-wave-v`. Private workspace; there is no app consumer yet.
+Built by WVW-01, WVW-02, WVW-R01 and [WVW-10](../../../work/changes/archive/2026-12/other/2026-12-06--wvw-10-text-storage/CHANGE.md). Private workspace. Consumed in source by the API [collections module](../../../apps/api/src/modules/collections), `@offscreen/stories`, `@offscreen/story-play` and, for its browser-safe schemas, `@offscreen/web-stories`; that is not operational acceptance or deployment. The native `Db`, `Tx` and `Executor` types come from [`@offscreen/db`](../../foundation/db/README.md).
 
 ## Layout
 
 | Path | Content |
 | --- | --- |
 | `src/db/tables.ts` | Drizzle tables (`./db` export, for `tools/db-migrations`) |
-| `src/operations.ts` | Executor types, canonical digest, operation receipts, root lock, serialization retry, shared results |
+| `src/operations.ts` | `Actor`, canonical digest, operation receipts, root lock, serialization retry, shared results |
 | `src/collections/` | `createCollection`, `setGrantRole`, `revokeGrant` |
 | `src/documents/` | Path envelope, batch and single edits (`commitEdit`) |
 | `src/content/content.ts` | Content store: `writeContents` (delta or full frame by chain policy), `readTexts` (one recursive chain read, decode and verify) |

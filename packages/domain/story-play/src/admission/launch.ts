@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { StarterRelease } from '@offscreen/content-packages';
-import type { Actor, Db, Tx } from '@offscreen/document-collections';
+import type { Actor } from '@offscreen/document-collections';
 import {
   lockStoryRoot,
   readCaptureForAdmission,
@@ -19,6 +19,7 @@ import {
   type FinanceLock,
   type RuleProposal,
 } from '@offscreen/usage/composition';
+import type { Db, Tx } from '@offscreen/db';
 import { compositionDigest } from '../execution/composition-digest.js';
 import {
   quotePayloadSchema,

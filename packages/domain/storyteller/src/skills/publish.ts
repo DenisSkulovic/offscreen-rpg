@@ -3,9 +3,9 @@ import { sql, eq } from 'drizzle-orm';
 import type { SkillSource } from '@mastra/core/workspace';
 import { collectSkillForPublish } from '@mastra/core/workspace';
 import type { SkillVersionTree, StorageBlobEntry } from '@mastra/core/storage';
+import type { Db } from '@offscreen/db';
 import { canonicalDigest } from '../canonical.js';
 import { skillVersion } from '../db/tables.js';
-import type { Db } from '../db/types.js';
 import { PostgresBlobStore, verifySkillTreeBlobs } from './blob-store.js';
 
 /**

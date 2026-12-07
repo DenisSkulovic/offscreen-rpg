@@ -1,4 +1,4 @@
-import type { Tx } from '@offscreen/document-collections';
+import type { Tx } from '@offscreen/db';
 import {
   storyConfiguration,
   storyConfigurationReference,

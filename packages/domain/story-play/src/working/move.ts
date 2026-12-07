@@ -3,7 +3,7 @@ import {
   type WorkspaceFilesystem,
 } from '@mastra/core/workspace';
 import { sql } from 'drizzle-orm';
-import type { Tx } from '@offscreen/document-collections';
+import type { Tx } from '@offscreen/db';
 import type { WorkingArea } from './views.js';
 
 /** Writer mission mounts of the working areas (WSP E2 §4). */

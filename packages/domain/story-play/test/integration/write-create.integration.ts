@@ -9,7 +9,8 @@ import {
   WORKSPACE_TOOLS_CONFIG,
   workspaceToolBindings,
 } from '@offscreen/agents/composition';
-import { readDocument, type Tx } from '@offscreen/document-collections';
+import { readDocument } from '@offscreen/document-collections';
+import type { Tx } from '@offscreen/db';
 import { createFence } from '../../src/attempts/fence.js';
 import type { Invocation } from '../../src/effects/effects.js';
 import { createReadFence } from '../../src/effects/read-fence.js';

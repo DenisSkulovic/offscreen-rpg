@@ -1,5 +1,4 @@
 import { eq, sql } from 'drizzle-orm';
-import type { Db } from '@offscreen/document-collections';
 import { AuthorityDenied } from '@offscreen/stories';
 import {
   closeOperation,
@@ -8,6 +7,7 @@ import {
   type FinanceResult,
 } from '@offscreen/usage/composition';
 import { usageOperation } from '@offscreen/usage/db';
+import type { Db } from '@offscreen/db';
 import { lockContentScopeShared } from '../admission/command.js';
 import { isClearedForRetry } from '../admission/retry.js';
 import { buildTrustedClose } from '../steps/binding.js';

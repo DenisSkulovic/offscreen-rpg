@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
-import type { Db } from '@offscreen/document-collections';
 import { AuthorityDenied } from '@offscreen/stories';
+import type { Db } from '@offscreen/db';
 
 export interface NotInvokedEffect {
   readonly effectKey: string;

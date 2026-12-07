@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { Client } from 'pg';
-import type { Db } from '@offscreen/document-collections';
 import {
   createProfile,
   saveProfile,
   type ProfileContent,
 } from '@offscreen/storyteller';
+import type { Db } from '@offscreen/db';
 import {
   createStory,
   createStoryInTransaction,

@@ -1,5 +1,5 @@
-import type { Db } from './db/types.js';
-import { createRoot } from './profiles/operations.js';
+import type { Db } from '@offscreen/db';
+import { createRoot } from './profiles/create-profile.js';
 import {
   contentOf,
   exactRevision,

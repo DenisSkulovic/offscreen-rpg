@@ -9,7 +9,6 @@ import {
   createCollection,
   revokeGrant,
   setGrantRole,
-  type Db,
 } from '@offscreen/document-collections';
 import {
   createProfile,
@@ -17,6 +16,7 @@ import {
   setProfileMember,
   type ProfileContent,
 } from '@offscreen/storyteller';
+import type { Db } from '@offscreen/db';
 import {
   AuthorityDenied,
   StoryCreationRefused,

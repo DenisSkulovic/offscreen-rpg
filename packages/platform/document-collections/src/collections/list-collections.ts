@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { and, asc, eq, gt, max, or, sql } from 'drizzle-orm';
+import type { Db } from '@offscreen/db';
 import {
   adoptableRootWhere,
   catalogueScopeGrantWhere,
@@ -10,7 +11,7 @@ import {
   collectionGrant,
   documentCollection,
 } from '../db/tables.js';
-import type { Actor, Db, NotAvailable } from '../operations.js';
+import type { Actor, NotAvailable } from '../operations.js';
 import { NOT_AVAILABLE } from '../operations.js';
 import { likeContains } from '../search/search.js';
 

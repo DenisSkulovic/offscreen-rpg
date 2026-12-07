@@ -6,7 +6,7 @@ import {
   readArchive,
   readArchiveDocument,
 } from '../../src/archive/read.js';
-import type { Db } from '@offscreen/document-collections';
+import type { Db } from '@offscreen/db';
 
 const id = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;

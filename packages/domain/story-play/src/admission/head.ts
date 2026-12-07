@@ -1,6 +1,6 @@
 import { and, desc, eq } from 'drizzle-orm';
-import type { Tx } from '@offscreen/document-collections';
 import { z } from 'zod';
+import type { Tx } from '@offscreen/db';
 import { storyPlayAdmission, storyPublication } from '../db/tables.js';
 
 const commandKeySchema = z.string().min(1).max(128);

@@ -1,6 +1,7 @@
 import { and, asc, eq, gt } from 'drizzle-orm';
-import type { Actor, Db, Tx } from '@offscreen/document-collections';
+import type { Actor } from '@offscreen/document-collections';
 import { z } from 'zod';
+import type { Db, Tx } from '@offscreen/db';
 import {
   storyPlayAdmission,
   storyPlayAttempt,

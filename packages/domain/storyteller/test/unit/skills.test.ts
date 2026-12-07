@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { InMemoryBlobStore } from '@mastra/core/storage';
 import { CompositeVersionedSkillSource } from '@mastra/core/workspace';
+import type { Db } from '@offscreen/db';
 import {
   persistPreparedSkill,
   prepareSkill,
@@ -11,7 +12,6 @@ import {
   PostgresBlobStore,
   verifySkillTreeBlobs,
 } from '../../src/skills/blob-store.js';
-import type { Db } from '../../src/db/types.js';
 import { skillVersion } from '../../src/db/tables.js';
 import { memorySource, skillMd } from '../fixtures/skills/memory-source.js';
 

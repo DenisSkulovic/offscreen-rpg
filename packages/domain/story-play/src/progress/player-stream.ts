@@ -1,5 +1,6 @@
-import type { Actor, Db } from '@offscreen/document-collections';
+import type { Actor } from '@offscreen/document-collections';
 import { requireCurrentParticipant } from '@offscreen/stories';
+import type { Db } from '@offscreen/db';
 import type { PlayerEvent } from '../schemas/progress.js';
 import { hintChannel } from './hints.js';
 import type { PlayerSnapshot, ReadPlayerPhase } from './player-phase.js';

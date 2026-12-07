@@ -10,7 +10,7 @@ import {
   type Frame,
 } from '@offscreen/text-versioning';
 import { sql } from 'drizzle-orm';
-import type { Db, Tx } from '@offscreen/document-collections';
+import type { Db, Tx } from '@offscreen/db';
 import { CONTENT_SCOPE_LOCK_CLASS } from '../admission/command.js';
 import { storyPlayContent } from '../db/tables.js';
 import {

@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
-import type { Tx } from '@offscreen/document-collections';
 import { admitSponsoredFunding } from '@offscreen/entitlements';
 import { AuthorityDenied, requireCurrentParticipant } from '@offscreen/stories';
 import {
@@ -12,6 +11,7 @@ import {
   type TrustedContext,
 } from '@offscreen/usage/composition';
 import { usageLane } from '@offscreen/usage/db';
+import type { Tx } from '@offscreen/db';
 import { canonicalIntentJson, sha256Hex } from '../admission/intent.js';
 import { WRITER_PURPOSES, type WriterPurpose } from '../writer/policy.js';
 import type {

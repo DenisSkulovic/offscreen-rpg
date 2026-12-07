@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
-import type { Tx } from '@offscreen/document-collections';
 import { AuthorityDenied, requireCurrentParticipant } from '@offscreen/stories';
+import type { Tx } from '@offscreen/db';
 import { storyPlayAdmission, storyPlayAttempt } from '../db/tables.js';
 
 export interface FenceIdentity {

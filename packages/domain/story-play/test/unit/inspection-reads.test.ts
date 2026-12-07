@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { drizzle } from 'drizzle-orm/pg-proxy';
-import type { Db } from '@offscreen/document-collections';
+import type { Db } from '@offscreen/db';
 import * as tables from '../../src/db/tables.js';
 import { AuditUnavailable } from '../../src/inspection/audit.js';
 import { inspectionConfigSchema } from '../../src/inspection/config.js';

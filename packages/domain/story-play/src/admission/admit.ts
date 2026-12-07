@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
-import type { Tx } from '@offscreen/document-collections';
 import {
   AuthorityDenied,
   createStoryInTransaction,
@@ -10,6 +9,7 @@ import {
   type CreationOrigin,
   type CurrentParticipant,
 } from '@offscreen/stories';
+import type { Tx } from '@offscreen/db';
 import { insertAttempt, lockLatestAttempt } from '../attempts/attempts.js';
 import { storyPlayAdmission, storyPlayAttempt } from '../db/tables.js';
 import {

@@ -1,10 +1,10 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
-import type { Tx } from '@offscreen/document-collections';
 import { lockStoryRoot } from '@offscreen/stories';
 import {
   lockActorAndPayer,
   type FinanceLock,
 } from '@offscreen/usage/composition';
+import type { Tx } from '@offscreen/db';
 import {
   storyPlayAdmission,
   storyPlayAttempt,

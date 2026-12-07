@@ -15,7 +15,7 @@ import type {
   TurnPorts,
   ToolOutcome,
 } from '@offscreen/agents/turn';
-import { readDocumentAt, type Db, type Tx } from '@offscreen/document-collections';
+import { readDocumentAt } from '@offscreen/document-collections';
 import { createProfile } from '@offscreen/storyteller';
 import {
   composeWriterMission,
@@ -29,6 +29,7 @@ import {
   commitManagedEdition,
   prepareManagedEdition,
 } from '@offscreen/document-collections';
+import type { Db, Tx } from '@offscreen/db';
 import { createFence } from '../../src/attempts/fence.js';
 import { createReadFence } from '../../src/effects/read-fence.js';
 import { workingFilesystem } from '../../src/working/filesystem.js';

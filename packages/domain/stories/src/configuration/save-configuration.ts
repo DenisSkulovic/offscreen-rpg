@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm';
-import type { Actor, Db, Tx } from '@offscreen/document-collections';
+import type { Actor } from '@offscreen/document-collections';
 import { requireSelectableProfileInTransaction } from '@offscreen/storyteller';
+import type { Db, Tx } from '@offscreen/db';
 import {
   story,
   storyConfiguration,

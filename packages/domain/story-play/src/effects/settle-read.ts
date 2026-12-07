@@ -1,9 +1,9 @@
 import { sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { LocalToolRefusal } from '@offscreen/agents/composition';
-import type { Db, Tx } from '@offscreen/document-collections';
 import { AuthorityDenied } from '@offscreen/stories';
 import { CorruptContentError } from '@offscreen/text-versioning';
+import type { Db, Tx } from '@offscreen/db';
 import { lockContentScopeShared } from '../admission/command.js';
 import type { Fence } from '../attempts/fence.js';
 import {

@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
-import type { Tx } from '@offscreen/document-collections';
 import { AuthorityDenied } from '@offscreen/stories';
+import type { Tx } from '@offscreen/db';
 import type { WorkingArea } from './views.js';
 
 /** Locks the set `FOR NO KEY UPDATE` and checks it belongs to the fenced attempt and is open, and that the fenced attempt's story is `storyId` (the story of every revision row written). `next` is `revision_seq + 1`; `commitRevision` stores it. */

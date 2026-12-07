@@ -6,10 +6,10 @@ import {
 } from '@offscreen/agents/composition';
 import {
   documentHistory,
-  type Db,
   type DocumentHistoryResult,
   type EditionRef,
 } from '@offscreen/document-collections';
+import type { Db } from '@offscreen/db';
 import type { Fence } from '../attempts/fence.js';
 import type { Invocation } from '../effects/effects.js';
 import type { ReadFence } from '../effects/read-fence.js';

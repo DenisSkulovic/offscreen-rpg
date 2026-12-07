@@ -19,11 +19,10 @@ import {
 } from '@offscreen/agents/turn';
 import {
   editionFilesystem,
-  type Db,
   type EditionRef,
-  type Tx,
 } from '@offscreen/document-collections';
 import { z } from 'zod';
+import type { Db, Tx } from '@offscreen/db';
 import { createFence, type Fence } from '../attempts/fence.js';
 import { createReadFence, type ReadFence } from '../effects/read-fence.js';
 import type { Disclosure, Invocation } from '../effects/effects.js';

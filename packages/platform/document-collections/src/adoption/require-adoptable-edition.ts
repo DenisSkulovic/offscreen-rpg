@@ -1,4 +1,5 @@
 import { and, eq, sql } from 'drizzle-orm';
+import type { Tx } from '@offscreen/db';
 import { hasCurrentGrant, isAdoptableRoot } from './eligibility.js';
 import { collectionEdition, collectionIndexedEdition } from '../db/tables.js';
 import {
@@ -7,7 +8,6 @@ import {
   readGrantRole,
   type Actor,
   type NotAvailable,
-  type Tx,
 } from '../operations.js';
 import { ensureIndexed } from '../search/indexed-text.js';
 import {

@@ -1,5 +1,6 @@
-import type { Actor, Db, Tx } from '@offscreen/document-collections';
+import type { Actor } from '@offscreen/document-collections';
 import { AuthorityDenied } from '@offscreen/stories';
+import type { Db, Tx } from '@offscreen/db';
 import { AuditUnavailable, recordAccess } from '../inspection/audit.js';
 import type { InspectionConfig } from '../inspection/config.js';
 import { requireInspector } from '../inspection/designation.js';

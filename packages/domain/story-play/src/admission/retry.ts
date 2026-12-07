@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import type { Actor, Db, Tx } from '@offscreen/document-collections';
+import type { Actor } from '@offscreen/document-collections';
 import {
   inspectOperation,
   type FinanceLock,
 } from '@offscreen/usage/composition';
+import type { Db, Tx } from '@offscreen/db';
 import { lockLatestAttempt } from '../attempts/attempts.js';
 import { storyPlayAdmission, storyPlayAttempt } from '../db/tables.js';
 import { retryRequestSchema } from '../schemas/commands.js';

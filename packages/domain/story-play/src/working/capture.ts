@@ -1,4 +1,4 @@
-import type { Tx } from '@offscreen/document-collections';
+import type { Tx } from '@offscreen/db';
 import { listChanges, type Change } from './changes.js';
 
 /** `{path}` selects the live candidate document there; `{removed: basePath}` a removal (R1-1). */

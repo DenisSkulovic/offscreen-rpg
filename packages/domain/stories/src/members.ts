@@ -1,6 +1,7 @@
 import { and, count, eq } from 'drizzle-orm';
-import type { Actor, Db, Tx } from '@offscreen/document-collections';
+import type { Actor } from '@offscreen/document-collections';
 import { z } from 'zod';
+import type { Db, Tx } from '@offscreen/db';
 import { storyMember } from './db/tables.js';
 import { lockMember, lockStory } from './stories/locks.js';
 import {

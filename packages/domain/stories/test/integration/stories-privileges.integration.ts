@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
-import { createCollection, type Db } from '@offscreen/document-collections';
+import { createCollection } from '@offscreen/document-collections';
 import { createProfile } from '@offscreen/storyteller';
+import type { Db } from '@offscreen/db';
 import { createStory } from '../../src/index.js';
 import { provision, type StoriesFixture } from '../fixtures/postgres.js';
 import {

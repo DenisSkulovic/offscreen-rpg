@@ -1,6 +1,6 @@
 import { and, eq, sql } from 'drizzle-orm';
-import type { Tx } from '@offscreen/document-collections';
 import { z } from 'zod';
+import type { Tx } from '@offscreen/db';
 import type {
   DecisionCommand,
   OpeningStartCommand,

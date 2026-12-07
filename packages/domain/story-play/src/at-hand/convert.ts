@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import type { Tx } from '@offscreen/document-collections';
+import type { Tx } from '@offscreen/db';
 import { MAX_AT_HAND } from '../db/tables.js';
 
 /** One served observation of the attempt with the ordinal of the effect that carried it. */

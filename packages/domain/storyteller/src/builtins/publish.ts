@@ -1,10 +1,10 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import type { Db, Tx } from '@offscreen/db';
 import {
   skillVersion,
   storytellerBuiltinRelease,
   storytellerProfile,
 } from '../db/tables.js';
-import type { Db, Tx } from '../db/types.js';
 import { canonicalJson } from '../canonical.js';
 import {
   allSkillVersionsExist,

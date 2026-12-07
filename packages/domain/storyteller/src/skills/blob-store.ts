@@ -2,9 +2,9 @@ import { createHash } from 'node:crypto';
 import { inArray, eq } from 'drizzle-orm';
 import { BlobStore } from '@mastra/core/storage';
 import type { SkillVersionTree, StorageBlobEntry } from '@mastra/core/storage';
+import type { Executor } from '@offscreen/db';
 import { canonicalDigest } from '../canonical.js';
 import { skillBlob } from '../db/tables.js';
-import type { Executor } from '../db/types.js';
 
 type BlobRow = typeof skillBlob.$inferSelect;
 

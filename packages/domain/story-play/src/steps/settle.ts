@@ -1,5 +1,4 @@
 import { sql } from 'drizzle-orm';
-import type { Db } from '@offscreen/document-collections';
 import {
   financeTransaction,
   observeAttempt,
@@ -7,6 +6,7 @@ import {
   type FinanceResult,
   type RunRef,
 } from '@offscreen/usage/composition';
+import type { Db } from '@offscreen/db';
 import { lockContentScopeShared } from '../admission/command.js';
 import type { FenceIdentity } from '../attempts/fence.js';
 import { ContentErasedError, referenceContent } from '../content/content.js';

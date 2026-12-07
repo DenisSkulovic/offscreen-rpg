@@ -1,6 +1,6 @@
 import { and, eq, sql } from 'drizzle-orm';
-import type { Db } from '@offscreen/document-collections';
 import { AuthorityDenied, requireCurrentParticipant } from '@offscreen/stories';
+import type { Db } from '@offscreen/db';
 import { storyPlayAdmission, storyPlayAttempt } from '../db/tables.js';
 import { decideReceipt, type WorkingResult } from './receipts.js';
 

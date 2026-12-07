@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { StarterRelease } from '@offscreen/content-packages';
-import type { Actor, Db, Tx } from '@offscreen/document-collections';
+import type { Actor } from '@offscreen/document-collections';
 import {
   AuthorityDenied,
   INVENTION_DOMAINS,
@@ -15,6 +15,7 @@ import {
   type ProfilePin,
 } from '@offscreen/storyteller';
 import { digestOf } from '@offscreen/text-versioning';
+import type { Db, Tx } from '@offscreen/db';
 import { storyPlayAdmission, storyPlayAttempt } from '../db/tables.js';
 import {
   signQuote,

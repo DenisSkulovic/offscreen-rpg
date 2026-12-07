@@ -45,3 +45,9 @@ export function createDatabase(
 }
 
 export type Database = ReturnType<typeof createDatabase>;
+
+/** The native Drizzle client and its native transaction; no wrapper. */
+export type Db = Database['db'];
+export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+/** Either of the two. A function that must be atomic asks for `Tx`. */
+export type Executor = Db | Tx;

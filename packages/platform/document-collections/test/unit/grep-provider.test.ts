@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { FileNotFoundError, UnsupportedGrepPatternError } from '@mastra/core/workspace';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { PgDialect } from 'drizzle-orm/pg-core';
+import type { Db, Tx } from '@offscreen/db';
 import { editionFilesystem } from '../../src/adapters/mastra-filesystem/edition-filesystem.js';
 import {
   GrepIncompleteError,
@@ -20,7 +21,6 @@ import {
   type ScanOptions,
 } from '../../src/adapters/mastra-filesystem/grep.js';
 import { normalizeMaskedIds } from '../../src/search/mask.js';
-import type { Db, Tx } from '../../src/operations.js';
 
 const MID = 'aaaaaaaa-5b7d-4e8a-9c3b-1d2e3f4a5b6c';
 const ref = { collectionId: '00000000-0000-4000-8000-000000000001', edition: 3 };

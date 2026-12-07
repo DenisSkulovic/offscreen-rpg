@@ -10,6 +10,7 @@ import {
   digestOf,
   encodeFull,
 } from '@offscreen/text-versioning';
+import type { Db } from '@offscreen/db';
 import {
   readDocument,
   requireAdoptableEdition,
@@ -17,7 +18,6 @@ import {
   searchDocuments,
   setGrantRole,
   editionFilesystem,
-  type Db,
   type SearchItem,
 } from '../../src/index.js';
 import { provision, type CollectionsFixture } from '../fixtures/postgres.js';

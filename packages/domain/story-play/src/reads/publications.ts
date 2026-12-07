@@ -1,14 +1,10 @@
 import { and, desc, eq, lt } from 'drizzle-orm';
-import {
-  readDocumentAt,
-  type Actor,
-  type Db,
-  type Tx,
-} from '@offscreen/document-collections';
+import { readDocumentAt, type Actor } from '@offscreen/document-collections';
 import { requireCurrentParticipant } from '@offscreen/stories';
 import { story } from '@offscreen/stories/db';
 import { CodecBusyError } from '@offscreen/text-versioning';
 import { z } from 'zod';
+import type { Db, Tx } from '@offscreen/db';
 import { storyPublication } from '../db/tables.js';
 import {
   PUBLICATIONS_PAGE_MAX,

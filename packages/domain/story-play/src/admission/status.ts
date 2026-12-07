@@ -1,9 +1,10 @@
 import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
-import type { Actor, Db, Tx } from '@offscreen/document-collections';
+import type { Actor } from '@offscreen/document-collections';
 import {
   financeTransaction,
   lockActorAndPayer,
 } from '@offscreen/usage/composition';
+import type { Db, Tx } from '@offscreen/db';
 import {
   storyPlayAdmission,
   storyPlayAttempt,

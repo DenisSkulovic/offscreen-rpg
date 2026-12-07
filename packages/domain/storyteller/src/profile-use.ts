@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Executor, Tx } from './db/types.js';
+import type { Executor, Tx } from '@offscreen/db';
 import {
   accessOf,
   exactRevision,

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import type { Tx } from '@offscreen/document-collections';
+import type { Tx } from '@offscreen/db';
 import { referenceContent } from '../content/content.js';
 import { storyRetainedDraft } from '../db/tables.js';
 

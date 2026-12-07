@@ -2,9 +2,9 @@ import { and, eq } from 'drizzle-orm';
 import {
   requireAdoptableEdition,
   type Actor,
-  type Tx,
 } from '@offscreen/document-collections';
 import { collectionEdition } from '@offscreen/document-collections/db';
+import type { Tx } from '@offscreen/db';
 import { deriveAlias } from './alias.js';
 import type { ReferenceInput } from '../stories/schemas.js';
 

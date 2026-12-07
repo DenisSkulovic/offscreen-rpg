@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { sql, type SQL } from 'drizzle-orm';
+import type { Db, Tx } from '@offscreen/db';
 import { chunkBounds, chunkTexts } from '../bodies.js';
 import { readTexts } from '../content/content.js';
 import {
@@ -20,9 +21,7 @@ import {
 import {
   NOT_AVAILABLE,
   retryOnSerializationFailure,
-  type Db,
   type NotAvailable,
-  type Tx,
 } from '../operations.js';
 import { extractLines } from './lines.js';
 import { MAX_MASKED_DOCUMENTS, maskedOut, normalizeMaskedIds } from './mask.js';

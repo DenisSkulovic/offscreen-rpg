@@ -8,7 +8,6 @@ import { after, before, test } from 'node:test';
 import { Client } from 'pg';
 import { CHAIN_POLICY, digestOf } from '@offscreen/text-versioning';
 import { setCapabilities } from '@offscreen/stories';
-import type { Tx } from '@offscreen/document-collections';
 import { lockContentScopeShared } from '../../src/admission/command.js';
 import {
   ContentErasedError,
@@ -32,6 +31,7 @@ import {
   waitForScopeWaiters,
 } from '../fixtures/rows.js';
 import { sql } from 'drizzle-orm';
+import type { Tx } from '@offscreen/db';
 
 let fx: StoryPlayFixture;
 let admin: Client;

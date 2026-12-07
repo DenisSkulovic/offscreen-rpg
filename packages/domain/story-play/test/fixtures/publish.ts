@@ -9,8 +9,8 @@ import {
   commitManagedEdition,
   prepareManagedEdition,
   readDocumentAt,
-  type Tx,
 } from '@offscreen/document-collections';
+import type { Tx } from '@offscreen/db';
 import type { PreparedPublication } from '../../src/publication/prepare.js';
 import { preparePublication } from '../../src/publication/prepare.js';
 import { publishGenerated } from '../../src/publication/generated.js';
