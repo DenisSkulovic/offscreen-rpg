@@ -529,7 +529,7 @@ defineGroup({
       to: ['not-installed-pkg'],
     },
     {
-      id: 'UR-N6 missing relative target (a warning)',
+      id: 'UR-N6 missing relative target (module-graph unresolved-relative, a warning)',
       severity: 'warn',
       rule: 'no-unresolvable',
       from: 'packages/domain/c1/src/unknown-rel.ts',
@@ -802,7 +802,7 @@ const CYCLE_FILES = {
   'packages/domain/c1/src/a.ts': "import './b';\nexport const a = 1;\n",
   'packages/domain/c1/src/b.ts': "import './a';\nexport const b = 1;\n",
   'packages/domain/c1/src/solo.ts': 'export const s = 1;\n',
-  // Type-only cycle: not reported, by design (tsPreCompilationDeps is false).
+  // Type-only cycle: dropped by design (module-graph reported it as a warning, tsPreCompilationDeps is false).
   'packages/domain/c1/src/ty-a.ts':
     "import type { B } from './ty-b';\nexport type A = { b?: B };\n",
   'packages/domain/c1/src/ty-b.ts':

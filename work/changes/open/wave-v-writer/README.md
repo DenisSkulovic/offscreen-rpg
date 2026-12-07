@@ -60,6 +60,7 @@
 | [WVW-08](../../archive/2026-12/other/2026-12-06--wvw-08-writer-publication/CHANGE.md) | Purpose-specific writer composition and sealing; publication relations with the admission-to-publication composite FKs; the internal `commitPublication` body with its generated and prepared-opening predicates; retained drafts; immutable at-hand rows; archive and history reads | WVW-03, WVW-06, WVW-07, WVW-10 | 4. **DONE at source scope.** G01 PASS. Native publication proof NOT RUN, carried by WVW-09 |
 | [WVW-09](../../archive/2026-12/other/2026-12-07--wvw-09-joint-qualification/CHANGE.md) | Joint provider-free qualification of the whole boundary: foundation, opening and three continuations over a scripted model, plus an authored prepared opening | WVW-08 | 4 (proof). **DONE at source scope, joined 2026-12-07** |
 | [WVW-10](../../archive/2026-12/other/2026-12-06--wvw-10-text-storage/CHANGE.md) | Text storage correction (STOR-INV-1): Text Versioning renewed as the shared zstd codec; Collections content as collection-scoped delta chains with an indexed-text projection; on-demand historical search; one migration with backfill | WVW-02, WVW-04 (joined) | 3, before WVW-07. **DONE at source scope, joined 2026-12-06** |
+| [WVW-R02](wvw-r02-retrieval-correction/CHANGE.md) | Retrieval correction: search consistency, authority, effect settlement and observation defects, A04 reconciliation and focused qualification | WVW-09, WVW-10 | Corrective. **Commissioned 2026-12-07, in construction** |
 
 ```mermaid
 graph LR

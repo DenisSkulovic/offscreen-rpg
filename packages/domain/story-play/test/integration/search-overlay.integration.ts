@@ -4,13 +4,16 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { and, eq, inArray } from 'drizzle-orm';
+import type { SearchItem } from '@offscreen/document-collections';
+import { AuthorityDenied } from '@offscreen/stories';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
-import { createReadFence } from '../../src/effects/read-fence.js';
 import { workingFile } from '../../src/db/tables.js';
 import { createOverlaySearch } from '../../src/writer/search-overlay.js';
 import {
+  bounded,
   identityOf,
   openWorking,
+  withMigrator,
   type WorkingHarness,
 } from '../fixtures/rows.js';
 
@@ -22,15 +25,21 @@ after(async () => {
   await fx?.cleanup();
 });
 
-const searchOf = (h: WorkingHarness) =>
+/** `afterMasks` is the barrier: it runs once the search's snapshot holds the masked ids. */
+const searchOf = (
+  h: WorkingHarness,
+  afterMasks: () => Promise<void> = async () => {},
+  identity = identityOf(h),
+) =>
   createOverlaySearch({
     db: fx.runtime,
     edition: { collectionId: h.base.collectionId, edition: h.base.edition },
-    storyId: h.storyId,
+    identity,
     setId: h.setId,
-    readFence: createReadFence(identityOf(h)),
-    maskedIds: async (tx) =>
-      new Set(
+    // The barrier waits on another connection, so the operation deadline is not under test.
+    deadlineMs: 60_000,
+    maskedIds: async (tx) => {
+      const ids = new Set(
         (
           await tx
             .select({ id: workingFile.documentId })
@@ -42,19 +51,52 @@ const searchOf = (h: WorkingHarness) =>
               ),
             )
         ).map((r) => r.id),
-      ),
+      );
+      await afterMasks();
+      return ids;
+    },
   });
 
-async function found(h: WorkingHarness, query: string): Promise<string[]> {
-  const result = await searchOf(h)(
+async function items(
+  h: WorkingHarness,
+  query: string,
+  afterMasks?: () => Promise<void>,
+): Promise<readonly SearchItem[]> {
+  const result = await searchOf(h, afterMasks)(
     { query, mode: 'content', limit: 20 },
     new AbortController().signal,
   );
   assert.equal(result.kind, 'ok');
   if (result.kind !== 'ok') return [];
   assert.equal(result.incomplete, undefined, `incomplete for "${query}"`);
-  return result.items.map((i) => i.path);
+  return result.items;
 }
+
+/** Commits `mutate` on other connections while the search is paused after its mask capture. */
+async function itemsAcross(
+  h: WorkingHarness,
+  query: string,
+  mutate: () => Promise<void>,
+): Promise<readonly SearchItem[]> {
+  let committed = false;
+  const found = await items(h, query, async () => {
+    // Bounded: a search holding a row lock the writer needs fails here instead of hanging.
+    await bounded(mutate(), 15_000);
+    committed = true;
+  });
+  assert.equal(committed, true, 'the mutation committed inside the search');
+  return found;
+}
+
+const identities = (found: readonly SearchItem[]) =>
+  found.map(({ documentId, versionId, path }) => ({
+    documentId,
+    versionId,
+    path,
+  }));
+
+const found = async (h: WorkingHarness, query: string): Promise<string[]> =>
+  (await items(h, query)).map((i) => i.path);
 
 test('a new working file, an edited base document and a removed base document in one overlay', async () => {
   const h = await openWorking(fx, {
@@ -103,4 +145,76 @@ test('a new working file, an edited base document and a removed base document in
     'c.md',
     'new.md',
   ]);
+});
+
+const oneBaseDocument = () =>
+  openWorking(fx, { base: { 'a.md': 'alpha apple orchard' } });
+
+async function edit(h: WorkingHarness, text: string): Promise<void> {
+  await h.mount().fs.readFile('a.md');
+  await h.mount().fs.writeFile('a.md', text);
+}
+
+test('no mutation: the paused search returns exactly what an unpaused one does', async () => {
+  const h = await oneBaseDocument();
+  const before = identities(await items(h, 'apple'));
+  assert.equal(before.length, 1);
+  assert.equal(before[0]!.documentId, h.base.documents.get('a.md')!.documentId);
+  assert.doesNotMatch(before[0]!.versionId, /^working:/);
+  assert.deepEqual(
+    identities(await itemsAcross(h, 'apple', async () => {})),
+    before,
+  );
+});
+
+test('an edit committed after mask capture is not in that search: one base version, no duplicate', async () => {
+  const h = await oneBaseDocument();
+  const before = identities(await items(h, 'apple'));
+  const during = await itemsAcross(h, 'apple', () =>
+    edit(h, 'alpha apple zephyr'),
+  );
+  assert.deepEqual(identities(during), before);
+
+  const next = identities(await items(h, 'apple'));
+  assert.equal(next.length, 1);
+  assert.equal(next[0]!.documentId, before[0]!.documentId);
+  assert.match(next[0]!.versionId, /^working:/);
+});
+
+test('a discard committed after mask capture is not in that search: the working version stays', async () => {
+  const h = await oneBaseDocument();
+  const base = identities(await items(h, 'apple'));
+  await edit(h, 'alpha zephyr meadow');
+  const before = identities(await items(h, 'zephyr OR apple'));
+  assert.equal(before.length, 1);
+  assert.match(before[0]!.versionId, /^working:/);
+
+  const during = await itemsAcross(h, 'zephyr OR apple', () =>
+    h.mount().discard({ path: 'a.md' }),
+  );
+  assert.deepEqual(identities(during), before);
+
+  assert.deepEqual(identities(await items(h, 'zephyr OR apple')), base);
+});
+
+test('another executor and a set that is no longer open are denied', async () => {
+  const h = await oneBaseDocument();
+  const run = (search: ReturnType<typeof searchOf>) =>
+    search(
+      { query: 'apple', mode: 'content', limit: 20 },
+      new AbortController().signal,
+    );
+  await assert.rejects(
+    run(
+      searchOf(h, undefined, { ...identityOf(h), executorRef: 'someone-else' }),
+    ),
+    AuthorityDenied,
+  );
+  await withMigrator(fx, (c) =>
+    c.query(
+      `update working_set set status = 'settled', settled_at = now() where id = $1`,
+      [h.setId],
+    ),
+  );
+  await assert.rejects(run(searchOf(h)), AuthorityDenied);
 });

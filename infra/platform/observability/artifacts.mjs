@@ -749,11 +749,21 @@ function deepFreezeCopy(value) {
 
 /**
  * Read the exact eight repository-owned dashboard assets as UTF-8. Refuses
- * a missing, extra, aliased or non-regular entry.
+ * a missing, extra, aliased or non-regular entry. The one exception is a
+ * real, unaliased `shared` directory, which is skipped and never read.
+ * `root` exists for isolated tests; production callers pass no argument.
  */
-function readDashboardAssets() {
-  const root = join(observabilityRoot, 'dashboards');
-  const entries = readdirSync(root).sort();
+export function readDashboardAssets(
+  root = join(observabilityRoot, 'dashboards'),
+) {
+  let entries = readdirSync(root).sort();
+  if (entries.includes('shared')) {
+    const shared = join(root, 'shared');
+    if (!lstatSync(shared).isDirectory() || realpathSync(shared) !== shared) {
+      throwArtifactInvalid('shared dashboard entry is not a source directory');
+    }
+    entries = entries.filter((entry) => entry !== 'shared');
+  }
   if (JSON.stringify(entries) !== JSON.stringify(DASHBOARD_FILES)) {
     throwArtifactInvalid('unexpected dashboard asset set');
   }

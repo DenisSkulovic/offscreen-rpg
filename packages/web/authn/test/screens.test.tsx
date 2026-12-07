@@ -4,6 +4,8 @@ import { AccountScreen, SignInScreen } from '../src/index';
 
 vi.mock('../src/auth-client', () => ({ authClient: {} }));
 
+const ownerTag = `v1.player.${'a'.repeat(64)}`;
+
 describe('screens', () => {
   it('renders the sign-in screen with and without the failure notice', () => {
     const { rerender } = render(<SignInScreen failed={false} />);
@@ -20,7 +22,7 @@ describe('screens', () => {
   it('renders the account screen with the user and a sign-out control', () => {
     render(
       <AccountScreen
-        user={{ id: 'u1', name: 'Ada', email: 'ada@example.com' }}
+        user={{ id: 'u1', name: 'Ada', email: 'ada@example.com', ownerTag }}
       />,
     );
     expect(screen.getByText('Ada')).toBeInTheDocument();
@@ -44,7 +46,7 @@ describe('screens', () => {
     const name = 'N'.repeat(120);
     const email = `${'e'.repeat(100)}@example.com`;
     const { container } = render(
-      <AccountScreen user={{ id: 'u1', name, email }} />,
+      <AccountScreen user={{ id: 'u1', name, email, ownerTag }} />,
     );
     expect(container.querySelectorAll('main')).toHaveLength(1);
     expect(

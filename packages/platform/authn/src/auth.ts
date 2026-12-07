@@ -3,6 +3,7 @@ import type { BetterAuthOptions } from 'better-auth';
 import { drizzleAdapter } from '@better-auth/drizzle-adapter';
 import * as schema from './db/tables.js';
 import type { AuthConfig } from './config.js';
+import { deriveOwnerTagKey } from './owner-tag.js';
 
 /** The Drizzle PostgreSQL client from `@offscreen/db` (`database.db`), as the native adapter accepts it. */
 export type AuthDatabase = Parameters<typeof drizzleAdapter>[0];
@@ -39,8 +40,13 @@ export function authOptions(db: AuthDatabase, config: AuthConfig) {
 }
 
 export function createAuth(db: AuthDatabase, config: AuthConfig) {
-  return betterAuth(authOptions(db, config));
+  return Object.assign(betterAuth(authOptions(db, config)), {
+    ownerTagKey: deriveOwnerTagKey(config.secret),
+  });
 }
 
 /** What the host needs from an instance; keeps option-specific generics out of its signatures. */
-export type Auth = Pick<ReturnType<typeof createAuth>, 'handler' | 'api'>;
+export type Auth = Pick<
+  ReturnType<typeof createAuth>,
+  'handler' | 'api' | 'ownerTagKey'
+>;

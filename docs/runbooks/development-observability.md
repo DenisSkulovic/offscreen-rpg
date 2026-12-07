@@ -1,0 +1,138 @@
+# Development observability | optional per-checkout Grafana stack
+
+**Qualification-only draft. This is not a supported route.**
+
+- The `pnpm dev:service observability ...` launcher commands below are specified by [GRAF-D01-03](../../work/changes/open/grafana-observability/graf-d01-03-dev-binding/TASKS.md) but are not yet implemented or joined. Do not expect them to run.
+- No joint G1-G4 proof has run ([obligations](../technical/platform/verification-programmes.md#graf-d01-d1-qualification-obligations-2026-12-07)). Every behavior here is intended behavior, not observed behavior.
+- Do not advertise or rely on ordinary activation. Qualification runs follow the [joint proof route](../../work/changes/open/grafana-observability/graf-d01-04-qualification/PROOF.md), in disposable checkouts under its own admission rules. This page grants no operational authority.
+
+The platform guarantees are owned by [native local observability](../technical/platform/observability-native-infrastructure.md#ratified-graf-d01-d1-native-host-development-2026-12-07). The stack is Collector, Prometheus, Loki, Tempo and Grafana in Compose. The API and Web stay on the host. Nothing here starts or needs Kubernetes.
+
+## Setup
+
+The checkout must already be set up for [host development](development.md#first-time-in-a-checkout).
+
+```sh
+pnpm dev:service observability setup <otlp-port> <grafana-port>   # once per checkout; no Docker action
+```
+
+- Both ports are explicit, distinct, in 1024..65535, and must not collide with this checkout's base or other optional service ports. Both publish on `127.0.0.1` only. No other backend port is published.
+- Setup writes ignored private files: `.env.observability.ports`, `.env.observability.grafana` and `.offscreen-dev-runtime/observability/` (this checkout's CA, server and client TLS identity, the metrics scrape password and the group lock).
+- Setup never overwrites or adopts. A partial setup is left in place and refuses reuse. Inspect and preserve it; do not delete it to retry.
+- Each checkout has its own Compose project, ports, network, certificates, passwords and four named data volumes (metrics, logs, traces, Grafana). Never copy files between checkouts.
+- The certificates are valid for 365 days. Nothing rotates them.
+
+## Daily commands
+
+```sh
+pnpm dev:service observability up
+pnpm dev:service observability ps
+pnpm dev:service observability logs
+pnpm dev:service observability stop
+pnpm dev:service observability restart
+```
+
+| Command   | Intended behavior                                                                                                                                                                        |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `up`      | Validates configuration, credentials and ownership, starts exactly the five services and waits (60 s), then checks Grafana health (30 s). Success reads `group started; Grafana ready`.  |
+| `ps`      | Name, state, health and port of each member. Read-only.                                                                                                                                  |
+| `logs`    | Last 200 lines of each present member. Read-only.                                                                                                                                        |
+| `stop`    | Stops this checkout's running members (30 s stop timeout). Containers and data are kept. With no group it succeeds and does nothing.                                                     |
+| `restart` | Requires all five members to exist. For a partial group use `up`. Changed configuration or credentials that need a recreate also need `up`; `restart` does not reload environment files. |
+
+- `up`, `stop` and `restart` hold one group lock; a concurrent mutating command is refused.
+- A failed or timed-out start leaves the partial group in place. Use `ps` and `logs`, correct the cause, then run `up` again. Nothing is cleaned up for you.
+- Qualification uses pinned images already present locally, with no implicit pull. **Not settled:** how images are provisioned, and whether ordinary `up` may pull.
+
+## Signing in to Grafana
+
+Open `http://127.0.0.1:<grafana-port>`. There is no anonymous access or sign-up. The user is `admin`; the generated password is `GF_SECURITY_ADMIN_PASSWORD` in `.env.observability.grafana` at the checkout root.
+
+- Open that file yourself in a local editor. Do not paste it into a chat, agent session, issue, command line or log, and do not have an agent read it.
+- `docker inspect` output and a rendered Compose configuration can contain it. Do not share either.
+- Grafana keeps the initial password in its data volume. Editing the file does not change it; a change needs Grafana's own password operation. **Not settled:** the exact supported procedure.
+- The metrics scrape password is a separate credential for Prometheus. You do not need to read it.
+
+## Enabling application export
+
+1. Run `up` and confirm the Collector is running with `ps`.
+2. Restart the application normally: stop `pnpm dev` with Ctrl-C and start it again.
+
+The launcher checks the group before starting each application and sets the exporter variables itself. Do not set `OTEL_*` or TLS variables by hand; the launcher discards ambient ones.
+
+- If observability is not configured, stopped, foreign or invalid, the application still starts, export stays off, and a configured but unusable group produces a short local diagnostic. Local application logs are unaffected.
+- To turn export off, stop the group and restart the application.
+- An already enabled application keeps running through a backend outage. Export is best-effort: data can be lost, and this is not an audit record.
+
+## Health is not data
+
+`Grafana ready` proves only that Grafana and its own database answer. It says nothing about TLS delivery, the other backends or whether application data arrives.
+
+To confirm data, generate ordinary local traffic, allow at least one 15 s metric interval, then look in Grafana (dashboard folder `Offscreen`):
+
+| Where                       | What to check                                                                                                   |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `Offscreen \| Overview`     | Last runtime sample age and backend scrape success (1 succeeded, 0 failed).                                     |
+| `Offscreen \| Node runtime` | Per-process event loop utilization (not CPU) and observed fresh heap (not RSS). Filter by `job` and `instance`. |
+| `Offscreen \| Telemetry`    | Metric points and log records per second at each pipeline stage. No exact loss figure.                          |
+| Explore, Prometheus         | `up` for backend scrapes, and application runtime series.                                                       |
+| Explore, Loki               | `{service_name="game-api"}`. Request IDs are structured metadata, not labels.                                   |
+
+The only admitted producers are `game-api` and `game-web` in `development`. Web sends runtime metrics; do not expect Web log records. Tempo is provisioned but empty: there are no application traces, HTTP rate/error/duration charts or dependency diagnostics in this scope. **Not verified:** the exact LogQL filter for a request ID against the running pipeline.
+
+## Stale, absent, zero and off
+
+| What you see                                       | Meaning                                   |
+| -------------------------------------------------- | ----------------------------------------- |
+| A measured `0`                                     | A real zero value.                        |
+| Growing sample age; runtime sample older than 60 s | Stale, treated as absent.                 |
+| No data or no series                               | Unknown. Not zero and not healthy.        |
+| Scrape success `0`                                 | Prometheus could not scrape that backend. |
+
+After an application restart, the new process has a new instance ID and the old series goes stale. Grafana alone cannot tell "export off" from "export failing": check the launcher's diagnostic and `observability ps`. Recent telemetry is also not application readiness.
+
+## Resources, disk and retention
+
+| Item                     | Value                                                                                                                                  |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Memory ceilings          | Collector 512, Prometheus 384, Loki 384, Tempo 512, Grafana 512 MiB (2304 MiB total)                                                   |
+| Steady memory target     | At most 1.25 GiB sampled total; a target, not a measurement                                                                            |
+| Headroom before starting | One group: 2304 + 1536 MiB, plus the database, applications and anything else running. Two groups: 2 x 2304 + 1536 MiB, plus the same. |
+| Disk                     | At least 5 GiB free before starting; stop below 2 GiB                                                                                  |
+| Retention                | Metrics 7 days or 3 GB; logs and traces 72 hours                                                                                       |
+| Container logs           | 10 MB x 2 files per service                                                                                                            |
+
+These are operator checks; do not assume the launcher enforces headroom or disk. Named volumes and time retention are not size quotas, so volumes can grow past expectations. Read the Windows host, WSL and Docker figures separately (`free -m` and `df -h` show WSL, not Docker's data disk). Under pressure, stop this group; do not stop other jobs, prune, or change limits or retention.
+
+## Recovery and refusals
+
+`ps`, `logs` and `stop` do not depend on the credentials being valid. While the launcher can still prove ownership, they work with:
+
+- an expired but unchanged certificate;
+- a missing client key (it is not mounted in a container);
+- a missing or invalid `.env.observability.grafana`;
+- malformed configuration of an unrelated optional service;
+- a partial group.
+
+In the credential and configuration cases, `up`, `restart` or application export refuse or stay off until corrected.
+
+All commands, including `ps`, `logs` and `stop`, refuse before changing anything when ownership cannot be proven:
+
+- wrong or unaccepted Docker context or engine;
+- foreign, duplicate or ambiguous container, volume or network, or an extra holder or attachment;
+- unexpected image, user, port, mount or mount destination;
+- a mounted source file that is missing or replaced, or missing port metadata or group lock.
+
+Replacement includes rewriting a mounted configuration, dashboard, certificate or password file by rename, which `git checkout` or a pull can do; see [bind-source identity](development.md#docker-engine-and-bind-source-identity-wsl2-and-docker-desktop). Recovery is a deliberate, owner-authorized action on exactly your own resources.
+
+- Nothing rekeys, resets, repairs, adopts or deletes automatically. Do not use `down -v`, `--remove-orphans` or any prune, do not delete volumes or the runtime directory, and do not create placeholder files to get past a refusal.
+- **Not settled:** the step-by-step procedures for re-enrolling expired or damaged credentials and for recreating a group after a mounted file was replaced. Preserve the named volumes and ask the owner.
+
+## Limits
+
+- Local development only. A same-user or Docker-authorized operator can read the credentials; traffic inside the private Compose network is plain HTTP with Basic auth for the Grafana scrape.
+- Loopback ports do not isolate checkouts from each other as browser trust domains.
+- No release, production or capacity claim, and no alerting.
+- Native image permissions, health, data retention, outage recovery and two-checkout isolation are **NOT RUN**.
+
+The older Kubernetes stack is a separate system with its own [Kubernetes observability runbook](kubernetes-observability.md), retained for its authorized recovery scope. It is not part of this route, and nothing on this page applies to it.

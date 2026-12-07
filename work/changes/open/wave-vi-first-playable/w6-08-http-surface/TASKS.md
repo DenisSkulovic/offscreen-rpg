@@ -24,7 +24,7 @@
   - [HTTP canon](../../../../../docs/technical/platform/http-api-and-client-contracts.md#session-incarnation-selected-not-implemented);
   - `session.ts:21–45`, `config.ts:22–37`, `auth.guard.ts:20–40`, `identity.controller.ts`.
 - **Algorithm:**
-  - `deriveOwnerTagKey(secret)` = HKDF-SHA-256(`BETTER_AUTH_SECRET`, salt empty, info `offscreen.owner-tag.v1`, 32 bytes), computed once in `readAuthConfig`.
+  - `deriveOwnerTagKey(secret)` = HKDF-SHA-256(`BETTER_AUTH_SECRET`, salt empty, info `offscreen.owner-tag.v1`, 32 bytes), computed once per auth instance in `createAuth` and held as `auth.ownerTagKey`, never in `AuthConfig`, so a logged or serialized config cannot leak it.
   - `deriveOwnerTag(key, userId, sessionId)` = `"v1.player." + hex(HMAC-SHA-256(key, "v1|player|" + userId + "|" + sessionId))`.
   - `resolveSession` keeps `session.session.id` long enough to derive the tag. `currentUserSchema` gains `ownerTag` (regex `^v1\.player\.[0-9a-f]{64}$`), and the native session id is still never returned.
   - `checkOwnerTag(headerValues, expected)` returns `missing | malformed | changed | ok`. It returns `malformed` for more than one header value or a comma-joined value. The comparison uses `timingSafeEqual` on equal-length buffers.

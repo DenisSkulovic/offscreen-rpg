@@ -194,6 +194,7 @@ export default ts.config(
       '**/dist/**',
       '**/build/**',
       '**/.next/**',
+      '**/storybook-static/**',
       '**/next-env.d.ts',
     ],
   },
