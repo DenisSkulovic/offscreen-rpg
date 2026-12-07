@@ -305,7 +305,14 @@ function requireApiPath(path: string): string {
   } catch {
     throw new ApiError(0, 'transport');
   }
-  if (decoded.includes('\\') || hasControl(decoded) || !underApi(decoded)) {
+  // Both readings must stay inside: decoding first would turn `%2F` into a segment that
+  // Fetch does not see, letting a later `..` climb out.
+  if (
+    decoded.includes('\\') ||
+    hasControl(decoded) ||
+    !underApi(decoded) ||
+    !new URL(path, 'http://api.invalid').pathname.startsWith('/api/')
+  ) {
     throw new ApiError(0, 'transport');
   }
   return path;

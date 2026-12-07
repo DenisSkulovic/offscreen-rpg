@@ -92,7 +92,15 @@ export interface OperationView {
 export type OperationStatus =
   | { readonly status: 'found'; readonly operation: OperationView }
   /** Missing or unauthorized; never proof of non-admission. */
-  | { readonly status: 'not_available' };
+  | { readonly status: 'not_available' }
+  /** The only answer that proves the quoted command was not and will not be admitted. */
+  | { readonly status: 'command_not_admitted' };
+
+/** The command's own signed quote, offered to prove that it was never admitted. */
+export interface CommandProof {
+  readonly keys: QuoteKeyRing;
+  readonly quoteToken: string;
+}
 
 interface Attempt {
   readonly id: string;
@@ -340,16 +348,16 @@ function isLockTimeout(error: unknown): boolean {
 async function proveAbsence(
   db: Db,
   userId: string,
-  launchId: string,
+  commandKey: string,
   expiresAt: string,
 ): Promise<'absent' | 'receipted' | 'unknown'> {
   try {
     return await db.transaction(
       async (tx) => {
         await tx.execute(sql`set local lock_timeout = '2s'`);
-        await lockCommandKey(tx, userId, launchId);
+        await lockCommandKey(tx, userId, commandKey);
         if (!(await isPast(tx, expiresAt))) return 'unknown';
-        const storyId = await findCommandStory(tx, userId, launchId);
+        const storyId = await findCommandStory(tx, userId, commandKey);
         return storyId === undefined ? 'absent' : 'receipted';
       },
       { isolationLevel: 'read committed' },
@@ -492,22 +500,64 @@ async function operationSnapshot(
   };
 }
 
-/** The status of one decision, opening start or retry. No absence is ever proven. */
+async function readReceiptedOperation(
+  db: Db,
+  userId: string,
+  storyId: string,
+  operationId: string,
+): Promise<OperationStatus | undefined> {
+  const snapshot = await db.transaction(
+    (tx) => operationSnapshot(tx, userId, storyId, operationId),
+    { isolationLevel: 'read committed' },
+  );
+  if (!snapshot) return undefined;
+  const { view } = snapshot;
+  const retry = await clearedRetry(db, userId, snapshot.retry);
+  return {
+    status: 'found',
+    operation: retry ? { ...view, actions: { ...view.actions, retry } } : view,
+  };
+}
+
+const COMMAND_PURPOSES = ['decision', 'opening-start', 'retry'] as const;
+
+/**
+ * The status of one decision, opening start or retry. Absence is proven as for a launch:
+ * only by the command's own quote, past its expiry, under the command-key lock. The proof
+ * speaks of that quote; a client that quotes the same key again is asking a new question.
+ */
 export async function readOperationStatus(
   db: Db,
   actor: Actor,
   storyId: string,
   operationId: string,
+  proof?: CommandProof,
 ): Promise<OperationStatus> {
-  const snapshot = await db.transaction(
-    (tx) => operationSnapshot(tx, actor.userId, storyId, operationId),
-    { isolationLevel: 'read committed' },
-  );
-  if (!snapshot) return NOT_AVAILABLE;
-  const { view } = snapshot;
-  const retry = await clearedRetry(db, actor.userId, snapshot.retry);
-  return {
-    status: 'found',
-    operation: retry ? { ...view, actions: { ...view.actions, retry } } : view,
-  };
+  const { userId } = actor;
+  const found = await readReceiptedOperation(db, userId, storyId, operationId);
+  if (found) return found;
+  if (!proof) return NOT_AVAILABLE;
+  const verified = COMMAND_PURPOSES.map((purpose) =>
+    verifyQuote(proof.keys, proof.quoteToken, {
+      actorId: userId,
+      commandKey: operationId,
+      purpose,
+    }),
+  ).find((result) => result.ok);
+  if (!verified?.ok) return NOT_AVAILABLE;
+  const { expiresAt } = verified.payload;
+  // No lock while the quote lives, so the read never delays its admission.
+  if (!(await isPast(db, expiresAt))) return NOT_AVAILABLE;
+  switch (await proveAbsence(db, userId, operationId, expiresAt)) {
+    case 'absent':
+      return { status: 'command_not_admitted' };
+    case 'unknown':
+      return NOT_AVAILABLE;
+    case 'receipted':
+      // It committed while the lock was awaited, or its receipt is not this read's.
+      return (
+        (await readReceiptedOperation(db, userId, storyId, operationId)) ??
+        NOT_AVAILABLE
+      );
+  }
 }

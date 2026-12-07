@@ -1,6 +1,6 @@
 import { OwnerScope } from '@offscreen/authn-web';
 import type { ReactNode } from 'react';
-import { requireUser } from '../../src/server/session';
+import { requireUser } from '@/src/server/session';
 
 export default async function AuthenticatedLayout({
   children,
@@ -8,9 +8,5 @@ export default async function AuthenticatedLayout({
   children: ReactNode;
 }) {
   const { ownerTag } = await requireUser();
-  return (
-    <OwnerScope key={ownerTag} ownerTag={ownerTag}>
-      {children}
-    </OwnerScope>
-  );
+  return <OwnerScope ownerTag={ownerTag}>{children}</OwnerScope>;
 }

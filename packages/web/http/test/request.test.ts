@@ -300,6 +300,7 @@ describe('requestJson', () => {
       '//evil.test/api/stories',
       '/api/../secrets',
       '/api/%2e%2e/secrets',
+      '/api/a%2Fb/../../secrets',
       '/api/stories/..\\etc',
       '/api/stories/\u0000',
     ]) {

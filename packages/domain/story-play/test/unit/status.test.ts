@@ -433,7 +433,7 @@ test('retry is offered only to a player whose own operation is cleared', async (
     assert.equal((await launchOf(world)).actions.retry, undefined);
 });
 
-test('an operation reads its own attempt and never proves absence', async () => {
+test('an operation reads its own attempt and proves nothing without its quote', async () => {
   const read = (world: World, storyId = STORY) =>
     readOperationStatus(fakeDb(world).db, ACTOR, storyId, LAUNCH);
   for (const result of [
@@ -463,4 +463,55 @@ test('an operation reads its own attempt and never proves absence', async () => 
   });
   assert.ok(done.status === 'found');
   assert.equal(done.operation.publicationId, PASSAGE);
+});
+
+const commandProof = (commandKey = LAUNCH) => ({
+  keys: KEYS,
+  quoteToken: signQuote(KEYS, {
+    v: 1,
+    actorId: ACTOR.userId,
+    commandKey,
+    purpose: 'decision',
+    selectionDigest: 'a'.repeat(64),
+    phaseCaps: { continuation: '1' },
+    priceDigest: 'b'.repeat(64),
+    route: { routeId: 'route', routeVersion: '1' },
+    expiresAt: EXPIRES,
+  }),
+});
+
+test('a command is proven absent by its expired quote, under its key lock', async () => {
+  const { db, log } = fakeDb({ past: [true, true] });
+  assert.deepEqual(
+    await readOperationStatus(db, ACTOR, STORY, LAUNCH, commandProof()),
+    { status: 'command_not_admitted' },
+  );
+  assert.deepEqual(log, [
+    'story_play_command',
+    'clock',
+    'lock timeout',
+    'command lock',
+    'clock',
+    'story_play_command',
+  ]);
+});
+
+test('a live, foreign or contended command quote proves nothing', async () => {
+  const cases: [World, ReturnType<typeof commandProof>][] = [
+    [{ past: [false] }, commandProof()],
+    [{ past: [true, false] }, commandProof()],
+    [{ past: [true], lockError: '55P03' }, commandProof()],
+    [{ past: [true, true] }, commandProof(ADMISSION)],
+    [{ past: [true, true] }, { keys: KEYS, quoteToken: token() }],
+    // A receipt this read may not show is still a receipt.
+    [
+      { receipt: 'decision', reader: false, past: [true, true] },
+      commandProof(),
+    ],
+  ];
+  for (const [world, proof] of cases)
+    assert.deepEqual(
+      await readOperationStatus(fakeDb(world).db, ACTOR, STORY, LAUNCH, proof),
+      { status: 'not_available' },
+    );
 });

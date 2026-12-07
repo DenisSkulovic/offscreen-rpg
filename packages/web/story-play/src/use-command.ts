@@ -3,13 +3,16 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useSyncExternalStore } from 'react';
 import {
+  commandQuoteSchema,
   commandReceiptSchema,
   type CommandQuoteResponse,
 } from '@offscreen/story-play/schemas';
 import { ApiError } from '@offscreen/web-http';
+import { z } from 'zod';
 import {
   getOperation,
   isOwnerRefusal,
+  isStoryRefused,
   putCommand,
   type QuoteTuple,
   requestQuote,
@@ -18,16 +21,23 @@ import {
   storyViewOptions,
 } from './queries';
 
+const pointerSchema = z.object({
+  kind: z.enum(['decision', 'opening-start', 'retry']),
+  operationId: z.string().min(1).max(128),
+  storyId: z.string().min(1),
+  initiatingUserId: z.string().min(1),
+  createdAt: z.string().min(1),
+  request: z.custom<QuoteTuple>(
+    (value) =>
+      typeof value === 'object' &&
+      value !== null &&
+      commandQuoteSchema.safeParse({ ...value, commandKey: 'stored' }).success,
+  ),
+  quoteToken: z.string().min(1),
+});
+
 /** A sent command whose outcome is not known yet (FSX §5.1). No token of the session. */
-export type CommandPointer = {
-  kind: QuoteTuple['purpose'];
-  operationId: string;
-  storyId: string;
-  initiatingUserId: string;
-  createdAt: string;
-  request: QuoteTuple;
-  quoteToken: string;
-};
+export type CommandPointer = z.infer<typeof pointerSchema>;
 
 /*
  * `sessionStorage` is the store: a remount, a reload or a second screen of this tab sees the
@@ -45,22 +55,26 @@ function subscribe(listener: () => void) {
 const pointerKey = (userId: string, storyId: string) =>
   `offscreen.command.${userId}.${storyId}`;
 
-function readRaw(key: string): string | null {
+/** `undefined`: storage could not be read, which says nothing about what it holds. */
+function readRaw(key: string): string | null | undefined {
   try {
     return window.sessionStorage.getItem(key);
   } catch {
-    return null;
+    return undefined;
   }
 }
 
-function parsePointer(raw: string | null): CommandPointer | null {
-  if (!raw) {
-    return null;
+/** `unreadable` is not absence: the record is kept and nothing new may be sent. */
+type Stored = CommandPointer | 'absent' | 'unreadable';
+
+function parseStored(raw: string | null | undefined): Stored {
+  if (raw === null) {
+    return 'absent';
   }
   try {
-    return JSON.parse(raw) as CommandPointer;
+    return pointerSchema.parse(JSON.parse(raw ?? ''));
   } catch {
-    return null;
+    return 'unreadable';
   }
 }
 
@@ -75,11 +89,17 @@ function savePointer(key: string, pointer: CommandPointer): boolean {
   return true;
 }
 
+/** If the removal fails the pointer stays, and controls stay disabled. */
 function clearPointer(key: string, operationId: string) {
-  if (parsePointer(readRaw(key))?.operationId !== operationId) {
+  const stored = parseStored(readRaw(key));
+  if (typeof stored === 'string' || stored.operationId !== operationId) {
     return;
   }
-  window.sessionStorage.removeItem(key);
+  try {
+    window.sessionStorage.removeItem(key);
+  } catch {
+    return;
+  }
   emit();
 }
 
@@ -125,7 +145,8 @@ export type CommandNotice =
   | 'quote_expired'
   | 'refused'
   | 'still_unknown'
-  | 'not_recorded';
+  | 'not_recorded'
+  | 'not_admitted';
 
 function refusalNotice(code: string): CommandNotice {
   if (code === 'insufficient_allowance') {
@@ -193,7 +214,8 @@ export function useCommand({ storyId, userId, ownerTag }: UseCommandOptions) {
     () => readRaw(key),
     () => null,
   );
-  const pointer = useMemo(() => parsePointer(raw), [raw]);
+  const stored = useMemo(() => parseStored(raw), [raw]);
+  const pointer = typeof stored === 'string' ? null : stored;
   const inFlight = useRef(false);
 
   const refresh = () =>
@@ -206,10 +228,12 @@ export function useCommand({ storyId, userId, ownerTag }: UseCommandOptions) {
     // Never paused and replayed later: no offline queue (FSX §5.1). retry alone does not.
     networkMode: 'always',
     retry: false,
-    mutationFn: async ({
-      request,
-      shownTotal,
-    }: CommandInput): Promise<CommandNotice | null> => {
+    mutationFn: async (
+      { request, shownTotal }: CommandInput,
+      { meta },
+    ): Promise<CommandNotice | null> => {
+      // Aborted once the session scope is known to be over.
+      const scope = meta?.scope as AbortSignal | undefined;
       let quote: CommandQuoteResponse;
       try {
         quote = await requestQuote(ownerTag, storyId, request);
@@ -221,6 +245,17 @@ export function useCommand({ storyId, userId, ownerTag }: UseCommandOptions) {
         return isDefinitive(error)
           ? refusalNotice(error.code)
           : 'quote_unavailable';
+      }
+      // Last point before an effect; nothing below awaits until the PUT is issued.
+      if (scope?.aborted) {
+        return null;
+      }
+      if (isStoryRefused(client, ownerTag, storyId)) {
+        return 'refused';
+      }
+      // Another screen of this tab may have sent a command while this quote was read.
+      if (readRaw(key) !== null) {
+        return null;
       }
       // A higher maximum than the one clicked needs its own click.
       if (BigInt(quote.total) > BigInt(shownTotal)) {
@@ -258,6 +293,10 @@ export function useCommand({ storyId, userId, ownerTag }: UseCommandOptions) {
         if (isOwnerRefusal(error)) {
           throw error;
         }
+        // Unknown under a dead scope: the pointer stays for a later authorized check.
+        if (scope?.aborted) {
+          return null;
+        }
         // The command may have committed: one status read, never a resend.
         try {
           await getOperation(ownerTag, storyId, operationId);
@@ -285,33 +324,50 @@ export function useCommand({ storyId, userId, ownerTag }: UseCommandOptions) {
     mutationFn: async (
       pending: CommandPointer,
     ): Promise<CommandNotice | null> => {
-      let found = true;
-      try {
-        await getOperation(ownerTag, storyId, pending.operationId);
-      } catch (error) {
-        if (isOwnerRefusal(error)) {
-          throw error;
+      const lookUp = async () => {
+        try {
+          await getOperation(
+            ownerTag,
+            storyId,
+            pending.operationId,
+            pending.quoteToken,
+          );
+          return 'found';
+        } catch (error) {
+          if (isOwnerRefusal(error)) {
+            throw error;
+          }
+          if (!(error instanceof ApiError && error.status === 404)) {
+            return 'unknown';
+          }
+          // Only this code proves non-admission; any other 404 says no receipt now.
+          return error.code === 'command_not_admitted'
+            ? 'not_admitted'
+            : 'no_receipt';
         }
-        // Only a 404 says there is no receipt now; anything else says nothing.
-        if (!(error instanceof ApiError && error.status === 404)) {
+      };
+      let status = await lookUp();
+      if (status === 'no_receipt') {
+        const options = storyViewOptions(ownerTag, storyId);
+        // A story read issued after the status read, never one already under way.
+        await client.cancelQueries({ queryKey: options.queryKey });
+        const snapshot = await client.fetchQuery({ ...options, staleTime: 0 });
+        if (!isOutdated(snapshot, pending.request)) {
           return 'still_unknown';
         }
-        found = false;
+        // This command may be what moved the story, so ask again before saying otherwise.
+        status = await lookUp();
+        if (status === 'no_receipt') {
+          clearPointer(key, pending.operationId);
+          return 'not_recorded';
+        }
       }
-      if (found) {
-        clearPointer(key, pending.operationId);
-        await refresh();
-        return null;
-      }
-      const options = storyViewOptions(ownerTag, storyId);
-      // A story read issued after the status read, never one already under way.
-      await client.cancelQueries({ queryKey: options.queryKey });
-      const snapshot = await client.fetchQuery({ ...options, staleTime: 0 });
-      if (!isOutdated(snapshot, pending.request)) {
+      if (status === 'unknown') {
         return 'still_unknown';
       }
       clearPointer(key, pending.operationId);
-      return 'not_recorded';
+      await refresh();
+      return status === 'found' ? null : 'not_admitted';
     },
   });
 
@@ -332,8 +388,8 @@ export function useCommand({ storyId, userId, ownerTag }: UseCommandOptions) {
   );
 
   const checkStatus = useCallback(() => {
-    const pending = parsePointer(readRaw(key));
-    if (!pending) {
+    const pending = parseStored(readRaw(key));
+    if (typeof pending === 'string') {
       return;
     }
     resetSubmit();
@@ -351,10 +407,11 @@ export function useCommand({ storyId, userId, ownerTag }: UseCommandOptions) {
     checkStatus,
     acknowledge,
     pointer,
+    unreadable: stored === 'unreadable',
     sending: submit.isPending,
     checking: check.isPending,
     /** No paid control is enabled while a command is being sent or is unresolved. */
-    blocked: submit.isPending || pointer !== null,
+    blocked: submit.isPending || stored !== 'absent',
     notice:
       submit.data ??
       check.data ??

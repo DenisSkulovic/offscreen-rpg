@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@offscreen/web-http';
 import { LaunchStatusScreen, NewStoryScreen } from '../src';
 import { isPreAdmissionRefusal } from '../src/use-launch';
-import { id, OWNER_TAG, startMockServer } from './msw';
+import { id, launchRecord, OWNER_TAG, startMockServer } from './msw';
 import { renderScoped } from './render';
 
 const push = vi.fn();
@@ -14,13 +14,6 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 const server = startMockServer();
 const KEY = 'offscreen.launch.user';
 const pin = { profileId: id(1), revisionId: id(2) };
-const settings = {
-  characters: 'broad',
-  places: 'broad',
-  groups: 'broad',
-  worldElements: 'broad',
-  history: 'broad',
-};
 
 let sent: string[] = [];
 beforeEach(() => {
@@ -75,9 +68,9 @@ function catalogue(defaultPin: typeof pin | null = pin) {
   );
 }
 
-async function quoted() {
+async function quoted(meta?: Record<string, unknown>) {
   const user = userEvent.setup();
-  renderScoped(<NewStoryScreen userId="user" ownerTag={OWNER_TAG} />);
+  renderScoped(<NewStoryScreen userId="user" ownerTag={OWNER_TAG} />, meta);
   await screen.findByRole('option', { name: 'Novelist' });
   await user.type(screen.getByLabelText(/story about/), 'Fish');
   await user.click(screen.getByRole('button', { name: 'Show the cost' }));
@@ -301,20 +294,89 @@ describe('pre-admission refusal', () => {
   });
 });
 
-describe('launch status', () => {
-  const pointer = () =>
-    window.sessionStorage.setItem(
-      KEY,
-      JSON.stringify({
-        operationId: id(9),
-        quoteToken: 'token',
-        selection: {
-          kind: 'custom',
-          premise: 'Fish',
-          creativeSettings: { invention: settings },
-        },
+describe('a session that ends during a launch', () => {
+  it('reads no status and moves nobody, and keeps the record', async () => {
+    catalogue();
+    const scope = new AbortController();
+    server.use(
+      http.put('*/api/stories/launches/:launchId', () => {
+        scope.abort();
+        return HttpResponse.error();
       }),
     );
+    const user = await quoted({ scope: scope.signal });
+    await user.click(begin());
+    await screen.findByRole('link', { name: 'Check status' });
+    expect([count('PUT'), count('GET')]).toEqual([1, 0]);
+    expect(window.sessionStorage.getItem(KEY)).not.toBeNull();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing once the scope has ended', async () => {
+    catalogue();
+    const scope = new AbortController();
+    const user = await quoted({ scope: scope.signal });
+    scope.abort();
+    await user.click(begin());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(count('PUT')).toBe(0);
+    expect(window.sessionStorage.getItem(KEY)).toBeNull();
+  });
+});
+
+describe('a launch record that cannot be read', () => {
+  it.each([
+    ['is not JSON', () => window.sessionStorage.setItem(KEY, '{')],
+    ['is not a launch', () => window.sessionStorage.setItem(KEY, 'null')],
+    [
+      'cannot be loaded',
+      () => {
+        vi.spyOn(window.sessionStorage, 'getItem').mockImplementation(() => {
+          throw new Error('denied');
+        });
+      },
+    ],
+  ])('says so and never overwrites a record that %s', async (_name, seed) => {
+    catalogue();
+    seed();
+    const write = vi.spyOn(window.sessionStorage, 'setItem');
+    // A quote is shown, so only the record keeps Begin disabled.
+    const user = await quoted();
+    expect(screen.getByText(/cannot read its record/)).toBeInTheDocument();
+    expect(begin()).toBeDisabled();
+    await user.click(begin());
+    expect(write.mock.calls.filter(([key]) => key === KEY)).toEqual([]);
+    expect(count('PUT')).toBe(0);
+  });
+
+  it('does not crash the status screen when the record cannot be removed', async () => {
+    window.sessionStorage.setItem(KEY, JSON.stringify(launchRecord(id(9))));
+    const remove = vi
+      .spyOn(window.sessionStorage, 'removeItem')
+      .mockImplementation(() => {
+        throw new Error('denied');
+      });
+    server.use(
+      http.get('*/api/stories/launches/:launchId', () =>
+        problem('launch_not_admitted'),
+      ),
+    );
+    renderScoped(
+      <LaunchStatusScreen
+        launchId={id(9)}
+        userId="user"
+        ownerTag={OWNER_TAG}
+      />,
+    );
+    await screen.findByRole('link', { name: 'Start again' });
+    await waitFor(() => expect(remove).toHaveBeenCalled());
+    expect(window.sessionStorage.getItem(KEY)).not.toBeNull();
+  });
+});
+
+describe('launch status', () => {
+  const pointer = () =>
+    window.sessionStorage.setItem(KEY, JSON.stringify(launchRecord(id(9))));
   const status = () =>
     renderScoped(
       <LaunchStatusScreen

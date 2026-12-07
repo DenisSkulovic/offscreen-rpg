@@ -31,12 +31,13 @@ type CallOptions = {
   body?: unknown;
   signal?: AbortSignal | undefined;
   expectedStatus?: number;
+  quoteToken?: string | undefined;
 };
 
 function call<T>(
   path: string,
   schema: JsonParser<T>,
-  { ownerTag, method, body, signal, expectedStatus }: CallOptions,
+  { ownerTag, method, body, signal, expectedStatus, quoteToken }: CallOptions,
 ): Promise<T> {
   return requestJson({
     path: `/api/stories/${path}`,
@@ -47,6 +48,7 @@ function call<T>(
     ...(body !== undefined ? { body } : {}),
     ...(signal ? { signal } : {}),
     ...(expectedStatus !== undefined ? { expectedStatus } : {}),
+    ...(quoteToken !== undefined ? { quoteToken } : {}),
   });
 }
 
@@ -73,29 +75,10 @@ export const storyKeys = {
     [ownerTag, 'story', storyId, 'publications'] as const,
   quote: (ownerTag: string, storyId: string, request: QuoteTuple) =>
     [ownerTag, 'story', storyId, 'quote', request] as const,
+  /** Outlives the story snapshot, so it sits outside the `story` prefix. */
+  refusal: (ownerTag: string, storyId: string) =>
+    [ownerTag, 'story-refusal', storyId] as const,
 };
-
-/*
- * Ordering of what may be shown for one story (FSX §5.2). Requests are numbered when issued.
- * `version` is never ordered. A 404 records the watermark: nothing issued up to that moment
- * can put private content back.
- */
-type Gate = { issued: number; applied: number; watermark: number };
-
-const gates = new WeakMap<QueryClient, Map<string, Gate>>();
-
-function gateOf(client: QueryClient, ownerTag: string, storyId: string): Gate {
-  let byStory = gates.get(client);
-  if (!byStory) {
-    gates.set(client, (byStory = new Map()));
-  }
-  const key = JSON.stringify([ownerTag, storyId]);
-  let gate = byStory.get(key);
-  if (!gate) {
-    byStory.set(key, (gate = { issued: 0, applied: 0, watermark: 0 }));
-  }
-  return gate;
-}
 
 export type Refused = { kind: 'refused' };
 export type StorySnapshot = { kind: 'story'; view: StoryView } | Refused;
@@ -105,24 +88,40 @@ const REFUSED: Refused = { kind: 'refused' };
 const isRefusal = (error: unknown) =>
   error instanceof ApiError && error.status === 404;
 
-/** Root refusal dominates: the passage and the history pages go together. */
-function refuseStory(
+/**
+ * Whether this session has been refused the story and has not read it since. A server
+ * snapshot rendered before the refusal must then not be used as initial data.
+ */
+export function isStoryRefused(
   client: QueryClient,
-  gate: Gate,
   ownerTag: string,
   storyId: string,
-) {
-  gate.watermark = gate.issued;
+): boolean {
+  return client.getQueryData(storyKeys.refusal(ownerTag, storyId)) === true;
+}
+
+/**
+ * Root refusal dominates its descendants. Removing the history entries also cancels their
+ * reads, so Query discards whatever they answer later. Only the bare marker is retained for
+ * the life of the cache; story content keeps the normal lifetime.
+ */
+function refuseStory(client: QueryClient, ownerTag: string, storyId: string) {
+  const marker = storyKeys.refusal(ownerTag, storyId);
+  client.setQueryDefaults(marker, { gcTime: Infinity });
+  client.setQueryData(marker, true);
   client.setQueryData<StorySnapshot>(
     storyKeys.story(ownerTag, storyId),
     REFUSED,
   );
   client.removeQueries({
     queryKey: storyKeys.publications(ownerTag, storyId),
-    type: 'inactive',
   });
 }
 
+/*
+ * Ordering is Query's own: a newer read cancels the older one, and a cancelled `queryFn`
+ * has no side effect, even if the transport answered anyway. `version` is never ordered.
+ */
 export function storyViewOptions(
   ownerTag: string,
   storyId: string,
@@ -131,19 +130,6 @@ export function storyViewOptions(
   return queryOptions({
     queryKey: storyKeys.story(ownerTag, storyId),
     queryFn: async ({ client, signal }): Promise<StorySnapshot> => {
-      const gate = gateOf(client, ownerTag, storyId);
-      const sequence = ++gate.issued;
-      const stale = () =>
-        sequence <= gate.applied || sequence <= gate.watermark;
-      const current = () => {
-        const cached = client.getQueryData<StorySnapshot>(
-          storyKeys.story(ownerTag, storyId),
-        );
-        if (!cached) {
-          throw new ApiError(0, 'superseded');
-        }
-        return cached;
-      };
       let view: StoryView;
       try {
         view = await call(segment(storyId), storyViewSchema, {
@@ -151,20 +137,17 @@ export function storyViewOptions(
           signal,
         });
       } catch (error) {
-        if (stale()) {
-          return current();
-        }
+        signal.throwIfAborted();
         if (!isRefusal(error)) {
           throw error;
         }
-        gate.applied = sequence;
-        refuseStory(client, gate, ownerTag, storyId);
+        refuseStory(client, ownerTag, storyId);
         return REFUSED;
       }
-      if (stale()) {
-        return current();
-      }
-      gate.applied = sequence;
+      signal.throwIfAborted();
+      client.removeQueries({
+        queryKey: storyKeys.refusal(ownerTag, storyId),
+      });
       const cached = client.getQueryData<StorySnapshot>(
         storyKeys.story(ownerTag, storyId),
       );
@@ -181,26 +164,31 @@ export function storyViewOptions(
   });
 }
 
-/** A history read under the same watermark as the story. */
+/** A history read; a refusal of the story cancels it. */
 async function readHistory<T>(
   client: QueryClient,
+  signal: AbortSignal,
   ownerTag: string,
   storyId: string,
   read: () => Promise<T>,
   /** A missing single passage says nothing about the story itself. */
   refusesStory = true,
 ): Promise<T | Refused> {
-  const gate = gateOf(client, ownerTag, storyId);
-  const sequence = ++gate.issued;
   try {
     const result = await read();
-    return sequence <= gate.watermark ? REFUSED : result;
+    signal.throwIfAborted();
+    return result;
   } catch (error) {
+    signal.throwIfAborted();
     if (!isRefusal(error)) {
       throw error;
     }
     if (refusesStory) {
-      refuseStory(client, gate, ownerTag, storyId);
+      // A story read already under way predates this refusal.
+      await client.cancelQueries({
+        queryKey: storyKeys.story(ownerTag, storyId),
+      });
+      refuseStory(client, ownerTag, storyId);
     }
     return REFUSED;
   }
@@ -218,7 +206,7 @@ export function publicationPagesOptions(ownerTag: string, storyId: string) {
   return infiniteQueryOptions({
     queryKey: storyKeys.publications(ownerTag, storyId),
     queryFn: ({ client, signal, pageParam }): Promise<HistoryPage> =>
-      readHistory(client, ownerTag, storyId, async () => {
+      readHistory(client, signal, ownerTag, storyId, async () => {
         const query = pageParam ? `?cursor=${segment(pageParam)}` : '';
         const page = await call(
           `${segment(storyId)}/publications${query}`,
@@ -245,6 +233,7 @@ export function publicationOptions(
     queryFn: ({ client, signal }) =>
       readHistory(
         client,
+        signal,
         ownerTag,
         storyId,
         async () => ({
@@ -323,11 +312,13 @@ export function getOperation(
   ownerTag: string,
   storyId: string,
   operationId: string,
+  /** The command's own quote; once expired it lets the server prove non-admission. */
+  quoteToken?: string,
 ) {
   return call(
     `${segment(storyId)}/operations/${segment(operationId)}`,
     operationViewSchema,
-    { ownerTag },
+    { ownerTag, quoteToken },
   );
 }
 

@@ -84,17 +84,24 @@ export class ReadsController {
     @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
     @Param('operationId', { schema: uuidParam, pipes: [VALIDATE] })
     operationId: string,
+    @Headers('x-offscreen-quote') quoteToken?: string,
   ) {
+    const { keys } = this.runtimeDependencies;
     const result = await this.operations.readOperationStatus(
       this.database.db,
       { userId: request.user.id },
       storyId,
       operationId,
+      keys && quoteToken !== undefined ? { keys, quoteToken } : undefined,
     );
-    if (result.status !== 'found') {
-      throw new RefusalError('not_available');
+    switch (result.status) {
+      case 'found':
+        return result.operation;
+      case 'not_available':
+        throw new RefusalError('not_available');
+      case 'command_not_admitted':
+        throw new RefusalError('command_not_admitted');
     }
-    return result.operation;
   }
 
   @Get(':storyId/publications')

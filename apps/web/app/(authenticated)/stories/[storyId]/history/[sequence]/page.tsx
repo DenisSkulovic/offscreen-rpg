@@ -1,5 +1,6 @@
+import { PageIdentity } from '@offscreen/authn-web';
 import { PublicationScreen } from '@offscreen/story-play-web';
-import { requireUser } from '../../../../../../src/server/session';
+import { requireUser } from '@/src/server/session';
 
 export default async function PublicationPage({
   params,
@@ -7,10 +8,12 @@ export default async function PublicationPage({
   const { storyId, sequence } = await params;
   const { ownerTag } = await requireUser();
   return (
-    <PublicationScreen
-      storyId={storyId}
-      sequence={sequence}
-      ownerTag={ownerTag}
-    />
+    <PageIdentity ownerTag={ownerTag}>
+      <PublicationScreen
+        storyId={storyId}
+        sequence={sequence}
+        ownerTag={ownerTag}
+      />
+    </PageIdentity>
   );
 }

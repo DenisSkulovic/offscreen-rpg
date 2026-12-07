@@ -1,6 +1,6 @@
 # WEB-HTTP-01 | Shared frontend HTTP transport
 
-**State: SOURCE JOINED — ACCEPTANCE PENDING.** Compact direct Change. No Design, packet-readiness review or task DAG. The owner directed the join to `main` on 2026-12-07. An independent focused review was not performed. Not qualified. Not an architectural acceptance.
+**State: SOURCE JOINED — ACCEPTANCE PENDING.** Compact direct Change. No Design, packet-readiness review or task DAG. The owner directed the join to `main` on 2026-12-07. No independent review preceded that join; a later lighter pass ran with [WEB-SESSION-01](../web-session-01/CHANGE.md), which also closed a `%2F` gap in the `/api/` path guard. Not qualified. Not an architectural acceptance.
 
 ## Authority
 
@@ -60,4 +60,4 @@ Next production build and import-closure witness: NOT RUN. Heavy full-stack, bro
 
 ## Acceptance
 
-The owner directed this join without a separate independent review. The Next production build remains an acceptance-lead obligation. No qualification, deployment or architectural acceptance is claimed.
+The owner directed this join without a separate independent review. The Next production build passed on `change/web-session-01`. No qualification, deployment or architectural acceptance is claimed.

@@ -16,7 +16,11 @@
 
 **WEB-CRAFT-01:** [compact Change](web-craft-01/CHANGE.md), commissioned 2026-12-07 from `origin/main` `eca77533e`. Registers Story Workbench in the host Tailwind sources and reconciles the current web conventions. P5 consumer migration held. Owner directed the `main` join; independent focused review was not performed. Not qualified or architecturally accepted.
 
-**WEB-HTTP-01:** [compact Change](web-http-01/CHANGE.md), commissioned 2026-12-07 from `origin/main` `c0cb526245618ad8d4ec00af9dca0a3abedb0af1`. One shared native JSON transport for Stories, Library, Story Play and Story Workbench. Owner directed the `main` join; independent focused review was not performed. Next production build outstanding. Not qualified or architecturally accepted.
+**WEB-HTTP-01:** [compact Change](web-http-01/CHANGE.md), commissioned 2026-12-07 from `origin/main` `c0cb526245618ad8d4ec00af9dca0a3abedb0af1`. One shared native JSON transport for Stories, Library, Story Play and Story Workbench. Owner directed the `main` join; independent focused review was not performed. Next production build passed on `change/web-session-01`. Not qualified or architecturally accepted.
+
+**WEB-SESSION-01:** [compact Change](web-session-01/CHANGE.md), commissioned 2026-12-07 from local `main` `64049eaeb`. Session fence, native read ordering, readable recovery pointers and a proven `command_not_admitted`. Source on `main` after independent review; acceptance pending.
+
+**WEB-CRAFT-02:** [compact Change](web-craft-02/CHANGE.md), commissioned 2026-12-07 from `main` `c333f679e`. Clarifies launch selection, uses the host alias in route files, and stops Story Play command mutations from replaying on reconnect. Source on `main` with WEB-SESSION-01; acceptance pending. Not qualified or architecturally accepted.
 
 **API-CRAFT-01:** [compact Change](api-craft-01/CHANGE.md), commissioned 2026-12-07 from local `main` `64049eaebd542b29d9a2c2808f1c6791e96c2e61`. Behavior-preserving Nest provider renames and `apps/api` README/stack-server reconciliation. Owner directed the `main` join; independent focused review was not performed. Not qualified or architecturally accepted.
 

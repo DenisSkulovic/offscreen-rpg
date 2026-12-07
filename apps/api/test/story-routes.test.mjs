@@ -212,7 +212,9 @@ test('quotes drop the status member and reads map their results', async () => {
           status: 'launch_unknown',
           certainAfter: token,
         }),
-        readOperationStatus: async () => ({ status: 'not_available' }),
+        readOperationStatus: async (_db, _actor, _story, _id, proof) => ({
+          status: proof ? 'command_not_admitted' : 'not_available',
+        }),
         listStories: async () => ({ kind: 'invalid-cursor' }),
       },
     },
@@ -241,6 +243,15 @@ test('quotes drop the status member and reads map their results', async () => {
       assert.equal(unknown.body.certainAfter, after);
       const missing = await call('GET', `stories/${ID}/operations/${OTHER}`);
       assert.equal(missing.status, 404);
+      assert.equal(missing.body.code, 'not_available');
+      const absent = await call(
+        'GET',
+        `stories/${ID}/operations/${OTHER}`,
+        undefined,
+        { 'x-offscreen-quote': 'token' },
+      );
+      assert.equal(absent.status, 404);
+      assert.equal(absent.body.code, 'command_not_admitted');
       assert.equal((await call('GET', 'stories?cursor=x')).status, 400);
       const options = await call('GET', 'creative-settings/options');
       assert.equal(options.status, 200);

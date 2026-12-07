@@ -180,11 +180,12 @@ async function quotedCommand(
   storyId: string,
   purpose: Purpose,
   tuple: Record<string, unknown>,
+  ttlSeconds?: number,
 ) {
   const operationId = randomUUID();
   const quote = await quoteCommand(
     h.db,
-    { policy: POLICY, keys: KEYS },
+    { policy: POLICY, keys: KEYS, ttlSeconds },
     who.actor,
     storyId,
     { purpose, commandKey: operationId, tuple },
@@ -196,9 +197,13 @@ async function quotedCommand(
     quoteToken: quote.quoteToken,
     ...tuple,
   };
+  const proof = { keys: KEYS, quoteToken: quote.quoteToken };
   return {
     operationId,
     request,
+    expiresAt: quote.expiresAt,
+    status: () =>
+      readOperationStatus(h.db, who.actor, storyId, operationId, proof),
     send: (over: Partial<CommandDeps> = {}) =>
       ADMIT[purpose](h.db, commandDeps(over), who.actor, request),
   };
@@ -454,6 +459,51 @@ test('a decision on a stale head or an unoffered option is refused', async () =>
     ),
     refused('operation_conflict'),
   );
+});
+
+test('an unsent command is proven absent only once its quote has expired', async () => {
+  const base = await passage();
+  const sent = await quotedCommand(
+    base.player,
+    base.storyId,
+    'decision',
+    { expectedPublicationId: base.passageId, optionOrdinal: 0 },
+    1,
+  );
+  assert.deepEqual(await writesNothing(sent.status), {
+    status: 'not_available',
+  });
+  await h.expired(sent.expiresAt);
+  assert.deepEqual(await writesNothing(sent.status), {
+    status: 'command_not_admitted',
+  });
+  assert.deepEqual(
+    await writesNothing(() => sent.send()),
+    refused('quote_expired'),
+  );
+});
+
+test('an expired status read waits for the command that is still committing', async () => {
+  const base = await passage();
+  const sent = await quotedCommand(
+    base.player,
+    base.storyId,
+    'decision',
+    { expectedPublicationId: base.passageId, optionOrdinal: 0 },
+    2,
+  );
+  const [admitted, answer] = await overlap(
+    (hold) =>
+      sent.send({
+        financeTransaction: holding(async () => {
+          await h.expired(sent.expiresAt);
+          await hold();
+        }),
+      }),
+    sent.status,
+  );
+  assert.equal(admitted.status, 'admitted', JSON.stringify(admitted));
+  assert.ok(answer.status === 'found', JSON.stringify(answer));
 });
 
 test('two decision keys racing for one slot admit once and pay once', async () => {
