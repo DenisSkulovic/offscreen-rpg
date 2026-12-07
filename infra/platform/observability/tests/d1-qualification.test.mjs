@@ -27,11 +27,13 @@ import process from 'node:process';
 import { test } from 'node:test';
 import { fileURLToPath, URL, URLSearchParams } from 'node:url';
 
-import { projectName } from '../../../development/config.mjs';
+import { projectName, SENTINEL } from '../../../development/config.mjs';
+import { SERVICE_SPECS } from '../../../development/observability-custody.mjs';
 import {
   checkAuthRefused,
   checkLogMarker,
   classifySeries,
+  cliDeps,
   COMMAND_OUTPUT_LIMIT,
   commandRunner,
   evaluateSample,
@@ -199,29 +201,151 @@ test('argument grammar is exact', () => {
   }
 });
 
-test('real execution is closed until the predecessor is bound', () => {
+// Only paths that fail before any process or engine contact: usage and a root that does not exist.
+test('the real CLI is bound and refuses bad input before any effect', () => {
   const script = fileURLToPath(
     new URL('./d1-qualification.mjs', import.meta.url),
   );
-  const argv = [
-    '--root',
-    '/nonexistent/a',
-    '--source',
-    SOURCE,
-    '--context',
-    'default',
-  ];
-  for (const phase of ['observe', 'wire']) {
+  const cli = (...extra) => {
     const r = spawnSync(
       process.execPath,
-      [script, ...argv, '--trial', TRIAL, '--phase', phase],
-      { encoding: 'utf8' },
+      [
+        script,
+        '--root',
+        '/nonexistent/a',
+        '--source',
+        SOURCE,
+        '--context',
+        'default',
+        '--trial',
+        TRIAL,
+        ...extra,
+      ],
+      { encoding: 'utf8', env: { PATH: '/nonexistent' } },
     );
-    assert.deepEqual(
-      [r.status, r.stdout, r.stderr],
-      [1, '', 'refuse predecessor-not-bound\n'],
+    assert.equal(r.stdout, '');
+    assert.match(r.stderr, /^refuse [a-z-]+\n$/);
+    assert.notEqual(r.stderr, 'refuse internal\n');
+    return r.status;
+  };
+  assert.equal(cli(), 2);
+  for (const phase of ['observe', 'sample', 'wire', 'shutdown']) {
+    assert.equal(cli('--phase', phase), 1);
+  }
+  assert.equal(cli('--phase', 'enroll', '--wire-port', '4300'), 1);
+});
+
+test('CLI inputs bind the collector pin and no query or sample source', () => {
+  const deps = cliDeps();
+  assert.deepEqual(Object.keys(deps), ['observations', 'wire']);
+  assert.equal(
+    deps.wire.image,
+    SERVICE_SPECS.find(({ service }) => service === 'collector').image,
+  );
+});
+
+const emitted = (values) =>
+  `${Object.entries(values)
+    .map(([key, value]) => `${key}=${value}\0`)
+    .join('')}${SENTINEL}\0`;
+const ROLE_FRAMES = {
+  compose: {
+    COMPOSE_PROJECT_NAME: 'offscreen-x',
+    DOCKER_CONTEXT: 'ctx',
+    WEB_PORT: '4100',
+    API_PORT: '4101',
+    POSTGRES_PORT: '4102',
+  },
+  observabilityPorts: {
+    COMPOSE_PROJECT_NAME: 'offscreen-x',
+    OTLP_PORT: '4103',
+    GRAFANA_PORT: '4104',
+    OBS_UID: '1000',
+    OBS_GID: '1000',
+  },
+};
+const emitRole = (root, role) => emitted(ROLE_FRAMES[role]);
+
+test('role observer projects the emitted base and observability ports', () => {
+  assert.deepEqual(realObservers({ emitRole }).role('/trial/a'), {
+    project: 'offscreen-x',
+    context: 'ctx',
+    ports: {
+      web: 4100,
+      api: 4101,
+      postgres: 4102,
+      otlp: 4103,
+      grafana: 4104,
+    },
+  });
+  assert.throws(
+    () => realObservers({ emitRole: () => 'A=1\0' }).role('/trial/a'),
+    { code: 'role-projection' },
+  );
+});
+
+test('structure observer maps only a uniform group and never absorbs a refusal', async (t) => {
+  const f = fixture(t);
+  const structure = (inspect) =>
+    realObservers({
+      emitRole,
+      inspect,
+      io: stubIo,
+      runner: async () => '',
+    }).structure(f.roots.a);
+  const members = (...statuses) =>
+    SERVICE_SPECS.map(({ service }, i) => ({
+      service,
+      status: statuses[i] ?? statuses[0],
+    }));
+  for (const [statuses, group] of [
+    [['absent'], 'absent'],
+    [['running'], 'running'],
+    [['exited'], 'stopped'],
+    [['exited', 'created'], 'stopped'],
+  ]) {
+    const seen = await structure((options) => {
+      assert.deepEqual(options, {
+        root: f.roots.a,
+        context: 'ctx',
+        project: 'offscreen-x',
+        otlpPort: '4103',
+        grafanaPort: '4104',
+      });
+      return members(...statuses);
+    });
+    assert.equal(seen.group, group);
+    assert.deepEqual(Object.keys(seen).sort(), [
+      'appListeners',
+      'db',
+      'group',
+      'labeledResources',
+      'unknownHolder',
+    ]);
+  }
+  for (const statuses of [
+    ['running', 'absent'],
+    ['exited', 'absent'],
+    ['running', 'exited'],
+    ['restarting'],
+    ['paused'],
+  ]) {
+    await assert.rejects(
+      structure(() => members(...statuses)),
+      { code: 'group-state' },
     );
   }
+  await assert.rejects(
+    structure(() => []),
+    { code: 'group-state' },
+  );
+  const refusal = new Error('network-holder');
+  await assert.rejects(
+    structure(() => {
+      throw refusal;
+    }),
+    refusal,
+  );
 });
 
 test('valid A and B enrollment writes private exact records', async (t) => {

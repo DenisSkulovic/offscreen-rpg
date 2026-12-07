@@ -17,10 +17,9 @@
 //                    request?, sleep? }
 //   deps.sample -> { collect(root) -> the exact-key snapshot of `evaluateSample` }
 //   deps.wire   -> { driver (see `wireDriver`), image: the installed collector image reference }
-// No password path, marker producer, stats collector or collector pin is bound here.
-// `realObservers` reads Git, the engine and the Postgres half of `structure` through one command
-// runner. `role` and `group` depend on actual GRAF-D01-03 source, so nothing is bound to the CLI and it
-// refuses with `predecessor-not-bound`. Refusals carry a fixed code only, never an observed value.
+// The CLI (`cliDeps`) binds the four observations and `wire` to GRAF-D01-03 source. It binds no
+// `query` or `sample` input (password path, marker producer, stats collector), so observe/sample
+// refuse after admission. Refusals carry a fixed code only, never an observed value.
 import { Buffer } from 'node:buffer';
 import { execFile, fork, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
@@ -60,6 +59,10 @@ import {
   sameBindSource,
   verifyBindMounts,
 } from '../../../development/docker-identity.mjs';
+import {
+  inspectGroup,
+  SERVICE_SPECS,
+} from '../../../development/observability-custody.mjs';
 
 export const RECORD_DIR = '.offscreen/qualification/graf-d1';
 export const TTL_MS = 2 * 60 * 60 * 1000;
@@ -916,15 +919,68 @@ async function readPostgres(runner, io, root, { context, ports }) {
   };
 }
 
+/** Role facts from the validated base and structural observability roles; no credential is read. */
+function readRoles(emitRole, root) {
+  const base = frameValues(emitRole(root, 'compose'), 'role-projection');
+  const group = frameValues(
+    emitRole(root, 'observabilityPorts'),
+    'role-projection',
+  );
+  return {
+    project: base.COMPOSE_PROJECT_NAME,
+    context: base.DOCKER_CONTEXT,
+    ports: {
+      web: Number(base.WEB_PORT),
+      api: Number(base.API_PORT),
+      postgres: Number(base.POSTGRES_PORT),
+      otlp: Number(group.OTLP_PORT),
+      grafana: Number(group.GRAFANA_PORT),
+    },
+  };
+}
+
+/** Only a uniform group has a state; partial, mixed and transitional groups refuse. */
+function groupState(members) {
+  const all = (...statuses) =>
+    members.length === SERVICE_SPECS.length &&
+    members.every(({ status }) => statuses.includes(status));
+  if (all('absent')) return 'absent';
+  if (all('running')) return 'running';
+  need(all('created', 'exited'), 'group-state');
+  return 'stopped';
+}
+
 /**
- * Real read-only observers. `postgres` is not a whole `structure`: `group` and the role ports come
- * from GRAF-D01-03, so the caller supplies `{ context, ports }` and nothing here is bound to the CLI.
+ * Real read-only observers. Group custody is `inspectGroup`'s; its members carry the project label,
+ * so the Postgres half's `labeledResources` census already counts them.
  */
-export function realObservers({ runner = commandRunner, io = realIo() } = {}) {
+export function realObservers({
+  runner = commandRunner,
+  io = realIo(),
+  emitRole = emit,
+  inspect = inspectGroup,
+} = {}) {
+  const postgres = (root, role) => readPostgres(runner, io, root, role);
   return {
     git: (root) => readGit(runner, root),
     engine: (context) => readEngine(runner, context),
-    postgres: (root, role) => readPostgres(runner, io, root, role),
+    postgres,
+    role: (root) => readRoles(emitRole, root),
+    structure: async (root) => {
+      const { context, project, ports } = readRoles(emitRole, root);
+      const database = await postgres(root, { context, ports });
+      const members = inspect(
+        {
+          root,
+          context,
+          project,
+          otlpPort: String(ports.otlp),
+          grafanaPort: String(ports.grafana),
+        },
+        { io },
+      );
+      return { ...database, group: groupState(members) };
+    },
   };
 }
 
@@ -2196,6 +2252,20 @@ async function startReceiver(run, caseId, receiver) {
 }
 
 /** Complete NUL-delimited role output with its terminal sentinel; values stay in memory. */
+/** The values of one `config.emit` frame; a frame without its success sentinel refuses. */
+function frameValues(text, code) {
+  need(typeof text === 'string' && text.endsWith(`\0${SENTINEL}\0`), code);
+  const entries = text
+    .slice(0, -(SENTINEL.length + 2))
+    .split('\0')
+    .map((entry) => {
+      const at = entry.indexOf('=');
+      need(at > 0, code);
+      return [entry.slice(0, at), entry.slice(at + 1)];
+    });
+  return Object.fromEntries(entries);
+}
+
 function loadRole(run, role) {
   let text;
   try {
@@ -2203,19 +2273,7 @@ function loadRole(run, role) {
   } catch {
     throw new Refusal('wire-role');
   }
-  need(
-    typeof text === 'string' && text.endsWith(`\0${SENTINEL}\0`),
-    'wire-role',
-  );
-  const entries = text
-    .slice(0, -(SENTINEL.length + 2))
-    .split('\0')
-    .map((entry) => {
-      const at = entry.indexOf('=');
-      need(at > 0, 'wire-role');
-      return [entry.slice(0, at), entry.slice(at + 1)];
-    });
-  return Object.fromEntries(entries);
+  return frameValues(text, 'wire-role');
 }
 
 const hostEnv = (source) =>
@@ -3199,11 +3257,20 @@ const EXECUTORS = {
   shutdown: { needs: 'wire', execute: shutdown },
 };
 
-/** `deps.observations` absent means real execution, which stays closed until 03 is bound. */
+/** The real CLI inputs. `query` and `sample` have no bound source and stay absent. */
+export function cliDeps(options) {
+  return {
+    observations: realObservers(options),
+    wire: {
+      driver: wireDriver(),
+      image: SERVICE_SPECS.find(({ service }) => service === 'collector').image,
+    },
+  };
+}
+
 export async function run(argv, deps = {}) {
   try {
     const args = parseArgs(argv);
-    need(deps.observations, 'predecessor-not-bound');
     if (args.phase === 'enroll') {
       const { member } = await enroll(args, deps);
       return { code: 0, out: `ok enroll ${member}\n`, err: '' };
@@ -3224,7 +3291,7 @@ if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href
 ) {
-  const result = await run(process.argv.slice(2));
+  const result = await run(process.argv.slice(2), cliDeps());
   process.stdout.write(result.out);
   process.stderr.write(result.err);
   process.exitCode = result.code;
