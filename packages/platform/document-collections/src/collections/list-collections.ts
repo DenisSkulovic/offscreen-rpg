@@ -67,7 +67,7 @@ export type NameQueryValidation =
 
 export function validateNameQuery(q: string | undefined): NameQueryValidation {
   if (q === undefined || q === '') return { ok: true, q: '' };
-  if (q.includes('\0') || q.includes('\ud800') || q.includes('\udfff'))
+  if (q.includes('\0') || !q.isWellFormed())
     return { ok: false, result: { kind: 'invalid-query', reason: 'nul' } };
   if (utf16UnitLength(q) > MAX_NAME_QUERY_LENGTH)
     return { ok: false, result: { kind: 'invalid-query', reason: 'too-long' } };
