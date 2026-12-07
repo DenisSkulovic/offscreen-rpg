@@ -1,5 +1,5 @@
 # GRAF-D01-02 | tasks
-Base `e4ff5f7c2353d3dc6c59ec361ba4c104a04e055c`; independent root; proposed not commissioned. T01 exact files, T02 tests consumes exact paths, parent T03 focused proof. Tests can be authored against frozen manifest concurrently only on disjoint worktree/files; execution after T01.
+Base `e4ff5f7c2353d3dc6c59ec361ba4c104a04e055c`; independent root; commissioned 2026-12-07. T01 exact files, T02 tests consumes exact paths, parent T03 focused proof. Tests can be authored against frozen manifest concurrently only on disjoint worktree/files; execution after T01.
 
 ## T01 | CODE / PATCH | Promote exact native asset bytes
 Read accepted [specimen](https://github.com/DenisSkulovic/offscreen-rpg/blob/8c8a79de157816c132053db1fb908073cb5a76cf/work/designs/open/grafana-observability/specimens/d1/README.md#decisions-and-open-gates), image lock and old artifact loader `infra/platform/observability/artifacts.mjs::readDashboardAssets`. Own the narrow loader adaptation below. Copy exact files from the accepted SHA using `git show 8c8a79de157816c132053db1fb908073cb5a76cf:<source-path>` into explicit new paths (create needed directories, refuse existing conflicting files). No modification of pinned YAML/query/dashboard semantics:

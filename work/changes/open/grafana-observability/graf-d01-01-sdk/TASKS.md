@@ -1,5 +1,5 @@
 # GRAF-D01-01 | tasks
-Base `e4ff5f7c2353d3dc6c59ec361ba4c104a04e055c`; verify latest at dispatch. Proposed, not commissioned. T01 and T02 independent write sets; isolated worktree parent may serialize (shared compiled outputs). T03 focused proof/review after both.
+Base `e4ff5f7c2353d3dc6c59ec361ba4c104a04e055c`; verify latest at dispatch. Commissioned 2026-12-07. T01 and T02 independent write sets; isolated worktree parent may serialize (shared compiled outputs). T03 focused proof/review after both.
 
 ## T01 | CODE / PATCH | Native SDK resource identity and timeout
 - Write `packages/foundation/observability/src/startup.ts`, `test/unit/startup.test.mjs`, package README's ratified-target status. Read `startTelemetry`, `BATCH`, `TelemetryOptions`, current three startup tests, accepted [SDK paragraph](https://github.com/DenisSkulovic/offscreen-rpg/blob/8c8a79de157816c132053db1fb908073cb5a76cf/work/designs/open/grafana-observability/README.md#native-architecture-and-security-contract).
