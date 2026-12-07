@@ -20,7 +20,7 @@ Compact index after HOR-ROOT-01 (2026-12-03). Historical archive bodies were rem
 
 [UI-D01 group](open/ui-foundation/README.md): E1 source on main, bounded G04/G05 recorded; E2 owner-ratified, 02–05 commissioned in Cursor, 06 proof maintenance/repairs assigned, P1–P4 actual proof pending, P5 separate successor; G06 held.
 
-[WEB-CRAFT-01](open/web-craft-01/CHANGE.md): compact direct Change, commissioned 2026-12-07. Story Workbench Tailwind `@source` and the current web conventions. P5 adoption held. Independent review before join; not accepted.
+[WEB-CRAFT-01](open/web-craft-01/CHANGE.md): source joined to `main` by owner direction on 2026-12-07. Story Workbench Tailwind `@source` and the current web conventions. P5 adoption held. Independent focused review was not performed. Not qualified or architecturally accepted.
 
 [MONO-D01 group](open/monorepo-engineering/README.md): A1/A2/B1 and B2 ([MONO-D01-04](archive/2026-12/other/2026-12-06--mono-d01-04-tasks/CHANGE.md)) Done at source scope; heavy qualification open. C/D: [MONO-D01-05](archive/2026-12/other/2026-12-07--mono-d01-05-dependency-rules/CHANGE.md) Done at source scope; [MONO-D01-06](archive/2026-12/other/2026-12-07--mono-d01-06-rule-enforcement/CHANGE.md) Done at source scope; [MONO-D01-08](archive/2026-12/other/2026-12-07--mono-d01-08-native-affected/CHANGE.md) Done at source scope; [MONO-D01-07](archive/2026-12/other/2026-12-07--mono-d01-07-module-graph-retirement/CHANGE.md) Done at source scope.
 

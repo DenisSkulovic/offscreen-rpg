@@ -1,6 +1,6 @@
 # WEB-CRAFT-01 | Workbench Tailwind source and frontend conventions
 
-**State: IMPLEMENTED — ACCEPTANCE PENDING.** Compact direct Change. No Design, packet-readiness review or task DAG. Not joined. Not qualified. Not an architectural acceptance.
+**State: SOURCE JOINED — ACCEPTANCE PENDING.** Compact direct Change. No Design, packet-readiness review or task DAG. The owner directed the join to `main` on 2026-12-07. An independent focused review was not performed. Not qualified. Not an architectural acceptance.
 
 ## Authority
 
@@ -13,7 +13,7 @@ Owner commission 2026-12-07, human-ownership frontend craftsmanship, against int
 | Branch base        | `origin/main` `eca77533e2bd458b2e780db237a5b59b4d68d7c3`                                         |
 | Branch             | `change/web-craft-01-frontend-conventions`                                                       |
 | Worktree           | `/home/dskul/projects/offscreen-rpg-web-craft-01`                                                |
-| Integration target | `main` (not joined)                                                                              |
+| Integration target | `main`, owner-directed squash. Independent review was not performed.                             |
 | Primary checkout   | Left on local `main` `bf0cf20d7` (17 commits behind `origin/main` at branch time). Not switched. |
 
 `change/w6-10-workbench` does not edit `apps/web/app/globals.css`. No competing owner for this registration. Active web packages on the base are `authn`, `design-system`, `document-viewer`, `library`, `stories`, `story-play` and `story-workbench`. The first six already had matching `@source` entries. Only Story Workbench was missing.
@@ -43,4 +43,4 @@ Prettier check PASS on `apps/web/app/globals.css`, `apps/web/README.md` and `.ag
 
 ## Acceptance
 
-Independent focused review of this diff is required before any join to `main`. P5 remains held until foundation qualification is actually satisfied. No qualification, deployment or completion is claimed.
+The owner directed this join without a separate independent review. P5 remains held until foundation qualification is actually satisfied. No qualification, deployment or architectural acceptance is claimed.
