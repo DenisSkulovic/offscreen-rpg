@@ -1,7 +1,7 @@
 # W6-09 | Task queue
 
 - **Base:** latest `implementation/wave-vi-first-playable`, including accepted ownerTag source. Actual W6-08 DTO outputs release relevant screen source before its full join; joined API and executable predecessors required for final activation/qualification. Record consumed SHA at dispatch.
-- **State:** commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07). T01 done at unit scope; `next build` and browser behaviour NOT RUN. T02 source is committed (16 tests in a composition with the unjoined W6-08 source); this branch does not typecheck until W6-08 joins. **Selected task:** T05.
+- **State:** commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07). T01 done at unit scope; `next build` and browser behaviour NOT RUN. T02 source is committed (16 tests in a composition with the unjoined W6-08 source); this branch does not typecheck until W6-08 joins. T05 source is committed too (21 tests in the same kind of composition). **Selected task:** none; T03 and T06 are next.
 - **Contract owners:** [FSX](../../../../designs/open/first-story-experience/E2-CANDIDATE.md) and [CHANGE](CHANGE.md).
 - **Shared locks:** `apps/web/next.config.ts`, `pnpm-workspace.yaml` and the lockfile (custodian).
 - **DAG (source):** T01 → (T02 ∥ T05); T02 → T03 → T04; T05 → T06; all → T07. T02/T05 consume the corresponding W6-08 T03 owning DTO source; T03 consumes selection DTOs; T06 consumes the player phase/event contract. Use MSW and Testing Library against canonical schemas, not a running Temporal stack. Real route integration and final join retain joined predecessors.
@@ -138,6 +138,10 @@
   - An equal `version` causes no re-render and no focus move.
   - Focus does not move on polling.
 - **Stop:** none.
+
+- **Done:** `@offscreen/story-play-web` (`NowScreen {storyId, userId, ownerTag, initial?}`, `JournalScreen`, `PublicationScreen`, `loadStoryView`). Each choice shows a preview quote; the click takes a fresh quote and, if it costs more, sends nothing until a second click. An ambiguous response gets one status read, then **Check status**, with no resend or requote.
+- **Planner decision:** operations have no proof of non-admission (no equivalent of `launch_not_admitted`), so a PUT that never arrived leaves that tab on **Check status** until it is closed.
+- **For T07:** add both web packages to `transpilePackages`, web dependencies, the React, Query and browser-import lint blocks, and `@source` lines in `apps/web/app/globals.css`. No Archive link yet (T07 names no route); Journal scroll position is not kept across navigation.
 
 ## T06 | Live progress client | PLANNER-READY
 
