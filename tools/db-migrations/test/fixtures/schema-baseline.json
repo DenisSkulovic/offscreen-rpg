@@ -1,6 +1,6 @@
 {
-  "id": "488baea9-44b9-483c-b7fa-318b1ed05376",
-  "prevId": "79f09d81-8677-48b8-8ece-1a36d40188c9",
+  "id": "0aae803a-b999-45bd-8ea6-3758b2d93ff5",
+  "prevId": "488baea9-44b9-483c-b7fa-318b1ed05376",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4434,6 +4434,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "composition_digest": {
+          "name": "composition_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "intent": {
           "name": "intent",
           "type": "text",
@@ -4551,6 +4557,14 @@
         "story_play_admission_configuration_revision_check": {
           "name": "story_play_admission_configuration_revision_check",
           "value": "configuration_revision >= 1"
+        },
+        "story_play_admission_composition_digest_check": {
+          "name": "story_play_admission_composition_digest_check",
+          "value": "composition_digest is null or composition_digest ~ '^[0-9a-f]{64}$'"
+        },
+        "story_play_admission_prepared_composition_check": {
+          "name": "story_play_admission_prepared_composition_check",
+          "value": "purpose <> 'prepared-opening' or composition_digest is null"
         }
       },
       "isRLSEnabled": false
@@ -4621,6 +4635,26 @@
           "notNull": true,
           "default": "now()"
         },
+        "usage_operation_id": {
+          "name": "usage_operation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "start_state": {
+          "name": "start_state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "start_requested_at": {
+          "name": "start_requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
         "terminal_at": {
           "name": "terminal_at",
           "type": "timestamp with time zone",
@@ -4629,6 +4663,28 @@
         }
       },
       "indexes": {
+        "story_play_attempt_pending_start_idx": {
+          "name": "story_play_attempt_pending_start_idx",
+          "columns": [
+            {
+              "expression": "start_state",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "start_requested_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "start_state = 'pending'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "story_play_attempt_one_live_key": {
           "name": "story_play_attempt_one_live_key",
           "columns": [
@@ -4678,10 +4734,21 @@
             "id",
             "admission_id"
           ]
+        },
+        "story_play_attempt_usage_operation_id_key": {
+          "name": "story_play_attempt_usage_operation_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "usage_operation_id"
+          ]
         }
       },
       "policies": {},
       "checkConstraints": {
+        "story_play_attempt_start_state_check": {
+          "name": "story_play_attempt_start_state_check",
+          "value": "start_state in ('pending', 'started')"
+        },
         "story_play_attempt_status_check": {
           "name": "story_play_attempt_status_check",
           "value": "status in ('running', 'sealed', 'published', 'failed_known', 'held')"
