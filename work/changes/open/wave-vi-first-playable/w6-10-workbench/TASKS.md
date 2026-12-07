@@ -179,6 +179,10 @@
   - Changing tabs sends no mutation request (MSW spy).
 - **Stop:** none.
 
+- **T05 and T06 built (unit scope; web build passes):** `/api/dev/capabilities`, workbench, attempt events and developer stream, registered only under `development-poc`; `@offscreen/story-workbench-web` at `/dev/stories/[storyId]`. Web and API shapes were matched by source reading only.
+- **Remaining:** held file tree, artifact and diff views (RH-04/H02); no context, usage or publication-change views (no DTO); two tabs instead of three panes; Worker preview wiring; `readDevEvents` untested.
+- **Decide:** timeline replays after the stream opens are re-authorized but not audited, while the card says every developer read writes an audit row.
+
 ## T07 | Migration and native suite | PLANNER-READY
 
 - **Registry before generation:** add `storyDiagnosticDesignation` and `storyDiagnosticAccess` to `tools/db-migrations/src/registry/story-play.ts`, which lists tables explicitly.

@@ -7,8 +7,11 @@ import {
   storyPlayStep,
   storyPlayToolEffect,
 } from '../db/tables.js';
+import type { ReadDevEvents } from '../progress/dev-stream.js';
 import {
   attemptEventsPageSchema,
+  inspectionEffectSchema,
+  inspectionStepSchema,
   INSPECTION_EVENTS_MAX,
   INSPECTION_PAGE_BYTES,
   type AttemptEventsPage,
@@ -19,6 +22,9 @@ import {
   encodeEventCursor,
   inspectedRead,
   NOT_FOUND,
+  readAttempts,
+  recordedRows,
+  type EventPosition,
 } from './manifest.js';
 
 /*
@@ -66,6 +72,79 @@ function readEffects(tx: Tx, attemptId: string, after: number, limit: number) {
     .orderBy(asc(t.ordinal))
     .limit(limit);
 }
+
+/**
+ * At most `INSPECTION_EVENTS_MAX` rows and `INSPECTION_PAGE_BYTES` of row JSON after a
+ * position, steps first; always at least one row when any is left.
+ */
+async function readEventPage(tx: Tx, attemptId: string, from: EventPosition) {
+  let rows = 0;
+  let bytes = 0;
+  let full = false;
+  const take = <R>(found: readonly R[]): R[] => {
+    const taken: R[] = [];
+    for (const row of found) {
+      const size = Buffer.byteLength(JSON.stringify(row), 'utf8');
+      full ||=
+        rows === INSPECTION_EVENTS_MAX ||
+        (rows > 0 && bytes + size > INSPECTION_PAGE_BYTES);
+      if (full) break;
+      rows += 1;
+      bytes += size;
+      taken.push(row);
+    }
+    return taken;
+  };
+
+  // One row beyond the room left tells whether more remains.
+  const foundSteps = (
+    await readSteps(tx, attemptId, from.step, INSPECTION_EVENTS_MAX + 1)
+  ).map((row) => ({ ...row, ordinal: Number(row.ordinal) }));
+  const steps = take(foundSteps);
+  const foundEffects = await readEffects(
+    tx,
+    attemptId,
+    from.effect,
+    INSPECTION_EVENTS_MAX - rows + 1,
+  );
+  const effects = take(foundEffects);
+
+  return {
+    steps,
+    effects,
+    more:
+      steps.length < foundSteps.length || effects.length < foundEffects.length,
+  };
+}
+
+/**
+ * The development stream's durable replay of the story's current attempt (the latest
+ * admission's latest), for a transaction that has already authorized the inspector. A
+ * cursor of another attempt, or ahead of the recorded rows, cannot be served.
+ */
+export const readDevEvents: ReadDevEvents = async (tx, storyId, after) => {
+  const [current] = await readAttempts(tx, storyId, undefined, 1);
+  const attemptId = current?.attemptId ?? null;
+  if (after && after.attemptId !== attemptId) return null;
+  if (attemptId === null)
+    return { attemptId, steps: [], effects: [], more: false };
+  if (after) {
+    const steps = await recordedRows(tx, storyPlayStep, attemptId);
+    const effects = await recordedRows(tx, storyPlayToolEffect, attemptId);
+    if (after.step > steps.last || after.effect > effects.last) return null;
+  }
+  const page = await readEventPage(
+    tx,
+    attemptId,
+    after ?? { step: 0, effect: 0 },
+  );
+  return {
+    attemptId,
+    steps: page.steps.map((row) => inspectionStepSchema.parse(row)),
+    effects: page.effects.map((row) => inspectionEffectSchema.parse(row)),
+    more: page.more,
+  };
+};
 
 const inputSchema = z.strictObject({
   storyId: z.uuid(),
@@ -124,49 +203,17 @@ export async function listAttemptEvents(
           : decodeEventCursor(storyId, attemptId, after);
       if (!from) return { kind: 'invalid-cursor' };
 
-      let rows = 0;
-      let bytes = 0;
-      let full = false;
-      const take = <R>(found: readonly R[]): R[] => {
-        const taken: R[] = [];
-        for (const row of found) {
-          const size = Buffer.byteLength(JSON.stringify(row), 'utf8');
-          full ||=
-            rows === INSPECTION_EVENTS_MAX ||
-            (rows > 0 && bytes + size > INSPECTION_PAGE_BYTES);
-          if (full) break;
-          rows += 1;
-          bytes += size;
-          taken.push(row);
-        }
-        return taken;
-      };
-
-      // One row beyond the room left tells whether more remains.
-      const foundSteps = (
-        await readSteps(tx, attemptId, from.step, INSPECTION_EVENTS_MAX + 1)
-      ).map((row) => ({ ...row, ordinal: Number(row.ordinal) }));
-      const steps = take(foundSteps);
-      const foundEffects = await readEffects(
-        tx,
-        attemptId,
-        from.effect,
-        INSPECTION_EVENTS_MAX - rows + 1,
-      );
-      const effects = take(foundEffects);
-
+      const page = await readEventPage(tx, attemptId, from);
       return {
         kind: 'ok',
         ...attemptEventsPageSchema.parse({
-          steps,
-          effects,
+          steps: page.steps,
+          effects: page.effects,
           cursor: encodeEventCursor(storyId, attemptId, {
-            step: steps.at(-1)?.ordinal ?? from.step,
-            effect: effects.at(-1)?.ordinal ?? from.effect,
+            step: page.steps.at(-1)?.ordinal ?? from.step,
+            effect: page.effects.at(-1)?.ordinal ?? from.effect,
           }),
-          more:
-            steps.length < foundSteps.length ||
-            effects.length < foundEffects.length,
+          more: page.more,
         }),
       };
     },

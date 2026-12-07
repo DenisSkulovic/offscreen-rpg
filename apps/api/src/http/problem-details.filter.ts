@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { BaseExceptionFilter } from '@nestjs/core';
 import { AuthorityDenied } from '@offscreen/stories';
+import { AuditUnavailable } from '@offscreen/story-play/inspection';
 import { CodecBusyError } from '@offscreen/text-versioning';
 import { PlayerStreamLimitError } from '@offscreen/story-play/progress';
 import type { Request, Response } from 'express';
@@ -62,6 +63,7 @@ function classify(exception: unknown): Problem {
   };
   // Concealment: a denied membership and a missing resource are one body.
   if (exception instanceof AuthorityDenied) return refusal('not_available');
+  if (exception instanceof AuditUnavailable) return refusal('not_available');
   if (exception instanceof PlayerStreamLimitError) {
     return refusal('rate_limited');
   }

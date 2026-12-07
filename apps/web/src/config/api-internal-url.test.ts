@@ -91,6 +91,7 @@ describe('next config rewrites', () => {
       '@offscreen/library-web',
       '@offscreen/stories-web',
       '@offscreen/story-play-web',
+      '@offscreen/story-workbench-web',
     ]);
     expect(config.output).toBe('standalone');
   });

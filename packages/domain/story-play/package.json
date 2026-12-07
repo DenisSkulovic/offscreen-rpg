@@ -31,6 +31,10 @@
       "types": "./dist/src/schemas/index.d.ts",
       "default": "./dist/src/schemas/index.js"
     },
+    "./inspection": {
+      "types": "./dist/src/inspection/index.d.ts",
+      "default": "./dist/src/inspection/index.js"
+    },
     "./progress": {
       "types": "./dist/src/progress/index.d.ts",
       "default": "./dist/src/progress/index.js"

@@ -7,6 +7,8 @@ import { DatabaseLifecycle } from './bootstrap/database-lifecycle.js';
 import { AuthOperationsModule } from './modules/auth/auth-operations.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthModule } from './health/health.module.js';
+import { DevStoriesModule } from './modules/dev-stories/dev-stories.module.js';
+import type { DevOperations } from './modules/dev-stories/dev-surface.js';
 import { CollectionsModule } from './modules/collections/collections.module.js';
 import type { CollectionOperations } from './modules/collections/collections.controller.js';
 import { StoryArchiveModule } from './modules/story-archive/story-archive.module.js';
@@ -28,6 +30,8 @@ export type BuildAppModuleInput = Readonly<{
   storyArchive?:
     { operations?: Partial<ArchiveOperations> | undefined } | undefined;
   /** Replaced only by tests. */
+  devOperations?: Partial<DevOperations> | undefined;
+  /** Replaced only by tests. */
   collectionOperations?: Partial<CollectionOperations> | undefined;
 }>;
 
@@ -38,6 +42,7 @@ export function buildAppModule(input: BuildAppModuleInput): DynamicModule {
     database: input.database,
     surface: input.story,
   };
+  const inspection = input.story?.inspection;
   return {
     module: AppModule,
     imports: [
@@ -60,6 +65,16 @@ export function buildAppModule(input: BuildAppModuleInput): DynamicModule {
         : []),
       ...(story
         ? [StoriesModule.register(story), StoryPlayModule.register(story)]
+        : []),
+      ...(inspection?.OFFSCREEN_DEPLOYMENT === 'development-poc'
+        ? [
+            DevStoriesModule.register({
+              auth,
+              database: input.database,
+              surface: { inspection, subscriber: input.story?.subscriber },
+              operations: input.devOperations,
+            }),
+          ]
         : []),
     ],
     controllers: [],

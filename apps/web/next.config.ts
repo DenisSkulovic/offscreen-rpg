@@ -33,6 +33,7 @@ export default function nextConfig(phase: string): NextConfig {
       '@offscreen/library-web',
       '@offscreen/stories-web',
       '@offscreen/story-play-web',
+      '@offscreen/story-workbench-web',
     ],
     headers: async () => [{ source: NON_API_PATHS, headers: SECURITY_HEADERS }],
   };
