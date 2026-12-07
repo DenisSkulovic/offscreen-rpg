@@ -119,7 +119,7 @@
   - `@tanstack/react-query` in W6-09;
   - `diff` in W6-10;
   - the new packages `tools/storyteller-publish` (W6-02) and `@offscreen/temporal-payloads` (W6-07b).
-- **`eslint.config.mjs` and `.dependency-cruiser.cjs`** are shared by W6-04, W6-07b and W6-07. `module-graph.mjs` remains until MONO retires it and is no Wave VI proof obligation.
+- **`eslint.config.mjs` and `.dependency-cruiser.cjs`** are shared by W6-04, W6-07b and W6-07. `module-graph.mjs` remains until MONO retires it and is no Wave VI proof obligation. **Wave VI releases the analyzer** to MONO-D01-07 on that condition: the retirement keeps its reduced manifest and cycle checks inside `lint:deps` (the candidate script at `a517f50b4` passes on this target) and keeps `domain-no-nestjs` with its fixtures.
 - **App and registry files:**
   - `apps/api` `app.module.ts` and `env.schema.ts`: W6-08, W6-10 and W6-10b;
   - `apps/web` `next.config.ts`: W6-09, W6-10 and W6-10b;
