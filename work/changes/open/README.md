@@ -3,7 +3,6 @@
 **RH-MAINT-01 (2026-12-07):** [commissioned compact maintenance correction](rh-maint-01/CHANGE.md) for Collections Unicode and Storyteller publication containment. Wave VI listing custody reconciliation required; no live operation.
 
 
-**RH-03 (2026-12-07):** [commissioned conditional standalone retirement](rh-03-verification-retirement/CHANGE.md), 11 pinned obsolete resource files; consumer/proof and MONO/INFRA custody closure before execution. Models retirement direction approved but proof transfer remains held.
 **Construction visibility on main (owner direction 2026-12-07):** commissioned, partly built source from Wave VI, WVW-R02, UI-D01, GRAF-D01 and MONO-D01-07 is on main for inspection. It is nonfinal: no Change is Done, no gate is released, and nothing is accepted or activated by it. The lane branches and registers remain the execution authority. [Sources, failures and carried defect](../../sessions/entries/2026-12-07/repo--construction-visibility-checkpoint--9f1d135a0bd2405ba09ead85032a849c.md).
 
 **Wave III portfolio (2026-12-04):** [handoff](../../designs/committee/foundation-wave-iii/portfolio-handoff.md) to one independent committee; serial construction schedule and shared custody there.
