@@ -215,66 +215,7 @@ export default ts.config(
     },
   },
   {
-    files: ['packages/game/src/**/*.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: banGroups([
-            [
-              [
-                '@offscreen/*',
-                'node:*',
-                'drizzle-orm',
-                '@nestjs/*',
-                '@temporalio/*',
-                'better-auth',
-              ],
-              'Game package stays free of backend and Node imports.',
-            ],
-          ]),
-        },
-      ],
-    },
-  },
-  {
-    files: [
-      'packages/domain/story-interface/src/**/*.ts',
-      'packages/domain/campaign-contracts/src/**/*.ts',
-    ],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: interfaceLeafBackendPatterns,
-        },
-      ],
-    },
-  },
-  {
-    files: ['packages/domain/admin-interface/src/**/*.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: interfaceLeafBackendPatterns,
-        },
-      ],
-    },
-  },
-  {
     files: ['packages/commerce/entitlements/src/**/*.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: interfaceLeafBackendPatterns,
-        },
-      ],
-    },
-  },
-  {
-    files: ['packages/lab-interface/src/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -404,39 +345,6 @@ export default ts.config(
     },
   },
   {
-    files: ['packages/workflows/src/**/*.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: banGroups([
-            [
-              [
-                '@offscreen/db',
-                '@offscreen/db/*',
-                '@offscreen/authn',
-                '@offscreen/authn/db',
-                '@offscreen/admin',
-                '@offscreen/admin/*',
-                '@offscreen/application',
-                '@offscreen/application/*',
-                '@offscreen/storyteller',
-                '@offscreen/storyteller/*',
-                '@offscreen/worker',
-                '@offscreen/worker/*',
-                '@offscreen/game-authority-protocol',
-                '@offscreen/game-authority-protocol/*',
-                '**/apps/**',
-                '**/packages/**',
-              ],
-              'Workflows must not import these packages.',
-            ],
-          ]),
-        },
-      ],
-    },
-  },
-  {
     files: ['packages/domain/storyteller/src/**/*.ts'],
     rules: {
       'no-restricted-imports': [
@@ -459,6 +367,35 @@ export default ts.config(
               'Storyteller must not import these packages.',
             ],
           ]),
+        },
+      ],
+    },
+  },
+  {
+    name: 'offscreen/no-computed-imports',
+    files: [
+      'packages/web/*/src/**/*.{ts,tsx}',
+      'apps/web/app/**/*.{ts,tsx}',
+      'apps/web/src/**/*.{ts,tsx}',
+      'packages/*/*/src/schemas.ts',
+      'packages/*/*/src/schemas/**/*.ts',
+      'packages/*/*/src/workflows/**/*.ts',
+      'packages/*/*/src/**/*.workflow.ts',
+    ],
+    ignores: [...webProductionIgnores, 'apps/web/src/server/**'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "ImportExpression[source.type!='Literal']",
+          message:
+            'Computed dynamic import() is refused here; use a literal specifier (monorepo design section 4.4).',
+        },
+        {
+          selector:
+            "CallExpression[callee.name='require'][arguments.0.type!='Literal']",
+          message:
+            'Computed require() is refused here; use a literal specifier (monorepo design section 4.4).',
         },
       ],
     },
