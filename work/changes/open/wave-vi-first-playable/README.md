@@ -54,10 +54,10 @@ Four terms are separate: a task may be **authored** once the producer interfaces
 | W6-02 | DONE at source scope, joined `8857d0e36`; G02 native 31/31 (migration `0009_serious_thunderbolt.sql` is on this target). G03 STO acceptance is NOT RUN and stays with group acceptance ([receipt](../../archive/2026-12/other/2026-12-07--w6-02-storyteller-builtins/PROOF.md#receipt-2026-12-07)) | Retired |
 | W6-01 | DONE at source scope, joined `4c747d566`; native Stories 32/32 and Story Play 148/148 (migration `0010_fearless_scarlet_spider.sql` is on this target). G03 Stories acceptance is NOT RUN and stays with W6-06 and group acceptance ([receipt](../../archive/2026-12/other/2026-12-07--w6-01-stories-successor/PROOF.md#receipt-2026-12-07)) | Retired |
 | W6-06 | DONE at source scope, joined `91ae241a3`; Story Play native 200/200, Usage native 73/73 (migration `0011_narrow_pyro.sql` is on this target); independent review: no Critical or High ([receipt](../../archive/2026-12/other/2026-12-07--w6-06-launch-admission/PROOF.md#receipt-t07-migration-and-gates-2026-12-07)). T0 lock-hold p99 is W6-11's | Retired |
-| W6-08 | T01, T02 done; the released parts of T03 (browser-safe schemas, Stories list, publication reads) and T04 (subscriber, hints, player stream) done at unit scope. `StoryView`, Home, the phase projection and the command controllers now have the W6-06 outputs; T05 also needs `startAdmitted` | `change/w6-08-http-surface`, `../offscreen-rpg-w6-08-http-surface` |
+| W6-08 | T01–T04 released parts done at unit scope, including Home, story list, story view, phase projection and the browser-safe request and response schemas (not the launch selection). T05 waits for `startAdmitted`; T06 and T07 after it | `change/w6-08-http-surface`, `../offscreen-rpg-w6-08-http-surface` |
 | W6-10b | T01, T02 and the T03 deployment schema done; the T03 controllers are held (refusal table unjoined, API dependencies, and an archive route/read mismatch recorded on the card) | `change/w6-10b-library`, `../offscreen-rpg-w6-10b-library` |
-| W6-07 | T01 and T02 custody, release and wire-stability parts done at unit scope. The financial binding now has the joined W6-06 policy and authority contracts | `change/w6-07-durable-execution`, `../offscreen-rpg-w6-07-durable-execution` |
-| W6-09 | T01 done at unit scope. T02 and T05 wait for the W6-08 Home and `StoryView` schemas | `change/w6-09-first-story-web`, `../offscreen-rpg-w6-09-first-story-web` |
+| W6-07 | T01, T02 and T03 (bind, close, publish) done at unit scope; paid step custody also 13/13 natively with a throwaway migration. T03 not-invoked recording held; T04 held (RH-04, decisions below), so T05–T07 wait | `change/w6-07-durable-execution`, `../offscreen-rpg-w6-07-durable-execution` |
+| W6-09 | T01, T02, T05 and T06 source committed; T02 onward proven only in a composition with the unjoined W6-08 source. T03 partly waits on the launch selection decision; T04 and T07 after it | `change/w6-09-first-story-web`, `../offscreen-rpg-w6-09-first-story-web` |
 | W6-10 | T01 source committed; it does not typecheck until the W6-10b deployment schema joins | `change/w6-10-workbench`, `../offscreen-rpg-w6-10-workbench` |
 | W6-11 | T01 harness authored; stack, smoke and browser guard NOT RUN | `change/w6-11-joint-qualification`, `../offscreen-rpg-w6-11-qualification` |
 | [RH-MAINT-01](../../archive/2026-12/other/2026-12-07--rh-maint-01-input-correctness/CHANGE.md) (repository maintenance, not a W6 Change) | Publisher containment joined `dc78030c0`; publisher tests 17/17 on the merged tree. Releases no W6 task or gate | Retired |
@@ -77,6 +77,13 @@ Four terms are separate: a task may be **authored** once the producer interfaces
 
 | Change | Decision |
 | --- | --- |
+| W6-07 (critical path) | T04 is held on RH-04. Its correction, WVW-R02, is joined on `implementation/domain-wave-v` at `a67158ac2` and is on neither main nor this target. Authorize how it reaches this target |
+| W6-07 (before T04) | The Models step result gives only total tokens; without input and output measurements every charge carries a sticky `missing_metering` hold |
+| W6-07 (before T04) | A step refused `unresolved_effect` is failed and gets no further try, and one unknown cost blocks the lane for every player. Say what the writer loop does |
+| W6-07 | `recordNotInvoked` has no source for the effect row's tool name, version and input digests |
+| W6-07 | A bind refusal leaves the attempt running with its operation open and no path that ends it |
+| W6-08 / W6-09 | The launch selection has no browser-safe home (it depends on Stories and Storyteller definitions) |
+| W6-09 | Operations have no proof of non-admission, so a command that never arrived leaves its tab on Check status; T04 cannot use the story-play progress hook from the stories package |
 | W6-07 | DUR keeps the digest of an erased step result; the T01 table check forbids it. Settle before that migration |
 | W6-07 | A retry reuses the admission's `composition_digest`; after a cap, route or configuration change `bindAttempt` would refuse it |
 | W6-06 / W6-07 | Any in-flight dispatch in a lane refuses other accounts' new operations, and auto-advance records it as `funding_unavailable` |
