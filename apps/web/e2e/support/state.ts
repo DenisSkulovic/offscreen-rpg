@@ -7,7 +7,12 @@ const VARIABLE = 'OFFSCREEN_E2E_STATE';
 
 export type StackState = Pick<
   Stack,
-  'origin' | 'apiOrigin' | 'fixtureDatabaseUrl' | 'authSecret' | 'egressLog'
+  | 'origin'
+  | 'apiOrigin'
+  | 'fixtureDatabaseUrl'
+  | 'authSecret'
+  | 'egressLog'
+  | 'modelLog'
 >;
 
 export function publishState(stack: Stack): void {
@@ -17,6 +22,7 @@ export function publishState(stack: Stack): void {
     fixtureDatabaseUrl: stack.fixtureDatabaseUrl,
     authSecret: stack.authSecret,
     egressLog: stack.egressLog,
+    modelLog: stack.modelLog,
   };
   const path = join(stack.workDir, 'state.json');
   writeFileSync(path, JSON.stringify(state), { mode: 0o600 });

@@ -12,6 +12,11 @@ export const REQUIRED_ENV = [
   'DB_TEST_ADMIN_URL',
   'CACHE_TEST_REDIS_URL',
   'TEMPORAL_CLI',
+  // A disposable loopback S3 service with an existing bucket.
+  'E2E_S3_ENDPOINT',
+  'E2E_S3_BUCKET',
+  'E2E_S3_ACCESS_KEY_ID',
+  'E2E_S3_SECRET_ACCESS_KEY',
 ] as const;
 
 const PROVIDER_KEY =
@@ -27,6 +32,12 @@ export interface Preconditions {
   readonly adminUrl: string;
   readonly redisUrl: string;
   readonly temporalCli: string;
+  readonly objectStorage: {
+    readonly endpoint: string;
+    readonly bucket: string;
+    readonly accessKeyId: string;
+    readonly secretAccessKey: string;
+  };
 }
 
 export class NotRunError extends Error {
@@ -55,12 +66,20 @@ export function checkPreconditions(
   if (keys.length > 0)
     throw new NotRunError(`provider credentials present: ${keys.join(', ')}`);
 
-  const [adminUrl, redisUrl, temporalCli] = REQUIRED_ENV.map(
-    (name) => env[name] as string,
-  ) as [string, string, string];
+  const [adminUrl, redisUrl, temporalCli, endpoint, bucket, id, secret] =
+    REQUIRED_ENV.map((name) => env[name] as string) as [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+    ];
   for (const [name, value] of [
     ['DB_TEST_ADMIN_URL', adminUrl],
     ['CACHE_TEST_REDIS_URL', redisUrl],
+    ['E2E_S3_ENDPOINT', endpoint],
   ] as const) {
     if (!isLoopbackUrl(value))
       throw new NotRunError(`${name} is not a loopback URL`);
@@ -80,5 +99,15 @@ export function checkPreconditions(
   if (absent.length > 0)
     throw new NotRunError(`predecessor source missing: ${absent.join(', ')}`);
 
-  return { adminUrl, redisUrl, temporalCli };
+  return {
+    adminUrl,
+    redisUrl,
+    temporalCli,
+    objectStorage: {
+      endpoint,
+      bucket,
+      accessKeyId: id,
+      secretAccessKey: secret,
+    },
+  };
 }

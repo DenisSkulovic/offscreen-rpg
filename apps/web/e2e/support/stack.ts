@@ -1,8 +1,7 @@
 // W6-11 T01 step 3. The whole provider-free stack on loopback; reused by the global setup, T05 and T06.
-// NOT RUN at authorship: the Worker role, story routes and scripted sender are not joined.
+// NOT RUN at authorship.
 import {
   existsSync,
-  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -37,6 +36,8 @@ export interface Stack {
   readonly authSecret: string;
   /** Every refused server-side connection appends one line. */
   readonly egressLog: string;
+  /** One line per scripted model call. */
+  readonly modelLog: string;
   readonly workDir: string;
   restart(name: ServiceName): Promise<void>;
   kill(name: ServiceName, signal: NodeJS.Signals): Promise<void>;
@@ -90,7 +91,8 @@ export async function startStack(
   if (options.build !== false) await buildWorkspace();
 
   const workDir = mkdtempSync(join(tmpdir(), 'offscreen-e2e-'));
-  mkdirSync(join(workDir, 'objects'), { mode: 0o700 });
+  const modelLog = join(workDir, 'model.log');
+  writeFileSync(modelLog, '', { mode: 0o600 });
   const egressLog = join(workDir, 'egress.log');
   writeFileSync(egressLog, '', { mode: 0o600 });
 
@@ -152,6 +154,8 @@ export async function startStack(
       workerHealthPort,
       databaseUrl: database.serviceUrl,
       redisUrl: pre.redisUrl,
+      objectStorage: pre.objectStorage,
+      modelLog,
       temporalAddress,
       namespace,
       workDir,
@@ -249,6 +253,7 @@ export async function startStack(
       fixtureDatabaseUrl: database.fixtureUrl,
       authSecret,
       egressLog,
+      modelLog,
       workDir,
       async restart(name) {
         await get(name).kill('SIGTERM');
