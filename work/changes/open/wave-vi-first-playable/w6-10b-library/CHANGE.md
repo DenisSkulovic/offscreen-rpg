@@ -74,6 +74,10 @@
 | Code | changed (files above). Negative: no managed root in the catalogue; no archive outside `development-poc`; no latest fallback; no working, scratch, draft, receipt or adopted-source read through the archive; no `dangerouslySetInnerHTML` | [PROOF](PROOF.md) |
 | Related | group README register | link health |
 
+## Accepted maintenance correction (RH-MAINT-01)
+
+`cacb7a4a0ada4b63c25c2f9ac6c562a333b9ac2a` on this branch makes `listCollections` accept well-formed Unicode name queries and refuse lone surrogates before SQL. Independent focused source review **ACCEPTED** it on 2026-12-07 (verdict relayed in chat); typecheck, unit 184/184, eslint and `git diff --check` PASS, integration NOT RUN. It stays here and joins with this Change. The acceptance covers that correction only, not the rest of W6-10b, and releases no task or gate.
+
 ## Reconciliation ledger (required before Done)
 
 At closure:

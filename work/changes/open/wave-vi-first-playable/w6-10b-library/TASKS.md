@@ -1,7 +1,7 @@
 # W6-10b | Task queue
 
 - **Base:** latest `implementation/wave-vi-first-playable` with WVW-08 T05a. T03 deployment schema needs no HTTP predecessor; API source uses the actual T01 and archive/guard contracts, final refusal/registration wiring consumes W6-08 T02. Preserve active RH-MAINT-01 source and receipts.
-- **State:** commissioned; T01/T02 committed on the active Change. T03 deployment schema released immediately; remaining T03 portions use their exact dependencies below.
+- **State:** commissioned. T01 and T02 done; the `deployment.ts` part of T03 done. **Eligible next:** catalogue and archive controller source; their refusal codes and registration follow the W6-08 T02 table, which is on its unjoined branch.
 - **Contract owners:** [PLIB](../../../../designs/open/product-library/E2-CANDIDATE.md) and [CHANGE](CHANGE.md).
 - **Shared locks:** `apps/api/src/{app.module.ts,config/env.schema.ts}`, `apps/web/next.config.ts`, the package exports and the lockfile (custodian).
 - **DAG (source):** T01 ∥ T02 ∥ T03 deployment-schema portion; T03 catalogue/archive source consumes T01 and real read/guard contracts, with refusal-table/registration wiring after W6-08 T02. T04 viewer/UI source consumes T02, committed Library DTO contract and W6-09 T01 OwnerScope; final route wiring consumes T03. T05 test authorship after relevant contracts, native execution after T01/T03 and joined HTTP prerequisites, independent of T04. All required Change proof remains before join.
@@ -81,6 +81,12 @@
   - A `busy` body gives 503 with `Retry-After`.
   - Every code this Change exports maps through the typed refusal table.
 - **Stop:** the WVW-08 archive reads lack exact range parameters.
+
+- **Held (2026-12-07, source inspection; no T03 controller source yet):**
+  - **Refusal mapping, registration and the archive boot matrix** need the W6-08 T02 files, which are on its unjoined branch.
+  - **API dependencies:** `apps/api` declares none of `@offscreen/document-collections`, `story-play`, `stories` or `text-versioning`. The lockfile custodian adds them with the first controller.
+  - **Library DTOs:** the card names no file or export. The Story Play `./schemas` export already exists on `change/w6-08-http-surface`; the archive DTOs extend that one rather than creating a second.
+  - **Planner decision, archive reads and PLIB §3 differ:** no read returns the paged document list `{publicationId, edition, items, nextCursor}` by `publicationId` (`readArchive` pages publications; `readArchiveEntry` takes `sequence` and returns every document), and `readArchiveDocument` returns no `edition`. `src/archive/read.ts` is outside T03's paths: add the read there or change the route shapes.
 
 ## T04 | Archive web package and route | PLANNER-READY
 

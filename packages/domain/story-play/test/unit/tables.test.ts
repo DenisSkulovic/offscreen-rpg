@@ -319,8 +319,9 @@ test('publication relations, constraints and FKs', () => {
   );
 });
 
-test('package root exports the archive reads and the verified prepared opening only', () => {
+test('package root exports the archive reads, the verified prepared opening and the deployment vocabulary only', () => {
   assert.deepEqual(Object.keys(pkg).sort(), [
+    'offscreenDeploymentSchema',
     'publishPreparedOpening',
     'readArchive',
     'readArchiveDocument',

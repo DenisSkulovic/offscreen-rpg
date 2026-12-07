@@ -69,6 +69,42 @@ test('overlong and nul name queries are refused without SQL', async () => {
   assert.equal(utf16UnitLength('a\ud83d\ude00'), 'a\ud83d\ude00'.length);
 });
 
+test('name queries accept valid supplementary characters and reject lone surrogates', async () => {
+  const valid = ['\u{10000}', '\u{1f3ff}', '\u{10ffff}', 'a\u{1f600}'];
+  for (const q of valid) {
+    assert.deepEqual(validateNameQuery(q), { ok: true, q });
+    const fake = listFakeDb([]);
+    assert.equal(
+      (await listCollections(fake.db, alice, { scope: 'mine', q })).kind,
+      'ok',
+    );
+    assert.ok(fake.log.includes('select'));
+  }
+  for (const q of [
+    '\ud800',
+    '\ud801',
+    '\udbff',
+    '\udc00',
+    '\udffe',
+    '\udfff',
+    '\udc00\ud800',
+    'a\ud801b',
+  ]) {
+    const fake = listFakeDb([]);
+    assert.deepEqual(
+      await listCollections(fake.db, alice, { scope: 'mine', q }),
+      { kind: 'invalid-query', reason: 'nul' },
+    );
+    assert.deepEqual(fake.log, []);
+  }
+  const limit = 'a'.repeat(MAX_NAME_QUERY_LENGTH - 2) + '\u{10000}';
+  assert.deepEqual(validateNameQuery(limit), { ok: true, q: limit });
+  assert.deepEqual(validateNameQuery(limit + 'a'), {
+    ok: false,
+    result: { kind: 'invalid-query', reason: 'too-long' },
+  });
+});
+
 test('cursors round-trip and malformed forms are rejected', () => {
   const binding = listCursorBinding(alice, 'mine', 'dragon');
   const key = { title: 'Folklore', collectionId: ID };
