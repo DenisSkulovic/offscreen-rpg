@@ -114,10 +114,19 @@ export function decodePublicationCursor(
     : undefined;
 }
 
-/** Authorizes, then returns the reader of this story's passage bodies. */
-export async function openStory(tx: Tx, storyId: string, userId: string) {
+/**
+ * Authorizes, then returns the reader of this story's passage bodies. A REPEATABLE READ
+ * snapshot passes `readCurrentParticipant`: a row lock there fails on any concurrent
+ * member write.
+ */
+export async function openStory(
+  tx: Tx,
+  storyId: string,
+  userId: string,
+  check: typeof requireCurrentParticipant = requireCurrentParticipant,
+) {
   const authorize = async (t: Tx) => {
-    await requireCurrentParticipant(t, {
+    await check(t, {
       storyId,
       userId,
       capability: 'read',
