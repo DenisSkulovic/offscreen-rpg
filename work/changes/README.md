@@ -4,7 +4,7 @@ Compact index after HOR-ROOT-01 (2026-12-03). Historical archive bodies were rem
 
 ## Open
 
-[GRAF-D01 D1 group](open/grafana-observability/README.md): owner-ratified local observability; 01–03 commissioned for source construction, 04 and operational activation held; all G1–G4 joint proof NOT RUN; D2/R separate.
+[GRAF-D01 D1 group](open/grafana-observability/README.md): owner-ratified local observability; 02 done at source scope; 01, 03 and 04 commissioned (04 for offline proof construction), native execution and operational activation held; all G1–G4 joint proof NOT RUN; D2/R separate.
 
 [Wave III portfolio handoff](../designs/committee/foundation-wave-iii/portfolio-handoff.md): one committee, serial schedule. [LLM-D01 group](open/llm-execution/README.md): E1 DEFENDED, ratification pending; LLM-D01-01 draft, ratification-gated.
 
@@ -20,7 +20,7 @@ Compact index after HOR-ROOT-01 (2026-12-03). Historical archive bodies were rem
 
 [UI-D01 group](open/ui-foundation/README.md): E1 source on main, bounded G04/G05 recorded; E2 owner-ratified, 02–05 commissioned in Cursor, 06 proof maintenance/repairs assigned, P1–P4 actual proof pending, P5 separate successor; G06 held.
 
-[MONO-D01 group](open/monorepo-engineering/README.md): A1/A2/B1 and B2 ([MONO-D01-04](archive/2026-12/other/2026-12-06--mono-d01-04-tasks/CHANGE.md)) Done at source scope; heavy qualification open. C/D: [MONO-D01-05](archive/2026-12/other/2026-12-07--mono-d01-05-dependency-rules/CHANGE.md) Done at source scope; [MONO-D01-06](archive/2026-12/other/2026-12-07--mono-d01-06-rule-enforcement/CHANGE.md) Done at source scope; D01-07 and -08 pending.
+[MONO-D01 group](open/monorepo-engineering/README.md): A1/A2/B1 and B2 ([MONO-D01-04](archive/2026-12/other/2026-12-06--mono-d01-04-tasks/CHANGE.md)) Done at source scope; heavy qualification open. C/D: [MONO-D01-05](archive/2026-12/other/2026-12-07--mono-d01-05-dependency-rules/CHANGE.md) Done at source scope; [MONO-D01-06](archive/2026-12/other/2026-12-07--mono-d01-06-rule-enforcement/CHANGE.md) Done at source scope; [MONO-D01-08](archive/2026-12/other/2026-12-07--mono-d01-08-native-affected/CHANGE.md) Done at source scope; D01-07 pending.
 
 | Change | Role |
 | --- | --- |
