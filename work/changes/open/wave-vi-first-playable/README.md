@@ -95,7 +95,7 @@
 | Check | Finding | Owner |
 | --- | --- | --- |
 | build, typecheck, unit tests | 75 of 75 turbo tasks pass (2026-12-07, with migration 0012) | Each Change |
-| Native database, browser, Temporal, assembled routes | NOT RUN on the assembled tree | Each Change; W6-11 |
+| Durable happy path | PASS: funded launch to published foundation and opening on a local Temporal server, scripted and synthetically funded. Browser and assembled routes NOT RUN | Each Change; W6-11 |
 | Turbo test inputs | `content/` is outside the `content-packages` and `story-play` test inputs, so a content-only edit can return a cached PASS | MONO |
 
 **Migration numbers:** main carries 0000–0013 (`0012_rapid_mordo.sql` adds the step table and attempt execution columns; `0013_opposite_santa_claus.sql` the inspection tables). The migration stream is free; the next migration is generated from refreshed main. Numbers are never assigned by hand. W6-03, W6-05, W6-07b, W6-08, W6-09, W6-10b and W6-11 add no migration.
