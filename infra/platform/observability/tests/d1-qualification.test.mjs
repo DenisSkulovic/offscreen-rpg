@@ -2,6 +2,7 @@
 // Git/engine/role/structure observations only. No daemon, app or native claim.
 /* global structuredClone */
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import { spawnSync } from 'node:child_process';
 import {
   chmodSync,
@@ -17,14 +18,29 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
 import { test } from 'node:test';
-import { fileURLToPath, URL } from 'node:url';
+import { fileURLToPath, URL, URLSearchParams } from 'node:url';
 
 import { projectName } from '../../../development/config.mjs';
-import { parseArgs, RECORD_DIR, run, TTL_MS } from './d1-qualification.mjs';
+import {
+  checkAuthRefused,
+  checkLogMarker,
+  classifySeries,
+  evaluateSample,
+  loopbackRequest,
+  parseArgs,
+  parseVector,
+  RECORD_DIR,
+  RESPONSE_LIMIT,
+  run,
+  SERVICE_LIMIT_MIB,
+  summarizeSamples,
+  TTL_MS,
+} from './d1-qualification.mjs';
 
 const SOURCE = 'a'.repeat(40);
 const TRIAL = 'b'.repeat(32);
@@ -388,4 +404,270 @@ test('B is group-only: any database or db-id refuses', async (t) => {
   f.state.structure[f.roots.b].db = absentDb();
   writeFileSync(f.file('b', 'db-id'), `${DB_ID}\n`, { mode: 0o600 });
   assert.equal(await f.call('b', 'sample'), 'refuse db-id-presence');
+});
+
+const REQUEST_ID = '11111111-2222-4333-8444-555555555555';
+const CANARY = 'synthetic-secret';
+const PASSWORD = 'fixture-password';
+const MIB = 1024 * 1024;
+const ok = (data) => ({
+  status: 200,
+  body: JSON.stringify({ status: 'success', data }),
+});
+const vector = (series) =>
+  ok({
+    resultType: 'vector',
+    result: Object.entries(series).map(([instance, value]) => ({
+      metric: { instance },
+      value: [NOW / 1000, String(value)],
+    })),
+  });
+const streams = (
+  stream = { requestId: REQUEST_ID, service_name: 'game-api' },
+  line = 'request completed',
+) => ok({ resultType: 'streams', result: [{ stream, values: [['1', line]] }] });
+const marker = { requestId: REQUEST_ID, canaries: [CANARY] };
+
+// A healthy Grafana as seen through the injected transport; `override` replaces one answer.
+function grafana(override = () => undefined) {
+  const seen = [];
+  const request = async ({ port, path, auth }) => {
+    seen.push({ port, path });
+    const url = new URL(path, 'http://stub');
+    const query = url.searchParams.get('query') ?? '';
+    const replaced = override({ url, query, auth });
+    if (replaced) return replaced;
+    if (url.pathname === '/api/health') {
+      return { status: 200, body: '{"database":"ok"}' };
+    }
+    if (url.pathname === '/metrics' || auth?.password !== PASSWORD) {
+      return { status: 401, body: '' };
+    }
+    if (url.pathname.includes('offscreen-logs')) return streams();
+    if (query.startsWith('up')) return vector({ g: 1 });
+    if (query.startsWith('timestamp(')) return vector({ i: NOW / 1000 - 5 });
+    if (query.startsWith('sum ')) return vector({ i: 4096 });
+    return vector({ i: 0 });
+  };
+  return { request, seen };
+}
+
+async function observeWith(t, member, override, query = {}) {
+  const f = await enrolled(t);
+  const stub = grafana(override);
+  let clock = NOW;
+  f.deps.now = () => clock;
+  f.deps.query = {
+    auth: () => ({ user: 'admin', password: PASSWORD }),
+    marker: () => marker,
+    request: stub.request,
+    sleep: async (ms) => {
+      clock += ms;
+    },
+    ...query,
+  };
+  const result = await run(
+    [
+      ...['--root', f.roots[member], '--source', SOURCE],
+      ...['--context', 'default', '--trial', TRIAL, '--phase', 'observe'],
+    ],
+    f.deps,
+  );
+  return { result, stub, elapsed: clock - NOW };
+}
+
+test('observe uses only the recorded port and proxy UIDs with a redacted receipt', async (t) => {
+  const { result, stub } = await observeWith(t, 'a');
+  assert.deepEqual(result, {
+    code: 0,
+    out: 'ok observe a scrape=up auth=refused game-api=fresh:1,stale:0 game-web=fresh:1,stale:0 marker=found\n',
+    err: '',
+  });
+  assert.ok(stub.seen.every((r) => r.port === 4104));
+  const paths = stub.seen.map((r) => r.path.split('?')[0]);
+  assert.ok(
+    paths.includes('/api/datasources/proxy/uid/offscreen-metrics/api/v1/query'),
+  );
+  assert.ok(
+    paths.includes(
+      '/api/datasources/proxy/uid/offscreen-logs/loki/api/v1/query_range',
+    ),
+  );
+  const logs = stub.seen.at(-1).path.split('?')[1];
+  assert.match(
+    new URLSearchParams(logs).get('query'),
+    new RegExp(`\\| requestId="${REQUEST_ID}"$`),
+  );
+
+  const b = await observeWith(t, 'b', undefined, { marker: undefined });
+  assert.equal(b.result.out, 'ok observe b scrape=up auth=refused\n');
+  assert.ok(b.stub.seen.every((r) => r.port === 4204));
+});
+
+test('observe refuses absent, stale, wrong and unauthenticated evidence', async (t) => {
+  const when = (match, response) => (call) =>
+    match(call) ? response : undefined;
+  const timestamps = ({ query }) => query.startsWith('timestamp(');
+  const logs = ({ url, auth }) =>
+    url.pathname.includes('offscreen-logs') && auth?.password === PASSWORD;
+  const cases = {
+    'metric-absent': when(timestamps, vector({})),
+    'metric-stale': when(timestamps, vector({ i: NOW / 1000 - 600 })),
+    'heap-absent': when(({ query }) => query.startsWith('sum '), vector({})),
+    'scrape-down': when(
+      ({ query, auth }) => query.startsWith('up{') && auth,
+      vector({ g: 0 }),
+    ),
+    'marker-absent': when(logs, ok({ resultType: 'streams', result: [] })),
+    'marker-wrong': when(logs, streams({ requestId: 'other' })),
+    'log-body': when(logs, streams(undefined, 'request failed')),
+    'log-field': when(logs, streams({ requestId: REQUEST_ID, url_path: '/' })),
+    'canary-leak': when(
+      logs,
+      streams({ requestId: REQUEST_ID, extra: CANARY }),
+    ),
+    'auth-accepted': when(({ url }) => url.pathname === '/metrics', {
+      status: 200,
+      body: '',
+    }),
+    'auth-failed': when(({ query, auth }) => query.startsWith('up{') && auth, {
+      status: 401,
+      body: '',
+    }),
+    'health-unready': when(({ url }) => url.pathname === '/api/health', {
+      status: 503,
+      body: '',
+    }),
+  };
+  for (const [code, override] of Object.entries(cases)) {
+    const { result } = await observeWith(t, 'a', override);
+    assert.deepEqual(result, { code: 1, out: '', err: `refuse ${code}\n` });
+  }
+  const bounded = await observeWith(t, 'a', cases['health-unready']);
+  assert.equal(bounded.elapsed, 29_000);
+  const leaking = await observeWith(t, 'a', undefined, {
+    auth: () => {
+      throw new Error(PASSWORD);
+    },
+  });
+  assert.equal(leaking.result.err, 'refuse credential-unavailable\n');
+  assert.equal(leaking.stub.seen.length, 0);
+  const unmarked = await observeWith(t, 'a', undefined, {
+    marker: () => ({ requestId: REQUEST_ID, canaries: [] }),
+  });
+  assert.equal(unmarked.result.err, 'refuse marker-unavailable\n');
+});
+
+test('absent, zero and stale series stay distinct', () => {
+  assert.equal(parseVector(vector({})).size, 0);
+  const states = classifySeries(
+    parseVector(vector({ zero: 0, live: 0.5, old: 0 })),
+    parseVector(vector({ zero: 100, live: 100, old: 10 })),
+    120,
+  );
+  assert.deepEqual(Object.fromEntries(states), {
+    zero: 'zero',
+    live: 'value',
+    old: 'stale',
+  });
+  assert.throws(() => parseVector(vector({ i: 'NaN' })), /query-invalid/);
+  assert.throws(() => checkAuthRefused({ status: 500 }), /auth-unknown/);
+  assert.throws(
+    () => checkLogMarker(streams(), { ...marker, requestId: '"} | x' }),
+    /marker-unavailable/,
+  );
+});
+
+test('loopback transport refuses redirects and oversize bodies', async (t) => {
+  const server = createServer((request, response) => {
+    if (request.url === '/redirect') {
+      response.writeHead(302, { location: 'http://192.0.2.1/' }).end();
+    } else if (request.url === '/large') {
+      response.end(Buffer.alloc(RESPONSE_LIMIT + 1));
+    } else {
+      response.end(request.headers.authorization ?? 'none');
+    }
+  });
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  t.after(() => server.close());
+  const { port } = server.address();
+  const auth = { user: 'u', password: 'p' };
+  assert.deepEqual(await loopbackRequest({ port, path: '/', auth }), {
+    status: 200,
+    body: `Basic ${Buffer.from('u:p').toString('base64')}`,
+  });
+  await assert.rejects(
+    loopbackRequest({ port, path: '/redirect' }),
+    /http-redirect/,
+  );
+  await assert.rejects(
+    loopbackRequest({ port, path: '/large' }),
+    /http-oversize/,
+  );
+  assert.throws(
+    () => loopbackRequest({ port, path: 'http://192.0.2.1/' }),
+    /http-target/,
+  );
+});
+
+const snapshot = (memoryMib = 200) => ({
+  containers: Object.entries(SERVICE_LIMIT_MIB).map(([service, limit]) => ({
+    service,
+    id: DB_ID,
+    running: true,
+    memoryBytes: memoryMib * MIB,
+    limitBytes: limit * MIB,
+  })),
+  availableMemoryBytes: { wsl: 8192 * MIB, engine: 8192 * MIB },
+  freeDiskBytes: { dockerData: 6144 * MIB, scratch: 6144 * MIB },
+  storeBytes: { prometheus: MIB, loki: MIB, tempo: 0, grafana: MIB },
+});
+
+test('G4 sample thresholds and the expected-outage parameter', () => {
+  assert.equal(
+    summarizeSamples([evaluateSample(snapshot())]).steadyTarget,
+    'met',
+  );
+  assert.equal(
+    summarizeSamples([evaluateSample(snapshot(300))]).steadyTarget,
+    'missed',
+  );
+  const refuses = (code, edit, options) => {
+    const s = snapshot();
+    edit(s);
+    assert.throws(() => evaluateSample(s, options), { code });
+  };
+  refuses('memory-ceiling', (s) => (s.containers[1].memoryBytes = 385 * MIB));
+  refuses('memory-limit', (s) => (s.containers[0].limitBytes = 0));
+  refuses('member-stopped', (s) => (s.containers[2].running = false));
+  refuses('sample-members', (s) => s.containers.pop());
+  refuses('sample-projection', (s) => (s.containers[0].env = [CANARY]));
+  refuses('disk-floor', (s) => (s.freeDiskBytes.scratch = 2047 * MIB));
+  refuses('disk-preflight', (s) => (s.freeDiskBytes.scratch = 4096 * MIB), {
+    preflight: true,
+  });
+  const outage = snapshot();
+  Object.assign(outage.containers[1], { running: false, memoryBytes: 0 });
+  assert.equal(
+    evaluateSample(outage, { expectedStopped: 'prometheus' }).totalBytes,
+    800 * MIB,
+  );
+  refuses('outage-not-stopped', () => {}, { expectedStopped: 'loki' });
+  refuses('outage-member', () => {}, { expectedStopped: 'grafana' });
+});
+
+test('sample phase prints a finite receipt and fails closed on a stopped member', async (t) => {
+  const f = await enrolled(t);
+  const current = snapshot();
+  f.deps.sample = { collect: () => current };
+  const argv = [
+    ...['--root', f.roots.a, '--source', SOURCE],
+    ...['--context', 'default', '--trial', TRIAL, '--phase', 'sample'],
+  ];
+  assert.equal(
+    (await run(argv, f.deps)).out,
+    'ok sample a total-mib=1000 under-steady-target=met disk-free-mib=6144 store-mib=prometheus:1,loki:1,tempo:0,grafana:1\n',
+  );
+  Object.assign(current.containers[1], { running: false, memoryBytes: 0 });
+  assert.equal((await run(argv, f.deps)).err, 'refuse member-stopped\n');
 });

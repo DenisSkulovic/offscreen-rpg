@@ -10,6 +10,13 @@
 //   structure(root) -> { db: { composeIds, namedIds, volume, network, healthy },
 //                        group: 'absent'|'running'|'stopped', labeledResources, unknownHolder,
 //                        appListeners }
+//
+// observe/sample additionally need injected inputs, read only after admission succeeds:
+//   deps.query  -> { auth(root) -> { user, password },
+//                    marker(root) -> { requestId, canaries },    (member a only)
+//                    request?, sleep? }
+//   deps.sample -> { collect(root) -> the exact-key snapshot of `evaluateSample` }
+// No password path, marker producer or stats collector is bound here.
 // No real observer is bound yet: it depends on actual GRAF-D01-03 source, so the CLI refuses with
 // `predecessor-not-bound`. Refusals carry a fixed code only, never an observed value.
 import { Buffer } from 'node:buffer';
@@ -27,9 +34,12 @@ import {
   realpathSync,
   writeFileSync,
 } from 'node:fs';
+import { request as httpRequest } from 'node:http';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import process from 'node:process';
-import { pathToFileURL } from 'node:url';
+import { clearTimeout, setTimeout } from 'node:timers';
+import { pathToFileURL, URLSearchParams } from 'node:url';
+import { setTimeout as delay } from 'node:timers/promises';
 import { TextDecoder } from 'node:util';
 
 import { projectName } from '../../../development/config.mjs';
@@ -561,8 +571,445 @@ export async function admit(args, deps) {
   return { record, peerRecord, dbId, structure };
 }
 
-// Later slices add their phase executors here; each receives the admission result.
-const EXECUTORS = {};
+export const REQUEST_TIMEOUT_MS = 2000;
+export const READY_TIMEOUT_MS = 30_000;
+export const RESPONSE_LIMIT = 256 * 1024;
+const READY_INTERVAL_MS = 1000;
+const FRESH_SECONDS = 60;
+const SERIES_LIMIT = 64;
+const PROXY = '/api/datasources/proxy/uid';
+const APP_JOBS = ['game-api', 'game-web'];
+const STATIC_BODY = 'request completed';
+const FORBIDDEN_FIELD =
+  /url|path|header|cookie|authori[sz]ation|body|context|error_?name|^code[_.]|source/i;
+// Only these may still settle inside the readiness window; every other refusal is final.
+const NOT_READY = new Set([
+  'http-failed',
+  'health-unready',
+  'query-unready',
+  'metric-absent',
+  'metric-stale',
+  'scrape-down',
+  'heap-absent',
+  'marker-absent',
+]);
+
+/** One bounded GET to the loopback IPv4 address: no redirect following, agent or ambient proxy. */
+export function loopbackRequest({ port, path, auth }) {
+  need(isPort(port) && /^\/[\x21-\x7e]*$/.test(path), 'http-target');
+  const headers = {};
+  if (auth) {
+    const pair = Buffer.from(`${auth.user}:${auth.password}`);
+    headers.authorization = `Basic ${pair.toString('base64')}`;
+  }
+  return new Promise((done, fail) => {
+    const settle = (error, value) => {
+      clearTimeout(timer);
+      if (!error) return done(value);
+      request.destroy();
+      fail(error);
+    };
+    const request = httpRequest(
+      { host: '127.0.0.1', port, path, headers, agent: false },
+      (response) => {
+        const { statusCode: status } = response;
+        if (status >= 300 && status < 400) {
+          return settle(new Refusal('http-redirect'));
+        }
+        const chunks = [];
+        let length = 0;
+        response.on('data', (chunk) => {
+          length += chunk.length;
+          if (length > RESPONSE_LIMIT) {
+            return settle(new Refusal('http-oversize'));
+          }
+          chunks.push(chunk);
+        });
+        response.on('error', () => settle(new Refusal('http-failed')));
+        response.on('end', () =>
+          settle(null, { status, body: Buffer.concat(chunks).toString() }),
+        );
+      },
+    );
+    const timer = setTimeout(
+      () => settle(new Refusal('http-failed')),
+      REQUEST_TIMEOUT_MS,
+    );
+    request.on('error', () => settle(new Refusal('http-failed')));
+    request.end();
+  });
+}
+
+/** A refused credential is exactly 401/403; success or anything else proves nothing. */
+export function checkAuthRefused(response) {
+  need(response.status !== 200, 'auth-accepted');
+  need(response.status === 401 || response.status === 403, 'auth-unknown');
+}
+
+function successData(response, resultType) {
+  need(response.status !== 401 && response.status !== 403, 'auth-failed');
+  need(response.status === 200, 'query-unready');
+  need(Buffer.byteLength(response.body) <= RESPONSE_LIMIT, 'http-oversize');
+  let parsed;
+  try {
+    parsed = JSON.parse(response.body);
+  } catch {
+    throw new Refusal('query-invalid');
+  }
+  need(
+    parsed?.status === 'success' &&
+      parsed.data?.resultType === resultType &&
+      Array.isArray(parsed.data.result) &&
+      parsed.data.result.length <= SERIES_LIMIT,
+    'query-invalid',
+  );
+  return parsed.data.result;
+}
+
+/** Instant vector as `instance -> number`; an empty map is absence, never zero. */
+export function parseVector(response) {
+  const series = new Map();
+  for (const entry of successData(response, 'vector')) {
+    const instance = entry?.metric?.instance ?? '';
+    const raw = entry?.value?.[1];
+    need(
+      isText(raw) && Number.isFinite(Number(raw)) && !series.has(instance),
+      'query-invalid',
+    );
+    series.set(instance, Number(raw));
+  }
+  return series;
+}
+
+/**
+ * Per-instance state from a value vector and its `timestamp()` vector:
+ * 'zero' and 'value' are fresh observations, 'stale' is never read as zero.
+ */
+export function classifySeries(values, timestamps, nowSeconds) {
+  const states = new Map();
+  for (const [instance, sampledAt] of timestamps) {
+    const age = nowSeconds - sampledAt;
+    need(age > -FRESH_SECONDS, 'query-invalid');
+    if (age >= FRESH_SECONDS) {
+      states.set(instance, 'stale');
+      continue;
+    }
+    need(values.has(instance), 'query-invalid');
+    states.set(instance, values.get(instance) === 0 ? 'zero' : 'value');
+  }
+  return states;
+}
+
+export function checkScrapeUp(series) {
+  need(series.size !== 0, 'metric-absent');
+  need(series.size === 1, 'query-invalid');
+  need([...series.values()][0] === 1, 'scrape-down');
+}
+
+function checkCanaries(canaries) {
+  need(
+    Array.isArray(canaries) &&
+      canaries.length > 0 &&
+      canaries.every((c) => isText(c) && c.length >= 8),
+    'marker-unavailable',
+  );
+}
+
+const isUuid = (v) =>
+  typeof v === 'string' &&
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
+    v,
+  );
+
+/** Safe requestId structured metadata plus the expected static body, with no canary anywhere. */
+export function checkLogMarker(response, { requestId, canaries }) {
+  need(isUuid(requestId), 'marker-unavailable');
+  checkCanaries(canaries);
+  need(
+    canaries.every((canary) => !response.body.includes(canary)),
+    'canary-leak',
+  );
+  const streams = successData(response, 'streams');
+  let found = 0;
+  for (const entry of streams) {
+    need(
+      entry?.stream !== null &&
+        typeof entry?.stream === 'object' &&
+        Array.isArray(entry.values),
+      'query-invalid',
+    );
+    need(
+      Object.keys(entry.stream).every((key) => !FORBIDDEN_FIELD.test(key)),
+      'log-field',
+    );
+    need(entry.stream.requestId === requestId, 'marker-wrong');
+    for (const value of entry.values) {
+      need(Array.isArray(value) && value.length === 2, 'query-invalid');
+      need(value[1] === STATIC_BODY, 'log-body');
+      found += 1;
+    }
+  }
+  need(found > 0, 'marker-absent');
+}
+
+async function untilReady(now, sleep, attempt) {
+  const deadline = now() + READY_TIMEOUT_MS;
+  for (;;) {
+    try {
+      return await attempt();
+    } catch (error) {
+      const retry = error instanceof Refusal && NOT_READY.has(error.code);
+      if (!retry || now() + READY_INTERVAL_MS >= deadline) throw error;
+      await sleep(READY_INTERVAL_MS);
+    }
+  }
+}
+
+async function injected(source, name, root, code) {
+  try {
+    const value = await source[name](root);
+    need(value !== null && typeof value === 'object', code);
+    return value;
+  } catch {
+    throw new Refusal(code);
+  }
+}
+
+/** Authenticated Grafana datasource-proxy observation of the validated loopback port. */
+async function observe(args, { record }, deps) {
+  const { query } = deps;
+  const now = deps.now ?? Date.now;
+  const sleep = query.sleep ?? delay;
+  const send = query.request ?? loopbackRequest;
+  const auth = await injected(
+    query,
+    'auth',
+    args.root,
+    'credential-unavailable',
+  );
+  need(isToken(auth.user) && isText(auth.password), 'credential-unavailable');
+  const marker =
+    record.member === 'a'
+      ? await injected(query, 'marker', args.root, 'marker-unavailable')
+      : null;
+  if (marker) {
+    need(isUuid(marker.requestId), 'marker-unavailable');
+    checkCanaries(marker.canaries);
+  }
+  const port = record.ports.grafana;
+  const get = async (path, credential) => {
+    try {
+      return await send({ port, path, auth: credential });
+    } catch (error) {
+      throw error instanceof Refusal ? error : new Refusal('http-failed');
+    }
+  };
+  const metrics = async (expression) =>
+    parseVector(
+      await get(
+        `${PROXY}/offscreen-metrics/api/v1/query?${new URLSearchParams({ query: expression })}`,
+        auth,
+      ),
+    );
+
+  await untilReady(now, sleep, async () => {
+    const health = await get('/api/health');
+    let database;
+    try {
+      database = JSON.parse(health.body).database;
+    } catch {
+      database = undefined;
+    }
+    need(health.status === 200 && database === 'ok', 'health-unready');
+  });
+  const probe = `${PROXY}/offscreen-metrics/api/v1/query?query=up`;
+  const wrong = { user: auth.user, password: `${auth.password}-wrong` };
+  for (const [path, credential] of [
+    [probe],
+    [probe, wrong],
+    ['/metrics'],
+    ['/metrics', { user: 'offscreen-metrics', password: 'wrong' }],
+  ]) {
+    checkAuthRefused(await get(path, credential));
+  }
+  await untilReady(now, sleep, async () =>
+    checkScrapeUp(await metrics('up{job="grafana"}')),
+  );
+
+  let receipt = 'scrape=up auth=refused';
+  for (const job of marker ? APP_JOBS : []) {
+    const counts = await untilReady(now, sleep, async () => {
+      const elu = `nodejs_eventloop_utilization_ratio{job="${job}"}`;
+      const heap = `v8js_memory_heap_used_bytes{job="${job}"}`;
+      const values = await metrics(elu);
+      need(
+        [...values.values()].every((v) => v >= 0 && v <= 1),
+        'query-invalid',
+      );
+      const states = classifySeries(
+        values,
+        await metrics(`timestamp(${elu})`),
+        now() / 1000,
+      );
+      need(states.size > 0, 'metric-absent');
+      const fresh = [...states].filter(([, state]) => state !== 'stale');
+      need(fresh.length > 0, 'metric-stale');
+      const sums = await metrics(
+        `sum by (instance) (${heap} and (time() - timestamp(${heap}) < ${FRESH_SECONDS}))`,
+      );
+      need(
+        fresh.every(([instance]) => sums.get(instance) > 0),
+        'heap-absent',
+      );
+      return { fresh: fresh.length, stale: states.size - fresh.length };
+    });
+    receipt += ` ${job}=fresh:${counts.fresh},stale:${counts.stale}`;
+  }
+  if (marker) {
+    const selector = `{service_name="game-api",deployment_environment_name="development"} | requestId="${marker.requestId}"`;
+    await untilReady(now, sleep, async () => {
+      const end = BigInt(Math.trunc(now())) * 1_000_000n;
+      const params = new URLSearchParams({
+        query: selector,
+        start: String(end - BigInt(TTL_MS) * 1_000_000n),
+        end: String(end),
+        limit: '10',
+      });
+      checkLogMarker(
+        await get(
+          `${PROXY}/offscreen-logs/loki/api/v1/query_range?${params}`,
+          auth,
+        ),
+        marker,
+      );
+    });
+    receipt += ' marker=found';
+  }
+  return {
+    code: 0,
+    out: `ok observe ${record.member} ${receipt}\n`,
+    err: '',
+  };
+}
+
+const MIB = 1024 * 1024;
+export const SERVICE_LIMIT_MIB = {
+  collector: 512,
+  prometheus: 384,
+  loki: 384,
+  tempo: 512,
+  grafana: 512,
+};
+export const CEILING_BYTES = 2304 * MIB;
+export const STEADY_TARGET_BYTES = 1280 * MIB;
+export const PREFLIGHT_DISK_BYTES = 5 * 1024 * MIB;
+export const FLOOR_DISK_BYTES = 2 * 1024 * MIB;
+const STORES = ['prometheus', 'loki', 'tempo', 'grafana'];
+const OUTAGE_MEMBERS = ['prometheus', 'loki'];
+
+const isBytes = (v) => Number.isSafeInteger(v) && v >= 0;
+
+function byteMap(value, keys) {
+  exactKeys(value, keys, 'sample-projection');
+  need(
+    keys.every((k) => isBytes(value[k])),
+    'sample-projection',
+  );
+}
+
+/**
+ * One G4 snapshot. `expectedStopped` is the single deliberately stopped member of an outage
+ * sample; without it every member must be running. `preflight` applies the 5 GiB admission.
+ */
+export function evaluateSample(
+  sample,
+  { expectedStopped = null, preflight = false } = {},
+) {
+  need(
+    expectedStopped === null || OUTAGE_MEMBERS.includes(expectedStopped),
+    'outage-member',
+  );
+  exactKeys(
+    sample,
+    ['containers', 'availableMemoryBytes', 'freeDiskBytes', 'storeBytes'],
+    'sample-projection',
+  );
+  byteMap(sample.availableMemoryBytes, ['wsl', 'engine']);
+  byteMap(sample.freeDiskBytes, ['dockerData', 'scratch']);
+  byteMap(sample.storeBytes, STORES);
+  const services = Object.keys(SERVICE_LIMIT_MIB);
+  need(
+    Array.isArray(sample.containers) &&
+      sample.containers.length === services.length,
+    'sample-members',
+  );
+  const seen = new Set();
+  let totalBytes = 0;
+  for (const container of sample.containers) {
+    exactKeys(
+      container,
+      ['service', 'id', 'running', 'memoryBytes', 'limitBytes'],
+      'sample-projection',
+    );
+    const { service, id, running, memoryBytes, limitBytes } = container;
+    need(services.includes(service) && !seen.has(service), 'sample-members');
+    seen.add(service);
+    need(
+      isHex(id, 64) && isBool(running) && isBytes(memoryBytes),
+      'sample-projection',
+    );
+    need(limitBytes === SERVICE_LIMIT_MIB[service] * MIB, 'memory-limit');
+    if (service === expectedStopped) {
+      need(!running && memoryBytes === 0, 'outage-not-stopped');
+      continue;
+    }
+    need(running, 'member-stopped');
+    need(memoryBytes > 0, 'sample-projection');
+    need(memoryBytes <= limitBytes, 'memory-ceiling');
+    totalBytes += memoryBytes;
+  }
+  need(totalBytes <= CEILING_BYTES, 'memory-ceiling');
+  const free = Math.min(...Object.values(sample.freeDiskBytes));
+  need(free >= FLOOR_DISK_BYTES, 'disk-floor');
+  need(!preflight || free >= PREFLIGHT_DISK_BYTES, 'disk-preflight');
+  return { totalBytes, freeDiskBytes: free };
+}
+
+/** Peak and steady-target verdict over evaluated snapshots the caller selected as one window. */
+export function summarizeSamples(evaluated) {
+  need(evaluated.length > 0 && evaluated.length <= 1000, 'sample-count');
+  const peakBytes = Math.max(...evaluated.map((e) => e.totalBytes));
+  return {
+    peakBytes,
+    steadyTarget: peakBytes <= STEADY_TARGET_BYTES ? 'met' : 'missed',
+  };
+}
+
+/** A single all-members-running snapshot; outage and time-series cadence are not CLI-reachable. */
+async function sample(args, { record }, deps) {
+  const snapshot = await injected(
+    deps.sample,
+    'collect',
+    args.root,
+    'sample-unavailable',
+  );
+  const evaluated = evaluateSample(snapshot);
+  const { steadyTarget } = summarizeSamples([evaluated]);
+  const mib = (bytes) => Math.ceil(bytes / MIB);
+  const stores = STORES.map((k) => `${k}:${mib(snapshot.storeBytes[k])}`);
+  return {
+    code: 0,
+    out: `ok sample ${record.member} total-mib=${mib(evaluated.totalBytes)} under-steady-target=${steadyTarget} disk-free-mib=${Math.floor(evaluated.freeDiskBytes / MIB)} store-mib=${stores.join(',')}\n`,
+    err: '',
+  };
+}
+
+// Each executor receives the admission result and runs only when its injected input exists.
+// Later slices add wire and shutdown here.
+const EXECUTORS = {
+  observe: { needs: 'query', execute: observe },
+  sample: { needs: 'sample', execute: sample },
+};
 
 /** `deps.observations` absent means real execution, which stays closed until 03 is bound. */
 export async function run(argv, deps = {}) {
@@ -574,8 +1021,11 @@ export async function run(argv, deps = {}) {
       return { code: 0, out: `ok enroll ${member}\n`, err: '' };
     }
     const admission = await admit(args, deps);
-    need(Object.hasOwn(EXECUTORS, args.phase), 'phase-not-implemented');
-    return await EXECUTORS[args.phase](args, admission, deps);
+    const executor = Object.hasOwn(EXECUTORS, args.phase)
+      ? EXECUTORS[args.phase]
+      : undefined;
+    need(executor && deps[executor.needs], 'phase-not-implemented');
+    return await executor.execute(args, admission, deps);
   } catch (error) {
     const code = error instanceof Refusal ? error.code : 'internal';
     return { code: code === 'usage' ? 2 : 1, out: '', err: `refuse ${code}\n` };
