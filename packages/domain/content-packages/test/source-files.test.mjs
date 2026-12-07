@@ -219,7 +219,7 @@ test('rule and start directory imports reject aggregate, oversized and invalid d
     const rules = join(root, 'rules-aggregate');
     await mkdir(rules, { recursive: true });
     const chunk = 'x'.repeat(maximumRuleImportFileBytes);
-    const pagePaths = [];
+    const pagePaths = [{ path: 'RULES.md', topics: ['bulk'] }];
     await writeFile(join(rules, 'RULES.md'), '# Rules\n\n');
     let listedBytes = Buffer.byteLength('# Rules\n\n', 'utf8');
     for (let index = 0; listedBytes <= maximumRuleImportBytes; index += 1) {
@@ -235,7 +235,8 @@ test('rule and start directory imports reject aggregate, oversized and invalid d
     );
     await assert.rejects(
       prepareRulePackageDirectory(rules),
-      /total size limit/,
+      // The bounded reader refuses the page that would cross the aggregate.
+      /exceeds byte limit: bulk\/page-15\.md/,
     );
 
     const start = join(root, 'start-aggregate');
@@ -270,7 +271,7 @@ test('rule and start directory imports reject aggregate, oversized and invalid d
     );
     await assert.rejects(
       prepareStartPackageDirectory(start),
-      /total size limit/,
+      /exceeds byte limit: bulk\/doc-15\.md/,
     );
 
     const oversizedRules = join(root, 'rules-oversized-descriptor');
