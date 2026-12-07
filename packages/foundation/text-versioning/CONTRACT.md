@@ -40,7 +40,16 @@ The base's liveness and dependent count are the caller's facts; this package onl
 
 ## Admission
 
-An encode or decode whose input (text, base or payload) exceeds 1 MiB takes one of 4 per-process permits. When 64 callers already wait, further large calls throw `CodecBusyError` immediately rather than queue. Smaller inputs are never limited. A small payload that expands past 1 MiB when decoded is not metered.
+One per-process limiter with 4 permits and 64 waiters is shared by encoding and decoding. When 64 callers already wait, a further call that needs a permit rejects with `CodecBusyError` immediately rather than queue.
+
+| Call | Takes one permit when |
+| --- | --- |
+| `encodeFull`, `encodeDelta` | The text or the base exceeds 1 MiB of UTF-8 |
+| `decodeChain`, `decodeFrom` | Any frame is not `raw` (whatever its size), or a raw payload or the `decodeFrom` base exceeds 1 MiB |
+
+A reconstruction holds its single permit for the whole call: every frame, the digest check and the string result. Small compressed reads are therefore limited too. `digestOf` is synchronous and never limited.
+
+The codec allocates its UTF-8 copies of the text and base after admission. Admission limits how many metered codec calls run at once. It does not bound memory the caller holds (texts, frames, results), memory of waiting callers' inputs, unmetered calls, or a caller's larger operation that makes several codec calls, such as a Collections transaction. Such an operation takes a permit per call and can be refused partway through.
 
 ## Module format
 

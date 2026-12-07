@@ -3,11 +3,13 @@ import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import {
   FileNotFoundError,
+  StaleFileError,
   type WorkspaceFilesystem,
 } from '@mastra/core/workspace';
 import { CONTEXT_CAPS, type TurnPorts } from '@offscreen/agents/turn';
 import type { Disclosure, Invocation } from '../../src/effects/effects.js';
 import { draftsFilesystem } from '../../src/drafts/provider.js';
+import { CodecBusyError } from '@offscreen/text-versioning';
 import { settlementDouble } from '../fixtures/settlement.js';
 import { AuthorityDenied } from '@offscreen/stories';
 import { settledFileRead } from '../../src/writer/file-reads.js';
@@ -33,6 +35,8 @@ interface World {
   revision: number;
   /** False for a provider that returns a body without identifying it. */
   discloses?: boolean;
+  /** Replaces the write's outcome. */
+  onWrite?: (observe: Invocation['observe']) => never;
   /** Runs after the body was read and identified, before the tool finishes. */
   afterRead?: () => void | Promise<void>;
   text?: string;
@@ -76,6 +80,7 @@ function memoryArea(
       return world.text ?? text;
     },
     async writeFile(path: string, content: string) {
+      world.onWrite?.(invocation.observe);
       world.revision += 1;
       store.set(key(path), String(content));
       invocation.observe({ kind: 'known-applied' });
@@ -592,12 +597,90 @@ test('a source erased or missing at settlement refuses the read', async () => {
 });
 
 test('a refusal does not overwrite the committed success of the same call', async () => {
-  const double = settlementDouble({
-    rows: (query) =>
-      query.includes('select 1 from story_play_tool_effect') ? [{}] : [],
-  });
+  const double = settlementDouble({ held: { status: 'ok' } });
   const mission = await writer(world({ discloses: false }), double);
   const outcome = await run(mission, 'read_file', { path: '/story/none.md' });
   assert.equal(outcome.kind, 'recoverable');
   assert.deepEqual(double.rows(), []);
+});
+
+test('a mutation call records a receiptless row only when it is known to have applied nothing', async () => {
+  const stale = (observe: Invocation['observe']): never => {
+    observe({ kind: 'known-no-effect', reason: 'StaleFileError' });
+    throw new StaleFileError('a.md', new Date(1), new Date(2));
+  };
+  const lost = (): never => {
+    throw new Error('connection lost at commit');
+  };
+  const cases: [string, Partial<World>, typeof EDIT, string, number][] = [
+    ['an unmatched edit', {}, { ...EDIT, old_string: 'absent' }, 'ok', 1],
+    ['a stale write', { onWrite: stale }, EDIT, 'recoverable', 1],
+    ['an applied edit', {}, EDIT, 'ok', 0],
+    ['an unresolved write', { onWrite: lost }, EDIT, 'unknown', 0],
+  ];
+  for (const [name, over, input, kind, rows] of cases) {
+    const double = settlementDouble();
+    const mission = await writer(world(over), double);
+    await run(mission, 'read_file', READ);
+    const before = double.rows().length;
+    assert.equal((await run(mission, 'edit_file', input)).kind, kind, name);
+    const added = double.rows().slice(before);
+    assert.equal(added.length, rows, name);
+    for (const row of added) assert.match(row, /recoverable/, name);
+  }
+});
+
+test('saturated reads, listing and ranked search are recoverable busy, never an empty success', async () => {
+  let saturated = true;
+  const guard = <T>(value: T): T => {
+    if (saturated) {
+      throw new CodecBusyError();
+    }
+    return value;
+  };
+  const base = parts('opening');
+  const drafts = {
+    id: 'drafts',
+    name: 'drafts',
+    provider: 'memory',
+    status: 'ready',
+    readOnly: true,
+    readFile: async () => guard('kept draft'),
+    readdir: async () => guard([{ name: 'd.md', type: 'file' }]),
+    stat: async () =>
+      guard({
+        name: 'd.md',
+        path: '/d.md',
+        type: 'file',
+        size: 10,
+        createdAt: new Date(0),
+        modifiedAt: new Date(0),
+      }),
+    exists: async () => true,
+  } as unknown as WorkspaceFilesystem;
+  const mission = await composeWriter({
+    ...base,
+    readOnlyMounts: () => ({ '/drafts': drafts }),
+    research: {
+      ...base.research,
+      search: async () => guard({ items: [] }),
+    },
+  });
+  const calls = [
+    ['read_file', { path: '/drafts/d.md' }],
+    ['list_files', { path: '/drafts' }],
+    ['list_files', { path: '/' }],
+    ['search_documents', { query: 'alpha' }],
+  ] as const;
+  for (const [name, input] of calls) {
+    assert.deepEqual(
+      await run(mission, name, input),
+      { kind: 'recoverable', code: 'busy' },
+      `${name} ${JSON.stringify(input)}`,
+    );
+  }
+  saturated = false;
+  for (const [name, input] of calls) {
+    assert.equal((await run(mission, name, input)).kind, 'ok', name);
+  }
 });

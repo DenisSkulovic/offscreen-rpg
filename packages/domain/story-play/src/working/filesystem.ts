@@ -19,7 +19,6 @@ import {
 } from '@mastra/core/workspace';
 import { sql } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/document-collections';
-import { AuthorityDenied } from '@offscreen/stories';
 import { lockContentScopeShared } from '../admission/command.js';
 import type { Fence } from '../attempts/fence.js';
 import {
@@ -30,8 +29,9 @@ import {
   type PreparedContent,
 } from '../content/content.js';
 import {
-  hasCommittedEffect,
   recordEffect,
+  recordRefusedMutation,
+  requireOwnEffectKey,
   type Disclosure,
   type Invocation,
 } from '../effects/effects.js';
@@ -120,8 +120,9 @@ export interface WorkingFilesystemOptions {
   /** One read operation's aggregate statement deadline; defaults to {@link READ_DEADLINE_MS}. */
   readonly deadlineMs?: number;
   /**
-   * Set for a read tool call, whose binding settles one effect over its final result: reads
-   * and their refusals write no row here, and each body returned is reported.
+   * Set for a composed tool call, whose binding settles or records the call's one effect:
+   * reads and their refusals write no row here, and each body returned is reported. For a
+   * mutation tool those reads are preparation and the report is discarded.
    */
   readonly disclose?: (disclosure: Disclosure) => void;
 }
@@ -308,6 +309,7 @@ export function workingFilesystem(
         if (replay.kind === 'different')
           throw new EffectHeldError(invocation.effectKey);
         if (replay.kind === 'same') return;
+        await requireOwnEffectKey(tx, grant.attemptId, invocation);
         const result = await apply(tx, { revisionSeq });
         await commitRevision(tx, setId, revisionSeq);
         await recordEffect(tx, {
@@ -337,23 +339,11 @@ export function workingFilesystem(
   const recordRefusal = async (error: Refusal): Promise<void> => {
     invocation.observe({ kind: 'known-no-effect', reason: error.name });
     if (error instanceof EffectHeldError) return;
-    try {
-      await db.transaction(async (tx) => {
-        await lockContentScopeShared(tx, storyId);
-        const grant = await fence(tx);
-        const { effectKey } = invocation;
-        if (await hasCommittedEffect(tx, grant.attemptId, effectKey, 'write'))
-          return;
-        await recordEffect(tx, {
-          attemptId: grant.attemptId,
-          invocation,
-          status:
-            error instanceof ContentCorruptRefusal ? 'failed' : 'recoverable',
-        });
-      });
-    } catch (cause) {
-      if (!(cause instanceof AuthorityDenied)) throw cause;
-    }
+    await recordRefusedMutation(
+      { db, storyId, fence },
+      invocation,
+      error instanceof ContentCorruptRefusal ? 'failed' : 'recoverable',
+    );
   };
 
   const quota = async (

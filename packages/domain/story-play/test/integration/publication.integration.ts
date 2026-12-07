@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { Client } from 'pg';
+import { CodecBusyError } from '@offscreen/text-versioning';
 import { AuthorityDenied } from '@offscreen/stories';
 import {
   readArchive,
@@ -12,10 +13,15 @@ import {
   readDocumentHistory,
 } from '../../src/archive/read.js';
 import { eraseContent } from '../../src/content/content.js';
-import { PublicationRefusal } from '../../src/publication/prepare.js';
+import {
+  preparePublication,
+  PublicationRefusal,
+} from '../../src/publication/prepare.js';
 import { publishGenerated } from '../../src/publication/generated.js';
 import { publishPreparedOpening } from '../../src/publication/prepared-opening.js';
 import { attemptRow } from '../fixtures/seal.js';
+import { codecBusyAt } from '../fixtures/codec.js';
+import { storyPublicationDocument } from '../../src/db/tables.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
 import { insertAttempt } from '../fixtures/publication.js';
 import {
@@ -204,6 +210,48 @@ test('a first publication with a prepared edition whose base was superseded refu
       .status,
     'sealed',
   );
+});
+
+test('codec saturation leaves no partial publication or edition and the same identities publish afterwards', async () => {
+  const story = await launchHeld(fx);
+  const h = await openManaged(fx, story);
+  await sealFoundation(h, { 'lore/big.md': 'A foundation body.' });
+  const prepared = await prepareOf(fx, h);
+  const before = await writeCounts(fx, story.storyId);
+  // Never a PublicationRefusal: the typed transient error leaves both boundaries unconverted.
+  const reading = codecBusyAt(
+    fx.runtime,
+    (method, query) =>
+      method === 'execute' && JSON.stringify(query).includes('story_play_content'),
+  );
+  await assert.rejects(
+    preparePublication(reading.db, {
+      attemptId: h.attemptId,
+      userId: h.owner.userId,
+    }),
+    CodecBusyError,
+  );
+  // Raised after the managed edition and the publication row were written.
+  const writing = codecBusyAt(
+    fx.runtime,
+    (method, table) => method === 'insert' && table === storyPublicationDocument,
+  );
+  await assert.rejects(
+    writing.db.transaction((tx) =>
+      publishGenerated(tx, {
+        attemptId: h.attemptId,
+        executorRef: h.executorRef,
+        prepared,
+      }),
+    ),
+    CodecBusyError,
+  );
+  assert.deepEqual([reading.raised(), writing.raised()], [1, 1]);
+  assert.deepEqual(await writeCounts(fx, story.storyId), before);
+  assert.equal((await attemptRow(h)).status, 'sealed');
+  const result = await publish(fx, h, { prepared });
+  assert.equal(result.replayed, false);
+  assert.equal((await attemptRow(h)).status, 'published');
 });
 
 // PROOF: Publication atomicity native (two concurrent publishers)

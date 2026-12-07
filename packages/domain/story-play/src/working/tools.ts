@@ -8,7 +8,10 @@ import {
   type ObserveEffect,
 } from '@offscreen/agents/composition';
 import type { Db } from '@offscreen/document-collections';
-import type { Invocation } from '../effects/effects.js';
+import {
+  recordRefusedMutation,
+  type Invocation,
+} from '../effects/effects.js';
 import { refuseRead, settleRead } from '../effects/settle-read.js';
 import type { Fence } from '../attempts/fence.js';
 import type { ReadFence } from '../effects/read-fence.js';
@@ -168,9 +171,11 @@ export function bindWorkingTools(host: WorkingToolHost): LocalToolBinding[] {
           (area) => host.filesystemFor(area, invocation),
           input.from,
           input.to,
-        ).catch((error: unknown) => {
-          if (error instanceof MoveRefusal)
+        ).catch(async (error: unknown) => {
+          if (error instanceof MoveRefusal) {
             invocation.observe({ kind: 'known-no-effect', reason: error.name });
+            await recordRefusedMutation(host, invocation, 'recoverable');
+          }
           throw error;
         });
       }),
@@ -203,6 +208,16 @@ export function bindWorkingTools(host: WorkingToolHost): LocalToolBinding[] {
       ),
   );
 
+  /** A refusal decided before the working operation: known-no-effect, recorded without a receipt. */
+  const refuseUnapplied = async (
+    invocation: Invocation,
+    code: string,
+  ): Promise<never> => {
+    invocation.observe({ kind: 'known-no-effect', reason: code });
+    await recordRefusedMutation(host, invocation, 'recoverable');
+    throw new LocalToolRefusal('recoverable', code);
+  };
+
   const discard = bindLocalTool(
     {
       name: 'discard_change',
@@ -225,20 +240,12 @@ export function bindWorkingTools(host: WorkingToolHost): LocalToolBinding[] {
           observe,
         );
         if ((input.path === undefined) === (input.removed === undefined)) {
-          invocation.observe({
-            kind: 'known-no-effect',
-            reason: 'invalid-selection',
-          });
-          throw new LocalToolRefusal('recoverable', 'invalid-selection');
+          return refuseUnapplied(invocation, 'invalid-selection');
         }
         const shown = (input.path ?? input.removed) as string;
         const mount = splitMountPath(shown);
         if (mount === undefined) {
-          invocation.observe({
-            kind: 'known-no-effect',
-            reason: 'unknown-mount',
-          });
-          throw new LocalToolRefusal('recoverable', 'unknown-mount');
+          return refuseUnapplied(invocation, 'unknown-mount');
         }
         const selection =
           input.removed === undefined

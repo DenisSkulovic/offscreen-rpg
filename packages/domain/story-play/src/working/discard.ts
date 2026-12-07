@@ -1,10 +1,14 @@
 import { FilesystemError } from '@mastra/core/workspace';
 import { sql } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/document-collections';
-import { AuthorityDenied } from '@offscreen/stories';
 import { lockContentScopeShared } from '../admission/command.js';
 import type { Fence } from '../attempts/fence.js';
-import { recordEffect, type Invocation } from '../effects/effects.js';
+import {
+  recordEffect,
+  recordRefusedMutation,
+  requireOwnEffectKey,
+  type Invocation,
+} from '../effects/effects.js';
 import { EffectHeldError, insertReceipt, lookupReceipt } from './receipts.js';
 import {
   allocateRevision,
@@ -79,19 +83,11 @@ export async function discardChange(
         reason: (error as Error).name,
       });
       if (!(error instanceof EffectHeldError)) {
-        try {
-          await db.transaction(async (tx) => {
-            await lockContentScopeShared(tx, storyId);
-            const grant = await fence(tx);
-            await recordEffect(tx, {
-              attemptId: grant.attemptId,
-              invocation,
-              status: 'recoverable',
-            });
-          });
-        } catch (cause) {
-          if (!(cause instanceof AuthorityDenied)) throw cause;
-        }
+        await recordRefusedMutation(
+          { db, storyId, fence },
+          invocation,
+          'recoverable',
+        );
       }
     }
     throw error;
@@ -120,6 +116,7 @@ export async function discardChange(
       if (replay.kind === 'different')
         throw new EffectHeldError(invocation.effectKey);
       if (replay.kind === 'same') return;
+      await requireOwnEffectKey(tx, grant.attemptId, invocation);
       const target = await findTarget(tx, setId, area, selection, logical);
       if (target === undefined) throw new DiscardRefusal('no-change', shown);
       if (target.base_path !== null && area === 'candidate') {

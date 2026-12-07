@@ -8,6 +8,13 @@ export function settlementDouble(
     commit?: Error;
     /** The rows a query of the effect transaction returns, by its text. */
     rows?: (query: string) => unknown[];
+    /** The row the effect key already holds. */
+    held?: {
+      tool_name?: string;
+      input_digest?: string;
+      status: string;
+      receipt_ref?: string;
+    };
   } = {},
 ) {
   const statements: string[] = [];
@@ -17,6 +24,17 @@ export function settlementDouble(
     execute: (query: unknown) => {
       const text = JSON.stringify(query);
       statements.push(text);
+      if (over.held !== undefined && text.includes('select tool_name'))
+        return Promise.resolve({
+          rows: [
+            {
+              tool_name: 'grep',
+              input_digest: 'i',
+              receipt_ref: null,
+              ...over.held,
+            },
+          ],
+        });
       return Promise.resolve({ rows: over.rows?.(text) ?? [] });
     },
     insert: () => ({

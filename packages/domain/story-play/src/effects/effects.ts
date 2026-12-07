@@ -1,5 +1,9 @@
 import { sql } from 'drizzle-orm';
-import type { Tx } from '@offscreen/document-collections';
+import type { Db, Tx } from '@offscreen/document-collections';
+import { AuthorityDenied } from '@offscreen/stories';
+import { lockContentScopeShared } from '../admission/command.js';
+import type { Fence } from '../attempts/fence.js';
+import { EffectHeldError } from '../working/receipts.js';
 
 /** One observation a provider call reports to its invocation (settled by the binding). */
 export type Observation =
@@ -70,20 +74,89 @@ export async function recordEffect(
         updated_at = now()`);
 }
 
-/**
- * Whether this call already committed a result that a later refusal must not overwrite: any
- * success for a read, a receipted mutation for a write. Read under the attempt row lock.
- */
-export async function hasCommittedEffect(
+interface EffectRow extends Record<string, unknown> {
+  readonly tool_name: string;
+  readonly input_digest: string;
+  readonly status: string;
+  readonly receipt_ref: string | null;
+}
+
+/** The row of one effect key. Read under the attempt row lock. */
+async function effectRow(
   tx: Tx,
   attemptId: string,
   effectKey: string,
-  kind: 'read' | 'write',
+): Promise<EffectRow | undefined> {
+  const { rows } = await tx.execute<EffectRow>(sql`
+    select tool_name, input_digest, status, receipt_ref from story_play_tool_effect
+    where attempt_id = ${attemptId} and effect_key = ${effectKey}`);
+  return rows[0];
+}
+
+const sameCall = (row: EffectRow, invocation: Invocation): boolean =>
+  row.tool_name === invocation.toolName &&
+  row.input_digest === invocation.intentSha256;
+
+/** Reserved or invoked by the durable step, or refused as retryable. Every other status is final. */
+const UNSETTLED = new Set(['reserved', 'invoked', 'recoverable']);
+
+/**
+ * Whether a read may still write this effect key: it is unused, or it holds the same call
+ * with no final outcome. A successful read is final, so its result never changes.
+ */
+export async function readMaySettle(
+  tx: Tx,
+  attemptId: string,
+  invocation: Invocation,
 ): Promise<boolean> {
-  const committed =
-    kind === 'read' ? sql`status = 'ok'` : sql`receipt_ref is not null`;
-  const { rows } = await tx.execute(sql`
-    select 1 from story_play_tool_effect
-    where attempt_id = ${attemptId} and effect_key = ${effectKey} and ${committed}`);
-  return rows.length > 0;
+  const row = await effectRow(tx, attemptId, invocation.effectKey);
+  return (
+    row === undefined ||
+    (sameCall(row, invocation) && UNSETTLED.has(row.status))
+  );
+}
+
+/** A mutation never takes over the effect key of another tool or intent. */
+export async function requireOwnEffectKey(
+  tx: Tx,
+  attemptId: string,
+  invocation: Invocation,
+): Promise<void> {
+  const row = await effectRow(tx, attemptId, invocation.effectKey);
+  if (row !== undefined && !sameCall(row, invocation)) {
+    throw new EffectHeldError(invocation.effectKey);
+  }
+}
+
+/**
+ * The receiptless outcome of a mutation call that applied nothing. A receipted row, or the
+ * row of another call, stands. A caller that lost authority writes nothing.
+ */
+export async function recordRefusedMutation(
+  owner: {
+    readonly db: Db;
+    readonly storyId: string;
+    readonly fence: Fence;
+  },
+  invocation: Invocation,
+  status: 'recoverable' | 'failed',
+): Promise<void> {
+  try {
+    await owner.db.transaction(async (tx) => {
+      await lockContentScopeShared(tx, owner.storyId);
+      const { attemptId } = await owner.fence(tx);
+      const row = await effectRow(tx, attemptId, invocation.effectKey);
+      if (
+        row !== undefined &&
+        (row.receipt_ref !== null || !sameCall(row, invocation))
+      ) {
+        return;
+      }
+      await recordEffect(tx, { attemptId, invocation, status });
+    });
+  } catch (error) {
+    if (!(error instanceof AuthorityDenied)) {
+      throw error;
+    }
+  }
 }

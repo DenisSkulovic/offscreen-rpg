@@ -66,6 +66,7 @@ import {
   type ResearchHost,
 } from './research-tools.js';
 import { SETTLED_FILE_READS, settledFileRead } from './file-reads.js';
+import { recordedFileWrite } from './file-writes.js';
 
 const HOST_INSTRUCTIONS = [
   'You are the story writer. Work only through the tools you are given.',
@@ -223,6 +224,7 @@ export async function composeWriter(
       readTracker: tracker,
       tools: FILE_POLICY,
       resolveWorkspace: (call) => {
+        // A mutation tool has no buffer: its reads are preparation and are dropped.
         const buffer = buffers.get(call.effectKey);
         return workspaceFor(
           {
@@ -237,7 +239,7 @@ export async function composeWriter(
                   : { kind: 'known-no-effect' },
               ),
           },
-          buffer && ((disclosure) => void buffer.push(disclosure)),
+          (disclosure) => void buffer?.push(disclosure),
         );
       },
     })
@@ -246,7 +248,7 @@ export async function composeWriter(
     .map((binding) => {
       const read = SETTLED_FILE_READS.find((name) => name === binding.name);
       return read === undefined
-        ? binding
+        ? recordedFileWrite(binding, reads)
         : settledFileRead(binding, reads, FILE_POLICY[read].maxOutputBytes);
     });
   const skills = base.skills === undefined ? [] : skillToolBindings(base);

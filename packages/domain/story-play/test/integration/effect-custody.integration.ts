@@ -1,0 +1,265 @@
+// WVW-R02 T04: persisted effect rows of the composed writer. A settled read keeps its result,
+// and a mutation call records a receipt only for what it applied.
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { after, before, test } from 'node:test';
+import type { WorkspaceFilesystem } from '@mastra/core/workspace';
+import { Client } from 'pg';
+import type { Db } from '@offscreen/document-collections';
+import { createFence } from '../../src/attempts/fence.js';
+import { createReadFence } from '../../src/effects/read-fence.js';
+import { workingFilesystem } from '../../src/working/filesystem.js';
+import { effectiveDocuments, toWorkingPath } from '../../src/working/views.js';
+import { splitMountPath } from '../../src/working/move.js';
+import { composeWriter } from '../../src/writer/compose.js';
+import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';
+import {
+  admitted,
+  alice,
+  key,
+  launchCommand,
+} from '../fixtures/rows.js';
+import {
+  injectWrite,
+  profileWithSkills,
+  startAttempt,
+  type StartedAttempt,
+} from '../fixtures/scripted-writer.js';
+
+let fx: StoryPlayFixture;
+let admin: Client;
+
+before(async () => {
+  fx = await provision();
+  admin = new Client({ connectionString: fx.migratorUrl });
+  await admin.connect();
+});
+after(async () => {
+  await admin?.end().catch(() => undefined);
+  await fx?.cleanup();
+});
+
+interface Faults {
+  /** Runs once, between the tool's own checks and the provider's write. */
+  beforeWrite?: () => Promise<void>;
+  /** The next write commits and its acknowledgement is lost. */
+  loseAcknowledgement?: boolean;
+}
+
+/** The composed writer over the real working provider, with faults at its write. */
+async function writer() {
+  const pin = await profileWithSkills(fx.runtime, alice.userId, [], key());
+  const launched = await admitted(
+    fx.runtime,
+    launchCommand(alice, pin, { openingPolicy: 'hold' }),
+  );
+  const started = await startAttempt(fx, launched);
+  const identity = {
+    storyId: started.storyId,
+    userId: started.userId,
+    attemptId: started.attemptId,
+    executorRef: started.executorRef,
+  };
+  const fence = createFence(identity);
+  const readFence = createReadFence(identity);
+  const faults: Faults = {};
+  /** Counts the transactions of one write: the base capture, then the mutation. */
+  let lose: number | undefined;
+  const db = {
+    transaction: async (run: Parameters<Db['transaction']>[0]) => {
+      const result = await fx.runtime.transaction(run);
+      if (lose !== undefined && (lose -= 1) === 0) {
+        lose = undefined;
+        throw new Error('connection lost at commit');
+      }
+      return result;
+    },
+  } as unknown as Db;
+  const mission = await composeWriter({
+    purpose: 'opening',
+    db,
+    storyId: started.storyId,
+    setId: started.setId,
+    fence,
+    readFence,
+    context: {
+      profileBody: 'p',
+      missionContext: 'm',
+      direction: 'd',
+      atHand: [],
+    },
+    filesystemFor: (area, invocation, disclose) => {
+      const real = workingFilesystem({
+        db,
+        storyId: started.storyId,
+        setId: started.setId,
+        area,
+        fence,
+        readFence,
+        invocation,
+        ...(disclose && { disclose }),
+      });
+      const writeFile: WorkspaceFilesystem['writeFile'] = async (...args) => {
+        const { beforeWrite, loseAcknowledgement } = faults;
+        delete faults.beforeWrite;
+        delete faults.loseAcknowledgement;
+        await beforeWrite?.();
+        if (loseAcknowledgement) {
+          lose = 2;
+        }
+        await real.writeFile(...args);
+      };
+      return new Proxy(real, {
+        get: (target, property) =>
+          property === 'writeFile'
+            ? writeFile
+            : (Reflect.get(target, property) as unknown),
+      });
+    },
+    readOnlyMounts: () => ({}),
+    grep: async () => ({ matches: [], incomplete: null }),
+    research: {
+      search: async () => ({ items: [] }),
+      history: async () => ({ versions: [] }),
+    },
+    seal: async () => ({ sealed: 'unused' }),
+    resolveDocument: async (path) => {
+      const mount = splitMountPath(path);
+      const rest = mount && toWorkingPath(mount.rest);
+      if (mount === undefined || rest === undefined || rest === '') {
+        return undefined;
+      }
+      const [doc] = await fx.runtime.transaction(async (tx) => {
+        await readFence(tx);
+        return effectiveDocuments(tx, started.setId, mount.area, {
+          path: rest,
+        });
+      });
+      return (
+        doc && {
+          scope: `working:${mount.area}`,
+          documentId: doc.documentId,
+          revision: doc.revision,
+        }
+      );
+    },
+  });
+  const run = async (
+    name: string,
+    input: Record<string, unknown>,
+    effectKey: string = randomUUID(),
+  ) => {
+    const { outcome } = await mission.bindings.invoke(name, input, {
+      effectKey,
+      signal: AbortSignal.timeout(15_000),
+    });
+    return { outcome, effectKey };
+  };
+  return { started, faults, run };
+}
+
+const rowOf = async (started: StartedAttempt, effectKey: string) =>
+  (
+    await admin.query(
+      `select tool_name, status, receipt_ref, result_digest, served_observations
+       from story_play_tool_effect where attempt_id = $1 and effect_key = $2`,
+      [started.attemptId, effectKey],
+    )
+  ).rows[0] as
+    | {
+        tool_name: string;
+        status: string;
+        receipt_ref: string | null;
+        result_digest: string | null;
+        served_observations: unknown;
+      }
+    | undefined;
+
+const A = { path: '/story/a.md' };
+const edit = (old_string: string, new_string: string) => ({
+  ...A,
+  old_string,
+  new_string,
+});
+
+test('a settled read keeps its result: changed source, other intent and later refusal leave the row', async () => {
+  const w = await writer();
+  await w.run('write_file', { ...A, content: 'first\n' });
+  const read = await w.run('read_file', A);
+  const original = await rowOf(w.started, read.effectKey);
+  assert.equal(original?.status, 'ok');
+  const held = { kind: 'recoverable', code: 'effect-held' };
+
+  await injectWrite(fx.runtime, w.started, A.path, 'second\n');
+  assert.deepEqual(
+    (await w.run('read_file', A, read.effectKey)).outcome,
+    held,
+  );
+  assert.deepEqual(
+    (await w.run('read_file', { ...A, limit: 1 }, read.effectKey)).outcome,
+    held,
+  );
+  await w.run('delete', A);
+  const missing = await w.run('read_file', A, read.effectKey);
+  assert.equal(missing.outcome.kind, 'recoverable');
+  assert.deepEqual(await rowOf(w.started, read.effectKey), original);
+});
+
+test('a recoverably refused read settles on a retry with the same identity', async () => {
+  const w = await writer();
+  const first = await w.run('read_file', A);
+  assert.equal(first.outcome.kind, 'recoverable');
+  assert.equal((await rowOf(w.started, first.effectKey))?.status, 'recoverable');
+  await w.run('write_file', { ...A, content: 'now here\n' });
+  const retry = await w.run('read_file', A, first.effectKey);
+  assert.equal(retry.outcome.kind, 'ok', JSON.stringify(retry.outcome));
+  const row = await rowOf(w.started, first.effectKey);
+  assert.equal(row?.status, 'ok');
+  assert.equal((row?.served_observations as unknown[]).length, 1);
+});
+
+test('an edit records a receipt only when applied; its preparation reads record no success', async () => {
+  const w = await writer();
+  await w.run('write_file', { ...A, content: 'alpha\n' });
+  await w.run('read_file', A);
+
+  const unmatched = await w.run('edit_file', edit('absent', 'x'));
+  const refused = await rowOf(w.started, unmatched.effectKey);
+  assert.deepEqual(
+    [refused?.tool_name, refused?.status, refused?.receipt_ref],
+    ['edit_file', 'recoverable', null],
+  );
+  assert.deepEqual(
+    [refused?.result_digest, refused?.served_observations],
+    [null, null],
+  );
+
+  const applied = await w.run('edit_file', edit('alpha', 'omega'));
+  const receipted = await rowOf(w.started, applied.effectKey);
+  assert.deepEqual(
+    [receipted?.status, receipted?.receipt_ref],
+    ['ok', applied.effectKey],
+  );
+
+  // A competing write lands after Mastra's checks: the provider's compare-and-swap refuses.
+  await w.run('read_file', A);
+  w.faults.beforeWrite = () =>
+    injectWrite(fx.runtime, w.started, A.path, 'omega, changed\n');
+  const stale = await w.run('edit_file', edit('omega', 'alpha'));
+  assert.deepEqual(stale.outcome, { kind: 'recoverable', code: 'stale-file' });
+  const staleRow = await rowOf(w.started, stale.effectKey);
+  assert.deepEqual(
+    [staleRow?.status, staleRow?.receipt_ref],
+    ['recoverable', null],
+  );
+
+  await w.run('read_file', A);
+  w.faults.loseAcknowledgement = true;
+  const lost = await w.run('edit_file', edit('changed', 'kept'));
+  assert.equal(lost.outcome.kind, 'unknown', JSON.stringify(lost.outcome));
+  const committed = await rowOf(w.started, lost.effectKey);
+  assert.deepEqual(
+    [committed?.status, committed?.receipt_ref],
+    ['ok', lost.effectKey],
+  );
+});

@@ -11,9 +11,10 @@ import {
   prepareContent,
   putContent,
 } from '../content/content.js';
+import { EffectHeldError } from '../working/receipts.js';
 import { refusalOf } from '../working/refusals.js';
 import {
-  hasCommittedEffect,
+  readMaySettle,
   recordEffect,
   type EffectStatus,
   type Invocation,
@@ -57,14 +58,13 @@ const fenced = (
     await run(tx, grant.attemptId);
   });
 
-/** A row with no observations, receipt or result. A committed success of the call stands. */
+/** A row with no observations, receipt or result. A final row of the key stands. */
 export const recordUnserved = (
   effect: ReadEffect,
   status: EffectStatus,
 ): Promise<void> =>
   fenced(effect, async (tx, attemptId) => {
-    const { effectKey } = effect.invocation;
-    if (await hasCommittedEffect(tx, attemptId, effectKey, 'read')) return;
+    if (!(await readMaySettle(tx, attemptId, effect.invocation))) return;
     await recordEffect(tx, {
       attemptId,
       invocation: effect.invocation,
@@ -134,6 +134,10 @@ export async function settleRead<Output>(
       throw new LocalToolRefusal('failed', 'projection-failed');
     const content = await prepareContent({ text });
     await fenced(effect, async (tx, attemptId) => {
+      // A settled or foreign key keeps its result; recovering it belongs to the durable owner.
+      if (!(await readMaySettle(tx, attemptId, effect.invocation))) {
+        throw new EffectHeldError(effect.invocation.effectKey);
+      }
       await requireLive(tx, effect.storyId, read.sources);
       await putContent(
         tx,

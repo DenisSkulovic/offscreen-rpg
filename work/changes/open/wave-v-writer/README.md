@@ -60,7 +60,7 @@
 | [WVW-08](../../archive/2026-12/other/2026-12-06--wvw-08-writer-publication/CHANGE.md) | Purpose-specific writer composition and sealing; publication relations with the admission-to-publication composite FKs; the internal `commitPublication` body with its generated and prepared-opening predicates; retained drafts; immutable at-hand rows; archive and history reads | WVW-03, WVW-06, WVW-07, WVW-10 | 4. **DONE at source scope.** G01 PASS. Native publication proof NOT RUN, carried by WVW-09 |
 | [WVW-09](../../archive/2026-12/other/2026-12-07--wvw-09-joint-qualification/CHANGE.md) | Joint provider-free qualification of the whole boundary: foundation, opening and three continuations over a scripted model, plus an authored prepared opening | WVW-08 | 4 (proof). **DONE at source scope, joined 2026-12-07** |
 | [WVW-10](../../archive/2026-12/other/2026-12-06--wvw-10-text-storage/CHANGE.md) | Text storage correction (STOR-INV-1): Text Versioning renewed as the shared zstd codec; Collections content as collection-scoped delta chains with an indexed-text projection; on-demand historical search; one migration with backfill | WVW-02, WVW-04 (joined) | 3, before WVW-07. **DONE at source scope, joined 2026-12-06** |
-| [WVW-R02](wvw-r02-retrieval-correction/CHANGE.md) | Retrieval correction: search consistency, authority, effect settlement and observation defects, A04 reconciliation and focused qualification | WVW-09, WVW-10 | Corrective. **Commissioned 2026-12-07, in construction** |
+| [WVW-R02](wvw-r02-retrieval-correction/CHANGE.md) | Retrieval correction: search consistency, authority, effect settlement and observation defects, A04 reconciliation and focused qualification | WVW-09, WVW-10 | Corrective. **Commissioned 2026-12-07; source constructed, native corrective qualification NOT RUN** |
 
 ```mermaid
 graph LR
@@ -165,6 +165,10 @@ There is no `packages/platform/workspace`, no `document-workbench`, no `retrieva
 ## Wave VI shared contracts
 
 WVW-07/08/09 implement the provider-free part of the [first-playable shared contracts](../../../designs/committee/first-playable/CONVERGENCE.md) (§1 lifecycle and admission, §2.1 command receipts, §2.2 the provider-free T0 order, §3 publication and historical checkpoints, §3.3 content custody and erasure, §4.1 records). Where those contracts and an older R1–R3 text below differ, the shared contracts govern and the packets follow them. Finance, quotes, Temporal, `story_play_step` generation evidence and activation stay with step 5 and the Wave VI construction owners. Physical text storage follows the owner-ratified [STOR-INV-1](../../../designs/open/library/STORAGE-INVESTIGATION.md#71-shape-and-rules): WVW-10 provides the shared codec and Collections storage, and WVW-07 applies the same rules to the story scope (content scope lock, chain policy, erasure with dependent re-encoding, I-1).
+
+## Codec saturation and publication
+
+`CodecBusyError` is transient: not missing content, corruption, a refusal or a financial outcome. Writer tools return recoverable `busy`; a write not proven to be without effect stays `unknown`. Publication lets the error through unconverted and the caller must let it roll the whole transaction back: the attempt stays `sealed`, no publication or edition survives, and the same prepared values stay valid. Retry belongs to the durable caller (Wave VI). The package contract is in the [Story Play README](../../../../packages/domain/story-play/README.md#codec-saturation).
 
 ## Grep safety (RET/WSP/FND)
 
@@ -280,6 +284,8 @@ An independent design and construction audit of this group raised findings H01�
 - **Changed supporting documents:** `managed`.
 - **Removed documents:** dropped.
 
+Only a `read_file` body is a read. Search and grep hits are discoveries and never enter at hand, and neither do a mutation tool's preparation reads.
+
 The result is written as the new publication's immutable `story_publication_at_hand` rows (at most 20). Earlier publications' rows are never changed. Proof: a scratch read and an unselected new document never appear; an adopted read keeps its exact adoption scope.
 
 **R1-6 Effect facts (corrected in R2; the R1 text routed Mastra schemas through `bindLocalTool`, whose strict-object check at `local-tool.ts:140–143`, run at bind time, would refuse them).**
@@ -301,6 +307,7 @@ The result is written as the new publication's immutable `story_publication_at_h
   They never pass through the strict-object check.
 - **Effect identity is code-owned:** `effectKey` comes from Agents, never from the provider's `toolCallId`.
 - **Owner facts.** Providers report `known-applied` (with the receipt id) right after commit, and `known-no-effect` for every refusal decided before a write. A Mastra error class becomes a recoverable refusal only after `known-no-effect`.
+- **Effect rows.** One row per invoked call. A mutation's receipt and row commit with the mutation. A call known to have applied nothing records a receiptless outcome; an unknown outcome and a denied call record none. A mutation tool's provider reads are preparation and record nothing.
 - **Proof, through the real Agents invoker:**
   - cancellation before and after commit;
   - a throw after commit;
@@ -343,7 +350,7 @@ The result is written as the new publication's immutable `story_publication_at_h
   - the `story_play_attempt` row: status and `executor_ref`.
 
   Revocation (Stories) updates or deletes the member row under its existing order, story root then member row `FOR UPDATE`. Replacing an attempt (Story Play) updates the attempt row `FOR UPDATE`.
-- **Reads.** Every model-facing read and every archive read runs in a transaction that **first** takes `FOR SHARE` on the member row (the archive needs `can_read`; working, scratch, drafts and `/reference` need `can_play`). For Play mounts it then takes `FOR SHARE` on the attempt row (`running`, exact `executor_ref`). Only then does it read the data, with each statement under the remaining operation deadline. A Play read then records its effect row in a short second transaction (member `FOR SHARE`, attempt `FOR NO KEY UPDATE` for the ordinal) before the result returns; a fence failure there returns `denied`. Multi-page reads use one read transaction per page and hold no lock while matching ([WVW-07 read fence](../../archive/2026-12/other/2026-12-06--wvw-07-story-play-working/CHANGE.md)).
+- **Reads.** Every model-facing read and every archive read runs in a transaction that **first** takes `FOR SHARE` on the member row (the archive needs `can_read`; working, scratch, drafts and `/reference` need `can_play`). For Play mounts it then takes `FOR SHARE` on the attempt row (`running`, exact `executor_ref`). Only then does it read the data, with each statement under the remaining operation deadline. Grep and ranked search instead take every page, authority checks included, from one lock-free `REPEATABLE READ` snapshot and hold no lock while matching. Before any result returns, one settlement transaction (shared content scope lock, member `FOR SHARE`, attempt `FOR NO KEY UPDATE` for the ordinal) stores the exact result and its effect row; a fence failure there returns `denied` and writes nothing. A successful row of a read call is final ([WVW-R02 behavior](wvw-r02-retrieval-correction/CHANGE.md#current-retrieval-behavior)).
 - **Lock order** is the existing one, member then attempt, never reversed. Reads take no story-root, collection-root or grant lock. Write fences take the attempt `FOR NO KEY UPDATE`.
 - **What this guarantees:**
   - A revocation that commits first is seen by every later read, because a locking read sees the latest committed row.
@@ -544,8 +551,9 @@ Publication **can** be built and tested without a bypass under PD-2.
 - LIB managed access classes (PD-15).
 - Typed creative settings capture (OD-2).
 - Stories invitations, recency, finish and archive.
-- Lost-acknowledgement replay of a Mastra tool's own output text (C6).
+- Lost-acknowledgement replay of a Mastra tool's own output text (C6). A settled read's stored result is not replayed either: the durable step owner recovers it.
 - Spoiler classification and preference (PD-11), before any production archive activation.
+- For the player-data-lifecycle and DUR owners: erasure is by exact digest. Stored tool results are separate content rows that may hold source text, nothing links them to their sources, and withdrawing derivatives is not constructed.
 - For the player-data-lifecycle owner: the `content-erased` write refusal reveals whether given bytes were erased in that story; acceptable while inactive, to be decided before activation.
 
 ## Branches and worktrees

@@ -238,6 +238,9 @@ interface AttemptRow {
  * Reads the sealed attempt in its own transaction and builds the edition from the sealed
  * rows and their stored bodies only (never from the working set). An erased or missing
  * sealed body refuses and publishes nothing; the attempt stays `sealed`.
+ *
+ * Codec saturation rejects with `CodecBusyError`, never a `PublicationRefusal`: it is
+ * transient, this read transaction wrote nothing, and the same call may be made again.
  */
 export async function preparePublication(
   db: Db,
