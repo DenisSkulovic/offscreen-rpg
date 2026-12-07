@@ -1,7 +1,7 @@
 # W6-10 | Task queue
 
 - **Base:** latest `implementation/wave-vi-first-playable`; T01 consumes committed W6-10b T03 deployment schema; each later portion consumes actual admission, step/effect, subscriber, preview, DTO and viewer contracts. Full joined predecessors apply to final integration/proof, not independent source. Record SHA at dispatch.
-- **State:** commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07). **Selected task:** none; T01 follows the W6-10b `deployment.ts`.
+- **State:** commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07). T01 source is committed at unit scope; it imports `../deployment.js`, which is only on `change/w6-10b-library`, so this branch does not typecheck until that file joins the target. **Selected task:** none.
 - **Contract owners:** [DWB](../../../../designs/open/story-workbench/E2-CANDIDATE.md) and [CHANGE](CHANGE.md).
 - **Shared locks:**
   - the migration stream (T07);
@@ -44,6 +44,8 @@
   - A revoked or expired designation, or a non-member, is refused.
 - **Stop:** the creator identity is not available inside T0 without another read.
 
+- **Done:** `src/inspection/{config,designation,audit}.ts` and the two tables; not yet exported from the package. "`user_id` is the story creator" cannot be a CHECK, because `story` has no creator column: it rests on `designateInTransaction` being called only in T0 with the launching actor. T03 and T05 must commit denial audits outside the refused transaction, and `requireInspector` takes `FOR SHARE`, so that transaction is not read-only. The T07 migration makes `story_diagnostic_access` append-only for `game_runtime`.
+
 ## T02 | Designation and hold providers | PLANNER-READY
 
 - **Depth:** PATCH (no lock order change; no W6-06 file edit).
@@ -63,6 +65,8 @@
   - Replaying the launch creates no second designation.
   - `hold` is refused for a non-inspector.
 - **Stop:** W6-06 lacks the `designate` dependency at dispatch.
+
+- **Trap:** `designate` runs inside `financeTransaction`, which reports any thrown error with a string `code` as `transaction_failed`. The provider must catch `InspectionRefused` and return `inspection_not_permitted`.
 
 ## T03 | Inspection reads and diff | PLANNER-READY
 
@@ -170,6 +174,7 @@
 
 ## T07 | Migration and native suite | PLANNER-READY
 
+- **Registry before generation:** add `storyDiagnosticDesignation` and `storyDiagnosticAccess` to `tools/db-migrations/src/registry/story-play.ts`, which lists tables explicitly.
 - **Depth:** high.
 - **Requires:** T01–T05 and joined W6-07 for migration/native execution; test authorship can overlap settled source. All assigned Change proof and T06 completion remain required before join.
 - **May write:** one generated migration and its journal; `packages/domain/story-play/test/integration/inspection/**`.
