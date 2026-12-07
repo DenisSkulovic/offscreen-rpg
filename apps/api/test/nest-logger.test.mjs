@@ -8,7 +8,7 @@ function capture() {
   return { records, logger: { warn: sink('warn'), error: sink('error') } };
 }
 
-test('error and warn log only an identifier-like context, never messages or stacks', () => {
+test('error and warn log only a fixed record, never messages, contexts or stacks', () => {
   const { records, logger } = capture();
   const nest = new NestLogger(logger);
   nest.error(
@@ -20,12 +20,16 @@ test('error and warn log only an identifier-like context, never messages or stac
   nest.error('msg');
   nest.warn('token=abc', 'SomeService');
   nest.warn('token=abc', 'has spaces and /slashes');
+  nest.error('msg', 'stack', 'CanaryIdentifier');
+  nest.warn('msg', 'CanaryIdentifier');
   assert.deepEqual(
-    records.map((r) => r.fields.context),
-    ['ExceptionsHandler', undefined, undefined, 'SomeService', undefined],
-  );
-  assert.ok(
-    !JSON.stringify(records).includes('example.com') &&
-      !JSON.stringify(records).includes('abc'),
+    records,
+    ['error', 'error', 'error', 'warn', 'warn', 'error', 'warn'].map(
+      (level) => ({
+        level,
+        fields: {},
+        msg: level === 'warn' ? 'nest warning' : 'nest error',
+      }),
+    ),
   );
 });
