@@ -21,9 +21,50 @@ describe('SignInButton', () => {
     expect(social).toHaveBeenCalledTimes(1);
     expect(social).toHaveBeenCalledWith({
       provider: 'github',
-      callbackURL: '/account',
+      callbackURL: '/home',
       errorCallbackURL: '/sign-in?error=signin',
     });
+  });
+
+  const id = '0b9f3c1e-5a2d-4e7b-9c10-2f6a8d4b7e31';
+
+  async function callbackFor(returnTo: string) {
+    // Raw, so that percent-encoded input reaches the component as a browser would deliver it.
+    window.history.replaceState(null, '', `/sign-in?returnTo=${returnTo}`);
+    social.mockReset();
+    social.mockReturnValue(new Promise(() => {}));
+    render(<SignInButton />);
+    await userEvent.setup().click(screen.getByRole('button'));
+    window.history.replaceState(null, '', '/sign-in');
+    return (social.mock.calls[0]?.[0] as { callbackURL: string }).callbackURL;
+  }
+
+  it.each([
+    '/home',
+    '/stories',
+    '/stories/new',
+    `/stories/launches/${id}`,
+    `/stories/${id}`,
+    `/stories/${id}/history`,
+    `/stories/${id}/history/12`,
+  ])('returns to the allowed path %s', async (path) => {
+    expect(await callbackFor(path)).toBe(path);
+  });
+
+  it.each([
+    '//evil',
+    '/\\evil',
+    '%2F%2Fevil',
+    '%252F%252Fevil',
+    'javascript:alert(1)',
+    'https://evil.example/home',
+    '/home/../account',
+    '/home%0A',
+    '/stories/not-a-uuid',
+    `/stories/${id}/history/x`,
+    '',
+  ])('drops the return value %s', async (value) => {
+    expect(await callbackFor(value)).toBe('/home');
   });
 
   it('shows a retryable message when sign-in cannot start', async () => {

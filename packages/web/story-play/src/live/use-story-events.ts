@@ -1,0 +1,97 @@
+'use client';
+
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import {
+  type PlayerEvent,
+  playerEventSchema,
+} from '@offscreen/story-play/schemas';
+import { isOwnerRefusal, storyKeys } from '../queries';
+import { useProgressFallback } from './use-progress-fallback';
+
+/** `unavailable` means progress shown may be stale. The last passage stays either way. */
+export type StreamConnection = 'connecting' | 'live' | 'unavailable';
+
+/** Unnamed frames and frames named after their `type` are read alike. */
+const FRAMES = ['message', 'ready', 'phase', 'heartbeat'] as const;
+
+function parseEvent(data: unknown): PlayerEvent | undefined {
+  if (typeof data !== 'string') return undefined;
+  try {
+    return playerEventSchema.safeParse(JSON.parse(data)).data;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The one player stream of a viewed story (FSX §5.2, LWP §4–§5). It carries hints only: every
+ * change is read again through the guarded story GET, and polling covers its absence. Call it
+ * after the screen's own story query, which holds the server-rendered read.
+ */
+export function useStoryEvents({
+  storyId,
+  ownerTag,
+}: {
+  storyId: string;
+  ownerTag: string;
+}): StreamConnection {
+  const client = useQueryClient();
+  const scope = JSON.stringify([ownerTag, storyId]);
+  const [state, setState] = useState<{
+    scope: string;
+    connection: StreamConnection;
+  }>({ scope, connection: 'connecting' });
+  const connection = state.scope === scope ? state.connection : 'connecting';
+
+  const story = useProgressFallback(ownerTag, storyId, connection !== 'live');
+  const denied = story.data?.kind === 'refused' || isOwnerRefusal(story.error);
+
+  useEffect(() => {
+    if (denied) return;
+    const source = new EventSource(
+      `/api/stories/${encodeURIComponent(storyId)}/events?owner=${encodeURIComponent(ownerTag)}`,
+    );
+    let accepted = false;
+    let lost = false;
+
+    const revalidate = () =>
+      void client.invalidateQueries({
+        queryKey: storyKeys.story(ownerTag, storyId),
+      });
+    /** One revalidation per loss, however often the browser retries. */
+    const lose = () => {
+      accepted = false;
+      if (lost) return;
+      lost = true;
+      setState({ scope, connection: 'unavailable' });
+      revalidate();
+    };
+    const receive = (message: Event) => {
+      const event = parseEvent((message as MessageEvent).data);
+      const matches =
+        event?.type === 'ready'
+          ? event.owner === ownerTag && event.storyId === storyId
+          : accepted && event !== undefined;
+      if (!matches) {
+        source.close();
+        lose();
+        return;
+      }
+      if (event!.type === 'ready') {
+        accepted = true;
+        lost = false;
+        setState({ scope, connection: 'live' });
+      } else if (event!.type === 'phase') {
+        revalidate();
+      }
+    };
+
+    for (const name of FRAMES) source.addEventListener(name, receive);
+    // A transport error says nothing about the session or the story.
+    source.addEventListener('error', lose);
+    return () => source.close();
+  }, [client, denied, ownerTag, storyId, scope]);
+
+  return connection;
+}

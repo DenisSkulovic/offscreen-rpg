@@ -1,0 +1,381 @@
+import { act, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { delay, http, HttpResponse } from 'msw';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { StoryView } from '@offscreen/story-play/schemas';
+import { storyKeys } from '../src/queries';
+import { NowScreen } from '../src/screens/now-screen';
+import {
+  API,
+  FakeEventSource,
+  OWNER,
+  problem,
+  publication,
+  quoteHandler,
+  renderWithQuery,
+  STORY,
+  uuid,
+  view,
+} from './fixtures';
+import { server } from './server';
+
+const USER = 'user-1';
+const POINTER = `offscreen.command.${USER}.${STORY}`;
+const first = publication(1, 'The tide is <b>out</b>.');
+const second = publication(2, 'The tide returns.');
+
+function setup(read: () => StoryView = () => view('a', first)) {
+  const reads: Request[] = [];
+  const quotes = quoteHandler();
+  server.use(
+    http.get(API, ({ request }) => {
+      reads.push(request);
+      return HttpResponse.json(read());
+    }),
+    quotes.handler,
+  );
+  return { reads, quotes };
+}
+
+const renderNow = () =>
+  renderWithQuery(<NowScreen storyId={STORY} userId={USER} ownerTag={OWNER} />);
+
+async function choose(label = 'Open the door') {
+  const button = await screen.findByRole('button', { name: label });
+  await waitFor(() => expect(button).toBeEnabled());
+  await userEvent.click(button);
+}
+
+const accepted = HttpResponse.json.bind(null, {
+  operationId: uuid(101),
+  admissionId: uuid(7),
+  attemptId: uuid(8),
+});
+
+function putHandler(respond: () => Response | Promise<Response>) {
+  const sent: { url: string; body: unknown; stored: string | null }[] = [];
+  server.use(
+    http.put(`${API}/decisions/:operationId`, async ({ request }) => {
+      sent.push({
+        url: request.url,
+        body: await request.json(),
+        stored: window.sessionStorage.getItem(POINTER),
+      });
+      return respond();
+    }),
+  );
+  return sent;
+}
+
+function statusHandler(respond: () => Response) {
+  const checked: string[] = [];
+  server.use(
+    http.get(`${API}/operations/:operationId`, ({ params }) => {
+      checked.push(String(params.operationId));
+      return respond();
+    }),
+  );
+  return checked;
+}
+
+const operation = () =>
+  HttpResponse.json({
+    operationId: uuid(103),
+    storyId: STORY,
+    kind: 'decision',
+    admissionId: uuid(7),
+    attemptId: uuid(8),
+    state: 'running',
+    publicationId: null,
+    updatedAt: '2026-12-07T00:00:00.000Z',
+    actions: { checkStatus: true },
+  });
+
+describe('Now', () => {
+  beforeEach(() => {
+    FakeEventSource.opened = [];
+    vi.stubGlobal('EventSource', FakeEventSource);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('marks progress as possibly stale only while the stream is lost', async () => {
+    setup(() => view('a', first, { actions: {}, phase: 'writing' }));
+    renderNow();
+    await screen.findByText('The tide is <b>out</b>.');
+    const stale = /Progress may be out of date/;
+    expect(screen.queryByText(stale)).not.toBeInTheDocument();
+    expect(FakeEventSource.opened).toHaveLength(1);
+    const source = FakeEventSource.opened[0]!;
+
+    source.fail();
+    expect(screen.getByText(stale)).toBeInTheDocument();
+    expect(screen.getByText('The tide is <b>out</b>.')).toBeInTheDocument();
+
+    source.send({
+      type: 'ready',
+      protocol: 1,
+      tier: 'player',
+      owner: OWNER,
+      storyId: STORY,
+    });
+    expect(screen.queryByText(stale)).not.toBeInTheDocument();
+    // Let the revalidation of the loss settle inside the test.
+    await act(() => delay(20));
+  });
+
+  it('shows the passage as text, each intention once with its maximum', async () => {
+    const { reads } = setup();
+    renderNow();
+    expect(
+      await screen.findByText('The tide is <b>out</b>.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('button', { name: 'Open the door' }),
+    ).toHaveLength(1);
+    expect(
+      await screen.findAllByText(/at most US\$0\.012 from your sponsored/),
+    ).toHaveLength(2);
+    expect(reads[0]!.headers.get('x-offscreen-owner')).toBe(OWNER);
+    expect(screen.getByRole('link', { name: 'Journal' })).toHaveAttribute(
+      'href',
+      `/stories/${STORY}/history`,
+    );
+  });
+
+  it('quotes afresh on the click and stores the pointer before one PUT', async () => {
+    const { quotes } = setup();
+    const sent = putHandler(async () => {
+      await delay(30);
+      return accepted();
+    });
+    renderNow();
+    const button = await screen.findByRole('button', { name: 'Open the door' });
+    await waitFor(() => expect(button).toBeEnabled());
+    const previews = quotes.keys.length;
+    await userEvent.dblClick(button);
+    await waitFor(() => expect(sent).toHaveLength(1));
+    await waitFor(() =>
+      expect(window.sessionStorage.getItem(POINTER)).toBeNull(),
+    );
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(sent).toHaveLength(1);
+    expect(quotes.keys).toHaveLength(previews + 1);
+    const key = quotes.keys.at(-1)!;
+    expect(sent[0]!.url).toBe(`${API}/decisions/${key}`);
+    expect(sent[0]!.body).toEqual({
+      quoteToken: 'token-103',
+      expectedPublicationId: first.id,
+      optionOrdinal: 0,
+    });
+    expect(JSON.parse(sent[0]!.stored!)).toMatchObject({
+      operationId: key,
+      initiatingUserId: USER,
+    });
+    expect(sent[0]!.stored).not.toContain(OWNER);
+  });
+
+  it('sends nothing when the fresh maximum is higher than the shown one', async () => {
+    let total = '12000';
+    setup();
+    server.use(quoteHandler(() => total).handler);
+    const sent = putHandler(() => accepted());
+    renderNow();
+    await screen.findAllByText(/US\$0\.012 /);
+    total = '15000';
+    await choose();
+    expect(await screen.findByText(/maximum went up/)).toBeInTheDocument();
+    expect(screen.getByText(/US\$0\.015 /)).toBeInTheDocument();
+    expect(sent).toHaveLength(0);
+  });
+
+  it('fails closed when the pointer cannot be stored', async () => {
+    setup();
+    const sent = putHandler(() => accepted());
+    vi.spyOn(window.sessionStorage, 'setItem').mockImplementation(() => {
+      throw new Error('quota');
+    });
+    renderNow();
+    await choose();
+    expect(await screen.findByText(/nothing was sent/)).toBeInTheDocument();
+    expect(sent).toHaveLength(0);
+  });
+
+  it.each([
+    ['a dropped response', () => HttpResponse.error()],
+    ['transaction_failed', () => problem(409, 'transaction_failed')],
+    ['a malformed success', () => HttpResponse.json({}, { status: 202 })],
+  ])(
+    'after %s checks once, never resends or requotes',
+    async (_name, respond) => {
+      const { quotes } = setup();
+      const sent = putHandler(respond);
+      const checked = statusHandler(() => problem(404, 'not_available'));
+      renderNow();
+      await screen.findAllByText(/US\$0\.012 /);
+      await choose();
+      const check = await screen.findByRole('button', {
+        name: 'Check status',
+      });
+      expect(await screen.findByText(/Do not repeat it/)).toBeInTheDocument();
+      const quoted = quotes.keys.length;
+      expect(sent).toHaveLength(1);
+      expect(checked).toEqual([quotes.keys.at(-1)]);
+      expect(screen.getByRole('button', { name: 'Walk away' })).toBeDisabled();
+
+      // Still the same boundary and no receipt: it stays unresolved.
+      await userEvent.click(check);
+      await waitFor(() => expect(checked).toHaveLength(2));
+      await waitFor(() => expect(check).toBeEnabled());
+      expect(window.sessionStorage.getItem(POINTER)).not.toBeNull();
+      expect(sent).toHaveLength(1);
+      expect(quotes.keys).toHaveLength(quoted);
+    },
+  );
+
+  it('clears the pointer when the status read finds the lost command', async () => {
+    setup();
+    putHandler(() => HttpResponse.error());
+    statusHandler(operation);
+    renderNow();
+    await choose();
+    await waitFor(() =>
+      expect(window.sessionStorage.getItem(POINTER)).toBeNull(),
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Check status' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('releases an unrecorded choice only once the story has moved past it', async () => {
+    let current = view('a', first);
+    setup(() => current);
+    const sent = putHandler(() => HttpResponse.error());
+    statusHandler(() => problem(404, 'not_available'));
+    renderNow();
+    await choose();
+    const check = await screen.findByRole('button', { name: 'Check status' });
+    current = view('b', second);
+    await userEvent.click(check);
+    await waitFor(() =>
+      expect(window.sessionStorage.getItem(POINTER)).toBeNull(),
+    );
+    expect(await screen.findByText(/no longer allows/)).toBeInTheDocument();
+    expect(sent).toHaveLength(1);
+  });
+
+  it('keeps the passage when another choice took the boundary', async () => {
+    let current = view('a', first);
+    const { reads } = setup(() => current);
+    const sent = putHandler(() => {
+      current = view('b', first, { actions: {}, phase: 'writing' });
+      return problem(409, 'decision_superseded');
+    });
+    renderNow();
+    await choose();
+    expect(await screen.findByText(/story moved on/)).toBeInTheDocument();
+    expect(screen.getByText('The tide is <b>out</b>.')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Walk away' })).toBeDisabled(),
+    );
+    expect(window.sessionStorage.getItem(POINTER)).toBeNull();
+    expect(reads.length).toBeGreaterThan(1);
+    expect(sent).toHaveLength(1);
+  });
+
+  it('does not move focus on a repeated read and offers a new passage once', async () => {
+    let current = view('a', first);
+    const { reads } = setup(() => current);
+    const { client } = renderNow();
+    await screen.findByText('The tide is <b>out</b>.');
+    const journal = screen.getByRole('link', { name: 'Journal' });
+    journal.focus();
+    const key = storyKeys.story(OWNER, STORY);
+    const data = client.getQueryData(key);
+    await client.refetchQueries({ queryKey: key });
+    expect(reads).toHaveLength(2);
+    expect(client.getQueryData(key)).toBe(data);
+    expect(journal).toHaveFocus();
+    expect(
+      screen.queryByRole('button', { name: 'Read new passage' }),
+    ).not.toBeInTheDocument();
+
+    current = view('b', second);
+    await client.refetchQueries({ queryKey: key });
+    const offer = await screen.findByRole('button', {
+      name: 'Read new passage',
+    });
+    expect(journal).toHaveFocus();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'A new passage is ready.',
+    );
+    await userEvent.click(offer);
+    expect(screen.getByRole('heading', { name: 'Passage 2' })).toHaveFocus();
+    expect(offer).not.toBeInTheDocument();
+  });
+
+  it('removes the prose when access is refused', async () => {
+    setup();
+    const { client } = renderNow();
+    await screen.findByText('The tide is <b>out</b>.');
+    server.use(http.get(API, () => problem(404, 'not_available')));
+    await client.refetchQueries({ queryKey: storyKeys.story(OWNER, STORY) });
+    expect(
+      await screen.findByText('This story is not available'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('The tide is <b>out</b>.'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('starts the opening only after review and a separate consent', async () => {
+    const foundation = uuid(50);
+    setup(() =>
+      view('a', null, {
+        phase: 'held',
+        actions: {
+          reviewOpeningCost: { expectedFoundationId: foundation },
+        },
+      }),
+    );
+    const bodies: unknown[] = [];
+    server.use(
+      http.put(`${API}/opening-start/:operationId`, async ({ request }) => {
+        bodies.push(await request.json());
+        return accepted();
+      }),
+    );
+    renderNow();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Review opening cost' }),
+    );
+    expect(bodies).toHaveLength(0);
+    expect(
+      screen.queryByRole('button', { name: 'Retry' }),
+    ).not.toBeInTheDocument();
+    await choose('Start the opening');
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toMatchObject({ expectedFoundationId: foundation });
+  });
+
+  it('retries only when offered, naming the expected attempt', async () => {
+    setup(() =>
+      view('a', null, {
+        phase: 'failed',
+        actions: {
+          retry: { admissionId: uuid(7), expectedAttemptId: uuid(8) },
+        },
+      }),
+    );
+    const bodies: unknown[] = [];
+    server.use(
+      http.put(`${API}/retries/:operationId`, async ({ request }) => {
+        bodies.push(await request.json());
+        return accepted();
+      }),
+    );
+    renderNow();
+    await choose('Retry');
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toMatchObject({ expectedAttemptId: uuid(8) });
+  });
+});

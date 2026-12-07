@@ -3,6 +3,17 @@ import { Button } from '@offscreen/design-system';
 import { useEffect, useRef, useState } from 'react';
 import { authClient } from '../auth-client';
 
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+/** The only paths a `returnTo` query value may name; anything else is dropped. */
+const RETURN_PATH = new RegExp(
+  `^/(home|stories(/new|/launches/${UUID}|/${UUID}(/history(/\\d+)?)?)?)$`,
+);
+
+function signInDestination(): string {
+  const returnTo = new URLSearchParams(window.location.search).get('returnTo');
+  return returnTo && RETURN_PATH.test(returnTo) ? returnTo : '/home';
+}
+
 export function SignInButton() {
   const inFlight = useRef(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -66,7 +77,7 @@ export function SignInButton() {
     try {
       const result = await authClient.signIn.social({
         provider: 'github',
-        callbackURL: '/account',
+        callbackURL: signInDestination(),
         errorCallbackURL: '/sign-in?error=signin',
       });
       if (!result.error) return; // the browser is navigating to GitHub

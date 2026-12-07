@@ -52,6 +52,11 @@ describe('fetchSessionUser', () => {
     ['malformed JSON', () => new Response('{', { status: 200 })],
     ['invalid schema', () => json({ id: '', name: 'n', email: 'e' })],
     ['extra field', () => json({ ...user, token: 'x' })],
+    [
+      'missing owner tag',
+      () => json({ id: 'u1', name: 'N', email: 'n@example.com' }),
+    ],
+    ['malformed owner tag', () => json({ ...user, ownerTag: 'u1' })],
   ])('treats %s as a backend error, not a logout', async (_name, respond) => {
     vi.stubGlobal(
       'fetch',

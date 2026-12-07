@@ -1,0 +1,94 @@
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
+import { MyStoriesScreen } from '../src';
+import { id, OWNER_TAG, story, startMockServer } from './msw';
+import { renderScoped } from './render';
+
+const server = startMockServer();
+const show = () => renderScoped(<MyStoriesScreen ownerTag={OWNER_TAG} />);
+const loadMore = () => screen.getByRole('button', { name: 'Load more' });
+
+describe('My Stories', () => {
+  it('pages with the server cursor and keeps earlier rows', async () => {
+    const cursors: (string | null)[] = [];
+    server.use(
+      http.get('*/api/stories', ({ request }) => {
+        const cursor = new URL(request.url).searchParams.get('cursor');
+        cursors.push(cursor);
+        expect(request.headers.get('x-offscreen-owner')).toBe(OWNER_TAG);
+        return HttpResponse.json(
+          cursor
+            ? { items: [{ ...story(2), profileName: 'Noir' }] }
+            : { items: [story(1)], nextCursor: 'a+b/=' },
+        );
+      }),
+    );
+    show();
+    expect(
+      await screen.findByRole('link', { name: 'Open Story 1' }),
+    ).toHaveAttribute('href', `/stories/${id(1)}`);
+    await userEvent.click(loadMore());
+    expect(
+      await screen.findByRole('link', { name: 'Open Story 2' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Noir')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Open Story 1' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Load more' }),
+    ).not.toBeInTheDocument();
+    expect(cursors).toEqual([null, 'a+b/=']);
+  });
+
+  it('keeps the loaded rows when the next page fails, then recovers', async () => {
+    let fail = true;
+    server.use(
+      http.get('*/api/stories', ({ request }) => {
+        if (!new URL(request.url).searchParams.has('cursor')) {
+          return HttpResponse.json({ items: [story(1)], nextCursor: 'next' });
+        }
+        return fail
+          ? new HttpResponse(null, { status: 503 })
+          : HttpResponse.json({ items: [story(2)] });
+      }),
+    );
+    show();
+    await screen.findByRole('link', { name: 'Open Story 1' });
+    await userEvent.click(loadMore());
+    expect(await screen.findByRole('alert')).toHaveTextContent('not complete');
+    expect(
+      screen.getByRole('link', { name: 'Open Story 1' }),
+    ).toBeInTheDocument();
+    fail = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(
+      await screen.findByRole('link', { name: 'Open Story 2' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('claims empty only after a successful read', async () => {
+    server.use(
+      http.get('*/api/stories', () => HttpResponse.json({ items: [] })),
+    );
+    show();
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(screen.queryByText('No stories yet')).not.toBeInTheDocument();
+    expect(await screen.findByText('No stories yet')).toBeInTheDocument();
+  });
+
+  it('shows a failed read as unavailable, not empty', async () => {
+    server.use(
+      http.get('*/api/stories', () => new HttpResponse(null, { status: 503 })),
+    );
+    show();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'does not mean you have none',
+    );
+    expect(screen.queryByText('No stories yet')).not.toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+});
