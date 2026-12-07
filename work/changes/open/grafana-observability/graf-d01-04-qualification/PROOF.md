@@ -2,19 +2,24 @@
 
 ## Proof source state (offline only)
 
-**Source candidate `84b322c1ff7376fbc2d81076d5f0c8577cde8590`** (corrections C1–C5 of [TASKS T01](TASKS.md#t01--test--patch--maintain-bounded-local-proof-route); C5 is the runbook): `node --test infra/platform/observability/tests/d1-qualification.test.mjs` 62/62; `node --check`, Prettier and ESLint clean. Stubbed drivers and temporary directories only: no Docker, application, database or fixture child was run. The branch contains unjoined 03 source `f86cb3b2af3e502c737a7fcddb7019ed33c91ed8`; a discarded trial merge with corrected 03 `e5712a2f31fca5f89c64a737ccff2d9468ad5f46` was clean (runner and custody tests 98/98). Final binding waits for the reviewed 03 join. Independent proof-source review pending; not joined.
+**Source candidate `8ae8464867b8780dde0dd8d20486e8d4abcac955`** (corrections C1–C5 of [TASKS T01](TASKS.md#t01--test--patch--maintain-bounded-local-proof-route) and supervisor H01–H03), bound to the joined 03 on target `7c51e82ec592c5f06ca5189555840e398895a182`: `node --test infra/platform/observability/tests/d1-qualification.test.mjs infra/development/observability-custody.test.mjs` 99/99; `node --check` on the runner and shutdown child, Prettier and ESLint on the changed files clean. Stubbed drivers, fake children and temporary directories only: no Docker, application, database or fixture child was run. Not joined.
+
+**ChatGPT source review 2026-12-07** at `4aedbadfb2934360fe252cebbcb579fc33a7ebe0` (targeted inspection, not exhaustive; tests coordinator-reported): CORRECTION REQUIRED before native execution or final join, three localized findings: H01 unacknowledged Docker creation treated as cleaned up, H02 output not drained before settlement, H03 points without values counted as evidence. All three corrected here; focused confirmation of these only is pending. Qualification scope is frozen: these corrections, the 03 binding and evidenced native defects.
 
 **All five phases are bound.** `enroll`, `observe`, `sample`, `wire` and `shutdown` execute when invoked; only the acceptance lead may run them, under P0. `sample` and the `wire`/`shutdown` capacity preflight read lead-recorded `samples.json` and `capacity.json`; the runner does not measure containers.
 
-**For review:**
-- The capture oracle tolerates exactly the seven `nodejs.eventloop.delay.*` gauges that runtime-node 0.36.0 also emits and the Collector drops; they are not counted as admitted families.
-- `additionalDemandBytes` is one number applied to the WSL and engine pools separately; the live recheck uses the stop floors, not the preflight values; a 61-reading window with a gap over 10 s refuses.
-- A missed steady-memory target is reported (`under-steady-target=missed`) with exit 0.
-- Peer admission for `observe` verifies the peer's structure and identity, not its running state.
+**Accepted behaviors (same review):**
+- The capture oracle tolerates exactly the seven `nodejs.eventloop.delay.*` gauges (`min`, `max`, `mean`, `stddev`, `p50`, `p90`, `p99`) of runtime-node 0.36.0; the Collector allowlist is unchanged and G2 verifies their exclusion downstream.
+- A validly measured miss of the soft 1280 MiB steady target exits 0. It is measurement success, not economy acceptance; a miss needs the owner trade-off decision under G4/M01. Hard caps, memory reserve, disk floors and custody failures still refuse.
+- `observe` does not require a running peer.
+
+**H01–H03 limits:** an engine refusal immediately before `run` also retains the network; a descendant holding pipes open is reported at stop, not by the mid-window checks; that the native exporter writes zero values explicitly is unverified.
+
+At final acceptance, identify redundant transient qualification machinery (about 4,000 runner and 2,800 test lines) for possible retirement under owner approval.
 
 **Unverified until a native run:** real TLS handshake, fork, abortable request, signal delivery, inspect and ulimit formats, Docker Desktop's records-directory spelling (an opaque form refuses), `wslpath` under the scrubbed environment, listener parsing, Grafana proxy paths and refusal status, Loki field names, file-exporter JSON shapes. Retained backend data is compared by the lead (G2), not by the capture oracle.
 
-**Not covered by a dedicated offline test:** changed member IDs at the `observe`, wire-case and shutdown rechecks; the opaque file-pair success; the CLI-entry environment scrub; the fork start-ticks guard.
+**Not covered by a dedicated offline test** (accepted as non-blocking): changed member IDs at the `observe`, wire-case and shutdown rechecks; the opaque file-pair success; the CLI-entry environment scrub; the fork start-ticks guard. Also the failed-launch branch of `stopApp` through a real process handle (the handle flag itself is tested).
 
 Authority: exact ratified `8c8a79de157816c132053db1fb908073cb5a76cf`, [canonical G1–G4](../../../../../docs/technical/platform/verification-programmes.md#graf-d01-d1-qualification-obligations-2026-12-07), [pass 01](https://github.com/DenisSkulovic/offscreen-rpg/blob/8c8a79de157816c132053db1fb908073cb5a76cf/work/designs/open/grafana-observability/committee/pass-01.md) and persisted pass 02 at `work/designs/open/grafana-observability/committee/pass-02.md`. Use the joined actual 01–03 source SHA, not design fixture bytes alone. Record each scenario, source/fixture hashes, command, actual native pins, source/dirty state, observed results, durations, resources, primary failure and cleanup separately. Ordinary bounded disposable provider-free proof under existing resource authority and acceptance lead assignment; no operation on user's existing DB/checkout, cluster, live/shared resources, real credentials or paid provider. Separate actual source/fixture/native/browser evidence. T01 is proposed explicit subject-local proof implementation, not an available command today.
 
