@@ -3,15 +3,16 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   checkRevisionVector,
-  firstFailingRule,
   mandatoryRuleGap,
+  policyDigest,
   requiredScopes,
   resolveSnapshot,
+  ruleRemaining,
   scopeId,
   selectorMatches,
-  type RuleProjectionFacts,
   type ScopeRef,
   type ScopeRules,
+  type SelectorFacts,
 } from './budgets.js';
 import {
   findAccount,
@@ -144,6 +145,7 @@ export type DenyReason =
   | 'unacknowledged_hold'
   | 'resume_required'
   | 'policy_drift'
+  | 'story_policy_cutover'
   | 'missing_scope'
   | 'unexpected_scope'
   | 'snapshot_missing'
@@ -330,32 +332,80 @@ async function checkAuthority(
   return undefined;
 }
 
-/** Latest stored rules per required scope; undefined entry means never published. */
-async function loadSnapshot(
+/** Whose money rules apply: the account's, with the story the expense is attributed to. */
+export interface ScopeFacts {
+  readonly accountId: string;
+  readonly storyId: string | null;
+}
+
+export interface Snapshot {
+  readonly rules: ScopeRules;
+  /** The current revision of every required scope, in required order. */
+  readonly revisions: readonly ScopeRevision[];
+}
+
+/**
+ * Story policies are no longer published or required. One that still holds rules was a
+ * binding limit, so it refuses new funding for its story instead of being ignored.
+ */
+async function storyAwaitsCutover(tx: Tx, storyId: string): Promise<boolean> {
+  const row = await latestPolicy(tx, { kind: 'story', key: storyId });
+  if (row === undefined) return false;
+  const rules = policyRulesSchema.safeParse(row.rules);
+  return !rules.success || rules.data.length > 0;
+}
+
+/**
+ * The one validation of the current monetary snapshot, shared by discovery,
+ * affordability, open, reserve and authorize. With a `vector`, it must name exactly
+ * the current revision of each required scope.
+ */
+export async function readSnapshot(
   tx: Tx,
-  required: readonly ScopeRef[],
-  vector: readonly ScopeRevision[],
-): Promise<{ readonly refusal: DenyReason } | { readonly rules: ScopeRules }> {
+  facts: ScopeFacts,
+  vector?: readonly ScopeRevision[],
+): Promise<{ readonly refusal: DenyReason } | Snapshot> {
+  const required = requiredScopes(facts);
+  if (vector !== undefined) {
+    const refusal = checkRevisionVector(vector, required);
+    if (refusal !== undefined) return { refusal };
+  }
+  if (facts.storyId !== null && (await storyAwaitsCutover(tx, facts.storyId))) {
+    return { refusal: 'story_policy_cutover' };
+  }
   const stored = new Map<string, readonly MoneyRule[] | undefined>();
+  const revisions: ScopeRevision[] = [];
   for (const scope of required) {
     const row = await latestPolicy(tx, scope);
     if (row === undefined) {
       stored.set(scopeId(scope), undefined);
       continue;
     }
-    const entry = vector.find(
-      (item) => item.scopeKind === scope.kind && item.scopeKey === scope.key,
-    );
+    const rules = policyRulesSchema.safeParse(row.rules);
     if (
-      entry === undefined ||
-      entry.revision !== row.revision.toString() ||
-      entry.digest !== row.digest
+      !rules.success ||
+      row.digest !==
+        policyDigest(scope.kind, scope.key, row.revision, rules.data)
     ) {
       return { refusal: 'policy_drift' };
     }
-    const rules = policyRulesSchema.safeParse(row.rules);
-    if (!rules.success) return { refusal: 'policy_drift' };
+    const entry = vector?.find(
+      (item) => item.scopeKind === scope.kind && item.scopeKey === scope.key,
+    );
+    if (
+      vector !== undefined &&
+      (entry?.revision !== row.revision.toString() ||
+        entry.digest !== row.digest)
+    ) {
+      return { refusal: 'policy_drift' };
+    }
     stored.set(scopeId(scope), rules.data);
+    revisions.push({
+      scopeKind: scope.kind,
+      scopeKey: scope.key,
+      revision: row.revision.toString(),
+      digest: row.digest,
+    });
   }
   const refusal = resolveSnapshot(required, stored);
   if (refusal !== undefined) return { refusal };
@@ -365,54 +415,52 @@ async function loadSnapshot(
       return { refusal: 'mandatory_rule_missing' };
     }
   }
-  return { rules: stored };
+  return { rules: stored, revisions };
 }
 
-/** The admission facts every rule check selects on. */
-export interface RuleFacts {
-  readonly accountId: string;
-  readonly storyId: string | null;
-  readonly capability: string;
-  readonly routeId: string;
-  readonly providerId: string;
-  readonly modelId: string;
-  readonly purpose: string;
-  readonly scopeRevisions: readonly ScopeRevision[];
+/** One amount to be held, with the operation facts rule selectors match. */
+export interface RuleProposal extends SelectorFacts {
+  readonly capMicrousd: bigint;
 }
 
 /**
- * Project every applicable rule of every required scope with the same sampled
- * `now` and check each independently. `needed` is the new cap at open; at reserve
- * it is 0 because the operation's own hold is already counted.
+ * Project each rule that matches any proposal once, with the same sampled `now`, and
+ * require headroom for the caps of exactly the proposals it matches. A cap is the new
+ * envelope at open; at reserve and authorize it is 0 because the operation's own hold
+ * is already counted. Returns the windows of the matched rules.
  */
 export async function checkRules(
   tx: Tx,
-  facts: RuleFacts,
-  needed: bigint,
+  facts: ScopeFacts & { readonly scopeRevisions: readonly ScopeRevision[] },
+  proposals: readonly RuleProposal[],
   now: string,
-): Promise<DenyReason | undefined> {
-  const required = requiredScopes(facts);
-  const vectorRefusal = checkRevisionVector(facts.scopeRevisions, required);
-  if (vectorRefusal !== undefined) return vectorRefusal;
-  const snapshot = await loadSnapshot(tx, required, facts.scopeRevisions);
-  if ('refusal' in snapshot) return snapshot.refusal;
-  const projections: RuleProjectionFacts[] = [];
-  for (const scope of required) {
+): Promise<
+  | { readonly refusal: DenyReason }
+  | { readonly windows: readonly MoneyRule['window'][] }
+> {
+  const snapshot = await readSnapshot(tx, facts, facts.scopeRevisions);
+  if ('refusal' in snapshot) return snapshot;
+  const windows: MoneyRule['window'][] = [];
+  for (const scope of requiredScopes(facts) as ScopeRef[]) {
     for (const rule of snapshot.rules.get(scopeId(scope)) ?? []) {
-      if (!selectorMatches(rule.selector, facts)) continue;
+      const matching = proposals.filter((proposal) =>
+        selectorMatches(rule.selector, proposal),
+      );
+      if (matching.length === 0) continue;
+      const needed = matching.reduce((sum, p) => sum + p.capMicrousd, 0n);
       const projection = await projectRule(tx, rule, scope, now);
-      projections.push({
+      const remaining = ruleRemaining({
         scope,
         key: rule.key,
         limitMicrousd: BigInt(rule.limitMicrousd),
         settledInWindow: projection.settledInWindow,
         held: projection.held,
       });
+      if (remaining < needed) return { refusal: 'rule_headroom' };
+      windows.push(rule.window);
     }
   }
-  return firstFailingRule(projections, needed) === undefined
-    ? undefined
-    : 'rule_headroom';
+  return { windows };
 }
 
 /** Account enabled and lane eligible for the exact route. */
@@ -509,10 +557,10 @@ export async function openIn(
   const rules = await checkRules(
     tx,
     admission,
-    BigInt(admission.capMicrousd),
+    [{ ...admission, capMicrousd: BigInt(admission.capMicrousd) }],
     now,
   );
-  if (rules !== undefined) return denied(rules);
+  if ('refusal' in rules) return denied(rules.refusal);
 
   await tx.insert(usageOperation).values({
     id: operationId,
@@ -729,8 +777,13 @@ export async function reserveIn(
   if (authority !== undefined) return denied(authority);
   const gate = await checkAccountAndLane(tx, row.accountId, row.laneId, row);
   if (gate !== undefined) return denied(gate);
-  const rules = await checkRules(tx, admission, 0n, now);
-  if (rules !== undefined) return denied(rules);
+  const rules = await checkRules(
+    tx,
+    admission,
+    [{ ...admission, capMicrousd: 0n }],
+    now,
+  );
+  if ('refusal' in rules) return denied(rules.refusal);
 
   const totals = await readTotals(tx, row.id);
   if (totals === undefined) return denied('operation_missing');

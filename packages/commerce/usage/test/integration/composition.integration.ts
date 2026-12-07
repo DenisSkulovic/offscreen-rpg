@@ -138,12 +138,9 @@ async function rows<T = Record<string, unknown>>(
 
 async function refresh(p: Profile, w: World): Promise<World> {
   const out: ScopeRevision[] = [];
-  const scopes: Array<['platform' | 'account' | 'story', string]> = [
+  const scopes: Array<['platform' | 'account', string]> = [
     ['platform', 'platform'],
     ['account', w.accountId],
-    ...(w.storyId === null
-      ? []
-      : ([['story', w.storyId]] as Array<['story', string]>)),
   ];
   for (const [kind, key] of scopes) {
     const r = await rows<{ revision: string; digest: string }>(
@@ -244,6 +241,15 @@ async function composedAuthorize(
     ),
   );
 }
+
+const proposal = (capMicrousd: bigint) => ({
+  capability: 'chat',
+  routeId: ROUTE.routeId,
+  providerId: ROUTE.providerId,
+  modelId: ROUTE.modelId,
+  purpose: 'fixture-purpose',
+  capMicrousd,
+});
 
 const trustedClose = (adm: Admission) => ({
   executionInvocationId: adm.executionInvocationId,
@@ -1074,22 +1080,20 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
       const facts = {
         accountId: w.accountId,
         storyId: w.storyId,
-        capability: 'chat',
-        routeId: ROUTE.routeId,
-        providerId: ROUTE.providerId,
-        modelId: ROUTE.modelId,
-        purpose: 'fixture-purpose',
         scopeRevisions: w.scopeRevisions,
       };
       // With the 1500000 operation held, 400000 fits alone but two of 600000 do not.
       assert.deepEqual(
         await financeTransaction(env.comp, (tx, fin) =>
-          checkCombinedAffordability(tx, fin, facts, [400000n]),
+          checkCombinedAffordability(tx, fin, facts, [proposal(400000n)]),
         ),
         { status: 'committed', value: { status: 'affordable' } },
       );
       const combo = await financeTransaction(env.comp, (tx, fin) =>
-        checkCombinedAffordability(tx, fin, facts, [600000n, 600000n]),
+        checkCombinedAffordability(tx, fin, facts, [
+          proposal(600000n),
+          proposal(600000n),
+        ]),
       );
       assert.deepEqual(combo, {
         status: 'committed',
@@ -1326,17 +1330,12 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
       const facts = {
         accountId: w.accountId,
         storyId: w.storyId,
-        capability: 'chat',
-        routeId: ROUTE.routeId,
-        providerId: ROUTE.providerId,
-        modelId: ROUTE.modelId,
-        purpose: 'fixture-purpose',
         scopeRevisions: w.scopeRevisions,
       };
       const before = await usageCounts(p);
       const affordability = (caps: bigint[]) =>
         financeTransaction(env.comp, (tx, fin) =>
-          checkCombinedAffordability(tx, fin, facts, caps),
+          checkCombinedAffordability(tx, fin, facts, caps.map(proposal)),
         );
       assert.deepEqual(await affordability([200000n]), {
         status: 'committed',

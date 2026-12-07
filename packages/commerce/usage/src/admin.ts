@@ -4,6 +4,7 @@ import {
   checkRuleContinuity,
   firstFailingRule,
   mandatoryRuleGap,
+  policyDigest,
   type RuleProjectionFacts,
   type ScopeRef,
 } from './budgets.js';
@@ -98,20 +99,7 @@ export type AdminResult = Recorded | Refusal | Conflict | CommitUnknown;
 
 /* ---------- Pure decisions ---------- */
 
-/** Digest the stored policy row carries and admission vectors compare against. */
-export function policyDigest(
-  scopeKind: ScopeKind,
-  scopeKey: string,
-  revision: bigint,
-  rules: readonly MoneyRule[],
-): string {
-  return canonicalDigest({
-    scopeKind,
-    scopeKey,
-    revision: revision.toString(),
-    rules,
-  });
-}
+export { policyDigest };
 
 export type PolicyRefusal =
   | 'rule_removed'
@@ -590,6 +578,8 @@ export async function executeAdminCommand(
       }
 
       case 'publish_policy': {
+        // A recorded story publication still replays above; no new one is accepted.
+        if (cmd.scopeKind === 'story') return refuse('story_policy_retired');
         const scope: ScopeRef = { kind: cmd.scopeKind, key: cmd.scopeKey };
         if (
           (scope.kind === 'platform' && scope.key !== 'platform') ||
