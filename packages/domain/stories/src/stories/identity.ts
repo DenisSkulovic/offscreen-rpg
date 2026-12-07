@@ -51,7 +51,7 @@ export function requestIntent(
   actor: Actor,
   input: unknown,
 ): string {
-  return canonicalJson({ v: 1, action, actor: actor.userId, input });
+  return canonicalJson({ v: 2, action, actor: actor.userId, input });
 }
 
 export const intentDigest = (intent: string): string =>

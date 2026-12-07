@@ -44,7 +44,7 @@ export const CREATIVE_SETTINGS_LIMITS = {
 } as const;
 
 const levelSchema = z.enum(INVENTION_LEVELS);
-const inventionSchema = z.strictObject({
+export const inventionSchema = z.strictObject({
   characters: levelSchema,
   places: levelSchema,
   groups: levelSchema,
@@ -120,7 +120,9 @@ export type SettingsIssue =
   | { code: 'above-ceiling'; domain: InventionDomain }
   | { code: 'preset-conflict'; domain: InventionDomain }
   | { code: 'locked-value'; domain: InventionDomain }
-  | { code: 'unsupported-lock'; lock: string };
+  | { code: 'unsupported-lock'; lock: string }
+  | { code: 'ceiling-required' }
+  | { code: 'ceiling-not-allowed' };
 
 export type SettingsValidation =
   { kind: 'ok' } | { kind: 'invalid-settings'; issues: SettingsIssue[] };
