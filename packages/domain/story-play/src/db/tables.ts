@@ -275,6 +275,13 @@ export const storyPlayAttempt = pgTable(
     index('story_play_attempt_pending_start_idx')
       .on(t.startState, t.startRequestedAt)
       .where(sql`start_state = 'pending'`),
+    // The reconciler's other two selections.
+    index('story_play_attempt_held_idx')
+      .on(t.id)
+      .where(sql`status = 'held'`),
+    index('story_play_attempt_erasure_pending_idx')
+      .on(t.id)
+      .where(sql`erasure_pending_at is not null`),
     check(
       'story_play_attempt_start_state_check',
       inList('start_state', ATTEMPT_START_STATES),

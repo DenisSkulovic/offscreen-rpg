@@ -55,7 +55,7 @@
 - **Planner decision before T04:** the Models step result carries only total tokens. Without separate input and output measurements Usage books each charge with a sticky `missing_metering` hold.
 - **From the W6-06 review:** the reconciler also filters `status = 'running'` and a non-null `usage_operation_id`; remove the unfunded `admitInTransaction` once its fixtures move to funded admissions.
 
-- **Native (early, 2026-12-07):** `test/integration/step-custody.integration.ts` passed 13/13 against the real Usage cores on PostgreSQL 18 with a throwaway migration; no `src/steps` defect. It needs the T07 migration to run on this branch. Not covered: `commitUnknown` reruns, `no_permit`, conflicting evidence, concurrent erasure.
+- **Native (early, 2026-12-07):** `test/integration/step-custody.integration.ts` passed 13/13 against the real Usage cores on PostgreSQL 18 with a throwaway migration; no `src/steps` defect. It runs on the T07 migration. Not covered: `commitUnknown` reruns, `no_permit`, conflicting evidence, concurrent erasure.
 - **Planner decision before T03/T04, lane contention:** while any attempt on the lane is committed or uncertain, reserve and authorize are refused `unresolved_effect` for every player. A step refused at T2 is `failed` and, because only `released_unsent` permits another try, gets none; one unknown cost blocks the lane until resolved. Say what the writer loop does then.
 - **For T07:** the real migration must state `story_play_step`'s runtime grants (no DELETE). `authorizeStep` returns `not_reserved` and leaves the row `reserved` if Usage refuses its release (source reading, untested).
 
@@ -148,3 +148,7 @@
 - **Read:** [PROOF](PROOF.md); `packages/ai/models/package.json` `test:agent-durable` and `test/integration/durable/fixture-server.ts:28–44` (pinned `TEMPORAL_CLI`, loopback-only).
 - **Algorithm:** generate the migration with the WVW-01 T06 recipe; implement PROOF G02 with the isolation rule in PROOF "Environment", run as the disposable composition fixture role from W6-04 T07.
 - **Stop:** a case needs a network or a provider.
+
+- **Migration and native (2026-12-07):** `0012_rapid_mordo.sql` (step table, attempt columns, two partial indexes for held and erasure-pending rows, `REVOKE DELETE` on the step table for `game_runtime`). Native on PostgreSQL 18.7: step custody 13, attempt control 4, and admission, privilege and erasure regression 39, all pass; db-migrations and foundation db tests pass.
+- **NOT RUN (still owed, PROOF G02):** the continuation purpose; `held` reached through real close; releasing reserved rows at close; publish blocked, refused and unknown paths; `commitUnknown`, `no_permit`, conflicting evidence, concurrent erasure; the reconcile pass and execution deletion; a direct no-DELETE assertion; anything on Temporal.
+- **Planner:** DUR §7.1 keeps an erased result's digest; the table check forbids it, unchanged by this migration.

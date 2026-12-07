@@ -8,6 +8,7 @@ export {
   workingReceipt,
   storyPlayWorkingRevision,
   storyPlayToolEffect,
+  storyPlayStep,
   storyPublication,
   storyPublicationDocument,
   storyPublicationAtHand,
