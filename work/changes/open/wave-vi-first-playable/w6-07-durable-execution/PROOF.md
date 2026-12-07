@@ -10,7 +10,7 @@ All NOT RUN at planning. Provider-free: the scripted transport (D-4) on `synthet
 
 | Gate | Before | Content |
 | --- | --- | --- |
-| G01 source | Join | Build, typecheck, unit tests of `@offscreen/story-play` and `@offscreen/worker`; workflow import-graph test; module graph; lint; db-migrations tests; `exports` resolve `./workflows`, `./worker`, `./admission` only |
+| G01 source | Join | Build, typecheck, unit tests of `@offscreen/story-play` and `@offscreen/worker`; workflow import-closure test, Temporal workflow bundling and replay; `pnpm build`, `pnpm lint:deps` (JSON report `summary.error` 0), `pnpm lint:deps:test` and ESLint on the touched packages; db-migrations tests; `exports` resolve `./workflows`, `./worker`, `./admission` only |
 | G02 native (T07) | Join | Cases below |
 | Joint scripted journey, T0 lock-hold p99 | W6-11 | Launch → foundation → opening → decision through HTTP |
 
