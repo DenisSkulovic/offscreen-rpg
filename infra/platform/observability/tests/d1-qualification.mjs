@@ -21,7 +21,7 @@
 // No real observer is bound yet: it depends on actual GRAF-D01-03 source, so the CLI refuses with
 // `predecessor-not-bound`. Refusals carry a fixed code only, never an observed value.
 import { Buffer } from 'node:buffer';
-import { execFile, spawn } from 'node:child_process';
+import { execFile, fork, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import {
   closeSync,
@@ -1551,14 +1551,37 @@ const parseJson = (text, code) => {
   }
 };
 
+/** After a parent signal no further primary step starts; cleanup never calls this. */
+function checkpoint(run) {
+  need(!run.interrupted, 'interrupted');
+}
+
+/**
+ * Own SIGINT/SIGTERM for the phase, so a signal ends the primary work and the ordinary bounded
+ * cleanup still runs. `on`, not `once`: a repeated signal must not kill the parent mid-cleanup.
+ */
+async function interruptible(run, body) {
+  const signals = run.driver.signals ?? process;
+  const interrupt = () => {
+    run.interrupted = true;
+  };
+  const names = ['SIGINT', 'SIGTERM'];
+  for (const name of names) signals.on(name, interrupt);
+  try {
+    return await body();
+  } finally {
+    for (const name of names) signals.removeListener(name, interrupt);
+  }
+}
+
 /** Poll `check` until truthy or the driver clock passes the deadline. */
-async function poll(driver, limitMs, check) {
+async function poll(driver, limitMs, check, intervalMs = POLL_MS) {
   const deadline = driver.now() + limitMs;
   for (;;) {
     const value = await check();
     if (value) return value;
     if (driver.now() >= deadline) return null;
-    await driver.sleep(POLL_MS);
+    await driver.sleep(intervalMs);
   }
 }
 
@@ -1762,6 +1785,7 @@ async function startReceiver(run, caseId, receiver) {
     createReceiverFiles(dirname(args.root), receiver.name),
   );
   const network = `${receiver.name}-net`;
+  checkpoint(run);
   receiver.networkAttempted = true;
   const networkId = await docker(
     run,
@@ -1793,6 +1817,7 @@ async function startReceiver(run, caseId, receiver) {
     recordsDir: receiver.recordsDir,
   };
   const argv = receiverArgv(input);
+  checkpoint(run);
   receiver.runAttempted = true;
   const id = await docker(run, argv.slice(2), 'wire-run');
   need(isHex(id, 64), 'wire-run');
@@ -1805,9 +1830,10 @@ async function startReceiver(run, caseId, receiver) {
   const trust = identityFile(roots[server], 'ca.crt');
   const cert = identityFile(roots.a, 'client.crt');
   const key = identityFile(roots.a, 'client.key');
-  const reached = await poll(driver, WIRE_DEADLINES_MS.handshake, () =>
-    driver.handshake({ port: wirePort, ca: trust, cert, key }),
-  );
+  const reached = await poll(driver, WIRE_DEADLINES_MS.handshake, () => {
+    checkpoint(run);
+    return driver.handshake({ port: wirePort, ca: trust, cert, key });
+  });
   need(reached, 'wire-unobservable');
   return {
     mounted: {
@@ -1936,6 +1962,7 @@ async function launch(run, children, kind, env) {
       ],
     };
   }
+  checkpoint(run);
   const child = driver.spawn({ ...command, cwd, env });
   children.push({ kind, child });
   need(
@@ -1948,6 +1975,7 @@ async function launch(run, children, kind, env) {
       : { port, method: 'GET', path: '/' };
   const limit = WIRE_DEADLINES_MS[`${kind}Ready`];
   const status = await poll(driver, limit, async () => {
+    checkpoint(run);
     need(child.exited() === null, 'wire-app-exited');
     return (await answered(run, target)) === 200;
   });
@@ -1980,6 +2008,7 @@ async function exercise(run, api) {
   });
   need(refused >= 400 && refused < 500, 'wire-request');
   const requestId = await poll(driver, WIRE_DEADLINES_MS.witness, () => {
+    checkpoint(run);
     for (const line of api.output().split('\n')) {
       let entry;
       try {
@@ -2007,6 +2036,7 @@ async function exercise(run, api) {
 async function observeWindow(run, recordsDir, started) {
   const { driver } = run;
   while (driver.now() - started < WIRE_DEADLINES_MS.observe) {
+    checkpoint(run);
     await driver.sleep(POLL_MS);
     for (const signal of ['logs', 'metrics']) {
       const stat = lstatOrNull(join(recordsDir, `${signal}.json`));
@@ -2073,6 +2103,7 @@ async function trial(run, caseId, { web = false } = {}) {
       );
     }
     await observeWindow(run, receiver.recordsDir, started);
+    checkpoint(run);
     need(
       children.every(({ child }) => child.exited() === null),
       'wire-app-exited',
@@ -2164,12 +2195,8 @@ function discard(directory) {
   if (directory) rmSync(directory, { recursive: true, force: true });
 }
 
-/**
- * G1-W: the API+Web capture, then the seven API-only cases. Admission and the image pin precede any
- * role read. The capture's raw records stay in its private directory: its field, type and instrument
- * contract is not verified here.
- */
-async function wire(args, { record }, deps) {
+/** Image pin, checkout identities and roles of one receiver phase, after admission. */
+async function prepare(args, record, deps) {
   const { driver, image: reference } = deps.wire;
   const run = {
     args,
@@ -2206,12 +2233,31 @@ async function wire(args, { record }, deps) {
   };
   checkWireExpected(run.expected);
 
-  const configSha256 = createHash('sha256')
+  return run;
+}
+
+const pinsLine = (phase, run) =>
+  `${phase} pins source=${run.args.source} image=${run.image} config-sha256=${createHash(
+    'sha256',
+  )
     .update(receiverConfigText())
-    .digest('hex');
-  const lines = [
-    `wire pins source=${args.source} image=${run.image} config-sha256=${configSha256}`,
-  ];
+    .digest('hex')}`;
+
+/**
+ * G1-W: the API+Web capture, then the seven API-only cases. Admission and the image pin precede any
+ * role read. The capture's raw records stay in its private directory: its field, type and instrument
+ * contract is not verified here.
+ */
+async function wire(args, { record }, deps) {
+  const run = { driver: deps.wire.driver };
+  return interruptible(run, async () => {
+    Object.assign(run, await prepare(args, record, deps));
+    return wireMatrix(run);
+  });
+}
+
+async function wireMatrix(run) {
+  const lines = [pinsLine('wire', run)];
   const note = (name, { primary, cleanup, evidence }) =>
     lines.push(
       `wire ${name} primary=${primary} cleanup=${cleanup} observed-ms=${evidence?.observedMs ?? '-'}`,
@@ -2234,7 +2280,7 @@ async function wire(args, { record }, deps) {
       (c) => c.case === id && c.verdict === 'PASS',
     );
   for (const row of WIRE_CASES) {
-    if (retained) break;
+    if (retained || run.interrupted) break;
     if (row.control && !passed(row.control)) continue;
     const result = await trial(run, row.id);
     note(row.id, result);
@@ -2257,7 +2303,8 @@ async function wire(args, { record }, deps) {
       `verdict ${id} ${failed ? `FAIL ${primary}` : `${verdict} ${code ?? '-'}`}`,
     );
   }
-  const pass = matrix.pass && capture.primary === 'ok' && !retained;
+  const pass =
+    matrix.pass && capture.primary === 'ok' && !retained && !run.interrupted;
   lines.push(
     `${pass ? 'ok' : 'refuse'} wire retained=${retained ? 'yes' : 'no'} capture-field-contract=not-verified`,
   );
@@ -2282,6 +2329,73 @@ function spawnOwned({ file, args, cwd, env }) {
     detached: true,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
+  return owned(child, 'exit');
+}
+
+/**
+ * One Node child with private IPC, detached so a terminal signal reaches only the parent. Settled on
+ * `close`, after its last message; signalled by exact PID and start ticks.
+ */
+function forkOwned({ file, cwd, env }) {
+  const child = fork(file, [], {
+    cwd,
+    env,
+    execArgv: [],
+    detached: true,
+    stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+  });
+  const handle = owned(child, 'close');
+  const messages = [];
+  child.on('message', (message) => {
+    if (messages.length <= SHUTDOWN_EVENT_LIMIT) messages.push(message);
+  });
+  const verified = () =>
+    handle.exited() === null && startTicksOf(child.pid) === handle.startTicks;
+  return {
+    ...handle,
+    messages: () => [...messages],
+    verified,
+    alive: () => handle.exited() === null,
+    send(command) {
+      if (child.connected) child.send(command, () => {});
+    },
+    signal(name) {
+      if (verified()) child.kill(name);
+    },
+  };
+}
+
+/** A request whose client socket alone can be destroyed; `abort` resolves once that is observed. */
+function openRequest({ port, ca, method, path, timeoutMs }) {
+  let responded = false;
+  const request = httpsRequest(
+    {
+      host: '127.0.0.1',
+      port,
+      method,
+      path,
+      agent: false,
+      ca: readFileSync(ca),
+      signal: globalThis.AbortSignal.timeout(timeoutMs),
+    },
+    (response) => {
+      responded = true;
+      response.resume();
+    },
+  );
+  request.on('error', () => {});
+  const closed = new Promise((done) => request.once('close', () => done(true)));
+  request.end();
+  return {
+    responded: () => responded,
+    abort() {
+      request.destroy();
+      return Promise.race([closed, delay(1000, false, { ref: false })]);
+    },
+  };
+}
+
+function owned(child, settleOn) {
   let output = '';
   let exit = null;
   const collect = (chunk) => {
@@ -2290,7 +2404,7 @@ function spawnOwned({ file, args, cwd, env }) {
   child.stdout.setEncoding('utf8').on('data', collect);
   child.stderr.setEncoding('utf8').on('data', collect);
   child.on('error', () => (exit = { code: null, signal: null }));
-  child.on('exit', (code, signal) => (exit = { code, signal }));
+  child.on(settleOn, (code, signal) => (exit = { code, signal }));
   const startTicks = child.pid ? startTicksOf(child.pid) : null;
   const alive = () => {
     try {
@@ -2322,6 +2436,9 @@ export function wireDriver(env = process.env) {
     sleep: (ms) => delay(ms),
     emit: (root, role) => emit(root, role),
     spawn: spawnOwned,
+    fork: forkOwned,
+    open: openRequest,
+    signals: process,
     docker: (argv, { timeoutMs }) =>
       new Promise((done) => {
         execFile(
@@ -2490,12 +2607,249 @@ export function evaluateShutdown(evidence) {
   };
 }
 
+const SHUTDOWN_FIXTURE = 'apps/api/test/fixtures/d1-native-shutdown.mjs';
+const SHUTDOWN_POLL_MS = 10;
+// Below the child's 3 s release watchdog.
+const SHUTDOWN_HOLD_MS = 2000;
+
+/** Wait on the live child; a signal or an early exit ends the wait. */
+const awaitChild = (run, child, limitMs, check) =>
+  poll(
+    run.driver,
+    limitMs,
+    () => {
+      checkpoint(run);
+      need(child.exited() === null, 'shutdown-child-exited');
+      return check();
+    },
+    SHUTDOWN_POLL_MS,
+  );
+
+const emitted = (child, ...names) =>
+  child.messages().some((message) => names.includes(message?.event));
+
+/** The held-borrower scenario against the live child; `state` is what cleanup must undo. */
+async function holdAndTerminate(run, state) {
+  const { driver, record } = run;
+  const { child } = state;
+  const target = { port: record.ports.api, ca: run.apiCert, method: 'GET' };
+  need(
+    await awaitChild(run, child, WIRE_DEADLINES_MS.apiReady, () => {
+      need(!emitted(child, 'fixture.failed'), 'shutdown-fixture');
+      return emitted(child, 'listening');
+    }),
+    'shutdown-not-listening',
+  );
+  need(
+    (await answered(run, { ...target, path: '/healthz/live' })) === 200,
+    'shutdown-liveness',
+  );
+  checkpoint(run);
+  state.held = true;
+  child.send('hold');
+  need(
+    await awaitChild(run, child, SHUTDOWN_HOLD_MS, () =>
+      emitted(child, 'borrowers.held'),
+    ),
+    'shutdown-not-held',
+  );
+  state.request = driver.open({
+    ...target,
+    path: '/healthz/ready',
+    timeoutMs: WIRE_DEADLINES_MS.request,
+  });
+  need(
+    await awaitChild(run, child, SHUTDOWN_LIMITS_MS.release, () =>
+      emitted(child, 'probe.begin'),
+    ),
+    'shutdown-probe',
+  );
+  need(!state.request.responded(), 'shutdown-probe-early');
+  need(await state.request.abort(), 'shutdown-abort');
+
+  checkpoint(run);
+  need(child.verified(), 'shutdown-identity');
+  const signalAt = driver.now();
+  child.signal('SIGTERM');
+  need(
+    await awaitChild(run, child, SHUTDOWN_LIMITS_MS.admission, () =>
+      emitted(child, 'admission.closed'),
+    ),
+    'shutdown-admission',
+  );
+  const admissionSeenAt = driver.now();
+  const stillHeld = () =>
+    !emitted(
+      child,
+      'probe.end',
+      'db.close.begin',
+      'telemetry.begin',
+      'watchdog.fired',
+      'fixture.failed',
+    );
+  while (driver.now() - admissionSeenAt < SHUTDOWN_LIMITS_MS.quiet) {
+    await driver.sleep(SHUTDOWN_POLL_MS);
+    checkpoint(run);
+    need(child.exited() === null && stillHeld(), 'shutdown-not-held');
+  }
+  const releaseAt = driver.now();
+  need(
+    releaseAt - signalAt <= SHUTDOWN_LIMITS_MS.release,
+    'shutdown-release-late',
+  );
+  state.held = false;
+  child.send('release');
+  const exited = await poll(
+    driver,
+    signalAt + SHUTDOWN_LIMITS_MS.exit - driver.now(),
+    () => {
+      checkpoint(run);
+      return child.exited() !== null;
+    },
+    SHUTDOWN_POLL_MS,
+  );
+  need(exited, 'shutdown-timeout');
+  const exitedAt = driver.now();
+  return evaluateShutdown({
+    events: child.messages(),
+    parent: { signalAt, admissionSeenAt, releaseAt, exitedAt },
+    exit: child.exited(),
+  });
+}
+
+/** Actual API log records and metric points at the receiver, separate from the ordering verdict. */
+function checkApiSignals(run, directory) {
+  const exported = (signal) =>
+    parseWireExport(
+      readRecords(join(directory, `${signal}.json`)),
+      signal,
+      run.canaries,
+    )
+      .filter((r) => r.service === 'game-api')
+      .flatMap((r) => r.items);
+  need(
+    exported('logs').length > 0 &&
+      exported('metrics').some((i) => i.points > 0),
+    'shutdown-signals-absent',
+  );
+}
+
+/**
+ * G1-S: one positive receiver and one forked instrumented API. `primary` is the ordering verdict,
+ * `signals` the receiver's, `cleanup` the settlement of what this attempt owns.
+ */
+async function shutdownTrial(run) {
+  const { args, driver, record } = run;
+  const receiver = { name: `offscreen-wire-${randomBytes(8).toString('hex')}` };
+  const state = { child: null, held: false, request: null };
+  const result = { primary: 'ok', signals: 'not-checked', cleanup: 'ok' };
+  const codeOf = (error) =>
+    error instanceof Refusal ? error.code : 'internal';
+  const fail = (error) => {
+    if (result.primary === 'ok') result.primary = codeOf(error);
+  };
+  try {
+    await admit(args, run.deps);
+    need(
+      existsSync(join(args.root, 'apps/api/dist/src/main.js')),
+      'wire-not-built',
+    );
+    await startReceiver(run, 'W-A+', receiver);
+    need(
+      (await driver.listening(record.ports.api)) === false,
+      'wire-port-busy',
+    );
+    checkpoint(run);
+    state.child = driver.fork({
+      file: join(args.root, SHUTDOWN_FIXTURE),
+      cwd: args.root,
+      env: wireChildEnv('W-A+', {
+        roleEnv: run.roles.api,
+        roots: run.roots,
+        wirePort: run.wirePort,
+      }),
+    });
+    need(
+      Number.isSafeInteger(state.child.pid) &&
+        state.child.pid > 1 &&
+        state.child.startTicks,
+      'wire-launch',
+    );
+    result.timing = await holdAndTerminate(run, state);
+  } catch (error) {
+    fail(error);
+  }
+
+  const { child } = state;
+  try {
+    // Release the gate first, then the bounded exact-PID termination.
+    if (state.held) child.send('release');
+    await state.request?.abort();
+    if (child) {
+      if (!(await stopApp(run, { kind: 'api', child }))) {
+        fail(new Refusal('wire-unsettled'));
+      }
+      need(
+        run.canaries.every((canary) => !child.output().includes(canary)),
+        'canary-leak',
+      );
+    }
+  } catch (error) {
+    if (error.code === 'wire-app-unknown') result.cleanup = error.code;
+    fail(error);
+  }
+  try {
+    if (receiver.id) {
+      await stopReceiver(run, receiver);
+      if (child) {
+        checkApiSignals(run, receiver.recordsDir);
+        result.signals = 'ok';
+      }
+    }
+  } catch (error) {
+    result.signals = codeOf(error);
+  }
+  try {
+    await removeReceiver(run, receiver);
+    need((await driver.listening(run.wirePort)) === false, 'wire-port-busy');
+  } catch (error) {
+    result.cleanup = codeOf(error);
+  }
+  result.directory = receiver.directory;
+  return result;
+}
+
+async function shutdown(args, { record }, deps) {
+  const run = { driver: deps.wire.driver };
+  return interruptible(run, async () => {
+    Object.assign(run, await prepare(args, record, deps));
+    const { primary, signals, cleanup, timing, directory } =
+      await shutdownTrial(run);
+    const retained = cleanup !== 'ok';
+    const pass =
+      primary === 'ok' && signals === 'ok' && !retained && !run.interrupted;
+    if (pass) discard(directory);
+    const ms = (value) => (value === undefined ? '-' : Math.trunc(value));
+    const lines = [
+      pinsLine('shutdown', run),
+      `shutdown primary=${primary} signals=${signals} cleanup=${cleanup} signal-to-release-ms=${ms(timing?.signalToReleaseMs)} signal-to-exit-ms=${ms(timing?.signalToExitMs)}`,
+      `${pass ? 'ok' : 'refuse'} shutdown retained=${retained ? 'yes' : 'no'} interrupted=${run.interrupted ? 'yes' : 'no'}`,
+    ];
+    const text = `${lines.join('\n')}\n`;
+    return {
+      code: pass ? 0 : 1,
+      out: pass ? text : '',
+      err: pass ? '' : text,
+    };
+  });
+}
+
 // Each executor receives the admission result and runs only when its injected input exists.
-// Shutdown has its oracle only: its parent-side orchestration is not bound.
 const EXECUTORS = {
   observe: { needs: 'query', execute: observe },
   sample: { needs: 'sample', execute: sample },
   wire: { needs: 'wire', execute: wire },
+  shutdown: { needs: 'wire', execute: shutdown },
 };
 
 /** `deps.observations` absent means real execution, which stays closed until 03 is bound. */

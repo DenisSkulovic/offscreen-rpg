@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { EventEmitter } from 'node:events';
 import {
   chmodSync,
   copyFileSync,
@@ -1236,11 +1237,79 @@ async function wireFixture(t, faults = {}) {
       env.OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE?.startsWith(`${roots.a}/`);
     return trusted || faults.leakExport ? source('/records') : null;
   };
+  const signals = new EventEmitter();
+  const sent = [];
+  // The forked child's side of G1-S, scripted; `faults.shutdown` selects one deviation.
+  const forkFake = ({ file, env, cwd }) => {
+    events.push('fork');
+    assert.equal(cwd, roots.a);
+    assert.ok(file.endsWith('/apps/api/test/fixtures/d1-native-shutdown.mjs'));
+    assert.equal(env.HTTPS_PROXY, undefined);
+    const records = exportsFor(env);
+    writeFileSync(join(records, 'logs.json'), logLine());
+    writeFileSync(join(records, 'metrics.json'), metricLine());
+    const messages = [];
+    const push = (...names) => {
+      for (const event of names) {
+        messages.push({ seq: messages.length + 1, event, at: clock });
+      }
+    };
+    let exit = null;
+    push('listening');
+    child = {
+      pid: 4242,
+      startTicks: '1',
+      push,
+      output: () => '',
+      exited: () => exit,
+      alive: () => exit === null,
+      verified: () => faults.shutdown !== 'identity',
+      messages: () => [...messages],
+      send: (command) => {
+        sent.push(command);
+        if (command === 'hold') push('borrowers.held');
+        else if (faults.shutdown !== 'hang') {
+          push('release.received', 'probe.ok', 'probe.end');
+          if (messages.some((m) => m.event === 'admission.closed')) {
+            push('db.close.begin', 'db.close.end');
+            push('telemetry.begin', 'telemetry.end');
+            exit = { code: null, signal: 'SIGTERM' };
+          }
+        }
+      },
+      signal: (name) => {
+        sent.push(name);
+        if (name === 'SIGKILL' || sent.filter((s) => s === name).length > 1) {
+          exit = { code: null, signal: name };
+          return;
+        }
+        if (faults.shutdown === 'interrupt') signals.emit('SIGINT');
+        else if (sent.includes('hold')) push('admission.closed');
+        if (faults.shutdown === 'early') push('probe.end');
+        if (!sent.includes('hold')) exit = { code: null, signal: name };
+      },
+    };
+    return child;
+  };
+  let child;
   const driver = {
+    signals,
+    fork: forkFake,
+    open: () => {
+      child.push('probe.begin');
+      return {
+        responded: () => false,
+        abort: async () => {
+          events.push('abort');
+          return true;
+        },
+      };
+    },
     env: { PATH: '/usr/bin', HTTPS_PROXY: 'http://ambient.invalid' },
     now: () => clock,
     sleep: async (ms) => {
       clock += ms;
+      if (faults.signalOnSleep) signals.emit(faults.signalOnSleep);
     },
     docker: async (argv) => {
       events.push(`docker ${argv.slice(2, 4).join(' ')}`);
@@ -1318,7 +1387,10 @@ async function wireFixture(t, faults = {}) {
     events,
     containers,
     networks,
+    sent,
+    signals,
     wire: () => run(f.argv('a', 'wire'), f.deps),
+    shutdown: () => run(f.argv('a', 'shutdown'), f.deps),
   };
 }
 
@@ -1390,5 +1462,49 @@ test('unknown settlement of a receiver or child retains state', async (t) => {
     assert.match(err, /refuse wire retained=yes/);
     assert.equal(err.match(/primary=/g).length, 1);
     assert.ok(!err.includes(SECRET));
+  }
+});
+
+const settled = (f) => {
+  assert.equal(f.containers.size + f.networks.size, 0);
+  assert.equal(f.signals.listenerCount('SIGINT'), 0);
+  assert.equal(f.signals.listenerCount('SIGTERM'), 0);
+};
+
+test('shutdown holds, aborts, signals, releases and removes everything', async (t) => {
+  const f = await wireFixture(t);
+  const result = await f.shutdown();
+  assert.equal(result.code, 0, result.err);
+  assert.match(result.out, /primary=ok signals=ok cleanup=ok/);
+  assert.match(result.out, /signal-to-release-ms=200 /);
+  assert.deepEqual(f.sent, ['hold', 'SIGTERM', 'release']);
+  assert.ok(f.events.includes('abort'));
+  settled(f);
+});
+
+test('shutdown failures release the gate first and still clean up', async (t) => {
+  for (const [shutdown, code, sent] of [
+    ['early', 'shutdown-not-held', ['hold', 'SIGTERM', 'release']],
+    ['hang', 'shutdown-timeout', ['hold', 'SIGTERM', 'release', 'SIGTERM']],
+    ['identity', 'shutdown-identity', ['hold', 'release']],
+    ['interrupt', 'interrupted', ['hold', 'SIGTERM', 'release', 'SIGTERM']],
+  ]) {
+    const f = await wireFixture(t, { shutdown });
+    const { code: status, err } = await f.shutdown();
+    assert.equal(status, 1, shutdown);
+    assert.match(err, new RegExp(`primary=${code} `), shutdown);
+    assert.deepEqual(f.sent.slice(0, sent.length), sent, shutdown);
+    settled(f);
+  }
+});
+
+test('a parent signal ends wire after owned cleanup', async (t) => {
+  for (const signalOnSleep of ['SIGINT', 'SIGTERM']) {
+    const f = await wireFixture(t, { signalOnSleep });
+    const { code, err } = await f.wire();
+    assert.equal(code, 1);
+    assert.match(err, /capture primary=interrupted cleanup=ok/);
+    assert.equal(err.match(/primary=/g).length, 1);
+    settled(f);
   }
 });
