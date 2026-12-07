@@ -98,6 +98,8 @@
   - Probing a foreign story's document id returns 404.
 - **Stop:** `served_observations` cannot identify the exact served revision.
 
+- **Done (unit scope):** `inspection/{manifest,events}.ts`, `schemas/inspection.ts` (metadata only; `inspectedRead` is the shared authorize, read and audit seam). Step detail, revisions and diff held on RH-04/H02. Usage and expense are not projected. T05 maps `AuditUnavailable` to the concealed 404.
+
 ## T04 | Dev stream and preview publisher | PLANNER-READY
 
 - **Depth:** high.
@@ -125,6 +127,9 @@
   - Preview never advances the cursor.
   - In production configuration no publish call occurs (spy).
 - **Stop:** the ACL-isolated Redis user cannot be configured locally.
+
+- **Done (unit scope):** `progress/{dev-stream,preview-publisher}.ts`, `schemas/dev-stream.ts`. The cursor is `<attemptId>:<stepOrdinal>.<effectOrdinal>` because steps and effects are numbered separately. Worker and API wiring open.
+- **For T05:** export a transaction-level event reader with the `ReadDevEvents` shape from `inspection/events.ts` and pass it to `openDevStream`.
 
 ## T05 | Dev API module | PLANNER-READY
 
