@@ -1,6 +1,6 @@
 # W6-06 | Launch quotes, finance-first command admission and status recovery
 
-**State: IN CONSTRUCTION under the Wave VI group commission; T01, T02, T02a, T02b and T03 done; T04 selected, then T05 and T06.** Task releases and proof boundaries are in the [group](../README.md) and [TASKS](TASKS.md). Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-06-launch-admission`, not joinable before T07. No paid call, provider activation, deployment or integration into main is authorized by this packet.
+**State: DONE at source scope (2026-12-07); G01 and G02 pass; independent review: join, no Critical or High. T0 lock-hold p99 is W6-11's.** Task releases and proof boundaries are in the [group](../../../../open/wave-vi-first-playable/README.md) and [TASKS](TASKS.md). Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-06-launch-admission`. No paid call, provider activation, deployment or integration into main is authorized by this packet.
 - **Kind:** implementation.
 - **Authority:** owner ratification of the Wave VI designs and shared contracts at `7aa286d42` (2026-12-06), scope: design, canon promotion and construction planning.
 
@@ -8,13 +8,13 @@
 
 **Measurable postconditions:**
 - Two concurrent identical launches yield one story, one admission, one attempt (`start_state = pending`), one Usage operation and one receipt; both callers get the same receipt.
-- The launch status read answers `launch_not_admitted` only under the lock-proven absence of [shared contracts §2.2](../../../../designs/committee/first-playable/CONVERGENCE.md#22-launch-transaction-t0); every other absence answers `launch_unknown` with `certainAfter`.
+- The launch status read answers `launch_not_admitted` only under the lock-proven absence of [shared contracts §2.2](../../../../../designs/committee/first-playable/CONVERGENCE.md#22-launch-transaction-t0); every other absence answers `launch_unknown` with `certainAfter`.
 - A failure after the T0 body returns `commitUnknown`, never a refusal.
 
 ## Authority and baseline
 
-- **Design:** [shared contracts §1.1–§1.3, §2.1–§2.3](../../../../designs/committee/first-playable/CONVERGENCE.md#1-lifecycle-launch-foundation-opening-continuation); [DUR §5, §6 (manifest integrity), §8 retry, §10 funding](../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#5-usage-composition); [FSX §4, §4.1, §5.1](../../../../designs/open/first-story-experience/E2-CANDIDATE.md#4-http-contract) (selection union, error codes, lost-acknowledgement protocol); [SCP E2](../../../../designs/open/starter-content/E2-CANDIDATE.md) "Verification" and "Publication" (pins, prepared launch).
-- **Canon:** [spending and entitlements](../../../../../docs/technical/platform/spending-and-entitlements.md) (lock classes, `financeTransaction`, task identity).
+- **Design:** [shared contracts §1.1–§1.3, §2.1–§2.3](../../../../../designs/committee/first-playable/CONVERGENCE.md#1-lifecycle-launch-foundation-opening-continuation); [DUR §5, §6 (manifest integrity), §8 retry, §10 funding](../../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#5-usage-composition); [FSX §4, §4.1, §5.1](../../../../../designs/open/first-story-experience/E2-CANDIDATE.md#4-http-contract) (selection union, error codes, lost-acknowledgement protocol); [SCP E2](../../../../../designs/open/starter-content/E2-CANDIDATE.md) "Verification" and "Publication" (pins, prepared launch).
+- **Canon:** [spending and entitlements](../../../../../../docs/technical/platform/spending-and-entitlements.md) (lock classes, `financeTransaction`, task identity).
 - **Baseline:** latest `implementation/wave-vi-first-playable`; the predecessors below are joined. This branch owns the current financial packet; source tasks and proof follow [TASKS](TASKS.md). Source facts: [SOURCE-MAP](SOURCE-MAP.md).
 
 ## Predecessors (exact postconditions consumed)
@@ -34,13 +34,13 @@
 - **Exports:** `./admission` subpath (composers and status reads), consumed only by W6-08 and W6-07. `commitPublication` and `publishGenerated` stay unexported.
 - **Injected dependencies** (each with a default; W6-10 and W6-08 supply the real providers without editing these files):
   - `holdPermitted(tx, actorId)`: refusing default, so `opening_policy = hold` is refused `hold_not_permitted`.
-  - `designate(tx, actor, storyId)`: refusing default returning `inspection_not_permitted`. T04 owns `inspect` in the launch selection schema and in the selection digest ([FSX §4.2](../../../../designs/open/first-story-experience/E2-CANDIDATE.md#4-http-contract) already counts the inspection request in the body bound) and calls `deps.designate` inside T0 when `inspect` is requested.
+  - `designate(tx, actor, storyId)`: refusing default returning `inspection_not_permitted`. T04 owns `inspect` in the launch selection schema and in the selection digest ([FSX §4.2](../../../../../designs/open/first-story-experience/E2-CANDIDATE.md#4-http-contract) already counts the inspection request in the body bound) and calls `deps.designate` inside T0 when `inspect` is requested.
   - `hints?: {storyChanged(storyId)}`: no-op default, called after a committed admission; W6-08 supplies the implementation.
 - **Command identity:** built from the strict submitted effective selection, the digest of the exact quote token, `opening_policy`, consent and the inspection request. It is never rebuilt from the current release catalogue or profile head. The receipt is compared before quote expiry, release eligibility, current profile selection and publication. Stories keeps its own separate receipt.
 - **One Story creation:** T0 calls `createStoryInTransaction` exactly once, with a separately validated server-owned `CreationOrigin` when the selection has one. A prepared origin carries the exact verified pin, the release ceiling, the recommended invention and the locks in canonical order. A client-supplied ceiling, lock, origin, release text or publication value is refused.
 - **Generated launch:** Usage `financeTransaction`. The whole-task operation envelope is opened before the admission, attempt and receipt are inserted; the pre-generated attempt UUID is both the Usage `taskId` and the attempt id. Physical reservations belong to W6-07 T1, not T0.
 - **Prepared launch:** no Usage operation and no `financeTransaction`. There is no provider expense (SCP §5 and §8 forbid synthetic Usage records); authority is Stories creation plus the launch route rate limit. A non-financial creation quota is an owner/Entitlements follow-up, not part of this Change. It is one READ COMMITTED transaction with no finance lock and no attempt, which publishes through `publishPreparedOpening` before commit. The prepared `START.md` becomes the story's Stories `direction`, from `verifyPreparedRelease(release, pin).start`; the title and summary shown to the player come from `experience.json`. Any refusal after a provisional write rolls the whole launch back, and a failure after the transaction callback completes is `commitUnknown`, as on the generated path. W6-03 content bytes and release identities do not change.
-- **Native role:** the native suite runs under the disposable composition fixture role from W6-04 T07; production grants for the composed transactions are a HELD funded-activation gate ([group README](../README.md#funded-activation-outside-construction)).
+- **Native role:** the native suite runs under the disposable composition fixture role from W6-04 T07; production grants for the composed transactions are a HELD funded-activation gate ([group README](../../../../open/wave-vi-first-playable/README.md#funded-activation-outside-construction)).
 - **Excluded:** HTTP controllers, the 256 KiB route parser and the owner-tag guard (W6-08); Workflow start, `admitOpening` Activity and reconciler (W6-07); Home projection (W6-08/W6-09); quote HMAC key provisioning in shared environments (held).
 
 ## Collisions

@@ -27,7 +27,7 @@ G01 and G02 PASS ([T07 receipt](#receipt-t07-migration-and-gates-2026-12-07)); t
 - **Commit ambiguity:** a `financeTransaction` stub that fails after the body yields `commitUnknown` from T04 and a status read that answers from durable state, never a refusal (unit level; native commit loss is not reliably provokable and is covered by the conclusive-absence cases).
 - A Usage lock timeout (`lock_timeout = 1s`) while another connection holds the finance lock rolls back with no rows.
 
-**Conclusive absence** ([§2.2](../../../../designs/committee/first-playable/CONVERGENCE.md#22-launch-transaction-t0)), with a short test TTL:
+**Conclusive absence** ([§2.2](../../../../../designs/committee/first-playable/CONVERGENCE.md#22-launch-transaction-t0)), with a short test TTL:
 - Unexpired quote: `launch_unknown`, `certainAfter = expiresAt`, and the read takes no advisory lock (asserted through `pg_locks`).
 - T0 paused by a test hook while holding the command-key lock, quote then expired: the status read waits; T0 commits → the read returns the admitted launch; T0 rolls back → `launch_not_admitted`.
 - The status read's lock wait exceeds 2 s: `launch_unknown`.
@@ -98,4 +98,15 @@ Migration `0011_narrow_pyro` (no grant lines: it only extends tables that alread
 | usage `test:integration`, fresh instance | PASS 73/73 |
 
 Native admission runs as a composition role with `game_runtime`'s own grants on the Story Play, Usage, Stories, Storyteller and Collections tables it touches; the harness reproduces the Usage fixture's grants without its synthetic authority schema. Not proven natively: launches with references or a template pin, inspection designation, commit loss, and anything needing the executor. The export guard in `writer-joint.integration.ts` now allows `./admission` from the API and Worker only.
+
+## Review (2026-12-07)
+
+Independent source review of `a68869b99` against the target: **join**, no Critical or High finding. It ran no suites and did not review test or fixture code. Recorded with owners:
+
+| Severity | Finding | Owner |
+| --- | --- | --- |
+| Medium | A duplicate command can be refused `transaction_failed` (1 s finance lock before replay) while the original commits. HTTP must answer "check status", never a definitive non-admission, or a client could requote and pay for a second story | W6-08 |
+| Medium | Every status read of a `failed_known` launch or operation takes the global finance lock to decide the retry offer | W6-08 (rate limit), W6-11 (measure) |
+| Medium | `admitInTransaction` remains for tests and fixtures only and creates attempts with no Usage operation; remove it when those fixtures move to the funded admissions | W6-07 |
+| Low | Migration 0011 leaves existing attempts `start_state = 'pending'`; the reconciler also filters `status = 'running'` and a non-null `usage_operation_id` | W6-07 |
 
