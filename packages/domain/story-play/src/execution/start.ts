@@ -76,18 +76,6 @@ export interface StartAdmittedDeps extends AttemptStartDeps {
   readonly log: (message: string, error: unknown) => void;
 }
 
-/** A launch receipt names no attempt; its command row does (null for a prepared opening). */
-async function launchAttemptId(
-  db: Db,
-  launch: { readonly storyId: string; readonly launchId: string },
-): Promise<string | null> {
-  const { rows } = await db.execute<{ attempt_id: string | null }>(sql`
-    select attempt_id from story_play_command
-    where story_id = ${launch.storyId} and command_key = ${launch.launchId}
-      and kind = 'launch'`);
-  return rows[0]?.attempt_id ?? null;
-}
-
 /**
  * The one call a controller makes after an admission. For an `admitted` or `replayed`
  * receipt whose attempt is still pending it starts the Workflow once; every other receipt
@@ -99,10 +87,8 @@ export async function startAdmitted(
 ): Promise<void> {
   if (receipt.status !== 'admitted' && receipt.status !== 'replayed') return;
   try {
-    const attemptId =
-      'attemptId' in receipt
-        ? receipt.attemptId
-        : await launchAttemptId(deps.db, receipt);
+    // Null for a prepared opening, which has nothing to run.
+    const { attemptId } = receipt;
     if (attemptId === null) return;
     await deps.client.withDeadline(Date.now() + REQUEST_START_DEADLINE_MS, () =>
       startAttempt(deps, attemptId),

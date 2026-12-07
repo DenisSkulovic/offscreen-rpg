@@ -175,22 +175,6 @@ test('startAdmitted starts admitted and replayed receipts and nothing else', asy
   assert.equal(db.statements.length, 0);
 });
 
-test('startAdmitted resolves a launch receipt through its command row', async () => {
-  for (const attemptId of [ID, null]) {
-    const { client, starts } = fakeClient();
-    const { db } = fakeDb((s) =>
-      s.includes('story_play_command')
-        ? [{ attempt_id: attemptId }]
-        : pending(s),
-    );
-    await startAdmitted(
-      { status: 'admitted', storyId: 's', launchId: 'l' },
-      startDeps(db, client),
-    );
-    assert.equal(starts.length, attemptId === null ? 0 : 1);
-  }
-});
-
 test('startAdmitted swallows and logs a start failure', async () => {
   const failure = new Error('temporal is down');
   const { client } = fakeClient({}, { start: failure });
