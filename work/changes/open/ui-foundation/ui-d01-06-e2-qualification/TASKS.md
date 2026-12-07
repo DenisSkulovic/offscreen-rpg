@@ -1,6 +1,6 @@
 # UI-D01-06 | task queue
 
-Base SHA: `1acdff9fe098d17a3d4da4c24baa1c891061ed7c`; latest: must recheck. Change state/selection: assigned bounded proof maintenance and repairs under the existing owner commission. Contract owners: [CHANGE](CHANGE.md), [E2](../../../../designs/open/ui-foundation/E2-INVESTIGATION.md), [independent readiness](../packet-readiness-pass-01.md), [actual evidence](PROOF.md). Shared path lock: one coordinator owns the 06 worktree, proof script, documentation and joins. All paths below are relative to `packages/web/design-system/` unless specified otherwise. Tasks: T01–T06 source joined (see [repair receipt](PROOF.md#repair-source-receipt)); T07 → T08 → T09 → T10 → T11 ready under existing bounded repair assignment, selected task: none. Actual repaired-candidate proof partial (see [native qualification](PROOF.md#repaired-candidate-native-qualification)). Serialize overlapping source/fixture/harness writers. One substantive worker at a time by default. Cursor uses Composer 2.5 Standard, Fast off. No expensive model or heavy qualification. Do not reopen architecture, change dependencies or redesign the verification mechanism. Stop affected scope on a material contradiction; return exact file/symbol/native error. Do not commission P5 or activate G06.
+Base SHA: `1acdff9fe098d17a3d4da4c24baa1c891061ed7c`; latest: must recheck. Change state/selection: assigned bounded proof maintenance and repairs under the existing owner commission. Contract owners: [CHANGE](CHANGE.md), [E2](../../../../designs/open/ui-foundation/E2-INVESTIGATION.md), [independent readiness](../packet-readiness-pass-01.md), [actual evidence](PROOF.md). Shared path lock: one coordinator owns the 06 worktree, proof script, documentation and joins. All paths below are relative to `packages/web/design-system/` unless specified otherwise. Tasks: T01–T06 source joined (see [repair receipt](PROOF.md#repair-source-receipt)); T07–T10 source landed and T11 focused checks passed on the Change branch (see [follow-up repair receipt](PROOF.md#follow-up-repair-source-receipt)); only the T11 join to `implementation/ui-foundation` remains, held for engineering-owner inspection. T07–T11 run in Claude Code (Sonnet), selected task: none. Actual repaired-candidate proof partial (see [native qualification](PROOF.md#repaired-candidate-native-qualification)). Serialize overlapping source/fixture/harness writers. One substantive worker at a time by default. Cursor uses Composer 2.5 Standard, Fast off. No expensive model or heavy qualification. Do not reopen architecture, change dependencies or redesign the verification mechanism. Stop affected scope on a material contradiction; return exact file/symbol/native error. Do not commission P5 or activate G06.
 
 ## T01 | Native input and navigation contracts | LANDED
 
@@ -67,7 +67,7 @@ DEPTH=PATCH
 
 Requires: T01–T05 source complete, exact focused evidence. Coordinator owns `CHANGE.md`, `TASKS.md`, `PROOF.md`, group README and DS README (only current state/provenance/API contract), actual committed paths. Run once from repo root: `pnpm --filter @offscreen/design-system typecheck`; `pnpm --filter @offscreen/design-system test`; `pnpm exec prettier --check packages/web/design-system`; `pnpm exec eslint` on changed DS TS/TSX; `node --check packages/web/design-system/test/browser/qualify.mjs`. No full Web build, Storybook build, browser, lint-negative replay or pruned install in Cursor. If a necessary focused check fails, localize and fix within assigned scope or return exact blocker. Preserve prior evidence and note what invalidated. Review actual diff independently under existing process; no broad audit. Commit, ordinary locked join to `implementation/ui-foundation`, publish branch without force. Main unchanged for this repair handoff; acceptance lead will bind remaining affected checks to repaired snapshot and coordinate eligible checkpoint. Do not claim final qualification or close 06 while indispensable proof outstanding. No worktree retirement until clean/integrated and normal lifecycle; preserve F scratch and receipt archives. Return exact SHA, task postconditions, observed focused checks, source/test scope, remaining evidence, concrete issues. No new model escalation. No reimplementation of AuthN or generic orchestration, no feature migration, P5 separate, G06 held.
 
-## T07 | Restore full-contrast native keyboard focus | PLANNER-READY
+## T07 | Restore full-contrast native keyboard focus | LANDED
 
 DEPTH=PATCH
 
@@ -77,7 +77,7 @@ Algorithm: measured light focus halos 2.22–2.38:1 and forced-color missing out
 
 Test: extend focused existing contract tests for changed native className/ref semantics; actual computed focus in both schemes/forced colors remains acceptance-lead browser proof. Negative: no focus indicator solely from transparent halo, no focus style on disabled action as a substitute for semantics. Receipt: exact files/classes, focused tests and any conflicting existing focus-group ownership. No broad visual redesign.
 
-## T08 | Correct native story composition, not the component APIs | PLANNER-READY
+## T08 | Correct native story composition, not the component APIs | LANDED
 
 DEPTH=PATCH
 
@@ -94,7 +94,7 @@ Algorithm:
 
 Test: focused DS typecheck/fixture unit assertions for label-to-ID, action/cancel, help/error and no extra side effects; no browser/build in Cursor. Receipt: exact story IDs unchanged, expected control names/values, actual focused checks. If native type contradicts selected API, return exact contradiction; do not redesign primitive.
 
-## T09 | Repair browser oracles without widening the harness | PLANNER-READY
+## T09 | Repair browser oracles without widening the harness | LANDED
 
 DEPTH=PATCH
 
@@ -110,7 +110,7 @@ Algorithm:
 
 Test: `node --check packages/web/design-system/test/browser/qualify.mjs`, scoped format and typecheck at join; browser is acceptance-lead execution. Receipt: map each changed oracle to native evidence and explicit negative. New unresolved actual behavioral discrepancy returns exact evidence; no blanket retries.
 
-## T10 | H01 activation refusal and independent appearance witness | PLANNER-READY
+## T10 | H01 activation refusal and independent appearance witness | LANDED
 
 DEPTH=PATCH
 
@@ -120,7 +120,7 @@ Algorithm: replace wrong `!visited.includes('Walk away')` expectation. Require t
 
 Test: syntax and focused fixture test only at join. Receipt: exact refused/accepted input assertions and independent case names, no browser PASS until actually executed.
 
-## T11 | Return coherent bounded correction | PLANNER-READY
+## T11 | Return coherent bounded correction | CHECKS PASSED, JOIN HELD
 
 DEPTH=PATCH
 

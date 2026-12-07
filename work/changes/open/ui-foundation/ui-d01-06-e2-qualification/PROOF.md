@@ -42,7 +42,6 @@ Source repairs T01–T06 landed on `change/ui-d01-06-e2-qualification` from `1f0
 
 Expected first-run findings the acceptance lead should read as product signal, not harness noise: control-border contrast asserted at 3:1 may fail on `border-input`; a spinner still animating under reduced motion fails. The reduced-motion check ignores a bare `duration-*`. The scratch host `page.tsx` must use the title, caption and cell text defined as `HOST_SSR` in the harness (documented in `test/browser/README.md`). No story `play` edits were made. P5 separate, G06 held.
 
-
 ## Repaired-candidate native qualification
 
 2026-12-07 (Europe/Vilnius), exact candidate [`f60def214201d3f683bd66f2fb89364bc2c803df`](https://github.com/DenisSkulovic/offscreen-rpg/commit/f60def214201d3f683bd66f2fb89364bc2c803df). Main observed `ad02550afa9a2fcd84951dc2710149f2350f2154`. Owner-executed archive `ui-d01-e2-qualification-receipt-zzywfy4j.zip`, SHA256 `4d32471a81a9fd86b02b619ca6802428b11d61b683a42abab9708147373cd509`; preserve `/tmp/ui-d01-e2-qualification-zzywfy4j` and F scratch. `results.json`, `ui-d01-e2-qualify.json`, `e1-browser.json`, `auth-replay.json`, `hmr.json`, `storybook-index.json` and native logs inspected. Node 24.19.0, pnpm 11.19.0, Chromium 153, isolated loopback. Reported overall run 3m19s, maintained browser 132.238s, exit 1. No source changes, live provider, OAuth or deployment. T01–T06 joined; 43/43 unit tests/typecheck/format/ESLint/syntax reported passed; heavy evidence below actual.
@@ -55,3 +54,27 @@ Expected first-run findings the acceptance lead should read as product signal, n
 - `turbo prune` PASS; pruned install BLOCKED (982 resolution entries; fresh pruned lockfile policy verification cache miss, registry DNS EAI_AGAIN under network isolation, promptly terminated), pruned build NOT RUN. Preserve native supply-chain policies; separate exact public registry metadata/package acquisition on disposable pruned closure only under applicable acquisition authority, then offline frozen install/build/standalone trace. No `trustLockfile`, disabled verification, fabricated cache or weakening. Acceptance lead retains this, actual combined build/typecheck, remaining P1/M03, manual proof and main reconciliation (MONO shared lock/ESLint/CI/package manifest/dep-cruiser changed since UI base). No final source acceptance, deployment, P5 or G06 activation. Reuse unchanged evidence only after binding actual combined source inputs.
 
 Source anchors for dispositions: published `qualify.mjs` at `d81609e5e0766ae88f92b8ab247df61106929767`; `measureColors`, `assertFocusIndicator`, `readPortalTheme`, `disabledChoiceRefusal`, `registerExpressionChecks`, family table and capacity request accounting. Pinned upstream [error #31](https://github.com/mui/base-ui/blob/v1.9.0/docs/src/error-codes.json), [SelectItem](https://github.com/mui/base-ui/blob/v1.9.0/packages/react/src/select/item/SelectItem.tsx), [SelectValue](https://github.com/mui/base-ui/blob/v1.9.0/packages/react/src/select/value/SelectValue.tsx); [Storybook v10 accessibility manual global](https://storybook.js.org/docs/10/writing-tests/accessibility-testing). Use [TASKS](TASKS.md) for precise current repair scope.
+
+## Follow-up repair source receipt
+
+2026-12-07 (Europe/Vilnius). T07–T10 and the H01-R1 correction published on `change/ui-d01-06-e2-qualification` from target `b4bd26f531dae2b6cd41bcdcecca5e75ac0ecb3c`. All owned paths are under `packages/web/design-system/`; no dependency, lockfile, theme, E1 Button/Card, AuthN or application change.
+
+| Step   | Commit      | Result                                                                                                                                  |
+| ------ | ----------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| T07    | `a71024d05` | Solid 2px keyboard outline on standalone controls and composite wrappers; callback `className` on toggles and `AlertDialogAction`       |
+| T08    | `2534fcdd6` | Native menu group, select/combobox label mapping, linked field help, controlled alert dialog, workshop landmarks; expression title `h2` |
+| T09    | `9bde46fac` | Browser oracles for indicator owner, painted popup, popup animation (`core-select--animated`), tooltip, paging requests and readiness   |
+| T10    | `039731395` | Independent disabled-activation and appearance-isolation checks; console errors fail; fixes T09 Select labels that included `▼`         |
+| H01-R1 | `b76a571ee` | Disabled option with `pointer-events: none` may be bypassed by the real click, never onto another selectable option                     |
+
+T11 focused checks, run once on `b76a571ee15542ee350fbce7156a078c6d5a51d0`: DS typecheck PASS; DS vitest 56/56 in 5 files PASS; `prettier --check packages/web/design-system` PASS; ESLint on the 23 DS TS/TSX files changed since the target PASS; `node --check test/browser/qualify.mjs` PASS. The engineering owner reported inspection through `039731395`; H01-R1 and this receipt await it. Not joined to the target.
+
+NOT RUN and still open. This source change does not repair the recorded 68 PASS / 47 FAIL / 6 MANUAL native run, which stands for `f60def214`:
+
+- Native execution of the changed harness, including all H01 isolation and refusal proof. The oracles were checked only statically and with throwaway happy-dom probes.
+- Tooltip accessibility: pinned Base UI renders no `tooltip` role and no description link to the trigger. The slot-based popup assertion is not proof of screen-reader semantics.
+- Manual or scratch witnesses for FieldLabel card focus and InputGroup outline clipping inside `ComboboxContent`.
+- `qualify.mjs` is outside the ESLint global definitions (62 `no-undef`); reconcile with MONO.
+- Remaining P1–P4 acceptance and reconciliation with current main. At observed main `4abab0f74`, `eslint.config.mjs`, root `package.json`, `pnpm-lock.yaml` and `.github/workflows/code.yml` differ from the UI base.
+- Pruned install stays BLOCKED on supply-chain metadata acquisition; pruned build NOT RUN.
+- P5 stays separate and G06 stays held.
