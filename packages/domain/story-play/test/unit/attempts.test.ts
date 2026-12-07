@@ -100,11 +100,17 @@ async function bindWith(
               status: 'running',
               executor_ref: null,
               usage_operation_id: OPERATION,
+              admission_id: 'm',
+              opening_policy: null,
               ...row,
             },
           ]
         : [],
-    { usage_operation: [{ actorId: 'u' }] },
+    {
+      usage_operation: [
+        { actorId: 'u', expiresAt: '2027-01-01T00:00:00.000Z' },
+      ],
+    },
     commitFails,
   );
   let binds = 0;
@@ -133,6 +139,9 @@ test('bindAttempt records the exact Run in Usage and executor_ref', async () => 
       userId: 'u',
       purpose: 'opening',
       executorRef: executorRefOf(run),
+      admissionId: 'm',
+      openingPolicy: null,
+      deadline: '2027-01-01T00:00:00.000Z',
     },
   });
   assert.equal(binds, 1);

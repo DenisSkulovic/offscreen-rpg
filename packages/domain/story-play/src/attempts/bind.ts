@@ -31,6 +31,10 @@ export type BoundAttempt =
       readonly userId: string;
       readonly purpose: WriterPurpose;
       readonly executorRef: string;
+      readonly admissionId: string;
+      readonly openingPolicy: 'continue' | 'hold' | null;
+      /** The operation's expiry, written as the attempt deadline. */
+      readonly deadline: string;
     }
   /** Nothing was written. */
   | { readonly kind: 'refused'; readonly reason: string };
@@ -59,9 +63,11 @@ export async function bindAttempt(
         status: string;
         executor_ref: string | null;
         usage_operation_id: string | null;
+        admission_id: string;
+        opening_policy: 'continue' | 'hold' | null;
       }>(sql`
         select m.story_id, m.purpose, m.composition_digest, a.status, a.executor_ref,
-               a.usage_operation_id
+               a.usage_operation_id, a.admission_id, m.opening_policy
         from story_play_attempt a
         join story_play_admission m on m.id = a.admission_id
         where a.id = ${input.attemptId}
@@ -88,15 +94,21 @@ export async function bindAttempt(
       const operationId = attempt.usage_operation_id;
       if (operationId === null) return refused('operation_missing');
       const [operation] = await tx
-        .select({ actorId: usageOperation.actorId })
+        .select({
+          actorId: usageOperation.actorId,
+          expiresAt: usageOperation.expiresAt,
+        })
         .from(usageOperation)
         .where(eq(usageOperation.id, operationId));
       if (!operation) return refused('operation_missing');
 
       const bound = await bind(tx, fin, operationId, input.run);
       if (bound.status === 'denied') return refused(bound.reason);
+      const deadline = new Date(operation.expiresAt).toISOString();
       await tx.execute(sql`
-        update story_play_attempt set executor_ref = ${executorRef}, start_state = 'started'
+        update story_play_attempt
+        set executor_ref = ${executorRef}, start_state = 'started',
+            deadline = ${deadline}::timestamptz
         where id = ${input.attemptId}`);
       return {
         kind: 'bound',
@@ -104,6 +116,9 @@ export async function bindAttempt(
         userId: operation.actorId,
         purpose,
         executorRef,
+        admissionId: attempt.admission_id,
+        openingPolicy: attempt.opening_policy,
+        deadline,
       };
     });
   const first = await run();

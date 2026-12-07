@@ -208,6 +208,8 @@ test('no export path and no clearance input', () => {
     '.',
     './db',
     './admission',
+    './worker',
+    './workflows',
     './reads',
     './schemas',
     './progress',

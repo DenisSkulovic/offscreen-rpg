@@ -14,11 +14,8 @@ import {
   type ObserveEffect,
 } from '@offscreen/agents/composition';
 import {
-  runTurn,
   type AgentManifest,
   type TurnDefinition,
-  type TurnOutcome,
-  type TurnPorts,
 } from '@offscreen/agents/turn';
 import {
   documentHistory,
@@ -59,11 +56,7 @@ import {
   textGrepMount,
   type GrepMount,
 } from './grep.js';
-import {
-  WRITER_POLICY,
-  writerTurnLimits,
-  type WriterPurpose,
-} from './policy.js';
+import { WRITER_POLICY, type WriterPurpose } from './policy.js';
 import { proposalSchemaFor, type Proposal } from './proposal.js';
 import { createOverlaySearch } from './search-overlay.js';
 import { bindResearchTools, type ResearchHost } from './research-tools.js';
@@ -329,32 +322,6 @@ export async function composeWriter(
     mission: parts.context.missionContext,
     direction: parts.context.direction,
   };
-}
-
-/** The only callers in this group are test fixtures: the caller supplies the `generateStep` port. */
-export function runWriterTurn(
-  ports: TurnPorts,
-  mission: WriterMission,
-  admitted: {
-    taskId: string;
-    runId: string;
-    turnId: string;
-    deadlineAt: number;
-  },
-): Promise<TurnOutcome> {
-  return runTurn(
-    mission.definition,
-    {
-      taskId: admitted.taskId,
-      runId: admitted.runId,
-      turnId: admitted.turnId,
-      mission: mission.mission,
-      userInput: mission.direction,
-      scopeRef: `writer:${admitted.taskId}`,
-      limits: writerTurnLimits(admitted.deadlineAt),
-    },
-    ports,
-  );
 }
 
 /** Loads the attempt and composes its writer over the real providers. */

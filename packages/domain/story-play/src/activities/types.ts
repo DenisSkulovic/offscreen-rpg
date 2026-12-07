@@ -6,17 +6,14 @@ import type {
   StepObservation,
   StepRequest,
   ToolOutcome,
+  TurnDefinition,
   TurnPorts,
 } from '@offscreen/agents/turn';
-import type { FinanceResult } from '@offscreen/usage/composition';
-import type {
-  admitOpeningInTransaction,
-  OpeningAdvanceResult,
-} from '../admission/opening.js';
-import type { CloseAttemptInput, ClosedAttempt } from '../attempts/close.js';
+import type { OpeningAdvanceResult } from '../admission/opening.js';
+import type { ClosedAttempt } from '../attempts/close.js';
 import type { PublishedAttempt } from '../attempts/publish.js';
-import type { RecoveredStep, RecoverStepInput } from '../steps/recover.js';
-import type { ReleasedStep, ReleaseUnsentStepInput } from '../steps/release.js';
+import type { RecoveredStep } from '../steps/recover.js';
+import type { ReleasedStep } from '../steps/release.js';
 
 interface PortActivityInput {
   readonly storyId: string;
@@ -25,30 +22,69 @@ interface PortActivityInput {
 
 export interface GenerateStepActivityInput extends PortActivityInput {
   readonly request: StepRequest;
+  /** 1, and one higher only after the previous try was released unsent. */
+  readonly try: number;
 }
 
 export interface ToolActivityInput extends PortActivityInput {
   readonly call: Parameters<TurnPorts['invokeTool']>[0];
 }
 
+export type BoundMission =
+  | {
+      readonly kind: 'bound';
+      readonly storyId: string;
+      readonly turnId: string;
+      readonly deadlineAt: number;
+      readonly admissionId: string;
+      readonly purpose: 'initialization' | 'opening' | 'continuation';
+      readonly openingPolicy: 'continue' | 'hold' | null;
+      readonly definition: TurnDefinition;
+      readonly mission: string;
+      readonly direction: string;
+    }
+  /** No turn may run; the Workflow abandons the attempt. */
+  | { readonly kind: 'refused'; readonly reason: string };
+
+export interface SkippedCall {
+  readonly effectKey: string;
+  readonly toolName: string;
+  readonly toolVersion: string;
+  readonly input: unknown;
+}
+
 export interface StoryPlayActivities {
+  bind(input: { readonly attemptId: string }): Promise<BoundMission>;
+  /** Closes an attempt whose turn never started, bound to this Run or to none. */
+  abandon(input: {
+    readonly attemptId: string;
+    readonly failureCode: string;
+  }): Promise<void>;
   generateStep(input: GenerateStepActivityInput): Promise<StepObservation>;
   invokeTool(input: ToolActivityInput): Promise<ToolOutcome>;
   /** The `submit_proposal` call. */
   seal(input: ToolActivityInput): Promise<ToolOutcome>;
   recoverStep(
-    input: Omit<RecoverStepInput, 'executorRef'>,
+    input: PortActivityInput & { readonly stepId: string },
   ): Promise<RecoveredStep>;
   releaseStep(
-    input: Omit<ReleaseUnsentStepInput, 'executorRef' | 'run'>,
-  ): Promise<FinanceResult<ReleasedStep>>;
-  closeFinance(
-    input: Omit<CloseAttemptInput, 'executorRef'>,
-  ): Promise<FinanceResult<ClosedAttempt>>;
+    input: PortActivityInput & {
+      readonly stepId: string;
+      readonly try: number;
+    },
+  ): Promise<ReleasedStep>;
+  recordNotInvoked(input: {
+    readonly attemptId: string;
+    readonly calls: readonly SkippedCall[];
+  }): Promise<void>;
+  closeFinance(input: {
+    readonly attemptId: string;
+    readonly outcome: { readonly failureCode: string };
+  }): Promise<ClosedAttempt>;
   publish(input: { readonly attemptId: string }): Promise<PublishedAttempt>;
-  admitOpening(
-    input: Parameters<typeof admitOpeningInTransaction>[3],
-  ): Promise<FinanceResult<OpeningAdvanceResult>>;
+  admitOpening(input: {
+    readonly initializationAdmissionId: string;
+  }): Promise<OpeningAdvanceResult>;
   /** One bounded reconciliation pass. */
   reconcile(): Promise<void>;
 }

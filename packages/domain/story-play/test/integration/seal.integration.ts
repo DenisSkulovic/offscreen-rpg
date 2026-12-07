@@ -16,7 +16,8 @@ import {
 import { ContentCorruptRefusal } from '../../src/working/filesystem.js';
 import { MoveRefusal } from '../../src/working/move.js';
 import { resolveWorkingEffect } from '../../src/working/resolve.js';
-import { composeWriterMission, runWriterTurn } from '../../src/writer/compose.js';
+import { composeWriterMission } from '../../src/writer/compose.js';
+import { runWriterTurn } from '../../src/writer/run.js';
 import { sealedDigestOf, sealProposal, type SealedProposal } from '../../src/writer/seal.js';
 import { submitProposalOperation } from '../../src/writer/submit-tool.js';
 import { provision, type StoryPlayFixture } from '../fixtures/postgres.js';

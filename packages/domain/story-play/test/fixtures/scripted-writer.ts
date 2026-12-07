@@ -19,11 +19,11 @@ import { readDocumentAt, type Db, type Tx } from '@offscreen/document-collection
 import { createProfile } from '@offscreen/storyteller';
 import {
   composeWriterMission,
-  runWriterTurn,
   type WriterAttemptIdentity,
   type WriterContext,
   type WriterMission,
 } from '../../src/writer/compose.js';
+import { runWriterTurn } from '../../src/writer/run.js';
 import type { AtHandEntry } from '../../src/writer/compose.js';
 import {
   commitManagedEdition,

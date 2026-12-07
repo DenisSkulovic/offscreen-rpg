@@ -9,10 +9,10 @@ import type { Db } from '@offscreen/document-collections';
 import type { Invocation } from '../../src/effects/effects.js';
 import {
   composeWriter,
-  runWriterTurn,
   type WriterMission,
   type WriterParts,
 } from '../../src/writer/compose.js';
+import { runWriterTurn } from '../../src/writer/run.js';
 import type { GrepMount } from '../../src/writer/grep.js';
 import {
   admitWriterContext,
