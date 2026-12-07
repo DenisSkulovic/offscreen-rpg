@@ -269,4 +269,6 @@ Designer self-defense at `8c4f05ed` (author, not independent review): **DEFENDED
 
 **GRAF-D01-01 source done (2026-12-07):** safe producer fields and native SDK identity and timeouts joined; [receipt](../../../changes/archive/2026-12/other/2026-12-07--graf-d01-01-sdk/PROOF.md). G1 in 04 must observe the resource identity, disabled auto-detection, the exporter timeout and the omit branches that unit tests do not.
 
+**GRAF-D01-03 source done (2026-12-07):** optional DEV binding joined on the isolated target; [receipt](../../../changes/archive/2026-12/other/2026-12-07--graf-d01-03-dev-binding/PROOF.md). G1/G3 in 04 must observe image users and mounts, actual engine output formats and the 10 s optional-child bound.
+
 Next action: construct commissioned GRAF-D01-01–04 under the [construction group](../../../changes/open/grafana-observability/README.md). 04 prepares its proof source and runbook on disjoint paths; native execution waits for joined 01–03, committed proof source and the acceptance lead. Owner ratified `8c8a79de157816c132053db1fb908073cb5a76cf` for D1 only, preserving G1–G4, M01–M04/L01 and D2/R. No further architecture review absent material drift. 03 consumes joined 01 and 02 postconditions and stays on the isolated target. Do not expose ordinary use before G1–G4. D2 and R retain their own selection and proof.
