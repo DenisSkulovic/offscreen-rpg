@@ -7,7 +7,7 @@
 
 **Common rules:** linked Change worktree; no dependency or lock change; never add `exclude`, known-violations files or path ignores; proof IDs refer to [PROOF](PROOF.md); stop when an anchor differs.
 
-## T01 | Baseline census | PLANNED
+## T01 | Baseline census | DONE
 DEPTH=PATCH (no writes)
 
 **Requires:** D01-05 joined.
@@ -22,7 +22,7 @@ DEPTH=PATCH (no writes)
 
 **Receipt:** census table (rule, count, owner, class).
 
-## T02 | Mechanical baseline fixes | PLANNED
+## T02 | Mechanical baseline fixes | DONE
 DEPTH=PATCH
 
 **Requires:** T01 and the coordinator's fix list.
@@ -39,7 +39,7 @@ DEPTH=PATCH
 
 **Receipt:** diff, per-package proof, census after.
 
-## T03 | Dead ESLint blocks | PLANNED
+## T03 | Dead ESLint blocks | DONE
 DEPTH=PATCH
 
 **Requires:** T01.

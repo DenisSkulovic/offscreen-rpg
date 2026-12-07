@@ -455,8 +455,15 @@ defineGroup({
         '@offscreen/nodist': 'workspace:*',
         'ext-prod': stub('ext-prod', 3),
       },
-      devDependencies: { 'ext-dev': stub('ext-dev', 3) },
+      // A peer that is also a devDependency (for the package's own tests) is a legitimate production
+      // import: dependency-cruiser types the edge ['npm-peer', 'npm-dev'].
+      peerDependencies: { 'ext-peer': '*' },
+      devDependencies: {
+        'ext-dev': stub('ext-dev', 3),
+        'ext-peer': stub('ext-peer', 3),
+      },
     }),
+    'packages/domain/c1/src/peer.ts': IMPORT('ext-peer'),
     'packages/domain/c1/src/ok.ts':
       "import '@offscreen/x';\nimport 'ext-prod';\n",
     'packages/domain/c1/src/subpath.ts': IMPORT('@offscreen/x/src/y'),
@@ -536,6 +543,12 @@ defineGroup({
       id: 'DD-P dependency',
       rule: 'no-dev-dep-in-production',
       from: 'packages/domain/c1/src/ok.ts',
+      to: [],
+    },
+    {
+      id: 'DD-P3 peer also listed in devDependencies',
+      rule: 'no-dev-dep-in-production',
+      from: 'packages/domain/c1/src/peer.ts',
       to: [],
     },
     {

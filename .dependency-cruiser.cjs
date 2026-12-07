@@ -65,10 +65,14 @@ module.exports = {
     },
     {
       name: 'no-dev-dep-in-production',
-      comment: 'Production source imports only `dependencies`.',
+      comment:
+        'Production source imports only `dependencies` and `peerDependencies`; a module also declared in either (for example a peer that is a devDependency for tests) is allowed.',
       severity: 'warn',
       from: { path: PRODUCTION_SOURCE, pathNot: TEST_FILES },
-      to: { dependencyTypes: ['npm-dev'] },
+      to: {
+        dependencyTypes: ['npm-dev'],
+        dependencyTypesNot: ['npm', 'npm-peer'],
+      },
     },
     {
       name: 'no-cross-package-relative',

@@ -6,6 +6,18 @@
 
 The T01 census on the dispatch tip: per rule count, files, resolved targets and owner; the class (fix, owner-retire, unresolved) of each group. The 28 diagnostics from `5bf9111b7` are a historical subset, not a closed list. No finding is summarized away.
 
+**Observed census, dispatch tip `263cfa047` (frozen install and build exit 0; 73 `warn`, 0 `error`, 705 modules):**
+
+| Rule | Count | Owner and files | Class |
+|---|---|---|---|
+| `no-dev-dep-in-production` | 3 | `packages/web/authn` (`sign-in-button`, `sign-out-button`, `next/link`): `react`/`next` are declared as peers and also as devDependencies, so dependency-cruiser types the edge `npm-peer`+`npm-dev` | Rule defect, not a source finding. Corrected in the rule (`dependencyTypesNot: ['npm','npm-peer']`, fixture `DD-P3`), consistent with the parity meaning (production accepts `dependencies` and `peerDependencies`). Count after: 0 |
+| `no-cross-package-relative` | 64 | `tools/dev-environments` 39 (legacy, recovery-only, relative into `infra/`), `tools/api-integration` 17 (d08 scripts into `tools/dev-environments`), `tools/verification` 8 (`resources/postgres/*` into `infra/platform/common/pins.mjs`) | Unresolved: `infra/` and `scripts/` are not workspaces and publish no export, so there is no declared public specifier to substitute; the correction needs a new export or retirement. Owners: INFRA (legacy, d08 retirement), DEV, verification |
+| `no-cycle` | 3 | `infra/platform/observability` (`custody` / `forward` / `inventory`), `tools/dev-environments` (`dev-environment-session` / `dev-worktree-allocator`) | Unresolved; owners INFRA and DEV |
+| `no-unresolvable` | 2 | `tools/api-integration` `playwright`; `tools/verification` `pg` | Unresolved: DB-owner conditional (group README); no speculative install |
+| `schemas-pure` | 1 | `packages/commerce/usage/src/schemas.ts` imports `node:crypto` (`createHash`) | Unresolved: a purity decision for the Usage owner (W6-04 touches this package); not an ordinary import correction |
+
+No class is a mechanical fix. T02 therefore makes no source edit. Rules with zero findings: `no-undeclared`, `no-import-app`, `no-import-app-api-integration`, `no-import-tool`, `retired-identity`, `browser-no-server`, `web-peer-isolation`, `workflow-deterministic`, `testing-subpath-test-only`, `sql-free`, `db-package-leaf`, `db-subpaths`, `no-dev-dep-in-production` (after the correction).
+
 ## P1 | Fix proof (T02)
 
 Per touched package: build, typecheck and test through filtered Turbo with test counts equal to before; the census afterwards shows the fixed class at zero and no new class.

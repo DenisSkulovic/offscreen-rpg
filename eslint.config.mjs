@@ -215,66 +215,7 @@ export default ts.config(
     },
   },
   {
-    files: ['packages/game/src/**/*.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: banGroups([
-            [
-              [
-                '@offscreen/*',
-                'node:*',
-                'drizzle-orm',
-                '@nestjs/*',
-                '@temporalio/*',
-                'better-auth',
-              ],
-              'Game package stays free of backend and Node imports.',
-            ],
-          ]),
-        },
-      ],
-    },
-  },
-  {
-    files: [
-      'packages/domain/story-interface/src/**/*.ts',
-      'packages/domain/campaign-contracts/src/**/*.ts',
-    ],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: interfaceLeafBackendPatterns,
-        },
-      ],
-    },
-  },
-  {
-    files: ['packages/domain/admin-interface/src/**/*.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: interfaceLeafBackendPatterns,
-        },
-      ],
-    },
-  },
-  {
     files: ['packages/commerce/entitlements/src/**/*.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: interfaceLeafBackendPatterns,
-        },
-      ],
-    },
-  },
-  {
-    files: ['packages/lab-interface/src/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -401,39 +342,6 @@ export default ts.config(
     plugins: { 'offscreen-web': offscreenWebPlugin },
     rules: {
       'offscreen-web/no-client-server-reach': 'error',
-    },
-  },
-  {
-    files: ['packages/workflows/src/**/*.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: banGroups([
-            [
-              [
-                '@offscreen/db',
-                '@offscreen/db/*',
-                '@offscreen/authn',
-                '@offscreen/authn/db',
-                '@offscreen/admin',
-                '@offscreen/admin/*',
-                '@offscreen/application',
-                '@offscreen/application/*',
-                '@offscreen/storyteller',
-                '@offscreen/storyteller/*',
-                '@offscreen/worker',
-                '@offscreen/worker/*',
-                '@offscreen/game-authority-protocol',
-                '@offscreen/game-authority-protocol/*',
-                '**/apps/**',
-                '**/packages/**',
-              ],
-              'Workflows must not import these packages.',
-            ],
-          ]),
-        },
-      ],
     },
   },
   {
