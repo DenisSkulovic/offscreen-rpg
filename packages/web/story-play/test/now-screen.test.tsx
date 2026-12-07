@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
@@ -96,7 +97,10 @@ describe('Now', () => {
     FakeEventSource.opened = [];
     vi.stubGlobal('EventSource', FakeEventSource);
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    onlineManager.setOnline(true);
+    vi.unstubAllGlobals();
+  });
 
   it('marks progress as possibly stale only while the stream is lost', async () => {
     setup(() => view('a', first, { actions: {}, phase: 'writing' }));
@@ -231,6 +235,34 @@ describe('Now', () => {
       expect(quotes.keys).toHaveLength(quoted);
     },
   );
+
+  it('does not queue or replay a command when connectivity returns', async () => {
+    const { quotes } = setup();
+    const sent = putHandler(() => HttpResponse.error());
+    const checked = statusHandler(() => HttpResponse.error());
+    renderNow();
+    await screen.findAllByText(/US\$0\.012 /);
+    onlineManager.setOnline(false);
+    await choose();
+    await waitFor(() => expect(sent).toHaveLength(1));
+    await waitFor(() => expect(checked).toHaveLength(1));
+    const quoted = quotes.keys.length;
+
+    onlineManager.setOnline(true);
+    expect(await screen.findByText(/Do not repeat it/)).toBeInTheDocument();
+    expect(sent).toHaveLength(1);
+    expect(checked).toHaveLength(1);
+    expect(quotes.keys).toHaveLength(quoted);
+
+    onlineManager.setOnline(false);
+    await userEvent.click(screen.getByRole('button', { name: 'Check status' }));
+    await waitFor(() => expect(checked).toHaveLength(2));
+    onlineManager.setOnline(true);
+    await act(() => delay(50));
+    expect(checked).toHaveLength(2);
+    expect(sent).toHaveLength(1);
+    expect(quotes.keys).toHaveLength(quoted);
+  });
 
   it('clears the pointer when the status read finds the lost command', async () => {
     setup();

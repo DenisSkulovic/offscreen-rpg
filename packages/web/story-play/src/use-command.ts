@@ -187,6 +187,9 @@ export function useCommand({ storyId, userId, ownerTag }: UseCommandOptions) {
 
   // Each refresh is awaited, so the controls stay disabled until the story is read again.
   const submit = useMutation({
+    // Never paused and replayed later: no offline queue (FSX §5.1). retry alone does not.
+    networkMode: 'always',
+    retry: false,
     mutationFn: async ({
       request,
       shownTotal,
@@ -252,6 +255,9 @@ export function useCommand({ storyId, userId, ownerTag }: UseCommandOptions) {
   });
 
   const check = useMutation({
+    // A status check is the player's click, never a reconnect replay (FSX §5.1).
+    networkMode: 'always',
+    retry: false,
     mutationFn: async (
       pending: CommandPointer,
     ): Promise<CommandNotice | null> => {

@@ -1,5 +1,5 @@
 import { JournalScreen } from '@offscreen/story-play-web';
-import { requireUser } from '../../../../../src/server/session';
+import { requireUser } from '@/src/server/session';
 
 export default async function JournalPage({
   params,

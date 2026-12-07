@@ -16,6 +16,8 @@
 
 **WEB-CRAFT-01:** [compact Change](web-craft-01/CHANGE.md), commissioned 2026-12-07 from `origin/main` `eca77533e`. Registers Story Workbench in the host Tailwind sources and reconciles the current web conventions. P5 consumer migration held. Owner directed the `main` join; independent focused review was not performed. Not qualified or architecturally accepted.
 
+**WEB-CRAFT-02:** [compact Change](web-craft-02/CHANGE.md), commissioned 2026-12-07 from `main` `c333f679e`. Clarifies launch selection, uses the host alias in route files, and stops Story Play command mutations from replaying on reconnect. Independent review and the `main` join are outstanding. Not qualified or architecturally accepted.
+
 **MONO-D01:** [register](monorepo-engineering/README.md). -01 to -08 are source-complete and archived; -07 is on main as a non-final source checkpoint. Joint acceptance is outstanding.
 
 

@@ -1,7 +1,7 @@
 import { HomeScreen } from '@offscreen/stories-web';
 import { loadHome } from '@offscreen/stories-web/server';
-import { apiRequest } from '../../../src/server/api-request';
-import { requireUser } from '../../../src/server/session';
+import { apiRequest } from '@/src/server/api-request';
+import { requireUser } from '@/src/server/session';
 
 export default async function HomePage() {
   const { id, ownerTag } = await requireUser();
