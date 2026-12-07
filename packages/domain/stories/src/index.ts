@@ -47,3 +47,5 @@ export type {
   SettingsIssue,
   StoredCreativeSettings,
 } from './configuration/creative-settings.js';
+export { listMemberStories } from './stories/list.js';
+export type { ListMemberStoriesResult } from './stories/list.js';

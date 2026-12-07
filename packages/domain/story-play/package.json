@@ -10,6 +10,14 @@
     "./db": {
       "types": "./dist/src/db/tables.d.ts",
       "default": "./dist/src/db/tables.js"
+    },
+    "./reads": {
+      "types": "./dist/src/reads/index.d.ts",
+      "default": "./dist/src/reads/index.js"
+    },
+    "./schemas": {
+      "types": "./dist/src/schemas/index.d.ts",
+      "default": "./dist/src/schemas/index.js"
     }
   },
   "scripts": {

@@ -89,7 +89,9 @@ const SERVER_ONLY_SPECIFIERS = [
   /^@\/src\/server(\/|$)/,
   /(^|\/)src\/server(\/|$)/,
   /^(\.\.?\/)+(.*\/)?server(\/|$)/,
-  /^@offscreen\/(db|admin|application|storyteller|workflows|worker|game-authority-protocol|object-storage|story-engine|cache|text-versioning|models|agents|document-collections|stories|story-play|temporal-payloads)(\/|$)/,
+  /^@offscreen\/(db|admin|application|storyteller|workflows|worker|game-authority-protocol|object-storage|story-engine|cache|text-versioning|models|agents|document-collections|temporal-payloads)(\/|$)/,
+  // Stories and Story Play publish browser-safe shapes at `./schemas`; nothing else.
+  /^@offscreen\/(stories|story-play)(?!\/schemas$)(\/|$)/,
   /^@offscreen\/authn(\/db)?$/,
   /^node:/,
 ];

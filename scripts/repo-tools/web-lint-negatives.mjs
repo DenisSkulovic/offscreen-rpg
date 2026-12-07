@@ -74,6 +74,8 @@ const denied = [
   '@offscreen/models', '@offscreen/models/internal', '@offscreen/agents', '@offscreen/agents/internal',
   '@offscreen/db', '@offscreen/admin', '@offscreen/application', '@offscreen/storyteller', '@offscreen/workflows', '@offscreen/worker', '@offscreen/game-authority-protocol',
   '@offscreen/authn', '@offscreen/authn/db',
+  '@offscreen/stories', '@offscreen/stories/db', '@offscreen/stories/schemas/internal',
+  '@offscreen/story-play', '@offscreen/story-play/db', '@offscreen/story-play/reads',
   '@/src/server', '@/src/server/reader', '../src/server/reader', '../server/reader', './nested/server/reader',
   'node:fs', 'fs', 'fs/promises',
 ];
@@ -101,6 +103,8 @@ add(`${APP_ROUTE}-4.tsx`, "'use client';\nimport { x } from '@offscreen/authn/sc
 
 // Positive controls.
 const schemaPositive = [
+  "export { memberStorySchema } from '@offscreen/stories/schemas';\n",
+  "export type { Publication } from '@offscreen/story-play/schemas';\n",
   "export type { CurrentUser } from '@offscreen/authn/schemas';\n",
   "export { currentUserSchema } from '@offscreen/authn/schemas';\n",
 ];
