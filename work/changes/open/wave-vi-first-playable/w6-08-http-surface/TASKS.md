@@ -1,7 +1,7 @@
 # W6-08 | Task queue
 
 - **Base:** `implementation/wave-vi-first-playable` with Wave V on main, and W6-01, W6-02, W6-03, W6-06 and W6-07 joined. Record the SHA at dispatch.
-- **State:** T01 done. T02, T03 (browser-safe schemas, Stories list and publication reads) and T04 (subscriber, hint publisher, stream mechanics) released. **Selected task:** T02.
+- **State:** T01 and T02 done. T03 (browser-safe schemas, Stories list and publication reads) and T04 (subscriber, hint publisher, stream mechanics) released. **Selected task:** T03.
 - **Contract owners:** [FSX §4–§6](../../../../designs/open/first-story-experience/E2-CANDIDATE.md#4-http-contract), [LWP §2–§7](../../../../designs/open/agent-streaming/E2-CANDIDATE.md#2-truth-and-the-three-streams) and [CHANGE](CHANGE.md).
 - **Shared locks:** `apps/api/src/app.module.ts`, `config/env.schema.ts`, every package `package.json` exports, and the lockfile (custodian).
 - **DAG:** T01 ∥ T02 ∥ T03 ∥ T04 → T05 → T07; T06 may be authored against settled interfaces before T05. T03 `StoryView` actions and pending launches bind the W6-06 outputs when committed; T04 binds phase projections when their inputs exist; T05 waits for the admission exports and `startAdmitted`. Refusal-table exhaustiveness over future package exports is an integration check. `app.module.ts` writes are serialized.
@@ -41,7 +41,7 @@
   - The guard runs before the controller, proven with a spy controller that counts calls.
 - **Stop:** Better Auth does not expose `session.id` on `getSession`.
 
-## T02 | HTTP host infrastructure | PLANNER-READY
+## T02 | HTTP host infrastructure | DONE
 
 - **Depth:** PATCH.
 - **May write:**
@@ -70,6 +70,7 @@
   - A request without a cookie gets 401 before the body is parsed.
   - Every table code maps to its status.
 - **Stop:** Express 5 re-parses an already parsed body.
+- **Left for later tasks:** story settings are `readStoryConfig`, which T05 calls from `server.ts` (add it to T05's paths); the same change needs the development environment generator and `turbo.json` to supply `STORY_QUOTE_KEYS`, `REDIS_URL`, `STARTER_CONTENT_DIR` and the Temporal values. Refusal-table exhaustiveness over package refusal unions is checked at integration, when such unions exist. `AuthorityDenied` is matched by name until the API depends on `@offscreen/stories`. `STORY_QUOTE_KEYS` carries unpadded base64url keys of at least 32 bytes.
 
 ## T03 | Player read projections | PLANNER-READY
 
