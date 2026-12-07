@@ -1,4 +1,10 @@
-# GRAF-D01-04 | joint qualification (G2 FAIL on N3; G3 incomplete; G1, G4 BLOCKED on host capacity)
+# GRAF-D01-04 | joint qualification (unfinished; N3 corrected, native proof of it pending)
+
+## Disposition after trial 3 | 2026-12-07
+
+ChatGPT reviewed receipt `6f843a349b9b617c6ece844a22ad00be4c3ca6d9` and source `c03ac17ba651bc6164bc5d6a4b4edc60a79c077d`: **N1 and N2 independently confirmed CLOSED.** N3 and N4 corrections authorized; O1 is a nonblocking observation (keep fail-closed, capture sanitized Docker failure detail if it recurs, no mutation retry).
+
+**N3 and N4 corrected at `eb513fda38470af89909bb8109c545b173ac2732`.** Grafana environment: `GF_METRICS_BASIC_AUTH_PASSWORD: '$$__file{/run/offscreen/grafana-metrics-password}'` replaces the `__FILE` entry; `GF_PLUGINS_PREINSTALL_DISABLED: 'true'` and `GF_PLUGINS_PREINSTALL_AUTO_UPDATE: 'false'` added. `d1-dev-assets` 14/14. **Authorized deviation from the promoted 02 asset:** `compose.observability.yaml` blob `f9820f9e9994748a4bca8704798820c337889a38` is replaced by `dee5d2609e9163fed7103285f7866585a4b2fece`; the accepted bytes and receipts remain in Git. No other asset, pin, mount, permission or credential changed. Prettier already rejected that file before the change. Native discriminator and a fresh trial from P0 on fresh volumes are required; trial 3 is not resumed. Windows preflight is at least 3.2 GiB with the 1536 MiB stop floor.
 
 ## Native receipt | 2026-12-07, trial 3 on corrected source, parked on host capacity
 
@@ -25,7 +31,7 @@ Tested source `c03ac17ba651bc6164bc5d6a4b4edc60a79c077d`, unmodified, over the n
 
 **Capacity.** Windows host available was at least 3022 MiB until 16:32Z, fell below the 1536 MiB floor at 16:33:36Z and stayed mostly below it, minimum 406 MiB. `PioneerGame` (about 4 GiB) and Chrome were running on Windows; no owner application was touched. **The lead noticed only at about 16:43Z and parked then**, so the repeated fault run executed during the breach; the first run and the cycles preceded it. WSL/engine pool stayed above its floor. Another session's `offscreen-w606-t07-pg` started during the trial and was left alone; nothing else outside the trial changed.
 
-**Retained.** Eleven stopped containers, nine volumes, their networks, the private checkouts `.graf-d1-9yWeiQMe` with their records, and raw logs under `.graf-d1-evidence-P3Xk1l8Z/t3`.
+**Cleanup.** After the disposition below: eleven containers, nine volumes, three networks and both trial checkouts removed after verifying engine, project, full IDs, stopped state, labels, holders and custody. Inspect projections, logs and receipts are kept under `.graf-d1-evidence-P3Xk1l8Z/t3`.
 
 ## Native receipt | 2026-12-07, trials 1 and 2, stopped at G3 (original failure)
 
