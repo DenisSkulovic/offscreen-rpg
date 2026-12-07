@@ -139,3 +139,4 @@
   5. write `RECEIPT.md`: target SHA, PostgreSQL, Redis, Temporal, Node, Playwright and Chromium versions, isolation mode, each suite with PASS, FAIL or NOT RUN, the measured numbers, and the open items that stay outside W6-11.
 - **Test:** the receipt lists no case as PASS without a recorded run.
 - **Stop:** any predecessor suite fails on the joined target: report to its owning Change; the receipt records FAIL.
+- **T03 to T06 authored, NOT RUN (2026-12-07):** live and accessibility, workbench and library, process faults and measurement specs (`playwright test --list`: 73 tests; 4 measurement gates, all `fixme`). Fault cases need `E2E_FAULT_DB_ADMIN_URL`. The hostile-Markdown case rewrites a real response in the browser, so it proves only the renderer (accept or replace). **Also blocked:** no stack can name the fixture user in `DEV_INSPECTORS` (user ids are minted after boot), and nothing produces membership or designation revocation or story erasure.

@@ -1,0 +1,129 @@
+// W6-11 T05. NOT RUN. Cases 3 and the Redis/API half of 5 run on a spec-owned stack with a prepared
+// story; every case with a scripted send is blocked on funding.
+import type { Browser, Page } from '@playwright/test';
+import { createSessions } from '../fixtures/auth';
+import {
+  beginButton,
+  FUNDING,
+  modelCalls,
+  quotePrepared,
+} from '../fixtures/first-story';
+import { expect, guardContext, test } from '../fixtures/test';
+import {
+  FAULT_DATABASE,
+  startFaultStack,
+  type FaultStack,
+} from '../support/faults';
+
+async function player(
+  browser: Browser,
+  fault: FaultStack,
+  refused: string[],
+): Promise<{ page: Page; close(): Promise<void> }> {
+  const context = await browser.newContext({ baseURL: fault.stack.origin });
+  await guardContext(context, refused);
+  const page = await context.newPage();
+  const sessions = createSessions(fault.stack);
+  await sessions.signIn(page);
+  return {
+    page,
+    async close() {
+      await context.close();
+      await sessions.close();
+    },
+  };
+}
+
+// One second stack at a time.
+test.describe.configure({ mode: 'serial' });
+
+test.describe('on a spec-owned stack', () => {
+  test.skip(
+    !process.env[FAULT_DATABASE],
+    `NOT RUN: unset ${FAULT_DATABASE} (a second disposable PostgreSQL)`,
+  );
+  let fault: FaultStack;
+  test.beforeAll(async () => {
+    test.setTimeout(240_000);
+    fault = await startFaultStack();
+  });
+  test.afterAll(async () => {
+    await fault?.stop();
+  });
+
+  test('API SIGKILL between the launch commit and its acknowledgement', async ({
+    browser,
+    egress,
+  }) => {
+    const { page, close } = await player(browser, fault, egress);
+    let receipt = '';
+    await page.route('**/api/stories/launches/*', async (route) => {
+      if (route.request().method() !== 'PUT') return route.fallback();
+      const response = await route.fetch();
+      receipt = await response.text();
+      await fault.stack.kill('api', 'SIGKILL');
+      await route.abort('connectionreset');
+    });
+    await quotePrepared(page);
+    const sent = page.waitForRequest((request) => request.method() === 'PUT');
+    await beginButton(page).click();
+    const put = await sent;
+    await expect(
+      page.getByText('We do not know yet whether your last story started'),
+    ).toBeVisible();
+
+    await fault.stack.restart('api');
+    await page.reload();
+    await page.getByRole('link', { name: 'Check status' }).click();
+    await expect(
+      page.getByRole('link', { name: 'Open first scene' }),
+    ).toBeVisible();
+    const replay = await page.request.put(put.url(), {
+      headers: await put.allHeaders(),
+      data: put.postData() ?? '',
+    });
+    expect(await replay.json()).toEqual(JSON.parse(receipt));
+    await page.goto('/stories');
+    await expect(
+      page.getByRole('heading', { name: 'The Bell Beneath the Tide' }),
+    ).toHaveCount(1);
+    expect(modelCalls(fault.stack.modelLog)).toBe(0);
+    await close();
+  });
+
+  test('Redis stop and start and an API restart keep the story and resume the stream', async ({
+    browser,
+    egress,
+  }) => {
+    const { page, close } = await player(browser, fault, egress);
+    await quotePrepared(page);
+    await beginButton(page).click();
+    await page.getByRole('link', { name: 'Open first scene' }).click();
+    const passage = page.getByRole('heading', { name: 'Passage 1' });
+    await expect(passage).toBeVisible();
+    const lost = page.getByText('Live updates are unavailable.');
+
+    await fault.stopRedis();
+    await page.reload();
+    await expect(passage).toBeVisible();
+    await fault.startRedis();
+
+    await fault.stack.kill('api', 'SIGTERM');
+    await expect(lost).toBeVisible();
+    await expect(passage).toBeVisible();
+    await fault.stack.restart('api');
+    await expect(lost).toBeHidden({ timeout: 30_000 });
+    expect(modelCalls(fault.stack.modelLog)).toBe(0);
+    await close();
+  });
+});
+
+// Usage-row readbacks of the cases above are not authored: a prepared launch books nothing.
+test.fixme(`${FUNDING} case 1: Worker SIGKILL during a send holds without resend; SIGTERM drains and publishes once`, async () => {});
+test.fixme(`${FUNDING} case 2: a restarted Worker resumes the open Run`, async () => {});
+test.fixme(`${FUNDING} case 3: start reconciliation admits once after the API kill`, async () => {});
+test.fixme(`${FUNDING} case 4: terminated runtime connections during publication replay to one publication`, async () => {});
+test.fixme(`${FUNDING} case 5: progress continues by polling and dispatch is unchanged`, async () => {});
+test.fixme(`${FUNDING} [BLOCKED: no erasure command reachable from the stack] case 6: story erasure during a send`, async () => {});
+test.fixme(`${FUNDING} [BLOCKED: no story membership revoke producer] case 7: revoke during a send`, async () => {});
+test.fixme(`${FUNDING} case 8: a new build takes new Runs while an attempt is held`, async () => {});

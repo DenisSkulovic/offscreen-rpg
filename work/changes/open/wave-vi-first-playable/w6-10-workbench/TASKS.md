@@ -68,7 +68,7 @@
 
 - **Trap:** `designate` runs inside `financeTransaction`, which reports any thrown error with a string `code` as `transaction_failed`. The provider must catch `InspectionRefused` and return `inspection_not_permitted`.
 
-- **T02 built (unit scope):** `inspectionLaunchDeps(cfg)` supplies `designate` and `holdPermitted` only under `development-poc`; the API reads `DEV_INSPECTORS` through `readInspectionConfig` (T05 reuses it). Native launch with `inspect`, replay and refused-launch rows are NOT RUN; the Worker does not yet read the inspection config.
+- **T02 built (unit scope):** `inspectionLaunchDeps(cfg)` supplies `designate` and `holdPermitted` only under `development-poc`; the API reads `DEV_INSPECTORS` through `readInspectionConfig` (T05 reuses it). Native launch with `inspect`, replay and refused-launch rows are NOT RUN; the Worker reads `DEV_INSPECTORS` for preview disclosure.
 
 ## T03 | Inspection reads and diff | PLANNER-READY
 
@@ -130,7 +130,7 @@
   - In production configuration no publish call occurs (spy).
 - **Stop:** the ACL-isolated Redis user cannot be configured locally.
 
-- **Done (unit scope):** `progress/{dev-stream,preview-publisher}.ts`, `schemas/dev-stream.ts`. The cursor is `<attemptId>:<stepOrdinal>.<effectOrdinal>` because steps and effects are numbered separately. Worker and API wiring open.
+- **Done (unit scope):** `progress/{dev-stream,preview-publisher}.ts`, `schemas/dev-stream.ts`. The cursor is `<attemptId>:<stepOrdinal>.<effectOrdinal>` because steps and effects are numbered separately. The Worker installs the publisher only under `development-poc` with `PREVIEW_REDIS_URL` set (off by default); the Redis ACL proof and the API subscriber on its dedicated user are open.
 - **For T05:** export a transaction-level event reader with the `ReadDevEvents` shape from `inspection/events.ts` and pass it to `openDevStream`.
 
 ## T05 | Dev API module | PLANNER-READY
@@ -180,7 +180,7 @@
 - **Stop:** none.
 
 - **T05 and T06 built (unit scope; web build passes):** `/api/dev/capabilities`, workbench, attempt events and developer stream, registered only under `development-poc`; `@offscreen/story-workbench-web` at `/dev/stories/[storyId]`. Web and API shapes were matched by source reading only.
-- **Remaining:** held file tree, artifact and diff views (RH-04/H02); no context, usage or publication-change views (no DTO); two tabs instead of three panes; Worker preview wiring; `readDevEvents` untested.
+- **Remaining:** held file tree, artifact and diff views (RH-04/H02); no context, usage or publication-change views (no DTO); two tabs instead of three panes; `readDevEvents` untested.
 - **Decide:** timeline replays after the stream opens are re-authorized but not audited, while the card says every developer read writes an audit row.
 
 ## T07 | Migration and native suite | PLANNER-READY

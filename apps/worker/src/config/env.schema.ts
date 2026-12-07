@@ -1,5 +1,9 @@
+import { readRedisConfig } from '@offscreen/cache';
 import { offscreenDeploymentSchema } from '@offscreen/story-play';
-import { writerRouteConfigurationSchema } from '@offscreen/story-play/admission';
+import {
+  inspectionConfigSchema,
+  writerRouteConfigurationSchema,
+} from '@offscreen/story-play/admission';
 import { WRITER_EXECUTION } from '@offscreen/story-play/worker';
 import { z } from 'zod';
 
@@ -18,6 +22,15 @@ const json = z.string().transform((value, context): unknown => {
     return JSON.parse(value);
   } catch {
     // The parse error quotes its input, which can be key material.
+    context.addIssue({ code: 'custom' });
+    return z.NEVER;
+  }
+});
+
+const redisUrl = z.string().transform((value, context) => {
+  try {
+    return readRedisConfig({ REDIS_URL: value })!.url;
+  } catch {
     context.addIssue({ code: 'custom' });
     return z.NEVER;
   }
@@ -48,6 +61,11 @@ const schema = z
   .object({
     WORKER_ROLE: z.enum(['story-play']),
     OFFSCREEN_DEPLOYMENT: offscreenDeploymentSchema,
+    DEV_INSPECTORS: inspectionConfigSchema.shape.DEV_INSPECTORS,
+    // Unset, no story hints are published and streams rely on their own reads.
+    REDIS_URL: redisUrl.optional(),
+    // Unset, no preview exists. Set it only once the dedicated ACL user's isolation is proven.
+    PREVIEW_REDIS_URL: redisUrl.optional(),
     TEMPORAL_ADDRESS: text,
     TEMPORAL_NAMESPACE: text,
     TEMPORAL_TASK_QUEUE: text,
@@ -95,6 +113,18 @@ const schema = z
       if (env.MODELS_SCRIPT_MODULE !== undefined)
         refuse('MODELS_SCRIPT_MODULE');
     }
+    const development = env.OFFSCREEN_DEPLOYMENT === 'development-poc';
+    if (env.DEV_INSPECTORS !== undefined && !development)
+      refuse('DEV_INSPECTORS');
+    // Private text never travels on the cache's credentials.
+    if (
+      env.PREVIEW_REDIS_URL !== undefined &&
+      (!development ||
+        (env.REDIS_URL !== undefined &&
+          new URL(env.REDIS_URL).username ===
+            new URL(env.PREVIEW_REDIS_URL).username))
+    )
+      refuse('PREVIEW_REDIS_URL');
     const deployed =
       env.OFFSCREEN_DEPLOYMENT === 'production' ||
       env.OFFSCREEN_DEPLOYMENT === 'staging';

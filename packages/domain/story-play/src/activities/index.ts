@@ -20,6 +20,7 @@ import { closeAttempt, closeUnboundAttempt } from '../attempts/close.js';
 import { publishAttempt } from '../attempts/publish.js';
 import { recordNotInvoked } from '../attempts/tools.js';
 import { startAttempt } from '../execution/start.js';
+import type { PreviewPublisher } from '../progress/preview-publisher.js';
 import { reconcile, type ReconcileDeps } from '../reconcile/reconcile.js';
 import { recoverStep } from '../steps/recover.js';
 import { releaseUnsentStep } from '../steps/release.js';
@@ -32,6 +33,8 @@ import type { StoryPlayActivities, ToolActivityInput } from './types.js';
 
 export interface StoryPlayActivityDeps extends ReconcileDeps {
   readonly invoker: StepInvoker;
+  /** Development previews; installed only by `installPreviewPublisher`. */
+  readonly preview?: PreviewPublisher | undefined;
   /** Replaces the writer's stored-context and base reads. */
   readonly writer?: Partial<Pick<WriterDeps, 'loadContext' | 'readBase'>>;
   /** Replaced only by unit tests. */
@@ -276,6 +279,7 @@ export function createActivities(
             policy: deps.policy,
             funding: deps.funding,
             custody: deps.custody,
+            preview: deps.preview,
           },
           {
             storyId: attempt.storyId,
