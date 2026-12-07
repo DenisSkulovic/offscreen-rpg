@@ -34,7 +34,7 @@ Compact index after HOR-ROOT-01 (2026-12-03). Historical archive bodies were rem
 | [MONO-D01-03](archive/2026-12/other/2026-12-04--mono-d01-03-catalogs/CHANGE.md) | Done 2026-12-04 at source scope (`483393ba0`); no resolution drift |
 | [WIKI-D01-02](archive/2026-12/other/knowledge-architecture/wiki-d01-02-semantic-pilot/CHANGE.md) | Done 2026-12-04 at source scope (`96e640d36`); independently source-accepted |
 | [DOC-D01-01](archive/2026-12/other/2026-12-04--doc-d01-01-exact-text/CHANGE.md) | Done 2026-12-04 at integrated offline source scope (`173ea8cc1`); DOC-H02 native NOT RUN |
-| [HOR-ROOT-01](open/hor-root-01-demolition/CHANGE.md) | Historical `work/`, `research/`, `evidence/` corpus demolition |
-| [HOR-DOM-RESET-01](open/hor-dom-reset-01-demolition/CHANGE.md) | Rejected gameplay domain source removal (concurrent) |
+| [HOR-ROOT-01](archive/2026-12/other/2026-12-03--hor-root-01-demolition/CHANGE.md) | Historical `work/`, `research/`, `evidence/` corpus demolition |
+| [HOR-DOM-RESET-01](archive/2026-12/other/2026-12-03--hor-dom-reset-01-demolition/CHANGE.md) | Rejected gameplay domain source removal (concurrent) |
 
 Frozen gameplay, inference, Library, Campaign and Storyteller construction groups were **retired**, not accepted. [Human Ownership Renewal](../undertakings/open/human-ownership-renewal/UNDERTAKING.md) coordinates the reset. [QUEUE](../QUEUE.md) remains `Current work: none` unless the owner selects otherwise.

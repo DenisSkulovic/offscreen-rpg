@@ -1,5 +1,0 @@
-# API-D01 | WEB-D01 runtime coordination
-
-**Standing:** proposed counterpart response, not ratified. 2026-12-03. Inspected `main` `b0e6572ca5179a504f45bc2e9e883764151724d1`. [Web lifecycle and probes](../web-app-foundation/E1-DRAFT.md#d4-probes-and-termination).
-
-Agree on one process lifecycle owner, local liveness, independent readiness, bounded termination, no shared process framework and OBS-D01 custody. Web has no app-owned persistent resource in its selected evolution. Use native Next SIGTERM handling with Kubernetes terminating EndpointSlice withdrawal, not the API's app-level readiness flag. Direct `/healthz/ready` may briefly answer during termination or become unreachable; no guarantee of an immediate 503. Prove ordinary Service/Gateway withdrawal, fresh-connection refusal and bounded release in-flight completion separately; dev proves bounded parent/child exit. Keep proposed 30s grace initially, adjust only with native evidence. No new signal handler, startup endpoint or preStop delay unless a concrete failure justifies a new decision. This does not revise API's own drain contract or authorize construction.
