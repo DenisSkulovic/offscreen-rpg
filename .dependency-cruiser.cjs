@@ -50,11 +50,18 @@ module.exports = {
     {
       name: 'no-unresolvable',
       comment:
-        'Every import must resolve through package `exports`: catches non-exported subpaths, deleted packages and missing builds.',
+        'Every workspace import must resolve through package `exports`: catches unknown workspace packages, non-exported subpaths, deleted packages and missing builds.',
+      severity: 'error',
+      from: {},
+      to: { couldNotResolve: true, path: '^@offscreen/' },
+    },
+    {
+      name: 'no-unresolvable',
+      comment: 'Every other import must resolve.',
       // Stays warn: 2 findings, `playwright` (tools/api-integration d08 scripts) and `pg` (tools/verification, DB-owner conditional). Owners: INFRA (d08 retirement) and the DB owner. Flips to error when both are retired or declared.
       severity: 'warn',
       from: {},
-      to: { couldNotResolve: true },
+      to: { couldNotResolve: true, pathNot: '^@offscreen/' },
     },
     {
       name: 'no-undeclared',
@@ -257,9 +264,12 @@ module.exports = {
     {
       name: 'db-package-leaf',
       comment:
-        '@offscreen/db source imports no workspace package except @offscreen/config.',
+        '@offscreen/db production source imports no workspace package except @offscreen/config (test and stories files are excluded).',
       severity: 'error',
-      from: { path: '^packages/foundation/db/src/' },
+      from: {
+        path: '^packages/foundation/db/src/',
+        pathNot: '(^|/)tests?/|\\.(test|spec|stories)\\.[cm]?[jt]sx?$',
+      },
       to: {
         path: '^(apps/|tools/|packages/)',
         pathNot: ['^packages/foundation/db/', '^packages/foundation/config/'],

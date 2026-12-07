@@ -1,13 +1,13 @@
 # MONO-D01-07 | Task queue
 
 - **Base:** `586d07efc8428a6e0b58a1b0799eb0fd2e11bc00`. Recheck the target, the selected branch (G-ISO) and `module-graph.mjs` for new restricted-subpath entries before T01. The §6.3 lines and the four script keys at `package.json` 35-38 already match this base.
-- **State:** COMMISSIONED (dependency-gated), 2026-12-07. Dispatch only after MONO-D01-06 has joined. T06 still waits while a commissioned consumer requires `repo:module-graph`.
+- **State:** T01–T03 and T05 done 2026-12-07; T04 and T06 HELD: W6-04 (paused) writes `module-graph.{mjs,test.mjs}` and W6-05 requires `repo:module-graph:test`. Nothing is deleted.
 - **Contract:** [CHANGE](CHANGE.md); ledger and anchors in [SOURCE-MAP](SOURCE-MAP.md).
 - **Order:** T01 → T02 → T03 → T04 → T05 → T06, serial, one coordinator. Nothing is deleted before T06.
 
 **Common rules:** linked Change worktree; no dependency or lock change; do not edit other Changes' packets; instructions are rewritten in place, never annotated; proof IDs refer to [PROOF](PROOF.md); stop when an anchor differs.
 
-## T01 | Parity ledger audit | PLANNED
+## T01 | Parity ledger audit | DONE
 DEPTH=PATCH (no writes)
 
 **Requires:** D01-06 joined; the G-ISO result recorded in CHANGE.
@@ -22,7 +22,7 @@ DEPTH=PATCH (no writes)
 
 **Receipt:** the ledger with fixture references and gaps.
 
-## T02 | Complete the fixtures | PLANNED
+## T02 | Complete the fixtures | DONE
 DEPTH=PATCH
 
 **Requires:** T01.
@@ -39,7 +39,7 @@ DEPTH=PATCH
 
 **Receipt:** updated ledger; test output.
 
-## T03 | Restricted-subpath and constants carry | PLANNED
+## T03 | Restricted-subpath and constants carry | DONE
 DEPTH=PATCH
 
 **Requires:** T02.
@@ -56,7 +56,7 @@ DEPTH=PATCH
 
 **Receipt:** entry-by-entry table.
 
-## T04 | Instructions to current state | PLANNED
+## T04 | Instructions to current state | HELD (commissioned W6 consumers, PROOF P2)
 DEPTH=PATCH (DOCUMENT)
 
 **Requires:** T03.
@@ -78,7 +78,7 @@ DEPTH=PATCH (DOCUMENT)
 
 **Receipt:** diff; grep output.
 
-## T05 | Custodian hand-off and join condition | PLANNED
+## T05 | Custodian hand-off and join condition | DONE
 DEPTH=PATCH (no writes outside the receipt)
 
 **Requires:** T04.
@@ -92,7 +92,7 @@ DEPTH=PATCH (no writes outside the receipt)
 
 **Receipt:** the census with custodian and status.
 
-## T06 | Retirement | PLANNED
+## T06 | Retirement | HELD (commissioned W6 consumers, PROOF P2)
 DEPTH=PATCH
 
 **Requires:** T05 satisfied.
