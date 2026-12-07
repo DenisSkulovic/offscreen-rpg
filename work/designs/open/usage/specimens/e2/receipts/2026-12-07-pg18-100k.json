@@ -1,0 +1,84 @@
+{
+  "baseline": "449e488809bb7aff749c5ca0136fb3d295e3466f",
+  "image": "sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328",
+  "rows": 100000,
+  "seconds": 5,
+  "scope": "synthetic native discriminator; projection-only lock workload, not Usage qualification",
+  "results": [
+    {
+      "case": "cap_global",
+      "clients": 16,
+      "returncode": 0,
+      "stdout": "pgbench (18.7 (Debian 18.7-1.pgdg13+5))\ntransaction type: /tmp/usg-e2.pgbench\nscaling factor: 1\nquery mode: prepared\nnumber of clients: 16\nnumber of threads: 4\nmaximum number of tries: 1\nnumber of transactions per client: 1\nnumber of transactions actually processed: 16/16\nnumber of failed transactions: 0 (0.000%)\nlatency average = 1317.687 ms\ninitial connection time = 5.960 ms\ntps = 12.142489 (without initial connection time)\nstatement latencies in milliseconds and failures:\n         0.573           0 BEGIN;\n       619.096           0 SELECT pg_advisory_xact_lock(714092631);\n         0.480           0 SELECT coalesce(sum(amount),0) AS used FROM reservations \n        81.266           0 SELECT pg_sleep(0.08);\n         0.004           0 \\if :used < 5\n         0.320           0 INSERT INTO reservations VALUES (:client_id,1);\n         0.000           0 \\endif\n         0.395           0 COMMIT;\n",
+      "stderr": "",
+      "committed_reservations": 5
+    },
+    {
+      "case": "cap_account_only_negative",
+      "clients": 16,
+      "returncode": 0,
+      "stdout": "pgbench (18.7 (Debian 18.7-1.pgdg13+5))\ntransaction type: /tmp/usg-e2.pgbench\nscaling factor: 1\nquery mode: prepared\nnumber of clients: 16\nnumber of threads: 4\nmaximum number of tries: 1\nnumber of transactions per client: 1\nnumber of transactions actually processed: 16/16\nnumber of failed transactions: 0 (0.000%)\nlatency average = 86.682 ms\ninitial connection time = 7.231 ms\ntps = 184.582728 (without initial connection time)\nstatement latencies in milliseconds and failures:\n         0.738           0 BEGIN;\n         0.655           0 SELECT pg_advisory_xact_lock(42,:client_id);\n         0.509           0 SELECT coalesce(sum(amount),0) AS used FROM reservations \n        81.285           0 SELECT pg_sleep(0.08);\n         0.001           0 \\if :used < 5\n         0.395           0 INSERT INTO reservations VALUES (:client_id,1);\n         0.009           0 \\endif\n         1.589           0 COMMIT;\n",
+      "stderr": "",
+      "committed_reservations": 16,
+      "negative_control_discriminated": true
+    },
+    {
+      "case": "cap_serializable",
+      "clients": 16,
+      "returncode": 0,
+      "stdout": "pgbench (18.7 (Debian 18.7-1.pgdg13+5))\ntransaction type: /tmp/usg-e2.pgbench\nscaling factor: 1\nquery mode: prepared\nnumber of clients: 16\nnumber of threads: 4\nmaximum number of tries: 1\nnumber of transactions per client: 1\nnumber of transactions actually processed: 1/16\nnumber of failed transactions: 15 (93.750%)\nlatency average = 86.715 ms (including failures)\ninitial connection time = 5.596 ms\ntps = 11.532030 (without initial connection time)\nstatement latencies in milliseconds and failures:\n         0.900           0 BEGIN ISOLATION LEVEL SERIALIZABLE;\n         0.828           0 SELECT coalesce(sum(amount),0) AS used FROM reservations \n        81.505           0 SELECT pg_sleep(0.08);\n         0.001           0 \\if :used < 5\n         0.473          13 INSERT INTO reservations VALUES (:client_id,1);\n         0.000           0 \\endif\n         2.887           2 COMMIT;\n",
+      "stderr": "",
+      "committed_reservations": 1
+    },
+    {
+      "case": "projection_original",
+      "clients": 1,
+      "returncode": 0,
+      "stdout": "pgbench (18.7 (Debian 18.7-1.pgdg13+5))\ntransaction type: /tmp/usg-e2.pgbench\nscaling factor: 1\nquery mode: prepared\nnumber of clients: 1\nnumber of threads: 1\nmaximum number of tries: 1\nduration: 5 s\nnumber of transactions actually processed: 63\nnumber of failed transactions: 0 (0.000%)\nlatency average = 80.245 ms\ninitial connection time = 1.347 ms\ntps = 12.461836 (without initial connection time)\nstatement latencies in milliseconds and failures:\n         0.001           0 \\set account random(1,1000)\n         0.045           0 BEGIN;\n         0.046           0 SET LOCAL lock_timeout='1s';\n         0.049           0 SELECT pg_advisory_xact_lock(714092631);\n        78.923           0 SELECT * FROM original(NULL,'2026-12-06');\n         1.095           0 SELECT * FROM original(:account,'-infinity');\n         0.085           0 COMMIT;\n",
+      "stderr": ""
+    },
+    {
+      "case": "projection_split",
+      "clients": 1,
+      "returncode": 0,
+      "stdout": "pgbench (18.7 (Debian 18.7-1.pgdg13+5))\ntransaction type: /tmp/usg-e2.pgbench\nscaling factor: 1\nquery mode: prepared\nnumber of clients: 1\nnumber of threads: 1\nmaximum number of tries: 1\nduration: 5 s\nnumber of transactions actually processed: 454\nnumber of failed transactions: 0 (0.000%)\nlatency average = 11.010 ms\ninitial connection time = 1.520 ms\ntps = 90.825486 (without initial connection time)\nstatement latencies in milliseconds and failures:\n         0.001           0 \\set account random(1,1000)\n         0.037           0 BEGIN;\n         0.039           0 SET LOCAL lock_timeout='1s';\n         0.040           0 SELECT pg_advisory_xact_lock(714092631);\n         9.858           0 SELECT * FROM split(NULL,'2026-12-06');\n         0.968           0 SELECT * FROM split(:account,'-infinity');\n         0.066           0 COMMIT;\n",
+      "stderr": ""
+    },
+    {
+      "case": "projection_original",
+      "clients": 8,
+      "returncode": 0,
+      "stdout": "pgbench (18.7 (Debian 18.7-1.pgdg13+5))\ntransaction type: /tmp/usg-e2.pgbench\nscaling factor: 1\nquery mode: prepared\nnumber of clients: 8\nnumber of threads: 4\nmaximum number of tries: 1\nduration: 5 s\nnumber of transactions actually processed: 70\nnumber of failed transactions: 0 (0.000%)\nlatency average = 639.087 ms\ninitial connection time = 3.117 ms\ntps = 12.517849 (without initial connection time)\nstatement latencies in milliseconds and failures:\n         0.001           0 \\set account random(1,1000)\n         0.085           0 BEGIN;\n         0.080           0 SET LOCAL lock_timeout='1s';\n       527.372           0 SELECT pg_advisory_xact_lock(714092631);\n        78.637           0 SELECT * FROM original(NULL,'2026-12-06');\n         1.093           0 SELECT * FROM original(:account,'-infinity');\n         0.116           0 COMMIT;\n",
+      "stderr": ""
+    },
+    {
+      "case": "projection_split",
+      "clients": 8,
+      "returncode": 0,
+      "stdout": "pgbench (18.7 (Debian 18.7-1.pgdg13+5))\ntransaction type: /tmp/usg-e2.pgbench\nscaling factor: 1\nquery mode: prepared\nnumber of clients: 8\nnumber of threads: 4\nmaximum number of tries: 1\nduration: 5 s\nnumber of transactions actually processed: 458\nnumber of failed transactions: 0 (0.000%)\nlatency average = 88.572 ms\ninitial connection time = 3.320 ms\ntps = 90.322372 (without initial connection time)\nstatement latencies in milliseconds and failures:\n         0.001           0 \\set account random(1,1000)\n         0.054           0 BEGIN;\n         0.050           0 SET LOCAL lock_timeout='1s';\n        76.782           0 SELECT pg_advisory_xact_lock(714092631);\n         9.961           0 SELECT * FROM split(NULL,'2026-12-06');\n         0.983           0 SELECT * FROM split(:account,'-infinity');\n         0.096           0 COMMIT;\n",
+      "stderr": ""
+    },
+    {
+      "case": "projection_original",
+      "clients": 24,
+      "returncode": 2,
+      "stdout": "pgbench (18.7 (Debian 18.7-1.pgdg13+5))\ntransaction type: /tmp/usg-e2.pgbench\nscaling factor: 1\nquery mode: prepared\nnumber of clients: 24\nnumber of threads: 4\nmaximum number of tries: 1\nduration: 5 s\nnumber of transactions actually processed: 75\nnumber of failed transactions: 0 (0.000%)\nlatency average = 1925.176 ms\ninitial connection time = 7.889 ms\ntps = 12.466391 (without initial connection time)\nstatement latencies in milliseconds and failures:\n         0.001           0 \\set account random(1,1000)\n         0.262           0 BEGIN;\n         0.180           0 SET LOCAL lock_timeout='1s';\n       878.052           0 SELECT pg_advisory_xact_lock(714092631);\n        78.928           0 SELECT * FROM original(NULL,'2026-12-06');\n         1.125           0 SELECT * FROM original(:account,'-infinity');\n         0.117           0 COMMIT;\n",
+      "stderr": "pgbench: error: client 8 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 15 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 9 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 5 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 4 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 11 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 21 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 22 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 23 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 16 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: client 17 script 0 aborted in command 3 query 0: ERROR:  canceling statement due to lock timeout\npgbench: error: Run was aborted; the above results are incomplete.\n"
+    },
+    {
+      "case": "projection_split",
+      "clients": 24,
+      "returncode": 0,
+      "stdout": "pgbench (18.7 (Debian 18.7-1.pgdg13+5))\ntransaction type: /tmp/usg-e2.pgbench\nscaling factor: 1\nquery mode: prepared\nnumber of clients: 24\nnumber of threads: 4\nmaximum number of tries: 1\nduration: 5 s\nnumber of transactions actually processed: 453\nnumber of failed transactions: 0 (0.000%)\nlatency average = 279.113 ms\ninitial connection time = 7.922 ms\ntps = 85.986563 (without initial connection time)\nstatement latencies in milliseconds and failures:\n         0.001           0 \\set account random(1,1000)\n         0.090           0 BEGIN;\n         0.078           0 SET LOCAL lock_timeout='1s';\n       260.264           0 SELECT pg_advisory_xact_lock(714092631);\n        10.395           0 SELECT * FROM split(NULL,'2026-12-06');\n         1.095           0 SELECT * FROM split(:account,'-infinity');\n         0.107           0 COMMIT;\n",
+      "stderr": ""
+    }
+  ],
+  "version": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+  "projection_mismatches": 0,
+  "db_size_bytes": 34707135,
+  "completed": true,
+  "cleanup": {
+    "returncode": 0,
+    "stderr": ""
+  }
+}

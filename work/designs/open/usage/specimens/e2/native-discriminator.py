@@ -4,6 +4,7 @@ Requires a locally available postgres:18.7-trixie image (or explicit --image).
 Synthetic SQL, not the Usage package, migration or qualification suite.
 """
 import argparse
+import hashlib
 import json
 import pathlib
 import secrets
@@ -69,6 +70,7 @@ def main():
     ap.add_argument('--rows', type=int, choices=[100_000, 1_000_000], default=100_000)
     ap.add_argument('--seconds', type=int, choices=[3, 5, 10], default=5)
     ap.add_argument('--out', type=pathlib.Path, default=pathlib.Path.cwd())
+    ap.add_argument('--extended', action='store_true', help='also measure platform lifetime at 1 and 8 clients')
     args = ap.parse_args()
     suffix = uuid.uuid4().hex[:12]
     name = 'usg-e2-spec-' + suffix
@@ -77,7 +79,8 @@ def main():
     if not image.startswith('sha256:'):
         raise RuntimeError('Expected a local immutable Docker image ID')
     receipt = {'baseline': BASE, 'image': image, 'rows': args.rows, 'seconds': args.seconds,
-               'scope': 'synthetic native discriminator; projection-only lock workload, not Usage qualification', 'results': []}
+               'scope': 'synthetic native discriminator; projection-only lock workload, not Usage qualification', 'results': [],
+               'extended': args.extended, 'specimen_sha256': hashlib.sha256(pathlib.Path(__file__).read_bytes()).hexdigest()}
     cid = None
     args.out.mkdir(parents=True, exist_ok=True)
     out = args.out / ('usg-e2-native-receipt-' + suffix + '.json')
@@ -154,6 +157,14 @@ def main():
                 script = "\\set account random(1,1000)\nBEGIN;\nSET LOCAL lock_timeout='1s';\nSELECT pg_advisory_xact_lock(714092631);\n"
                 script += f"SELECT * FROM {fn}(NULL,'2026-12-06');\nSELECT * FROM {fn}(:account,'-infinity');\nCOMMIT;\n"
                 bench('projection_'+fn, script, clients, duration=args.seconds)
+        if args.extended:
+            # Worst relevant window: all settled history in both platform and account rules.
+            # Same facts, lock, duration, workload and indexes for both variants.
+            for clients in (1, 8):
+                for fn in ('original', 'split'):
+                    script = "\\set account random(1,1000)\nBEGIN;\nSET LOCAL lock_timeout='1s';\nSELECT pg_advisory_xact_lock(714092631);\n"
+                    script += f"SELECT * FROM {fn}(NULL,'-infinity');\nSELECT * FROM {fn}(:account,'-infinity');\nCOMMIT;\n"
+                    bench('lifetime_'+fn, script, clients, duration=args.seconds)
         receipt['db_size_bytes'] = int(sql("SELECT pg_database_size('postgres');"))
         receipt['completed'] = True
     except BaseException as e:
