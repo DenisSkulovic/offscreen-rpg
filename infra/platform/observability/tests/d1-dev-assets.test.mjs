@@ -344,9 +344,12 @@ test('credential scopes, native users and native Grafana authentication are exac
       GF_ANALYTICS_REPORTING_ENABLED: 'false',
       GF_AUTH_ANONYMOUS_ENABLED: 'false',
       GF_AUTH_LOGIN_COOKIE_NAME: `grafana_${spec.project}`,
-      GF_METRICS_BASIC_AUTH_PASSWORD__FILE: SECRET_PATH,
+      // `compose config` re-escapes the literal `$` of Grafana's file provider.
+      GF_METRICS_BASIC_AUTH_PASSWORD: `$$__file{${SECRET_PATH}}`,
       GF_METRICS_BASIC_AUTH_USERNAME: 'offscreen-metrics',
       GF_METRICS_ENABLED: 'true',
+      GF_PLUGINS_PREINSTALL_AUTO_UPDATE: 'false',
+      GF_PLUGINS_PREINSTALL_DISABLED: 'true',
       GF_SECURITY_ADMIN_PASSWORD: `fixture-admin-password-${spec.dir}`,
       GF_SECURITY_ADMIN_USER: `fixture-admin-${spec.dir}`,
       GF_SERVER_ROOT_URL: `http://127.0.0.1:${spec.GRAFANA_PORT}`,
