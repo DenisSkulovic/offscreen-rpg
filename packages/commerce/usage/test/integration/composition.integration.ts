@@ -1,6 +1,6 @@
 // Native composition qualification (G02). SOURCE ONLY: disposable PostgreSQL 18; serial.
 import assert from 'node:assert/strict';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { after, before, test, type TestContext } from 'node:test';
 import { sql } from 'drizzle-orm';
@@ -24,7 +24,6 @@ import {
   canonicalDigest,
   type Admission,
   type AttemptBinding,
-  type Observation,
   type Quote,
   type ScopeRevision,
 } from '../../src/schemas.js';
@@ -437,7 +436,6 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
     await scenario('Handle and boundary: forged or misuse refuses with no row changes', async () => {
       w = await refresh(p, w);
       const before = await usageCounts(p);
-      const adm = admissionFor(w, 'hdl-1', '100000');
       let caught = '';
       try {
         await financeTransaction(env.comp, async (tx, fin) => {
@@ -454,7 +452,7 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
       }
       assert.equal(caught, 'FINANCE_HANDLE_REFUSED');
       try {
-        await financeTransaction(env.comp, async (tx, fin) => {
+        await financeTransaction(env.comp, async (tx) => {
           const bogus = Object.create(FinanceLock.prototype);
           assertActive(bogus, tx);
           return 0;
@@ -528,7 +526,7 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
       });
       assert.equal(env.sender.count, beforeSends);
       assert.equal(faults.evidence.fired, 'after-server');
-      const read1 = await financeTransaction(env.comp, async (tx, fin) => {
+      const read1 = await financeTransaction(env.comp, async (tx) => {
         const row = await tx
           .select({ state: tables.usageAttempt.state })
           .from(tables.usageAttempt)
@@ -555,7 +553,7 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
       const adm2 = admissionFor(w, 'amb-2', '500000');
       const o2 = await composedOpen(env.comp, env.auth, adm2);
       assert.equal(o2.status, 'committed', JSON.stringify(o2));
-      assert.equal((o2 as any).value.status, 'opened', JSON.stringify(o2));
+      assert.equal((o2 as { value?: { status?: string } }).value?.status, 'opened', show(o2));
       const op2 = field(committed(o2) as object, 'operationId');
       await financeTransaction(env.comp, (tx, fin) =>
         bindRun(tx, fin, op2, RUN),
@@ -805,7 +803,6 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
         ri.quote,
       );
       const attemptId = field(committed(res) as object, 'attemptId');
-      const signal = new AbortController().signal;
       try {
         await financeTransaction(env.comp, async (tx, fin) => {
           const a = await authorizeDispatch(
