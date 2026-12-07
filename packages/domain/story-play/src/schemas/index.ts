@@ -1,4 +1,5 @@
-// Browser-safe request and response shapes of the player routes. Zod only: no server module.
+// Browser-safe request and response shapes of the player routes and, separately, of the
+// development inspection routes. Zod only: no server module.
 export {
   PUBLICATIONS_PAGE_MAX,
   publicationPageSchema,
@@ -68,3 +69,33 @@ export type {
   Problem,
   RetryRequest,
 } from './commands.js';
+export { devCursorPattern, devEventSchema } from './dev-stream.js';
+export type { DevEvent } from './dev-stream.js';
+export {
+  attemptEventsPageSchema,
+  attemptEventsQuerySchema,
+  INSPECTION_EVENTS_MAX,
+  INSPECTION_PAGE_BYTES,
+  inspectionAttemptStatusSchema,
+  inspectionCoverageSchema,
+  inspectionEffectSchema,
+  inspectionEffectStatusSchema,
+  inspectionPurposeSchema,
+  inspectionStepSchema,
+  inspectionStepStatusSchema,
+  WORKBENCH_ATTEMPTS_MAX,
+  workbenchAttemptSchema,
+  workbenchQuerySchema,
+  workbenchSchema,
+} from './inspection.js';
+export type {
+  AttemptEventsPage,
+  AttemptEventsQuery,
+  InspectionCoverage,
+  InspectionEffect,
+  InspectionStep,
+  Workbench,
+  WorkbenchAttempt,
+  WorkbenchQuery,
+  WorkbenchSection,
+} from './inspection.js';
