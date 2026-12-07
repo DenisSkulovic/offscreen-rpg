@@ -10,8 +10,17 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = {
-  render: () => <Spinner />,
+export const Decorative: Story = {
+  render: () => (
+    <span className="inline-flex items-center gap-2 text-sm">
+      <Spinner />
+      Saving
+    </span>
+  ),
+};
+
+export const Named: Story = {
+  render: () => <Spinner aria-label="Loading ledger" />,
 };
 
 export const Large: Story = {
