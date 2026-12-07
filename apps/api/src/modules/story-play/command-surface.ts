@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Database } from '@offscreen/db';
 import {
+  inspectionLaunchDeps,
   startAdmitted,
   type LaunchDeps,
   type StartAdmittedDeps,
@@ -48,6 +49,7 @@ export class CommandSurface {
     return {
       deps: {
         ...writer,
+        ...inspectionLaunchDeps(this.surface.inspection),
         keys,
         hints,
         release,

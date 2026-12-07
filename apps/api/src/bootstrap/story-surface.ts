@@ -7,7 +7,7 @@ import { writerAdmissionPolicy } from '@offscreen/story-play/admission';
 import { createHintPublisher } from '@offscreen/story-play/progress';
 import { createDataConverter, KeyRing } from '@offscreen/temporal-payloads';
 import { Client, Connection } from '@temporalio/client';
-import { readStoryConfig } from '../config/env.schema.js';
+import { readInspectionConfig, readStoryConfig } from '../config/env.schema.js';
 import type { StorySurface } from '../modules/story-play/story-surface.js';
 
 /**
@@ -19,6 +19,8 @@ export async function createStorySurface(
   env: Record<string, string | undefined>,
   logger: Logger,
 ): Promise<StorySurface> {
+  // Parsed first: a refused inspection setting stops startup with or without story settings.
+  const inspection = readInspectionConfig(env);
   const config = readStoryConfig(env);
   if (!config) return {};
   const release = await readStarterRelease(config.starterContentDir);
@@ -60,6 +62,7 @@ export async function createStorySurface(
     subscriber,
     hints: { storyChanged: (storyId) => publisher.publish(storyId) },
     writer: { policy },
+    inspection,
     execution: { client, taskQueue },
     close: () =>
       (closed ??= (async () => {

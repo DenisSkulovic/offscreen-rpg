@@ -1,5 +1,8 @@
 import { offscreenDeploymentSchema } from '@offscreen/story-play';
-import { writerRouteConfigurationSchema } from '@offscreen/story-play/admission';
+import {
+  inspectionConfigSchema,
+  writerRouteConfigurationSchema,
+} from '@offscreen/story-play/admission';
 import { z } from 'zod';
 
 const RETIRED_ENV_VARS = [
@@ -170,6 +173,18 @@ export function readStoryArchiveEnabled(
   return (
     parseEnv(archiveSchema, env).OFFSCREEN_STORY_ARCHIVE === 'unfiltered-poc'
   );
+}
+
+/** Development inspection. A set `DEV_INSPECTORS` outside `development-poc` refuses to boot. */
+export function readInspectionConfig(env: Record<string, string | undefined>) {
+  // Not `parseEnv`: the package's schema is typed by its own Zod copy.
+  const parsed = inspectionConfigSchema.safeParse(env);
+  if (!parsed.success) {
+    throw new Error(
+      `Invalid API configuration: ${parsed.error.issues.map((issue) => issue.path.join('.')).join(', ')}`,
+    );
+  }
+  return parsed.data;
 }
 
 export function readConfig(env: Record<string, string | undefined>) {

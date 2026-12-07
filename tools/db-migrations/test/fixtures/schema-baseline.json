@@ -1,6 +1,6 @@
 {
-  "id": "6897143e-d13a-463f-9b82-0773abc198d6",
-  "prevId": "0aae803a-b999-45bd-8ea6-3758b2d93ff5",
+  "id": "6c0ce903-0aa9-4067-b387-7d58f5655fcd",
+  "prevId": "6897143e-d13a-463f-9b82-0773abc198d6",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4336,6 +4336,203 @@
         "story_receipt_result_check": {
           "name": "story_receipt_result_check",
           "value": "(action = 'create-story' or story_id is not null) and (result_configuration_revision is null or result_configuration_revision >= 1)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.story_diagnostic_access": {
+      "name": "story_diagnostic_access",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "actor_user_id": {
+          "name": "actor_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "story_id": {
+          "name": "story_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attempt_id": {
+          "name": "attempt_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "object": {
+          "name": "object",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "purpose": {
+          "name": "purpose",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "request_correlation": {
+          "name": "request_correlation",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "story_diagnostic_access_story_id_created_at_idx": {
+          "name": "story_diagnostic_access_story_id_created_at_idx",
+          "columns": [
+            {
+              "expression": "story_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "story_diagnostic_access_actor_user_id_check": {
+          "name": "story_diagnostic_access_actor_user_id_check",
+          "value": "char_length(actor_user_id) between 1 and 256"
+        },
+        "story_diagnostic_access_bounds_check": {
+          "name": "story_diagnostic_access_bounds_check",
+          "value": "(object is null or char_length(object) between 1 and 256) and char_length(action) between 1 and 64 and char_length(purpose) between 1 and 64 and char_length(outcome) between 1 and 64 and char_length(request_correlation) between 1 and 256"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.story_diagnostic_designation": {
+      "name": "story_diagnostic_designation",
+      "schema": "",
+      "columns": {
+        "story_id": {
+          "name": "story_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "granted_by": {
+          "name": "granted_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "purpose": {
+          "name": "purpose",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "story_diagnostic_designation_story_id_fkey": {
+          "name": "story_diagnostic_designation_story_id_fkey",
+          "tableFrom": "story_diagnostic_designation",
+          "tableTo": "story",
+          "columnsFrom": [
+            "story_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "story_diagnostic_designation_self_grant_check": {
+          "name": "story_diagnostic_designation_self_grant_check",
+          "value": "granted_by = user_id"
+        },
+        "story_diagnostic_designation_user_id_check": {
+          "name": "story_diagnostic_designation_user_id_check",
+          "value": "char_length(user_id) between 1 and 256"
+        },
+        "story_diagnostic_designation_purpose_check": {
+          "name": "story_diagnostic_designation_purpose_check",
+          "value": "purpose = 'development-inspection'"
+        },
+        "story_diagnostic_designation_expiry_check": {
+          "name": "story_diagnostic_designation_expiry_check",
+          "value": "expires_at is null or expires_at > created_at"
+        },
+        "story_diagnostic_designation_revoked_check": {
+          "name": "story_diagnostic_designation_revoked_check",
+          "value": "revoked_at is null or revoked_at >= created_at"
         }
       },
       "isRLSEnabled": false
