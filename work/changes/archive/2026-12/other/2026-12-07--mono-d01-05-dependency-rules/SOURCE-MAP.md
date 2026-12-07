@@ -7,7 +7,7 @@ Verified at `main` `586d07efc8428a6e0b58a1b0799eb0fd2e11bc00` (clean). Pins: Nod
 | Anchor | Fact at base | Use |
 |---|---|---|
 | `package.json` | 73 scripts, no `lint:deps`; `devDependencies` has no `dependency-cruiser`; no `type` field. Since `5bf9111b7`: `test:fast`, `infra:plan` and `infra:up` removed; `test:db` and `test:auth` rewritten | T02 adds the devDependency, T03 the scripts; config must be `.cjs` |
-| `.npmrc` | `save-exact=true`, `engine-strict=true` | `pnpm add` writes the exact pin |
+| `.npmrc` | `save-exact=true`, `engine-strict=true` | the manifest pin is written exactly (no range) |
 | `pnpm-workspace.yaml` | 9 workspace globs, `allowBuilds` of 7 names, one patch | No edit; new build script stops the Change |
 | `.github/workflows/code.yml:77-79` | `Build` step has no `id`, runs `pnpm build`, `if` on `steps.dependencies.outcome` | Locate the step by name |
 | `.github/workflows/code.yml:168` | `ci_gate` needs `code` | No edit |
@@ -26,7 +26,7 @@ Verified at `main` `586d07efc8428a6e0b58a1b0799eb0fd2e11bc00` (clean). Pins: Nod
 
 The ratified command `depcruise "apps/*/{app,src,test}" "packages/*/*/{src,test}" "tools/*/{src,test,scripts}"` does not match the repository:
 
-- `tools/verification` is a workspace with layout `runner/`, `resources/`, `suites/` and no `src|test|scripts`, yet the design's baseline expects 10 diagnostics there ([design §6.2](../../../designs/open/monorepo-engineering/WAVE-VII-CANDIDATE.md#62-known-baseline-violations)). The glob selects none of it.
+- `tools/verification` is a workspace with layout `runner/`, `resources/`, `suites/` and no `src|test|scripts`, yet the design's baseline expects 10 diagnostics there ([design §6.2](../../../../../designs/open/monorepo-engineering/WAVE-VII-CANDIDATE.md#62-known-baseline-violations)). The glob selects none of it.
 - `tools/dev-environments` has no `package.json` (not a workspace) but has `src/` and `test/` (119 tracked files, recovery-only legacy), which the glob would select against no manifest.
 
 Corrected command used by this packet (a superset for the named workspaces, workspace-only):
