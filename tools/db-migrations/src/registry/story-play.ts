@@ -9,6 +9,8 @@ export {
   storyPlayWorkingRevision,
   storyPlayToolEffect,
   storyPlayStep,
+  storyDiagnosticDesignation,
+  storyDiagnosticAccess,
   storyPublication,
   storyPublicationDocument,
   storyPublicationAtHand,

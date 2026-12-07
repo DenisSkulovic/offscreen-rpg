@@ -7,6 +7,7 @@ import {
   quoteLaunch,
   readLaunchStatus,
   readOperationStatus,
+  type InspectionConfig,
   type QuoteKeyRing,
   type StartAdmittedDeps,
   type StoryPlayAuthorityDeps,
@@ -59,6 +60,8 @@ export type StorySurface = Readonly<{
   hints?: { storyChanged(storyId: string): void | Promise<void> } | undefined;
   /** Writer route and funding. Absent: quotes and commands answer 503. */
   writer?: StoryPlayAuthorityDeps | undefined;
+  /** Development inspection. Absent or not `development-poc`: inspect and hold are refused. */
+  inspection?: InspectionConfig | undefined;
   /** Where admitted attempts are started. Absent: quotes and commands answer 503. */
   execution?: Pick<StartAdmittedDeps, 'client' | 'taskQueue'> | undefined;
   /** Releases the process connections after the server has drained. */
