@@ -1,6 +1,14 @@
 # Infrastructure ownership and navigation
 
-Two supported routes exist. Neither is a runnable-command claim beyond what its own page records, and neither authorizes mutation, deletion or provider spend by being listed here.
+There are three environments. Two have a supported route today; the third is owner intent that no Design or source yet realizes. No route is a runnable-command claim beyond what its own page records, and none authorizes mutation, deletion or provider spend by being listed here.
+
+| Environment | What it is | Status |
+| --- | --- | --- |
+| **Development** | Host Nest API and Next Web with hot reload; PostgreSQL (and optional Redis, Temporal, observability) in per-checkout Docker Compose. No Kubernetes. | Supported |
+| **Deployment testing** | One disposable one-node Kind cluster `kind-offscreen-test` that rehearses the application release path (native CloudNativePG, Gateway, plain Helm chart, explicit migration Job). A narrow slice, not the whole release environment. | Source only; native NOT RUN |
+| **Release** | **Owner intent (2026-12-07):** a Kind cluster that runs the whole infrastructure the way a real company would run it, with observability retained outside the cluster's failure domain so evidence survives losing the cluster. | **Intent only.** Not designed or ratified: see [release environment](../work/designs/backlog/release-environment/README.md). Today's source for it is the previous release estate below |
+
+**What "legacy", "recovery-only" and "retire candidate" mean on these pages.** They describe a *previous implementation or an instance that exists on a workstation*, never a decision that the capability is abandoned. Only the Tilt/Kind development slots (`kind-offscreen-dev`) are retired as a capability. The previous release estate (`kind-offscreen-release` and the installers under `infra/platform/*`, `infra/environments` and `infra/clusters/kind`) is the earlier implementation of the release environment; it stays until a release design converges and each piece is replaced or confirmed unnecessary. It is not evidence that those components are unwanted.
 
 ## Start here
 
@@ -33,7 +41,7 @@ Fresh workstation preparation: [fresh-clone-bootstrap.md](../docs/runbooks/fresh
 
 ## Recovery-only navigation
 
-The retired Tilt development slots and the legacy release estate may still exist on a workstation. These commands stay reachable only to inspect or stop what already exists. Retained access grants no permission to mutate; nothing here deletes clusters, volumes, images or data.
+The retired Tilt development slots and the previous release estate may still exist on a workstation (see the definition of "legacy" above). These commands stay reachable only to inspect or stop what already exists. Retained access grants no permission to mutate; nothing here deletes clusters, volumes, images or data.
 
 - **Read-only:** `pnpm offscreen status`, `pnpm offscreen cluster list|status`, `pnpm offscreen platform status <env>`, `pnpm infra:status --env <env>`, `pnpm offscreen release status`, `pnpm stack:status`, `pnpm dev:legacy:status`, `pnpm infra:verify --suite source|diagnostic`, `pnpm infra:render`.
 - **Owned stop, existing allowlists only:** `pnpm stack:down` (the same as `pnpm offscreen release down`; removes the owned application allowlist, never cluster nodes) and `pnpm dev:legacy:stop` (parks an existing legacy slot). Nothing deletes clusters, volumes, images or data.
