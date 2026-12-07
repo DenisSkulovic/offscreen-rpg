@@ -70,6 +70,8 @@
 
 | Check | Finding | Owner |
 | --- | --- | --- |
+| ESLint | Baseline findings remain in `apps/api`, `apps/worker/test` and one Usage integration test, which W6-07 and W6-08 touch | Each file's owner |
+| `repo:module-graph` | Fails on the baseline; no Wave VI proof depends on it | MONO (retirement) |
 | Turbo test inputs | `content/` is outside the `content-packages` and `story-play` test inputs, so a content-only edit can return a cached PASS | MONO |
 
 **Migration numbers:** this target carries 0000–0010 (`0010_fearless_scarlet_spider.sql` adds the Stories settings and origin columns). The migration stream is free; the next migration is generated from this target. Numbers are never assigned by hand. W6-03, W6-05, W6-07b, W6-08, W6-09, W6-10b and W6-11 add no migration.
