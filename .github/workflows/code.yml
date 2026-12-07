@@ -90,6 +90,9 @@ jobs:
       - name: Dependency rule fixtures
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pnpm lint:deps:test
+      - name: Build design-system workshop
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: pnpm --filter @offscreen/design-system storybook:build
       - name: Validate lab Kubernetes manifests
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: |
