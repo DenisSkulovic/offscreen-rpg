@@ -1,0 +1,59 @@
+{
+  "baseline": "cda56334d0983d5d7280abbdb1f6c73535cf3149",
+  "image": "sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328",
+  "rows": 100000,
+  "seconds": 5,
+  "scope": "synthetic policy projection/window and maintenance discriminator; not all-rule admission or Usage qualification",
+  "results": [
+    {
+      "case": "all_policy_projection_read",
+      "clients": 1,
+      "returncode": 0,
+      "stdout": "pgbench (18.7 (Debian 18.7-1.pgdg13+5))\ntransaction type: /tmp/usg-e2.pgbench\nscaling factor: 1\nquery mode: prepared\nnumber of clients: 1\nnumber of threads: 1\nmaximum number of tries: 1\nduration: 5 s\nnumber of transactions actually processed: 1681\nnumber of failed transactions: 0 (0.000%)\nlatency average = 2.974 ms\ninitial connection time = 1.282 ms\ntps = 336.273106 (without initial connection time)\nstatement latencies in milliseconds and failures:\n         0.036           0 BEGIN;\n         0.035           0 SET LOCAL lock_timeout='1s';\n         0.037           0 SELECT pg_advisory_xact_lock(714092631);\n         2.806           0 WITH sample AS MATERIALIZED (SELECT clock_timestamp() AS n) SELECT sum(p.debit),sum(p.held) FROM rule_projection r CROSS JOIN s\n         0.060           0 COMMIT;\n",
+      "stderr": ""
+    },
+    {
+      "case": "all_policy_projection_read",
+      "clients": 8,
+      "returncode": 0,
+      "stdout": "pgbench (18.7 (Debian 18.7-1.pgdg13+5))\ntransaction type: /tmp/usg-e2.pgbench\nscaling factor: 1\nquery mode: prepared\nnumber of clients: 8\nnumber of threads: 4\nmaximum number of tries: 1\nduration: 5 s\nnumber of transactions actually processed: 1647\nnumber of failed transactions: 0 (0.000%)\nlatency average = 24.385 ms\ninitial connection time = 3.113 ms\ntps = 328.072749 (without initial connection time)\nstatement latencies in milliseconds and failures:\n         0.047           0 BEGIN;\n         0.043           0 SET LOCAL lock_timeout='1s';\n        21.214           0 SELECT pg_advisory_xact_lock(714092631);\n         2.947           0 WITH sample AS MATERIALIZED (SELECT clock_timestamp() AS n) SELECT sum(p.debit),sum(p.held) FROM rule_projection r CROSS JOIN s\n         0.080           0 COMMIT;\n",
+      "stderr": ""
+    },
+    {
+      "case": "policy_maintenance_write_cycle",
+      "clients": 1,
+      "returncode": 0,
+      "stdout": "pgbench (18.7 (Debian 18.7-1.pgdg13+5))\ntransaction type: /tmp/usg-e2.pgbench\nscaling factor: 1\nquery mode: prepared\nnumber of clients: 1\nnumber of threads: 1\nmaximum number of tries: 1\nduration: 5 s\nnumber of transactions actually processed: 959\nnumber of failed transactions: 0 (0.000%)\nlatency average = 5.217 ms\ninitial connection time = 1.428 ms\ntps = 191.686292 (without initial connection time)\nstatement latencies in milliseconds and failures:\n         0.001           0 \\set account random(1,1000)\n         0.068           0 SELECT nextval('new_op') AS id \n         0.032           0 BEGIN;\n         0.033           0 SET LOCAL lock_timeout='1s';\n         0.033           0 SELECT pg_advisory_xact_lock(714092631);\n         0.266           0 SELECT checked_policy_transition(:id,:account,'open');\n         0.654           0 COMMIT;\n         0.036           0 BEGIN;\n         0.033           0 SET LOCAL lock_timeout='1s';\n         0.037           0 SELECT pg_advisory_xact_lock(714092631);\n         0.258           0 SELECT checked_policy_transition(:id,:account,'reserve');\n         0.653           0 COMMIT;\n         0.036           0 BEGIN;\n         0.033           0 SET LOCAL lock_timeout='1s';\n         0.037           0 SELECT pg_advisory_xact_lock(714092631);\n         0.252           0 SELECT checked_policy_transition(:id,:account,'authorize');\n         0.648           0 COMMIT;\n         0.036           0 BEGIN;\n         0.034           0 SET LOCAL lock_timeout='1s';\n         0.037           0 SELECT pg_advisory_xact_lock(714092631);\n         0.322           0 SELECT checked_policy_transition(:id,:account,'settle',0.02500001);\n         0.653           0 COMMIT;\n         0.036           0 BEGIN;\n         0.034           0 SET LOCAL lock_timeout='1s';\n         0.038           0 SELECT pg_advisory_xact_lock(714092631);\n         0.249           0 SELECT checked_policy_transition(:id,:account,'close');\n         0.667           0 COMMIT;\n",
+      "stderr": ""
+    },
+    {
+      "case": "policy_maintenance_write_cycle",
+      "clients": 8,
+      "returncode": 0,
+      "stdout": "pgbench (18.7 (Debian 18.7-1.pgdg13+5))\ntransaction type: /tmp/usg-e2.pgbench\nscaling factor: 1\nquery mode: prepared\nnumber of clients: 8\nnumber of threads: 4\nmaximum number of tries: 1\nduration: 5 s\nnumber of transactions actually processed: 864\nnumber of failed transactions: 0 (0.000%)\nlatency average = 46.637 ms\ninitial connection time = 3.755 ms\ntps = 171.536939 (without initial connection time)\nstatement latencies in milliseconds and failures:\n         0.001           0 \\set account random(1,1000)\n         0.084           0 SELECT nextval('new_op') AS id \n         0.040           0 BEGIN;\n         0.041           0 SET LOCAL lock_timeout='1s';\n         7.822           0 SELECT pg_advisory_xact_lock(714092631);\n         0.388           0 SELECT checked_policy_transition(:id,:account,'open');\n         0.741           0 COMMIT;\n         0.046           0 BEGIN;\n         0.044           0 SET LOCAL lock_timeout='1s';\n         8.197           0 SELECT pg_advisory_xact_lock(714092631);\n         0.366           0 SELECT checked_policy_transition(:id,:account,'reserve');\n         0.818           0 COMMIT;\n         0.048           0 BEGIN;\n         0.042           0 SET LOCAL lock_timeout='1s';\n         8.093           0 SELECT pg_advisory_xact_lock(714092631);\n         0.359           0 SELECT checked_policy_transition(:id,:account,'authorize');\n         0.743           0 COMMIT;\n         0.047           0 BEGIN;\n         0.045           0 SET LOCAL lock_timeout='1s';\n         8.172           0 SELECT pg_advisory_xact_lock(714092631);\n         0.446           0 SELECT checked_policy_transition(:id,:account,'settle',0.02500001);\n         0.749           0 COMMIT;\n         0.048           0 BEGIN;\n         0.045           0 SET LOCAL lock_timeout='1s';\n         8.074           0 SELECT pg_advisory_xact_lock(714092631);\n         0.358           0 SELECT checked_policy_transition(:id,:account,'close');\n         0.738           0 COMMIT;\n",
+      "stderr": ""
+    }
+  ],
+  "specimen_sha256": "341760667788a7adab9a0b510a422720e65eb208792e4d9a4305f4929ce5e8df",
+  "version": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+  "initial_full_audit": "0:0",
+  "boundaries": [
+    {"rule": 2, "now": "2026-03-29 10:30:00+00", "debit": "18"},
+    {"rule": 2, "now": "2026-10-25 10:30:00+00", "debit": "4"},
+    {"rule": 5, "now": "2026-03-29 10:30:00+00", "debit": "8"},
+    {"rule": 6, "now": "2026-03-29 10:30:00+00", "debit": "8"},
+    {"rule": 8, "now": "2026-03-29 10:30:00+00", "debit": "2"},
+    {"rule": 2, "now": "2026-03-29 10:30:00+00", "debit": "125019"},
+    {"rule": 6, "now": "2026-03-29 10:30:00+00", "debit": "125009"}
+  ],
+  "fixed_window_oracle_mismatches": 0,
+  "closed_unknown_full_audit": "0:0",
+  "post_settlement_addition_rollback_full_audit": "0:0",
+  "after_additive_rule_oracle_mismatches": 0,
+  "after_write_full_audit": "0:0",
+  "rule_rows": 9,
+  "bucket_rows": 2135,
+  "projection_bytes": 286720,
+  "completed": true,
+  "cleanup": {"returncode": 0, "stderr": ""}
+}
