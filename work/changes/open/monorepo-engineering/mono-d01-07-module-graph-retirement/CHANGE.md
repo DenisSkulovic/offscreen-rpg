@@ -10,7 +10,7 @@
 
 ## Outcome
 
-Branch is fixed by D01-05's recorded G-ISO result (the planner writes it here at D01-05 join). D01-05 T05 recorded G-ISO FAIL (a workspace listed only in `devDependencies` or `optionalDependencies` is not refused), so **Branch B** applies, expanded by the owner-authorized dispositions of D01-05 [PROOF §P4](../mono-d01-05-dependency-rules/PROOF.md#p4--native-gap-discrimination-and-d01-07-parity-obligations-2026-12-07).
+Branch is fixed by D01-05's recorded G-ISO result (the planner writes it here at D01-05 join). D01-05 T05 recorded G-ISO FAIL (a workspace listed only in `devDependencies` or `optionalDependencies` is not refused), so **Branch B** applies, expanded by the owner-authorized dispositions of D01-05 [PROOF §P5](../mono-d01-05-dependency-rules/PROOF.md#p5--native-gap-discrimination-and-d01-07-parity-obligations-2026-12-07).
 
 **Common to both branches**
 

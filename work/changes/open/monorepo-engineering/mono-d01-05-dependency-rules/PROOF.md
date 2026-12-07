@@ -1,6 +1,6 @@
 # MONO-D01-05 | Assigned proof
 
-**Boundary.** Offline source and fixture tests in the linked Change worktree on Node 24.19.0 and pnpm 11.19.0, plus the one authorized registry install in T02 (and its frozen reinstall). Temporary fixture workspaces install from local stubs only. All results are NOT RUN at planning.
+**Boundary.** Offline source and fixture tests in the linked Change worktree on Node 24.19.0 and pnpm 11.19.0, plus the one authorized registry install in T02 (and its frozen reinstall). Temporary fixture workspaces install from local stubs only. Results below were observed on 2026-12-07 in the Change worktree; full CI and native qualification are NOT RUN.
 
 **Out of scope, NOT RUN, owner or acceptance lead:** full CI on the changed workflow; frozen pruned API/Web installs and image builds; DB, Redis and Temporal integration; third-party browser closure and Next client chunks; Workflow replay and Activity closure.
 
@@ -35,7 +35,7 @@ In a disposable copy with `error` severity: exit status for 1 violation and for 
 
 ## P4 | Join gate (coordinator)
 
-1. `pnpm format:check`
+1. `pnpm exec prettier --check` over the files this Change adds (`.dependency-cruiser.cjs`, `dependency-rules.test.mjs`, the fixtures); repo-wide `pnpm format:check` already fails at the base and is not this Change's gate
 2. `node --test scripts/repo-tools/root-command-surface.test.mjs`
 3. `pnpm build`, then `pnpm lint:deps` (exit 0, findings reported) and `pnpm lint:deps:test`
 4. `pnpm lint:web:negatives`
@@ -45,7 +45,7 @@ In a disposable copy with `error` severity: exit status for 1 violation and for 
 
 Per task: commit, diff paths, each assigned command with exit code, the P0–P3 tables, G-ISO result with the branch it selects for D01-07 (A: native passes, B: reduced check retained), and every item recorded NOT RUN.
 
-## P4 | Native-gap discrimination and D01-07 parity obligations (2026-12-07)
+## P5 | Native-gap discrimination and D01-07 parity obligations (2026-12-07)
 
 The T05/T06 fixtures found guarantees that `module-graph.mjs` states but dependency-cruiser does not enforce. An expected-gap fixture passing does **not** mean the capability passes. One bounded discrimination pass (installed dependency-cruiser 18.9.0, existing fixtures, no new dependency) established the following. D01-07 retires `module-graph` only after each row is closed; none of these rows authorizes permanent retention of the legacy graph.
 
@@ -58,7 +58,7 @@ The T05/T06 fixtures found guarantees that `module-graph.mjs` states but depende
 | `source-list-unavailable` | A glob under a missing parent tree or a missing literal directory exits 1; a glob matching nothing under an existing tree exits 0 | A persistent coverage census: every `pnpm -r ls` workspace must be matched by a `lint:deps` glob (the T01 census as a test) | Owner-approved: one assertion in `dependency-rules.test.mjs` (T07a), over real source coverage; source-free workspaces pass | T01 census; T06 fail-closed fixtures |
 | Retired identity | The rule matches the specifier or a `node_modules` path, so a retired-named workspace that resolves to a real directory is not caught | Add the resolved-directory alternative `^packages/[^/]+/(<retired names>)/` to the rule's `path`: a returned workspace is refused (verified in a scratch config). Owner disposition: apply (T07a). Manifest-level denial of the retired contracts dependency stays in the reduced D01-07 script unless an equivalent native enforcement is demonstrated | Retired-contracts manifest denial | scratch run 2026-12-07; T06 RI-G fixture |
 
-### P4a | Rule-shape gaps pinned by T07 (open parity obligations for D01-06/D01-07)
+### P5a | Rule-shape gaps pinned by T07 (open parity obligations for D01-06/D01-07)
 
 Each is a named expected-gap fixture, not a passing guarantee. D01-06/D01-07 compare each against the incumbent's actual behavior and then fix the rule or record the accepted difference.
 
@@ -69,7 +69,7 @@ Each is a named expected-gap fixture, not a passing guarantee. D01-06/D01-07 com
 | `db-package-leaf` / `db-subpaths` | No test/stories exclusion: a `*.test.ts` inside `packages/foundation/db/src` importing another workspace is refused (`db-subpaths` unfixtured) | Decide with D01-06: add the test exclusion or accept |
 | Computed `import(x)` / `require(x)` | Not seen by dependency-cruiser | Owned by D01-06's ESLint rule |
 
-## P3 | Repository-scale refusal (T08, observed 2026-12-07)
+## P3a | Repository-scale refusal result (T08, observed 2026-12-07)
 
 Disposable 1.5 GB copy (`rsync -a --exclude .git`, symlinks preserved, no hardlinked edited files), every rule changed to `error` in the copy only; the real tree stayed clean.
 
@@ -80,4 +80,4 @@ Disposable 1.5 GB copy (`rsync -a --exclude .git`, symlinks preserved, no hardli
 | Only the 256 planted files | **0** | 256 |
 | Baseline + 183 planted (256 total) | **0** | 256 |
 
-`depcruise` exits with the error count modulo 256, so exactly 256 errors exit 0, and `--output-type json` always exits 0. Decision: CI adds the `Dependency rule error gate` step (`pnpm -s lint:deps --output-type json > depcruise.json` then `jq -e '.summary.error == 0'`). Not run: an isolated single-violation case (the baseline already exits nonzero) and the full CI workflow.
+`depcruise` exits with the error count modulo 256, so exactly 256 errors exit 0, and `--output-type json` always exits 0. Decision: CI adds the `Dependency rule error gate` step (`pnpm -s lint:deps --output-type json > depcruise.json` then `jq -e '.summary.error == 0'`). Not run: an isolated single-violation case (the baseline already exits nonzero; the 73-error baseline exits 73) and the full CI workflow. The coverage assertion (T07a) checks that every source workspace has at least one tracked source file under a `lint:deps` glob; an uncovered sibling tree inside an otherwise covered workspace is not detected (root config files such as `next.config.ts` make a stricter per-file rule impractical).

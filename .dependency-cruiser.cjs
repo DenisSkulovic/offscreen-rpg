@@ -29,7 +29,8 @@ const SERVER_EXTERNALS = NODE_MODULE(
   'drizzle-orm|pg|postgres|@better-auth/drizzle-adapter|@nestjs/[^/]+|@temporalio/(worker|activity|client)|server-only',
 );
 // `better-auth` server root only; client subpaths such as `better-auth/react` stay allowed.
-const BETTER_AUTH_SERVER_ROOT = '(^|/)node_modules/better-auth/dist/index\\.[cm]?js$';
+const BETTER_AUTH_SERVER_ROOT =
+  '(^|/)node_modules/better-auth/dist/index\\.[cm]?js$';
 const DB_ACCESS = [
   '^packages/foundation/db/',
   '^packages/platform/authn/dist/src/index\\.js$',
@@ -87,7 +88,7 @@ module.exports = {
     {
       name: 'no-import-app',
       comment:
-        'Apps are composition roots; nothing imports another workspace\'s app. The one exception (tools/api-integration) is checked by no-import-app-api-integration.',
+        "Apps are composition roots; nothing imports another workspace's app. The one exception (tools/api-integration) is checked by no-import-app-api-integration.",
       severity: 'warn',
       from: { path: `^(${PKG})/`, pathNot: '^tools/api-integration/' },
       to: { path: '^apps/', pathNot: '^$1/' },
@@ -148,7 +149,8 @@ module.exports = {
     },
     {
       name: 'browser-no-server',
-      comment: 'See first browser-no-server rule: non-web workspace files and /server/ paths.',
+      comment:
+        'See first browser-no-server rule: non-web workspace files and /server/ paths.',
       severity: 'warn',
       from: BROWSER_ROOT,
       to: {
@@ -166,11 +168,17 @@ module.exports = {
     },
     {
       name: 'schemas-pure',
-      comment: 'See first schemas-pure rule: server libraries, db package and /db/ paths.',
+      comment:
+        'See first schemas-pure rule: server libraries, db package and /db/ paths.',
       severity: 'warn',
       from: { path: SCHEMAS_SOURCE },
       to: {
-        path: [SERVER_EXTERNALS, BETTER_AUTH_SERVER_ROOT, '^packages/foundation/db/', '/db/'],
+        path: [
+          SERVER_EXTERNALS,
+          BETTER_AUTH_SERVER_ROOT,
+          '^packages/foundation/db/',
+          '/db/',
+        ],
       },
     },
     {
@@ -179,21 +187,31 @@ module.exports = {
         'A web package imports no other web package except the shared leaf design-system (document-viewer joins when its Change creates it).',
       severity: 'warn',
       from: { path: '^packages/web/([^/]+)/', pathNot: TEST_FILES },
-      to: { path: '^packages/web/', pathNot: ['^packages/web/$1/', '^packages/web/design-system/'] },
+      to: {
+        path: '^packages/web/',
+        pathNot: ['^packages/web/$1/', '^packages/web/design-system/'],
+      },
     },
     {
       name: 'workflow-deterministic',
       comment:
         'Graph pre-check only (the Temporal bundler and replay tests stay the authority): workflow code reaches no core module, activity, database, provider SDK or Temporal activity/client/worker.',
       severity: 'warn',
-      from: { path: '(^|/)src/workflows/|\\.workflow\\.ts$', pathNot: TEST_FILES },
+      from: {
+        path: '(^|/)src/workflows/|\\.workflow\\.ts$',
+        pathNot: TEST_FILES,
+      },
       to: { dependencyTypes: ['core'] },
     },
     {
       name: 'workflow-deterministic',
-      comment: 'See first workflow-deterministic rule: non-deterministic targets.',
+      comment:
+        'See first workflow-deterministic rule: non-deterministic targets.',
       severity: 'warn',
-      from: { path: '(^|/)src/workflows/|\\.workflow\\.ts$', pathNot: TEST_FILES },
+      from: {
+        path: '(^|/)src/workflows/|\\.workflow\\.ts$',
+        pathNot: TEST_FILES,
+      },
       to: {
         path: [
           '/activities/',
@@ -218,14 +236,19 @@ module.exports = {
         'Browser roots, schemas closures and entitlements source reach no database access. Overlaps browser-no-server/schemas-pure targets on purpose (distinct legacy code). Edges from tools to @offscreen/db-migrations are unchecked, as with module-graph today.',
       severity: 'warn',
       from: {
-        path: [BROWSER_ROOT.path, SCHEMAS_SOURCE, '^packages/commerce/entitlements/src/'],
+        path: [
+          BROWSER_ROOT.path,
+          SCHEMAS_SOURCE,
+          '^packages/commerce/entitlements/src/',
+        ],
         pathNot: ['/server/', TEST_FILES],
       },
       to: { path: DB_ACCESS },
     },
     {
       name: 'db-package-leaf',
-      comment: '@offscreen/db source imports no workspace package except @offscreen/config.',
+      comment:
+        '@offscreen/db source imports no workspace package except @offscreen/config.',
       severity: 'warn',
       from: { path: '^packages/foundation/db/src/' },
       to: {
@@ -241,7 +264,8 @@ module.exports = {
       from: { pathNot: '^packages/foundation/db/' },
       to: {
         path: '^packages/foundation/db/',
-        pathNot: '^packages/foundation/db/dist/src/(index|migrations/migrate)\\.js$',
+        pathNot:
+          '^packages/foundation/db/dist/src/(index|migrations/migrate)\\.js$',
       },
     },
     // ---- Restricted subpaths: one entry per accepted restriction, written by the owning

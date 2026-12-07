@@ -391,11 +391,20 @@ function defineGroup(group, label = 'T06') {
         );
         if (c.to.length > 0) {
           const control = ws.run({ drop: c.drop ?? [c.rule] });
-          assert.notDeepEqual(
+          assert.deepEqual(
             tosFor(control, c.rule, c.from),
-            observed,
+            [],
             `${c.id}: control run with ${c.rule} removed must lose the violation`,
           );
+          // The violation must disappear because the rule is gone, not because the edge vanished.
+          for (const to of c.to) {
+            if (base.deps[c.from]?.includes(to)) {
+              assert.ok(
+                control.deps[c.from]?.includes(to),
+                `${c.id}: edge ${c.from} -> ${to} must still be in the graph when ${c.rule} is removed`,
+              );
+            }
+          }
         }
       }
     } finally {
@@ -758,6 +767,12 @@ test('T06 no-cycle: file cycle detected; cross-package cycle through distinct fi
       cyc(dropped),
       [],
       'control: removing no-cycle loses the file-cycle violation',
+    );
+    assert.ok(
+      dropped.deps['packages/domain/c1/src/a.ts']?.includes(
+        'packages/domain/c1/src/b.ts',
+      ),
+      'control: the a.ts -> b.ts edge is still in the graph without the rule',
     );
     results2.push({
       case: 'CY-N1 file cycle',
@@ -1993,7 +2008,9 @@ function expandBraces(glob) {
   return m[1]
     .split(',')
     .flatMap((alt) =>
-      expandBraces(glob.slice(0, m.index) + alt + glob.slice(m.index + m[0].length)),
+      expandBraces(
+        glob.slice(0, m.index) + alt + glob.slice(m.index + m[0].length),
+      ),
     );
 }
 
@@ -2064,9 +2081,9 @@ test('T07a coverage: the real repository analyses every workspace with tracked s
   const script = JSON.parse(
     readFileSync(path.join(repoRoot, 'package.json'), 'utf8'),
   ).scripts['lint:deps'];
-  const globs = [...script.slice(0, script.indexOf('--config')).matchAll(/"([^"]+)"/g)].map(
-    (m) => m[1],
-  );
+  const globs = [
+    ...script.slice(0, script.indexOf('--config')).matchAll(/"([^"]+)"/g),
+  ].map((m) => m[1]);
   assert.ok(globs.length > 0, 'lint:deps globs parsed');
   assert.ok(dirs.length > 0, 'workspace list obtained');
   assert.deepEqual(findUncoveredWorkspaces(dirs, tracked, globs), []);
