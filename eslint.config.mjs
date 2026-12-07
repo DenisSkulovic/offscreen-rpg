@@ -371,4 +371,33 @@ export default ts.config(
       ],
     },
   },
+  {
+    name: 'offscreen/no-computed-imports',
+    files: [
+      'packages/web/*/src/**/*.{ts,tsx}',
+      'apps/web/app/**/*.{ts,tsx}',
+      'apps/web/src/**/*.{ts,tsx}',
+      'packages/*/*/src/schemas.ts',
+      'packages/*/*/src/schemas/**/*.ts',
+      'packages/*/*/src/workflows/**/*.ts',
+      'packages/*/*/src/**/*.workflow.ts',
+    ],
+    ignores: [...webProductionIgnores, 'apps/web/src/server/**'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "ImportExpression[source.type!='Literal']",
+          message:
+            'Computed dynamic import() is refused here; use a literal specifier (monorepo design section 4.4).',
+        },
+        {
+          selector:
+            "CallExpression[callee.name='require'][arguments.0.type!='Literal']",
+          message:
+            'Computed require() is refused here; use a literal specifier (monorepo design section 4.4).',
+        },
+      ],
+    },
+  },
 );

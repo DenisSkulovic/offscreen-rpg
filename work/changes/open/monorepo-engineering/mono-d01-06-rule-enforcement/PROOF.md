@@ -32,6 +32,8 @@ Per touched package: build, typecheck and test through filtered Turbo with test 
 | Computed imports | each refused case reports exactly `no-restricted-syntax`; literal forms and `apps/web/src/server` are clean |
 | Control | removing the T04 block makes the refusal cases fail |
 
+**T04 observed.** One flat-config block `offscreen/no-computed-imports` (`no-restricted-syntax` `error`, both selectors); `lint:web:negatives` 174 -> 200 cases (+26: `import(x)`, `require(x)`, template `import()` refused with exactly `no-restricted-syntax` in five roots; literals and `apps/web/src/server/` clean). Control: with the block removed exactly 15 of 200 cases fail (the refusal cases). `lint:web` exit 0 with the schema glob; a planted `schemas/` file with `import(x)` makes it exit 1 (probe removed). Residual: workflow-root globs are not in `lint:web` until a workflow file exists (see TASKS T04). `eslint .` 2223 errors + 2 warnings, nothing new.
+
 ## P3 | Refusal (T05, T06)
 
 1. Real tree: `pnpm lint:deps` exits 0 and reports zero findings for every rule at `error`; residual `warn` rules list owner and trigger.

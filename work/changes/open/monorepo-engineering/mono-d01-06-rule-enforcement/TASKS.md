@@ -57,7 +57,7 @@ DEPTH=PATCH
 
 **Receipt:** diff; before/after counts.
 
-## T04 | Computed-import refusal | PLANNED
+## T04 | Computed-import refusal | DONE
 DEPTH=PATCH
 
 **Requires:** T03.
@@ -66,7 +66,7 @@ DEPTH=PATCH
 
 **Steps:**
 1. One flat-config block (the repository has no other `no-restricted-syntax`, so nothing is overridden) with `no-restricted-syntax` at `error` and two selectors: `ImportExpression[source.type!='Literal']` and `CallExpression[callee.name='require'][arguments.0.type!='Literal']`, each with a message pointing to design §4.4. `files`: `packages/web/*/src/**/*.{ts,tsx}`, `apps/web/app/**/*.{ts,tsx}`, `apps/web/src/**/*.{ts,tsx}`, `packages/*/*/src/schemas.ts`, `packages/*/*/src/schemas/**/*.ts`, `packages/*/*/src/workflows/**/*.ts`, `packages/*/*/src/**/*.workflow.ts`; `ignores`: `apps/web/src/server/**`, tests, stories (`webProductionIgnores`).
-2. CI reach: today `lint:web` covers only `apps/web/**` and `packages/web/**`, so schema and workflow roots would be refused only in editors. Extend the `lint:web` file list with the schema and workflow-root globs above (one root script edit; no new script, no new CI step). The coordinator confirms this planner choice at commission.
+2. CI reach: today `lint:web` covers only `apps/web/**` and `packages/web/**`, so schema and workflow roots would be refused only in editors. Extend the `lint:web` file list with the schema glob `packages/*/*/src/schemas{.ts,/**/*.ts}` (one root script edit; no new script, no new CI step; no `--no-error-on-unmatched-pattern`, so a dead glob still fails). Workflow roots (`src/workflows/**`, `*.workflow.ts`) have no tracked file today and ESLint errors on a pattern that matches nothing: they are enforced by the config block (`pnpm lint`, editors) and the negatives suite, and the first workflow file adds its glob to `lint:web` (recorded residual). Coordinator decision 2026-12-07.
 3. Add cases to `web-lint-negatives.mjs` through stdin with synthetic filenames: `import(x)`, `require(x)` and a template literal with an expression refused (exact rule ID `no-restricted-syntax`) in `packages/web/authn/src`, `apps/web/app`, `apps/web/src/features`, `packages/domain/story-play/src/schemas/x.ts`, `packages/domain/story-play/src/workflows/x.ts`; literal `import('./a')` and `require('./a')` clean; `apps/web/src/server/x.ts` with `import(x)` clean. Expectations are exact rule-ID sets as in the existing validator.
 
 **Test:** `pnpm lint:web`, `pnpm lint:web:negatives`.
