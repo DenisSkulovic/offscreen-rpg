@@ -15,6 +15,14 @@
       "types": "./dist/src/admission/index.d.ts",
       "default": "./dist/src/admission/index.js"
     },
+    "./worker": {
+      "types": "./dist/src/worker.d.ts",
+      "default": "./dist/src/worker.js"
+    },
+    "./workflows": {
+      "types": "./dist/src/workflows/index.d.ts",
+      "default": "./dist/src/workflows/index.js"
+    },
     "./reads": {
       "types": "./dist/src/reads/index.d.ts",
       "default": "./dist/src/reads/index.js"
@@ -46,6 +54,9 @@
     "@offscreen/storyteller": "workspace:*",
     "@offscreen/text-versioning": "workspace:*",
     "@offscreen/usage": "workspace:*",
+    "@temporalio/activity": "1.24.0",
+    "@temporalio/client": "1.24.0",
+    "@temporalio/common": "1.24.0",
     "@temporalio/workflow": "1.24.0",
     "drizzle-orm": "catalog:",
     "zod": "4.6.7"

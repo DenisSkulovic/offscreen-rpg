@@ -389,8 +389,9 @@ export type EraseResult =
 
 /**
  * Erases one digest of one story in its own transaction (never inside one that holds
- * domain or content locks). Order: exclusive scope lock; affected attempts then working
- * sets in id order; the target's base, the target, then its live direct dependents in
+ * domain or content locks). Order: exclusive scope lock; the story's funded and affected
+ * attempts (marked `erasure_pending_at` for history deletion), then affected working sets,
+ * both in id order; the target's base, the target, then its live direct dependents in
  * digest order (at most K). Each dependent is re-encoded against the base, or as a full
  * frame when the base is erased or absent, at its cap, class-forbidden, or the new chain
  * bytes would exceed the stored value. Invariant I-1: no live row keeps an erased base.
@@ -414,10 +415,16 @@ export async function eraseContent(
       where r.story_id = ${storyId} and r.content_digest = any(${textArray(affected)})
       order by 1`);
     const attemptIds = attemptRows.map((r) => r.id);
+    // The affected attempts, and every funded attempt of the story: any of their Temporal
+    // histories may carry the bytes, with or without a working revision (shared contracts §3.3).
+    const { rows: lockedAttempts } = await tx.execute<{ id: string }>(sql`
+      select a.id from story_play_attempt a
+      join story_play_admission m on m.id = a.admission_id
+      where m.story_id = ${storyId}
+        and (a.usage_operation_id is not null
+          or a.id = any(${sql.param(attemptIds)}::uuid[]))
+      order by a.id for no key update of a`);
     if (attemptIds.length > 0) {
-      await tx.execute(sql`
-        select id from story_play_attempt
-        where id = any(${sql.param(attemptIds)}::uuid[]) order by id for no key update`);
       await tx.execute(sql`
         select id from working_set
         where attempt_id = any(${sql.param(attemptIds)}::uuid[]) order by id for no key update`);
@@ -519,6 +526,10 @@ export async function eraseContent(
       update story_play_content
       set payload = null, base_digest = null, erased_at = now()
       where story_id = ${storyId} and digest = ${digest}`);
+    if (lockedAttempts.length > 0)
+      await tx.execute(sql`
+        update story_play_attempt set erasure_pending_at = now()
+        where id = any(${sql.param(lockedAttempts.map((r) => r.id))}::uuid[])`);
     return { kind: 'erased', reencoded } as const;
   });
 }
