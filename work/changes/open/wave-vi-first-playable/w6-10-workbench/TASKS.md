@@ -68,6 +68,8 @@
 
 - **Trap:** `designate` runs inside `financeTransaction`, which reports any thrown error with a string `code` as `transaction_failed`. The provider must catch `InspectionRefused` and return `inspection_not_permitted`.
 
+- **T02 built (unit scope):** `inspectionLaunchDeps(cfg)` supplies `designate` and `holdPermitted` only under `development-poc`; the API reads `DEV_INSPECTORS` through `readInspectionConfig` (T05 reuses it). Native launch with `inspect`, replay and refused-launch rows are NOT RUN; the Worker does not yet read the inspection config.
+
 ## T03 | Inspection reads and diff | PLANNER-READY
 
 - **Release:** after T01 and exact record sources, author independent manifest/event projections and owning DTOs. Hold served-revision/step-detail/diff portions whose exact identities depend on RH-04/H02; never infer or substitute latest content.
@@ -185,3 +187,5 @@
 - **May write:** one generated migration and its journal; `packages/domain/story-play/test/integration/inspection/**`.
 - **Algorithm:** generate the migration last on the stream. Run [PROOF G02](PROOF.md#g02-cases) on a disposable PostgreSQL 18, a disposable Redis and the W6-05 scripted transport.
 - **Stop:** any case needs a live provider or shared Redis.
+
+- **Migration built:** `0013_opposite_santa_claus.sql`, with `REVOKE UPDATE, DELETE` on the audit table; on PostgreSQL 18.7 all 14 migrations apply and the runtime role may only insert and read audit rows. The designation table still permits update and delete (decide). The rest of the native suite is NOT RUN.
