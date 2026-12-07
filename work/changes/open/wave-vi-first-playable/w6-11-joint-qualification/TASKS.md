@@ -63,6 +63,8 @@
 - **Test:** the specs pass on one run and on `--repeat-each=3`.
 - **Stop:** a case needs an alternate auth path in production code.
 
+- **Authored, NOT RUN:** 22 journey cases in `apps/web/e2e/first-story/` and a harness environment matching the real API and Worker settings. A loopback S3 service is now required (`E2E_S3_*`), not a temporary directory. Cases marked `fixme` need a test-owned funding seam and authored writer replies (the whole generated journey), an anonymous draft restore (W6-09 gap), or their own stack. Database readbacks are not authored.
+
 ## T03 | Live progress, failure states and accessibility | PLANNER-READY
 
 - **Depth:** high.

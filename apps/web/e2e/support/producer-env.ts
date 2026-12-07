@@ -1,10 +1,8 @@
 // Child environments are explicit allowlists built from nothing: no parent variable except PATH, HOME,
 // LANG and TMPDIR reaches a stack process.
 //
-// SETTLED names: existing source (API, AuthN, DB, cache), the W6-11 card (WORKER_ROLE, MODELS_TRANSPORT,
-// OFFSCREEN_*, BETTER_AUTH_SECRET) and W6-08 T01 (STORY_QUOTE_*, STARTER_CONTENT_DIR).
-// ASSUMED names (marked below): W6-07 T06 and W6-08 name the settings but not the variables. Reconcile with
-// `apps/worker/src/config/env.schema.ts` and the API schema once those are joined.
+// Names and formats follow `apps/api/src/config/env.schema.ts` (the story set is complete or absent) and
+// `apps/worker/src/config/env.schema.ts`.
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -14,12 +12,22 @@ export const TASK_QUEUE = 'story-play-e2e';
 export const DEPLOYMENT_NAME = 'story-play-e2e';
 export const BUILD_ID = 'e2e-1';
 
+export interface ObjectStorageTarget {
+  readonly endpoint: string;
+  readonly bucket: string;
+  readonly accessKeyId: string;
+  readonly secretAccessKey: string;
+}
+
 export interface EnvInput {
   readonly origin: string;
   readonly apiPort: number;
   readonly workerHealthPort: number;
   readonly databaseUrl: string;
   readonly redisUrl: string;
+  readonly objectStorage: ObjectStorageTarget;
+  /** The scripted model appends one line per call. */
+  readonly modelLog: string;
   readonly temporalAddress: string;
   readonly namespace: string;
   readonly workDir: string;
@@ -54,25 +62,53 @@ function guarded(egressLog: string): Record<string, string> {
   };
 }
 
-const key = () => randomBytes(32).toString('base64');
+// Both key rings are unpadded base64url.
+const key = () => randomBytes(32).toString('base64url');
+
+// The scripted transport never opens a connection; the endpoint only has to be well formed.
+const WRITER_ROUTE = {
+  routeId: 'e2e-route',
+  routeVersion: '1',
+  providerId: 'e2e-provider',
+  modelId: 'e2e/scripted',
+  issuer: 'e2e-issuer',
+  billingNamespace: 'e2e',
+  endpoint: 'https://models.e2e.invalid/v1/chat/completions',
+  priceVersion: 'e2e-1',
+  unitPrices: {
+    inputMicrousdPerMillionTokens: '1000000',
+    outputMicrousdPerMillionTokens: '1000000',
+  },
+  maxPhysicalDispatches: 8,
+  capMicrousd: {
+    initialization: '100000',
+    opening: '100000',
+    continuation: '100000',
+  },
+};
 
 export function serviceEnvs(input: EnvInput) {
   const codecKeys = JSON.stringify({
     current: { id: 'e2e', key: key() },
     previous: [],
-  }); // ASSUMED shape
+  });
+  // What the API's story routes and the Worker must agree on.
   const shared: Record<string, string> = {
     NODE_ENV: 'test',
     DATABASE_URL: input.databaseUrl,
-    REDIS_URL: input.redisUrl,
-    MODELS_TRANSPORT: 'scripted',
     OFFSCREEN_DEPLOYMENT: 'development-poc',
-    OFFSCREEN_STORY_ARCHIVE: 'unfiltered-poc',
-    TEMPORAL_ADDRESS: input.temporalAddress, // ASSUMED
-    TEMPORAL_NAMESPACE: input.namespace, // ASSUMED
-    TEMPORAL_TASK_QUEUE: TASK_QUEUE, // ASSUMED
-    TEMPORAL_PAYLOAD_KEYS: codecKeys, // ASSUMED
-    OBJECT_STORAGE_LOCAL_ROOT: join(input.workDir, 'objects'), // ASSUMED
+    TEMPORAL_ADDRESS: input.temporalAddress,
+    TEMPORAL_NAMESPACE: input.namespace,
+    TEMPORAL_TASK_QUEUE: TASK_QUEUE,
+    PAYLOAD_CODEC_KEYS: codecKeys,
+    WRITER_ROUTE: JSON.stringify(WRITER_ROUTE),
+    OBJECT_STORAGE_BUCKET: input.objectStorage.bucket,
+    OBJECT_STORAGE_REGION: 'us-east-1',
+    OBJECT_STORAGE_ENDPOINT: input.objectStorage.endpoint,
+    OBJECT_STORAGE_PREFIX: input.namespace,
+    OBJECT_STORAGE_FORCE_PATH_STYLE: 'true',
+    AWS_ACCESS_KEY_ID: input.objectStorage.accessKeyId,
+    AWS_SECRET_ACCESS_KEY: input.objectStorage.secretAccessKey,
   };
   const merged = (env: Record<string, string>): Record<string, string> => {
     const result = { ...env };
@@ -86,6 +122,8 @@ export function serviceEnvs(input: EnvInput) {
   const api = merged({
     ...guarded(input.egressLog),
     ...shared,
+    REDIS_URL: input.redisUrl,
+    OFFSCREEN_STORY_ARCHIVE: 'unfiltered-poc',
     API_HOST: '127.0.0.1',
     API_PORT: String(input.apiPort),
     APP_ORIGIN: input.origin,
@@ -98,15 +136,22 @@ export function serviceEnvs(input: EnvInput) {
       current: { kid: 'e2e', key: key() },
       previous: [],
     }),
-    STARTER_CONTENT_DIR: join(REPO_ROOT, 'content/starter'), // ASSUMED path
+    STARTER_CONTENT_DIR: join(REPO_ROOT, 'content/starter'),
   });
   const worker = merged({
     ...guarded(input.egressLog),
     ...shared,
     WORKER_ROLE: 'story-play',
-    WORKER_HEALTH_PORT: String(input.workerHealthPort), // ASSUMED
-    TEMPORAL_DEPLOYMENT_NAME: DEPLOYMENT_NAME, // ASSUMED
-    TEMPORAL_BUILD_ID: BUILD_ID, // ASSUMED
+    HEALTH_HOST: '127.0.0.1',
+    HEALTH_PORT: String(input.workerHealthPort),
+    WORKER_DEPLOYMENT_NAME: DEPLOYMENT_NAME,
+    WORKER_BUILD_ID: BUILD_ID,
+    MODELS_TRANSPORT: 'scripted',
+    MODELS_SCRIPT_MODULE: join(
+      REPO_ROOT,
+      'apps/web/e2e/support/model-script.ts',
+    ),
+    OFFSCREEN_E2E_MODEL_LOG: input.modelLog,
   });
   const web = merged({
     ...guarded(input.egressLog),

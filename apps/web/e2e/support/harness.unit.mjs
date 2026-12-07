@@ -53,6 +53,10 @@ test('missing variables, provider keys and remote targets are NOT RUN', () => {
     DB_TEST_ADMIN_URL: 'postgres://postgres:x@127.0.0.1:5432/postgres',
     CACHE_TEST_REDIS_URL: 'redis://u:p@127.0.0.1:6379',
     TEMPORAL_CLI: '/nonexistent/temporal',
+    E2E_S3_ENDPOINT: 'http://127.0.0.1:9000',
+    E2E_S3_BUCKET: 'b',
+    E2E_S3_ACCESS_KEY_ID: 'i',
+    E2E_S3_SECRET_ACCESS_KEY: 's',
   };
   assert.throws(
     () => checkPreconditions({}, root),
