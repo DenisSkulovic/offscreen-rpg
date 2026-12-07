@@ -25,7 +25,10 @@
     ".prettierignore",
     ".prettierrc.json",
     ".githooks/**",
-    "!**/*.md"
+    "!scripts/**/*.md",
+    "!infra/**/*.md",
+    "!content/**/*.md",
+    "!patches/**/*.md"
   ],
   "tasks": {
     "build": {
