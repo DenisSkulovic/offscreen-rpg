@@ -12,11 +12,11 @@
 
 Every convention in this file and the stack files is marked with a tier, so agents neither ignore an invariant nor treat a default as law.
 
-| Tier | Meaning | Deviation |
-| --- | --- | --- |
-| **B — binding invariant** | Protects correctness, security, data, money, a public boundary or an [architecture law](architecture-boundaries.md). | Not by local choice. A violation is a finding at the severity its consequence earns ([review policy](review-policy.md#finding-severity-and-blocking)); laws are High. |
-| **D — selected project default** | The mainstream choice this repository has made so code looks the same everywhere. | Allowed with a one-sentence reason in the Design, Change or PR (a measured need, a framework constraint, a ratified design). An unexplained deviation is a Low finding. |
-| **A — advisory pattern** | Good practice and examples. | Use judgment; not a finding by itself. |
+| Tier                             | Meaning                                                                                                              | Deviation                                                                                                                                                               |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **B — binding invariant**        | Protects correctness, security, data, money, a public boundary or an [architecture law](architecture-boundaries.md). | Not by local choice. A violation is a finding at the severity its consequence earns ([review policy](review-policy.md#finding-severity-and-blocking)); laws are High.   |
+| **D — selected project default** | The mainstream choice this repository has made so code looks the same everywhere.                                    | Allowed with a one-sentence reason in the Design, Change or PR (a measured need, a framework constraint, a ratified design). An unexplained deviation is a Low finding. |
+| **A — advisory pattern**         | Good practice and examples.                                                                                          | Use judgment; not a finding by itself.                                                                                                                                  |
 
 Unmarked guidance is advisory. A ratified Design's specific contract wins over a D/A convention; a conflict with a B convention is reported, not silently resolved.
 

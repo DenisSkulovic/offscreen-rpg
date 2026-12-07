@@ -2,13 +2,13 @@
 
 **For a picture of how independent Cursors share code, compute and persistent tenants:** [Developer environments explained](docs/architecture/10-developer-environments.md). [Operating commands](docs/runbooks/development.md) and [developer-environment contract](docs/technical/platform/developer-environments.md) are separate because a human story, an operator procedure and a system invariant answer different questions.
 
-**Practical lifecycle and agent onboarding:** [WORKFLOW.md](WORKFLOW.md). This page is a public tour of *why* the method exists, not an alternate set of operating instructions.
+**Practical lifecycle and agent onboarding:** [WORKFLOW.md](WORKFLOW.md). This page is a public tour of _why_ the method exists, not an alternate set of operating instructions.
 
 **A practical, inspectable approach to AI-assisted software engineering.**
 
 Offscreen RPG is the domain. The main engineering experiment is whether assistants with different tools and economics can work on the same long-lived system **without mistaking generated code for specification, losing decisions in chats, or claiming a fixture passed when nobody ran it**.
 
-This page is the public *tour*, not another rules authority. The [2026 retrieval/architectural-memory research register](research/agent-practice/RETRIEVAL-EXPERIMENTS-2026-11-17.md) records tools we **declined**, including Cognee, and which smaller capabilities we deliberately retained. Enforceable routing lives in [`AGENTS.md`](AGENTS.md) and [`.agents/HARNESS.md`](.agents/HARNESS.md). Product and technical truth belongs under [`docs/`](docs/README.md); executable status is [`STATUS.md`](STATUS.md).
+This page is the public _tour_, not another rules authority. The [2026 retrieval/architectural-memory research register](research/agent-practice/RETRIEVAL-EXPERIMENTS-2026-11-17.md) records tools we **declined**, including Cognee, and which smaller capabilities we deliberately retained. Enforceable routing lives in [`AGENTS.md`](AGENTS.md) and [`.agents/HARNESS.md`](.agents/HARNESS.md). Product and technical truth belongs under [`docs/`](docs/README.md); executable status is [`STATUS.md`](STATUS.md).
 
 ## A five-minute exploration for a new engineer or coding assistant
 
@@ -22,12 +22,12 @@ A useful **answer** should identify the architecture, trace one meaningful sourc
 
 Think of the desired software state as an explicit contract that code is expected to converge toward:
 
-| Layer | Authority | Concrete entry |
-| --- | --- | --- |
-| **Product** | What the game should mean and do. Accepted user-facing behavior, time, permissions, experience | [`docs/product/README.md`](docs/product/README.md) |
-| **Technical** | The implementation-independent invariants: who owns a state transition, transaction boundaries, errors, permissions, retry/failure semantics | [`docs/technical/README.md`](docs/technical/README.md) |
-| **Realization** | What source, migrations, running systems and passing tests **actually** demonstrate | [`STATUS.md`](STATUS.md), [source maps](docs/README.md), [evidence](evidence/README.md) |
-| **Unselected or historical material** | Options, proposals, closed Changes and past observations; useful context, **not permission** | [`work/designs/`](work/designs/README.md), [`work/changes/`](work/changes/README.md) |
+| Layer                                 | Authority                                                                                                                                    | Concrete entry                                                                          |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| **Product**                           | What the game should mean and do. Accepted user-facing behavior, time, permissions, experience                                               | [`docs/product/README.md`](docs/product/README.md)                                      |
+| **Technical**                         | The implementation-independent invariants: who owns a state transition, transaction boundaries, errors, permissions, retry/failure semantics | [`docs/technical/README.md`](docs/technical/README.md)                                  |
+| **Realization**                       | What source, migrations, running systems and passing tests **actually** demonstrate                                                          | [`STATUS.md`](STATUS.md), [source maps](docs/README.md), [evidence](evidence/README.md) |
+| **Unselected or historical material** | Options, proposals, closed Changes and past observations; useful context, **not permission**                                                 | [`work/designs/`](work/designs/README.md), [`work/changes/`](work/changes/README.md)    |
 
 A technical target may describe a system that doesn't exist yet. That's not automatically documentation drift; it's an intentional design target **provided the repository is honest about realization**. A proposed draft, however elaborate, must not silently become a binding product requirement.
 
@@ -63,7 +63,7 @@ pnpm wiki:bench:static
 - `wiki:bench:static` evaluates deterministic routing over a maintained question set. **It is not a live-model agent-quality grade.**
 - `wiki:content-health` flags content risks for review; no score automatically authorizes rewrites.
 
-Read the [wiki operating design](https://github.com/DenisSkulovic/offscreen-rpg/blob/34e2b4fd8d9d9967e13311da3a938460b1a02244/work/designs/open/wiki-operating-model/README.md) and [agent navigation standard](.agents/references/documentation-navigation-standard.md). The objective is *correct source discovery with bounded context*, not keeping an agent busy reading.
+Read the [wiki operating design](https://github.com/DenisSkulovic/offscreen-rpg/blob/34e2b4fd8d9d9967e13311da3a938460b1a02244/work/designs/open/wiki-operating-model/README.md) and [agent navigation standard](.agents/references/documentation-navigation-standard.md). The objective is _correct source discovery with bounded context_, not keeping an agent busy reading.
 
 ## 4. Separate responsibilities from models and tools
 
@@ -79,7 +79,7 @@ A substantial investigation records its commit SHA and whether its observed tree
 
 Where safe, use the [Chamber](docs/technical/lab/chamber-and-fixtures.md) for deterministic scenario and fault experiments. A green unit test proves its tested contract, not every production deployment. Unrun checks are documented as unrun.
 
-When the local Git checkout is unavailable to the *design* assistant, a portable, revision-stamped ZIP transfers committed source and a wiki locator without involving a coding-agent quota:
+When the local Git checkout is unavailable to the _design_ assistant, a portable, revision-stamped ZIP transfers committed source and a wiki locator without involving a coding-agent quota:
 
 ```bash
 pnpm repo:snapshot:chatgpt
@@ -111,12 +111,12 @@ Affected selection is a local optimization, and an empty plan is never acceptanc
 
 The repository does not mandate a vector database or graph service. The November 2026 HAR03 local study tested Grepai and QMD and reported **significant misses, stale-index/freshness concerns and no live agent Stage B test**. It did **not** adopt either vendor as a default. Those comparison runners are removed from HEAD. The [trial receipt](work/changes/archive/2026-11/retrieval/2026-11-17--har03-semantic-retrieval-pilot/CHANGE.md) and the [experiment register](research/agent-practice/RETRIEVAL-EXPERIMENTS-2026-11-17.md) keep the result.
 
-The same standard applies to the harness itself: measure retrieval correctness, false authority claims, unnecessary reads, actual elapsed time, user intervention and *reported* tokens where available. Don't promise “1000× productivity” without evidence.
+The same standard applies to the harness itself: measure retrieval correctness, false authority claims, unnecessary reads, actual elapsed time, user intervention and _reported_ tokens where available. Don't promise “1000× productivity” without evidence.
 
 ## 7. Understand the boundaries
 
 This is a **pre-POC engineering laboratory**. The documentation graph, targeted wiki tools, Change guardrails and test fixtures exist in source. Their presence does not automatically establish that agents follow them correctly, that semantic search works better end to end, or that the game is production-ready.
 
-The point is a sustainable method: explain *why* a change exists; find the rule it implements; trace the executing source; test a counterexample; and preserve the knowledge after the chat ends.
+The point is a sustainable method: explain _why_ a change exists; find the rule it implements; trace the executing source; test a counterexample; and preserve the knowledge after the chat ends.
 
 **Next:** [Agent operating model](.agents/README.md) · [Product docs](docs/product/README.md) · [Technical docs](docs/technical/README.md) · [Current status](STATUS.md) · [Current work selector](work/QUEUE.md) · [Active Undertaking](work/undertakings/README.md).
