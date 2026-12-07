@@ -1,0 +1,187 @@
+{
+  "uid": "offscreen-telemetry",
+  "title": "Offscreen | Telemetry",
+  "schemaVersion": 41,
+  "version": 1,
+  "editable": false,
+  "refresh": "30s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "tags": [
+    "offscreen"
+  ],
+  "links": [
+    {
+      "type": "link",
+      "title": "Overview",
+      "url": "/d/offscreen-overview",
+      "targetBlank": false
+    },
+    {
+      "type": "link",
+      "title": "Runtime",
+      "url": "/d/offscreen-runtime",
+      "targetBlank": false
+    },
+    {
+      "type": "link",
+      "title": "Explore",
+      "url": "/explore",
+      "targetBlank": false
+    }
+  ],
+  "templating": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Metric points/s",
+      "description": "Native counters at separate pipeline stages. No exact loss calculation; missing is unknown.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "offscreen-metrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(otelcol_receiver_accepted_metric_points{job=\"collector\"}[5m]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "Accepted"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(otelcol_receiver_refused_metric_points{job=\"collector\"}[5m]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "Refused"
+        },
+        {
+          "refId": "C",
+          "expr": "sum(rate(otelcol_exporter_sent_metric_points{job=\"collector\"}[5m]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "Exported"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Log records/s",
+      "description": "Native counters at separate pipeline stages. No exact loss calculation; missing is unknown.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "offscreen-metrics"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(otelcol_receiver_accepted_log_records{job=\"collector\"}[5m]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "Accepted"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(otelcol_receiver_refused_log_records{job=\"collector\"}[5m]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "Refused"
+        },
+        {
+          "refId": "C",
+          "expr": "sum(rate(otelcol_exporter_sent_log_records{job=\"collector\"}[5m]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "Exported"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Backend scrape success",
+      "description": "Metrics endpoint scrape only; missing is unknown.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "offscreen-metrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=~\"collector|prometheus|loki|tempo|grafana\"}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "offscreen-metrics"
+          },
+          "legendFormat": "{{job}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    }
+  ]
+}
