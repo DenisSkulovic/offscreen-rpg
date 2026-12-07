@@ -1,5 +1,19 @@
 # GRAF-D01-04 | joint qualification (all NOT RUN)
 
+## Proof source state (offline only)
+
+**At `d80cc599eebe1de344e8c7c556a97e2264ed5c55`:** `node --test infra/platform/observability/tests/d1-qualification.test.mjs` 41/41; `node --check`, Prettier and ESLint on the runner, test and shutdown child. Stubbed drivers only: no Docker, application, database or child was run, and the real CLI refuses `predecessor-not-bound`. Independent review pending; not joined.
+
+**Remaining T01 work (needs joined 03):** group half of the structure observation, OTLP/Grafana role ports, credential/marker/stats sources, collector image reference, and composing the real observers into the CLI.
+
+**Needs planner disposition:**
+1. Outage sample: P0 names an expected stopped member, but the exact CLI grammar and the three-value group state cannot express it. It fails closed.
+2. G1-S metric evidence can depend on the best-effort shutdown flush, because the child lives less than one 15 s export interval unless a wait before `hold` is allowed.
+3. The normal API+Web capture does not verify the instrument, type, dimension and field contract (receipt says `capture-field-contract=not-verified`).
+4. No numeric memory-pressure stop or "steady" statistic is defined for G4.
+
+**Other unverified or absent:** wire-phase memory/disk preflight and B-stopped check; real TLS handshake, fork, abortable request, signal delivery, inspect formats and listener parsing; Grafana proxy paths and Loki field names; native file-exporter line format. The Web role's own three trust variables are preserved around the ambient-setting refusal.
+
 Authority: exact ratified `8c8a79de157816c132053db1fb908073cb5a76cf`, [canonical G1–G4](../../../../../docs/technical/platform/verification-programmes.md#graf-d01-d1-qualification-obligations-2026-12-07), [pass 01](https://github.com/DenisSkulovic/offscreen-rpg/blob/8c8a79de157816c132053db1fb908073cb5a76cf/work/designs/open/grafana-observability/committee/pass-01.md) and persisted pass 02 at `work/designs/open/grafana-observability/committee/pass-02.md`. Use the joined actual 01–03 source SHA, not design fixture bytes alone. Record each scenario, source/fixture hashes, command, actual native pins, source/dirty state, observed results, durations, resources, primary failure and cleanup separately. Ordinary bounded disposable provider-free proof under existing resource authority and acceptance lead assignment; no operation on user's existing DB/checkout, cluster, live/shared resources, real credentials or paid provider. Separate actual source/fixture/native/browser evidence. T01 is proposed explicit subject-local proof implementation, not an available command today.
 
 ## P0 | admission and fixture identity
