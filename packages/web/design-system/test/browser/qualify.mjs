@@ -19,6 +19,7 @@ const STORIES = {
   dropdown: 'core-dropdownmenu--actions',
   disabled: 'core-button--disabled',
   select: 'core-select--default',
+  selectAnimated: 'core-select--animated',
   combobox: 'core-combobox--default',
   composition: 'composition-neutral--default',
   isolation: 'composition-expression-isolation--default',
@@ -118,6 +119,7 @@ const results = [];
 const blocked = [];
 const consoleErrors = [];
 let activeErrors = [];
+let activeConsole = [];
 
 const pass = (detail = {}) => ({ status: 'pass', ...detail });
 const manual = (note, detail = {}) => ({ status: 'manual', note, ...detail });
@@ -127,6 +129,7 @@ async function check(name, fn) {
   const started = Date.now();
   const entry = { name, status: 'fail', ms: 0 };
   activeErrors = [];
+  activeConsole = [];
   try {
     const outcome = await fn();
     if (!outcome || !['pass', 'fail', 'manual'].includes(outcome.status)) {
@@ -137,7 +140,9 @@ async function check(name, fn) {
   } catch (error) {
     entry.status = 'fail';
     entry.error = String(error?.message ?? error).slice(0, 800);
+    if (error?.detail) entry.detail = error.detail;
   }
+  if (activeConsole.length) entry.consoleErrors = [...activeConsole];
   if (activeErrors.length) {
     entry.status = 'fail';
     entry.pageErrors = [...activeErrors];
@@ -266,17 +271,50 @@ async function withPage(options, fn) {
     });
     const page = await context.newPage();
     const requests = [];
-    page.on('request', (request) => requests.push(request.url()));
+    requests.phase = 'load';
+    page.on('request', (request) =>
+      requests.push({
+        url: request.url(),
+        method: request.method(),
+        resourceType: request.resourceType(),
+        navigation: request.isNavigationRequest(),
+        phase: requests.phase,
+      }),
+    );
     page.on('pageerror', (error) =>
       activeErrors.push(`pageerror: ${error.message}`),
     );
     page.on('console', (message) => {
-      if (message.type() === 'error') consoleErrors.push(message.text());
+      if (message.type() !== 'error') return;
+      consoleErrors.push(message.text());
+      activeConsole.push(`${message.text()} @ ${page.url()}`);
     });
     return await fn(page, requests);
   } finally {
     await context.close().catch(() => {});
   }
+}
+
+/** Bounded settlement: no new request for a short quiet window. */
+async function settleRequests(requests) {
+  const deadline = Date.now() + STEP_TIMEOUT_MS;
+  let seen = -1;
+  while (seen !== requests.length) {
+    assert(Date.now() < deadline, 'requests did not settle');
+    seen = requests.length;
+    await sleep(500);
+  }
+}
+
+/** Some story element other than screen-reader-only text has a visible box. */
+function storyHasContent() {
+  if (document.querySelector('.sb-errordisplay')?.checkVisibility?.())
+    return true;
+  return [...document.querySelectorAll('#storybook-root *')].some((el) => {
+    if (el.closest('.sr-only')) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && el.checkVisibility();
+  });
 }
 
 async function openStory(page, id, ready) {
@@ -285,13 +323,11 @@ async function openStory(page, id, ready) {
     waitUntil: 'load',
   });
   assert(res?.ok(), `story ${id} HTTP ${res?.status()}`);
-  await page.waitForFunction(
-    () =>
-      (document.querySelector('#storybook-root')?.childElementCount ?? 0) > 0 ||
-      document.querySelector('.sb-errordisplay')?.checkVisibility?.(),
-    undefined,
-    { timeout: STEP_TIMEOUT_MS },
-  );
+  await page
+    .waitForFunction(storyHasContent, undefined, { timeout: STEP_TIMEOUT_MS })
+    .catch((error) => {
+      throw new Error(`story ${id}: no visible content (${error.message})`);
+    });
   assert(
     !(await page.locator('.sb-errordisplay').isVisible()),
     `story ${id} errored`,
@@ -439,6 +475,13 @@ function measureColors(el, kind) {
   const cs = getComputedStyle(el);
   const round = (n) => Math.round(n * 100) / 100;
 
+  if (kind === 'surface') {
+    return {
+      ownAlpha: rgba(cs.backgroundColor)[3],
+      effective: backdrop(el).map(Math.round),
+    };
+  }
+
   if (kind === 'text') {
     const bg = backdrop(el);
     const fg = over(rgba(cs.color), bg);
@@ -463,7 +506,11 @@ function measureColors(el, kind) {
   // kind === 'focus': the visible indicator colour against the surroundings.
   let source = 'border';
   let css = cs.borderTopColor;
-  if (cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0) {
+  if (
+    cs.outlineStyle !== 'none' &&
+    parseFloat(cs.outlineWidth) > 0 &&
+    rgba(cs.outlineColor)[3] > 0
+  ) {
     source = 'outline';
     css = cs.outlineColor;
   } else if (cs.boxShadow !== 'none') {
@@ -496,35 +543,93 @@ const focusSignature = (el) => {
 
 async function assertContrast(label, loc, kind) {
   const m = await loc.evaluate(measureColors, kind);
-  assert(
-    m.ratio >= m.required,
-    `${label}: ${kind} contrast ${m.ratio} < ${m.required}`,
-  );
+  if (m.ratio < m.required) {
+    const error = new Error(
+      `${label}: ${kind} contrast ${m.ratio} < ${m.required}`,
+    );
+    error.detail = { label, ...m };
+    throw error;
+  }
   return { label, ...m };
+}
+
+/** Composite inputs draw focus on their wrapper; other controls on themselves. */
+function indicatorOwner(el) {
+  const wrapper = {
+    'input-group-control': '[data-slot="input-group"]',
+    'combobox-chip-input': '[data-slot="combobox-chips"]',
+  }[el.getAttribute('data-slot')];
+  return wrapper ? el.closest(wrapper) : el;
 }
 
 /** Keyboard-modality focus: indicator must appear, change style and contrast. */
 async function assertFocusIndicator(page, label, loc, { forcedColors }) {
-  const before = await loc.evaluate(focusSignature);
+  const owner = (await loc.evaluateHandle(indicatorOwner)).asElement();
+  assert(owner, `${label}: no indicator owner`);
+  const composite = await loc.evaluate((el, node) => el !== node, owner);
+  const before = await owner.evaluate(focusSignature);
   await page.keyboard.press('Shift');
   await loc.focus();
   assert(
-    await loc.evaluate((el) => el.matches(':focus-visible')),
+    await loc.evaluate(
+      (el) => el === document.activeElement && el.matches(':focus-visible'),
+    ),
     `${label}: not :focus-visible after keyboard focus`,
   );
   await sleep(250); // let a bounded CSS transition (<=150ms) finish
-  const after = await loc.evaluate(focusSignature);
+  const after = await owner.evaluate(focusSignature);
   assert(after !== before, `${label}: focus indicator did not change style`);
-  if (forcedColors) {
-    const outline = await loc.evaluate(
-      (el) =>
-        getComputedStyle(el).outlineStyle !== 'none' &&
-        parseFloat(getComputedStyle(el).outlineWidth) > 0,
+  if (composite) {
+    assertEqual(
+      await loc.evaluate((el) => getComputedStyle(el).outlineStyle),
+      'none',
+      `${label}: nested outline on the inner control`,
     );
-    assert(outline, `${label}: no outline in forced colors`);
-    return { label, forcedColors: true };
   }
-  return assertContrast(label, loc, 'focus');
+  if (forcedColors) {
+    const outline = await owner.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return {
+        style: cs.outlineStyle,
+        width: cs.outlineWidth,
+        color: cs.outlineColor,
+      };
+    });
+    assert(
+      outline.style !== 'none' &&
+        parseFloat(outline.width) > 0 &&
+        !/rgba\([^)]*,\s*0\)$/.test(outline.color),
+      `${label}: no outline in forced colors ${JSON.stringify(outline)}`,
+    );
+    return { label, composite, forcedColors: true, ...outline };
+  }
+  return { composite, ...(await assertContrast(label, owner, 'focus')) };
+}
+
+/**
+ * Run every target even after one fails. Any failure fails the check; the
+ * successful measurements and every failure are both kept.
+ */
+async function measureEach(targets, detail = {}) {
+  const measured = [];
+  const failures = [];
+  for (const [label, run] of targets) {
+    try {
+      measured.push((await run()) ?? { label });
+    } catch (error) {
+      failures.push({
+        label,
+        error: String(error?.message ?? error).split('\n')[0],
+        measurement: error?.detail ?? null,
+      });
+    }
+  }
+  const out = { ...detail, measured, failures };
+  if (!failures.length) return pass(out);
+  return failed(
+    `${failures.length} of ${targets.length} targets failed: ${failures.map((f) => f.error).join(' | ')}`,
+    out,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -784,7 +889,12 @@ const LAYOUT_TARGETS = {
         submit: n.submit,
       },
       border: { name: n.name, choice: n.choice },
-      focus: { name: n.name, choice: n.choice, submit: n.submit },
+      focus: {
+        name: n.name,
+        choice: n.choice,
+        reference: n.ref,
+        submit: n.submit,
+      },
     };
   },
   expression: (page) => {
@@ -803,31 +913,111 @@ const LAYOUT_TARGETS = {
   },
 };
 
+const focusTargets = (page, targets, forcedColors) =>
+  Object.entries(targets).map(([label, loc]) => [
+    `focus ${label}`,
+    () => assertFocusIndicator(page, `focus ${label}`, loc, { forcedColors }),
+  ]);
+
 async function layoutScenario(page, kind, width) {
   const targets = LAYOUT_TARGETS[kind](page);
   const s = await sizes(page);
-  assert(
-    s.scrollWidth <= s.clientWidth,
-    `horizontal overflow ${s.scrollWidth} > ${s.clientWidth}`,
-  );
-  const box = await page.getByTestId(ROOT_ID[kind]).boundingBox();
-  assert(box && box.width > 0, 'fixture root has no rendered box');
-  assert(
-    box.x >= -1 && box.x + box.width <= width + 1,
-    `fixture root outside viewport: x=${box.x} w=${box.width}`,
-  );
-  const measured = [];
-  for (const [label, loc] of Object.entries(targets.text))
-    measured.push(await assertContrast(`text ${label}`, loc, 'text'));
-  for (const [label, loc] of Object.entries(targets.border))
-    measured.push(await assertContrast(`control ${label}`, loc, 'border'));
-  for (const [label, loc] of Object.entries(targets.focus))
-    measured.push(
-      await assertFocusIndicator(page, `focus ${label}`, loc, {
-        forcedColors: false,
-      }),
+  const reflow = async () => {
+    assert(
+      s.scrollWidth <= s.clientWidth,
+      `horizontal overflow ${s.scrollWidth} > ${s.clientWidth}`,
     );
-  return pass({ ...s, rootWidth: box.width, measured });
+    const box = await page.getByTestId(ROOT_ID[kind]).boundingBox();
+    assert(box && box.width > 0, 'fixture root has no rendered box');
+    assert(
+      box.x >= -1 && box.x + box.width <= width + 1,
+      `fixture root outside viewport: x=${box.x} w=${box.width}`,
+    );
+    return { label: 'reflow', rootWidth: box.width };
+  };
+  const contrast = (group, prefix, kind_) =>
+    Object.entries(group).map(([label, loc]) => [
+      `${prefix} ${label}`,
+      () => assertContrast(`${prefix} ${label}`, loc, kind_),
+    ]);
+  return measureEach(
+    [
+      ['reflow', reflow],
+      ...contrast(targets.text, 'text', 'text'),
+      ...contrast(targets.border, 'control', 'border'),
+      ...focusTargets(page, targets.focus, false),
+    ],
+    s,
+  );
+}
+
+// Focus witnesses for controls the shared fixtures do not contain.
+const STORY_FOCUS_TARGETS = [
+  [
+    'input group',
+    'core-inputgroup--with-addon',
+    (page) => page.getByPlaceholder('tavern.offscreen.local'),
+  ],
+  [
+    'combobox chips',
+    'core-combobox--chips',
+    (page) => page.getByRole('combobox', { name: 'Colors', exact: true }),
+  ],
+  [
+    'checkbox',
+    'forms-checkbox--default',
+    (page) => page.getByRole('checkbox', { name: 'Accept terms' }),
+  ],
+  [
+    'radio',
+    'forms-radiogroup--default',
+    (page) => page.getByRole('radio', { name: 'Option A' }),
+  ],
+  [
+    'switch',
+    'forms-switch--default',
+    (page) => page.getByRole('switch', { name: 'Notifications' }),
+  ],
+  [
+    'textarea',
+    'core-textarea--default',
+    (page) => page.getByPlaceholder('Write a short note'),
+  ],
+];
+
+function registerStoryFocusChecks() {
+  const tasks = [];
+  for (const scheme of SCHEMES) {
+    for (const forcedColors of [false, true]) {
+      const mode = forcedColors ? 'forced-colors focus' : 'focus';
+      tasks.push(() =>
+        check(`workshop: component ${mode} ${scheme}`, () =>
+          withPage(
+            {
+              colorScheme: scheme,
+              forcedColors: forcedColors ? 'active' : 'none',
+            },
+            (page) =>
+              measureEach(
+                STORY_FOCUS_TARGETS.map(([label, id, locate]) => [
+                  `focus ${label}`,
+                  async () => {
+                    await openStory(page, id);
+                    return assertFocusIndicator(
+                      page,
+                      `focus ${label}`,
+                      locate(page),
+                      { forcedColors },
+                    );
+                  },
+                ]),
+              ),
+          ),
+        ),
+      );
+    }
+  }
+  return tasks;
 }
 
 function registerLayoutChecks(surface, kind) {
@@ -858,16 +1048,9 @@ function registerLayoutChecks(surface, kind) {
           },
           async (page) => {
             await surface.open[kind](page);
-            const measured = [];
-            for (const [label, loc] of Object.entries(
-              LAYOUT_TARGETS[kind](page).focus,
-            ))
-              measured.push(
-                await assertFocusIndicator(page, `focus ${label}`, loc, {
-                  forcedColors: true,
-                }),
-              );
-            return pass({ measured });
+            return measureEach(
+              focusTargets(page, LAYOUT_TARGETS[kind](page).focus, true),
+            );
           },
         ),
       ),
@@ -884,39 +1067,65 @@ function registerLayoutChecks(surface, kind) {
   return tasks;
 }
 
+/** The visible Select Popup that owns the open listbox, not the inner list. */
+const selectPopup = (page) =>
+  page
+    .locator('[data-slot="select-content"]')
+    .filter({ has: page.getByRole('listbox') })
+    .filter({ visible: true });
+
+/** Settled computed values of an open Select popup against the fixture root. */
+async function readSelectPopup(page, rootId) {
+  const popup = selectPopup(page);
+  await popup.waitFor();
+  await eventuallyEqual(
+    'popup opening settled',
+    () =>
+      popup.evaluate((el) =>
+        el.getAnimations().every((a) => a.playState !== 'running'),
+      ),
+    true,
+  );
+  const surface = await popup.evaluate(measureColors, 'surface');
+  const theme = await popup.evaluate((el, id) => {
+    const root = document.querySelector(`[data-testid="${id}"]`);
+    const read = (node, name) =>
+      getComputedStyle(node).getPropertyValue(name).trim();
+    return {
+      outsideRoot: !root.contains(el),
+      popoverVar: read(el, '--popover'),
+      rootPopoverVar: read(root, '--popover'),
+      ringVar: read(el, '--ring'),
+      rootRingVar: read(root, '--ring'),
+      background: getComputedStyle(el).backgroundColor,
+    };
+  }, rootId);
+  return { ...theme, ...surface };
+}
+
 /** Computed values of a portalled popup against its in-root counterparts. */
 async function readPortalTheme(page, kind) {
   const trigger =
     kind === 'neutral' ? neutral(page).choice : expression(page).choice;
   await trigger.click();
-  const listbox = page.getByRole('listbox');
-  await listbox.waitFor();
+  const theme = await readSelectPopup(page, ROOT_ID[kind]);
   const option = page
     .getByRole('option')
     .filter({ hasText: /^(Choice 1|Board the ferry)$/ });
   const text = await assertContrast('portal option text', option, 'text');
-  const theme = await listbox.evaluate((el, rootId) => {
-    const root = document.querySelector(`[data-testid="${rootId}"]`);
-    const own = getComputedStyle(el);
-    const rootStyle = getComputedStyle(root);
-    return {
-      outsideRoot: !root.contains(el),
-      popoverVar: own.getPropertyValue('--popover').trim(),
-      rootPopoverVar: rootStyle.getPropertyValue('--popover').trim(),
-      background: own.backgroundColor,
-    };
-  }, ROOT_ID[kind]);
   assert(
     theme.outsideRoot,
     'select popup is not portalled outside the fixture root',
   );
+  assert(theme.ownAlpha > 0, `popup background unpainted: ${theme.background}`);
   assertEqual(
     theme.popoverVar,
     theme.rootPopoverVar,
     '--popover portal vs root',
   );
+  assertEqual(theme.ringVar, theme.rootRingVar, '--ring portal vs root');
   await page.keyboard.press('Escape');
-  await listbox.waitFor({ state: 'hidden' });
+  await page.getByRole('listbox').waitFor({ state: 'hidden' });
   return { ...theme, text };
 }
 
@@ -936,16 +1145,17 @@ function registerPortalParityCheck(surface, kind) {
           );
         }
         assert(
-          out.light.background !== out.dark.background,
-          `popup background identical in both schemes: ${out.light.background}`,
+          JSON.stringify(out.light.effective) !==
+            JSON.stringify(out.dark.effective),
+          `popup background identical in both schemes: ${out.light.effective}`,
         );
         return pass(out);
       },
     );
 }
 
-const motionRead = (loc) =>
-  loc.evaluate((el) => {
+const motionRead = (loc, maxDepth = 4) =>
+  loc.evaluate((el, limit) => {
     const secs = (value) =>
       Math.max(
         0,
@@ -958,7 +1168,7 @@ const motionRead = (loc) =>
     const entries = [];
     for (
       let n = el, depth = 0;
-      n && depth < 4;
+      n && depth < limit;
       n = n.parentElement, depth += 1
     ) {
       const cs = getComputedStyle(n);
@@ -973,7 +1183,7 @@ const motionRead = (loc) =>
       });
     }
     return entries;
-  });
+  }, maxDepth);
 
 const hasMotion = (entries) =>
   entries.some(
@@ -982,15 +1192,25 @@ const hasMotion = (entries) =>
       e.transitionSeconds > 0,
   );
 
+const hasAnimation = (entries) =>
+  entries.some((e) => e.animationName !== 'none' && e.animationSeconds > 0);
+
 function registerReducedMotionChecks() {
-  const openPopup = async (page) => {
-    await openStory(page, STORIES.select);
-    const trigger = page.getByRole('combobox');
-    await trigger.click();
-    return page.getByRole('listbox');
+  // The popup itself only: the default item-aligned popup never animates.
+  const readPopup = async (page) => {
+    await openStory(page, STORIES.selectAnimated);
+    await page.getByRole('combobox', { name: 'Option', exact: true }).click();
+    const popup = selectPopup(page);
+    await popup.waitFor();
+    assertEqual(
+      await popup.getAttribute('data-align-trigger'),
+      'false',
+      'animated popup is not item-aligned',
+    );
+    return motionRead(popup, 1);
   };
   const scenarios = {
-    'opened Select popup': async (page) => motionRead(await openPopup(page)),
+    'opened Select popup': readPopup,
     Spinner: async (page) => {
       await openStory(page, STORIES.spinner);
       return motionRead(page.locator('[data-slot="spinner"]'));
@@ -1013,7 +1233,12 @@ function registerReducedMotionChecks() {
             !hasMotion(reduced),
             `motion present under reduce: ${JSON.stringify(reduced)}`,
           );
-          if (!hasMotion(normal))
+          if (read === readPopup) {
+            assert(
+              hasAnimation(normal),
+              `popup did not animate under normal motion: ${JSON.stringify(normal)}`,
+            );
+          } else if (!hasMotion(normal))
             return manual(
               'normal-motion control showed no animation, so reduction is unproven',
               { reduced, normal },
@@ -1318,13 +1543,23 @@ const CAPACITY_SCENARIOS = {
       'navigation viewport does not scroll',
     );
     const late = nav.getByRole('button', { name: 'Section 100', exact: true });
+    const intersects = () =>
+      late.evaluate((el) => {
+        const v = el
+          .closest('[data-slot="scroll-area-viewport"]')
+          .getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        return (
+          r.bottom > v.top &&
+          r.top < v.bottom &&
+          r.right > v.left &&
+          r.left < v.right
+        );
+      });
+    assertEqual(await intersects(), false, 'late section before scrolling');
     const scroll = await timed(async () => {
       await viewport.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
-      await eventually(
-        'late section visible',
-        () => late.isVisible(),
-        (v) => v === true,
-      );
+      await eventuallyEqual('late section in viewport', intersects, true);
     });
     return pass({
       logicalEntries: 296,
@@ -1338,6 +1573,7 @@ const CAPACITY_SCENARIOS = {
   async 'data: 100 rows of 1,000, paging to next and last, 40,000 inert chars'(
     page,
     requests,
+    surface,
   ) {
     await page.getByRole('tab', { name: 'Data' }).click();
     const rows = page.locator('tbody tr[data-row-id]');
@@ -1345,7 +1581,10 @@ const CAPACITY_SCENARIOS = {
     const next = page.getByRole('button', { name: 'Next page' });
     await waitCount('rendered rows', rows, 100);
     await expectText('range', range, 'Rows 1–100 of 1,000');
+    await settleRequests(requests);
     const before = requests.length;
+    const url = page.url();
+    requests.phase = 'paging';
     await next.click();
     await expectText('range page 2', range, 'Rows 101–200 of 1,000');
     await waitCount('row-101', page.locator('[data-row-id="row-101"]'), 1);
@@ -1360,8 +1599,31 @@ const CAPACITY_SCENARIOS = {
       childElements: el.childElementCount,
     }));
     assertEqual(inert, { chars: 40_000, childElements: 0 }, 'inert text');
-    assertEqual(requests.length, before, 'requests while paging');
-    return pass({ ...inert, ...(await sizes(page)) });
+    await settleRequests(requests);
+    assertEqual(page.url(), url, 'navigation while paging');
+    const initial = new Set(requests.slice(0, before).map((r) => r.url));
+    // Incidental only: a workshop static asset the initial load already asked for.
+    const isInitialAsset = (r) =>
+      surface === 'workshop' &&
+      r.method === 'GET' &&
+      !r.navigation &&
+      ['script', 'stylesheet', 'font', 'image'].includes(r.resourceType) &&
+      new URL(r.url).origin === workshopUrl.origin &&
+      initial.has(r.url);
+    const during = requests.slice(before);
+    const detail = {
+      ...inert,
+      ...(await sizes(page)),
+      initialRequests: before,
+      incidentalRequests: during.filter(isInitialAsset),
+      unexplainedRequests: during.filter((r) => !isInitialAsset(r)),
+    };
+    if (detail.unexplainedRequests.length)
+      return failed(
+        `requests while paging: ${detail.unexplainedRequests.map((r) => `${r.method} ${r.resourceType} ${r.url}`).join(' | ')}`,
+        detail,
+      );
+    return pass(detail);
   },
 
   async 'reference list: late id found among 1,000, counts recorded'(page) {
@@ -1406,7 +1668,7 @@ function registerCapacityChecks(surface) {
         check(`${surface.key}: capacity ${name}`, () =>
           withPage({}, async (page, requests) => {
             await surface.open.neutral(page);
-            return scenario(page, requests);
+            return scenario(page, requests, surface.key);
           }),
         ),
   );
@@ -1501,6 +1763,8 @@ const FAMILIES = {
     stories: ['core-alertdialog--discard-draft'],
     async run(page) {
       await go(page, 'core-alertdialog--discard-draft');
+      const count = page.getByTestId('discard-count');
+      await expectText('initial count', count, 'Discarded 0');
       const trigger = button(page, 'Discard draft');
       const dialog = page.getByRole('alertdialog', {
         name: 'Discard this draft journal?',
@@ -1511,13 +1775,16 @@ const FAMILIES = {
       await dialog.getByRole('button', { name: 'Keep editing' }).click();
       await dialog.waitFor({ state: 'hidden' });
       await waitFocused('focus after cancel', trigger);
+      await expectText('count after cancel', count, 'Discarded 0');
       await trigger.click();
       await dialog.waitFor();
       await page.keyboard.press('Escape');
       await dialog.waitFor({ state: 'hidden' });
+      await expectText('count after Escape', count, 'Discarded 0');
       await trigger.click();
       await dialog.getByRole('button', { name: 'Discard draft' }).click();
       await dialog.waitFor({ state: 'hidden' });
+      await expectText('count after confirm', count, 'Discarded 1');
     },
   },
   'Feedback/Alert': {
@@ -1553,7 +1820,10 @@ const FAMILIES = {
         'Ghost',
         'Link',
       ])
-        await page.getByText(label, { exact: true }).waitFor();
+        await page
+          .locator('#storybook-root [data-slot="badge"]')
+          .filter({ hasText: new RegExp(`^${label}$`) })
+          .waitFor();
     },
   },
   'Core/Breadcrumb': {
@@ -1710,21 +1980,35 @@ const FAMILIES = {
     ],
     async run(page) {
       await go(page, 'core-combobox--default');
-      const input = page.getByRole('combobox');
+      const input = page.getByRole('combobox', { name: 'Color', exact: true });
+      const selected = page.getByTestId('combobox-selected-id');
+      await expectText('initial id', selected, 'none');
       await input.click();
       await input.pressSequentially('bl');
+      await waitCount(
+        'filtered out',
+        page.getByRole('option', { name: 'Red', exact: true }),
+        0,
+      );
       await page.getByRole('option', { name: 'Blue', exact: true }).click();
-      assertEqual(await input.inputValue(), 'Blue', 'selected value');
+      await eventuallyEqual('visible label', () => input.inputValue(), 'Blue');
+      await expectText('selected id', selected, 'blue');
       await page.getByRole('button', { name: 'Clear selection' }).click();
-      assertEqual(await input.inputValue(), '', 'after clear');
+      await eventuallyEqual('after clear', () => input.inputValue(), '');
+      await expectText('id after clear', selected, 'none');
       await input.pressSequentially('zzz');
       await page.getByText('No colors found').waitFor();
       await go(page, 'core-combobox--disabled');
       assert(
-        await page.getByRole('combobox').isDisabled(),
+        await page
+          .getByRole('combobox', { name: 'Color', exact: true })
+          .isDisabled(),
         'disabled combobox enabled',
       );
       await go(page, 'core-combobox--chips');
+      await page
+        .getByRole('combobox', { name: 'Colors', exact: true })
+        .waitFor();
       const chips = page.locator('[data-slot="combobox-chip"]');
       await waitCount('chips', chips, 2);
       await chips
@@ -1753,7 +2037,8 @@ const FAMILIES = {
       await overlayCycle(page, { trigger, popup: menu });
       await trigger.click();
       await menu.waitFor();
-      await page
+      const group = page.getByRole('group', { name: 'Route tools' });
+      await group
         .getByRole('menuitem', { name: 'Mark silt strider stop' })
         .click();
       await menu.waitFor({ state: 'hidden' });
@@ -1776,9 +2061,10 @@ const FAMILIES = {
     async run(page) {
       await go(page, 'core-field--default');
       const email = page.getByLabel('Email');
-      assert(
-        (await describedByText(email)).includes('We never share your email.'),
-        'help not linked',
+      assertEqual(
+        await describedByText(email),
+        ['We never share your email.'],
+        'linked help',
       );
       await go(page, 'core-field--disabled');
       const user = page.getByLabel('Username');
@@ -1791,6 +2077,11 @@ const FAMILIES = {
       await go(page, 'core-field--with-error');
       const code = page.getByLabel('Code');
       await invalidState(code, 'field');
+      assertEqual(
+        await describedByText(code),
+        ['Enter a valid code.'],
+        'linked error',
+      );
       await page
         .getByRole('alert')
         .filter({ hasText: 'Enter a valid code.' })
@@ -1819,7 +2110,10 @@ const FAMILIES = {
     stories: ['core-label--default', 'core-label--disabled-field'],
     async run(page) {
       await go(page, 'core-label--default');
-      await page.getByText('Name', { exact: true }).click();
+      await page
+        .locator('#storybook-root [data-slot="label"]')
+        .filter({ hasText: /^Name$/ })
+        .click();
       await waitFocused('label click focuses input', page.getByLabel('Name'));
       await go(page, 'core-label--disabled-field');
       assert(
@@ -1970,10 +2264,16 @@ const FAMILIES = {
       'core-select--default',
       'core-select--disabled',
       'core-select--invalid',
+      'core-select--animated',
     ],
     async run(page) {
       await go(page, 'core-select--default');
-      const trigger = page.getByRole('combobox');
+      const option = () =>
+        page.getByRole('combobox', { name: 'Option', exact: true });
+      const trigger = option();
+      const selected = page.getByTestId('select-selected-id');
+      await expectText('initial label', trigger, 'Option one');
+      await expectText('initial id', selected, 'one');
       await trigger.focus();
       await page.keyboard.press('Enter');
       const three = page.getByRole('option', {
@@ -1982,20 +2282,16 @@ const FAMILIES = {
       });
       await three.waitFor();
       await attemptDisabledClick(three);
+      await expectText('id after disabled attempt', selected, 'one');
       await page
         .getByRole('option', { name: 'Option two', exact: true })
         .click();
-      assert(
-        (await textOf(trigger)).includes('Option two'),
-        'trigger lacks Option two',
-      );
+      await expectText('selected label', trigger, 'Option two');
+      await expectText('selected id', selected, 'two');
       await go(page, 'core-select--disabled');
-      assert(
-        await page.getByRole('combobox').isDisabled(),
-        'disabled select enabled',
-      );
+      assert(await option().isDisabled(), 'disabled select enabled');
       await go(page, 'core-select--invalid');
-      await invalidState(page.getByRole('combobox'), 'select');
+      await invalidState(option(), 'select');
     },
   },
   'Core/Separator': {
@@ -2032,12 +2328,15 @@ const FAMILIES = {
       await go(page, 'feedback-skeleton--default');
       const skeletons = page.locator('[data-slot="skeleton"]');
       await waitCount('skeleton blocks', skeletons, 2);
-      const widths = await skeletons.evaluateAll((els) =>
-        els.map((el) => el.getBoundingClientRect().width),
+      const boxes = await skeletons.evaluateAll((els) =>
+        els.map((el) => {
+          const r = el.getBoundingClientRect();
+          return { width: r.width, height: r.height };
+        }),
       );
       assert(
-        widths.every((w) => w > 0),
-        `skeleton has no width: ${widths}`,
+        boxes.every((b) => b.width > 0 && b.height > 0),
+        `skeleton has an empty box: ${JSON.stringify(boxes)}`,
       );
     },
   },
@@ -2159,13 +2458,57 @@ const FAMILIES = {
     async run(page) {
       await go(page, 'core-tooltip--hint');
       const trigger = button(page, 'Inspect chitin');
-      const tip = page.getByRole('tooltip');
-      assertEqual(await tip.count(), 0, 'tooltip before focus');
-      await page.keyboard.press('Tab');
-      await waitFocused('trigger focused', trigger);
-      await tip.waitFor();
-      await page.keyboard.press('Escape');
-      await tip.waitFor({ state: 'hidden' });
+      // Base UI renders no tooltip role, so the popup is located by slot.
+      const tip = page.locator('[data-slot="tooltip-content"]');
+      const text = 'Durability fair; no fresh gouges from cliff racers.';
+      try {
+        await page.bringToFront();
+        await page.locator('body').click({ position: { x: 2, y: 2 } });
+        assert(
+          await page.evaluate(
+            () =>
+              document.hasFocus() && document.activeElement === document.body,
+          ),
+          'document body does not hold focus before Tab',
+        );
+        await waitCount('tooltip before focus', tip, 0);
+        await page.keyboard.press('Tab');
+        await waitFocused('trigger focused', trigger);
+        assert(
+          await trigger.evaluate((el) => el.matches(':focus-visible')),
+          'trigger not :focus-visible after Tab',
+        );
+        await tip.waitFor();
+        await expectText('keyboard tooltip text', tip, text);
+        await page.keyboard.press('Escape');
+        await tip.waitFor({ state: 'hidden' });
+        await trigger.evaluate((el) => el.blur());
+        await page.mouse.move(0, 0);
+        await trigger.hover();
+        await tip.waitFor();
+        await expectText('hover tooltip text', tip, text);
+        await page.mouse.move(0, 0);
+        await tip.waitFor({ state: 'hidden' });
+      } catch (error) {
+        error.detail = await page.evaluate(() => {
+          const attrs = (el) =>
+            el &&
+            Object.fromEntries(
+              [...el.attributes].map((a) => [a.name, a.value.slice(0, 120)]),
+            );
+          const popup = document.querySelector('[data-slot="tooltip-content"]');
+          return {
+            documentHasFocus: document.hasFocus(),
+            activeElement: document.activeElement?.outerHTML.slice(0, 240),
+            trigger: attrs(
+              document.querySelector('[data-slot="tooltip-trigger"]'),
+            ),
+            popup: popup?.outerHTML.slice(0, 400) ?? null,
+            popupVisible: popup?.checkVisibility() ?? false,
+          };
+        });
+        throw error;
+      }
     },
   },
 };
@@ -2282,9 +2625,13 @@ function registerManualChecks() {
     'IME composition in text input and combobox':
       'Not automatable with native Playwright; execute by hand.',
     'screen-reader names and announcements':
-      'Role/name assertions are not assistive-technology output; verify with a real screen reader.',
+      'Role/name assertions are not assistive-technology output; verify with a real screen reader, including that tooltip text (no tooltip role or description link) is not needed to understand its trigger.',
     'forced colors, reduced motion and dark scheme visual review':
       'Emulated media was asserted by computed style; confirm visually.',
+    'FieldLabel card focus':
+      'No maintained story wraps a Field in a FieldLabel. In a scratch composition, judge whether the inner control outline is enough beside the translucent card halo.',
+    'InputGroup outline inside ComboboxContent':
+      'No maintained story puts an input inside the popup. In a scratch composition, check the 2px outline at 2px offset is not clipped by the rounded overflow-hidden popup.',
     'large-list scroll feel':
       'Timings and counts are recorded, not an SLO; judge 1,000 refs, 5,000-node disclosure and 100-row table by hand.',
   };
@@ -2359,6 +2706,7 @@ async function main() {
     }
     await runAll(overlayChecks());
     await runAll(registerReducedMotionChecks());
+    await runAll(registerStoryFocusChecks());
   }
 
   for (const surface of SURFACES) {

@@ -28,11 +28,13 @@ function OptionSelect({
   disabledValue,
   disabled,
   invalid,
+  alignItemWithTrigger,
 }: {
   options?: typeof OPTIONS;
   disabledValue?: string;
   disabled?: boolean;
   invalid?: boolean;
+  alignItemWithTrigger?: boolean;
 }) {
   const [selected, setSelected] = useState<string | null>('one');
 
@@ -51,7 +53,7 @@ function OptionSelect({
         >
           <SelectValue placeholder="Pick one" />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent alignItemWithTrigger={alignItemWithTrigger}>
           {options.map((option) => (
             <SelectItem
               key={option.value}
@@ -80,4 +82,9 @@ export const Disabled: Story = {
 
 export const Invalid: Story = {
   render: () => <OptionSelect invalid />,
+};
+
+// Opens below the trigger, so the popup animates: the reduced-motion control.
+export const Animated: Story = {
+  render: () => <OptionSelect alignItemWithTrigger={false} />,
 };

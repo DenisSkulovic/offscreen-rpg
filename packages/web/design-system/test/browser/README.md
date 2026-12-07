@@ -27,14 +27,16 @@ The script exits 2 for a missing browser or a non-loopback URL, 1 when any check
 
 - Workshop families: all 31 families, every story loaded with visible content, plus one scenario per family (native keyboard, action and state, and a negative where applicable).
 - Neutral composition (host and workshop): validation, once-only submit with pending refusal, reset retry, rapid and settled Select to Combobox identity, clear, nested dialog Escape and focus return.
-- Layout matrix (host and workshop, both fixtures, light and dark): 320, 375, 768 and 1440 CSS px viewport emulation with reflow, text, control-boundary and focus-indicator contrast, forced-colors focus, portal theme parity, axe.
+- Layout matrix (host and workshop, both fixtures, light and dark): 320, 375, 768 and 1440 CSS px viewport emulation with reflow, text, control-boundary and focus-indicator contrast, forced-colors focus (composite inputs are measured on their InputGroup or ComboboxChips wrapper; every target is measured even after one fails), portal theme parity, axe.
+- Component focus (workshop, light and dark, normal and forced colors): InputGroup, ComboboxChips, Checkbox, RadioGroup, Switch and Textarea stories.
 - Expression isolation (H01 synthetic only): Warm, Cold, No art and Conflict on one mounted fixture in both schemes, immutable fields, options and disabled refusal, platform and portal values unchanged, side-effect counters unchanged, one positive command control.
-- Capacity: 296 visible navigation entries, section 5 expansion and collapse, late-section scroll, 100 of 1,000 data rows with paging, exact 40,000 inert characters, late reference search. Timings and DOM counts are recorded, not judged against an SLO.
-- Reduced motion: opened Select popup, Spinner and Skeleton computed animation under `reduce` versus `no-preference`.
+- Capacity: 296 visible navigation entries, section 5 expansion and collapse, late-section scroll into the viewport, 100 of 1,000 data rows with paging, exact 40,000 inert characters, late reference search. Timings and DOM counts are recorded, not judged against an SLO. A request during paging fails unless it is a workshop static asset the settled initial load already requested.
+- Reduced motion: the `core-select--animated` popup itself, Spinner and Skeleton computed animation under `reduce` versus `no-preference`.
+- Tooltip: real Tab and hover. Base UI renders no tooltip role, so the popup is located by `data-slot`.
 
 ## Results
 
-`<out>/ui-d01-e2-qualify.json` lists every check with `status` (`pass`, `fail`, `manual`), `ms`, measurements, and on failure the exact `error`. Every check must return an explicit status; a missing status or an unhandled exception is `fail`, and any page error fails the check that raised it. Axe `violations` fail a check; `incomplete` rules are kept with full node targets and descriptions under `axe.incomplete` and make the check `manual`, which is never a pass. The rapid and settled Select to Combobox cases are recorded separately. Do not commit traces or the JSON.
+`<out>/ui-d01-e2-qualify.json` lists every check with `status` (`pass`, `fail`, `manual`), `ms`, measurements, and on failure the exact `error`. Every check must return an explicit status; a missing status or an unhandled exception is `fail`, and any page error fails the check that raised it. Console errors are recorded on the check that raised them. Axe `violations` fail a check; `incomplete` rules are kept with full node targets and descriptions under `axe.incomplete` and make the check `manual`, which is never a pass. The rapid and settled Select to Combobox cases are recorded separately. Do not commit traces or the JSON.
 
 ## Cleanup
 
@@ -45,6 +47,7 @@ Every context is closed in `finally` and the browser closes last. Afterwards sto
 - [ ] Triage every axe `incomplete` item in the JSON.
 - [ ] IME composition in text input and combobox.
 - [ ] Visual check of forced colors, reduced motion and dark scheme.
+- [ ] FieldLabel card focus and an InputGroup inside ComboboxContent, in scratch compositions (outline sufficiency and clipping).
 - [ ] Scroll feel with 1,000 refs, 5,000-node disclosure and 100-row table.
 - [ ] Real browser zoom to 200 percent and 400 percent: content reflows, nothing clipped. The 320 to 1440 px matrix is viewport emulation, not zoom.
 - [ ] Screen reader names and announcements for dialog, popover, menu and form errors. Role and name assertions are not assistive-technology output.
