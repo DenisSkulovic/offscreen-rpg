@@ -8,7 +8,7 @@ const columns = (table: PgTable) =>
     .columns.map((column) => column.name)
     .sort();
 
-test('seven relations with the specified columns', () => {
+test('eight relations with the specified columns', () => {
   const expected = new Map<PgTable, [string, string[]]>([
     [
       tables.storytellerProfile,
@@ -26,6 +26,7 @@ test('seven relations with the specified columns', () => {
           'body_sha256',
           'created_at',
           'created_by',
+          'creative_defaults',
           'description',
           'id',
           'name',
@@ -77,8 +78,23 @@ test('seven relations with the specified columns', () => {
         ['profile_revision_id', 'skill_version_id'],
       ],
     ],
+    [
+      tables.storytellerBuiltinRelease,
+      [
+        'storyteller_builtin_release',
+        [
+          'created_at',
+          'manifest_digest',
+          'operator',
+          'profile_id',
+          'revision_id',
+          'source_ref',
+          'source_sequence',
+        ],
+      ],
+    ],
   ]);
-  assert.equal(expected.size, 7);
+  assert.equal(expected.size, 8);
   for (const [table, [name, cols]] of expected) {
     assert.equal(getTableConfig(table).name, name);
     assert.deepEqual(columns(table), cols);
@@ -123,4 +139,45 @@ test('builtin_key presence, role and digest shape are database checks', () => {
       'storyteller_profile_revision_body_sha256_check',
     ),
   );
+  assert.ok(
+    names(tables.storytellerProfileRevision).includes(
+      'storyteller_profile_revision_creative_defaults_check',
+    ),
+  );
+});
+
+test('builtin release keys and checks are named in the schema', () => {
+  const release = getTableConfig(tables.storytellerBuiltinRelease);
+  assert.equal(release.primaryKeys[0]?.name, 'storyteller_builtin_release_pkey');
+  assert.deepEqual(
+    release.primaryKeys[0]?.columns.map((c) => c.name),
+    ['profile_id', 'source_sequence'],
+  );
+  const fkNames = release.foreignKeys.map((f) => f.getName()).sort();
+  assert.deepEqual(fkNames, [
+    'storyteller_builtin_release_profile_id_fkey',
+    'storyteller_builtin_release_profile_revision_fkey',
+  ]);
+  for (const fk of release.foreignKeys) {
+    assert.equal(fk.onDelete, 'restrict', fk.getName());
+    assert.equal(fk.onUpdate, 'restrict', fk.getName());
+  }
+  const revisionFk = release.foreignKeys.find(
+    (f) => f.getName() === 'storyteller_builtin_release_profile_revision_fkey',
+  );
+  assert.deepEqual(
+    revisionFk?.reference().columns.map((c) => c.name),
+    ['profile_id', 'revision_id'],
+  );
+  assert.deepEqual(
+    revisionFk?.reference().foreignColumns.map((c) => c.name),
+    ['profile_id', 'id'],
+  );
+  const checkNames = release.checks.map((c) => c.name).sort();
+  assert.deepEqual(checkNames, [
+    'storyteller_builtin_release_manifest_digest_check',
+    'storyteller_builtin_release_operator_check',
+    'storyteller_builtin_release_source_ref_check',
+    'storyteller_builtin_release_source_sequence_check',
+  ]);
 });

@@ -30,6 +30,7 @@ export type TurnOutcome = Readonly<{
   submitted?: JSONValue;    // projected output of the accepted submission tool (tool terminal only)
   steps: number;            // generateStep reservations
   toolAttempts: number;     // reserved attempts, never refunded
+  notInvoked: readonly string[]; // effect keys reserved but never passed to invokeTool, in order
   effects: Readonly<{ knownEffectIds: readonly string[]; unresolvedEffectRefs: readonly string[] }>;
   cleanup: 'settled' | 'quarantined';
 }>;
@@ -49,6 +50,7 @@ export interface OutcomeRecorder {
   reserveStep(): void;
   reserveAttempts(count: number): void;
   knownEffect(id: string): void;
+  notInvoked(key: string): void;
   unresolvedEffect(ref: string): void;
   quarantine(): void;
   stop(code: TurnCode): void;
@@ -62,6 +64,7 @@ export function createOutcomeRecorder(identity: TurnIdentity): OutcomeRecorder {
   let quarantined = false;
   const known: string[] = [];
   const unresolved: string[] = [];
+  const skipped: string[] = [];
 
   const build = (code: TurnCode, accepted?: AcceptedAnswer): TurnOutcome => ({
     taskId: identity.taskId,
@@ -74,6 +77,7 @@ export function createOutcomeRecorder(identity: TurnIdentity): OutcomeRecorder {
     ...(code === 'ok' && accepted?.submitted !== undefined ? { submitted: accepted.submitted } : {}),
     steps,
     toolAttempts,
+    notInvoked: [...skipped],
     effects: { knownEffectIds: [...known], unresolvedEffectRefs: [...unresolved] },
     cleanup: quarantined || unresolved.length > 0 ? 'quarantined' : 'settled',
   });
@@ -84,6 +88,7 @@ export function createOutcomeRecorder(identity: TurnIdentity): OutcomeRecorder {
     get toolAttempts() { return toolAttempts; },
     reserveStep() { steps += 1; },
     reserveAttempts(count) { toolAttempts += count; },
+    notInvoked(key) { if (!skipped.includes(key)) skipped.push(key); },
     knownEffect(id) { if (!known.includes(id)) known.push(id); },
     unresolvedEffect(ref) { if (!unresolved.includes(ref)) unresolved.push(ref); },
     quarantine() { quarantined = true; },

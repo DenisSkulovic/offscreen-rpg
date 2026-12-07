@@ -1,0 +1,235 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { test } from 'node:test';
+import {
+  builtinReleaseDigest,
+  PROFILE_LIMITS,
+  type BuiltinManifest,
+} from '@offscreen/storyteller';
+import { validateReleaseTree } from '../src/validate-release-tree.js';
+
+const testDir = dirname(fileURLToPath(import.meta.url));
+const packageRoot = join(testDir, '..', '..');
+const repoRoot = join(packageRoot, '..', '..');
+const contentRoot = join(repoRoot, 'content/storyteller');
+const cliPath = join(packageRoot, 'dist/src/cli.js');
+
+function runCli(args: string[], env?: NodeJS.ProcessEnv) {
+  return execFileSync(process.execPath, [cliPath, ...args], {
+    cwd: packageRoot,
+    encoding: 'utf8',
+    env: { ...process.env, ...env },
+  });
+}
+
+function runCliFails(args: string[], env?: NodeJS.ProcessEnv) {
+  try {
+    execFileSync(process.execPath, [cliPath, ...args], {
+      cwd: packageRoot,
+      encoding: 'utf8',
+      stdio: 'pipe',
+      env: { ...process.env, ...env },
+    });
+    throw new Error('expected failure');
+  } catch (error) {
+    const err = error as { status?: number; stderr?: Buffer; stdout?: Buffer };
+    if (err.status === undefined) throw error;
+    return {
+      status: err.status,
+      stderr: err.stderr?.toString('utf8') ?? '',
+      stdout: err.stdout?.toString('utf8') ?? '',
+    };
+  }
+}
+
+test('check over committed content/storyteller succeeds without a database', async () => {
+  const validated = await validateReleaseTree(contentRoot);
+  assert.equal(validated.ok, true);
+  if (!validated.ok) return;
+
+  assert.equal(validated.profiles.length, 4);
+  const skillNames = new Set(
+    validated.profiles[0]?.manifest.skills.map((skill) => skill.name) ?? [],
+  );
+  assert.equal(skillNames.size, 5);
+  assert.deepEqual(
+    [...skillNames].sort(),
+    [
+      'compose-passage',
+      'develop-corpus',
+      'interpret-premise',
+      'offer-intentions',
+      'reconcile-continuity',
+    ],
+  );
+
+  for (const profile of validated.profiles) {
+    const bodyBytes = Buffer.from(profile.body, 'utf8');
+    assert.ok(bodyBytes.length <= PROFILE_LIMITS.bodyBytes);
+    assert.ok(profile.manifest.name.length <= PROFILE_LIMITS.nameUnits);
+    assert.ok(
+      profile.manifest.description.length <= PROFILE_LIMITS.descriptionUnits,
+    );
+    const digest = builtinReleaseDigest(profile.manifest);
+    assert.equal(digest, profile.manifestDigest);
+  }
+
+  const output = runCli(['check', contentRoot]);
+  const lines = output.trim().split('\n');
+  assert.equal(lines.length, 4);
+  for (const line of lines) {
+    const item = JSON.parse(line) as {
+      key: string;
+      sourceSequence: number;
+      manifestDigest: string;
+    };
+    assert.equal(item.sourceSequence, 1);
+    assert.match(item.manifestDigest, /^[0-9a-f]{64}$/);
+  }
+});
+
+test('negative fixtures are refused during validation without connecting', async () => {
+  const freshFixture = () => {
+    const base = mkdtempSync(join(tmpdir(), 'storyteller-publish-'));
+    cpSync(contentRoot, base, { recursive: true });
+    return base;
+  };
+
+  const bodyBase = freshFixture();
+  try {
+    const tamperBody = join(bodyBase, 'profiles/novelist/PROFILE.md');
+    writeFileSync(tamperBody, readFileSync(tamperBody, 'utf8') + 'x', 'utf8');
+    const bodyTamper = await validateReleaseTree(bodyBase);
+    assert.equal(bodyTamper.ok, false);
+  } finally {
+    rmSync(bodyBase, { recursive: true, force: true });
+  }
+
+  const renameBase = freshFixture();
+  try {
+    cpSync(
+      join(renameBase, 'skills/interpret-premise'),
+      join(renameBase, 'skills/renamed-premise'),
+      { recursive: true },
+    );
+    rmSync(join(renameBase, 'skills/interpret-premise'), { recursive: true });
+    const rename = await validateReleaseTree(renameBase);
+    assert.equal(rename.ok, false);
+  } finally {
+    rmSync(renameBase, { recursive: true, force: true });
+  }
+
+  const nulBase = freshFixture();
+  try {
+    const skillMd = join(nulBase, 'skills/compose-passage/SKILL.md');
+    const text = readFileSync(skillMd, 'utf8');
+    writeFileSync(skillMd, text.replace('\n# ', '\n\0# '), 'utf8');
+    const nul = await validateReleaseTree(nulBase);
+    assert.equal(nul.ok, false);
+    if (!nul.ok) {
+      assert.match(nul.error.message, /NUL/i);
+    }
+  } finally {
+    rmSync(nulBase, { recursive: true, force: true });
+  }
+
+  const digestBase = freshFixture();
+  try {
+    const manifestPath = join(digestBase, 'profiles/novelist/profile.json');
+    const manifest = JSON.parse(
+      readFileSync(manifestPath, 'utf8'),
+    ) as BuiltinManifest;
+    manifest.skills = manifest.skills.map((skill) =>
+      skill.name === 'compose-passage'
+        ? {
+            ...skill,
+            treeDigest: 'f'.repeat(64),
+          }
+        : skill,
+    );
+    writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+    const digestMismatch = await validateReleaseTree(digestBase);
+    assert.equal(digestMismatch.ok, false);
+    if (!digestMismatch.ok) {
+      assert.match(digestMismatch.error.message, /treeDigest|digest/i);
+    }
+  } finally {
+    rmSync(digestBase, { recursive: true, force: true });
+  }
+});
+
+test('publish fails fast on invalid content before database env is required', () => {
+  const base = mkdtempSync(join(tmpdir(), 'storyteller-publish-cli-'));
+  try {
+    cpSync(contentRoot, base, { recursive: true });
+    const manifestPath = join(base, 'profiles/novelist/profile.json');
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as BuiltinManifest;
+    manifest.profileBodySha256 = '0'.repeat(64);
+    writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+
+    const result = runCliFails([
+      'publish',
+      base,
+      '--operator',
+      'test-operator',
+    ], {
+      DATABASE_URL: '',
+    });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /body-sha-mismatch|SHA/i);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('a manifest with invalid UTF-8 or an escaped NUL is refused', async () => {
+  const refused = async (change: (bytes: Buffer) => Buffer) => {
+    const base = mkdtempSync(join(tmpdir(), 'storyteller-publish-manifest-'));
+    try {
+      cpSync(contentRoot, base, { recursive: true });
+      const path = join(base, 'profiles/novelist/profile.json');
+      writeFileSync(path, change(readFileSync(path)));
+      assert.equal((await validateReleaseTree(base)).ok, false);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  };
+  const marker = '"description": "';
+  const insert = (bytes: Buffer, extra: Buffer) => {
+    const at = bytes.indexOf(marker) + marker.length;
+    assert.ok(at >= marker.length);
+    return Buffer.concat([bytes.subarray(0, at), extra, bytes.subarray(at)]);
+  };
+  await refused((bytes) => insert(bytes, Buffer.from([0xff])));
+  await refused((bytes) => insert(bytes, Buffer.from('\\u0000')));
+});
+
+test('publish refuses an out-of-bounds operator or source ref', () => {
+  for (const args of [
+    ['--operator', 'o'.repeat(249)],
+    ['--operator', 'test-operator', '--source-ref', ''],
+    ['--operator', 'test-operator', '--source-ref', 'r'.repeat(257)],
+  ]) {
+    const result = runCliFails(['publish', contentRoot, ...args], {
+      DATABASE_URL: '',
+    });
+    assert.match(result.stderr, /--(operator|source-ref) must be/);
+  }
+});
+
+test('publish reports every profile as unknown when the database is unreachable', () => {
+  const result = runCliFails(
+    ['publish', contentRoot, '--operator', 'test-operator'],
+    { DATABASE_URL: 'postgres://nobody:x@127.0.0.1:1/none' },
+  );
+  assert.deepEqual(result.stdout.trim().split('\n'), [
+    'chronicler unknown',
+    'earnest-absurdist unknown',
+    'novelist unknown',
+    'observer unknown',
+  ]);
+});

@@ -6,6 +6,11 @@ import {
   type Tx,
 } from '@offscreen/document-collections';
 import { requireSelectableProfileInTransaction } from '@offscreen/storyteller';
+import {
+  validateSettings,
+  type CreativeSettingsInput,
+  type StoredCreativeSettings,
+} from '../configuration/creative-settings.js';
 import { resolveReferences } from '../configuration/references.js';
 import { writeConfiguration } from '../configuration/write-configuration.js';
 import { story, storyMember } from '../db/tables.js';
@@ -28,8 +33,15 @@ import {
   OPERATION_CONFLICT,
   StoryCreationRefused,
   type CreateStoryResult,
+  type InvalidSettings,
 } from './results.js';
-import { actorSchema, createStorySchema, issuesOf } from './schemas.js';
+import {
+  actorSchema,
+  createStorySchema,
+  creationOriginSchema,
+  issuesOf,
+  type CreationOrigin,
+} from './schemas.js';
 
 /**
  * Atomic Story creation as a thin wrapper: one transaction around
@@ -51,8 +63,44 @@ export async function createStory(
 }
 
 /**
+ * The settings revision 1 stores. A prepared release fixes the ceiling and the locks (compared
+ * with its own recommended values); otherwise the client states the ceiling and nothing is locked.
+ */
+function initialSettings(
+  given: CreativeSettingsInput,
+  origin: CreationOrigin | undefined,
+): { kind: 'ok'; settings: StoredCreativeSettings } | InvalidSettings {
+  const prepared = origin?.kind === 'prepared' ? origin : undefined;
+  const { inventionCeiling: stated, ...settings } = given;
+  if (prepared && stated)
+    return {
+      kind: 'invalid-settings',
+      issues: [{ code: 'ceiling-not-allowed' }],
+    };
+  const ceiling = prepared ? prepared.inventionCeiling : stated;
+  if (!ceiling)
+    return {
+      kind: 'invalid-settings',
+      issues: [{ code: 'ceiling-required' }],
+    };
+  const locks = prepared?.locks ?? [];
+  const checked = validateSettings(
+    settings,
+    ceiling,
+    locks,
+    prepared?.releaseInvention,
+  );
+  if (checked.kind !== 'ok') return checked;
+  return {
+    kind: 'ok',
+    settings: { ...settings, inventionCeiling: ceiling, locks },
+  };
+}
+
+/**
  * The single implementation of Story creation, composable in a caller-owned
- * transaction. Order:
+ * transaction. `origin` is trusted server data (an invalid one throws) and part of the
+ * intent. Settings are validated from the input and origin alone, before any query. Order:
  *   1. receipt lookup by (actor, action, key): an identical intent replays the stored
  *      result after a current-membership check and never re-admits sources; a different
  *      intent is `operation-conflict`. Nothing is written yet;
@@ -63,7 +111,8 @@ export async function createStory(
  *      order: story, member, profile roots, collection roots), configuration revision 1
  *      and the receipt.
  * Contract: RETURNS only outcomes that occur before any provisional write (invalid
- * input, replay, operation-conflict, a removed member's replay) and the success result.
+ * input, invalid settings, replay, operation-conflict, a removed member's replay) and the
+ * success result.
  * Every refusal after a provisional write THROWS `StoryCreationRefused` out of a savepoint that
  * covers steps 2-3, so a caller-owned transaction can never commit a partial collection,
  * story, member, configuration or receipt, even if the caller catches the error.
@@ -72,7 +121,10 @@ export async function createStoryInTransaction(
   tx: Tx,
   actor: Actor,
   input: unknown,
+  origin?: CreationOrigin,
 ): Promise<CreateStoryResult> {
+  const source =
+    origin === undefined ? undefined : creationOriginSchema.parse(origin);
   const trusted = actorSchema.safeParse(actor);
   const parsed = createStorySchema.safeParse(input);
   if (!trusted.success || !parsed.success)
@@ -86,12 +138,17 @@ export async function createStoryInTransaction(
     profilePin,
     direction,
     references,
+    creativeSettings,
   } = parsed.data;
+  const initial = initialSettings(creativeSettings, source);
+  if (initial.kind !== 'ok') return initial;
   const intent = requestIntent('create-story', actor, {
     title,
     profilePin,
     direction,
     references,
+    creativeSettings,
+    origin: source ?? null,
   });
   const request = { intent, digest: intentDigest(intent) };
   const storyId = deriveStoryId(actor, key);
@@ -157,6 +214,8 @@ export async function createStoryInTransaction(
       profileRevisionId: selection.pin.revisionId,
       direction,
       references: resolved,
+      creativeSettings: initial.settings,
+      origin: source,
     });
     if (
       !(await insertReceipt(

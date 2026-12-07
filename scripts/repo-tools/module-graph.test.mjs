@@ -25,6 +25,7 @@ import {
   renderHuman,
   renderMermaid,
   resolveRelative,
+  RESTRICTED_SUBPATH_IMPORTERS,
   RETIRED_DB_EXPORT_SUBPATHS,
   SCHEMA,
 } from './module-graph.mjs';
@@ -939,6 +940,61 @@ test('web production source importing private authority protocol fails type-only
     ),
   );
   assert.equal(report.result, 'fail');
+});
+
+/** One synthetic source importing the restricted Usage composition subpath. */
+function compositionImportReport(importerPackage, importerPath) {
+  return buildModuleGraph({
+    baselineSha: 'comp1',
+    typescript,
+    packages: [
+      packageRecord('packages/commerce/usage', '@offscreen/usage', {
+        '.': './dist/src/index.js',
+        './composition': './dist/src/composition/index.js',
+      }),
+      packageRecord('packages/domain/story-play', '@offscreen/story-play', {
+        '.': './dist/index.js',
+      }),
+      packageRecord('packages/domain/stories', '@offscreen/stories', {
+        '.': './dist/index.js',
+      }),
+    ],
+    sources: [
+      {
+        path: importerPath,
+        text: "import { financeTransaction } from '@offscreen/usage/composition';\nexport const x = financeTransaction;\n",
+      },
+    ],
+  });
+}
+
+test('the Usage composition subpath is importable only by story-play and Usage', () => {
+  assert.deepEqual(
+    [...RESTRICTED_SUBPATH_IMPORTERS['@offscreen/usage/composition']].sort(),
+    ['@offscreen/story-play', '@offscreen/usage'],
+  );
+  for (const [pkg, file] of [
+    ['@offscreen/story-play', 'packages/domain/story-play/src/steps/settle.ts'],
+    ['@offscreen/usage', 'packages/commerce/usage/test/unit/composition.test.ts'],
+  ]) {
+    const report = compositionImportReport(pkg, file);
+    assert.equal(
+      report.errors.some((item) => item.code === 'forbidden-restricted-subpath'),
+      false,
+      file,
+    );
+  }
+  for (const file of [
+    'packages/domain/stories/src/index.ts',
+    'packages/domain/stories/test/unit/x.test.ts',
+  ]) {
+    const report = compositionImportReport('@offscreen/stories', file);
+    assert.ok(
+      report.errors.some((item) => item.code === 'forbidden-restricted-subpath'),
+      file,
+    );
+    assert.equal(report.result, 'fail');
+  }
 });
 
 test('DB manifest rejects domain workspace dependencies outside dev config', () => {

@@ -5,8 +5,10 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
   unique,
@@ -17,6 +19,7 @@ import {
   documentCollection,
 } from '@offscreen/document-collections/db';
 import { storytellerProfileRevision } from '@offscreen/storyteller/db';
+import type { StoredCreativeSettings } from '../configuration/creative-settings.js';
 
 /*
  * Stories persistence (five relations, WVW-04 / CAM E1 §6, §9.2). Every foreign
@@ -38,6 +41,27 @@ const ts = (name: string) =>
 const hex64 = (column: string) => sql`${sql.raw(column)} ~ '^[0-9a-f]{64}$'`;
 const inList = (column: string, values: readonly string[]) =>
   sql`${sql.raw(column)} in (${sql.raw(values.map((value) => `'${value}'`).join(', '))})`;
+
+/** One origin pin (template or prepared release): all three columns or none, each well formed. */
+const originChecks = (origin: 'template' | 'prepared') => {
+  const [key, version, digest] = ['key', 'version', 'digest'].map(
+    (part) => `${origin}_${part}`,
+  ) as [string, string, string];
+  return [
+    check(
+      `story_configuration_${origin}_trio_check`,
+      sql.raw(
+        `(${key} is null) = (${version} is null) and (${key} is null) = (${digest} is null)`,
+      ),
+    ),
+    check(
+      `story_configuration_${key}_check`,
+      sql.raw(`${key} ~ '^[a-z0-9-]{1,64}$'`),
+    ),
+    check(`story_configuration_${version}_check`, sql.raw(`${version} >= 1`)),
+    check(`story_configuration_${digest}_check`, hex64(digest)),
+  ];
+};
 
 export const STORY_LIFECYCLES = ['active', 'archived', 'finished'] as const;
 export const RECEIPT_ACTIONS = ['create-story', 'save-configuration'] as const;
@@ -118,6 +142,17 @@ export const storyConfiguration = pgTable(
     profileId: uuid('profile_id').notNull(),
     profileRevisionId: uuid('profile_revision_id').notNull(),
     direction: text('direction').notNull(),
+    creativeSettings: jsonb('creative_settings')
+      .$type<StoredCreativeSettings>()
+      .notNull(),
+    settingsSchemaVersion: smallint('settings_schema_version').notNull(),
+    // Origin of the story, recorded on revision 1 only and never reapplied on save.
+    templateKey: text('template_key'),
+    templateVersion: integer('template_version'),
+    templateDigest: text('template_digest'),
+    preparedKey: text('prepared_key'),
+    preparedVersion: integer('prepared_version'),
+    preparedDigest: text('prepared_digest'),
     createdAt: ts('created_at').notNull().defaultNow(),
   },
   (t) => [
@@ -150,6 +185,24 @@ export const storyConfiguration = pgTable(
     check(
       'story_configuration_direction_check',
       sql`char_length(direction) between 2 and ${sql.raw(String(MAX_ENCODED_DIRECTION_CHARS))} and left(direction, 1) = '"' and right(direction, 1) = '"'`,
+    ),
+    check(
+      'story_configuration_creative_settings_check',
+      sql`jsonb_typeof(creative_settings) = 'object'`,
+    ),
+    check(
+      'story_configuration_settings_schema_version_check',
+      sql`settings_schema_version = 1`,
+    ),
+    ...originChecks('template'),
+    ...originChecks('prepared'),
+    check(
+      'story_configuration_one_origin_check',
+      sql`template_key is null or prepared_key is null`,
+    ),
+    check(
+      'story_configuration_origin_revision_check',
+      sql`revision = 1 or (template_key is null and prepared_key is null)`,
     ),
   ],
 );

@@ -67,7 +67,6 @@ function policyFor(clock, overrides = {}) {
     backoffBaseMs: 100,
     backoffMaxMs: 1_000,
     maxRetryAfterMs: 60_000,
-    sinkStallMs: 1_000,
     cleanupMs: 2_000,
     maxPreviewCount: 10,
     maxPreviewBytes: 1_024,

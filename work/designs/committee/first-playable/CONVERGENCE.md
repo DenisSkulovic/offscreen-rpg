@@ -366,7 +366,7 @@ All six candidates and these shared contracts have independent review verdicts o
 | Lifecycle, launch identity, T0, status recovery | this record §1–2 | A, B, Usage counterpart | DB-owner preconditions (§2.2); T0 lock-hold measurement (DUR §5); native proof 10.1–10.3 |
 | Historical checkpoint, body store, erasure | this record §3 | C, focused storage, impact | native proof 10.6; player-data-lifecycle authority for erasure; Collections withdrawal and fork copy owned by future Changes (§3.3) |
 | Evidence and retention | this record §4 | C, impact | measurement 10.7 (physical bytes by content class) |
-| Creative settings | this record §5 | A, D, Stories counterpart | Stories successor Change (SCP §8) |
+| Creative settings | this record §5 | A, D, Stories counterpart | Stories successor implemented at source scope ([W6-01](../../../changes/archive/2026-12/other/2026-12-07--w6-01-stories-successor/CHANGE.md)); Stories acceptance open |
 | Durable execution, funding, Temporal | [DUR](../../open/durable-agent-execution/E2-CANDIDATE.md) | B, Usage, Models, Agents counterparts | **Usage lane concurrency** before multi-user funded activation, with OD-W6-10; effect-id wire proof; construction proof |
 | Live progress | [LWP](../../open/agent-streaming/E2-CANDIDATE.md) | C, Models counterpart, impact | exact-pin AI SDK proof before paid streaming; Redis ACL proof |
 | Developer workbench | [DWB](../../open/story-workbench/E2-CANDIDATE.md) | C, impact | none beyond proof (the security-canon exception is in this candidate) |
