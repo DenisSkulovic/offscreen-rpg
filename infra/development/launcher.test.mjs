@@ -68,6 +68,7 @@ before(async () => {
     'scripts/dev-actions.sh',
     'infra/development/config.mjs',
     'infra/development/host-identity.mjs',
+    'infra/development/observability-identity.mjs',
     'infra/development/docker-identity.mjs',
   ])
     copyFileSync(join(repo, file), join(tree, file));
