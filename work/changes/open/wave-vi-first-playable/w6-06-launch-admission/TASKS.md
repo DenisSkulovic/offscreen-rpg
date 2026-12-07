@@ -1,11 +1,11 @@
 # W6-06 | Task queue
 
 - **Base:** `implementation/wave-vi-first-playable` with WVW-07, WVW-08, W6-01, W6-03 and W6-04 joined; dispatched at `fc1c53e3a`.
-- **State:** T01, T02 and T02a done ([receipt](PROOF.md#receipt-t02a-shared-account-allowance-2026-12-07)); T02a accepted at source scope. T02b done at unit scope; its SQL is unproven until T07. **Selected task:** T03, then T04.
+- **State:** T01, T02 and T02a done ([receipt](PROOF.md#receipt-t02a-shared-account-allowance-2026-12-07)); T02a accepted at source scope. T02b and T03 done at unit scope; their SQL is unproven until T07. **Selected task:** T04.
 - **Contract owners:** [shared contracts §2](../../../../designs/committee/first-playable/CONVERGENCE.md#2-commands-launch-identity-and-the-finance-first-transaction) and [CHANGE](CHANGE.md).
 - **Shared locks:** the migration stream (T07 generation); `packages/domain/story-play/package.json` exports and the lockfile belong to the custodian.
 - **DAG:** T01 ∥ T02 ∥ T02a → T02b → T03 → T04 → (T05 ∥ T06, once T04 exports the shared current-eligibility predicates) → T07. Status reads reuse those predicates and do not reproduce the mutation algorithm.
-- **Parallel:** none; the remaining tasks are serial.
+- **Parallel:** T01/T02 are disjoint source. T05 commands and T06 status reads both consume T04 receipt/capture helpers; extract the shared current-eligibility predicates once, then author their disjoint files concurrently. Serialize mutable build output, export edits and the T07 migration, not independent source. Preserve existing Change branch/worktree custody.
 - **Lock order in every composer** ([§2.2](../../../../designs/committee/first-playable/CONVERGENCE.md#22-launch-transaction-t0)): finance lock (inside `financeTransaction`) → actor and payer → command-key lock → story root (existing story) → shared content scope lock → grant and policy (Usage operation) → Story Play rows.
 
 ## T01 | Admission and attempt start columns | DONE
@@ -48,7 +48,7 @@
 - **Test:** `priceDigest` changes when any price field changes; `buildAdmission` output parses with Usage `admissionSchema`; the trusted context refuses a revoked participant, a disabled payer, a changed price, a non-sponsored policy and a stale scope revision, each with its reason.
 - **Stop:** the route configuration lacks `issuer` or `billingNamespace`.
 
-## T03 | Quote composers | RELEASED
+## T03 | Quote composers | DONE
 
 - **Depth:** PATCH.
 - **Requires:** T02b.
@@ -60,6 +60,7 @@
 - **Test:** two quotes for one selection mint different `launchId`s; an omitted pin is pinned in `effectiveSelection`.
 - **Negative:** a TTL above 10 minutes is refused at configuration parse.
 - **Prepared selection:** zero caps, null `priceDigest` and `route`.
+- **For T04, T05 and HTTP:** the launch submits `effectiveSelection` back, parsed with `effectiveSelectionSchema`, and `selectionDigest` is recomputed; `openingPolicy` is not part of the selection; HTTP `purpose` `opening`/`continuation` maps to `opening-start`/`decision`; commands recompute `commandSelectionDigest` from the same tuple fields. Prepared `supportedCustomization` is `{profilePin?, references?, creativeSettings?: {overrides, invention, inventionPreset}}`, what Stories accepts for a prepared origin. Reference editions and semantic settings rules are refused by `createStoryInTransaction` at T0.
 - **Stop:** none.
 
 ## T04 | Launch transaction T0 | RELEASED

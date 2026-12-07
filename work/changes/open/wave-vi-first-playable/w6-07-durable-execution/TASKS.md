@@ -1,10 +1,10 @@
 # W6-07 | Task queue
 
-- **Base:** `implementation/wave-vi-first-playable` with WVW-07, WVW-08, W6-04, W6-05, W6-06 and W6-07b joined; record the SHA at dispatch.
+- **Base:** latest `implementation/wave-vi-first-playable` with joined WVW-07/08, W6-04/05/07b. W6-06 joins before financial integration and migration; exact committed admission/policy outputs release dependent source portions earlier. Record SHA and consumed interfaces at dispatch.
 - **State:** commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07). **Selected task:** T01 released; T02 helpers follow.
 - **Contract owners:** [DUR §6–§9](../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#6-start-reconciliation-and-run-binding), [shared contracts §4](../../../../designs/committee/first-playable/CONVERGENCE.md#4-execution-evidence-and-retention) and [CHANGE](CHANGE.md).
 - **Shared locks:** the migration stream (T07); `package.json` exports, the `@temporalio/*` catalog move and the lockfile belong to the custodian.
-- **DAG:** T01 → T02 (capture, recovery and custody helpers, then the financial binding after W6-06 policy and authority) → T03 → T04 (retrieval binding held on RH-04) → (T05 ∥ T06) → T07. T06 startup wiring consumes the T05 `ensureReconcileSchedule`.
+- **DAG (source):** T01 → T02 → T03 → T04 (affected retrieval binding held on RH-04/H02) → (T05 ∥ T06) → T07. Release independent portions of T02/T03 as specified below; T06 startup additionally needs T05's `ensureReconcileSchedule`. T07 test authorship may overlap earlier source; migration and execution follow complete source and joined W6-06. Separate Change worktrees isolate build outputs; within this Change serialize actual shared files and mutable build/test output only.
 - **Lock order** (every transaction here): finance lock (inside `financeTransaction`) → shared story content scope lock → attempt row → step or effect row → content rows in ascending digest order. No lock is held across a network call.
 - **Physical try identity:** `logical_attempt_id = try` (1, 2, …) within `(attempt_id, step_id)`; `physical_dispatch_key = story-play/<attemptId>/<stepId>/<try>`. A key is used for exactly one reservation and at most one permit.
 
@@ -19,6 +19,7 @@
 
 ## T02 | Generation step custody | PLANNER-READY
 
+- **Release:** after T01, author independent capture, recover and settled-custody helpers and focused tests against joined interfaces. `binding`, `reserve` and `authorize` consume W6-06 T02b and the exact admission/attempt contract; no provisional finance adapter. Final T1/T2 proof retains the real authority/lock order.
 - **Depth:** high: money, erasure, commit ambiguity.
 - **Requires:** T01.
 - **May write:** `src/steps/{binding,capture,reserve,authorize,release,settle,recover}.ts`, `test/unit/{steps,binding}.test.ts`.
@@ -46,6 +47,7 @@
 
 ## T03 | Attempt control: bind, tools, seal, close, publish | PLANNER-READY
 
+- **Release:** independent `tools`, close/clearance and pure outcome predicates may be authored against settled joined interfaces and the exact T01/T02 outputs they consume; `bind` and publication integration wait for the applicable admission/step custody contracts. Do not independently change Wave V retrieval.
 - **Depth:** high.
 - **Requires:** T02.
 - **May write:** `src/attempts/{bind,tools,close,publish}.ts`, `test/unit/attempts.test.ts`.
@@ -60,6 +62,7 @@
 
 ## T04 | Workflows and Activities | PLANNER-READY
 
+- **Release boundary:** settled workflow contracts and import-closure tests may be authored early; actual `composeWriterMission` retrieval binding and exact served-effect capture are held until RH-04 and the H02 producer contract are resolved. No independent Wave V retrieval repair.
 - **Depth:** high: determinism.
 - **Requires:** T03.
 - **May write:** `src/workflows/{attempt,reconcile}.workflow.ts`, `src/workflows/index.ts`, `src/activities/*.ts`, `src/worker.ts`, `test/unit/workflow-imports.test.ts`.
@@ -92,8 +95,9 @@
 
 ## T06 | Generic Worker host | PLANNER-READY
 
+- **Release:** env/config and host lifecycle source may overlap T05 after their actual interfaces are available. `createActivities`/workflow wiring consumes T04; final startup consumes T05 `ensureReconcileSchedule`. Scripted mode must receive the explicit test-owned sender (H01); no permissive production default.
 - **Depth:** PATCH.
-- **Requires:** T04; W6-07b.
+- **Requires:** committed T04 activity/workflow interfaces and W6-07b for host composition; T05 schedule export for final startup wiring.
 - **May write:** `apps/worker/src/{main.ts,config/env.schema.ts,roles/story-play.ts,health.ts}`, `apps/worker/test/*.test.mjs`, `apps/worker/package.json` scripts.
 - **Read:** [architecture boundaries, apps/worker](../../../../../.agents/rules/architecture-boundaries.md#appsworker--the-generic-faceless-configurable-worker-pod); specimen `worker.ts`; W6-07b exports.
 - **Algorithm:** Zod env parsed once (role, Temporal address, namespace, task queue, deployment name, build id, database, object storage, codec keys, `MODELS_TRANSPORT`, slot limits, shutdown grace). `WORKER_ROLE` switch → `roles/story-play.ts` builds the pool, storage, transport and calls `createActivities`. `Worker.create` with `workerDeploymentOptions {useWorkerVersioning: true, version, defaultVersioningBehavior: 'PINNED'}`, the W6-07b data converter and `failureConverterPath`, a prebuilt bundle in production and `workflowsPath` in development, fixed slot limits, `shutdownGraceTime` validated above the provider deadline. `/livez`, `/readyz`, `/startupz`. SIGTERM: stop polling, drain, close the pool, exit. `ensureReconcileSchedule` at startup.
@@ -103,7 +107,7 @@
 ## T07 | Migration and native suite | PLANNER-READY
 
 - **Depth:** high (fault injection).
-- **Requires:** T01–T06; exclusive migration stream.
+- **Requires:** T01–T06 and joined W6-06 for migration generation and native execution; exclusive migration stream. Focused test authorship may overlap earlier source once the relevant contracts are settled.
 - **May write:** one generated migration and journal; `packages/domain/story-play/test/integration/durable/**`; `package.json` script `test:durable`.
 - **Read:** [PROOF](PROOF.md); `packages/ai/models/package.json` `test:agent-durable` and `test/integration/durable/fixture-server.ts:28–44` (pinned `TEMPORAL_CLI`, loopback-only).
 - **Algorithm:** generate the migration with the WVW-01 T06 recipe; implement PROOF G02 with the isolation rule in PROOF "Environment", run as the disposable composition fixture role from W6-04 T07.

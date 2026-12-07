@@ -1,6 +1,6 @@
 # W6-06 | Launch quotes, finance-first command admission and status recovery
 
-**State: IN CONSTRUCTION under the Wave VI group commission; T01, T02 and the Usage shared-allowance correction (T02a) done; T02a accepted at source scope; T02b–T06 released.** [Group](../README.md). Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-06-launch-admission`, not joinable before T07. No paid call, provider activation, deployment or integration into main is authorized by this packet.
+**State: IN CONSTRUCTION under the Wave VI group commission; T01, T02, T02a, T02b and T03 done; T04 selected, then T05 and T06.** Task releases and proof boundaries are in the [group](../README.md) and [TASKS](TASKS.md). Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-06-launch-admission`, not joinable before T07. No paid call, provider activation, deployment or integration into main is authorized by this packet.
 - **Kind:** implementation.
 - **Authority:** owner ratification of the Wave VI designs and shared contracts at `7aa286d42` (2026-12-06), scope: design, canon promotion and construction planning.
 
@@ -15,7 +15,7 @@
 
 - **Design:** [shared contracts §1.1–§1.3, §2.1–§2.3](../../../../designs/committee/first-playable/CONVERGENCE.md#1-lifecycle-launch-foundation-opening-continuation); [DUR §5, §6 (manifest integrity), §8 retry, §10 funding](../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#5-usage-composition); [FSX §4, §4.1, §5.1](../../../../designs/open/first-story-experience/E2-CANDIDATE.md#4-http-contract) (selection union, error codes, lost-acknowledgement protocol); [SCP E2](../../../../designs/open/starter-content/E2-CANDIDATE.md) "Verification" and "Publication" (pins, prepared launch).
 - **Canon:** [spending and entitlements](../../../../../docs/technical/platform/spending-and-entitlements.md) (lock classes, `financeTransaction`, task identity).
-- **Baseline:** `implementation/wave-vi-first-playable` `fc1c53e3a`, which contains the predecessors below. Source facts: [SOURCE-MAP](SOURCE-MAP.md).
+- **Baseline:** latest `implementation/wave-vi-first-playable`; the predecessors below are joined. This branch owns the current financial packet; source tasks and proof follow [TASKS](TASKS.md). Source facts: [SOURCE-MAP](SOURCE-MAP.md).
 
 ## Predecessors (exact postconditions consumed)
 
