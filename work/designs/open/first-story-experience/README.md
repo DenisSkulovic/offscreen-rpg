@@ -10,6 +10,8 @@ The authenticated player journey for the first story: Home, creation, launch sta
 
 [E2-CANDIDATE.md](E2-CANDIDATE.md) is the single self-standing candidate.
 
+[Session isolation investigation](SESSION-ISOLATION-INVESTIGATION.md) (2026-12-07): evidence against parts of §5.2 and §6, awaiting planner and owner decision. It does not amend the candidate.
+
 ## Owner direction kept
 
 - One durable launch with separate initialization and opening missions (D-1); production auto-advances, development can hold.
