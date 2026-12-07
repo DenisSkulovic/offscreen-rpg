@@ -14,27 +14,37 @@ node test/browser/qualify.mjs \
   --out "$SCRATCH"          # caller-owned scratch outside the repo
 ```
 
-The script exits 2 for a missing browser or a non-loopback URL, 1 when any check fails, 0 otherwise. Story ids and the fixture path are constants at the top of the script.
+The script exits 2 for a missing browser or a non-loopback URL, 1 when any check fails (including a harness error), 0 otherwise. Story ids and the fixture path are constants at the top of the script. At start it fetches `<workshop>/index.json`, asserts every requested story id exists with type `story`, and asserts the 31 non-Composition families equal the table in the script, story for story.
 
 ## Serve (owned loopback ports only)
 
 - Workshop: serve `storybook-static` on a free loopback port you own, for example `python3 -m http.server <wport> --bind 127.0.0.1 --directory storybook-static &`. Record the PID.
-- Host: from a scratch copy of the exact candidate, add the temporary `apps/web/app/__ui-d01-e2-fixture/` route (never committed), then start the real Next config on `127.0.0.1:<hport>`. Fixture path checked: `/__ui-d01-e2-fixture/`.
+- Host: from a scratch copy of the exact candidate, add the temporary `apps/web/app/ui-d01-e2-fixture/` route (never committed; no underscore prefix, because Next treats `_` folders as private), then start the real Next config on `127.0.0.1:<hport>`. Fixture path checked: `/ui-d01-e2-fixture/`.
+- The route is a Server Component `page.tsx` that exports metadata `title: 'UI-D01 E2 fixture'`, renders a public `Card` with a `Table` whose caption is `Server rendered host table` and whose one static cell is `ssr-row-1`, and renders the shared client fixtures `NeutralComposition` and `ExpressionIsolationFixture` copied from `stories/fixtures/`. Do not copy the story-only sentinel decorator. Readiness is the two fixture test ids, the SSR table text in the raw HTML response, and React hydration of the fixture root.
 - Do not reuse a port you did not start; refuse occupied ports.
+
+## What runs
+
+- Workshop families: all 31 families, every story loaded with visible content, plus one scenario per family (native keyboard, action and state, and a negative where applicable).
+- Neutral composition (host and workshop): validation, once-only submit with pending refusal, reset retry, rapid and settled Select to Combobox identity, clear, nested dialog Escape and focus return.
+- Layout matrix (host and workshop, both fixtures, light and dark): 320, 375, 768 and 1440 CSS px viewport emulation with reflow, text, control-boundary and focus-indicator contrast, forced-colors focus, portal theme parity, axe.
+- Expression isolation (H01 synthetic only): Warm, Cold, No art and Conflict on one mounted fixture in both schemes, immutable fields, options and disabled refusal, platform and portal values unchanged, side-effect counters unchanged, one positive command control.
+- Capacity: 296 visible navigation entries, section 5 expansion and collapse, late-section scroll, 100 of 1,000 data rows with paging, exact 40,000 inert characters, late reference search. Timings and DOM counts are recorded, not judged against an SLO.
+- Reduced motion: opened Select popup, Spinner and Skeleton computed animation under `reduce` versus `no-preference`.
 
 ## Results
 
-`<out>/ui-d01-e2-qualify.json` lists every check with `status` (`pass`, `fail`, `manual`), `ms`, DOM node count and scroll/client sizes. Axe `violations` fail a check; `incomplete` is recorded separately as `manualReview` and must be assessed by a person. A `manual` status is not a pass. The rapid and settled Select to Combobox states are both recorded. Do not commit traces or the JSON.
+`<out>/ui-d01-e2-qualify.json` lists every check with `status` (`pass`, `fail`, `manual`), `ms`, measurements, and on failure the exact `error`. Every check must return an explicit status; a missing status or an unhandled exception is `fail`, and any page error fails the check that raised it. Axe `violations` fail a check; `incomplete` rules are kept with full node targets and descriptions under `axe.incomplete` and make the check `manual`, which is never a pass. The rapid and settled Select to Combobox cases are recorded separately. Do not commit traces or the JSON.
 
 ## Cleanup
 
-The script closes its context and browser in `finally`. Afterwards stop only the PIDs you started (`kill <pid>`), confirm the ports are free (`ss -ltn`), and delete the scratch copy and temporary route. All waits are bounded to 10 seconds per step.
+Every context is closed in `finally` and the browser closes last. Afterwards stop only the PIDs you started (`kill <pid>`), confirm the ports are free (`ss -ltn`), and delete the scratch copy and temporary route. All waits are bounded to 10 seconds per step.
 
-## Manual proof checklist
+## Manual proof checklist (unresolved until a person executes it)
 
-- Triage every axe `incomplete` item.
-- IME composition in text input and combobox.
-- Visual check of forced colors, reduced motion and dark scheme.
-- Scroll feel with 1,000 refs, 5,000-node disclosure and 100-row table.
-- Zoom to 200 percent and 400 percent: content reflows, nothing clipped.
-- Screen reader names for dialog, popover, menu and form errors.
+- [ ] Triage every axe `incomplete` item in the JSON.
+- [ ] IME composition in text input and combobox.
+- [ ] Visual check of forced colors, reduced motion and dark scheme.
+- [ ] Scroll feel with 1,000 refs, 5,000-node disclosure and 100-row table.
+- [ ] Real browser zoom to 200 percent and 400 percent: content reflows, nothing clipped. The 320 to 1440 px matrix is viewport emulation, not zoom.
+- [ ] Screen reader names and announcements for dialog, popover, menu and form errors. Role and name assertions are not assistive-technology output.

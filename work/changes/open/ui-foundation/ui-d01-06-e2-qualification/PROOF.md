@@ -28,3 +28,17 @@ Initial production CSS one file 87,208 raw / 13,726 gzip bytes, JS 14 files 1,12
 ## Assigned repair scope
 
 See [TASKS](TASKS.md) for precise T01–T06 under existing commission. Actual source inspection confirmed native className forwarding gaps, pagination role mismatch, missing client boundary on BreadcrumbLink, unguarded motion and spinner semantics; browser behavior of those new primitives not yet run. Maintained harness has missing assertions, axe status overwrite and wrong fixture route; expression fixture does not test independent platform meaning; capacity data only creates first page. Correct proof rather than treat static build/test totals as behavioral qualification. No speculative AuthN changes. Acceptance lead retains all actual native heavy runs and reviews repaired evidence; no new architecture review unless consequential contradiction arises.
+
+## Repair source receipt
+
+Source repairs T01–T06 landed on `change/ui-d01-06-e2-qualification` from `1f06c5055`; no AuthN, dependency, lock or Web source change. Focused checks run once from the repo root: DS typecheck PASS (stories and `.storybook` included), DS vitest 43/43 PASS, `prettier --check packages/web/design-system` PASS, ESLint on DS TS/TSX PASS, `node --check test/browser/qualify.mjs` PASS. NOT RUN: Web build, Storybook build, any browser execution of the rewritten `qualify.mjs` (about 2,400 lines, never exercised), lint negatives, pruned install, P1–P4.
+
+| Task | Result |
+| --- | --- |
+| T01 | `ComboboxInput` forwards native `className`/`disabled` to the input and styles its group via `groupClassName`; blank trigger/clear/remove labels refused; `InputGroupButton` keeps the state-callback merge; `BreadcrumbLink` module is `'use client'`; `PaginationLink` is a real `<a>` using `buttonVariants`, no button role |
+| T02 | 68 component-owned `animate-*`/`transition*` utilities gated with `motion-safe:` in 21 components (checkbox `transition-none` left as is); `Spinner` decorative unless named, named spinner is `role=status`; stories show both |
+| T03 | Neutral composition: controlled reference identity and status, linked help/error, ref-owned in-flight guard, visible submit count, 1,000 logical rows paged 100 with native previous/next; shared `fixtures/expression-isolation.tsx` with fixed authority, disabled `c-leave`, local appearance and zero-side-effect counters; `test/fixtures.test.tsx` pins this contract (beyond the listed paths) |
+| T04/T05 | Rewritten harness: `index.json` story-id preflight, corrected dropdown id, `/ui-d01-e2-fixture/` host route and SSR readiness, strict `check()` accounting, shared neutral and H01 scenarios on host and workshop, capacity, 31-family scenario table, explicit manual items |
+
+Expected first-run findings the acceptance lead should read as product signal, not harness noise: control-border contrast asserted at 3:1 may fail on `border-input`; a spinner still animating under reduced motion fails. The reduced-motion check ignores a bare `duration-*`. The scratch host `page.tsx` must use the title, caption and cell text defined as `HOST_SSR` in the harness (documented in `test/browser/README.md`). No story `play` edits were made. P5 separate, G06 held.
+
