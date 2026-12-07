@@ -1,0 +1,374 @@
+import assert from 'node:assert/strict';
+import { afterEach, test } from 'node:test';
+import type { Db } from '@offscreen/document-collections';
+import { AuthorityDenied } from '@offscreen/stories';
+import * as tables from '../../src/db/tables.js';
+import { AuditUnavailable } from '../../src/inspection/audit.js';
+import { inspectionConfigSchema } from '../../src/inspection/config.js';
+import {
+  DEV_STREAM_LIMITS,
+  openDevStream,
+  type DevCursor,
+  type DevStream,
+} from '../../src/progress/dev-stream.js';
+import { hintChannel } from '../../src/progress/hints.js';
+import { createStreamLimits } from '../../src/progress/player-stream.js';
+import {
+  createPreviewDisclosure,
+  createPreviewPublisher,
+  devChannel,
+  PREVIEW_BATCH_BYTES,
+} from '../../src/progress/preview-publisher.js';
+import { devEventSchema, type DevEvent } from '../../src/schemas/dev-stream.js';
+
+const STORY = '00000000-0000-4000-8000-000000000001';
+const USER = '0b9f2c1e-6a53-4d8e-9a10-3f6f2f3a9c11';
+const ATTEMPT = '00000000-0000-4000-8000-0000000000a1';
+const NEXT = '00000000-0000-4000-8000-0000000000a2';
+const actor = { userId: USER };
+const cfg = inspectionConfigSchema.parse({
+  OFFSCREEN_DEPLOYMENT: 'development-poc',
+  DEV_INSPECTORS: USER,
+});
+
+/** Membership and designation reads through any builder chain; audit inserts are recorded. */
+function harness() {
+  const state = {
+    designated: true,
+    auditDown: false,
+    audits: [] as { action: string }[],
+    attempt: ATTEMPT,
+    steps: [1, 2],
+    effects: [1],
+    channels: new Map<string, (message: string | null) => void>(),
+    reads: [] as (DevCursor | null)[],
+  };
+  const rows = (table: unknown) =>
+    table === tables.storyDiagnosticDesignation
+      ? state.designated
+        ? [{ purpose: 'development-inspection' }]
+        : []
+      : [{ id: STORY, canAdmin: true, canRead: true, canPlay: true }];
+  const select = (): unknown => {
+    let from: unknown;
+    const builder: object = new Proxy(
+      {},
+      {
+        get: (_target, name) => {
+          if (name === 'then')
+            return (resolve: (value: unknown[]) => void) => resolve(rows(from));
+          return (arg: unknown) => {
+            if (name === 'from') from = arg;
+            return builder;
+          };
+        },
+      },
+    );
+    return builder;
+  };
+  const insert = () => ({
+    values: async (row: { action: string }) => {
+      if (state.auditDown) throw new Error('audit down');
+      state.audits.push(row);
+    },
+  });
+  const db = {
+    transaction: async (run: (tx: unknown) => unknown) =>
+      run({ select, insert }),
+  } as unknown as Db;
+  const deps = {
+    db,
+    inspection: cfg,
+    subscriber: {
+      async subscribe(
+        channel: string,
+        listener: (message: string | null) => void,
+      ) {
+        state.channels.set(channel, listener);
+        return async () => {
+          state.channels.delete(channel);
+        };
+      },
+    },
+    async readEvents(_tx: unknown, _story: string, after: DevCursor | null) {
+      state.reads.push(after);
+      if (after && after.step > (state.steps.at(-1) ?? 0)) return null;
+      const from = after?.attemptId === state.attempt ? after : null;
+      const rows = (all: number[], past: number) =>
+        all.filter((ordinal) => ordinal > past).map((ordinal) => ({ ordinal }));
+      return {
+        attemptId: state.attempt,
+        steps: rows(state.steps, from?.step ?? 0),
+        effects: rows(state.effects, from?.effect ?? 0),
+        more: false,
+      };
+    },
+    limits: createStreamLimits(),
+  };
+  const send = (channel: string, message: string | null) =>
+    state.channels.get(channel)?.(message);
+  const preview = (seq: number, text = 'draft') =>
+    send(
+      devChannel(STORY),
+      JSON.stringify({ attemptId: ATTEMPT, stepId: 's1', seq, text }),
+    );
+  return { state, deps, db, send, preview };
+}
+
+const opened: DevStream[] = [];
+// An open stream holds a heartbeat timer.
+afterEach(() => {
+  for (const stream of opened.splice(0)) stream.close();
+});
+async function open(h: ReturnType<typeof harness>, lastEventId?: string) {
+  const stream = await openDevStream(h.deps, actor, STORY, lastEventId, {
+    owner: 'tag-1',
+    requestCorrelation: 'req-1',
+  });
+  opened.push(stream);
+  return stream;
+}
+const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
+async function take(stream: DevStream, count: number): Promise<DevEvent[]> {
+  const events = [];
+  for (let i = 0; i < count; i += 1) {
+    const { value } = await stream.next();
+    events.push(devEventSchema.parse(value));
+  }
+  return events;
+}
+const label = (event: DevEvent) =>
+  event.type === 'timeline' ? event.id : event.type;
+
+test('ready, snapshot, then rows; a reconnect replays only after its cursor', async () => {
+  const h = harness();
+  const first = await open(h);
+  assert.deepEqual((await take(first, 5)).map(label), [
+    'ready',
+    'snapshot',
+    `${ATTEMPT}:1.0`,
+    `${ATTEMPT}:2.0`,
+    `${ATTEMPT}:2.1`,
+  ]);
+  assert.deepEqual(
+    h.state.audits.map((row) => row.action),
+    ['dev-stream-open'],
+  );
+  first.close();
+  assert.equal(h.state.channels.size, 0);
+  // A later effect has a lower ordinal than the last step: it must not be skipped.
+  h.state.effects.push(2);
+  const again = await open(h, `${ATTEMPT}:2.1`);
+  assert.deepEqual((await take(again, 2)).map(label), [
+    'ready',
+    `${ATTEMPT}:2.2`,
+  ]);
+});
+
+test('a malformed, foreign or expired cursor resets to a snapshot', async () => {
+  for (const cursor of [
+    'nonsense',
+    `${ATTEMPT}:2`,
+    `${NEXT}:1.0`,
+    `${ATTEMPT}:99.0`,
+  ]) {
+    const h = harness();
+    const stream = await open(h, cursor);
+    assert.deepEqual(
+      (await take(stream, 5)).map(label),
+      [
+        'ready',
+        'snapshot',
+        `${ATTEMPT}:1.0`,
+        `${ATTEMPT}:2.0`,
+        `${ATTEMPT}:2.1`,
+      ],
+      cursor,
+    );
+    stream.close();
+  }
+});
+
+test('a hint replays new rows; a new attempt resets instead of appending', async () => {
+  const h = harness();
+  const stream = await open(h);
+  await take(stream, 5);
+  h.state.steps.push(3);
+  h.send(hintChannel(STORY), '1');
+  assert.deepEqual((await take(stream, 2)).map(label), [
+    `${ATTEMPT}:3.1`,
+    'changed',
+  ]);
+  h.state.attempt = NEXT;
+  h.state.steps = [1];
+  h.state.effects = [];
+  h.send(hintChannel(STORY), '1');
+  assert.deepEqual((await take(stream, 3)).map(label), [
+    'snapshot',
+    `${NEXT}:1.0`,
+    'changed',
+  ]);
+});
+
+test('preview is coalesced, audited, rate limited and never moves the cursor', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const h = harness();
+  const stream = await open(h);
+  await take(stream, 5);
+  h.preview(0, 'a');
+  h.preview(1, 'b');
+  const [batch] = await take(stream, 1);
+  assert.deepEqual(batch, {
+    type: 'preview',
+    attemptId: ATTEMPT,
+    stepId: 's1',
+    firstSeq: 0,
+    lastSeq: 1,
+    text: 'ab',
+  });
+  assert.equal('id' in batch!, false);
+  assert.equal(h.state.audits.at(-1)!.action, 'preview-batch');
+
+  h.preview(2, 'c');
+  let delivered = false;
+  const next = stream.next().then((result) => {
+    delivered = true;
+    return result;
+  });
+  await settle();
+  t.mock.timers.tick(DEV_STREAM_LIMITS.previewIntervalMs - 1);
+  await settle();
+  assert.equal(delivered, false);
+  t.mock.timers.tick(1);
+  assert.equal((await next).value?.type, 'preview');
+
+  h.send(hintChannel(STORY), '1');
+  await take(stream, 1);
+  assert.deepEqual(h.state.reads.at(-1), {
+    attemptId: ATTEMPT,
+    step: 2,
+    effect: 1,
+  });
+});
+
+test('revocation while a preview is queued closes without disclosing it', async () => {
+  const h = harness();
+  const stream = await open(h);
+  await take(stream, 5);
+  h.preview(0);
+  h.state.designated = false;
+  assert.equal((await stream.next()).done, true);
+  assert.equal(h.state.audits.length, 1);
+  assert.equal(h.state.channels.size, 0);
+});
+
+test('the idle heartbeat re-authorizes and ends a revoked stream', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const h = harness();
+  const stream = await open(h);
+  await take(stream, 5);
+  t.mock.timers.tick(DEV_STREAM_LIMITS.heartbeatMs);
+  await settle();
+  assert.deepEqual((await take(stream, 1)).map(label), ['heartbeat']);
+  const waiting = stream.next();
+  h.state.designated = false;
+  t.mock.timers.tick(DEV_STREAM_LIMITS.heartbeatMs);
+  assert.equal((await waiting).done, true);
+});
+
+test('a refused or unauditable open rejects and frees its slot', async () => {
+  const h = harness();
+  h.state.designated = false;
+  for (let i = 0; i < 3; i += 1) await assert.rejects(open(h), AuthorityDenied);
+  h.state.designated = true;
+  h.state.auditDown = true;
+  for (let i = 0; i < 3; i += 1)
+    await assert.rejects(open(h), AuditUnavailable);
+  assert.equal(h.state.channels.size, 0);
+});
+
+test('an audit failure withholds the batch while the step publishes on', async () => {
+  const h = harness();
+  const stream = await open(h);
+  await take(stream, 5);
+  const publish = createPreviewPublisher(
+    {
+      async publish(channel, message) {
+        h.send(channel, message);
+      },
+    },
+    createPreviewDisclosure(h.db, cfg),
+  ).forStep({ storyId: STORY, attemptId: ATTEMPT, stepId: 's1' });
+  h.state.auditDown = true;
+  assert.equal(await publish('secret'), true);
+  assert.deepEqual((await take(stream, 1)).map(label), ['preview-interrupted']);
+  assert.equal(await publish('more'), true);
+});
+
+test('a consumer that stops reading previews is ended', async () => {
+  const h = harness();
+  const stream = await open(h);
+  for (let i = 0; i <= DEV_STREAM_LIMITS.queuedBatches; i += 1)
+    h.preview(i, 'x'.repeat(PREVIEW_BATCH_BYTES));
+  assert.equal((await stream.next()).done, true);
+  assert.equal(h.state.channels.size, 0);
+});
+
+test('no publish call in production configuration or without a working check', async () => {
+  const h = harness();
+  let calls = 0;
+  const redis = {
+    async publish() {
+      calls += 1;
+    },
+  };
+  const target = { storyId: STORY, attemptId: ATTEMPT, stepId: 's1' };
+  for (const check of [
+    createPreviewDisclosure(
+      h.db,
+      inspectionConfigSchema.parse({ OFFSCREEN_DEPLOYMENT: 'production' }),
+    ),
+    undefined,
+    async () => {
+      throw new Error('down');
+    },
+  ])
+    assert.equal(
+      await createPreviewPublisher(redis, check).forStep(target)('text'),
+      false,
+    );
+  assert.equal(calls, 0);
+});
+
+test('a disclosure answer is reused for under 2 s; a slow one publishes nothing', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'] });
+  const sent: string[] = [];
+  const redis = {
+    async publish(_channel: string, message: string) {
+      sent.push(message);
+    },
+  };
+  const target = { storyId: STORY, attemptId: ATTEMPT, stepId: 's1' };
+  let allowed = true;
+  let checks = 0;
+  const publish = createPreviewPublisher(redis, async () => {
+    checks += 1;
+    return allowed;
+  }).forStep(target);
+  await publish('é'.repeat(PREVIEW_BATCH_BYTES));
+  assert.equal(sent.length, 2);
+  assert.equal(checks, 1);
+  allowed = false;
+  t.mock.timers.tick(1999);
+  assert.equal(await publish('a'), true);
+  t.mock.timers.tick(1);
+  assert.equal(await publish('b'), false);
+  assert.equal(sent.length, 3);
+
+  const slow = createPreviewPublisher(redis, async () => {
+    t.mock.timers.tick(2000);
+    return true;
+  }).forStep(target);
+  assert.equal(await slow('c'), false);
+  assert.equal(sent.length, 3);
+});

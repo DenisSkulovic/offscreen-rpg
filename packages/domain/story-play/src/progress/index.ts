@@ -10,3 +10,17 @@ export {
   PlayerStreamLimitError,
 } from './player-stream.js';
 export type { PlayerStream, PlayerStreamDeps } from './player-stream.js';
+export { DEV_STREAM_LIMITS, openDevStream } from './dev-stream.js';
+export type {
+  DevCursor,
+  DevReplayPage,
+  DevStream,
+  DevStreamDeps,
+  ReadDevEvents,
+} from './dev-stream.js';
+export {
+  createPreviewDisclosure,
+  createPreviewPublisher,
+  devChannel,
+} from './preview-publisher.js';
+export type { PreviewPublisher, PreviewTarget } from './preview-publisher.js';

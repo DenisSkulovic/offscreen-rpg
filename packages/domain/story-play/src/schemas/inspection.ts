@@ -1,0 +1,152 @@
+import { z } from 'zod';
+import { playerPhaseSchema } from './progress.js';
+
+/*
+ * Development inspection DTOs (DWB §3), separate from the player DTOs. Metadata only: no
+ * body, content digest or served-revision identity. The value lists mirror the table checks
+ * (a unit test holds them equal), because this module cannot import `db`.
+ */
+
+export const INSPECTION_EVENTS_MAX = 100;
+export const INSPECTION_PAGE_BYTES = 256 * 1024;
+export const WORKBENCH_ATTEMPTS_MAX = 100;
+
+export const inspectionCoverageSchema = z.enum([
+  'not recorded',
+  'truncated',
+  'erased',
+  'corrupt',
+  'busy',
+  'not applicable',
+]);
+export type InspectionCoverage = z.infer<typeof inspectionCoverageSchema>;
+
+export const inspectionPurposeSchema = z.enum([
+  'initialization',
+  'opening',
+  'continuation',
+  'prepared-opening',
+]);
+export const inspectionAttemptStatusSchema = z.enum([
+  'running',
+  'sealed',
+  'published',
+  'failed_known',
+  'held',
+]);
+export const inspectionStepStatusSchema = z.enum([
+  'reserved',
+  'dispatched',
+  'answer',
+  'proposals',
+  'refused',
+  'failed',
+  'unknown',
+  'cancelled',
+]);
+export const inspectionEffectStatusSchema = z.enum([
+  'reserved',
+  'not_invoked',
+  'invoked',
+  'ok',
+  'recoverable',
+  'denied',
+  'failed',
+  'unknown',
+  'cancelled',
+]);
+
+/** `?attempt=` of the workbench manifest. */
+export const workbenchQuerySchema = z.strictObject({
+  attempt: z.uuid().optional(),
+});
+export type WorkbenchQuery = z.infer<typeof workbenchQuerySchema>;
+
+/** `?after=` of an attempt's events; the cursor is opaque. */
+export const attemptEventsQuerySchema = z.strictObject({
+  after: z.string().min(1).max(512).optional(),
+});
+export type AttemptEventsQuery = z.infer<typeof attemptEventsQuerySchema>;
+
+/** One selector entry. An admission without an attempt (authored opening) has nulls. */
+export const workbenchAttemptSchema = z.strictObject({
+  admissionId: z.uuid(),
+  purpose: inspectionPurposeSchema,
+  attemptId: z.uuid().nullable(),
+  attemptOrdinal: z.int().min(1).nullable(),
+  status: inspectionAttemptStatusSchema.nullable(),
+  /** Set only on the entry that produced the publication. */
+  publicationSequence: z.int().min(1).nullable(),
+});
+export type WorkbenchAttempt = z.infer<typeof workbenchAttemptSchema>;
+
+const sectionSchema = z.discriminatedUnion('state', [
+  z.strictObject({ state: z.literal('available'), count: z.int().min(1) }),
+  // No zero count: a missing row is not recorded, never "no work".
+  z.strictObject({
+    state: z.literal('unavailable'),
+    coverage: inspectionCoverageSchema,
+  }),
+]);
+export type WorkbenchSection = z.infer<typeof sectionSchema>;
+
+export const workbenchSchema = z.strictObject({
+  storyId: z.uuid(),
+  phase: playerPhaseSchema,
+  /** Changes whenever the selected attempt's visible facts change. */
+  revision: z.string(),
+  /** Position after the rows counted here; `null` without an attempt. */
+  cursor: z.string().nullable(),
+  selected: workbenchAttemptSchema
+    .extend({
+      startState: z.string().nullable(),
+      heldReason: z.string().nullable(),
+      failureCode: z.string().nullable(),
+    })
+    .nullable(),
+  /** Newest first. */
+  attempts: z.array(workbenchAttemptSchema).max(WORKBENCH_ATTEMPTS_MAX),
+  /** Older entries exist beyond `attempts`. */
+  attemptsTruncated: z.boolean(),
+  sections: z.strictObject({ steps: sectionSchema, effects: sectionSchema }),
+});
+export type Workbench = z.infer<typeof workbenchSchema>;
+
+export const inspectionStepSchema = z.strictObject({
+  ordinal: z.int().min(1),
+  stepId: z.string(),
+  logicalAttemptId: z.string(),
+  turnId: z.string(),
+  parentEffectKey: z.string().nullable(),
+  status: inspectionStepStatusSchema,
+  reason: z.string().nullable(),
+  createdAt: z.string(),
+  dispatchedAt: z.string().nullable(),
+  terminalAt: z.string().nullable(),
+});
+export type InspectionStep = z.infer<typeof inspectionStepSchema>;
+
+export const inspectionEffectSchema = z.strictObject({
+  ordinal: z.int().min(1),
+  effectKey: z.string(),
+  toolName: z.string(),
+  toolVersion: z.string(),
+  status: inspectionEffectStatusSchema,
+  receiptRef: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type InspectionEffect = z.infer<typeof inspectionEffectSchema>;
+
+/**
+ * Steps and effects are numbered separately, so each list is ordered on its own and no
+ * order between a step and an effect is claimed.
+ */
+export const attemptEventsPageSchema = z.strictObject({
+  steps: z.array(inspectionStepSchema).max(INSPECTION_EVENTS_MAX),
+  effects: z.array(inspectionEffectSchema).max(INSPECTION_EVENTS_MAX),
+  /** Resume position, also when the page is empty. */
+  cursor: z.string(),
+  more: z.boolean(),
+});
+export type AttemptEventsPage = z.infer<typeof attemptEventsPageSchema>;
