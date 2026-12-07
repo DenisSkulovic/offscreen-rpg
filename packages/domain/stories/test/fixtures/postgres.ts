@@ -2,7 +2,7 @@
 // Needs ONE disposable PostgreSQL superuser URL in DB_TEST_ADMIN_URL; never point it at a
 // real instance. It creates its own database and the exact `game_migrate` / `game_runtime`
 // roles (migration 0001 asserts those names), refuses to adopt preexisting ones, applies the
-// real migration history, and on cleanup drops only what it created. Serial use only.
+// real migration history (or the prefix a migration case passes), and on cleanup drops only what it created. Serial use only.
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
@@ -16,7 +16,7 @@ import { applyMigrations, type MigrationTarget } from '@offscreen/db/migrate';
 
 // build/test/fixtures -> test -> build -> stories -> domain -> packages -> repository root.
 const REPO_ROOT = resolve(__dirname, '../../../../../..');
-const REAL_HISTORY = resolve(REPO_ROOT, 'packages/foundation/db/migrations');
+export const REAL_HISTORY = resolve(REPO_ROOT, 'packages/foundation/db/migrations');
 
 export const MIGRATOR = 'game_migrate';
 export const RUNTIME = 'game_runtime';
@@ -41,7 +41,9 @@ function urlFor(admin: URL, user: string, password: string, database: string) {
   return url.toString();
 }
 
-export async function provision(): Promise<StoriesFixture> {
+export async function provision(
+  history: string = REAL_HISTORY,
+): Promise<StoriesFixture> {
   const raw = process.env.DB_TEST_ADMIN_URL;
   assert.ok(raw, 'DB_TEST_ADMIN_URL is required (disposable instance only)');
   const adminUrl = new URL(raw);
@@ -126,7 +128,7 @@ export async function provision(): Promise<StoriesFixture> {
       expectedDatabase: db,
       expectedRole: MIGRATOR,
     };
-    await applyMigrations(target, REAL_HISTORY);
+    await applyMigrations(target, history);
 
     const runtimeUrl = urlFor(adminUrl, RUNTIME, password, db);
     runtimeDb = createDatabase(

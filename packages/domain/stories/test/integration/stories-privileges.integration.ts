@@ -8,6 +8,11 @@ import { createCollection, type Db } from '@offscreen/document-collections';
 import { createProfile } from '@offscreen/storyteller';
 import { createStory } from '../../src/index.js';
 import { provision, type StoriesFixture } from '../fixtures/postgres.js';
+import {
+  SETTINGS_COLUMNS,
+  SETTINGS_VALUES,
+  creativeSettings,
+} from '../fixtures/settings.js';
 
 let fx: StoriesFixture;
 let rt: Client; // raw connection as game_runtime
@@ -145,6 +150,7 @@ test('real runtime DML attempts match the matrix (denied is SQLSTATE 42501)', as
       profilePin: { profileId: prof.profileId, revisionId: prof.revisionId },
       direction: 'Begin.',
       references: [{ collectionId: refSource, edition: 0 }],
+      creativeSettings,
     },
   );
   assert.equal(s.kind, 'created', JSON.stringify(s));
@@ -231,8 +237,8 @@ test('real runtime DML attempts match the matrix (denied is SQLSTATE 42501)', as
     'story_configuration',
     'INSERT',
     await attempt(
-      `insert into story_configuration (story_id, revision, profile_id, profile_revision_id, direction)
-     values ($1, 2, $2, $3, '"Again."')`,
+      `insert into story_configuration (story_id, revision, profile_id, profile_revision_id, direction, ${SETTINGS_COLUMNS})
+     values ($1, 2, $2, $3, '"Again."', ${SETTINGS_VALUES})`,
       [storyId, prof.profileId, prof.revisionId],
     ),
   );
@@ -244,6 +250,13 @@ test('real runtime DML attempts match the matrix (denied is SQLSTATE 42501)', as
       [storyId],
     ),
   );
+  for (const column of ['creative_settings', 'template_key']) {
+    const edited = await attempt(
+      `update story_configuration set ${column} = ${column} where story_id = $1`,
+      [storyId],
+    );
+    assert.deepEqual(edited, { ok: false, code: '42501' }, column);
+  }
   note(
     'story_configuration',
     'DELETE',

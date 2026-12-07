@@ -1,6 +1,6 @@
 {
-  "id": "79f09d81-8677-48b8-8ece-1a36d40188c9",
-  "prevId": "b465e625-dcde-4e43-acb3-a5b50e99adf4",
+  "id": "488baea9-44b9-483c-b7fa-318b1ed05376",
+  "prevId": "79f09d81-8677-48b8-8ece-1a36d40188c9",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3797,6 +3797,54 @@
           "primaryKey": false,
           "notNull": true
         },
+        "creative_settings": {
+          "name": "creative_settings",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "settings_schema_version": {
+          "name": "settings_schema_version",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "template_key": {
+          "name": "template_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "template_version": {
+          "name": "template_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "template_digest": {
+          "name": "template_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "prepared_key": {
+          "name": "prepared_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "prepared_version": {
+          "name": "prepared_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "prepared_digest": {
+          "name": "prepared_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3877,6 +3925,54 @@
         "story_configuration_direction_check": {
           "name": "story_configuration_direction_check",
           "value": "char_length(direction) between 2 and 144002 and left(direction, 1) = '\"' and right(direction, 1) = '\"'"
+        },
+        "story_configuration_creative_settings_check": {
+          "name": "story_configuration_creative_settings_check",
+          "value": "jsonb_typeof(creative_settings) = 'object'"
+        },
+        "story_configuration_settings_schema_version_check": {
+          "name": "story_configuration_settings_schema_version_check",
+          "value": "settings_schema_version = 1"
+        },
+        "story_configuration_template_trio_check": {
+          "name": "story_configuration_template_trio_check",
+          "value": "(template_key is null) = (template_version is null) and (template_key is null) = (template_digest is null)"
+        },
+        "story_configuration_template_key_check": {
+          "name": "story_configuration_template_key_check",
+          "value": "template_key ~ '^[a-z0-9-]{1,64}$'"
+        },
+        "story_configuration_template_version_check": {
+          "name": "story_configuration_template_version_check",
+          "value": "template_version >= 1"
+        },
+        "story_configuration_template_digest_check": {
+          "name": "story_configuration_template_digest_check",
+          "value": "template_digest ~ '^[0-9a-f]{64}$'"
+        },
+        "story_configuration_prepared_trio_check": {
+          "name": "story_configuration_prepared_trio_check",
+          "value": "(prepared_key is null) = (prepared_version is null) and (prepared_key is null) = (prepared_digest is null)"
+        },
+        "story_configuration_prepared_key_check": {
+          "name": "story_configuration_prepared_key_check",
+          "value": "prepared_key ~ '^[a-z0-9-]{1,64}$'"
+        },
+        "story_configuration_prepared_version_check": {
+          "name": "story_configuration_prepared_version_check",
+          "value": "prepared_version >= 1"
+        },
+        "story_configuration_prepared_digest_check": {
+          "name": "story_configuration_prepared_digest_check",
+          "value": "prepared_digest ~ '^[0-9a-f]{64}$'"
+        },
+        "story_configuration_one_origin_check": {
+          "name": "story_configuration_one_origin_check",
+          "value": "template_key is null or prepared_key is null"
+        },
+        "story_configuration_origin_revision_check": {
+          "name": "story_configuration_origin_revision_check",
+          "value": "revision = 1 or (template_key is null and prepared_key is null)"
         }
       },
       "isRLSEnabled": false
