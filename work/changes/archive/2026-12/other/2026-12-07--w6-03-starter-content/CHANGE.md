@@ -1,19 +1,19 @@
 # W6-03 | Starter templates, prepared experience and verified authored publication
 
-**State: PLANNED — not commissioned.** [Group](../README.md). Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-03-starter-content`, cut from it.
+**State: DONE at source scope (2026-12-07).** Joined on `implementation/wave-vi-first-playable` from `change/w6-03-starter-content`. Results, the independent review and residual findings are in the [receipt](PROOF.md#receipt-2026-12-07). G03 and the design-level acceptance below stay open. [Group](../../../../open/wave-vi-first-playable/README.md).
 - **Kind:** implementation.
-- **Authority:** owner ratification of the Wave VI designs and CONVERGENCE at `7aa286d42` (2026-12-06), promoted to main at `9ec1a05f4`. Construction is not commissioned.
+- **Authority:** owner ratification of the Wave VI designs and CONVERGENCE at `7aa286d42` (2026-12-06), promoted to main at `9ec1a05f4`. Construction under the Wave VI group commission.
 
 **Outcome.** The server reads a reviewed, immutable starter release: five editable templates and *The Bell Beneath the Tide*. It resolves exact `templatePin` and `experiencePin` values against it, and publishes a prepared experience's opening through the production `publishPreparedOpening`. That entry verifies the release bytes over WVW-08's private body, with zero inference, no attempt and no Usage record.
 
 **Measurable postconditions:**
 - `readStarterRelease(dir)` over `content/starter` succeeds. It refuses any item whose key and version reappear with different bytes in the inventory.
-- The Bell component bytes and SHA-256 values equal the [SCP §5 discriminator](../../../../designs/open/starter-content/E2-CANDIDATE.md#5-prepared-experience).
+- The Bell component bytes and SHA-256 values equal the [SCP §5 discriminator](../../../../../designs/open/starter-content/E2-CANDIDATE.md#5-prepared-experience).
 - `publishPreparedOpening` with a valid pin publishes sequence 1 (ordinal 1, `authored`) with the exact opening and three intentions. An unknown, delisted or mismatched pin publishes nothing and returns `selection-stale`.
 
 ## Authority and baseline
 
-- **Design:** [SCP E2](../../../../designs/open/starter-content/E2-CANDIDATE.md) §2, §4, §5, §8 (`content-packages` and Stories rows), §11 prepared and malformed rows. [CONVERGENCE §1](../../../../designs/committee/first-playable/CONVERGENCE.md#1-lifecycle-launch-foundation-opening-continuation) (authored lane) and [§3.1](../../../../designs/committee/first-playable/CONVERGENCE.md#31-terminal-proposal-and-publication) (`publishPreparedOpening`). Release text: [CATALOGUE](../../../../designs/open/starter-content/CATALOGUE.md) "Prompt templates" and "Prepared experience draft".
+- **Design:** [SCP E2](../../../../../designs/open/starter-content/E2-CANDIDATE.md) §2, §4, §5, §8 (`content-packages` and Stories rows), §11 prepared and malformed rows. [CONVERGENCE §1](../../../../../designs/committee/first-playable/CONVERGENCE.md#1-lifecycle-launch-foundation-opening-continuation) (authored lane) and [§3.1](../../../../../designs/committee/first-playable/CONVERGENCE.md#31-terminal-proposal-and-publication) (`publishPreparedOpening`). Release text: [CATALOGUE](../../../../../designs/open/starter-content/CATALOGUE.md) "Prompt templates" and "Prepared experience draft".
 - **Baseline:**
   - T01–T03 touch only `packages/domain/content-packages/**`, which is identical on `main` (`9ec1a05f4`) and on the Wave V target. They can start from `implementation/wave-vi-first-playable` cut from current main.
   - T04 needs W6-02 T06 (the `novelist` release digest).
