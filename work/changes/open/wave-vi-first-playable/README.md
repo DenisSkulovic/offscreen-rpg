@@ -6,7 +6,7 @@
 - target `implementation/wave-vi-first-playable`, cut from main;
 - resources: disposable PostgreSQL 18 and a local Temporal dev server only.
 - The six Wave VI designs and their [shared contracts](../../../designs/committee/first-playable/CONVERGENCE.md) were owner-ratified on 2026-12-06 at `7aa286d42`. The ratification covered design and canon promotion and construction planning. It is recorded in the [committee README](../../../designs/committee/first-playable/README.md).
-- Not authorized: integration of implementation source into main, paid calls, funded activation, Worker activation in shared environments, deployment, Usage lane concurrency, OD-W6-10, fork, and Collections withdrawal.
+- Not authorized (apart from the one-time [2026-12-07 visibility checkpoint](../README.md)): integration of implementation source into main, paid calls, funded activation, Worker activation in shared environments, deployment, Usage lane concurrency, OD-W6-10, fork, and Collections withdrawal.
 - Every proof is NOT RUN.
 
 ## Basis
@@ -41,7 +41,7 @@
 
 ## Construction state and resume schedule (2026-12-06)
 
-**Released:** main `5ee05cc13e207d0f3ad1f176901bf06fb56b073b` is merged into this target at `986d12e11`. W6-04, W6-02 and W6-01 from the current construction round are joined. Implementation source does not go to main.
+**Released:** main `5ee05cc13e207d0f3ad1f176901bf06fb56b073b` is merged into this target at `986d12e11`. W6-04, W6-02 and W6-01 from the current construction round are joined. Beyond the 2026-12-07 visibility checkpoint, implementation source does not go to main.
 
 | Change | State | Branch and worktree (preserved) |
 | --- | --- | --- |
@@ -55,7 +55,7 @@
 | W6-01 | DONE at source scope, joined `4c747d566`; native Stories 32/32 and Story Play 148/148 (migration `0010_fearless_scarlet_spider.sql` is on this target). G03 Stories acceptance is NOT RUN and stays with W6-06 and group acceptance ([receipt](../../archive/2026-12/other/2026-12-07--w6-01-stories-successor/PROOF.md#receipt-2026-12-07)) | Retired |
 | W6-06, 07, 09, 10, 11 | Not started. W6-11's WVW-09 edge is satisfied (main `02951092d`); it still waits for every other predecessor | None yet |
 
-**Dispatch order.** Completed source stays on its Change branch until a guarded join. Tasks not ordered against each other may run in parallel. Implementation source does not go to main.
+**Dispatch order.** Completed source stays on its Change branch until a guarded join. Tasks not ordered against each other may run in parallel. Beyond the 2026-12-07 visibility checkpoint, implementation source does not go to main.
 
 1. W6-03 T01–T04 and W6-10b T01–T02 are committed on their Change branches. W6-04, W6-02 and W6-01 are joined.
 2. W6-03 T05 is eligible.
