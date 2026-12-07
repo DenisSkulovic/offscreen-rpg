@@ -1,7 +1,7 @@
 # MONO-D01-06 | Task queue
 
 - **Base:** `586d07efc8428a6e0b58a1b0799eb0fd2e11bc00`; recheck the target and D01-05's recorded G-ISO result before T01.
-- **State:** COMMISSIONED (dependency-gated), 2026-12-07. Dispatch only after MONO-D01-05 has joined.
+- **State:** Done at source scope, 2026-12-07 (commissioned 2026-12-07; dispatched after MONO-D01-05 joined at `263cfa047`).
 - **Contract:** [CHANGE](CHANGE.md); design §4.4, §4.6, §6.2.
 - **Order:** T01 → T02 → T03 → T04 → T05 → T06, serial, one coordinator.
 

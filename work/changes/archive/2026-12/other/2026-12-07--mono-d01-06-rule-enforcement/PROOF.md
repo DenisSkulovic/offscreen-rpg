@@ -1,6 +1,6 @@
 # MONO-D01-06 | Assigned proof
 
-**Boundary.** Offline, linked Change worktree, Node 24.19.0, pnpm 11.19.0, after the frozen install and `pnpm build`. All results NOT RUN at planning. Full CI, pruned installs, image builds and DB integration are NOT RUN (acceptance lead).
+**Boundary.** Offline, linked Change worktree, Node 24.19.0, pnpm 11.19.0, after the frozen install and `pnpm build`. Results below were observed 2026-12-07 in the Change worktree. Full CI, pruned installs, image builds and DB integration are NOT RUN (acceptance lead).
 
 ## P0 | Baseline
 
@@ -41,6 +41,8 @@ Per touched package: build, typecheck and test through filtered Turbo with test 
 3. No planted file in the real tree (`git status --porcelain` shows only task write paths).
 
 **P3 observed (T05/T06, disposable 1.4 GB copy, deleted).** Real tree: `pnpm lint:deps` exits 0 with 0 errors and 70 warnings (the four residual `warn` classes). In the copy, one planted violation for each of the 13 rule names now at `error` (16 entries) made `pnpm lint:deps` exit 17, and the output named the intended rule, planted file and resolved path for all 13 (`no-undeclared`, `no-dev-dep-in-production`, `no-import-app`, `no-import-app-api-integration`, `no-import-tool`, `retired-identity`, `browser-no-server` x3 shapes, `web-peer-isolation`, `workflow-deterministic` x2, `testing-subpath-test-only`, `sql-free`, `db-package-leaf`, `db-subpaths`); several planted edges legitimately fire two rules (`sql-free` and `browser-no-server`, `no-import-app` and `no-cross-package-relative`). `pnpm -s lint:deps --output-type json | jq -e '.summary.error == 0'` failed (exit 1, 17 errors). One planted violation exits 1; the clean copy exits 0. The real tree shows no planted file.
+
+**Dispositions of the D01-05 rule-shape gaps ([archived PROOF §P5a](../2026-12-07--mono-d01-05-dependency-rules/PROOF.md#p5a--rule-shape-gaps-pinned-by-t07-open-parity-obligations-for-d01-06d01-07)).** `error` certifies exactly what each rule's fixtures prove, not more. `workflow-deterministic` at `error` refuses direct edges from workflow files (a graph pre-check; the Temporal bundler and replay own the rest) and `WD-G`, a transitive helper outside workflow files, stays a pinned expected gap. `db-package-leaf` at `error` applies to `packages/foundation/db/src/`: a test file placed there that imports another workspace is refused (conservative), and `DL-G` stays pinned; tests belong under `test/`. `SP-G` (a schema helper outside the `src/schemas` prefix) is carried to the `schemas-pure` flip, which stays `warn` for the Usage `node:crypto` finding. All three remain open parity obligations for MONO-D01-07, which compares each with the incumbent's actual semantics before retirement. ESLint refuses a static template literal `import(\`./a\`)` as a computed specifier (conservative, harmless).
 
 ## P4 | Join gate (coordinator)
 
