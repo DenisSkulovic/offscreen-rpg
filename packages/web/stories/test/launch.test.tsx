@@ -2,7 +2,9 @@ import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@offscreen/web-http';
 import { LaunchStatusScreen, NewStoryScreen } from '../src';
+import { isPreAdmissionRefusal } from '../src/use-launch';
 import { id, OWNER_TAG, startMockServer } from './msw';
 import { renderScoped } from './render';
 
@@ -83,10 +85,14 @@ async function quoted() {
   return user;
 }
 const begin = () => screen.getByRole('button', { name: 'Begin' });
-const problem = (code: string, extra = {}) =>
+const problem = (
+  code: string,
+  extra: Record<string, unknown> = {},
+  status = 404,
+) =>
   HttpResponse.json(
-    { type: 'about:blank', status: 404, code, ...extra },
-    { status: 404 },
+    { type: 'about:blank', code, ...extra, status },
+    { status },
   );
 
 describe('new story', () => {
@@ -138,7 +144,7 @@ describe('new story', () => {
       http.put('*/api/stories/launches/:launchId', async ({ request }) => {
         const body = (await request.json()) as { openingPolicy: string };
         policies.push(body.openingPolicy);
-        return problem('hold_not_permitted');
+        return problem('hold_not_permitted', {}, 403);
       }),
     );
     const user = await quoted();
@@ -227,12 +233,71 @@ describe('new story', () => {
     expect(begin()).toBeDisabled();
   });
 
+  it('keeps the pointer when a refusal is incomplete or not the canonical pair', async () => {
+    catalogue();
+    server.use(
+      http.put('*/api/stories/launches/:launchId', () =>
+        HttpResponse.json({ code: 'hold_not_permitted' }, { status: 403 }),
+      ),
+      http.get('*/api/stories/launches/:launchId', () =>
+        problem('launch_unknown'),
+      ),
+    );
+    const user = await quoted();
+    await user.click(begin());
+    await screen.findByRole('link', { name: 'Check status' });
+    expect([count('PUT'), count('GET')]).toEqual([1, 1]);
+    expect(window.sessionStorage.getItem(KEY)).not.toBeNull();
+  });
+
+  it('does not accept HTTP 200 as a launch acknowledgement', async () => {
+    catalogue();
+    server.use(
+      http.put('*/api/stories/launches/:launchId', () =>
+        HttpResponse.json(
+          {
+            launchId: id(9),
+            storyId: id(3),
+            statusUrl: `/api/stories/launches/${id(9)}`,
+          },
+          { status: 200 },
+        ),
+      ),
+      http.get('*/api/stories/launches/:launchId', () =>
+        problem('launch_unknown'),
+      ),
+    );
+    const user = await quoted();
+    await user.click(begin());
+    await screen.findByRole('link', { name: 'Check status' });
+    expect([count('PUT'), count('GET')]).toEqual([1, 1]);
+    expect(window.sessionStorage.getItem(KEY)).not.toBeNull();
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it('explains an unavailable default storyteller', async () => {
     catalogue(null);
     renderScoped(<NewStoryScreen userId="user" ownerTag={OWNER_TAG} />);
     expect(
       await screen.findByText(/default storyteller is unavailable/),
     ).toBeInTheDocument();
+  });
+});
+
+describe('pre-admission refusal', () => {
+  it('requires the canonical code and status together', () => {
+    expect(isPreAdmissionRefusal(new ApiError(403, 'hold_not_permitted'))).toBe(
+      true,
+    );
+    expect(isPreAdmissionRefusal(new ApiError(404, 'hold_not_permitted'))).toBe(
+      false,
+    );
+    expect(isPreAdmissionRefusal(new ApiError(403, 'invalid_problem'))).toBe(
+      false,
+    );
+    expect(
+      isPreAdmissionRefusal(new ApiError(409, 'decision_superseded')),
+    ).toBe(false);
   });
 });
 
@@ -273,6 +338,22 @@ describe('launch status', () => {
     status();
     await screen.findByText(/can be certain after/);
     expect(header).toBe('token');
+    expect(window.sessionStorage.getItem(KEY)).not.toBeNull();
+  });
+
+  it('does not treat a body-less 404 as proven absence', async () => {
+    pointer();
+    server.use(
+      http.get(
+        '*/api/stories/launches/:launchId',
+        () => new HttpResponse(null, { status: 404 }),
+      ),
+    );
+    status();
+    expect(
+      await screen.findByText(/Do not begin it again/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Start again' })).toBeNull();
     expect(window.sessionStorage.getItem(KEY)).not.toBeNull();
   });
 

@@ -102,7 +102,15 @@ describe('Home', () => {
   });
 
   it.each([
-    ['a server failure', () => new HttpResponse(null, { status: 503 }), 2],
+    [
+      'a server failure',
+      () =>
+        HttpResponse.json(
+          { type: 'about:blank', status: 503, code: 'unavailable' },
+          { status: 503 },
+        ),
+      2,
+    ],
     ['a transport failure', () => HttpResponse.error(), 2],
     ['a refusal', () => new HttpResponse(null, { status: 404 }), 1],
     ['a malformed body', () => HttpResponse.json({ view: 'begin' }), 1],

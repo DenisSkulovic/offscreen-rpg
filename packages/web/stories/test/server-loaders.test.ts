@@ -1,8 +1,7 @@
 // @vitest-environment node
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
-import { fetchHome } from '../src/queries';
-import { loadFirstStoryPage, loadHome } from '../src/server';
+import { fetchHome, loadFirstStoryPage, loadHome } from '../src/server';
 import { OWNER_TAG, story, startMockServer } from './msw';
 
 vi.mock('server-only', () => ({}));
@@ -46,13 +45,34 @@ describe('server loaders', () => {
     server.use(
       http.get('http://api.test/api/stories/home', () =>
         HttpResponse.json(
+          {
+            type: 'about:blank',
+            title: 'Conflict',
+            status: 409,
+            code: 'web_owner_changed',
+          },
+          { status: 409 },
+        ),
+      ),
+    );
+    await expect(fetchHome(input)).rejects.toMatchObject({
+      status: 409,
+      code: 'web_owner_changed',
+    });
+  });
+
+  it('does not accept an incomplete owner-mismatch body', async () => {
+    server.use(
+      http.get('http://api.test/api/stories/home', () =>
+        HttpResponse.json(
           { status: 409, code: 'web_owner_changed' },
           { status: 409 },
         ),
       ),
     );
-    await expect(
-      fetchHome({ ownerTag: OWNER_TAG, origin: 'http://api.test' }),
-    ).rejects.toMatchObject({ status: 409, code: 'web_owner_changed' });
+    await expect(fetchHome(input)).rejects.toMatchObject({
+      status: 409,
+      code: 'invalid_problem',
+    });
   });
 });

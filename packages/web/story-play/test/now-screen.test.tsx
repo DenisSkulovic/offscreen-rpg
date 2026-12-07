@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
@@ -46,11 +47,15 @@ async function choose(label = 'Open the door') {
   await userEvent.click(button);
 }
 
-const accepted = HttpResponse.json.bind(null, {
-  operationId: uuid(101),
-  admissionId: uuid(7),
-  attemptId: uuid(8),
-});
+const accepted = () =>
+  HttpResponse.json(
+    {
+      operationId: uuid(101),
+      admissionId: uuid(7),
+      attemptId: uuid(8),
+    },
+    { status: 202 },
+  );
 
 function putHandler(respond: () => Response | Promise<Response>) {
   const sent: { url: string; body: unknown; stored: string | null }[] = [];
@@ -78,6 +83,14 @@ function statusHandler(respond: () => Response) {
   return checked;
 }
 
+function itemAt<T>(items: readonly T[], index: number): T {
+  const item = items[index];
+  if (item === undefined) {
+    throw new Error(`missing item ${index}`);
+  }
+  return item;
+}
+
 const operation = () =>
   HttpResponse.json({
     operationId: uuid(103),
@@ -96,7 +109,10 @@ describe('Now', () => {
     FakeEventSource.opened = [];
     vi.stubGlobal('EventSource', FakeEventSource);
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    onlineManager.setOnline(true);
+    vi.unstubAllGlobals();
+  });
 
   it('marks progress as possibly stale only while the stream is lost', async () => {
     setup(() => view('a', first, { actions: {}, phase: 'writing' }));
@@ -105,7 +121,7 @@ describe('Now', () => {
     const stale = /Progress may be out of date/;
     expect(screen.queryByText(stale)).not.toBeInTheDocument();
     expect(FakeEventSource.opened).toHaveLength(1);
-    const source = FakeEventSource.opened[0]!;
+    const source = itemAt(FakeEventSource.opened, 0);
 
     source.fail();
     expect(screen.getByText(stale)).toBeInTheDocument();
@@ -135,7 +151,7 @@ describe('Now', () => {
     expect(
       await screen.findAllByText(/at most US\$0\.012 from your sponsored/),
     ).toHaveLength(2);
-    expect(reads[0]!.headers.get('x-offscreen-owner')).toBe(OWNER);
+    expect(itemAt(reads, 0).headers.get('x-offscreen-owner')).toBe(OWNER);
     expect(screen.getByRole('link', { name: 'Journal' })).toHaveAttribute(
       'href',
       `/stories/${STORY}/history`,
@@ -160,18 +176,22 @@ describe('Now', () => {
     await waitFor(() => expect(button).toBeEnabled());
     expect(sent).toHaveLength(1);
     expect(quotes.keys).toHaveLength(previews + 1);
-    const key = quotes.keys.at(-1)!;
-    expect(sent[0]!.url).toBe(`${API}/decisions/${key}`);
-    expect(sent[0]!.body).toEqual({
+    const key = itemAt(quotes.keys, quotes.keys.length - 1);
+    const command = itemAt(sent, 0);
+    expect(command.url).toBe(`${API}/decisions/${key}`);
+    expect(command.body).toEqual({
       quoteToken: 'token-103',
       expectedPublicationId: first.id,
       optionOrdinal: 0,
     });
-    expect(JSON.parse(sent[0]!.stored!)).toMatchObject({
+    if (command.stored === null) {
+      throw new Error('missing pointer');
+    }
+    expect(JSON.parse(command.stored)).toMatchObject({
       operationId: key,
       initiatingUserId: USER,
     });
-    expect(sent[0]!.stored).not.toContain(OWNER);
+    expect(command.stored).not.toContain(OWNER);
   });
 
   it('sends nothing when the fresh maximum is higher than the shown one', async () => {
@@ -231,6 +251,81 @@ describe('Now', () => {
       expect(quotes.keys).toHaveLength(quoted);
     },
   );
+
+  it('clears the pointer only for a canonical pre-admission refusal', async () => {
+    setup();
+    const sent = putHandler(() => problem(403, 'forbidden'));
+    const checked = statusHandler(() => problem(404, 'not_available'));
+    renderNow();
+    await choose();
+    expect(await screen.findByText(/Nothing was started/)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(window.sessionStorage.getItem(POINTER)).toBeNull(),
+    );
+    expect(sent).toHaveLength(1);
+    expect(checked).toHaveLength(0);
+  });
+
+  it.each([
+    [
+      'an incomplete refusal',
+      () => HttpResponse.json({ code: 'forbidden' }, { status: 403 }),
+    ],
+    ['a contradictory status', () => problem(400, 'decision_superseded')],
+    [
+      'HTTP 200 instead of 202',
+      () =>
+        HttpResponse.json(
+          {
+            operationId: uuid(101),
+            admissionId: uuid(7),
+            attemptId: uuid(8),
+          },
+          { status: 200 },
+        ),
+    ],
+  ])(
+    'keeps the pointer after %s and checks status once',
+    async (_name, respond) => {
+      setup();
+      const sent = putHandler(respond);
+      const checked = statusHandler(() => problem(404, 'not_available'));
+      renderNow();
+      await choose();
+      expect(await screen.findByText(/Do not repeat it/)).toBeInTheDocument();
+      expect(sent).toHaveLength(1);
+      expect(checked).toHaveLength(1);
+      expect(window.sessionStorage.getItem(POINTER)).not.toBeNull();
+    },
+  );
+
+  it('does not queue or replay a command when connectivity returns', async () => {
+    const { quotes } = setup();
+    const sent = putHandler(() => HttpResponse.error());
+    const checked = statusHandler(() => HttpResponse.error());
+    renderNow();
+    await screen.findAllByText(/US\$0\.012 /);
+    onlineManager.setOnline(false);
+    await choose();
+    await waitFor(() => expect(sent).toHaveLength(1));
+    await waitFor(() => expect(checked).toHaveLength(1));
+    const quoted = quotes.keys.length;
+
+    onlineManager.setOnline(true);
+    expect(await screen.findByText(/Do not repeat it/)).toBeInTheDocument();
+    expect(sent).toHaveLength(1);
+    expect(checked).toHaveLength(1);
+    expect(quotes.keys).toHaveLength(quoted);
+
+    onlineManager.setOnline(false);
+    await userEvent.click(screen.getByRole('button', { name: 'Check status' }));
+    await waitFor(() => expect(checked).toHaveLength(2));
+    onlineManager.setOnline(true);
+    await act(() => delay(50));
+    expect(checked).toHaveLength(2);
+    expect(sent).toHaveLength(1);
+    expect(quotes.keys).toHaveLength(quoted);
+  });
 
   it('clears the pointer when the status read finds the lost command', async () => {
     setup();

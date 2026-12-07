@@ -3,7 +3,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import type { LaunchViewDto } from '@offscreen/story-play/schemas';
-import { getLaunch, StoriesRequestError } from './queries';
+import { ApiError } from '@offscreen/web-http';
+import { getLaunch } from './queries';
 import { clearLaunchPointer, useLaunchPointer } from './use-launch';
 
 /** Phases in which admitted work moves without the player. */
@@ -15,8 +16,15 @@ const MOVING = new Set<LaunchViewDto['phase']>([
 ]);
 
 /** 2 s, then 5 s, then 10 s, by the number of answers received. */
-const interval = (answers: number) =>
-  answers < 5 ? 2_000 : answers < 10 ? 5_000 : 10_000;
+function interval(answers: number): number {
+  if (answers < 5) {
+    return 2_000;
+  }
+  if (answers < 10) {
+    return 5_000;
+  }
+  return 10_000;
+}
 
 export function useLaunchStatus({
   launchId,
@@ -27,7 +35,9 @@ export function useLaunchStatus({
   const mine = stored?.operationId === launchId ? stored : null;
   // Kept for review after the stored pointer is cleared.
   const [kept, setKept] = useState(mine);
-  if (mine && !kept) setKept(mine);
+  if (mine && !kept) {
+    setKept(mine);
+  }
 
   const query = useQuery({
     // The token only authorizes the read; keyed on it, clearing the pointer would drop the view.
@@ -46,12 +56,13 @@ export function useLaunchStatus({
         : false,
   });
 
-  const error =
-    query.error instanceof StoriesRequestError ? query.error : undefined;
+  const error = query.error instanceof ApiError ? query.error : undefined;
   const notAdmitted = error?.code === 'launch_not_admitted';
   const received = query.data !== undefined;
   useEffect(() => {
-    if (received || notAdmitted) clearLaunchPointer(userId, launchId);
+    if (received || notAdmitted) {
+      clearLaunchPointer(userId, launchId);
+    }
   }, [received, notAdmitted, userId, launchId]);
 
   return {

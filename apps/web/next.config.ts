@@ -34,6 +34,7 @@ export default function nextConfig(phase: string): NextConfig {
       '@offscreen/stories-web',
       '@offscreen/story-play-web',
       '@offscreen/story-workbench-web',
+      '@offscreen/web-http',
     ],
     headers: async () => [{ source: NON_API_PATHS, headers: SECURITY_HEADERS }],
   };
@@ -43,7 +44,9 @@ export default function nextConfig(phase: string): NextConfig {
   if (phase === PHASE_DEVELOPMENT_SERVER) {
     const apiOrigin = resolveDevApiOrigin(process.env.API_INTERNAL_URL);
     if (!apiOrigin) {
-      throw new Error('API_INTERNAL_URL must be https://127.0.0.1:<port> for next dev');
+      throw new Error(
+        'API_INTERNAL_URL must be https://127.0.0.1:<port> for next dev',
+      );
     }
     config.rewrites = async () => ({
       afterFiles: [

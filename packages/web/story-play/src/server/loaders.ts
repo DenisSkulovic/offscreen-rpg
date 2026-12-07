@@ -1,8 +1,11 @@
 import 'server-only';
 
-import { type StoryView, storyViewSchema } from '@offscreen/story-play/schemas';
-
-const REQUEST_TIMEOUT_MS = 10_000;
+import {
+  problemSchema,
+  type StoryView,
+  storyViewSchema,
+} from '@offscreen/story-play/schemas';
+import { requestJson } from '@offscreen/web-http/server';
 
 export type LoadStoryViewInput = {
   /** The internal API origin, resolved by the host. */
@@ -24,17 +27,14 @@ export async function loadStoryView({
   storyId,
 }: LoadStoryViewInput): Promise<StoryView | undefined> {
   try {
-    const response = await fetch(
-      `${apiOrigin}/api/stories/${encodeURIComponent(storyId)}`,
-      {
-        headers: { cookie, 'X-Offscreen-Owner': ownerTag },
-        cache: 'no-store',
-        redirect: 'error',
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      },
-    );
-    if (response.status !== 200) return undefined;
-    return storyViewSchema.safeParse(await response.json()).data;
+    return await requestJson({
+      origin: apiOrigin,
+      cookie,
+      path: `/api/stories/${encodeURIComponent(storyId)}`,
+      ownerTag,
+      schema: storyViewSchema,
+      problemSchema,
+    });
   } catch {
     return undefined;
   }

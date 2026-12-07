@@ -6,64 +6,32 @@ import {
   problemSchema,
   publicationPageSchema,
 } from '@offscreen/story-play/schemas';
-
-const READ_TIMEOUT_MS = 10_000;
-
-/** `status` and `code` are what the owner scope matches. Status 0 is a transport loss. */
-export class ArchiveRequestError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-  ) {
-    super(code);
-    this.name = 'ArchiveRequestError';
-  }
-}
+import { ApiError, requestJson, type JsonParser } from '@offscreen/web-http';
 
 export const isUnavailable = (error: unknown): boolean =>
-  error instanceof ArchiveRequestError && error.status === 404;
+  error instanceof ApiError && error.status === 404;
 
-type Parser<T> = {
-  safeParse(value: unknown): { success: true; data: T } | { success: false };
-};
-
-async function get<T>(
+function get<T>(
   path: string,
   query: Record<string, string | number | undefined>,
-  schema: Parser<T>,
+  schema: JsonParser<T>,
   ownerTag: string,
   signal: AbortSignal,
 ): Promise<T> {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
-    if (value !== undefined) params.set(key, String(value));
+    if (value !== undefined) {
+      params.set(key, String(value));
+    }
   }
   const search = params.size ? `?${params}` : '';
-  let response: Response;
-  try {
-    response = await fetch(`/api/stories/${path}${search}`, {
-      headers: { 'X-Offscreen-Owner': ownerTag },
-      cache: 'no-store',
-      redirect: 'error',
-      signal: AbortSignal.any([signal, AbortSignal.timeout(READ_TIMEOUT_MS)]),
-    });
-  } catch (error) {
-    if (signal.aborted) throw error;
-    throw new ArchiveRequestError(0, 'transport');
-  }
-  const payload: unknown = await response.json().catch(() => undefined);
-  if (!response.ok) {
-    const problem = problemSchema.safeParse(payload);
-    throw new ArchiveRequestError(
-      response.status,
-      problem.success ? problem.data.code : 'unknown',
-    );
-  }
-  const parsed = schema.safeParse(payload);
-  if (!parsed.success) {
-    throw new ArchiveRequestError(response.status, 'malformed');
-  }
-  return parsed.data;
+  return requestJson({
+    path: `/api/stories/${path}${search}`,
+    ownerTag,
+    signal,
+    schema,
+    problemSchema,
+  });
 }
 
 const segment = encodeURIComponent;

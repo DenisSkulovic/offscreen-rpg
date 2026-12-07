@@ -8,12 +8,8 @@ import type {
   LaunchQuoteResponse,
   LaunchRequest,
 } from '@offscreen/story-play/schemas';
-import {
-  getLaunch,
-  isOwnerRefusal,
-  putLaunch,
-  StoriesRequestError,
-} from './queries';
+import { ApiError } from '@offscreen/web-http';
+import { getLaunch, isOwnerRefusal, putLaunch } from './queries';
 
 /** A sent launch whose outcome is not known yet (FSX §5.1). No token of the session. */
 export type LaunchPointer = {
@@ -48,7 +44,9 @@ function readRaw(key: string): string | null {
 }
 
 function parsePointer(raw: string | null): LaunchPointer | null {
-  if (!raw) return null;
+  if (!raw) {
+    return null;
+  }
   try {
     return JSON.parse(raw) as LaunchPointer;
   } catch {
@@ -59,7 +57,9 @@ function parsePointer(raw: string | null): LaunchPointer | null {
 /** Only for a receipt, a pre-admission refusal or `launch_not_admitted`. */
 export function clearLaunchPointer(userId: string, launchId: string) {
   const key = pointerKey(userId);
-  if (parsePointer(readRaw(key))?.operationId !== launchId) return;
+  if (parsePointer(readRaw(key))?.operationId !== launchId) {
+    return;
+  }
   window.sessionStorage.removeItem(key);
   emit();
 }
@@ -74,37 +74,38 @@ export function useLaunchPointer(userId: string): LaunchPointer | null {
   return useMemo(() => parsePointer(raw), [raw]);
 }
 
-/** Refusals the owner guarantees happened before any admission (FSX §4.1). */
-const PRE_ADMISSION_REFUSALS = new Set([
-  'invalid_request',
-  'insufficient_allowance',
-  'forbidden',
-  'invalid_origin',
-  'inspection_not_permitted',
-  'hold_not_permitted',
-  'selection_stale',
-  'quote_expired',
-  'quote_invalid',
-  'invalid_selection',
-  'copy_first',
-  'premise_too_long',
-  'too_many_references',
-  'unsupported_customization',
-  'conflicting_setting',
-  'body_too_large',
-  'unsupported_media_type',
-  'web_owner_required',
-]);
+/**
+ * Refusals the owner guarantees happened before any admission (FSX §4.1).
+ * The status is the canonical pair; a matching code on another status is not definitive.
+ */
+const PRE_ADMISSION_STATUS = {
+  invalid_request: 400,
+  insufficient_allowance: 402,
+  forbidden: 403,
+  invalid_origin: 403,
+  inspection_not_permitted: 403,
+  hold_not_permitted: 403,
+  selection_stale: 409,
+  quote_expired: 409,
+  quote_invalid: 409,
+  body_too_large: 413,
+  unsupported_media_type: 415,
+  premise_too_long: 422,
+  too_many_references: 422,
+  unsupported_customization: 422,
+  conflicting_setting: 422,
+  invalid_selection: 422,
+  copy_first: 422,
+  web_owner_required: 428,
+} as const;
 
-export function isPreAdmissionRefusal(
-  error: unknown,
-): error is StoriesRequestError {
-  return (
-    error instanceof StoriesRequestError &&
-    error.status >= 400 &&
-    error.status < 500 &&
-    PRE_ADMISSION_REFUSALS.has(error.code)
-  );
+export function isPreAdmissionRefusal(error: unknown): error is ApiError {
+  if (!(error instanceof ApiError)) {
+    return false;
+  }
+  const expected =
+    PRE_ADMISSION_STATUS[error.code as keyof typeof PRE_ADMISSION_STATUS];
+  return expected === error.status;
 }
 
 type OpeningPolicy = NonNullable<LaunchRequest['openingPolicy']>;
@@ -165,19 +166,25 @@ export function useLaunch({
           quoteToken,
           openingPolicy,
         });
-        if (receipt.launchId === launchId) return arrived();
+        if (receipt.launchId === launchId) {
+          return arrived();
+        }
       } catch (error) {
         if (isPreAdmissionRefusal(error)) {
           clearLaunchPointer(userId, launchId);
           return { refused: error.code };
         }
-        if (isOwnerRefusal(error)) throw error;
+        if (isOwnerRefusal(error)) {
+          throw error;
+        }
       }
       // The launch may have committed: one status read, never a resend.
       try {
         await getLaunch(ownerTag, launchId, quoteToken);
       } catch (error) {
-        if (isOwnerRefusal(error)) throw error;
+        if (isOwnerRefusal(error)) {
+          throw error;
+        }
         return 'unknown';
       }
       return arrived();
@@ -194,7 +201,9 @@ export function useLaunch({
     begin(quote: LaunchQuoteResponse, openingPolicy: OpeningPolicy) {
       // Synchronous guards: pending state alone lets a double click through. An
       // unresolved pointer is never overwritten.
-      if (inFlight.current || readRaw(key) !== null) return;
+      if (inFlight.current || readRaw(key) !== null) {
+        return;
+      }
       inFlight.current = true;
       begin.mutate({ quote, openingPolicy });
     },

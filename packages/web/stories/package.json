@@ -17,6 +17,7 @@
     "@offscreen/document-collections": "workspace:*",
     "@offscreen/stories": "workspace:*",
     "@offscreen/story-play": "workspace:*",
+    "@offscreen/web-http": "workspace:*",
     "@tanstack/react-query": "catalog:",
     "server-only": "0.0.1"
   },

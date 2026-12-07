@@ -9,13 +9,14 @@ Stack: Next.js 16 App Router (`proxy.ts`, formerly middleware), React 19, Zod 4,
 - **(B)** Route files hold URL, params, rendering/caching policy, metadata, access, the initial server read and screen composition only ([law](architecture-boundaries.md#appsweb--a-conventional-nextjs-foundation)). Feature screens, hooks and behavior stay in the owning `packages/web/*` package. Use Next's file conventions by name: `layout.tsx`, `page.tsx`, `loading.tsx`, `error.tsx`, `not-found.tsx`, `route.ts`, `(group)` folders for shared layouts, `_private` folders for colocated non-route files. The landed story route below is the concrete shape; do not invent another route abstraction.
 - **(B)** Access is checked where data is read, not only in `proxy.ts`. Proxy checks are optimistic and cookie-only (no database or API calls); every page, Server Action and route handler that returns protected data re-checks the session ([Next auth guide](https://nextjs.org/docs/app/guides/authentication)).
 - **(D)** No second backend in Next: Web has no SQL (DB-D01). Server-side reads call the API over HTTP from `server-only` modules; Server Actions and route handlers are thin adapters (authorize, parse, call, return a minimal result).
+- **(D)** A route file may import its own host through the existing `@/*` alias (`@/src/server/session`) instead of a deep relative path. Imports from another workspace package use that package's declared exports. Do not reach into another package's private source, and do not add a new alias for this.
 
 ```tsx
 // app/(authenticated)/stories/[storyId]/page.tsx
 import { NowScreen } from '@offscreen/story-play-web';
 import { loadStoryView } from '@offscreen/story-play-web/server';
-import { apiRequest } from '../../../../src/server/api-request';
-import { requireUser } from '../../../../src/server/session';
+import { apiRequest } from '@/src/server/api-request';
+import { requireUser } from '@/src/server/session';
 
 export default async function NowPage({
   params,
@@ -105,18 +106,27 @@ Choose by who owns the state (React: [choosing the state structure](https://reac
 | Cross-component client state that is neither of the above   | context in the feature; a store library only with a named reason                                                                                                       |
 
 - **(B)** Server data has one owner on the client: never copy query data into `useState`/context and edit the copy; derive from it.
+- **(D)** Ordinary user-edited values stay in component state. Derive the submitted selection from those values. Do not keep a second mutable copy of the same draft. A form library remains only for the complex-form case in the table above.
+- **(D)** Write a meaningful application decision as guard clauses. A nested conditional expression is the wrong shape once it combines several rules.
+- **(D)** Extract a cohesive pure helper when that makes the decision readable. Do not add a hook, service layer or generic builder that only renames the same steps.
 - **(B)** No `useEffect` for derived values, data fetching or event logic ([you might not need an effect](https://react.dev/learn/you-might-not-need-an-effect)); effects synchronize with external systems (subscriptions, DOM APIs) and clean up.
-- **(D, with TanStack Query)** One `queryOptions` factory per feature in `queries.ts`; keys go generic → specific: `['story', 'list', { cursor }]`, `['story', 'detail', storyId]`. Set a deliberate `staleTime` (defaults are 0 ms stale, 5 min gc, 3 retries, refetch on focus). Mutations invalidate or update the affected keys on success; optimistic updates only with rollback on error and settle-time invalidation. With SSR: a new `QueryClient` per request on the server and a stable client per server-confirmed authenticated scope, including the canonical opaque session-incarnation tag (not just user ID; never raw credentials). Optional successful prefetch via `dehydrate(queryClient)` and `<HydrationBoundary>`. Cancel/clear old private cache and drafts on scope departure, fence delayed results, no cross-scope placeholder, and guard commands with the canonical incarnation admission before effect; distinguish 401, 403 and transient errors. Ordinary private reads start at 30 s staleTime, consume cancellation with a bounded lifetime, and retry at most one explicitly transient safe GET (never 4xx or malformed responses). Mutation retry defaults false; optimistic updates only for explicitly reversible actions, never permission, money, paid generation or irreversible document commits. Unknown completion is not failure or permission to replay. UI-D01 adds no Query provider, guarded commands or new endpoints (G06); the commissioned Wave VI first-story journey constructs them under its ratified design. Same-user re-login, old tabs, reversed responses, scope transitions and stale-command rejection must be proved before future activation (M01; [identity contract](../../docs/technical/platform/identities-and-access.md)).
-- **(B)** No universal client store, no custom data-fetching/caching layer, no API client generator framework; a feature's fetchers are plain `fetch` functions that parse responses with the shared Zod schemas from the server package's `./schemas` export.
+- **(D, with TanStack Query)** One `queryOptions` factory per feature in `queries.ts`; keys go generic → specific: `['story', 'list', { cursor }]`, `['story', 'detail', storyId]`. Set a deliberate `staleTime` (defaults are 0 ms stale, 5 min gc, 3 retries, refetch on focus). Mutations invalidate or update the affected keys on success; optimistic updates only with rollback on error and settle-time invalidation. With SSR: a new `QueryClient` per request on the server and a stable client per server-confirmed authenticated scope, including the canonical opaque session-incarnation tag (not just user ID; never raw credentials). Optional successful prefetch via `dehydrate(queryClient)` and `<HydrationBoundary>`. Cancel/clear old private cache and drafts on scope departure, fence delayed results, no cross-scope placeholder, and guard commands with the canonical incarnation admission before effect; distinguish 401, 403 and transient errors. Ordinary private reads start at 30 s staleTime, consume cancellation with a bounded lifetime, and retry at most one explicitly transient safe GET (never 4xx or malformed responses). Mutation retry defaults false; optimistic updates only for explicitly reversible actions, never permission, money, paid generation or irreversible document commits. Unknown completion is not failure or permission to replay. A command under the no-offline-queue contract sets `networkMode: 'always'` and `retry: false` on that mutation. `retry: false` alone still lets the client pause the mutation and dispatch it when the browser reconnects. UI-D01 adds no Query provider, guarded commands or new endpoints (G06); the commissioned Wave VI first-story journey constructs them under its ratified design. Same-user re-login, old tabs, reversed responses, scope transitions and stale-command rejection must be proved before future activation (M01; [identity contract](../../docs/technical/platform/identities-and-access.md)).
+- **(B)** No universal client store, no custom data-fetching/caching layer, no API client generator framework. One small shared native JSON transport, `@offscreen/web-http`, owns Fetch execution, the required owner and content headers, deadlines, cancellation through response-body consumption, JSON decoding and structured HTTP errors. A feature keeps its endpoint functions, the canonical schema it selects, its TanStack Query options, its cache and retry policy, and the meaning of a business error. The shared transport does not acquire React, QueryClient, feature state or a domain dependency. Server cookies and the internal API origin travel only through `@offscreen/web-http/server`. A result is acknowledged only when the expected HTTP status and the caller-supplied schema both match. A failed response to a paid command is not proof that the command was never admitted. A new feature reuses this transport instead of adding another request wrapper.
 
 ```ts
 // packages/web/story/src/queries.ts
 export const storyQueries = {
-  detail: (storyId: string) =>
+  detail: (storyId: string, ownerTag: string) =>
     queryOptions({
       queryKey: ['story', 'detail', storyId],
-      queryFn: async ({ signal }) =>
-        storySchema.parse(await getJson(`/api/stories/${storyId}`, { signal })),
+      queryFn: ({ signal }) =>
+        requestJson({
+          path: `/api/stories/${storyId}`,
+          ownerTag,
+          signal,
+          schema: storySchema,
+          problemSchema,
+        }),
       staleTime: 30_000,
     }),
 };
@@ -135,7 +145,7 @@ export const storyQueries = {
 
 ## Recognizable anti-patterns (review triggers)
 
-A page with `useEffect` + `fetch` + `useState` loading flags · a `'use client'` at the top of a layout or whole screen without need · copying a query result into context · a `Button` with eight boolean props · `div onClick` · a feature component in `design-system` · a second styled checkbox, textarea or field beside the design-system primitive · a shared wrapper around a heading, paragraph, link or list · a new web package transpiled by Next and omitted from `@source` · prop-drilling through more than ~3 levels where composition (`children`) would remove it · fetching in a client component what the server could pass down · hand-rolled modal focus traps · a "services/api" layer wrapping `fetch` for every endpoint with no added behavior.
+A page with `useEffect` + `fetch` + `useState` loading flags · a `'use client'` at the top of a layout or whole screen without need · copying a query result into context · a second mutable copy of a draft the screen already holds · a nested conditional that is the feature's actual decision · a hook or service whose only job is to hide a few guards · a `Button` with eight boolean props · `div onClick` · a feature component in `design-system` · a second styled checkbox, textarea or field beside the design-system primitive · a shared wrapper around a heading, paragraph, link or list · a deep relative import of the host's own server module from a route file · a private import across workspace packages · a new web package transpiled by Next and omitted from `@source` · prop-drilling through more than ~3 levels where composition (`children`) would remove it · fetching in a client component what the server could pass down · hand-rolled modal focus traps · a second request wrapper beside `@offscreen/web-http` · a paid or admitted command mutation that sets `retry: false` and still uses the default online pause.
 
 ## References
 

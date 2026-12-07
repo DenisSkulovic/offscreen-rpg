@@ -30,6 +30,12 @@ Physical layout is `packages/<family>/<leaf>/` for every maintained workspace ma
 | **platform** | authn | [platform/authn](platform/authn/) |
 | **web** | authn-web | [web/authn](web/authn/) |
 | | design-system | [web/design-system](web/design-system/) |
+| | document-viewer | [web/document-viewer](web/document-viewer/) |
+| | library-web | [web/library](web/library/) |
+| | stories-web | [web/stories](web/stories/) |
+| | story-play-web | [web/story-play](web/story-play/) |
+| | story-workbench-web | [web/story-workbench](web/story-workbench/) |
+| | web-http | [web/http](web/http/) |
 | **foundation** | cache | [foundation/cache](foundation/cache/) |
 | | config | [foundation/config](foundation/config/) |
 | | db | [foundation/db](foundation/db/) |

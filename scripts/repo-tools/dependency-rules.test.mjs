@@ -1324,6 +1324,33 @@ T07({
     ...BETTER_AUTH_STUB,
     ...webPkg('w2'),
     ...webPkg('design-system'),
+    ...webPkg('library'),
+    ...webPkg(
+      'stories',
+      dep('@offscreen/web-http', '@offscreen/web-library'),
+    ),
+    'packages/web/http/package.json': pkgJson(
+      '@offscreen/web-http',
+      { '.': './src/index.ts', './server': './src/server/index.ts' },
+      {
+        dependencies: dep(
+          '@offscreen/web-stories',
+          '@offscreen/web-design-system',
+        ),
+      },
+    ),
+    'packages/web/http/src/index.ts': 'export const http = 1;\n',
+    'packages/web/http/src/server/index.ts': 'export const server = 1;\n',
+    'packages/web/http/src/bad-feature.ts': IMPORT('@offscreen/web-stories'),
+    'packages/web/http/src/bad-ui.ts': IMPORT('@offscreen/web-design-system'),
+    'packages/web/stories/src/read.ts': IMPORT('@offscreen/web-http'),
+    'packages/web/stories/src/server/load.ts': IMPORT(
+      '@offscreen/web-http/server',
+    ),
+    'packages/web/stories/src/bad-server.ts': IMPORT(
+      '@offscreen/web-http/server',
+    ),
+    'packages/web/stories/src/bad-peer.ts': IMPORT('@offscreen/web-library'),
     ...webPkg('w1', {
       ...dep(
         '@offscreen/srv',
@@ -1430,6 +1457,48 @@ T07({
       rule: 'web-peer-isolation',
       from: `${W1}/src/peer.ts`,
       to: ['packages/web/w2/src/index.ts'],
+    },
+    {
+      id: 'WH-P1 feature imports the public HTTP entry',
+      rule: 'web-peer-isolation',
+      from: 'packages/web/stories/src/read.ts',
+      to: [],
+    },
+    {
+      id: 'WH-P2 feature server module imports the HTTP server entry',
+      rule: 'web-peer-isolation',
+      from: 'packages/web/stories/src/server/load.ts',
+      to: [],
+    },
+    {
+      id: 'WH-P3 feature server module is not a browser root',
+      rule: 'browser-no-server',
+      from: 'packages/web/stories/src/server/load.ts',
+      to: [],
+    },
+    {
+      id: 'WH-N1 browser source imports the HTTP server entry',
+      rule: 'browser-no-server',
+      from: 'packages/web/stories/src/bad-server.ts',
+      to: ['packages/web/http/src/server/index.ts'],
+    },
+    {
+      id: 'WH-N2 HTTP package imports a feature',
+      rule: 'web-peer-isolation',
+      from: 'packages/web/http/src/bad-feature.ts',
+      to: ['packages/web/stories/src/index.ts'],
+    },
+    {
+      id: 'WH-N3 HTTP package imports a web UI package',
+      rule: 'web-http-leaf',
+      from: 'packages/web/http/src/bad-ui.ts',
+      to: ['packages/web/design-system/src/index.ts'],
+    },
+    {
+      id: 'WH-N4 peer feature import stays refused',
+      rule: 'web-peer-isolation',
+      from: 'packages/web/stories/src/bad-peer.ts',
+      to: ['packages/web/library/src/index.ts'],
     },
     {
       id: 'EX-P1 test file excluded (browser-no-server)',

@@ -7,16 +7,27 @@ const DEV = 'https://127.0.0.1:3101';
 
 describe('resolveApiInternalUrl', () => {
   it('admits the service origin anywhere and the HTTPS loopback origin only in development', () => {
-    expect(resolveApiInternalUrl('http://game-api:3001', 'production')).toBe('http://game-api:3001');
-    expect(resolveApiInternalUrl('http://game-api:3001', 'development')).toBe('http://game-api:3001');
+    expect(resolveApiInternalUrl('http://game-api:3001', 'production')).toBe(
+      'http://game-api:3001',
+    );
+    expect(resolveApiInternalUrl('http://game-api:3001', 'development')).toBe(
+      'http://game-api:3001',
+    );
     expect(resolveApiInternalUrl(DEV, 'development')).toBe(DEV);
-    expect(resolveApiInternalUrl('https://127.0.0.1:1024', 'development')).toBe('https://127.0.0.1:1024');
-    expect(resolveApiInternalUrl('https://127.0.0.1:65535', 'development')).toBe('https://127.0.0.1:65535');
+    expect(resolveApiInternalUrl('https://127.0.0.1:1024', 'development')).toBe(
+      'https://127.0.0.1:1024',
+    );
+    expect(
+      resolveApiInternalUrl('https://127.0.0.1:65535', 'development'),
+    ).toBe('https://127.0.0.1:65535');
   });
 
-  it.each(['production', 'test', undefined])('refuses the loopback origin in %s', (env) => {
-    expect(resolveApiInternalUrl(DEV, env)).toBeNull();
-  });
+  it.each(['production', 'test', undefined])(
+    'refuses the loopback origin in %s',
+    (env) => {
+      expect(resolveApiInternalUrl(DEV, env)).toBeNull();
+    },
+  );
 
   it.each([
     undefined,
@@ -58,7 +69,9 @@ describe('next config rewrites', () => {
       vi.stubEnv('API_INTERNAL_URL', origin);
       const config = nextConfig('phase-development-server');
       expect(await config.rewrites?.()).toEqual({
-        afterFiles: [{ source: '/api/:path*', destination: `${origin}/api/:path*` }],
+        afterFiles: [
+          { source: '/api/:path*', destination: `${origin}/api/:path*` },
+        ],
       });
     },
   );
@@ -76,10 +89,13 @@ describe('next config rewrites', () => {
     expect(() => nextConfig('phase-development-server')).toThrow();
   });
 
-  it.each(['phase-production-build', 'phase-production-server'])('has no rewrites in %s even when the URL is set', (phase) => {
-    vi.stubEnv('API_INTERNAL_URL', DEV);
-    expect(nextConfig(phase).rewrites).toBeUndefined();
-  });
+  it.each(['phase-production-build', 'phase-production-server'])(
+    'has no rewrites in %s even when the URL is set',
+    (phase) => {
+      vi.stubEnv('API_INTERNAL_URL', DEV);
+      expect(nextConfig(phase).rewrites).toBeUndefined();
+    },
+  );
 
   it('keeps the transpile and standalone settings', () => {
     vi.stubEnv('API_INTERNAL_URL', DEV);
@@ -92,6 +108,7 @@ describe('next config rewrites', () => {
       '@offscreen/stories-web',
       '@offscreen/story-play-web',
       '@offscreen/story-workbench-web',
+      '@offscreen/web-http',
     ]);
     expect(config.output).toBe('standalone');
   });

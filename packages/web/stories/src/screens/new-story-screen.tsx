@@ -5,6 +5,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button, Checkbox, Label } from '@offscreen/design-system';
 import type { LaunchSelection } from '@offscreen/story-play/schemas';
+import { ApiError } from '@offscreen/web-http';
 import {
   CustomizePanel,
   settingsFor,
@@ -25,7 +26,6 @@ import {
   experiencesOptions,
   profilesOptions,
   requestLaunchQuote,
-  StoriesRequestError,
   templatesOptions,
 } from '../queries';
 import { useLaunch } from '../use-launch';
@@ -84,23 +84,24 @@ export function NewStoryScreen({
   }) => ({ key, version, digest });
 
   const optIn = canInspect && inspect ? { inspect: true } : {};
-  const selection: LaunchSelection | null = experience
-    ? { kind: 'prepared', experiencePin: pin(experience), ...optIn }
-    : premise.trim() && premise.length <= PREMISE_LIMIT && profilePin
-      ? {
-          kind: 'custom',
-          premise,
-          profilePin,
-          // The exact edition shown when it was picked.
-          references: references.map(({ collectionId, edition }) => ({
-            collectionId,
-            edition,
-          })),
-          creativeSettings: settingsFor(preset),
-          ...(template ? { templatePin: pin(template) } : {}),
-          ...optIn,
-        }
-      : null;
+  let selection: LaunchSelection | null = null;
+  if (experience) {
+    selection = { kind: 'prepared', experiencePin: pin(experience), ...optIn };
+  } else if (premise.trim() && premise.length <= PREMISE_LIMIT && profilePin) {
+    selection = {
+      kind: 'custom',
+      premise,
+      profilePin,
+      // The exact edition shown when it was picked.
+      references: references.map(({ collectionId, edition }) => ({
+        collectionId,
+        edition,
+      })),
+      creativeSettings: settingsFor(preset),
+      ...(template ? { templatePin: pin(template) } : {}),
+      ...optIn,
+    };
+  }
   // A prepared experience always continues into its opening.
   const openingPolicy: 'continue' | 'hold' =
     canHold && hold && !experience ? 'hold' : 'continue';
@@ -156,7 +157,9 @@ export function NewStoryScreen({
             value={templateKey}
             onSelect={(next) => {
               setTemplateKey(next?.key ?? '');
-              if (next?.text !== undefined) setPremise(next.text);
+              if (next?.text !== undefined) {
+                setPremise(next.text);
+              }
             }}
           />
           {profiles.data ? (
@@ -165,11 +168,13 @@ export function NewStoryScreen({
               value={chosenId}
               onChange={setProfileId}
             />
-          ) : profiles.isError ? (
+          ) : null}
+          {!profiles.data && profiles.isError ? (
             <p role="alert">Storytellers are unavailable.</p>
-          ) : (
+          ) : null}
+          {!profiles.data && !profiles.isError ? (
             <p>Loading storytellers</p>
-          )}
+          ) : null}
           <CustomizePanel
             preset={preset}
             onPreset={setPreset}
@@ -205,9 +210,7 @@ export function NewStoryScreen({
       {current ? <QuotePanel quote={current} /> : null}
       {quoteError ? (
         <p role="alert">
-          {refusalText(
-            quoteError instanceof StoriesRequestError ? quoteError.code : '',
-          )}
+          {refusalText(quoteError instanceof ApiError ? quoteError.code : '')}
         </p>
       ) : null}
       {refused ? <p role="alert">{refusalText(refused)}</p> : null}
@@ -232,7 +235,9 @@ export function NewStoryScreen({
           type="button"
           disabled={!current || launch.sending || launch.pointer !== null}
           onClick={() => {
-            if (!current) return;
+            if (!current) {
+              return;
+            }
             // One quote carries one consent.
             quote.reset();
             launch.begin(current, openingPolicy);

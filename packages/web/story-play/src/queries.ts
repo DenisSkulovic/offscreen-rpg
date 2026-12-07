@@ -15,85 +15,52 @@ import {
   type StoryView,
   storyViewSchema,
 } from '@offscreen/story-play/schemas';
-
-const READ_TIMEOUT_MS = 10_000;
-const WRITE_TIMEOUT_MS = 15_000;
-
-/**
- * What every fetcher here throws: the numeric `status` and the Problem Details `code` the owner
- * scope matches. Status 0 is a transport loss or timeout.
- */
-export class ApiError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-  ) {
-    super(code);
-    this.name = 'ApiError';
-  }
-}
+import { ApiError, requestJson, type JsonParser } from '@offscreen/web-http';
 
 export function isOwnerRefusal(error: unknown): boolean {
   return (
     error instanceof ApiError &&
-    (error.status === 401 || error.code === 'web_owner_changed')
+    (error.status === 401 ||
+      (error.status === 409 && error.code === 'web_owner_changed'))
   );
 }
-
-type Parser<T> = {
-  safeParse(value: unknown): { success: true; data: T } | { success: false };
-};
 
 type CallOptions = {
   ownerTag: string;
   method?: 'GET' | 'POST' | 'PUT';
   body?: unknown;
   signal?: AbortSignal | undefined;
+  expectedStatus?: number;
 };
 
-async function call<T>(
+function call<T>(
   path: string,
-  schema: Parser<T>,
-  { ownerTag, method = 'GET', body, signal }: CallOptions,
+  schema: JsonParser<T>,
+  { ownerTag, method, body, signal, expectedStatus }: CallOptions,
 ): Promise<T> {
-  const timeout = AbortSignal.timeout(
-    method === 'GET' ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS,
-  );
-  let response: Response;
-  let payload: unknown;
-  try {
-    response = await fetch(`/api/stories/${path}`, {
-      method,
-      headers: {
-        'X-Offscreen-Owner': ownerTag,
-        ...(body !== undefined && { 'content-type': 'application/json' }),
-      },
-      ...(body !== undefined && { body: JSON.stringify(body) }),
-      cache: 'no-store',
-      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-    });
-    payload = await response.json().catch(() => undefined);
-  } catch {
-    throw new ApiError(0, 'transport');
-  }
-  if (!response.ok) {
-    const problem = problemSchema.safeParse(payload);
-    throw new ApiError(
-      response.status,
-      problem.success ? problem.data.code : 'unknown',
-    );
-  }
-  const parsed = schema.safeParse(payload);
-  if (!parsed.success) throw new ApiError(response.status, 'malformed');
-  return parsed.data;
+  return requestJson({
+    path: `/api/stories/${path}`,
+    ownerTag,
+    schema,
+    problemSchema,
+    ...(method ? { method } : {}),
+    ...(body !== undefined ? { body } : {}),
+    ...(signal ? { signal } : {}),
+    ...(expectedStatus !== undefined ? { expectedStatus } : {}),
+  });
 }
 
-/** At most one retry of a safe GET, for a transient failure only. */
+/** At most one retry of a safe GET, for a transport failure or a valid server error. */
 function retryTransient(failures: number, error: Error): boolean {
+  return failures < 1 && isTransient(error);
+}
+
+function isTransient(error: unknown): boolean {
   return (
-    failures < 1 &&
     error instanceof ApiError &&
-    (error.status === 0 || error.status >= 500)
+    (error.code === 'transport' ||
+      error.code === 'timeout' ||
+      (error.status >= 500 && error.code !== 'invalid_problem'))
   );
 }
 
@@ -119,7 +86,9 @@ const gates = new WeakMap<QueryClient, Map<string, Gate>>();
 
 function gateOf(client: QueryClient, ownerTag: string, storyId: string): Gate {
   let byStory = gates.get(client);
-  if (!byStory) gates.set(client, (byStory = new Map()));
+  if (!byStory) {
+    gates.set(client, (byStory = new Map()));
+  }
   const key = JSON.stringify([ownerTag, storyId]);
   let gate = byStory.get(key);
   if (!gate) {
@@ -170,7 +139,9 @@ export function storyViewOptions(
         const cached = client.getQueryData<StorySnapshot>(
           storyKeys.story(ownerTag, storyId),
         );
-        if (!cached) throw new ApiError(0, 'superseded');
+        if (!cached) {
+          throw new ApiError(0, 'superseded');
+        }
         return cached;
       };
       let view: StoryView;
@@ -180,13 +151,19 @@ export function storyViewOptions(
           signal,
         });
       } catch (error) {
-        if (stale()) return current();
-        if (!isRefusal(error)) throw error;
+        if (stale()) {
+          return current();
+        }
+        if (!isRefusal(error)) {
+          throw error;
+        }
         gate.applied = sequence;
         refuseStory(client, gate, ownerTag, storyId);
         return REFUSED;
       }
-      if (stale()) return current();
+      if (stale()) {
+        return current();
+      }
       gate.applied = sequence;
       const cached = client.getQueryData<StorySnapshot>(
         storyKeys.story(ownerTag, storyId),
@@ -219,8 +196,12 @@ async function readHistory<T>(
     const result = await read();
     return sequence <= gate.watermark ? REFUSED : result;
   } catch (error) {
-    if (!isRefusal(error)) throw error;
-    if (refusesStory) refuseStory(client, gate, ownerTag, storyId);
+    if (!isRefusal(error)) {
+      throw error;
+    }
+    if (refusesStory) {
+      refuseStory(client, gate, ownerTag, storyId);
+    }
     return REFUSED;
   }
 }
@@ -329,12 +310,12 @@ export function putCommand(
   purpose: QuoteTuple['purpose'],
   operationId: string,
   body: unknown,
-  receiptSchema: Parser<unknown>,
+  receiptSchema: JsonParser<unknown>,
 ) {
   return call(
     `${segment(storyId)}/${COMMAND_PATHS[purpose]}/${segment(operationId)}`,
     receiptSchema,
-    { ownerTag, method: 'PUT', body },
+    { ownerTag, method: 'PUT', body, expectedStatus: 202 },
   );
 }
 

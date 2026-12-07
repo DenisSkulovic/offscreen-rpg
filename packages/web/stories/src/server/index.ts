@@ -1,9 +1,13 @@
 import 'server-only';
 
 import type { HomeView, StoryPage } from '@offscreen/story-play/schemas';
-import { fetchHome, fetchStoryPage, type StoriesRequest } from '../queries';
-
-const REQUEST_TIMEOUT_MS = 10_000;
+import {
+  homeViewSchema,
+  problemSchema,
+  storyPageSchema,
+} from '@offscreen/story-play/schemas';
+import { requestJson } from '@offscreen/web-http/server';
+import { homePath, storyListPath } from '../paths';
 
 export type StoriesLoaderInput = {
   /** The internal API origin, resolved by the app. */
@@ -17,30 +21,40 @@ export type StoriesLoaderInput = {
  * `undefined` means this read failed, never that there is nothing: the screen then reads again
  * in the browser, where a lost or changed session is handled.
  */
-async function load<T>(
-  { apiOrigin, cookie, ownerTag }: StoriesLoaderInput,
-  read: (request: StoriesRequest) => Promise<T>,
-): Promise<T | undefined> {
-  try {
-    return await read({
-      origin: apiOrigin,
-      cookie,
-      ownerTag,
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
-  } catch {
-    return undefined;
-  }
+function load<T>(read: Promise<T>): Promise<T | undefined> {
+  return read.catch(() => undefined);
+}
+
+export function fetchHome(input: StoriesLoaderInput): Promise<HomeView> {
+  return requestJson({
+    origin: input.apiOrigin,
+    cookie: input.cookie,
+    path: homePath,
+    ownerTag: input.ownerTag,
+    schema: homeViewSchema,
+    problemSchema,
+  });
+}
+
+export function fetchStoryPage(input: StoriesLoaderInput): Promise<StoryPage> {
+  return requestJson({
+    origin: input.apiOrigin,
+    cookie: input.cookie,
+    path: storyListPath(),
+    ownerTag: input.ownerTag,
+    schema: storyPageSchema,
+    problemSchema,
+  });
 }
 
 export function loadHome(
   input: StoriesLoaderInput,
 ): Promise<HomeView | undefined> {
-  return load(input, fetchHome);
+  return load(fetchHome(input));
 }
 
 export function loadFirstStoryPage(
   input: StoriesLoaderInput,
 ): Promise<StoryPage | undefined> {
-  return load(input, (request) => fetchStoryPage(undefined, request));
+  return load(fetchStoryPage(input));
 }

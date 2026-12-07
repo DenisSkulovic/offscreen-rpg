@@ -199,7 +199,7 @@ module.exports = {
     {
       name: 'web-peer-isolation',
       comment:
-        'A web package imports no other web package except the shared leaf design-system (document-viewer joins when its Change creates it).',
+        'A web package imports no other web package except the shared leaves design-system and document-viewer, and the downward HTTP transport.',
       severity: 'error',
       from: { path: '^packages/web/([^/]+)/', pathNot: TEST_FILES },
       to: {
@@ -209,8 +209,18 @@ module.exports = {
           '^packages/web/design-system/',
           // The shared presentational viewer (PLIB §2.3).
           '^packages/web/document-viewer/',
+          // Shared native JSON transport. It may not import back; see web-http-leaf.
+          '^packages/web/http/',
         ],
       },
+    },
+    {
+      name: 'web-http-leaf',
+      comment:
+        'The shared HTTP transport is a downward-only leaf: no feature, design-system, document-viewer or other web UI import.',
+      severity: 'error',
+      from: { path: '^packages/web/http/', pathNot: TEST_FILES },
+      to: { path: '^packages/web/(?!http/)' },
     },
     {
       name: 'workflow-deterministic',

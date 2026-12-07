@@ -16,106 +16,42 @@ import {
   type HomeView,
   type StoryPage,
 } from '@offscreen/story-play/schemas';
-
-/**
- * A failed read. `status` is the HTTP status (0 when no response arrived) and `code` the
- * Problem Details code; the owner scope matches both to handle a lost or changed session.
- */
-export class StoriesRequestError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    /** Sent with `launch_unknown`: from then, absence can be proven (FSX §5.1). */
-    readonly certainAfter?: string,
-  ) {
-    super(`Stories request failed: ${status} ${code}`);
-    this.name = 'StoriesRequestError';
-  }
-}
-
-export type StoriesRequest = {
-  ownerTag: string;
-  signal?: AbortSignal;
-  /** Empty in the browser (same origin); the server loaders pass the internal API origin. */
-  origin?: string;
-  cookie?: string;
-};
-
-type Schema<T> = {
-  safeParse(value: unknown): { success: true; data: T } | { success: false };
-};
-
-type Call = StoriesRequest & {
-  method?: 'GET' | 'POST' | 'PUT';
-  body?: unknown;
-  headers?: Record<string, string>;
-  expect?: number;
-};
-
-/** The code of a refusal body that is not a complete problem document. */
-function codeOf(payload: unknown): string {
-  const code = (payload as { code?: unknown } | null)?.code;
-  return typeof code === 'string' ? code : 'unexpected_response';
-}
-
-async function call<T>(
-  path: string,
-  schema: Schema<T>,
-  {
-    ownerTag,
-    signal,
-    origin = '',
-    cookie,
-    method = 'GET',
-    body,
-    headers,
-    expect = 200,
-  }: Call,
-): Promise<T> {
-  const timeout = AbortSignal.timeout(method === 'GET' ? 10_000 : 15_000);
-  let response: Response;
-  try {
-    response = await fetch(`${origin}${path}`, {
-      method,
-      headers: {
-        'X-Offscreen-Owner': ownerTag,
-        ...(cookie ? { cookie } : {}),
-        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-        ...headers,
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      cache: 'no-store',
-      redirect: 'error',
-      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-    });
-  } catch (error) {
-    // A cancelled query is not a failed one.
-    if (signal?.aborted) throw error;
-    throw new StoriesRequestError(0, 'network_unavailable');
-  }
-  const payload: unknown = await response.json().catch(() => null);
-  if (response.status !== expect) {
-    const problem = problemSchema.safeParse(payload);
-    throw problem.success
-      ? new StoriesRequestError(
-          response.status,
-          problem.data.code,
-          problem.data.certainAfter,
-        )
-      : new StoriesRequestError(response.status, codeOf(payload));
-  }
-  const parsed = schema.safeParse(payload);
-  if (!parsed.success) {
-    throw new StoriesRequestError(response.status, 'malformed_response');
-  }
-  return parsed.data;
-}
+import { ApiError, requestJson, type JsonParser } from '@offscreen/web-http';
+import { homePath, launchPath, storyListPath } from './paths';
 
 export function isOwnerRefusal(error: unknown): boolean {
   return (
-    error instanceof StoriesRequestError &&
-    (error.status === 401 || error.code === 'web_owner_changed')
+    error instanceof ApiError &&
+    (error.status === 401 ||
+      (error.status === 409 && error.code === 'web_owner_changed'))
   );
+}
+
+type Call = {
+  ownerTag: string;
+  signal?: AbortSignal;
+  method?: 'GET' | 'POST' | 'PUT';
+  body?: unknown;
+  expect?: number;
+  quoteToken?: string;
+};
+
+function call<T>(
+  path: string,
+  schema: JsonParser<T>,
+  { ownerTag, signal, method, body, expect, quoteToken }: Call,
+): Promise<T> {
+  return requestJson({
+    path,
+    ownerTag,
+    schema,
+    problemSchema,
+    ...(method ? { method } : {}),
+    ...(body !== undefined ? { body } : {}),
+    ...(signal ? { signal } : {}),
+    ...(expect !== undefined ? { expectedStatus: expect } : {}),
+    ...(quoteToken !== undefined ? { quoteToken } : {}),
+  });
 }
 
 const devCapabilitiesSchema = {
@@ -140,24 +76,38 @@ export const devCapabilitiesOptions = (ownerTag: string) =>
     retry: false,
   });
 
-export function fetchHome(request: StoriesRequest): Promise<HomeView> {
-  return call('/api/stories/home', homeViewSchema, request);
+export function fetchHome(
+  ownerTag: string,
+  signal?: AbortSignal,
+): Promise<HomeView> {
+  return call(homePath, homeViewSchema, {
+    ownerTag,
+    ...(signal ? { signal } : {}),
+  });
 }
 
 export function fetchStoryPage(
   cursor: ListStoriesQuery['cursor'],
-  request: StoriesRequest,
+  ownerTag: string,
+  signal?: AbortSignal,
 ): Promise<StoryPage> {
-  const query = cursor ? `?${new URLSearchParams({ cursor })}` : '';
-  return call(`/api/stories${query}`, storyPageSchema, request);
+  return call(storyListPath(cursor), storyPageSchema, {
+    ownerTag,
+    ...(signal ? { signal } : {}),
+  });
 }
 
-/** At most one retry of a safe GET, for a transport or server failure only. */
+/** At most one retry of a safe GET, for a transport failure or a valid server error. */
 function retryTransientOnce(failureCount: number, error: Error): boolean {
+  return failureCount < 1 && isTransient(error);
+}
+
+function isTransient(error: unknown): boolean {
   return (
-    failureCount < 1 &&
-    error instanceof StoriesRequestError &&
-    (error.status === 0 || error.status >= 500)
+    error instanceof ApiError &&
+    (error.code === 'transport' ||
+      error.code === 'timeout' ||
+      (error.status >= 500 && error.code !== 'invalid_problem'))
   );
 }
 
@@ -166,7 +116,7 @@ const STALE_TIME_MS = 30_000;
 export function homeQueryOptions(ownerTag: string) {
   return queryOptions({
     queryKey: ['stories', ownerTag, 'home'],
-    queryFn: ({ signal }) => fetchHome({ ownerTag, signal }),
+    queryFn: ({ signal }) => fetchHome(ownerTag, signal),
     staleTime: STALE_TIME_MS,
     retry: retryTransientOnce,
   });
@@ -176,7 +126,7 @@ export function storyListQueryOptions(ownerTag: string) {
   return infiniteQueryOptions({
     queryKey: ['stories', ownerTag, 'list'],
     queryFn: ({ pageParam, signal }) =>
-      fetchStoryPage(pageParam, { ownerTag, signal }),
+      fetchStoryPage(pageParam, ownerTag, signal),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
     staleTime: STALE_TIME_MS,
@@ -187,7 +137,7 @@ export function storyListQueryOptions(ownerTag: string) {
 function catalogueOptions<T>(
   ownerTag: string,
   path: string,
-  schema: Schema<T>,
+  schema: JsonParser<T>,
 ) {
   return queryOptions({
     // eslint-disable-next-line @tanstack/query/exhaustive-deps -- each path has one fixed schema
@@ -256,9 +206,6 @@ export function requestLaunchQuote(
   });
 }
 
-const launchPath = (launchId: string) =>
-  `/api/stories/launches/${encodeURIComponent(launchId)}`;
-
 export function putLaunch(
   ownerTag: string,
   launchId: string,
@@ -281,6 +228,6 @@ export function getLaunch(
   return call(launchPath(launchId), launchViewSchema, {
     ownerTag,
     ...(signal ? { signal } : {}),
-    ...(quoteToken ? { headers: { 'X-Offscreen-Quote': quoteToken } } : {}),
+    ...(quoteToken !== undefined ? { quoteToken } : {}),
   });
 }
