@@ -172,6 +172,7 @@
 
 ## T07 | Migration and native suite | PLANNER-READY
 
+- **Registry before generation:** add `storyDiagnosticDesignation` and `storyDiagnosticAccess` to `tools/db-migrations/src/registry/story-play.ts`, which lists tables explicitly.
 - **Depth:** high.
 - **Requires:** T01–T05 and joined W6-07 for migration/native execution; test authorship can overlap settled source. All assigned Change proof and T06 completion remain required before join.
 - **May write:** one generated migration and its journal; `packages/domain/story-play/test/integration/inspection/**`.
