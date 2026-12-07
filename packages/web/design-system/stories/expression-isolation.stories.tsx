@@ -5,6 +5,16 @@ const meta = {
   title: 'Composition/Expression Isolation',
   component: ExpressionIsolationFixture,
   parameters: { layout: 'padded' },
+  // The maintained browser proof runs the only axe scan in this iframe.
+  globals: { a11y: { manual: true } },
+  decorators: [
+    (Story) => (
+      <main>
+        <h1 className="sr-only">Expression isolation</h1>
+        <Story />
+      </main>
+    ),
+  ],
 } satisfies Meta<typeof ExpressionIsolationFixture>;
 
 export default meta;

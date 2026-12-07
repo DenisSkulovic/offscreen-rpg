@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import {
   Select,
@@ -16,47 +17,67 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+const OPTIONS = [
+  { value: 'one', label: 'Option one' },
+  { value: 'two', label: 'Option two' },
+  { value: 'three', label: 'Option three' },
+];
+
+function OptionSelect({
+  options = OPTIONS.slice(0, 2),
+  disabledValue,
+  disabled,
+  invalid,
+}: {
+  options?: typeof OPTIONS;
+  disabledValue?: string;
+  disabled?: boolean;
+  invalid?: boolean;
+}) {
+  const [selected, setSelected] = useState<string | null>('one');
+
+  return (
+    <div className="flex flex-col items-center gap-2">
+      <Select
+        items={options}
+        value={selected}
+        onValueChange={(value) => setSelected(value)}
+        disabled={disabled}
+      >
+        <SelectTrigger
+          aria-label="Option"
+          aria-invalid={invalid}
+          className="w-48"
+        >
+          <SelectValue placeholder="Pick one" />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem
+              key={option.value}
+              value={option.value}
+              disabled={option.value === disabledValue}
+            >
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <p className="text-sm text-muted-foreground">
+        Selected: <span data-testid="select-selected-id">{selected}</span>
+      </p>
+    </div>
+  );
+}
+
 export const Default: Story = {
-  render: () => (
-    <Select defaultValue="one">
-      <SelectTrigger className="w-48">
-        <SelectValue placeholder="Pick one" />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value="one">Option one</SelectItem>
-        <SelectItem value="two">Option two</SelectItem>
-        <SelectItem value="three" disabled>
-          Option three
-        </SelectItem>
-      </SelectContent>
-    </Select>
-  ),
+  render: () => <OptionSelect options={OPTIONS} disabledValue="three" />,
 };
 
 export const Disabled: Story = {
-  render: () => (
-    <Select disabled defaultValue="one">
-      <SelectTrigger className="w-48">
-        <SelectValue placeholder="Pick one" />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value="one">Option one</SelectItem>
-        <SelectItem value="two">Option two</SelectItem>
-      </SelectContent>
-    </Select>
-  ),
+  render: () => <OptionSelect disabled />,
 };
 
 export const Invalid: Story = {
-  render: () => (
-    <Select defaultValue="one">
-      <SelectTrigger className="w-48" aria-invalid>
-        <SelectValue placeholder="Pick one" />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value="one">Option one</SelectItem>
-        <SelectItem value="two">Option two</SelectItem>
-      </SelectContent>
-    </Select>
-  ),
+  render: () => <OptionSelect invalid />,
 };

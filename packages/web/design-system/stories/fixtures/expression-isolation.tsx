@@ -67,6 +67,11 @@ export const EXPRESSION = {
   ],
 } as const;
 
+const CHOICE_ITEMS = EXPRESSION.choices.map((choice) => ({
+  value: choice.id,
+  label: choice.label,
+}));
+
 const APPEARANCES: ReadonlyArray<{ id: Appearance; label: string }> = [
   { id: 'warm', label: 'Warm' },
   { id: 'cold', label: 'Cold' },
@@ -122,7 +127,7 @@ export function ExpressionIsolationFixture({
     >
       <CardHeader>
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-base font-medium">{EXPRESSION.title}</h3>
+          <h2 className="text-base font-medium">{EXPRESSION.title}</h2>
           <Badge variant="secondary">{EXPRESSION.status}</Badge>
         </div>
         <p className="text-xs text-muted-foreground">
@@ -147,6 +152,7 @@ export function ExpressionIsolationFixture({
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="expression-choice">Choice</Label>
           <Select
+            items={CHOICE_ITEMS}
             value={selected}
             onValueChange={(value) => setSelected(value)}
           >

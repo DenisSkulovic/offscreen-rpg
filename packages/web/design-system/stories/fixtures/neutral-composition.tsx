@@ -72,6 +72,11 @@ const choices = Array.from({ length: CHOICE_COUNT }, (_, index) => ({
   label: `Choice ${index + 1}`,
 }));
 
+const choiceItems = choices.map((item) => ({
+  value: item.id,
+  label: item.label,
+}));
+
 const refs = Array.from({ length: REF_COUNT }, (_, index) => ({
   id: `ref-${String(index + 1).padStart(4, '0')}`,
   label: `Reference ${index + 1}`,
@@ -164,6 +169,7 @@ export function NeutralComposition() {
               <Field>
                 <FieldLabel htmlFor="neutral-choice">Choice</FieldLabel>
                 <Select
+                  items={choiceItems}
                   value={choice}
                   onValueChange={(value) => setChoice(value)}
                 >
