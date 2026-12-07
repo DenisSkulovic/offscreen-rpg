@@ -19,6 +19,7 @@ load_role() {
     case "$1" in
       redis*) refuse "Redis configuration is invalid or inconsistent; see infra/development/README.md" ;;
       temporal*) refuse "Temporal configuration is invalid or inconsistent; see infra/development/README.md" ;;
+      observability*) refuse "Observability configuration is invalid or inconsistent; see infra/development/README.md" ;;
       *) refuse "configuration for '$1' is missing or invalid; run: pnpm dev:setup <docker-context> <web-port> <api-port> <postgres-port>" ;;
     esac
   fi
@@ -237,12 +238,126 @@ check_db() {
   )
 }
 
+# The optional observability group: five fixed members, custody decided only by observability-custody.mjs.
+# ps/logs/stop use structural custody and never load the Compose model or activation material.
+OBS_SERVICES=(collector prometheus loki tempo grafana)
+OBS_IDS=()
+OBS_STATUSES=()
+OBS_HEALTH=()
+
+observability_roles() {
+  load_role compose
+  [ -e "$ROOT/.env.observability.ports" ] || [ -L "$ROOT/.env.observability.ports" ] \
+    || refuse "Observability is not configured for this checkout; run: pnpm dev:service observability setup <otlp-port> <grafana-port>"
+  load_role observabilityPorts
+}
+
+# Held on fd 9 (inherited by Docker children) until the action and its re-verification have settled.
+observability_lock() {
+  local lock="$ROOT/.offscreen-dev-runtime/observability/lock" held named
+  exec 9<"$lock" || refuse "observability lock is unreadable"
+  flock -n 9 || refuse "another observability action is in progress"
+  held="$(stat -L -c '%d:%i' /proc/self/fd/9)" && named="$(stat -c '%d:%i' "$lock")" \
+    && [ "$held" = "$named" ] || refuse "observability lock changed while it was being taken"
+}
+
+# $1 = inspect | activate. Accepts only the complete exact answer and fills the OBS_* arrays.
+observability_custody() {
+  local out lines=() i line
+  out="$(node "$ROOT/infra/development/observability-custody.mjs" "$1" "$ROOT" "$DOCKER_CONTEXT" \
+    "$COMPOSE_PROJECT_NAME" "$OTLP_PORT" "$GRAFANA_PORT" && printf .)" \
+    || refuse "observability custody was not confirmed"
+  [[ "$out" == *$'\nok\n.' ]] || refuse "observability custody answer is incomplete"
+  mapfile -t lines < <(printf '%s' "${out%.}")
+  [ "${#lines[@]}" -eq 6 ] && [ "${lines[5]}" = ok ] || refuse "observability custody answer is incomplete"
+  for i in "${!OBS_SERVICES[@]}"; do
+    line="${lines[$i]}"
+    [[ "$line" =~ ^${OBS_SERVICES[$i]}\ (-\ absent\ none|[0-9a-f]{64}\ (created|running|restarting|paused|exited)\ [a-z]{1,16})$ ]] \
+      || refuse "observability custody answer is malformed"
+    read -r _ "OBS_IDS[$i]" "OBS_STATUSES[$i]" "OBS_HEALTH[$i]" <<<"$line"
+  done
+}
+
+observability_compose() {
+  timeout --kill-after=10 180 docker --context "$DOCKER_CONTEXT" compose --project-name "$COMPOSE_PROJECT_NAME" \
+    --project-directory "$ROOT" --env-file "$ROOT/.env.observability.ports" -f "$ROOT/compose.observability.yaml" "$@" \
+    "${OBS_SERVICES[@]}"
+}
+
+observability_action() {
+  local action="$1" i id grafana_before present=0 running=() before=() ready
+  observability_roles
+  case "$action" in
+    up|restart|stop) observability_lock ;;
+  esac
+  case "$action" in
+    up|restart)
+      load_role observabilityActivation
+      observability_custody activate ;;
+    *) observability_custody inspect ;;
+  esac
+  for id in "${OBS_IDS[@]}"; do [ "$id" = - ] || present=$((present + 1)); done
+  case "$action" in
+    ps)
+      for i in "${!OBS_SERVICES[@]}"; do
+        echo "${OBS_SERVICES[$i]} ${OBS_IDS[$i]} ${OBS_STATUSES[$i]} ${OBS_HEALTH[$i]}"
+      done
+      return 0 ;;
+    logs)
+      [ "$present" -gt 0 ] || echo "dev: no observability containers for this checkout"
+      for i in "${!OBS_SERVICES[@]}"; do
+        [ "${OBS_IDS[$i]}" != - ] || continue
+        echo "== ${OBS_SERVICES[$i]}"
+        timeout --kill-after=5 30 docker --context "$DOCKER_CONTEXT" logs --tail 200 "${OBS_IDS[$i]}" \
+          || refuse "logs for ${OBS_SERVICES[$i]} are unreadable"
+      done
+      return 0 ;;
+    stop)
+      [ "$present" -gt 0 ] || { echo "dev: no observability containers for this checkout"; return 0; }
+      for i in "${!OBS_SERVICES[@]}"; do
+        case "${OBS_STATUSES[$i]}" in running|restarting|paused) running+=("${OBS_IDS[$i]}") ;; esac
+      done
+      before=("${OBS_IDS[@]}")
+      if [ "${#running[@]}" -gt 0 ]; then
+        timeout --kill-after=10 180 docker --context "$DOCKER_CONTEXT" container stop --time 30 "${running[@]}" \
+          || refuse "observability stop did not complete; inspect with: pnpm dev:service observability ps"
+        observability_custody inspect
+      fi
+      [ "${OBS_IDS[*]}" = "${before[*]}" ] || refuse "observability containers changed during stop"
+      for i in "${!OBS_SERVICES[@]}"; do
+        case "${OBS_STATUSES[$i]}" in
+          running|restarting|paused) refuse "${OBS_SERVICES[$i]} is still running after stop" ;;
+        esac
+      done
+      echo "dev: observability group stopped; data is kept"
+      return 0 ;;
+  esac
+  grafana_before="${OBS_IDS[4]}"
+  if [ "$action" = restart ]; then
+    [ "$present" -eq 5 ] || refuse "the observability group is incomplete; run: pnpm dev:service observability up"
+    observability_compose restart \
+      || refuse "observability restart did not complete; resources are left in place"
+  else
+    observability_compose up -d --wait --wait-timeout 60 --pull never \
+      || refuse "observability up did not complete; resources are left in place"
+  fi
+  observability_custody activate
+  for i in "${!OBS_SERVICES[@]}"; do
+    [ "${OBS_STATUSES[$i]}" = running ] || refuse "${OBS_SERVICES[$i]} is not running"
+  done
+  [ "$grafana_before" = - ] || [ "${OBS_IDS[4]}" = "$grafana_before" ] \
+    || refuse "the Grafana container was replaced"
+  ready="$(node "$ROOT/infra/development/observability-custody.mjs" health "$GRAFANA_PORT")" && [ "$ready" = ok ] \
+    || refuse "Grafana did not become ready"
+  echo "group started; Grafana ready"
+}
+
 # Validate one role (and its identity) in a subshell so nothing is exported into the caller.
 admit() { ( load_role "$1" ) || exit 1; }
 
 action="${1:-}"
 [ "$#" -gt 0 ] && shift
-arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | api | web | service <redis|temporal> <setup|up|ps|logs|stop|restart>"; }
+arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | api | web | service <redis|temporal|observability> <setup|up|ps|logs|stop|restart>"; }
 
 case "$action" in
   setup)
@@ -269,7 +384,8 @@ case "$action" in
     case "$service" in
       redis) setup_usage='setup <port>' ;;
       temporal) setup_usage='setup <port> <ui-port>' ;;
-      *) refuse "usage: dev.sh service <redis|temporal> <setup|up|ps|logs|stop|restart>" ;;
+      observability) setup_usage='setup <otlp-port> <grafana-port>' ;;
+      *) refuse "usage: dev.sh service <redis|temporal|observability> <setup|up|ps|logs|stop|restart>" ;;
     esac
     shift
     action="${1:-}"
@@ -277,11 +393,12 @@ case "$action" in
     case "$action" in
       setup)
         want=1
-        [ "$service" != temporal ] || want=2
+        [ "$service" = redis ] || want=2
         [ "$#" -eq "$want" ] || refuse "usage: dev.sh service $service $setup_usage"
         exec node "$ROOT/infra/development/config.mjs" setup-service "$service" "$@" ;;
       up|ps|logs|stop|restart)
         [ "$#" -eq 0 ] || refuse "usage: dev.sh service $service $action"
+        [ "$service" != observability ] || { observability_action "$action"; exit 0; }
         # Port-collision admission is a start-time check only.
         admit_arg=""
         [ "$action" != up ] || admit_arg=admit

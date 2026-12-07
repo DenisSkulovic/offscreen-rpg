@@ -110,6 +110,7 @@ before(async () => {
 echo "docker $*" >> "$dir/receipts.log"
 case " $* " in *" compose "*) env | cut -d= -f1 | sort | paste -sd, - >> "$dir/compose-env.log" ;; esac
 emit() { [ -f "$dir/$1" ] || exit 1; cat "$dir/$1"; }
+if [ -f "$dir/dockerfail" ]; then case " $* " in *" $(cat "$dir/dockerfail") "*) exit 1 ;; esac; fi
 case " $* " in
   " context inspect "*) [ -f "$dir/ctxhost" ] || exit 1
     printf '%s|%s\n' "$(cat "$dir/ctxhost")" "$(cat "$dir/ctxskip" 2>/dev/null || echo false)" ;;
@@ -1520,4 +1521,191 @@ test('non-unix engines other than the exact Desktop pipe are refused without mut
       }
     }
   });
+});
+
+// The observability launcher actions. Custody itself is covered by observability-custody.test.mjs, so
+// here the helper is a scripted stand-in that records its argv and whether the group lock was held.
+const OBS = ['collector', 'prometheus', 'loki', 'tempo', 'grafana'];
+const OBS_PORTS = ['24317', '23000'];
+const obsId = (i) => String(i + 1).repeat(64);
+const obsAnswer = (statuses, ids = OBS.map((_, i) => obsId(i))) =>
+  `${OBS.map((name, i) =>
+    statuses[i] === 'absent'
+      ? `${name} - absent none\n`
+      : `${name} ${ids[i]} ${statuses[i]} none\n`,
+  ).join('')}ok\n`;
+const all = (status) => OBS.map(() => status);
+const obsLock = () => join(tree, '.offscreen-dev-runtime/observability/lock');
+
+/** `answers` are the helper's successive custody replies; null is a refusal. */
+function obsRun(action, answers = [], { health = true, fail } = {}) {
+  writeFileSync(join(bin, 'custody.json'), JSON.stringify(answers));
+  writeFileSync(join(bin, 'health.json'), JSON.stringify(health));
+  rmSync(join(bin, 'dockerfail'), { force: true });
+  if (fail) writeFileSync(join(bin, 'dockerfail'), fail);
+  return run(['service', 'observability', ...action.split(' ')]).finally(() =>
+    rmSync(join(bin, 'dockerfail'), { force: true }),
+  );
+}
+const mutations = / compose |container stop| logs /;
+
+test('observability actions need explicit setup and strict arity before any Docker call', async () => {
+  writeFileSync(
+    join(tree, 'infra/development/observability-custody.mjs'),
+    `import { spawnSync } from 'node:child_process';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+const bin = ${JSON.stringify(bin)};
+const [mode, ...args] = process.argv.slice(2);
+const locked = spawnSync('flock', ['-n', ${JSON.stringify(obsLock())}, 'true']).status === 1;
+appendFileSync(bin + '/receipts.log', ['custody', mode, ...args, 'locked=' + locked].join(' ') + '\\n');
+if (mode === 'health') {
+  if (!JSON.parse(readFileSync(bin + '/health.json'))) process.exit(1);
+  process.stdout.write('ok\\n');
+} else {
+  const answers = JSON.parse(readFileSync(bin + '/custody.json'));
+  const answer = answers.shift();
+  writeFileSync(bin + '/custody.json', JSON.stringify(answers));
+  if (typeof answer !== 'string') process.exit(1);
+  process.stdout.write(answer);
+}
+`,
+  );
+  for (const action of ['up', 'ps', 'logs', 'stop', 'restart']) {
+    const result = await obsRun(action);
+    assert.notEqual(result.status, 0, action);
+    assert.match(result.stderr, /observability setup <otlp-port>/, action);
+    assert.equal(result.log, '', action);
+  }
+  for (const action of ['setup 24317', 'setup 1 2 3', 'up x', 'down']) {
+    const result = await obsRun(action);
+    assert.notEqual(result.status, 0, action);
+    assert.match(result.stderr, /usage/, action);
+    assert.equal(result.log, '', action);
+  }
+  setupService(tree, 'observability', {
+    port: OBS_PORTS[0],
+    uiPort: OBS_PORTS[1],
+  });
+});
+
+test('ps, logs and stop use structural custody and exact IDs, never Compose or activation', async () => {
+  const key = join(tree, '.offscreen-dev-runtime/observability/server.key');
+  const original = readFileSync(key);
+  writeFileSync(key, 'broken');
+  try {
+    const partial = ['running', 'absent', 'exited', 'paused', 'restarting'];
+    const ps = await obsRun('ps', [obsAnswer(partial)]);
+    assert.equal(ps.status, 0, ps.stderr);
+    assert.equal(ps.stdout, obsAnswer(partial).replace('ok\n', ''));
+    assert.match(
+      ps.log,
+      new RegExp(
+        `^custody inspect ${tree} ctx ${project} ${OBS_PORTS.join(' ')} locked=false\n$`,
+      ),
+    );
+    const logs = await obsRun('logs', [obsAnswer(partial)]);
+    assert.equal(logs.status, 0, logs.stderr);
+    assert.deepEqual(
+      logs.log.split('\n').filter((line) => line.startsWith('docker ')),
+      [0, 2, 3, 4].map(
+        (i) => `docker --context ctx logs --tail 200 ${obsId(i)}`,
+      ),
+    );
+    const settled = ['exited', 'absent', 'exited', 'exited', 'exited'];
+    const stop = await obsRun('stop', [obsAnswer(partial), obsAnswer(settled)]);
+    assert.equal(stop.status, 0, stop.stderr);
+    assert.deepEqual(
+      stop.log.split('\n').filter((line) => line.startsWith('docker ')),
+      [
+        `docker --context ctx container stop --time 30 ${[0, 3, 4].map(obsId).join(' ')}`,
+      ],
+    );
+    assert.equal(stop.log.match(/custody inspect .* locked=true/g).length, 2);
+    const absent = await obsRun('stop', [obsAnswer(all('absent'))]);
+    assert.equal(absent.status, 0, absent.stderr);
+    assert.doesNotMatch(absent.log, mutations);
+    const still = await obsRun('stop', [
+      obsAnswer(partial),
+      obsAnswer(partial),
+    ]);
+    assert.notEqual(still.status, 0);
+    // The same broken credential refuses a start before custody or Docker.
+    const up = await obsRun('up', [obsAnswer(all('absent'))]);
+    assert.notEqual(up.status, 0);
+    assert.equal(up.log, '');
+  } finally {
+    writeFileSync(key, original);
+  }
+});
+
+test('a refused, truncated or malformed custody answer never mutates', async () => {
+  const good = obsAnswer(all('running'));
+  for (const answer of [
+    null,
+    '',
+    good.replace('ok\n', ''),
+    good.slice(0, -1),
+    `${good}ok\n`,
+    good.replace(obsId(0), 'abc'),
+    good.replace('loki', 'other'),
+  ]) {
+    for (const action of ['up', 'restart', 'stop', 'logs']) {
+      const result = await obsRun(action, [answer]);
+      assert.notEqual(result.status, 0, `${action}: ${answer}`);
+      assert.doesNotMatch(result.log, mutations, `${action}: ${answer}`);
+    }
+  }
+});
+
+test('up and restart run the selected five services under the lock, then reverify and check health', async () => {
+  const running = obsAnswer(all('running'));
+  const selected = `docker --context ctx compose --project-name ${project} --project-directory ${tree} --env-file ${tree}/.env.observability.ports -f ${tree}/compose.observability.yaml`;
+  for (const [action, before, verb] of [
+    ['up', all('absent'), 'up -d --wait --wait-timeout 60 --pull never'],
+    ['restart', all('running'), 'restart'],
+  ]) {
+    const result = await obsRun(action, [obsAnswer(before), running]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, 'group started; Grafana ready\n');
+    const lines = result.log.trim().split('\n');
+    assert.equal(lines.length, 4, result.log);
+    assert.match(lines[0], /^custody activate .* locked=true$/);
+    assert.equal(lines[1], `${selected} ${verb} ${OBS.join(' ')}`);
+    assert.match(lines[2], /^custody activate .* locked=true$/);
+    assert.match(lines[3], /^custody health 23000 /);
+  }
+  const partial = await obsRun('restart', [
+    obsAnswer(['running', 'absent', 'running', 'running', 'running']),
+  ]);
+  assert.notEqual(partial.status, 0);
+  assert.match(partial.stderr, /observability up/);
+  assert.doesNotMatch(partial.log, mutations);
+  const replaced = OBS.map((_, i) => (i === 4 ? 'f'.repeat(64) : obsId(i)));
+  for (const [name, answers, options] of [
+    ['compose failure', [running], { fail: 'compose' }],
+    ['member exited', [running, obsAnswer(all('exited'))], {}],
+    ['Grafana replaced', [running, obsAnswer(all('running'), replaced)], {}],
+    ['not healthy', [running, running], { health: false }],
+  ]) {
+    const result = await obsRun('up', answers, options);
+    assert.notEqual(result.status, 0, name);
+    assert.doesNotMatch(result.stdout, /Grafana ready/, name);
+    assert.doesNotMatch(result.log, / down | rm |container stop/, name);
+  }
+});
+
+test('a concurrent holder of the observability lock refuses every mutating action', async () => {
+  const holder = spawn('flock', [obsLock(), 'sh', '-c', 'echo held; cat']);
+  await new Promise((resolve) => holder.stdout.once('data', resolve));
+  try {
+    for (const action of ['up', 'restart', 'stop']) {
+      const result = await obsRun(action, [obsAnswer(all('running'))]);
+      assert.notEqual(result.status, 0, action);
+      assert.match(result.stderr, /in progress/, action);
+      assert.equal(result.log, '', action);
+    }
+  } finally {
+    holder.stdin.end();
+    await new Promise((resolve) => holder.on('close', resolve));
+  }
 });
