@@ -20,7 +20,7 @@ import {
   type WriterParts,
 } from '../../src/writer/compose.js';
 import { runWriterTurn } from '../../src/writer/run.js';
-import type { GrepMount } from '../../src/writer/grep.js';
+import type { GrepMount } from '../../src/working/grep.js';
 import {
   admitWriterContext,
   WRITER_PURPOSES,
