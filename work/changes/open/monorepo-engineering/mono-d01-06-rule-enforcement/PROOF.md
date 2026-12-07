@@ -40,6 +40,8 @@ Per touched package: build, typecheck and test through filtered Turbo with test 
 2. Disposable copy (`rsync -a --exclude .git`, symlinks preserved): plant one violation of each rule now at `error`; `pnpm lint:deps` exits nonzero and names that rule and path. If D01-05's 256-case decision added the `jq` step, the copy shows that step failing as well.
 3. No planted file in the real tree (`git status --porcelain` shows only task write paths).
 
+**P3 observed (T05/T06, disposable 1.4 GB copy, deleted).** Real tree: `pnpm lint:deps` exits 0 with 0 errors and 70 warnings (the four residual `warn` classes). In the copy, one planted violation for each of the 13 rule names now at `error` (16 entries) made `pnpm lint:deps` exit 17, and the output named the intended rule, planted file and resolved path for all 13 (`no-undeclared`, `no-dev-dep-in-production`, `no-import-app`, `no-import-app-api-integration`, `no-import-tool`, `retired-identity`, `browser-no-server` x3 shapes, `web-peer-isolation`, `workflow-deterministic` x2, `testing-subpath-test-only`, `sql-free`, `db-package-leaf`, `db-subpaths`); several planted edges legitimately fire two rules (`sql-free` and `browser-no-server`, `no-import-app` and `no-cross-package-relative`). `pnpm -s lint:deps --output-type json | jq -e '.summary.error == 0'` failed (exit 1, 17 errors). One planted violation exits 1; the clean copy exits 0. The real tree shows no planted file.
+
 ## P4 | Join gate (coordinator)
 
 `pnpm format:check`; `pnpm lint:web` and `pnpm lint:web:negatives`; `pnpm build`; `pnpm lint:deps`; `pnpm lint:deps:test`; `pnpm typecheck`; `pnpm test` with D01-04 counts; `node --test scripts/repo-tools/root-command-surface.test.mjs`.

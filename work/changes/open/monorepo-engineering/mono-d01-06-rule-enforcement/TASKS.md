@@ -77,7 +77,7 @@ DEPTH=PATCH
 
 **Receipt:** diff; counts; control run.
 
-## T05 | Severity flips | PLANNED
+## T05 | Severity flips | DONE
 DEPTH=PATCH
 
 **Requires:** T02, T03, T04, D01-05 fixtures green.
@@ -94,7 +94,7 @@ DEPTH=PATCH
 
 **Receipt:** rule by severity table with residual owners.
 
-## T06 | CI refusal and instructions | PLANNED
+## T06 | CI refusal and instructions | DONE
 DEPTH=PATCH
 
 **Requires:** T05.
