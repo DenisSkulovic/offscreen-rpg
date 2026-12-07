@@ -24,9 +24,11 @@
     "@offscreen/content-packages": "workspace:*",
     "@offscreen/db": "workspace:*",
     "@offscreen/document-collections": "workspace:*",
+    "@offscreen/entitlements": "workspace:*",
     "@offscreen/stories": "workspace:*",
     "@offscreen/storyteller": "workspace:*",
     "@offscreen/text-versioning": "workspace:*",
+    "@offscreen/usage": "workspace:*",
     "drizzle-orm": "catalog:",
     "zod": "4.6.7"
   },
