@@ -19,10 +19,35 @@ export interface StackDatabase {
   readonly serviceUrl: string;
   /** `game_runtime`: the test process only (session fixture, seeders, readbacks). */
   readonly fixtureUrl: string;
+  /** `game_migrate`: the test process only, for the Usage operator commands. */
+  readonly migratorUrl: string;
   drop(): Promise<void>;
 }
 
 const USAGE = 'packages/commerce/usage';
+
+async function grantRuntime(
+  migratorUrl: string,
+  adminUrl: string,
+  roleUrl: string,
+): Promise<void> {
+  const { Client } = loadFrom<{
+    Client: new (config: { connectionString: string }) => {
+      connect(): Promise<void>;
+      query(text: string): Promise<unknown>;
+      end(): Promise<void>;
+    };
+  }>(USAGE, 'pg');
+  const url = new URL(adminUrl);
+  url.pathname = new URL(migratorUrl).pathname;
+  const client = new Client({ connectionString: url.toString() });
+  await client.connect();
+  try {
+    await client.query(`GRANT game_runtime TO ${new URL(roleUrl).username}`);
+  } finally {
+    await client.end();
+  }
+}
 
 export async function createStackDatabase(
   adminUrl: string,
@@ -69,7 +94,11 @@ export async function createStackDatabase(
       await authority.createAuthoritySchema(profile);
       await profile.grantSynthetic();
       role = await composition.createCompositionRole(profile);
+      // The composition fixture grants only the Story Play and Usage custody tables its suites touch.
+      // The whole stack also needs every ordinary runtime table, so the disposable role inherits them.
+      await grantRuntime(profile.urlOf('game_migrate'), adminUrl, role.url);
       return {
+        migratorUrl: profile.urlOf('game_migrate'),
         serviceUrl: role.url,
         fixtureUrl: profile.urlOf('game_runtime'),
         drop,

@@ -7,10 +7,16 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createStackDatabase, type StackDatabase } from './database';
+import {
+  ACCOUNT_COUNT,
+  createFundingLane,
+  type FundingState,
+} from './funding';
 import { startGateway } from './gateway';
 import type { Preconditions } from './preconditions';
 import { freePort, httpOk, ManagedProcess, run } from './processes';
@@ -20,7 +26,9 @@ import {
   DEPLOYMENT_NAME,
   newSecret,
   serviceEnvs,
+  WRITER_ROUTE,
 } from './producer-env';
+import { publishBuiltinStorytellers } from './storytellers';
 import { REPO_ROOT } from './workspace';
 
 export type ServiceName = 'temporal' | 'api' | 'worker' | 'web';
@@ -39,6 +47,9 @@ export interface Stack {
   /** One line per scripted model call. */
   readonly modelLog: string;
   readonly workDir: string;
+  readonly funding: FundingState;
+  /** The running API's environment, for boot-refusal cases that change one setting of it. */
+  readonly apiEnv: Record<string, string>;
   restart(name: ServiceName): Promise<void>;
   kill(name: ServiceName, signal: NodeJS.Signals): Promise<void>;
   stop(): Promise<void>;
@@ -84,6 +95,21 @@ async function succeeds(command: string, args: string[]): Promise<boolean> {
   }
 }
 
+async function retried(
+  timeoutMs: number,
+  step: () => Promise<void>,
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      return await step();
+    } catch (error) {
+      if (Date.now() > deadline) throw error;
+      await new Promise((done) => setTimeout(done, 1_000));
+    }
+  }
+}
+
 export async function startStack(
   pre: Preconditions,
   options: StackOptions = {},
@@ -125,6 +151,7 @@ export async function startStack(
     // Logs are kept after a failed start or a refused connection.
     if (
       started &&
+      !process.env['E2E_KEEP_LOGS'] &&
       existsSync(egressLog) &&
       readFileSync(egressLog, 'utf8') === ''
     ) {
@@ -148,6 +175,14 @@ export async function startStack(
 
   try {
     database = await createStackDatabase(pre.adminUrl);
+    const funding: FundingState = {
+      migratorUrl: database.migratorUrl,
+      laneId: randomUUID(),
+      accountIds: Array.from({ length: ACCOUNT_COUNT }, () => randomUUID()),
+      claimDir: workDir,
+    };
+    await createFundingLane(funding.migratorUrl, WRITER_ROUTE, funding.laneId);
+    await publishBuiltinStorytellers(database.fixtureUrl);
     const env = serviceEnvs({
       origin,
       apiPort,
@@ -161,6 +196,7 @@ export async function startStack(
       workDir,
       egressLog,
       authSecret,
+      fundedAccountIds: funding.accountIds,
       ...(options.overrides ? { overrides: options.overrides } : {}),
     });
 
@@ -207,8 +243,10 @@ export async function startStack(
       env: env.worker,
       ready: () => httpOk(`http://127.0.0.1:${workerHealthPort}/readyz`),
     });
-    // PINNED versioning: new Runs need a current deployment version (operator step; CLI syntax unverified).
-    await run({
+    // PINNED versioning: new Runs need a current deployment version (operator step). The deployment
+    // exists only once the Worker's pollers registered, so the step is retried for a bounded time.
+    await retried(30_000, () =>
+      run({
       command: pre.temporalCli,
       args: [
         'worker',
@@ -226,7 +264,8 @@ export async function startStack(
       ],
       cwd: workDir,
       env: baseEnv(),
-    });
+    }),
+    );
     await add('web', {
       command: process.execPath,
       args: [
@@ -255,6 +294,8 @@ export async function startStack(
       egressLog,
       modelLog,
       workDir,
+      funding,
+      apiEnv: env.api,
       async restart(name) {
         await get(name).kill('SIGTERM');
         await get(name).start();

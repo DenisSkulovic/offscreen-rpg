@@ -13,6 +13,8 @@ export type StackState = Pick<
   | 'authSecret'
   | 'egressLog'
   | 'modelLog'
+  | 'funding'
+  | 'apiEnv'
 >;
 
 export function publishState(stack: Stack): void {
@@ -23,6 +25,8 @@ export function publishState(stack: Stack): void {
     authSecret: stack.authSecret,
     egressLog: stack.egressLog,
     modelLog: stack.modelLog,
+    funding: stack.funding,
+    apiEnv: stack.apiEnv,
   };
   const path = join(stack.workDir, 'state.json');
   writeFileSync(path, JSON.stringify(state), { mode: 0o600 });

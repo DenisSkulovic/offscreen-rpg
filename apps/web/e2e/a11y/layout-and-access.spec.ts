@@ -65,15 +65,20 @@ async function expectKeyboardOnce(page: Page, state: string) {
     return controls.map((_, index) => String(index));
   });
   const reached: string[] = [];
-  for (let step = 0; step < expected.length; step += 1) {
+  // `blur` keeps the sequential navigation start point, so the walk may begin mid-page and pass
+  // through the document once when it wraps: allow for that stop, which is no control.
+  for (
+    let step = 0;
+    step < expected.length + 2 && reached.length < expected.length;
+    step += 1
+  ) {
     await page.keyboard.press('Tab');
-    reached.push(
-      await page.evaluate(
-        () =>
-          (document.activeElement as HTMLElement | null)?.dataset['e2eTab'] ??
-          'none',
-      ),
+    const stop = await page.evaluate(
+      () =>
+        (document.activeElement as HTMLElement | null)?.dataset['e2eTab'] ??
+        'none',
     );
+    if (stop !== 'none') reached.push(stop);
   }
   expect
     .soft([...reached].sort(), `${state}: tab stops`)
@@ -149,6 +154,7 @@ test('loading and error are distinct from empty', async ({
   await beginButton(page).click();
   await page.getByRole('link', { name: 'Open first scene' }).click();
   await page.getByRole('link', { name: 'Journal' }).click();
+  await expect(page).toHaveURL(/\/history$/);
   const journal = page.url();
 
   // The journal reads from the browser, so its states can be held and faulted.
