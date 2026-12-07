@@ -294,8 +294,10 @@ async function laneExposure(
 }
 
 /**
- * Platform policy complete and every latest published rule non-negative against
- * the exact sampled projection. Bounded: more than 1000 scopes is a refusal.
+ * Platform policy complete and every latest platform and account rule non-negative
+ * against the exact sampled projection. Bounded: more than 1000 scopes is a refusal.
+ * Retained story rows are not read: nobody can publish a remedy for one, and a story
+ * whose policy holds rules receives no new funding anyway.
  */
 async function policyState(
   tx: Tx,
@@ -303,6 +305,7 @@ async function policyState(
 ): Promise<{ platformComplete: boolean; headroomOk: boolean }> {
   const scopes = await tx.execute<{ scope_kind: ScopeKind; scope_key: string }>(
     sql`select distinct scope_kind, scope_key from usage_policy_revision
+        where scope_kind <> 'story'
         order by scope_kind, scope_key limit 1001`,
   );
   if (scopes.rows.length > 1000) {

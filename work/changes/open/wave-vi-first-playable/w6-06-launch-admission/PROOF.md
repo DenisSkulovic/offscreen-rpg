@@ -71,15 +71,16 @@ The branch is not joinable until T07 generates the migration and both suites pas
 
 ## Receipt: T02a shared account allowance (2026-12-07)
 
-Candidate `b9c4ff84e`. Node 24.19.0, disposable PostgreSQL 18.7 (loopback), synthetic test-owned authority.
+Candidate: the Change head containing the review corrections. Node 24.19.0, disposable PostgreSQL 18.7 (loopback), synthetic test-owned authority.
 
 | Check | Result |
 | --- | --- |
 | `@offscreen/usage` unit | PASS 78/78 (78/78 at `d9baaa7e2`) |
-| `@offscreen/usage` `test:integration`, composition and custody included | PASS 69/69, 0 skipped (63/63 at `d9baaa7e2`; six new cases) |
+| `@offscreen/usage` `test:integration`, composition and custody included | PASS 73/73, 0 skipped (63/63 at `d9baaa7e2`; ten new cases) |
 | `@offscreen/story-play` unit, with the prepared quote | PASS 110/110 |
 | Workspace `turbo run build typecheck test` | 68/69: `db-migrations` schema drift, expected until 0011 |
 | Migration, privileges | Unchanged |
 
-New native cases: two stories draw on one account allowance with no story policy row; exact headroom opens and one micro-USD above refuses; a purpose rule counts only its proposal and a shared rule counts both; held and settled expense stay counted; three-scope operations refuse reservation and dispatch and still release, settle, close and inspect; a stored story policy with rules refuses that story only; a missing platform or account policy refuses; the composing role can write no policy or operator record.
+New native cases: two stories draw on one account allowance with no story policy row; exact headroom opens and one micro-USD above refuses; a purpose rule counts only its proposal and a shared rule counts both; held and settled expense stay counted; three-scope operations refuse reservation and dispatch and still release, settle, close and inspect; a stored story policy with rules refuses that story only; a missing platform or account policy refuses; the composing role can write no policy or operator record. Review cases add: an over-committed story row does not block lane resume; a recorded story publication replays; a permit ends within an applicable fixed window; a stored digest mismatch refuses.
 
+**Independent review** of `d9baaa7e2..b9c4ff84e`: no Critical or High. Fixed: lane resume read story rows nobody can republish (Medium); weak assertions and missing cases. Residual: the story cutover check does not verify the stored digest (Low); a story refused `story_policy_cutover` has no clearing operation, which belongs to a Usage cutover decision if any retained database holds a non-empty story policy.

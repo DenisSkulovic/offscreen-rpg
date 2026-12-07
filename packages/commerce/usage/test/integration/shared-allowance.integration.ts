@@ -341,7 +341,7 @@ async function settle(attempt: Awaited<ReturnType<typeof reserved>>) {
       }),
     ),
   );
-  assert.notEqual(result.status, 'denied', JSON.stringify(result));
+  assert.equal(result.status, 'applied', JSON.stringify(result));
 }
 
 const close = (adm: Admission, operationId: string) =>
@@ -433,7 +433,7 @@ test('a three-scope operation stays recoverable but gains no reservation or disp
   const released = await composed((tx, fin) =>
     releaseReserved(tx, fin, RUN, attempt.attemptId, 'fixture'),
   );
-  assert.notEqual(released.status, 'denied', JSON.stringify(released));
+  assert.equal(released.status, 'released', JSON.stringify(released));
   assert.equal((await close(old, held.operationId)).status, 'closed');
 
   // A dispatch committed under the earlier contract still settles and inspects.
@@ -454,7 +454,8 @@ test('a three-scope operation stays recoverable but gains no reservation or disp
       },
     ),
   );
-  assert.ok(inspected !== null);
+  assert.equal(inspected?.totals.settledMicrousd.toString(), '100000');
+  assert.equal(inspected?.totals.pendingMicrousd.toString(), '0');
 });
 
 test('a story policy that still holds rules refuses new funding for that story only', async () => {
@@ -494,6 +495,117 @@ test('the composing role can write no policy or operator record', async () => {
     ),
     [],
   );
+});
+
+test('an over-committed story row does not block lane resume', async () => {
+  // Spend on story-capped exceeds the seeded five micro-USD story rule.
+  await query(
+    `UPDATE usage_operation SET story_id = 'story-capped' WHERE story_id = 'story-b'`,
+  );
+  const [lane] = await query<{ revision: string }>(
+    `SELECT revision::text FROM usage_lane WHERE id = $1`,
+    [w.laneId],
+  );
+  const result = await executeAdminCommand(op, operatorAuthority, {
+    kind: 'resume_lane',
+    commandId: randomUUID(),
+    operatorId: 'operator-1',
+    reason: 'fixture',
+    evidenceDigest: sha(randomUUID()),
+    laneId: w.laneId,
+    expectedRevision: lane!.revision,
+  });
+  assert.equal(result.status, 'applied', JSON.stringify(result));
+});
+
+test('a recorded story publication still replays; a new one is refused', async () => {
+  const command = {
+    kind: 'publish_policy',
+    commandId: randomUUID(),
+    operatorId: 'operator-1',
+    reason: 'fixture',
+    evidenceDigest: sha('story-replay'),
+    laneId: w.laneId,
+    scopeKind: 'story',
+    scopeKey: 'story-replayed',
+    expectedRevision: '0',
+    rules: [],
+  };
+  assert.deepEqual(await executeAdminCommand(op, operatorAuthority, command), {
+    status: 'denied',
+    reason: 'story_policy_retired',
+  });
+  // The record the earlier contract wrote for this exact command.
+  await query(
+    `INSERT INTO usage_policy_revision (scope_kind, scope_key, revision, rules, digest, actor_id, evidence_digest, created_at)
+     VALUES ('story', 'story-replayed', 1, '[]', $1, 'operator-1', $2, now())`,
+    [policyDigest('story', 'story-replayed', 1n, []), command.evidenceDigest],
+  );
+  await query(
+    `INSERT INTO usage_admin_action (id, kind, operator_id, command_digest, evidence_digest, resolution_evidence, reason, created_at,
+       lane_id, scope_kind, scope_key, expected_revision, result_revision)
+     VALUES ($1, 'publish_policy', 'operator-1', $2, $3, '{}', 'fixture', now(), $4, 'story', 'story-replayed', 0, 1)`,
+    [
+      command.commandId,
+      canonicalDigest(command),
+      command.evidenceDigest,
+      w.laneId,
+    ],
+  );
+  const replay = await executeAdminCommand(op, operatorAuthority, command);
+  assert.equal(replay.status, 'sameCommand', JSON.stringify(replay));
+});
+
+test('a permit never outlives a fixed window of an applicable rule', async () => {
+  // An anchored window that ends two seconds from now, inside the five second ceiling.
+  const [clock] = await query<{ anchor: string; end: string }>(
+    `SELECT to_char((now() - interval '3598 seconds') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS anchor,
+            to_char((date_trunc('second', now() - interval '3598 seconds') + interval '3600 seconds') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS end`,
+  );
+  const adm0 = await admission('story-a', 'window-before', '100000');
+  await publishAccount([
+    LIFETIME('a-life', '400000000'),
+    {
+      key: 'openings',
+      limitMicrousd: '200000000',
+      window: { kind: 'lifetime' },
+      selector: { purpose: 'opening' },
+    },
+    {
+      key: 'hourly',
+      limitMicrousd: '400000000',
+      window: {
+        kind: 'anchored_duration',
+        durationSeconds: 3600,
+        anchor: clock!.anchor,
+      },
+    },
+  ]);
+  const adm = { ...adm0, scopeRevisions: await scopeRevisions('story-a') };
+  const operationId = await openedId(adm);
+  const attempt = await reserved(adm, operationId, '100000');
+  assert.equal((await authorize(attempt, echoing)).status, 'dispatchCommitted');
+  const [stored] = await query<{ within: boolean }>(
+    `SELECT permit_expires_at <= $2::timestamptz AS within FROM usage_attempt WHERE id = $1`,
+    [attempt.attemptId, clock!.end],
+  );
+  assert.deepEqual(stored, { within: true });
+  // Settle, so no unresolved effect stays on the shared lane.
+  await settle(attempt);
+  await close(adm, operationId);
+});
+
+test('a stored policy whose digest does not match its rules refuses', async () => {
+  const account = randomUUID();
+  await query(
+    `INSERT INTO usage_policy_revision (scope_kind, scope_key, revision, rules, digest, actor_id, evidence_digest, created_at)
+     VALUES ('account', $1, 1, $2::jsonb, $3, 'operator-1', $3, now())`,
+    [account, JSON.stringify([LIFETIME('a-life', '1')]), sha('not-the-rules')],
+  );
+  assert.deepEqual(await discover('story-a', account), {
+    status: 'denied',
+    reason: 'policy_drift',
+  });
 });
 
 // Last: it removes the published policies of this disposable database.
