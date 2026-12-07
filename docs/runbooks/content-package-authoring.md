@@ -16,7 +16,7 @@ Use a trusted stable directory. Importers reject traversal, symlinks and special
 | Prepared experience | `experiences/<key>/experience.json` (`offscreen.narrative-start.v1`) with `START.md`, 1 to 32 `documents/*.md`, `opening.md` and its 1 to 4 offered intentions, the invention maximum and recommended values, the preset, locks (`invention.<domain>` only) and the exact recommended profile release. Texts use LF endings and contain no NUL |
 | Inventory | `releases.json` (`offscreen.starter-releases.v1`) records `kind`, `key`, `version`, `digest` and `listed` |
 
-**Inventory rule.** Every item on disk needs an entry with its `(kind, key, version)` and computed digest. Changing any byte therefore needs a new `version` and a new entry; never rewrite a recorded digest. `listed: false` withdraws a release: its pin then resolves as stale. The reader does not detect a listed entry whose files are gone.
+**Inventory rule.** Every item on disk needs an entry with its `(kind, key, version)` and computed digest. Changing a body, document or any field the digest covers therefore needs a new `version` and a new entry (a template's `suggestedProfileKey` is a hint outside its digest); never rewrite a recorded digest. `listed: false` withdraws a release: its pin then resolves as stale. The reader does not detect a listed entry whose files are gone.
 
 ```bash
 pnpm exec turbo run test --filter=@offscreen/content-packages

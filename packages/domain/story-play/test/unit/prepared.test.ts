@@ -72,17 +72,36 @@ test('the Bell release verifies to the exact reviewed bytes and three intentions
       ['documents/caretaker.md', 'The pier caretaker'],
     ].map(([path, title]) => ({ path, title, text: bellText(path!) })),
   );
+  // The reviewed opening and START.md as the SCP discriminator records them.
+  const sha256 = (text: string) =>
+    createHash('sha256').update(text, 'utf8').digest('hex');
   assert.deepEqual(
-    verified.release.offeredIntentions.map((i) => i.label),
+    [sha256(verified.start), sha256(verified.release.passage.text)],
     [
-      'Attend to Iona at the pier',
-      'Look for the ledger',
-      "Stay with the town's morning",
+      'd8b176b73c18bfc17ce55776961097aeb9328603de9df8c843a2b3b7cc446c4d',
+      '521e871a2bcac1b8e95806710a9d1a283b2e0150d758cc1850d9be3ea60bb30b',
     ],
   );
+  assert.deepEqual(verified.release.offeredIntentions, [
+    {
+      label: 'Attend to Iona at the pier',
+      intent:
+        'Follow the caretaker toward the bell shelter and attend to what she does there.',
+    },
+    {
+      label: 'Look for the ledger',
+      intent: 'Turn toward the harbor office and its old ledger.',
+    },
+    {
+      label: "Stay with the town's morning",
+      intent:
+        'Stay with the ordinary morning near the office and see how people go on with it.',
+    },
+  ]);
   // The result shares nothing with the held release.
-  (verified.release.offeredIntentions as unknown as { label: string }[])[0]!.label =
-    'changed';
+  (
+    verified.release.offeredIntentions as unknown as { label: string }[]
+  )[0]!.label = 'changed';
   const again = verifyPreparedRelease(release, pin);
   assert.ok(again.status === 'verified');
   assert.equal(
