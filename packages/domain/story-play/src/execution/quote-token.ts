@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { COMMAND_KINDS } from '../db/tables.js';
 import { canonicalIntentJson } from '../admission/intent.js';
+import { phaseCapsSchema } from '../schemas/commands.js';
 
 /*
  * The signed command quote (shared contracts section 2.3):
@@ -17,15 +18,10 @@ import { canonicalIntentJson } from '../admission/intent.js';
 const MAC_CONTEXT = 'offscreen.story-play.quote.v1\n';
 const MAX_TOKEN_CHARS = 4096;
 const MIN_KEY_BYTES = 32;
-const MAX_MICROUSD = 9_223_372_036_854_775_807n;
 
 const digest = z.string().regex(/^[0-9a-f]{64}$/);
 const kid = z.string().regex(/^[A-Za-z0-9_-]{1,32}$/);
 const identifier = z.string().min(1).max(256);
-const microusd = z
-  .string()
-  .regex(/^(0|[1-9][0-9]{0,18})$/)
-  .refine((value) => BigInt(value) <= MAX_MICROUSD);
 
 export const quotePayloadSchema = z
   .strictObject({
@@ -34,11 +30,7 @@ export const quotePayloadSchema = z
     commandKey: z.string().min(1).max(128),
     purpose: z.enum(COMMAND_KINDS),
     selectionDigest: digest,
-    phaseCaps: z.strictObject({
-      initialization: microusd.optional(),
-      opening: microusd.optional(),
-      continuation: microusd.optional(),
-    }),
+    phaseCaps: phaseCapsSchema,
     priceDigest: digest.nullable(),
     route: z
       .strictObject({ routeId: identifier, routeVersion: identifier })

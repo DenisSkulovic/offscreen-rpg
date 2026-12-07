@@ -1,0 +1,161 @@
+import { createHash } from 'node:crypto';
+import { and, eq } from 'drizzle-orm';
+import type { Actor, Db, Tx } from '@offscreen/document-collections';
+import {
+  requireCurrentParticipant,
+  type CurrentParticipant,
+} from '@offscreen/stories';
+import { story } from '@offscreen/stories/db';
+import { UNTITLED_STORY_TITLE } from '@offscreen/stories/schemas';
+import { z } from 'zod';
+import {
+  decisionEligibility,
+  openingStartEligibility,
+} from '../admission/admit.js';
+import { readHead, type Head } from '../admission/head.js';
+import {
+  clearedRetry,
+  operationState,
+  retryCandidate,
+} from '../admission/status.js';
+import { storyPlayCommand, storyPublication } from '../db/tables.js';
+import {
+  playerPhaseOf,
+  readStoryStates,
+  type StoryState,
+} from '../progress/player-phase.js';
+import type { StoryView } from '../schemas/stories.js';
+import { offeredIntentionsSchema } from '../writer/proposal.js';
+import { openStory } from './publications.js';
+
+/** The actor's own command that admitted the unpublished latest attempt, if any. */
+async function activeOperation(
+  tx: Tx,
+  userId: string,
+  state: StoryState | undefined,
+  head: Head | undefined,
+): Promise<StoryView['activeOperation']> {
+  if (!state?.attemptId || !state.status || state.publicationId !== null)
+    return null;
+  const receipts = await tx
+    .select({
+      operationId: storyPlayCommand.commandKey,
+      kind: storyPlayCommand.kind,
+    })
+    .from(storyPlayCommand)
+    .where(
+      and(
+        eq(storyPlayCommand.actorUserId, userId),
+        eq(storyPlayCommand.attemptId, state.attemptId),
+      ),
+    );
+  // A launch has its own status read.
+  const receipt = receipts.find(({ kind }) => kind !== 'launch');
+  if (!receipt) return null;
+  // An unpublished admission is based on the head.
+  const label =
+    state.chosenOptionOrdinal === null
+      ? undefined
+      : offeredIntentionsSchema.parse(head?.offeredIntentions)[
+          state.chosenOptionOrdinal
+        ]?.label;
+  return {
+    operationId: receipt.operationId,
+    admissionId: state.admissionId,
+    attemptId: state.attemptId,
+    state: operationState({
+      status: state.status,
+      startState: state.startState!,
+    }),
+    ...(label !== undefined && { acceptedOptionLabel: label }),
+  };
+}
+
+/** Choose or review the opening cost, by the predicates the commands check. */
+async function headActions(
+  tx: Tx,
+  storyId: string,
+  participant: CurrentParticipant,
+  head: Head | undefined,
+): Promise<StoryView['actions']> {
+  if (!participant.canPlay || !head) return {};
+  if (head.kind === 'foundation') {
+    const { refusal } = await openingStartEligibility(tx, storyId);
+    return refusal
+      ? {}
+      : { reviewOpeningCost: { expectedFoundationId: head.id } };
+  }
+  const { refusal } = await decisionEligibility(tx, storyId, head.id, 0);
+  return refusal ? {} : { choose: { expectedPublicationId: head.id } };
+}
+
+const versionOf = (view: Omit<StoryView, 'version'>): string =>
+  createHash('sha256').update(JSON.stringify(view)).digest('hex');
+
+/**
+ * `GET /stories/:storyId`. One REPEATABLE READ snapshot, authority first, so a foreign and a
+ * missing story give the same `AuthorityDenied`. A head body that cannot be served throws
+ * `StoryReadRefusal`. The retry offer alone is cleared afterwards, because the finance lock is
+ * first in the lock order.
+ */
+export async function readStoryView(
+  db: Db,
+  actor: Actor,
+  input: { storyId: string },
+): Promise<StoryView> {
+  const storyId = z.uuid().parse(input.storyId);
+  const { userId } = actor;
+  const snapshot = await db.transaction(
+    async (tx) => {
+      const participant = await requireCurrentParticipant(tx, {
+        storyId,
+        userId,
+        capability: 'read',
+      });
+      const [root] = await tx
+        .select({ title: story.title })
+        .from(story)
+        .where(eq(story.id, storyId));
+      const head = await readHead(tx, storyId);
+      let publication: StoryView['publication'] = null;
+      if (head?.kind === 'passage') {
+        const read = await openStory(tx, storyId, userId);
+        const [row] = await tx
+          .select()
+          .from(storyPublication)
+          .where(eq(storyPublication.id, head.id));
+        publication = await read(row!);
+      }
+      const state = (await readStoryStates(tx, [storyId])).get(storyId);
+      const title = root!.title;
+      return {
+        view: {
+          storyId,
+          title: title.trim() === '' ? UNTITLED_STORY_TITLE : title,
+          phase: playerPhaseOf(state),
+          publication,
+          activeOperation: await activeOperation(tx, userId, state, head),
+          actions: await headActions(tx, storyId, participant, head),
+        },
+        retry:
+          state && state.attemptId && state.publicationId === null
+            ? retryCandidate(
+                { id: state.admissionId, purpose: state.purpose },
+                {
+                  id: state.attemptId,
+                  status: state.status!,
+                  usageOperationId: state.usageOperationId,
+                },
+                participant.canPlay,
+              )
+            : undefined,
+      };
+    },
+    { isolationLevel: 'repeatable read' },
+  );
+  const retry = await clearedRetry(db, userId, snapshot.retry);
+  const view = retry
+    ? { ...snapshot.view, actions: { ...snapshot.view.actions, retry } }
+    : snapshot.view;
+  return { ...view, version: versionOf(view) };
+}

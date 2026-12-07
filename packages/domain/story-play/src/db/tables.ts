@@ -19,6 +19,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { collectionEdition } from '@offscreen/document-collections/db';
 import { story, storyConfiguration } from '@offscreen/stories/db';
+import { OPENING_POLICIES } from '../schemas/commands.js';
 
 /*
  * Story Play persistence (WVW-07 CHANGE "Relations", shared contracts
@@ -62,7 +63,7 @@ export const PUBLICATION_PROVENANCES = ['generated', 'authored'] as const;
 export const PUBLICATION_DOCUMENT_ROLES = ['passage', 'supporting'] as const;
 /** At most this many immutable at-hand rows per publication (CHANGE Relations). */
 export const MAX_AT_HAND = 20;
-export const OPENING_POLICIES = ['continue', 'hold'] as const;
+export { OPENING_POLICIES };
 export const OPENING_BLOCKS = [
   'funding_unavailable',
   'consent_expired',

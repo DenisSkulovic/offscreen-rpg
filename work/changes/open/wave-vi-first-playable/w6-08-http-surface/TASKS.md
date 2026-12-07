@@ -1,7 +1,7 @@
 # W6-08 | Task queue
 
 - **Base:** latest `implementation/wave-vi-first-playable` with Wave V and W6-01/02/03 joined; T01 owner-tag source is present on the target. T02 and independent T03/T04 do not wait for W6-06/07. Record SHA and consumed producer outputs at dispatch.
-- **State:** commissioned; dispatch the eligible task portions from this queue and the [group schedule](../README.md). Actual selection, source receipt and ownership remain with the coordinator.
+- **State:** T01 and T02 done. The released part of T03 (browser-safe `./schemas`, member Stories list, publication reads) is done at unit scope; its SQL paging and content refusals are native and NOT RUN. `StoryView`, Home, launch and command shapes bind W6-06 outputs. The released part of T04 is done at unit scope; a real Redis drop and restart is NOT RUN, and the phase projection (`ReadPlayerPhase`) is unbound. `readHome`, `listStories`, `readStoryView`, their DTOs and `readPlayerPhase` are done at unit scope. Quote, launch and command request schemas are in `./schemas`, except the launch selection. **Selected task:** none; T05 waits for `startAdmitted`. **For T06:** `invalid-cursor` maps to 400 and `not-available` to 404.
 - **Contract owners:** [FSX §4–§6](../../../../designs/open/first-story-experience/E2-CANDIDATE.md#4-http-contract), [LWP §2–§7](../../../../designs/open/agent-streaming/E2-CANDIDATE.md#2-truth-and-the-three-streams) and [CHANGE](CHANGE.md).
 - **Shared locks:** `apps/api/src/app.module.ts`, `config/env.schema.ts`, every package `package.json` exports, and the lockfile (custodian).
 - **DAG (source):** T01 ∥ T02 ∥ T03 ∥ T04; T05 consumes T01/T02/T03 and actual command/start exports; T06 consumes T01/T02/T03/T04, with final module registration after the T05 composition root exists; T07 after T05/T06. T02–T04 independent source is released now, without waiting for W6-06/07. T03/T04 final projections and T05/T06 executable wiring wait for their actual outputs. Serialize `app.module.ts`, env, refusal table, exports and lockfile, not the independent tasks.
@@ -39,7 +39,7 @@
   - The guard runs before the controller, proven with a spy controller that counts calls.
 - **Stop:** Better Auth does not expose `session.id` on `getSession`.
 
-## T02 | HTTP host infrastructure | PLANNER-READY
+## T02 | HTTP host infrastructure | DONE
 
 - **Release:** now. Implement actual parser/config/filter/refusal infrastructure from FSX. Complete `satisfies Record<RefusalCode, number>` against actual producer exports before join; no placeholder union or weakened exhaustive table.
 - **Depth:** PATCH.
@@ -69,6 +69,7 @@
   - A request without a cookie gets 401 before the body is parsed.
   - Every table code maps to its status.
 - **Stop:** Express 5 re-parses an already parsed body.
+- **Left for later tasks:** story settings are `readStoryConfig`, which T05 calls from `server.ts` (add it to T05's paths); the same change needs the development environment generator and `turbo.json` to supply `STORY_QUOTE_KEYS`, `REDIS_URL`, `STARTER_CONTENT_DIR` and the Temporal values. Refusal-table exhaustiveness over package refusal unions is checked at integration, when such unions exist. `AuthorityDenied` is matched by name until the API depends on `@offscreen/stories`. `STORY_QUOTE_KEYS` carries unpadded base64url keys of at least 32 bytes.
 
 ## T03 | Player read projections | PLANNER-READY
 
@@ -108,6 +109,14 @@
 - **Stop (affected projection only):** a W6-06 status read does not expose the retry or opening-block eligibility. Continue DTO/list/publication portions; do not fabricate eligibility.
 - **Test (additional):** an erased head paragraph gives 503 `content_unavailable`, a `busy` body gives 503 with `Retry-After`.
 
+- **Done (views):** DTOs in `./schemas`; `activeOperation` is null for work with no command receipt (initialization, auto-advanced opening) and for another member's operation; `safeProgress` has no source and is omitted; `researching` is never emitted. Home lists at most 50 launches by launch id with `moreLaunches`.
+- **For T07 (native):** `readStoryView` takes the member row `FOR SHARE` inside REPEATABLE READ, so a concurrent capability change can raise 40001, which nothing retries; `readCurrentParticipant` is the lock-free check written for such snapshots. Prove it or change it. All new read SQL is NOT RUN.
+- **From the W6-06 review (Medium):** a duplicate command can be refused `transaction_failed` while the original commits; HTTP answers "check status", never a definitive non-admission. Status reads of failed attempts take the global finance lock; rate-limit those routes.
+
+- **Planner decision, launch selection in the browser:** the selection schemas depend on pure definitions inside `@offscreen/stories` and `@offscreen/storyteller`, and `./schemas` may import only zod. Until a browser-safe home for them exists, `echoedSelectionSchema` checks only `kind` and the server validates the whole selection; there is no browser schema for the launch-quote request.
+- **Required by the web (W6-09 T05):** map the head-check reasons to the FSX codes, in particular a stale choice to `decision_superseded`, and give `quote_invalid` and the other composer codes a table entry. The web treats any code outside its closed pre-admission list as ambiguous.
+- **For T05:** the Problem Details filter must also send `certainAfter` on `launch_unknown`; strip `status: 'quoted'` from quote responses; command purposes are `decision | opening-start | retry` with no `consent` field, which FSX §4 words differently.
+
 ## T04 | Player progress stream | PLANNER-READY
 
 - **Release:** now for subscriber, hints, stream mechanics and isolated fixtures. Bind authoritative phase reads only when actual admitted/attempt/publication state contracts are available.
@@ -141,6 +150,8 @@
   - A revocation ends the stream within one heartbeat.
   - The payload never contains anything except the phase enum.
 - **Stop:** the cache package's client cannot `duplicate()` with overridden options.
+
+- **Done:** `createSubscriber` (build its base client from the subscriber ACL user URL); `./progress` exports the hint publisher and `openPlayerStream`; the browser-safe event and phase schemas are in `./schemas`. Phase values `preparing`, `writing`, `researching`, `awaiting_publication`, `held`, `failed`, `completed` name the LWP §2 list. A hint always emits the phase, as the refetch prompt; a heartbeat emits it only when the unsent revision changes.
 
 ## T05 | Command and quote controllers | PLANNER-READY
 

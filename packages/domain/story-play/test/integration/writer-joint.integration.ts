@@ -763,7 +763,7 @@ test('Grep safety: a polynomial pattern over /story returns incomplete deadline 
 
 test('Export safety: exports cannot reach the publication or admission bodies; no non-test importer; commitManagedEdition stays in publication/', async () => {
   const pkg = JSON.parse(readFileSync(resolve(__dirname, '../../../package.json'), 'utf8')) as { exports: Record<string, unknown> };
-  assert.deepEqual(Object.keys(pkg.exports).sort(), ['.', './admission', './db']);
+  assert.deepEqual(Object.keys(pkg.exports).sort(), ['.', './admission', './db', './progress', './reads', './schemas']);
   // `./admission` publishes composers and status reads, never the admission or publication bodies.
   const admission = Object.keys(await import('../../src/admission/index.js'));
   for (const name of ['commitPublication', 'publishGenerated', 'admitInTransaction', 'persistAdmission', 'insertFundedAttempt'])

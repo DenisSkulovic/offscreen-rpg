@@ -14,6 +14,18 @@
     "./admission": {
       "types": "./dist/src/admission/index.d.ts",
       "default": "./dist/src/admission/index.js"
+    },
+    "./reads": {
+      "types": "./dist/src/reads/index.d.ts",
+      "default": "./dist/src/reads/index.js"
+    },
+    "./schemas": {
+      "types": "./dist/src/schemas/index.d.ts",
+      "default": "./dist/src/schemas/index.js"
+    },
+    "./progress": {
+      "types": "./dist/src/progress/index.d.ts",
+      "default": "./dist/src/progress/index.js"
     }
   },
   "scripts": {

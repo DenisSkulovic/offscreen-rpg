@@ -9,6 +9,11 @@ import {
 } from '@offscreen/usage/composition';
 import type { QuoteKeyRing } from '../execution/quote-token.js';
 import type { StoryPlayAuthorityDeps } from '../execution/usage-binding.js';
+import {
+  decisionRequestSchema,
+  quoteTokenSchema,
+  type CommandQuoteRequest,
+} from '../schemas/commands.js';
 import type { WriterPurpose } from '../writer/policy.js';
 import {
   currentPlayer,
@@ -38,7 +43,7 @@ import {
   type Refused,
   type Unknown,
 } from './launch.js';
-import { commandSelectionDigest, type CommandQuoteRequest } from './quote.js';
+import { commandSelectionDigest } from './quote.js';
 
 /*
  * The finance-first commands on an existing story (shared contracts section 2.3), and the
@@ -69,7 +74,7 @@ export type CommandResult =
 export const commandFields = {
   storyId: z.uuid(),
   operationId: z.string().min(1).max(128),
-  quoteToken: z.string().min(1).max(4096),
+  quoteToken: quoteTokenSchema,
 };
 
 export const refuse = (code: string): never => {
@@ -253,8 +258,7 @@ export async function admitGenerated(
 
 export const decisionInputSchema = z.strictObject({
   ...commandFields,
-  expectedPublicationId: z.uuid(),
-  optionOrdinal: z.int().min(0).max(2_147_483_647),
+  ...decisionRequestSchema.shape,
 });
 export type DecisionInput = z.input<typeof decisionInputSchema>;
 
