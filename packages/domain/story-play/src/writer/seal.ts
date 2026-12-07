@@ -476,7 +476,8 @@ async function refuse(
         refusal.refusal === 'failed' ? 'failed' : 'recoverable',
       );
     } catch (cause) {
-      return cause;
+      // Lost authority at this last fence outranks the refusal being recorded.
+      return refusalOf(cause) ?? cause;
     }
   }
   return refusal;

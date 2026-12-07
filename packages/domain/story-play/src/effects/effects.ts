@@ -1,6 +1,5 @@
 import { sql } from 'drizzle-orm';
 import type { Db, Tx } from '@offscreen/document-collections';
-import { AuthorityDenied } from '@offscreen/stories';
 import { lockContentScopeShared } from '../admission/command.js';
 import type { Fence } from '../attempts/fence.js';
 import { EffectHeldError } from '../working/receipts.js';
@@ -130,7 +129,8 @@ export async function requireOwnEffectKey(
 
 /**
  * The receiptless outcome of a mutation call that applied nothing. A receipted row, or the
- * row of another call, stands. A caller that lost authority writes nothing.
+ * row of another call, stands; the result is true when this call already holds a receipt. A
+ * caller that lost authority gets `AuthorityDenied` in place of its refusal and writes nothing.
  */
 export async function recordRefusedMutation(
   owner: {
@@ -140,23 +140,20 @@ export async function recordRefusedMutation(
   },
   invocation: Invocation,
   status: 'recoverable' | 'failed',
-): Promise<void> {
-  try {
-    await owner.db.transaction(async (tx) => {
-      await lockContentScopeShared(tx, owner.storyId);
-      const { attemptId } = await owner.fence(tx);
-      const row = await effectRow(tx, attemptId, invocation.effectKey);
-      if (
-        row !== undefined &&
-        (row.receipt_ref !== null || !sameCall(row, invocation))
-      ) {
-        return;
+): Promise<boolean> {
+  return owner.db.transaction(async (tx) => {
+    await lockContentScopeShared(tx, owner.storyId);
+    const { attemptId } = await owner.fence(tx);
+    const row = await effectRow(tx, attemptId, invocation.effectKey);
+    if (row !== undefined) {
+      if (!sameCall(row, invocation)) {
+        return false;
       }
-      await recordEffect(tx, { attemptId, invocation, status });
-    });
-  } catch (error) {
-    if (!(error instanceof AuthorityDenied)) {
-      throw error;
+      if (row.receipt_ref !== null) {
+        return true;
+      }
     }
-  }
+    await recordEffect(tx, { attemptId, invocation, status });
+    return false;
+  });
 }

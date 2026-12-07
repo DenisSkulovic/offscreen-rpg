@@ -4,7 +4,8 @@ import { AuthorityDenied } from '@offscreen/stories';
 /** A database double that keeps the statements of the effect transactions. */
 export function settlementDouble(
   over: {
-    denied?: boolean;
+    /** Authority is gone: always, or from the moment the predicate says so. */
+    denied?: boolean | (() => boolean);
     commit?: Error;
     /** The rows a query of the effect transaction returns, by its text. */
     rows?: (query: string) => unknown[];
@@ -49,13 +50,16 @@ export function settlementDouble(
     db: {
       transaction: async (run: (t: unknown) => Promise<unknown>) => {
         transactions += 1;
-        await run(tx);
+        const result = await run(tx);
         if (over.commit !== undefined) throw over.commit;
+        return result;
       },
     } as unknown as Db,
     storyId: 's',
     fence: (async () => {
-      if (over.denied === true) throw new AuthorityDenied();
+      const denied =
+        typeof over.denied === 'function' ? over.denied() : over.denied;
+      if (denied === true) throw new AuthorityDenied();
       return { attemptId: 'a' };
     }) as never,
     invocation: {

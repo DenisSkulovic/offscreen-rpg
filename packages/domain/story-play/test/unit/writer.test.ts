@@ -613,7 +613,7 @@ test('a mutation call records a receiptless row only when it is known to have ap
     throw new Error('connection lost at commit');
   };
   const cases: [string, Partial<World>, typeof EDIT, string, number][] = [
-    ['an unmatched edit', {}, { ...EDIT, old_string: 'absent' }, 'ok', 1],
+    ['an unmatched edit', {}, { ...EDIT, old_string: 'absent' }, 'recoverable', 1],
     ['a stale write', { onWrite: stale }, EDIT, 'recoverable', 1],
     ['an applied edit', {}, EDIT, 'ok', 0],
     ['an unresolved write', { onWrite: lost }, EDIT, 'unknown', 0],
@@ -623,11 +623,37 @@ test('a mutation call records a receiptless row only when it is known to have ap
     const mission = await writer(world(over), double);
     await run(mission, 'read_file', READ);
     const before = double.rows().length;
-    assert.equal((await run(mission, 'edit_file', input)).kind, kind, name);
+    const outcome = await run(mission, 'edit_file', input);
+    assert.equal(outcome.kind, kind, name);
+    if (name === 'an unmatched edit') {
+      assert.ok(outcome.kind === 'recoverable');
+      assert.equal(outcome.code, 'no-change');
+      assert.match(outcome.detail ?? '', /not found/i);
+      assert.ok((outcome.detail ?? '').length <= 200);
+    }
     const added = double.rows().slice(before);
     assert.equal(added.length, rows, name);
     for (const row of added) assert.match(row, /recoverable/, name);
   }
+});
+
+test('authority lost at the last fence outranks the refusal being recorded', async () => {
+  let lost = false;
+  const double = settlementDouble({ denied: () => lost });
+  const mission = await writer(world(), double);
+  await run(mission, 'read_file', READ);
+  const before = double.rows().length;
+  lost = true;
+  const outcome = await run(mission, 'edit_file', {
+    ...EDIT,
+    old_string: 'absent',
+  });
+  assert.deepEqual(outcome, {
+    kind: 'denied',
+    code: 'authority-denied',
+    effect: 'none',
+  });
+  assert.equal(double.rows().length, before);
 });
 
 test('saturated reads, listing and ranked search are recoverable busy, never an empty success', async () => {

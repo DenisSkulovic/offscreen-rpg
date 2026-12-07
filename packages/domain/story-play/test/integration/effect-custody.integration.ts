@@ -224,6 +224,12 @@ test('an edit records a receipt only when applied; its preparation reads record 
   await w.run('read_file', A);
 
   const unmatched = await w.run('edit_file', edit('absent', 'x'));
+  assert.ok(
+    unmatched.outcome.kind === 'recoverable' &&
+      unmatched.outcome.code === 'no-change' &&
+      /not found/i.test(unmatched.outcome.detail ?? ''),
+    JSON.stringify(unmatched.outcome),
+  );
   const refused = await rowOf(w.started, unmatched.effectKey);
   assert.deepEqual(
     [refused?.tool_name, refused?.status, refused?.receipt_ref],

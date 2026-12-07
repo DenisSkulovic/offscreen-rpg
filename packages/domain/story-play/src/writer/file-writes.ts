@@ -4,6 +4,7 @@ import type {
   LocalToolBinding,
 } from '@offscreen/agents/composition';
 import type { Db } from '@offscreen/document-collections';
+import { AuthorityDenied } from '@offscreen/stories';
 import type { Fence } from '../attempts/fence.js';
 import { recordRefusedMutation } from '../effects/effects.js';
 
@@ -11,6 +12,28 @@ export interface FileWriteHost {
   readonly db: Db;
   readonly storyId: string;
   readonly fence: Fence;
+}
+
+const DETAIL_CHARS = 200;
+
+/** Mastra's own text for a call that wrote nothing, bounded, as a refusal the model can act on. */
+function noChange(result: InvocationResult): InvocationResult {
+  const { outcome } = result;
+  if (outcome.kind !== 'ok') {
+    return result;
+  }
+  const said =
+    typeof outcome.output === 'string'
+      ? outcome.output
+      : JSON.stringify(outcome.output);
+  return {
+    ...result,
+    outcome: {
+      kind: 'recoverable',
+      code: 'no-change',
+      detail: said.slice(0, DETAIL_CHARS),
+    },
+  };
 }
 
 /** The receiptless status of a call known to have applied nothing; undefined records none. */
@@ -32,9 +55,10 @@ function unappliedStatus({
 }
 
 /**
- * Records a `write_file`, `edit_file` or `delete` call that applied nothing. Its provider
- * reads are preparation and write no row; an applied mutation records its own effect and
- * receipt, and an unknown outcome records nothing.
+ * Records a `write_file`, `edit_file` or `delete` call that applied nothing, and answers it as
+ * a refusal even when Mastra reported text. Its provider reads are preparation and write no
+ * row; an applied mutation records its own effect and receipt, and an unknown outcome records
+ * nothing.
  */
 export function recordedFileWrite(
   binding: LocalToolBinding,
@@ -55,7 +79,7 @@ export function recordedFileWrite(
       return result;
     }
     try {
-      await recordRefusedMutation(
+      const alreadyApplied = await recordRefusedMutation(
         host,
         {
           effectKey: context.effectKey,
@@ -66,13 +90,16 @@ export function recordedFileWrite(
         },
         status,
       );
-    } catch {
+      return alreadyApplied ? result : noChange(result);
+    } catch (error) {
+      const lost = error instanceof AuthorityDenied;
       return {
         ...result,
-        outcome: { kind: 'failed', code: 'operation-error', effect: 'none' },
+        outcome: lost
+          ? { kind: 'denied', code: 'authority-denied', effect: 'none' }
+          : { kind: 'failed', code: 'operation-error', effect: 'none' },
       };
     }
-    return result;
   };
 
   return Object.freeze({
