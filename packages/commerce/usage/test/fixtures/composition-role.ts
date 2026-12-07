@@ -116,6 +116,10 @@ export async function createCompositionRole(
     }
 
     const ro = COMPOSITION_RUNTIME;
+    // PostgreSQL requires UPDATE on at least one column for any row-lock clause, so
+    // `lockActorAndPayer`'s FOR SHARE on the payer needs one. The inert `created_at`
+    // keeps every mutable payer fact out of this role's reach.
+    await c.query(`GRANT UPDATE (created_at) ON usage_account TO ${ro}`);
     // The synthetic authority roots the composed transactions lock (same grants as FX_RUNTIME).
     await c.query(`GRANT USAGE ON SCHEMA ${AUTH} TO ${ro}`);
     await c.query(`GRANT SELECT ON ALL TABLES IN SCHEMA ${AUTH} TO ${ro}`);
