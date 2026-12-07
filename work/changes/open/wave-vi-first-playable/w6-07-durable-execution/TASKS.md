@@ -101,6 +101,9 @@
 - **It fails closed; no real attempt can publish yet.** (1) No production code creates a `working_set`, so bind returns `working_set_missing`: say who opens it and at which base edition. (2) No production `loadContext` or `readBase`. (3) Total-token-only metering leaves a sticky hold, so a sealed result stays unpublished. (4) **Before any live send:** the quote caps output at 65,536 tokens but the step invoker sends no maximum-output parameter (Models). (5) The T07 migration.
 - **Open:** a failed close leaves `running`, a blocked publish leaves `sealed`, and the reconciler takes neither; a lost write-tool acknowledgement ends the turn without readback (DUR §7.3); read-before-write state is per Worker process. Held: retrieval binding and served-effect capture (RH-04/H02). No Temporal execution or replay has run.
 
+- **Working set and writer context built (unit scope):** `bindAttempt` opens one working set per attempt over the story's highest edition (WSP-E2-D1; opening it at bind is this Change's choice, for review), and recomputes the composition from the admitted configuration revision. `writer/context.ts` supplies the writer inputs (CONVERGENCE §3.1). **Deferred to T07:** bind, compose and publish on a database for all three purposes, including that a managed collection always has an edition.
+- **Planner:** DUR §6 states no reconciler behaviour for a `running` attempt whose workflow finished or a `sealed` attempt whose publish failed.
+
 ## T05 | Start, reconciler and erasure | PLANNER-READY
 
 - **Depth:** PATCH.

@@ -24,6 +24,7 @@ import { reconcile, type ReconcileDeps } from '../reconcile/reconcile.js';
 import { recoverStep } from '../steps/recover.js';
 import { releaseUnsentStep } from '../steps/release.js';
 import { composeWriterMission, type WriterDeps } from '../writer/compose.js';
+import { baseReader, loadWriterContext } from '../writer/context.js';
 import type { WriterPurpose } from '../writer/policy.js';
 import { submitProposalOperation } from '../writer/submit-tool.js';
 import { generateStep, type StepCustody } from './generate-step.js';
@@ -31,8 +32,8 @@ import type { StoryPlayActivities, ToolActivityInput } from './types.js';
 
 export interface StoryPlayActivityDeps extends ReconcileDeps {
   readonly invoker: StepInvoker;
-  /** The writer's context and base reads; there is no default. */
-  readonly writer: Pick<WriterDeps, 'loadContext' | 'readBase'>;
+  /** Replaces the writer's stored-context and base reads. */
+  readonly writer?: Partial<Pick<WriterDeps, 'loadContext' | 'readBase'>>;
   /** Replaced only by unit tests. */
   readonly runtime?: () => ActivityRuntime;
   readonly operations?: Partial<typeof OPERATIONS>;
@@ -125,9 +126,10 @@ export function createActivities(
       usage_operation_id: string | null;
       set_id: string | null;
       base_edition: number | null;
+      collection_id: string | null;
     }>(sql`
       select m.story_id, m.purpose, a.executor_ref, a.usage_operation_id,
-             w.id as set_id, w.base_edition
+             w.id as set_id, w.base_edition, w.collection_id
       from story_play_attempt a
       join story_play_admission m on m.id = a.admission_id
       left join working_set w on w.attempt_id = a.id
@@ -159,7 +161,8 @@ export function createActivities(
 
   function mission(attemptId: string, attempt: Owned) {
     const { set_id: setId, base_edition: baseEdition } = attempt;
-    if (setId === null || baseEdition === null)
+    const collectionId = attempt.collection_id;
+    if (setId === null || baseEdition === null || collectionId === null)
       throw new Error('attempt has no working set');
     const key = `${attempt.executorRef}|${attemptId}`;
     let composed = missions.get(key);
@@ -168,6 +171,8 @@ export function createActivities(
         db,
         { attemptId, executorRef: attempt.executorRef },
         {
+          loadContext: loadWriterContext,
+          readBase: baseReader({ collectionId, edition: baseEdition }),
           ...deps.writer,
           seal: submitProposalOperation({
             db,

@@ -145,8 +145,9 @@ test('bindAttempt records the exact Run in Usage and executor_ref', async () => 
     },
   });
   assert.equal(binds, 1);
-  assert.equal(fake.written().length, 1);
+  assert.equal(fake.written().length, 2);
   assert.match(fake.written()[0]!, /start_state = 'started'/);
+  assert.match(fake.written()[1]!, /insert into working_set .*on conflict/s);
 });
 
 test('bindAttempt refuses without a Usage bind or a write', async () => {

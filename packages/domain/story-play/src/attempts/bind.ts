@@ -43,7 +43,8 @@ const refused = (reason: string): BoundAttempt => ({ kind: 'refused', reason });
 
 /**
  * Binds the exact Run (DUR §6) in Usage and in `executor_ref` in one finance transaction,
- * after the admitted composition was recomputed and found unchanged. The same Run again
+ * after the composition of the admitted configuration revision was recomputed and found
+ * unchanged. The same Run again
  * replays; an unknown commit is rerun once.
  */
 export async function bindAttempt(
@@ -64,10 +65,12 @@ export async function bindAttempt(
         executor_ref: string | null;
         usage_operation_id: string | null;
         admission_id: string;
+        configuration_revision: number;
         opening_policy: 'continue' | 'hold' | null;
       }>(sql`
         select m.story_id, m.purpose, m.composition_digest, a.status, a.executor_ref,
-               a.usage_operation_id, a.admission_id, m.opening_policy
+               a.usage_operation_id, a.admission_id, m.opening_policy,
+               m.configuration_revision
         from story_play_attempt a
         join story_play_admission m on m.id = a.admission_id
         where a.id = ${input.attemptId}
@@ -86,7 +89,11 @@ export async function bindAttempt(
           admissionCompositionDigest(
             deps.policy,
             purpose,
-            await readCapture(tx, attempt.story_id),
+            await readCapture(
+              tx,
+              attempt.story_id,
+              attempt.configuration_revision,
+            ),
           )
       )
         return refused('manifest_mismatch');
@@ -110,6 +117,14 @@ export async function bindAttempt(
         set executor_ref = ${executorRef}, start_state = 'started',
             deadline = ${deadline}::timestamptz
         where id = ${input.attemptId}`);
+      // One working set per attempt, over the then-current base (WSP-E2-D1); a replay keeps it.
+      await tx.execute(sql`
+        insert into working_set (id, attempt_id, collection_id, base_edition)
+        select gen_random_uuid(), ${input.attemptId}, s.managed_collection_id,
+               (select max(e.edition) from collection_edition e
+                 where e.collection_id = s.managed_collection_id)
+        from story s where s.id = ${attempt.story_id}
+        on conflict (attempt_id) do nothing`);
       return {
         kind: 'bound',
         storyId: attempt.story_id,
