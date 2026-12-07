@@ -6,14 +6,14 @@
  *   `peerDependencies` (pnpm still resolves a devDependency or optionalDependency);
  * - workspaces form no cycle, in `dependencies` or in production runtime imports;
  * - no manifest depends on the retired contracts package;
- * - an unreadable manifest or source list fails the run.
+ * - an unusable workspace inventory, manifest or source list fails the run.
  *
  * Remove the declaration check once native isolation refuses every undeclared case, and the
  * cycle checks once a native rule is proven on the collapsed package graph.
  */
 import { execFileSync } from 'node:child_process';
 import console from 'node:console';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -206,39 +206,53 @@ function isTestSource(file) {
 }
 
 /**
- * Throws on a missing workspace file, a nested pattern, or a malformed or nameless manifest.
+ * pnpm enumerates the workspaces. Throws when it is unavailable or fails, on a malformed or
+ * empty inventory, a path outside the root, a duplicate name or directory, or a manifest that
+ * is unreadable, nameless or disagrees with its record. pnpm itself accepts several of these.
  *
  * @param {string} root
  * @returns {PackageRecord[]}
  */
 function loadPackages(root) {
-  const parents = readFileSync(path.join(root, 'pnpm-workspace.yaml'), 'utf8')
-    .split('\n')
-    .map((line) => line.trim().replaceAll(/["']/g, ''))
-    .filter((line) => line.startsWith('- ') && line.endsWith('/*'))
-    .map((line) => line.slice(2, -2));
-  const packages = [];
-  for (const parent of parents) {
-    if (parent.includes('*')) {
-      throw new Error(`unsupported nested workspace pattern ${parent}/*`);
-    }
-    if (!existsSync(path.join(root, parent))) continue;
-    for (const entry of readdirSync(path.join(root, parent), {
-      withFileTypes: true,
-    })) {
-      const directory = `${parent}/${entry.name}`;
-      const manifestPath = path.join(root, directory, 'package.json');
-      if (!entry.isDirectory() || !existsSync(manifestPath)) continue;
-      const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-      if (typeof manifest.name !== 'string') {
-        throw new Error(`${directory}/package.json has no package name`);
-      }
-      if (packages.some((item) => item.name === manifest.name)) {
-        throw new Error(`duplicate package name ${manifest.name}`);
-      }
-      packages.push({ directory, name: manifest.name, manifest });
-    }
+  const output = execFileSync('pnpm', ['-r', 'ls', '--depth', '-1', '--json'], {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  const records = JSON.parse(output);
+  if (!Array.isArray(records)) {
+    throw new Error('workspace enumeration is not a list');
   }
+  const base = realpathSync(root);
+  const packages = [];
+  for (const record of records) {
+    if (typeof record?.path !== 'string' || !path.isAbsolute(record.path)) {
+      throw new Error('workspace record has no absolute path');
+    }
+    const directory = path
+      .relative(base, record.path)
+      .split(path.sep)
+      .join('/');
+    if (directory === '') continue; // the root
+    if (directory === '..' || directory.startsWith('../')) {
+      throw new Error(`workspace outside the root ${record.path}`);
+    }
+    const manifest = JSON.parse(
+      readFileSync(path.join(record.path, 'package.json'), 'utf8'),
+    );
+    const name = manifest?.name;
+    if (typeof name !== 'string' || name === '' || name !== record.name) {
+      throw new Error(`${directory} has no consistent package name`);
+    }
+    if (packages.some((item) => item.name === name)) {
+      throw new Error(`duplicate package name ${name}`);
+    }
+    if (packages.some((item) => item.directory === directory)) {
+      throw new Error(`duplicate workspace directory ${directory}`);
+    }
+    packages.push({ directory, name, manifest });
+  }
+  if (packages.length === 0) throw new Error('no workspaces found');
   return packages;
 }
 

@@ -1,6 +1,6 @@
 # MONO-D01-07 | Assigned proof
 
-**Boundary.** Offline, linked Change worktree, Node 24.19.0, pnpm 11.19.0, after a frozen offline install and `pnpm build`; no dependency or lockfile change. T01–T02 observed 2026-12-07 at `7db9f4af3`; T03, T05 and T06 observed 2026-12-07 on the candidate with main `e5944dac4` merged. Full CI, pruned installs, image builds and DB integration are NOT RUN (acceptance lead).
+**Boundary.** Offline, linked Change worktree, Node 24.19.0, pnpm 11.19.0, after a frozen offline install and `pnpm build`; no dependency or lockfile change. T01–T02 observed 2026-12-07 at `7db9f4af3`; T03, T05 and T06 observed 2026-12-07 on the candidate with main `e5944dac4` merged. Workspace enumeration, both `lint:deps:test` suites, the residual check and `lint:deps` re-observed after review correction; the CI gate evidence is reused, its step unchanged. Full CI, pruned installs, image builds and DB integration are NOT RUN (acceptance lead).
 
 ## P1 | Parity (T01, T02, T03)
 
@@ -72,7 +72,7 @@ The actual main and Wave VI open-packet census with custodian and status; every 
 | Check | Result |
 |---|---|
 | `node --test` command surface and CI scope | 9/9 |
-| `pnpm lint:deps:test` (both suites) | 30/30 |
+| `pnpm lint:deps:test` (both suites) | 32/32 |
 | residual `module-graph.mjs` on the repository | 0 errors, 0 warnings, 27 packages |
 | `pnpm lint:deps` | FAIL, 1 error (baseline, below), 12 warnings |
 | four retired aliases | `ERR_PNPM_NO_SCRIPT` |
@@ -80,14 +80,14 @@ The actual main and Wave VI open-packet census with custodian and status; every 
 | CI gate step on a disposable fixture | passes zero errors and warnings only; fails one error, 256 errors (the compound command exits 0 there, as expected), analyzer crash, missing tree, and a missing, empty, malformed or summary-less report |
 | residual-only violation | native gate passes, `lint:deps` fails |
 
-`tools/storyteller-publish` was outside the `lint:deps` globs although the incumbent read it; the globs and the CI gate now include it. A nested workspace pattern such as `packages/*/*` made the incumbent load no packages and pass; the residual now refuses it.
+`tools/storyteller-publish` was outside the `lint:deps` globs although the incumbent read it; the globs and the CI gate now include it. The residual takes its workspaces from `pnpm -r ls --depth -1 --json`, so nested patterns are discovered; the incumbent parsed the patterns by hand and a nested one made it load no packages and pass. pnpm accepts nameless and duplicate workspaces and reports an empty inventory as success, so the residual refuses those, a failed or unavailable enumeration, paths outside the root and unreadable or inconsistent manifests. Fixtures cover nested and ordinary discovery with a retired dependency and an undeclared import detected.
 
 ## Open before the retirement join
 
 1. **Wave VI release** (T05).
 2. **Baseline `lint:deps` error:** `packages/foundation/temporal-payloads/src/testing.ts` imports `@temporalio/worker`, a devDependency (`no-dev-dep-in-production`). It predates this Change; the incumbent never checked third-party imports. Owner: temporal-payloads. Recommended: declare it as an optional peer dependency, which the rule already allows. While it stands, `&&` also stops the residual check from running inside `lint:deps`.
-3. **Narrowed scope for owner decision:** the incumbent refused `@offscreen/application` imports in `scripts/repo-tools/*.mjs` too; `lint:deps` does not read `scripts/`. The package does not exist, so such an import already fails at run time. Recommended: accept.
-4. **Wave VI wording:** the comment at the top of `packages/commerce/usage/src/composition/index.ts` still says "the module graph" enforces importers; their open packets still name it. Replace with `pnpm lint:deps`.
+3. **Narrowed scope, awaiting owner approval (not approved):** the incumbent refused `@offscreen/application` imports in `scripts/repo-tools/*.mjs` too; `lint:deps` does not read `scripts/`. The package does not exist, so such an import already fails at run time. Recommended: accept.
+4. **Wave VI consumer migration and complementary ESLint enforcement (Wave VI owns both):** the comment at the top of `packages/commerce/usage/src/composition/index.ts` still says "the module graph" enforces importers; their open packets still name it. Replace with `pnpm lint:deps`.
 5. Unrelated Wave VI lint error seen in composition: unused `SeededPassage` in `story-play/test/integration/publication-relations.integration.ts`.
 
 ## P4 | Join gate (coordinator)

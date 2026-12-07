@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
@@ -119,34 +125,108 @@ test('the retired contracts package is refused in every manifest field', () => {
   }
 });
 
-test('the command passes a clean workspace and fails closed', () => {
+function fixture(run) {
   const root = mkdtempSync(path.join(tmpdir(), 'module-graph-'));
   const write = (file, text) => {
     mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     writeFileSync(path.join(root, file), text);
   };
-  const run = () =>
-    spawnSync(process.execPath, [script, '--root', root], { encoding: 'utf8' });
+  const command = (env = process.env) =>
+    spawnSync(process.execPath, [script, '--root', root], {
+      encoding: 'utf8',
+      env,
+    });
   try {
-    write('pnpm-workspace.yaml', "packages:\n  - 'packages/*'\n");
-    write('packages/a/package.json', '{"name":"@offscreen/a"}\n');
-    assert.notEqual(run().status, 0, 'no Git repository');
-    assert.equal(spawnSync('git', ['init', '-q'], { cwd: root }).status, 0);
-    assert.equal(run().status, 0, run().stderr);
-    write('pnpm-workspace.yaml', "packages:\n  - 'packages/*/*'\n");
-    assert.notEqual(run().status, 0, 'nested workspace pattern');
-    write('pnpm-workspace.yaml', "packages:\n  - 'packages/*'\n");
-    write('packages/a/package.json', '{"name":');
-    assert.notEqual(run().status, 0, 'malformed manifest');
-    write('packages/a/package.json', '{}\n');
-    assert.notEqual(run().status, 0, 'nameless manifest');
-    write('packages/a/package.json', '{"name":"@offscreen/a"}\n');
-    write('packages/b/package.json', '{"name":"@offscreen/b"}\n');
-    write('packages/a/src/x.ts', IMPORT_B);
-    const violation = run();
-    assert.equal(violation.status, 1);
-    assert.match(violation.stdout, /error undeclared-production-import/);
+    write('package.json', '{"name":"root","private":true}\n');
+    write(
+      'pnpm-workspace.yaml',
+      "packages:\n  - 'apps/*'\n  - 'packages/*/*'\n",
+    );
+    run({ root, write, command });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+}
+
+const A = 'apps/a/package.json';
+const B = 'packages/family/b/package.json';
+const NAMED_A = '{"name":"@offscreen/a"}\n';
+const NAMED_B = '{"name":"@offscreen/b"}\n';
+
+test('the command discovers ordinary and nested workspaces and reports violations', () => {
+  fixture(({ root, write, command }) => {
+    write(A, NAMED_A);
+    write(B, NAMED_B);
+    assert.notEqual(command().status, 0, 'no Git repository');
+    assert.equal(spawnSync('git', ['init', '-q'], { cwd: root }).status, 0);
+    const clean = command();
+    assert.equal(clean.status, 0, clean.stderr);
+    assert.match(clean.stdout, /0 errors, 0 warnings, 2 packages/);
+
+    write(
+      B,
+      '{"name":"@offscreen/b","devDependencies":{"@offscreen/contracts":"1"}}\n',
+    );
+    write('apps/a/src/x.ts', IMPORT_B);
+    const violation = command();
+    assert.equal(violation.status, 1, violation.stderr);
+    assert.match(
+      violation.stdout,
+      /error forbidden-retired-contracts-dependency @offscreen\/b/,
+    );
+    assert.match(
+      violation.stdout,
+      /error undeclared-production-import apps\/a\/src\/x\.ts:1/,
+    );
+  });
+});
+
+test('the command refuses an empty, malformed or ambiguous inventory', () => {
+  fixture(({ root, write, command }) => {
+    assert.equal(spawnSync('git', ['init', '-q'], { cwd: root }).status, 0);
+    const refused = (reason) => {
+      const result = command();
+      assert.notEqual(result.status, 0, String(reason));
+      assert.match(result.stderr, reason);
+    };
+    refused(/no workspaces found/);
+    write(A, '{"name":');
+    refused(/ERR_PNPM_JSON_PARSE|Command failed/);
+    write(A, '{}\n');
+    refused(/no consistent package name/);
+    write(A, NAMED_A);
+    write(B, NAMED_A);
+    refused(/duplicate package name/);
+  });
+});
+
+test('the command refuses unavailable or untrustworthy enumeration', () => {
+  fixture(({ root, write, command }) => {
+    write(A, NAMED_A);
+    const withPnpm = (body) => {
+      write('bin/pnpm', `#!/bin/sh\n${body}\n`);
+      chmodSync(path.join(root, 'bin/pnpm'), 0o755);
+      return command({ ...process.env, PATH: path.join(root, 'bin') });
+    };
+    const record = { name: '@offscreen/a', path: path.join(root, 'apps/a') };
+    const emit = (value) => `echo '${JSON.stringify(value)}'`;
+    for (const [body, reason] of [
+      ['exit 1', /Command failed/],
+      [':', /JSON/],
+      ['echo not-json', /JSON/],
+      [emit({}), /not a list/],
+      [emit([{ name: '@offscreen/a' }]), /no absolute path/],
+      [emit([{ ...record, path: tmpdir() }]), /outside the root/],
+      [emit([{ ...record, path: path.join(root, 'gone') }]), /ENOENT/],
+      [emit([record, { ...record, name: '@offscreen/c' }]), /consistent/],
+      [emit([record, record]), /duplicate/],
+    ]) {
+      const result = withPnpm(body);
+      assert.notEqual(result.status, 0, body);
+      assert.match(result.stderr, reason, body);
+    }
+    const missing = command({ ...process.env, PATH: path.join(root, 'empty') });
+    assert.notEqual(missing.status, 0);
+    assert.match(missing.stderr, /spawnSync pnpm ENOENT/);
+  });
 });
