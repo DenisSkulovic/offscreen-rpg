@@ -28,11 +28,9 @@ export async function run(
     app.enableShutdownHooks();
     await app.listen(config.port, config.host);
     logger.info({ port: config.port }, 'api listening');
-  } catch (error) {
-    logger.error(
-      { errorName: error instanceof Error ? error.name : 'unknown' },
-      'api startup failed',
-    );
+  } catch {
+    // Nothing from the error is logged: even its name is arbitrary text.
+    logger.error('api startup failed');
     // The app's own shutdown closes the database; close it directly only if the app never existed.
     await (app ? app.close() : database?.close())?.catch(() => undefined);
     await shutdownTelemetry();

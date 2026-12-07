@@ -1,3 +1,0 @@
-# GRAF-D01-01 | proof
-
-Assigned source gate T03: actual scoped builds and named unit/API fixture checks, code review of explicit native constructor options and static producer fields. Positive existing app source paths preserved; negative disabled/invalid/unavailable, no unsafe raw fields or context, shutdown idempotent. All planned, NOT RUN at planning. S2/S3/S5b/S8/S9c historical component evidence only; not a new runtime receipt. Joint G1 (actual Next/API, all enabled exporter trust, actual producer wire/privacy, full shutdown), G2 real backend data/rejection and G4 outage remain in 04. No new dependency, no paid/native service in this Change. Source checkpoint only under group criteria and actual independent diff review.
