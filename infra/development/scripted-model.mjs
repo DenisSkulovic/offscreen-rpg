@@ -1,24 +1,20 @@
-// The test-owned sender of `MODELS_SCRIPT_MODULE`: one `submit_proposal` call framed as the provider's
+// The provider-free sender (local development and e2e) of `MODELS_SCRIPT_MODULE`: one `submit_proposal` call framed as the provider's
 // completion stream, as in `story-play/test/integration/durable/attempt.integration.ts`. Every call is
 // recorded. A request that does not offer `submit_proposal` is refused.
 import { randomUUID } from 'node:crypto';
 import { appendFileSync, readFileSync } from 'node:fs';
 
-interface Tool {
-  function: { name: string; parameters: { properties: object } };
-}
+let calls = 0;
 
-export function script(wire: Uint8Array): Response {
+/** @param {Uint8Array} wire */
+export function script(wire) {
   const log = process.env.OFFSCREEN_E2E_MODEL_LOG;
-  let call = 1;
+  let call = ++calls;
   if (log) {
     appendFileSync(log, `${wire.byteLength}\n`);
     call = readFileSync(log, 'utf8').split('\n').filter(Boolean).length;
   }
-  const request = JSON.parse(new TextDecoder().decode(wire)) as {
-    model: string;
-    tools?: Tool[];
-  };
+  const request = JSON.parse(new TextDecoder().decode(wire));
   const submit = request.tools?.find(
     (tool) => tool.function.name === 'submit_proposal',
   );
@@ -54,7 +50,7 @@ export function script(wire: Uint8Array): Response {
     model: 'e2e/scripted',
     provider: 'e2e-provider',
   };
-  const choice = (delta: unknown, finish: string | null) => ({
+  const choice = (delta, finish) => ({
     ...head,
     choices: [{ index: 0, delta, finish_reason: finish }],
   });

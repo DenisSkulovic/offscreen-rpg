@@ -8,7 +8,8 @@ import {
 } from '../fixtures/first-story';
 import { expect, test } from '../fixtures/test';
 
-// Relies on the absent funding provider: a sponsored budget of zero in effect.
+// A player with no Usage account gets the public code `forbidden` by design
+// (apps/api/src/http/refusal-codes.ts), so the generic refusal is shown.
 test('an unfunded Begin is refused once and not retried', async ({
   page,
   sessions,
@@ -18,7 +19,7 @@ test('an unfunded Begin is refused once and not retried', async ({
   await quoteCustom(page);
   await beginButton(page).dblclick();
   await expect(
-    page.getByText('Your sponsored allowance is not enough for this.'),
+    page.getByText('This could not be started. Nothing was sent twice.'),
   ).toBeVisible();
   await expect(page.getByText('We do not know yet')).toHaveCount(0);
   expect(puts).toHaveLength(1);

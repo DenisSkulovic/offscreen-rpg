@@ -71,6 +71,13 @@ const SPECS = {
       { Type: "tmpfs", Destination: "/data" },
     ],
   },
+  objects: {
+    what: "Object storage", containerPorts: ["8333/tcp"], volume: "objects-data", network: "objects",
+    mounts: [
+      { Type: "volume", Name: project + "_objects-data", Destination: "/data" },
+      { Type: "bind", Source: root + "/.offscreen-dev-runtime/objects/s3.json", Destination: "/etc/offscreen/s3.json", RW: false },
+    ],
+  },
   temporal: {
     what: "Temporal", containerPorts: ["7233/tcp", "8233/tcp"], volume: "temporal-data", network: "temporal",
     mounts: [
@@ -122,7 +129,11 @@ spec.containerPorts.forEach((containerPort, i) => {
   const b = ports[containerPort];
   if (!Array.isArray(b) || b.length !== 1 || b[0].HostIp !== "127.0.0.1" || b[0].HostPort !== hostPorts[i]) fail("port mapping");
 });
-const mounts = c.mounts ?? [];
+// Some engines list a tmpfs only under HostConfig.Tmpfs.
+const mounts = [...(c.mounts ?? [])];
+for (const destination of Object.keys(c.tmpfs ?? {})) {
+  if (!mounts.some((m) => m.Destination === destination)) mounts.push({ Type: "tmpfs", Destination: destination });
+}
 if (mounts.length !== spec.mounts.length) fail("mounts");
 const reported = [];
 const intended = [];
@@ -148,6 +159,7 @@ resource_state() {
     postgres) what=PostgreSQL; volume=pgdata ;;
     redis) what=Redis; network=cache ;;
     temporal) what=Temporal; volume=temporal-data; network=temporal ;;
+    objects) what='Object storage'; volume=objects-data; network=objects ;;
     *) refuse "unknown service" ;;
   esac
   local ctx_out host skip_tls ids_label ids_name id listing volume_json='null' network_json='null' container_json='null' result
@@ -185,7 +197,7 @@ resource_state() {
   fi
   if [ -n "$id" ]; then
     container_json="$(dk container inspect --format \
-      '{"labels":{{json .Config.Labels}},"ports":{{json .HostConfig.PortBindings}},"mounts":{{json .Mounts}},"networks":{{json .NetworkSettings.Networks}},"status":{{json .State.Status}},"health":{{json .State.Health}}}' \
+      '{"labels":{{json .Config.Labels}},"ports":{{json .HostConfig.PortBindings}},"mounts":{{json .Mounts}},"tmpfs":{{json .HostConfig.Tmpfs}},"networks":{{json .NetworkSettings.Networks}},"status":{{json .State.Status}},"health":{{json .State.Health}}}' \
       "$id" 2>/dev/null)" || refuse "$what container is unreadable"
   fi
   result="$(node -e "$VERIFY_JS" "$ROOT" "$COMPOSE_PROJECT_NAME" "$service" "$host_port" "$container_json" "$volume_json" "$network_json")" \
@@ -208,6 +220,7 @@ service_state() {
     case "$1" in
       redis) resource_state redis "$REDIS_PORT" ;;
       temporal) resource_state temporal "$TEMPORAL_PORT,$TEMPORAL_UI_PORT" ;;
+      objects) resource_state objects "$OBJECT_STORAGE_PORT" ;;
     esac
   )
 }
@@ -219,6 +232,7 @@ service_roles() {
   case "$service" in
     redis) role=redisPorts; setup_args='<port>' ;;
     temporal) role=temporalPorts; setup_args='<port> <ui-port>' ;;
+    objects) role=objectsPorts; setup_args='<port>' ;;
   esac
   load_role compose
   [ -e "$ROOT/.env.$service.ports" ] || [ -L "$ROOT/.env.$service.ports" ] \
@@ -242,7 +256,7 @@ admit() { ( load_role "$1" ) || exit 1; }
 
 action="${1:-}"
 [ "$#" -gt 0 ] && shift
-arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | api | web | service <redis|temporal> <setup|up|ps|logs|stop|restart>"; }
+arity() { local want="$1"; shift; [ "$#" -eq "$want" ] || refuse "usage: dev.sh setup <docker-context> <web-port> <api-port> <postgres-port> | host-identity | db | stop | migrate | dev | api | web | play <prepare|fund|worker> | service <redis|temporal|objects> <setup|up|ps|logs|stop|restart>"; }
 
 case "$action" in
   setup)
@@ -269,7 +283,8 @@ case "$action" in
     case "$service" in
       redis) setup_usage='setup <port>' ;;
       temporal) setup_usage='setup <port> <ui-port>' ;;
-      *) refuse "usage: dev.sh service <redis|temporal> <setup|up|ps|logs|stop|restart>" ;;
+      objects) setup_usage='setup <port>' ;;
+      *) refuse "usage: dev.sh service <redis|temporal|objects> <setup|up|ps|logs|stop|restart>" ;;
     esac
     shift
     action="${1:-}"
@@ -316,7 +331,63 @@ case "$action" in
     arity 0 "$@"
     check_db
     pnpm exec turbo run build --filter='@offscreen/api^...' --filter='@offscreen/web^...'
-    exec pnpm --parallel --filter @offscreen/api --filter @offscreen/web run dev:host ;;
+    if [ -e "$ROOT/.env.play" ]; then
+      pnpm exec turbo run build --filter='@offscreen/worker'
+      bash "$ROOT/scripts/dev.sh" play worker &
+      worker_pid=$!
+      trap 'kill "$worker_pid" 2>/dev/null || true' EXIT
+      pnpm --parallel --filter @offscreen/api --filter @offscreen/web run dev:host
+    else
+      exec pnpm --parallel --filter @offscreen/api --filter @offscreen/web run dev:host
+    fi ;;
+  play)
+    sub="${1:-}"
+    [ "$#" -gt 0 ] && shift
+    check_db
+    for service in redis temporal objects; do
+      state="$(service_state "$service")"
+      [ "$state" = "present running healthy" ] || refuse "$service is not running healthy; run: pnpm dev:service $service up"
+    done
+    load_role compose
+    case "$sub" in
+      prepare)
+        [ "$#" -eq 1 ] || refuse "usage: dev.sh play prepare <worker-health-port>"
+        node "$ROOT/infra/development/config.mjs" setup-play "$1"
+        pnpm exec turbo run build --filter='@offscreen/storyteller-publish' --filter='@offscreen/usage' --filter='@offscreen/worker'
+        # Development-local only: the shipped role and migration contract does not grant these.
+        sed 's/__ROLE__/game_runtime/g' "$ROOT/infra/development/usage-custody-grants.sql" \
+          | compose exec -T postgres psql -X -q --set=ON_ERROR_STOP=1 -U postgres -d game
+        objects_id="$(dk ps -q --filter "name=^/${COMPOSE_PROJECT_NAME}-objects-1\$")"
+        echo 's3.bucket.create -name offscreen-dev' | dk exec -i "$objects_id" weed shell >/dev/null
+        (
+          load_role api
+          node "$ROOT/tools/storyteller-publish/dist/src/cli.js" publish "$ROOT/content/storyteller" --operator local-development
+        ) ;;
+      fund)
+        [ "$#" -eq 1 ] || refuse "usage: dev.sh play fund <email>"
+        [ -e "$ROOT/.env.play" ] || refuse "run first: pnpm dev:play prepare <worker-health-port>"
+        pnpm exec turbo run build --filter='@offscreen/usage'
+        load_role migrate
+        exec node "$ROOT/infra/development/fund.mjs" "$1" ;;
+      worker)
+        [ "$#" -eq 0 ] || refuse "usage: dev.sh play worker"
+        load_role worker
+        temporal_id="$(dk ps -q --filter "name=^/${COMPOSE_PROJECT_NAME}-temporal-1\$")"
+        # Pinned versioning: new Runs need a current deployment version, which exists only once the
+        # Worker's pollers have registered.
+        (
+          for _ in $(seq 1 60); do
+            sleep 1
+            dk exec "$temporal_id" temporal worker deployment set-current-version \
+              --address 127.0.0.1:7233 --namespace "$TEMPORAL_NAMESPACE" \
+              --deployment-name "$WORKER_DEPLOYMENT_NAME" --build-id "$WORKER_BUILD_ID" --yes >/dev/null 2>&1 && exit 0
+          done
+          echo "dev: could not set the current Worker deployment version" >&2
+        ) &
+        cd "$ROOT/apps/worker"
+        exec node dist/main.js ;;
+      *) refuse "usage: dev.sh play <prepare <worker-health-port>|fund <email>|worker>" ;;
+    esac ;;
   api)
     arity 0 "$@"
     check_db

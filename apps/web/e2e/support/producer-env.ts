@@ -4,8 +4,10 @@
 // Names and formats follow `apps/api/src/config/env.schema.ts` (the story set is complete or absent) and
 // `apps/worker/src/config/env.schema.ts`.
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import type { FundingRoute } from './funding';
 import { REPO_ROOT } from './workspace';
 
 export const TASK_QUEUE = 'story-play-e2e';
@@ -67,27 +69,13 @@ function guarded(egressLog: string): Record<string, string> {
 // Both key rings are unpadded base64url.
 const key = () => randomBytes(32).toString('base64url');
 
-// The scripted transport never opens a connection; the endpoint only has to be well formed.
-export const WRITER_ROUTE = {
-  routeId: 'e2e-route',
-  routeVersion: '1',
-  providerId: 'e2e-provider',
-  modelId: 'e2e/scripted',
-  issuer: 'e2e-issuer',
-  billingNamespace: 'e2e',
-  endpoint: 'https://models.e2e.invalid/v1/chat/completions',
-  priceVersion: 'e2e-1',
-  unitPrices: {
-    inputMicrousdPerMillionTokens: '1000000',
-    outputMicrousdPerMillionTokens: '1000000',
-  },
-  maxPhysicalDispatches: 8,
-  capMicrousd: {
-    initialization: '1000000',
-    opening: '1000000',
-    continuation: '1000000',
-  },
-};
+// Shared with the local development environment (infra/development).
+export const WRITER_ROUTE = JSON.parse(
+  readFileSync(
+    join(REPO_ROOT, 'infra/development/scripted-route.json'),
+    'utf8',
+  ),
+) as FundingRoute;
 
 export function serviceEnvs(input: EnvInput) {
   const codecKeys = JSON.stringify({
@@ -154,7 +142,7 @@ export function serviceEnvs(input: EnvInput) {
     WORKER_BUILD_ID: BUILD_ID,
     MODELS_SCRIPT_MODULE: join(
       REPO_ROOT,
-      'apps/web/e2e/support/model-script.ts',
+      'infra/development/scripted-model.mjs',
     ),
     OFFSCREEN_E2E_MODEL_LOG: input.modelLog,
   });

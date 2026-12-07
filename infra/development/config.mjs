@@ -11,8 +11,10 @@ import {
   lstatSync,
   mkdirSync,
   openSync,
+  readFileSync,
   readSync,
   realpathSync,
+  writeFileSync,
   writeSync,
 } from 'node:fs';
 import { join } from 'node:path';
@@ -49,6 +51,7 @@ const ROLE_FILES = {
   redisProbe: '.env.redis.probe',
   redisRuntime: '.env.redis.runtime',
   temporalPorts: '.env.temporal.ports',
+  objectsPorts: '.env.objects.ports',
   observabilityPorts: '.env.observability.ports',
 };
 /** Initial Grafana admin credential: read by Compose and activation validation, never an emitted role. */
@@ -58,7 +61,7 @@ const GRAFANA_ADMIN_KEYS = [
   'GF_SECURITY_ADMIN_PASSWORD',
 ];
 /** Optional services admitted by `setupService`. */
-const SERVICES = ['redis', 'temporal', 'observability'];
+const SERVICES = ['redis', 'temporal', 'objects', 'observability'];
 /** Optional port metadata that a new optional port must not collide with (read-only; a service skips its own file). */
 const OPTIONAL_PORT_FILES = {
   '.env.redis.ports': ['COMPOSE_PROJECT_NAME', 'REDIS_PORT'],
@@ -75,8 +78,26 @@ const OPTIONAL_PORT_FILES = {
   ],
 };
 const REDIS_DIR = 'redis';
+/** Local scripted story play. `.env.play` present means the whole story set is supplied. */
+const PLAY_FILE = '.env.play';
+const PLAY_KEYS = [
+  'WORKER_HEALTH_PORT',
+  'PAYLOAD_CODEC_KEY',
+  'STORY_QUOTE_KEY',
+];
+const FUNDING_FILE = '.env.play.funding';
+const FUNDING_KEYS = ['FUNDING_LANE_ID', 'FUNDED_ACCOUNT_IDS'];
+const OBJECTS_FILE = '.env.objects';
+const OBJECTS_KEYS = [
+  'OBJECT_STORAGE_ACCESS_KEY_ID',
+  'OBJECT_STORAGE_SECRET_ACCESS_KEY',
+];
+const OBJECTS_BUCKET = 'offscreen-dev';
+const PLAY_QUEUE = 'story-play-dev';
+const BUILD_ID = 'dev';
 const REDIS_ACL = 'users.acl';
-const REDIS_CACHE_GRANTS = '~* -@all +get +set +del +ping +client|setinfo';
+const REDIS_CACHE_GRANTS =
+  '~* &story:*:hint -@all +get +set +del +ping +client|setinfo +publish +subscribe +unsubscribe';
 const REDIS_PROBE_GRANTS = '-@all +ping';
 const BASE_ROLES = ['compose', 'postgres', 'api', 'migrate', 'web'];
 const COMPOSE_KEYS = [
@@ -114,6 +135,7 @@ const FILE_KEYS = {
   redisProbe: ['REDISCLI_AUTH'],
   redisRuntime: ['CACHE_REDIS_URL'],
   temporalPorts: ['COMPOSE_PROJECT_NAME', 'TEMPORAL_PORT', 'TEMPORAL_UI_PORT'],
+  objectsPorts: ['COMPOSE_PROJECT_NAME', 'OBJECT_STORAGE_PORT'],
   observabilityPorts: ['COMPOSE_PROJECT_NAME', 'OTLP_PORT', 'GRAFANA_PORT'],
 };
 const EMPTY_ALLOWED = new Set(['GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET']);
@@ -287,6 +309,7 @@ export function setupService(root, service, { port: requested, uiPort } = {}) {
     return setupTemporal(root, compose, requested, uiPort);
   if (service === 'observability')
     return setupObservability(root, compose, requested, uiPort);
+  if (service === 'objects') return setupObjects(root, compose, requested);
   const redisPort = port(requested, 'redis port');
   if ([compose.web, compose.api, compose.pg].includes(redisPort))
     throw new Error('redis port must differ from the base ports');
@@ -338,6 +361,188 @@ export function setupService(root, service, { port: requested, uiPort } = {}) {
     0o600,
   );
   return compose.values.COMPOSE_PROJECT_NAME;
+}
+
+/** Local S3 (SeaweedFS): one port, one generated identity in a private directory. */
+function setupObjects(root, compose, requested) {
+  const objectsPort = port(requested, 'object storage port');
+  const project = compose.values.COMPOSE_PROJECT_NAME;
+  if (
+    [compose.web, compose.api, compose.pg].includes(objectsPort) ||
+    otherOptionalPorts(root, project, ROLE_FILES.objectsPorts).includes(
+      objectsPort,
+    )
+  )
+    throw new Error('object storage port must differ from other ports');
+  const runtimeDir = join(root, RUNTIME_DIR);
+  const dir = join(runtimeDir, 'objects');
+  const portsFile = join(root, ROLE_FILES.objectsPorts);
+  const secretsFile = join(root, OBJECTS_FILE);
+  for (const target of [portsFile, secretsFile, dir]) {
+    if (exists(target))
+      throw new Error(
+        `${target} already exists; setup never overwrites or adopts objects state`,
+      );
+  }
+  if (!exists(runtimeDir)) mkdirSync(runtimeDir, { mode: 0o700 });
+  privateDir(runtimeDir, RUNTIME_DIR);
+  const accessKey = secret();
+  const secretKey = secret();
+  mkdirSync(dir, { mode: 0o700 });
+  chmodSync(dir, 0o700);
+  writeExclusive(
+    join(dir, 's3.json'),
+    `${JSON.stringify({
+      identities: [
+        {
+          name: 'development',
+          credentials: [{ accessKey, secretKey }],
+          actions: ['Admin', 'Read', 'Write', 'List', 'Tagging'],
+        },
+      ],
+    })}\n`,
+    0o444,
+  );
+  writeExclusive(
+    secretsFile,
+    serialize({
+      OBJECT_STORAGE_ACCESS_KEY_ID: accessKey,
+      OBJECT_STORAGE_SECRET_ACCESS_KEY: secretKey,
+    }),
+    0o600,
+  );
+  writeExclusive(
+    portsFile,
+    serialize({
+      COMPOSE_PROJECT_NAME: project,
+      OBJECT_STORAGE_PORT: objectsPort,
+    }),
+    0o600,
+  );
+  return project;
+}
+
+/** Whether this checkout was prepared for scripted story play. */
+export function playConfigured(root) {
+  return exists(join(root, PLAY_FILE));
+}
+
+/** Creates the story-play secrets once; the redis, temporal and objects services must be configured. */
+export function setupPlay(root, healthPort) {
+  const compose = readCompose(root);
+  const health = port(healthPort, 'worker health port');
+  for (const role of ['redisRuntime', 'temporalPorts', 'objectsPorts'])
+    readRole(root, role);
+  const project = compose.values.COMPOSE_PROJECT_NAME;
+  if (
+    [compose.web, compose.api, compose.pg].includes(health) ||
+    otherOptionalPorts(root, project, PLAY_FILE).includes(health)
+  )
+    throw new Error('worker health port must differ from other ports');
+  writeExclusive(
+    join(root, PLAY_FILE),
+    serialize({
+      WORKER_HEALTH_PORT: health,
+      PAYLOAD_CODEC_KEY: secret(),
+      STORY_QUOTE_KEY: secret(),
+    }),
+    0o600,
+  );
+  return project;
+}
+
+/** Synthetic funding stays off until this records an explicitly funded account. */
+export function readFunding(root) {
+  if (!exists(join(root, FUNDING_FILE))) return undefined;
+  const values = readPrivateNamed(root, FUNDING_FILE, [FUNDING_KEYS]);
+  return {
+    laneId: values.FUNDING_LANE_ID,
+    accountIds: values.FUNDED_ACCOUNT_IDS.split(','),
+  };
+}
+
+export function writeFunding(root, { laneId, accountIds }) {
+  const text = serialize({
+    FUNDING_LANE_ID: laneId,
+    FUNDED_ACCOUNT_IDS: accountIds.join(','),
+  });
+  const path = join(root, FUNDING_FILE);
+  if (!exists(path)) return writeExclusive(path, text, 0o600);
+  writeFileSync(path, text);
+}
+
+/** The story settings the API and Worker must agree on; every value is derived from role files. */
+function playShared(root) {
+  const compose = readCompose(root);
+  const play = readPrivateNamed(root, PLAY_FILE, [PLAY_KEYS]);
+  const temporal = readRole(root, 'temporalPorts');
+  const objects = readRole(root, 'objectsPorts');
+  const keys = readPrivateNamed(root, OBJECTS_FILE, [OBJECTS_KEYS]);
+  const funding = readFunding(root);
+  const route = readFileSync(
+    new URL('./scripted-route.json', import.meta.url),
+    'utf8',
+  );
+  return {
+    play,
+    env: {
+      OFFSCREEN_DEPLOYMENT: 'development-poc',
+      REDIS_URL: readRole(root, 'redisRuntime').CACHE_REDIS_URL,
+      TEMPORAL_ADDRESS: `127.0.0.1:${temporal.TEMPORAL_PORT}`,
+      TEMPORAL_NAMESPACE: compose.values.COMPOSE_PROJECT_NAME,
+      TEMPORAL_TASK_QUEUE: PLAY_QUEUE,
+      PAYLOAD_CODEC_KEYS: JSON.stringify({
+        current: { id: 'dev', key: play.PAYLOAD_CODEC_KEY },
+        previous: [],
+      }),
+      WRITER_ROUTE: JSON.stringify(JSON.parse(route)),
+      OBJECT_STORAGE_BUCKET: OBJECTS_BUCKET,
+      OBJECT_STORAGE_REGION: 'us-east-1',
+      OBJECT_STORAGE_ENDPOINT: `http://127.0.0.1:${objects.OBJECT_STORAGE_PORT}`,
+      OBJECT_STORAGE_FORCE_PATH_STYLE: 'true',
+      AWS_ACCESS_KEY_ID: keys.OBJECT_STORAGE_ACCESS_KEY_ID,
+      AWS_SECRET_ACCESS_KEY: keys.OBJECT_STORAGE_SECRET_ACCESS_KEY,
+      MODELS_TRANSPORT: 'scripted',
+      ...(funding && {
+        STORY_SYNTHETIC_FUNDING: 'enabled',
+        STORY_SYNTHETIC_FUNDING_ACCOUNTS: funding.accountIds.join(','),
+      }),
+    },
+  };
+}
+
+function playApi(root) {
+  const { play, env } = playShared(root);
+  return {
+    ...env,
+    OFFSCREEN_STORY_ARCHIVE: 'unfiltered-poc',
+    STORY_QUOTE_TTL: '600',
+    STORY_QUOTE_KEYS: JSON.stringify({
+      current: { kid: 'dev', key: play.STORY_QUOTE_KEY },
+      previous: [],
+    }),
+    STARTER_CONTENT_DIR: join(realpathSync(root), 'content/starter'),
+  };
+}
+
+function playWorker(root) {
+  const { play, env } = playShared(root);
+  return {
+    ...env,
+    NODE_ENV: 'development',
+    DATABASE_URL: readRole(root, 'api').DATABASE_URL,
+    DB_POOL_MAX: '4',
+    OTEL_SDK_DISABLED: 'true',
+    WORKER_ROLE: 'story-play',
+    WORKER_DEPLOYMENT_NAME: PLAY_QUEUE,
+    WORKER_BUILD_ID: BUILD_ID,
+    HEALTH_HOST: '127.0.0.1',
+    HEALTH_PORT: play.WORKER_HEALTH_PORT,
+    MODELS_SCRIPT_MODULE: join(
+      realpathSync(root),
+      'infra/development/scripted-model.mjs',
+    ),
+  };
 }
 
 /** Temporal dev server metadata: two distinct ports, no secret material, exclusive create. */
@@ -698,6 +903,13 @@ export function readRole(root, role) {
   }
   if (role.startsWith('redis')) validateRedisRole(root, role, values, compose);
   if (role === 'temporalPorts') validateTemporalRole(values, compose);
+  if (
+    role === 'objectsPorts' &&
+    values.COMPOSE_PROJECT_NAME !== compose.values.COMPOSE_PROJECT_NAME
+  )
+    throw new Error(
+      `${name}: COMPOSE_PROJECT_NAME does not match this checkout`,
+    );
   if (role === 'observabilityPorts') validateObservabilityRole(values, compose);
   if (role === 'postgres') {
     if (
@@ -783,6 +995,7 @@ export function emit(root, role, { admit = false } = {}) {
     if (admit) throw new Error(`${role} takes no admit action`);
     return frame(Object.entries(OBSERVABILITY_PROJECTIONS[role](root)));
   }
+  if (role === 'worker') return frame(Object.entries(playWorker(root)));
   const values = readRole(root, role);
   if (role.startsWith('redis')) {
     const probe = readPrivateRole(root, 'redisProbe', [FILE_KEYS.redisProbe]);
@@ -823,6 +1036,8 @@ export function emit(root, role, { admit = false } = {}) {
     });
     entries = [...entries, ...Object.entries(derivedEnv(root, role))];
   }
+  if (role === 'api' && playConfigured(root))
+    entries = [...entries, ...Object.entries(playApi(root))];
   return frame(entries);
 }
 
@@ -890,6 +1105,22 @@ if (invoked) {
       console.log(
         `Created observability configuration for project ${project}.`,
       );
+    } else if (
+      command === 'setup-service' &&
+      args.length === 2 &&
+      args[0] === 'objects'
+    ) {
+      const project = setupService(root, 'objects', { port: args[1] });
+      console.log(
+        `Created object storage configuration for project ${project}.`,
+      );
+    } else if (command === 'setup-play' && args.length === 1) {
+      if (playConfigured(root))
+        console.log('Story play is already configured.');
+      else
+        console.log(
+          `Created story play configuration for ${setupPlay(root, args[0])}.`,
+        );
     } else if (command === 'host-identity' && args.length === 0) {
       const project = initializeHostIdentity(root);
       console.log(`Initialized host identity for project ${project}.`);

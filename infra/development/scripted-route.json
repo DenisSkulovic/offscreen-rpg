@@ -1,0 +1,20 @@
+{
+  "routeId": "e2e-route",
+  "routeVersion": "1",
+  "providerId": "e2e-provider",
+  "modelId": "e2e/scripted",
+  "issuer": "e2e-issuer",
+  "billingNamespace": "e2e",
+  "endpoint": "https://models.e2e.invalid/v1/chat/completions",
+  "priceVersion": "e2e-1",
+  "unitPrices": {
+    "inputMicrousdPerMillionTokens": "1000000",
+    "outputMicrousdPerMillionTokens": "1000000"
+  },
+  "maxPhysicalDispatches": 8,
+  "capMicrousd": {
+    "initialization": "1000000",
+    "opening": "1000000",
+    "continuation": "1000000"
+  }
+}
