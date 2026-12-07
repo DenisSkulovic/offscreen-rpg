@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { HttpException, NotFoundException } from '@nestjs/common';
 import { createAuth } from '@offscreen/authn';
+import { AuthorityDenied } from '@offscreen/stories';
 import { createApp } from '../dist/src/app.js';
 import { readStoryConfig } from '../dist/src/config/env.schema.js';
 import {
@@ -92,9 +93,7 @@ test('unknown outcomes and content outcomes are sanitized 503s', async () => {
 
 test('denied authority and a missing resource are byte-identical', async () => {
   await withThrowing(async (get) => {
-    const denied = Object.assign(new Error('authority denied'), {
-      name: 'AuthorityDenied',
-    });
+    const denied = new AuthorityDenied();
     const first = await get(denied);
     assertProblem(first, 404, 'not_available');
     for (const missing of [

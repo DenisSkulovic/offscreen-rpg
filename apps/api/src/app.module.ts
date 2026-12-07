@@ -7,6 +7,9 @@ import { DatabaseLifecycle } from './bootstrap/database-lifecycle.js';
 import { AuthOperationsModule } from './modules/auth/auth-operations.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthModule } from './health/health.module.js';
+import { StoriesModule } from './modules/stories/stories.module.js';
+import { StoryPlayModule } from './modules/story-play/story-play.module.js';
+import type { StorySurface } from './modules/story-play/story-surface.js';
 
 @Module({})
 export class AppModule {}
@@ -15,17 +18,26 @@ export type BuildAppModuleInput = Readonly<{
   database: Database;
   auth: Auth;
   onShutdown?: (() => Promise<void>) | undefined;
+  /** Absent in hosts without story routes (auth and health tests). */
+  story?: StorySurface | undefined;
 }>;
 
 export function buildAppModule(input: BuildAppModuleInput): DynamicModule {
+  const auth = AuthModule.register({ auth: input.auth });
+  const story = input.story && {
+    auth,
+    database: input.database,
+    surface: input.story,
+  };
   return {
     module: AppModule,
     imports: [
       AuthOperationsModule,
       HealthModule.register(input.database),
-      AuthModule.register({
-        auth: input.auth,
-      }),
+      auth,
+      ...(story
+        ? [StoriesModule.register(story), StoryPlayModule.register(story)]
+        : []),
     ],
     controllers: [],
     providers: [

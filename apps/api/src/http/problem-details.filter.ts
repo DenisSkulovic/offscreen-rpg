@@ -6,10 +6,13 @@ import {
   type ArgumentsHost,
 } from '@nestjs/common';
 import { BaseExceptionFilter } from '@nestjs/core';
+import { AuthorityDenied } from '@offscreen/stories';
+import { PlayerStreamLimitError } from '@offscreen/story-play/progress';
 import type { Request, Response } from 'express';
 import {
   REFUSAL_STATUS,
   RETRY_AFTER_SECONDS,
+  RefusalError,
   isRefusalCode,
   type RefusalCode,
 } from './refusal-codes.js';
@@ -53,13 +56,14 @@ function classify(exception: unknown): Problem {
   const error = exception as {
     code?: unknown;
     status?: unknown;
-    name?: unknown;
     type?: unknown;
     expose?: unknown;
   };
   // Concealment: a denied membership and a missing resource are one body.
-  // Matched by name because this host does not depend on `@offscreen/stories` yet.
-  if (error.name === 'AuthorityDenied') return refusal('not_available');
+  if (exception instanceof AuthorityDenied) return refusal('not_available');
+  if (exception instanceof PlayerStreamLimitError) {
+    return refusal('rate_limited');
+  }
   if (error.status === 'commitUnknown') return refusal('outcome_unknown');
   if (isRefusalCode(error.code)) return refusal(error.code);
   // body-parser's own client errors (size, encoding, charset, aborted read).
@@ -112,6 +116,10 @@ export class ProblemDetailsFilter extends BaseExceptionFilter {
           title: STATUS_CODES[problem.status],
           status: problem.status,
           code: problem.code,
+          ...(problem.code === 'launch_unknown' &&
+            exception instanceof RefusalError && {
+              certainAfter: exception.certainAfter,
+            }),
         }),
       );
   }

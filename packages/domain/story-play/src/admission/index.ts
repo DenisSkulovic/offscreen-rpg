@@ -6,6 +6,7 @@ export { commandQuoteSchema } from '../schemas/commands.js';
 export type { CommandQuoteRequest } from '../schemas/commands.js';
 export { AdmissionRefused, launchInputSchema, launchStory } from './launch.js';
 export type { LaunchDeps, LaunchInput, LaunchResult } from './launch.js';
+export type { AdmissionRefusalCode } from './refusals.js';
 export { admitDecision } from './decision.js';
 export type { CommandDeps, CommandResult } from './decision.js';
 export { admitOpeningStart } from './opening-start.js';
