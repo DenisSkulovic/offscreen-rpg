@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readdir } from 'node:fs/promises';
+import { lstat, readdir, realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 import { LocalSkillSource } from '@mastra/core/workspace';
 import {
@@ -36,15 +36,28 @@ export async function validateReleaseTree(
   rootDir: string,
 ): Promise<ValidateSuccess | ValidateFailure> {
   try {
-    const profilesDir = join(rootDir, 'profiles');
-    const skillsDir = join(rootDir, 'skills');
+    const root = await realpath(rootDir);
+    const profilesDir = join(root, 'profiles');
+    const skillsDir = join(root, 'skills');
+    if (
+      !(await lstat(profilesDir)).isDirectory() ||
+      (await realpath(profilesDir)) !== profilesDir
+    ) {
+      throw new ReleaseValidationError(
+        'unsafe-source-path',
+        'profiles must be a contained directory',
+      );
+    }
     const profileDirs = (await readdir(profilesDir, { withFileTypes: true }))
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name)
       .sort();
 
     if (profileDirs.length === 0) {
-      throw new ReleaseValidationError('no-profiles', 'no profile directories found');
+      throw new ReleaseValidationError(
+        'no-profiles',
+        'no profile directories found',
+      );
     }
 
     const seenSkillNames = new Set<string>();
@@ -97,9 +110,9 @@ export async function validateReleaseTree(
 
     for (const profileKey of profileDirs) {
       const profileDir = join(profilesDir, profileKey);
-      const manifestPath = join(profileDir, 'profile.json');
       const manifestBytes = await readBoundedBytes(
-        manifestPath,
+        profileDir,
+        'profile.json',
         MAX_MANIFEST_JSON_BYTES,
       );
       const manifestText = decodeUtf8Fatal(manifestBytes);
@@ -112,7 +125,9 @@ export async function validateReleaseTree(
           `profile ${profileKey}: manifest is not JSON`,
         );
       }
-      const manifest = builtinManifestSchema.parse(manifestRaw) as BuiltinManifest;
+      const manifest = builtinManifestSchema.parse(
+        manifestRaw,
+      ) as BuiltinManifest;
       if (manifest.key !== profileKey) {
         throw new ReleaseValidationError(
           'key-mismatch',
@@ -120,9 +135,9 @@ export async function validateReleaseTree(
         );
       }
 
-      const bodyPath = join(profileDir, manifest.profileFile);
       const bodyBytes = await readBoundedBytes(
-        bodyPath,
+        profileDir,
+        manifest.profileFile,
         PROFILE_LIMITS.bodyBytes,
       );
       const body = decodeUtf8Fatal(bodyBytes);

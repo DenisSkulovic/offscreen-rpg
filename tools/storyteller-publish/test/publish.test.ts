@@ -1,8 +1,17 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, dirname } from 'node:path';
+import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import {
@@ -10,6 +19,10 @@ import {
   PROFILE_LIMITS,
   type BuiltinManifest,
 } from '@offscreen/storyteller';
+import {
+  readBoundedBytes,
+  ReleaseValidationError,
+} from '../src/read-bounded.js';
 import { validateReleaseTree } from '../src/validate-release-tree.js';
 
 const testDir = dirname(fileURLToPath(import.meta.url));
@@ -56,16 +69,13 @@ test('check over committed content/storyteller succeeds without a database', asy
     validated.profiles[0]?.manifest.skills.map((skill) => skill.name) ?? [],
   );
   assert.equal(skillNames.size, 5);
-  assert.deepEqual(
-    [...skillNames].sort(),
-    [
-      'compose-passage',
-      'develop-corpus',
-      'interpret-premise',
-      'offer-intentions',
-      'reconcile-continuity',
-    ],
-  );
+  assert.deepEqual([...skillNames].sort(), [
+    'compose-passage',
+    'develop-corpus',
+    'interpret-premise',
+    'offer-intentions',
+    'reconcile-continuity',
+  ]);
 
   for (const profile of validated.profiles) {
     const bodyBytes = Buffer.from(profile.body, 'utf8');
@@ -151,7 +161,11 @@ test('negative fixtures are refused during validation without connecting', async
           }
         : skill,
     );
-    writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+    writeFileSync(
+      manifestPath,
+      JSON.stringify(manifest, null, 2) + '\n',
+      'utf8',
+    );
     const digestMismatch = await validateReleaseTree(digestBase);
     assert.equal(digestMismatch.ok, false);
     if (!digestMismatch.ok) {
@@ -162,23 +176,138 @@ test('negative fixtures are refused during validation without connecting', async
   }
 });
 
+test('profile source reads are confined to the profile tree', async (t) => {
+  const cases = [
+    'nested-file',
+    'parent-escape',
+    'absolute-path',
+    'symlink-body',
+    'symlink-directory',
+    'symlink-manifest',
+    'nonregular-body',
+    'symlink-profiles',
+  ] as const;
+  for (const kind of cases) {
+    await t.test(kind, async () => {
+      const base = mkdtempSync(join(tmpdir(), 'storyteller-containment-'));
+      try {
+        const root = join(base, 'release');
+        cpSync(contentRoot, root, { recursive: true });
+        const profileDir = join(root, 'profiles/novelist');
+        const manifestPath = join(profileDir, 'profile.json');
+        const manifest = JSON.parse(
+          readFileSync(manifestPath, 'utf8'),
+        ) as BuiltinManifest;
+        const original = join(profileDir, manifest.profileFile);
+        const outside = join(base, 'PROFILE.md');
+        cpSync(original, outside);
+        switch (kind) {
+          case 'nested-file':
+            mkdirSync(join(profileDir, 'nested'));
+            cpSync(original, join(profileDir, 'nested/PROFILE.md'));
+            manifest.profileFile = 'nested/PROFILE.md';
+            break;
+          case 'parent-escape':
+            manifest.profileFile = relative(profileDir, outside);
+            break;
+          case 'absolute-path':
+            manifest.profileFile = outside;
+            break;
+          case 'symlink-body':
+            rmSync(original);
+            symlinkSync(outside, original);
+            break;
+          case 'symlink-directory':
+            symlinkSync(base, join(profileDir, 'alias'), 'dir');
+            manifest.profileFile = 'alias/PROFILE.md';
+            break;
+          case 'symlink-manifest': {
+            const outsideManifest = join(base, 'profile.json');
+            cpSync(manifestPath, outsideManifest);
+            rmSync(manifestPath);
+            symlinkSync(outsideManifest, manifestPath);
+            break;
+          }
+          case 'nonregular-body':
+            rmSync(original);
+            mkdirSync(original);
+            break;
+          case 'symlink-profiles': {
+            const outsideProfiles = join(base, 'profiles');
+            cpSync(join(root, 'profiles'), outsideProfiles, {
+              recursive: true,
+            });
+            rmSync(join(root, 'profiles'), { recursive: true });
+            symlinkSync(outsideProfiles, join(root, 'profiles'), 'dir');
+            break;
+          }
+        }
+        if (kind !== 'symlink-manifest' && kind !== 'symlink-profiles') {
+          writeFileSync(manifestPath, JSON.stringify(manifest), 'utf8');
+        }
+        const result = await validateReleaseTree(root);
+        if (kind === 'nested-file') {
+          assert.equal(result.ok, true);
+        } else {
+          assert.equal(result.ok, false);
+          if (result.ok) throw new Error('expected refusal');
+          assert.ok(result.error instanceof ReleaseValidationError);
+          assert.equal(result.error.code, 'unsafe-source-path');
+        }
+        if (kind === 'parent-escape') {
+          const refused = runCliFails(
+            ['publish', root, '--operator', 'test-operator'],
+            { DATABASE_URL: '' },
+          );
+          assert.equal(refused.status, 1);
+          assert.match(refused.stderr, /unsafe-source-path/);
+          assert.equal(refused.stdout, '');
+        }
+      } finally {
+        rmSync(base, { recursive: true, force: true });
+      }
+    });
+  }
+});
+
+test('the contained reader keeps the empty and size bounds', async () => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'storyteller-bounds-')));
+  try {
+    writeFileSync(join(base, 'empty'), '');
+    writeFileSync(join(base, 'exact'), 'abcd');
+    assert.equal((await readBoundedBytes(base, 'exact', 4)).toString(), 'abcd');
+    await assert.rejects(readBoundedBytes(base, 'exact', 3), {
+      code: 'file-too-large',
+    });
+    await assert.rejects(readBoundedBytes(base, 'empty', 4), {
+      code: 'empty-file',
+    });
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
 test('publish fails fast on invalid content before database env is required', () => {
   const base = mkdtempSync(join(tmpdir(), 'storyteller-publish-cli-'));
   try {
     cpSync(contentRoot, base, { recursive: true });
     const manifestPath = join(base, 'profiles/novelist/profile.json');
-    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as BuiltinManifest;
+    const manifest = JSON.parse(
+      readFileSync(manifestPath, 'utf8'),
+    ) as BuiltinManifest;
     manifest.profileBodySha256 = '0'.repeat(64);
-    writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+    writeFileSync(
+      manifestPath,
+      JSON.stringify(manifest, null, 2) + '\n',
+      'utf8',
+    );
 
-    const result = runCliFails([
-      'publish',
-      base,
-      '--operator',
-      'test-operator',
-    ], {
-      DATABASE_URL: '',
-    });
+    const result = runCliFails(
+      ['publish', base, '--operator', 'test-operator'],
+      {
+        DATABASE_URL: '',
+      },
+    );
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /body-sha-mismatch|SHA/i);
   } finally {
