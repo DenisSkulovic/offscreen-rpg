@@ -76,7 +76,13 @@ NOT RUN and still open. This source change does not repair the recorded 68 PASS 
 - Native execution of the changed harness, including all H01 isolation and refusal proof. The oracles were checked only statically and with throwaway happy-dom probes.
 - Tooltip accessibility: pinned Base UI renders no `tooltip` role and no description link to the trigger. The slot-based popup assertion is not proof of screen-reader semantics.
 - Manual or scratch witnesses for FieldLabel card focus and InputGroup outline clipping inside `ComboboxContent`.
-- `qualify.mjs` is outside the ESLint global definitions (`no-undef` on Node and browser globals); reconcile with MONO.
-- Remaining P1–P4 acceptance and reconciliation with current main. At observed main `4abab0f74`, `eslint.config.mjs`, root `package.json`, `pnpm-lock.yaml` and `.github/workflows/code.yml` differ from the UI base.
+- `qualify.mjs` is still outside the ESLint global definitions under the reconciled configuration (62 `no-undef` findings); open at the MONO seam, no suppression added.
+- Remaining P1–P4 acceptance, on the combined candidate below.
 - Pruned install stays BLOCKED on supply-chain metadata acquisition; pruned build NOT RUN.
 - P5 stays separate and G06 stays held.
+
+## Combined acceptance candidate
+
+Main `13ac46a228ccad2208673a97d8afa011695eaf38` merged into the target as `d7fa8bdbd2595d91da83e703123b811c9dc9a5e1`. CI keeps main's dependency-rule gates and adds the Storybook build; ESLint is main's plus the `storybook-static` ignore; Web and DS manifests and UI source are unchanged. `pnpm-lock.yaml` is the exact per-entry three-way union (25 importers, 1339 packages, 1345 snapshots): pnpm's own conflict resolver moved eight shared dependency edges to newer versions, so those entries and two dropped packages were restored from the parents, and pnpm accepted the file frozen without rewriting it.
+
+Checked on the merged tree: frozen offline install with strict peers and the supply-chain check PASS (the release-age check is skipped natively for some packages whose cached metadata has no publish time); DS typecheck PASS; DS vitest 56/56 PASS; `node --check` PASS. `eslint.config.mjs` fails Prettier, as it already does on main. Web, Storybook, browser, pruned and repository-wide checks NOT RUN.
