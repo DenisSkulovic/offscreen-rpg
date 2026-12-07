@@ -1,4 +1,5 @@
 import { and, eq, sql } from 'drizzle-orm';
+import { hasCurrentGrant, isAdoptableRoot } from './eligibility.js';
 import { collectionEdition, collectionIndexedEdition } from '../db/tables.js';
 import {
   NOT_AVAILABLE,
@@ -39,9 +40,8 @@ export async function requireAdoptableEdition(
   { readonly kind: 'ok'; readonly pin: AdoptableEdition } | NotAvailable
 > {
   const root = await lockRoot(tx, pin.collectionId);
-  if (root === undefined || root.mode !== 'ordinary' || root.retiredAt !== null)
-    return NOT_AVAILABLE;
-  if ((await readGrantRole(tx, pin.collectionId, actor.userId)) === undefined)
+  if (!isAdoptableRoot(root)) return NOT_AVAILABLE;
+  if (!hasCurrentGrant(await readGrantRole(tx, pin.collectionId, actor.userId)))
     return NOT_AVAILABLE;
   const [edition] = await tx
     .select({ edition: collectionEdition.edition })
