@@ -1,6 +1,6 @@
 # W6-06 | Launch quotes, finance-first command admission and status recovery
 
-**State: PLANNED — not commissioned.** [Group](../README.md). Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-06-launch-admission`. No dispatch, paid call, deployment or integration into main is authorized by this packet.
+**State: IN CONSTRUCTION under the Wave VI group commission; T01 and T02 done, the financial binding BLOCKED (T02b).** [Group](../README.md). Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-06-launch-admission`, not joinable before T07. No paid call, provider activation, deployment or integration into main is authorized by this packet.
 - **Kind:** implementation.
 - **Authority:** owner ratification of the Wave VI designs and shared contracts at `7aa286d42` (2026-12-06), scope: design, canon promotion and construction planning.
 
@@ -15,41 +15,48 @@
 
 - **Design:** [shared contracts §1.1–§1.3, §2.1–§2.3](../../../../designs/committee/first-playable/CONVERGENCE.md#1-lifecycle-launch-foundation-opening-continuation); [DUR §5, §6 (manifest integrity), §8 retry, §10 funding](../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#5-usage-composition); [FSX §4, §4.1, §5.1](../../../../designs/open/first-story-experience/E2-CANDIDATE.md#4-http-contract) (selection union, error codes, lost-acknowledgement protocol); [SCP E2](../../../../designs/open/starter-content/E2-CANDIDATE.md) "Verification" and "Publication" (pins, prepared launch).
 - **Canon:** [spending and entitlements](../../../../../docs/technical/platform/spending-and-entitlements.md) (lock classes, `financeTransaction`, task identity).
-- **Baseline:** `implementation/wave-vi-first-playable` after Wave V joins main and after the predecessors below join. Source facts: [SOURCE-MAP](SOURCE-MAP.md).
+- **Baseline:** `implementation/wave-vi-first-playable` `fc1c53e3a`, which contains the predecessors below. Source facts: [SOURCE-MAP](SOURCE-MAP.md).
 
 ## Predecessors (exact postconditions consumed)
 
 | Predecessor | Consumed |
 | --- | --- |
-| WVW-07 | `admitInTransaction` (provider-free T0 body), `story_play_command`, `story_play_admission`, `story_play_attempt`, `putContent`, the command-key and content-scope lock classes, `fence` |
-| WVW-08 | admission base FK; `publishPreparedOpening(tx, …)` body |
-| W6-01 Stories successor | `creative_settings` and provenance trios on `createStoryInTransaction` input; versioned launch intent label |
-| W6-03 Starter content | trusted release resolvers `verifyPreparedRelease(pin)` (verified bytes and `start`) and the `StarterRelease` reader's `resolveExperience(pin)` and `resolveTemplate(pin)`, returning verified content or `selection_stale` |
-| W6-04 Usage composition | `@offscreen/usage/composition`: `financeTransaction`, `lockActorAndPayer`, `checkCombinedAffordability`, tx-scoped `openOperation`, `inspectOperation`, and the `Admission` and `TrustedContext` types. Usage holds no price: the `priceDigest` is computed here from validated configuration (T02) |
+| WVW-07 | `admitInTransaction` (provider-free admission), its command replay, intent preparation and admission persistence, `story_play_command`, `story_play_admission`, `story_play_attempt`, `putContent`, the command-key and content-scope lock classes, `fence` |
+| WVW-08 | admission base FK; the private prepared publication body |
+| W6-01 Stories successor | `creative_settings` input and the trusted `CreationOrigin` argument of `createStoryInTransaction`, which records the provenance trios; versioned launch intent label |
+| W6-03 Starter content | `verifyPreparedRelease(release, pin)` (verified bytes and `start`, or stale) and `publishPreparedOpening` (the same verification, then publication), both taking the server's `readStarterRelease` result; the reader's `resolveExperience(pin)` (ceiling, recommended invention, locks, title) and `resolveTemplate(pin)` |
+| W6-04 Usage composition | `@offscreen/usage/composition`: `financeTransaction`, `lockActorAndPayer`, `checkCombinedAffordability`, tx-scoped `openOperation`, `inspectOperation`, and the `Admission` and `TrustedContext` types. Usage holds no price: the `priceDigest` is computed here from validated configuration (T02b) |
 
 ## Scope
 
-- **Owned files:** `packages/domain/story-play/src/execution/{quote-token,composition-digest,writer-policy,usage-binding}.ts`, `src/admission/{quote,launch,decision,opening-start,retry,opening,status}.ts`, their tests, and one migration (expected next free number).
-- **Migration:** `story_play_admission.composition_digest` (hex64; NULL exactly for `prepared-opening`); `story_play_attempt.usage_operation_id` (uuid, UNIQUE, nullable for Wave V fixture rows), `start_state` (`pending | started`, default `pending`), `start_requested_at`.
+- **Owned files:** `packages/domain/story-play/src/execution/{quote-token,composition-digest,writer-policy,usage-binding}.ts`, `src/admission/{admit,quote,launch,decision,opening-start,retry,opening,status}.ts`, their tests, and one migration (expected next free number, 0011).
+- **Migration:** `story_play_admission.composition_digest` (hex64; always NULL for `prepared-opening`; provider-free generated fixture admissions may be NULL, and W6-07 `bind` refuses NULL for durable execution); `story_play_attempt.usage_operation_id` (uuid, UNIQUE, nullable for provider-free fixture rows), `start_state` (`pending | started`, default `pending`), `start_requested_at`.
 - **Exports:** `./admission` subpath (composers and status reads), consumed only by W6-08 and W6-07. `commitPublication` and `publishGenerated` stay unexported.
 - **Injected dependencies** (each with a default; W6-10 and W6-08 supply the real providers without editing these files):
   - `holdPermitted(tx, actorId)`: refusing default, so `opening_policy = hold` is refused `hold_not_permitted`.
   - `designate(tx, actor, storyId)`: refusing default returning `inspection_not_permitted`. T04 owns `inspect` in the launch selection schema and in the selection digest ([FSX §4.2](../../../../designs/open/first-story-experience/E2-CANDIDATE.md#4-http-contract) already counts the inspection request in the body bound) and calls `deps.designate` inside T0 when `inspect` is requested.
   - `hints?: {storyChanged(storyId)}`: no-op default, called after a committed admission; W6-08 supplies the implementation.
-- **Prepared launch:** no Usage operation and no `financeTransaction`. There is no provider expense (SCP §5 and §8 forbid synthetic Usage records); authority is Stories creation plus the launch route rate limit. A non-financial creation quota is an owner/Entitlements follow-up, not part of this Change. The prepared `START.md` becomes the story's Stories `direction`, written in T0 from `verifyPreparedRelease(pin).start`; the title and summary shown to the player come from `experience.json`.
+- **Command identity:** built from the strict submitted effective selection, the digest of the exact quote token, `opening_policy`, consent and the inspection request. It is never rebuilt from the current release catalogue or profile head. The receipt is compared before quote expiry, release eligibility, current profile selection and publication. Stories keeps its own separate receipt.
+- **One Story creation:** T0 calls `createStoryInTransaction` exactly once, with a separately validated server-owned `CreationOrigin` when the selection has one. A prepared origin carries the exact verified pin, the release ceiling, the recommended invention and the locks in canonical order. A client-supplied ceiling, lock, origin, release text or publication value is refused.
+- **Generated launch:** Usage `financeTransaction`. The whole-task operation envelope is opened before the admission, attempt and receipt are inserted; the pre-generated attempt UUID is both the Usage `taskId` and the attempt id. Physical reservations belong to W6-07 T1, not T0.
+- **Prepared launch:** no Usage operation and no `financeTransaction`. There is no provider expense (SCP §5 and §8 forbid synthetic Usage records); authority is Stories creation plus the launch route rate limit. A non-financial creation quota is an owner/Entitlements follow-up, not part of this Change. It is one READ COMMITTED transaction with no finance lock and no attempt, which publishes through `publishPreparedOpening` before commit. The prepared `START.md` becomes the story's Stories `direction`, from `verifyPreparedRelease(release, pin).start`; the title and summary shown to the player come from `experience.json`. Any refusal after a provisional write rolls the whole launch back, and a failure after the transaction callback completes is `commitUnknown`, as on the generated path. W6-03 content bytes and release identities do not change.
 - **Native role:** the native suite runs under the disposable composition fixture role from W6-04 T07; production grants for the composed transactions are a HELD funded-activation gate ([group README](../README.md#funded-activation-outside-construction)).
 - **Excluded:** HTTP controllers, the 256 KiB route parser and the owner-tag guard (W6-08); Workflow start, `admitOpening` Activity and reconciler (W6-07); Home projection (W6-08/W6-09); quote HMAC key provisioning in shared environments (held).
 
 ## Collisions
 
 - **Migration stream:** exclusive; serial with W6-01, W6-02, W6-04 and W6-07 generation.
-- **`src/admission/admit.ts` (WVW-07):** T04 wraps it; its body stays provider-free and is not rewritten.
+- **`src/admission/admit.ts` (WVW-07):** T04 may extract concrete stages from it (command replay, the single Story creation, admission persistence) and compose them. The provider-free Wave V test entry and its guarantees stay. No second production admission path and no generic hook framework.
 - **`story_play_attempt`:** W6-07 adds further columns in its own migration after this one.
+
+## Blocked: financial binding
+
+Story Play cannot yet build a Usage admission. `scopeRevisions` is the vector of Usage monetary policy revisions for the **platform, account and story** scopes (`usage_policy_revision`, `scopeKindSchema`), not a story configuration revision and an Entitlements policy revision. Which component provisions those policies, and what the trusted context compares, awaits a planner correction. Until then `usage-binding.ts` and `writer-policy.ts` (T02b) and every task that depends on them are not dispatched.
 
 ## Route
 
-- **Tasks:** [TASKS](TASKS.md), T01–T07. **Proof:** [PROOF](PROOF.md).
-- **Size:** seven tasks at the upper band. Quote, T0 and status share one atomic boundary (the command-key lock and receipt), so splitting would separate the absence proof from the transaction it reasons about.
+- **Tasks:** [TASKS](TASKS.md), T01–T07 with T02b. **Proof:** [PROOF](PROOF.md).
+- **Size:** eight tasks at the upper band. Quote, T0 and status share one atomic boundary (the command-key lock and receipt), so splitting would separate the absence proof from the transaction it reasons about.
 
 ## Design-level acceptance left open
 

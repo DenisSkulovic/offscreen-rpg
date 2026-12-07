@@ -1,6 +1,6 @@
 # W6-06 | Proof
 
-All NOT RUN at planning. Native gates use a disposable PostgreSQL 18 behind `DB_TEST_ADMIN_URL`; unset means NOT RUN, never PASS. No provider, Temporal or network is involved.
+G01 and G02 are NOT RUN for the Change; the [T01 and T02 receipt](#receipt-t01-and-t02-2026-12-07) holds the focused checks. Native gates use a disposable PostgreSQL 18 behind `DB_TEST_ADMIN_URL`; unset means NOT RUN, never PASS. No provider, Temporal or network is involved.
 
 | Gate | Before | Content |
 | --- | --- | --- |
@@ -44,7 +44,7 @@ All NOT RUN at planning. Native gates use a disposable PostgreSQL 18 behind `DB_
 - `admitOpeningInTransaction` sets `consent_expired` once per validity condition: changed `priceDigest`, a raised opening cap, a revoked participant, a passed initialization deadline.
 - The trusted context re-reads under the held locks: revoking the participant between quote and T0 refuses with no Usage row.
 
-**Prepared launch:** one story whose `direction` equals the release `START.md`, prepared-opening admission, publication sequence 1 `authored`, no attempt and no Usage row; a client-supplied body is refused.
+**Prepared launch:** one story whose `direction` equals the release `START.md` and whose revision 1 holds the prepared pin, release ceiling and locks; prepared-opening admission, publication sequence 1 `authored`, no attempt and no Usage row. A client-supplied ceiling, lock, origin, release text or publication body is refused. A refused publication leaves no row. An identical command replays after the release is delisted and after the quote expires.
 
 **Role:** every G02 case runs as the disposable composition fixture role (W6-04 T07).
 
@@ -54,3 +54,18 @@ All NOT RUN at planning. Native gates use a disposable PostgreSQL 18 behind `DB_
 
 - HTTP status codes, body limits and owner-tag precedence: W6-08.
 - Workflow start after commit, reconciler auto-advance: W6-07.
+
+## Receipt: T01 and T02 (2026-12-07)
+
+Base `fc1c53e3a`. Node 24.19.0.
+
+| Check | Result |
+| --- | --- |
+| `turbo run build typecheck test --filter=@offscreen/story-play...` | PASS (24/24 tasks; `story-play` unit 109/109) |
+| eslint on `story-play` `src` and `test` | One finding, in an untouched integration test |
+| `story-play` `test:integration`, disposable PostgreSQL 18.7 | **FAIL, expected until migration 0011:** 4 of 154 pass; inserts name `composition_digest`, which no migration creates |
+| `@offscreen/db-migrations` test | **FAIL, expected until 0011:** the schema drift case (`unchanged actual registry passes`); it passes 11/11 at the base |
+| Migration, G02 | NOT RUN |
+
+The branch is not joinable until T07 generates the migration and both suites pass.
+
