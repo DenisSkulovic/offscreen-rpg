@@ -106,12 +106,15 @@ export function capturedSettings(
 export async function readCaptureForAdmission(
   tx: Tx,
   storyId: string,
+  /** An admitted revision; the current one when omitted. */
+  revision?: number,
 ): Promise<ConfigurationCapture> {
   const [root] = await tx
     .select({ revision: story.currentConfigurationRevision })
     .from(story)
     .where(eq(story.id, storyId));
   if (!root) throw new Error('story not found');
+  const captured = revision ?? root.revision;
   const [config] = await tx
     .select({
       profileId: storyConfiguration.profileId,
@@ -123,7 +126,7 @@ export async function readCaptureForAdmission(
     .where(
       and(
         eq(storyConfiguration.storyId, storyId),
-        eq(storyConfiguration.revision, root.revision),
+        eq(storyConfiguration.revision, captured),
       ),
     );
   if (!config) throw new Error('story configuration missing');
@@ -158,13 +161,13 @@ export async function readCaptureForAdmission(
     .where(
       and(
         eq(storyConfigurationReference.storyId, storyId),
-        eq(storyConfigurationReference.configurationRevision, root.revision),
+        eq(storyConfigurationReference.configurationRevision, captured),
       ),
     )
     .orderBy(asc(storyConfigurationReference.alias));
   return {
     storyId,
-    configurationRevision: root.revision,
+    configurationRevision: captured,
     direction: decodeDirection(config.direction),
     profile: {
       profileId: profile.profileId,

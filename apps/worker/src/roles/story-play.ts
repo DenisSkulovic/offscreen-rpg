@@ -1,0 +1,149 @@
+// Composition only: builds the clients Story Play needs and hands them to its Activities.
+import { resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { S3Client } from '@aws-sdk/client-s3';
+import { createDatabase, readDatabaseConfig } from '@offscreen/db';
+import {
+  createStepInvoker,
+  createTransport,
+  type ScriptedTransportConfig,
+} from '@offscreen/models/execution';
+import { S3ObjectStorage } from '@offscreen/object-storage';
+import {
+  ensureReconcileSchedule,
+  writerAdmissionPolicy,
+} from '@offscreen/story-play/admission';
+import { createActivities } from '@offscreen/story-play/worker';
+import { createDataConverter, KeyRing } from '@offscreen/temporal-payloads';
+import { Client, Connection } from '@temporalio/client';
+import { ConfigurationError, type WorkerConfig } from '../config/env.schema.js';
+
+/** Bounds of one provider exchange; the request bound exceeds the step input bound. */
+const EXCHANGE = {
+  maxRequestBytes: 2 * 1024 * 1024,
+  maxResponseBytes: 8 * 1024 * 1024,
+  effectIdHeaders: ['x-generation-id'],
+} as const;
+const STREAM_CAPS = {
+  events: 200_000,
+  textUnits: 1024 * 1024,
+  metadataBytes: 512 * 1024,
+  rawBytes: EXCHANGE.maxResponseBytes,
+};
+
+async function transportFor(config: WorkerConfig) {
+  const bounds = {
+    ...EXCHANGE,
+    baseURL: config.providerBaseUrl,
+    endpointPath: '/chat/completions',
+  } as const;
+  if (config.MODELS_TRANSPORT === 'live')
+    return createTransport({
+      ...bounds,
+      kind: 'live',
+      apiKey: config.MODELS_API_KEY!,
+    });
+  // The sender belongs to whoever runs the test; this host ships none.
+  let loaded: { script?: ScriptedTransportConfig['script'] } = {};
+  try {
+    loaded = await import(
+      pathToFileURL(resolve(config.MODELS_SCRIPT_MODULE!)).href
+    );
+  } catch {
+    // Refused below.
+  }
+  if (typeof loaded.script !== 'function')
+    throw new ConfigurationError(
+      'Invalid Worker configuration: MODELS_SCRIPT_MODULE',
+    );
+  return createTransport({
+    ...bounds,
+    kind: 'scripted',
+    script: loaded.script,
+  });
+}
+
+/** The database package's refusal names variables only, so it is safe to print. */
+function databaseSettings() {
+  try {
+    return readDatabaseConfig(process.env);
+  } catch (error) {
+    throw new ConfigurationError((error as Error).message);
+  }
+}
+
+export async function createStoryPlayRole(
+  config: WorkerConfig,
+  log: (message: string, error?: unknown) => void,
+) {
+  const databaseConfig = databaseSettings();
+  const transport = await transportFor(config);
+  const route = config.WRITER_ROUTE;
+  const invoker = createStepInvoker({
+    transport,
+    model: route.modelId,
+    routing: {
+      only: [route.providerId],
+      allow_fallbacks: false,
+      zdr: true,
+    },
+    caps: STREAM_CAPS,
+  });
+
+  const s3 = new S3Client({
+    region: config.OBJECT_STORAGE_REGION,
+    forcePathStyle: config.OBJECT_STORAGE_FORCE_PATH_STYLE === 'true',
+    ...(config.OBJECT_STORAGE_ENDPOINT === undefined
+      ? {}
+      : { endpoint: config.OBJECT_STORAGE_ENDPOINT }),
+  });
+  const dataConverter = createDataConverter({
+    keyRing: new KeyRing(config.PAYLOAD_CODEC_KEYS),
+    claimCheck: {
+      storage: new S3ObjectStorage({
+        client: s3,
+        bucket: config.OBJECT_STORAGE_BUCKET,
+        ...(config.OBJECT_STORAGE_PREFIX === undefined
+          ? {}
+          : { prefix: config.OBJECT_STORAGE_PREFIX }),
+      }),
+      namespace: config.TEMPORAL_NAMESPACE,
+    },
+  });
+  const connection = await Connection.connect({
+    address: config.TEMPORAL_ADDRESS,
+  });
+  const client = new Client({
+    connection,
+    namespace: config.TEMPORAL_NAMESPACE,
+    dataConverter,
+  });
+  const database = createDatabase(databaseConfig, () =>
+    log('database connection error'),
+  );
+
+  return {
+    dataConverter,
+    workflowsPath: fileURLToPath(
+      import.meta.resolve('@offscreen/story-play/workflows'),
+    ),
+    // No funding provider exists yet, so every admission is refused.
+    activities: createActivities({
+      db: database.db,
+      client,
+      taskQueue: config.TEMPORAL_TASK_QUEUE,
+      log,
+      policy: writerAdmissionPolicy(route),
+      invoker,
+    }),
+    async start(): Promise<void> {
+      await ensureReconcileSchedule(client, config.TEMPORAL_TASK_QUEUE);
+    },
+    checkReady: () => database.checkConnection(),
+    async close(): Promise<void> {
+      await connection.close();
+      await database.close();
+      s3.destroy();
+    },
+  };
+}

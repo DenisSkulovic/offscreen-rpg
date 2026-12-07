@@ -1,12 +1,16 @@
 # @offscreen/worker
 
-`apps/worker` is the dormant composition root for background processing. It owns no business work, and no workload is compiled into it yet. The executable fails closed: `node dist/main.js` prints a static message to stderr and exits with status 1, whatever the environment.
+`apps/worker` is the generic composition root for background processing. It owns no business work: `WORKER_ROLE` selects one role, the role builds that package's clients and registers its Workflows and Activities. Boundary laws: [architecture boundaries](../../.agents/rules/architecture-boundaries.md).
 
-A future real workload (for example a native Temporal Worker, or a queue consumer) is written in a package and registered here with its own native SDK composition. Nothing in this app is Temporal-specific. Boundary laws: [architecture boundaries](../../.agents/rules/architecture-boundaries.md). Design: [first Worker](../../work/designs/archive/worker-pod/FIRST-WORKER.md).
+The one role is `story-play`. No funding provider is wired, so admissions made by this process are refused.
+
+Variables are defined in [`src/config/env.schema.ts`](src/config/env.schema.ts) (database variables in `@offscreen/db`; object storage credentials follow the AWS SDK default chain). A refusal names variables, never values. `MODELS_TRANSPORT` has no default; `scripted` requires `OFFSCREEN_DEPLOYMENT=development-poc` and a `MODELS_SCRIPT_MODULE` that exports `script`. Staging and production require a prebuilt `WORKFLOW_BUNDLE_PATH`, built with the `failureConverterPath` of `@offscreen/temporal-payloads`.
+
+Health listens on `HEALTH_HOST:HEALTH_PORT`: `/livez`, `/startupz`, `/readyz`.
 
 ```bash
 pnpm --filter @offscreen/worker typecheck
-pnpm exec turbo run test --filter=@offscreen/worker   # builds, then runs the offline refusal test
+pnpm exec turbo run test --filter=@offscreen/worker   # builds, then runs the offline refusal tests
 ```
 
-No Worker image, Deployment or health listener exists until a real workload is selected.
+No Worker image or Deployment exists.

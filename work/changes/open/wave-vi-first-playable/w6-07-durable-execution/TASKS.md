@@ -101,6 +101,9 @@
 - **It fails closed; no real attempt can publish yet.** (1) No production code creates a `working_set`, so bind returns `working_set_missing`: say who opens it and at which base edition. (2) No production `loadContext` or `readBase`. (3) Total-token-only metering leaves a sticky hold, so a sealed result stays unpublished. (4) **Before any live send:** the quote caps output at 65,536 tokens but the step invoker sends no maximum-output parameter (Models). (5) The T07 migration.
 - **Open:** a failed close leaves `running`, a blocked publish leaves `sealed`, and the reconciler takes neither; a lost write-tool acknowledgement ends the turn without readback (DUR §7.3); read-before-write state is per Worker process. Held: retrieval binding and served-effect capture (RH-04/H02). No Temporal execution or replay has run.
 
+- **Working set and writer context built (unit scope):** `bindAttempt` opens one working set per attempt over the story's highest edition (WSP-E2-D1; opening it at bind is this Change's choice, for review), and recomputes the composition from the admitted configuration revision. `writer/context.ts` supplies the writer inputs (CONVERGENCE §3.1). **Deferred to T07:** bind, compose and publish on a database for all three purposes, including that a managed collection always has an edition.
+- **Planner:** DUR §6 states no reconciler behaviour for a `running` attempt whose workflow finished or a `sealed` attempt whose publish failed.
+
 ## T05 | Start, reconciler and erasure | PLANNER-READY
 
 - **Depth:** PATCH.
@@ -134,6 +137,8 @@
 - **Stop:** the host needs any domain branch beyond the role switch.
 
 - **Registry before generation:** `tools/db-migrations/src/registry/story-play.ts` lists tables explicitly and does not list `storyPlayStep`; without it the generated migration silently omits `story_play_step`. Add it (and extend the registry identity test) in T07.
+
+- **Built (unit scope):** the `story-play` Worker role in `apps/worker` with explicit `MODELS_TRANSPORT` (`scripted` only under `development-poc`). No funding provider, so this process refuses admissions. Open: Redis hints, production Workflow bundle (needs the temporal-payloads `failureConverterPath`), Temporal TLS. For review: zero-data-retention single-provider routing, host exchange bounds and the unverified `x-generation-id` effect header. Real Temporal, S3, database and drain NOT RUN.
 
 ## T07 | Migration and native suite | PLANNER-READY
 
