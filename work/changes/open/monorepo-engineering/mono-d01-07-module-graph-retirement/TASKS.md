@@ -1,7 +1,7 @@
 # MONO-D01-07 | Task queue
 
 - **Base:** `586d07efc8428a6e0b58a1b0799eb0fd2e11bc00`. Recheck the target, the selected branch (G-ISO) and `module-graph.mjs` for new restricted-subpath entries before T01. The §6.3 lines and the four script keys at `package.json` 35-38 already match this base.
-- **State:** T01/T02 and initial T03/T05 complete, earlier parity source visible on main `7c896c717`. MONO-08 is integrated; the Wave VI visibility checkpoint is also on main. Finish T03 carry, prepare T04/T06 on an isolated candidate, refresh T05. Fetch refs, inspect clean worktree custody, and preserve existing local MONO-07 commits; do not cherry-pick or repeat changes already on main. Reconcile only actual overlapping edits. No retirement join before T05 release.
+- **State:** T01–T04 and T06 built on the isolated candidate; T05 census current, release HELD. No retirement join before T05 release and a passing `pnpm lint:deps`. No main checkpoint for MONO-07 is authorized.
 - **Contract:** [CHANGE](CHANGE.md); ledger and anchors in [SOURCE-MAP](SOURCE-MAP.md).
 - **Order:** reuse T01/T02; finish T03; prepare T04/T06 on the isolated Change branch; T05 verifies consumer release before T06 joins. A disposable candidate composition with Wave VI may prove replacement enforcement before that release; no legacy removal on either integration target before release. No main checkpoint for MONO-07 is authorized here.
 
@@ -39,7 +39,7 @@ DEPTH=PATCH
 
 **Receipt:** updated ledger; test output.
 
-## T03 | Restricted-subpath and constants carry | PARTIAL (current carry outstanding)
+## T03 | Restricted-subpath and constants carry | DONE (PROOF P1)
 DEPTH=PATCH
 
 **Requires:** T02.
@@ -59,7 +59,7 @@ DEPTH=PATCH
 
 **Receipt:** entry-by-entry table.
 
-## T04 | Instructions to current state | READY on isolated candidate after T03
+## T04 | Instructions to current state | DONE on the candidate
 DEPTH=PATCH (DOCUMENT)
 
 **Requires:** T03.
@@ -81,7 +81,7 @@ DEPTH=PATCH (DOCUMENT)
 
 **Receipt:** diff; grep output.
 
-## T05 | Custodian hand-off and join condition | INITIAL CENSUS DONE, RELEASE HELD
+## T05 | Custodian hand-off and join condition | CENSUS CURRENT, RELEASE HELD
 DEPTH=PATCH (no writes outside the receipt)
 
 **Requires:** T03 for final release; census and coordination may proceed independently.
@@ -95,7 +95,7 @@ DEPTH=PATCH (no writes outside the receipt)
 
 **Receipt:** the census with custodian and status.
 
-## T06 | Retirement | READY to prepare after T03, JOIN HELD until T05 release
+## T06 | Retirement | PREPARED (PROOF P3), JOIN HELD
 DEPTH=PATCH
 
 **Requires:** T03 and T04 for isolated candidate preparation; T05 satisfied before any retirement join or exposure to other commissioned consumers.
@@ -106,7 +106,7 @@ DEPTH=PATCH
 
 **Steps:**
 1. Branch A: delete the five files; remove the four root scripts; add `repo:module-graph`, `repo:module-graph:test`, `repo:host-domain-imports`, `repo:host-domain-imports:test` to `FORBIDDEN_ROOT_KEYS`.
-2. Branch B: delete `host-domain-imports.mjs` and its test; reduce `module-graph-core.mjs` to the strongly-connected-component and runtime-edge logic the cycle checks need (delete the rest, or inline it into `module-graph.mjs` if that is smaller); reduce `module-graph.mjs` to the undeclared check, `package-dependency-cycle`, `package-source-cycle`, the retired-contracts manifest denial and fail-closed manifest reading, with `stripComments` moved in; reduce its test to those checks; set `lint:deps` to `depcruise … && node scripts/repo-tools/module-graph.mjs` and `lint:deps:test` to run both test files; remove the four old aliases and forbid them.
+2. Branch B: delete `host-domain-imports.mjs` and its test; reduce `module-graph-core.mjs` to the strongly-connected-component and runtime-edge logic the cycle checks need (delete the rest, or inline it into `module-graph.mjs` if that is smaller); reduce `module-graph.mjs` to the undeclared check, `package-dependency-cycle`, `package-source-cycle`, the retired-contracts manifest denial and fail-closed manifest reading, reduce its test to those checks; set `lint:deps` to `depcruise … && node scripts/repo-tools/module-graph.mjs` and `lint:deps:test` to run both test files; remove the four old aliases and forbid them.
 3. Replace only the old `pnpm -s lint:deps --output-type json > depcruise.json` invocation in the CI Dependency rule error gate with the following direct native command, preserving the existing step condition and `jq` guard:
 
    ```bash

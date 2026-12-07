@@ -32,7 +32,7 @@ Also compare the constants that feed these codes (`FORBIDDEN_SQL_CLOSURE_PACKAGE
 | Path | Line | Fact | Disposition |
 |---|---|---|---|
 | `package.json` | 35-38 | four `repo:module-graph*`/`repo:host-domain-imports*` scripts | remove; add to `FORBIDDEN_ROOT_KEYS` (`root-command-surface.test.mjs`, now line 38) |
-| `scripts/repo-tools/module-graph.mjs` | 20, 587 | imports `stripComments` from `host-domain-imports.mjs`, used by `collectRequireSpecifiers` | Branch B moves the helper (10 lines) into the reduced script |
+| `scripts/repo-tools/module-graph.mjs` | 20, 587 | imports `stripComments` from `host-domain-imports.mjs`, used only by the `require()` scan of the retired application ban | `retired-identity` owns that ban; neither helper nor scan is retained |
 | `.agents/rules/architecture-boundaries.md` | 12 | direction "enforced by lint and `pnpm repo:module-graph`" | rewrite to the laws `lint:deps` enforces |
 | same | 111 | "activation work (not yet done, because no `web/*` package exists)" | stale; replace with the current web-family state |
 | same | 136 | mechanical backstops list | `pnpm lint:deps` replaces `pnpm repo:module-graph` |
@@ -48,4 +48,4 @@ CI `.github/workflows/code.yml` `Dependency rule error gate`: the old `pnpm -s l
 
 ## Restricted subpaths
 
-Main `7c896c717` includes W6-04 and W6-07b source. The actual `module-graph.mjs` has `RESTRICTED_SUBPATH_IMPORTERS`. `packages/commerce/usage/package.json` exports `./composition` as `./dist/src/composition/index.js`; the permitted importer workspace paths are `packages/domain/story-play/` and `packages/commerce/usage/`. `packages/foundation/temporal-payloads/package.json` exports `./testing` as `./dist/testing.js`. The native config has not carried these yet. Carry both in T03 using actual resolved-path fixture evidence. Wave VI owns complementary ESLint composition (both allowed packages), `observeAttempt`, server-only Temporal classification and its domain/workflow rules.
+Main `7c896c717` includes W6-04 and W6-07b source. The actual `module-graph.mjs` has `RESTRICTED_SUBPATH_IMPORTERS`. `packages/commerce/usage/package.json` exports `./composition` as `./dist/src/composition/index.js`; the permitted importer workspace paths are `packages/domain/story-play/` and `packages/commerce/usage/`. `packages/foundation/temporal-payloads/package.json` exports `./testing` as `./dist/testing.js`. The candidate carries both with resolved-path fixtures (PROOF P1). Wave VI owns complementary ESLint composition (both allowed packages), `observeAttempt`, server-only Temporal classification and its domain/workflow rules.
