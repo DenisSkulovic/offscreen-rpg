@@ -80,7 +80,7 @@
 
 | Change | Decision |
 | --- | --- |
-| W6-07 (critical path) | The retrieval binding is held on RH-04. Its correction, WVW-R02 (`a67158ac2`), is on `implementation/domain-wave-v` only; the Wave V owner publishes it to main, and Wave VI consumes it from there |
+| W6-07 (critical path) | RH-04 / WVW-R02 retrieval correction is on `main` `3876988b4` (2026-12-07 HOR baseline). W6-07 native Worker qualification and funded custody proof remain separately owned; integration branches should refresh from `main`, not from obsolete `implementation/domain-wave-v` wholesale |
 | W6-07 (before T04) | A step refused `unresolved_effect` is failed and gets no further try, and one unknown cost blocks the lane for every player. Say what the writer loop does |
 | W6-07 (before any live send) | The output cap is now sent as `max_tokens`, but routing does not set `require_parameters`; confirm the routed provider honours it |
 | W6-07 / W6-08 | No funding provider exists, so funded admissions refuse; the development env generator, chart and e2e producer environment do not supply the story settings |

@@ -1,6 +1,6 @@
 # WVW-R02 | Retrieval correction
 
-**State: NATIVE CORRECTIVE QUALIFICATION PASS, awaiting independent corrective acceptance. Not joined.** Compact corrective Change in the [Wave V writer group](../README.md).
+**State: SOURCE JOINED — INDEPENDENT ACCEPTANCE PENDING.** Compact corrective Change in the [Wave V writer group](../README.md). Source is on `main` `3876988b4a767c11478beff15d44ed5ff8e8a66a` (HOR baseline freeze, 2026-12-07). Not Design acceptance. Not operational activation.
 
 ## Commission and custody
 
@@ -9,11 +9,11 @@
 | Commission | The central supervisor commissioned WVW-R02 on 2026-12-07 (construction commission update, relayed to the implementing agent in its session). Remaining tasks follow their dependencies and review boundaries without further routine owner approval. |
 | Baseline | `main` `13ac46a228ccad2208673a97d8afa011695eaf38`. For qualification, `main` `d4502798ead404f5c9c6fedbf6bc8848c770aa97` was merged at `88fb639239ea7a651a0d45bcfc87d207166f23ff` without conflicts. |
 | Branch | `change/wvw-r02-retrieval-correction`, worktree `offscreen-rpg-wvw-r02`. |
-| Integration target | `implementation/domain-wave-v`. At branch creation it is `2fb3d4ee54c8cbe510e7a0c19863e8caff384977`, an ancestor of the baseline and 145 commits behind it; refresh it from `main` before the join. |
+| Integration target | Joined to `main` `3876988b4a767c11478beff15d44ed5ff8e8a66a` with Wave VI admission and execution retained. Historical target `implementation/domain-wave-v` `a67158ac2` remains for lane custody until refreshed. |
 | Acceptance owner | Wave V acceptance lead. |
 | Reviews | T01 and T03 source reviews: ACCEPT at intermediate scope. T04 source review: ACCEPT for qualification. |
 | Decisions | T03: authoritative tool-result storage is retained (CONVERGENCE §4.1–4.2); `eraseContent` stays exact-digest erasure. |
-| Not authorized | No join into the target or `main`, no archival, provider calls, shared database or deployment. The full codec capacity matrix, storage load matrix, dump/restore and replication were not assigned. Native PostgreSQL was authorized for T05 only, on an independently owned disposable instance. |
+| Join (2026-12-07) | Owner-authorized HOR consolidation: selective merge of `change/wvw-r02-retrieval-correction` onto current `main`, not a wholesale `implementation/domain-wave-v` replacement. Conflicts in `writer/compose.ts`, README and writer unit tests resolved in favor of Wave VI turn hosting plus WVW-R02 retrieval settlement. |
 
 ## Scope
 

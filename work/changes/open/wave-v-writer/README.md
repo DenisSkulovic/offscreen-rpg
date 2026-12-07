@@ -27,6 +27,17 @@
 | Not passed | WVW-10 G03/STOR-Q1 and G04/STOR-Q4 (acceptance lead); STOR-Q5 (retained); group acceptance; operational activation. |
 | Downstream edge | WVW-09 on main satisfies W6-11's WVW-09 prerequisite. W6-11's other prerequisites remain binding. |
 
+## HOR frozen baseline — WVW-R02 on main (2026-12-07)
+
+| Item | Value |
+| --- | --- |
+| Main before | `e0efb5880efc28fa12c3a0ea509eb739eea02e35` |
+| Source | `change/wvw-r02-retrieval-correction` `44f98eecc` (selective merge; not `implementation/domain-wave-v` `a67158ac2` wholesale) |
+| Publication | `main` `3876988b4a767c11478beff15d44ed5ff8e8a66a`. No force. |
+| Resolution | Kept Wave VI admission, execution, `runWriterTurn` hosting and WEB-SESSION command scope on conflict; took WVW-R02 retrieval settlement, grep/search consistency, codec saturation handling and focused proof. |
+| Proportionate checks (integration custodian) | `@offscreen/story-play` typecheck PASS; unit 305/305; `@offscreen/document-collections` unit 186/186; `@offscreen/text-versioning` unit+qualification 13/13; `@offscreen/agents` unit 135/135. Native story-play integration suites NOT RUN on the merged revision. Full monorepo `turbo typecheck` NOT RUN. |
+| Not passed | WVW-R02 independent corrective acceptance; WVW-10 G03/G04; group acceptance; W6 native/browser qualification. |
+
 **Owner authorization (2026-12-05, given directly by the owner):**
 - **Decisions:** OD-1, OD-2, OD-3, OD-4, OD-5 (passage-level ranked search) and S-1 are approved as recorded at `da55e5406`, together with PD-2.
 - **Commission:** WVW-01, WVW-03 and WVW-05 are commissioned for construction. Construction starts on integration target `implementation/domain-wave-v`, created from `main` at the commit that records this authorization.
@@ -60,7 +71,7 @@
 | [WVW-08](../../archive/2026-12/other/2026-12-06--wvw-08-writer-publication/CHANGE.md) | Purpose-specific writer composition and sealing; publication relations with the admission-to-publication composite FKs; the internal `commitPublication` body with its generated and prepared-opening predicates; retained drafts; immutable at-hand rows; archive and history reads | WVW-03, WVW-06, WVW-07, WVW-10 | 4. **DONE at source scope.** G01 PASS. Native publication proof NOT RUN, carried by WVW-09 |
 | [WVW-09](../../archive/2026-12/other/2026-12-07--wvw-09-joint-qualification/CHANGE.md) | Joint provider-free qualification of the whole boundary: foundation, opening and three continuations over a scripted model, plus an authored prepared opening | WVW-08 | 4 (proof). **DONE at source scope, joined 2026-12-07** |
 | [WVW-10](../../archive/2026-12/other/2026-12-06--wvw-10-text-storage/CHANGE.md) | Text storage correction (STOR-INV-1): Text Versioning renewed as the shared zstd codec; Collections content as collection-scoped delta chains with an indexed-text projection; on-demand historical search; one migration with backfill | WVW-02, WVW-04 (joined) | 3, before WVW-07. **DONE at source scope, joined 2026-12-06** |
-| [WVW-R02](wvw-r02-retrieval-correction/CHANGE.md) | Retrieval correction: search consistency, authority, effect settlement and observation defects, A04 reconciliation and focused qualification | WVW-09, WVW-10 | Corrective. **Commissioned 2026-12-07; native corrective qualification PASS, awaiting independent acceptance; not joined** |
+| [WVW-R02](wvw-r02-retrieval-correction/CHANGE.md) | Retrieval correction: search consistency, authority, effect settlement and observation defects, A04 reconciliation and focused qualification | WVW-09, WVW-10 | Corrective. **Source joined to `main` `3876988b4` (2026-12-07 HOR baseline); independent acceptance pending** |
 
 ```mermaid
 graph LR

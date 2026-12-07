@@ -1,5 +1,9 @@
 # Open Changes | current sprint / execution horizon
 
+**Development pause (owner direction 2026-12-07):** all construction except this consolidation is paused while the owner and ChatGPT run the Story Play package-architecture review. `QUEUE.md` stays `Current work: none`. No new commissions follow from the frozen baseline alone.
+
+**Frozen engineering baseline (2026-12-07):** `main` `3876988b4a767c11478beff15d44ed5ff8e8a66a` publishes Wave VI checkpoints, craftsmanship joins through WORKER-CRAFT-01, WEB-SESSION-01 and the WVW-R02 retrieval correction (selective merge, not wholesale domain-wave-v). Native qualification, activation and architectural acceptance remain open on their existing owners.
+
 **Construction visibility on main (owner direction 2026-12-07):** commissioned, partly built source from Wave VI, WVW-R02, UI-D01, GRAF-D01 and MONO-D01-07 is on main for inspection. It is nonfinal: no Change is Done, no gate is released, and nothing is accepted or activated by it. The lane branches and registers remain the execution authority. [Sources, failures and carried defect](../../sessions/entries/2026-12-07/repo--construction-visibility-checkpoint--9f1d135a0bd2405ba09ead85032a849c.md).
 
 **Wave III portfolio (2026-12-04):** [handoff](../../designs/committee/foundation-wave-iii/portfolio-handoff.md) to one independent committee; serial construction schedule and shared custody there.
