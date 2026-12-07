@@ -66,6 +66,8 @@
   - `hold` is refused for a non-inspector.
 - **Stop:** W6-06 lacks the `designate` dependency at dispatch.
 
+- **Trap:** `designate` runs inside `financeTransaction`, which reports any thrown error with a string `code` as `transaction_failed`. The provider must catch `InspectionRefused` and return `inspection_not_permitted`.
+
 ## T03 | Inspection reads and diff | PLANNER-READY
 
 - **Release:** after T01 and exact record sources, author independent manifest/event projections and owning DTOs. Hold served-revision/step-detail/diff portions whose exact identities depend on RH-04/H02; never infer or substitute latest content.
