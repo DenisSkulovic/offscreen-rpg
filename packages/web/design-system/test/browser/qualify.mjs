@@ -1427,24 +1427,56 @@ async function focusChoiceByKeyboard(page, x, choiceId) {
   return visited;
 }
 
-/** A real mouse click at the option's centre, after proving it is hit there. */
+/**
+ * A real mouse click at the option's centre. A disabled SelectItem sets
+ * `pointer-events: none`, so only then may the pointer land beneath it, and
+ * never on another selectable option.
+ */
 async function clickChoiceByPointer(page, x, choiceId) {
   await x.choice.click();
   await readSelectPopup(page, ROOT_ID.expression); // opening settled
   const option = page.locator(`[role="option"][data-choice-id="${choiceId}"]`);
+  await waitCount(`option ${choiceId}`, option, 1);
   await option.waitFor({ state: 'visible' });
   const box = await option.boundingBox();
   assert(box && box.width > 0 && box.height > 0, `${choiceId} has no box`);
   const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const viewport = page.viewportSize();
   assert(
-    await option.evaluate(
-      (el, p) => el.contains(document.elementFromPoint(p.x, p.y)),
-      point,
-    ),
-    `${choiceId} is not the hit target at its own centre`,
+    point.x >= 0 &&
+      point.y >= 0 &&
+      point.x < viewport.width &&
+      point.y < viewport.height,
+    `${choiceId} centre outside the viewport: ${JSON.stringify(point)}`,
+  );
+  const target = await option.evaluate((el, p) => {
+    const hit = document.elementFromPoint(p.x, p.y);
+    const hitOption = hit?.closest('[role="option"]') ?? null;
+    return {
+      disabled: el.getAttribute('aria-disabled') === 'true',
+      pointerEvents: getComputedStyle(el).pointerEvents,
+      contained: el.contains(hit),
+      otherSelectable:
+        !!hitOption &&
+        hitOption !== el &&
+        hitOption.getAttribute('aria-disabled') !== 'true',
+      hit: hit && {
+        tag: hit.tagName.toLowerCase(),
+        role: hit.getAttribute('role'),
+        slot: hit.getAttribute('data-slot'),
+        choiceId: hitOption?.dataset.choiceId ?? null,
+      },
+    };
+  }, point);
+  const witness = { choiceId, ...point, ...target };
+  const bypass = target.disabled && target.pointerEvents === 'none';
+  assert(
+    target.hit &&
+      (bypass ? !target.otherSelectable : target.contained === true),
+    `${choiceId} pointer target: ${JSON.stringify(witness)}`,
   );
   await page.mouse.click(point.x, point.y);
-  return point;
+  return witness;
 }
 
 /** Close any open popup, then require selection, label and counters. */
@@ -1485,9 +1517,10 @@ async function disabledChoiceRefusal(page, x) {
       attempts.push({ label, visited });
     }
     const label = `disabled pointer from ${selected}`;
-    const point = await clickChoiceByPointer(page, x, 'c-leave');
+    const pointer = await clickChoiceByPointer(page, x, 'c-leave');
+    assertEqual(pointer.disabled, true, `${label}: disabled semantics`);
     await expectChoiceState(page, x, selected, label);
-    attempts.push({ label, point });
+    attempts.push({ label, pointer });
   };
 
   await expectChoiceState(page, x, 'none', 'initial');
@@ -1497,7 +1530,9 @@ async function disabledChoiceRefusal(page, x) {
   await page.keyboard.press('Enter');
   await expectChoiceState(page, x, 'c-wait', 'enabled Enter');
   await refuseAll('c-wait');
-  await clickChoiceByPointer(page, x, 'c-board');
+  const enabled = await clickChoiceByPointer(page, x, 'c-board');
+  assertEqual(enabled.disabled, false, 'enabled pointer: option semantics');
+  attempts.push({ label: 'enabled pointer', pointer: enabled });
   await expectChoiceState(page, x, 'c-board', 'enabled pointer');
   await focusChoiceByKeyboard(page, x, 'c-wait');
   await page.keyboard.press('Space');
