@@ -1936,6 +1936,8 @@ function stringAttributes(attributes) {
 function wireItems(signal, scope) {
   if (signal === 'logs') {
     return list(scope?.logRecords).map((record) => ({
+      scope: scope.scope,
+      record,
       body: record?.body?.stringValue,
       requestId: stringAttributes(record?.attributes ?? []).get('requestId'),
     }));
@@ -1950,6 +1952,9 @@ function wireItems(signal, scope) {
     ].filter((kind) => metric?.[kind] !== undefined);
     need(isText(metric?.name) && kinds.length === 1, 'wire-invalid');
     return {
+      scope: scope.scope,
+      metric,
+      kind: kinds[0],
       name: metric.name,
       points: list(metric[kinds[0]]?.dataPoints).length,
     };
@@ -2017,6 +2022,250 @@ export function parseWireExport(bytes, signal, canaries) {
     }
   }
   return resources;
+}
+
+// The raw source contract of the capture positive, transcribed from dev/collector.yaml's admission
+// predicates. Raw SDK records, so scope identity is checked before the Collector would erase it.
+const HEAP_SPACES = [
+  'v8js.heap.space.name',
+  'code_large_object_space code_space large_object_space new_large_object_space new_space old_space read_only_space shared_large_object_space shared_space shared_trusted_large_object_space shared_trusted_space trusted_large_object_space trusted_space map_space',
+];
+const RESOURCE_TYPES = [
+  'v8js.resource.type',
+  'PipeWrap PipeServerWrap TCPWrap TCPServerWrap TCPSocketWrap TLSWrap Timeout Immediate TTYWrap SignalWrap FSReqCallback FSReqPromise GetAddrInfoReqWrap GetNameInfoReqWrap ProcessWrap UDPWrap MessagePort Worker FileHandleCloseReq StatWatcher FSEventWrap ShutdownWrap ConnectWrap WriteWrap Zlib HTTPParser HttpClientRequest HttpServerResponse',
+];
+const family = (unit, kind, dimension, monotonic) => ({
+  unit,
+  kind,
+  dimension,
+  monotonic,
+});
+export const METRIC_FAMILIES = Object.freeze({
+  'nodejs.eventloop.time': family(
+    's',
+    'sum',
+    ['nodejs.eventloop.state', 'active idle'],
+    true,
+  ),
+  'nodejs.eventloop.utilization': family('1', 'gauge'),
+  'v8js.gc.duration': family('s', 'histogram', [
+    'v8js.gc.type',
+    'incremental major minor weakcb',
+  ]),
+  'v8js.memory.heap.space.available_size': family('By', 'gauge', HEAP_SPACES),
+  'v8js.memory.heap.space.physical_size': family('By', 'gauge', HEAP_SPACES),
+  'v8js.memory.heap.space.size': family('By', 'sum', HEAP_SPACES, false),
+  'v8js.memory.heap.used': family('By', 'gauge', HEAP_SPACES),
+  'v8js.resource.active': family('{resource}', 'gauge', RESOURCE_TYPES),
+});
+// The pinned instrumentation also emits these once it has five samples; the Collector drops them.
+const DROPPED_FAMILIES =
+  /^nodejs\.eventloop\.delay\.(min|max|mean|stddev|p50|p90|p99)$/;
+const CUMULATIVE = 2;
+const SEVERITIES = { 9: 'info', 13: 'warn', 17: 'error' };
+const typed = (check, ...types) => ({ check, types });
+const COMPLETION_FIELDS = {
+  requestId: typed(isUuid, 'stringValue'),
+  method: typed(
+    (v) => /^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|OTHER)$/.test(v),
+    'stringValue',
+  ),
+  status: typed((v) => Number(v) >= 100 && Number(v) <= 599, 'intValue'),
+  responseTime: typed(
+    (v) => Number(v) >= 0 && Number(v) <= 86_400_000,
+    'intValue',
+    'doubleValue',
+  ),
+};
+const LOG_BODIES = {
+  'request completed': COMPLETION_FIELDS,
+  'request failed': COMPLETION_FIELDS,
+  'api listening': {
+    port: typed((v) => Number(v) >= 1 && Number(v) <= 65_535, 'intValue'),
+  },
+  'database connection error outside a request': {},
+  'api startup failed': {},
+  'nest warning': {},
+  'nest error': {},
+};
+
+const onlyKeys = (value, keys) =>
+  value !== null &&
+  typeof value === 'object' &&
+  Object.keys(value).every((key) => keys.includes(key));
+
+/** The attributes are exactly `fields`, each with its declared OTLP value type. */
+function checkTyped(attributes = [], fields, code) {
+  need(
+    Array.isArray(attributes) &&
+      attributes.length === Object.keys(fields).length,
+    code,
+  );
+  const seen = new Set();
+  for (const entry of attributes) {
+    const field = Object.hasOwn(fields, entry?.key) && fields[entry.key];
+    need(
+      field && !seen.has(entry.key) && onlyKeys(entry, ['key', 'value']),
+      code,
+    );
+    seen.add(entry.key);
+    const types = Object.keys(entry.value ?? {});
+    need(
+      types.length === 1 &&
+        field.types.includes(types[0]) &&
+        field.check(entry.value[types[0]]),
+      code,
+    );
+  }
+}
+
+function checkScope(scope, name, version) {
+  need(
+    onlyKeys(scope, ['name', 'version']) &&
+      scope.name === name &&
+      scope.version === version,
+    'capture-scope',
+  );
+}
+
+function checkLogRecord({ scope, record, body }) {
+  checkScope(scope, '@opentelemetry/instrumentation-pino', '0.69.0');
+  need(
+    onlyKeys(record, [
+      'timeUnixNano',
+      'observedTimeUnixNano',
+      'severityNumber',
+      'severityText',
+      'body',
+      'attributes',
+      'droppedAttributesCount',
+      'flags',
+      'traceId',
+      'spanId',
+      'eventName',
+    ]) &&
+      !record.traceId &&
+      !record.spanId &&
+      !record.eventName &&
+      !record.flags &&
+      !record.droppedAttributesCount,
+    'capture-log-record',
+  );
+  need(
+    onlyKeys(record.body, ['stringValue']) && Object.hasOwn(LOG_BODIES, body),
+    'capture-log-body',
+  );
+  need(
+    Object.hasOwn(SEVERITIES, record.severityNumber) &&
+      record.severityText === SEVERITIES[record.severityNumber],
+    'capture-log-severity',
+  );
+  checkTyped(
+    record.attributes,
+    {
+      service: typed((v) => v === 'game-api', 'stringValue'),
+      ...LOG_BODIES[body],
+    },
+    'capture-log-field',
+  );
+}
+
+function checkMetric({ scope, metric, kind, name }) {
+  checkScope(scope, '@opentelemetry/instrumentation-runtime-node', '0.36.0');
+  const dropped = DROPPED_FAMILIES.test(name);
+  need(
+    dropped || Object.hasOwn(METRIC_FAMILIES, name),
+    'capture-metric-family',
+  );
+  const expected = dropped ? family('s', 'gauge') : METRIC_FAMILIES[name];
+  need(
+    onlyKeys(metric, ['name', 'description', 'unit', 'metadata', kind]) &&
+      !metric.metadata?.length &&
+      kind === expected.kind &&
+      metric.unit === expected.unit,
+    'capture-metric-type',
+  );
+  const data = metric[kind];
+  need(
+    onlyKeys(data, ['dataPoints', 'aggregationTemporality', 'isMonotonic']) &&
+      (kind === 'gauge'
+        ? data.aggregationTemporality === undefined
+        : data.aggregationTemporality === CUMULATIVE) &&
+      (kind === 'sum'
+        ? (data.isMonotonic ?? false) === expected.monotonic
+        : data.isMonotonic === undefined),
+    'capture-metric-type',
+  );
+  const [key, values] = expected.dimension ?? [];
+  const fields = key
+    ? { [key]: typed((v) => values.split(' ').includes(v), 'stringValue') }
+    : {};
+  for (const point of data.dataPoints) {
+    need(
+      onlyKeys(point, [
+        'attributes',
+        'startTimeUnixNano',
+        'timeUnixNano',
+        'asDouble',
+        'asInt',
+        'count',
+        'sum',
+        'bucketCounts',
+        'explicitBounds',
+        'min',
+        'max',
+        'flags',
+        'exemplars',
+      ]) && !point.exemplars?.length,
+      'capture-metric-point',
+    );
+    checkTyped(point.attributes, fields, 'capture-metric-attributes');
+  }
+}
+
+/**
+ * The capture positive's field, type and instrument contract over parsed API+Web exports. Every
+ * record must conform; each process must show ELU and heap, and the eight families must all occur.
+ */
+export function checkCaptureContract(logs, metrics) {
+  for (const resource of logs) {
+    need(resource.service === 'game-api', 'capture-log-service');
+    resource.items.forEach(checkLogRecord);
+  }
+  const seen = new Map();
+  const families = new Set();
+  for (const { service, instance, items } of metrics) {
+    items.forEach(checkMetric);
+    const id = `${service} ${instance}`;
+    if (!seen.has(id)) seen.set(id, new Set());
+    for (const { name, points } of items) {
+      if (points === 0) continue;
+      seen.get(id).add(name);
+      families.add(name);
+    }
+  }
+  for (const service of ['game-api', 'game-web']) {
+    need(
+      [...seen].some(
+        ([id, names]) =>
+          id.startsWith(`${service} `) &&
+          names.has('nodejs.eventloop.utilization') &&
+          names.has('v8js.memory.heap.used'),
+      ),
+      'capture-runtime-absent',
+    );
+  }
+  need(
+    Object.keys(METRIC_FAMILIES).every((name) => families.has(name)),
+    'capture-family-absent',
+  );
+  const instances = (service) =>
+    metrics.filter((r) => r.service === service).map((r) => r.instance);
+  const api = instances('game-api');
+  need(
+    instances('game-web').every((i) => !api.includes(i)),
+    'capture-instance',
+  );
 }
 
 const ATTEMPT_KEYS = [
@@ -2744,6 +2993,24 @@ async function observeWindow(run, recordsDir, started) {
   }
 }
 
+/** At the end of the window the same processes are still alive and still answer. */
+async function stillResponsive(run, children) {
+  checkpoint(run);
+  const { ports } = run.record;
+  for (const { kind, child } of children) {
+    need(child.exited() === null, 'wire-app-exited');
+    const target =
+      kind === 'api'
+        ? { port: ports.api, ca: run.apiCert, path: '/healthz/ready' }
+        : { port: ports.web, path: '/' };
+    need(
+      (await answered(run, { ...target, method: 'GET' })) === 200,
+      'wire-unresponsive',
+    );
+    need(child.exited() === null, 'wire-app-exited');
+  }
+}
+
 /** SIGTERM within the deadline. A forced kill is a failure; a child that survives it is unknown. */
 async function stopApp(run, { kind, child }) {
   if (child.exited() !== null && !child.alive()) return true;
@@ -2782,7 +3049,6 @@ async function trial(run, caseId, { web = false } = {}) {
       roots: run.roots,
       wirePort: run.wirePort,
     });
-    const started = run.driver.now();
     const api = await launch(run, children, 'api', env);
     const webChild = web
       ? await launch(run, children, 'web', webEnv(run))
@@ -2798,12 +3064,11 @@ async function trial(run, caseId, { web = false } = {}) {
         'wire-request',
       );
     }
+    // The window opens only once every application is healthy and the requests have completed.
+    const started = run.driver.now();
     await observeWindow(run, receiver.recordsDir, started);
-    checkpoint(run);
-    need(
-      children.every(({ child }) => child.exited() === null),
-      'wire-app-exited',
-    );
+    const observedMs = Math.trunc(run.driver.now() - started);
+    await stillResponsive(run, children);
     const hashOf = (path) => (path === undefined ? null : fileHash(path));
     evidence = {
       case: caseId,
@@ -2821,7 +3086,7 @@ async function trial(run, caseId, { web = false } = {}) {
       process: { pid: api.pid, startTicks: api.startTicks },
       healthy: true,
       completedRequestId,
-      observedMs: Math.trunc(run.driver.now() - started),
+      observedMs,
     };
   } catch (error) {
     fail(error);
@@ -2873,18 +3138,13 @@ async function trial(run, caseId, { web = false } = {}) {
   return result;
 }
 
-/** The normal API+Web positive: nonempty API log and metrics, and Web metrics of its own process. */
+/** The normal API+Web positive: the transport predicates, then the raw source contract. */
 function checkCapture(run, evidence) {
-  const row = selectCase('W-A+');
-  checkAttempt(evidence, row, run.expected, new Set());
-  const metrics = parseWireExport(evidence.metrics, 'metrics', run.canaries);
-  const instances = (service) =>
-    metrics
-      .filter((r) => r.service === service && r.items.some((i) => i.points > 0))
-      .map((r) => r.instance);
-  const api = instances('game-api');
-  const web = instances('game-web');
-  need(web.length > 0 && web.every((i) => !api.includes(i)), 'wire-web-absent');
+  checkAttempt(evidence, selectCase('W-A+'), run.expected, new Set());
+  checkCaptureContract(
+    parseWireExport(evidence.logs, 'logs', run.canaries),
+    parseWireExport(evidence.metrics, 'metrics', run.canaries),
+  );
 }
 
 function discard(directory) {
@@ -2944,8 +3204,7 @@ const pinsLine = (phase, run) =>
 
 /**
  * G1-W: the API+Web capture, then the seven API-only cases. Admission and the image pin precede any
- * role read. The capture's raw records stay in its private directory: its field, type and instrument
- * contract is not verified here.
+ * role read. The capture's raw records stay in its private directory.
  */
 async function wire(args, admission, deps) {
   const run = { driver: deps.wire.driver };
@@ -3005,7 +3264,7 @@ async function wireMatrix(run) {
   const pass =
     matrix.pass && capture.primary === 'ok' && !retained && !run.interrupted;
   lines.push(
-    `${pass ? 'ok' : 'refuse'} wire retained=${retained ? 'yes' : 'no'} capture-field-contract=not-verified`,
+    `${pass ? 'ok' : 'refuse'} wire retained=${retained ? 'yes' : 'no'} capture-field-contract=${capture.primary === 'ok' ? 'verified' : 'failed'}`,
   );
   const text = `${lines.join('\n')}\n`;
   return { code: pass ? 0 : 1, out: pass ? text : '', err: pass ? '' : text };
@@ -3352,6 +3611,15 @@ async function holdAndTerminate(run, state) {
     (await answered(run, { ...target, path: '/healthz/live' })) === 200,
     'shutdown-liveness',
   );
+  // Both signals must already be at the receiver: a final flush is best effort, not evidence.
+  need(
+    await poll(driver, WIRE_DEADLINES_MS.observe, () => {
+      checkpoint(run);
+      need(child.exited() === null, 'shutdown-child-exited');
+      return apiSignalsExported(run, state.recordsDir, completeLines);
+    }),
+    'shutdown-signals-absent',
+  );
   checkpoint(run);
   state.held = true;
   child.send('hold');
@@ -3425,21 +3693,36 @@ async function holdAndTerminate(run, state) {
   });
 }
 
-/** Actual API log records and metric points at the receiver, separate from the ordering verdict. */
-function checkApiSignals(run, directory) {
+/** While the receiver is writing, an unterminated last line is not yet evidence. */
+const completeLines = (bytes) => bytes.subarray(0, bytes.lastIndexOf(10) + 1);
+
+/** An API request completion log and a runtime metric point of that same process instance. */
+function apiSignalsExported(run, directory, view = (bytes) => bytes) {
   const exported = (signal) =>
     parseWireExport(
-      readRecords(join(directory, `${signal}.json`)),
+      view(readRecords(join(directory, `${signal}.json`))),
       signal,
       run.canaries,
-    )
-      .filter((r) => r.service === 'game-api')
-      .flatMap((r) => r.items);
-  need(
-    exported('logs').length > 0 &&
-      exported('metrics').some((i) => i.points > 0),
-    'shutdown-signals-absent',
+    ).filter((r) => r.service === 'game-api');
+  const logged = new Set(
+    exported('logs')
+      .filter((r) =>
+        r.items.some((i) => i.body === STATIC_BODY && isUuid(i.requestId)),
+      )
+      .map((r) => r.instance),
   );
+  return exported('metrics').some(
+    (r) =>
+      logged.has(r.instance) &&
+      r.items.some(
+        (i) => Object.hasOwn(METRIC_FAMILIES, i.name) && i.points > 0,
+      ),
+  );
+}
+
+/** The final records, parsed strictly, separate from the ordering verdict. */
+function checkApiSignals(run, directory) {
+  need(apiSignalsExported(run, directory), 'shutdown-signals-absent');
 }
 
 /**
@@ -3463,6 +3746,7 @@ async function shutdownTrial(run) {
       'wire-not-built',
     );
     await startReceiver(run, 'W-A+', receiver);
+    state.recordsDir = receiver.recordsDir;
     need(
       (await driver.listening(record.ports.api)) === false,
       'wire-port-busy',

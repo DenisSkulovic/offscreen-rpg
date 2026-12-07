@@ -26,6 +26,7 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { test } from 'node:test';
 import { fileURLToPath, URL, URLSearchParams } from 'node:url';
+import { runInNewContext } from 'node:vm';
 
 import { projectName, SENTINEL } from '../../../development/config.mjs';
 import { SERVICE_SPECS } from '../../../development/observability-custody.mjs';
@@ -36,6 +37,7 @@ import {
 import {
   admit,
   checkAuthRefused,
+  checkCaptureContract,
   checkLogMarker,
   classifySeries,
   cliDeps,
@@ -45,6 +47,7 @@ import {
   evaluateShutdown,
   evaluateWireMatrix,
   loopbackRequest,
+  METRIC_FAMILIES,
   parseArgs,
   parseVector,
   parseWireExport,
@@ -1141,40 +1144,74 @@ const resource = (extra = {}) => ({
   }),
 });
 const line = (value) => Buffer.from(`${JSON.stringify(value)}\n`);
-const logLine = ({ requestId = WIRE_REQUEST_ID, extra } = {}) =>
+const PINO_SCOPE = {
+  name: '@opentelemetry/instrumentation-pino',
+  version: '0.69.0',
+};
+const RUNTIME_SCOPE = {
+  name: '@opentelemetry/instrumentation-runtime-node',
+  version: '0.36.0',
+};
+const logRecord = (requestId = WIRE_REQUEST_ID) => ({
+  severityNumber: 9,
+  severityText: 'info',
+  body: { stringValue: 'request completed' },
+  attributes: [
+    ...attributes({ service: 'game-api', requestId, method: 'GET' }),
+    { key: 'status', value: { intValue: '404' } },
+    { key: 'responseTime', value: { intValue: '1' } },
+  ],
+  traceId: '',
+  spanId: '',
+});
+const logLine = ({
+  requestId,
+  extra,
+  record = logRecord(requestId),
+  scope = PINO_SCOPE,
+} = {}) =>
   line({
     resourceLogs: [
       {
         resource: resource(extra),
-        scopeLogs: [
-          {
-            logRecords: [
-              {
-                body: { stringValue: 'request completed' },
-                attributes: attributes({ requestId }),
-              },
-            ],
-          },
-        ],
+        scopeLogs: [{ scope, logRecords: [record] }],
       },
     ],
   });
-const metricLine = ({ points = [{}], extra } = {}) =>
+const SAMPLE_VALUES = {
+  'nodejs.eventloop.state': 'active',
+  'v8js.gc.type': 'minor',
+  'v8js.heap.space.name': 'new_space',
+  'v8js.resource.type': 'Timeout',
+};
+const metric = (name) => {
+  const { unit, kind, dimension, monotonic } = METRIC_FAMILIES[name];
+  const point = dimension
+    ? {
+        attributes: attributes({
+          [dimension[0]]: SAMPLE_VALUES[dimension[0]],
+        }),
+      }
+    : {};
+  return {
+    name,
+    unit,
+    [kind]: {
+      dataPoints: [point],
+      ...(kind === 'gauge' ? {} : { aggregationTemporality: 2 }),
+      ...(monotonic ? { isMonotonic: true } : {}),
+    },
+  };
+};
+const allMetrics = () => Object.keys(METRIC_FAMILIES).map(metric);
+const metricLine = ({
+  extra,
+  metrics = allMetrics(),
+  scope = RUNTIME_SCOPE,
+} = {}) =>
   line({
     resourceMetrics: [
-      {
-        resource: resource(extra),
-        scopeMetrics: [
-          {
-            metrics: [
-              {
-                name: 'nodejs.eventloop.utilization',
-                gauge: { dataPoints: points },
-              },
-            ],
-          },
-        ],
-      },
+      { resource: resource(extra), scopeMetrics: [{ scope, metrics }] },
     ],
   });
 
@@ -1407,7 +1444,19 @@ test('all seven pass only with healthy matching positives', () => {
     [{ logs: Buffer.alloc(0) }, 'wire-log-absent'],
     [{ logs: logLine({ requestId: INSTANCE }) }, 'wire-log-absent'],
     [{ metrics: Buffer.alloc(0) }, 'wire-metric-absent'],
-    [{ metrics: metricLine({ points: [] }) }, 'wire-metric-absent'],
+    [
+      {
+        metrics: metricLine({
+          metrics: [
+            {
+              ...metric('nodejs.eventloop.utilization'),
+              gauge: { dataPoints: [] },
+            },
+          ],
+        }),
+      },
+      'wire-metric-absent',
+    ],
     [{ source: 'd'.repeat(40) }, 'wire-mismatch'],
     [{ image: `sha256:${hash('8')}` }, 'wire-mismatch'],
     [{ configSha256: hash('8') }, 'wire-mismatch'],
@@ -1678,8 +1727,13 @@ async function wireFixture(t, faults = {}) {
     assert.ok(file.endsWith('/apps/api/test/fixtures/d1-native-shutdown.mjs'));
     assert.equal(env.HTTPS_PROXY, undefined);
     const records = exportsFor(env);
-    writeFileSync(join(records, 'logs.json'), logLine());
-    writeFileSync(join(records, 'metrics.json'), metricLine());
+    const written = faults.preHold ?? {
+      logs: logLine(),
+      metrics: metricLine(),
+    };
+    for (const [signal, bytes] of Object.entries(written)) {
+      writeFileSync(join(records, `${signal}.json`), bytes);
+    }
     const messages = [];
     const push = (...names) => {
       for (const event of names) {
@@ -1774,15 +1828,18 @@ async function wireFixture(t, faults = {}) {
     listening: async (port) => listening.has(port),
     handshake: async () => faults.handshake !== false,
     request: async ({ path }) => ({
-      status: path.startsWith('/api/nonexistent')
-        ? 404
-        : path === '/api/anything'
-          ? 403
-          : 200,
+      status:
+        faults.status?.({ path, clock }) ??
+        (path.startsWith('/api/nonexistent')
+          ? 404
+          : path === '/api/anything'
+            ? 403
+            : 200),
     }),
     spawn: ({ file, env, cwd }) => {
       const kind = cwd.endsWith('web') ? 'web' : 'api';
       events.push(`spawn ${kind} ${file}`);
+      clock += faults.startupMs ?? 0;
       assert.equal(env.HTTPS_PROXY, undefined);
       const records = exportsFor(env);
       if (records) {
@@ -2309,5 +2366,159 @@ test('command runner refuses failure and oversized output', async () => {
     `process.stdout.write("x".repeat(${COMMAND_OUTPUT_LIMIT + 1}))`,
   ]) {
     await assert.rejects(node(script), { code: 'command-failed' });
+  }
+});
+
+test('the observation window opens after readiness and ends responsive', async (t) => {
+  const slow = await wireFixture(t, { startupMs: 40_000 });
+  const result = await slow.wire();
+  assert.equal(result.code, 0, result.err);
+  assert.match(result.out, /capture primary=ok cleanup=ok observed-ms=35000/);
+  assert.match(result.out, /capture-field-contract=verified/);
+  const dead = await wireFixture(t, {
+    status: ({ path, clock }) =>
+      path === '/healthz/ready' && clock >= 35_000 ? 503 : undefined,
+  });
+  const { err } = await dead.wire();
+  assert.match(err, /capture primary=wire-unresponsive cleanup=ok/);
+  assert.match(err, /capture-field-contract=failed/);
+});
+
+test('the capture contract rejects any record outside the source schema', () => {
+  const WEB = '33333333-3333-4333-8333-333333333333';
+  const web = { 'service.name': 'game-web', 'service.instance.id': WEB };
+  const check = ({ log = {}, api = {}, other = { extra: web } } = {}) =>
+    checkCaptureContract(
+      parseWireExport(logLine(log), 'logs', [WIRE_CANARY]),
+      parseWireExport(
+        Buffer.concat([metricLine(api), metricLine(other)]),
+        'metrics',
+        [WIRE_CANARY],
+      ),
+    );
+  check();
+  const delay = {
+    name: 'nodejs.eventloop.delay.p99',
+    unit: 's',
+    gauge: { dataPoints: [{}] },
+  };
+  check({ api: { metrics: [...allMetrics(), delay] } });
+
+  const record = (patch) => ({ log: { record: { ...logRecord(), ...patch } } });
+  const field = (key, value) =>
+    record({ attributes: [...logRecord().attributes, { key, value }] });
+  const changed = (name, patch) => ({
+    api: {
+      metrics: allMetrics().map((m) =>
+        m.name === name ? { ...m, ...patch } : m,
+      ),
+    },
+  });
+  const ELU = 'nodejs.eventloop.utilization';
+  const without = allMetrics().filter((m) => m.name !== 'v8js.gc.duration');
+  for (const [input, code] of [
+    [{ log: { scope: { ...PINO_SCOPE, version: '0.68.0' } } }, 'capture-scope'],
+    [{ log: { extra: web } }, 'capture-log-service'],
+    [record({ body: { stringValue: 'raw GET /x' } }), 'capture-log-body'],
+    [record({ severityText: 'warn' }), 'capture-log-severity'],
+    [record({ traceId: 'ab' }), 'capture-log-record'],
+    [field('context', { stringValue: 'x' }), 'capture-log-field'],
+    [field('err.name', { stringValue: 'x' }), 'capture-log-field'],
+    [
+      record({
+        attributes: logRecord().attributes.map((a) =>
+          a.key === 'status' ? { ...a, value: { stringValue: '404' } } : a,
+        ),
+      }),
+      'capture-log-field',
+    ],
+    [
+      { api: { metrics: [...allMetrics(), { ...delay, name: 'other' }] } },
+      'capture-metric-family',
+    ],
+    [changed(ELU, { unit: 's' }), 'capture-metric-type'],
+    [
+      changed('v8js.memory.heap.space.size', {
+        sum: { dataPoints: [], aggregationTemporality: 1 },
+      }),
+      'capture-metric-type',
+    ],
+    [
+      changed(ELU, {
+        gauge: { dataPoints: [{ attributes: attributes({ pid: '1' }) }] },
+      }),
+      'capture-metric-attributes',
+    ],
+    [
+      changed('v8js.resource.active', {
+        gauge: {
+          dataPoints: [
+            { attributes: attributes({ 'v8js.resource.type': 'Private' }) },
+          ],
+        },
+      }),
+      'capture-metric-attributes',
+    ],
+    [{ other: {} }, 'capture-runtime-absent'],
+    [
+      { api: { metrics: without }, other: { extra: web, metrics: without } },
+      'capture-family-absent',
+    ],
+    [{ other: { extra: { 'service.name': 'game-web' } } }, 'capture-instance'],
+  ]) {
+    assert.throws(() => check(input), { code }, code);
+  }
+});
+
+test('shutdown never holds before both API signals are exported', async (t) => {
+  const otherInstance = metricLine({
+    extra: { 'service.instance.id': '33333333-3333-4333-8333-333333333333' },
+  });
+  for (const preHold of [
+    {},
+    { logs: logLine() },
+    { metrics: metricLine() },
+    { logs: logLine(), metrics: otherInstance },
+    { logs: logLine().subarray(0, -1), metrics: metricLine() },
+  ]) {
+    const f = await wireFixture(t, { preHold });
+    const { err } = await f.shutdown();
+    assert.match(err, /primary=shutdown-signals-absent /);
+    assert.ok(!f.sent.includes('hold'));
+    settled(f);
+  }
+});
+
+test('failed database close or telemetry shutdown is never reported as ended', async () => {
+  const source = readFileSync(
+    new URL(
+      '../../../../apps/api/test/fixtures/d1-native-shutdown.mjs',
+      import.meta.url,
+    ),
+    'utf8',
+  );
+  const declaration = (name) =>
+    source.match(new RegExp(`^function ${name}\\(.*?^}$`, 'ms'))[0];
+  const events = [];
+  const wrappers = runInNewContext(
+    `${declaration('observeDatabase')}
+${declaration('observeTelemetry')}
+({ observeDatabase, observeTelemetry })`,
+    { emit: (event) => events.push(event) },
+  );
+  const failure = new Error('close failed');
+  const reject = async () => {
+    throw failure;
+  };
+  const database = { checkConnection: reject, close: reject };
+  wrappers.observeDatabase(database);
+  for (const [operation, expected] of [
+    [database.close, ['db.close.begin', 'fixture.failed']],
+    [wrappers.observeTelemetry(reject), ['telemetry.begin', 'fixture.failed']],
+    [database.checkConnection, ['probe.begin', 'probe.end']],
+  ]) {
+    events.length = 0;
+    await assert.rejects(operation(), (error) => error === failure);
+    assert.deepEqual(events, expected);
   }
 });
