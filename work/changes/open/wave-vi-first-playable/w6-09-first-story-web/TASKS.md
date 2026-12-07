@@ -1,7 +1,7 @@
 # W6-09 | Task queue
 
 - **Base:** latest `implementation/wave-vi-first-playable`, including accepted ownerTag source. Actual W6-08 DTO outputs release relevant screen source before its full join; joined API and executable predecessors required for final activation/qualification. Record consumed SHA at dispatch.
-- **State:** commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07). T01 done at unit scope; `next build` and browser behaviour NOT RUN. **Selected task:** T02 and T05 after the W6-08 DTO source is committed.
+- **State:** commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07). T01 done at unit scope; `next build` and browser behaviour NOT RUN. T02 source is committed (16 tests in a composition with the unjoined W6-08 source); this branch does not typecheck until W6-08 joins. **Selected task:** T05.
 - **Contract owners:** [FSX](../../../../designs/open/first-story-experience/E2-CANDIDATE.md) and [CHANGE](CHANGE.md).
 - **Shared locks:** `apps/web/next.config.ts`, `pnpm-workspace.yaml` and the lockfile (custodian).
 - **DAG (source):** T01 → (T02 ∥ T05); T02 → T03 → T04; T05 → T06; all → T07. T02/T05 consume the corresponding W6-08 T03 owning DTO source; T03 consumes selection DTOs; T06 consumes the player phase/event contract. Use MSW and Testing Library against canonical schemas, not a running Temporal stack. Real route integration and final join retain joined predecessors.
@@ -55,6 +55,9 @@
   - An error is not shown as empty.
   - Paging.
 - **Stop:** none.
+
+- **Done:** `@offscreen/stories-web` (`HomeScreen`, `MyStoriesScreen`, `StoriesSkeleton`; `./server` loaders take `{apiOrigin, cookie, ownerTag}`). `msw` 2.11.3 is pinned directly; it has no catalog entry. "No matches" cannot occur until search exists (confirm). T03 or T04 owns reading the local recovery pointer on Home.
+- **For T07:** add the package to `transpilePackages` and the web dependencies; add `@source "../../../packages/web/stories/src"` to `apps/web/app/globals.css` (not in T07's write list); extend the React, Query and browser-import lint rules to the package, excluding `src/server/**` from the browser-import block.
 
 ## T03 | New story form | PLANNER-READY
 
