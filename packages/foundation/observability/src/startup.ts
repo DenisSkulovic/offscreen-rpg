@@ -54,9 +54,12 @@ const METRIC_INTERVAL_MS = 15_000;
  * Backend outage loses telemetry and never affects the application.
  */
 export function startTelemetry(options: TelemetryOptions): Telemetry {
-  if (options.enabled !== true) return NOOP;
-  if (!options.endpoint)
+  if (options.enabled !== true) {
+    return NOOP;
+  }
+  if (!options.endpoint) {
     throw new Error('Telemetry is enabled without an endpoint.');
+  }
   let endpoint: URL;
   try {
     endpoint = new URL(options.endpoint);
@@ -67,13 +70,15 @@ export function startTelemetry(options: TelemetryOptions): Telemetry {
     throw new Error('Telemetry endpoint must be http or https.');
   }
   const ratio = options.sampleRatio ?? 0.1;
-  if (!(ratio >= 0 && ratio <= 1))
+  if (!(ratio >= 0 && ratio <= 1)) {
     throw new Error('Telemetry sample ratio must be within 0..1.');
+  }
 
   // ESM imports of CommonJS packages (Pino) bypass `require` patching; the import hook makes
   // instrumentation effective for modules loaded after this point.
-  if (options.esmHook !== false)
+  if (options.esmHook !== false) {
     register('@opentelemetry/instrumentation/hook.mjs', import.meta.url);
+  }
 
   const url = endpoint.origin;
   const traces = options.traces === true;
