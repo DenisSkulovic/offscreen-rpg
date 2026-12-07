@@ -51,6 +51,7 @@ module.exports = {
       name: 'no-unresolvable',
       comment:
         'Every import must resolve through package `exports`: catches non-exported subpaths, deleted packages and missing builds.',
+      // Stays warn: 2 findings, `playwright` (tools/api-integration d08 scripts) and `pg` (tools/verification, DB-owner conditional). Owners: INFRA (d08 retirement) and the DB owner. Flips to error when both are retired or declared.
       severity: 'warn',
       from: {},
       to: { couldNotResolve: true },
@@ -59,21 +60,26 @@ module.exports = {
       name: 'no-undeclared',
       comment:
         'Third-party imports must be declared in the importing package manifest (root-hoisted packages do not count).',
-      severity: 'warn',
+      severity: 'error',
       from: {},
       to: { dependencyTypes: ['npm-no-pkg', 'npm-unknown'] },
     },
     {
       name: 'no-dev-dep-in-production',
-      comment: 'Production source imports only `dependencies`.',
-      severity: 'warn',
+      comment:
+        'Production source imports only `dependencies` and `peerDependencies`; a module also declared in either (for example a peer that is a devDependency for tests) is allowed.',
+      severity: 'error',
       from: { path: PRODUCTION_SOURCE, pathNot: TEST_FILES },
-      to: { dependencyTypes: ['npm-dev'] },
+      to: {
+        dependencyTypes: ['npm-dev'],
+        dependencyTypesNot: ['npm', 'npm-peer'],
+      },
     },
     {
       name: 'no-cross-package-relative',
       comment:
         'A relative or absolute file import must stay inside its own workspace; import another workspace by package name.',
+      // Stays warn: 64 findings, relative imports into `infra/` and `tools/dev-environments` (not workspaces, no public export). Owners: INFRA and DEV legacy retirement, verification. Flips to error when those trees are retired or export a public surface.
       severity: 'warn',
       from: { path: `^(${PKG})/` },
       to: { dependencyTypes: ['local'], pathNot: '^$1/' },
@@ -81,6 +87,7 @@ module.exports = {
     {
       name: 'no-cycle',
       comment: 'No circular runtime imports.',
+      // Stays warn: 3 findings in `infra/platform/observability` (INFRA) and `tools/dev-environments` (DEV legacy). Flips to error when they are broken or retired.
       severity: 'warn',
       from: {},
       to: { circular: true },
@@ -89,7 +96,7 @@ module.exports = {
       name: 'no-import-app',
       comment:
         "Apps are composition roots; nothing imports another workspace's app. The one exception (tools/api-integration) is checked by no-import-app-api-integration.",
-      severity: 'warn',
+      severity: 'error',
       from: { path: `^(${PKG})/`, pathNot: '^tools/api-integration/' },
       to: { path: '^apps/', pathNot: '^$1/' },
     },
@@ -97,7 +104,7 @@ module.exports = {
       name: 'no-import-app-api-integration',
       comment:
         'tools/api-integration may import only @offscreen/api exports ./app and ./config (resolved dist/src/app.js and dist/src/config/env.schema.js).',
-      severity: 'warn',
+      severity: 'error',
       from: { path: '^tools/api-integration/' },
       to: {
         path: '^apps/',
@@ -111,7 +118,7 @@ module.exports = {
     {
       name: 'no-import-tool',
       comment: 'Runtime (apps and packages) never reaches tools/.',
-      severity: 'warn',
+      severity: 'error',
       from: { path: '^(apps|packages)/' },
       to: { path: '^tools/' },
     },
@@ -119,7 +126,7 @@ module.exports = {
       name: 'retired-identity',
       comment:
         'Retired workspace names (specifier or resolved directory) and retired @offscreen/db subpaths stay denied even if an alias returns.',
-      severity: 'warn',
+      severity: 'error',
       from: {},
       to: {
         path: [
@@ -136,14 +143,14 @@ module.exports = {
       name: 'browser-no-server',
       comment:
         'Browser roots (web package source outside /server/) never import core modules, server libraries, non-web workspace files outside a schemas closure, or any /server/ path.',
-      severity: 'warn',
+      severity: 'error',
       from: BROWSER_ROOT,
       to: { dependencyTypes: ['core'] },
     },
     {
       name: 'browser-no-server',
       comment: 'See first browser-no-server rule: server libraries.',
-      severity: 'warn',
+      severity: 'error',
       from: BROWSER_ROOT,
       to: { path: [SERVER_EXTERNALS, BETTER_AUTH_SERVER_ROOT] },
     },
@@ -151,7 +158,7 @@ module.exports = {
       name: 'browser-no-server',
       comment:
         'See first browser-no-server rule: non-web workspace files and /server/ paths.',
-      severity: 'warn',
+      severity: 'error',
       from: BROWSER_ROOT,
       to: {
         path: ['^(packages/(?!web/)|apps/|tools/)', '/server/'],
@@ -162,6 +169,7 @@ module.exports = {
       name: 'schemas-pure',
       comment:
         'A `./schemas` closure stays browser-safe: no core modules, server libraries, @offscreen/db or /db/ paths.',
+      // Stays warn: 1 finding, `packages/commerce/usage/src/schemas.ts` imports `node:crypto`. Owner: Usage (a purity decision, not an import fix). Flips to error when resolved.
       severity: 'warn',
       from: { path: SCHEMAS_SOURCE },
       to: { dependencyTypes: ['core'] },
@@ -170,6 +178,7 @@ module.exports = {
       name: 'schemas-pure',
       comment:
         'See first schemas-pure rule: server libraries, db package and /db/ paths.',
+      // Stays warn: 1 finding, `packages/commerce/usage/src/schemas.ts` imports `node:crypto`. Owner: Usage (a purity decision, not an import fix). Flips to error when resolved.
       severity: 'warn',
       from: { path: SCHEMAS_SOURCE },
       to: {
@@ -185,7 +194,7 @@ module.exports = {
       name: 'web-peer-isolation',
       comment:
         'A web package imports no other web package except the shared leaf design-system (document-viewer joins when its Change creates it).',
-      severity: 'warn',
+      severity: 'error',
       from: { path: '^packages/web/([^/]+)/', pathNot: TEST_FILES },
       to: {
         path: '^packages/web/',
@@ -196,7 +205,7 @@ module.exports = {
       name: 'workflow-deterministic',
       comment:
         'Graph pre-check only (the Temporal bundler and replay tests stay the authority): workflow code reaches no core module, activity, database, provider SDK or Temporal activity/client/worker.',
-      severity: 'warn',
+      severity: 'error',
       from: {
         path: '(^|/)src/workflows/|\\.workflow\\.ts$',
         pathNot: TEST_FILES,
@@ -207,7 +216,7 @@ module.exports = {
       name: 'workflow-deterministic',
       comment:
         'See first workflow-deterministic rule: non-deterministic targets.',
-      severity: 'warn',
+      severity: 'error',
       from: {
         path: '(^|/)src/workflows/|\\.workflow\\.ts$',
         pathNot: TEST_FILES,
@@ -226,7 +235,7 @@ module.exports = {
       name: 'testing-subpath-test-only',
       comment:
         'The object-storage `./testing` export is imported only from test files (temporal-payloads `./testing` joins when that package lands).',
-      severity: 'warn',
+      severity: 'error',
       from: { pathNot: TEST_FILES },
       to: { path: '^packages/foundation/object-storage/dist/testing\\.js$' },
     },
@@ -234,7 +243,7 @@ module.exports = {
       name: 'sql-free',
       comment:
         'Browser roots, schemas closures and entitlements source reach no database access. Overlaps browser-no-server/schemas-pure targets on purpose (distinct legacy code). Edges from tools to @offscreen/db-migrations are unchecked, as with module-graph today.',
-      severity: 'warn',
+      severity: 'error',
       from: {
         path: [
           BROWSER_ROOT.path,
@@ -249,7 +258,7 @@ module.exports = {
       name: 'db-package-leaf',
       comment:
         '@offscreen/db source imports no workspace package except @offscreen/config.',
-      severity: 'warn',
+      severity: 'error',
       from: { path: '^packages/foundation/db/src/' },
       to: {
         path: '^(apps/|tools/|packages/)',
@@ -260,7 +269,7 @@ module.exports = {
       name: 'db-subpaths',
       comment:
         '@offscreen/db exposes only `.` and `./migrate`; any other resolved file is a forbidden subpath (no-unresolvable is the primary guard).',
-      severity: 'warn',
+      severity: 'error',
       from: { pathNot: '^packages/foundation/db/' },
       to: {
         path: '^packages/foundation/db/',
