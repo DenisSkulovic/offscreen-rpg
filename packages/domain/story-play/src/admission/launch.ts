@@ -130,6 +130,8 @@ export type LaunchResult =
       readonly status: 'admitted' | 'replayed';
       readonly launchId: string;
       readonly storyId: string;
+      /** The initialization attempt to start; null for a prepared launch. */
+      readonly attemptId: string | null;
     }
   | Refused
   | Unknown;
@@ -416,7 +418,12 @@ type Admitted = Extract<LaunchResult, { status: 'admitted' | 'replayed' }>;
 function settled(launchId: string, result: AdmitResult): Admitted {
   switch (result.kind) {
     case 'replayed':
-      return { status: 'replayed', launchId, storyId: result.storyId };
+      return {
+        status: 'replayed',
+        launchId,
+        storyId: result.storyId,
+        attemptId: result.attemptId,
+      };
     case 'not-available':
       return refuse('not_available');
     case 'operation-conflict':
@@ -584,7 +591,7 @@ async function generatedLaunch(
     admissionId,
     attemptId,
   });
-  return { status: 'admitted', launchId: input.launchId, storyId };
+  return { status: 'admitted', launchId: input.launchId, storyId, attemptId };
 }
 
 async function preparedLaunch(
@@ -662,7 +669,12 @@ async function preparedLaunch(
     admissionId,
     attemptId: null,
   });
-  return { status: 'admitted', launchId: input.launchId, storyId };
+  return {
+    status: 'admitted',
+    launchId: input.launchId,
+    storyId,
+    attemptId: null,
+  };
 }
 
 /**

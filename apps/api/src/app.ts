@@ -9,6 +9,7 @@ import type { Logger } from '@offscreen/observability';
 import type { Database } from '@offscreen/db';
 import type { Auth } from '@offscreen/authn';
 import { buildAppModule } from './app.module.js';
+import type { StorySurface } from './modules/story-play/story-surface.js';
 import { configureHttp } from './bootstrap/configure-http.js';
 import { NestLogger } from './bootstrap/nest-logger.js';
 import { requestLogging } from './bootstrap/request-logging.js';
@@ -20,6 +21,8 @@ export type CreateAppOptions = Readonly<{
   onShutdown?: () => Promise<void>;
   /** Native Nest HTTPS options for the checkout-local development host; absent means plain HTTP. */
   httpsOptions?: HostTlsOptions | undefined;
+  /** The story routes; absent means they are not registered. */
+  story?: StorySurface | undefined;
 }>;
 
 export async function createApp(
@@ -37,7 +40,12 @@ export async function createApp(
     server.enable('case sensitive routing');
     if (options.logger) server.use(requestLogging(options.logger));
     app = await NestFactory.create<NestExpressApplication>(
-      buildAppModule({ database, auth, onShutdown: options.onShutdown }),
+      buildAppModule({
+        database,
+        auth,
+        onShutdown: options.onShutdown,
+        story: options.story,
+      }),
       new ExpressAdapter(server),
       {
         logger: options.logger
