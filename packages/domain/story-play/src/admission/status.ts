@@ -135,9 +135,9 @@ const latestOf = (times: readonly (string | null | undefined)[]): string =>
     Math.max(...times.flatMap((time) => (time ? [Date.parse(time)] : []))),
   ).toISOString();
 
-function retryCandidate(
+export function retryCandidate(
   admission: { readonly id: string; readonly purpose: string },
-  attempt: Attempt | undefined,
+  attempt: Pick<Attempt, 'id' | 'status' | 'usageOperationId'> | undefined,
   player: boolean,
 ): RetryCandidate | undefined {
   const phase = WRITER_PURPOSES.find((p) => p === admission.purpose);
@@ -159,7 +159,7 @@ function retryCandidate(
  * the finance lock, which is first in the lock order, so it runs after the read transaction.
  * Anything but a committed clearance offers nothing.
  */
-async function clearedRetry(
+export async function clearedRetry(
   db: Db,
   actorId: string,
   candidate: RetryCandidate | undefined,
@@ -401,6 +401,15 @@ export async function readLaunchStatus(
   }
 }
 
+export const operationState = (
+  attempt: Pick<Attempt, 'status' | 'startState'>,
+): OperationState =>
+  attempt.status === 'running' || attempt.status === 'sealed'
+    ? attempt.status === 'running' && attempt.startState === 'pending'
+      ? 'queued'
+      : 'running'
+    : attempt.status;
+
 const NOT_AVAILABLE: OperationStatus = { status: 'not_available' };
 
 async function operationSnapshot(
@@ -445,12 +454,7 @@ async function operationSnapshot(
   const published =
     publication?.attemptId === attempt.id ? publication : undefined;
 
-  const state: OperationState =
-    attempt.status === 'running' || attempt.status === 'sealed'
-      ? attempt.status === 'running' && attempt.startState === 'pending'
-        ? 'queued'
-        : 'running'
-      : attempt.status;
+  const state = operationState(attempt);
   // Only the admission's latest attempt can be retried.
   const player =
     isRetryablePredecessor(attempt.status) &&

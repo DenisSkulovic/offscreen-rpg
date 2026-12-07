@@ -115,7 +115,7 @@ export function decodePublicationCursor(
 }
 
 /** Authorizes, then returns the reader of this story's passage bodies. */
-async function openStory(tx: Tx, storyId: string, userId: string) {
+export async function openStory(tx: Tx, storyId: string, userId: string) {
   const authorize = async (t: Tx) => {
     await requireCurrentParticipant(t, {
       storyId,

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { and, desc, eq, sql } from 'drizzle-orm';
-import type { Actor, Db } from '@offscreen/document-collections';
+import type { Actor, Db, Tx } from '@offscreen/document-collections';
 import { z } from 'zod';
 import { story, storyMember } from '../db/tables.js';
 import {
@@ -70,7 +70,7 @@ export function decodeStoryCursor(
  * `(created_at, story_id)`. One statement; the cursor is a position, never a grant.
  */
 export async function listMemberStories(
-  db: Db,
+  db: Db | Tx,
   actor: Actor,
   input: { cursor?: string | undefined; limit?: number | undefined },
 ): Promise<ListMemberStoriesResult> {
