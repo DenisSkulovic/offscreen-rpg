@@ -25,7 +25,7 @@ import {
 } from '@offscreen/story-play/reads';
 import type { StarterRelease } from '@offscreen/content-packages';
 
-export const STORY_SURFACE = Symbol('STORY_SURFACE');
+export const STORY_RUNTIME_DEPENDENCIES = Symbol('STORY_RUNTIME_DEPENDENCIES');
 export const STORY_OPERATIONS = Symbol('STORY_OPERATIONS');
 export const STREAM_LIMITS = Symbol('STREAM_LIMITS');
 export type StreamLimits = ReturnType<typeof createStreamLimits>;
@@ -52,7 +52,7 @@ export type StoryOperations = typeof STORY_OPERATION_DEFAULTS;
  * What the process supplies to the story routes. The settings are all present or all
  * absent; a route that needs an absent one answers 503.
  */
-export type StorySurface = Readonly<{
+export type StoryRuntimeDependencies = Readonly<{
   keys?: QuoteKeyRing | undefined;
   quoteTtlSeconds?: number | undefined;
   release?: StarterRelease | undefined;

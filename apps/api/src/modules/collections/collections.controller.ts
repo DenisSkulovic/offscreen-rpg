@@ -10,11 +10,6 @@ import {
 } from '@nestjs/common';
 import type { Database } from '@offscreen/db';
 import {
-  listCollections,
-  previewDocument,
-  previewDocuments,
-} from '@offscreen/document-collections';
-import {
   collectionsQuerySchema,
   documentRangeQuerySchema,
   documentsQuerySchema,
@@ -29,14 +24,10 @@ import { RefusalError } from '../../http/refusal-codes.js';
 import { uuidParam, VALIDATE } from '../../http/validation.js';
 import { AuthGuard, type AuthenticatedRequest } from '../auth/auth.guard.js';
 import { OwnerTagGuard } from '../auth/owner-tag.guard.js';
-
-export const COLLECTION_OPERATIONS = Symbol('COLLECTION_OPERATIONS');
-export const COLLECTION_OPERATION_DEFAULTS = {
-  listCollections,
-  previewDocuments,
-  previewDocument,
-};
-export type CollectionOperations = typeof COLLECTION_OPERATION_DEFAULTS;
+import {
+  COLLECTION_OPERATIONS,
+  type CollectionOperations,
+} from './collections.providers.js';
 
 const PRIVATE = 'private, no-store';
 
@@ -65,7 +56,9 @@ export class CollectionsController {
     if (result.kind === 'not-available') {
       throw new RefusalError('not_available');
     }
-    if (result.kind !== 'ok') throw new RefusalError('invalid_request');
+    if (result.kind !== 'ok') {
+      throw new RefusalError('invalid_request');
+    }
     return omit(result, 'kind');
   }
 
@@ -88,7 +81,9 @@ export class CollectionsController {
     if (result.kind === 'invalid-cursor') {
       throw new RefusalError('invalid_request');
     }
-    if (result.kind !== 'ok') throw new RefusalError('not_available');
+    if (result.kind !== 'ok') {
+      throw new RefusalError('not_available');
+    }
     return omit(result, 'kind');
   }
 
@@ -113,7 +108,9 @@ export class CollectionsController {
     if (result.kind === 'invalid-range') {
       throw new RefusalError('invalid_request');
     }
-    if (result.kind !== 'ok') throw new RefusalError('not_available');
+    if (result.kind !== 'ok') {
+      throw new RefusalError('not_available');
+    }
     return omit(result, 'kind');
   }
 }

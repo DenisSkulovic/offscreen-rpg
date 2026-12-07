@@ -8,7 +8,10 @@ import {
 } from '@offscreen/story-play/admission';
 import { DATABASE } from '../../database-token.js';
 import { RefusalError } from '../../http/refusal-codes.js';
-import { STORY_SURFACE, type StorySurface } from './story-surface.js';
+import {
+  STORY_RUNTIME_DEPENDENCIES,
+  type StoryRuntimeDependencies,
+} from './story-play.providers.js';
 
 type Receipt = Parameters<typeof startAdmitted>[0];
 
@@ -17,20 +20,28 @@ type Receipt = Parameters<typeof startAdmitted>[0];
  * never be admitted, or an admission nothing starts, is refused before any effect.
  */
 @Injectable()
-export class CommandSurface {
+export class CommandDependencies {
   private readonly logger = new Logger('StoryCommands');
 
   constructor(
-    @Inject(STORY_SURFACE) private readonly surface: StorySurface,
+    @Inject(STORY_RUNTIME_DEPENDENCIES)
+    private readonly runtimeDependencies: StoryRuntimeDependencies,
     @Inject(DATABASE) private readonly database: Database,
   ) {}
 
-  require(): {
+  requireConfigured(): {
     readonly deps: LaunchDeps & { readonly ttlSeconds: number };
     readonly start: (receipt: Receipt) => Promise<void>;
   } {
-    const { writer, execution, keys, hints, release, quoteTtlSeconds } =
-      this.surface;
+    const {
+      writer,
+      execution,
+      keys,
+      hints,
+      release,
+      quoteTtlSeconds,
+      inspection,
+    } = this.runtimeDependencies;
     if (
       !writer ||
       !execution ||
@@ -49,7 +60,7 @@ export class CommandSurface {
     return {
       deps: {
         ...writer,
-        ...inspectionLaunchDeps(this.surface.inspection),
+        ...inspectionLaunchDeps(inspection),
         keys,
         hints,
         release,

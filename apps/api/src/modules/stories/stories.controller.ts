@@ -13,7 +13,7 @@ import { OwnerTagGuard } from '../auth/owner-tag.guard.js';
 import {
   STORY_OPERATIONS,
   type StoryOperations,
-} from '../story-play/story-surface.js';
+} from '../story-play/story-play.providers.js';
 
 @Controller('stories')
 @UseGuards(AuthGuard, OwnerTagGuard)
@@ -41,7 +41,9 @@ export class StoriesController {
       { userId: request.user.id },
       query,
     );
-    if (result.kind !== 'ok') throw new RefusalError('invalid_request');
+    if (result.kind !== 'ok') {
+      throw new RefusalError('invalid_request');
+    }
     return omit(result, 'kind');
   }
 }

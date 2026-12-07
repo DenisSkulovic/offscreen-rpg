@@ -1,12 +1,12 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import type { Database } from '@offscreen/db';
 import { DATABASE } from '../../database-token.js';
+import { StoryArchiveController } from './story-archive.controller.js';
 import {
   ARCHIVE_OPERATION_DEFAULTS,
   ARCHIVE_OPERATIONS,
-  StoryArchiveController,
   type ArchiveOperations,
-} from './story-archive.controller.js';
+} from './story-archive.providers.js';
 
 /** Registered only when the unfiltered archive is configured; otherwise no route exists. */
 @Module({})

@@ -22,10 +22,10 @@ import { AuthGuard, type AuthenticatedRequest } from '../auth/auth.guard.js';
 import { OwnerTagGuard } from '../auth/owner-tag.guard.js';
 import {
   STORY_OPERATIONS,
-  STORY_SURFACE,
+  STORY_RUNTIME_DEPENDENCIES,
   type StoryOperations,
-  type StorySurface,
-} from './story-surface.js';
+  type StoryRuntimeDependencies,
+} from './story-play.providers.js';
 
 /** Observational reads; `no-store` is set for all of `/api`. */
 @Controller('stories')
@@ -34,7 +34,8 @@ export class ReadsController {
   constructor(
     @Inject(DATABASE) private readonly database: Database,
     @Inject(STORY_OPERATIONS) private readonly operations: StoryOperations,
-    @Inject(STORY_SURFACE) private readonly surface: StorySurface,
+    @Inject(STORY_RUNTIME_DEPENDENCIES)
+    private readonly runtimeDependencies: StoryRuntimeDependencies,
   ) {}
 
   @Get('launches/:launchId')
@@ -44,8 +45,10 @@ export class ReadsController {
     launchId: string,
     @Headers('x-offscreen-quote') quoteToken?: string,
   ) {
-    const { keys } = this.surface;
-    if (!keys) throw new RefusalError('unavailable');
+    const { keys } = this.runtimeDependencies;
+    if (!keys) {
+      throw new RefusalError('unavailable');
+    }
     const result = await this.operations.readLaunchStatus(
       this.database.db,
       { keys },
@@ -88,7 +91,9 @@ export class ReadsController {
       storyId,
       operationId,
     );
-    if (result.status !== 'found') throw new RefusalError('not_available');
+    if (result.status !== 'found') {
+      throw new RefusalError('not_available');
+    }
     return result.operation;
   }
 
@@ -104,7 +109,9 @@ export class ReadsController {
       { userId: request.user.id },
       { ...query, storyId },
     );
-    if (result.kind !== 'ok') throw new RefusalError('invalid_request');
+    if (result.kind !== 'ok') {
+      throw new RefusalError('invalid_request');
+    }
     return omit(result, 'kind');
   }
 
@@ -123,7 +130,9 @@ export class ReadsController {
       { userId: request.user.id },
       { storyId, sequence },
     );
-    if (result.kind !== 'ok') throw new RefusalError('not_available');
+    if (result.kind !== 'ok') {
+      throw new RefusalError('not_available');
+    }
     return result.publication;
   }
 }

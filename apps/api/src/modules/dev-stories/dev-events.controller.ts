@@ -22,6 +22,7 @@ import { DATABASE } from '../../database-token.js';
 import { RefusalError } from '../../http/refusal-codes.js';
 import { uuidParam, VALIDATE } from '../../http/validation.js';
 import type { Auth } from '@offscreen/authn';
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- Nest DI metadata
 import { AuthOperations } from '../auth/auth-operations.js';
 import {
   AUTH,
@@ -30,14 +31,13 @@ import {
   type AuthenticatedRequest,
 } from '../auth/auth.guard.js';
 import { OwnerQueryTagGuard } from '../auth/owner-tag.guard.js';
+import { concealed, requestCorrelation } from './dev-stories-http.js';
 import {
-  concealed,
   DEV_OPERATIONS,
-  DEV_SURFACE,
-  requestCorrelation,
+  DEV_STORY_DEPENDENCIES,
   type DevOperations,
-  type DevSurface,
-} from './dev-surface.js';
+  type DevStoryDependencies,
+} from './dev-stories.providers.js';
 
 /** Pulls only while the socket accepts bytes, as the player stream does. */
 function messages(
@@ -53,8 +53,11 @@ function messages(
     let id = resumedFrom;
     void (async () => {
       for await (const event of stream) {
-        if (event.type === 'timeline') id = event.id;
-        else if (event.type === 'snapshot') id = '';
+        if (event.type === 'timeline') {
+          id = event.id;
+        } else if (event.type === 'snapshot') {
+          id = '';
+        }
         subscriber.next(
           event.type === 'heartbeat'
             ? ({ comment: 'heartbeat' } as unknown as MessageEvent)
@@ -82,7 +85,8 @@ export class DevEventsController implements BeforeApplicationShutdown {
 
   constructor(
     @Inject(DATABASE) private readonly database: Database,
-    @Inject(DEV_SURFACE) private readonly surface: DevSurface,
+    @Inject(DEV_STORY_DEPENDENCIES)
+    private readonly dependencies: DevStoryDependencies,
     @Inject(DEV_OPERATIONS) private readonly operations: DevOperations,
     @Inject(AUTH) private readonly auth: Auth,
     private readonly sessions: AuthOperations,
@@ -96,8 +100,10 @@ export class DevEventsController implements BeforeApplicationShutdown {
     @Param('storyId', { schema: uuidParam, pipes: [VALIDATE] }) storyId: string,
     @SseSignal() signal: AbortSignal,
   ): Promise<Observable<MessageEvent>> {
-    const { subscriber, previewSubscriber, inspection } = this.surface;
-    if (!subscriber) throw new RefusalError('unavailable');
+    const { subscriber, previewSubscriber, inspection } = this.dependencies;
+    if (!subscriber) {
+      throw new RefusalError('unavailable');
+    }
     const header = request.headers['last-event-id'];
     const lastEventId = typeof header === 'string' ? header : undefined;
     const stream = await concealed(() =>
@@ -125,16 +131,25 @@ export class DevEventsController implements BeforeApplicationShutdown {
       this.open.delete(stream);
       stream.close();
     };
-    if (signal.aborted) end();
-    else signal.addEventListener('abort', end, { once: true });
+    if (signal.aborted) {
+      end();
+    } else {
+      signal.addEventListener('abort', end, { once: true });
+    }
     return messages(
       stream,
+      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- prior SSE handler contract
       request.res!,
-      devCursorPattern.test(lastEventId ?? '') ? lastEventId! : '',
+      devCursorPattern.test(lastEventId ?? '')
+        ? // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- pattern match implies defined id
+          lastEventId!
+        : '',
     );
   }
 
   beforeApplicationShutdown(): void {
-    for (const stream of this.open) stream.close();
+    for (const stream of this.open) {
+      stream.close();
+    }
   }
 }

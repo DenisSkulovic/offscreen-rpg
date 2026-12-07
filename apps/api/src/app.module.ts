@@ -8,14 +8,14 @@ import { AuthOperationsModule } from './modules/auth/auth-operations.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthModule } from './health/health.module.js';
 import { DevStoriesModule } from './modules/dev-stories/dev-stories.module.js';
-import type { DevOperations } from './modules/dev-stories/dev-surface.js';
+import type { DevOperations } from './modules/dev-stories/dev-stories.providers.js';
 import { CollectionsModule } from './modules/collections/collections.module.js';
-import type { CollectionOperations } from './modules/collections/collections.controller.js';
+import type { CollectionOperations } from './modules/collections/collections.providers.js';
 import { StoryArchiveModule } from './modules/story-archive/story-archive.module.js';
-import type { ArchiveOperations } from './modules/story-archive/story-archive.controller.js';
+import type { ArchiveOperations } from './modules/story-archive/story-archive.providers.js';
 import { StoriesModule } from './modules/stories/stories.module.js';
 import { StoryPlayModule } from './modules/story-play/story-play.module.js';
-import type { StorySurface } from './modules/story-play/story-surface.js';
+import type { StoryRuntimeDependencies } from './modules/story-play/story-play.providers.js';
 
 @Module({})
 export class AppModule {}
@@ -25,7 +25,7 @@ export type BuildAppModuleInput = Readonly<{
   auth: Auth;
   onShutdown?: (() => Promise<void>) | undefined;
   /** Absent in hosts without story routes (auth and health tests). */
-  story?: StorySurface | undefined;
+  story?: StoryRuntimeDependencies | undefined;
   /** Present only when the unfiltered archive is configured. */
   storyArchive?:
     { operations?: Partial<ArchiveOperations> | undefined } | undefined;
@@ -37,10 +37,10 @@ export type BuildAppModuleInput = Readonly<{
 
 export function buildAppModule(input: BuildAppModuleInput): DynamicModule {
   const auth = AuthModule.register({ auth: input.auth });
-  const story = input.story && {
+  const storyRegistration = input.story && {
     auth,
     database: input.database,
-    surface: input.story,
+    runtimeDependencies: input.story,
   };
   const inspection = input.story?.inspection;
   return {
@@ -63,15 +63,18 @@ export function buildAppModule(input: BuildAppModuleInput): DynamicModule {
             }),
           ]
         : []),
-      ...(story
-        ? [StoriesModule.register(story), StoryPlayModule.register(story)]
+      ...(storyRegistration
+        ? [
+            StoriesModule.register(storyRegistration),
+            StoryPlayModule.register(storyRegistration),
+          ]
         : []),
       ...(inspection?.OFFSCREEN_DEPLOYMENT === 'development-poc'
         ? [
             DevStoriesModule.register({
               auth,
               database: input.database,
-              surface: {
+              dependencies: {
                 inspection,
                 subscriber: input.story?.subscriber,
                 previewSubscriber: input.story?.previewSubscriber,
