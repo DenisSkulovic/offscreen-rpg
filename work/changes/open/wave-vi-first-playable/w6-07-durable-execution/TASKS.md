@@ -50,6 +50,11 @@
 - **For T03:** Usage `closeOperation` releases remaining reserved tries without touching `story_play_step`, leaving the row `reserved`. `closeAttempt` must fail those rows in the same transaction.
 - **Planner decision before transaction B:** DUR §7.1 steps 4–5 record the digest of an erased result, while `story_play_step_result_check` and the T01 card allow `result_digest` only for `answer` and `proposals`. Settle it before the migration is generated.
 
+- **Financial part done (unit scope, Usage faked; real Usage cores have run only its input parsers):** `src/steps/{binding,reserve,authorize,settle}.ts`. T1 and T2 take the actor and payer anchor right after the finance lock; a new try is allowed only after `released_unsent`; an unknown cost records `uncertain` with no hold (DUR §7.2; the card's "recorded hold" wording differs).
+- **Choices to confirm:** one input unit per wire byte (reserves roughly 3–4× real input cost, so tight caps can refuse `cap_exceeded`); `headerDigest` covers `content-type: application/json` only and nothing checks it against sent headers; `usageDigest` copies Usage's unexported canonical digest (a Usage export would be better); the attempt deadline is the operation's `expiresAt`.
+- **Planner decision before T04:** the Models step result carries only total tokens. Without separate input and output measurements Usage books each charge with a sticky `missing_metering` hold.
+- **From the W6-06 review:** the reconciler also filters `status = 'running'` and a non-null `usage_operation_id`; remove the unfunded `admitInTransaction` once its fixtures move to funded admissions.
+
 ## T03 | Attempt control: bind, tools, seal, close, publish | PLANNER-READY
 
 - **Release:** independent `tools`, close/clearance and pure outcome predicates may be authored against settled joined interfaces and the exact T01/T02 outputs they consume; `bind` and publication integration wait for the applicable admission/step custody contracts. Do not independently change Wave V retrieval.
