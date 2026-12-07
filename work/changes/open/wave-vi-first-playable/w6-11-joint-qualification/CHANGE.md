@@ -1,6 +1,6 @@
 # W6-11 | Joint provider-free qualification of the first-story journey
 
-**State: PLANNED — not commissioned.** [Group](../README.md). The group commission releases W6-11 only when every predecessor below has joined; nothing in this packet dispatches, deploys or integrates into main. Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-11-joint-qualification`.
+**State: commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07).** [Group](../README.md). The group commission releases W6-11 only when every predecessor below has joined; nothing in this packet dispatches, deploys or integrates into main. Implementation branch `implementation/wave-vi-first-playable`; Change branch `change/w6-11-joint-qualification`.
 - **Kind:** qualification with a small amount of test harness source. No product behavior is added.
 - **Authority:** owner ratification of the Wave VI designs and shared contracts at `7aa286d42` (2026-12-06), scope: design, canon promotion and construction planning; the group commission (2026-12-06) for construction as predecessors join.
 - **Harness decision:** Playwright, per [stack web, testing](../../../../../.agents/rules/stack-web.md#testing) rule (D). This was the settled resolution of group gap 23 and needs no owner decision.

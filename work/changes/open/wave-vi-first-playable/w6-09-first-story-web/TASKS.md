@@ -1,10 +1,10 @@
 # W6-09 | Task queue
 
 - **Base:** `implementation/wave-vi-first-playable` with W6-08 joined. Record the SHA at dispatch.
-- **State:** PLANNED — not commissioned. **Selected task:** none.
+- **State:** commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07). **Selected task:** T01 released.
 - **Contract owners:** [FSX](../../../../designs/open/first-story-experience/E2-CANDIDATE.md) and [CHANGE](CHANGE.md).
 - **Shared locks:** `apps/web/next.config.ts`, `pnpm-workspace.yaml` and the lockfile (custodian).
-- **DAG:** T01 → (T02 ∥ T05) → T03 → T04; T05 → T06; all → T07.
+- **DAG:** T01 → (T02 ∥ T05, with the committed W6-08 DTO source) → T03 → T04; T05 → T06; all → T07.
 - **Every package:**
   - It follows [stack web, web package shape](../../../../../.agents/rules/stack-web.md#web-package-shape): JIT exports, `screens/`, `components/` and `queries.ts`, with React, Next and React DOM as peers.
   - Server loaders sit in `./server` with `import 'server-only'`.
