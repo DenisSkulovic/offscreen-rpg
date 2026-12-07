@@ -23,7 +23,7 @@
 
 | Change | Outcome | Source predecessors | Can start before Wave V merges |
 | --- | --- | --- | --- |
-| [W6-01](w6-01-stories-successor/CHANGE.md) | Stories successor: creative settings, provenance, launch intent v2 | Wave V; W6-02 T01 (settings schema) | No |
+| [W6-01](../../archive/2026-12/other/2026-12-07--w6-01-stories-successor/CHANGE.md) | Stories successor: creative settings, provenance, launch intent v2 | Wave V; W6-02 T01 (settings schema) | No |
 | [W6-02](../../archive/2026-12/other/2026-12-07--w6-02-storyteller-builtins/CHANGE.md) | Storyteller built-in profiles, skills, creative defaults, operator publisher | Wave V (WVW-03/04) | Content files only |
 | [W6-03](w6-03-starter-content/CHANGE.md) | Starter templates, Bell Beneath the Tide, verified `publishPreparedOpening` | T04: W6-02 T06. T05: WVW-07/08, W6-02 | **T01–T03 yes** |
 | [W6-04](../../archive/2026-12/other/2026-12-06--w6-04-usage-composition/CHANGE.md) | Usage `financeTransaction` composition, tx-scoped operations, Run binding, sponsored funding | None | **Yes** |
@@ -41,26 +41,26 @@
 
 ## Construction state and resume schedule (2026-12-06)
 
-**Released:** main `5ee05cc13e207d0f3ad1f176901bf06fb56b073b` is merged into this target at `986d12e11`. W6-04 and W6-02 from the current construction round are joined. Implementation source does not go to main.
+**Released:** main `5ee05cc13e207d0f3ad1f176901bf06fb56b073b` is merged into this target at `986d12e11`. W6-04, W6-02 and W6-01 from the current construction round are joined. Implementation source does not go to main.
 
 | Change | State | Branch and worktree (preserved) |
 | --- | --- | --- |
 | W6-07b | DONE at source scope, joined `664a8b6f9` | Retired |
 | W6-05 | DONE at source scope, joined `84f88fd2e` | Retired |
 | W6-04 | DONE at source scope, joined `64775a900`; G02 native 63/63 (migration `0008_lying_union_jack.sql` is on this target) | Retired |
-| W6-03 | T01–T04 committed at `6835a6d5a`. T05 waits for W6-01 T01 and the W6-02 join | `change/w6-03-starter-content`, `../offscreen-rpg-w6-03-starter-content` |
+| W6-03 | T01–T04 committed at `6835a6d5a`. T05 is eligible: W6-01 and W6-02 are joined | `change/w6-03-starter-content`, `../offscreen-rpg-w6-03-starter-content` |
 | W6-08 | T01 accepted (`228a6f4d6`). T02–T07 wait for W6-06/07. `refusal-codes.ts` does not exist yet | `change/w6-08-http-surface`, `../offscreen-rpg-w6-08-http-surface` |
 | W6-02 | DONE at source scope, joined `8857d0e36`; G02 native 31/31 (migration `0009_serious_thunderbolt.sql` is on this target). G03 STO acceptance is NOT RUN and stays with group acceptance ([receipt](../../archive/2026-12/other/2026-12-07--w6-02-storyteller-builtins/PROOF.md#receipt-2026-12-07)) | Retired |
 | W6-10b | T01 and T02 committed at `47d41be72`. T03 waits for `apps/api/src/http/refusal-codes.ts` | `change/w6-10b-library`, `../offscreen-rpg-w6-10b-library` |
-| W6-01 | T01 committed at `599d687836`, not joined: the Change-level gates need T02–T05. Its exports are not on this target | `change/w6-01-stories-successor`, `../offscreen-rpg-w6-01-stories-successor` |
+| W6-01 | DONE at source scope, joined `4c747d566`; native Stories 32/32 and Story Play 148/148 (migration `0010_fearless_scarlet_spider.sql` is on this target). G03 Stories acceptance is NOT RUN and stays with W6-06 and group acceptance ([receipt](../../archive/2026-12/other/2026-12-07--w6-01-stories-successor/PROOF.md#receipt-2026-12-07)) | Retired |
 | W6-06, 07, 09, 10, 11 | Not started. W6-11's WVW-09 edge is satisfied (main `02951092d`); it still waits for every other predecessor | None yet |
 
 **Dispatch order.** Completed source stays on its Change branch until a guarded join. Tasks not ordered against each other may run in parallel. Implementation source does not go to main.
 
-1. W6-03 T01–T04 and W6-10b T01–T02 are committed on their Change branches. W6-04 and W6-02 are joined.
-2. W6-01 T02–T05 are eligible. W6-03 T05 waits for the W6-01 join.
+1. W6-03 T01–T04 and W6-10b T01–T02 are committed on their Change branches. W6-04, W6-02 and W6-01 are joined.
+2. W6-03 T05 is eligible.
 3. W6-10b T03 after T01 and after W6-08 creates the refusal table.
-4. W6-06 after W6-01, W6-03 and W6-04.
+4. W6-06 after W6-03; its W6-01 and W6-04 predecessors are joined.
 5. W6-07 after W6-06. W6-05 and W6-07b are joined.
 6. W6-08 T02–T07.
 7. W6-09, W6-10 and the rest of W6-10b.
@@ -75,7 +75,7 @@
 | Not yet a check | `.dependency-cruiser.cjs` has no `@offscreen/usage/composition` rule (Story Play and Usage only) or its fixture. ESLint and `module-graph.mjs` enforce it meanwhile | MONO dependency-cruiser carry |
 | `@offscreen/content-packages` unit | The directory-import size-limit case fails; the package is identical on main | Unassigned |
 
-**Migration numbers:** this target carries 0000–0009 (`0009_serious_thunderbolt.sql` adds the Storyteller built-in release relation). The migration stream is free; W6-01 T05 generates the next migration from this target. Numbers are never assigned by hand. W6-03, W6-05, W6-07b, W6-08, W6-09, W6-10b and W6-11 add no migration.
+**Migration numbers:** this target carries 0000–0010 (`0010_fearless_scarlet_spider.sql` adds the Stories settings and origin columns). The migration stream is free; the next migration is generated from this target. Numbers are never assigned by hand. W6-03, W6-05, W6-07b, W6-08, W6-09, W6-10b and W6-11 add no migration.
 
 **UI-D01 coordination:**
 - UI-D01 E2 (the design-system evolution) is an open, unratified investigation. It is comparing Base UI, React Aria and Mantine in [UI-D01 E2](https://github.com/DenisSkulovic/offscreen-rpg/blob/e8281de08d5fe78fbd9302224d785d2d3ad7711a/work/designs/open/ui-foundation/E2-INVESTIGATION.md).
@@ -111,7 +111,7 @@
 
 ## Collisions (serialize; not dependencies)
 
-- **Migration stream.** Generate each migration from the joined target in join order, last, and never renumber by hand. The order is Wave V (0004, WVW-10 as 0005, then WVW-07 and WVW-08), then W6-02, W6-01, W6-04 T07, W6-06, W6-07 and W6-10 (expected 0008–0013; see the resume schedule).
+- **Migration stream.** Generate each migration from the joined target in join order, last, and never renumber by hand. The order is Wave V (0004, WVW-10 as 0005, then WVW-07 and WVW-08), then W6-04 (0008), W6-02 (0009), W6-01 (0010), W6-06, W6-07 and W6-10 (see the resume schedule).
 - **Lockfile and manifests** belong to the custodian. New dependencies:
   - `ai` and the provider SDK, promoted to Models in W6-05;
   - the `@temporalio` catalog move in W6-07;
@@ -128,7 +128,7 @@
   - W6-06 and W6-07 declare the `designate`, `holdPermitted` and `hints` dependencies with defaults; W6-08 and W6-10 only supply providers, so no Change edits another's composer files;
   - `apps/api/src/http/refusal-codes.ts` (typed `satisfies Record<RefusalCode, number>`): created by W6-08, extended by W6-10 and W6-10b;
   - `packages/domain/story-play/src/deployment.ts`: created by W6-10b T03, extended by W6-10 T01;
-  - the WVW-07 launch call site and story-play fixtures are updated by W6-01 T05 for the required `creativeSettings`;
+  - Story Play's launch input and fixtures carry the required `creativeSettings` (W6-01);
   - the Collections `index.ts` is written by WVW-08 T05a first, then W6-10b.
 
 ## Storage facts consumed from WVW-10 (joined into `implementation/domain-wave-v` at `10aaebc81`)
