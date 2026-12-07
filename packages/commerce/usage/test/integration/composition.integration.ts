@@ -268,7 +268,11 @@ async function settleLane(p: Profile, db: D, op: D): Promise<number> {
   }
   const lanes = await rows<{ id: string; mode: string }>(
     p,
-    `SELECT id, mode FROM usage_lane WHERE mode NOT IN ('synthetic_only', 'disabled')`,
+    `SELECT l.id, l.mode FROM usage_lane l
+      WHERE l.mode <> 'disabled' AND (l.mode <> 'synthetic_only' OR EXISTS (
+        SELECT 1 FROM usage_observation b JOIN usage_attempt a ON a.id = b.attempt_id
+         WHERE a.lane_id = l.id AND b.requires_hold
+           AND b.hold_lane_revision >= l.last_resume_revision))`,
   );
   for (const l of lanes) {
     const resumed = await executeAdminCommand(
@@ -294,6 +298,10 @@ async function laneRevisionOf(p: Profile, laneId: string): Promise<string> {
     )
   )[0]!.revision;
 }
+
+/** JSON for failure messages: BigInt-safe. */
+const show = (v: unknown): string =>
+  JSON.stringify(v, (_k, x) => (typeof x === 'bigint' ? x.toString() : x));
 
 async function usageCounts(p: Profile) {
   return readCounts(admin, p.db, mig(p));
@@ -425,76 +433,103 @@ function percentile(sorted: number[], p: number): number {
 }
 
 test('composition native (G02): handle, permit, run binding, clearance, role', async (t: TestContext) => {
-  const p = await provision(admin, 'dev');
   const upstream = {
     host: admin.host === 'localhost' ? '127.0.0.1' : admin.host,
     port: Number(admin.port),
   };
-  const faults = await CommitFaultProxy.start(upstream).catch(async (e) => {
-    await p.cleanup();
-    throw e;
-  });
-  let compositionRole: CompositionRole | undefined;
-  const proxyPools: Array<{ close(): Promise<void> }> = [];
+  // Each scenario owns one freshly provisioned database and its fixture roles, serially,
+  // inside the one disposable server. The names below are rebound by `scenario`.
+  let p!: Profile;
+  let faults!: CommitFaultProxy;
+  let compositionRole!: CompositionRole;
+  let proxyRt!: ReturnType<typeof createDatabase>;
+  let w!: World;
   const env = {
-    p,
+    p: undefined as unknown as Profile,
     comp: undefined as unknown as D,
     gameRt: undefined as unknown as D,
     standaloneRt: undefined as unknown as D,
     op: undefined as unknown as D,
-    auth: createAuthority(),
-    authB: createAuthority(),
-    sender: new FakeSender(),
+    auth: undefined as unknown as Authority,
+    authB: undefined as unknown as Authority,
+    sender: undefined as unknown as FakeSender,
   };
-  try {
-    await p.migrate();
-    await createAuthoritySchema(p);
-    await p.grantSynthetic();
-    compositionRole = await createCompositionRole(p);
-    env.comp = createDatabase(
-      readDatabaseConfig({
-        DATABASE_URL: `${compositionRole.url}?application_name=composition-rt`,
-        DB_POOL_MAX: '8',
-      }),
-      () => {},
-    ).db;
-    env.gameRt = p.open(RUNTIME, 'game-runtime', 2).db;
-    env.standaloneRt = p.open(FX_RUNTIME, 'fx-standalone', 4).db;
-    env.op = p.open(FX_OPERATOR, 'fx-op', 3).db;
+  let halted: unknown;
+  const DEFAULT_WORLD = {
+    platformLifetime: '500000000',
+    accountLifetime: '400000000',
+  };
 
-    const proxiedComp = (name: string) => {
-      const u = new URL(`${compositionRole!.url}?application_name=${name}`);
-      u.hostname = '127.0.0.1';
-      u.port = String(faults.port);
-      const database = createDatabase(
-        readDatabaseConfig({ DATABASE_URL: u.toString(), DB_POOL_MAX: '1' }),
-        () => {},
-      );
-      proxyPools.push(database);
-      return database;
-    };
-    const proxyRt = proxiedComp('composition-proxy');
-
-
-    // Headroom for the many 500000-cap operations the cases before the sponsored ones open.
-    let w = await setupWorld(p, env.op, {
-      platformLifetime: '500000000',
-      accountLifetime: '400000000',
+  // G02_ONLY=<regex> runs only the matching scenarios (each is independent).
+  const only = process.env.G02_ONLY ? new RegExp(process.env.G02_ONLY) : undefined;
+  const scenario = (
+    name: string,
+    body: () => Promise<void>,
+    world: { platformLifetime: string; accountLifetime: string } = DEFAULT_WORLD,
+  ) =>
+    t.test(name, { skip: only !== undefined && !only.test(name) }, async () => {
+      assert.equal(halted, undefined, `fixture cleanup failed earlier: ${String(halted)}`);
+      const closers: Array<() => Promise<void>> = [];
+      let role: CompositionRole | undefined;
+      p = await provision(admin, 'dev');
+      env.p = p;
+      let failure: unknown;
+      try {
+        faults = await CommitFaultProxy.start(upstream);
+        closers.push(() => faults.close());
+        env.auth = createAuthority();
+        env.authB = createAuthority();
+        env.sender = new FakeSender();
+        await p.migrate();
+        await createAuthoritySchema(p);
+        await p.grantSynthetic();
+        role = await createCompositionRole(p);
+        compositionRole = role;
+        const comp = createDatabase(
+          readDatabaseConfig({
+            DATABASE_URL: `${role.url}?application_name=composition-rt`,
+            DB_POOL_MAX: '8',
+          }),
+          () => {},
+        );
+        closers.push(() => comp.close());
+        env.comp = comp.db;
+        env.gameRt = p.open(RUNTIME, 'game-runtime', 2).db;
+        env.standaloneRt = p.open(FX_RUNTIME, 'fx-standalone', 4).db;
+        env.op = p.open(FX_OPERATOR, 'fx-op', 3).db;
+        const u = new URL(`${role.url}?application_name=composition-proxy`);
+        u.hostname = '127.0.0.1';
+        u.port = String(faults.port);
+        proxyRt = createDatabase(
+          readDatabaseConfig({ DATABASE_URL: u.toString(), DB_POOL_MAX: '1' }),
+          () => {},
+        );
+        closers.push(() => proxyRt.close());
+        w = await setupWorld(p, env.op, world);
+        await body();
+      } catch (error) {
+        failure = error;
+      } finally {
+        let cleanup: unknown;
+        // A stuck pool must not block disposal: bound each close, record the failure, and let
+        // the forced database drop below terminate whatever is left.
+        for (const close of closers.reverse()) {
+          await Promise.race([
+            close(),
+            new Promise<never>((_, reject) =>
+              setTimeout(() => reject(new Error('pool close timed out')), 10_000).unref(),
+            ),
+          ]).catch((e) => (cleanup ??= e));
+        }
+        await p.cleanup().catch((e) => (cleanup ??= e));
+        if (role) await role.drop(admin.client).catch((e) => (cleanup ??= e));
+        if (cleanup !== undefined) halted = cleanup;
+        if (failure === undefined && cleanup !== undefined) failure = cleanup;
+      }
+      if (failure !== undefined) throw failure;
     });
 
-    // A world with its own large allowance: a case never inherits another case's open operations.
-    const freshWorld = async (): Promise<World> => {
-      await settleLane(p, env.comp, env.op);
-      return setupWorld(
-        p,
-        env.op,
-        { platformLifetime: '500000000', accountLifetime: '400000000' },
-        { laneId: w.laneId },
-      );
-    };
-
-
-    await t.test('game_runtime refuses composed usage transactions (0001 unchanged)', async () => {
+    await scenario('game_runtime refuses composed usage transactions (0001 unchanged)', async () => {
       const adm = admissionFor(w, 'gr-refuse', '500000');
       const open = await financeTransaction(env.gameRt, (tx, fin) =>
         openOperation(tx, fin, env.auth, adm),
@@ -502,8 +537,7 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
       assert.deepEqual(open, { status: 'denied', reason: 'transaction_failed' });
     });
 
-    await t.test('Handle and boundary: forged or misuse refuses with no row changes', async () => {
-      await settleLane(p, env.comp, env.op);
+    await scenario('Handle and boundary: forged or misuse refuses with no row changes', async () => {
       w = await refresh(p, w);
       const before = await usageCounts(p);
       const adm = admissionFor(w, 'hdl-1', '100000');
@@ -551,8 +585,7 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
       assert.deepEqual(after, before);
     });
 
-    await t.test('Ambiguous commit: commitUnknown, not_committed claim, readback', async () => {
-      await settleLane(p, env.comp, env.op);
+    await scenario('Ambiguous commit after the server: commitUnknown, not_committed claim, readback', async () => {
       w = await refresh(p, w);
       const adm = admissionFor(w, 'amb-1', '500000');
       const opened = await composedOpen(env.comp, env.auth, adm);
@@ -618,8 +651,10 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
         value: { status: 'denied', reason: 'not_reserved' },
       });
 
-      await settleLane(p, env.comp, env.op);
-      assert.equal((await attemptRow(p, attemptId)).state, 'settled');
+    });
+
+    await scenario('Ambiguous commit before the server: commitUnknown and the attempt stays reserved', async () => {
+      w = await refresh(p, w);
       const adm2 = admissionFor(w, 'amb-2', '500000');
       const o2 = await composedOpen(env.comp, env.auth, adm2);
       assert.equal(o2.status, 'committed', JSON.stringify(o2));
@@ -651,11 +686,9 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
       );
       assert.equal(lostBefore.status, 'commitUnknown');
       assert.equal((await attemptRow(p, a2)).state, 'reserved');
-      await settleLane(p, env.comp, env.op);
-    });
+        });
 
-    await t.test('T2 permit: one dispatchCommitted and one claimable permit under race', async () => {
-      await settleLane(p, env.comp, env.op);
+    await scenario('T2 permit: one dispatchCommitted and one claimable permit under race', async () => {
       w = await refresh(p, w);
       const adm = admissionFor(w, 't2-race', '500000');
       const op = await composedOpen(env.comp, env.auth, adm);
@@ -726,8 +759,7 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
       assert.equal(env.sender.count, 1);
     });
 
-    await t.test('Fresh dispatch authority: revoked, drift and disabled lane', async () => {
-      await settleLane(p, env.comp, env.op);
+    await scenario('Fresh dispatch authority: revoked, drift and disabled lane', async () => {
       w = await refresh(p, w);
       const mk = async (task: string) => {
         const adm = admissionFor(w, task, '500000');
@@ -789,7 +821,6 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
           rules: [LIFETIME('a-life', '1')],
         }),
       );
-      await settleLane(p, env.comp, env.op);
       w = await refresh(p, w);
       const drift = await composedAuthorize(
         env.comp,
@@ -818,7 +849,6 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
           rules: [LIFETIME('a-life', '400000000')],
         }),
       );
-      await settleLane(p, env.comp, env.op);
       w = await refresh(p, w);
       const r3 = await mk('fresh-lane');
       const disabled = await executeAdminCommand(
@@ -844,7 +874,6 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
         value: { status: 'denied', reason: 'lane_not_synthetic' },
       });
       // A disabled lane is never enabled by configure: restore the routes, then resume it.
-      await settleLane(p, env.comp, env.op);
       for (const command of [
         { kind: 'configure_lane', routeApprovals: [{ ...ROUTE }], disable: false },
         { kind: 'resume_lane' },
@@ -862,8 +891,7 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
       }
     });
 
-    await t.test('Caller rollback in T2 leaves reserved; releaseReserved recovers', async () => {
-      await settleLane(p, env.comp, env.op);
+    await scenario('Caller rollback in T2 leaves reserved; releaseReserved recovers', async () => {
       w = await refresh(p, w);
       const adm = admissionFor(w, 'roll-1', '500000');
       const op = await composedOpen(env.comp, env.auth, adm);
@@ -908,8 +936,7 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
       assert.equal((committed(rel) as { status: string }).status, 'released');
     });
 
-    await t.test('Reserved-step recovery and run binding', async () => {
-      await settleLane(p, env.comp, env.op);
+    await scenario('Reserved-step recovery and run binding', async () => {
       w = await refresh(p, w);
       const adm = admissionFor(w, 'run-1', '500000');
       const op = await composedOpen(env.comp, env.auth, adm);
@@ -1000,8 +1027,7 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
       );
     });
 
-    await t.test('Lock order: finance lock timeout refuses with no writes', async () => {
-      await settleLane(p, env.comp, env.op);
+    await scenario('Lock order: finance lock timeout refuses with no writes', async () => {
       w = await refresh(p, w);
       const before = await usageCounts(p);
       await withClient(mig(p), async (holder) => {
@@ -1025,8 +1051,7 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
       assert.deepEqual(await usageCounts(p), before);
     });
 
-    await t.test('Clearance blocks and clears with inspectOperation agreement', async () => {
-      await settleLane(p, env.comp, env.op);
+    await scenario('Clearance blocks and clears with inspectOperation agreement', async () => {
       w = await refresh(p, w);
       const adm = admissionFor(w, 'clr-1', '500000');
       const op = await composedOpen(env.comp, env.auth, adm);
@@ -1110,8 +1135,7 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
       assert.ok(inspect.status === 'committed' && inspect.value !== null);
     });
 
-    await t.test('Sponsored lifetime allowance and combined affordability', async () => {
-      await settleLane(p, env.comp, env.op);
+    await scenario('Sponsored lifetime allowance and combined affordability', async () => {
       w = await setupWorld(
         p,
         env.op,
@@ -1134,7 +1158,6 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
         }),
       );
       assert.equal(published.status, 'applied', JSON.stringify(published));
-      await settleLane(p, env.comp, env.op);
       w = await refresh(p, w);
       const ok = await composedOpen(
         env.comp,
@@ -1177,10 +1200,9 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
       });
     });
 
-    await t.test(
+    await scenario(
       'Lock order: caller row lock vs standalone open, both orders',
       async () => {
-        w = await freshWorld();
         const composedBody = () => {
           const adm = admissionFor(w, `ord-c-${randomUUID().slice(0, 8)}`, '300000');
           return financeTransaction(env.comp, async (tx, fin) => {
@@ -1214,10 +1236,9 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
       },
     );
 
-    await t.test(
+    await scenario(
       'publicationClearance blocks: in-flight states, holds, pending',
       async () => {
-        w = await freshWorld();
         const block = async (opId: string, reason: string) => {
           const r = await financeTransaction(env.comp, (tx, fin) =>
             publicationClearance(tx, fin, opId),
@@ -1230,10 +1251,29 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
         const { adm: admR, opId: opR } = await prepBoundOp(env, w, 'clr-res');
         const riR = attemptInputs(admR, opR, 1, '100000');
         await composedReserve(env.comp, env.auth, opR, riR.binding, riR.quote);
-        await block(opR, 'attempt_in_flight');
+        // Closing an operation releases its reserved attempt, so a reserved attempt is only ever
+        // seen under an open operation: that reason comes first.
+        await block(opR, 'operation_open');
+        const closeFor = (adm: { executionInvocationId: string }, opId: string) =>
+          financeTransaction(env.comp, (tx, fin) =>
+            closeOperation(
+              tx,
+              fin,
+              {
+                executionInvocationId: adm.executionInvocationId,
+                expectedBindingDigest: canonicalDigest({
+                  executionInvocationId: adm.executionInvocationId,
+                }),
+              },
+              opId,
+              'fixture close',
+            ),
+          );
 
         const { adm: admD, opId: opD, ri: riD, attemptId: attD } =
           await toDispatchCommitted(env, w, 'clr-dc');
+        await block(opD, 'operation_open');
+        await closeFor(admD, opD);
         await block(opD, 'attempt_in_flight');
 
         await financeTransaction(env.comp, (tx, fin) =>
@@ -1266,6 +1306,7 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
             }),
           ),
         );
+        await closeFor(admH, opH);
         await block(opH, 'open_incident');
 
         const lane = await laneRevision(p, w.laneId);
@@ -1297,7 +1338,7 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
           }),
         );
 
-        const { opId: opP, ri: riP, attemptId: attP } = await toDispatchCommitted(
+        const { adm: admP, opId: opP, ri: riP, attemptId: attP } = await toDispatchCommitted(
           env,
           w,
           'clr-pend',
@@ -1314,7 +1355,11 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
             insp.value !== null &&
             BigInt(insp.value.totals.pendingMicrousd) > 0n,
         );
-        await block(opP, 'pending_nonzero');
+        // Pending money exists only while an attempt is in flight, so `pending_nonzero` is not
+        // reachable natively past `attempt_in_flight`; the unit table over clearance facts owns it.
+        await block(opP, 'operation_open');
+        await closeFor(admP, opP);
+        await block(opP, 'attempt_in_flight');
         void admH;
         void riP;
         void attP;
@@ -1322,15 +1367,14 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
       },
     );
 
-    await t.test('Sponsored lowering and held-unknown allowance', async () => {
-      await settleLane(p, env.comp, env.op);
+    await scenario('Sponsored lowering and held-unknown allowance', async () => {
       w = await setupWorld(
         p,
         env.op,
         { platformLifetime: '20000000', accountLifetime: '15000000' },
         { laneId: w.laneId },
       );
-      await executeAdminCommand(
+      const published1 = await executeAdminCommand(
         env.op,
         operatorAuthority,
         cmd({
@@ -1339,10 +1383,13 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
           scopeKind: 'account',
           scopeKey: w.accountId,
           expectedRevision: '1',
-          rules: [LIFETIME('sponsored-lifetime', '3000000')],
+          rules: [
+            LIFETIME('a-life', '15000000'),
+            LIFETIME('sponsored-lifetime', '3000000'),
+          ],
         }),
       );
-      await settleLane(p, env.comp, env.op);
+      assert.equal(published1.status, 'applied', JSON.stringify(published1));
       w = await refresh(p, w);
       const settled = await toDispatchCommitted(env, w, 'sp-settle');
       const settledUsd = (
@@ -1373,7 +1420,7 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
           [settled.attemptId],
         )
       )[0]!.a;
-      await executeAdminCommand(
+      const published2 = await executeAdminCommand(
         env.op,
         operatorAuthority,
         cmd({
@@ -1382,10 +1429,13 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
           scopeKind: 'account',
           scopeKey: w.accountId,
           expectedRevision: '2',
-          rules: [LIFETIME('sponsored-lifetime', '500000')],
+          rules: [
+            LIFETIME('a-life', '15000000'),
+            LIFETIME('sponsored-lifetime', '100500'),
+          ],
         }),
       );
-      await settleLane(p, env.comp, env.op);
+      assert.equal(published2.status, 'applied', JSON.stringify(published2));
       w = await refresh(p, w);
       const refused = await prepBoundOp(env, w, 'sp-after-lower');
       const riN = attemptInputs(refused.adm, refused.opId, 1, '100000');
@@ -1445,17 +1495,18 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
       );
     });
 
-    await t.test(
+    await scenario(
       'lockActorAndPayer serializes concurrent bodies on the actor advisory key',
       async () => {
-        w = await freshWorld();
         let firstInside: (() => void) | undefined;
         const firstEntered = new Promise<void>((r) => (firstInside = r));
         let releaseFirst: (() => void) | undefined;
         const firstGate = new Promise<void>((r) => (releaseFirst = r));
         const order: string[] = [];
         const one = financeTransaction(env.comp, async (tx, fin) => {
-          const r = await lockActorAndPayer(tx, fin, w.actorId);
+          // The payer is found by owner user id: lock under the account owner, not the actor id.
+          const r = await lockActorAndPayer(tx, fin, w.beneficiaryUserId);
+          assert.equal(r.status, 'locked');
           order.push('a-start');
           firstInside?.();
           await firstGate;
@@ -1474,96 +1525,87 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
             order.push('b-wait');
             await c.query(
               'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
-              [`actor:${w.actorId}`],
+              [`actor:${w.beneficiaryUserId}`],
             );
             order.push('b');
             await c.query('COMMIT');
           });
         })();
-        await firstEntered;
-        await waitBlocked(admin, 'actor-waiter');
-        releaseFirst?.();
+        try {
+          await firstEntered;
+          await waitBlocked(admin, 'actor-waiter');
+        } finally {
+          releaseFirst?.();
+        }
         await Promise.all([one, two]);
         assert.deepEqual(order, ['a-start', 'b-wait', 'a-end', 'b']);
       },
     );
 
-    await t.test(
-      'releaseReserved refused from dispatch_committed and uncertain; foreign Run',
-      async () => {
-        w = await freshWorld();
-        const dc = await toDispatchCommitted(env, w, 'rel-dc');
-        const beforeDc = await attemptRow(p, dc.attemptId);
-        assert.deepEqual(
-          await financeTransaction(env.comp, (tx, fin) =>
-            releaseReserved(tx, fin, RUN, dc.attemptId, 'nope'),
-          ),
-          {
-            status: 'committed',
-            value: { status: 'denied', reason: 'not_reserved' },
-          },
-        );
-        assert.deepEqual(await attemptRow(p, dc.attemptId), beforeDc);
-
-        const { adm, opId } = await prepBoundOp(env, w, 'rel-unc');
-        const ri = attemptInputs(adm, opId, 1, '100000');
-        const res = await composedReserve(
-          env.comp,
-          env.auth,
-          opId,
-          ri.binding,
-          ri.quote,
-        );
-        const attemptId = field(committed(res) as object, 'attemptId');
+    const refusedRelease = async (attemptId: string, run: RunRef, reason: string) => {
+      const before = await attemptRow(p, attemptId);
+      assert.deepEqual(
         await financeTransaction(env.comp, (tx, fin) =>
-          observeAttempt(
-            tx,
-            fin,
-            evidenceSource,
-            RUN,
-            attemptId,
-            correlationOf(ri.binding),
-            observationFor(ri.binding, { amount: 'NaN', effectId: null }),
-          ),
-        );
-        assert.equal((await attemptRow(p, attemptId)).state, 'uncertain');
-        const beforeUnc = await attemptRow(p, attemptId);
-        assert.deepEqual(
-          await financeTransaction(env.comp, (tx, fin) =>
-            releaseReserved(tx, fin, RUN, attemptId, 'nope'),
-          ),
-          {
-            status: 'committed',
-            value: { status: 'denied', reason: 'not_reserved' },
-          },
-        );
-        assert.deepEqual(await attemptRow(p, attemptId), beforeUnc);
+          releaseReserved(tx, fin, run, attemptId, 'refused'),
+        ),
+        { status: 'committed', value: { status: 'denied', reason } },
+      );
+      assert.deepEqual(await attemptRow(p, attemptId), before);
+    };
 
-        const res2 = await composedReserve(
-          env.comp,
-          env.auth,
-          opId,
-          attemptInputs(adm, opId, 2, '100000').binding,
-          attemptInputs(adm, opId, 2, '100000').quote,
-        );
-        const reservedId = field(committed(res2) as object, 'attemptId');
-        assert.deepEqual(
-          await financeTransaction(env.comp, (tx, fin) =>
-            releaseReserved(tx, fin, OTHER_RUN, reservedId, 'foreign'),
-          ),
-          {
-            status: 'committed',
-            value: { status: 'denied', reason: 'run_mismatch' },
-          },
-        );
-        assert.equal((await attemptRow(p, reservedId)).state, 'reserved');
-      },
-    );
+    await scenario('releaseReserved refused from dispatch_committed', async () => {
+      const dc = await toDispatchCommitted(env, w, 'rel-dc');
+      assert.equal((await attemptRow(p, dc.attemptId)).state, 'dispatch_committed');
+      await refusedRelease(dc.attemptId, RUN, 'not_reserved');
+    });
 
-    await t.test(
+    await scenario('releaseReserved refused from uncertain', async () => {
+      // A real dispatch, then valid non-final uncertain evidence for that physical attempt.
+      const dc = await toDispatchCommitted(env, w, 'rel-unc');
+      const observed = await financeTransaction(env.comp, (tx, fin) =>
+        observeAttempt(
+          tx,
+          fin,
+          evidenceSource,
+          RUN,
+          dc.attemptId,
+          correlationOf(dc.ri.binding),
+          observationFor(dc.ri.binding, {
+            kind: 'uncertain',
+            amount: null,
+            effectId: null,
+            final: false,
+          }),
+        ),
+      );
+      assert.equal(observed.status, 'committed', JSON.stringify(observed));
+      assert.equal((await attemptRow(p, dc.attemptId)).state, 'uncertain');
+      await refusedRelease(dc.attemptId, RUN, 'not_reserved');
+    });
+
+    await scenario('releaseReserved refused for a foreign Run from reserved', async () => {
+      const { adm, opId } = await prepBoundOp(env, w, 'rel-run');
+      const ri = attemptInputs(adm, opId, 1, '100000');
+      const reserved = await composedReserve(
+        env.comp,
+        env.auth,
+        opId,
+        ri.binding,
+        ri.quote,
+      );
+      assert.equal(
+        (reserved as { value?: { status?: string } }).value?.status,
+        'reserved',
+        JSON.stringify(reserved),
+      );
+      const attemptId = field(committed(reserved) as object, 'attemptId');
+      await refusedRelease(attemptId, OTHER_RUN, 'run_mismatch');
+      assert.equal((await attemptRow(p, attemptId)).state, 'reserved');
+    });
+
+    await scenario(
       'lockActorAndPayer refuses zero, duplicate, and disabled payer accounts',
       async () => {
-        w = await freshWorld();
         const denied = { status: 'denied', reason: 'account_unavailable' } as const;
         assert.deepEqual(
           await financeTransaction(env.comp, (tx, fin) =>
@@ -1598,39 +1640,36 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
             await c.query(`DELETE FROM usage_account WHERE id = $1`, [dupId]);
           });
         }
-        await executeAdminCommand(
+        const accountRevision = async () =>
+          (
+            await rows<{ r: string }>(
+              p,
+              `SELECT revision::text AS r FROM usage_account WHERE id = $1`,
+              [w.accountId],
+            )
+          )[0]!.r;
+        const disabled = await executeAdminCommand(
           env.op,
           operatorAuthority,
           cmd({
             kind: 'control_account',
             accountId: w.accountId,
             laneId: w.laneId,
-            expectedRevision: '1',
+            expectedRevision: await accountRevision(),
             enabled: false,
           }),
         );
+        assert.equal(disabled.status, 'applied', JSON.stringify(disabled));
         assert.deepEqual(
           await financeTransaction(env.comp, (tx, fin) =>
             lockActorAndPayer(tx, fin, owner),
           ),
           { status: 'committed', value: denied },
         );
-        await executeAdminCommand(
-          env.op,
-          operatorAuthority,
-          cmd({
-            kind: 'control_account',
-            accountId: w.accountId,
-            laneId: w.laneId,
-            expectedRevision: '2',
-            enabled: true,
-          }),
-        );
       },
     );
 
-    await t.test('T2 claim refused after transaction rollback', async () => {
-      w = await freshWorld();
+    await scenario('T2 claim refused after transaction rollback', async () => {
       const { adm, opId } = await prepBoundOp(env, w, 'claim-rb');
       const ri = attemptInputs(adm, opId, 1, '100000');
       const attemptId = field(
@@ -1672,155 +1711,116 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
       });
     });
 
-    await t.test(
-      'authorizeDispatch and observeAttempt refuse unbound and mismatched Run',
-      async () => {
-        w = await freshWorld();
-        const adm = admissionFor(w, 'run-auth-observe', '500000');
-        const opened = await standaloneOpen(env.standaloneRt, env.auth, adm);
-        assert.equal(opened.status, 'opened');
-        const opId = field(opened as object, 'operationId');
-        const ri = attemptInputs(adm, opId, 1, '100000');
-        const reserved = await standaloneReserve(
-          env.standaloneRt,
-          env.auth,
-          opId,
-          ri.binding,
-          ri.quote,
-        );
-        assert.equal(reserved.status, 'reserved');
-        const attemptId = field(reserved as object, 'attemptId');
-        assert.deepEqual(
-          await financeTransaction(env.comp, (tx, fin) =>
-            authorizeDispatch(
-              tx,
-              fin,
-              env.auth,
-              RUN,
-              attemptId,
-              ri.binding,
-              ri.deadline,
-            ),
-          ),
-          {
-            status: 'committed',
-            value: { status: 'denied', reason: 'run_unbound' },
-          },
-        );
+    // Standalone (pre-composition) operations are the legitimate unbound predecessor state.
+    const unboundReserved = async (task: string) => {
+      const adm = admissionFor(w, task, '500000');
+      const opened = await standaloneOpen(env.standaloneRt, env.auth, adm);
+      assert.equal(opened.status, 'opened', show(opened));
+      const opId = field(opened as object, 'operationId');
+      const ri = attemptInputs(adm, opId, 1, '100000');
+      const reserved = await standaloneReserve(
+        env.standaloneRt,
+        env.auth,
+        opId,
+        ri.binding,
+        ri.quote,
+      );
+      assert.equal(reserved.status, 'reserved', show(reserved));
+      return { adm, opId, ri, attemptId: field(reserved as object, 'attemptId') };
+    };
+    const refused = (value: { status: string; reason?: string }, reason: string) =>
+      assert.deepEqual(value, {
+        status: 'committed',
+        value: { status: 'denied', reason },
+      });
 
-        const bound = await prepBoundOp(env, w, 'run-mismatch-auth');
-        const riB = attemptInputs(bound.adm, bound.opId, 1, '100000');
-        const attB = field(
-          committed(
-            await composedReserve(
-              env.comp,
-              env.auth,
-              bound.opId,
-              riB.binding,
-              riB.quote,
-            ),
-          ) as object,
-          'attemptId',
-        );
-        assert.deepEqual(
-          await financeTransaction(env.comp, (tx, fin) =>
-            authorizeDispatch(
-              tx,
-              fin,
-              env.auth,
-              OTHER_RUN,
-              attB,
-              riB.binding,
-              riB.deadline,
-            ),
-          ),
-          {
-            status: 'committed',
-            value: { status: 'denied', reason: 'run_mismatch' },
-          },
-        );
+    await scenario('authorizeDispatch refuses an unbound Run', async () => {
+      const u = await unboundReserved('run-auth-unbound');
+      const before = await attemptRow(p, u.attemptId);
+      refused(
+        await financeTransaction(env.comp, (tx, fin) =>
+          authorizeDispatch(tx, fin, env.auth, RUN, u.attemptId, u.ri.binding, u.ri.deadline),
+        ),
+        'run_unbound',
+      );
+      assert.deepEqual(await attemptRow(p, u.attemptId), before);
+    });
 
-        const opened2 = await standaloneOpen(
-          env.standaloneRt,
-          env.auth,
-          admissionFor(w, 'run-obs-unbound', '500000'),
-        );
-        const opId2 = field(opened2 as object, 'operationId');
-        const adm2 = admissionFor(w, 'run-obs-unbound', '500000');
-        const ri2 = attemptInputs(adm2, opId2, 1, '100000');
-        const res2 = await standaloneReserve(
-          env.standaloneRt,
-          env.auth,
-          opId2,
-          ri2.binding,
-          ri2.quote,
-        );
-        const att2 = field(res2 as object, 'attemptId');
-        const signal = new AbortController().signal;
-        const auth2 = await standaloneAuthorize(
-          env.standaloneRt,
-          env.auth,
-          att2,
-          ri2.binding,
-          signal,
-          new Date(Date.now() + 60_000).toISOString(),
-        );
-        assert.equal(auth2.status, 'authorized');
-        env.sender.send(
-          (auth2 as { permit: DispatchPermit }).permit,
-          ri2.binding,
-          signal,
-          ri2.wire,
-        );
-        assert.deepEqual(
-          await financeTransaction(env.comp, (tx, fin) =>
-            observeAttempt(
-              tx,
-              fin,
-              evidenceSource,
-              RUN,
-              att2,
-              correlationOf(ri2.binding),
-              observationFor(ri2.binding, {
-                amount: '0.000010',
-                effectId: 'eff-unbound',
-              }),
-            ),
-          ),
-          {
-            status: 'committed',
-            value: { status: 'denied', reason: 'run_unbound' },
-          },
-        );
+    await scenario('authorizeDispatch refuses a mismatched Run', async () => {
+      const bound = await prepBoundOp(env, w, 'run-auth-mismatch');
+      const ri = attemptInputs(bound.adm, bound.opId, 1, '100000');
+      const reserved = await composedReserve(env.comp, env.auth, bound.opId, ri.binding, ri.quote);
+      assert.equal((reserved as { value?: { status?: string } }).value?.status, 'reserved', show(reserved));
+      const attemptId = field(committed(reserved) as object, 'attemptId');
+      const before = await attemptRow(p, attemptId);
+      refused(
+        await financeTransaction(env.comp, (tx, fin) =>
+          authorizeDispatch(tx, fin, env.auth, OTHER_RUN, attemptId, ri.binding, ri.deadline),
+        ),
+        'run_mismatch',
+      );
+      assert.deepEqual(await attemptRow(p, attemptId), before);
+    });
 
-        const dc = await toDispatchCommitted(env, w, 'run-obs-mismatch');
-        assert.deepEqual(
-          await financeTransaction(env.comp, (tx, fin) =>
-            observeAttempt(
-              tx,
-              fin,
-              evidenceSource,
-              OTHER_RUN,
-              dc.attemptId,
-              correlationOf(dc.ri.binding),
-              observationFor(dc.ri.binding, {
-                amount: '0.000010',
-                effectId: 'eff-mismatch',
-              }),
-            ),
+    await scenario('observeAttempt refuses an unbound Run', async () => {
+      const u = await unboundReserved('run-obs-unbound');
+      const signal = new AbortController().signal;
+      const authorized = await standaloneAuthorize(
+        env.standaloneRt,
+        env.auth,
+        u.attemptId,
+        u.ri.binding,
+        signal,
+        new Date(Date.now() + 60_000).toISOString(),
+      );
+      assert.equal(authorized.status, 'authorized', show(authorized));
+      env.sender.send(
+        (authorized as { permit: DispatchPermit }).permit,
+        u.ri.binding,
+        signal,
+        u.ri.wire,
+      );
+      const before = await attemptRow(p, u.attemptId);
+      refused(
+        await financeTransaction(env.comp, (tx, fin) =>
+          observeAttempt(
+            tx,
+            fin,
+            evidenceSource,
+            RUN,
+            u.attemptId,
+            correlationOf(u.ri.binding),
+            observationFor(u.ri.binding, { amount: '0.000010', effectId: 'eff-unbound' }),
           ),
-          {
-            status: 'committed',
-            value: { status: 'denied', reason: 'run_mismatch' },
-          },
-        );
-      },
-    );
+        ),
+        'run_unbound',
+      );
+      assert.deepEqual(await attemptRow(p, u.attemptId), before);
+    });
 
-    await t.test(
+    await scenario('observeAttempt refuses a mismatched Run', async () => {
+      const dc = await toDispatchCommitted(env, w, 'run-obs-mismatch');
+      const before = await attemptRow(p, dc.attemptId);
+      refused(
+        await financeTransaction(env.comp, (tx, fin) =>
+          observeAttempt(
+            tx,
+            fin,
+            evidenceSource,
+            OTHER_RUN,
+            dc.attemptId,
+            correlationOf(dc.ri.binding),
+            observationFor(dc.ri.binding, { amount: '0.000010', effectId: 'eff-mismatch' }),
+          ),
+        ),
+        'run_mismatch',
+      );
+      assert.deepEqual(await attemptRow(p, dc.attemptId), before);
+    });
+
+    await scenario(
       'publicationClearance cleared after close, settlement, acknowledgement, and lane resume',
       async () => {
-        w = await freshWorld();
         const { adm, opId, ri, attemptId } = await toDispatchCommitted(
           env,
           w,
@@ -1921,7 +1921,7 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
       },
     );
 
-    await t.test('T0 lock-hold harness records p50/p99 (no threshold)', async () => {
+    await scenario('T0 lock-hold harness records p50/p99 (no threshold)', async () => {
       const runs = [1, 8, 32] as const;
       for (const n of runs) {
         const durations: number[] = [];
@@ -1949,10 +1949,9 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
     });
 
     // Last: an amount conflict holds the single lane until an invoice correction (never acknowledgeable here).
-    await t.test(
+    await scenario(
       'observeAttempt races closeOperation: one charge; amount_conflict is not a second charge',
       async () => {
-        w = await freshWorld();
         const runRace = async (observeFirst: boolean) => {
           const { adm, opId, ri, attemptId } = await toDispatchCommitted(
             env,
@@ -2043,12 +2042,4 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
     );
 
 
-    void env.standaloneRt;
-    void faults;
-  } finally {
-    for (const pool of proxyPools) await pool.close().catch(() => undefined);
-    await faults?.close().catch(() => undefined);
-    if (compositionRole) await compositionRole.drop(admin.client);
-    await p.cleanup();
-  }
 });
