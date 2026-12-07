@@ -53,7 +53,7 @@ DEPTH=PATCH
 
 **Receipt:** `turbo.json` diff; final comparison table; cost note.
 
-## T04 | Instructions | PLANNED
+## T04 | Instructions | DONE
 DEPTH=PATCH (DOCUMENT)
 
 **Requires:** T03.
@@ -68,7 +68,7 @@ DEPTH=PATCH (DOCUMENT)
 
 **Receipt:** diff; grep output.
 
-## T05 | Retirement | PLANNED
+## T05 | Retirement | DONE
 DEPTH=PATCH
 
 **Requires:** T04.
