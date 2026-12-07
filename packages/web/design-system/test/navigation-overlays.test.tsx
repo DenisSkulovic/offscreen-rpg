@@ -164,3 +164,28 @@ describe('Collapsible disclosure', () => {
     expect(screen.getByText('Hidden ledger lines')).toBeVisible();
   });
 });
+
+describe('Alert dialog action className', () => {
+  it('applies a state callback and leaves closure to the caller', async () => {
+    const onConfirm = vi.fn();
+    render(
+      <AlertDialog defaultOpen>
+        <AlertDialogContent>
+          <AlertDialogTitle>Publish</AlertDialogTitle>
+          <AlertDialogDescription>Publish the draft.</AlertDialogDescription>
+          <AlertDialogAction
+            className={(state) => (state.disabled ? 'is-off' : 'is-on')}
+            onClick={onConfirm}
+          >
+            Confirm
+          </AlertDialogAction>
+        </AlertDialogContent>
+      </AlertDialog>,
+    );
+    const action = screen.getByRole('button', { name: 'Confirm' });
+    expect(action).toHaveClass('is-on');
+    await userEvent.click(action);
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+  });
+});

@@ -178,11 +178,7 @@ function AlertDialogAction({
   ...props
 }: React.ComponentProps<typeof Button>) {
   return (
-    <Button
-      data-slot="alert-dialog-action"
-      className={cn(className)}
-      {...props}
-    />
+    <Button data-slot="alert-dialog-action" className={className} {...props} />
   );
 }
 
