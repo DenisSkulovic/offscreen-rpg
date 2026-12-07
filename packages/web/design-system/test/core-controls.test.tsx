@@ -5,12 +5,21 @@ import { describe, expect, it, vi } from 'vitest';
 import { Button } from '../src/components/button';
 import {
   Combobox,
+  ComboboxChips,
+  ComboboxChipsInput,
   ComboboxContent,
   ComboboxInput,
   ComboboxItem,
   ComboboxList,
 } from '../src/components/combobox';
-import { InputGroup, InputGroupButton } from '../src/components/input-group';
+import {
+  InputGroup,
+  InputGroupButton,
+  InputGroupInput,
+  InputGroupTextarea,
+} from '../src/components/input-group';
+import { Select, SelectTrigger } from '../src/components/select';
+import { Textarea } from '../src/components/textarea';
 import { Field, FieldError, FieldLabel } from '../src/components/field';
 import { Input } from '../src/components/input';
 import { Label } from '../src/components/label';
@@ -226,5 +235,103 @@ describe('InputGroupButton className', () => {
     await userEvent.click(screen.getByRole('button', { name: 'One' }));
     await userEvent.click(screen.getByRole('button', { name: 'Three' }));
     expect(onClick).toHaveBeenCalledTimes(1);
+  });
+});
+
+const focusOutline = [
+  'focus-visible:outline-solid',
+  'focus-visible:outline-2',
+  'focus-visible:outline-ring',
+  'focus-visible:outline-offset-2',
+];
+
+describe('Standalone keyboard focus outline', () => {
+  it('survives ordinary and state-callback className on the focus target', () => {
+    render(
+      <>
+        <Input aria-label="Plain" className="string-mark" />
+        <Input aria-label="Stateful" className={() => 'callback-mark'} />
+        <Textarea aria-label="Notes" className="string-mark" />
+        <Select>
+          <SelectTrigger aria-label="Pick" className="string-mark" />
+        </Select>
+        <Select>
+          <SelectTrigger
+            aria-label="Pick stateful"
+            className={() => 'callback-mark'}
+          />
+        </Select>
+      </>,
+    );
+    const targets = [
+      [screen.getByLabelText('Plain'), 'string-mark'],
+      [screen.getByLabelText('Stateful'), 'callback-mark'],
+      [screen.getByLabelText('Notes'), 'string-mark'],
+      [screen.getByRole('combobox', { name: 'Pick' }), 'string-mark'],
+      [
+        screen.getByRole('combobox', { name: 'Pick stateful' }),
+        'callback-mark',
+      ],
+    ] as const;
+    for (const [target, mark] of targets) {
+      expect(target).toHaveClass(mark, ...focusOutline);
+      expect(target).not.toHaveClass('outline-none');
+    }
+  });
+});
+
+describe('Composite keyboard focus ownership', () => {
+  const wrapperOutline = (slot: string) =>
+    ['outline-solid', 'outline-2', 'outline-ring', 'outline-offset-2'].map(
+      (utility) => `has-[[data-slot=${slot}]:focus-visible]:${utility}`,
+    );
+
+  it('draws the outline on InputGroup and not on its inner control', () => {
+    render(
+      <InputGroup>
+        <InputGroupInput aria-label="Grouped" />
+        <InputGroupTextarea aria-label="Grouped notes" />
+        <InputGroupButton>Addon</InputGroupButton>
+      </InputGroup>,
+    );
+    expect(screen.getByRole('group')).toHaveClass(
+      ...wrapperOutline('input-group-control'),
+    );
+    for (const name of ['Grouped', 'Grouped notes']) {
+      const control = screen.getByLabelText(name);
+      expect(control).toHaveAttribute('data-slot', 'input-group-control');
+      expect(control).toHaveClass('focus-visible:outline-none');
+      expect(control).not.toHaveClass('focus-visible:outline-solid');
+    }
+    expect(screen.getByRole('button', { name: 'Addon' })).not.toHaveClass(
+      'focus-visible:outline-none',
+    );
+  });
+
+  it('keeps ComboboxInput composed through the group control', () => {
+    render(
+      <Combobox items={['a']}>
+        <ComboboxInput aria-label="Grouped combo" showTrigger={false} />
+      </Combobox>,
+    );
+    const input = screen.getByRole('combobox', { name: 'Grouped combo' });
+    expect(input).toHaveAttribute('data-slot', 'input-group-control');
+    expect(input).toHaveClass('focus-visible:outline-none');
+    expect(input).not.toHaveClass('focus-visible:outline-solid');
+  });
+
+  it('draws the chips outline on the wrapper for its chip input', () => {
+    render(
+      <Combobox items={['a']} multiple>
+        <ComboboxChips>
+          <ComboboxChipsInput aria-label="Chips" />
+        </ComboboxChips>
+      </Combobox>,
+    );
+    const input = screen.getByRole('combobox', { name: 'Chips' });
+    expect(input).toHaveAttribute('data-slot', 'combobox-chip-input');
+    expect(input.closest('[data-slot="combobox-chips"]')).toHaveClass(
+      ...wrapperOutline('combobox-chip-input'),
+    );
   });
 });

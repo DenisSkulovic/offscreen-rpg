@@ -198,3 +198,45 @@ describe('Spinner and Skeleton semantics', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 });
+
+describe('Toggle control className', () => {
+  it('applies string and state-callback classes beside the focus outline', () => {
+    render(
+      <>
+        <Checkbox
+          aria-label="Box"
+          defaultChecked
+          className={(state) => (state.checked ? 'box-on' : 'box-off')}
+        />
+        <RadioGroup defaultValue="one">
+          <RadioGroupItem
+            value="one"
+            aria-label="Dot"
+            className={(state) => (state.checked ? 'dot-on' : 'dot-off')}
+          />
+        </RadioGroup>
+        <Switch
+          aria-label="Flip"
+          className={(state) => (state.checked ? 'flip-on' : 'flip-off')}
+        />
+        <Checkbox aria-label="Plain box" className="string-mark" />
+      </>,
+    );
+    const targets = [
+      [screen.getByRole('checkbox', { name: 'Box' }), 'box-on'],
+      [screen.getByRole('radio', { name: 'Dot' }), 'dot-on'],
+      [screen.getByRole('switch', { name: 'Flip' }), 'flip-off'],
+      [screen.getByRole('checkbox', { name: 'Plain box' }), 'string-mark'],
+    ] as const;
+    for (const [target, mark] of targets) {
+      expect(target).toHaveClass(
+        mark,
+        'focus-visible:outline-solid',
+        'focus-visible:outline-2',
+        'focus-visible:outline-ring',
+        'focus-visible:outline-offset-2',
+      );
+      expect(target).not.toHaveClass('outline-none');
+    }
+  });
+});

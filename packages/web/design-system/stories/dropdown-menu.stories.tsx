@@ -3,6 +3,7 @@ import {
   Button,
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -25,10 +26,12 @@ export const Actions: Story = {
         Travel ledger
       </DropdownMenuTrigger>
       <DropdownMenuContent>
-        <DropdownMenuLabel>Route tools</DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem>Mark silt strider stop</DropdownMenuItem>
-        <DropdownMenuItem>Log kwama mine hazard</DropdownMenuItem>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Route tools</DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem>Mark silt strider stop</DropdownMenuItem>
+          <DropdownMenuItem>Log kwama mine hazard</DropdownMenuItem>
+        </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   ),

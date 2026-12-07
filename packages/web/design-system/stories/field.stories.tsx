@@ -22,8 +22,15 @@ export const Default: Story = {
     <FieldGroup className="w-72">
       <Field>
         <FieldLabel htmlFor="field-email">Email</FieldLabel>
-        <Input id="field-email" type="email" placeholder="you@example.com" />
-        <FieldDescription>We never share your email.</FieldDescription>
+        <Input
+          id="field-email"
+          type="email"
+          placeholder="you@example.com"
+          aria-describedby="field-email-help"
+        />
+        <FieldDescription id="field-email-help">
+          We never share your email.
+        </FieldDescription>
       </Field>
     </FieldGroup>
   ),
@@ -45,8 +52,13 @@ export const WithError: Story = {
     <FieldGroup className="w-72">
       <Field data-invalid="true">
         <FieldLabel htmlFor="field-error">Code</FieldLabel>
-        <Input id="field-error" aria-invalid defaultValue="bad" />
-        <FieldError>Enter a valid code.</FieldError>
+        <Input
+          id="field-error"
+          aria-invalid
+          aria-describedby="field-error-message"
+          defaultValue="bad"
+        />
+        <FieldError id="field-error-message">Enter a valid code.</FieldError>
       </Field>
     </FieldGroup>
   ),
