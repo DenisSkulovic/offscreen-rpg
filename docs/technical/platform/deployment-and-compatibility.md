@@ -53,7 +53,7 @@ No Worker image, Deployment or health listener exists; `apps/worker/dist/main.js
 
 ## Evidence and local checks
 
-Use `pnpm workload:check` for source render tests and current package-specific build/typecheck/test scripts. The affected-check route (`pnpm repo:affected`) is a plan by default; only execute deliberately. Dependency graph uncertainty, unknown paths or toolchain/lockfile changes require the safe broader check set, not guessed skips. See the [verification policy](../../../.agents/rules/verification.md).
+Use `pnpm workload:check` for source render tests and current package-specific build/typecheck/test scripts. Native affected selection (`turbo run <tasks> --affected` with `TURBO_SCM_BASE`/`TURBO_SCM_HEAD`, `--dry=json` for a plan) selects every package for a missing or shallow base and for the global inputs listed in `turbo.json`; do not guess a narrower set. See the [verification policy](../../../.agents/rules/verification.md).
 
 The 2026-12-03 Worker native qualification (WORKER-07D) observed `workerProbe` return `pong` and a graceful scale-to-zero/replacement scenario complete the same Run ID on Activity attempt 1. This was an isolated dev-cluster qualification of a pinned image, not release activation, hard node failure, server failover, arbitrary domain effects, or full application deployment. [Exact receipt](../../../work/sessions/entries/2026-12-03/worker--native-k8s-qualification--WORKER-07D.md). No new runtime proof is established by this documentation rewrite.
 
