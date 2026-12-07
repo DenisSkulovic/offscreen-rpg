@@ -1,6 +1,8 @@
-import { DynamicModule, Module } from '@nestjs/common';
+import type { DynamicModule } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import type { Auth } from '@offscreen/authn';
 import { AUTH, AuthGuard } from './auth.guard.js';
+import { OwnerTagGuard } from './owner-tag.guard.js';
 import { IdentityController } from './identity.controller.js';
 
 @Module({})
@@ -9,8 +11,12 @@ export class AuthModule {
     return {
       module: AuthModule,
       controllers: [IdentityController],
-      providers: [AuthGuard, { provide: AUTH, useValue: input.auth }],
-      exports: [AuthGuard],
+      providers: [
+        AuthGuard,
+        OwnerTagGuard,
+        { provide: AUTH, useValue: input.auth },
+      ],
+      exports: [AuthGuard, OwnerTagGuard],
     };
   }
 }
