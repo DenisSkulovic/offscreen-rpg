@@ -111,7 +111,10 @@ before(async () => {
     'docker',
     `dir="$(dirname "$0")"
 echo "docker $*" >> "$dir/receipts.log"
-case " $* " in *" compose "*) env | cut -d= -f1 | sort | paste -sd, - >> "$dir/compose-env.log" ;; esac
+case " $* " in *" compose "*)
+  env | cut -d= -f1 | sort | paste -sd, - >> "$dir/compose-env.log"
+  echo "\${WSLENV-unset}" >> "$dir/wslenv.log" ;;
+esac
 emit() { [ -f "$dir/$1" ] || exit 1; cat "$dir/$1"; }
 if [ -f "$dir/dockerfail" ]; then case " $* " in *" $(cat "$dir/dockerfail") "*) exit 1 ;; esac; fi
 case " $* " in
@@ -243,6 +246,7 @@ function run(args, scenario = owned(), extraEnv = {}) {
         SSL_CERT_FILE: 'ambient',
         NODE_OPTIONS: '--no-warnings',
         OFFSCREEN_DEV_CLEAN: '1',
+        WSLENV: 'DATABASE_URL/w:OPENAI_API_KEY/w',
         ...extraEnv,
       },
     });
@@ -283,6 +287,7 @@ const AMBIENT = [
   'DOCKER_HOST',
   'COMPOSE_FILE',
   'OFFSCREEN_DEV_CLEAN',
+  'WSLENV',
 ];
 
 test('db and stop use explicit selection, preserve data and verify the selected resource first', async () => {
@@ -1681,8 +1686,15 @@ test('up and restart run the selected five services under the lock, then reverif
     ['up', all('absent'), 'up -d --wait --wait-timeout 60 --pull never'],
     ['restart', all('running'), 'restart'],
   ]) {
+    rmSync(join(bin, 'wslenv.log'), { force: true });
     const result = await obsRun(action, [obsAnswer(before), running, running]);
     assert.equal(result.status, 0, result.stderr);
+    // Only the two identities cross to a Windows CLI; the ambient bridge is gone.
+    assert.equal(
+      readFileSync(join(bin, 'wslenv.log'), 'utf8'),
+      'OBS_UID/w:OBS_GID/w\n',
+      action,
+    );
     assert.equal(result.stdout, 'group started; Grafana ready\n');
     const lines = result.log.trim().split('\n');
     assert.equal(lines.length, 5, result.log);

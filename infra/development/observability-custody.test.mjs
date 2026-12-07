@@ -236,6 +236,15 @@ test('verified group yields full IDs in fixed order, read-only calls only', asyn
     assert.ok(args.includes('--format'));
     assert.ok(!args.join(' ').includes('.Config.Env'));
   }
+  const inspected = r.calls.find(
+    (args) => args[2] === 'container' && args[3] === 'inspect',
+  );
+  // `.State.Health` fails on a real member without a healthcheck; `index` tolerates the absent key.
+  assert.ok(
+    inspected[inspected.indexOf('--format') + 1].endsWith(
+      '"health":{{if index .State "Health"}}{{json (index .State "Health").Status}}{{else}}null{{end}}}',
+    ),
+  );
 });
 
 test('absent group with retained stores is accepted; a partial one reports it', async () => {

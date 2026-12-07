@@ -127,7 +127,7 @@ export const SERVICE_SPECS = [
 ];
 
 const CONTAINER_FORMAT =
-  '{"id":{{json .Id}},"name":{{json .Name}},"labels":{{json .Config.Labels}},"image":{{json .Config.Image}},"imageId":{{json .Image}},"user":{{json .Config.User}},"groups":{{json .HostConfig.GroupAdd}},"ports":{{json .HostConfig.PortBindings}},"mounts":{{json .Mounts}},"networks":{{json .NetworkSettings.Networks}},"status":{{json .State.Status}},"health":{{if .State.Health}}{{json .State.Health.Status}}{{else}}null{{end}}}';
+  '{"id":{{json .Id}},"name":{{json .Name}},"labels":{{json .Config.Labels}},"image":{{json .Config.Image}},"imageId":{{json .Image}},"user":{{json .Config.User}},"groups":{{json .HostConfig.GroupAdd}},"ports":{{json .HostConfig.PortBindings}},"mounts":{{json .Mounts}},"networks":{{json .NetworkSettings.Networks}},"status":{{json .State.Status}},"health":{{if index .State "Health"}}{{json (index .State "Health").Status}}{{else}}null{{end}}}';
 const IMAGE_FORMAT = '{"id":{{json .Id}},"user":{{json .Config.User}}}';
 const VOLUME_FORMAT = '{"name":{{json .Name}},"labels":{{json .Labels}}}';
 const NETWORK_FORMAT =

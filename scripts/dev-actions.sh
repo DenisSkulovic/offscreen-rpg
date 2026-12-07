@@ -279,7 +279,8 @@ observability_custody() {
 }
 
 observability_compose() {
-  timeout --kill-after=10 180 docker --context "$DOCKER_CONTEXT" compose --project-name "$COMPOSE_PROJECT_NAME" \
+  # Windows docker.exe sees only the variables WSLENV names: bridge the two numeric identities, nothing else.
+  WSLENV=OBS_UID/w:OBS_GID/w timeout --kill-after=10 180 docker --context "$DOCKER_CONTEXT" compose --project-name "$COMPOSE_PROJECT_NAME" \
     --project-directory "$ROOT" --env-file "$ROOT/.env.observability.ports" -f "$ROOT/compose.observability.yaml" "$@" \
     "${OBS_SERVICES[@]}"
 }
