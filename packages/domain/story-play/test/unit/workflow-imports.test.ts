@@ -55,7 +55,7 @@ test('Workflow modules reach no core, SQL or provider module', () => {
 });
 
 test('the walk reports what a Workflow must not import', () => {
-  // `writer/compose` holds `runWriterTurn` beside the database composition.
+  // `writer/compose` is the database composition of the writer.
   const { violations } = closure([join(BUILD_SRC, 'writer/compose.js')]);
   for (const name of ['drizzle-orm', 'node:crypto'])
     assert.ok(violations.includes(name), name);

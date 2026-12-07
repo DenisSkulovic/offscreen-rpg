@@ -90,6 +90,28 @@ export async function closeAttempt(
   input: CloseAttemptInput,
   deps: CloseAttemptDeps = {},
 ): Promise<FinanceResult<ClosedAttempt>> {
+  return close_(db, input, deps);
+}
+
+/**
+ * Ends an attempt that no Run ever bound (a refused bind). Usage reserves nothing without a
+ * bound Run, so the close releases nothing; an attempt that has an executor is refused.
+ */
+export async function closeUnboundAttempt(
+  db: Db,
+  input: Pick<CloseAttemptInput, 'attemptId' | 'outcome'>,
+  deps: CloseAttemptDeps = {},
+): Promise<FinanceResult<ClosedAttempt>> {
+  return close_(db, { ...input, executorRef: null }, deps);
+}
+
+async function close_(
+  db: Db,
+  input: Omit<CloseAttemptInput, 'executorRef'> & {
+    readonly executorRef: string | null;
+  },
+  deps: CloseAttemptDeps,
+): Promise<FinanceResult<ClosedAttempt>> {
   const close = deps.closeOperation ?? closeOperation;
   const inspect = deps.inspectOperation ?? inspectOperation;
   const run = () =>
