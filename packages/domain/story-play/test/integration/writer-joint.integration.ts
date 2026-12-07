@@ -763,7 +763,11 @@ test('Grep safety: a polynomial pattern over /story returns incomplete deadline 
 
 test('Export safety: exports cannot reach the publication or admission bodies; no non-test importer; commitManagedEdition stays in publication/', async () => {
   const pkg = JSON.parse(readFileSync(resolve(__dirname, '../../../package.json'), 'utf8')) as { exports: Record<string, unknown> };
-  assert.deepEqual(Object.keys(pkg.exports).sort(), ['.', './db']);
+  assert.deepEqual(Object.keys(pkg.exports).sort(), ['.', './admission', './db', './progress', './reads', './schemas']);
+  // `./admission` publishes composers and status reads, never the admission or publication bodies.
+  const admission = Object.keys(await import('../../src/admission/index.js'));
+  for (const name of ['commitPublication', 'publishGenerated', 'admitInTransaction', 'persistAdmission', 'insertFundedAttempt'])
+    assert.ok(!admission.includes(name), `${name} exported by ./admission`);
   const root = resolve(__dirname, '../../../../../..');
   const indexText = readFileSync(resolve(root, 'packages/domain/story-play/src/index.ts'), 'utf8');
   for (const name of ['commitPublication', 'publishGenerated', 'commitPreparedOpening', 'prepareAuthored', 'admitInTransaction'])
@@ -792,7 +796,9 @@ test('Export safety: exports cannot reach the publication or admission bodies; n
   const own = resolve(root, 'packages/domain/story-play/src');
   const importers = sources.filter((f) => {
     const text = readFileSync(f, 'utf8');
-    return /story-play\/(src|dist)\/(publication|admission)\//.test(text) || (!f.startsWith(own) && /@offscreen\/story-play\/(publication|admission)/.test(text));
+    // Only the HTTP host and the Worker may compose admissions.
+    const hosts = [resolve(root, 'apps/api/src'), resolve(root, 'apps/worker/src')];
+    return /story-play\/(src|dist)\/(publication|admission)\//.test(text) || (!f.startsWith(own) && /@offscreen\/story-play\/publication/.test(text)) || (!f.startsWith(own) && !hosts.some((host) => f.startsWith(host)) && /@offscreen\/story-play\/admission/.test(text));
   });
   assert.deepEqual(importers, []);
   const callers = sources.filter((f) => !f.startsWith(resolve(root, 'packages/platform/document-collections/src')) && !f.startsWith(resolve(own, 'publication')) && /\bcommitManagedEdition\s*\(/.test(readFileSync(f, 'utf8')));

@@ -1,5 +1,6 @@
 import { microusdCeil, type Decimal } from './money.js';
 import {
+  canonicalDigest,
   canonicalJson,
   type MoneyRule,
   type ScopeKind,
@@ -141,17 +142,17 @@ export function firstFailingRule(
 
 export interface RequiredScopes {
   readonly accountId: string;
-  readonly storyId: string | null;
 }
 
+/**
+ * Money is bounded per platform and per account. A story id attributes expense and is
+ * never a budget scope; stored story policies and older three-scope vectors are history.
+ */
 export function requiredScopes(input: RequiredScopes): ScopeRef[] {
-  const scopes: ScopeRef[] = [
+  return [
     { kind: 'platform', key: 'platform' },
     { kind: 'account', key: input.accountId },
   ];
-  if (input.storyId !== null)
-    scopes.push({ kind: 'story', key: input.storyId });
-  return scopes;
 }
 
 export type VectorRefusal = 'missing_scope' | 'unexpected_scope';
@@ -214,6 +215,21 @@ export function mandatoryRuleGap(
   if (!has('lifetime')) return 'lifetime';
   if (kind === 'platform' && !has('local_day')) return 'local_day';
   return undefined;
+}
+
+/** Digest the stored policy row carries and admission vectors compare against. */
+export function policyDigest(
+  scopeKind: ScopeKind,
+  scopeKey: string,
+  revision: bigint,
+  rules: readonly MoneyRule[],
+): string {
+  return canonicalDigest({
+    scopeKind,
+    scopeKey,
+    revision: revision.toString(),
+    rules,
+  });
 }
 
 /* ---------- Revision continuity ---------- */

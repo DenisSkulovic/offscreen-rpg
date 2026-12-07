@@ -17,3 +17,5 @@ Admission and the other publication bodies are internal.
 - Contract: `work/changes/open/wave-v-writer/wvw-07-story-play-working/CHANGE.md`.
 
 `./progress` is the live-progress surface for hosts: the content-free hint publisher and `openPlayerStream`, which authorizes before every phase read. The phase projection is injected.
+
+`./admission` is the server surface for the HTTP host and the durable executor: quotes, launch and command admissions, the opening body and status reads. Publication bodies are not reachable through it.

@@ -207,6 +207,7 @@ test('no export path and no clearance input', () => {
   assert.deepEqual(Object.keys(pkg.exports), [
     '.',
     './db',
+    './admission',
     './reads',
     './schemas',
     './progress',
@@ -225,4 +226,13 @@ test('no export path and no clearance input', () => {
       ),
       /clearance/i,
     );
+});
+
+test('./admission exposes composers and no publication body', async () => {
+  const admission = Object.keys(
+    await import('@offscreen/story-play/admission'),
+  );
+  for (const name of ['launchStory', 'admitRetry', 'readLaunchStatus'])
+    assert.ok(admission.includes(name), name);
+  assert.ok(!admission.some((name) => /publish|commitPublication/i.test(name)));
 });

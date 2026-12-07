@@ -1,0 +1,314 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { test } from 'node:test';
+import type { SQL } from 'drizzle-orm';
+import { getTableName, type Table } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
+import { financeTransaction } from '@offscreen/usage/composition';
+import {
+  buildAdmission,
+  findUsageLane,
+  storyPlayTrustedContext,
+  type CurrentFunding,
+  type StoryPlayAuthorityDeps,
+} from '../../src/execution/usage-binding.js';
+import {
+  writerAdmissionPolicy,
+  type WriterRouteConfiguration,
+} from '../../src/execution/writer-policy.js';
+
+// Usage exports no schema subpath; load its built module beside the composition entry.
+const load = createRequire(__filename);
+const usageSchemas = load(
+  join(
+    dirname(load.resolve('@offscreen/usage/composition')),
+    '..',
+    'schemas.js',
+  ),
+) as {
+  admissionSchema: { parse(value: unknown): unknown };
+  canonicalDigest(value: unknown): string;
+};
+
+const ROUTE: WriterRouteConfiguration = {
+  routeId: 'route-a',
+  routeVersion: 'v1',
+  providerId: 'provider-a',
+  modelId: 'model-a',
+  issuer: 'synthetic-issuer',
+  billingNamespace: 'synthetic-billing',
+  endpoint: 'https://synthetic.invalid/v1',
+  priceVersion: 'p1',
+  unitPrices: {
+    inputMicrousdPerMillionTokens: '100',
+    outputMicrousdPerMillionTokens: '400',
+  },
+  maxPhysicalDispatches: 4,
+  capMicrousd: { initialization: '10', opening: '20', continuation: '30' },
+};
+const POLICY = writerAdmissionPolicy(ROUTE);
+
+const STORY = '11111111-1111-4111-8111-111111111111';
+const ACCOUNT = '22222222-2222-4222-8222-222222222222';
+const LANE = '33333333-3333-4333-8333-333333333333';
+const ACTOR = 'user-1';
+const VALID_UNTIL = '2030-01-01T00:00:00.000Z';
+
+const policyRow = (kind: string, key: string, rules: unknown) => ({
+  rules,
+  revision: 1n,
+  digest: usageSchemas.canonicalDigest({
+    scopeKind: kind,
+    scopeKey: key,
+    revision: '1',
+    rules,
+  }),
+});
+const lifetime = (key: string) => ({
+  key,
+  limitMicrousd: '1000',
+  window: { kind: 'lifetime' },
+});
+const PLATFORM = policyRow('platform', 'platform', [
+  lifetime('p-life'),
+  {
+    key: 'p-day',
+    limitMicrousd: '1000',
+    window: { kind: 'local_day', zone: 'Europe/Vilnius' },
+  },
+]);
+const ACCOUNT_POLICY = policyRow('account', ACCOUNT, [
+  lifetime('sponsored-lifetime'),
+]);
+const SCOPE_REVISIONS = [
+  {
+    scopeKind: 'platform' as const,
+    scopeKey: 'platform',
+    revision: '1',
+    digest: PLATFORM.digest,
+  },
+  {
+    scopeKind: 'account' as const,
+    scopeKey: ACCOUNT,
+    revision: '1',
+    digest: ACCOUNT_POLICY.digest,
+  },
+];
+
+interface World {
+  canPlay: boolean;
+  payerEnabled: boolean;
+  lanes: readonly { id: string }[];
+}
+
+/** Answers only the named reads, so the real Usage and Stories functions run. */
+function fakeDb(world: World) {
+  const rowsOf = (table: string, condition: SQL): readonly unknown[] => {
+    switch (table) {
+      case 'story_member':
+        return [
+          {
+            id: 'member-1',
+            canAdmin: false,
+            canRead: true,
+            canPlay: world.canPlay,
+          },
+        ];
+      case 'usage_account':
+        return [{ id: ACCOUNT, revision: 3n, enabled: world.payerEnabled }];
+      case 'usage_policy_revision': {
+        const [kind] = new PgDialect().sqlToQuery(condition).params;
+        if (kind === 'platform') return [PLATFORM];
+        return kind === 'account' ? [ACCOUNT_POLICY] : [];
+      }
+      case 'usage_lane':
+        return world.lanes;
+      default:
+        throw new Error(`unexpected read of ${table}`);
+    }
+  };
+  const tx = {
+    execute: async () => ({ rows: [] }),
+    select: () => ({
+      from: (table: Table) => ({
+        where: (condition: SQL) => {
+          const rows = Promise.resolve(rowsOf(getTableName(table), condition));
+          const chain = Object.assign(rows, {
+            for: () => chain,
+            limit: () => chain,
+            orderBy: () => chain,
+          });
+          return chain;
+        },
+      }),
+    }),
+  };
+  return {
+    transaction: (body: (handle: unknown) => Promise<unknown>) => body(tx),
+  } as unknown as Parameters<typeof financeTransaction>[0];
+}
+
+const world = (over: Partial<World> = {}): World => ({
+  canPlay: true,
+  payerEnabled: true,
+  lanes: [{ id: LANE }],
+  ...over,
+});
+
+const admission = (policy = POLICY, scopeRevisions = SCOPE_REVISIONS) =>
+  buildAdmission({
+    purpose: 'opening',
+    attemptId: 'attempt-1',
+    accountId: ACCOUNT,
+    laneId: LANE,
+    actorId: ACTOR,
+    storyId: STORY,
+    scopeRevisions,
+    expiresAt: '2029-01-01T00:00:00.000Z',
+    policy,
+  });
+
+const funding =
+  (fundingMode: CurrentFunding['fundingMode'] = 'sponsored') =>
+  async (): Promise<CurrentFunding> => ({
+    fundingMode,
+    validUntil: VALID_UNTIL,
+  });
+
+async function check(
+  deps: StoryPlayAuthorityDeps,
+  state: World = world(),
+  wanted = admission(),
+) {
+  const result = await financeTransaction(fakeDb(state), (tx, fin) =>
+    storyPlayTrustedContext(deps, fin).checkCurrentAdmission(tx, wanted),
+  );
+  assert.equal(result.status, 'committed');
+  return (result as Extract<typeof result, { status: 'committed' }>).value;
+}
+
+test('the price digest covers every price field and nothing else', () => {
+  const digest = (over: Partial<WriterRouteConfiguration>) =>
+    writerAdmissionPolicy({ ...ROUTE, ...over }).opening.priceDigest;
+  const base = digest({});
+  for (const over of [
+    { routeId: 'route-b' },
+    { routeVersion: 'v2' },
+    { providerId: 'provider-b' },
+    { modelId: 'model-b' },
+    { priceVersion: 'p2' },
+    {
+      unitPrices: {
+        ...ROUTE.unitPrices,
+        inputMicrousdPerMillionTokens: '101',
+      },
+    },
+    {
+      unitPrices: {
+        ...ROUTE.unitPrices,
+        outputMicrousdPerMillionTokens: '401',
+      },
+    },
+  ])
+    assert.notEqual(digest(over), base, JSON.stringify(over));
+  assert.equal(digest({ issuer: 'other', maxPhysicalDispatches: 5 }), base);
+});
+
+test('the route configuration is strict and has no default', () => {
+  for (const missing of [
+    'issuer',
+    'billingNamespace',
+    'capMicrousd',
+  ] as const) {
+    const route: Partial<WriterRouteConfiguration> = { ...ROUTE };
+    delete route[missing];
+    assert.throws(() =>
+      writerAdmissionPolicy(route as WriterRouteConfiguration),
+    );
+  }
+  assert.throws(() =>
+    writerAdmissionPolicy({ ...ROUTE, extra: 1 } as WriterRouteConfiguration),
+  );
+  assert.throws(() =>
+    writerAdmissionPolicy({
+      ...ROUTE,
+      capMicrousd: { ...ROUTE.capMicrousd, opening: '0' },
+    }),
+  );
+});
+
+test('a built admission parses with the Usage admission schema', () => {
+  const built = admission();
+  assert.deepEqual(usageSchemas.admissionSchema.parse(built), built);
+  assert.equal(built.capMicrousd, '20');
+  assert.equal(built.taskNamespace, 'story-play');
+  assert.equal(built.beneficiaryUserId, ACTOR);
+  assert.deepEqual(built.scopeRevisions, SCOPE_REVISIONS);
+  assert.notEqual(
+    admission().executionInvocationId,
+    built.executionInvocationId,
+  );
+});
+
+test('current facts are answered under the lock', async () => {
+  const answer = await check({ policy: POLICY, funding: funding() });
+  assert.ok(answer.ok);
+  const current = answer.current as Record<string, unknown>;
+  assert.equal(current['accountId'], ACCOUNT);
+  assert.equal(current['validUntil'], VALID_UNTIL);
+  assert.equal(current['priceDigest'], POLICY.opening.priceDigest);
+  assert.deepEqual(current['scopeRevisions'], SCOPE_REVISIONS);
+  assert.match(current['evidenceDigest'] as string, /^[0-9a-f]{64}$/);
+});
+
+test('each lost authority is refused with its reason', async () => {
+  const deps = { policy: POLICY, funding: funding() };
+  const repriced = writerAdmissionPolicy({ ...ROUTE, priceVersion: 'p2' });
+  const rerouted = writerAdmissionPolicy({ ...ROUTE, modelId: 'model-b' });
+  const cases = [
+    ['participant_revoked', check(deps, world({ canPlay: false }))],
+    ['account_unavailable', check(deps, world({ payerEnabled: false }))],
+    ['price_changed', check({ ...deps, policy: repriced })],
+    ['route_changed', check({ ...deps, policy: rerouted })],
+    [
+      'funding_mode_not_sponsored',
+      check({ policy: POLICY, funding: funding('prepaid') }),
+    ],
+    [
+      'scope_revision_stale',
+      check(
+        deps,
+        world(),
+        admission(POLICY, [
+          SCOPE_REVISIONS[0]!,
+          { ...SCOPE_REVISIONS[1]!, revision: '2' },
+        ]),
+      ),
+    ],
+    ['authority_unavailable', check({ policy: POLICY })],
+    [
+      'authority_unavailable',
+      check({ policy: POLICY, funding: async () => undefined }),
+    ],
+  ] as const;
+  for (const [reason, answer] of cases)
+    assert.deepEqual(await answer, { ok: false, reason });
+});
+
+test('a route without a Usage lane is refused', async () => {
+  const find = async (lanes: World['lanes']) => {
+    const result = await financeTransaction(fakeDb(world({ lanes })), (tx) =>
+      findUsageLane(tx, POLICY.opening),
+    );
+    return result.status === 'committed' ? result.value : result;
+  };
+  assert.deepEqual(await find([{ id: LANE }]), {
+    status: 'found',
+    laneId: LANE,
+  });
+  assert.deepEqual(await find([]), {
+    status: 'denied',
+    reason: 'lane_missing',
+  });
+});
