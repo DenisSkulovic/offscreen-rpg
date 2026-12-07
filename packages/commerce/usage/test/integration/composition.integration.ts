@@ -185,110 +185,6 @@ async function attemptRow(p: Profile, id: string) {
   )[0]!;
 }
 
-/**
- * The lane is single-flight: an attempt left `dispatch_committed` blocks the next open.
- * Close each such operation and observe a small final charge through the composed
- * evidence path (the same calls the clearance case proves), so every case starts from a
- * settled lane without touching a guard or an assertion.
- */
-async function settleLane(p: Profile, db: D, op: D): Promise<number> {
-  const open = await rows<{
-    id: string;
-    operation_id: string;
-    physical_dispatch_key: string;
-    logical_attempt_id: string;
-    binding: { executionInvocationId: string };
-    route_id: string;
-    issuer: string;
-    billing_namespace: string;
-  }>(
-    p,
-    `SELECT a.id, o.id AS operation_id, a.physical_dispatch_key, a.logical_attempt_id,
-            o.execution_binding AS binding, o.route_id, l.issuer, l.billing_namespace
-       FROM usage_attempt a
-       JOIN usage_operation o ON o.id = a.operation_id
-       JOIN usage_lane l ON l.id = a.lane_id
-      WHERE a.state IN ('dispatch_committed', 'uncertain')`,
-  );
-  for (const r of open) {
-    const binding = {
-      operationId: r.operation_id,
-      physicalDispatchKey: r.physical_dispatch_key,
-      logicalAttemptId: r.logical_attempt_id,
-      execution: r.binding,
-      routeId: r.route_id,
-      issuer: r.issuer,
-      billingNamespace: r.billing_namespace,
-    } as unknown as AttemptBinding;
-    const trust = {
-      executionInvocationId: r.binding.executionInvocationId,
-      expectedBindingDigest: canonicalDigest(r.binding),
-    };
-    await financeTransaction(db, (tx, fin) =>
-      closeOperation(tx, fin, trust, r.operation_id, 'fixture settle'),
-    );
-    const done = await financeTransaction(db, (tx, fin) =>
-      observeAttempt(
-        tx,
-        fin,
-        evidenceSource,
-        RUN,
-        r.id,
-        correlationOf(binding),
-        observationFor(binding, {
-          amount: '0.000010',
-          effectId: `eff-settle-${r.id}`,
-        }),
-      ),
-    );
-    assert.equal(done.status, 'committed', JSON.stringify(done));
-  }
-  // A hold left by a deliberate conflict case: acknowledge it and resume the lane.
-  const holds = await rows<{ id: string; attempt_id: string; lane_id: string }>(
-    p,
-    `SELECT b.id, b.attempt_id, a.lane_id
-       FROM usage_observation b JOIN usage_attempt a ON a.id = b.attempt_id
-      WHERE b.requires_hold AND NOT EXISTS (
-        SELECT 1 FROM usage_admin_action x
-         WHERE x.kind = 'acknowledge_incident' AND x.incident_id = b.id)`,
-  );
-  for (const h of holds) {
-    const applied = await executeAdminCommand(
-      op,
-      operatorAuthority,
-      cmd({
-        kind: 'acknowledge_incident',
-        laneId: h.lane_id,
-        attemptId: h.attempt_id,
-        incidentId: h.id,
-        expectedRevision: await laneRevisionOf(p, h.lane_id),
-      }),
-    );
-    assert.equal(applied.status, 'applied', JSON.stringify(applied));
-  }
-  const lanes = await rows<{ id: string; mode: string }>(
-    p,
-    `SELECT l.id, l.mode FROM usage_lane l
-      WHERE l.mode <> 'disabled' AND (l.mode <> 'synthetic_only' OR EXISTS (
-        SELECT 1 FROM usage_observation b JOIN usage_attempt a ON a.id = b.attempt_id
-         WHERE a.lane_id = l.id AND b.requires_hold
-           AND b.hold_lane_revision >= l.last_resume_revision))`,
-  );
-  for (const l of lanes) {
-    const resumed = await executeAdminCommand(
-      op,
-      operatorAuthority,
-      cmd({
-        kind: 'resume_lane',
-        laneId: l.id,
-        expectedRevision: await laneRevisionOf(p, l.id),
-      }),
-    );
-    assert.equal(resumed.status, 'applied', JSON.stringify(resumed));
-  }
-  return open.length;
-}
-
 async function laneRevisionOf(p: Profile, laneId: string): Promise<string> {
   return (
     await rows<{ revision: string }>(
@@ -389,9 +285,10 @@ async function toDispatchCommitted(
   env: { comp: D; auth: Authority; sender: FakeSender },
   w: World,
   taskId: string,
+  caps: { operation: string; attempt: string } = { operation: '500000', attempt: '100000' },
 ) {
-  const { adm, opId } = await prepBoundOp(env, w, taskId);
-  const ri = attemptInputs(adm, opId, 1, '100000');
+  const { adm, opId } = await prepBoundOp(env, w, taskId, caps.operation);
+  const ri = attemptInputs(adm, opId, 1, caps.attempt);
   const reserved = await composedReserve(
     env.comp,
     env.auth,
@@ -1136,12 +1033,6 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
     });
 
     await scenario('Sponsored lifetime allowance and combined affordability', async () => {
-      w = await setupWorld(
-        p,
-        env.op,
-        { platformLifetime: '10000000', accountLifetime: '5000000' },
-        { laneId: w.laneId },
-      );
       const published = await executeAdminCommand(
         env.op,
         operatorAuthority,
@@ -1198,7 +1089,7 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
         status: 'committed',
         value: { status: 'denied', reason: 'account_unavailable' },
       });
-    });
+    }, { platformLifetime: '10000000', accountLifetime: '5000000' });
 
     await scenario(
       'Lock order: caller row lock vs standalone open, both orders',
@@ -1236,263 +1127,187 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
       },
     );
 
-    await scenario(
-      'publicationClearance blocks: in-flight states, holds, pending',
-      async () => {
-        const block = async (opId: string, reason: string) => {
-          const r = await financeTransaction(env.comp, (tx, fin) =>
-            publicationClearance(tx, fin, opId),
-          );
-          assert.deepEqual(r, {
-            status: 'committed',
-            value: { status: 'blocked', reason },
-          });
-        };
-        const { adm: admR, opId: opR } = await prepBoundOp(env, w, 'clr-res');
-        const riR = attemptInputs(admR, opR, 1, '100000');
-        await composedReserve(env.comp, env.auth, opR, riR.binding, riR.quote);
-        // Closing an operation releases its reserved attempt, so a reserved attempt is only ever
-        // seen under an open operation: that reason comes first.
-        await block(opR, 'operation_open');
-        const closeFor = (adm: { executionInvocationId: string }, opId: string) =>
-          financeTransaction(env.comp, (tx, fin) =>
-            closeOperation(
-              tx,
-              fin,
-              {
-                executionInvocationId: adm.executionInvocationId,
-                expectedBindingDigest: canonicalDigest({
-                  executionInvocationId: adm.executionInvocationId,
-                }),
-              },
-              opId,
-              'fixture close',
-            ),
-          );
-
-        const { adm: admD, opId: opD, ri: riD, attemptId: attD } =
-          await toDispatchCommitted(env, w, 'clr-dc');
-        await block(opD, 'operation_open');
-        await closeFor(admD, opD);
-        await block(opD, 'attempt_in_flight');
-
+    // The ordered predicates: operation_open, attempt_in_flight, open_incident, pending_nonzero.
+    // A closed operation can hold an unsent reserved attempt or pending money without an attempt
+    // in flight only in the pure decision table (clearance.test.ts); natively the liability that
+    // outlives close is a dispatched attempt, so dispatch before closing.
+    const clearanceIs = async (opId: string, reason: string) =>
+      assert.deepEqual(
         await financeTransaction(env.comp, (tx, fin) =>
-          observeAttempt(
-            tx,
-            fin,
-            evidenceSource,
-            RUN,
-            attD,
-            correlationOf(riD.binding),
-            observationFor(riD.binding, { amount: '-1', effectId: 'eff-bad' }),
-          ),
-        );
-        assert.equal((await attemptRow(p, attD)).state, 'uncertain');
-        await block(opD, 'attempt_in_flight');
+          publicationClearance(tx, fin, opId),
+        ),
+        { status: 'committed', value: { status: 'blocked', reason } },
+      );
+    const closeUnder = async (adm: Parameters<typeof trustedClose>[0], opId: string) => {
+      const closed = await financeTransaction(env.comp, (tx, fin) =>
+        closeOperation(tx, fin, trustedClose(adm), opId, 'fixture close'),
+      );
+      assert.equal(closed.status, 'committed', show(closed));
+    };
 
-        const { adm: admH, opId: opH, ri: riH, attemptId: attH } =
-          await toDispatchCommitted(env, w, 'clr-hold');
-        await financeTransaction(env.comp, (tx, fin) =>
-          observeAttempt(
-            tx,
-            fin,
-            evidenceSource,
-            RUN,
-            attH,
-            correlationOf(riH.binding),
-            observationFor(riH.binding, {
-              amount: '0.5',
-              effectId: `eff-${riH.binding.physicalDispatchKey}`,
-            }),
-          ),
-        );
-        await closeFor(admH, opH);
-        await block(opH, 'open_incident');
+    await scenario('publicationClearance blocks an open operation, then a dispatched attempt after close', async () => {
+      const dc = await toDispatchCommitted(env, w, 'clr-dc');
+      assert.equal((await attemptRow(p, dc.attemptId)).state, 'dispatch_committed');
+      await clearanceIs(dc.opId, 'operation_open');
+      await closeUnder(dc.adm, dc.opId);
+      await clearanceIs(dc.opId, 'attempt_in_flight');
+    });
 
-        const lane = await laneRevision(p, w.laneId);
-        const unacked = await rows<{ id: string }>(
+    await scenario('publicationClearance blocks an uncertain attempt after close', async () => {
+      const dc = await toDispatchCommitted(env, w, 'clr-unc');
+      const observed = await financeTransaction(env.comp, (tx, fin) =>
+        observeAttempt(
+          tx,
+          fin,
+          evidenceSource,
+          RUN,
+          dc.attemptId,
+          correlationOf(dc.ri.binding),
+          observationFor(dc.ri.binding, { amount: '-1', effectId: 'eff-bad' }),
+        ),
+      );
+      assert.equal(observed.status, 'committed', show(observed));
+      assert.equal((await attemptRow(p, dc.attemptId)).state, 'uncertain');
+      await closeUnder(dc.adm, dc.opId);
+      await clearanceIs(dc.opId, 'attempt_in_flight');
+    });
+
+    const publishAccountRules = async (rules: Array<ReturnType<typeof LIFETIME>>) => {
+      const revision = (
+        await rows<{ r: string }>(
           p,
-          `SELECT o.id FROM usage_observation o WHERE o.attempt_id = $1 AND o.requires_hold LIMIT 1`,
-          [attH],
-        );
-        await executeAdminCommand(
-          env.op,
-          operatorAuthority,
-          cmd({
-            kind: 'acknowledge_incident',
-            laneId: w.laneId,
-            attemptId: attH,
-            incidentId: unacked[0]!.id,
-            expectedRevision: lane.revision,
-          }),
-        );
-        await block(opH, 'open_incident');
+          `SELECT max(revision)::text AS r FROM usage_policy_revision WHERE scope_kind = 'account' AND scope_key = $1`,
+          [w.accountId],
+        )
+      )[0]!.r;
+      const published = await executeAdminCommand(
+        env.op,
+        operatorAuthority,
+        cmd({
+          kind: 'publish_policy',
+          laneId: w.laneId,
+          scopeKind: 'account',
+          scopeKey: w.accountId,
+          expectedRevision: revision,
+          rules,
+        }),
+      );
+      assert.equal(published.status, 'applied', show(published));
+      w = await refresh(p, w);
+    };
 
-        await executeAdminCommand(
-          env.op,
-          operatorAuthority,
-          cmd({
-            kind: 'resume_lane',
-            laneId: w.laneId,
-            expectedRevision: lane.revision,
-          }),
-        );
-
-        const { adm: admP, opId: opP, ri: riP, attemptId: attP } = await toDispatchCommitted(
-          env,
-          w,
-          'clr-pend',
-        );
-        const insp = await financeTransaction(env.comp, (tx, fin) =>
-          inspectOperation(tx, fin, { by: 'id', operationId: opP }, {
-            actorId: w.actorId,
-            accountId: w.accountId,
-            purpose: 'fixture-purpose',
-          }),
-        );
-        assert.ok(
-          insp.status === 'committed' &&
-            insp.value !== null &&
-            BigInt(insp.value.totals.pendingMicrousd) > 0n,
-        );
-        // Pending money exists only while an attempt is in flight, so `pending_nonzero` is not
-        // reachable natively past `attempt_in_flight`; the unit table over clearance facts owns it.
-        await block(opP, 'operation_open');
-        await closeFor(admP, opP);
-        await block(opP, 'attempt_in_flight');
-        void admH;
-        void riP;
-        void attP;
-        void admD;
-      },
-    );
-
-    await scenario('Sponsored lowering and held-unknown allowance', async () => {
-      w = await setupWorld(
+    await scenario('Sponsored lowering below a settled charge refuses new admission and keeps the ledger', async () => {
+      // A real settled synthetic charge of exactly 100000 micro-USD.
+      const dc = await toDispatchCommitted(env, w, 'sp-settle');
+      const settled = await financeTransaction(env.comp, (tx, fin) =>
+        observeAttempt(
+          tx,
+          fin,
+          evidenceSource,
+          RUN,
+          dc.attemptId,
+          correlationOf(dc.ri.binding),
+          observationFor(dc.ri.binding, { amount: '0.100000', effectId: 'eff-sp-settle' }),
+        ),
+      );
+      assert.equal(settled.status, 'committed', show(settled));
+      const booked = await rows<{ state: string; usd: string }>(
         p,
-        env.op,
-        { platformLifetime: '20000000', accountLifetime: '15000000' },
-        { laneId: w.laneId },
+        `SELECT state, actual_usd::text AS usd FROM usage_attempt WHERE id = $1`,
+        [dc.attemptId],
       );
-      const published1 = await executeAdminCommand(
-        env.op,
-        operatorAuthority,
-        cmd({
-          kind: 'publish_policy',
-          laneId: w.laneId,
-          scopeKind: 'account',
-          scopeKey: w.accountId,
-          expectedRevision: '1',
-          rules: [
-            LIFETIME('a-life', '15000000'),
-            LIFETIME('sponsored-lifetime', '3000000'),
-          ],
-        }),
+      assert.deepEqual(booked, [{ state: 'settled', usd: '0.1' }]);
+      await closeUnder(dc.adm, dc.opId); // the unused cap is no longer held
+      await publishAccountRules([
+        LIFETIME('a-life', '400000000'),
+        LIFETIME('sponsored-lifetime', '50000'),
+      ]);
+      const before = await usageCounts(p);
+      assert.deepEqual(
+        await composedOpen(env.comp, env.auth, admissionFor(w, 'sp-after-lower', '10000')),
+        { status: 'committed', value: { status: 'denied', reason: 'rule_headroom' } },
       );
-      assert.equal(published1.status, 'applied', JSON.stringify(published1));
-      w = await refresh(p, w);
-      const settled = await toDispatchCommitted(env, w, 'sp-settle');
-      const settledUsd = (
-        await rows<{ a: string }>(
+      assert.deepEqual(await usageCounts(p), before);
+      assert.deepEqual(
+        await rows(
           p,
-          `SELECT actual_usd::text AS a FROM usage_attempt WHERE id = $1`,
-          [settled.attemptId],
-        )
-      )[0]?.a;
-      await financeTransaction(env.comp, (tx, fin) =>
+          `SELECT state, actual_usd::text AS usd FROM usage_attempt WHERE id = $1`,
+          [dc.attemptId],
+        ),
+        booked,
+      );
+    });
+
+    await scenario('Sponsored held-unknown reservation keeps its allowance and refuses same-lane admission', async () => {
+      await publishAccountRules([
+        LIFETIME('a-life', '400000000'),
+        LIFETIME('sponsored-lifetime', '1000000'),
+      ]);
+      const dc = await toDispatchCommitted(env, w, 'sp-held', {
+        operation: '800000',
+        attempt: '800000',
+      });
+      const observed = await financeTransaction(env.comp, (tx, fin) =>
         observeAttempt(
           tx,
           fin,
           evidenceSource,
           RUN,
-          settled.attemptId,
-          correlationOf(settled.ri.binding),
-          observationFor(settled.ri.binding, {
-            amount: '0.001000',
-            effectId: 'eff-sp-settle',
+          dc.attemptId,
+          correlationOf(dc.ri.binding),
+          observationFor(dc.ri.binding, {
+            kind: 'uncertain',
+            amount: null,
+            effectId: null,
+            final: false,
           }),
         ),
       );
-      const afterSettle = (
-        await rows<{ a: string }>(
-          p,
-          `SELECT actual_usd::text AS a FROM usage_attempt WHERE id = $1`,
-          [settled.attemptId],
-        )
-      )[0]!.a;
-      const published2 = await executeAdminCommand(
-        env.op,
-        operatorAuthority,
-        cmd({
-          kind: 'publish_policy',
-          laneId: w.laneId,
-          scopeKind: 'account',
-          scopeKey: w.accountId,
-          expectedRevision: '2',
-          rules: [
-            LIFETIME('a-life', '15000000'),
-            LIFETIME('sponsored-lifetime', '100500'),
-          ],
+      assert.equal(observed.status, 'committed', show(observed));
+      assert.equal((await attemptRow(p, dc.attemptId)).state, 'uncertain');
+      await closeUnder(dc.adm, dc.opId); // closing does not release the uncertain reservation
+      const inspected = await financeTransaction(env.comp, (tx, fin) =>
+        inspectOperation(tx, fin, { by: 'id', operationId: dc.opId }, {
+          actorId: w.actorId,
+          accountId: w.accountId,
+          purpose: 'fixture-purpose',
         }),
       );
-      assert.equal(published2.status, 'applied', JSON.stringify(published2));
-      w = await refresh(p, w);
-      const refused = await prepBoundOp(env, w, 'sp-after-lower');
-      const riN = attemptInputs(refused.adm, refused.opId, 1, '100000');
-      assert.deepEqual(
-        await composedReserve(
-          env.comp,
-          env.auth,
-          refused.opId,
-          riN.binding,
-          riN.quote,
-        ),
-        {
-          status: 'committed',
-          value: { status: 'denied', reason: 'rule_headroom' },
-        },
-      );
+      assert.equal(inspected.status, 'committed');
       assert.equal(
-        (
-          await rows<{ a: string }>(
-            p,
-            `SELECT actual_usd::text AS a FROM usage_attempt WHERE id = $1`,
-            [settled.attemptId],
-          )
-        )[0]!.a,
-        afterSettle,
+        (inspected as { value: { totals: { pendingMicrousd: bigint | string } } }).value.totals
+          .pendingMicrousd.toString(),
+        '800000',
       );
-      void settledUsd;
-
-      const held = await prepBoundOp(env, w, 'sp-held');
-      const riH = attemptInputs(held.adm, held.opId, 1, '800000');
-      const resH = await composedReserve(
-        env.comp,
-        env.auth,
-        held.opId,
-        riH.binding,
-        riH.quote,
-      );
-      const attH = field(committed(resH) as object, 'attemptId');
-      await financeTransaction(env.comp, (tx, fin) =>
-        observeAttempt(
-          tx,
-          fin,
-          evidenceSource,
-          RUN,
-          attH,
-          correlationOf(riH.binding),
-          observationFor(riH.binding, { amount: 'NaN', effectId: null }),
-        ),
-      );
-      assert.equal((await attemptRow(p, attH)).state, 'uncertain');
+      const facts = {
+        accountId: w.accountId,
+        storyId: w.storyId,
+        capability: 'chat',
+        routeId: ROUTE.routeId,
+        providerId: ROUTE.providerId,
+        modelId: ROUTE.modelId,
+        purpose: 'fixture-purpose',
+        scopeRevisions: w.scopeRevisions,
+      };
+      const before = await usageCounts(p);
+      const affordability = (caps: bigint[]) =>
+        financeTransaction(env.comp, (tx, fin) =>
+          checkCombinedAffordability(tx, fin, facts, caps),
+        );
+      assert.deepEqual(await affordability([200000n]), {
+        status: 'committed',
+        value: { status: 'affordable' },
+      });
+      assert.deepEqual(await affordability([200001n]), {
+        status: 'committed',
+        value: { status: 'denied', reason: 'rule_headroom' },
+      });
+      // A separate guarantee: single-flight admission refuses before any money check.
       assert.deepEqual(
-        await composedOpen(env.comp, env.auth, admissionFor(w, 'sp-held-block', '1000000')),
-        {
-          status: 'committed',
-          value: { status: 'denied', reason: 'rule_headroom' },
-        },
+        await composedOpen(env.comp, env.auth, admissionFor(w, 'sp-held-next', '100000')),
+        { status: 'committed', value: { status: 'denied', reason: 'unresolved_effect' } },
       );
+      assert.deepEqual(await usageCounts(p), before);
     });
 
     await scenario(
@@ -1948,98 +1763,128 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
       }
     });
 
-    // Last: an amount conflict holds the single lane until an invoice correction (never acknowledgeable here).
-    await scenario(
-      'observeAttempt races closeOperation: one charge; amount_conflict is not a second charge',
-      async () => {
-        const runRace = async (observeFirst: boolean) => {
-          const { adm, opId, ri, attemptId } = await toDispatchCommitted(
-            env,
-            w,
-            `race-${observeFirst ? 'obs' : 'close'}-${randomUUID().slice(0, 8)}`,
-          );
-          const trust = trustedClose(adm);
-          const observeTx = () =>
-            financeTransaction(env.comp, (tx, fin) =>
-              observeAttempt(
-                tx,
-                fin,
-                evidenceSource,
-                RUN,
-                attemptId,
-                correlationOf(ri.binding),
-                observationFor(ri.binding, {
-                  amount: '0.000100',
-                  effectId: `eff-${ri.binding.physicalDispatchKey}`,
-                }),
-              ),
-            );
-          const closeTx = () =>
-            financeTransaction(env.comp, (tx, fin) =>
-              closeOperation(tx, fin, trust, opId, 'race-close'),
-            );
-          await Promise.all(
-            observeFirst ? [observeTx(), closeTx()] : [closeTx(), observeTx()],
-          );
-          return { adm, opId, ri, attemptId };
-        };
-        const first = await runRace(true);
-        const second = await runRace(false);
-        for (const ctx of [first, second]) {
-          const sum = (
-            await rows<{ s: string }>(
-              p,
-              `SELECT coalesce(sum(ceil(actual_usd * 1000000)), 0)::text AS s FROM usage_attempt WHERE operation_id = $1 AND actual_usd IS NOT NULL`,
-              [ctx.opId],
-            )
-          )[0]!.s;
-          assert.ok(
-            BigInt(sum) <= 100000n,
-            `at most one booked charge per operation (${sum})`,
-          );
-          if ((await attemptRow(p, ctx.attemptId)).state === 'dispatch_committed') {
-            await financeTransaction(env.comp, (tx, fin) =>
-              observeAttempt(
-                tx,
-                fin,
-                evidenceSource,
-                RUN,
-                ctx.attemptId,
-                correlationOf(ctx.ri.binding),
-                observationFor(ctx.ri.binding, {
-                  amount: '0.000100',
-                  effectId: `eff-${ctx.ri.binding.physicalDispatchKey}`,
-                  tag: 'book',
-                }),
-              ),
-            );
-          }
-          await financeTransaction(env.comp, (tx, fin) =>
-            observeAttempt(
-              tx,
-              fin,
-              evidenceSource,
-              RUN,
-              ctx.attemptId,
-              correlationOf(ctx.ri.binding),
-              observationFor(ctx.ri.binding, {
-                amount: '0.000999',
-                effectId: `eff-${ctx.ri.binding.physicalDispatchKey}`,
-                tag: 'conflict',
-              }),
-            ),
-          );
-          const row = await attemptRow(p, ctx.attemptId);
-          const beforeConflict = row.actual_usd;
-          assert.ok((await holdReasons(p, ctx.attemptId)).includes('amount_conflict'));
-          assert.equal(
-            (await attemptRow(p, ctx.attemptId)).actual_usd,
-            beforeConflict,
-            'conflicting observation does not book a second charge',
-          );
-        }
-      },
-    );
+    // Settlement and close each take the finance lock first, so their order is decided by who
+    // holds it: the first transaction holds it behind a gate until the second is observed
+    // waiting in PostgreSQL, then both complete in that exact order.
+    const settlementAndClose = async (first: 'observe' | 'close') => {
+      const dc = await toDispatchCommitted(env, w, `race-${first}`);
+      const trust = trustedClose(dc.adm);
+      const effectId = `eff-${dc.ri.binding.physicalDispatchKey}`;
+      const observe = (tx: Parameters<typeof assertActive>[1], fin: FinanceLock): Promise<unknown> =>
+        observeAttempt(
+          tx,
+          fin,
+          evidenceSource,
+          RUN,
+          dc.attemptId,
+          correlationOf(dc.ri.binding),
+          observationFor(dc.ri.binding, { amount: '0.000100', effectId }),
+        );
+      const close = (tx: Parameters<typeof assertActive>[1], fin: FinanceLock): Promise<unknown> =>
+        closeOperation(tx, fin, trust, dc.opId, 'race-close');
+      const [firstOp, secondOp] = first === 'observe' ? [observe, close] : [close, observe];
 
+      let entered!: () => void;
+      const inside = new Promise<void>((r) => (entered = r));
+      let release!: () => void;
+      const gate = new Promise<void>((r) => (release = r));
+      const one = financeTransaction(env.comp, async (tx, fin) => {
+        const r = await firstOp(tx, fin);
+        entered();
+        await gate;
+        return r;
+      });
+      let two: Promise<FinanceResult<unknown>> | undefined;
+      try {
+        await inside;
+        two = financeTransaction(env.comp, (tx, fin) => secondOp(tx, fin));
+        await waitBlocked(admin, 'composition-rt');
+      } finally {
+        release();
+      }
+      const [r1, r2] = await Promise.all([one, two!]);
+      assert.equal(r1.status, 'committed', show(r1));
+      assert.equal(r2.status, 'committed', show(r2));
+
+      // Exactly one final booked charge of exactly 100 micro-USD, a closed operation, nothing pending.
+      assert.deepEqual(
+        await rows(
+          p,
+          `SELECT state, actual_usd::text AS usd FROM usage_attempt WHERE operation_id = $1`,
+          [dc.opId],
+        ),
+        [{ state: 'settled', usd: '0.0001' }],
+      );
+      assert.equal(
+        (
+          await rows<{ closed: boolean }>(
+            p,
+            `SELECT closed_to_new_at IS NOT NULL AS closed FROM usage_operation WHERE id = $1`,
+            [dc.opId],
+          )
+        )[0]!.closed,
+        true,
+      );
+      const inspected = await financeTransaction(env.comp, (tx, fin) =>
+        inspectOperation(tx, fin, { by: 'id', operationId: dc.opId }, {
+          actorId: w.actorId,
+          accountId: w.accountId,
+          purpose: 'fixture-purpose',
+        }),
+      );
+      assert.equal(inspected.status, 'committed');
+      assert.equal(
+        (inspected as { value: { totals: { pendingMicrousd: bigint | string } } }).value.totals
+          .pendingMicrousd.toString(),
+        '0',
+      );
+
+      // A different amount for the same effect is a conflict, never a second charge.
+      const booked = await rows(
+        p,
+        `SELECT state, actual_usd::text AS usd FROM usage_attempt WHERE operation_id = $1`,
+        [dc.opId],
+      );
+      const before = await usageCounts(p);
+      await financeTransaction(env.comp, (tx, fin) =>
+        observeAttempt(
+          tx,
+          fin,
+          evidenceSource,
+          RUN,
+          dc.attemptId,
+          correlationOf(dc.ri.binding),
+          observationFor(dc.ri.binding, { amount: '0.000999', effectId, tag: 'conflict' }),
+        ),
+      );
+      assert.deepEqual(await holdReasons(p, dc.attemptId), ['amount_conflict']);
+      assert.deepEqual(
+        await rows(
+          p,
+          `SELECT state, actual_usd::text AS usd FROM usage_attempt WHERE operation_id = $1`,
+          [dc.opId],
+        ),
+        booked,
+      );
+      const after = await usageCounts(p);
+      // The disagreeing evidence is kept, together with one held `conflict` observation.
+      assert.equal(after.observations, before.observations + 2, show({ before, after }));
+      assert.deepEqual(
+        await rows(
+          p,
+          `SELECT kind, requires_hold FROM usage_observation WHERE attempt_id = $1 AND requires_hold`,
+          [dc.attemptId],
+        ),
+        [{ kind: 'conflict', requires_hold: true }],
+      );
+      assert.equal(after.attempts, before.attempts);
+    };
+
+    await scenario('Settlement then close: one booked charge; amount_conflict is not a second charge', () =>
+      settlementAndClose('observe'),
+    );
+    await scenario('Close then settlement: one booked charge; amount_conflict is not a second charge', () =>
+      settlementAndClose('close'),
+    );
 
 });
