@@ -1,10 +1,10 @@
 # W6-10b | Task queue
 
 - **Base:** `implementation/wave-vi-first-playable` containing main `c7ed34cd214d9c27a627269547825330f7cf24da` (WVW-08 T05a included). T03 also waits for W6-08 to create the refusal table.
-- **State:** T01 and T02 released. T03 waits for T01 and for `apps/api/src/http/refusal-codes.ts`. **Selected task:** none.
+- **State:** T01 and T02 done. T03 released, `deployment.ts` first. **Selected task:** T03 (`deployment.ts`).
 - **Contract owners:** [PLIB](../../../../designs/open/product-library/E2-CANDIDATE.md) and [CHANGE](CHANGE.md).
 - **Shared locks:** `apps/api/src/{app.module.ts,config/env.schema.ts}`, `apps/web/next.config.ts`, the package exports and the lockfile (custodian).
-- **DAG:** T01 ∥ T02 → T03 → T04 → T05.
+- **DAG:** T01 ∥ T02 → T03 → T04 → T05. Within T03, `deployment.ts` and its tests come first (one closed enum `development-poc`, `staging`, `production`, unset allowed; no separate inspection enum); the controllers follow; `env.schema.ts`, the refusal table and `app.module.ts` wiring are serialized with W6-08.
   - T01 and T02 can start once Wave V is on main.
   - T02 needs no backend.
 
