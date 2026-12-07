@@ -96,6 +96,9 @@
 - **Test:** the Workflow module imports no `node:*`, SQL or provider module (import-graph test).
 - **Stop:** `runTurn` needs a core change beyond `notInvoked`.
 
+- **Done (settled portion):** `src/activities/types.ts`, `reconcileWorkflow` (`startToCloseTimeout` 5 minutes, one attempt; confirm the value), `test/unit/workflow-imports.test.ts`. Turn-port payloads carry content as DUR §9 describes; control Activities take ids only. `@temporalio/workflow` is pinned at 1.24.0 with no catalog entry. Bundler and replay NOT RUN.
+- **`attemptWorkflow` not written. Planner decisions:** `runWriterTurn` is in a module that imports the database, so it must move to a pure module; `bind` returns no turn deadline, turn id, `opening_policy` or initialization admission id; nothing says who chooses the step `try` or whether a released step is retried; the input and attempt byte budgets have no named source. Plus RH-04/H02, `recordNotInvoked`, lane refusal and metering above.
+
 ## T05 | Start, reconciler and erasure | PLANNER-READY
 
 - **Depth:** PATCH.
