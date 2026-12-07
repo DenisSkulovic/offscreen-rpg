@@ -38,19 +38,30 @@ const KNOWN = { state: 'known', value: '0.01' };
 async function runStep(
   custody: Partial<Record<keyof StepCustody, unknown>> = {},
   cost: object = KNOWN,
+  tokens?: object,
 ) {
+  const sent: unknown[] = [];
   const order: string[] = [];
   const settled: Record<string, unknown>[] = [];
   const committed = (value: unknown) => ({ status: 'committed', value });
   const fakes: Record<string, unknown> = {
     captureBodies: async (_db: unknown, _story: unknown, bodies: unknown[]) =>
       bodies.map((_, i) => ({ digest: `d${i}`, erased: false })),
-    prepareStableWire: async () => ({
-      kind: 'stable',
-      wire: { sha256: 'w', size: 1, bytes: new Uint8Array(1) },
-    }),
-    reserveStep: async () =>
-      committed({ kind: 'reserved', binding: {}, usageAttemptId: 'u' }),
+    prepareStableWire: async (
+      _db: unknown,
+      _invoker: unknown,
+      request: unknown,
+    ) => {
+      sent.push(request);
+      return {
+        kind: 'stable',
+        wire: { sha256: 'w', size: 1, bytes: new Uint8Array(1) },
+      };
+    },
+    reserveStep: async (_db: unknown, _deps: unknown, input: unknown) => {
+      sent.push(input);
+      return committed({ kind: 'reserved', binding: {}, usageAttemptId: 'u' });
+    },
     authorizeStep: async () => ({ kind: 'authorized', permit: {} }),
     releaseUnsentStep: async () => committed({ kind: 'released' }),
     storeResult: async () => ({ digest: 'r', erased: false }),
@@ -85,11 +96,12 @@ async function runStep(
         prepareWire: async () => {
           throw new Error('faked by custody');
         },
-        invokeNative: async (_request, ctx) => {
+        invokeNative: async (request, ctx) => {
+          sent.push(request);
           order.push('send');
           assert.equal(ctx.consume(new Uint8Array(1)), true);
           await ctx.onEffectId('gen-1');
-          return native(cost) as never;
+          return { ...native(cost), ...(tokens && { tokens }) } as never;
         },
       },
     },
@@ -124,7 +136,7 @@ async function runStep(
       },
     },
   );
-  return { outcome, order, settled };
+  return { outcome, order, settled, sent };
 }
 
 test('a step captures, reserves, authorizes, sends once and settles in order', async () => {
@@ -148,6 +160,29 @@ test('a step captures, reserves, authorizes, sends once and settles in order', a
     amountLexeme: '0.01',
     measurements: [],
   });
+});
+
+test('the quoted output cap is on the checked wire and on the send', async () => {
+  const { outcome, sent } = await runStep();
+  await outcome;
+  assert.deepEqual(
+    sent.map((s) => (s as { maxOutputTokens: number }).maxOutputTokens),
+    [10, 10, 10],
+  );
+});
+
+test('reported token counts reach settlement; an unreported one stays absent', async () => {
+  const measurements = async (tokens: object) => {
+    const { outcome, settled } = await runStep({}, KNOWN, tokens);
+    await outcome;
+    return (settled[0]!.evidence as { measurements: unknown }).measurements;
+  };
+  const input = { state: 'known', name: 'input_tokens', value: '4' };
+  assert.deepEqual(await measurements({ input: 4, output: 0 }), [
+    input,
+    { state: 'known', name: 'output_tokens', value: '0' },
+  ]);
+  assert.deepEqual(await measurements({ input: 4 }), [input]);
 });
 
 test('an unknown cost is settled as unknown and ends the turn', async () => {

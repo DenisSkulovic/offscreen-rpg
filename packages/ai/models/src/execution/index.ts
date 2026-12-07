@@ -14,6 +14,7 @@ export type {
   LaneJson,
   LaneNativeRequest,
   LaneNativeResult,
+  LaneTokens,
   LaneObservation,
   LanePart,
   LaneProposalCall,
@@ -24,7 +25,7 @@ export type {
   ProposalLaneOpen,
   ProposalLanePorts,
 } from './execute-generation.js';
-export { costFromMetadata, laneContent, laneToolCalls, quantityFromUsage } from './native-mapping.js';
+export { costFromMetadata, laneContent, laneToolCalls, quantityFromUsage, tokensFromUsage } from './native-mapping.js';
 export { createPreviewHandoff } from './preview-handoff.js';
 export type { PreviewHandoff, PreviewHandoffOptions } from './preview-handoff.js';
 export type { PreviewChunk } from './execute-generation.js';

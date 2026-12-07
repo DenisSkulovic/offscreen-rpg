@@ -832,7 +832,13 @@ export interface LaneNativeRequest<Msg, Tools, Spec> {
   readonly output?: Spec;
   readonly abortSignal: AbortSignal;
 }
+/** Provider-reported token counts. A count the provider did not report is absent, never zero. */
+export interface LaneTokens {
+  readonly input?: number;
+  readonly output?: number;
+}
 interface LaneNativeBase {
+  readonly tokens?: LaneTokens;
   readonly quantity: LaneQuantity;
   readonly cost: LaneCost;
   readonly cleanup: 'confirmed' | 'unconfirmed';

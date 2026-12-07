@@ -62,6 +62,7 @@ const {
   laneToolCalls,
   nativeFailure,
   quantityFromUsage,
+  tokensFromUsage,
   costFromMetadata,
 } = await import('../../dist/execution/index.js');
 const { streamedCompletion } = await import('./completion-sse.ts');
@@ -150,6 +151,7 @@ const request = (
   instructions: 'Be brief.',
   messages: [{ role: 'user' as const, content: 'hello' }],
   toolChoice: 'auto' as const,
+  maxOutputTokens: 512,
   abortSignal: new AbortController().signal,
   ...over,
 });
@@ -220,6 +222,7 @@ async function specimen(
         ? { tools: req.tools }
         : {}),
       toolChoice: req.toolChoice,
+      maxOutputTokens: req.maxOutputTokens,
       ...('output' in req && req.output !== undefined
         ? { output: req.output }
         : {}),
@@ -239,6 +242,7 @@ async function specimen(
         ? { object: result.output }
         : {}),
       quantity: quantityFromUsage(result.usage),
+      tokens: tokensFromUsage(result.usage),
       cost: costFromMetadata(result.providerMetadata),
       cleanup: 'confirmed' as const,
     };
@@ -315,6 +319,21 @@ test('prepareWire sha256 equals the bytes the fixture received for text, tool an
     );
     assert.deepEqual(Buffer.from(sent), Buffer.from(first.bytes), name);
   }
+});
+
+test('the wire carries the output cap and the result carries the provider token counts', async () => {
+  const { invoker, wires } = await makeInvoker(() => completion('hi'));
+  const req = request({}) satisfies { maxOutputTokens: number };
+  const prepared = await invoker.prepareWire(req);
+  assert.equal(
+    JSON.parse(Buffer.from(prepared.bytes).toString('utf8')).max_tokens,
+    512,
+  );
+  const result = await invoker.invokeNative(req, ctx());
+  assert.deepEqual(Buffer.from(wires[0]!), Buffer.from(prepared.bytes));
+  assert.deepEqual(result.tokens, { input: 4, output: 3 });
+  // An unreported usage block gives no counts, never zeros.
+  assert.deepEqual(tokensFromUsage(undefined), {});
 });
 
 // ---- streamText equivalence ----------------------------------------------------------------------------------------
