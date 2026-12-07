@@ -451,6 +451,7 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
         caught = (e as Error).message;
       }
       assert.equal(caught, 'FINANCE_HANDLE_REFUSED');
+      caught = '';
       try {
         await financeTransaction(env.comp, async (tx) => {
           const bogus = Object.create(FinanceLock.prototype);
@@ -467,6 +468,7 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
         return 1;
       });
       assert.equal(once.status, 'committed');
+      caught = '';
       try {
         await financeTransaction(env.comp, async (tx) => {
           assertActive(kept, tx);
@@ -724,12 +726,8 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
         r2.ri,
       );
       const driftReason = (committed(drift) as { reason?: string }).reason;
-      assert.ok(
-        driftReason === 'authority_drift' ||
-          driftReason === 'policy_drift' ||
-          driftReason === 'rule_headroom',
-        JSON.stringify(drift),
-      );
+      assert.equal(driftReason, 'authority_drift', JSON.stringify(drift));
+      assert.equal((await attemptRow(p, r2.attemptId)).state, 'reserved');
 
       // Restore the account headroom the drift step lowered, so the lane case can reserve.
       await executeAdminCommand(
@@ -828,6 +826,10 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
         releaseReserved(tx, fin, RUN, attemptId, 'erased'),
       );
       assert.equal((committed(rel) as { status: string }).status, 'released');
+      assert.deepEqual(
+        await rows(p, `SELECT kind FROM usage_observation WHERE attempt_id = $1`, [attemptId]),
+        [{ kind: 'release_reserved' }],
+      );
     });
 
     await scenario('Reserved-step recovery and run binding', async () => {
@@ -915,10 +917,16 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
       const rel2 = await financeTransaction(env.comp, (tx, fin) =>
         releaseReserved(tx, fin, RUN, attemptId, 'again'),
       );
-      assert.ok(
-        (committed(rel2) as { status: string }).status === 'denied' ||
-          (committed(rel2) as { status: string }).status === 'conflict',
+      assert.deepEqual(committed(rel2), { status: 'denied', reason: 'not_reserved' });
+      assert.deepEqual(
+        await rows(
+          p,
+          `SELECT kind FROM usage_observation WHERE attempt_id = $1`,
+          [attemptId],
+        ),
+        [{ kind: 'release_reserved' }],
       );
+      assert.equal((await attemptRow(p, attemptId)).state, 'released');
     });
 
     await scenario('Lock order: finance lock timeout refuses with no writes', async () => {
@@ -1052,7 +1060,8 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
         env.auth,
         admissionFor(w, 'sp-ok', '1500000'),
       );
-      assert.equal(ok.status, 'committed');
+      assert.equal(ok.status, 'committed', show(ok));
+      assert.equal((ok as { value?: { status?: string } }).value?.status, 'opened', show(ok));
       const big = await composedOpen(
         env.comp,
         env.auth,
@@ -1072,6 +1081,13 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
         purpose: 'fixture-purpose',
         scopeRevisions: w.scopeRevisions,
       };
+      // With the 1500000 operation held, 400000 fits alone but two of 600000 do not.
+      assert.deepEqual(
+        await financeTransaction(env.comp, (tx, fin) =>
+          checkCombinedAffordability(tx, fin, facts, [400000n]),
+        ),
+        { status: 'committed', value: { status: 'affordable' } },
+      );
       const combo = await financeTransaction(env.comp, (tx, fin) =>
         checkCombinedAffordability(tx, fin, facts, [600000n, 600000n]),
       );
@@ -1091,10 +1107,19 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
     await scenario(
       'Lock order: caller row lock vs standalone open, both orders',
       async () => {
-        const composedBody = () => {
+        const opened = (r: { status: string; value?: unknown } | { status: string }) => {
+          const value = (r as { value?: { status?: string } }).value;
+          // Standalone results are the value itself; composed results wrap it.
+          return (value ?? r) as { status?: string };
+        };
+        const composedBody = (gate?: { entered: () => void; wait: Promise<void> }) => {
           const adm = admissionFor(w, `ord-c-${randomUUID().slice(0, 8)}`, '300000');
           return financeTransaction(env.comp, async (tx, fin) => {
             await lockActorAndPayer(tx, fin, w.actorId);
+            if (gate) {
+              gate.entered();
+              await gate.wait;
+            }
             return openOperation(tx, fin, env.auth, adm);
           });
         };
@@ -1104,23 +1129,45 @@ test('composition native (G02): handle, permit, run binding, clearance, role', a
             env.auth,
             admissionFor(w, `ord-s-${randomUUID().slice(0, 8)}`, '300000'),
           );
-        const withTimeout = async <T>(work: Promise<T>, label: string) => {
-          const result = await Promise.race([
+        const withTimeout = async <T>(work: Promise<T>, label: string) =>
+          Promise.race([
             work,
             new Promise<never>((_, reject) =>
-              setTimeout(() => reject(new Error(`deadlock? ${label}`)), 12_000),
+              setTimeout(() => reject(new Error(`deadlock? ${label}`)), 12_000).unref(),
             ),
           ]);
-          return result;
-        };
-        await withTimeout(
+        const operationCount = async () => (await usageCounts(p)).operations;
+
+        // Order 1, held: the composed body owns the actor key (inside the finance lock) while
+        // the standalone open is observed waiting in PostgreSQL; then both must finish.
+        let entered!: () => void;
+        const inside = new Promise<void>((r) => (entered = r));
+        let release!: () => void;
+        const wait = new Promise<void>((r) => (release = r));
+        const composed = composedBody({ entered, wait });
+        let standalone: ReturnType<typeof standaloneBody> | undefined;
+        try {
+          await inside;
+          standalone = standaloneBody();
+          await waitBlocked(admin, 'fx-standalone');
+        } finally {
+          release();
+        }
+        const [c1, s1] = await withTimeout(Promise.all([composed, standalone!]), 'composed holds');
+        assert.equal(c1.status, 'committed', show(c1));
+        assert.equal(opened(c1 as never).status, 'opened', show(c1));
+        assert.equal(opened(s1 as never).status, 'opened', show(s1));
+        assert.equal(await operationCount(), 2);
+
+        // Order 2: a plain race, with each result asserted (a deadlock victim returns a
+        // `transaction_failed` denial, which must not pass).
+        const [c2, s2] = await withTimeout(
           Promise.all([composedBody(), standaloneBody()]),
-          'composed-then-standalone parallel',
+          'parallel',
         );
-        await withTimeout(
-          Promise.all([standaloneBody(), composedBody()]),
-          'standalone-then-composed parallel',
-        );
+        assert.equal(opened(c2 as never).status, 'opened', show(c2));
+        assert.equal(opened(s2 as never).status, 'opened', show(s2));
+        assert.equal(await operationCount(), 4);
       },
     );
 

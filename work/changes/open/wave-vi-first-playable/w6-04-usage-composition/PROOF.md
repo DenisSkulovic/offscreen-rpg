@@ -92,7 +92,14 @@ C01, H01, H02 and funded activation stay held. Lane concurrency and OD-W6-10 are
 Source: `change/w6-04-usage-composition` at `23381d547` plus the lint cleanup (see git), merged with `implementation/wave-vi-first-playable` at `e77e45cee`. The migration `0008_lying_union_jack` follows the target's `0007`; no renumbering.
 - **G02 native: PASS.** `pnpm --filter @offscreen/usage test:integration` on a disposable PostgreSQL 18.7 (loopback, tmpfs data directory), `DATABASE_URL` unset: 63/63 pass, 0 skipped. That is `composition` (30 isolated scenarios), `custody` and `released-hold-recovery` unchanged except for the migration-history assertions. The process exits, and each scenario's database and roles are removed.
 - **G01:** `@offscreen/usage` unit 78/78 and typecheck; `@offscreen/entitlements` unit 102/102; `module-graph.test.mjs` 39/39; `@offscreen/db-migrations` 11/11 (after rebuilding `dist`). Repository-wide `pnpm lint` fails on 2235 existing findings; the files this Change touches are clean except two findings in `custody.integration.ts` that exist on the target (`Observation` import, `_why`).
-- **Independent diff review:** ACCEPT WITH DEFERRED at `5708ab0c2` (T01–T06); T07 and the test restructuring await review.
+- **Independent diff review (T07 and the test restructuring, fresh context, read-only):** ACCEPT WITH CORRECTIONS, no Critical. H1 (the lock-order case could not detect a deadlock) and M1–M5 (stale `caught`, exact `authority_drift`, exact replay refusal plus one `release_reserved` observation, positive affordability control, an `opened` check) are fixed and G02 re-ran 63/63. Recorded, not fixed:
+  - M6: a weak duplicate `inspectOperation` assertion in the first clearance case (the second asserts `held === false`).
+  - M7: the `game_runtime` refusal asserts `transaction_failed`, not the SQLSTATE; the custody ACL cases cover zero privilege.
+  - L1: one uncertain-clearance case reaches `uncertain` through an invalid amount.
+  - L2: the actor-key case proves serialization against a raw advisory lock, not the payer row.
+  - L3: the composition role copies `game_runtime` grants without asserting a non-empty set, and a failure inside role creation can leave the role behind (it fails loudly).
+  - L4: migration 0008's CHECK is not `NOT VALID` plus `VALIDATE`; acceptable on the small preproduction table, to be revisited with funded activation.
+- **Earlier review (T01–T06) at `5708ab0c2`:** ACCEPT WITH DEFERRED.
   - L1: add a lint fixture test for the two import restrictions once `story-play` exists (W6-07).
   - L2: AuthN authority writers take only the actor advisory key and never wait on the finance lock. Record this in the Usage README at closure.
   - L3: `authorizeDispatch` reveals the attempt state before `requireRun`. There is no financial effect.
