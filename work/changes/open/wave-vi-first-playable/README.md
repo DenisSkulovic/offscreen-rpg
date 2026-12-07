@@ -57,7 +57,7 @@
 | W6-10b | T01 to T04 built, including catalogue and archive routes and the archive screen. Native suite (T05) NOT RUN | `change/w6-10b-library`, `../offscreen-rpg-w6-10b-library` |
 | W6-07 | T01 to T07 source built; migration `0012_rapid_mordo.sql`; native 17 new and 39 regression cases pass. Durable and Temporal suite NOT RUN | `change/w6-07-durable-execution`, `../offscreen-rpg-w6-07-durable-execution` |
 | W6-09 | T01 to T07 built; `next build` passes. Browser and real-API behaviour NOT RUN | `change/w6-09-first-story-web`, `../offscreen-rpg-w6-09-first-story-web` |
-| W6-10 | T01, T02, manifest and event reads, developer stream and migration `0013` built; dev API (T05), workbench web (T06) and the native suite open | `change/w6-10-workbench`, `../offscreen-rpg-w6-10-workbench` |
+| W6-10 | T01 to T06 built apart from the held content views and Worker preview wiring; migration `0013`. Native suite NOT RUN | `change/w6-10-workbench`, `../offscreen-rpg-w6-10-workbench` |
 | W6-11 | Harness and 22 journey cases authored; nothing executed. The generated journey needs a test-owned funding seam | `change/w6-11-joint-qualification`, `../offscreen-rpg-w6-11-qualification` |
 | [RH-MAINT-01](../../archive/2026-12/other/2026-12-07--rh-maint-01-input-correctness/CHANGE.md) (repository maintenance, not a W6 Change) | Publisher containment joined `dc78030c0`; publisher tests 17/17 on the merged tree. Releases no W6 task or gate | Retired |
 
@@ -94,7 +94,7 @@
 
 | Check | Finding | Owner |
 | --- | --- | --- |
-| build, typecheck, unit tests | 75 of 75 turbo tasks pass (2026-12-07, with migration 0012) | Each Change |
+| build, typecheck, unit tests | 79 of 79 turbo tasks pass (2026-12-07, assembled with migration 0013) | Each Change |
 | Durable happy path | PASS: funded launch to published foundation and opening on a local Temporal server, scripted and synthetically funded. Browser and assembled routes NOT RUN | Each Change; W6-11 |
 | Turbo test inputs | `content/` is outside the `content-packages` and `story-play` test inputs, so a content-only edit can return a cached PASS | MONO |
 
