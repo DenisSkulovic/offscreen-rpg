@@ -60,7 +60,7 @@
 | [WVW-08](../../archive/2026-12/other/2026-12-06--wvw-08-writer-publication/CHANGE.md) | Purpose-specific writer composition and sealing; publication relations with the admission-to-publication composite FKs; the internal `commitPublication` body with its generated and prepared-opening predicates; retained drafts; immutable at-hand rows; archive and history reads | WVW-03, WVW-06, WVW-07, WVW-10 | 4. **DONE at source scope.** G01 PASS. Native publication proof NOT RUN, carried by WVW-09 |
 | [WVW-09](../../archive/2026-12/other/2026-12-07--wvw-09-joint-qualification/CHANGE.md) | Joint provider-free qualification of the whole boundary: foundation, opening and three continuations over a scripted model, plus an authored prepared opening | WVW-08 | 4 (proof). **DONE at source scope, joined 2026-12-07** |
 | [WVW-10](../../archive/2026-12/other/2026-12-06--wvw-10-text-storage/CHANGE.md) | Text storage correction (STOR-INV-1): Text Versioning renewed as the shared zstd codec; Collections content as collection-scoped delta chains with an indexed-text projection; on-demand historical search; one migration with backfill | WVW-02, WVW-04 (joined) | 3, before WVW-07. **DONE at source scope, joined 2026-12-06** |
-| [WVW-R02](wvw-r02-retrieval-correction/CHANGE.md) | Retrieval correction: search consistency, authority, effect settlement and observation defects, A04 reconciliation and focused qualification | WVW-09, WVW-10 | Corrective. **Commissioned 2026-12-07; native corrective qualification PASS, awaiting independent acceptance; not joined** |
+| [WVW-R02](../../archive/2026-12/other/2026-12-07--wvw-r02-retrieval-correction/CHANGE.md) | Retrieval correction: search consistency, authority, effect settlement and observation defects, A04 reconciliation and focused qualification | WVW-09, WVW-10 | Corrective. **DONE at corrective scope, joined 2026-12-07.** Independent ACCEPT of `e686c0842`; native Story Play 179/179, Collections indexed-search 10/10 |
 
 ```mermaid
 graph LR
@@ -127,6 +127,20 @@ There is no `packages/platform/workspace`, no `document-workbench`, no `retrieva
 - **Retained:** `agents/src/{turn,context,composition}` (caps and turn-closure edits only), `local-tool.ts`, `models`, `usage`, `db`, `object-storage`, `text-versioning` (renewed by WVW-10 as the shared zstd codec; no deletion).
 - **Replaced:** `agents/src/skills/*`, `control-tools.ts` and the `LOAD_SKILL` rule (`run-turn.ts:48`, `:289–290`), in WVW-06.
 - **Changed:** `module-graph.mjs:94` (remove `@offscreen/storyteller` from `SQL_FREE_CLOSURE_ROOTS`), `eslint.config.mjs:439–474` (lift the Storyteller db ban) and `:90` (server-only specifiers).
+
+## Open Design obligations
+
+None of these is passed. Closing a Change does not close them, and the group stays open.
+
+| Obligation | State | Owner |
+| --- | --- | --- |
+| G03 / STOR-Q1: codec capacity (the full 8 MiB matrix) and storage performance ([STOR-INV-1 §10](../../../designs/open/library/STORAGE-INVESTIGATION.md#10-decisions-and-remaining-evidence)) | NOT RUN. A qualification harness exists and passes its smoke run | Wave V acceptance lead |
+| G04 / STOR-Q4: dump/restore round trip and logical replication of content rows | NOT RUN | Wave V acceptance lead |
+| STOR-Q2: cross-scope withdrawal, including a two-story fan-out racing another | Not constructed, NOT RUN. The within-story erasure cases pass natively | Story Play erasure and content owner, with player-data lifecycle |
+| STOR-Q5: re-measure on recorded real agent edit traces | Retained for calibration after first playable | Owner-retained |
+| Durable recovery of a settled read result | Not constructed | Durable agent execution (step 5) |
+| Observations carried across Workers and Activities | Not constructed | Durable agent execution (step 5) |
+| Derivative withdrawal and release of stored tool results | Not constructed | Player-data lifecycle and durable agent execution |
 
 ## Provider-free and publication safety (PD-2)
 
