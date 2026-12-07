@@ -15,6 +15,10 @@ import {
   type StoryPlayActivityDeps,
 } from '../../src/activities/index.js';
 import { recordNotInvoked } from '../../src/attempts/tools.js';
+import {
+  installPreviewPublisher,
+  type PreviewPublisher,
+} from '../../src/progress/preview-publisher.js';
 
 const calls = [{ toolCallId: 'c1', toolName: 'write_file', input: { a: 1 } }];
 const native = (cost: object) => ({
@@ -39,6 +43,7 @@ async function runStep(
   custody: Partial<Record<keyof StepCustody, unknown>> = {},
   cost: object = KNOWN,
   tokens?: object,
+  preview?: PreviewPublisher,
 ) {
   const sent: unknown[] = [];
   const order: string[] = [];
@@ -92,6 +97,7 @@ async function runStep(
       db: {} as Db,
       policy: {} as never,
       custody: traced,
+      preview,
       invoker: {
         prepareWire: async () => {
           throw new Error('faked by custody');
@@ -99,6 +105,7 @@ async function runStep(
         invokeNative: async (request, ctx) => {
           sent.push(request);
           order.push('send');
+          ctx.preview?.offer('delta', 5);
           assert.equal(ctx.consume(new Uint8Array(1)), true);
           await ctx.onEffectId('gen-1');
           return { ...native(cost), ...(tokens && { tokens }) } as never;
@@ -160,6 +167,55 @@ test('a step captures, reserves, authorizes, sends once and settles in order', a
     amountLexeme: '0.01',
     measurements: [],
   });
+});
+
+test('only a development deployment with a preview transport publishes anything', async () => {
+  const published: string[] = [];
+  const redis = {
+    publish: async (channel: string) => void published.push(channel),
+  };
+  const db = {} as Db;
+  for (const OFFSCREEN_DEPLOYMENT of ['production', 'staging', undefined]) {
+    const preview = installPreviewPublisher(
+      db,
+      { OFFSCREEN_DEPLOYMENT } as never,
+      redis,
+    );
+    assert.equal(preview, undefined);
+    await (
+      await runStep({}, KNOWN, undefined, preview)
+    ).outcome;
+  }
+  const development = {
+    OFFSCREEN_DEPLOYMENT: 'development-poc' as const,
+    DEV_INSPECTORS: [],
+  };
+  assert.equal(installPreviewPublisher(db, development, undefined), undefined);
+  // No designated inspector: installed, and still silent.
+  await (
+    await runStep(
+      {},
+      KNOWN,
+      undefined,
+      installPreviewPublisher(db, development, redis),
+    )
+  ).outcome;
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(published, []);
+});
+
+test('a step offers its deltas to the installed preview under its own identity', async () => {
+  const seen: unknown[] = [];
+  const { outcome } = await runStep({}, KNOWN, undefined, {
+    forStep: (target) => async (text) => {
+      seen.push({ ...target, text });
+      return true;
+    },
+  });
+  assert.equal((await outcome).kind, 'proposals');
+  assert.deepEqual(seen, [
+    { storyId: 's', attemptId: 'a', stepId: 'a:s1', text: 'delta' },
+  ]);
 });
 
 test('the quoted output cap is on the checked wire and on the send', async () => {

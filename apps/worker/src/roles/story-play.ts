@@ -2,6 +2,7 @@
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { S3Client } from '@aws-sdk/client-s3';
+import { createRedisClient } from '@offscreen/cache';
 import { createDatabase, readDatabaseConfig } from '@offscreen/db';
 import {
   createStepInvoker,
@@ -13,6 +14,10 @@ import {
   ensureReconcileSchedule,
   writerAdmissionPolicy,
 } from '@offscreen/story-play/admission';
+import {
+  createHintPublisher,
+  installPreviewPublisher,
+} from '@offscreen/story-play/progress';
 import { createActivities } from '@offscreen/story-play/worker';
 import { createDataConverter, KeyRing } from '@offscreen/temporal-payloads';
 import { Client, Connection } from '@temporalio/client';
@@ -122,6 +127,16 @@ export async function createStoryPlayRole(
     log('database connection error'),
   );
 
+  const redisFor = (url: string | undefined) => {
+    if (url === undefined) return undefined;
+    const redis = createRedisClient(url, () => void log('redis error'));
+    void redis.connect().catch(() => log('redis connection error'));
+    return redis;
+  };
+  const cache = redisFor(config.REDIS_URL);
+  const previewCache = redisFor(config.PREVIEW_REDIS_URL);
+  const hints = cache && createHintPublisher(cache);
+
   return {
     dataConverter,
     workflowsPath: fileURLToPath(
@@ -135,12 +150,18 @@ export async function createStoryPlayRole(
       log,
       policy: writerAdmissionPolicy(route),
       invoker,
+      ...(hints && {
+        hints: { storyChanged: (storyId) => hints.publish(storyId) },
+      }),
+      preview: installPreviewPublisher(database.db, config, previewCache),
     }),
     async start(): Promise<void> {
       await ensureReconcileSchedule(client, config.TEMPORAL_TASK_QUEUE);
     },
     checkReady: () => database.checkConnection(),
     async close(): Promise<void> {
+      cache?.destroy();
+      previewCache?.destroy();
       await connection.close();
       await database.close();
       s3.destroy();

@@ -5,6 +5,7 @@ import type { Db } from '@offscreen/document-collections';
 import type { AgentBindings } from '@offscreen/agents/composition';
 import type { StepObservation, StepRequest } from '@offscreen/agents/turn';
 import {
+  createPreviewHandoff,
   stepOperation,
   type LaneNativeRequest,
   type LaneNativeResult,
@@ -19,6 +20,7 @@ import {
 } from '@offscreen/usage/composition';
 import { z } from 'zod';
 import type { StoryPlayAuthorityDeps } from '../execution/usage-binding.js';
+import type { PreviewPublisher } from '../progress/preview-publisher.js';
 import { authorizeStep } from '../steps/authorize.js';
 import { captureBodies } from '../steps/capture.js';
 import { releaseUnsentStep } from '../steps/release.js';
@@ -39,10 +41,19 @@ export const STEP_CUSTODY = {
 };
 export type StepCustody = typeof STEP_CUSTODY;
 
+/** Beyond these waiting for the broker the preview turns off; generation is unaffected. */
+const PREVIEW_QUEUE = {
+  maxChunks: 1024,
+  maxBytes: 256 * 1024,
+  drainMs: 1_000,
+} as const;
+
 export interface GenerateStepContext extends StoryPlayAuthorityDeps {
   readonly db: Db;
   readonly invoker: StepInvoker;
   readonly custody?: Partial<StepCustody> | undefined;
+  /** Absent, no preview text leaves the model stream. */
+  readonly preview?: PreviewPublisher | undefined;
 }
 
 export interface GenerateStepInput {
@@ -319,7 +330,18 @@ export async function generateStep(
       }),
     async invokeNative(nativeRequest) {
       const capped = { ...nativeRequest, maxOutputTokens };
+      const preview =
+        ctx.preview &&
+        createPreviewHandoff<string>({
+          ...PREVIEW_QUEUE,
+          publish: ctx.preview.forStep({
+            storyId,
+            attemptId,
+            stepId: request.stepId,
+          }),
+        });
       native = await ctx.invoker.invokeNative(capped as never, {
+        ...(preview && { preview }),
         consume: (bytes) =>
           custody.consumePermit(permit!, binding!, signal, bytes).status ===
           'consumed',
@@ -332,6 +354,8 @@ export async function generateStep(
             .catch(() => undefined);
         },
       });
+      // Bounded and never awaited: a slow broker cannot delay a paid step.
+      void preview?.drain();
       return native;
     },
     settleAttempt: (_attempt, seen) =>

@@ -22,5 +22,6 @@ export {
   createPreviewDisclosure,
   createPreviewPublisher,
   devChannel,
+  installPreviewPublisher,
 } from './preview-publisher.js';
 export type { PreviewPublisher, PreviewTarget } from './preview-publisher.js';
