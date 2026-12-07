@@ -42,6 +42,7 @@ const STORY_PLAY_TABLES = [
   'story_play_attempt',
   'story_play_command',
   'story_play_content',
+  'story_play_step',
   'story_play_tool_effect',
   'story_play_working_revision',
   'story_publication',

@@ -119,7 +119,7 @@ const AUTH_RELATION_EXPORTS = [
   'accountRelations',
 ] as const;
 
-const MIGRATION_TERMINAL_TAG = '0011_narrow_pyro';
+const MIGRATION_TERMINAL_TAG = '0012_rapid_mordo';
 
 const STORIES_TABLE_EXPORTS = [
   'story',
@@ -147,6 +147,7 @@ const STORY_PLAY_TABLE_EXPORTS = [
   'workingReceipt',
   'storyPlayWorkingRevision',
   'storyPlayToolEffect',
+  'storyPlayStep',
   'storyPublication',
   'storyPublicationDocument',
   'storyPublicationAtHand',
@@ -158,6 +159,7 @@ const STORY_PLAY_TERMINAL_TABLES = [
   'public.story_play_attempt',
   'public.story_play_command',
   'public.story_play_content',
+  'public.story_play_step',
   'public.story_play_tool_effect',
   'public.story_play_working_revision',
   'public.story_publication',
@@ -170,7 +172,7 @@ const STORY_PLAY_TERMINAL_TABLES = [
 ] as const;
 
 const MIGRATION_JOURNAL_DIGEST =
-  '7dd45db21a31281046bca1a3882e0ab771e6df1671fcdf6664f6c1f2bc465491';
+  'bda682053370009b879535d401441c22d2140c7aefb6a3c8453d7c20673f761d';
 
 const fixturePath = path.resolve('test/fixtures/schema-baseline.json');
 
@@ -456,7 +458,7 @@ test('migration journal on this branch is unchanged', () => {
   const digest = createHash('sha256').update(journalText).digest('hex');
   assert.equal(digest, MIGRATION_JOURNAL_DIGEST);
   const journal = JSON.parse(journalText) as { entries: { tag: string }[] };
-  assert.equal(journal.entries.length, 12);
+  assert.equal(journal.entries.length, 13);
   assert.equal(journal.entries.at(-1)?.tag, MIGRATION_TERMINAL_TAG);
 });
 
