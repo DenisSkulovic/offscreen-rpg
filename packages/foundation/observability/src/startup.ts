@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { register } from 'node:module';
 import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-grpc';
 import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-grpc';
@@ -77,27 +78,44 @@ export function startTelemetry(options: TelemetryOptions): Telemetry {
   const url = endpoint.origin;
   const traces = options.traces === true;
   const sdk = new NodeSDK({
+    // Explicit identity only: no host, process or environment-derived resource attributes.
+    autoDetectResources: false,
     resource: resourceFromAttributes({
       'service.name': options.serviceName,
+      'service.instance.id': randomUUID(),
       ...(options.deployment
         ? { 'deployment.environment.name': options.deployment }
         : {}),
     }),
     logRecordProcessors: [
       new BatchLogRecordProcessor({
-        exporter: new OTLPLogExporter({ url }),
+        exporter: new OTLPLogExporter({
+          url,
+          timeoutMillis: BATCH.exportTimeoutMillis,
+        }),
         ...BATCH,
       }),
     ],
     metricReaders: [
       new PeriodicExportingMetricReader({
-        exporter: new OTLPMetricExporter({ url }),
+        exporter: new OTLPMetricExporter({
+          url,
+          timeoutMillis: BATCH.exportTimeoutMillis,
+        }),
         exportIntervalMillis: METRIC_INTERVAL_MS,
         exportTimeoutMillis: BATCH.exportTimeoutMillis,
       }),
     ],
     spanProcessors: traces
-      ? [new BatchSpanProcessor(new OTLPTraceExporter({ url }), BATCH)]
+      ? [
+          new BatchSpanProcessor(
+            new OTLPTraceExporter({
+              url,
+              timeoutMillis: BATCH.exportTimeoutMillis,
+            }),
+            BATCH,
+          ),
+        ]
       : [],
     ...(traces ? { sampler: new TraceIdRatioBasedSampler(ratio) } : {}),
     instrumentations: [
