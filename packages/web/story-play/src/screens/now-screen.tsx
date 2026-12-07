@@ -59,7 +59,7 @@ export type NowScreenProps = {
   userId: string;
   ownerTag: string;
   /** The server-rendered read of the same story. */
-  initial?: StoryView;
+  initial?: StoryView | undefined;
 };
 
 export function NowScreen({

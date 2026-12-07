@@ -16,6 +16,8 @@
     "@offscreen/authn-web": "workspace:*",
     "@offscreen/design-system": "workspace:*",
     "@offscreen/observability": "workspace:*",
+    "@offscreen/stories-web": "workspace:*",
+    "@offscreen/story-play-web": "workspace:*",
     "next": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",

@@ -10,14 +10,18 @@ import {
 } from '@offscreen/design-system';
 import type { HomeView } from '@offscreen/story-play/schemas';
 import { LaunchList } from '../components/launch-list';
-import { PRIMARY_LINK } from '../components/link-styles';
+import { PRIMARY_LINK, TEXT_LINK } from '../components/link-styles';
 import { PHASE_LABELS } from '../components/phase-label';
 import { ReadFailure } from '../components/read-failure';
 import { StoriesPage } from '../components/stories-page';
 import { StoriesSkeleton } from '../components/stories-skeleton';
 import { homeQueryOptions } from '../queries';
+import { useLaunchPointer } from '../use-launch';
 
-function HomeEntry({ home }: Readonly<{ home: HomeView }>) {
+function HomeEntry({
+  home,
+  unresolved,
+}: Readonly<{ home: HomeView; unresolved: boolean }>) {
   switch (home.view) {
     case 'continue':
       return (
@@ -39,8 +43,8 @@ function HomeEntry({ home }: Readonly<{ home: HomeView }>) {
         </Link>
       );
     case 'begin':
-      // An unfinished launch means there is something already: no "nothing yet" claim.
-      return home.launches.length > 0 ? null : (
+      // An unfinished or unresolved launch may be a story: no "nothing yet" claim.
+      return unresolved || home.launches.length > 0 ? null : (
         <Empty>
           <EmptyHeader>
             <EmptyTitle>No stories yet</EmptyTitle>
@@ -55,9 +59,15 @@ function HomeEntry({ home }: Readonly<{ home: HomeView }>) {
 }
 
 export function HomeScreen({
+  userId,
   ownerTag,
   initialHome,
-}: Readonly<{ ownerTag: string; initialHome?: HomeView }>) {
+}: Readonly<{
+  userId: string;
+  ownerTag: string;
+  initialHome?: HomeView | undefined;
+}>) {
+  const pointer = useLaunchPointer(userId);
   const {
     data: home,
     isError,
@@ -84,9 +94,22 @@ export function HomeScreen({
           retrying={isFetching}
         />
       ) : null}
+      {pointer ? (
+        <p>
+          A story you started in this tab is not confirmed yet.{' '}
+          <Link
+            className={TEXT_LINK}
+            href={`/stories/launches/${pointer.operationId}`}
+          >
+            Check status
+          </Link>
+        </p>
+      ) : null}
       {home ? (
         <>
-          {unproven ? null : <HomeEntry home={home} />}
+          {unproven ? null : (
+            <HomeEntry home={home} unresolved={pointer !== null} />
+          )}
           <LaunchList launches={home.launches} more={home.moreLaunches} />
         </>
       ) : isError ? null : (

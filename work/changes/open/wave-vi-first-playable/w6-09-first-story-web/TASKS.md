@@ -115,7 +115,7 @@
 - **Stop:** none.
 
 - **T03 and T04 built (unit scope):** `NewStoryScreen {userId, ownerTag}`, `LaunchStatusScreen {launchId, userId, ownerTag}`; the launch selection and catalogue schemas are browser-safe (`./schemas` in Stories and Storyteller). One launch pointer per user per tab; Begin disabled while it exists.
-- **Remaining against FSX:** Customize offers only the invention preset (no override editing or profile defaults); no remaining-allowance display (the quote does not carry it); the unsent premise is not kept across reload; Home does not read the launch pointer; only the first storyteller page; no reload button on a stale selection; one failed poll stops polling. The launch PUT now rejects a bad selection in the pipe with 422; map its problem code to a pre-admission code.
+- **Remaining against FSX:** Customize offers only the invention preset (no override editing or profile defaults); no remaining-allowance display (the quote does not carry it); the unsent premise is not kept across reload; only the first storyteller page; no reload button on a stale selection; one failed poll stops polling. The launch PUT now rejects a bad selection in the pipe with 422; map its problem code to a pre-admission code.
 
 ## T05 | Now and Journal | PLANNER-READY
 
@@ -187,3 +187,5 @@
   - `apps/web` typecheck and build.
   - The lint restriction refuses a server import from a `-web` package.
 - **Stop:** none.
+
+- **T07 built:** `/home`, `/stories`, `/stories/new`, `/stories/launches/[launchId]`, `/stories/[storyId]` and its history routes; Home shows Check status over an unresolved launch. `next build` passes. **Open:** browser and real-API behaviour, sign-in landing on `/home`, per-segment error and loading files, no archive route.

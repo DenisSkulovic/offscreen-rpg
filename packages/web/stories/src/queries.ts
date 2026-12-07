@@ -167,6 +167,7 @@ function catalogueOptions<T>(
   schema: Schema<T>,
 ) {
   return queryOptions({
+    // eslint-disable-next-line @tanstack/query/exhaustive-deps -- each path has one fixed schema
     queryKey: ['stories', ownerTag, 'catalogue', path],
     queryFn: ({ signal }) => call(path, schema, { ownerTag, signal }),
     staleTime: STALE_TIME_MS,
