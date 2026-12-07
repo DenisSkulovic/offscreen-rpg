@@ -114,6 +114,8 @@
 - **Test:** `MODELS_TRANSPORT=scripted` with a production environment exits non-zero naming the variable; a grace time below the deadline is refused.
 - **Stop:** the host needs any domain branch beyond the role switch.
 
+- **Registry before generation:** `tools/db-migrations/src/registry/story-play.ts` lists tables explicitly and does not list `storyPlayStep`; without it the generated migration silently omits `story_play_step`. Add it (and extend the registry identity test) in T07.
+
 ## T07 | Migration and native suite | PLANNER-READY
 
 - **Depth:** high (fault injection).
