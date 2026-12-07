@@ -1,14 +1,14 @@
 # W6-07 | Task queue
 
 - **Base:** `implementation/wave-vi-first-playable` with WVW-07, WVW-08, W6-04, W6-05, W6-06 and W6-07b joined; record the SHA at dispatch.
-- **State:** commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07). **Selected task:** T01 released; T02 helpers follow.
+- **State:** commissioned under the Wave VI group; releases are in the [group register](../README.md#construction-state-and-dispatch-2026-12-07). **Selected task:** T02 capture, recovery and custody helpers. T01 is done; no migration yet.
 - **Contract owners:** [DUR §6–§9](../../../../designs/open/durable-agent-execution/E2-CANDIDATE.md#6-start-reconciliation-and-run-binding), [shared contracts §4](../../../../designs/committee/first-playable/CONVERGENCE.md#4-execution-evidence-and-retention) and [CHANGE](CHANGE.md).
 - **Shared locks:** the migration stream (T07); `package.json` exports, the `@temporalio/*` catalog move and the lockfile belong to the custodian.
 - **DAG:** T01 → T02 (capture, recovery and custody helpers, then the financial binding after W6-06 policy and authority) → T03 → T04 (retrieval binding held on RH-04) → (T05 ∥ T06) → T07. T06 startup wiring consumes the T05 `ensureReconcileSchedule`.
 - **Lock order** (every transaction here): finance lock (inside `financeTransaction`) → shared story content scope lock → attempt row → step or effect row → content rows in ascending digest order. No lock is held across a network call.
 - **Physical try identity:** `logical_attempt_id = try` (1, 2, …) within `(attempt_id, step_id)`; `physical_dispatch_key = story-play/<attemptId>/<stepId>/<try>`. A key is used for exactly one reservation and at most one permit.
 
-## T01 | Step relation and attempt execution columns | PLANNER-READY
+## T01 | Step relation and attempt execution columns | DONE
 
 - **Depth:** PATCH.
 - **May write:** `src/db/tables.ts`, `test/unit/tables.test.ts`.
