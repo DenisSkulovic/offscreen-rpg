@@ -48,6 +48,7 @@ import {
   evaluateWireMatrix,
   loopbackRequest,
   METRIC_FAMILIES,
+  owned,
   parseArgs,
   parseVector,
   parseWireExport,
@@ -58,6 +59,7 @@ import {
   receiverConfigText,
   RECORD_DIR,
   RESPONSE_LIMIT,
+  scrubEnvironment,
   run,
   SERVICE_LIMIT_MIB,
   SHUTDOWN_SEQUENCE,
@@ -1639,7 +1641,7 @@ async function wireFixture(t, faults = {}) {
   for (const [member, root] of Object.entries(roots)) {
     const directory = join(root, '.offscreen-dev-runtime', 'observability');
     mkdirSync(directory, { recursive: true });
-    for (const name of ['server.crt', 'ca.crt', 'client.crt']) {
+    for (const name of ['server.crt', 'server.key', 'ca.crt', 'client.crt']) {
       writeFileSync(join(directory, name), `${member} ${name}`);
     }
   }
@@ -1687,6 +1689,7 @@ async function wireFixture(t, faults = {}) {
         running: true,
         readonly: true,
         memory: 512 * MIB,
+        ulimits: [{ Name: 'fsize', Soft: 4 * MIB, Hard: 4 * MIB }],
         ports: { '4317/tcp': [{ HostIp: '127.0.0.1', HostPort: '4300' }] },
         mounts,
         networks: { [flag(argv, '--network')[0]]: {} },
@@ -1814,6 +1817,9 @@ async function wireFixture(t, faults = {}) {
               API_PORT: '4101',
               DATABASE_URL: SECRET,
               DEV_API_TLS_CERT_FILE: '/fixture/cert',
+              GITHUB_CLIENT_ID: 'graf-d1-fixture-client',
+              GITHUB_CLIENT_SECRET: 'graf-d1-fixture-secret',
+              ...faults.apiRole,
             }
           : {
               PORT: '4100',
@@ -1821,10 +1827,15 @@ async function wireFixture(t, faults = {}) {
               SSL_CERT_FILE: '/fixture/cert',
               SSL_CERT_DIR: '/fixture/trust',
             };
-      return `${Object.entries(values)
+      const text = `${Object.entries(values)
         .map(([k, v]) => `${k}=${v}\0`)
         .join('')}OFFSCREEN_CONFIG_OK\0`;
+      return faults.frame ? `${faults.frame}\0${text}` : text;
     },
+    identity: (root) => {
+      if (faults.identity === root.at(-1)) throw new Error('bad identity');
+    },
+    io: { wslpath: uncOf },
     listening: async (port) => listening.has(port),
     handshake: async () => faults.handshake !== false,
     request: async ({ path }) => ({
@@ -2521,4 +2532,131 @@ ${declaration('observeTelemetry')}
     await assert.rejects(operation(), (error) => error === failure);
     assert.deepEqual(events, expected);
   }
+});
+
+test('ambient Docker and Git variables reach neither reads nor writes', async (t) => {
+  const dirty = {
+    DOCKER_HOST: 'tcp://x:1',
+    DOCKER_CONFIG: '/x',
+    GIT_DIR: '/x',
+  };
+  const env = { PATH: '/usr/bin', ...dirty };
+  scrubEnvironment(env);
+  assert.deepEqual(env, { PATH: '/usr/bin' });
+  const before = { ...process.env };
+  t.after(() => {
+    for (const key of Object.keys(dirty)) delete process.env[key];
+    Object.assign(process.env, before);
+  });
+  Object.assign(process.env, dirty);
+  const seen = await commandRunner([
+    process.execPath,
+    '-e',
+    'process.stdout.write(String(Object.keys(process.env).filter((k) => /^(DOCKER|GIT)_/.test(k))))',
+  ]);
+  assert.equal(seen, '');
+});
+
+test('an engine changed after admission refuses every mutation', async (t) => {
+  for (const [verb, allowed] of [
+    ['create', 0],
+    ['stop', 2],
+  ]) {
+    const f = await wireFixture(t);
+    const { driver } = f.deps.wire;
+    const docker = driver.docker;
+    driver.docker = async (argv) => {
+      const result = await docker(argv);
+      const trigger =
+        verb === 'create' ? argv[2] === 'image' : argv[2] === 'run';
+      if (trigger) f.state.engine.daemonId = 'DAEMON:TWO';
+      return result;
+    };
+    const { code, err } = await f.wire();
+    assert.equal(code, 1);
+    assert.match(err, /record-engine/);
+    const mutations = f.events.filter((e) =>
+      /docker (run|network (create|rm)|container (stop|rm))/.test(e),
+    );
+    assert.equal(mutations.length, allowed, String(mutations));
+  }
+});
+
+test('identity, role frame and synthetic OAuth refuse before any launch', async (t) => {
+  for (const [faults, code] of [
+    [{ identity: 'a' }, 'wire-identity'],
+    [{ identity: 'b' }, 'wire-identity'],
+    [{ frame: 'API_PORT=4101' }, 'wire-role'],
+    [{ frame: 'bad key=1' }, 'wire-role'],
+    [{ apiRole: { GITHUB_CLIENT_ID: 'real-client' } }, 'wire-oauth'],
+    [{ apiRole: { GITHUB_CLIENT_SECRET: '' } }, 'wire-oauth'],
+  ]) {
+    const f = await wireFixture(t, faults);
+    assert.equal((await f.wire()).err, `refuse ${code}\n`);
+    assert.ok(!f.events.some((e) => /^(spawn|fork)|network create/.test(e)));
+    if (faults.identity) assert.ok(!f.events.some((e) => /^emit/.test(e)));
+  }
+  assert.throws(() => wireDriver().identity(tmpdir()));
+});
+
+test('receiver mounts accept canonical or UNC spellings only', async (t) => {
+  const withMounts = async (edit) => {
+    const f = await wireFixture(t);
+    const { driver } = f.deps.wire;
+    const docker = driver.docker;
+    driver.docker = async (argv) => {
+      const result = await docker(argv);
+      if (argv[2] !== 'container' || argv[3] !== 'inspect') return result;
+      const seen = JSON.parse(result.stdout);
+      seen.mounts = seen.mounts.map((m) => ({ ...m, Source: edit(m) }));
+      return { code: 0, stdout: JSON.stringify(seen) };
+    };
+    return f.wire();
+  };
+  // The fake receiver reads sources back from its own record, so UNC changes only the inspection.
+  assert.equal((await withMounts((m) => uncOf(m.Source))).code, 0);
+  const opaque = '/run/desktop/mnt/host/wsl/docker-desktop-bind-mounts/Test/';
+  for (const edit of [
+    (m) => (m.RW ? `${opaque}${'a'.repeat(64)}` : m.Source),
+    (m) => (m.RW ? `${m.Source}/..` : m.Source),
+    (m) => (m.RW ? m.Source : `${m.Source}.foreign`),
+  ]) {
+    assert.match((await withMounts(edit)).err, /primary=wire-inspect /);
+  }
+});
+
+test('a group is signalled only under its live, matching leader', () => {
+  const sent = [];
+  const make = () => {
+    const child = new EventEmitter();
+    child.pid = 4242;
+    for (const name of ['stdout', 'stderr']) {
+      child[name] = new EventEmitter();
+      child[name].setEncoding = () => child[name];
+    }
+    let ticks = '7';
+    const handle = owned(child, 'exit', {
+      ticksOf: () => ticks,
+      kill: (pid, name) => name !== 0 && sent.push([pid, name]),
+    });
+    return { child, handle, reuse: (value) => (ticks = value) };
+  };
+  const live = make();
+  live.handle.signal('SIGTERM');
+  assert.deepEqual(sent.splice(0), [[-4242, 'SIGTERM']]);
+  for (const value of ['8', null]) {
+    live.reuse(value);
+    live.handle.signal('SIGKILL');
+  }
+  const gone = make();
+  gone.child.emit('exit', 0, null);
+  assert.equal(gone.handle.alive(), true);
+  gone.handle.signal('SIGKILL');
+  assert.deepEqual(sent, []);
+
+  const noisy = make();
+  noisy.child.stdout.emit('data', 'x'.repeat(4 * MIB));
+  assert.equal(noisy.handle.output().length, 4 * MIB);
+  noisy.child.stderr.emit('data', 'x');
+  assert.throws(() => noisy.handle.output(), { code: 'wire-oversize' });
 });

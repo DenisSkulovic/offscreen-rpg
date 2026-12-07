@@ -674,12 +674,36 @@ export const COMMAND_OUTPUT_LIMIT = 256 * 1024;
 const POSTGRES_IMAGE = 'postgres:18.7-trixie';
 const DESKTOP_PIPE = 'npipe:////./pipe/dockerDesktopLinuxEngine';
 
+// The DEV launcher's host allowlist (scripts/dev.sh): no ambient Docker, Git, TLS or app variable.
+const HOST_ENV = [
+  'PATH',
+  'HOME',
+  'USER',
+  'LOGNAME',
+  'LANG',
+  'LC_ALL',
+  'TERM',
+  'TMPDIR',
+  'PNPM_HOME',
+];
+const hostEnv = (source) =>
+  Object.fromEntries(
+    HOST_ENV.filter((key) => source[key]).map((key) => [key, source[key]]),
+  );
+
+/**
+ * Drop everything outside the allowlist before any effect is bound, so the shared inspect runner,
+ * Git, OpenSSL and every Docker read or write resolve the same engine.
+ */
+export function scrubEnvironment(env = process.env) {
+  for (const key of Object.keys(env)) {
+    if (!HOST_ENV.includes(key)) delete env[key];
+  }
+}
+
 /** argv only, no shell. Any failure, timeout or oversized output refuses; it never means "absent". */
 export function commandRunner([file, ...args]) {
-  // Inherited GIT_* variables could silently point Git at another repository.
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')),
-  );
+  const env = hostEnv(process.env);
   return new Promise((done, fail) => {
     execFile(
       file,
@@ -2452,17 +2476,6 @@ export const WIRE_DEADLINES_MS = Object.freeze({
   request: 5000,
 });
 const POLL_MS = 1000;
-const HOST_ENV = [
-  'PATH',
-  'HOME',
-  'USER',
-  'LOGNAME',
-  'LANG',
-  'LC_ALL',
-  'TERM',
-  'TMPDIR',
-  'PNPM_HOME',
-];
 // The Web role's own API trust (host-identity `derivedEnv`), kept unchanged for the Web child.
 const WEB_TRUST_KEYS = ['NODE_OPTIONS', 'SSL_CERT_FILE', 'SSL_CERT_DIR'];
 const SECRET_KEY = /SECRET|PASSWORD|TOKEN|DATABASE_URL|_KEY$/;
@@ -2472,9 +2485,10 @@ const REQUEST_CANARIES = [
   'synthetic-header-canary',
   'synthetic-body-canary',
 ];
+const FIXTURE_CLIENT = 'graf-d1-fixture-client';
 const FIXTURE_SECRET = 'graf-d1-fixture-secret';
 const WIRE_LABEL = 'offscreen.grafana.qualification';
-const INSPECT_FORMAT = `{"id":{{json .Id}},"image":{{json .Image}},"user":{{json .Config.User}},"label":{{json (index .Config.Labels "${WIRE_LABEL}")}},"running":{{json .State.Running}},"readonly":{{json .HostConfig.ReadonlyRootfs}},"memory":{{json .HostConfig.Memory}},"ports":{{json .HostConfig.PortBindings}},"mounts":{{json .Mounts}},"networks":{{json .NetworkSettings.Networks}}}`;
+const INSPECT_FORMAT = `{"id":{{json .Id}},"image":{{json .Image}},"user":{{json .Config.User}},"label":{{json (index .Config.Labels "${WIRE_LABEL}")}},"running":{{json .State.Running}},"readonly":{{json .HostConfig.ReadonlyRootfs}},"memory":{{json .HostConfig.Memory}},"ulimits":{{json .HostConfig.Ulimits}},"ports":{{json .HostConfig.PortBindings}},"mounts":{{json .Mounts}},"networks":{{json .NetworkSettings.Networks}}}`;
 const NETWORK_FORMAT = `{"id":{{json .Id}},"label":{{json (index .Labels "${WIRE_LABEL}")}}}`;
 
 const parseJson = (text, code) => {
@@ -2528,8 +2542,18 @@ async function poll(driver, limitMs, check, intervalMs = POLL_MS) {
   }
 }
 
+const MUTATIONS = /^(run|network (create|rm)|container (stop|rm)) /;
+
 /** A bounded CLI call on the admitted context; an unknown or failed outcome refuses. */
 async function docker(run, argv, code, timeoutMs = WIRE_DEADLINES_MS.cli) {
+  if (MUTATIONS.test(`${argv.join(' ')} `)) {
+    const engine = await observeEngine(run.deps, run.args.context);
+    need(
+      engine.daemonId === run.record.engineId &&
+        engine.host === run.record.engineHost,
+      'record-engine',
+    );
+  }
   const result = await run.driver.docker(
     ['--context', run.args.context, ...argv],
     { timeoutMs },
@@ -2589,8 +2613,30 @@ function createReceiverFiles(trialParent, name) {
   return { directory, recordsDir, configPath };
 }
 
+/**
+ * A file source must be the intended canonical regular file, matched by the shared verifier. The
+ * writable records directory accepts only its exact or UNC spelling: the opaque form is file-only.
+ */
+function sameMountSource(reported, intended, directory, io) {
+  if (directory) {
+    return (
+      reported === intended ||
+      (typeof reported === 'string' &&
+        reported.startsWith('\\\\') &&
+        sameBindSource(reported, intended, io).ok)
+    );
+  }
+  const entry = lstatOrNull(intended);
+  return (
+    entry !== null &&
+    entry.isFile() &&
+    realpathSync(intended) === intended &&
+    verifyBindMounts([reported], [intended], io).ok
+  );
+}
+
 /** The running receiver must be exactly what was asked for before any application starts. */
-function checkReceiver(seen, input) {
+function checkReceiver(seen, input, io) {
   const {
     id,
     image,
@@ -2613,6 +2659,14 @@ function checkReceiver(seen, input) {
       seen.running === true &&
       seen.readonly === true &&
       seen.memory === 512 * MIB,
+    code,
+  );
+  const [limit, ...extra] = seen.ulimits ?? [];
+  need(
+    extra.length === 0 &&
+      limit?.Name === 'fsize' &&
+      limit.Soft === WIRE_FILE_LIMIT &&
+      limit.Hard === WIRE_FILE_LIMIT,
     code,
   );
   need(
@@ -2646,8 +2700,8 @@ function checkReceiver(seen, input) {
     need(
       expected &&
         mount.Type === 'bind' &&
-        mount.Source === expected[0] &&
-        mount.RW === expected[1],
+        mount.RW === expected[1] &&
+        sameMountSource(mount.Source, expected[0], expected[1], io),
       code,
     );
     wanted.delete(mount.Destination);
@@ -2766,7 +2820,7 @@ async function startReceiver(run, caseId, receiver) {
   need(isHex(id, 64), 'wire-run');
   receiver.id = id;
   const seen = await inspectOwned(run, 'container', id, INSPECT_FORMAT);
-  checkReceiver(seen, { ...input, id });
+  checkReceiver(seen, { ...input, id }, driver.io);
 
   // Reachability with the server's own issuer and A's client pair, whatever the case denies the app.
   const { server } = selectCase(caseId);
@@ -2800,9 +2854,10 @@ function frameValues(text, code) {
     .split('\0')
     .map((entry) => {
       const at = entry.indexOf('=');
-      need(at > 0, code);
+      need(at > 0 && /^[A-Z][A-Z0-9_]*$/.test(entry.slice(0, at)), code);
       return [entry.slice(0, at), entry.slice(at + 1)];
     });
+  need(new Set(entries.map(([key]) => key)).size === entries.length, code);
   return Object.fromEntries(entries);
 }
 
@@ -2816,11 +2871,6 @@ function loadRole(run, role) {
   return frameValues(text, 'wire-role');
 }
 
-const hostEnv = (source) =>
-  Object.fromEntries(
-    HOST_ENV.filter((key) => source[key]).map((key) => [key, source[key]]),
-  );
-
 function loadRoles(run) {
   const { record, driver } = run;
   const api = loadRole(run, 'api');
@@ -2831,6 +2881,12 @@ function loadRoles(run) {
       isText(api.DEV_API_TLS_CERT_FILE) &&
       WEB_TRUST_KEYS.every((key) => isText(web[key])),
     'wire-role',
+  );
+  // Only the synthetic OAuth application may ever be launched by a trial.
+  need(
+    api.GITHUB_CLIENT_ID === FIXTURE_CLIENT &&
+      api.GITHUB_CLIENT_SECRET === FIXTURE_SECRET,
+    'wire-oauth',
   );
   const secrets = [api, web]
     .flatMap((role) => Object.entries(role))
@@ -3093,11 +3149,16 @@ async function trial(run, caseId, { web = false } = {}) {
   }
 
   let appSettled = true;
-  try {
-    // Web first: it is the API's client.
-    for (const entry of [...children].reverse()) {
+  // Web first: it is the API's client. One unknown child never skips stopping the other.
+  for (const entry of [...children].reverse()) {
+    try {
       appSettled = (await stopApp(run, entry)) && appSettled;
+    } catch (error) {
+      result.cleanup = error instanceof Refusal ? error.code : 'internal';
+      fail(error);
     }
+  }
+  try {
     need(
       children.every(({ child }) =>
         run.canaries.every((canary) => !child.output().includes(canary)),
@@ -3105,7 +3166,6 @@ async function trial(run, caseId, { web = false } = {}) {
       'canary-leak',
     );
   } catch (error) {
-    if (error.code === 'wire-app-unknown') result.cleanup = error.code;
     fail(error);
   }
   if (!appSettled) fail(new Refusal('wire-unsettled'));
@@ -3172,6 +3232,15 @@ async function prepare(args, admission, deps) {
     'wire-pin',
   );
   need(/^sha256:[0-9a-f]{64}$/.test(run.image), 'wire-pin');
+  // Both checkouts' real identities, before any role secret is read or anything is launched.
+  for (const root of Object.values(run.roots)) {
+    try {
+      need(realpathSync(root) === root, 'wire-identity');
+      driver.identity(root);
+    } catch {
+      throw new Refusal('wire-identity');
+    }
+  }
   const identities = Object.fromEntries(
     Object.entries(run.roots).map(([member, root]) => [
       member,
@@ -3308,7 +3377,9 @@ function forkOwned({ file, cwd, env }) {
     if (messages.length <= SHUTDOWN_EVENT_LIMIT) messages.push(message);
   });
   const verified = () =>
-    handle.exited() === null && startTicksOf(child.pid) === handle.startTicks;
+    Boolean(handle.startTicks) &&
+    handle.exited() === null &&
+    startTicksOf(child.pid) === handle.startTicks;
   return {
     ...handle,
     messages: () => [...messages],
@@ -3353,20 +3424,34 @@ function openRequest({ port, ca, method, path, timeoutMs }) {
   };
 }
 
-function owned(child, settleOn) {
+/**
+ * The process group is signalled only while its leader is unreaped and still has the recorded start
+ * ticks. A group that outlives its leader is unknown: its ID may be reused, so nothing is sent.
+ */
+export function owned(
+  child,
+  settleOn,
+  {
+    ticksOf = startTicksOf,
+    kill = (pid, name) => process.kill(pid, name),
+  } = {},
+) {
   let output = '';
+  let overflowed = false;
   let exit = null;
   const collect = (chunk) => {
-    if (output.length < WIRE_FILE_LIMIT) output += chunk;
+    if (output.length + chunk.length > WIRE_FILE_LIMIT) overflowed = true;
+    else output += chunk;
   };
   child.stdout.setEncoding('utf8').on('data', collect);
   child.stderr.setEncoding('utf8').on('data', collect);
   child.on('error', () => (exit = { code: null, signal: null }));
   child.on(settleOn, (code, signal) => (exit = { code, signal }));
-  const startTicks = child.pid ? startTicksOf(child.pid) : null;
+  const startTicks = child.pid ? ticksOf(child.pid) : null;
   const alive = () => {
+    if (!child.pid) return false;
     try {
-      process.kill(-child.pid, 0);
+      kill(-child.pid, 0);
       return true;
     } catch (error) {
       return error.code !== 'ESRCH';
@@ -3375,13 +3460,18 @@ function owned(child, settleOn) {
   return {
     pid: child.pid,
     startTicks,
-    output: () => output,
+    // Truncated output could hide a canary, so reaching the bound is a failure.
+    output() {
+      need(!overflowed, 'wire-oversize');
+      return output;
+    },
     exited: () => exit,
     alive,
     signal(name) {
-      // A live leader must still be the recorded process; its group ID cannot be reused while held.
-      if (exit === null && startTicksOf(child.pid) !== startTicks) return;
-      if (alive()) process.kill(-child.pid, name);
+      if (exit !== null || !startTicks || ticksOf(child.pid) !== startTicks) {
+        return;
+      }
+      if (alive()) kill(-child.pid, name);
     },
   };
 }
@@ -3402,6 +3492,8 @@ export function wireDriver(env = process.env) {
       };
     },
     emit: (root, role) => emit(root, role),
+    identity: (root) => validateObservabilityIdentity(root, projectName(root)),
+    io: realIo(),
     spawn: spawnOwned,
     fork: forkOwned,
     open: openRequest,
@@ -3870,6 +3962,7 @@ if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href
 ) {
+  scrubEnvironment();
   const result = await run(process.argv.slice(2), cliDeps());
   process.stdout.write(result.out);
   process.stderr.write(result.err);
