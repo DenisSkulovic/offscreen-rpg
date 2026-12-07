@@ -1,13 +1,9 @@
-import { FilesystemError } from '@mastra/core/workspace';
 import { sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { LocalToolRefusal } from '@offscreen/agents/composition';
 import type { Db, Tx } from '@offscreen/document-collections';
 import { AuthorityDenied } from '@offscreen/stories';
-import {
-  CodecBusyError,
-  CorruptContentError,
-} from '@offscreen/text-versioning';
+import { CorruptContentError } from '@offscreen/text-versioning';
 import { lockContentScopeShared } from '../admission/command.js';
 import type { Fence } from '../attempts/fence.js';
 import {
@@ -15,7 +11,9 @@ import {
   prepareContent,
   putContent,
 } from '../content/content.js';
+import { refusalOf } from '../working/refusals.js';
 import {
+  hasCommittedEffect,
   recordEffect,
   type EffectStatus,
   type Invocation,
@@ -45,16 +43,8 @@ export interface ReadProjection {
   readonly maxBytes: number;
 }
 
-const refusalStatus = (error: unknown): EffectStatus | undefined => {
-  if (error instanceof LocalToolRefusal) return error.refusal;
-  if (error instanceof AuthorityDenied) return 'denied';
-  if (error instanceof CorruptContentError) return 'failed';
-  return error instanceof CodecBusyError ||
-    error instanceof ContentErasedError ||
-    error instanceof FilesystemError
-    ? 'recoverable'
-    : undefined;
-};
+const refusalStatus = (error: unknown): EffectStatus | undefined =>
+  error instanceof LocalToolRefusal ? error.refusal : refusalOf(error)?.refusal;
 
 /** Shared content scope lock, then the member and attempt fence. */
 const fenced = (
@@ -67,14 +57,20 @@ const fenced = (
     await run(tx, grant.attemptId);
   });
 
-/** A row with no observations, receipt or result. */
-const recordUnserved = (
+/** A row with no observations, receipt or result. A committed success of the call stands. */
+export const recordUnserved = (
   effect: ReadEffect,
   status: EffectStatus,
 ): Promise<void> =>
-  fenced(effect, (tx, attemptId) =>
-    recordEffect(tx, { attemptId, invocation: effect.invocation, status }),
-  );
+  fenced(effect, async (tx, attemptId) => {
+    const { effectKey } = effect.invocation;
+    if (await hasCommittedEffect(tx, attemptId, effectKey, 'read')) return;
+    await recordEffect(tx, {
+      attemptId,
+      invocation: effect.invocation,
+      status,
+    });
+  });
 
 /**
  * Records a known refusal, then rethrows it. The fence is checked again: lost authority
@@ -92,24 +88,29 @@ export async function refuseRead(
 
 const ABORTED = Symbol('read aborted before settlement');
 
+/** Every source of the result must still exist and be live. */
 async function requireLive(
   tx: Tx,
   storyId: string,
   digests: readonly string[],
 ): Promise<void> {
-  if (digests.length === 0) return;
-  const { rows } = await tx.execute<{ digest: string }>(sql`
-    select digest from story_play_content
-    where story_id = ${storyId} and digest = any(${sql.param([...digests])}::text[])
-      and erased_at is not null
-    limit 1`);
-  if (rows[0] !== undefined) throw new ContentErasedError(rows[0].digest);
+  const wanted = [...new Set(digests)];
+  if (wanted.length === 0) return;
+  const { rows } = await tx.execute<{ digest: string; erased: boolean }>(sql`
+    select digest, erased_at is not null as erased from story_play_content
+    where story_id = ${storyId} and digest = any(${sql.param(wanted)}::text[])`);
+  const erased = new Map(rows.map((r) => [r.digest, r.erased]));
+  for (const digest of wanted) {
+    if (erased.get(digest) === true) throw new ContentErasedError(digest);
+    if (!erased.has(digest))
+      throw new CorruptContentError('source content row is missing');
+  }
 }
 
 /**
  * The disclosure boundary of a retrieval: validates the final result, stores its bytes and
  * records one effect row with its digest and observations, all before it is returned. A
- * source erased since the read refuses the whole result. An aborted call records that
+ * source erased or missing at settlement refuses the whole result. An aborted call records that
  * nothing was served and returns `aborted`.
  */
 export async function settleRead<Output>(

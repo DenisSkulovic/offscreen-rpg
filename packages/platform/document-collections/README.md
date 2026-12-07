@@ -33,7 +33,7 @@ Built by WVW-01, WVW-02, WVW-R01 and [WVW-10](../../../work/changes/archive/2026
 
 **Historical editions.** Editions that are not indexed are searched on demand by decoding, within the existing bounds (64 MiB and 500 bodies, the grep scan bound, the deadlines). Beyond those bounds the result is an explicit `incomplete`, never a silent miss.
 
-**Read transactions.** Search, grep and filesystem reads run in one REPEATABLE READ transaction, retried once on a serialization failure. `authorize` may take only `FOR SHARE` or `FOR KEY SHARE` row locks.
+**Read transactions.** Search, grep and filesystem reads run in one REPEATABLE READ transaction, retried once on a serialization failure. `authorize` may take only `FOR SHARE` or `FOR KEY SHARE` row locks. `editionFilesystem`'s `onRead` reports the document id of each body `readFile` returns, taken from that same read.
 
 **Privileges.** The runtime role cannot UPDATE or DELETE `collection_content`. Collections therefore takes no row lock on content rows: the root lock serializes writers.
 

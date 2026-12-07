@@ -1,7 +1,4 @@
-import {
-  FilesystemError,
-  UnsupportedGrepPatternError,
-} from '@mastra/core/workspace';
+import { UnsupportedGrepPatternError } from '@mastra/core/workspace';
 import { and, eq, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import {
@@ -20,7 +17,10 @@ import { readUnerasedTexts } from '../content/content.js';
 import type { Invocation, ServedObservation } from '../effects/effects.js';
 import { refuseRead, settleRead } from '../effects/settle-read.js';
 import { storyPlayAdmission, storyPlayAttempt } from '../db/tables.js';
+import { GrepRefusal } from './refusals.js';
 import { discardRevisions, toWorkingPath, type WorkingArea } from './views.js';
+
+export { GrepRefusal };
 
 /** One aggregate operation deadline (semaphore wait, SQL pages, decoding, overlay, matching). */
 export const GREP_DEADLINE_MS = 5000;
@@ -73,14 +73,6 @@ export const grepOutputSchema = z.object({
     .enum(['deadline', 'aborted', 'resource', 'scan-limit', 'result-limit'])
     .nullable(),
 });
-
-/** The model sent a pattern or path this mount refuses. Recoverable, known-no-effect. */
-export class GrepRefusal extends FilesystemError {
-  constructor(code: 'unsupported-pattern' | 'pattern-too-long', path: string) {
-    super(code, code, path);
-    this.name = 'GrepRefusal';
-  }
-}
 
 type Stop = BoundedMatchStop | 'scan-limit';
 type LineMatch = Omit<GrepMatch, 'path'>;
@@ -410,7 +402,7 @@ export async function grepSnapshot(
     return refuseRead(host, error);
   }
   const merged = mergeHits(found.hits, request.maxResults);
-  const output = await settleRead<GrepOutput>(
+  return settleRead<GrepOutput>(
     host,
     { schema: grepOutputSchema, maxBytes: GREP_TOOL_OUTPUT_BYTES },
     {
@@ -425,16 +417,6 @@ export async function grepSnapshot(
     },
     { matches: [], incomplete: 'aborted' },
   );
-  if (output.matches.length > 0)
-    for (const { source } of merged.docs)
-      if (source.scope.startsWith('working:'))
-        host.invocation.observe({
-          kind: 'served',
-          scope: source.scope,
-          documentId: source.document_id,
-          revision: source.revision,
-        });
-  return output;
 }
 
 /** Records an edition scan's incompleteness; a pattern the dialect refuses is a `GrepRefusal`. */

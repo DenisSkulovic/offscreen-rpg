@@ -1,3 +1,4 @@
+import type { Disclosure } from '../../src/effects/effects.js';
 // Reusable row helpers for the Story Play native suites. Stories are created through the
 // WVW-04 operations and admissions through `admitInTransaction`; raw SQL appears only for
 // the setup steps no source function performs (adding a member, recording an executor).
@@ -687,6 +688,7 @@ export function directMount(
     identity?: Partial<FenceIdentity>;
     effectKey?: string;
     intent?: string;
+    disclose?: (disclosure: Disclosure) => void;
   } = {},
 ): Mount {
   const id = { ...identityOf(h), ...o.identity };
@@ -720,6 +722,7 @@ export function directMount(
       readFence: createReadFence(id),
       invocation,
       ...(o.deadlineMs !== undefined && { deadlineMs: o.deadlineMs }),
+      ...(o.disclose && { disclose: o.disclose }),
     }),
   };
 }

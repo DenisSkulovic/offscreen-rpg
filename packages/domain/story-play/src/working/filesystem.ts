@@ -29,7 +29,12 @@ import {
   readContentTexts,
   type PreparedContent,
 } from '../content/content.js';
-import { recordEffect, type Invocation } from '../effects/effects.js';
+import {
+  hasCommittedEffect,
+  recordEffect,
+  type Disclosure,
+  type Invocation,
+} from '../effects/effects.js';
 import type { ReadFence } from '../effects/read-fence.js';
 import {
   EffectHeldError,
@@ -114,6 +119,11 @@ export interface WorkingFilesystemOptions {
   readonly scope?: string;
   /** One read operation's aggregate statement deadline; defaults to {@link READ_DEADLINE_MS}. */
   readonly deadlineMs?: number;
+  /**
+   * Set for a read tool call, whose binding settles one effect over its final result: reads
+   * and their refusals write no row here, and each body returned is reported.
+   */
+  readonly disclose?: (disclosure: Disclosure) => void;
 }
 
 /** The same aggregate bound as the grep deadline. */
@@ -165,6 +175,7 @@ export function workingFilesystem(
   options: WorkingFilesystemOptions,
 ): WorkspaceFilesystem {
   const { db, storyId, setId, area, fence, readFence, invocation } = options;
+  const { disclose } = options;
   const scope = options.scope ?? `working:${area}`;
   const refuse =
     (operation: string) =>
@@ -234,13 +245,6 @@ export function workingFilesystem(
               ],
             }),
       });
-      if (doc !== undefined)
-        invocation.observe({
-          kind: 'served',
-          scope,
-          documentId: doc.documentId,
-          revision: doc.revision,
-        });
     });
 
   /**
@@ -259,10 +263,20 @@ export function workingFilesystem(
     } catch (error) {
       const refusal = refusalFor(error, path);
       if (refusal === undefined) throw error;
-      await recordRefusal(refusal);
+      if (disclose === undefined) await recordRefusal(refusal);
       throw refusal;
     }
-    await recordServed(serves(result));
+    const served = serves(result);
+    if (disclose === undefined) await recordServed(served);
+    else if (served !== undefined)
+      disclose({
+        observation: {
+          scope,
+          document_id: served.documentId,
+          revision: served.revision,
+        },
+        ...(served.origin === 'working' ? { source: served.digest } : {}),
+      });
     return result;
   };
 
@@ -327,6 +341,9 @@ export function workingFilesystem(
       await db.transaction(async (tx) => {
         await lockContentScopeShared(tx, storyId);
         const grant = await fence(tx);
+        const { effectKey } = invocation;
+        if (await hasCommittedEffect(tx, grant.attemptId, effectKey, 'write'))
+          return;
         await recordEffect(tx, {
           attemptId: grant.attemptId,
           invocation,
@@ -752,9 +769,12 @@ export function workingFilesystem(
             new Date(doc.revision),
           );
         if (from === to) throw new FileExistsError(dest);
-        if ((await findOne(tx, to)) !== undefined)
+        if ((await findOne(tx, to)) !== undefined) {
           throw new FileExistsError(dest);
-        if (moveOptions?.overwrite === true) throw new FileExistsError(dest);
+        }
+        if (moveOptions?.overwrite === true) {
+          throw new FileExistsError(dest);
+        }
         await requireFreePath(tx, to, dest);
         await quota(tx, dest, {
           createsEntry:
@@ -762,8 +782,9 @@ export function workingFilesystem(
           bytes: doc.byteLength,
           replacedBytes: doc.origin === 'working' ? doc.byteLength : 0,
         });
-        if (baseBody !== undefined)
+        if (baseBody !== undefined) {
           await putContent(tx, storyId, baseBody, MEDIA_TYPE, contentClass);
+        }
         await placeLive(tx, {
           existing: doc,
           logical: to,

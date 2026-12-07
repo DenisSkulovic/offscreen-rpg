@@ -1,13 +1,5 @@
 import { createHash } from 'node:crypto';
-import {
-  DirectoryNotFoundError,
-  FileExistsError,
-  FileNotFoundError,
-  IsDirectoryError,
-  NotDirectoryError,
-  StaleFileError,
-  type WorkspaceFilesystem,
-} from '@mastra/core/workspace';
+import type { WorkspaceFilesystem } from '@mastra/core/workspace';
 import { z } from 'zod';
 import {
   bindLocalTool,
@@ -15,34 +7,24 @@ import {
   type LocalToolBinding,
   type ObserveEffect,
 } from '@offscreen/agents/composition';
-import { AuthorityDenied } from '@offscreen/stories';
 import type { Db } from '@offscreen/document-collections';
-import { CodecBusyError } from '@offscreen/text-versioning';
-import { ContentErasedError } from '../content/content.js';
-import { recordEffect, type Invocation } from '../effects/effects.js';
-import { lockContentScopeShared } from '../admission/command.js';
+import type { Invocation } from '../effects/effects.js';
+import { refuseRead, settleRead } from '../effects/settle-read.js';
 import type { Fence } from '../attempts/fence.js';
 import type { ReadFence } from '../effects/read-fence.js';
-import { CaptureRefusal } from './capture.js';
-import { listChanges } from './changes.js';
-import { DiscardRefusal, discardChange } from './discard.js';
-import {
-  ContentBusyRefusal,
-  ContentCorruptRefusal,
-  ContentErasedRefusal,
-  InvalidWorkingPathError,
-  WorkingQuotaError,
-} from './filesystem.js';
+import { listChanges, type Change } from './changes.js';
+import { discardChange } from './discard.js';
 import {
   GREP_TOOL_OUTPUT_BYTES,
-  GrepRefusal,
   grepOutputSchema,
   MAX_GREP_RESULTS,
   type GrepOutput,
 } from './grep.js';
 import { MoveRefusal, moveFile, splitMountPath } from './move.js';
-import { EffectHeldError } from './receipts.js';
+import { refusalOf } from './refusals.js';
 import type { WorkingArea } from './views.js';
+
+export { refusalOf };
 
 const TOOL_VERSION = '@offscreen/story-play working tools v1';
 
@@ -76,41 +58,6 @@ export type GrepToolInput = z.infer<typeof grepInputSchema>;
 
 const sha256 = (text: string): string =>
   createHash('sha256').update(text, 'utf8').digest('hex');
-
-/** Maps a provider or operation error to the owner's refusal; `settleInvocation` trusts it only after known-no-effect. */
-export function refusalOf(error: unknown): LocalToolRefusal | undefined {
-  if (error instanceof AuthorityDenied)
-    return new LocalToolRefusal('denied', 'authority-denied');
-  // A corrupt chain fails closed: nothing is substituted and the call is not retryable.
-  if (error instanceof ContentCorruptRefusal)
-    return new LocalToolRefusal('failed', 'corrupt');
-  const table: [new (...args: never[]) => Error, string][] = [
-    [FileNotFoundError, 'file-not-found'],
-    [DirectoryNotFoundError, 'directory-not-found'],
-    [FileExistsError, 'file-exists'],
-    [IsDirectoryError, 'is-directory'],
-    [NotDirectoryError, 'not-directory'],
-    [StaleFileError, 'stale-file'],
-    [InvalidWorkingPathError, 'invalid-path'],
-    [WorkingQuotaError, 'quota-exceeded'],
-    [ContentErasedRefusal, 'content-erased'],
-    [ContentBusyRefusal, 'busy'],
-    [CodecBusyError, 'busy'],
-    [ContentErasedError, 'content-erased'],
-    [EffectHeldError, 'effect-held'],
-  ];
-  for (const [type, code] of table)
-    if (error instanceof type) return new LocalToolRefusal('recoverable', code);
-  if (
-    error instanceof MoveRefusal ||
-    error instanceof DiscardRefusal ||
-    error instanceof GrepRefusal
-  )
-    return new LocalToolRefusal('recoverable', error.code ?? 'refused');
-  if (error instanceof CaptureRefusal)
-    return new LocalToolRefusal('recoverable', error.code);
-  return undefined;
-}
 
 export async function refusing<T>(run: () => Promise<T>): Promise<T> {
   try {
@@ -150,6 +97,48 @@ const changeSchema = z.object({
   basePath: z.string().nullable(),
   revision: z.number(),
 });
+
+const changeListSchema = z.object({ changes: z.array(changeSchema) });
+type ChangeList = z.infer<typeof changeListSchema>;
+const CHANGE_LIST_BYTES = 128 * 1024;
+
+const mounted = (c: Change, path: string | null): string | null =>
+  path === null
+    ? null
+    : `${c.kind === 'scratch' ? '/scratch' : '/story'}/${path}`;
+
+/** The change list, settled as one read effect before it is returned. It serves no body. */
+async function settledChanges(
+  host: WorkingToolHost,
+  effect: Parameters<typeof refuseRead>[0],
+): Promise<ChangeList> {
+  let changes: Change[];
+  try {
+    changes = await host.db.transaction(async (tx) => {
+      await host.readFence(tx);
+      return listChanges(tx, host.setId);
+    });
+  } catch (error) {
+    return refuseRead(effect, error);
+  }
+  return settleRead<ChangeList>(
+    effect,
+    { schema: changeListSchema, maxBytes: CHANGE_LIST_BYTES },
+    {
+      output: {
+        changes: changes.map((c) => ({
+          kind: c.kind,
+          path: mounted(c, c.path),
+          basePath: mounted(c, c.basePath),
+          revision: c.revision,
+        })),
+      },
+      served: [],
+      sources: [],
+    },
+    { changes: [] },
+  );
+}
 
 /** `move_file`, `list_changes`, `discard_change` and `grep`, bound as strict local tools (R1-6). */
 export function bindWorkingTools(host: WorkingToolHost): LocalToolBinding[] {
@@ -194,43 +183,24 @@ export function bindWorkingTools(host: WorkingToolHost): LocalToolBinding[] {
         'List added, modified, moved and removed story files and scratch files.',
       kind: 'read',
       inputSchema: z.strictObject({}),
-      outputSchema: z.object({ changes: z.array(changeSchema) }),
-      maxOutputBytes: 128 * 1024,
+      outputSchema: changeListSchema,
+      maxOutputBytes: CHANGE_LIST_BYTES,
     },
-    (input, _signal, observe, context) =>
-      refusing(async () => {
-        const invocation = invocationOf(
-          'list_changes',
-          input,
-          requireEffectKey(context?.effectKey),
-          observe,
-        );
-        const changes = await host.db.transaction(async (tx) => {
-          await host.readFence(tx);
-          return listChanges(tx, host.setId);
-        });
-        await host.db.transaction(async (tx) => {
-          await lockContentScopeShared(tx, host.storyId);
-          const grant = await host.fence(tx);
-          await recordEffect(tx, {
-            attemptId: grant.attemptId,
-            invocation,
-            status: 'ok',
-          });
-        });
-        const mount = (c: (typeof changes)[number], p: string | null) =>
-          p === null
-            ? null
-            : `${c.kind === 'scratch' ? '/scratch' : '/story'}/${p}`;
-        return {
-          changes: changes.map((c) => ({
-            kind: c.kind,
-            path: mount(c, c.path),
-            basePath: mount(c, c.basePath),
-            revision: c.revision,
-          })),
-        };
-      }),
+    (input, signal, observe, context) =>
+      refusing(() =>
+        settledChanges(host, {
+          db: host.db,
+          storyId: host.storyId,
+          fence: host.fence,
+          signal,
+          invocation: invocationOf(
+            'list_changes',
+            input,
+            requireEffectKey(context?.effectKey),
+            observe,
+          ),
+        }),
+      ),
   );
 
   const discard = bindLocalTool(

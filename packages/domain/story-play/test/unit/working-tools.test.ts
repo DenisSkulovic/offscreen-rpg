@@ -7,6 +7,7 @@ import type { Db } from '@offscreen/document-collections';
 import { AuthorityDenied } from '@offscreen/stories';
 import { CodecBusyError } from '@offscreen/text-versioning';
 import { refuseRead, settleRead } from '../../src/effects/settle-read.js';
+import { settlementDouble } from '../fixtures/settlement.js';
 import { bindResearchTools } from '../../src/writer/research-tools.js';
 import { createSettledSearch } from '../../src/writer/search-overlay.js';
 import {
@@ -277,7 +278,8 @@ test('overlayGrep refuses an invalid or over-long pattern before any permit or q
   assert.equal(transactions, 2);
   assert.equal(fences, 2);
   assert.equal(
-    statements.filter((q) => q.includes('story_play_tool_effect')).length,
+    statements.filter((q) => q.includes('insert into story_play_tool_effect'))
+      .length,
     2,
   );
   assert.equal(
@@ -323,57 +325,6 @@ test('statementCanceller cancels only a statement in flight, and settle awaits t
   late.abort();
   assert.equal(cancels, 1);
 });
-
-/** A database double that keeps the statements of the effect transactions. */
-function settlementDouble(over: { denied?: boolean; commit?: Error } = {}) {
-  const statements: string[] = [];
-  let contentRows = 0;
-  let transactions = 0;
-  const tx = {
-    execute: (query: unknown) => {
-      statements.push(JSON.stringify(query));
-      return Promise.resolve({ rows: [] });
-    },
-    insert: () => ({
-      values: () => ({
-        onConflictDoUpdate: async () => {
-          contentRows += 1;
-        },
-      }),
-    }),
-  };
-  const effect = {
-    db: {
-      transaction: async (run: (t: unknown) => Promise<unknown>) => {
-        transactions += 1;
-        await run(tx);
-        if (over.commit !== undefined) throw over.commit;
-      },
-    } as unknown as Db,
-    storyId: 's',
-    fence: (async () => {
-      if (over.denied === true) throw new AuthorityDenied();
-      return { attemptId: 'a' };
-    }) as never,
-    invocation: {
-      effectKey: 'k',
-      intentSha256: 'i',
-      toolName: 'grep',
-      toolVersion: 'v',
-      observe: () => undefined,
-    },
-    signal: new AbortController().signal,
-  };
-  return {
-    effect,
-    rows: () =>
-      statements.filter((q) =>
-        q.includes('insert into story_play_tool_effect'),
-      ),
-    contentRows: () => contentRows,
-    transactions: () => transactions,
-  };
-}
 
 const projection = { schema: z.object({ text: z.string() }), maxBytes: 64 };
 const readOf = (output: unknown) => ({

@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import {
   FileNotFoundError,
   type WorkspaceFilesystem,
 } from '@mastra/core/workspace';
 import { CONTEXT_CAPS, type TurnPorts } from '@offscreen/agents/turn';
-import type { Db } from '@offscreen/document-collections';
-import type { Invocation } from '../../src/effects/effects.js';
+import type { Disclosure, Invocation } from '../../src/effects/effects.js';
+import { draftsFilesystem } from '../../src/drafts/provider.js';
+import { settlementDouble } from '../fixtures/settlement.js';
+import { AuthorityDenied } from '@offscreen/stories';
+import { settledFileRead } from '../../src/writer/file-reads.js';
+import type { LocalToolBinding } from '@offscreen/agents/composition';
 import {
   composeWriter,
   runWriterTurn,
@@ -22,13 +27,25 @@ import { proposalSchemaFor } from '../../src/writer/proposal.js';
 
 const encoder = new TextEncoder();
 
-/** A working-area filesystem double that reports served and applied facts like the real provider. */
+/** The view the writer's paths resolve through, and what a test does around a read. */
+interface World {
+  documentId: string;
+  revision: number;
+  /** False for a provider that returns a body without identifying it. */
+  discloses?: boolean;
+  /** Runs after the body was read and identified, before the tool finishes. */
+  afterRead?: () => void | Promise<void>;
+  text?: string;
+}
+
+/** A working-area filesystem double that discloses reads and reports applied writes like the provider. */
 function memoryArea(
   files: Record<string, string>,
   invocation: Invocation,
+  world: World,
+  disclose?: (disclosure: Disclosure) => void,
 ): WorkspaceFilesystem {
   const store = new Map(Object.entries(files));
-  let clock = 1000;
   const key = (p: string) => p.replace(/^\/+/, '');
   const fs = {
     id: 'mem',
@@ -47,16 +64,19 @@ function memoryArea(
     async readFile(path: string) {
       const text = store.get(key(path));
       if (text === undefined) throw new FileNotFoundError(path);
-      invocation.observe({
-        kind: 'served',
-        scope: 'working:candidate',
-        documentId: 'd1',
-        revision: clock,
-      });
-      return text;
+      if (world.discloses !== false)
+        disclose?.({
+          observation: {
+            scope: 'working:candidate',
+            document_id: world.documentId,
+            revision: world.revision,
+          },
+        });
+      await world.afterRead?.();
+      return world.text ?? text;
     },
     async writeFile(path: string, content: string) {
-      clock += 1;
+      world.revision += 1;
       store.set(key(path), String(content));
       invocation.observe({ kind: 'known-applied' });
     },
@@ -68,8 +88,8 @@ function memoryArea(
         path,
         type: 'file',
         size: text.length,
-        createdAt: new Date(clock),
-        modifiedAt: new Date(clock),
+        createdAt: new Date(world.revision),
+        modifiedAt: new Date(world.revision),
       };
     },
     async exists(path: string) {
@@ -85,19 +105,20 @@ function memoryArea(
 function parts(
   purpose: WriterPurpose,
   over: Partial<WriterParts['context']> = {},
+  world: World = { documentId: 'd1', revision: 1000 },
+  double = settlementDouble(),
 ): WriterParts {
   const atHand = Array.from({ length: 20 }, (_, i) => ({
     path: `/story/chapter-${i}.md`,
     versionId: '00000000-0000-4000-8000-000000000000',
     title: `Chapter ${i}`,
   }));
-  let revision = 1000;
   return {
     purpose,
-    db: undefined as unknown as Db,
+    db: double.effect.db,
     storyId: 's',
     setId: 'w',
-    fence: undefined as never,
+    fence: double.effect.fence,
     readFence: undefined as never,
     context: {
       profileBody: 'p'.repeat(8 * 1024),
@@ -106,16 +127,14 @@ function parts(
       atHand,
       ...over,
     },
-    filesystemFor: (area, invocation) =>
-      memoryArea(area === 'candidate' ? { 'a.md': 'alpha beta\ngamma' } : {}, {
-        ...invocation,
-        observe: (o) => {
-          if (o.kind === 'served') revision = o.revision;
-          if (o.kind === 'known-applied') revision += 1;
-          invocation.observe(o);
-        },
-      }),
-    readOnlyMounts: {},
+    filesystemFor: (area, invocation, disclose) =>
+      memoryArea(
+        area === 'candidate' ? { 'a.md': 'alpha beta\ngamma' } : {},
+        invocation,
+        world,
+        disclose,
+      ),
+    readOnlyMounts: () => ({}),
     grep: async () => ({
       matches: [
         { path: '/story/a.md', line: 1, column: 7, text: 'alpha beta' },
@@ -124,7 +143,7 @@ function parts(
     }),
     research: {
       search: async () => ({ items: [] }),
-      history: async () => ({ kind: 'ok', versions: [] }),
+      history: async () => ({ versions: [] }),
     },
     seal: async (_proposal, _signal, observe, effectKey) => {
       observe({ kind: 'known-applied', receiptRef: effectKey });
@@ -132,7 +151,11 @@ function parts(
     },
     resolveDocument: async (path) =>
       path === '/story/a.md'
-        ? { scope: 'working:candidate', documentId: 'd1', revision }
+        ? {
+            scope: 'working:candidate',
+            documentId: world.documentId,
+            revision: world.revision,
+          }
         : undefined,
   };
 }
@@ -227,7 +250,7 @@ test('the scripted model reads, greps and edits through the real bindings, then 
     { name: 'submit_proposal', kind: 'ok' },
   ]);
   assert.equal(outcome.status, 'completed', JSON.stringify(outcome));
-  // The edit passed read-before-write only because the read's served revision was observed.
+  // The edit passed read-before-write only because the settled read recorded its revision.
 });
 
 test('an edit without a prior read is refused by read-before-write', async () => {
@@ -338,3 +361,243 @@ for (const purpose of WRITER_PURPOSES) {
     );
   });
 }
+
+const world = (over: Partial<World> = {}): World => ({
+  documentId: 'd1',
+  revision: 1000,
+  ...over,
+});
+
+const run = async (
+  mission: WriterMission,
+  name: string,
+  input: Record<string, unknown>,
+  signal = new AbortController().signal,
+) =>
+  (
+    await mission.bindings.invoke(name, input, {
+      effectKey: `${name}-${(calls += 1)}`,
+      signal,
+    })
+  ).outcome;
+let calls = 0;
+
+const READ = { path: '/story/a.md' };
+const EDIT = { path: '/story/a.md', old_string: 'alpha', new_string: 'omega' };
+const READ_REQUIRED = { kind: 'recoverable', code: 'read-required' };
+
+const writer = (
+  state: World,
+  double = settlementDouble(),
+  mounts?: WriterParts['readOnlyMounts'],
+) =>
+  composeWriter({
+    ...parts('opening', {}, state, double),
+    ...(mounts && { readOnlyMounts: mounts }),
+  });
+
+test('a document put at the path after the read is not authorized for edit', async () => {
+  const state = world();
+  state.afterRead = () => {
+    state.documentId = 'd2';
+  };
+  const mission = await writer(state);
+  assert.equal((await run(mission, 'read_file', READ)).kind, 'ok');
+  delete state.afterRead;
+  assert.deepEqual(await run(mission, 'edit_file', EDIT), READ_REQUIRED);
+});
+
+test('an unidentified, failed or cancelled read records nothing', async () => {
+  const controller = new AbortController();
+  const cases: [Partial<World>, AbortSignal | undefined, string][] = [
+    [{ discloses: false }, undefined, 'ok'],
+    [
+      {
+        afterRead: () => {
+          throw new FileNotFoundError('a.md');
+        },
+      },
+      undefined,
+      'recoverable',
+    ],
+    [{ afterRead: () => controller.abort() }, controller.signal, 'cancelled'],
+  ];
+  for (const [over, signal, kind] of cases) {
+    const state = world(over);
+    const mission = await writer(state);
+    const outcome = await run(mission, 'read_file', READ, signal);
+    assert.equal(outcome.kind, kind, JSON.stringify(over));
+    assert.deepEqual(mission.tracker.observations(), [], kind);
+  }
+});
+
+test('an oversized read result is refused and records nothing', async () => {
+  // Mastra truncates a long file itself, so the byte bound is driven on the settlement.
+  const double = settlementDouble();
+  const buffers = new Map<string, Disclosure[]>();
+  const recorded: unknown[] = [];
+  const inner = async (_input: unknown, context: { effectKey: string }) => {
+    buffers.get(context.effectKey)!.push({
+      observation: {
+        scope: 'working:candidate',
+        document_id: 'd1',
+        revision: 1,
+      },
+    });
+    return {
+      outcome: { kind: 'ok' as const, output: 'a result over the bound' },
+      disposition: { kind: 'known-no-effect' as const },
+      custody: {
+        rawInputSha256: 'r',
+        effectiveInput: {},
+        toolVersion: 'v',
+        intentSha256: 'i',
+      },
+    };
+  };
+  const read = settledFileRead(
+    { name: 'read_file', invoke: inner } as unknown as LocalToolBinding,
+    {
+      db: double.effect.db,
+      storyId: 's',
+      fence: double.effect.fence,
+      tracker: { record: (o) => void recorded.push(o) },
+      buffers,
+    },
+    8,
+  );
+  const result = await read.invoke(
+    {},
+    { effectKey: 'big', signal: new AbortController().signal },
+  );
+  assert.deepEqual(result.outcome, {
+    kind: 'failed',
+    code: 'projection-failed',
+    effect: 'none',
+  });
+  assert.deepEqual(recorded, []);
+  assert.equal(double.contentRows(), 0);
+  assert.equal(buffers.size, 0);
+});
+
+test('grep and listing do not authorize an edit', async () => {
+  const mission = await writer(world());
+  assert.equal((await run(mission, 'grep', { pattern: 'alpha' })).kind, 'ok');
+  assert.equal((await run(mission, 'list_files', { path: '/' })).kind, 'ok');
+  assert.deepEqual(await run(mission, 'edit_file', EDIT), READ_REQUIRED);
+});
+
+test('a served revision stays stale after a concurrent edit until it is read again', async () => {
+  const state = world();
+  const mission = await writer(state);
+  await run(mission, 'read_file', READ);
+  state.revision += 1;
+  assert.deepEqual(await run(mission, 'edit_file', EDIT), READ_REQUIRED);
+  await run(mission, 'read_file', READ);
+  assert.equal((await run(mission, 'edit_file', EDIT)).kind, 'ok');
+});
+
+test('a read denied at settlement delivers nothing and records no permission', async () => {
+  const mission = await writer(world(), settlementDouble({ denied: true }));
+  assert.deepEqual(await run(mission, 'read_file', READ), {
+    kind: 'denied',
+    code: 'authority-denied',
+    effect: 'none',
+  });
+  assert.deepEqual(mission.tracker.observations(), []);
+});
+
+test('a denial a listing swallows is denied, from the real authority error', async () => {
+  const double = settlementDouble();
+  const denied: WriterParts['readOnlyMounts'] = () => ({
+    '/drafts': draftsFilesystem({
+      load: async () => {
+        throw new AuthorityDenied();
+      },
+    }),
+  });
+  const mission = await writer(world(), double, denied);
+  // The final fence of the double passes: only the provider's denial can deny this call.
+  assert.deepEqual(await run(mission, 'list_files', { path: '/' }), {
+    kind: 'denied',
+    code: 'authority-denied',
+    effect: 'none',
+  });
+});
+
+const draftMounts: WriterParts['readOnlyMounts'] = (disclose) => ({
+  '/drafts': draftsFilesystem({
+    load: async () => [
+      {
+        id: 'draft-1',
+        digest: 'a'.repeat(64),
+        createdAtSequence: 4,
+        path: 'idea.md',
+        text: 'a draft',
+        createdAt: new Date(0),
+      },
+    ],
+    ...(disclose && {
+      onRead: (draft) =>
+        disclose({
+          observation: {
+            scope: 'draft',
+            document_id: draft.id,
+            revision: draft.createdAtSequence,
+          },
+          source: draft.digest,
+        }),
+    }),
+  }),
+});
+
+test('a file read settles exactly once, with the served identity and the returned result digest', async () => {
+  const live = (query: string) =>
+    query.includes('from story_play_content')
+      ? [{ digest: 'a'.repeat(64), erased: false }]
+      : [];
+  const double = settlementDouble({ rows: live });
+  const mission = await writer(world(), double, draftMounts);
+  const outcome = await run(mission, 'read_file', { path: '/drafts/idea.md' });
+  assert.equal(outcome.kind, 'ok');
+  assert.equal(double.rows().length, 1);
+  assert.equal(double.contentRows(), 1);
+  const digest = createHash('sha256')
+    .update(JSON.stringify(outcome.kind === 'ok' ? outcome.output : ''))
+    .digest('hex');
+  assert.ok(double.rows()[0]!.includes(digest));
+  assert.ok(double.rows()[0]!.includes('draft-1'));
+  assert.deepEqual(mission.tracker.observations(), []);
+});
+
+test('a source erased or missing at settlement refuses the read', async () => {
+  for (const [rows, expected] of [
+    [
+      [{ digest: 'a'.repeat(64), erased: true }],
+      { kind: 'recoverable', code: 'content-erased' },
+    ],
+    [[], { kind: 'failed', code: 'corrupt', effect: 'none' }],
+  ] as const) {
+    const double = settlementDouble({
+      rows: (query) =>
+        query.includes('from story_play_content') ? [...rows] : [],
+    });
+    const mission = await writer(world(), double, draftMounts);
+    assert.deepEqual(
+      await run(mission, 'read_file', { path: '/drafts/idea.md' }),
+      expected,
+    );
+    assert.equal(double.contentRows(), 0);
+  }
+});
+
+test('a refusal does not overwrite the committed success of the same call', async () => {
+  const double = settlementDouble({
+    rows: (query) =>
+      query.includes('select 1 from story_play_tool_effect') ? [{}] : [],
+  });
+  const mission = await writer(world({ discloses: false }), double);
+  const outcome = await run(mission, 'read_file', { path: '/story/none.md' });
+  assert.equal(outcome.kind, 'recoverable');
+  assert.deepEqual(double.rows(), []);
+});

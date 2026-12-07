@@ -21,7 +21,6 @@ import {
   type TurnPorts,
 } from '@offscreen/agents/turn';
 import {
-  documentHistory,
   editionFilesystem,
   type Db,
   type EditionRef,
@@ -30,7 +29,7 @@ import {
 import { z } from 'zod';
 import { createFence, type Fence } from '../attempts/fence.js';
 import { createReadFence, type ReadFence } from '../effects/read-fence.js';
-import type { Invocation } from '../effects/effects.js';
+import type { Disclosure, Invocation } from '../effects/effects.js';
 import { readUnerasedTexts } from '../content/content.js';
 import {
   storyPlayAdmission,
@@ -39,7 +38,7 @@ import {
   workingSet,
 } from '../db/tables.js';
 import { loadActiveDrafts } from '../drafts/active.js';
-import { draftsFilesystem } from '../drafts/provider.js';
+import { draftsFilesystem, type DraftFile } from '../drafts/provider.js';
 import { workingFilesystem } from '../working/filesystem.js';
 import { workingGrepMount, type GrepMount } from '../working/grep.js';
 import {
@@ -61,7 +60,12 @@ import {
 } from './policy.js';
 import { proposalSchemaFor, type Proposal } from './proposal.js';
 import { createSettledSearch } from './search-overlay.js';
-import { bindResearchTools, type ResearchHost } from './research-tools.js';
+import {
+  bindResearchTools,
+  createSettledHistory,
+  type ResearchHost,
+} from './research-tools.js';
+import { SETTLED_FILE_READS, settledFileRead } from './file-reads.js';
 
 const HOST_INSTRUCTIONS = [
   'You are the story writer. Work only through the tools you are given.',
@@ -137,11 +141,15 @@ export interface WriterParts {
     WriterContext,
     'profileBody' | 'missionContext' | 'direction' | 'atHand' | 'skillSource'
   >;
+  /** `disclose` is set for a read tool call: see `WorkingFilesystemOptions`. */
   readonly filesystemFor: (
     area: WorkingArea,
     invocation: Invocation,
+    disclose?: (disclosure: Disclosure) => void,
   ) => WorkspaceFilesystem;
-  readonly readOnlyMounts: Readonly<Record<string, WorkspaceFilesystem>>;
+  readonly readOnlyMounts: (
+    disclose?: (disclosure: Disclosure) => void,
+  ) => Readonly<Record<string, WorkspaceFilesystem>>;
   /** The one `grep` over every searchable mount, settled as one effect. */
   readonly grep: WorkingToolHost['grep'];
   readonly research: ResearchHost;
@@ -179,21 +187,15 @@ const FILE_POLICY = {
 export async function composeWriter(
   parts: WriterParts,
 ): Promise<WriterMission> {
-  const trackerRef: { current?: ReadObservationTracker } = {};
-  /** One invocation's observations feed the read tracker before the owning tool's sink. */
-  const tracked = (invocation: Invocation): Invocation => ({
-    ...invocation,
-    observe: (o) => {
-      trackerRef.current?.observe(o);
-      invocation.observe(o);
-    },
-  });
-  const workspaceFor = (invocation: Invocation): Workspace =>
+  const workspaceFor = (
+    invocation: Invocation,
+    disclose?: (disclosure: Disclosure) => void,
+  ): Workspace =>
     new Workspace({
       mounts: {
-        '/story': parts.filesystemFor('candidate', tracked(invocation)),
-        '/scratch': parts.filesystemFor('scratch', tracked(invocation)),
-        ...parts.readOnlyMounts,
+        '/story': parts.filesystemFor('candidate', invocation, disclose),
+        '/scratch': parts.filesystemFor('scratch', invocation, disclose),
+        ...parts.readOnlyMounts(disclose),
       },
       tools: WORKSPACE_TOOLS_CONFIG,
       ...(parts.context.skillSource === undefined
@@ -206,32 +208,47 @@ export async function composeWriter(
     resolve: parts.resolveDocument,
     filesystemScope: (base.filesystem as { provider: string }).provider,
   });
-  trackerRef.current = tracker;
+  const buffers = new Map<string, Disclosure[]>();
+  const reads = {
+    db: parts.db,
+    storyId: parts.storyId,
+    fence: parts.fence,
+    tracker,
+    buffers,
+  };
 
   // The built-in grep stays unbound: the Story Play `grep` below replaces it (README "Grep safety").
   const mastra = (
     await workspaceToolBindings(base, {
       readTracker: tracker,
       tools: FILE_POLICY,
-      resolveWorkspace: (call) =>
-        workspaceFor({
-          effectKey: call.effectKey,
-          intentSha256: call.intentSha256,
-          toolName: call.toolName,
-          toolVersion: MASTRA_TOOL_VERSION,
-          observe: (o) => {
-            if (o.kind === 'known-applied')
-              call.observe({
-                kind: 'known-applied',
-                receiptRef: call.effectKey,
-              });
-            else if (o.kind === 'known-no-effect')
-              call.observe({ kind: 'known-no-effect' });
-            else trackerRef.current?.observe(o);
+      resolveWorkspace: (call) => {
+        const buffer = buffers.get(call.effectKey);
+        return workspaceFor(
+          {
+            effectKey: call.effectKey,
+            intentSha256: call.intentSha256,
+            toolName: call.toolName,
+            toolVersion: MASTRA_TOOL_VERSION,
+            observe: (o) =>
+              call.observe(
+                o.kind === 'known-applied'
+                  ? { kind: 'known-applied', receiptRef: call.effectKey }
+                  : { kind: 'known-no-effect' },
+              ),
           },
-        }),
+          buffer && ((disclosure) => void buffer.push(disclosure)),
+        );
+      },
     })
-  ).filter((b) => b.name !== 'grep');
+  )
+    .filter((b) => b.name !== 'grep')
+    .map((binding) => {
+      const read = SETTLED_FILE_READS.find((name) => name === binding.name);
+      return read === undefined
+        ? binding
+        : settledFileRead(binding, reads, FILE_POLICY[read].maxOutputBytes);
+    });
   const skills = base.skills === undefined ? [] : skillToolBindings(base);
 
   const working = bindWorkingTools({
@@ -240,10 +257,8 @@ export async function composeWriter(
     setId: parts.setId,
     fence: parts.fence,
     readFence: parts.readFence,
-    filesystemFor: (area, invocation) =>
-      parts.filesystemFor(area, tracked(invocation)),
-    grep: (input, signal, invocation) =>
-      parts.grep(input, signal, tracked(invocation)),
+    filesystemFor: parts.filesystemFor,
+    grep: parts.grep,
   });
   const submit = bindLocalTool(
     {
@@ -407,9 +422,7 @@ export async function composeWriterMission(
    * sequence), so `createdAt` is the fixed epoch; the drafts mount reports no meaningful
    * creation time.
    */
-  const activeDrafts = (): Promise<
-    { path: string; text: string; createdAt: Date }[]
-  > =>
+  const activeDrafts = (): Promise<DraftFile[]> =>
     db.transaction(async (tx) => {
       await readFence(tx);
       const drafts = await loadActiveDrafts(tx, identity.storyId);
@@ -422,23 +435,49 @@ export async function composeWriterMission(
         const text = texts.get(d.digest);
         return text === undefined
           ? []
-          : [{ path: d.path, text, createdAt: new Date(0) }];
+          : [{ ...d, text, createdAt: new Date(0) }];
       });
     });
 
-  const referenceMounts = Object.fromEntries(
-    context.references.map((r) => [
-      `/reference/${r.alias}`,
-      editionFilesystem({
-        db,
-        edition: r.edition,
-        authorize: async (tx) => {
-          await readFence(tx);
-          await r.authorizeAlias(tx);
-        },
+  const readOnlyMounts: WriterParts['readOnlyMounts'] = (disclose) => ({
+    ...Object.fromEntries(
+      context.references.map((r) => [
+        `/reference/${r.alias}`,
+        editionFilesystem({
+          db,
+          edition: r.edition,
+          authorize: async (tx) => {
+            await readFence(tx);
+            await r.authorizeAlias(tx);
+          },
+          ...(disclose && {
+            onRead: ({ documentId }) =>
+              disclose({
+                observation: {
+                  scope: `adoption:${r.edition.collectionId}@${r.edition.edition}`,
+                  document_id: documentId,
+                  revision: r.edition.edition,
+                },
+              }),
+          }),
+        }),
+      ]),
+    ),
+    '/drafts': draftsFilesystem({
+      load: activeDrafts,
+      ...(disclose && {
+        onRead: (draft: DraftFile) =>
+          disclose({
+            observation: {
+              scope: 'draft',
+              document_id: draft.id,
+              revision: draft.createdAtSequence,
+            },
+            source: draft.digest,
+          }),
       }),
-    ]),
-  );
+    }),
+  });
   const maskedIds = async (tx: Tx): Promise<Set<string>> =>
     new Set(
       (
@@ -482,15 +521,13 @@ export async function composeWriterMission(
       maskedIds,
       fence,
     }),
-    async history(query) {
-      return documentHistory(db, edition, query.documentId, {
-        authorize: async (tx) => void (await readFence(tx)),
-        limit: query.limit,
-        ...(query.beforeEdition === undefined
-          ? {}
-          : { beforeEdition: query.beforeEdition }),
-      });
-    },
+    history: createSettledHistory({
+      db,
+      edition,
+      storyId: identity.storyId,
+      fence,
+      readFence,
+    }),
   };
 
   return composeWriter({
@@ -501,7 +538,7 @@ export async function composeWriterMission(
     fence,
     readFence,
     context,
-    filesystemFor: (area, invocation) =>
+    filesystemFor: (area, invocation, disclose) =>
       workingFilesystem({
         db,
         storyId: identity.storyId,
@@ -511,11 +548,9 @@ export async function composeWriterMission(
         readFence,
         invocation,
         readBase: deps.readBase,
+        ...(disclose && { disclose }),
       }),
-    readOnlyMounts: {
-      ...referenceMounts,
-      '/drafts': draftsFilesystem({ load: activeDrafts }),
-    },
+    readOnlyMounts,
     grep: (input, signal, invocation) =>
       grepAcrossMounts(
         { db, ...fenceIdentity, fence, invocation, signal },

@@ -18,6 +18,7 @@ import {
 import { AuthorityDenied } from '@offscreen/stories';
 import type { Fence, FenceIdentity } from '../attempts/fence.js';
 import { readContentTexts } from '../content/content.js';
+import { titleOf } from '../publication/prepare.js';
 import {
   storyPlayWorkingRevision,
   workingFile,
@@ -52,8 +53,8 @@ export type SearchOutput = z.infer<typeof searchOutputSchema>;
 export interface WorkingRank {
   readonly items: readonly (SearchItem & {
     readonly score: number;
-    /** The working revision and content the item was ranked from. */
-    readonly source?: { readonly revision: number; readonly digest: string };
+    /** The working revision the item came from, and the content when its body was ranked. */
+    readonly source?: { readonly revision: number; readonly digest?: string };
   })[];
   readonly incomplete: boolean;
 }
@@ -110,7 +111,7 @@ export interface OverlaySearchParts {
   readonly signal: AbortSignal;
   /** The base edition search with the working ids masked, under the given statement budget. */
   readonly base: (budgetMs: number) => Promise<SearchResult>;
-  /** Ranks the live working bodies; must return when `deadlineAt` (performance.now) passes. */
+  /** The live working candidates; must return when `deadlineAt` (performance.now) passes. */
   readonly working: (deadlineAt: number) => Promise<WorkingRank>;
   /** The operation deadline (`performance.now`); absent, it starts here. */
   readonly deadlineAt?: number;
@@ -124,7 +125,7 @@ const boundStatements = (tx: Tx, deadlineAt: number) =>
     sql`select set_config('statement_timeout', ${String(remainingMs(deadlineAt))}, true)`,
   );
 
-/** Masked base results plus ranked working bodies, one deadline. Metadata mode and later pages are base only. */
+/** Masked base results plus the matching working documents, one deadline. Later pages are base only. */
 export async function overlaySearch(
   parts: OverlaySearchParts,
 ): Promise<SearchResult> {
@@ -132,12 +133,7 @@ export async function overlaySearch(
   const remaining = (): number => remainingMs(deadlineAt);
   if (parts.signal.aborted) return { kind: 'ok', items: [], incomplete: true };
   const base = await parts.base(remaining());
-  if (
-    base.kind !== 'ok' ||
-    parts.query.mode !== 'content' ||
-    parts.query.cursor !== undefined
-  )
-    return base;
+  if (base.kind !== 'ok' || parts.query.cursor !== undefined) return base;
   const working: WorkingRank =
     parts.signal.aborted || performance.now() >= deadlineAt
       ? { items: [], incomplete: true }
@@ -277,6 +273,57 @@ export async function rankLiveWorking(
   }
 }
 
+/**
+ * Live candidate documents whose path, title or a label contains the query, case-sensitively
+ * and literally, as the base metadata search matches. A document of the base keeps its pinned
+ * title and labels; a new one has the title publication would give it. No body is read.
+ */
+export async function matchLiveMetadata(o: {
+  readonly tx: Tx;
+  readonly setId: string;
+  readonly query: string;
+  readonly deadlineAt: number;
+}): Promise<WorkingRank> {
+  try {
+    return await o.tx.transaction(async (tx: Tx): Promise<WorkingRank> => {
+      await boundStatements(tx, o.deadlineAt);
+      const { rows } = await tx.execute<{
+        document_id: string;
+        path: string;
+        revision: string | number;
+        title: string | null;
+        labels: string[] | null;
+      }>(sql`
+        select f.document_id, f.path, f.revision, v.title, v.labels
+        from working_file f
+        left join collection_document_version v on v.version_id = f.base_version_id
+        where f.working_set_id = ${o.setId} and f.area = 'candidate' and f.state = 'live'`);
+      return {
+        incomplete: false,
+        items: rows
+          .filter((row) =>
+            [
+              row.path,
+              row.title ?? titleOf(row.path),
+              ...(row.labels ?? []),
+            ].some((text) => text.includes(o.query)),
+          )
+          .map((row) => ({
+            documentId: row.document_id,
+            versionId: `working:${row.revision}`,
+            path: row.path,
+            line: null,
+            score: 0,
+            source: { revision: Number(row.revision) },
+          })),
+      };
+    });
+  } catch (error) {
+    if (isCanceled(error)) return { items: [], incomplete: true };
+    throw error;
+  }
+}
+
 export interface OverlaySearchHostOptions {
   readonly db: Db;
   readonly edition: EditionRef;
@@ -321,7 +368,7 @@ function disclosed(
   const sources: string[] = [];
   const served = items.map(({ documentId }) => {
     const source = ranked.get(documentId);
-    if (source !== undefined) sources.push(source.digest);
+    if (source?.digest !== undefined) sources.push(source.digest);
     return {
       scope: 'working:candidate',
       document_id: documentId,
@@ -371,14 +418,20 @@ export function createOverlaySearch(
                   statementTimeoutMs: budgetMs,
                 }),
               working: async (until) => {
-                const rank = await rankLiveWorking({
+                const live = {
                   tx,
-                  storyId: o.identity.storyId,
                   setId: o.setId,
                   query: query.query,
-                  signal,
                   deadlineAt: until,
-                });
+                };
+                const rank =
+                  query.mode === 'metadata'
+                    ? await matchLiveMetadata(live)
+                    : await rankLiveWorking({
+                        ...live,
+                        storyId: o.identity.storyId,
+                        signal,
+                      });
                 ranked = rank.items;
                 return rank;
               },
@@ -423,11 +476,12 @@ export function createSettledSearch(
       return refuseRead(effect, error);
     }
     const { result } = found;
-    if (result.kind !== 'ok')
+    if (result.kind !== 'ok') {
       return refuseRead(
         effect,
         new LocalToolRefusal('recoverable', result.kind),
       );
+    }
     return settleRead<SearchOutput>(
       effect,
       {

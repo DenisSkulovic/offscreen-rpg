@@ -512,6 +512,7 @@ export async function recordServed(
   h: WorkingHarness,
   observations: readonly { scope: string; documentId: string }[],
   status: 'ok' | 'failed' | 'recoverable' = 'ok',
+  toolName = 'read_file',
 ): Promise<void> {
   effects += 1;
   const effectKey = `served-${effects}-${randomUUID().slice(0, 6)}`;
@@ -521,7 +522,7 @@ export async function recordServed(
       invocation: {
         effectKey,
         intentSha256: sha256(effectKey),
-        toolName: 'read_file',
+        toolName,
         toolVersion: '1',
         observe: () => undefined,
       },

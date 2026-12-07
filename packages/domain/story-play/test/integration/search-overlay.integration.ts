@@ -295,3 +295,29 @@ test('a ranked working body erased before settlement refuses the whole result', 
     { status: 'recoverable', served_observations: null, result_digest: null },
   ]);
 });
+
+test('metadata search finds new and renamed working documents, literally and case-sensitively', async () => {
+  const h = await openWorking(fx, {
+    base: { 'lore/harbor.md': 'a', 'lore/gone.md': 'b', 'lore/kept.md': 'c' },
+  });
+  await h.mount().fs.writeFile('lore/new_100%.md', 'd');
+  await h.mount().fs.moveFile('lore/harbor.md', 'lore/port.md');
+  await h.mount().fs.deleteFile('lore/gone.md');
+  const search = searchOf(h);
+  const paths = async (query: string): Promise<string[]> => {
+    const { result } = await search(
+      { query, mode: 'metadata', limit: 20 },
+      new AbortController().signal,
+    );
+    assert.equal(result.kind, 'ok');
+    return result.kind === 'ok' ? result.items.map((i) => i.path) : [];
+  };
+  assert.deepEqual(await paths('lore/'), [
+    'lore/kept.md',
+    'lore/new_100%.md',
+    'lore/port.md',
+  ]);
+  assert.deepEqual(await paths('_100%'), ['lore/new_100%.md']);
+  assert.deepEqual(await paths('NEW_'), []);
+  assert.deepEqual(await paths('gone'), []);
+});

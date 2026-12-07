@@ -112,7 +112,10 @@ export async function versionsAt(
   return new Map(rows.map((r) => [r.document_id, r.version_id]));
 }
 
-/** The attempt's served observations, with the effect ordinal as recency. Failed effects serve nothing. */
+/**
+ * The bodies the writer read with `read_file`, with the effect ordinal as recency. Search and
+ * grep hits are discoveries, not reads (CAM-E2-D5/Q5); failed effects serve nothing.
+ */
 export async function loadObservations(
   tx: Tx,
   attemptId: string,
@@ -122,7 +125,8 @@ export async function loadObservations(
     served_observations: unknown;
   }>(sql`
     select ordinal, served_observations from story_play_tool_effect
-    where attempt_id = ${attemptId} and status = 'ok' and served_observations is not null
+    where attempt_id = ${attemptId} and tool_name = 'read_file' and status = 'ok'
+      and served_observations is not null
     order by ordinal`);
   const out: AtHandObservation[] = [];
   for (const r of rows) {

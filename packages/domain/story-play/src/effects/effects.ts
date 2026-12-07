@@ -4,13 +4,7 @@ import type { Tx } from '@offscreen/document-collections';
 /** One observation a provider call reports to its invocation (settled by the binding). */
 export type Observation =
   | { readonly kind: 'known-applied' }
-  | { readonly kind: 'known-no-effect'; readonly reason: string }
-  | {
-      readonly kind: 'served';
-      readonly scope: string;
-      readonly documentId: string;
-      readonly revision: number;
-    };
+  | { readonly kind: 'known-no-effect'; readonly reason: string };
 
 export interface Invocation {
   readonly effectKey: string;
@@ -28,6 +22,13 @@ export interface ServedObservation {
   readonly document_id: string;
   readonly revision: number;
   readonly range?: { readonly from: number; readonly to: number };
+}
+
+/** One body a file provider disclosed to a read tool: its exact identity and revision. */
+export interface Disclosure {
+  readonly observation: ServedObservation;
+  /** The Story Play content digest of the body; absent for a collection body. */
+  readonly source?: string;
 }
 
 export type EffectStatus = 'ok' | 'recoverable' | 'denied' | 'failed';
@@ -67,4 +68,22 @@ export async function recordEffect(
           when excluded.served_observations is null then story_play_tool_effect.served_observations
           else coalesce(story_play_tool_effect.served_observations, '[]'::jsonb) || excluded.served_observations end,
         updated_at = now()`);
+}
+
+/**
+ * Whether this call already committed a result that a later refusal must not overwrite: any
+ * success for a read, a receipted mutation for a write. Read under the attempt row lock.
+ */
+export async function hasCommittedEffect(
+  tx: Tx,
+  attemptId: string,
+  effectKey: string,
+  kind: 'read' | 'write',
+): Promise<boolean> {
+  const committed =
+    kind === 'read' ? sql`status = 'ok'` : sql`receipt_ref is not null`;
+  const { rows } = await tx.execute(sql`
+    select 1 from story_play_tool_effect
+    where attempt_id = ${attemptId} and effect_key = ${effectKey} and ${committed}`);
+  return rows.length > 0;
 }

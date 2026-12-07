@@ -528,6 +528,22 @@ test('at-hand rows keep managed candidates after recordServed, omit scratch, and
     { scope: 'working:candidate', documentId: pickedId },
     { scope: 'working:scratch', documentId: scratchId },
   ]);
+  // A search or grep hit, and an edit tool's internal read, are not reads of the writer.
+  const hitId = (
+    await rows(
+      `select document_id from collection_document_version
+       where collection_id = $1 and path = 'lore/base.md' and to_edition is null`,
+      [await managedCollectionId(foundation.storyId)],
+    )
+  )[0]!.document_id as string;
+  for (const tool of ['grep', 'search_documents', 'edit_file'])
+    await recordServed(
+      fx,
+      h,
+      [{ scope: 'working:candidate', documentId: hitId }],
+      'ok',
+      tool,
+    );
   await sealPassage(h, 'opening', {
     chapter: { path: 'chapter-1.md', text: 'Opening with served context.' },
     files: { 'picked.md': 'A selected candidate file.' },
@@ -542,6 +558,7 @@ test('at-hand rows keep managed candidates after recordServed, omit scratch, and
   assert.ok(atHand.every((r) => r.ordinal < 20));
   assert.ok(atHand.some((r) => r.scope === 'managed' && r.document_id === pickedId));
   assert.ok(!atHand.some((r) => r.document_id === scratchId));
+  assert.ok(!atHand.some((r) => r.document_id === hitId));
 
   const stale = await launchHeld(fx);
   const staleH = await openManaged(fx, stale);
